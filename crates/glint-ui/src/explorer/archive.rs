@@ -2,11 +2,11 @@
 //! the clipboard, a drag), opening a file from an archive, mounting a disc image and opening a previous version.
 //!
 //! Every method checks first (archives and closed folders are read-only: it raises the matching
-//! [`Notice`]), then spawns a task that asks the [`Source`]. The heavy part (extracting, compressing, downloading) is
-//! glint-core's, on its own threads, one job per tab (its *lane*); the UI thread only awaits. Slow work tells the
-//! person through [`ExplorerEvent::Archive`]: a notice after 400 ms (500 ms for the small jobs) with the percent as it
-//! advances and a Stop button ([`Explorer::stop_archive_work`]), the files core had to leave out, and a failure
-//! with its reason.
+//! [`Notice`](super::types::Notice)), then spawns a task that asks the [`Source`]. The heavy part (extracting,
+//! compressing, downloading) is glint-core's, on its own threads, one job per tab (its *lane*); the UI thread only
+//! awaits. Slow work tells the person through [`ExplorerEvent::Archive`]: a notice after 400 ms (500 ms for the small
+//! jobs) with the percent as it advances and a Stop button ([`Explorer::stop_archive_work`]), the files core had to
+//! leave out, and a failure with its reason.
 //!
 //! The password for Compress is asked by the caller (the password dialog) and passed in.
 //! Starting the drag of the extracted copies ([`platform::dragdrop::drag_out`](crate::platform::dragdrop)) and
@@ -16,11 +16,13 @@ use super::archive_types::{
     ArchiveFailure, ArchiveNotice, CompressFormat, Doing, OpenHow, ProgressSink, Skipped, SkippedVerb, StageProgress,
     StagePurpose, Staged, Subject,
 };
+use super::errors::OpenWithError;
 use super::model::Explorer;
 use super::nav::same_item;
+use super::open::could_not_open;
 use super::ops_types::{ArchiveJob, UndoAction};
 use super::source::{CompressRequest, Fut, Source};
-use super::types::{ExplorerEvent, Handoff, NavOptions, Notice, TabId};
+use super::types::{ExplorerEvent, Handoff, NavOptions, TabId};
 use crate::core_bridge::CallError;
 use glint_model::entries::{FileEntry, is_archived, is_closed};
 use glint_model::paths::{base_name, into_text, parent_path, same_path};
@@ -577,17 +579,15 @@ impl Explorer {
                 source.extract_file(&from)
             })
             .await;
-            let opened = match copy {
-                Ok(copy) => open_copy(&this, cx, &copy, &how).await,
+            match copy {
+                Ok(copy) => {
+                    if let Err(error) = open_copy(&this, cx, &copy, &how).await {
+                        could_not_open(&this, cx, Path::new(&path), error);
+                    }
+                }
                 // Reading the archive was stopped: nothing to report.
-                Err(CallError::Cancelled) => Ok(()),
-                Err(CallError::Failed(message)) => Err(message),
-            };
-            if let Err(message) = opened {
-                this.update(cx, |_, cx| {
-                    cx.emit(ExplorerEvent::Notice(Notice::CouldNotOpenFile { path, message }));
-                })
-                .ok();
+                Err(CallError::Cancelled) => {}
+                Err(CallError::Failed(message)) => could_not_open(&this, cx, Path::new(&path), message),
             }
         })
     }
@@ -604,18 +604,14 @@ impl Explorer {
                 source.version_copy(&from)
             })
             .await;
-            let opened = match copy {
-                Ok(copy) => open_copy(&this, cx, &copy, &OpenHow::Default).await,
-                Err(CallError::Cancelled) => Ok(()),
-                Err(CallError::Failed(message)) => Err(message),
-            };
-            if let Err(message) = opened {
-                // The path is only shown.
-                let path = into_text(path);
-                this.update(cx, |_, cx| {
-                    cx.emit(ExplorerEvent::Notice(Notice::CouldNotOpenFile { path, message }));
-                })
-                .ok();
+            match copy {
+                Ok(copy) => {
+                    if let Err(error) = open_copy(&this, cx, &copy, &OpenHow::Default).await {
+                        could_not_open(&this, cx, &path, error);
+                    }
+                }
+                Err(CallError::Cancelled) => {}
+                Err(CallError::Failed(message)) => could_not_open(&this, cx, &path, message),
             }
         })
     }
@@ -705,8 +701,13 @@ impl Explorer {
 ///
 /// # Errors
 ///
-/// The message of the failure to open `copy` the way `how` says.
-async fn open_copy(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, copy: &Path, how: &OpenHow) -> Result<(), String> {
+/// Why `copy` didn't open the way `how` says.
+async fn open_copy(
+    this: &WeakEntity<Explorer>,
+    cx: &mut AsyncApp,
+    copy: &Path,
+    how: &OpenHow,
+) -> Result<(), OpenWithError> {
     let Ok(source) = this.update(cx, |this, _| this.source.clone()) else {
         return Ok(());
     };

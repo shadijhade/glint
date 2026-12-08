@@ -12,7 +12,8 @@ use glint_model::paths::{
     GALLERY, RECENT, RECYCLE_BIN, THIS_PC, into_text, is_gallery, is_recent, is_recycle_bin, is_shadow_path,
     parent_path, same_path,
 };
-use gpui_kit::{Context, Task};
+use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
+use std::fmt::Display;
 use std::path::Path;
 
 use super::source::Access;
@@ -72,13 +73,8 @@ impl Explorer {
                 }
             }
             Ok(None) => true,
-            Err(message) => {
-                // The path is only shown.
-                let path = into_text(path);
-                this.update(cx, |_, cx| {
-                    cx.emit(ExplorerEvent::Notice(Notice::CouldNotOpenFile { path, message }));
-                })
-                .ok();
+            Err(error) => {
+                could_not_open(&this, cx, &path, error);
                 false
             }
         })
@@ -230,4 +226,15 @@ impl Explorer {
             }
         })
     }
+}
+
+/// Says the file at `path` couldn't be opened, and why in `error`'s words.
+pub(super) fn could_not_open(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, path: &Path, error: impl Display) {
+    // The path is only shown.
+    let path = into_text(path);
+    let message = error.to_string();
+    this.update(cx, |_, cx| {
+        cx.emit(ExplorerEvent::Notice(Notice::CouldNotOpenFile { path, message }));
+    })
+    .ok();
 }

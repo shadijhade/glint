@@ -3,7 +3,9 @@
 
 use super::actions_types::*;
 use super::archive_types::*;
-use super::errors::{ClipboardError, CreateError, FileOpError, NewMenuError, QueueError};
+use super::errors::{
+    ClipboardError, CreateError, FileOpError, NewMenuError, OpenError, OpenWithError, QueueError, RevealError,
+};
 use super::find_types::{FindEngine, FindOptions, Found, SearchIndex};
 use super::model::Explorer;
 use super::nav::same_item;
@@ -12,6 +14,7 @@ use super::source::{Access, CompressRequest, Effect, Fut, Resolved, Source};
 use super::types::*;
 use crate::core_bridge::CallError;
 use glint_core::host::async_runtime::JoinError;
+use glint_core::shell::WindowsError;
 use glint_model::cut::Cut;
 use glint_model::entries::{FileEntry, InArchive, RawEntry, Sort, SortKey, attr, sort_entries, with_details};
 use glint_model::paths::{RECYCLE_BIN, into_text, parent_path};
@@ -23,6 +26,7 @@ use std::os::windows::ffi::OsStringExt as _;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
+use windows::Win32::Foundation::E_FAIL;
 
 /// A file entry in `dir`.
 pub fn file(dir: &str, name: &str, size: u64, modified: i64) -> FileEntry {
@@ -1285,9 +1289,9 @@ impl Source for FakeDisk {
         Box::pin(async move { found.ok_or_else(|| CallError::Failed(format!("Can't find “{text}”."))) })
     }
 
-    fn open_item(&self, path: &Path) -> Fut<Result<Option<PathBuf>, String>> {
+    fn open_item(&self, path: &Path) -> Fut<Result<Option<PathBuf>, OpenError>> {
         let found = self.state.borrow().opens.get(path).cloned();
-        Box::pin(async move { found.ok_or_else(|| "no app opens it".to_string()) })
+        Box::pin(async move { found.ok_or_else(|| OpenError::Shell(core_error("no app opens it".to_string()))) })
     }
 
     fn grant_access(&self, path: &str) -> Fut<Result<Access, CallError>> {
@@ -1709,16 +1713,18 @@ impl Source for FakeDisk {
         })
     }
 
-    fn open_with(&self, path: &Path, how: &OpenHow) -> Fut<Result<(), String>> {
+    fn open_with(&self, path: &Path, how: &OpenHow) -> Fut<Result<(), OpenWithError>> {
         let state = self.state.clone();
         let (path, how) = (path.to_path_buf(), how.clone());
         Box::pin(async move {
             let mut state = state.borrow_mut();
+            let failure = state.arch.fail_open.take().map(|message| match &how {
+                OpenHow::Default => OpenWithError::Open(OpenError::Shell(core_error(message))),
+                OpenHow::Picker => OpenWithError::Shell(core_error(message)),
+                OpenHow::Editor(_) | OpenHow::EditorAt { .. } => OpenWithError::Editor(std::io::Error::other(message)),
+            });
             state.arch.opened.push((path, how));
-            match state.arch.fail_open.take() {
-                Some(message) => Err(message),
-                None => Ok(()),
-            }
+            failure.map_or(Ok(()), Err)
         })
     }
 
@@ -1828,11 +1834,11 @@ impl Source for FakeDisk {
         })
     }
 
-    fn reveal(&self, paths: Vec<PathBuf>) -> Fut<Result<(), String>> {
+    fn reveal(&self, paths: Vec<PathBuf>) -> Fut<Result<(), RevealError>> {
         let state = self.state.clone();
         Box::pin(async move {
             if let Some(message) = failure(&state, "reveal") {
-                return Err(message);
+                return Err(RevealError::NotShown(WindowsError { code: E_FAIL, message }));
             }
             state.borrow_mut().act.revealed.push(paths);
             Ok(())

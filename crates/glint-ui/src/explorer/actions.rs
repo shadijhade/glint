@@ -15,6 +15,7 @@ use super::types::{ExplorerEvent, NavOptions, TabId};
 use glint_model::paths::{into_text, is_folder_path, parent_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
+use std::fmt::Display;
 use std::path::{Path, PathBuf};
 
 /// What the menu actions keep in the [`Explorer`]: the folder sizes measured (`sizes.rs`).
@@ -31,7 +32,9 @@ impl Explorer {
         cx.emit(ExplorerEvent::Action(notice));
     }
 
-    fn failed(what: ActionFailure, message: String, cx: &mut Context<Self>) {
+    /// Says an action failed, and why in `error`'s words.
+    fn failed(what: ActionFailure, error: impl Display, cx: &mut Context<Self>) {
+        let message = error.to_string();
         Self::say(ActionNotice::Failed { what, message }, cx);
     }
 
@@ -54,8 +57,8 @@ impl Explorer {
         };
         let opening = self.source.open_with(path, how);
         cx.spawn(async move |this, cx| {
-            if let Err(message) = opening.await {
-                this.update(cx, |_, cx| Self::failed(failure, message, cx)).ok();
+            if let Err(error) = opening.await {
+                this.update(cx, |_, cx| Self::failed(failure, error, cx)).ok();
             }
         })
     }
@@ -97,8 +100,8 @@ impl Explorer {
     pub fn reveal_in_file_explorer(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) -> Task<()> {
         let showing = self.source.reveal(paths);
         cx.spawn(async move |this, cx| {
-            if let Err(message) = showing.await {
-                this.update(cx, |_, cx| Self::failed(ActionFailure::FileExplorer, message, cx))
+            if let Err(error) = showing.await {
+                this.update(cx, |_, cx| Self::failed(ActionFailure::FileExplorer, error, cx))
                     .ok();
             }
         })

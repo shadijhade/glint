@@ -1,8 +1,9 @@
 //! Showing items in File Explorer with them selected.
 //!
-//! It runs on a blocking thread (core's `blocking`), never on the UI thread: the shell may take a moment to
-//! answer, and it sets COM up for itself.
+//! It runs on one of core's blocking threads, never on the UI thread, because the shell may take a moment to
+//! answer and it sets COM up for itself.
 
+use super::errors::RevealError;
 use super::nav::same_item;
 use glint_model::paths::parent_path;
 use std::path::{Path, PathBuf};
@@ -38,8 +39,9 @@ pub(super) fn by_folder(paths: &[PathBuf]) -> Vec<(PathBuf, Vec<PathBuf>)> {
 ///
 /// # Errors
 ///
-/// When Windows doesn't know one of the folders, or File Explorer can't open it and select the items.
-pub(super) fn reveal(paths: &[PathBuf]) -> Result<(), String> {
+/// [`RevealError::UnknownFolder`] when Windows doesn't know one of the folders, and [`RevealError::NotShown`] when
+/// File Explorer can't open it and select the items.
+pub(super) fn reveal(paths: &[PathBuf]) -> Result<(), RevealError> {
     use windows::Win32::System::Com::IBindCtx;
     use windows::Win32::UI::Shell::Common::ITEMIDLIST;
     use windows::Win32::UI::Shell::{ILFindLastID, ILFree, SHOpenFolderAndSelectItems, SHParseDisplayName};
@@ -72,14 +74,14 @@ pub(super) fn reveal(paths: &[PathBuf]) -> Result<(), String> {
     let _apartment = windows::core::init_sta();
     let mut failure = None;
     for (folder, items) in by_folder(paths) {
-        let shown = (|| -> Result<(), String> {
-            let folder =
-                Pidl::of(&folder).ok_or_else(|| format!("Windows doesn't know the folder “{}”", folder.display()))?;
+        let shown = (|| -> Result<(), RevealError> {
+            let folder = Pidl::of(&folder).ok_or_else(|| RevealError::UnknownFolder(folder.clone()))?;
             let items: Vec<Pidl> = items.iter().filter_map(|item| Pidl::of(item)).collect();
             if items.is_empty() {
                 // Nothing in it by those names any more: the folder alone.
                 // SAFETY: the folder's list is valid for the call.
-                return unsafe { SHOpenFolderAndSelectItems(folder.0, None, 0) }.map_err(|e| e.message());
+                return unsafe { SHOpenFolderAndSelectItems(folder.0, None, 0) }
+                    .map_err(|error| RevealError::NotShown(error.into()));
             }
             // SAFETY: each item's last ID is a child of the folder, valid while its owner (`items`) lives.
             let children: Vec<*const ITEMIDLIST> = items
@@ -87,10 +89,11 @@ pub(super) fn reveal(paths: &[PathBuf]) -> Result<(), String> {
                 .map(|item| unsafe { ILFindLastID(item.0).cast_const() })
                 .collect();
             // SAFETY: the folder's list and the children are valid for the call.
-            unsafe { SHOpenFolderAndSelectItems(folder.0, Some(&children), 0) }.map_err(|e| e.message())
+            unsafe { SHOpenFolderAndSelectItems(folder.0, Some(&children), 0) }
+                .map_err(|error| RevealError::NotShown(error.into()))
         })();
-        if let Err(message) = shown {
-            failure.get_or_insert(message);
+        if let Err(error) = shown {
+            failure.get_or_insert(error);
         }
     }
     failure.map_or(Ok(()), Err)
