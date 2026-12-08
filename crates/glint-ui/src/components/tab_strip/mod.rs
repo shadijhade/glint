@@ -9,14 +9,12 @@
 //! opens its folder in a window of its own and closes, unless it is the last tab. Whatever takes a tab says so with
 //! `drop_taken`.
 
-use crate::components::command_bar::keyed;
 use crate::components::menus::{Entry, Node};
-use crate::components::peek_card::{self, PeekHost};
+use crate::components::peek_card::PeekHost;
 use crate::explorer::{self, Drive, DriveKind, Explorer, Pane, Tab, TabId};
 use crate::kit::prelude::*;
-use crate::platform::dragdrop::{Answer, DropEffect};
+use crate::platform::dragdrop::DropEffect;
 use crate::platform::secondary;
-use crate::theme::Tokens;
 use crate::{i18n, state, t, theme};
 use glint_model::paths::{
     THIS_PC, in_archive_path, is_gallery, is_recent, is_recycle_bin, is_root, is_shadow_path, same_path,

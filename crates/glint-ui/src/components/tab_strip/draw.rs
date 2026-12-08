@@ -1,6 +1,16 @@
 //! Drawing the strip: a tab with its icon and close button, the list of tabs, and the buttons at its end.
 
-use super::*;
+use super::{
+    DragChip, DraggedTab, Edge, MOST_SHOWN, PaneData, SPRING_DELAY, Seat, Slot, TAB_HEIGHT, TabData, TabStrip, menu,
+    slot_at,
+};
+use crate::components::command_bar::keyed;
+use crate::components::peek_card::{self, PeekHost};
+use crate::explorer::TabId;
+use crate::kit::prelude::*;
+use crate::platform::dragdrop::Answer;
+use crate::theme::{self, Tokens};
+use crate::{i18n, t};
 
 impl TabStrip {
     /// The tab's icon, pulsing while it loads or searches.

@@ -3,6 +3,7 @@
 use super::draw::drop_marker;
 use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder};
+use crate::platform::dragdrop::Answer;
 use crate::testing::{self, bounds_of as bounds, card};
 use gpui_kit::test::{ClickOptions, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
