@@ -28,6 +28,7 @@
 //! | long work starts, advances, ends | [`taskbar_progress`] |
 //! | the window closes | `remove_thumb_buttons` |
 
+use glint_win::window::{Hwnd, Show};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -66,41 +67,20 @@ impl Placement {
     }
 }
 
-/// A rectangle in pixels (left, top, right, bottom): a monitor's work area or a window's place.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Rect {
-    /// Left edge.
-    pub left: i32,
-    /// Top edge.
-    pub top: i32,
-    /// Right edge.
-    pub right: i32,
-    /// Bottom edge.
-    pub bottom: i32,
+pub use glint_win::window::Rect;
+
+/// How much of `rect` lies inside `other`, as (width, height); zero where they don't overlap.
+fn overlap(rect: &Rect, other: &Rect) -> (i64, i64) {
+    let w = i64::from(rect.right.min(other.right)) - i64::from(rect.left.max(other.left));
+    let h = i64::from(rect.bottom.min(other.bottom)) - i64::from(rect.top.max(other.top));
+    (w.max(0), h.max(0))
 }
 
-impl Rect {
-    fn width(&self) -> i64 {
-        i64::from(self.right) - i64::from(self.left)
-    }
-
-    fn height(&self) -> i64 {
-        i64::from(self.bottom) - i64::from(self.top)
-    }
-
-    /// How much of this lies inside `other`, as (width, height); zero where they don't overlap.
-    fn overlap(&self, other: &Rect) -> (i64, i64) {
-        let w = i64::from(self.right.min(other.right)) - i64::from(self.left.max(other.left));
-        let h = i64::from(self.bottom.min(other.bottom)) - i64::from(self.top.max(other.top));
-        (w.max(0), h.max(0))
-    }
-
-    /// Squared distance between the centres, for picking the nearest monitor.
-    fn centre_distance(&self, other: &Rect) -> i128 {
-        let dx = i128::from(self.left) + i128::from(self.right) - i128::from(other.left) - i128::from(other.right);
-        let dy = i128::from(self.top) + i128::from(self.bottom) - i128::from(other.top) - i128::from(other.bottom);
-        dx * dx + dy * dy
-    }
+/// Squared distance between the centres, for picking the nearest monitor.
+fn centre_distance(rect: &Rect, other: &Rect) -> i128 {
+    let dx = i128::from(rect.left) + i128::from(rect.right) - i128::from(other.left) - i128::from(other.right);
+    let dy = i128::from(rect.top) + i128::from(rect.bottom) - i128::from(other.top) - i128::from(other.bottom);
+    dx * dx + dy * dy
 }
 
 /// How much of a restored window must be on some monitor to count as reachable: enough of its title bar to
@@ -133,12 +113,12 @@ pub fn fitted((w, h): (i32, i32), (left, top, right, bottom): (i32, i32, i32, i3
 /// than it, and centred there. With no monitors known it is returned as it was.
 pub fn on_screen(saved: Rect, monitors: &[Rect]) -> Rect {
     if monitors.iter().any(|m| {
-        let (w, h) = saved.overlap(m);
+        let (w, h) = overlap(&saved, m);
         w >= MIN_VISIBLE.0.min(saved.width()) && h >= MIN_VISIBLE.1.min(saved.height())
     }) {
         return saved;
     }
-    let Some(target) = monitors.iter().min_by_key(|m| saved.centre_distance(m)) else {
+    let Some(target) = monitors.iter().min_by_key(|m| centre_distance(&saved, m)) else {
         return saved;
     };
     let (w, h) = (saved.width().min(target.width()), saved.height().min(target.height()));
@@ -243,19 +223,43 @@ pub fn restore_hwnd(hwnd: windows::Win32::Foundation::HWND, data: &Path) {
         return;
     }
     let file = FILE.get_or_init(|| placement_file(data));
-    imp::restore(hwnd, load(file));
+    restore(hwnd.into(), load(file));
 }
 
 /// Puts a secondary window (hidden, as it opens) where its command line says, or centred, in the size it says
 /// (the size it opened with when none) (see [`secondary_rect`]). Only the window's own place is set: nothing is
 /// kept for next time.
 pub fn place_secondary(hwnd: windows::Win32::Foundation::HWND, size: Option<(i32, i32)>, at: Option<(i32, i32)>) {
-    imp::place_secondary(hwnd, size, at);
+    let window = Hwnd::from(hwnd);
+    let size = size.or_else(|| {
+        let rect = window.rect().ok()?;
+        Some((
+            rect.right.saturating_sub(rect.left),
+            rect.bottom.saturating_sub(rect.top),
+        ))
+    });
+    let Some(size) = size else { return };
+    let rect = secondary_rect(size, at, &glint_win::window::monitors());
+    restore(
+        window,
+        Some(Placement {
+            left: rect.left,
+            top: rect.top,
+            right: rect.right,
+            bottom: rect.bottom,
+            maximized: false,
+        }),
+    );
 }
 
 /// `show_window` for a bare handle.
 pub fn show_hwnd(hwnd: windows::Win32::Foundation::HWND) {
-    imp::show(hwnd, MAXIMIZE.swap(false, Ordering::SeqCst));
+    let show = if MAXIMIZE.swap(false, Ordering::SeqCst) {
+        Show::Maximized
+    } else {
+        Show::AsItWas
+    };
+    Hwnd::from(hwnd).show(show);
 }
 
 /// `save_window` for a bare handle (the quit path may only have the handle).
@@ -265,9 +269,65 @@ pub fn save_hwnd(hwnd: windows::Win32::Foundation::HWND) {
         return;
     }
     let Some(file) = FILE.get() else { return };
-    if let Some(placement) = imp::placement(hwnd) {
+    if let Some(placement) = placement(hwnd.into()) {
         store(file, &placement);
     }
+}
+
+/// Puts a kept place on the window (moved onto a monitor that is there), or fits it to its screen the first time.
+fn restore(window: Hwnd, saved: Option<Placement>) {
+    match plan_restore(saved, &glint_win::window::monitors()) {
+        RestorePlan::Fit => fit(window),
+        RestorePlan::Place { rect, maximized } => {
+            let visible = window.is_visible();
+            // Hidden stays hidden until `show`; a visible window takes the place at once.
+            let show = match (visible, maximized) {
+                (false, _) => Show::Hidden,
+                (true, true) => Show::Maximized,
+                (true, false) => Show::Normal,
+            };
+            if window.set_normal_place(rect, show).is_ok() && !visible {
+                MAXIMIZE.store(maximized, Ordering::SeqCst);
+            }
+        }
+    }
+}
+
+/// The first time: as configured (1280 x 800 at 100%), unless that's over 90% of the screen's work area
+/// either way (a 1080p laptop at 150% is 1280 x 720), then 85% of it, centered.
+fn fit(window: Hwnd) {
+    let (Ok(rect), Ok(work)) = (window.rect(), window.monitor_work_area()) else {
+        return;
+    };
+    let size = (
+        rect.right.saturating_sub(rect.left),
+        rect.bottom.saturating_sub(rect.top),
+    );
+    if let Some((x, y, w, h)) = fitted(size, (work.left, work.top, work.right, work.bottom)) {
+        // A window that Windows won't move keeps its size.
+        let _ = window.move_to(Rect {
+            left: x,
+            top: y,
+            right: x.saturating_add(w),
+            bottom: y.saturating_add(h),
+        });
+    }
+}
+
+/// The window's normal place and whether it is maximized, to keep. None while it is hidden.
+fn placement(window: Hwnd) -> Option<Placement> {
+    if !window.is_visible() {
+        return None;
+    }
+    let placement = window.placement().ok()?;
+    let normal = placement.normal;
+    Some(Placement {
+        left: normal.left,
+        top: normal.top,
+        right: normal.right,
+        bottom: normal.bottom,
+        maximized: placement.maximized,
+    })
 }
 
 /// The most folders the list shows (Windows may allow fewer: its own setting).
@@ -487,17 +547,16 @@ pub fn set_thumb_buttons_hwnd(hwnd: windows::Win32::Foundation::HWND, back: bool
 
 mod imp {
     use super::{
-        BUTTONS, FIRST_ID, LinkSpec, Placement, ProgressState, Rect, RestorePlan, clicked_button, folder_links,
-        progress_value, system32, task_links, thumb_channel,
+        BUTTONS, FIRST_ID, LinkSpec, ProgressState, clicked_button, folder_links, progress_value, system32, task_links,
+        thumb_channel,
     };
     use std::path::Path;
     use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, PROPERTYKEY, RECT, WPARAM};
     use windows::Win32::Graphics::Gdi::{
         ANTIALIASED_QUALITY, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CLIP_DEFAULT_PRECIS, CreateBitmap,
         CreateCompatibleDC, CreateDIBSection, CreateFontW, DEFAULT_CHARSET, DEFAULT_PITCH, DIB_RGB_COLORS, DT_CENTER,
-        DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, DeleteDC, DrawTextW, EnumDisplayMonitors, FW_NORMAL, GdiFlush,
-        GetMonitorInfoW, GetTextFaceW, HDC, HGDIOBJ, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO,
-        MonitorFromWindow, OUT_DEFAULT_PRECIS, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
+        DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, DeleteDC, DrawTextW, FW_NORMAL, GdiFlush, GetTextFaceW, HDC, HGDIOBJ,
+        OUT_DEFAULT_PRECIS, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
     };
     use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
     use windows::Win32::System::Registry::KEY_QUERY_VALUE;
@@ -511,167 +570,10 @@ mod imp {
         TaskbarList,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateIconIndirect, GetWindowPlacement, GetWindowRect, HICON, ICONINFO, IsWindowVisible,
-        RegisterWindowMessageW, SW_HIDE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE,
-        SWP_NOZORDER, SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WM_COMMAND, WM_NCDESTROY,
-        WM_SETTINGCHANGE, WPF_RESTORETOMAXIMIZED,
+        CreateIconIndirect, HICON, ICONINFO, RegisterWindowMessageW, WM_COMMAND, WM_NCDESTROY, WM_SETTINGCHANGE,
     };
-    use windows::core::{BOOL, GUID, HSTRING, Interface, Owned, PCWSTR, create_instance, w};
+    use windows::core::{GUID, HSTRING, Interface, Owned, PCWSTR, create_instance, w};
     use windows_registry::{CURRENT_USER, Type};
-
-    /// MONITORINFO.dwFlags bit for the primary monitor (`MONITORINFOF_PRIMARY`, which the crate does not export).
-    const MONITOR_PRIMARY: u32 = 1;
-
-    fn current(hwnd: HWND) -> Option<WINDOWPLACEMENT> {
-        let mut placement = WINDOWPLACEMENT {
-            length: glint_model::num::size_u32::<WINDOWPLACEMENT>(),
-            ..Default::default()
-        };
-        // SAFETY: `placement` is a valid WINDOWPLACEMENT with its length set; a stale handle just fails.
-        unsafe { GetWindowPlacement(hwnd, &raw mut placement) }
-            .ok()
-            .map(|()| placement)
-    }
-
-    /// The monitors' work areas, the primary first.
-    fn monitors() -> Vec<Rect> {
-        /// What `EnumDisplayMonitors` calls for each monitor: its work area is kept.
-        ///
-        /// # Safety
-        /// `data` must be the address of a `Vec<(bool, Rect)>` that is alive and that nothing else uses while this
-        /// runs.
-        unsafe extern "system" fn collect(monitor: HMONITOR, _: HDC, _: *mut RECT, data: LPARAM) -> BOOL {
-            // SAFETY: `data` is the address of the `Vec` below, alive for the whole enumeration, used on this thread.
-            let list = unsafe { &mut *(data.0 as *mut Vec<(bool, Rect)>) };
-            let mut info = MONITORINFO {
-                cbSize: glint_model::num::size_u32::<MONITORINFO>(),
-                ..Default::default()
-            };
-            // SAFETY: `info` is a valid MONITORINFO with cbSize set.
-            if unsafe { GetMonitorInfoW(monitor, &raw mut info) }.as_bool() {
-                let w = info.rcWork;
-                let primary = info.dwFlags & MONITOR_PRIMARY != 0;
-                list.push((
-                    primary,
-                    Rect {
-                        left: w.left,
-                        top: w.top,
-                        right: w.right,
-                        bottom: w.bottom,
-                    },
-                ));
-            }
-            true.into()
-        }
-        let mut list: Vec<(bool, Rect)> = Vec::new();
-        // SAFETY: the callback only touches `list`, which outlives the call.
-        let _ = unsafe { EnumDisplayMonitors(None, None, Some(collect), LPARAM(&raw mut list as isize)) };
-        list.sort_by_key(|(primary, _)| !*primary);
-        list.into_iter().map(|(_, rect)| rect).collect()
-    }
-
-    pub fn restore(hwnd: HWND, saved: Option<Placement>) {
-        match super::plan_restore(saved, &monitors()) {
-            RestorePlan::Fit => fit(hwnd),
-            RestorePlan::Place { rect, maximized } => {
-                let Some(mut placement) = current(hwnd) else { return };
-                // SAFETY: a plain visibility query on a window handle.
-                let visible = unsafe { IsWindowVisible(hwnd) }.as_bool();
-                // Hidden stays hidden until `show`; a visible window takes the place at once.
-                placement.showCmd = match (visible, maximized) {
-                    (false, _) => SW_HIDE.0 as u32,
-                    (true, true) => SW_SHOWMAXIMIZED.0 as u32,
-                    (true, false) => SW_SHOWNORMAL.0 as u32,
-                };
-                placement.rcNormalPosition = RECT {
-                    left: rect.left,
-                    top: rect.top,
-                    right: rect.right,
-                    bottom: rect.bottom,
-                };
-                // SAFETY: `placement` came from GetWindowPlacement with its fields updated.
-                if unsafe { SetWindowPlacement(hwnd, &raw const placement) }.is_ok() && !visible {
-                    super::MAXIMIZE.store(maximized, std::sync::atomic::Ordering::SeqCst);
-                }
-            }
-        }
-    }
-
-    /// A secondary window's place: [`super::secondary_rect`] over the monitors there are, set as a hidden window's
-    /// normal place (so it shows there), not maximized.
-    pub fn place_secondary(hwnd: HWND, size: Option<(i32, i32)>, at: Option<(i32, i32)>) {
-        let size = size.or_else(|| {
-            let mut rect = RECT::default();
-            // SAFETY: `rect` is a valid out pointer.
-            unsafe { GetWindowRect(hwnd, &raw mut rect) }
-                .ok()
-                .map(|()| (rect.right - rect.left, rect.bottom - rect.top))
-        });
-        let Some(size) = size else { return };
-        let rect = super::secondary_rect(size, at, &monitors());
-        restore(
-            hwnd,
-            Some(Placement {
-                left: rect.left,
-                top: rect.top,
-                right: rect.right,
-                bottom: rect.bottom,
-                maximized: false,
-            }),
-        );
-    }
-
-    /// The first time: as configured (1280 x 800 at 100%), unless that's over 90% of the screen's work area
-    /// either way (a 1080p laptop at 150% is 1280 x 720), then 85% of it, centered.
-    fn fit(hwnd: HWND) {
-        let mut rect = RECT::default();
-        // SAFETY: `rect` is a valid out pointer.
-        if unsafe { GetWindowRect(hwnd, &raw mut rect) }.is_err() {
-            return;
-        }
-        let mut info = MONITORINFO {
-            cbSize: glint_model::num::size_u32::<MONITORINFO>(),
-            ..Default::default()
-        };
-        // SAFETY: `info` is a valid MONITORINFO with cbSize set.
-        if !unsafe { GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &raw mut info) }.as_bool() {
-            return;
-        }
-        let work = info.rcWork;
-        if let Some((x, y, w, h)) = super::fitted(
-            (rect.right - rect.left, rect.bottom - rect.top),
-            (work.left, work.top, work.right, work.bottom),
-        ) {
-            // SAFETY: plain move and size of a window handle; failure is ignored.
-            let _ = unsafe { SetWindowPos(hwnd, None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE) };
-        }
-    }
-
-    pub fn show(hwnd: HWND, maximize: bool) {
-        // SAFETY: plain show of a window handle; a stale handle just fails.
-        unsafe {
-            let _ = ShowWindow(hwnd, if maximize { SW_SHOWMAXIMIZED } else { SW_SHOW });
-        }
-    }
-
-    pub fn placement(hwnd: HWND) -> Option<Placement> {
-        // SAFETY: a plain visibility query on a window handle.
-        if !unsafe { IsWindowVisible(hwnd) }.as_bool() {
-            return None;
-        }
-        let placement = current(hwnd)?;
-        let r = placement.rcNormalPosition;
-        let minimized_from_maximized =
-            placement.showCmd == SW_SHOWMINIMIZED.0 as u32 && placement.flags.0 & WPF_RESTORETOMAXIMIZED.0 != 0;
-        let maximized = placement.showCmd == SW_SHOWMAXIMIZED.0 as u32 || minimized_from_maximized;
-        Some(Placement {
-            left: r.left,
-            top: r.top,
-            right: r.right,
-            bottom: r.bottom,
-            maximized,
-        })
-    }
 
     fn reg_dword(path: &str, name: &str) -> Option<u32> {
         let key = CURRENT_USER.options().access(KEY_QUERY_VALUE.0).open(path).ok()?;

@@ -1,0 +1,372 @@
+//! Windows: a handle to any window, its place and how it shows, and the monitors' work areas.
+
+use crate::abi::size_u32;
+use crate::error::{CallError, Named};
+use std::ffi::c_void;
+use windows::Win32::Foundation::{HWND, LPARAM, RECT};
+use windows::Win32::Graphics::Gdi::{
+    EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetWindowPlacement, GetWindowRect, IsWindowVisible, MONITORINFOF_PRIMARY, SHOW_WINDOW_CMD, SW_HIDE, SW_SHOW,
+    SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPlacement, SetWindowPos,
+    ShowWindow, WINDOWPLACEMENT, WPF_RESTORETOMAXIMIZED,
+};
+use windows::core::BOOL;
+
+/// A handle to a window of this process or of another.
+///
+/// Windows looks the handle up on every call, so a handle whose window has closed, or a made-up one, makes the call
+/// fail rather than reach freed memory. That is why the methods here are safe whatever the handle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Hwnd(isize);
+
+impl Hwnd {
+    /// The handle that `raw` stands for, as other libraries pass handles.
+    #[must_use]
+    pub fn from_raw(raw: isize) -> Self {
+        Self(raw)
+    }
+
+    /// The handle as windows-rs takes it.
+    pub(crate) fn get(self) -> HWND {
+        HWND(self.0 as *mut c_void)
+    }
+
+    /// Whether the window and its parents have the `WS_VISIBLE` style. False for a handle with no window.
+    #[must_use]
+    pub fn is_visible(self) -> bool {
+        // SAFETY: Windows checks the handle, the only argument.
+        unsafe { IsWindowVisible(self.get()) }.as_bool()
+    }
+
+    /// The window's rectangle on the screen, its frame included.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window.
+    pub fn rect(self) -> Result<Rect, CallError> {
+        let mut rect = RECT::default();
+        // SAFETY: Windows checks the handle, and `rect` is a local the call writes.
+        unsafe { GetWindowRect(self.get(), &raw mut rect) }.named("GetWindowRect")?;
+        Ok(rect.into())
+    }
+
+    /// Where the window goes when it is neither minimized nor maximized, and whether it is maximized.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window.
+    pub fn placement(self) -> Result<Placement, CallError> {
+        let placement = self.raw_placement()?;
+        let show = placement.showCmd;
+        let restores_maximized = placement.flags.0 & WPF_RESTORETOMAXIMIZED.0 != 0;
+        Ok(Placement {
+            normal: placement.rcNormalPosition.into(),
+            maximized: show == SW_SHOWMAXIMIZED.0.cast_unsigned()
+                || (show == SW_SHOWMINIMIZED.0.cast_unsigned() && restores_maximized),
+        })
+    }
+
+    /// Moves the window's normal place to `normal`, in workspace coordinates, and shows it as `show`. The rest of its
+    /// placement stays as it is.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window, or Windows refuses the placement.
+    pub fn set_normal_place(self, normal: Rect, show: Show) -> Result<(), CallError> {
+        let mut placement = self.raw_placement()?;
+        placement.showCmd = show.command().0.cast_unsigned();
+        placement.rcNormalPosition = normal.into();
+        // SAFETY: Windows checks the handle, and `placement` is a whole WINDOWPLACEMENT with its length set.
+        unsafe { SetWindowPlacement(self.get(), &raw const placement) }.named("SetWindowPlacement")
+    }
+
+    /// The window's placement as Windows keeps it.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window.
+    fn raw_placement(self) -> Result<WINDOWPLACEMENT, CallError> {
+        let mut placement = WINDOWPLACEMENT {
+            length: size_u32::<WINDOWPLACEMENT>(),
+            ..Default::default()
+        };
+        // SAFETY: Windows checks the handle, and `placement` is a local with its length set, which the call writes.
+        unsafe { GetWindowPlacement(self.get(), &raw mut placement) }.named("GetWindowPlacement")?;
+        Ok(placement)
+    }
+
+    /// The work area of the monitor the window is on, or of the nearest one.
+    ///
+    /// # Errors
+    ///
+    /// When Windows can't describe the monitor.
+    pub fn monitor_work_area(self) -> Result<Rect, CallError> {
+        // SAFETY: Windows checks the handle, the only pointer-like argument.
+        let monitor = unsafe { MonitorFromWindow(self.get(), MONITOR_DEFAULTTONEAREST) };
+        monitor_info(monitor).map(|info| info.rcWork.into())
+    }
+
+    /// Moves and sizes the window to `rect` on the screen, without activating it or changing its Z order.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window, or Windows refuses the move.
+    pub fn move_to(self, rect: Rect) -> Result<(), CallError> {
+        let (width, height) = (
+            rect.right.saturating_sub(rect.left),
+            rect.bottom.saturating_sub(rect.top),
+        );
+        // SAFETY: Windows checks the handle; the rest are numbers.
+        unsafe {
+            SetWindowPos(
+                self.get(),
+                None,
+                rect.left,
+                rect.top,
+                width,
+                height,
+                SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+        }
+        .named("SetWindowPos")
+    }
+
+    /// Shows or hides the window.
+    pub fn show(self, show: Show) {
+        // SAFETY: Windows checks the handle; the command is a number. The result says whether the window was visible
+        // before, not whether the call worked.
+        let _ = unsafe { ShowWindow(self.get(), show.command()) };
+    }
+}
+
+impl From<HWND> for Hwnd {
+    fn from(hwnd: HWND) -> Self {
+        Self(hwnd.0 as isize)
+    }
+}
+
+/// A rectangle in pixels: its left and top edges, and the right and bottom ones just past it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Rect {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+impl Rect {
+    /// The width, negative when the edges are the wrong way round. An `i64`, so that no edges overflow it.
+    #[must_use]
+    pub fn width(&self) -> i64 {
+        i64::from(self.right) - i64::from(self.left)
+    }
+
+    /// The height, negative when the edges are the wrong way round. An `i64`, so that no edges overflow it.
+    #[must_use]
+    pub fn height(&self) -> i64 {
+        i64::from(self.bottom) - i64::from(self.top)
+    }
+}
+
+impl From<RECT> for Rect {
+    fn from(rect: RECT) -> Self {
+        Self {
+            left: rect.left,
+            top: rect.top,
+            right: rect.right,
+            bottom: rect.bottom,
+        }
+    }
+}
+
+impl From<Rect> for RECT {
+    fn from(rect: Rect) -> Self {
+        Self {
+            left: rect.left,
+            top: rect.top,
+            right: rect.right,
+            bottom: rect.bottom,
+        }
+    }
+}
+
+/// Where a window goes when it is neither minimized nor maximized, and whether it is maximized.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Placement {
+    /// The normal place, in workspace coordinates, which leave out the taskbar when it is at the top or the left.
+    pub normal: Rect,
+    /// The window is maximized, or minimized and comes back maximized.
+    pub maximized: bool,
+}
+
+/// How a window is shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Show {
+    /// Hidden (`SW_HIDE`).
+    Hidden,
+    /// Shown as it was, maximized or not (`SW_SHOW`).
+    AsItWas,
+    /// Shown at its normal place, restored when minimized or maximized (`SW_SHOWNORMAL`).
+    Normal,
+    /// Shown maximized (`SW_SHOWMAXIMIZED`).
+    Maximized,
+}
+
+impl Show {
+    fn command(self) -> SHOW_WINDOW_CMD {
+        match self {
+            Self::Hidden => SW_HIDE,
+            Self::AsItWas => SW_SHOW,
+            Self::Normal => SW_SHOWNORMAL,
+            Self::Maximized => SW_SHOWMAXIMIZED,
+        }
+    }
+}
+
+/// The monitors' work areas, which leave out the taskbar and docked bars, the primary monitor's first.
+#[must_use]
+pub fn monitors() -> Vec<Rect> {
+    let mut found: Vec<(bool, Rect)> = Vec::new();
+    // SAFETY: `collect` is given the address of `found`, which outlives the call, and nothing else uses it meanwhile.
+    let _ = unsafe { EnumDisplayMonitors(None, None, Some(collect), LPARAM(&raw mut found as isize)) };
+    found.sort_by_key(|&(primary, _)| !primary);
+    found.into_iter().map(|(_, rect)| rect).collect()
+}
+
+/// Keeps a monitor's work area, and whether it is the primary one, in the `Vec<(bool, Rect)>` at `data`.
+///
+/// # Safety
+///
+/// `data` must be the address of a live `Vec<(bool, Rect)>` that nothing else uses while this runs.
+unsafe extern "system" fn collect(monitor: HMONITOR, _: HDC, _: *mut RECT, data: LPARAM) -> BOOL {
+    // SAFETY: the caller vouches for `data` (see above).
+    let found = unsafe { &mut *(data.0 as *mut Vec<(bool, Rect)>) };
+    if let Ok(info) = monitor_info(monitor) {
+        found.push((info.dwFlags & MONITORINFOF_PRIMARY != 0, info.rcWork.into()));
+    }
+    true.into()
+}
+
+/// A monitor's rectangle, work area and flags.
+///
+/// # Errors
+///
+/// When the handle has no monitor.
+fn monitor_info(monitor: HMONITOR) -> Result<MONITORINFO, CallError> {
+    let mut info = MONITORINFO {
+        cbSize: size_u32::<MONITORINFO>(),
+        ..Default::default()
+    };
+    // SAFETY: Windows checks the monitor handle, and `info` is a local with its size set, which the call writes.
+    unsafe { GetMonitorInfoW(monitor, &raw mut info) }
+        .ok()
+        .named("GetMonitorInfoW")?;
+    Ok(info)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTOPRIMARY, MonitorFromPoint};
+    use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WS_EX_TOOLWINDOW, WS_POPUP};
+    use windows::core::w;
+
+    /// A top-level window that is never shown, destroyed at the end of the test.
+    struct Hidden(Hwnd);
+
+    impl Hidden {
+        fn new() -> Self {
+            // SAFETY: a window of a system class, with static strings and no creation data.
+            let hwnd = unsafe {
+                CreateWindowExW(
+                    WS_EX_TOOLWINDOW,
+                    w!("STATIC"),
+                    w!(""),
+                    WS_POPUP,
+                    0,
+                    0,
+                    100,
+                    100,
+                    None,
+                    None,
+                    None,
+                    None,
+                )
+            }
+            .expect("Windows makes a hidden window");
+            Self(hwnd.into())
+        }
+    }
+
+    impl Drop for Hidden {
+        fn drop(&mut self) {
+            // SAFETY: the window was made on this thread by `new`.
+            let _ = unsafe { DestroyWindow(self.0.get()) };
+        }
+    }
+
+    #[test]
+    fn the_primary_monitor_comes_first() {
+        let monitors = monitors();
+        // SAFETY: no pointers; MONITOR_DEFAULTTOPRIMARY always names a monitor.
+        let primary = unsafe { MonitorFromPoint(POINT::default(), MONITOR_DEFAULTTOPRIMARY) };
+        let work = monitor_info(primary).expect("the primary monitor").rcWork;
+        assert_eq!(monitors.first(), Some(&Rect::from(work)));
+    }
+
+    #[test]
+    fn a_hidden_window_takes_a_normal_place_and_stays_hidden() {
+        let window = Hidden::new();
+        // Multiples of 4 stay whole at 125%, 150% and 175%, as this process isn't DPI aware.
+        let normal = Rect {
+            left: 40,
+            top: 32,
+            right: 340,
+            bottom: 232,
+        };
+        window.0.set_normal_place(normal, Show::Hidden).expect("a placement");
+        assert_eq!(
+            window.0.placement().ok(),
+            Some(Placement {
+                normal,
+                maximized: false
+            })
+        );
+        assert!(!window.0.is_visible());
+        let moved = Rect {
+            left: 48,
+            top: 60,
+            right: 248,
+            bottom: 160,
+        };
+        window.0.move_to(moved).expect("a move");
+        assert_eq!(window.0.rect().ok(), Some(moved));
+        assert!(!window.0.is_visible());
+        assert!(window.0.monitor_work_area().is_ok());
+    }
+
+    #[test]
+    fn a_handle_without_a_window_fails_each_call() {
+        let nothing = Hwnd::from_raw(0x7FFF_0000);
+        assert!(!nothing.is_visible());
+        assert!(nothing.rect().is_err());
+        assert!(nothing.placement().is_err());
+        assert!(nothing.move_to(Rect::default()).is_err());
+        nothing.show(Show::Hidden);
+    }
+
+    #[test]
+    fn a_rectangle_measures_without_overflowing() {
+        let wide = Rect {
+            left: i32::MIN,
+            top: 0,
+            right: i32::MAX,
+            bottom: -5,
+        };
+        assert_eq!(wide.width(), i64::from(u32::MAX));
+        assert_eq!(wide.height(), -5);
+    }
+}
