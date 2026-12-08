@@ -365,6 +365,14 @@ impl SettingsView {
 
     /// How a folder is opened and listed, and the sidebar.
     fn browsing_rows(s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let mut rows = Self::start_rows(s, t, cx);
+        rows.extend(Self::listing_rows(s, t));
+        rows.extend(Self::sidebar_rows(s, t));
+        rows
+    }
+
+    /// What Glint opens on.
+    fn start_rows(s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
         vec![
             Self::flag(
                 "restore-tabs",
@@ -395,6 +403,12 @@ impl SettingsView {
                 t,
                 cx,
             ),
+        ]
+    }
+
+    /// How a folder is listed.
+    fn listing_rows(s: &Settings, t: &theme::Tokens) -> Vec<AnyElement> {
+        vec![
             Self::flag(
                 "show-hidden",
                 t!("Show hidden items"),
@@ -429,6 +443,12 @@ impl SettingsView {
                 |s, v| s.preview.show_preview_pane = v,
                 t,
             ),
+        ]
+    }
+
+    /// The sidebar's folders and tiles.
+    fn sidebar_rows(s: &Settings, t: &theme::Tokens) -> Vec<AnyElement> {
+        vec![
             Self::flag(
                 "folder-tree",
                 t!("Folders in the sidebar"),
