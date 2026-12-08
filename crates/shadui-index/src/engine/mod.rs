@@ -30,8 +30,10 @@ mod watch;
 pub use log::Log;
 pub use stop::Stop;
 
+#[cfg(test)]
+pub(crate) use marks::encode_marks;
 #[cfg(any(test, fuzzing))]
-pub(crate) use marks::{encode_marks, read_marks, read_tags};
+pub(crate) use marks::{read_marks, read_tags};
 pub(crate) use queries::collect_hits;
 
 /// The error a write gets when the client has gone; the pipe server doesn't log it.
