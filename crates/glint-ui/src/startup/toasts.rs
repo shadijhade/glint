@@ -1,6 +1,12 @@
 //! What the explorer says in the main window as notifications: its notices, installing a tool, and reading an archive.
 
-use super::*;
+#[cfg(test)]
+use super::Global;
+use super::{
+    App, Arc, Button, CallError, CoreBackend, Explorer, Fetch, Notification, PathBuf, ProgressState, Rc, SettingsFut,
+    Window, WindowExt as _, copying, core_bridge, describe_progress, explorer, main_window, name_of, t, window_state,
+};
+use crate::components::settings::Backend as _;
 
 /// Says what the explorer has to say in the main window: a notification, or for an archive whose list of files
 /// is encrypted the password question, then the folder again.

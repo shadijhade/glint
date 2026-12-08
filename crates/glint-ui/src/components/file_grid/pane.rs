@@ -1,7 +1,11 @@
 //! What a frame of the grid is made from: the pane's tab copied out, the layout measured, the scroll kept and the
 //! tiles gathered.
 
-use super::*;
+use super::{
+    App, Cell, Context, DropOver, FileGrid, GridLayout, LAST_WIDTH, Measured, Metrics, MouseDownEvent, MouseUpEvent,
+    PREFETCH_AFTER, PaneView, Path, Rc, SortPlace, SortScope, Window, ahead, empty, grid_columns, handler, is_gallery,
+    is_recent, keep_place, lego, nearest_f32, place_of, state, theme, tile, tile_layout, top_of,
+};
 
 impl FileGrid {
     /// What the pane's active tab holds, or `None` when the pane has no tab.

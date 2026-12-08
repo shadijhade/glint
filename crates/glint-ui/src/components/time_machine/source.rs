@@ -1,6 +1,7 @@
 //! What the scrubber asks of the PC: the stops of a folder, what changed at one, restoring and staging an entry.
 
-use super::*;
+use super::{App, Arc, Future, Moment, PathBuf, Pin, Result, TimeEntry, core_bridge};
+use glint_core::host::Manager as _;
 
 /// Boxed future used by [`Source`].
 pub type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;

@@ -22,7 +22,6 @@ use crate::kit::prelude::*;
 use crate::platform::haptics::{self, HapticCue};
 use crate::{i18n, state, t, theme};
 use cache::{Key, ScrubCache};
-use glint_core::host::Manager as _;
 use glint_model::format::{format_count, format_date, format_size};
 use glint_model::paths::{into_text, is_folder_path, join_path, same_path};
 use glint_model::time_machine::{

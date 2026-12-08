@@ -1,6 +1,11 @@
 //! The cells that say what an item's marks are: its label, tags and comment, and what a screen reader hears of them.
 
-use super::*;
+use super::{
+    AnyElement, App, FileEntry, Hsla, IconName, InteractiveElement as _, IntoElement, Label, Logical as _, Marks,
+    MediaCells, ParentElement as _, Pixels, Role, SharedString, StatefulInteractiveElement as _, Styled as _,
+    TestSupportExt as _, Tokens, comment_brief, div, icon, isolate, nearest_f32, push_type_label, rems, row_start,
+    shown, space, t, tag_color, text_cell, theme, tooltip_under,
+};
 
 /// "Document, 12 KB, Today 9:31 PM": what a row says besides its name, for a screen reader: its kind, size and date,
 /// then what its file says of itself, in the columns of that (a screen reader hears them as the cells are drawn).

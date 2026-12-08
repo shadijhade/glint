@@ -1,7 +1,12 @@
 //! What the pointer does on the grid: a press on a tile and what it turns into, the rectangle that selects, and
 //! zooming.
 
-use super::*;
+use super::{
+    Arc, ContentPoint, Context, DRAG_AFTER, Explorer, FileEntry, FileGrid, FileGridEvent, Instant, MARQUEE_AFTER,
+    MARQUEE_EDGE, MARQUEE_TICK, Marquee, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Path, PathBuf,
+    PinchEvent, Pixels, Point, Press, ScrollEvent, Window, i18n, into_text, is_archive_file, is_archived, is_recycled,
+    marquee_hits, nearest_f32, scrub, state, zoom_tiles,
+};
 
 impl FileGrid {
     /// A press on tile `index`, and the double-click that opens.

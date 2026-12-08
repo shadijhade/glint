@@ -1,6 +1,10 @@
 //! The scrubber view: its keyboard, the playhead's drag, and what restoring, comparing and looking at an entry do.
 
-use super::*;
+use super::{
+    App, Context, DRAG_SETTLE, FocusHandle, KeyDownEvent, Pixels, Rc, TabId, TimeEntry, TimeMachineEvent,
+    TimeMachineView, UniformListScrollHandle, Window, detent, explorer, i18n, into_text, join_path, look, rail, set,
+    shared, t,
+};
 
 impl TimeMachineView {
     pub fn new(pane: usize, _window: &mut Window, cx: &mut Context<Self>) -> Self {

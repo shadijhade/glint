@@ -1,6 +1,6 @@
 //! The tray icon and the quick search shortcut, as Settings says.
 
-use super::*;
+use super::{App, AppContext as _, Arc, Global, Notification, notify, quick_search, quit, reveal_main, state, t, tray};
 
 /// What the tray's menu and the shortcut ask of GPUI (opening the window happens in the callback itself).
 enum TrayAsk {

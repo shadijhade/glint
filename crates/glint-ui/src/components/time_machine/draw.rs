@@ -1,6 +1,14 @@
 //! Drawing the panel: its header, the scrubber with its rail, and the list of what changed.
 
-use super::*;
+use super::{
+    AnyElement, App, Button, ButtonCustomVariant, ButtonVariants as _, Context, Disableable as _, Div, ElementId,
+    EntryDelta, FilterKind, FluentBuilder as _, FontWeight, Header, Hsla, Icon, IconName, InteractiveElement as _,
+    IntoElement, Logical as _, Moment, MomentSource, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement as _,
+    Range, RestoreSource, Role, SharedString, Spinner, StatefulInteractiveElement as _, Styled as _, TabState,
+    TestSupportExt as _, TimeEntry, TimeMachineView, canvas, col, div, format_count, format_date, format_size, i18n,
+    icon, look, panel_header, px, rail, relative, row_start, shared, space, summarize_entries, t, theme, tool_button,
+    tooltip, uniform_list,
+};
 
 impl TimeMachineView {
     /// The panel's title with the folder, the buttons that step through the snapshots, and Close.

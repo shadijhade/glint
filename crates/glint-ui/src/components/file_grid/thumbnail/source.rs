@@ -1,6 +1,6 @@
 //! Where the thumbnails come from: the source trait, the one that asks glint-core, and one that has none.
 
-use super::*;
+use super::{CallError, Future, Pin, Result, nearest_f64};
 
 /// A boxed future, as the explorer's `Fut`.
 pub type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;

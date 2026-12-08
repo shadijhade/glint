@@ -8,7 +8,7 @@
 
 use crate::components::quick_search;
 use crate::components::settings::tools::describe_progress;
-use crate::components::settings::{Backend as _, CoreBackend, Fetch, Fut as SettingsFut};
+use crate::components::settings::{CoreBackend, Fetch, Fut as SettingsFut};
 use crate::core_bridge::CallError;
 use crate::explorer::Explorer;
 use crate::kit::prelude::*;

@@ -1,6 +1,13 @@
 //! The columns drawn: the rows of a side column, its list, the frames and headers, and the three columns.
 
-use super::*;
+use super::{
+    AnyElement, App, ClickEvent, ColumnsView, Context, Div, DragMoveEvent, DropOver, ExternalPaths, FileEntry,
+    FluentBuilder as _, FontWeight, IconName, InteractiveElement as _, IntoElement as _, KeyDownEvent, MouseButton,
+    MouseDownEvent, NEXT_WIDTH, PARENT_WIDTH, ParentElement as _, Path, Range, Role, ScrollableElement as _,
+    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Which, Window,
+    base_name, calm, col, div, format_count, i18n, icon, into_text, isolate, rems, row_start, same_item, space, t,
+    theme, uniform_list,
+};
 
 impl ColumnsView {
     /// The rows `range` of a side column.
