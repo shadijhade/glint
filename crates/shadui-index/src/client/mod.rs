@@ -1,7 +1,7 @@
 //! The app's end of the pipe. It checks that the service is running and is genuine, sends requests, and turns
 //! the service on or off by running the service executable elevated behind the UAC prompt.
 
-#![cfg_attr(not(test), forbid(unsafe_code))]
+#![forbid(unsafe_code)]
 
 mod elevated;
 mod pool;
@@ -636,7 +636,6 @@ mod tests {
     use super::*;
     use crate::pipe::PipeIo;
     use crate::proto::SearchRequest;
-    use crate::win::wide;
     use std::time::{Duration, Instant};
 
     #[test]
@@ -704,33 +703,10 @@ mod tests {
 
     /// A connection to a pipe the test serves by hand: the app's end, and the service's.
     fn by_hand(tag: &str) -> (Handle, Handle) {
-        use windows::Win32::Storage::FileSystem::{FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_ACCESS_DUPLEX};
-        use windows::Win32::System::Pipes::{
-            ConnectNamedPipe, CreateNamedPipeW, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
-            PIPE_WAIT,
-        };
-        use windows::core::PCWSTR;
         let name = format!(r"\\.\pipe\shadui-index-test-client-{tag}-{}", std::process::id());
-        // SAFETY: the name ends in a NUL, and the temporary that holds it lives until the call has returned; without
-        // security attributes the pipe gets the default descriptor, which lets the user who made it in.
-        let service = Handle(unsafe {
-            CreateNamedPipeW(
-                PCWSTR(wide(&name).as_ptr()),
-                PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
-                PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
-                1,
-                1 << 16,
-                1 << 16,
-                0,
-                None,
-            )
-        });
-        assert!(!service.0.is_invalid());
+        let service = win::TestPipe::create(&name).unwrap();
         let app = connect_to(&name, &|_: &str| true).unwrap();
-        // SAFETY: `service` is the open instance made above, and the app is connected to it, so the call returns at
-        // once.
-        let _ = unsafe { ConnectNamedPipe(service.0, None) };
-        (app, service)
+        (app, service.accept().unwrap())
     }
 
     /// Runs `ask` on a thread of its own whose exchanges give up after `limit`: what it returned, and how long it took.
