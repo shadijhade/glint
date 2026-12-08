@@ -847,14 +847,35 @@ impl MenuView {
             .filter(|height| *height > 0.);
         let note = self.frame_note(lv, typing);
 
+        let column = self
+            .column_frame(lv, cap, kept_height, t, cx)
+            .children(head)
+            .children(filter)
+            .children(strips)
+            .child(scroller)
+            .child(note)
+            .children(extras);
+        Self::arrive(column, arrival, cx)
+    }
+
+    /// The frame of the menu or flyout at level `lv`, with the look, the mouse handling and, for the menu itself,
+    /// the keyboard.
+    fn column_frame(
+        &self,
+        lv: usize,
+        cap: Pixels,
+        kept_height: Option<f32>,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + ParentElement + Styled + 'static {
         // A menu with a head is wider, so the head has room for its badges (and the width doesn't change as
         // a flyout opens and closes).
         let wide = if self.has_head() { 17. } else { 14.5 };
-        let (id, name): (ElementId, SharedString) = match &level.title {
+        let (id, name): (ElementId, SharedString) = match &self.levels[lv].title {
             None => ("menu".into(), self.label.clone()),
             Some(title) => (("menu-flyout", lv).into(), format!("{title} ›").into()),
         };
-        let column = col()
+        col()
             .id(id)
             .role(Role::Menu)
             .aria_label(name)
@@ -880,14 +901,11 @@ impl MenuView {
                     .track_focus(&self.focus)
                     .on_key_down(cx.listener(Self::on_key_down))
             })
-            .children(head)
-            .children(filter)
-            .children(strips)
-            .child(scroller)
-            .child(note)
-            .children(extras);
-        // A column arrives once, when it opens: it fades in and grows the last few percent from where it hangs.
-        // Reduced motion has it there at once.
+    }
+
+    /// A column arrives once, when it opens: it fades in and grows the last few percent from where it hangs.
+    /// Reduced motion has it there at once.
+    fn arrive(column: impl IntoElement + Styled + 'static, arrival: Arrival, cx: &App) -> AnyElement {
         if cx.reduce_motion() {
             return column.into_any_element();
         }
