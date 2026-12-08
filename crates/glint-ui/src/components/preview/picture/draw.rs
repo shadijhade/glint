@@ -260,6 +260,7 @@ fn checker_tile(checks: Hsla) -> Arc<RenderImage> {
         glint_model::num::saturating_u8((c.a.clamp(0., 1.) * 255.).round()),
     ];
     thread_local! {
+        /// The last tile and the color it was made for, kept on the drawing thread so a frame takes no lock.
         static TILE_CACHE: RefCell<Option<([u8; 4], Arc<RenderImage>)>> = const { RefCell::new(None) };
     }
     TILE_CACHE.with(|slot| {
