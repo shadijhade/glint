@@ -1,6 +1,7 @@
 //! Which processes hold a file, or files inside a folder, open: Windows' Restart Manager (`rstrtmgr.dll`) and
 //! Win32 process inspection, in a few milliseconds. The menu's facts use it ("In use by Word").
 
+use glint_win::CallError;
 use std::path::PathBuf;
 
 #[derive(Clone, Debug)]
@@ -16,15 +17,15 @@ pub struct LockReport {
     pub processes: Vec<LockingProcess>,
 }
 
-/// Why Windows' Restart Manager didn't say who has the files open, with its error code.
+/// Why Windows' Restart Manager didn't say who has the files open.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("Couldn't start Windows Restart Manager session (error {0})")]
-    Start(u32),
-    #[error("Couldn't register resources with Restart Manager (error {0})")]
-    Register(u32),
-    #[error("Couldn't query locking processes (error {0})")]
-    List(u32),
+    #[error("Couldn't start Windows Restart Manager session")]
+    Start(#[source] CallError),
+    #[error("Couldn't register resources with Restart Manager")]
+    Register(#[source] CallError),
+    #[error("Couldn't query locking processes")]
+    List(#[source] CallError),
 }
 
 /// Who has `paths` open, on the calling thread: the aware probes run on threads of their own.
@@ -38,137 +39,14 @@ pub fn who_locks_now(paths: &[PathBuf]) -> Result<LockReport, Error> {
 
 mod imp {
     use super::{Error, LockReport, LockingProcess};
+    use glint_model::paths::into_text;
+    use glint_win::restart_manager::{AppKind, Process, Session};
     use std::collections::{HashMap, VecDeque};
     use std::fs;
     use std::path::{Path, PathBuf};
-    use std::ptr;
-    use windows::Win32::Foundation::{CloseHandle, ERROR_MORE_DATA, ERROR_SUCCESS, FILETIME};
-    use windows::Win32::System::Threading::{
-        OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
-    };
-    use windows::core::PWSTR;
-
-    const CCH_RM_SESSION_KEY: usize = 32;
-    const CCH_RM_MAX_APP_NAME: usize = 255;
-    const CCH_RM_MAX_SVC_NAME: usize = 63;
-
-    const RM_SERVICE: u32 = 3;
-    const RM_EXPLORER: u32 = 4;
-    const RM_CONSOLE: u32 = 5;
-    const RM_CRITICAL: u32 = 1000;
 
     /// Maximum files sampled inside folders so inspecting a large folder stays interactive (<25 ms).
     const MAX_FOLDER_FILES: usize = 512;
-    /// Maximum files passed per `RmRegisterResources` call.
-    const RM_BATCH_SIZE: usize = 128;
-
-    #[repr(C)]
-    #[derive(Clone, Copy, Default)]
-    struct RmUniqueProcess {
-        dw_process_id: u32,
-        process_start_time: FILETIME,
-    }
-
-    #[repr(C)]
-    #[derive(Clone, Copy)]
-    struct RmProcessInfo {
-        process: RmUniqueProcess,
-        str_app_name: [u16; CCH_RM_MAX_APP_NAME + 1],
-        str_service_short_name: [u16; CCH_RM_MAX_SVC_NAME + 1],
-        application_type: u32,
-        app_status: u32,
-        ts_session_id: u32,
-        b_restartable: i32,
-    }
-
-    impl Default for RmProcessInfo {
-        fn default() -> Self {
-            Self {
-                process: RmUniqueProcess::default(),
-                str_app_name: [0; CCH_RM_MAX_APP_NAME + 1],
-                str_service_short_name: [0; CCH_RM_MAX_SVC_NAME + 1],
-                application_type: 0,
-                app_status: 0,
-                ts_session_id: 0,
-                b_restartable: 0,
-            }
-        }
-    }
-
-    #[link(name = "rstrtmgr")]
-    unsafe extern "system" {
-        fn RmStartSession(p_session_handle: *mut u32, dw_session_flags: u32, str_session_key: *mut u16) -> u32;
-        fn RmEndSession(dw_session_handle: u32) -> u32;
-        fn RmRegisterResources(
-            dw_session_handle: u32,
-            n_files: u32,
-            rgs_file_names: *const *const u16,
-            n_applications: u32,
-            rg_applications: *const RmUniqueProcess,
-            n_services: u32,
-            rgs_service_names: *const *const u16,
-        ) -> u32;
-        fn RmGetList(
-            dw_session_handle: u32,
-            pn_proc_info_needed: *mut u32,
-            pn_proc_info: *mut u32,
-            rg_affected_apps: *mut RmProcessInfo,
-            lpdw_reboot_reasons: *mut u32,
-        ) -> u32;
-    }
-
-    struct RmSession(u32);
-
-    impl RmSession {
-        /// Starts a Restart Manager session.
-        ///
-        /// # Errors
-        ///
-        /// When Windows can't start the session.
-        fn start() -> Result<Self, Error> {
-            let mut handle = 0u32;
-            let mut key = [0u16; CCH_RM_SESSION_KEY + 1];
-            // SAFETY: `handle` is a local the call writes, and `key` has the `CCH_RM_SESSION_KEY + 1` units the call
-            // asks for.
-            let rc = unsafe { RmStartSession(&raw mut handle, 0, key.as_mut_ptr()) };
-            if rc != ERROR_SUCCESS.0 {
-                return Err(Error::Start(rc));
-            }
-            Ok(Self(handle))
-        }
-    }
-
-    impl Drop for RmSession {
-        fn drop(&mut self) {
-            // SAFETY: the session is the one `RmStartSession` gave this value, ended once, here.
-            unsafe {
-                let _ = RmEndSession(self.0);
-            }
-        }
-    }
-
-    fn from_wide_nul(buf: &[u16]) -> String {
-        let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
-        String::from_utf16_lossy(&buf[..end]).trim().to_string()
-    }
-
-    fn query_process_exe(pid: u32) -> Option<String> {
-        // SAFETY: the process handle is used only between its `OpenProcess` and its `CloseHandle`, both here; `buf` is
-        // 1024 units long and `size` says so.
-        unsafe {
-            let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
-            let mut buf = [0u16; 1024];
-            let mut size = u32::try_from(buf.len()).unwrap_or(u32::MAX);
-            let ok = QueryFullProcessImageNameW(handle, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &raw mut size);
-            let _ = CloseHandle(handle);
-            ok.ok()?;
-            if size == 0 {
-                None
-            } else {
-                Some(String::from_utf16_lossy(&buf[..size as usize]))
-            }
-        }
-    }
 
     /// Priority boost for files inside a folder that are most likely to hold locks (.exe, .dll, .db, etc.).
     fn lock_priority(path: &Path) -> u8 {
@@ -226,14 +104,14 @@ mod imp {
         files
     }
 
-    /// A window, or a kind the API adds later, is an app.
-    fn kind_label(app_type: u32) -> &'static str {
-        match app_type {
-            RM_SERVICE => "service",
-            RM_EXPLORER => "explorer",
-            RM_CONSOLE => "console",
-            RM_CRITICAL => "critical",
-            _ => "app",
+    /// A window, or a kind Windows doesn't name, is an app.
+    fn kind_label(kind: AppKind) -> &'static str {
+        match kind {
+            AppKind::Service => "service",
+            AppKind::Explorer => "explorer",
+            AppKind::Console => "console",
+            AppKind::Critical => "critical",
+            AppKind::Unknown | AppKind::MainWindow | AppKind::OtherWindow => "app",
         }
     }
 
@@ -258,108 +136,35 @@ mod imp {
             return Ok(LockReport { processes: Vec::new() });
         }
 
-        let session = RmSession::start()?;
-        register_files(&session, &candidates)?;
-        let infos = list_processes(&session)?;
+        let session = Session::start().map_err(Error::Start)?;
+        session.register_files(&candidates).map_err(Error::Register)?;
+        let found = session.processes().map_err(Error::List)?;
 
         Ok(LockReport {
-            processes: locking_processes(infos),
+            processes: locking_processes(found),
         })
     }
 
-    /// Registers every file with the Restart Manager session, a batch at a time.
-    ///
-    /// # Errors
-    ///
-    /// When Windows refuses to register a batch of files.
-    ///
-    /// # Panics
-    ///
-    /// If a batch holds more than `u32::MAX` files, which `RM_BATCH_SIZE` rules out.
-    fn register_files(session: &RmSession, candidates: &[PathBuf]) -> Result<(), Error> {
-        let wide_files: Vec<Vec<u16>> = candidates.iter().map(glint_win::text::wide).collect();
-        for chunk in wide_files.chunks(RM_BATCH_SIZE) {
-            let ptrs: Vec<*const u16> = chunk.iter().map(Vec::as_ptr).collect();
-            // SAFETY: `ptrs` holds `ptrs.len()` pointers to NUL-terminated strings owned by `wide_files`, which
-            // outlives the call; no applications or services are passed.
-            let rc = unsafe {
-                RmRegisterResources(
-                    session.0,
-                    u32::try_from(ptrs.len()).expect("a chunk holds at most RM_BATCH_SIZE files"),
-                    ptrs.as_ptr(),
-                    0,
-                    ptr::null(),
-                    0,
-                    ptr::null(),
-                )
-            };
-            if rc != ERROR_SUCCESS.0 {
-                return Err(Error::Register(rc));
-            }
-        }
-        Ok(())
-    }
-
-    /// The processes using the registered files, asking again with room for as many as the first answer said.
-    ///
-    /// # Errors
-    ///
-    /// When Windows can't list the processes.
-    fn list_processes(session: &RmSession) -> Result<Vec<RmProcessInfo>, Error> {
-        let mut needed = 0u32;
-        let mut count = 0u32;
-        let mut reasons = 0u32;
-        let mut infos: Vec<RmProcessInfo> = Vec::new();
-
-        for _ in 0..4 {
-            // SAFETY: `count` is how many entries `infos` has room for whenever its pointer isn't null (the two are set
-            // together, below); the other pointers are to locals.
-            let rc = unsafe {
-                RmGetList(
-                    session.0,
-                    &raw mut needed,
-                    &raw mut count,
-                    if infos.is_empty() {
-                        ptr::null_mut()
-                    } else {
-                        infos.as_mut_ptr()
-                    },
-                    &raw mut reasons,
-                )
-            };
-            if rc == ERROR_SUCCESS.0 {
-                infos.truncate(count as usize);
-                break;
-            } else if rc == ERROR_MORE_DATA.0 {
-                count = needed.max(1);
-                infos.resize(count as usize, RmProcessInfo::default());
-            } else {
-                return Err(Error::List(rc));
-            }
-        }
-        Ok(infos)
-    }
-
     /// One entry per process other than this one, apps first, then by name.
-    fn locking_processes(infos: Vec<RmProcessInfo>) -> Vec<LockingProcess> {
+    fn locking_processes(found: Vec<Process>) -> Vec<LockingProcess> {
         let self_pid = std::process::id();
         let mut by_pid: HashMap<u32, LockingProcess> = HashMap::new();
 
-        for info in infos {
-            let pid = info.process.dw_process_id;
+        for process in found {
+            let pid = process.id;
             if pid == 0 || pid == self_pid || by_pid.contains_key(&pid) {
                 continue;
             }
-            let mut name = from_wide_nul(&info.str_app_name);
+            // As text for the menu's facts, such as "In use by Word".
+            let mut name = into_text(&process.name).trim().to_string();
             if name.is_empty() {
-                name = query_process_exe(pid)
+                name = process
+                    .image_path()
                     .as_deref()
-                    .and_then(|p| Path::new(p).file_name())
-                    .and_then(|n| n.to_str())
-                    .unwrap_or("Process")
-                    .to_string();
+                    .and_then(Path::file_name)
+                    .map_or_else(|| "Process".to_string(), into_text);
             }
-            let kind = kind_label(info.application_type).to_string();
+            let kind = kind_label(process.kind).to_string();
 
             by_pid.insert(pid, LockingProcess { pid, name, kind });
         }
