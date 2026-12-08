@@ -1,6 +1,13 @@
 //! A change in words: what happened, where it was, and the day and time it is shown under.
 
-use super::*;
+use super::{BIN_DIR, DAY};
+use crate::kit::prelude::*;
+use crate::platform::local_time::local_system_time;
+use crate::t;
+use glint_core::index::{HistoryEvent, HistoryKind as Kind};
+use glint_model::calendar::days_from_civil;
+use glint_model::format::format_count;
+use glint_model::paths::{base_name, parent_path};
 use glint_win::locale::{Locale, Moment, Seconds};
 
 /// A count in the user's own grouping.

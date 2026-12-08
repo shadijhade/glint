@@ -10,11 +10,8 @@
 
 use crate::core_bridge::Core;
 use crate::kit::prelude::*;
-use crate::platform::local_time::local_system_time;
 use crate::{t, theme};
-use glint_model::calendar::days_from_civil;
-use glint_model::format::{format_count, now_ms};
-use glint_model::paths::{base_name, parent_path};
+use glint_model::format::now_ms;
 use std::time::Duration;
 
 /// One day in milliseconds.
@@ -27,6 +24,7 @@ const DEBOUNCE: Duration = Duration::from_millis(250);
 const BIN_DIR: &str = "$recycle.bin\\";
 
 /// What was renamed, moved and deleted, newest first: the service's own answer, as core hands it over.
+#[cfg(test)]
 pub use glint_core::index::{HistoryEvent, HistoryKind as Kind};
 
 mod chrome;
