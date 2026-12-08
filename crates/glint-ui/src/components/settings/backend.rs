@@ -171,14 +171,23 @@ impl CoreBackend {
         CoreBackend { app }
     }
 
-    /// The main window core's calls take as their owner, or why there is none.
+    /// The main window core's calls take as their owner.
     ///
     /// # Errors
     ///
-    /// When the main window isn't open: the message says so.
-    fn window(app: &host::AppHandle) -> Result<host::Window, String> {
-        app.window(crate::workspace::MAIN)
-            .ok_or_else(|| crate::t!("Glint's window isn't open").to_string())
+    /// When the main window isn't open.
+    fn window(app: &host::AppHandle) -> Result<host::Window, NoMainWindow> {
+        app.window(crate::workspace::MAIN).ok_or(NoMainWindow)
+    }
+}
+
+/// The main window isn't open, so there is no owner for a core call that shows Windows' own prompt.
+#[derive(Debug)]
+struct NoMainWindow;
+
+impl std::fmt::Display for NoMainWindow {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&crate::t!("Glint's window isn't open"))
     }
 }
 
@@ -213,7 +222,7 @@ impl Backend for CoreBackend {
     fn index_enable(&self) -> Fut<IndexInfo> {
         let app = self.app.clone();
         core_bridge::call(async move {
-            let window = Self::window(&app)?;
+            let window = Self::window(&app).map_err(|e| e.to_string())?;
             glint_core::index::index_enable(window).await.map(IndexInfo::from)
         })
     }
@@ -221,7 +230,7 @@ impl Backend for CoreBackend {
     fn index_disable(&self) -> Fut<IndexInfo, CallError> {
         let app = self.app.clone();
         core_bridge::call(async move {
-            let window = Self::window(&app)?;
+            let window = Self::window(&app).map_err(|e| e.to_string())?;
             glint_core::index::index_disable(window)
                 .await
                 .map(IndexInfo::from)
