@@ -406,8 +406,31 @@ impl Explorer {
         cx.emit(ExplorerEvent::SelectionChanged(tab));
         self.tab_changed(tab, cx);
 
-        let started = Instant::now();
-        let starting = self.source.find(&lane(tab), roots, asked.to_string(), options);
+        let streaming = Streaming {
+            tab,
+            id,
+            started: Instant::now(),
+            kept,
+        };
+        let waiting = self.start_reading(streaming, roots, asked.to_string(), options, cx);
+        if inside_now {
+            self.search_inside(tab, wider, cx);
+        }
+        waiting
+    }
+
+    /// Starts the engine's search and reads its results into the tab, replacing the tab's older search job. The task
+    /// it answers ends with the reading.
+    fn start_reading(
+        &mut self,
+        streaming: Streaming,
+        roots: Vec<String>,
+        asked: String,
+        options: FindOptions,
+        cx: &mut Context<Self>,
+    ) -> Task<()> {
+        let Streaming { tab, id, .. } = streaming;
+        let starting = self.source.find(&lane(tab), roots, asked, options);
         let (finished, wait) = async_channel::bounded::<()>(1);
         let reading = cx.spawn(async move |this, cx| {
             // Dropped when the reading ends or is cancelled, which is what the returned task waits for.
@@ -419,13 +442,10 @@ impl Explorer {
                     return;
                 }
             };
-            Self::read_stream(&this, cx, &stream, Streaming { tab, id, started, kept }).await;
+            Self::read_stream(&this, cx, &stream, streaming).await;
         });
         // A newer search in the tab replaces this job, which stops reading; core ends the older search itself.
         self.searching.jobs.insert(tab, reading);
-        if inside_now {
-            self.search_inside(tab, wider, cx);
-        }
         cx.spawn(async move |_, _| {
             let _ = wait.recv().await;
         })
