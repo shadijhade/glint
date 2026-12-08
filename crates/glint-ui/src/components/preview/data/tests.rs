@@ -613,6 +613,34 @@ fn the_table_shows_its_rows_and_filters_them(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_table_header_trades_the_filter_for_the_text_and_back(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let (source, _, _) = fake(Ok(vec![]), Ok(table_of(&[("name", ColumnKind::Text)], &[&["alpha"]])));
+    cx.update(testing::init);
+    let (mut visual, view) = testing::open_window(cx, move |window, cx| {
+        cx.new(|cx| TableViewer::with_source("C:\\data\\sheet.csv".into(), source, window, cx))
+    });
+    settle(&mut visual, |cx| {
+        view.read_with(cx, |v, _| matches!(v.load, TableLoad::Ready { .. }))
+    });
+    frames(&mut visual);
+    assert!(has(&mut visual, "Filter rows…"));
+    assert!(has(&mut visual, "Raw"));
+    // With the file's text in the grid's place, the filter box goes and the button offers the table again.
+    visual.update(|window, cx| window.click("table-raw", cx));
+    frames(&mut visual);
+    assert!(!has(&mut visual, "Filter rows…"));
+    assert!(!has(&mut visual, "Raw"));
+    assert!(has(&mut visual, "Table"));
+    // And back.
+    visual.update(|window, cx| window.click("table-raw", cx));
+    frames(&mut visual);
+    assert!(has(&mut visual, "Filter rows…"));
+    assert!(has(&mut visual, "Raw"));
+}
+
+#[gpui_kit::test]
 fn a_long_table_only_draws_its_visible_rows_and_says_it_is_a_sample(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
