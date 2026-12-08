@@ -1,6 +1,18 @@
 //! Drawing the player: the picture or the cover, the waveform, the seek bar, the time, the volume and the speed.
 
-use super::*;
+use super::engine::{Kind, clock, speed_label};
+use super::{
+    NARROW, Phase, Playback, PlayerView, SEEK_BIG, SEEK_SMALL, SeekBack10, SeekForward10, SeekLeft, SeekRight, ToEnd,
+    ToStart, ToggleMute, TogglePlay, VOLUME_STEP, VolumeDown, VolumeLeft, VolumeRight, VolumeUp, wave,
+};
+use crate::components::preview::picture::{measuring, release_retired};
+use crate::components::preview::states::centered;
+use crate::kit::prelude::*;
+use crate::{i18n, t, theme};
+use glint_model::file_types::{kind_of, type_label};
+use gpui_kit::{ClickEvent, MouseButton, MouseMoveEvent, ObjectFit, Pixels, canvas, img};
+use std::cell::Cell;
+use std::rc::Rc;
 
 impl Render for PlayerView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {

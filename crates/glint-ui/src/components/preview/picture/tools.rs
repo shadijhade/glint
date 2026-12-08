@@ -1,6 +1,12 @@
 //! The tools under a picture: the chips that fit in the row, and the rest in the "..." menu.
 
-use super::*;
+use super::{Load, PictureView, Ready, more};
+use crate::components::menus::Node;
+use crate::kit::prelude::*;
+use crate::{t, theme};
+use glint_model::entries::is_archived;
+#[cfg(test)]
+use std::cell::Cell;
 
 #[cfg(test)]
 thread_local! {

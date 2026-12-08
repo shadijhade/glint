@@ -1,6 +1,17 @@
 //! Drawing a picture: fitted, zoomed and panned over its backdrop, with the color picker's lens.
 
-use super::*;
+use super::{
+    Backdrop, CELL, CHECK, DARK_BACKDROP, LIGHT_BACKDROP, Load, Loupe, PictureView, RADIUS, Ready, fit, measuring,
+    more, release_retired, retire,
+};
+use crate::components::preview::states::big_icon;
+use crate::kit::prelude::*;
+use crate::{t, theme};
+use gpui_kit::{
+    Bounds, MouseButton, ObjectFit, RenderImage, ScrollEvent, anchored, canvas, deferred, fill, img, point, size,
+};
+use std::cell::RefCell;
+use std::sync::Arc;
 
 impl PictureView {
     /// The picture at its zoom and pan, over its backdrop, in a frame that takes the mouse.

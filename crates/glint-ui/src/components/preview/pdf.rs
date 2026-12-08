@@ -11,14 +11,13 @@ mod layout;
 mod worker;
 
 use super::sources::{ArchiveError, Ask, sources};
-use super::states::{Waiting, big_icon, centered, sentence};
+use super::states::Waiting;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
-use crate::{actions, t, theme};
+use crate::t;
 use glint_model::entries::{FileEntry, is_archived};
 use gpui_kit::{
-    Bounds, ClipboardItem, FocusHandle, Focusable, KeyDownEvent, MouseButton, ObjectFit, RenderImage, ScrollEvent,
-    StyledImage as _, Task, canvas, img, point, size,
+    Bounds, ClipboardItem, FocusHandle, Focusable, KeyDownEvent, RenderImage, ScrollEvent, Task, point, size,
 };
 pub use layout::{Anchor, Layout, device_size, zoom_in, zoom_out};
 use std::cell::Cell;

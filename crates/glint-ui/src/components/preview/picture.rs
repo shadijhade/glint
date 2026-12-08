@@ -13,16 +13,13 @@ mod tools;
 
 use super::more::{self, OpenMore};
 use super::sources::{Sources, sources};
-use super::states::{Waiting, big_icon};
-use crate::components::menus::{Node, on_disk};
+use super::states::Waiting;
+use crate::components::menus::on_disk;
 use crate::explorer;
 use crate::kit::prelude::*;
-use crate::{t, theme};
+use crate::t;
 use glint_model::entries::{FileEntry, is_archived};
-use gpui_kit::{
-    Bounds, ClipboardItem, EntityId, MouseButton, ObjectFit, RenderImage, ScrollEvent, Size, StyledImage as _, Task,
-    anchored, canvas, deferred, fill, img, point, size,
-};
+use gpui_kit::{Bounds, ClipboardItem, EntityId, RenderImage, ScrollEvent, Size, Task, canvas, point, size};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;

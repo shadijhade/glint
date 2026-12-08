@@ -22,20 +22,16 @@ pub use engine::{Command, Engine, Event, Facts, Frame, Kind, Opened};
 pub use scrub::Scrub;
 pub use sources::{PlayerSources, player_sources};
 
-use super::picture::{measuring, release_retired, retire};
-use super::states::{Waiting, centered};
+use super::picture::retire;
+use super::states::Waiting;
 use crate::dialogs::media_tools::{self, CantPlay, CantPlayEvent};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
-use crate::{i18n, t, theme};
-use engine::{across, clock, next_speed, speed_label};
+use crate::{i18n, t};
+use engine::{across, next_speed};
 use glint_model::entries::{FileEntry, is_archived};
-use glint_model::file_types::{kind_of, type_label};
 use glint_model::paths::into_text;
-use gpui_kit::{
-    ClickEvent, KeyBinding, MouseButton, MouseMoveEvent, MouseUpEvent, ObjectFit, Pixels, RenderImage, Size,
-    StyledImage as _, Task, actions, canvas, img,
-};
+use gpui_kit::{KeyBinding, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, RenderImage, Size, Task, actions};
 use std::cell::Cell;
 use std::path::Path;
 use std::rc::Rc;

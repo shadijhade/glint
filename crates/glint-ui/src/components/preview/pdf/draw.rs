@@ -1,6 +1,11 @@
 //! Drawing the PDF preview: the pages in view, the toolbar, and what shows instead of a document.
 
-use super::*;
+use super::layout::Layout;
+use super::{PAGE_INK, PAGE_WHITE, PdfView, State, Texts, Then};
+use crate::components::preview::states::{big_icon, centered, sentence};
+use crate::kit::prelude::*;
+use crate::{actions, t, theme};
+use gpui_kit::{MouseButton, ObjectFit, ScrollEvent, canvas, img};
 
 impl Render for PdfView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {

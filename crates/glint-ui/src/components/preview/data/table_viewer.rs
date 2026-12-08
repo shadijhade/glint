@@ -1,6 +1,17 @@
 //! A delimited file as a table: its rows filtered and sorted, with the file's text on offer.
 
-use super::*;
+use super::on_core;
+use super::source::{DataSource, TableError};
+use crate::components::preview::table::{Grid, filter_rows, page_rows};
+use crate::components::preview::text::{TextPreview, big_icon, name_of, note_centered, redraw_after_delay, waiting};
+use crate::keep::Keep;
+use crate::kit::prelude::*;
+use crate::{actions, t, theme};
+use glint_core::data_lens::TablePreview;
+use glint_model::format::format_count;
+use gpui_kit::Task;
+use std::sync::Arc;
+use std::time::Instant;
 
 /// What the table shows.
 pub(super) enum TableLoad {

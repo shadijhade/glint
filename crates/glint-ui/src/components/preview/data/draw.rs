@@ -1,6 +1,14 @@
 //! Drawing the data tree: the filter bar, the rows, the footer and the card that offers to install jaq.
 
-use super::*;
+use super::rows::{Body, KeyText, LeafKind, Row, row_label};
+use super::{Answer, DataTree, ROW};
+use crate::components::preview::text::waiting;
+use crate::components::settings::tools::needed;
+use crate::kit::prelude::*;
+use crate::{actions, t, theme};
+use glint_model::format::format_count;
+use glint_model::json_tree::PAGE;
+use std::ops::Range;
 
 impl Render for DataTree {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {

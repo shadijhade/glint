@@ -10,27 +10,21 @@ mod source;
 mod table_viewer;
 
 use super::on_core;
-use super::table::{Grid, filter_rows, page_rows};
-use super::text::{
-    TextPreview, big_icon, entry_of, is_archived_path, name_of, note_centered, page_list, redraw_after_delay, waiting,
-};
-use crate::components::settings::tools::{Tools, needed};
+use super::text::{big_icon, entry_of, is_archived_path, page_list, redraw_after_delay};
+use crate::components::settings::tools::Tools;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
-use crate::{actions, t, theme};
-use glint_core::data_lens::TablePreview;
+use crate::{t, theme};
 use glint_model::cut::Cut;
 use glint_model::file_types::{DataFormat, data_format};
-use glint_model::format::format_count;
 use glint_model::json_tree::{JsonValue, PAGE, initially_open};
 use gpui_kit::{ClipboardItem, ScrollStrategy, Task, UniformListScrollHandle};
-use rows::{Body, KeyText, LeafKind, Row, build_rows, pretty_json, row_label, value_at, walk_open};
+use rows::{Body, Row, build_rows, pretty_json, value_at, walk_open};
 use std::collections::HashMap;
-use std::ops::Range;
 use std::sync::Arc;
 use std::time::Instant;
 
-pub use source::{DataSource, QueryError, TableError, core_data_source};
+pub use source::{DataSource, QueryError, core_data_source};
 pub use table_viewer::TableViewer;
 
 /// The most containers one Alt+click opens (`OPEN_ALL`): opening everything under a big one would be millions of
@@ -186,7 +180,7 @@ impl DataTree {
     pub fn row_texts(&self) -> Vec<String> {
         self.rows
             .iter()
-            .map(|row| row_label(row, self.values().len() > 1))
+            .map(|row| rows::row_label(row, self.values().len() > 1))
             .collect()
     }
 
