@@ -1,7 +1,7 @@
 //! What the scrubber asks of the PC: the stops of a folder, what changed at one, restoring and staging an entry.
 
 use super::{App, Arc, Future, Moment, PathBuf, Pin, Result, TimeEntry, core_bridge};
-use glint_core::host::{self, Manager as _};
+use glint_core::host;
 use glint_core::time_machine;
 
 /// Why the stops of a folder weren't read, or an entry wasn't compared, restored or staged.
@@ -43,11 +43,7 @@ pub struct Source {
 impl Source {
     /// Real implementation backed by `glint-core`.
     pub fn core(cx: &App) -> Self {
-        let win = cx.try_global::<core_bridge::Core>().and_then(|core| {
-            core.app
-                .window(crate::core_bridge::MAIN)
-                .or_else(|| core.app.windows().into_values().next())
-        });
+        let win = core_bridge::main_window(cx);
         Source {
             moments: Arc::new(|folder, sink| {
                 Box::pin(

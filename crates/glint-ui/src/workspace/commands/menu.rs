@@ -8,9 +8,8 @@ use crate::explorer::Explorer;
 use crate::kit::prelude::*;
 use crate::platform::haptics::HapticCue;
 use crate::platform::{haptics, pickers};
-use crate::workspace::{MAIN, Workspace};
+use crate::workspace::Workspace;
 use crate::{core_bridge, dialogs, explorer, state, t};
-use glint_core::host::Manager as _;
 use glint_model::paths::same_path;
 use std::collections::HashSet;
 use std::ffi::OsStr;
@@ -249,11 +248,7 @@ impl Workspace {
 
     /// Windows' own Share flyout for `paths` (files), or a notice that says why it didn't open.
     fn windows_share(paths: Vec<String>, window: &mut Window, cx: &mut Context<Self>) {
-        let owner = cx.try_global::<core_bridge::Core>().and_then(|core| {
-            core.app
-                .window(MAIN)
-                .or_else(|| core.app.windows().into_values().next())
-        });
+        let owner = core_bridge::main_window(cx);
         cx.spawn_in(window, async move |_, cx| {
             let shared = match owner {
                 // glint-core runs the flyout on the UI thread's message pump, not in a GPUI callback.

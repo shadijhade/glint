@@ -268,10 +268,12 @@ pub fn hwnd_of(window: &Window) -> Option<HWND> {
 
 /// The window shell dialogs take as their owner: the main window, or any other while it isn't there.
 pub(crate) fn main_window(cx: &App) -> Option<host::Window> {
-    let core = cx.try_global::<Core>()?;
-    core.app
-        .window(MAIN)
-        .or_else(|| core.app.windows().into_values().next())
+    main_window_of(&cx.try_global::<Core>()?.app)
+}
+
+/// [`main_window`] for code that holds the handle and no `App`.
+pub(crate) fn main_window_of(app: &AppHandle) -> Option<host::Window> {
+    app.window(MAIN).or_else(|| app.windows().into_values().next())
 }
 
 /// Registers `window` with core as `label` ("main", "quick"…), so `window(label)` finds it and

@@ -41,9 +41,7 @@ impl CoreSource {
 
     /// The window shell dialogs and watchers belong to: the main window, else any.
     fn window(&self) -> Option<Window> {
-        self.app
-            .window(crate::core_bridge::MAIN)
-            .or_else(|| self.app.windows().into_values().next())
+        core_bridge::main_window_of(&self.app)
     }
 }
 

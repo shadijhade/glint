@@ -9,7 +9,6 @@
 use super::action_run::{CoreError, Fut};
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
-use glint_core::host::Manager as _;
 use glint_core::versions::Version;
 use glint_model::format::{format_full_date, format_size};
 use glint_model::paths::{base_name, parent_path, set_shadow_name};
@@ -32,11 +31,7 @@ pub struct Source {
 /// glint-core's functions, as a [`Source`]. The ones that need a window for shell dialogs use the main one;
 /// without it (it never happens in the running app) they fail with [`CoreError::NoWindow`].
 pub fn core_source(cx: &App) -> Source {
-    let host = cx.try_global::<core_bridge::Core>().and_then(|core| {
-        core.app
-            .window(crate::core_bridge::MAIN)
-            .or_else(|| core.app.windows().into_values().next())
-    });
+    let host = core_bridge::main_window(cx);
     let need = move || host.clone().ok_or(CoreError::NoWindow);
     let (h1, h2) = (need.clone(), need);
     Source {
