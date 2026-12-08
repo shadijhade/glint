@@ -207,7 +207,10 @@ fn a_write_that_fails_is_said_once_and_again_after_one_that_worked() {
     let (saver, _asks, asked) = Saver::start_asking(blocker.join(STATE_FILE));
     saver.flush(sample());
     assert!(
-        matches!(asked.try_recv(), Ok(Said::Failed(why)) if why.contains("folder")),
+        matches!(
+            asked.try_recv(),
+            Ok(Said::Failed(SaveError::Write(WriteError::MakeFolder { .. })))
+        ),
         "with why"
     );
     saver.flush(sample());
@@ -458,24 +461,26 @@ fn the_export_has_settings_file_ts_shape() {
 
 #[test]
 fn a_settings_file_is_checked_before_it_is_taken() {
+    let refused = |text| SettingsFile::parse(text).unwrap_err();
+    assert_eq!(refused("nope"), SettingsFileError::NotJson);
+    assert_eq!(refused("[]"), SettingsFileError::NotSettings);
     assert_eq!(
-        SettingsFile::parse("nope").unwrap_err(),
+        refused(r#"{"glint":"other","version":1}"#),
+        SettingsFileError::NotSettings
+    );
+    assert_eq!(refused(r#"{"glint":"settings","version":2}"#), SettingsFileError::Newer);
+    assert_eq!(refused(r#"{"glint":"settings"}"#), SettingsFileError::Newer);
+    // What the person reads.
+    assert_eq!(
+        SettingsFileError::NotJson.to_string(),
         "That isn't a Glint settings file (it isn't JSON)"
     );
     assert_eq!(
-        SettingsFile::parse("[]").unwrap_err(),
+        SettingsFileError::NotSettings.to_string(),
         "That isn't a Glint settings file"
     );
     assert_eq!(
-        SettingsFile::parse(r#"{"glint":"other","version":1}"#).unwrap_err(),
-        "That isn't a Glint settings file"
-    );
-    assert_eq!(
-        SettingsFile::parse(r#"{"glint":"settings","version":2}"#).unwrap_err(),
-        "It's from a newer Glint: update this one first"
-    );
-    assert_eq!(
-        SettingsFile::parse(r#"{"glint":"settings"}"#).unwrap_err(),
+        SettingsFileError::Newer.to_string(),
         "It's from a newer Glint: update this one first"
     );
     assert!(SettingsFile::parse(r#"{"glint":"settings","version":1}"#).is_ok());

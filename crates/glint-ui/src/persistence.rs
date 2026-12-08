@@ -30,6 +30,9 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
+mod error;
+pub use error::{ExportError, ExportFileError, ReadSettingsError, SaveError, SettingsFileError, WriteError};
+
 /// The saved state's file name, in the app data folder.
 pub const STATE_FILE: &str = "state.json";
 
@@ -173,10 +176,13 @@ pub fn load_from(path: &Path) -> Loaded {
 ///
 /// When `path` has no folder, the folder can't be made, or the file can't be written, flushed or renamed into place
 /// after a few tries.
-pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), WriteError> {
     use std::io::Write;
-    let dir = path.parent().ok_or("no folder to write in")?;
-    std::fs::create_dir_all(dir).map_err(|e| format!("couldn't make {}: {e}", dir.display()))?;
+    let dir = path.parent().ok_or(WriteError::NoFolder)?;
+    std::fs::create_dir_all(dir).map_err(|source| WriteError::MakeFolder {
+        folder: dir.to_path_buf(),
+        source,
+    })?;
     let name = path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -188,26 +194,26 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
         file.sync_all()?;
         Ok(())
     };
-    if let Err(e) = write() {
+    if let Err(source) = write() {
         let _ = std::fs::remove_file(&temp);
-        return Err(format!("couldn't write {}: {e}", temp.display()));
+        return Err(WriteError::Write { temp, source });
     }
-    let mut last = None;
-    for attempt in 0..5u64 {
+    let mut attempt = 0u64;
+    let source = loop {
         match std::fs::rename(&temp, path) {
             Ok(()) => return Ok(()),
-            Err(e) => {
-                last = Some(e);
-                std::thread::sleep(Duration::from_millis(20 * (attempt + 1)));
+            Err(e) if attempt == 4 => break e,
+            Err(_) => {
+                attempt += 1;
+                std::thread::sleep(Duration::from_millis(20 * attempt));
             }
         }
-    }
+    };
     let _ = std::fs::remove_file(&temp);
-    Err(format!(
-        "couldn't replace {}: {}",
-        path.display(),
-        last.map(|e| e.to_string()).unwrap_or_default()
-    ))
+    Err(WriteError::Replace {
+        path: path.to_path_buf(),
+        source,
+    })
 }
 
 /// Writes `state` to `path` in the saved shape.
@@ -215,9 +221,9 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
 /// # Errors
 ///
 /// When `state` can't be encoded or the file can't be written: see [`write_atomic`].
-pub fn save_to(path: &Path, state: &AppState) -> Result<(), String> {
-    let json = persisted_json(state).map_err(|e| format!("couldn't encode the state: {e}"))?;
-    write_atomic(path, json.as_bytes())
+pub fn save_to(path: &Path, state: &AppState) -> Result<(), SaveError> {
+    let json = persisted_json(state).map_err(SaveError::Encode)?;
+    Ok(write_atomic(path, json.as_bytes())?)
 }
 
 enum Message {
@@ -230,12 +236,12 @@ enum Message {
 }
 
 /// What the worker tells the app, on the channel [`Saver::start_asking`] returns.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub enum Said {
     /// Things have settled: hand the state over ([`Saver::write`]).
     Ask,
     /// The state couldn't be written, with why. Said once, and again only after a write that worked.
-    Failed(String),
+    Failed(SaveError),
 }
 
 /// How long the worker waits for the state it asked for before asking again (and keeping the change in mind).
@@ -457,7 +463,7 @@ pub fn init_at(cx: &mut App, path: &Path) {
                             saver.write(p.app.clone());
                         }
                     }
-                    Said::Failed(why) => crate::startup::notify_save_failed(cx, why),
+                    Said::Failed(why) => crate::startup::notify_save_failed(cx, why.to_string()),
                 });
             }
         })
@@ -757,11 +763,10 @@ pub fn iso_date(unix_ms: i64) -> String {
 /// # Errors
 ///
 /// When the settings or the file can't be encoded as JSON.
-pub fn export_settings(state: &AppState, parts: &[Part], now_ms: i64) -> Result<String, String> {
+pub fn export_settings(state: &AppState, parts: &[Part], now_ms: i64) -> Result<String, ExportError> {
     let has = |p: Part| parts.contains(&p);
     let settings = if has(Part::Settings) {
-        let mut value =
-            serde_json::to_value(&state.settings).map_err(|e| format!("couldn't encode the settings file: {e}"))?;
+        let mut value = serde_json::to_value(&state.settings)?;
         if let Value::Object(map) = &mut value {
             map.remove("labels");
         }
@@ -787,7 +792,7 @@ pub fn export_settings(state: &AppState, parts: &[Part], now_ms: i64) -> Result<
             recent_tags: &state.recent_tags,
         }),
     };
-    serde_json::to_string_pretty(&file).map_err(|e| format!("couldn't encode the settings file: {e}"))
+    Ok(serde_json::to_string_pretty(&file)?)
 }
 
 /// Writes a settings file to `path`. Blocks: call it from a background task.
@@ -795,12 +800,12 @@ pub fn export_settings(state: &AppState, parts: &[Part], now_ms: i64) -> Result<
 /// # Errors
 ///
 /// When the file can't be encoded ([`export_settings`]) or written ([`write_atomic`]).
-pub fn write_settings_file(path: &Path, state: &AppState, parts: &[Part]) -> Result<(), String> {
+pub fn write_settings_file(path: &Path, state: &AppState, parts: &[Part]) -> Result<(), ExportFileError> {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0));
     let text = export_settings(state, parts, now)?;
-    write_atomic(path, text.as_bytes())
+    Ok(write_atomic(path, text.as_bytes())?)
 }
 
 /// A settings file read for Import: the JSON as given, checked to be a Glint settings file. Each part is
@@ -816,19 +821,18 @@ impl SettingsFile {
     /// # Errors
     ///
     /// When `text` isn't JSON, isn't a Glint settings file, or is from a newer Glint.
-    pub fn parse(text: &str) -> Result<SettingsFile, String> {
-        let not_one = || "That isn't a Glint settings file".to_string();
-        let value: Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
-            .map_err(|_| "That isn't a Glint settings file (it isn't JSON)".to_string())?;
+    pub fn parse(text: &str) -> Result<SettingsFile, SettingsFileError> {
+        let value: Value =
+            serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|_| SettingsFileError::NotJson)?;
         let Value::Object(root) = value else {
-            return Err(not_one());
+            return Err(SettingsFileError::NotSettings);
         };
         if root.get("glint").and_then(Value::as_str) != Some("settings") {
-            return Err(not_one());
+            return Err(SettingsFileError::NotSettings);
         }
         match root.get("version").and_then(Value::as_f64) {
             Some(version) if version <= 1.0 => Ok(SettingsFile { root }),
-            _ => Err("It's from a newer Glint: update this one first".to_string()),
+            _ => Err(SettingsFileError::Newer),
         }
     }
 
@@ -881,14 +885,18 @@ impl SettingsFile {
 ///
 /// When `path` can't be read, is over the size a settings file can have, isn't UTF-8, or isn't a settings file: see
 /// [`SettingsFile::parse`].
-pub fn read_settings_file(path: &Path) -> Result<SettingsFile, String> {
-    let meta = std::fs::metadata(path).map_err(|e| format!("couldn't read {}: {e}", path.display()))?;
+pub fn read_settings_file(path: &Path) -> Result<SettingsFile, ReadSettingsError> {
+    let read_error = |source| ReadSettingsError::Read {
+        path: path.to_path_buf(),
+        source,
+    };
+    let meta = std::fs::metadata(path).map_err(read_error)?;
     if meta.len() > MAX_SETTINGS_FILE {
-        return Err("That isn't a Glint settings file".to_string());
+        return Err(ReadSettingsError::TooBig);
     }
-    let bytes = std::fs::read(path).map_err(|e| format!("couldn't read {}: {e}", path.display()))?;
-    let text = String::from_utf8(bytes).map_err(|_| "That isn't a Glint settings file".to_string())?;
-    SettingsFile::parse(&text)
+    let bytes = std::fs::read(path).map_err(read_error)?;
+    let text = String::from_utf8(bytes).map_err(|_| ReadSettingsError::NotText)?;
+    Ok(SettingsFile::parse(&text)?)
 }
 
 /// JS's `typeof` for a JSON value.

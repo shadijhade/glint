@@ -140,7 +140,7 @@ impl Transfer {
                 .await;
             this.update_in(cx, |_, window, cx| match written {
                 Ok(()) => good(window, cx, t!("Exported Glint's settings"), Some(path.into())),
-                Err(reason) => bad(window, cx, t!("Couldn't export the settings"), reason),
+                Err(reason) => bad(window, cx, t!("Couldn't export the settings"), reason.to_string()),
             })
             .ok();
         })
@@ -160,7 +160,7 @@ impl Transfer {
             this.update_in(cx, |this, window, cx| {
                 match read {
                     Ok(file) => this.offer(path, file),
-                    Err(reason) => bad(window, cx, t!("Couldn't import it"), reason),
+                    Err(reason) => bad(window, cx, t!("Couldn't import it"), reason.to_string()),
                 }
                 cx.notify();
             })

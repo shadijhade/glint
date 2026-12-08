@@ -1,0 +1,78 @@
+//! What can fail when the saved state or a settings file is written or read.
+
+use std::path::PathBuf;
+
+/// Why [`write_atomic`](super::write_atomic) couldn't put a file in place.
+#[derive(Debug, thiserror::Error)]
+pub enum WriteError {
+    /// The path has no folder to write in.
+    #[error("no folder to write in")]
+    NoFolder,
+    /// The folder couldn't be made.
+    #[error("couldn't make {}: {source}", .folder.display())]
+    MakeFolder { folder: PathBuf, source: std::io::Error },
+    /// The temp file couldn't be written or flushed.
+    #[error("couldn't write {}: {source}", .temp.display())]
+    Write { temp: PathBuf, source: std::io::Error },
+    /// The temp file couldn't be renamed over the target, after every try.
+    #[error("couldn't replace {}: {source}", .path.display())]
+    Replace { path: PathBuf, source: std::io::Error },
+}
+
+/// Why the saved state couldn't be written ([`save_to`](super::save_to)).
+#[derive(Debug, thiserror::Error)]
+pub enum SaveError {
+    /// The state couldn't be turned into JSON.
+    #[error("couldn't encode the state: {0}")]
+    Encode(serde_json::Error),
+    /// The file couldn't be written.
+    #[error(transparent)]
+    Write(#[from] WriteError),
+}
+
+/// Why a settings file couldn't be turned into JSON ([`export_settings`](super::export_settings)).
+#[derive(Debug, thiserror::Error)]
+#[error("couldn't encode the settings file: {0}")]
+pub struct ExportError(#[from] pub serde_json::Error);
+
+/// Why a settings file couldn't be written ([`write_settings_file`](super::write_settings_file)).
+#[derive(Debug, thiserror::Error)]
+pub enum ExportFileError {
+    /// The settings couldn't be encoded.
+    #[error(transparent)]
+    Encode(#[from] ExportError),
+    /// The file couldn't be written.
+    #[error(transparent)]
+    Write(#[from] WriteError),
+}
+
+/// Why a text isn't a settings file Glint can take ([`SettingsFile::parse`](super::SettingsFile::parse)).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum SettingsFileError {
+    /// The text isn't JSON.
+    #[error("That isn't a Glint settings file (it isn't JSON)")]
+    NotJson,
+    /// It is JSON, but another kind of file.
+    #[error("That isn't a Glint settings file")]
+    NotSettings,
+    /// A newer Glint wrote it, or it names no version.
+    #[error("It's from a newer Glint: update this one first")]
+    Newer,
+}
+
+/// Why a settings file couldn't be read ([`read_settings_file`](super::read_settings_file)).
+#[derive(Debug, thiserror::Error)]
+pub enum ReadSettingsError {
+    /// The file couldn't be looked at or read.
+    #[error("couldn't read {}: {source}", .path.display())]
+    Read { path: PathBuf, source: std::io::Error },
+    /// The file is bigger than any settings file.
+    #[error("That isn't a Glint settings file")]
+    TooBig,
+    /// The file isn't text.
+    #[error("That isn't a Glint settings file")]
+    NotText,
+    /// The text isn't a settings file Glint can take.
+    #[error(transparent)]
+    Parse(#[from] SettingsFileError),
+}
