@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
+
 /// The most a tool's download may be: anything bigger isn't what was pinned.
 pub(super) const MAX_DOWNLOAD: u64 = 512 << 20;
 

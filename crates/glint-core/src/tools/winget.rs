@@ -9,6 +9,7 @@ use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+
 /// winget, where this PC has it: App Installer's alias, on PATH or in the account's `WindowsApps` folder.
 /// Windows Server, LTSC and some managed PCs have none.
 pub(super) fn winget() -> Option<PathBuf> {

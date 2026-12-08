@@ -5,6 +5,7 @@ use super::open::{enter, spot};
 use super::read::ItemIndex;
 use super::{Error, Failure, Spot, guarded, state};
 use crate::host::async_runtime::spawn_blocking;
+
 /// Keeps `password` for the archive `path` goes into, once it opens what's there: the archive's list
 /// of files when that's encrypted, or the password-protected file `path` is. One that doesn't is
 /// forgotten again. Passwords stay in memory, until Glint closes.

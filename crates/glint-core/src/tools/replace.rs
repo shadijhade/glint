@@ -6,6 +6,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+
 /// Fills a fresh folder beside `into`, which then replaces it; one that couldn't be filled is removed.
 ///
 /// # Errors

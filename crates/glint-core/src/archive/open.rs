@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, PoisonError};
 use std::time::Instant;
+
 /// The archive at `path` (lowercase key `key`), from memory when it was read before and its archive
 /// file hasn't changed since; otherwise read from the file `file()` gives. Also says whether it was
 /// in memory.

@@ -2,6 +2,7 @@
 
 use super::{FileError, Job};
 use std::path::Path;
+
 /// Whether a copy reads the same as its original: the copy read from the disk itself (past Windows'
 /// cache, which would answer with what was written), both by BLAKE3.
 ///

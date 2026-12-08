@@ -5,6 +5,7 @@ use super::{Failure, Job, Made, Step};
 use glint_model::format::format_size;
 use std::io;
 use std::path::{Path, PathBuf};
+
 /// What's in the items to copy: their files (and the folders to make, each with the one it is a copy of), under
 /// `dest`.
 pub(super) fn plan(

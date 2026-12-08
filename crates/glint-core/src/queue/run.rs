@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
+
 pub(super) fn run(job: &Job) {
     type Todo = Vec<(usize, PathBuf)>;
     let (kind, sources, dest, verify) = {

@@ -15,6 +15,7 @@ use std::collections::HashMap;
 use std::io::Read;
 use std::path::PathBuf;
 use std::sync::{Arc, PoisonError};
+
 /// Why a single entry is extracted, which sets how big it may be.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Purpose {

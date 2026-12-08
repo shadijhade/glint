@@ -13,6 +13,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
+
 /// `Glint.exe tools install <id>…`: installs tools as Settings → Tools does, for the installer's Extra
 /// tools page (installer/tools.nsh) and scripted setups. One that's on this PC already is left as it is. What it's doing goes to stdout a line at a time (the installer's
 /// details) and, with `--installer <window>`, onto the installer's status line as it goes. `--data

@@ -6,6 +6,7 @@ use crate::fsx;
 use glint_model::cut::Cut;
 use std::io::Read;
 use std::path::Path;
+
 /// Whether Enter opens files with this name like folders (zip, 7z…). A .docx or .jar is a zip too,
 /// but Enter opens it in its app; "Open as archive" looks inside.
 #[must_use]

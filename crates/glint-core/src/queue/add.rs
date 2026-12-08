@@ -7,6 +7,7 @@ use std::io;
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Condvar, Mutex};
+
 /// Adds a copy or a move of `sources` into `dest`: its id. It starts when the ones before it are done.
 /// Off the UI thread: a sleeping network share can take seconds to say it's a folder.
 ///

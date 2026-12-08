@@ -10,6 +10,7 @@ use crate::host::async_runtime::spawn_blocking;
 use glint_model::cut::Cut;
 use std::path::Path;
 use std::time::Instant;
+
 /// The first `parts` parts of `path`: where an archive's own path ends in the path of a folder in it.
 pub(super) fn prefix(path: &str, parts: usize) -> &str {
     let mut seen = 0;

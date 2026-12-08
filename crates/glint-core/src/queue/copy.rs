@@ -4,6 +4,7 @@ use super::{FileError, Job, JobState};
 use std::io;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
+
 /// Copies one small file with Windows' `CopyFileEx`, without progress (its streams, attributes and dates
 /// go too; a link is copied as the link).
 ///

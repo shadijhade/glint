@@ -14,6 +14,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
+
 /// How an install is going, for its progress bar: what it's doing, and bytes when it's downloading.
 #[derive(Clone, Debug)]
 pub struct Progress {

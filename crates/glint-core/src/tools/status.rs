@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
+
 #[derive(Clone, Debug)]
 pub struct ToolStatus {
     pub id: &'static str,

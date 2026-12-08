@@ -4,6 +4,7 @@ use super::{Answer, Job, JobState, tell};
 use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
 use std::time::Duration;
+
 /// "name (2).ext" and on: the first that isn't taken.
 pub(crate) fn free_name(path: &Path) -> PathBuf {
     let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {

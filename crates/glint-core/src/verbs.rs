@@ -89,6 +89,7 @@ pub fn repair(app: &AppHandle) {
 }
 
 pub(crate) use imp::reg;
+
 /// The current user's registry and the exe its entries run, for the Run key too (Start with Windows), the Jump
 /// List and the tray's File Explorer entries.
 pub use imp::{installed_exe, launch_exe};

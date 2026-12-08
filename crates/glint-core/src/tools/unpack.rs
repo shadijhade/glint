@@ -8,6 +8,7 @@ use crate::archive;
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
+
 /// Takes only the files named, `(member, name)`, out of a checked release zip, into a fresh folder that
 /// then replaces the old one.
 ///
