@@ -930,6 +930,15 @@ pub(crate) fn client(ipv4: bool) -> reqwest::Result<reqwest::Client> {
     builder.build()
 }
 
+/// Why [`Ipv4Only`] found no address; reqwest takes it boxed.
+#[derive(Debug, thiserror::Error)]
+enum ResolveError {
+    #[error(transparent)]
+    Task(JoinError),
+    #[error(transparent)]
+    Lookup(io::Error),
+}
+
 /// Finds a name's IPv4 addresses only.
 struct Ipv4Only;
 
@@ -945,7 +954,8 @@ impl reqwest::dns::Resolve for Ipv4Only {
             })
             .await;
             let addrs = found
-                .map_err(|e| Box::new(e) as Box<dyn std::error::Error + Send + Sync>)?
+                .map_err(ResolveError::Task)
+                .and_then(|found| found.map_err(ResolveError::Lookup))
                 .map_err(|e| Box::new(e) as Box<dyn std::error::Error + Send + Sync>)?;
             Ok(Box::new(addrs.into_iter()) as reqwest::dns::Addrs)
         })

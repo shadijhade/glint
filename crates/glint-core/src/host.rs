@@ -430,7 +430,7 @@ pub mod async_runtime {
             .thread_name("glint-core")
             .enable_all()
             .build()
-            .expect("the core's async runtime can't start")
+            .expect("Windows starts the four threads of the core's runtime")
     });
 
     /// tokio's channels, for the modules that send between tasks.
