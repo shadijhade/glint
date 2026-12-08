@@ -1008,8 +1008,8 @@ mod tests {
     use super::*;
     use glint_model::num::saturating_i32;
     use windows::Win32::UI::WindowsAndMessaging::{
-        DispatchMessageW, GetWindowRect, MSG, PM_REMOVE, PeekMessageW, SWP_NOACTIVATE as NOACTIVATE,
-        SWP_NOZORDER as NOZORDER, SetWindowPos as MoveWindow, TranslateMessage, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
+        DispatchMessageW, GetWindowRect, MSG, PM_REMOVE, PeekMessageW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE as NOACTIVATE,
+        SWP_NOZORDER as NOZORDER, SetWindowPos as MoveWindow, TranslateMessage,
     };
 
     /// Runs the messages queued for this thread, as GPUI's loop would.
@@ -1058,7 +1058,7 @@ mod tests {
 
     #[test]
     fn logical_rectangles_become_physical_screen_rectangles() {
-        let owner = test_window();
+        let owner = test_window(false);
         let mut origin = POINT { x: 0, y: 0 };
         // SAFETY: a live window and a valid out-pointer.
         unsafe {
@@ -1088,7 +1088,8 @@ mod tests {
 
     #[test]
     fn the_subclass_moves_a_tracked_popup_with_its_owner() {
-        let owner = test_window();
+        let owner = test_window(true);
+        let (left, top) = off_screen();
         install_subclass(owner);
         let pane = Logical {
             x: 25.0,
@@ -1115,7 +1116,15 @@ mod tests {
 
         // SAFETY: windows of this thread.
         unsafe {
-            let _ = MoveWindow(owner, None, 420, 310, 0, 0, NOACTIVATE | NOZORDER | SWP_NOSIZE);
+            let _ = MoveWindow(
+                owner,
+                None,
+                left + 420,
+                top + 310,
+                0,
+                0,
+                NOACTIVATE | NOZORDER | SWP_NOSIZE,
+            );
         }
         pump();
         let moved = rect_of(popup);
@@ -1159,7 +1168,17 @@ mod tests {
         }
     }
 
-    fn test_window() -> HWND {
+    /// A point to the right of and below every monitor, where a window shows nothing on the screen.
+    fn off_screen() -> (i32, i32) {
+        let monitors = glint_win::window::monitors();
+        let right = monitors.iter().map(|m| m.right).max().unwrap_or(0);
+        let bottom = monitors.iter().map(|m| m.bottom).max().unwrap_or(0);
+        (right.saturating_add(4000), bottom.saturating_add(4000))
+    }
+
+    /// A pop-up owner at [`off_screen`], shown only when `shown` is true.
+    fn test_window(shown: bool) -> HWND {
+        let (left, top) = off_screen();
         // SAFETY: plain window creation on this test's thread, which pumps its own messages.
         unsafe {
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
@@ -1173,13 +1192,14 @@ mod tests {
             };
             RegisterClassW(&raw const wc);
             register_class();
-            CreateWindowExW(
-                windows::Win32::UI::WindowsAndMessaging::WINDOW_EX_STYLE::default(),
+            // A tool window that never takes the focus has no taskbar button and leaves the user's windows alone.
+            let owner = CreateWindowExW(
+                WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
                 class,
                 w!("owner"),
-                WS_OVERLAPPEDWINDOW | WS_VISIBLE,
-                100,
-                100,
+                WS_POPUP,
+                left,
+                top,
                 800,
                 600,
                 None,
@@ -1187,7 +1207,11 @@ mod tests {
                 Some(module.into()),
                 None,
             )
-            .expect("a test window")
+            .expect("a test window");
+            if shown {
+                let _ = ShowWindow(owner, SW_SHOWNOACTIVATE);
+            }
+            owner
         }
     }
 
