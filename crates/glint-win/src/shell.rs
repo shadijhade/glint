@@ -1,5 +1,5 @@
 //! The shell: items in its namespace, their properties and right-click menu, opening them, shortcuts, the copy
-//! engine, and dragging items out.
+//! engine, the Recycle Bin, and dragging items out.
 
 mod context_menu;
 pub mod copy_engine;
@@ -9,6 +9,7 @@ mod item;
 mod items;
 pub mod open;
 mod properties;
+pub mod recycle_bin;
 mod shortcut;
 
 pub use context_menu::{Chosen, ContextMenu, MenuItems};

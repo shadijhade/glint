@@ -116,17 +116,11 @@ pub async fn recycle_empty(window: crate::host::Window) -> Result<bool, shell::E
 
 mod imp {
     use crate::shell::{Error, in_sta};
-    use glint_model::num::size_u32;
-    use std::ffi::OsString;
-    use std::os::windows::ffi::OsStringExt;
+    use glint_win::shell::recycle_bin;
+    use glint_win::window::Hwnd;
     use std::path::PathBuf;
-    use windows::Win32::Foundation::{E_ABORT, ERROR_CANCELLED, HWND};
-    use windows::Win32::System::Com::{CoTaskMemFree, IBindCtx};
-    use windows::Win32::UI::Shell::{
-        BHID_EnumItems, FOLDERID_RecycleBinFolder, IEnumShellItems, IShellItem, KF_FLAG_DEFAULT, SHEmptyRecycleBinW,
-        SHGetKnownFolderItem, SHQUERYRBINFO, SHQueryRecycleBinW, SIGDN_FILESYSPATH,
-    };
-    use windows::core::{HRESULT, PCWSTR};
+    use windows::Win32::Foundation::{E_ABORT, ERROR_CANCELLED};
+    use windows::core::HRESULT;
 
     /// "Cancelled" from the copy engine, which empties the bin.
     const COPYENGINE_E_USER_CANCELLED: HRESULT = HRESULT(0x8027_0000u32.cast_signed());
@@ -138,45 +132,8 @@ mod imp {
     ///
     /// When the shell can't list the Recycle Bin.
     pub fn recycled() -> Result<Vec<PathBuf>, Error> {
-        // SAFETY: this runs on `in_sta`'s thread, where COM is initialized. `batch` goes as a slice, so `Next` fills no
-        // more than it holds; each name is a NUL-terminated string Windows allocated, copied and then freed once with
-        // `CoTaskMemFree`.
-        in_sta(|| unsafe {
-            let bin: IShellItem = SHGetKnownFolderItem(&FOLDERID_RecycleBinFolder, KF_FLAG_DEFAULT, None)?;
-            let items: IEnumShellItems = bin.BindToHandler(None::<&IBindCtx>, &BHID_EnumItems)?;
-            let mut paths = Vec::new();
-            loop {
-                let mut batch: [Option<IShellItem>; 32] = Default::default();
-                let mut fetched = 0u32;
-                items.Next(&mut batch, Some(&raw mut fetched))?;
-                if fetched == 0 {
-                    break;
-                }
-                for item in batch.iter().take(fetched as usize).flatten() {
-                    if let Ok(name) = item.GetDisplayName(SIGDN_FILESYSPATH) {
-                        paths.push(PathBuf::from(OsString::from_wide(name.as_wide())));
-                        CoTaskMemFree(Some(name.0 as *const _));
-                    }
-                }
-            }
-            Ok(paths)
-        })?
-    }
-
-    /// How many items the Recycle Bin holds, every drive's.
-    fn count() -> i64 {
-        // SAFETY: `info` is a live local with its size set, as SHQueryRecycleBinW asks.
-        unsafe {
-            let mut info = SHQUERYRBINFO {
-                cbSize: size_u32::<SHQUERYRBINFO>(),
-                ..Default::default()
-            };
-            if SHQueryRecycleBinW(PCWSTR::null(), &raw mut info).is_ok() {
-                info.i64NumItems
-            } else {
-                -1
-            }
-        }
+        // On `in_sta`'s thread, where COM is initialized.
+        in_sta(|| Ok(recycle_bin::items()?))?
     }
 
     /// Empties the Recycle Bin: false when the person said no.
@@ -185,14 +142,12 @@ mod imp {
     ///
     /// When Windows can't empty it; declining is not an error.
     pub fn empty(owner: isize) -> Result<bool, Error> {
-        // SAFETY: this runs on `in_sta`'s thread; the owner window goes by value (one that is gone only leaves the
-        // dialog without a parent), and a null root means every drive.
-        in_sta(move || unsafe {
-            let emptied = SHEmptyRecycleBinW(Some(HWND(owner as *mut _)), PCWSTR::null(), 0);
+        in_sta(move || {
+            let emptied = recycle_bin::empty(Some(Hwnd::from_raw(owner)));
             // An empty bin answers with an error of its own: what's left says how it went.
-            let left = count();
+            let left = recycle_bin::item_count();
             match emptied {
-                _ if left == 0 => Ok(true),
+                _ if left == Some(0) => Ok(true),
                 Ok(()) => Ok(false),
                 Err(e) if [ERROR_CANCELLED.to_hresult(), E_ABORT, COPYENGINE_E_USER_CANCELLED].contains(&e.code()) => {
                     Ok(false)
