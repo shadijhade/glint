@@ -211,8 +211,36 @@ impl Head {
 /// Weak pointer to a listing's entries (keeps `let_go` able to free big listings off the UI thread).
 type WeakEntries = std::sync::Weak<[glint_model::entries::FileEntry]>;
 
+/// Why a question to core about a folder got no answer.
+#[derive(Debug, thiserror::Error)]
+pub enum ProbeError {
+    /// The task that waits for core panicked or was cancelled (the bridge says so as text).
+    #[error("{0}")]
+    Task(String),
+    /// Core's own task failed.
+    #[error(transparent)]
+    Join(#[from] glint_core::host::async_runtime::JoinError),
+    /// Moving the marks into the files failed.
+    #[error(transparent)]
+    Beside(#[from] glint_core::marks::beside::Error),
+}
+
+/// Runs one of core's questions off the UI thread.
+///
+/// # Errors
+///
+/// When the task that waits for core fails, or the question does.
+async fn through_core<T: Send + 'static, E: Into<ProbeError> + Send + 'static>(
+    question: impl Future<Output = Result<T, E>> + Send + 'static,
+) -> Result<T, ProbeError> {
+    crate::core_bridge::run(question)
+        .await
+        .map_err(ProbeError::Task)?
+        .map_err(Into::into)
+}
+
 /// A question to core about a folder, answered off the UI thread.
-pub type Call<T> = Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<T, String>> + Send>> + Send + Sync>;
+pub type Call<T> = Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<T, ProbeError>> + Send>> + Send + Sync>;
 
 /// How the head finds out what its smart buttons need to know off the UI thread. A test puts its own answers here.
 #[derive(Clone)]
@@ -232,27 +260,9 @@ impl Probes {
     pub fn core() -> Self {
         use glint_core::marks;
         Probes {
-            marks_in: Arc::new(|folder| {
-                Box::pin(async move {
-                    crate::core_bridge::run(marks::marks_in(folder))
-                        .await?
-                        .map_err(|e| e.to_string())
-                })
-            }),
-            beside: Arc::new(|folder| {
-                Box::pin(async move {
-                    crate::core_bridge::run(marks::marks_beside(folder))
-                        .await?
-                        .map_err(|e| e.to_string())
-                })
-            }),
-            move_in: Arc::new(|folder| {
-                Box::pin(async move {
-                    crate::core_bridge::run(marks::marks_move_in(folder))
-                        .await?
-                        .map_err(|e| e.to_string())
-                })
-            }),
+            marks_in: Arc::new(|folder| Box::pin(through_core(marks::marks_in(folder)))),
+            beside: Arc::new(|folder| Box::pin(through_core(marks::marks_beside(folder)))),
+            move_in: Arc::new(|folder| Box::pin(through_core(marks::marks_move_in(folder)))),
             history: Arc::new(|folder| glint_core::lens::has_history(&folder)),
         }
     }
@@ -592,7 +602,7 @@ impl PaneHead {
                         let hub = tags::hub(cx);
                         hub.update(cx, |_, cx| cx.emit(TagsChanged { paths }));
                     }
-                    Err(reason) => window.push_notification(Notification::error(reason), cx),
+                    Err(reason) => window.push_notification(Notification::error(reason.to_string()), cx),
                 }
                 cx.notify();
             })
