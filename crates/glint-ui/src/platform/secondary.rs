@@ -34,6 +34,8 @@
 use crate::kit::prelude::*;
 use crate::t;
 use glint_model::num::saturating_i32;
+use glint_win::files::FolderChanges;
+use glint_win::process::{OpenError, Process};
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -460,19 +462,9 @@ fn signature(file: &Path) -> Option<(u64, Option<std::time::SystemTime>)> {
 }
 
 /// How long the watching thread waits before looking at its stop flag again.
-const WATCH_TICK_MS: u32 = 300;
+const WATCH_TICK: Duration = Duration::from_millis(300);
 /// A write is several events (create, write, rename); `changed` is called once they have settled.
 const SETTLE: Duration = Duration::from_millis(80);
-
-/// A change-notification handle, closed when it goes out of scope.
-struct ChangeNotification(windows::Win32::Foundation::HANDLE);
-
-impl Drop for ChangeNotification {
-    fn drop(&mut self) {
-        // SAFETY: the handle came from `FindFirstChangeNotificationW` and is closed once, here.
-        let _ = unsafe { windows::Win32::Storage::FileSystem::FindCloseChangeNotification(self.0) };
-    }
-}
 
 /// Calls `changed` (on the watching thread) whenever `file` is written, replaced or removed, with Windows' own
 /// change notification on its folder (the file is replaced by renaming over it, so the folder is what is
@@ -502,45 +494,27 @@ fn watch_folder(
     changed: &dyn Fn(),
     ready: &std::sync::mpsc::Sender<bool>,
 ) {
-    use windows::Win32::Foundation::{WAIT_OBJECT_0, WAIT_TIMEOUT};
-    use windows::Win32::Storage::FileSystem::{
-        FILE_NOTIFY_CHANGE_FILE_NAME, FILE_NOTIFY_CHANGE_LAST_WRITE, FILE_NOTIFY_CHANGE_SIZE,
-        FindFirstChangeNotificationW, FindNextChangeNotification,
-    };
-    use windows::Win32::System::Threading::WaitForSingleObject;
-    use windows::core::HSTRING;
-
-    let path = HSTRING::from(folder);
-    // SAFETY: a plain change-notification request for a folder name that outlives the call; the handle is used
-    // only on this thread and closed when `ChangeNotification` is dropped.
-    let handle = unsafe {
-        FindFirstChangeNotificationW(
-            &path,
-            false,
-            FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE,
-        )
-    };
-    let Ok(handle) = handle else {
+    let Ok(watch) = FolderChanges::watch(folder) else {
         let _ = ready.send(false);
         return;
     };
-    let handle = ChangeNotification(handle);
     let mut seen = signature(file);
     let _ = ready.send(true);
     while !stop.load(Ordering::SeqCst) {
-        // SAFETY: `handle` is the change handle made above, still open.
-        let woke = unsafe { WaitForSingleObject(handle.0, WATCH_TICK_MS) };
-        if woke == WAIT_OBJECT_0 {
-            // SAFETY: re-arms the same open handle.
-            let _ = unsafe { FindNextChangeNotification(handle.0) };
-            std::thread::sleep(SETTLE);
-            let now = signature(file);
-            if now != seen {
-                seen = now;
-                changed();
+        match watch.wait(WATCH_TICK) {
+            Ok(true) => {
+                // A folder that can't be watched any further, such as one that was removed, has no more changes to
+                // tell. The waits after this time out until the watch is stopped.
+                let _ = watch.watch_next();
+                std::thread::sleep(SETTLE);
+                let now = signature(file);
+                if now != seen {
+                    seen = now;
+                    changed();
+                }
             }
-        } else if woke != WAIT_TIMEOUT {
-            break;
+            Ok(false) => {}
+            Err(_) => break,
         }
     }
 }
@@ -572,51 +546,31 @@ impl Drop for ProcessWatch {
 ///
 /// [`WatchError::Gone`] when there is no such process; [`WatchError::Other`] when Windows won't let it be watched.
 pub fn watch_process(pid: u32, gone: impl FnOnce() + Send + 'static) -> Result<ProcessWatch, WatchError> {
-    use windows::Win32::Foundation::{ERROR_INVALID_PARAMETER, HANDLE, WAIT_OBJECT_0, WAIT_TIMEOUT};
-    use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
-    use windows::core::Owned;
-
-    // SAFETY: opens a handle that can only be waited on; closed by the thread below.
-    let handle = unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) }.map_err(|e| {
-        if e.code() == ERROR_INVALID_PARAMETER.to_hresult() {
-            WatchError::Gone
-        } else {
-            WatchError::Other(e.message())
-        }
+    let process = Process::open_to_wait(pid).map_err(|error| match error {
+        OpenError::NoSuchProcess => WatchError::Gone,
+        OpenError::Call(error) => WatchError::Other(error.message()),
     })?;
-    // SAFETY: the handle was just opened and nothing else holds it.
-    let handle = unsafe { Owned::new(handle) };
-    let raw = handle.0 as isize;
     let stop = Arc::new(AtomicBool::new(false));
     let flag = stop.clone();
-    let spawned = std::thread::Builder::new()
+    std::thread::Builder::new()
         .name("glint-main-watch".into())
         .spawn(move || {
-            // SAFETY: the handle opened above, which this thread now owns: the caller gives it up once the thread
-            // has started.
-            let handle = unsafe { Owned::new(HANDLE(raw as *mut _)) };
-            let mut ended = false;
-            while !flag.load(Ordering::SeqCst) {
-                // SAFETY: `handle` is the process handle opened above, still open.
-                let woke = unsafe { WaitForSingleObject(*handle, WATCH_TICK_MS) };
-                if woke == WAIT_OBJECT_0 {
-                    ended = true;
-                    break;
-                } else if woke != WAIT_TIMEOUT {
-                    break;
+            let ended = loop {
+                if flag.load(Ordering::SeqCst) {
+                    break false;
                 }
-            }
-            drop(handle);
+                match process.wait(WATCH_TICK) {
+                    Ok(true) => break true,
+                    Ok(false) => {}
+                    Err(_) => break false,
+                }
+            };
+            drop(process);
             if ended {
                 gone();
             }
-        });
-    if let Err(e) = spawned {
-        // The thread never started, so the handle is still ours, and `handle` closes it.
-        return Err(WatchError::Other(e.to_string()));
-    }
-    // The thread has it now.
-    let _ = Owned::into_raw(handle);
+        })
+        .map_err(|error| WatchError::Other(error.to_string()))?;
     Ok(ProcessWatch { stop })
 }
 

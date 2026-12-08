@@ -12,6 +12,14 @@ pub struct CallError {
 }
 
 impl CallError {
+    /// The failure of `call`, which has just left its error code as the thread's last error.
+    pub(crate) fn last(call: &'static str) -> Self {
+        Self {
+            call,
+            source: windows::core::Error::from_thread(),
+        }
+    }
+
     /// The function or method that failed, such as `CreateWindowExW` or `IFileDialog::Show`.
     #[must_use]
     pub fn call(&self) -> &'static str {
