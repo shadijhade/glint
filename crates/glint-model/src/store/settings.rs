@@ -1,0 +1,498 @@
+//! Glint's settings: their types, defaults and the order they are saved in.
+
+use crate::columns::ColumnId;
+use crate::entries::{Sort, SortKey};
+use crate::grid::TileSize;
+use crate::groups::GroupBy;
+use crate::marks::{Label, default_labels};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+/// The interface's theme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Theme {
+    Dark,
+    Light,
+    System,
+}
+
+/// Windows 11's Mica behind the title bar and the sidebar, or a solid window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Backdrop {
+    Mica,
+    Solid,
+}
+
+/// Glint's pink, or the accent color chosen in Windows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Accent {
+    Glint,
+    Windows,
+}
+
+/// The text size.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FontSize {
+    Small,
+    Medium,
+    Large,
+}
+
+/// Where Glint opens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StartFolder {
+    Home,
+    ThisPc,
+    Recent,
+    Last,
+}
+
+/// The list's columns whose width can be dragged (the name takes what's left).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Column {
+    Date,
+    Type,
+    Size,
+    Taken,
+    Dimensions,
+    Duration,
+    Artist,
+    Album,
+    Label,
+    Tags,
+    Comment,
+}
+
+/// Widths dragged in the list's header, in pixels; unset: the default (`Partial<Record<Column, number>>`).
+#[derive(Debug, Clone, PartialEq, Serialize, Default)]
+pub struct ColumnWidths {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub r#type: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub size: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub taken: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dimensions: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub duration: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub artist: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub album: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tags: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub comment: Option<f64>,
+}
+
+/// Glint's settings. They are saved flat, in the order of the `lenient_deserialize!` list below, whichever group a
+/// switch is kept in here (`Serialize` is written out for that).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Settings {
+    pub theme: Theme,
+    pub backdrop: Backdrop,
+    pub accent: Accent,
+    pub font_size: FontSize,
+    pub max_results: Option<u64>,
+    /// Program used to open files; empty = system default.
+    pub editor_path: String,
+    pub exclusions: Vec<String>,
+    pub max_history_items: u32,
+    // Files
+    pub start_folder: StartFolder,
+    pub show_hidden: bool,
+    pub folders_first: bool,
+    /// Group by in the list: headers over each kind, date, size, type or label.
+    pub group_by: GroupBy,
+    pub list_columns: Vec<ColumnId>,
+    /// Gallery: folders whose photos and videos it shows, besides Pictures and Videos.
+    pub gallery_folders: Vec<String>,
+    /// How big the grid's tiles are, in every tab.
+    pub tile_size: TileSize,
+    pub sort: Sort,
+    // Find files (fd)
+    pub find_respect_ignore: bool,
+    pub find_max_results: Option<u64>,
+    pub find_exclusions: Vec<String>,
+    // Quick search: a shortcut from anywhere (None: off)
+    pub quick_shortcut: Option<String>,
+    /// Widths dragged in the list's header.
+    pub columns: ColumnWidths,
+    /// The preview pane's width in pixels (None: the default).
+    pub preview_width: Option<f64>,
+    /// Dual-pane view: the first pane's share of the width (None: half).
+    pub dual_split: Option<f64>,
+    /// The disk-usage map's Growth colors: what grew in the last this many days (1, 7 or 30).
+    pub growth_days: u32,
+    /// The labels a file can carry, in their order (Settings → Files → Labels).
+    pub labels: Vec<Label>,
+    /// The sidebar's sections that are folded to their title, by that title as the code names it ("Tags").
+    pub sidebar_folded: Vec<String>,
+    /// The item menu's "Rename as": patterns of the batch renamer, applied in one press (`{now:yyyyMMdd}_{name}`).
+    pub quick_renames: Vec<String>,
+    /// New's quick folders: the names a folder made in one press gets, dates in them (`{now:yyyy-MM-dd}`).
+    pub quick_folders: Vec<String>,
+    /// What the text search shows and asks.
+    pub text_search: TextSearchSettings,
+    /// Previews of files.
+    pub preview: PreviewSettings,
+    /// What a folder keeps and shows of its own.
+    pub folder: FolderSettings,
+    /// How Glint starts and stays.
+    pub startup: StartupSettings,
+    /// The sidebar.
+    pub sidebar: SidebarSettings,
+    /// Copying and deleting.
+    pub file_ops: FileOpSettings,
+    /// Comparing the two panes.
+    pub compare: CompareSettings,
+    /// The app itself.
+    pub app: AppSettings,
+}
+
+/// What the text search shows and asks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TextSearchSettings {
+    pub show_line_numbers: bool,
+    pub save_search_history: bool,
+}
+
+/// Previews of files.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PreviewSettings {
+    pub show_preview_pane: bool,
+    /// Small thumbnails of pictures and videos in the list's icon column.
+    pub list_thumbnails: bool,
+}
+
+/// What a folder keeps and shows of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FolderSettings {
+    /// Each folder keeps its own columns, sort and view; off, every folder has `list_columns` and `sort`.
+    pub per_folder_views: bool,
+    /// A folder's README.md above its list, and whether it's open (or folded to its title).
+    pub show_readme: bool,
+    pub readme_open: bool,
+}
+
+/// How Glint starts and stays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StartupSettings {
+    /// Reopen last time's tabs and panes; `start_folder` when there are none.
+    pub restore_tabs: bool,
+    pub keep_in_tray: bool,
+    pub start_with_windows: bool,
+}
+
+/// The sidebar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SidebarSettings {
+    /// The sidebar's folder tree: drives, Quick access and pinned folders open to show their folders.
+    pub folder_tree: bool,
+    /// The tree opens down to the folder shown, as File Explorer's "Expand to open folder".
+    pub tree_follows: bool,
+    /// The sidebar's Quick access as tiles, two to a line; off, one place a line, each with the folder tree's
+    /// arrow.
+    pub sidebar_tiles: bool,
+}
+
+/// Copying and deleting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FileOpSettings {
+    /// Copies and moves go through Glint's copy queue rather than Windows' copy dialog.
+    pub copy_queue: bool,
+    /// The queue reads each copy back to check it against its original.
+    pub verify_copies: bool,
+    /// Ask before moving to the Recycle Bin (permanent deletes always ask).
+    pub confirm_delete: bool,
+}
+
+/// Comparing the two panes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CompareSettings {
+    pub subfolders: bool,
+    pub contents: bool,
+}
+
+/// The app itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AppSettings {
+    /// Updates download in the background and install on quitting Glint or after a start with Windows (Settings →
+    /// About); off, Glint only says a new version is out.
+    pub auto_update: bool,
+    /// Subtle tactile cues on Precision Touchpads (zoom detents, boundary bumps, File Basket snaps, checksum match).
+    pub haptics: bool,
+    /// What XYplorer's `tag.dat` gains comes into Glint when Glint starts or comes to the front.
+    /// Off until chosen.
+    pub follow_xyplorer: bool,
+}
+
+/// What the text search skips until the user says otherwise: build output and dependencies, binary formats, lock files.
+fn default_exclusions() -> Vec<String> {
+    [
+        // Folders
+        "node_modules",
+        ".git",
+        "dist",
+        "build",
+        "bin",
+        "obj",
+        ".vs",
+        ".idea",
+        "__pycache__",
+        ".cache",
+        "vendor",
+        "packages",
+        ".nuget",
+        "coverage",
+        // Binary/Executable files
+        "*.exe",
+        "*.dll",
+        "*.so",
+        "*.dylib",
+        "*.pdb",
+        "*.lib",
+        "*.a",
+        "*.o",
+        // Images
+        "*.png",
+        "*.jpg",
+        "*.jpeg",
+        "*.gif",
+        "*.ico",
+        "*.svg",
+        "*.webp",
+        "*.bmp",
+        // Archives
+        "*.zip",
+        "*.rar",
+        "*.7z",
+        "*.tar",
+        "*.gz",
+        // Other binary formats
+        "*.pdf",
+        "*.woff",
+        "*.woff2",
+        "*.ttf",
+        "*.eot",
+        // Lock files
+        "package-lock.json",
+        "yarn.lock",
+        "pnpm-lock.yaml",
+    ]
+    .iter()
+    .map(|s| (*s).to_string())
+    .collect()
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        let strings = |items: &[&str]| items.iter().map(|s| (*s).to_string()).collect::<Vec<String>>();
+        Settings {
+            theme: Theme::System,
+            backdrop: Backdrop::Mica,
+            accent: Accent::Glint,
+            font_size: FontSize::Medium,
+            max_results: Some(10000),
+            editor_path: String::new(),
+            exclusions: default_exclusions(),
+            max_history_items: 1000,
+            start_folder: StartFolder::Home,
+            show_hidden: false,
+            folders_first: true,
+            group_by: GroupBy::None,
+            list_columns: vec![ColumnId::Modified, ColumnId::Type, ColumnId::Size],
+            gallery_folders: Vec::new(),
+            tile_size: TileSize::Medium,
+            sort: Sort {
+                key: SortKey::Name,
+                desc: false,
+            },
+            find_respect_ignore: false,
+            find_max_results: Some(50000),
+            find_exclusions: strings(&["node_modules", ".git"]),
+            quick_shortcut: Some("Ctrl+Alt+F".to_string()),
+            columns: ColumnWidths::default(),
+            preview_width: None,
+            dual_split: None,
+            growth_days: 7,
+            labels: default_labels(),
+            sidebar_folded: Vec::new(),
+            quick_renames: strings(&[
+                "{now:yyyyMMdd}_{name}",
+                "{now:yyyyMMdd_HHmm}_{name}",
+                "{name}_{now:yyyyMMdd}",
+            ]),
+            quick_folders: strings(&["{now:yyyy-MM-dd}", "{now:yyyyMMdd_HHmm}"]),
+            text_search: TextSearchSettings {
+                show_line_numbers: true,
+                save_search_history: true,
+            },
+            preview: PreviewSettings {
+                show_preview_pane: true,
+                list_thumbnails: true,
+            },
+            folder: FolderSettings {
+                per_folder_views: true,
+                show_readme: true,
+                readme_open: false,
+            },
+            startup: StartupSettings {
+                restore_tabs: true,
+                keep_in_tray: false,
+                start_with_windows: false,
+            },
+            sidebar: SidebarSettings {
+                folder_tree: true,
+                tree_follows: false,
+                sidebar_tiles: true,
+            },
+            file_ops: FileOpSettings {
+                copy_queue: false,
+                verify_copies: true,
+                confirm_delete: false,
+            },
+            compare: CompareSettings {
+                subfolders: false,
+                contents: false,
+            },
+            app: AppSettings {
+                auto_update: true,
+                haptics: true,
+                follow_xyplorer: false,
+            },
+        }
+    }
+}
+
+impl Serialize for Settings {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct as _;
+        let mut out = serializer.serialize_struct("Settings", 49)?;
+        out.serialize_field("theme", &self.theme)?;
+        out.serialize_field("backdrop", &self.backdrop)?;
+        out.serialize_field("accent", &self.accent)?;
+        out.serialize_field("fontSize", &self.font_size)?;
+        out.serialize_field("showLineNumbers", &self.text_search.show_line_numbers)?;
+        out.serialize_field("maxResults", &self.max_results)?;
+        out.serialize_field("editorPath", &self.editor_path)?;
+        out.serialize_field("exclusions", &self.exclusions)?;
+        out.serialize_field("saveSearchHistory", &self.text_search.save_search_history)?;
+        out.serialize_field("maxHistoryItems", &self.max_history_items)?;
+        out.serialize_field("startFolder", &self.start_folder)?;
+        out.serialize_field("restoreTabs", &self.startup.restore_tabs)?;
+        out.serialize_field("showHidden", &self.show_hidden)?;
+        out.serialize_field("foldersFirst", &self.folders_first)?;
+        out.serialize_field("groupBy", &self.group_by)?;
+        out.serialize_field("showPreviewPane", &self.preview.show_preview_pane)?;
+        out.serialize_field("folderTree", &self.sidebar.folder_tree)?;
+        out.serialize_field("treeFollows", &self.sidebar.tree_follows)?;
+        out.serialize_field("perFolderViews", &self.folder.per_folder_views)?;
+        out.serialize_field("listColumns", &self.list_columns)?;
+        out.serialize_field("galleryFolders", &self.gallery_folders)?;
+        out.serialize_field("copyQueue", &self.file_ops.copy_queue)?;
+        out.serialize_field("verifyCopies", &self.file_ops.verify_copies)?;
+        out.serialize_field("listThumbnails", &self.preview.list_thumbnails)?;
+        out.serialize_field("tileSize", &self.tile_size)?;
+        out.serialize_field("confirmDelete", &self.file_ops.confirm_delete)?;
+        out.serialize_field("sort", &self.sort)?;
+        out.serialize_field("findRespectIgnore", &self.find_respect_ignore)?;
+        out.serialize_field("findMaxResults", &self.find_max_results)?;
+        out.serialize_field("findExclusions", &self.find_exclusions)?;
+        out.serialize_field("quickShortcut", &self.quick_shortcut)?;
+        out.serialize_field("keepInTray", &self.startup.keep_in_tray)?;
+        out.serialize_field("startWithWindows", &self.startup.start_with_windows)?;
+        out.serialize_field("compareSubfolders", &self.compare.subfolders)?;
+        out.serialize_field("compareContents", &self.compare.contents)?;
+        out.serialize_field("columns", &self.columns)?;
+        out.serialize_field("previewWidth", &self.preview_width)?;
+        out.serialize_field("dualSplit", &self.dual_split)?;
+        out.serialize_field("growthDays", &self.growth_days)?;
+        out.serialize_field("showReadme", &self.folder.show_readme)?;
+        out.serialize_field("readmeOpen", &self.folder.readme_open)?;
+        out.serialize_field("autoUpdate", &self.app.auto_update)?;
+        out.serialize_field("haptics", &self.app.haptics)?;
+        out.serialize_field("labels", &self.labels)?;
+        out.serialize_field("followXyplorer", &self.app.follow_xyplorer)?;
+        out.serialize_field("sidebarTiles", &self.sidebar.sidebar_tiles)?;
+        out.serialize_field("sidebarFolded", &self.sidebar_folded)?;
+        out.serialize_field("quickRenames", &self.quick_renames)?;
+        out.serialize_field("quickFolders", &self.quick_folders)?;
+        out.end()
+    }
+}
+
+lenient_deserialize!(ColumnWidths {
+    "date" => date,
+    "type" => r#type,
+    "size" => size,
+    "taken" => taken,
+    "dimensions" => dimensions,
+    "duration" => duration,
+    "artist" => artist,
+    "album" => album,
+    "label" => label,
+    "tags" => tags,
+    "comment" => comment,
+});
+lenient_deserialize!(Settings {
+    "theme" => theme,
+    "backdrop" => backdrop,
+    "accent" => accent,
+    "fontSize" => font_size,
+    "showLineNumbers" => text_search.show_line_numbers,
+    "maxResults" => max_results,
+    "editorPath" => editor_path,
+    "exclusions" => exclusions,
+    "saveSearchHistory" => text_search.save_search_history,
+    "maxHistoryItems" => max_history_items,
+    "startFolder" => start_folder,
+    "restoreTabs" => startup.restore_tabs,
+    "showHidden" => show_hidden,
+    "foldersFirst" => folders_first,
+    "groupBy" => group_by,
+    "showPreviewPane" => preview.show_preview_pane,
+    "folderTree" => sidebar.folder_tree,
+    "treeFollows" => sidebar.tree_follows,
+    "perFolderViews" => folder.per_folder_views,
+    "listColumns" => list_columns,
+    "galleryFolders" => gallery_folders,
+    "copyQueue" => file_ops.copy_queue,
+    "verifyCopies" => file_ops.verify_copies,
+    "listThumbnails" => preview.list_thumbnails,
+    "tileSize" => tile_size,
+    "confirmDelete" => file_ops.confirm_delete,
+    "sort" => sort,
+    "findRespectIgnore" => find_respect_ignore,
+    "findMaxResults" => find_max_results,
+    "findExclusions" => find_exclusions,
+    "quickShortcut" => quick_shortcut,
+    "keepInTray" => startup.keep_in_tray,
+    "startWithWindows" => startup.start_with_windows,
+    "compareSubfolders" => compare.subfolders,
+    "compareContents" => compare.contents,
+    "columns" => columns,
+    "previewWidth" => preview_width,
+    "dualSplit" => dual_split,
+    "growthDays" => growth_days,
+    "showReadme" => folder.show_readme,
+    "readmeOpen" => folder.readme_open,
+    "autoUpdate" => app.auto_update,
+    "haptics" => app.haptics,
+    "labels" => labels,
+    "followXyplorer" => app.follow_xyplorer,
+    "sidebarTiles" => sidebar.sidebar_tiles,
+    "sidebarFolded" => sidebar_folded,
+    "quickRenames" => quick_renames,
+    "quickFolders" => quick_folders,
+});
