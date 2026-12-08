@@ -1,7 +1,44 @@
 //! Checking a copy against its original by BLAKE3, with the copy read from the disk past Windows' cache.
 
 use super::{FileError, Job};
+use std::cell::RefCell;
+use std::io::Read;
 use std::path::Path;
+
+/// The bytes read at a time.
+const CHUNK: usize = 1 << 20;
+/// A page, the buffer's alignment, which suits a read past Windows' cache from a disk with sectors of up to 4 KB.
+const PAGE: usize = 4096;
+
+/// `CHUNK` bytes that start on a page, in an allocation a page larger.
+struct AlignedBuf(Vec<u8>);
+
+impl AlignedBuf {
+    /// A zeroed buffer.
+    ///
+    /// # Errors
+    ///
+    /// When memory for it runs out ([`FileError::OutOfMemory`]).
+    fn new() -> Result<Self, FileError> {
+        let mut bytes = Vec::new();
+        bytes
+            .try_reserve_exact(CHUNK + PAGE)
+            .map_err(|_| FileError::OutOfMemory)?;
+        bytes.resize(CHUNK + PAGE, 0);
+        Ok(Self(bytes))
+    }
+
+    /// The `CHUNK` bytes from the first page boundary on.
+    fn as_mut_slice(&mut self) -> &mut [u8] {
+        let skipped = (PAGE - self.0.as_ptr().addr() % PAGE) % PAGE;
+        &mut self.0[skipped..skipped + CHUNK]
+    }
+}
+
+thread_local! {
+    /// Each copying thread's buffer, kept for its next file, so that a job of many files allocates it once.
+    static BUF: RefCell<Option<AlignedBuf>> = const { RefCell::new(None) };
+}
 
 /// Whether a copy reads the same as its original: the copy read from the disk itself (past Windows'
 /// cache, which would answer with what was written), both by BLAKE3.
@@ -21,45 +58,6 @@ pub(super) fn same(original: &Path, copy: &Path, job: &Job) -> Result<bool, File
 ///
 /// When the file can't be opened or read, memory for the buffer runs out, or the job is stopped.
 fn hash(path: &Path, from_disk: bool, job: &Job) -> Result<blake3::Hash, FileError> {
-    use std::cell::RefCell;
-    use std::io::Read;
-    const CHUNK: usize = 1 << 20;
-
-    struct AlignedBuf {
-        ptr: *mut u8,
-        layout: std::alloc::Layout,
-    }
-    impl AlignedBuf {
-        /// A zeroed buffer of `CHUNK` bytes, aligned to a page.
-        ///
-        /// # Errors
-        ///
-        /// When memory for it runs out ([`FileError::OutOfMemory`]).
-        fn new() -> Result<Self, FileError> {
-            let layout = std::alloc::Layout::from_size_align(CHUNK, 4096).map_err(|_| FileError::OutOfMemory)?;
-            // SAFETY: the layout's size is `CHUNK`, which isn't zero.
-            let ptr = unsafe { std::alloc::alloc_zeroed(layout) };
-            if ptr.is_null() {
-                return Err(FileError::OutOfMemory);
-            }
-            Ok(Self { ptr, layout })
-        }
-        fn as_mut_slice(&mut self) -> &mut [u8] {
-            // SAFETY: `ptr` is the `CHUNK` zeroed bytes `new` allocated; they belong to `self` alone, which is borrowed
-            // for as long as the slice.
-            unsafe { std::slice::from_raw_parts_mut(self.ptr, CHUNK) }
-        }
-    }
-    impl Drop for AlignedBuf {
-        fn drop(&mut self) {
-            // SAFETY: `ptr` and `layout` are the ones `new` allocated with, and nothing borrows the bytes any more.
-            unsafe { std::alloc::dealloc(self.ptr, self.layout) };
-        }
-    }
-    thread_local! {
-        static BUF: RefCell<Option<AlignedBuf>> = const { RefCell::new(None) };
-    }
-
     let mut options = std::fs::OpenOptions::new();
     options.read(true);
     // FILE_FLAG_NO_BUFFERING reads whole sectors into a buffer aligned to them: a page-aligned one, in
@@ -87,4 +85,16 @@ fn hash(path: &Path, from_disk: bool, job: &Job) -> Result<blake3::Hash, FileErr
             };
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_buffer_starts_on_a_page_and_holds_a_chunk() {
+        let mut buffer = AlignedBuf::new().expect("a buffer");
+        let bytes = buffer.as_mut_slice();
+        assert_eq!((bytes.len(), bytes.as_ptr().addr() % PAGE), (CHUNK, 0));
+    }
 }
