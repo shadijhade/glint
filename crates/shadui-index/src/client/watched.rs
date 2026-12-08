@@ -41,13 +41,14 @@ struct Wait {
     expired: bool,
 }
 
-/// Process-wide: one watchdog thread serves every thread's exchanges.
+/// Process-wide, because one watchdog thread serves every thread's exchanges.
 static WAITS: Mutex<Waits> = Mutex::new(Waits {
     entries: Vec::new(),
     last_id: 0,
     wake: None,
     watching: false,
 });
+/// Wakes the watchdog for a deadline sooner than the one it sleeps until. Process-wide, as `WAITS` is.
 static WAITS_CHANGED: Condvar = Condvar::new();
 
 #[cfg(test)]

@@ -378,6 +378,7 @@ mod tests {
     struct Dir(PathBuf);
     impl Dir {
         fn new() -> Dir {
+            // Process-wide, because the tests run side by side and each needs a folder no other test uses.
             static N: AtomicU32 = AtomicU32::new(0);
             let dir = std::env::temp_dir().join(format!(
                 "shadui-far-{}-{}",

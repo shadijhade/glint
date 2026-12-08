@@ -245,6 +245,7 @@ impl ByteTable {
     }
 }
 
+/// Process-wide, because it is built on first use and never changes, so every search on every thread reads one copy.
 static BYTES: std::sync::LazyLock<ByteTable> = std::sync::LazyLock::new(|| {
     let mut table = ByteTable {
         bit: [0; 256],
