@@ -2,25 +2,15 @@
 //! the items went.
 
 use super::super::{Done, Error, FileOp, Performed, inner};
-use super::track::Track;
-use super::{hwnd, in_sta};
+use super::in_sta;
+use glint_win::shell::ShellItem;
+use glint_win::shell::copy_engine::{CopyEngine, Flags};
 use glint_win::window::{self, Hwnd};
 use std::collections::HashSet;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
-use windows::Win32::Foundation::ERROR_CANCELLED;
-use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, IBindCtx};
-use windows::Win32::UI::Shell::{
-    FILEOPERATION_FLAGS, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOCONFIRMMKDIR, FOF_RENAMEONCOLLISION,
-    FOF_WANTNUKEWARNING, FOFX_RECYCLEONDELETE, FileOperation, IFileOperation, IFileOperationProgressSink, IShellItem,
-    SHCreateItemFromParsingName,
-};
-use windows::core::{ComObject, HSTRING, PCWSTR};
-
-/// HRESULT for "cancelled" from the copy engine's progress dialog.
-const COPYENGINE_E_USER_CANCELLED: i32 = 0x8027_0000u32.cast_signed();
 
 /// Visible top-level windows of this process.
 fn visible_windows() -> HashSet<Hwnd> {
@@ -67,20 +57,14 @@ fn raise_new_dialogs(done: Arc<(Mutex<bool>, Condvar)>) -> std::thread::JoinHand
 
 /// The shell item for `path`.
 ///
-/// # Safety
-/// Must be called on a thread where COM is initialized.
-///
 /// # Errors
 ///
 /// `Error::Item` when Windows can't make an item of `path` (it isn't there, say).
-unsafe fn item(path: &Path) -> Result<IShellItem, Error> {
-    // SAFETY: the path is a NUL-terminated HSTRING that lives through the call.
-    unsafe {
-        SHCreateItemFromParsingName(&HSTRING::from(path), None::<&IBindCtx>).map_err(|e| Error::Item {
-            path: path.display().to_string(),
-            error: e.into(),
-        })
-    }
+fn item(path: &Path) -> Result<ShellItem, Error> {
+    ShellItem::from_path(path).map_err(|e| Error::Item {
+        path: path.display().to_string(),
+        error: e.into(),
+    })
 }
 
 /// A path's bytes without its trailing backslashes, to compare paths in memory.
@@ -142,9 +126,7 @@ pub fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
         _ => Vec::new(),
     };
     let inside = inner::read_before_move(&going, &inner::same_volume, &crate::marks::carry::taken);
-    // SAFETY: `perform`'s contract: this is `in_sta`'s thread, a single-threaded apartment, and `owner` is the
-    // caller's window or zero.
-    let performed = in_sta(move || unsafe { perform(owner, op) })??;
+    let performed = in_sta(move || perform(owner, op))??;
     if let Some(moved) = moved {
         let pairs: Vec<(String, String)> = performed
             .items
@@ -195,172 +177,147 @@ fn forget_recycled(recycled: &Path) {
     }
 }
 
-/// Queues what `op` does on `fo`, and says whether there is anything to do (moving files into the
+/// Queues what `op` does on `engine`, and says whether there is anything to do (moving files into the
 /// folder they're in is nothing).
-///
-/// # Safety
-/// Must be called on a thread in a single-threaded COM apartment, with an engine made on it.
 ///
 /// # Errors
 ///
 /// When an item can't be found, a folder can't be made, or the copy engine refuses an item.
-unsafe fn queue(fo: &IFileOperation, op: FileOp) -> Result<bool, Error> {
-    // SAFETY: COM calls on this thread's apartment, on the engine the caller made.
-    unsafe {
-        let restoring = matches!(op, FileOp::Restore { .. });
-        let sink = None::<&IFileOperationProgressSink>;
-        let none = FILEOPERATION_FLAGS(0);
-        match op {
-            FileOp::MoveBack { items } | FileOp::Restore { items } => {
-                fo.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR)?;
-                for back in &items {
-                    // As File Explorer restores: into the folder it was deleted from, made again if it's gone.
-                    if restoring && !back.folder.exists() {
-                        std::fs::create_dir_all(&back.folder).map_err(|error| Error::Folder {
-                            path: back.folder.display().to_string(),
-                            error,
-                        })?;
-                    }
-                    fo.MoveItem(
-                        &item(&back.path)?,
-                        &item(&back.folder)?,
-                        &HSTRING::from(&back.name),
-                        sink,
-                    )?;
+fn queue(engine: &CopyEngine, op: FileOp) -> Result<bool, Error> {
+    let restoring = matches!(op, FileOp::Restore { .. });
+    match op {
+        FileOp::MoveBack { items } | FileOp::Restore { items } => {
+            engine.set_flags(Flags::ALLOW_UNDO | Flags::NO_CONFIRM_MKDIR)?;
+            for back in &items {
+                // As File Explorer restores: into the folder it was deleted from, made again if it's gone.
+                if restoring && !back.folder.exists() {
+                    std::fs::create_dir_all(&back.folder).map_err(|error| Error::Folder {
+                        path: back.folder.display().to_string(),
+                        error,
+                    })?;
                 }
-            }
-            FileOp::Purge { paths } => {
-                fo.SetOperationFlags(FOF_NOCONFIRMATION)?;
-                for path in &paths {
-                    fo.DeleteItem(&item(path)?, sink)?;
-                }
-            }
-            FileOp::CopyInto { items } => {
-                fo.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR)?;
-                for each in &items {
-                    fo.CopyItem(
-                        &item(&each.path)?,
-                        &item(&each.folder)?,
-                        &HSTRING::from(&each.name),
-                        sink,
-                    )?;
-                }
-            }
-            FileOp::Copy { sources, dest } => {
-                // Pasting into the folder the files came from makes "name - Copy" duplicates, like Explorer.
-                let duplicate = sources.iter().all(|s| parent_is(s, &dest));
-                let rename = if duplicate { FOF_RENAMEONCOLLISION } else { none };
-                fo.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR | rename)?;
-                let folder = item(&dest)?;
-                for source in &sources {
-                    fo.CopyItem(&item(source)?, &folder, PCWSTR::null(), sink)?;
-                }
-            }
-            FileOp::Move { sources, dest } => {
-                let sources: Vec<PathBuf> = sources.into_iter().filter(|s| !parent_is(s, &dest)).collect();
-                if sources.is_empty() {
-                    return Ok(false);
-                }
-                fo.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR)?;
-                let folder = item(&dest)?;
-                for source in &sources {
-                    fo.MoveItem(&item(source)?, &folder, PCWSTR::null(), sink)?;
-                }
-            }
-            FileOp::Delete {
-                paths,
-                permanent,
-                confirm,
-            } => {
-                // Like Explorer: recycle without asking, but warn if something can't be recycled.
-                let flags = match (permanent, confirm) {
-                    (true, _) => none,
-                    (false, true) => FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE,
-                    (false, false) => FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE | FOF_NOCONFIRMATION | FOF_WANTNUKEWARNING,
-                };
-                fo.SetOperationFlags(flags)?;
-                for path in &paths {
-                    fo.DeleteItem(&item(path)?, sink)?;
-                }
-            }
-            FileOp::Rename { path, name } => {
-                fo.SetOperationFlags(FOF_ALLOWUNDO)?;
-                fo.RenameItem(&item(&path)?, &HSTRING::from(name), sink)?;
+                engine.move_item(&item(&back.path)?, &item(&back.folder)?, Some(&back.name))?;
             }
         }
-        Ok(true)
+        FileOp::Purge { paths } => {
+            engine.set_flags(Flags::NO_CONFIRMATION)?;
+            for path in &paths {
+                engine.delete_item(&item(path)?)?;
+            }
+        }
+        FileOp::CopyInto { items } => {
+            engine.set_flags(Flags::ALLOW_UNDO | Flags::NO_CONFIRM_MKDIR)?;
+            for each in &items {
+                engine.copy_item(&item(&each.path)?, &item(&each.folder)?, Some(&each.name))?;
+            }
+        }
+        FileOp::Copy { sources, dest } => {
+            // Pasting into the folder the files came from makes "name - Copy" duplicates, like Explorer.
+            let duplicate = sources.iter().all(|s| parent_is(s, &dest));
+            let rename = if duplicate {
+                Flags::RENAME_ON_COLLISION
+            } else {
+                Flags::NONE
+            };
+            engine.set_flags(Flags::ALLOW_UNDO | Flags::NO_CONFIRM_MKDIR | rename)?;
+            let folder = item(&dest)?;
+            for source in &sources {
+                engine.copy_item(&item(source)?, &folder, None)?;
+            }
+        }
+        FileOp::Move { sources, dest } => {
+            let sources: Vec<PathBuf> = sources.into_iter().filter(|s| !parent_is(s, &dest)).collect();
+            if sources.is_empty() {
+                return Ok(false);
+            }
+            engine.set_flags(Flags::ALLOW_UNDO | Flags::NO_CONFIRM_MKDIR)?;
+            let folder = item(&dest)?;
+            for source in &sources {
+                engine.move_item(&item(source)?, &folder, None)?;
+            }
+        }
+        FileOp::Delete {
+            paths,
+            permanent,
+            confirm,
+        } => {
+            // Like Explorer: recycle without asking, but warn if something can't be recycled.
+            let flags = match (permanent, confirm) {
+                (true, _) => Flags::NONE,
+                (false, true) => Flags::ALLOW_UNDO | Flags::RECYCLE_ON_DELETE,
+                (false, false) => {
+                    Flags::ALLOW_UNDO | Flags::RECYCLE_ON_DELETE | Flags::NO_CONFIRMATION | Flags::WANT_NUKE_WARNING
+                }
+            };
+            engine.set_flags(flags)?;
+            for path in &paths {
+                engine.delete_item(&item(path)?)?;
+            }
+        }
+        FileOp::Rename { path, name } => {
+            engine.set_flags(Flags::ALLOW_UNDO)?;
+            engine.rename_item(&item(&path)?, &name)?;
+        }
     }
+    Ok(true)
 }
 
-/// Does one file operation with the shell's own copy engine, its progress and its questions.
-///
-/// # Safety
-/// Must be called on a thread in a single-threaded COM apartment (`in_sta`); `owner` must be zero or a window
-/// handle.
+/// Does one file operation with the shell's own copy engine, its progress and its questions, on a thread in a
+/// single-threaded apartment (`in_sta`).
 ///
 /// # Errors
 ///
 /// When an item can't be found, a folder can't be made, or the copy engine fails or refuses an item. Declining a
 /// question isn't an error: the result says it wasn't completed.
-unsafe fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
-    // SAFETY: COM calls on this thread's apartment, on interfaces made here; `owner` is zero or a window of the
-    // caller's.
-    unsafe {
-        // Either way, what's left of an item in the Recycle Bin is its `$I` record, which goes too.
-        let restoring = matches!(op, FileOp::Restore { .. });
-        let purging = matches!(op, FileOp::Purge { .. });
-        let fo: IFileOperation = CoCreateInstance(&FileOperation, None, CLSCTX_ALL)?;
-        if owner != 0 {
-            fo.SetOwnerWindow(hwnd(owner))?;
+fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
+    // Either way, what's left of an item in the Recycle Bin is its `$I` record, which goes too.
+    let restoring = matches!(op, FileOp::Restore { .. });
+    let purging = matches!(op, FileOp::Purge { .. });
+    let engine = CopyEngine::new((owner != 0).then_some(Hwnd::from_raw(owner)))?;
+    // The items asked for: the engine reports what's inside folders too.
+    let asked: Vec<PathBuf> = match &op {
+        FileOp::Copy { sources, .. } | FileOp::Move { sources, .. } => sources.clone(),
+        FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.clone(),
+        FileOp::Rename { path, .. } => vec![path.clone()],
+        FileOp::MoveBack { items } | FileOp::Restore { items } | FileOp::CopyInto { items } => {
+            items.iter().map(|b| b.path.clone()).collect()
         }
-        let track = ComObject::new(Track::default());
-        let cookie = fo.Advise(&*track.as_interface::<IFileOperationProgressSink>())?;
-        // The items asked for: the engine reports what's inside folders too.
-        let asked: Vec<PathBuf> = match &op {
-            FileOp::Copy { sources, .. } | FileOp::Move { sources, .. } => sources.clone(),
-            FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.clone(),
-            FileOp::Rename { path, .. } => vec![path.clone()],
-            FileOp::MoveBack { items } | FileOp::Restore { items } | FileOp::CopyInto { items } => {
-                items.iter().map(|b| b.path.clone()).collect()
-            }
-        };
-        if !queue(&fo, op)? {
-            let _ = fo.Unadvise(cookie);
-            return Ok(Performed {
-                completed: true,
-                items: Vec::new(),
-            });
-        }
-        let done = Arc::new((Mutex::new(false), Condvar::new()));
-        let raiser = raise_new_dialogs(done.clone());
-        let performed = fo.PerformOperations();
-        *done.0.lock().unwrap_or_else(PoisonError::into_inner) = true;
-        done.1.notify_one();
-        let _ = raiser.join();
-        let _ = fo.Unadvise(cookie);
-        let completed = match performed {
-            Ok(()) => !fo.GetAnyOperationsAborted().is_ok_and(windows_core::BOOL::as_bool),
-            Err(e) if e.code() == ERROR_CANCELLED.to_hresult() || e.code().0 == COPYENGINE_E_USER_CANCELLED => false,
-            Err(e) => return Err(e.into()),
-        };
-        // The items asked for as a set (same path in any ASCII case, with or without a trailing backslash): the
-        // engine reports every item inside the folders too, and a big delete compared each with every one asked.
-        let key = |path: &Path| trimmed(path).to_ascii_lowercase();
-        let wanted: std::collections::HashSet<Vec<u8>> = asked.iter().map(|a| key(a)).collect();
-        let items: Vec<Done> = std::mem::take(&mut *track.done.lock().unwrap_or_else(PoisonError::into_inner))
-            .into_iter()
-            .filter(|d| wanted.contains(&key(&d.from)))
-            .collect();
-        if restoring {
-            items
-                .iter()
-                .filter(|d| d.to.is_some())
-                .for_each(|d| forget_recycled(&d.from));
-        } else if purging {
-            for d in &items {
-                forget_recycled(&d.from);
-            }
-        }
-        Ok(Performed { completed, items })
+    };
+    if !queue(&engine, op)? {
+        return Ok(Performed {
+            completed: true,
+            items: Vec::new(),
+        });
     }
+    let done = Arc::new((Mutex::new(false), Condvar::new()));
+    let raiser = raise_new_dialogs(done.clone());
+    let performed = engine.perform();
+    *done.0.lock().unwrap_or_else(PoisonError::into_inner) = true;
+    done.1.notify_one();
+    let _ = raiser.join();
+    let outcome = performed?;
+    // The items asked for as a set (same path in any ASCII case, with or without a trailing backslash): the
+    // engine reports every item inside the folders too, and a big delete compared each with every one asked.
+    let key = |path: &Path| trimmed(path).to_ascii_lowercase();
+    let wanted: HashSet<Vec<u8>> = asked.iter().map(|a| key(a)).collect();
+    let items: Vec<Done> = outcome
+        .done
+        .into_iter()
+        .filter(|d| wanted.contains(&key(&d.from)))
+        .map(|d| Done { from: d.from, to: d.to })
+        .collect();
+    if restoring {
+        items
+            .iter()
+            .filter(|d| d.to.is_some())
+            .for_each(|d| forget_recycled(&d.from));
+    } else if purging {
+        for d in &items {
+            forget_recycled(&d.from);
+        }
+    }
+    Ok(Performed {
+        completed: outcome.completed,
+        items,
+    })
 }

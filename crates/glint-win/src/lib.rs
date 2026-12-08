@@ -24,6 +24,7 @@ pub mod message;
 pub mod popup;
 pub mod preview;
 pub mod process;
+pub mod shell;
 pub mod shell_windows;
 pub mod subclass;
 mod sync;

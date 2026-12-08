@@ -1,0 +1,310 @@
+//! Windows' copy engine (`IFileOperation`), which copies, moves, renames and deletes items with File Explorer's progress
+//! window, questions and Recycle Bin, and reports where each item went.
+
+mod sink;
+
+use super::ShellItem;
+use crate::error::{CallError, Named};
+use crate::window::Hwnd;
+use sink::Track;
+use std::ffi::OsStr;
+use std::ops::BitOr;
+use std::path::PathBuf;
+use windows::Win32::Foundation::ERROR_CANCELLED;
+use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance};
+use windows::Win32::UI::Shell::{
+    FILEOPERATION_FLAGS, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOCONFIRMMKDIR, FOF_RENAMEONCOLLISION,
+    FOF_WANTNUKEWARNING, FOFX_RECYCLEONDELETE, FileOperation, IFileOperation, IFileOperationProgressSink,
+};
+use windows::core::{BOOL, ComObject, HRESULT, HSTRING, PCWSTR};
+
+/// The error of the engine's progress window when the person cancels.
+const COPYENGINE_E_USER_CANCELLED: HRESULT = HRESULT(0x8027_0000_u32.cast_signed());
+
+/// Each operation goes without a sink of its own, as the engine reports every one to the batch's sink.
+const NO_SINK: Option<&IFileOperationProgressSink> = None;
+
+/// A set of the `FOF_` and `FOFX_` flags, which say how the engine goes about a whole batch.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Flags(FILEOPERATION_FLAGS);
+
+impl Flags {
+    /// The engine's defaults.
+    pub const NONE: Self = Self(FILEOPERATION_FLAGS(0));
+    /// What is done can be undone, and what is deleted goes to the Recycle Bin (`FOF_ALLOWUNDO`).
+    pub const ALLOW_UNDO: Self = Self(FOF_ALLOWUNDO);
+    /// Every question is answered yes (`FOF_NOCONFIRMATION`).
+    pub const NO_CONFIRMATION: Self = Self(FOF_NOCONFIRMATION);
+    /// Folders are made without asking (`FOF_NOCONFIRMMKDIR`).
+    pub const NO_CONFIRM_MKDIR: Self = Self(FOF_NOCONFIRMMKDIR);
+    /// An item whose name is taken where it goes gets a new one, such as "name - Copy" (`FOF_RENAMEONCOLLISION`).
+    pub const RENAME_ON_COLLISION: Self = Self(FOF_RENAMEONCOLLISION);
+    /// The engine warns before it deletes for good an item that can't go to the Recycle Bin (`FOF_WANTNUKEWARNING`).
+    pub const WANT_NUKE_WARNING: Self = Self(FOF_WANTNUKEWARNING);
+    /// What is deleted goes to the Recycle Bin (`FOFX_RECYCLEONDELETE`).
+    pub const RECYCLE_ON_DELETE: Self = Self(FOFX_RECYCLEONDELETE);
+}
+
+impl BitOr for Flags {
+    type Output = Self;
+
+    fn bitor(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+}
+
+/// What the engine did with a batch.
+#[derive(Debug)]
+pub struct Outcome {
+    /// False when the person cancelled in one of the engine's windows or skipped an item. What was done before stays
+    /// done.
+    pub completed: bool,
+    /// What became of each item the engine reported on, which includes the items inside folders.
+    pub done: Vec<Done>,
+}
+
+/// What became of an item.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Done {
+    /// The item's file system path before the operation.
+    pub from: PathBuf,
+    /// Where the item is now, as the copy, the item moved or renamed, or its entry in the Recycle Bin by its shell
+    /// parsing name. `None` when it is gone for good or was skipped.
+    pub to: Option<PathBuf>,
+}
+
+/// A batch of operations for the copy engine, which [`CopyEngine::perform`] does in order.
+///
+/// The engine shows windows and asks questions, so the thread that uses it should be in a single-threaded apartment.
+pub struct CopyEngine {
+    engine: IFileOperation,
+    track: ComObject<Track>,
+    /// The engine's number for the sink, to take it off again.
+    cookie: u32,
+}
+
+impl CopyEngine {
+    /// An engine with nothing queued, whose windows belong to `owner`.
+    ///
+    /// # Errors
+    ///
+    /// When COM isn't set up on this thread, or the engine refuses the owner or the progress sink.
+    pub fn new(owner: Option<Hwnd>) -> Result<Self, CallError> {
+        // SAFETY: a class id, and no outer object.
+        let engine: IFileOperation =
+            unsafe { CoCreateInstance(&FileOperation, None, CLSCTX_ALL) }.named("CoCreateInstance")?;
+        if let Some(owner) = owner {
+            // SAFETY: a method of the engine just made. Windows checks the handle when the engine uses it.
+            unsafe { engine.SetOwnerWindow(owner.get()) }.named("IFileOperation::SetOwnerWindow")?;
+        }
+        let track = ComObject::new(Track::default());
+        // SAFETY: a method of the engine just made, given the sink, which the engine keeps a reference to.
+        let cookie = unsafe { engine.Advise(&*track.as_interface::<IFileOperationProgressSink>()) }
+            .named("IFileOperation::Advise")?;
+        Ok(Self { engine, track, cookie })
+    }
+
+    /// Sets how the engine goes about the whole batch.
+    ///
+    /// # Errors
+    ///
+    /// When the engine refuses the flags.
+    pub fn set_flags(&self, flags: Flags) -> Result<(), CallError> {
+        // SAFETY: a method of the engine, with flags by value.
+        unsafe { self.engine.SetOperationFlags(flags.0) }.named("IFileOperation::SetOperationFlags")
+    }
+
+    /// Queues a copy of `item` into `folder`, under `name` or the item's own name.
+    ///
+    /// # Errors
+    ///
+    /// When the engine refuses the operation.
+    pub fn copy_item(&self, item: &ShellItem, folder: &ShellItem, name: Option<&OsStr>) -> Result<(), CallError> {
+        let name = name.map(HSTRING::from);
+        // SAFETY: a method of the engine, with live items and a name that outlives the call, or null.
+        unsafe {
+            self.engine
+                .CopyItem(item.get(), folder.get(), or_null(name.as_ref()), NO_SINK)
+        }
+        .named("IFileOperation::CopyItem")
+    }
+
+    /// Queues a move of `item` into `folder`, under `name` or the item's own name.
+    ///
+    /// # Errors
+    ///
+    /// When the engine refuses the operation.
+    pub fn move_item(&self, item: &ShellItem, folder: &ShellItem, name: Option<&OsStr>) -> Result<(), CallError> {
+        let name = name.map(HSTRING::from);
+        // SAFETY: a method of the engine, with live items and a name that outlives the call, or null.
+        unsafe {
+            self.engine
+                .MoveItem(item.get(), folder.get(), or_null(name.as_ref()), NO_SINK)
+        }
+        .named("IFileOperation::MoveItem")
+    }
+
+    /// Queues the deletion of `item`, which goes to the Recycle Bin when the flags say so.
+    ///
+    /// # Errors
+    ///
+    /// When the engine refuses the operation.
+    pub fn delete_item(&self, item: &ShellItem) -> Result<(), CallError> {
+        // SAFETY: a method of the engine, with a live item.
+        unsafe { self.engine.DeleteItem(item.get(), NO_SINK) }.named("IFileOperation::DeleteItem")
+    }
+
+    /// Queues the renaming of `item` to `name`.
+    ///
+    /// # Errors
+    ///
+    /// When the engine refuses the operation.
+    pub fn rename_item(&self, item: &ShellItem, name: &OsStr) -> Result<(), CallError> {
+        // SAFETY: a method of the engine, with a live item and a name that outlives the call.
+        unsafe { self.engine.RenameItem(item.get(), &HSTRING::from(name), NO_SINK) }.named("IFileOperation::RenameItem")
+    }
+
+    /// Does the queued operations with the engine's progress window and questions, and says what became of each item.
+    /// The calling thread waits in the engine's message loop until the batch is done.
+    ///
+    /// # Errors
+    ///
+    /// When the engine fails. A cancel or a skipped item isn't an error, as the outcome says the batch wasn't completed.
+    pub fn perform(self) -> Result<Outcome, CallError> {
+        // SAFETY: a method of the engine, without arguments.
+        let completed = match unsafe { self.engine.PerformOperations() } {
+            // SAFETY: a method of the engine, without arguments.
+            Ok(()) => !unsafe { self.engine.GetAnyOperationsAborted() }.is_ok_and(BOOL::as_bool),
+            Err(error) if cancelled(error.code()) => false,
+            Err(error) => return Err(error).named("IFileOperation::PerformOperations"),
+        };
+        Ok(Outcome {
+            completed,
+            done: self.track.take_done(),
+        })
+    }
+}
+
+impl Drop for CopyEngine {
+    fn drop(&mut self) {
+        // A sink the engine won't let go of goes with the engine, which is released right after this.
+        // SAFETY: a method of the engine, with the number it gave for the sink.
+        let _ = unsafe { self.engine.Unadvise(self.cookie) };
+    }
+}
+
+/// Whether `code` is how the engine says the person cancelled.
+fn cancelled(code: HRESULT) -> bool {
+    code == ERROR_CANCELLED.to_hresult() || code == COPYENGINE_E_USER_CANCELLED
+}
+
+/// A name as the engine takes it, null for none, which keeps the item's own name.
+fn or_null(name: Option<&HSTRING>) -> PCWSTR {
+    name.map_or(PCWSTR::null(), |name| PCWSTR(name.as_ptr()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::com::Sta;
+    use std::path::Path;
+    use windows::Win32::Foundation::E_FAIL;
+
+    #[test]
+    fn flags_combine_as_windows_reads_them() {
+        let flags = Flags::ALLOW_UNDO | Flags::RECYCLE_ON_DELETE | Flags::NONE;
+        assert_eq!(flags.0, FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE);
+        assert_eq!(Flags::default(), Flags::NONE);
+    }
+
+    #[test]
+    fn only_a_cancel_counts_as_one() {
+        assert!(cancelled(ERROR_CANCELLED.to_hresult()));
+        assert!(cancelled(COPYENGINE_E_USER_CANCELLED));
+        assert!(!cancelled(E_FAIL));
+    }
+
+    #[test]
+    fn a_name_is_passed_whole_and_none_is_null() {
+        let name = HSTRING::from("c.txt");
+        // SAFETY: the pointer is into `name`, which lives through the read.
+        let passed = unsafe { or_null(Some(&name)).to_string() };
+        assert_eq!(passed.ok().as_deref(), Some("c.txt"));
+        assert!(or_null(None).is_null());
+    }
+
+    #[test]
+    fn the_engine_says_where_each_item_went() {
+        let _apartment = Sta::enter().expect("a test thread enters an apartment");
+        let folder = Scratch::new();
+        let into = folder.0.join("into");
+        let (a, b, c) = (folder.0.join("a.txt"), folder.0.join("b.txt"), folder.0.join("c.txt"));
+        std::fs::create_dir(&into).expect("a folder to copy into");
+        for file in [&a, &b, &c] {
+            std::fs::write(file, "text").expect("a file");
+        }
+        let item = |path: &Path| ShellItem::from_path(path).expect("a shell item");
+
+        let engine = CopyEngine::new(None).expect("an engine");
+        engine
+            .set_flags(Flags::NO_CONFIRMATION | Flags::NO_CONFIRM_MKDIR)
+            .expect("the flags");
+        engine
+            .copy_item(&item(&a), &item(&into), Some(OsStr::new("copy.txt")))
+            .expect("a copy");
+        engine.move_item(&item(&b), &item(&into), None).expect("a move");
+        engine
+            .rename_item(&item(&c), OsStr::new("renamed.txt"))
+            .expect("a rename");
+        let mut outcome = engine.perform().expect("the engine does the batch");
+        outcome.done.sort_by(|one, other| one.from.cmp(&other.from));
+        assert!(outcome.completed);
+        let went = |from: &Path, to: PathBuf| Done {
+            from: from.to_path_buf(),
+            to: Some(to),
+        };
+        assert_eq!(
+            outcome.done,
+            [
+                went(&a, into.join("copy.txt")),
+                went(&b, into.join("b.txt")),
+                went(&c, folder.0.join("renamed.txt")),
+            ]
+        );
+
+        let engine = CopyEngine::new(None).expect("an engine");
+        engine.set_flags(Flags::NO_CONFIRMATION).expect("the flags");
+        engine.delete_item(&item(&a)).expect("a deletion");
+        let outcome = engine.perform().expect("the engine does the batch");
+        assert_eq!(
+            outcome.done,
+            [Done {
+                from: a.clone(),
+                to: None
+            }]
+        );
+        assert!(!a.exists());
+        assert!(ShellItem::from_path(&a).is_err(), "nothing is there to make an item of");
+    }
+
+    /// A test's own folder, by its long path as the engine reports paths, deleted at the end.
+    struct Scratch(PathBuf);
+
+    impl Scratch {
+        fn new() -> Self {
+            let path = std::env::temp_dir().join(format!("glint-win-copy-engine-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&path);
+            std::fs::create_dir_all(&path).expect("the test's folder");
+            // The temp folder's path can be a short one, such as C:\Users\RUNNER~1.
+            let long = std::fs::canonicalize(&path).expect("the folder exists");
+            let long = long.to_str().expect("the path is Unicode");
+            Self(PathBuf::from(long.trim_start_matches(r"\\?\")))
+        }
+    }
+
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+}

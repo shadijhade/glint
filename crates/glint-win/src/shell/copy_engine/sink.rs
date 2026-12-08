@@ -1,41 +1,55 @@
-//! Hears from the copy engine what became of each item: where the copy, the moved or renamed
-//! item or the Recycle Bin entry ended up (after "Keep both" or a "- Copy" name, too).
+//! The progress sink to which the copy engine reports where each item went, such as the copy, the item moved or
+//! renamed, or its entry in the Recycle Bin, after "Keep both" or a "- Copy" name too.
 
 #![expect(
     clippy::inline_always,
     reason = "windows-rs' #[implement] adds #[inline(always)] helpers, spanned to the interface named here"
 )]
 
-use super::super::Done;
-use std::ffi::OsString;
-use std::os::windows::ffi::OsStringExt;
+use super::Done;
+use crate::shell::display_name;
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
-use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::UI::Shell::{
     IFileOperationProgressSink, IFileOperationProgressSink_Impl, IShellItem, SIGDN, SIGDN_DESKTOPABSOLUTEPARSING,
     SIGDN_FILESYSPATH,
 };
 use windows::core::{HRESULT, PCWSTR, Ref, implement};
 
+/// Keeps what the engine reports about each item.
 #[implement(IFileOperationProgressSink)]
 #[derive(Default)]
 pub(super) struct Track {
-    pub(super) done: Mutex<Vec<Done>>,
+    done: Mutex<Vec<Done>>,
 }
 
 impl Track {
-    fn note(&self, item: &Ref<'_, IShellItem>, hr: HRESULT, created: &Ref<'_, IShellItem>, name: SIGDN) {
-        if hr.is_err() {
+    /// What the engine reported so far, taken out.
+    pub(super) fn take_done(&self) -> Vec<Done> {
+        std::mem::take(&mut *self.done.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// Notes, for a `Post…Item` method, that `item` went to `created` by its name of kind `name`, when the operation
+    /// worked.
+    fn note(&self, item: &Ref<'_, IShellItem>, result: HRESULT, created: &Ref<'_, IShellItem>, name: SIGDN) {
+        if result.is_err() {
             return;
         }
-        if let Some(from) = item.as_ref().and_then(|i| display(i, SIGDN_FILESYSPATH)) {
-            self.done.lock().unwrap_or_else(PoisonError::into_inner).push(Done {
-                from,
-                to: created.as_ref().and_then(|i| display(i, name)),
-            });
+        if let Some(from) = path(item, SIGDN_FILESYSPATH) {
+            let to = path(created, name);
+            self.done
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(Done { from, to });
         }
     }
+}
+
+/// The name of kind `kind` of the item that `item` refers to, as a path. `None` for no item, or one without the name.
+fn path(item: &Ref<'_, IShellItem>, kind: SIGDN) -> Option<PathBuf> {
+    item.as_ref()
+        .and_then(|item| display_name(item, kind))
+        .map(PathBuf::from)
 }
 
 impl IFileOperationProgressSink_Impl for Track_Impl {
@@ -53,10 +67,10 @@ impl IFileOperationProgressSink_Impl for Track_Impl {
         _: u32,
         item: Ref<'_, IShellItem>,
         _: &PCWSTR,
-        hr: HRESULT,
+        result: HRESULT,
         created: Ref<'_, IShellItem>,
     ) -> windows::core::Result<()> {
-        self.note(&item, hr, &created, SIGDN_FILESYSPATH);
+        self.note(&item, result, &created, SIGDN_FILESYSPATH);
         Ok(())
     }
     fn PreMoveItem(
@@ -74,10 +88,10 @@ impl IFileOperationProgressSink_Impl for Track_Impl {
         item: Ref<'_, IShellItem>,
         _: Ref<'_, IShellItem>,
         _: &PCWSTR,
-        hr: HRESULT,
+        result: HRESULT,
         created: Ref<'_, IShellItem>,
     ) -> windows::core::Result<()> {
-        self.note(&item, hr, &created, SIGDN_FILESYSPATH);
+        self.note(&item, result, &created, SIGDN_FILESYSPATH);
         Ok(())
     }
     fn PreCopyItem(
@@ -95,10 +109,10 @@ impl IFileOperationProgressSink_Impl for Track_Impl {
         item: Ref<'_, IShellItem>,
         _: Ref<'_, IShellItem>,
         _: &PCWSTR,
-        hr: HRESULT,
+        result: HRESULT,
         created: Ref<'_, IShellItem>,
     ) -> windows::core::Result<()> {
-        self.note(&item, hr, &created, SIGDN_FILESYSPATH);
+        self.note(&item, result, &created, SIGDN_FILESYSPATH);
         Ok(())
     }
     fn PreDeleteItem(&self, _: u32, _: Ref<'_, IShellItem>) -> windows::core::Result<()> {
@@ -108,11 +122,11 @@ impl IFileOperationProgressSink_Impl for Track_Impl {
         &self,
         _: u32,
         item: Ref<'_, IShellItem>,
-        hr: HRESULT,
+        result: HRESULT,
         created: Ref<'_, IShellItem>,
     ) -> windows::core::Result<()> {
         // A recycled item lives on in the Recycle Bin, which only its shell name reaches.
-        self.note(&item, hr, &created, SIGDN_DESKTOPABSOLUTEPARSING);
+        self.note(&item, result, &created, SIGDN_DESKTOPABSOLUTEPARSING);
         Ok(())
     }
     fn PreNewItem(&self, _: u32, _: Ref<'_, IShellItem>, _: &PCWSTR) -> windows::core::Result<()> {
@@ -141,17 +155,5 @@ impl IFileOperationProgressSink_Impl for Track_Impl {
     }
     fn ResumeTimer(&self) -> windows::core::Result<()> {
         Ok(())
-    }
-}
-
-/// The item's path, with every unit of its name, even an unpaired surrogate.
-fn display(item: &IShellItem, name: SIGDN) -> Option<PathBuf> {
-    // SAFETY: `item` is a live interface; the name it returns is a NUL-terminated string Windows allocated, copied
-    // and then freed once with `CoTaskMemFree`.
-    unsafe {
-        let text = item.GetDisplayName(name).ok()?;
-        let owned = PathBuf::from(OsString::from_wide(text.as_wide()));
-        CoTaskMemFree(Some(text.0 as *const _));
-        Some(owned)
     }
 }

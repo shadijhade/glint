@@ -7,7 +7,6 @@ pub(super) mod drag;
 mod drives;
 mod open;
 pub(super) mod pictures;
-mod track;
 
 use super::Error;
 pub use clipboard::{clear_clipboard, clipboard_content, clipboard_files, set_clipboard_files};
