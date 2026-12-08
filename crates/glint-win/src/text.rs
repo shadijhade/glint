@@ -1,7 +1,7 @@
-//! Text as Windows takes it: UTF-16 ending in a zero.
+//! Text as Windows takes it, UTF-16 ending in a zero, and as Windows gives it.
 
-use std::ffi::OsStr;
-use std::os::windows::ffi::OsStrExt;
+use std::ffi::{OsStr, OsString};
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::Path;
 
 /// The length from which a path gets the `\\?\` prefix: `MAX_PATH` (260) less room for an 8.3 name, the most a
@@ -43,6 +43,22 @@ fn prefixed(units: Vec<u16>) -> Vec<u16> {
     wide
 }
 
+/// `units` as an `OsString`, every unit kept, as `OsString::from_wide` gives it but faster for the names Windows lists.
+/// Nearly every name is ASCII, and its units are its bytes, which are copied as they are without decoding each unit
+/// as a character. Other text is decoded by `String::from_utf16`, which is faster than `OsString::from_wide`, and only
+/// text with an unpaired surrogate is read unit by unit.
+#[must_use]
+pub fn from_wide(units: &[u16]) -> OsString {
+    if units.iter().all(|&unit| unit < 0x80) {
+        // `unit < 0x80` above, so the low byte is all of it.
+        let bytes: Vec<u8> = units.iter().map(|&unit| unit.to_le_bytes()[0]).collect();
+        // SAFETY: every byte is below 0x80, so the bytes are valid UTF-8.
+        OsString::from(unsafe { String::from_utf8_unchecked(bytes) })
+    } else {
+        String::from_utf16(units).map_or_else(|_| OsString::from_wide(units), OsString::from)
+    }
+}
+
 /// Whether `units` start with the UTF-16 of `prefix`.
 fn starts_with(units: &[u16], prefix: &str) -> bool {
     prefix
@@ -72,11 +88,64 @@ pub(crate) fn fill(buffer: &mut [u16], text: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::ffi::OsString;
-    use std::os::windows::ffi::OsStringExt;
+    use std::time::Instant;
 
     fn units(text: &str) -> Vec<u16> {
         text.encode_utf16().collect()
+    }
+
+    #[test]
+    fn names_from_units_keep_every_unit() {
+        let samples = [
+            "",
+            "a",
+            "Report_2026.PDF",
+            ".gitignore",
+            "a b (2).txt",
+            "é",
+            "日本語.txt",
+            "\u{1F600} x",
+            "mixed é ascii",
+        ];
+        for sample in samples {
+            assert_eq!(from_wide(&units(sample)), sample, "{sample:?}");
+        }
+        // Windows allows an unpaired surrogate in a name, which a `String` can't hold: it is kept.
+        let lone = [u16::from(b'a'), 0xD800, u16::from(b'b')];
+        assert_eq!(from_wide(&lone).encode_wide().collect::<Vec<u16>>(), lone);
+    }
+
+    /// What reading a name costs, as it was and as it is, over 100,000 ASCII names and 100,000 accented ones. Prints the
+    /// numbers.
+    #[test]
+    fn names_from_units_cost_little() {
+        for (kind, names) in [
+            (
+                "ASCII",
+                (0..100_000)
+                    .map(|i| format!("IMG_{i:06}_holiday.JPG"))
+                    .collect::<Vec<_>>(),
+            ),
+            (
+                "accented",
+                (0..100_000).map(|i| format!("Été_{i:06}_à_Noël.JPG")).collect(),
+            ),
+        ] {
+            let names: Vec<Vec<u16>> = names.iter().map(|name| units(name)).collect();
+            let time = |convert: &dyn Fn(&[u16]) -> usize| {
+                let mut best = f64::MAX;
+                for _ in 0..9 {
+                    let started = Instant::now();
+                    let total: usize = names.iter().map(|units| convert(units)).sum();
+                    std::hint::black_box(total);
+                    best = best.min(started.elapsed().as_secs_f64() * 1000.0);
+                }
+                best
+            };
+            let lossy = time(&|units| String::from_utf16_lossy(units).len());
+            let kept = time(&|units| from_wide(units).len());
+            println!("100,000 {kind} names: String::from_utf16_lossy {lossy:.2} ms, from_wide {kept:.2} ms");
+        }
     }
 
     #[test]

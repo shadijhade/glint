@@ -1,19 +1,12 @@
-use super::Entry;
-use glint_win::text::wide_path;
+use super::{DirCounts, Entry};
+use glint_model::entries::attr::{CLOUD, CLOUD_PENDING, DIRECTORY, HIDDEN, OFFLINE, REPARSE_POINT, SYSTEM};
+use glint_win::files::{self, ExposedPlaceholders, Found, Scan, Wanted};
 use std::ffi::OsString;
 use std::io;
-use std::os::windows::ffi::OsStringExt;
 use std::path::Path;
-use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES, FILETIME, HANDLE};
-use windows::Win32::Storage::FileSystem::{
-    FILE_ATTRIBUTE_DIRECTORY, FIND_FIRST_EX_FLAGS, FIND_FIRST_EX_LARGE_FETCH, FindClose, FindExInfoBasic,
-    FindExSearchNameMatch, FindFirstFileExW, FindNextFileW, GetFileAttributesExW, GetFileExInfoStandard,
-    WIN32_FILE_ATTRIBUTE_DATA, WIN32_FIND_DATAW,
-};
-use windows::core::PCWSTR;
 
-fn unix_ms(time: FILETIME) -> i64 {
-    let ticks = (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime);
+/// Milliseconds since 1970 of a `FILETIME`'s ticks, and 0 for 0, which means unknown.
+fn unix_ms(ticks: u64) -> i64 {
     if ticks == 0 {
         0
     } else {
@@ -21,100 +14,16 @@ fn unix_ms(time: FILETIME) -> i64 {
     }
 }
 
-fn entry(name: OsString, attrs: u32, size_high: u32, size_low: u32, modified: FILETIME) -> Entry {
-    let dir = attrs & FILE_ATTRIBUTE_DIRECTORY.0 != 0;
-    let size = if dir {
-        0
-    } else {
-        (u64::from(size_high) << 32) | u64::from(size_low)
-    };
+/// An entry with these attributes, size and last write. A folder is sized 0.
+fn entry(name: OsString, attrs: u32, size: u64, modified: u64) -> Entry {
+    let dir = attrs & DIRECTORY != 0;
     Entry {
         name,
         path: None,
         dir,
-        size,
+        size: if dir { 0 } else { size },
         modified: unix_ms(modified),
         attrs,
-    }
-}
-
-/// Glint's attributes for cloud files (OneDrive's, Dropbox's…), in bits Windows doesn't use: one that's
-/// synced (a placeholder, or a file in a synced folder that's on its way), and one that isn't in sync
-/// yet (changed here, or never uploaded). glint-model's `entries::attr` has them too.
-pub const CLOUD: u32 = 0x0080_0000;
-pub const CLOUD_PENDING: u32 = 0x0100_0000;
-
-/// What tells cloud files' states (Windows 10 1709 and later), found once: a thread's placeholder
-/// mode, and a placeholder's state from its attributes and reparse tag.
-struct Placeholders {
-    set_mode: unsafe extern "system" fn(i8) -> i8,
-    state: unsafe extern "system" fn(u32, u32) -> u32,
-}
-
-type Found = unsafe extern "system" fn() -> isize;
-
-static PLACEHOLDERS: std::sync::LazyLock<Option<Placeholders>> = std::sync::LazyLock::new(|| {
-    // SAFETY: the two functions are looked up by their documented names in system DLLs that stay loaded for the life of
-    // the process, and each is cast to its documented signature: `CHAR RtlSetThreadPlaceholderCompatibilityMode(CHAR)`
-    // and `CF_PLACEHOLDER_STATE CfGetPlaceholderStateFromAttributeTag(DWORD, DWORD)`.
-    unsafe {
-        use windows::Win32::System::LibraryLoader::{
-            GetModuleHandleW, GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
-        };
-        use windows::core::{s, w};
-        let set_mode = GetProcAddress(
-            GetModuleHandleW(w!("ntdll.dll")).ok()?,
-            s!("RtlSetThreadPlaceholderCompatibilityMode"),
-        )?;
-        let state = GetProcAddress(
-            LoadLibraryExW(w!("cldapi.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?,
-            s!("CfGetPlaceholderStateFromAttributeTag"),
-        )?;
-        Some(Placeholders {
-            set_mode: std::mem::transmute::<Found, unsafe extern "system" fn(i8) -> i8>(set_mode),
-            state: std::mem::transmute::<Found, unsafe extern "system" fn(u32, u32) -> u32>(state),
-        })
-    }
-});
-
-/// Windows hides cloud files' placeholders from a program unless its thread asks to see them (so that
-/// they look like plain files): this thread sees them until this is dropped.
-struct Exposed(Option<i8>);
-
-impl Exposed {
-    fn new() -> Self {
-        const PHCM_EXPOSE_PLACEHOLDERS: i8 = 2;
-        Exposed(
-            PLACEHOLDERS
-                .as_ref()
-                // SAFETY: the pointer is `RtlSetThreadPlaceholderCompatibilityMode`, found and typed in
-                // `PLACEHOLDERS`; it takes the mode by value.
-                .map(|p| unsafe { (p.set_mode)(PHCM_EXPOSE_PLACEHOLDERS) })
-                .filter(|&before| before >= 0),
-        )
-    }
-}
-
-impl Drop for Exposed {
-    fn drop(&mut self) {
-        if let (Some(p), Some(before)) = (PLACEHOLDERS.as_ref(), self.0) {
-            // SAFETY: the pointer is `RtlSetThreadPlaceholderCompatibilityMode`, found and typed in `PLACEHOLDERS`;
-            // it takes the mode by value.
-            unsafe { (p.set_mode)(before) };
-        }
-    }
-}
-
-/// A search handle from `FindFirstFileExW`, closed with `FindClose` when it is dropped.
-struct FindHandle(HANDLE);
-
-impl Drop for FindHandle {
-    fn drop(&mut self) {
-        // SAFETY: the handle came from `FindFirstFileExW` (that is the only way to make this guard) and is closed
-        // once, here.
-        unsafe {
-            let _ = FindClose(self.0);
-        }
     }
 }
 
@@ -122,51 +31,40 @@ impl Drop for FindHandle {
 /// without its reparse point (nor offline and sparse, which only the placeholder is), with CLOUD, and
 /// `CLOUD_PENDING` when it isn't in sync.
 fn shown(attrs: u32, tag: u32) -> u32 {
-    const REPARSE_POINT: u32 = 0x400;
-    const PLACEHOLDER_ONLY: u32 = 0x1000 | REPARSE_POINT | 0x200;
-    // IO_REPARSE_TAG_CLOUD, and _1 to _F in its 0xF000 bits.
-    const CLOUD_TAG: u32 = 0x9000_001A;
-    const IN_SYNC: u32 = 0x8;
-    let Some(p) = PLACEHOLDERS
-        .as_ref()
-        .filter(|_| attrs & REPARSE_POINT != 0 && tag & 0xFFFF_0FFF == CLOUD_TAG)
-    else {
+    const SPARSE_FILE: u32 = 0x200;
+    let Some(state) = files::placeholder_state(attrs, tag) else {
         return attrs;
     };
-    // SAFETY: the pointer is `CfGetPlaceholderStateFromAttributeTag`, found and typed in `PLACEHOLDERS`; it takes
-    // two numbers and reads no memory of ours.
-    let state = unsafe { (p.state)(attrs, tag) };
-    let attrs = (attrs & !PLACEHOLDER_ONLY) | CLOUD;
-    if state & IN_SYNC == 0 {
-        attrs | CLOUD_PENDING
-    } else {
-        attrs
-    }
+    let attrs = (attrs & !(OFFLINE | REPARSE_POINT | SPARSE_FILE)) | CLOUD;
+    if state.in_sync() { attrs } else { attrs | CLOUD_PENDING }
 }
 
 /// In a synced folder (where anything is a placeholder), a file or folder that isn't one yet is on its
 /// way: pending, as File Explorer shows it. Hidden system files (desktop.ini) never sync.
 fn mark_pending(entries: &mut [Entry]) {
-    const HIDDEN_SYSTEM: u32 = 0x2 | 0x4;
     if entries.iter().any(|e| e.attrs & CLOUD != 0) {
-        for e in entries.iter_mut().filter(|e| e.attrs & (CLOUD | HIDDEN_SYSTEM) == 0) {
+        for e in entries.iter_mut().filter(|e| e.attrs & (CLOUD | HIDDEN | SYSTEM) == 0) {
             e.attrs |= CLOUD | CLOUD_PENDING;
         }
     }
 }
 
-/// A name from the UTF-16 units Windows lists it in, every unit kept: a name may hold an unpaired surrogate, which
-/// a `String` can't. Nearly every name is ASCII, and its units are its bytes: those are copied as they are, without
-/// decoding each unit as a character. Other names are decoded as text, which `String::from_utf16` does faster than
-/// `OsString::from_wide`, and only a name with an unpaired surrogate is read unit by unit.
-pub(super) fn name_of(units: &[u16]) -> OsString {
-    if units.iter().all(|&unit| unit < 0x80) {
-        // `unit < 0x80` above, so the low byte is all of it.
-        let bytes: Vec<u8> = units.iter().map(|&unit| unit.to_le_bytes()[0]).collect();
-        // SAFETY: every byte is below 0x80, so the bytes are valid UTF-8.
-        OsString::from(unsafe { String::from_utf8_unchecked(bytes) })
-    } else {
-        String::from_utf16(units).map_or_else(|_| OsString::from_wide(units), OsString::from)
+/// Whether `found` is a folder the listing shows: a hidden or system one only when `hidden`.
+fn shown_folder(found: Found<'_>, hidden: bool) -> bool {
+    !found.is_dot() && found.is_folder() && (hidden || found.attributes() & (HIDDEN | SYSTEM) == 0)
+}
+
+/// A scan of `dir`, or `None` for a folder with no entries at all: a drive root has no "." and "..", so an empty one
+/// finds nothing.
+///
+/// # Errors
+///
+/// When `dir` can't be opened or listed.
+fn scan(dir: &Path, wanted: Wanted) -> io::Result<Option<Scan>> {
+    match Scan::open(dir, wanted) {
+        Ok(scan) => Ok(Some(scan)),
+        Err(e) if Scan::found_nothing(&e) && dir.is_dir() => Ok(None),
+        Err(e) => Err(e),
     }
 }
 
@@ -177,57 +75,22 @@ pub(super) fn name_of(units: &[u16]) -> OsString {
 ///
 /// When `dir` can't be opened or listed.
 pub fn read_dir(dir: &Path) -> io::Result<Vec<Entry>> {
-    let pattern = wide_path(&dir.join("*"));
-    let mut data = WIN32_FIND_DATAW::default();
-    let exposed = Exposed::new();
-    // SAFETY: `pattern` is NUL-terminated (`wide_path`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
-    // structure `FindExInfoBasic` fills.
-    let found = unsafe {
-        FindFirstFileExW(
-            PCWSTR(pattern.as_ptr()),
-            FindExInfoBasic,
-            (&raw mut data).cast(),
-            FindExSearchNameMatch,
-            None,
-            FIND_FIRST_EX_LARGE_FETCH,
-        )
-    };
-    let handle = match found {
-        Ok(handle) => FindHandle(handle),
-        // Drive roots have no "." and ".." entries, so an empty one finds nothing at all.
-        Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() && dir.is_dir() => return Ok(Vec::new()),
-        Err(e) => return Err(e.into()),
+    let exposed = ExposedPlaceholders::on_this_thread();
+    let Some(mut scan) = scan(dir, Wanted::All)? else {
+        return Ok(Vec::new());
     };
     let mut entries = Vec::new();
-    let result = loop {
-        let len = data
-            .cFileName
-            .iter()
-            .position(|&c| c == 0)
-            .unwrap_or(data.cFileName.len());
-        let name = name_of(&data.cFileName[..len]);
-        if name != "." && name != ".." {
-            entries.push(entry(
-                name,
-                shown(data.dwFileAttributes, data.dwReserved0),
-                data.nFileSizeHigh,
-                data.nFileSizeLow,
-                data.ftLastWriteTime,
-            ));
+    while let Some(found) = scan.next_entry() {
+        let found = found?;
+        if !found.is_dot() {
+            let attrs = shown(found.attributes(), found.reparse_tag());
+            entries.push(entry(found.name(), attrs, found.size(), found.modified()));
         }
-        // SAFETY: `handle` came from `FindFirstFileExW` above and isn't closed yet; `data` is a live local.
-        if let Err(e) = unsafe { FindNextFileW(handle.0, &raw mut data) } {
-            break if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
-                Ok(())
-            } else {
-                Err(e.into())
-            };
-        }
-    };
-    drop(handle);
+    }
+    drop(scan);
     drop(exposed);
     mark_pending(&mut entries);
-    result.map(|()| entries)
+    Ok(entries)
 }
 
 /// Counts folders, files, and total bytes in `dir` without allocating filenames or cloud-state queries.
@@ -235,53 +98,18 @@ pub fn read_dir(dir: &Path) -> io::Result<Vec<Entry>> {
 /// # Errors
 ///
 /// When `dir` can't be opened or listed.
-pub fn count_dir_raw(dir: &Path) -> io::Result<super::DirCounts> {
-    let pattern = wide_path(&dir.join("*"));
-    let mut data = WIN32_FIND_DATAW::default();
-    // SAFETY: `pattern` is NUL-terminated (`wide_path`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
-    // structure `FindExInfoBasic` fills.
-    let found = unsafe {
-        FindFirstFileExW(
-            PCWSTR(pattern.as_ptr()),
-            FindExInfoBasic,
-            (&raw mut data).cast(),
-            FindExSearchNameMatch,
-            None,
-            FIND_FIRST_EX_LARGE_FETCH,
-        )
+pub fn count_dir_raw(dir: &Path) -> io::Result<DirCounts> {
+    let mut counts = DirCounts::default();
+    let Some(mut scan) = scan(dir, Wanted::All)? else {
+        return Ok(counts);
     };
-    let handle = match found {
-        Ok(handle) => FindHandle(handle),
-        Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() && dir.is_dir() => {
-            return Ok(super::DirCounts::default());
+    while let Some(found) = scan.next_entry() {
+        let found = found?;
+        if !found.is_dot() {
+            counts.add(found.is_folder(), found.size());
         }
-        Err(e) => return Err(e.into()),
-    };
-    let mut counts = super::DirCounts::default();
-    let result = loop {
-        let c0 = data.cFileName[0];
-        let dot = (c0 == u16::from(b'.') && data.cFileName[1] == 0)
-            || (c0 == u16::from(b'.') && data.cFileName[1] == u16::from(b'.') && data.cFileName[2] == 0);
-        if !dot {
-            let is_dir = data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0;
-            let size = if is_dir {
-                0
-            } else {
-                (u64::from(data.nFileSizeHigh) << 32) | u64::from(data.nFileSizeLow)
-            };
-            counts.add(is_dir, size);
-        }
-        // SAFETY: `handle` came from `FindFirstFileExW` above and isn't closed yet; `data` is a live local.
-        if let Err(e) = unsafe { FindNextFileW(handle.0, &raw mut data) } {
-            break if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
-                Ok(())
-            } else {
-                Err(e.into())
-            };
-        }
-    };
-    drop(handle);
-    result.map(|()| counts)
+    }
+    Ok(counts)
 }
 
 /// Lists only subdirectories of `dir`, skipping UTF-16 filename allocation for all files and hidden entries.
@@ -290,104 +118,41 @@ pub fn count_dir_raw(dir: &Path) -> io::Result<super::DirCounts> {
 ///
 /// When `dir` can't be opened or listed.
 pub fn read_subdirs(dir: &Path, hidden: bool) -> io::Result<Vec<Entry>> {
-    use windows::Win32::Storage::FileSystem::FindExSearchLimitToDirectories;
-    let pattern = wide_path(&dir.join("*"));
-    let mut data = WIN32_FIND_DATAW::default();
-    // SAFETY: `pattern` is NUL-terminated (`wide_path`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
-    // structure `FindExInfoBasic` fills.
-    let found = unsafe {
-        FindFirstFileExW(
-            PCWSTR(pattern.as_ptr()),
-            FindExInfoBasic,
-            (&raw mut data).cast(),
-            FindExSearchLimitToDirectories,
-            None,
-            FIND_FIRST_EX_LARGE_FETCH,
-        )
-    };
-    let handle = match found {
-        Ok(handle) => FindHandle(handle),
-        Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() && dir.is_dir() => return Ok(Vec::new()),
-        Err(e) => return Err(e.into()),
-    };
     let mut entries = Vec::new();
-    let result = loop {
-        let attrs = data.dwFileAttributes;
-        if attrs & FILE_ATTRIBUTE_DIRECTORY.0 != 0 && (hidden || attrs & 0x6 == 0) {
-            let c0 = data.cFileName[0];
-            let dot = (c0 == u16::from(b'.') && data.cFileName[1] == 0)
-                || (c0 == u16::from(b'.') && data.cFileName[1] == u16::from(b'.') && data.cFileName[2] == 0);
-            if !dot {
-                let len = data
-                    .cFileName
-                    .iter()
-                    .position(|&c| c == 0)
-                    .unwrap_or(data.cFileName.len());
-                let name = name_of(&data.cFileName[..len]);
-                entries.push(entry(name, attrs, 0, 0, data.ftLastWriteTime));
-            }
-        }
-        // SAFETY: `handle` came from `FindFirstFileExW` above and isn't closed yet; `data` is a live local.
-        if let Err(e) = unsafe { FindNextFileW(handle.0, &raw mut data) } {
-            break if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
-                Ok(())
-            } else {
-                Err(e.into())
-            };
-        }
+    let Some(mut scan) = scan(dir, Wanted::Folders)? else {
+        return Ok(entries);
     };
-    drop(handle);
-    result.map(|()| entries)
+    while let Some(found) = scan.next_entry() {
+        let found = found?;
+        if shown_folder(found, hidden) {
+            entries.push(entry(found.name(), found.attributes(), 0, found.modified()));
+        }
+    }
+    Ok(entries)
 }
 
 /// Whether `dir` has a folder in it (a hidden or system one only when `hidden`), from its first 512
 /// entries: None when those are all files, or it can't be listed.
 #[must_use]
 pub fn has_subfolder(dir: &Path, hidden: bool) -> Option<bool> {
-    use windows::Win32::Storage::FileSystem::FindExSearchLimitToDirectories;
-    let pattern = wide_path(&dir.join("*"));
-    let mut data = WIN32_FIND_DATAW::default();
-    // SAFETY: `pattern` is NUL-terminated (`wide_path`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
-    // structure `FindExInfoBasic` fills.
-    let handle = unsafe {
-        FindFirstFileExW(
-            PCWSTR(pattern.as_ptr()),
-            FindExInfoBasic,
-            (&raw mut data).cast(),
-            FindExSearchLimitToDirectories,
-            None,
-            FIND_FIRST_EX_LARGE_FETCH,
-        )
-    };
-    let handle = match handle {
-        Ok(handle) => FindHandle(handle),
-        Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() => return Some(false),
+    let mut scan = match Scan::open(dir, Wanted::Folders) {
+        Ok(scan) => scan,
+        Err(e) if Scan::found_nothing(&e) => return Some(false),
         Err(_) => return None,
     };
-    let mut found = None;
     for _ in 0..512 {
-        let len = data
-            .cFileName
-            .iter()
-            .position(|&c| c == 0)
-            .unwrap_or(data.cFileName.len());
-        let name = &data.cFileName[..len];
-        let dot = name == [u16::from(b'.')] || name == [u16::from(b'.'), u16::from(b'.')];
-        if !dot
-            && data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0
-            && (hidden || data.dwFileAttributes & 0x6 == 0)
-        {
-            found = Some(true);
-            break;
-        }
-        // SAFETY: `handle` came from `FindFirstFileExW` above and isn't closed yet; `data` is a live local.
-        if unsafe { FindNextFileW(handle.0, &raw mut data) }.is_err() {
-            found = Some(false);
-            break;
+        match scan.next_entry() {
+            Some(Ok(found)) if shown_folder(found, hidden) => return Some(true),
+            Some(Ok(_)) => {}
+            // No more entries, or one that can't be read.
+            Some(Err(_)) | None => return Some(false),
         }
     }
-    drop(handle);
-    found
+    // No folder among the first 512 entries: one that ends there has none, and a longer one isn't looked through.
+    match scan.next_entry() {
+        Some(Ok(_)) => None,
+        Some(Err(_)) | None => Some(false),
+    }
 }
 
 /// Whether `read_dir` can list `dir`, from its first entry only, and why not.
@@ -396,27 +161,9 @@ pub fn has_subfolder(dir: &Path, hidden: bool) -> Option<bool> {
 ///
 /// When `dir` can't be opened or its first entry can't be read.
 pub fn probe(dir: &Path) -> io::Result<()> {
-    let pattern = wide_path(&dir.join("*"));
-    let mut data = WIN32_FIND_DATAW::default();
-    // SAFETY: `pattern` is NUL-terminated (`wide_path`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
-    // structure `FindExInfoBasic` fills.
-    let found = unsafe {
-        FindFirstFileExW(
-            PCWSTR(pattern.as_ptr()),
-            FindExInfoBasic,
-            (&raw mut data).cast(),
-            FindExSearchNameMatch,
-            None,
-            FIND_FIRST_EX_FLAGS::default(),
-        )
-    };
-    match found {
-        Ok(handle) => {
-            drop(FindHandle(handle));
-            Ok(())
-        }
-        Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() && dir.is_dir() => Ok(()),
-        Err(e) => Err(e.into()),
+    match Scan::first(dir) {
+        Err(e) if Scan::found_nothing(&e) && dir.is_dir() => Ok(()),
+        probed => probed,
     }
 }
 
@@ -430,20 +177,9 @@ pub fn stat(path: &Path) -> Option<Entry> {
 /// entry (its index of names: none for the smallest on NTFS, 4 KB and up for the rest).
 #[must_use]
 pub fn stat_sized(path: &Path) -> Option<(Entry, u64)> {
-    let mut data = WIN32_FILE_ATTRIBUTE_DATA::default();
-    let wide = wide_path(path);
-    // SAFETY: `wide` is NUL-terminated and outlives the call; `data` is a `WIN32_FILE_ATTRIBUTE_DATA`, the
-    // structure `GetFileExInfoStandard` fills.
-    unsafe { GetFileAttributesExW(PCWSTR(wide.as_ptr()), GetFileExInfoStandard, (&raw mut data).cast()) }.ok()?;
-    let size = (u64::from(data.nFileSizeHigh) << 32) | u64::from(data.nFileSizeLow);
+    let found = files::metadata(path).ok()?;
     Some((
-        entry(
-            OsString::new(),
-            data.dwFileAttributes,
-            data.nFileSizeHigh,
-            data.nFileSizeLow,
-            data.ftLastWriteTime,
-        ),
-        size,
+        entry(OsString::new(), found.attributes, found.size, found.modified),
+        found.size,
     ))
 }

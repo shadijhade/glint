@@ -1,4 +1,15 @@
-//! Files and folders: Windows' notice that a folder's files changed.
+//! Files and folders: a folder's entries, what Windows knows of a file without opening it, cloud files' placeholders,
+//! and Windows' notice that a folder's files changed.
+//!
+//! A call on a file fails with an `io::Error`, as std's own do, so callers match its kind and Windows' code.
+
+mod attributes;
+mod placeholders;
+mod scan;
+
+pub use attributes::{Metadata, metadata};
+pub use placeholders::{ExposedPlaceholders, PlaceholderState, placeholder_state};
+pub use scan::{Found, Scan, Wanted};
 
 use crate::error::{CallError, Named};
 use crate::sync::wait;

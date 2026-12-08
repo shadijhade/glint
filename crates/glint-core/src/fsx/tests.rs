@@ -28,61 +28,6 @@ fn names(list: &[&str]) -> Vec<String> {
     entries.into_iter().map(|e| e.name.into_string().unwrap()).collect()
 }
 
-#[test]
-fn names_from_units_keep_every_unit() {
-    let samples = [
-        "",
-        "a",
-        "Report_2026.PDF",
-        ".gitignore",
-        "a b (2).txt",
-        "é",
-        "日本語.txt",
-        "\u{1F600} x",
-        "mixed é ascii",
-    ];
-    for sample in samples {
-        let units: Vec<u16> = sample.encode_utf16().collect();
-        assert_eq!(name_of(&units), sample, "{sample:?}");
-    }
-    // Windows allows an unpaired surrogate in a name, which a `String` can't hold: it is kept.
-    let lone = [u16::from(b'a'), 0xD800, u16::from(b'b')];
-    assert_eq!(name_of(&lone).encode_wide().collect::<Vec<u16>>(), lone);
-}
-
-/// What reading a name costs, as it was and as it is, over 100,000 ASCII names and 100,000 accented ones. Prints the
-/// numbers.
-#[test]
-fn names_from_units_cost_little() {
-    for (kind, names) in [
-        (
-            "ASCII",
-            (0..100_000)
-                .map(|i| format!("IMG_{i:06}_holiday.JPG"))
-                .collect::<Vec<_>>(),
-        ),
-        (
-            "accented",
-            (0..100_000).map(|i| format!("Été_{i:06}_à_Noël.JPG")).collect(),
-        ),
-    ] {
-        let names: Vec<Vec<u16>> = names.iter().map(|name| name.encode_utf16().collect()).collect();
-        let time = |convert: &dyn Fn(&[u16]) -> usize| {
-            let mut best = f64::MAX;
-            for _ in 0..9 {
-                let started = Instant::now();
-                let total: usize = names.iter().map(|units| convert(units)).sum();
-                std::hint::black_box(total);
-                best = best.min(ms_since(started));
-            }
-            best
-        };
-        let lossy = time(&|units| String::from_utf16_lossy(units).len());
-        let kept = time(&|units| name_of(units).len());
-        println!("100,000 {kind} names: String::from_utf16_lossy {lossy:.2} ms, name_of {kept:.2} ms");
-    }
-}
-
 /// Makes a file `a\u{D800}b.txt` holding "kept" and a folder `dir\u{DC00}x` in `dir`, and gives their names. Windows
 /// allows an unpaired surrogate in a name, and a `String` can't hold one.
 fn surrogate_names(dir: &Path) -> (OsString, OsString) {
