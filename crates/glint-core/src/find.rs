@@ -1220,6 +1220,110 @@ mod tests {
         assert!(events().is_empty() && !run.stop.load(Ordering::SeqCst));
     }
 
+    /// What a search sent, once it has sent `Finished` (it runs on a thread of its own).
+    fn when_finished(events: &impl Fn() -> Vec<FindEvent>) -> Vec<FindEvent> {
+        let deadline = Instant::now() + Duration::from_secs(30);
+        loop {
+            let sent = events();
+            if matches!(sent.last(), Some(FindEvent::Finished { .. })) {
+                return sent;
+            }
+            assert!(Instant::now() < deadline, "the search didn't finish: {sent:?}");
+            thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    #[test]
+    fn a_search_in_an_archive_sends_what_matches_and_how_it_ended() {
+        use crate::host::Manager;
+        use std::io::Write;
+        let dir = std::env::temp_dir().join(format!("glint-find-archive-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let archive = dir.join("files.zip");
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&archive).unwrap());
+        for name in ["docs/report.txt", "docs/notes.md", "old/report-2019.txt"] {
+            zip.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            zip.write_all(b"x").unwrap();
+        }
+        zip.finish().unwrap();
+        let app = crate::host::AppHandle::new(|_| {}, |task| task(), |_| {});
+        app.manage(AppState::default());
+        let root = archive.to_string_lossy().into_owned();
+        let search = |query: &str, max_results| {
+            let (channel, events) = listener();
+            let options = FindOptions {
+                max_results,
+                ..options()
+            };
+            find_files(
+                &app.state(),
+                vec![root.clone()],
+                query.into(),
+                options,
+                channel,
+                "archive".into(),
+            )
+            .map(|()| when_finished(&events))
+        };
+
+        let events = search("report", Some(100)).unwrap();
+        let mut found: Vec<String> = events
+            .iter()
+            .filter_map(|event| match event {
+                FindEvent::Found(batch) => Some(batch),
+                _ => None,
+            })
+            .flatten()
+            .filter_map(|entry| Some(entry.path.as_ref()?.to_string_lossy().into_owned()))
+            .collect();
+        found.sort();
+        assert_eq!(
+            found,
+            [
+                format!("{root}\\docs\\report.txt"),
+                format!("{root}\\old\\report-2019.txt")
+            ]
+        );
+        assert!(
+            events.iter().any(|event| matches!(
+                event,
+                FindEvent::Started {
+                    engine: Engine::Archive("zip")
+                }
+            )),
+            "{events:?}"
+        );
+        assert!(
+            matches!(
+                events.last(),
+                Some(FindEvent::Finished {
+                    count: 2,
+                    limited: false,
+                    fuzzy: false,
+                    ..
+                })
+            ),
+            "{events:?}"
+        );
+        // The limit stops the search, which says so.
+        let events = search("report", Some(1)).unwrap();
+        assert!(
+            matches!(
+                events.last(),
+                Some(FindEvent::Finished {
+                    count: 1,
+                    limited: true,
+                    ..
+                })
+            ),
+            "{events:?}"
+        );
+        // A query with nothing to look for is refused before a search starts.
+        assert!(matches!(search("  ", Some(100)), Err(Error::NoQuery)));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn four_checkers_that_panic_stop_the_search_and_leave_nothing_waiting() {
         let (to_check, checks) = mpsc::sync_channel::<(Entry, bool)>(1024);

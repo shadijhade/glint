@@ -432,6 +432,52 @@ mod tests {
     }
 
     #[test]
+    fn a_batch_that_fails_a_check_renames_nothing() {
+        let dir = std::env::temp_dir().join(format!("glint_batch_rename_checks_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let at = |name: &str| dir.join(name).to_string_lossy().into_owned();
+        fs::write(at("a.txt"), b"a").unwrap();
+        fs::write(at("b.txt"), b"b").unwrap();
+        let pair = |from: &str, to: &str| RenamePair {
+            from: at(from),
+            to: at(to),
+        };
+        let refused = |pairs: Vec<RenamePair>| execute_batch_rename(pairs).unwrap_err();
+
+        let same = execute_batch_rename(vec![pair("a.txt", "a.txt")]).unwrap();
+        assert_eq!((same.renamed, same.undo_ops.len()), (0, 0));
+        let err = refused(vec![pair("gone.txt", "c.txt")]);
+        assert!(
+            matches!(&err, Error::NotFound(path) if *path == at("gone.txt")),
+            "{err}"
+        );
+        let err = refused(vec![pair("a.txt", r"c\..")]);
+        assert!(
+            matches!(&err, Error::BadDestination(path) if *path == at(r"c\..")),
+            "{err}"
+        );
+        let err = refused(vec![pair("a.txt", "c.")]);
+        assert!(matches!(&err, Error::BadEnd(name) if name == "c."), "{err}");
+        let err = refused(vec![pair("a.txt", "c?.txt")]);
+        assert!(matches!(&err, Error::BadCharacters(name) if name == "c?.txt"), "{err}");
+        let err = refused(vec![pair("a.txt", "con.txt")]);
+        assert!(matches!(&err, Error::ReservedName(name) if name == "con.txt"), "{err}");
+        let err = refused(vec![pair("a.txt", "c.txt"), pair("A.TXT", "d.txt")]);
+        assert!(matches!(&err, Error::SameSource(path) if *path == at("A.TXT")), "{err}");
+        let err = refused(vec![pair("a.txt", "c.txt"), pair("b.txt", "C.txt")]);
+        assert!(matches!(&err, Error::SameName(name) if name == "C.txt"), "{err}");
+        // A name may be taken only by an item the batch moves away.
+        let err = refused(vec![pair("a.txt", "b.txt")]);
+        assert!(matches!(&err, Error::NameTaken(name) if name == "b.txt"), "{err}");
+
+        assert_eq!(fs::read_to_string(at("a.txt")).unwrap(), "a");
+        assert_eq!(fs::read_to_string(at("b.txt")).unwrap(), "b");
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 2, "nothing else is left behind");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn swaps_cyclic_and_case_only_names_and_undoes() {
         let dir = std::env::temp_dir().join(format!("glint_batch_rename_test_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
