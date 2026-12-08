@@ -150,12 +150,12 @@ struct SharedHost(WeakEntity<MenuHost>);
 
 impl Global for SharedHost {}
 
-/// The window's menu host, once it has been made.
 /// Whether a menu is on screen or about to be: what is under it (a row, a tile) opens no tooltip then.
 pub fn showing(cx: &App) -> bool {
     host(cx).is_some_and(|host| host.read(cx).is_showing())
 }
 
+/// The window's menu host, once it has been made.
 pub fn host(cx: &App) -> Option<Entity<MenuHost>> {
     cx.try_global::<SharedHost>().and_then(|shared| shared.0.upgrade())
 }
