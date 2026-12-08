@@ -2,7 +2,7 @@
 
 use super::{FIRST_USER_RECORD, LINK_USED, Link, MAX_DEPTH, NONE, ROOT, Tree, UsageItem};
 use crate::growth::RecordHasher;
-use crate::num;
+use crate::{num, wtf8};
 use glint_query::fold;
 use rayon::prelude::*;
 use std::cmp::Reverse;
@@ -92,10 +92,21 @@ impl Tree {
     /// The folder at `relative` (below the root, any case, `\` or `/`), if the index has it.
     #[must_use]
     pub fn resolve(&self, relative: &str) -> Option<u32> {
+        self.resolve_wtf8(relative.as_bytes())
+    }
+
+    /// The folder at `relative`, in WTF-8, as `resolve` finds it. A folder whose name is exactly the part given
+    /// comes before one that matches only in another case or as text, where each unpaired surrogate is U+FFFD.
+    #[must_use]
+    pub fn resolve_wtf8(&self, relative: &[u8]) -> Option<u32> {
         let mut dir = ROOT;
-        for part in relative.split(['\\', '/']).filter(|p| !p.is_empty()) {
-            let lower = fold(part);
-            dir = self.links[*self.kids.of(dir).iter().find(|&&id| self.name_is(id, &lower))? as usize].rec;
+        for part in relative.split(|&b| b == b'\\' || b == b'/').filter(|p| !p.is_empty()) {
+            let kids = self.kids.of(dir);
+            let id = kids.iter().find(|&&id| self.name_bytes(id) == part).or_else(|| {
+                let lower = fold(&wtf8::lossy(part));
+                kids.iter().find(|&&id| self.name_is(id, &lower))
+            })?;
+            dir = self.links[*id as usize].rec;
         }
         Some(dir)
     }

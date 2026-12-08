@@ -12,19 +12,28 @@ use crate::proto::{
 use crate::snapshot::Meta;
 use crate::tree::{Marked, ROOT};
 use crate::volume::Journal;
+use crate::wtf8::{self, Wtf8Buf};
 use std::collections::HashSet;
 use std::io;
 use std::sync::{Condvar, PoisonError};
 
 #[test]
 fn splits_drive_paths() {
-    assert_eq!(split_drive(r"c:\Users\me"), Some(('C', r"\Users\me")));
-    assert_eq!(split_drive(r"D:\"), Some(('D', r"\")));
-    assert_eq!(split_drive("E:"), Some(('E', "")));
-    assert_eq!(split_drive(r"\\?\C:\Windows"), Some(('C', r"\Windows")));
-    assert_eq!(split_drive("C:docs"), None);
-    assert_eq!(split_drive(r"\\server\share"), None);
-    assert_eq!(split_drive("1:"), None);
+    let split = |path: &str| {
+        split_drive(path.as_bytes()).map(|(letter, rest)| (letter, String::from_utf8(rest.to_vec()).unwrap()))
+    };
+    assert_eq!(split(r"c:\Users\me"), Some(('C', r"\Users\me".into())));
+    assert_eq!(split(r"D:\"), Some(('D', r"\".into())));
+    assert_eq!(split("E:"), Some(('E', String::new())));
+    assert_eq!(split(r"\\?\C:\Windows"), Some(('C', r"\Windows".into())));
+    assert_eq!(split("C:docs"), None);
+    assert_eq!(split(r"\\server\share"), None);
+    assert_eq!(split("1:"), None);
+    assert_eq!(split("é:"), None);
+    assert_eq!(split("ab:"), None);
+    // A path past its drive is kept as it is, unpaired surrogates included.
+    let odd = [b"C:\\a".as_slice(), &[0xED, 0xA0, 0x80]].concat();
+    assert_eq!(split_drive(&odd), Some(('C', &odd[2..])));
 }
 
 #[test]
@@ -75,12 +84,15 @@ fn maps_what_grew_since_a_mark() {
 
     let ask = |since| {
         engine
-            .map(&UsageRequest {
-                path: r"T:\Users".into(),
-                depth: 3,
-                max_items: 100,
-                since,
-            })
+            .map(
+                &UsageRequest {
+                    path: r"T:\Users".into(),
+                    depth: 3,
+                    max_items: 100,
+                    since,
+                },
+                false,
+            )
             .unwrap()
     };
     let (payload, earlier, summary) = ask(Some(0));
@@ -438,7 +450,7 @@ fn marked_engine() -> Arc<Engine> {
 /// Runs a search: its hits in the order sent, and what Done said.
 fn ask(engine: &Engine, request: &SearchRequest) -> (Vec<Hit>, (u64, bool, bool)) {
     let mut wire = Vec::new();
-    engine.search_until(request, &mut wire, &|| false).unwrap();
+    engine.search_until(request, false, &mut wire, &|| false).unwrap();
     let (mut hits, mut done) = (Vec::new(), (u64::MAX, false, false));
     let mut reader = wire.as_slice();
     while let Some((kind, payload)) = proto::read_frame(&mut reader, proto::MAX_FRAME).unwrap() {
@@ -514,11 +526,11 @@ fn marks_in_lists_the_marked_children_with_no_comment_text() {
     );
     assert_eq!(
         engine.marks_in(r"T:\docs\nope").unwrap_err(),
-        engine.sizes(r"T:\docs\nope", false).unwrap_err()
+        engine.sizes(br"T:\docs\nope", false).unwrap_err()
     );
     assert_eq!(
         engine.marks_in(r"Q:\docs").unwrap_err(),
-        engine.sizes(r"Q:\docs", false).unwrap_err()
+        engine.sizes(br"Q:\docs", false).unwrap_err()
     );
 }
 
@@ -650,7 +662,7 @@ fn a_folder_named_twice_is_searched_once_and_a_search_scans_at_most_max_targets(
         request.roots = roots;
         request.matching.rank = rank;
         let mut wire = Vec::new();
-        engine.search_until(&request, &mut wire, &|| false).unwrap();
+        engine.search_until(&request, false, &mut wire, &|| false).unwrap();
         let (mut hits, mut skipped) = (0, Vec::new());
         let mut reader = wire.as_slice();
         while let Some((kind, payload)) = proto::read_frame(&mut reader, proto::MAX_FRAME).unwrap() {
@@ -727,6 +739,140 @@ fn a_ranked_search_over_several_roots_returns_the_global_best_max_in_rank_order(
     assert_eq!(folders.len(), 3);
 }
 
+/// `T:\{A\Fi?le.txt, B\Bfile.txt, Fo?lder\one.txt, Fo?lder\{two.txt, three.txt}}`, where each `?` is another
+/// unpaired surrogate, so the two folders' names differ only there. Also returns the three odd names.
+fn odd_engine() -> (Arc<Engine>, [Wtf8Buf; 3]) {
+    let odd = |text: &str, surrogate: u16| {
+        let mut units: Vec<u16> = text.encode_utf16().collect();
+        units.insert(2, surrogate);
+        Wtf8Buf::from_wide(&units)
+    };
+    let names = [odd("File.txt", 0xD800), odd("Folder", 0xDC00), odd("Folder", 0xDC01)];
+    let entry = |dir: bool, parent: u32, name: &Wtf8Buf, size: u64| RecordState {
+        seq: 1,
+        dir,
+        attrs: if dir { 0x10 } else { 0x20 },
+        modified: 2,
+        size,
+        names: vec![(make_ref(parent, if parent == ROOT { 5 } else { 1 }), name.clone())],
+        ..Default::default()
+    };
+    let mut tree = Tree::default();
+    tree.set_record(
+        ROOT,
+        &RecordState {
+            seq: 5,
+            dir: true,
+            names: vec![(make_ref(ROOT, 5), ".".into())],
+            ..Default::default()
+        },
+    );
+    tree.set_record(20, &entry(true, ROOT, &"A".into(), 0));
+    tree.set_record(21, &entry(false, 20, &names[0], 5));
+    tree.set_record(22, &entry(true, ROOT, &"B".into(), 0));
+    tree.set_record(23, &entry(false, 22, &"Bfile.txt".into(), 7));
+    tree.set_record(24, &entry(true, ROOT, &names[1], 0));
+    tree.set_record(25, &entry(false, 24, &"one.txt".into(), 1));
+    tree.set_record(26, &entry(true, ROOT, &names[2], 0));
+    tree.set_record(27, &entry(false, 26, &"two.txt".into(), 2));
+    tree.set_record(28, &entry(false, 26, &"three.txt".into(), 3));
+    (Engine::with_tree('T', tree), names)
+}
+
+/// The path below `T:\` that `parts` make.
+fn below_t(parts: &[&[u8]]) -> Vec<u8> {
+    let mut path = b"T:".to_vec();
+    for part in parts {
+        path.push(b'\\');
+        path.extend_from_slice(part);
+    }
+    path
+}
+
+/// The paths in an answer's hit frames, as the bytes sent, sorted.
+fn sent_paths(wire: &[u8]) -> Vec<Vec<u8>> {
+    let mut paths = Vec::new();
+    let mut reader = wire;
+    while let Some((kind, payload)) = proto::read_frame(&mut reader, proto::MAX_FRAME).unwrap() {
+        let mut hits = &payload[..];
+        while kind == FRAME_HITS && !hits.is_empty() {
+            let len = usize::from(u16::from_le_bytes([hits[21], hits[22]]));
+            paths.push(hits[23..23 + len].to_vec());
+            hits = &hits[23 + len..];
+        }
+    }
+    paths.sort();
+    paths
+}
+
+/// Searches, listings and maps send a name that isn't valid Unicode as it is to an app that asks with `wtf8`, and
+/// as UTF-8 with U+FFFD to one that doesn't. A folder named as the disk has it is told from a sibling whose name
+/// differs only in an unpaired surrogate.
+#[test]
+fn names_that_arent_valid_unicode_are_sent_as_they_are_only_when_asked_for() {
+    let (engine, [file, folder, sibling]) = odd_engine();
+    let exact = vec![below_t(&[b"A", file.as_bytes()]), below_t(&[b"B", b"Bfile.txt"])];
+    let lossy: Vec<Vec<u8>> = exact.iter().map(|p| wtf8::lossy(p).into_owned().into_bytes()).collect();
+    let mut ranked = search("le.txt", false);
+    ranked.matching.rank = true;
+    let ranked_over_two = SearchRequest {
+        roots: vec![r"T:\A".into(), r"T:\B".into()],
+        ..ranked.clone()
+    };
+    for request in [search("le.txt", false), ranked, ranked_over_two] {
+        for (wtf8, want) in [(true, &exact), (false, &lossy)] {
+            let mut wire = Vec::new();
+            engine.search_until(&request, wtf8, &mut wire, &|| false).unwrap();
+            assert_eq!(&sent_paths(&wire), want, "{request:?}, wtf8: {wtf8}");
+        }
+    }
+
+    let listed = |path: &[u8], wtf8: bool| {
+        let mut wire = Vec::new();
+        engine.list(path, wtf8, &mut wire).unwrap();
+        sent_paths(&wire)
+    };
+    assert_eq!(listed(br"T:\A", true), [exact[0].clone()]);
+    assert_eq!(listed(br"T:\A", false), [lossy[0].clone()]);
+    let (in_folder, in_sibling) = (below_t(&[folder.as_bytes()]), below_t(&[sibling.as_bytes()]));
+    assert_eq!(listed(&in_folder, true), [below_t(&[folder.as_bytes(), b"one.txt"])]);
+    assert_eq!(
+        listed(&in_sibling, true),
+        [
+            below_t(&[sibling.as_bytes(), b"three.txt"]),
+            below_t(&[sibling.as_bytes(), b"two.txt"])
+        ]
+    );
+    let sizes = engine.sizes(&in_sibling, true).unwrap();
+    assert_eq!(
+        (sizes.path.as_str(), sizes.total, sizes.files),
+        ("T:\\Fo\u{FFFD}lder", 5, Some(2))
+    );
+
+    let mapped = |wtf8: bool| {
+        let request = UsageRequest {
+            path: r"T:\".into(),
+            depth: 1,
+            max_items: 100,
+            since: None,
+        };
+        let (payload, _, _) = engine.map(&request, wtf8).unwrap();
+        let (mut names, mut nodes) = (Vec::new(), &payload[..]);
+        while !nodes.is_empty() {
+            let len = usize::from(u16::from_le_bytes([nodes[25], nodes[26]]));
+            names.push(nodes[27..27 + len].to_vec());
+            nodes = &nodes[27 + len..];
+        }
+        names.sort();
+        names
+    };
+    let mut both = [folder.as_bytes().to_vec(), sibling.as_bytes().to_vec()];
+    both.sort();
+    assert_eq!(mapped(true), [&[][..], b"A", b"B", &both[0], &both[1]]);
+    let text = "Fo\u{FFFD}lder".as_bytes();
+    assert_eq!(mapped(false), [&[][..], b"A", b"B", text, text]);
+}
+
 /// A measurement, not a check (`--release -- --ignored --nocapture`): a search of 100,000 hits with its hits
 /// and as a count, the service's side of it.
 #[test]
@@ -763,7 +909,7 @@ fn measure_a_count_of_100_000_with_and_without_its_hits() {
         let started = Instant::now();
         for _ in 0..10 {
             wire.clear();
-            engine.search_until(&request, &mut wire, &|| false).unwrap();
+            engine.search_until(&request, false, &mut wire, &|| false).unwrap();
         }
         eprintln!(
             "count_only={count_only}: {:?} a search, {} bytes to send",

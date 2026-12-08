@@ -261,6 +261,7 @@ pub(crate) fn sizes_ref(pipe: &Handle, path: &str, count: bool) -> Result<Sizes,
         &Request::Sizes {
             path: path.to_string(),
             count,
+            wide: None,
         },
     )?;
     match reply(pipe)? {
@@ -302,7 +303,13 @@ pub fn usage(request: &UsageRequest) -> Result<UsageMap, Error> {
 /// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`), or what it
 /// answers isn't the reply to this request.
 pub(crate) fn usage_ref(pipe: &Handle, request: &UsageRequest) -> Result<UsageMap, Error> {
-    ask_ref(pipe, &Request::Usage(request.clone()))?;
+    ask_ref(
+        pipe,
+        &Request::Usage {
+            usage: request.clone(),
+            wtf8: false,
+        },
+    )?;
     let mut io = Watched::new(pipe, STALL_LIMIT);
     let (mut nodes, mut previous) = (None, None);
     while let Some((kind, payload)) = proto::read_frame(&mut io, MAX_FRAME).map_err(Error::Io)? {
@@ -363,7 +370,14 @@ pub fn list(path: &str) -> Result<Vec<Hit>, Error> {
 /// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`), or what it
 /// answers isn't the reply to this request.
 pub(crate) fn list_ref(pipe: &Handle, path: &str) -> Result<Vec<Hit>, Error> {
-    ask_ref(pipe, &Request::List { path: path.to_string() })?;
+    ask_ref(
+        pipe,
+        &Request::List {
+            path: path.to_string(),
+            wide: None,
+            wtf8: false,
+        },
+    )?;
     let mut io = Watched::new(pipe, STALL_LIMIT);
     let mut hits = Vec::new();
     while let Some((kind, payload)) = proto::read_frame(&mut io, MAX_FRAME).map_err(Error::Io)? {
@@ -790,7 +804,7 @@ mod tests {
             });
             said.map(|()| hits)
         });
-        assert!(matches!(request_on(&service), Request::Search(_)));
+        assert!(matches!(request_on(&service), Request::Search { .. }));
         let mut io = PipeIo(&service);
         let plan = Message::Plan {
             indexed: vec![r"T:\".into()],
@@ -835,7 +849,7 @@ mod tests {
                 search_on_until(app, &search_request(), &cancel, |_| true)
             })
         };
-        assert!(matches!(request_on(&service), Request::Search(_)));
+        assert!(matches!(request_on(&service), Request::Search { .. }));
         // Cancelled only once it waits for the answer (before, it would end without reading at all), and then until
         // it has ended: a cancel that comes as the read is about to begin isn't caught (`Cancel::cancel`).
         let sent = Instant::now();
@@ -857,7 +871,7 @@ mod tests {
         let asked = asking(limit, move || {
             search_on_until(app, &search_request(), &Cancel::default(), |_| true)
         });
-        assert!(matches!(request_on(&service), Request::Search(_)));
+        assert!(matches!(request_on(&service), Request::Search { .. }));
         let (said, took) = asked.join().unwrap();
         assert!(timed_out(&said), "{said:?}");
         assert!(took >= limit, "{took:?}");

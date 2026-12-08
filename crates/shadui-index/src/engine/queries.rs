@@ -7,7 +7,7 @@ use super::{
 use crate::history;
 use crate::proto::{
     self, FRAME_GROWTH, FRAME_HITS, FRAME_USAGE, GrowthSummary, HistoryAnswer, HistoryEvent, HistoryRequest, Message,
-    NEW, NO_PARENT, SearchRequest, Sizes, Status, UsageNode, UsageRequest, UsageSummary, WRITTEN, unix_ms,
+    NEW, NO_PARENT, SearchRequest, Sizes, Status, UsageNodeOf, UsageRequest, UsageSummary, WRITTEN, unix_ms,
 };
 use crate::query::{Excludes, NameMatcher};
 use crate::tree::{self, Marked, NONE, ROOT, Rank, Rec, Search, Tree};
@@ -74,11 +74,11 @@ impl Engine {
     /// read.
     pub fn marks_in(&self, path: &str) -> Result<Vec<crate::proto::MarkedChild>, FolderError> {
         let _req = self.begin_request();
-        let (letter, rest) = split_drive(path).ok_or(FolderError::NotLocal)?;
+        let (letter, rest) = split_drive(path.as_bytes()).ok_or(FolderError::NotLocal)?;
         let slot = self.ready_slot(letter).ok_or(FolderError::DriveNotIndexed)?;
         let guard = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
         let tree: &Tree = &guard;
-        let dir = tree.resolve(rest).ok_or(FolderError::NotThere)?;
+        let dir = tree.resolve_wtf8(rest).ok_or(FolderError::NotThere)?;
         tree.rec(dir).filter(|r| r.dir()).ok_or(FolderError::NotAFolder)?;
         // This runs on every folder opened. The marked records (and those still to be read) number a few hundred
         // and the drive's names millions, so it walks those records instead of listing the folder.
@@ -129,7 +129,8 @@ impl Engine {
         }
     }
 
-    /// Answers a name search with a plan, result frames, then a summary.
+    /// Answers a name search with a plan, result frames, then a summary. The hits' paths are WTF-8 with `wtf8`,
+    /// and otherwise UTF-8 with U+FFFD for each unpaired surrogate.
     ///
     /// Stops as soon as `gone` reports the client has left. A fast typist's app closes the connection of the
     /// search a newer key press replaced, and without this the scan (every name on every drive, then the ranking,
@@ -142,6 +143,7 @@ impl Engine {
     pub fn search_until(
         &self,
         request: &SearchRequest,
+        wtf8: bool,
         out: &mut dyn Write,
         gone: &(dyn Fn() -> bool + Sync),
     ) -> io::Result<()> {
@@ -171,6 +173,7 @@ impl Engine {
             excludes: &excludes,
             word: word.as_bytes(),
             max: request.max_results.filter(|&m| m > 0).unwrap_or(MAX_HITS).min(MAX_HITS),
+            wtf8,
             gone,
         };
         let (mut count, mut limited) = run.send(&matcher, &filters, words.as_deref(), out)?;
@@ -226,9 +229,13 @@ impl Engine {
         let mut targets: Vec<(Arc<Slot>, u32)> = Vec::new();
         let (mut indexed, mut skipped) = (Vec::new(), Vec::new());
         for root in &request.roots {
-            let target = split_drive(root).and_then(|(letter, rest)| {
+            let target = split_drive(root.as_bytes()).and_then(|(letter, rest)| {
                 let slot = self.ready_slot(letter)?;
-                let scope = slot.tree.read().unwrap_or_else(PoisonError::into_inner).resolve(rest)?;
+                let scope = slot
+                    .tree
+                    .read()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .resolve_wtf8(rest)?;
                 Some((slot, scope))
             });
             match target {
@@ -249,24 +256,24 @@ impl Engine {
     }
 
     /// Folder sizes: the folder's total and that of each folder in it. With `count`, also the number of files
-    /// and folders below it, an O(1) lookup.
+    /// and folders below it, an O(1) lookup. The `path` is WTF-8.
     ///
     /// # Errors
     ///
     /// `NotLocal` when `path` isn't on a drive letter, `DriveNotIndexed` when its drive isn't ready, `NotThere` when
     /// it doesn't exist, and `NotAFolder` when it isn't a folder.
-    pub fn sizes(&self, path: &str, count: bool) -> Result<Sizes, FolderError> {
+    pub fn sizes(&self, path: &[u8], count: bool) -> Result<Sizes, FolderError> {
         let _req = self.begin_request();
         let started = Instant::now();
         let (letter, rest) = split_drive(path).ok_or(FolderError::NotLocal)?;
         let slot = self.ready_slot(letter).ok_or(FolderError::DriveNotIndexed)?;
         let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
-        let dir = tree.resolve(rest).ok_or(FolderError::NotThere)?;
+        let dir = tree.resolve_wtf8(rest).ok_or(FolderError::NotThere)?;
         let total = tree.rec(dir).filter(|r| r.dir()).ok_or(FolderError::NotAFolder)?.size();
         let (files, folders) = if count { tree.count_below(dir) } else { (0, 0) };
         let counted = |n| count.then_some(n);
         Ok(Sizes {
-            path: path.to_string(),
+            path: wtf8::lossy(path).into_owned(),
             total,
             sizes: tree.child_dirs(dir),
             elapsed: ms(started),
@@ -275,12 +282,13 @@ impl Engine {
         })
     }
 
-    /// Answers a listing of a folder with result frames, as a search does, then a summary.
+    /// Answers a listing of the folder at `path`, in WTF-8, with result frames, as a search does, then a summary.
+    /// The paths are sent as `search_until` sends them for `wtf8`.
     ///
     /// # Errors
     ///
     /// Any error from writing to `out`.
-    pub fn list(&self, path: &str, out: &mut dyn Write) -> io::Result<()> {
+    pub fn list(&self, path: &[u8], wtf8: bool, out: &mut dyn Write) -> io::Result<()> {
         let _req = self.begin_request();
         let started = Instant::now();
         let listed = (|| -> Result<(Vec<Vec<u8>>, usize), FolderError> {
@@ -288,12 +296,12 @@ impl Engine {
             let slot = self.ready_slot(letter).ok_or(FolderError::DriveNotIndexed)?;
             // Encoded under the lock: names are only valid until the next change.
             let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
-            let dir = tree.resolve(rest).ok_or(FolderError::NotThere)?;
+            let dir = tree.resolve_wtf8(rest).ok_or(FolderError::NotThere)?;
             let ids = tree.list(dir);
             let drive = format!("{letter}:\\");
             Ok((
                 ids.par_chunks(BATCH)
-                    .map(|ids| encode_hits(&tree, ids.iter().map(|&id| (id, 0)), &drive, true))
+                    .map(|ids| encode_hits(&tree, ids.iter().map(|&id| (id, 0)), &drive, true, wtf8))
                     .collect(),
                 ids.len(),
             ))
@@ -318,14 +326,14 @@ impl Engine {
     }
 
     /// Answers a disk-usage map with one frame for the map, one for its items as of the mark closest to
-    /// `since` when asked, then a summary.
+    /// `since` when asked, then a summary. The names are sent as `search_until` sends paths for `wtf8`.
     ///
     /// # Errors
     ///
     /// Any error from writing to `out`.
-    pub fn usage(&self, request: &UsageRequest, out: &mut dyn Write) -> io::Result<()> {
+    pub fn usage(&self, request: &UsageRequest, wtf8: bool, out: &mut dyn Write) -> io::Result<()> {
         let _req = self.begin_request();
-        match self.map(request) {
+        match self.map(request, wtf8) {
             Ok((payload, earlier, summary)) => {
                 proto::write_frame(out, FRAME_USAGE, &payload)?;
                 if let Some(earlier) = earlier {
@@ -343,13 +351,13 @@ impl Engine {
     ///
     /// `NotLocal` when the path isn't on a drive letter, `DriveNotIndexed` when its drive isn't ready, and `NotThere`
     /// when it doesn't exist.
-    pub(super) fn map(&self, request: &UsageRequest) -> Result<MapAnswer, FolderError> {
+    pub(super) fn map(&self, request: &UsageRequest, wtf8: bool) -> Result<MapAnswer, FolderError> {
         let started = Instant::now();
-        let (letter, rest) = split_drive(&request.path).ok_or(FolderError::NotLocal)?;
+        let (letter, rest) = split_drive(request.path.as_bytes()).ok_or(FolderError::NotLocal)?;
         let slot = self.ready_slot(letter).ok_or(FolderError::DriveNotIndexed)?;
         // Encoded under the lock: names are only valid until the next change.
         let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
-        let dir = tree.resolve(rest).ok_or(FolderError::NotThere)?;
+        let dir = tree.resolve_wtf8(rest).ok_or(FolderError::NotThere)?;
         let depth = request.depth.clamp(1, MAX_USAGE_DEPTH);
         let (items, limited) = tree.usage(dir, depth, (request.max_items as usize).min(MAX_USAGE_ITEMS));
         let mark = request.since.and_then(|since| tree.growth.closest(since));
@@ -361,19 +369,19 @@ impl Engine {
                 (
                     dir,
                     if dir == ROOT || name == NONE {
-                        "".into()
+                        &[][..]
                     } else {
-                        tree.name(name)
+                        tree.name_bytes(name)
                     },
                     NO_PARENT,
                 )
             } else {
-                (tree.link(item.link).rec, tree.name(item.link), item.parent)
+                (tree.link(item.link).rec, tree.name_bytes(item.link), item.parent)
             };
             let Some(r) = tree.rec(rec) else { continue };
-            let node = UsageNode {
+            let node = UsageNodeOf {
                 parent,
-                name: name.into_owned(),
+                name: proto::wire_name(name, wtf8),
                 dir: item.dir,
                 size: item.size,
                 modified: unix_ms(r.modified),
@@ -507,6 +515,8 @@ struct SearchRun<'a> {
     /// The text a ranked search compares names with.
     word: &'a [u8],
     max: usize,
+    /// Paths are sent in WTF-8 (`proto::wire_name`).
+    wtf8: bool,
     gone: &'a (dyn Fn() -> bool + Sync),
 }
 
@@ -587,7 +597,7 @@ impl SearchRun<'_> {
                     // Counting only. No path is built or sent.
                     (Vec::new(), tree.search_until(&search, self.gone).len())
                 } else {
-                    collect_hits_framed(&tree, slot.letter, &search, self.max - count, self.gone)
+                    collect_hits_framed(&tree, slot.letter, &search, self.max - count, self.wtf8, self.gone)
                 }
             };
             self.check()?;
@@ -622,7 +632,7 @@ impl SearchRun<'_> {
                 let taken = if self.request.answer.count_only { &[][..] } else { taken };
                 let frames: Vec<Vec<u8>> = taken
                     .chunks(BATCH)
-                    .map(|c| encode_hits(&tree, c.iter().copied(), &drive, true))
+                    .map(|c| encode_hits(&tree, c.iter().copied(), &drive, true, self.wtf8))
                     .collect();
                 (frames, found.len())
             };
@@ -676,7 +686,7 @@ impl SearchRun<'_> {
                 let total = found.len();
                 let ranked = tree.rank_edits_until(&found, self.word, max, gone);
                 self.check()?;
-                let (frames, sent) = encode_ranked_frames(&tree, &ranked, &drive, gone);
+                let (frames, sent) = encode_ranked_frames(&tree, &ranked, &drive, self.wtf8, gone);
                 (frames, sent, total)
             };
             self.check()?;
@@ -700,7 +710,7 @@ impl SearchRun<'_> {
                 total += found.len();
                 let ranked = tree.rank_edits_until(&found, self.word, max, gone);
                 self.check()?;
-                encode_ranked(&tree, &ranked, &format!("{}:\\", slot.letter), gone)
+                encode_ranked(&tree, &ranked, &format!("{}:\\", slot.letter), self.wtf8, gone)
             };
             // A target's best hits already number at most `max`, so the first target with any is kept as is.
             best = if best.1.is_empty() {
@@ -755,11 +765,12 @@ fn merge_ranked(kept: &Encoded, new: &Encoded, max: usize) -> Encoded {
 }
 
 /// Encodes already-ranked single-drive hits directly into framed batches (each prefixed with a
-/// 5-byte frame header placeholder for `write_frame_with_head`).
+/// 5-byte frame header placeholder for `write_frame_with_head`), their paths in WTF-8 with `wtf8`.
 fn encode_ranked_frames(
     tree: &Tree,
     ranked: &[Rank],
     drive: &str,
+    wtf8: bool,
     gone: &(dyn Fn() -> bool + Sync),
 ) -> (Vec<Vec<u8>>, usize) {
     let mut dirs: HashMap<u32, Vec<u8>, std::hash::BuildHasherDefault<crate::growth::RecordHasher>> =
@@ -786,7 +797,7 @@ fn encode_ranked_frames(
             };
             proto::encode_hit_raw(
                 &mut frame,
-                &wtf8::lossy(&path_buf),
+                &proto::wire_name(&path_buf, wtf8),
                 rec.dir(),
                 rec.attrs(),
                 rec.size(),
@@ -803,11 +814,12 @@ fn encode_ranked_frames(
     (frames, sent)
 }
 
-/// The hits of `ranked`, encoded back to back, with the offset of each.
+/// The hits of `ranked`, encoded back to back, with the offset of each, their paths in WTF-8 with `wtf8`.
 fn encode_ranked(
     tree: &Tree,
     ranked: &[Rank],
     drive: &str,
+    wtf8: bool,
     gone: &(dyn Fn() -> bool + Sync),
 ) -> (Vec<u8>, Vec<(Rank, std::ops::Range<usize>)>) {
     let mut dirs: HashMap<u32, Vec<u8>, std::hash::BuildHasherDefault<crate::growth::RecordHasher>> =
@@ -828,7 +840,7 @@ fn encode_ranked(
         let start = out.len();
         proto::encode_hit_raw(
             &mut out,
-            &wtf8::lossy(&path_buf),
+            &proto::wire_name(&path_buf, wtf8),
             rec.dir(),
             rec.attrs(),
             rec.size(),
@@ -841,18 +853,20 @@ fn encode_ranked(
 }
 
 pub(crate) fn collect_hits(tree: &Tree, letter: char, search: &Search, max: usize) -> (Vec<Vec<u8>>, usize) {
-    collect_hits_until(tree, letter, search, max, &|| false, false)
+    collect_hits_until(tree, letter, search, max, &|| false, false, false)
 }
 
-/// [`collect_hits`], with a scan that `gone` can end and a reserved 5-byte frame header at the start of each chunk.
+/// [`collect_hits`], with a scan that `gone` can end, a reserved 5-byte frame header at the start of each chunk,
+/// and the paths in WTF-8 with `wtf8`.
 fn collect_hits_framed(
     tree: &Tree,
     letter: char,
     search: &Search,
     max: usize,
+    wtf8: bool,
     gone: &(dyn Fn() -> bool + Sync),
 ) -> (Vec<Vec<u8>>, usize) {
-    collect_hits_until(tree, letter, search, max, gone, true)
+    collect_hits_until(tree, letter, search, max, gone, true, wtf8)
 }
 
 /// [`collect_hits`], with a scan that `gone` can end (see `Tree::search_until`); nothing is encoded then.
@@ -863,6 +877,7 @@ fn collect_hits_until(
     max: usize,
     gone: &(dyn Fn() -> bool + Sync),
     with_head: bool,
+    wtf8: bool,
 ) -> (Vec<Vec<u8>>, usize) {
     let found = tree.search_until(search, gone);
     if gone() {
@@ -871,13 +886,19 @@ fn collect_hits_until(
     let drive = format!("{letter}:\\");
     let frames = found[..found.len().min(max)]
         .par_chunks(BATCH)
-        .map(|ids| encode_hits(tree, ids.iter().map(|&id| (id, 0)), &drive, with_head))
+        .map(|ids| encode_hits(tree, ids.iter().map(|&id| (id, 0)), &drive, with_head, wtf8))
         .collect();
     (frames, found.len())
 }
 
-/// The hits of `ids`, each with how it was found (0: by its name).
-fn encode_hits(tree: &Tree, ids: impl ExactSizeIterator<Item = (u32, u8)>, drive: &str, with_head: bool) -> Vec<u8> {
+/// The hits of `ids`, each with how it was found (0: by its name), their paths in WTF-8 with `wtf8`.
+fn encode_hits(
+    tree: &Tree,
+    ids: impl ExactSizeIterator<Item = (u32, u8)>,
+    drive: &str,
+    with_head: bool,
+    wtf8: bool,
+) -> Vec<u8> {
     let mut dirs: HashMap<u32, Vec<u8>, std::hash::BuildHasherDefault<crate::growth::RecordHasher>> =
         HashMap::default();
     let mut path_buf = Vec::with_capacity(256);
@@ -894,7 +915,7 @@ fn encode_hits(tree: &Tree, ids: impl ExactSizeIterator<Item = (u32, u8)>, drive
         };
         proto::encode_hit_raw(
             &mut out,
-            &wtf8::lossy(&path_buf),
+            &proto::wire_name(&path_buf, wtf8),
             rec.dir(),
             rec.attrs(),
             rec.size(),
@@ -905,16 +926,16 @@ fn encode_hits(tree: &Tree, ids: impl ExactSizeIterator<Item = (u32, u8)>, drive
     out
 }
 
-/// The drive letter and the path below its root, for `C:\Users\me` or `\\?\C:\Users\me`.
-pub(super) fn split_drive(path: &str) -> Option<(char, &str)> {
-    let path = path.strip_prefix(r"\\?\").unwrap_or(path);
-    let (drive, rest) = path.split_once(':')?;
-    let letter = drive.parse::<char>().ok().filter(char::is_ascii_alphabetic)?;
+/// The drive letter and the path below its root, in WTF-8, for `C:\Users\me` or `\\?\C:\Users\me`.
+pub(super) fn split_drive(path: &[u8]) -> Option<(char, &[u8])> {
+    let path = path.strip_prefix(br"\\?\").unwrap_or(path);
+    let (&letter, rest) = path.split_first()?;
+    let rest = rest.strip_prefix(b":")?;
     // "C:docs" means "docs in C:'s current folder", which a service can't know.
-    if !(rest.is_empty() || rest.starts_with(['\\', '/'])) {
+    if !letter.is_ascii_alphabetic() || rest.first().is_some_and(|&b| b != b'\\' && b != b'/') {
         return None;
     }
-    Some((letter.to_ascii_uppercase(), rest))
+    Some((char::from(letter.to_ascii_uppercase()), rest))
 }
 
 #[cfg(test)]

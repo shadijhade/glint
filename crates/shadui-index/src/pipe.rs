@@ -6,6 +6,7 @@ use crate::engine::Engine;
 use crate::proto::{self, Message, Request};
 use crate::update::{self, UpdateError, Updater};
 use crate::win::{self, Handle, SecurityDescriptor, os_error, wide};
+use crate::wtf8::Wtf8Buf;
 use std::collections::VecDeque;
 use std::fmt::Write as _;
 use std::io::{self, Read, Write};
@@ -830,19 +831,19 @@ fn answer_connection(
         let mut close_after = false;
         let result = match request {
             Request::Status => proto::write_message(&mut io, &Message::Status(engine.status())),
-            Request::Search(request) => {
+            Request::Search { search, wtf8 } => {
                 let gone = ClientGone::new(&pipe);
-                engine.search_until(&request, &mut io, &|| gone.check())
+                engine.search_until(&search, wtf8, &mut io, &|| gone.check())
             }
-            Request::Sizes { path, count } => {
-                let answer = match engine.sizes(&path, count) {
+            Request::Sizes { path, count, wide } => {
+                let answer = match engine.sizes(folder_named(path, wide).as_bytes(), count) {
                     Ok(sizes) => Message::Sizes(sizes),
                     Err(why) => Message::error(&why),
                 };
                 proto::write_message(&mut io, &answer)
             }
-            Request::Usage(request) => engine.usage(&request, &mut io),
-            Request::List { path } => engine.list(&path, &mut io),
+            Request::Usage { usage, wtf8 } => engine.usage(&usage, wtf8, &mut io),
+            Request::List { path, wide, wtf8 } => engine.list(folder_named(path, wide).as_bytes(), wtf8, &mut io),
             Request::History(request) => proto::write_message(&mut io, &Message::History(engine.history(&request))),
             Request::Claim => answer_claim(&mut io, engine),
             Request::Tags => proto::write_message(&mut io, &Message::Tags { tags: engine.tags() }),
@@ -886,6 +887,12 @@ fn answer_connection(
     // without discarding buffered bytes. No FlushFileBuffers first: it waits until the client reads, and
     // `Server::stop` waits for this worker.
     drop(pipe);
+}
+
+/// The folder a `Sizes` or `List` request names, in WTF-8. The UTF-16 units of `wide` name it as the disk does,
+/// and an app from before sends only `path`.
+fn folder_named(path: String, wide: Option<Vec<u16>>) -> Wtf8Buf {
+    wide.map_or_else(|| Wtf8Buf::from(path), |units| Wtf8Buf::from_wide(&units))
 }
 
 #[cfg(test)]
@@ -954,6 +961,16 @@ mod tests {
         format!(r"\\.\pipe\shadui-index-test-{tag}-{}", std::process::id())
     }
 
+    /// An app from before names a folder by its text alone, and a newer one by its UTF-16 units as well, which
+    /// hold an unpaired surrogate as it is.
+    #[test]
+    fn a_folder_is_named_by_its_units_when_the_app_sends_them() {
+        let units = [u16::from(b'C'), u16::from(b':'), u16::from(b'\\'), 0xD800];
+        let text = String::from_utf16_lossy(&units);
+        assert_eq!(folder_named(text.clone(), None), Wtf8Buf::from(text.as_str()));
+        assert_eq!(folder_named(text, Some(units.to_vec())), Wtf8Buf::from_wide(&units));
+    }
+
     /// The app ends a search while the service is still scanning (a newer key press): the client's wait ends at once
     /// without an error, and the service's side sees the client has gone.
     #[test]
@@ -984,7 +1001,7 @@ mod tests {
         assert!(request_arrives(&pipe, Duration::from_secs(10)));
         assert!(matches!(
             proto::read_request(&mut PipeIo(&pipe)),
-            Ok(Request::Search(_))
+            Ok(Request::Search { .. })
         ));
         let gone = ClientGone::new(&pipe);
         thread::sleep(Duration::from_millis(50));
@@ -1027,7 +1044,12 @@ mod tests {
         );
         // About 200 bytes, one every 10 ms or more: two seconds or more for the whole.
         let mut frame = Vec::new();
-        proto::write_request(&mut frame, &Request::List { path: "x".repeat(180) }).unwrap();
+        let list = Request::List {
+            path: "x".repeat(180),
+            wide: None,
+            wtf8: false,
+        };
+        proto::write_request(&mut frame, &list).unwrap();
         let whole = frame.len();
         let sender = thread::spawn(move || {
             for byte in frame {

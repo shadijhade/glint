@@ -126,7 +126,13 @@ pub(crate) fn search_on_until(
     cancel: &Cancel,
     mut on: impl FnMut(Event) -> bool,
 ) -> Result<(), Error> {
-    let pipe = ask(pipe, &Request::Search(request.clone()))?;
+    let pipe = ask(
+        pipe,
+        &Request::Search {
+            search: request.clone(),
+            wtf8: false,
+        },
+    )?;
     let Some(_reading) = cancel.reading() else {
         return Ok(());
     };

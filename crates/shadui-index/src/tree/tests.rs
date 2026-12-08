@@ -276,6 +276,37 @@ fn a_name_that_isnt_valid_unicode_is_kept_and_matched_as_its_text() {
     }
 }
 
+/// Two folders whose names differ only in an unpaired surrogate have the same text, and two in a case-sensitive
+/// folder differ only in case. Each is found by its name as the disk has it.
+#[test]
+fn a_folder_is_found_by_its_name_as_the_disk_has_it() {
+    let mut tree = sample();
+    let odd = |surrogate: u16| {
+        let mut units: Vec<u16> = "Folder".encode_utf16().collect();
+        units.insert(2, surrogate);
+        Wtf8Buf::from_wide(&units)
+    };
+    let (first, second) = (odd(0xDC00), odd(0xDC01));
+    for (n, name) in [(40, &first), (41, &second)] {
+        tree.set_record(
+            n,
+            &RecordState {
+                names: vec![(parent_ref(20), name.clone())],
+                ..dir(1, &[])
+            },
+        );
+    }
+    tree.set_record(42, &dir(1, &[(21, "Docs")]));
+    let below_users = |name: &Wtf8Buf| [b"Users\\".as_slice(), name.as_bytes()].concat();
+    assert_eq!(tree.resolve_wtf8(&below_users(&first)), Some(40));
+    assert_eq!(tree.resolve_wtf8(&below_users(&second)), Some(41));
+    assert!(matches!(tree.resolve("users\\FO\u{FFFD}LDER"), Some(40 | 41)));
+    assert_eq!(tree.resolve_wtf8(br"Users\me\Docs"), Some(42));
+    assert_eq!(tree.resolve_wtf8(br"Users\me\docs"), Some(23));
+    assert_eq!(tree.resolve("Users/me/docs/"), Some(23));
+    assert_eq!(tree.resolve_wtf8(br"Users\nobody"), None);
+}
+
 fn find(tree: &Tree, query: &str, scope: u32, hidden: bool, excludes: &[&str]) -> Vec<String> {
     let (names, filters) = glint_query::parse(query).unwrap();
     let matcher = NameMatcher::from_terms(names);

@@ -6,8 +6,9 @@
 #![forbid(unsafe_code)]
 
 pub use crate::history::Kind;
-use crate::le;
+use crate::{le, wtf8};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::io::{self, Read, Write};
 
 pub const FRAME_JSON: u8 = 1;
@@ -27,20 +28,41 @@ pub const MAX_FRAME: usize = 64 << 20;
 #[serde(tag = "op", rename_all = "camelCase")]
 pub enum Request {
     Status,
-    Search(SearchRequest),
+    /// A name search. With `wtf8`, the hits' paths come in WTF-8, unpaired surrogates included. Without it, or
+    /// from an older service, which ignores it, they come in UTF-8 with U+FFFD for each.
+    Search {
+        #[serde(flatten)]
+        search: SearchRequest,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        wtf8: bool,
+    },
     /// Folder sizes: the folder's total and that of each folder in it. With `count`, also the number of files
-    /// and folders below it. An older service ignores `count` and sends no counts.
+    /// and folders below it. An older service ignores `count` and sends no counts. `wide` is the path in UTF-16
+    /// units, which names a folder whose name isn't valid Unicode as it is. An older service ignores it and goes by
+    /// `path`.
     Sizes {
         path: String,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         count: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        wide: Option<Vec<u16>>,
     },
-    /// A disk-usage map: the biggest files and folders below a folder, a few levels deep.
-    Usage(UsageRequest),
+    /// A disk-usage map: the biggest files and folders below a folder, a few levels deep. With `wtf8`, the names
+    /// come in WTF-8, as for `Search`.
+    Usage {
+        #[serde(flatten)]
+        usage: UsageRequest,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        wtf8: bool,
+    },
     /// Everything directly inside a folder that Windows keeps the user out of. Answered with hit frames, as for
-    /// a search, then Done.
+    /// a search, then Done. `wide` names the folder as for `Sizes`, and `wtf8` asks for WTF-8 as for `Search`.
     List {
         path: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        wide: Option<Vec<u16>>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        wtf8: bool,
     },
     /// Renames, moves and deletions on the indexed drives, newest first.
     History(HistoryRequest),
@@ -308,12 +330,13 @@ pub struct UsageMap {
     pub summary: UsageSummary,
 }
 
-/// One item of a disk-usage map. The folder mapped comes first; each item's folder comes before it.
+/// One item of a disk-usage map, its name text ([`UsageNode`]) or the bytes the service sends (WTF-8 for a
+/// request with `wtf8`). The folder mapped comes first; each item's folder comes before it.
 #[derive(Debug, Clone, PartialEq)]
-pub struct UsageNode {
+pub struct UsageNodeOf<N> {
     /// Where the folder it's in is in the map; `NO_PARENT` for the folder mapped.
     pub parent: u32,
-    pub name: String,
+    pub name: N,
     pub dir: bool,
     /// Files: their size. Folders: everything below them.
     pub size: u64,
@@ -321,6 +344,9 @@ pub struct UsageNode {
     pub modified: i64,
     pub attrs: u32,
 }
+
+/// An item of a disk-usage map whose name is text, with U+FFFD for each unpaired surrogate.
+pub type UsageNode = UsageNodeOf<String>;
 
 pub const NO_PARENT: u32 = u32::MAX;
 
@@ -386,11 +412,20 @@ pub fn unix_ms(filetime: i64) -> i64 {
 /// Appends one hit: flags, attributes, size, modified, then the path as length-prefixed UTF-8.
 #[cfg(test)]
 pub fn encode_hit(out: &mut Vec<u8>, hit: &Hit) {
-    encode_hit_raw(out, &hit.path, hit.dir, hit.attrs, hit.size, hit.modified, hit.by);
+    encode_hit_raw(
+        out,
+        hit.path.as_bytes(),
+        hit.dir,
+        hit.attrs,
+        hit.size,
+        hit.modified,
+        hit.by,
+    );
 }
 
-/// Appends one hit directly from borrowed fields without allocating a `Hit { path: String }`.
-pub fn encode_hit_raw(out: &mut Vec<u8>, path: &str, dir: bool, attrs: u32, size: u64, modified: i64, by: u8) {
+/// Appends one hit from borrowed fields without allocating a `Hit { path: String }`. The `path` is UTF-8, or
+/// WTF-8 for a request with `wtf8` (`wire_name`).
+pub fn encode_hit_raw(out: &mut Vec<u8>, path: &[u8], dir: bool, attrs: u32, size: u64, modified: i64, by: u8) {
     // A path too long for its 16-bit length, such as a deep \\?\ folder, is left out. Cut mid-character it
     // would make the app drop the whole batch.
     let Ok(len) = u16::try_from(path.len()) else { return };
@@ -399,7 +434,21 @@ pub fn encode_hit_raw(out: &mut Vec<u8>, path: &str, dir: bool, attrs: u32, size
     out.extend_from_slice(&size.to_le_bytes());
     out.extend_from_slice(&modified.to_le_bytes());
     out.extend_from_slice(&len.to_le_bytes());
-    out.extend_from_slice(path.as_bytes());
+    out.extend_from_slice(path);
+}
+
+/// A name or path from the index, in WTF-8, as a request asks for it. With `wtf8` it is sent as it is. Without,
+/// it is sent as UTF-8 with U+FFFD for each unpaired surrogate, since an app from before drops a whole frame that
+/// holds a name that isn't UTF-8.
+#[must_use]
+pub fn wire_name(name: &[u8], wtf8: bool) -> Cow<'_, [u8]> {
+    if wtf8 {
+        return Cow::Borrowed(name);
+    }
+    match wtf8::lossy(name) {
+        Cow::Borrowed(text) => Cow::Borrowed(text.as_bytes()),
+        Cow::Owned(text) => Cow::Owned(text.into_bytes()),
+    }
 }
 
 impl Message {
@@ -452,16 +501,17 @@ pub fn decode_hits(mut bytes: &[u8]) -> Result<Vec<Hit>, DecodeError> {
 }
 
 /// Appends one map item: its folder's place, flags, attributes, size, modified, then the name as
-/// length-prefixed UTF-8.
-pub fn encode_usage_node(out: &mut Vec<u8>, node: &UsageNode) {
+/// length-prefixed UTF-8, or WTF-8 for a request with `wtf8` (`wire_name`).
+pub fn encode_usage_node<N: AsRef<[u8]>>(out: &mut Vec<u8>, node: &UsageNodeOf<N>) {
     out.extend_from_slice(&node.parent.to_le_bytes());
     out.push(u8::from(node.dir));
     out.extend_from_slice(&node.attrs.to_le_bytes());
     out.extend_from_slice(&node.size.to_le_bytes());
     out.extend_from_slice(&node.modified.to_le_bytes());
-    let len = u16::try_from(node.name.len()).unwrap_or(u16::MAX);
-    out.extend_from_slice(&len.to_le_bytes());
-    out.extend_from_slice(&node.name.as_bytes()[..usize::from(len)]);
+    // Cut between characters, because a name cut inside one would make the app drop the whole map.
+    let name = wtf8::truncated(node.name.as_ref(), usize::from(u16::MAX));
+    out.extend_from_slice(&u16::try_from(name.len()).unwrap_or(u16::MAX).to_le_bytes());
+    out.extend_from_slice(name);
 }
 
 /// Reads a map back, checking it's a tree: the folder mapped first, every other item after the
@@ -638,15 +688,18 @@ mod tests {
     use super::*;
 
     fn search_request() -> Request {
-        Request::Search(SearchRequest {
-            query: "*.pdf report".into(),
-            roots: vec![r"C:\Users\me".into(), r"D:\".into()],
-            hidden: false,
-            exclude: vec!["node_modules".into()],
-            max_results: Some(50_000),
-            matching: SearchMatching::default(),
-            answer: SearchAnswer::default(),
-        })
+        Request::Search {
+            search: SearchRequest {
+                query: "*.pdf report".into(),
+                roots: vec![r"C:\Users\me".into(), r"D:\".into()],
+                hidden: false,
+                exclude: vec!["node_modules".into()],
+                max_results: Some(50_000),
+                matching: SearchMatching::default(),
+                answer: SearchAnswer::default(),
+            },
+            wtf8: false,
+        }
     }
 
     #[test]
@@ -702,8 +755,12 @@ mod tests {
         let all_json = r#"{"query":"q","roots":["C:\\Users","D:\\"],"hidden":true,"exclude":["x"],"maxResults":5,"fuzzy":true,"rank":true,"marks":true,"countOnly":true}"#;
         assert_eq!(serde_json::to_string(&all).unwrap(), all_json);
         assert_eq!(serde_json::from_str::<SearchRequest>(all_json).unwrap(), all);
+        let request = Request::Search {
+            search: all.clone(),
+            wtf8: false,
+        };
         assert_eq!(
-            serde_json::to_string(&Request::Search(all.clone())).unwrap(),
+            serde_json::to_string(&request).unwrap(),
             format!(r#"{{"op":"search",{}"#, all_json.strip_prefix('{').unwrap())
         );
 
@@ -742,23 +799,29 @@ mod tests {
                 .unwrap()
                 .ends_with(r#""maxResults":50000}"#)
         );
-        let Request::Search(search) = &request else {
+        let Request::Search { search, .. } = &request else {
             unreachable!()
         };
-        let fuzzy = Request::Search(SearchRequest {
-            matching: SearchMatching {
-                fuzzy: true,
-                ..search.matching
+        let fuzzy = Request::Search {
+            search: SearchRequest {
+                matching: SearchMatching {
+                    fuzzy: true,
+                    ..search.matching
+                },
+                ..search.clone()
             },
-            ..search.clone()
-        });
-        let ranked = Request::Search(SearchRequest {
-            matching: SearchMatching {
-                rank: true,
-                ..search.matching
+            wtf8: false,
+        };
+        let ranked = Request::Search {
+            search: SearchRequest {
+                matching: SearchMatching {
+                    rank: true,
+                    ..search.matching
+                },
+                ..search.clone()
             },
-            ..search.clone()
-        });
+            wtf8: false,
+        };
         assert!(serde_json::to_string(&ranked).unwrap().contains(r#""rank":true"#));
         assert!(
             serde_json::to_string(&fuzzy)
@@ -769,10 +832,13 @@ mod tests {
         assert!(
             matches!(
                 serde_json::from_str::<Request>(newer),
-                Ok(Request::Search(SearchRequest {
-                    matching: SearchMatching { fuzzy: true, .. },
-                    ..
-                }))
+                Ok(Request::Search {
+                    search: SearchRequest {
+                        matching: SearchMatching { fuzzy: true, .. },
+                        ..
+                    },
+                    wtf8: false,
+                })
             ),
             "what a service doesn't know is left"
         );
@@ -899,12 +965,15 @@ mod tests {
 
     #[test]
     fn usage_requests_round_trip() {
-        let request = Request::Usage(UsageRequest {
-            path: r"C:\".into(),
-            depth: 4,
-            max_items: 20_000,
-            since: None,
-        });
+        let request = Request::Usage {
+            usage: UsageRequest {
+                path: r"C:\".into(),
+                depth: 4,
+                max_items: 20_000,
+                since: None,
+            },
+            wtf8: false,
+        };
         let mut wire = Vec::new();
         write_request(&mut wire, &request).unwrap();
         assert_eq!(read_request(&mut wire.as_slice()).unwrap(), request);
@@ -914,12 +983,15 @@ mod tests {
                 .unwrap()
                 .ends_with(r#""op":"usage","path":"C:\\","depth":4,"maxItems":20000}"#)
         );
-        let asked = Request::Usage(UsageRequest {
-            path: r"C:\".into(),
-            depth: 4,
-            max_items: 9,
-            since: Some(1_700_000_000_000),
-        });
+        let asked = Request::Usage {
+            usage: UsageRequest {
+                path: r"C:\".into(),
+                depth: 4,
+                max_items: 9,
+                since: Some(1_700_000_000_000),
+            },
+            wtf8: false,
+        };
         let json = serde_json::to_string(&asked).unwrap();
         assert!(json.contains(r#""since":1700000000000"#), "{json}");
         assert_eq!(serde_json::from_str::<Request>(&json).unwrap(), asked);
@@ -1102,6 +1174,7 @@ mod tests {
         let plain = Request::Sizes {
             path: r"C:\Users".into(),
             count: false,
+            wide: None,
         };
         assert_eq!(
             serde_json::to_string(&plain).unwrap(),
@@ -1111,6 +1184,7 @@ mod tests {
         let counted = Request::Sizes {
             path: r"C:\Users".into(),
             count: true,
+            wide: None,
         };
         let mut wire = Vec::new();
         write_request(&mut wire, &counted).unwrap();
@@ -1177,6 +1251,140 @@ mod tests {
         let mut by_hand = vec![0u8, 0x20, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 4, 0];
         by_hand.extend_from_slice(b"C:\\a");
         assert_eq!(plain, by_hand);
+    }
+
+    /// `wtf8` and `wide` cross the pipe between an app and a service of any two versions. Left out when off, a
+    /// request is the JSON an app from before sent, and a service from before reads one that has them.
+    #[test]
+    fn names_as_the_disk_has_them_are_asked_for_only_by_a_newer_app() {
+        #[derive(Deserialize, Debug, PartialEq)]
+        #[serde(tag = "op", rename_all = "camelCase")]
+        enum Before {
+            Search(SearchRequest),
+            Sizes { path: String },
+            Usage(UsageRequest),
+            List { path: String },
+        }
+        let Request::Search { search, .. } = search_request() else {
+            unreachable!()
+        };
+        let usage = UsageRequest {
+            path: r"C:\Users".into(),
+            depth: 2,
+            max_items: 9,
+            since: None,
+        };
+        // "C:\Users\a" and an unpaired surrogate.
+        let units: Vec<u16> = r"C:\Users\a".encode_utf16().chain([0xD800]).collect();
+        let lossy = String::from_utf16_lossy(&units);
+        let cases = [
+            (
+                Request::Search {
+                    search: search.clone(),
+                    wtf8: true,
+                },
+                Before::Search(search.clone()),
+            ),
+            (
+                Request::Usage {
+                    usage: usage.clone(),
+                    wtf8: true,
+                },
+                Before::Usage(usage.clone()),
+            ),
+            (
+                Request::Sizes {
+                    path: lossy.clone(),
+                    count: false,
+                    wide: Some(units.clone()),
+                },
+                Before::Sizes { path: lossy.clone() },
+            ),
+            (
+                Request::List {
+                    path: lossy.clone(),
+                    wide: Some(units.clone()),
+                    wtf8: true,
+                },
+                Before::List { path: lossy.clone() },
+            ),
+        ];
+        for (request, before) in cases {
+            let json = serde_json::to_string(&request).unwrap();
+            assert_eq!(serde_json::from_str::<Request>(&json).unwrap(), request, "{json}");
+            assert_eq!(serde_json::from_str::<Before>(&json).unwrap(), before, "{json}");
+        }
+        let asked = Request::List {
+            path: lossy.clone(),
+            wide: Some(units),
+            wtf8: true,
+        };
+        assert!(
+            serde_json::to_string(&asked)
+                .unwrap()
+                .ends_with(r#""wide":[67,58,92,85,115,101,114,115,92,97,55296],"wtf8":true}"#)
+        );
+        // Off, they are left out, and what an app from before sends reads as off.
+        let plain = Request::List {
+            path: r"C:\Users".into(),
+            wide: None,
+            wtf8: false,
+        };
+        let json = serde_json::to_string(&plain).unwrap();
+        assert_eq!(json, r#"{"op":"list","path":"C:\\Users"}"#);
+        assert_eq!(serde_json::from_str::<Request>(&json).unwrap(), plain);
+        let usage_json = serde_json::to_string(&Request::Usage { usage, wtf8: false }).unwrap();
+        assert!(!usage_json.contains("wtf8"), "{usage_json}");
+        let search_json = serde_json::to_string(&Request::Search { search, wtf8: true }).unwrap();
+        assert!(
+            search_json.ends_with(r#""maxResults":50000,"wtf8":true}"#),
+            "{search_json}"
+        );
+    }
+
+    /// A name that isn't valid Unicode goes to an app from before as UTF-8 with U+FFFD, since a frame that holds a
+    /// name that isn't UTF-8 is dropped whole there.
+    #[test]
+    fn names_go_out_as_utf8_unless_wtf8_is_asked_for() {
+        // "C:\a" and an unpaired surrogate.
+        let odd = [b"C:\\a".as_slice(), &[0xED, 0xA0, 0x80]].concat();
+        assert_eq!(&*wire_name(&odd, true), odd.as_slice());
+        assert_eq!(&*wire_name(&odd, false), "C:\\a\u{FFFD}".as_bytes());
+        assert!(matches!(wire_name(b"C:\\plain", false), Cow::Borrowed(_)));
+        let frame = |path: &[u8]| {
+            let mut bytes = Vec::new();
+            encode_hit_raw(&mut bytes, path, false, 0x20, 1, 2, 0);
+            bytes
+        };
+        assert_eq!(
+            decode_hits(&frame(&wire_name(&odd, true))),
+            Err(DecodeError::NotUtf8("search results"))
+        );
+        assert_eq!(
+            decode_hits(&frame(&wire_name(&odd, false))).unwrap()[0].path,
+            "C:\\a\u{FFFD}"
+        );
+    }
+
+    /// A name too long for its 16-bit length is cut between two characters, not inside one, which would make the
+    /// whole map unreadable.
+    #[test]
+    fn a_map_item_with_a_name_too_long_is_cut_between_characters() {
+        let name = format!("a{}", "\u{20AC}".repeat(21_845));
+        assert_eq!(name.len(), 65_536);
+        let node = UsageNode {
+            parent: NO_PARENT,
+            name,
+            dir: true,
+            size: 1,
+            modified: 0,
+            attrs: 0x10,
+        };
+        let mut payload = Vec::new();
+        encode_usage_node(&mut payload, &node);
+        let nodes = decode_usage(&payload).unwrap();
+        assert_eq!(nodes[0].name.len(), 65_533);
+        assert!(node.name.starts_with(&nodes[0].name));
     }
 
     #[test]
