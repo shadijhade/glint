@@ -534,22 +534,16 @@ mod imp {
         thumb_channel,
     };
     use glint_win::icon::Icon;
+    use glint_win::jump_list::{JumpList, Link, Links};
     use glint_win::message::AppMessage;
     use glint_win::subclass::{self, Message, Next, Subclass};
     use glint_win::taskbar::{Taskbar, ThumbBarButton};
     use glint_win::window::Hwnd;
     use std::path::Path;
     use std::rc::Rc;
-    use windows::Win32::Foundation::{HWND, PROPERTYKEY};
-    use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
+    use windows::Win32::Foundation::HWND;
     use windows::Win32::System::Registry::KEY_QUERY_VALUE;
-    use windows::Win32::UI::Shell::Common::{IObjectArray, IObjectCollection};
-    use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
-    use windows::Win32::UI::Shell::{
-        DestinationList, EnumerableObjectCollection, ICustomDestinationList, IShellLinkW, ShellLink,
-    };
     use windows::Win32::UI::WindowsAndMessaging::{WM_COMMAND, WM_SETTINGCHANGE};
-    use windows::core::{GUID, HSTRING, Interface, PCWSTR, create_instance, w};
     use windows_registry::{CURRENT_USER, Type};
 
     fn reg_dword(path: &str, name: &str) -> Option<u32> {
@@ -597,45 +591,15 @@ mod imp {
 
     use glint_core::verbs::launch_exe;
 
-    const PKEY_TITLE: PROPERTYKEY = PROPERTYKEY {
-        fmtid: GUID::from_u128(0xf29f85e0_4ff9_1068_ab91_08002b27b3d9),
-        pid: 2,
-    };
-
-    fn make_link(exe: &Path, spec: &LinkSpec) -> Option<IShellLinkW> {
-        // SAFETY: COM calls on this thread's apartment with strings that outlive each call.
-        unsafe {
-            let link: IShellLinkW = create_instance(&ShellLink).ok()?;
-            let exe_w = HSTRING::from(exe.as_os_str());
-            let args_w = HSTRING::from(spec.args.as_str());
-            let desc_w = HSTRING::from(spec.description.as_str());
-            let icon_w = HSTRING::from(spec.icon_path.as_str());
-            link.SetPath(PCWSTR(exe_w.as_ptr())).ok()?;
-            link.SetArguments(PCWSTR(args_w.as_ptr())).ok()?;
-            link.SetDescription(PCWSTR(desc_w.as_ptr())).ok()?;
-            link.SetIconLocation(PCWSTR(icon_w.as_ptr()), spec.icon_index).ok()?;
-            let store: IPropertyStore = link.cast().ok()?;
-            store
-                .SetValue(&PKEY_TITLE, &PROPVARIANT::from(spec.title.as_str()))
-                .ok()?;
-            store.Commit().ok()?;
-            Some(link)
-        }
-    }
-
-    /// The arguments of the links the user removed from the list.
-    fn removed(items: &IObjectArray) -> Vec<String> {
-        // SAFETY: COM calls on valid interfaces; `args` is a buffer of the length passed.
-        unsafe {
-            (0..items.GetCount().unwrap_or(0))
-                .filter_map(|i| items.GetAt::<IShellLinkW>(i).ok())
-                .filter_map(|link| {
-                    let mut args = [0u16; 1024];
-                    link.GetArguments(&mut args).ok()?;
-                    let len = args.iter().position(|&c| c == 0).unwrap_or(args.len());
-                    Some(String::from_utf16_lossy(&args[..len]))
-                })
-                .collect()
+    /// `spec` as a link to `exe`.
+    fn link<'a>(exe: &'a Path, spec: &'a LinkSpec) -> Link<'a> {
+        Link {
+            program: exe,
+            arguments: &spec.args,
+            title: &spec.title,
+            description: &spec.description,
+            icon: &spec.icon_path,
+            icon_index: spec.icon_index,
         }
     }
 
@@ -661,51 +625,35 @@ mod imp {
                 .trim_end_matches('\\')
                 .to_string();
             let system_dir = format!(r"{sys}\System32");
-            // SAFETY: COM calls on this thread's apartment, on interfaces made here.
-            unsafe {
-                let list: ICustomDestinationList = create_instance(&DestinationList).map_err(|e| e.message())?;
-                let mut slots = 0u32;
-                let removed = removed(
-                    &list
-                        .BeginList::<IObjectArray>(&raw mut slots)
-                        .map_err(|e| e.message())?,
-                );
+            let mut list = JumpList::begin().map_err(|e| e.message())?;
 
-                if let Ok(tasks) = create_instance::<IObjectCollection>(&EnumerableObjectCollection) {
-                    for spec in task_links(&icon_str, &system_dir) {
-                        if let Some(link) = make_link(&exe, &spec) {
-                            let _ = tasks.AddObject(&link);
-                        }
-                    }
-                    if let Ok(array) = tasks.cast::<IObjectArray>() {
-                        let _ = list.AddUserTasks(&array);
-                    }
+            // A link that can't be made is left out, as a list without it is still worth saving.
+            if let Ok(mut tasks) = Links::new() {
+                for spec in task_links(&icon_str, &system_dir) {
+                    let _ = tasks.add(&link(&exe, &spec));
                 }
-
-                if let Ok(places) = create_instance::<IObjectCollection>(&EnumerableObjectCollection) {
-                    let shell32 = format!(r"{system_dir}\shell32.dll");
-                    let folders = folder_links(
-                        &pinned,
-                        &frequent,
-                        recent,
-                        slots,
-                        &removed,
-                        |f| Path::new(f).is_dir(),
-                        &shell32,
-                    );
-                    let mut any = false;
-                    for spec in &folders {
-                        if let Some(link) = make_link(&exe, spec) {
-                            let _ = places.AddObject(&link);
-                            any = true;
-                        }
-                    }
-                    if any && let Ok(array) = places.cast::<IObjectArray>() {
-                        let _ = list.AppendCategory(w!("Folders"), &array);
-                    }
-                }
-                list.CommitList().map_err(|e| e.message())
+                let _ = list.set_tasks(&tasks);
             }
+
+            if let Ok(mut places) = Links::new() {
+                let shell32 = format!(r"{system_dir}\shell32.dll");
+                let folders = folder_links(
+                    &pinned,
+                    &frequent,
+                    recent,
+                    list.slots(),
+                    list.removed(),
+                    |f| Path::new(f).is_dir(),
+                    &shell32,
+                );
+                for spec in &folders {
+                    let _ = places.add(&link(&exe, spec));
+                }
+                if !places.is_empty() {
+                    let _ = list.add_category("Folders", &places);
+                }
+            }
+            list.commit().map_err(|e| e.message())
         })
         .map_err(|e| e.to_string())?
     }
