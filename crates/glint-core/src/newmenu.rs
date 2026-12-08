@@ -91,22 +91,21 @@ mod imp {
     use crate::fsx;
     use crate::thumbs::Pixels;
     use glint_model::num::size_u32;
+    use glint_win::registry;
     use glint_win::shell::associations;
     use std::collections::HashSet;
     use std::ffi::OsStr;
     use std::io::Write;
     use std::path::{Path, PathBuf};
     use std::time::{Duration, Instant};
-    use windows::Win32::Foundation::{CloseHandle, ERROR_MORE_DATA, ERROR_SUCCESS};
+    use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::Graphics::Gdi::{
         BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, GetDIBits,
         GetObjectW, HBITMAP, HGDIOBJ,
     };
     use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;
     use windows::Win32::System::Com::CoTaskMemFree;
-    use windows::Win32::System::Registry::{
-        HKEY, KEY_QUERY_VALUE, REG_BINARY, REG_VALUE_TYPE, RRF_RT_ANY, RegGetValueW,
-    };
+    use windows::Win32::System::Registry::REG_BINARY;
     use windows::Win32::System::Threading::{
         CREATE_UNICODE_ENVIRONMENT, CreateProcessW, PROCESS_INFORMATION, STARTUPINFOW,
     };
@@ -121,54 +120,6 @@ mod imp {
     /// What File Explorer keeps of its New menu after reading every file type, in its order.
     const EXPLORER_LIST: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Discardable\PostSetup\ShellNew";
 
-    /// A value as it's stored (strings with their environment variables filled in): its type and bytes.
-    fn value(root: &Key, key: &str, name: &str) -> Option<(REG_VALUE_TYPE, Vec<u8>)> {
-        let key = root.options().access(KEY_QUERY_VALUE.0).open(key).ok()?;
-        let name = HSTRING::from(name);
-        let mut kind = REG_VALUE_TYPE::default();
-        let mut size = 0u32;
-        // SAFETY: `key` is open and the value's name is a NUL-terminated `HSTRING`, both outliving the call; with no data
-        // buffer the call only writes the type and the size, into two locals.
-        if unsafe {
-            RegGetValueW(
-                HKEY(key.as_raw()),
-                None,
-                &name,
-                RRF_RT_ANY,
-                Some(&raw mut kind),
-                None,
-                Some(&raw mut size),
-            )
-        } != ERROR_SUCCESS
-        {
-            return None;
-        }
-        for _ in 0..3 {
-            let mut data = vec![0u8; size as usize + 2];
-            size = u32::try_from(data.len()).unwrap_or(u32::MAX);
-            // SAFETY: as above, and the data pointer goes with `size`, set to the buffer's own length just before.
-            match unsafe {
-                RegGetValueW(
-                    HKEY(key.as_raw()),
-                    None,
-                    &name,
-                    RRF_RT_ANY,
-                    Some(&raw mut kind),
-                    Some(data.as_mut_ptr().cast()),
-                    Some(&raw mut size),
-                )
-            } {
-                ERROR_SUCCESS => {
-                    data.truncate(size as usize);
-                    return Some((kind, data));
-                }
-                ERROR_MORE_DATA => {}
-                _ => return None,
-            }
-        }
-        None
-    }
-
     fn utf16(data: &[u8]) -> Vec<u16> {
         data.as_chunks::<2>().0.iter().map(|b| u16::from_le_bytes(*b)).collect()
     }
@@ -179,7 +130,7 @@ mod imp {
     }
 
     fn string(root: &Key, key: &str, name: &str) -> Option<String> {
-        value(root, key, name).map(|(_, data)| text(&data))
+        registry::get_expanded(root, key, name).map(|value| text(&value.data))
     }
 
     fn exists(root: &Key, key: &str) -> bool {
@@ -213,8 +164,8 @@ mod imp {
     /// The extensions File Explorer's New menu lists: its own list, or (before File Explorer has made
     /// one) every file type with a `ShellNew` key.
     fn listed() -> Vec<String> {
-        if let Some((_, data)) = value(CURRENT_USER, EXPLORER_LIST, "Classes") {
-            let names: Vec<String> = utf16(&data)
+        if let Some(value) = registry::get_expanded(CURRENT_USER, EXPLORER_LIST, "Classes") {
+            let names: Vec<String> = utf16(&value.data)
                 .split(|&u| u == 0)
                 .filter(|s| !s.is_empty())
                 .map(String::from_utf16_lossy)
@@ -272,13 +223,13 @@ mod imp {
     /// What a file type's `ShellNew` key says; None for a kind a COM handler makes, or one whose template is gone.
     fn entry(ext: &str) -> Option<Entry> {
         let key = shell_new(ext)?;
-        let get = |name: &str| value(CLASSES_ROOT, &key, name);
+        let get = |name: &str| registry::get_expanded(CLASSES_ROOT, &key, name);
         if get("Handler").is_some() {
             return None;
         }
         let how = if let Some(command) = string(CLASSES_ROOT, &key, "Command").filter(|c| !c.trim().is_empty()) {
             How::Run(command)
-        } else if let Some((kind, data)) = get("Data") {
+        } else if let Some(registry::Value { kind, data }) = get("Data") {
             How::Bytes(if kind == REG_BINARY {
                 data
             } else {

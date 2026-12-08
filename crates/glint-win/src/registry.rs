@@ -1,9 +1,9 @@
-//! Keys and values under `HKEY_CURRENT_USER`, each key named by its path there.
+//! Keys and values under `HKEY_CURRENT_USER`, each key named by its path there, and values read under any root key.
 //!
 //! A call that changes the registry fails with an `io::Error`, so that callers can tell a missing key by its kind.
 
 use std::io;
-use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;
+use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_MORE_DATA, ERROR_SUCCESS};
 use windows::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_VALUE_TYPE, RRF_NOEXPAND, RRF_RT_ANY, RegGetValueW,
     RegQueryInfoKeyW,
@@ -87,6 +87,56 @@ pub fn get(path: &str, name: &str) -> Option<Value> {
     .ok()?;
     data.truncate(size as usize);
     Some(Value { kind, data })
+}
+
+/// The value `name` of the key `path` under `root`, with the environment variables in its strings filled in. A string
+/// ends at its first NUL, since filling it in can leave bytes after that.
+#[must_use]
+pub fn get_expanded(root: &Key, path: &str, name: &str) -> Option<Value> {
+    let key = root.options().access(KEY_QUERY_VALUE.0).open(path).ok()?;
+    let name = HSTRING::from(name);
+    let mut kind = REG_VALUE_TYPE::default();
+    let mut size = 0u32;
+    // SAFETY: `key` is open and the value's name is a NUL-terminated `HSTRING`, both outliving the call; with no data
+    // buffer the call only writes the type and the size, into two locals.
+    if unsafe {
+        RegGetValueW(
+            HKEY(key.as_raw()),
+            None,
+            &name,
+            RRF_RT_ANY,
+            Some(&raw mut kind),
+            None,
+            Some(&raw mut size),
+        )
+    } != ERROR_SUCCESS
+    {
+        return None;
+    }
+    for _ in 0..3 {
+        let mut data = vec![0u8; size as usize + 2];
+        size = u32::try_from(data.len()).unwrap_or(u32::MAX);
+        // SAFETY: as above, and the data pointer goes with `size`, set to the buffer's own length just before.
+        match unsafe {
+            RegGetValueW(
+                HKEY(key.as_raw()),
+                None,
+                &name,
+                RRF_RT_ANY,
+                Some(&raw mut kind),
+                Some(data.as_mut_ptr().cast()),
+                Some(&raw mut size),
+            )
+        } {
+            ERROR_SUCCESS => {
+                data.truncate(size as usize);
+                return Some(Value { kind, data });
+            }
+            ERROR_MORE_DATA => {}
+            _ => return None,
+        }
+    }
+    None
 }
 
 /// The value `name` of the key `path` as text, up to its first NUL.
@@ -192,6 +242,7 @@ pub fn delete_if_empty(path: &str) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use windows::Win32::System::Registry::{REG_EXPAND_SZ, REG_SZ};
 
     #[test]
     fn a_value_is_written_read_and_deleted_with_its_empty_key() {
@@ -214,5 +265,32 @@ mod tests {
         delete_tree(&key).expect("a key that isn't there is fine");
         assert!(!exists(&key));
         delete_if_empty(r"Software\GlintWinTests").expect("the parent deleted when no other test uses it");
+    }
+
+    /// `text` as the registry stores a string: UTF-16 with a closing NUL, in little-endian bytes.
+    fn stored(text: &str) -> Vec<u8> {
+        text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect()
+    }
+
+    #[test]
+    fn a_value_read_under_any_root_has_its_variables_filled_in() {
+        // Not under Software\GlintWinTests, which the test above deletes whole once it looks empty.
+        let key = format!(r"Software\GlintWinTests-expanded-{}", std::process::id());
+        let unexpanded = Value {
+            kind: REG_EXPAND_SZ,
+            data: stored(r"%SystemRoot%\Glint"),
+        };
+        set(&key, "path", &unexpanded).expect("a value written");
+        let expanded = get_expanded(CURRENT_USER, &key, "path");
+        let missing = get_expanded(CURRENT_USER, &key, "missing");
+        delete_tree(&key).expect("the test key deleted");
+        let expanded = expanded.expect("the value, filled in");
+        let windows = std::env::var("SystemRoot").expect("SystemRoot is set");
+        assert_eq!(expanded.kind, REG_SZ);
+        assert!(
+            expanded.data.starts_with(&stored(&format!(r"{windows}\Glint"))),
+            "{expanded:?}"
+        );
+        assert_eq!(missing, None);
     }
 }
