@@ -32,6 +32,7 @@ pub mod markdown;
 pub mod marks;
 pub mod natural;
 pub mod num;
+pub mod path_json;
 pub mod paths;
 pub mod plain;
 pub mod po;
