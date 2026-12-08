@@ -10,6 +10,7 @@ use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+pub use glint_model::paths::KnownId;
 pub use glint_model::store::ViewMode;
 
 /// A tab's identity: a number ([`fmt::Display`] prints "tab1"). Ids are never reused within one
@@ -36,33 +37,6 @@ pub struct Pane {
 pub struct LaunchTarget {
     pub path: String,
     pub select: Option<String>,
-}
-
-/// Which well-known folder a [`KnownFolder`] is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum KnownId {
-    Home,
-    Desktop,
-    Documents,
-    Downloads,
-    Pictures,
-    Music,
-    Videos,
-}
-
-impl KnownId {
-    /// The name the sidebar shows, in English (the view translates it).
-    pub fn name(self) -> &'static str {
-        match self {
-            KnownId::Home => glint_model::english!("Home"),
-            KnownId::Desktop => glint_model::english!("Desktop"),
-            KnownId::Documents => glint_model::english!("Documents"),
-            KnownId::Downloads => glint_model::english!("Downloads"),
-            KnownId::Pictures => glint_model::english!("Pictures"),
-            KnownId::Music => glint_model::english!("Music"),
-            KnownId::Videos => glint_model::english!("Videos"),
-        }
-    }
 }
 
 /// A folder Windows knows by name (Home, Desktop…), with its path (no trailing separator).

@@ -54,6 +54,34 @@ pub fn is_gallery(path: &str) -> bool {
     path.eq_ignore_ascii_case("shell:gallery")
 }
 
+/// A Windows known folder, such as Home or Downloads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum KnownId {
+    Home,
+    Desktop,
+    Documents,
+    Downloads,
+    Pictures,
+    Music,
+    Videos,
+}
+
+impl KnownId {
+    /// The name the sidebar shows, in English (the view translates it).
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            KnownId::Home => crate::english!("Home"),
+            KnownId::Desktop => crate::english!("Desktop"),
+            KnownId::Documents => crate::english!("Documents"),
+            KnownId::Downloads => crate::english!("Downloads"),
+            KnownId::Pictures => crate::english!("Pictures"),
+            KnownId::Music => crate::english!("Music"),
+            KnownId::Videos => crate::english!("Videos"),
+        }
+    }
+}
+
 /// On another computer: a share or a folder in one (`\\nas\photos\2024`), or a server's list of shares (`\\nas`).
 /// Not `\\?\` and `\\.\` paths (this PC's long paths, devices and shadow copies), nor WSL's (`\\wsl.localhost\…`,
 /// `\\wsl$\…`), which are on this PC.

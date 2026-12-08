@@ -825,7 +825,7 @@ pub fn kind_tone(kind: &glint_model::file_types::Kind, cx: &App) -> KindTone {
 pub enum Place {
     Recent,
     Gallery,
-    Known(crate::explorer::KnownId),
+    Known(glint_model::paths::KnownId),
     Drive,
     Wsl,
     RecycleBin,
@@ -833,7 +833,7 @@ pub enum Place {
 
 /// A place's color. Home is the accent (it is the place the others are in); the rest are fixed.
 pub fn place_tone(place: Place, cx: &App) -> Hsla {
-    use crate::explorer::KnownId as K;
+    use glint_model::paths::KnownId as K;
     let hex: u32 = match place {
         Place::Known(K::Home) => return tokens(cx).primary,
         Place::Recent => 0x008b_5cf6,

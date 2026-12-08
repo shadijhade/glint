@@ -330,7 +330,7 @@ pub fn kind_mark(icon: KindIcon) -> Option<IconName> {
 }
 
 /// A known folder's picture (Documents, Pictures…): the folder in the place's own color, its sign on it.
-pub fn known_folder(id: crate::explorer::KnownId, across: Pixels, cx: &App) -> Div {
+pub fn known_folder(id: glint_model::paths::KnownId, across: Pixels, cx: &App) -> Div {
     let tone = theme::place_tone(theme::Place::Known(id), cx);
     folder(across, tone, Some(crate::kit::known_icon(id)), cx)
 }
