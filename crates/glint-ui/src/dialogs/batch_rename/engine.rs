@@ -573,6 +573,58 @@ fn find_and_replace(stems: &[&str], rules: &Rules) -> Result<Vec<String>, Patter
     stems.iter().map(|stem| one(stem)).collect()
 }
 
+/// `built` with `{label}` and `{tags}` filled in.
+///
+/// They are part of the name as any is, not `safe`d: one with `/` or `:` makes a name the row refuses
+/// (`InvalidCharacters`) rather than a path into another folder. Many items have neither, so an empty one takes a
+/// space beside it along: `{label} {name}` is `report.pdf`, not ` report.pdf`.
+fn put_marks(mut built: String, label: &str, tags: &str) -> String {
+    for (token, value) in [("{label}", label), ("{tags}", tags)] {
+        built = if value.is_empty() {
+            built
+                .replace(&format!("{token} "), "")
+                .replace(&format!(" {token}"), "")
+                .replace(token, "")
+        } else {
+            built.replace(token, value)
+        };
+    }
+    built
+}
+
+/// The rows for the items' new names and paths, each with what is wrong with its target (a name Windows refuses,
+/// two items landing on one path, or a name already in the folder).
+fn rows_of(drafts: Vec<(&Item, String, String)>, existing: &HashSet<String>) -> Vec<Row> {
+    // How many items land on each path (case-insensitively), to spot two becoming one.
+    let mut counts: HashMap<String, usize> = HashMap::new();
+    for (_, _, to) in &drafts {
+        *counts.entry(to.to_lowercase()).or_insert(0) += 1;
+    }
+    drafts
+        .into_iter()
+        .map(|(item, new_name, to)| {
+            let changed = new_name != item.name;
+            let conflict = validate_target_name(&new_name).or_else(|| {
+                if counts.get(&to.to_lowercase()).copied().unwrap_or(0) > 1 {
+                    Some(Conflict::Duplicate)
+                } else if changed && existing.contains(&new_name.to_lowercase()) {
+                    Some(Conflict::Exists)
+                } else {
+                    None
+                }
+            });
+            Row {
+                from: item.path.clone(),
+                to,
+                name: item.name.clone(),
+                new_name,
+                changed,
+                conflict,
+            }
+        })
+        .collect()
+}
+
 /// Works out every item's new name, and what is wrong with it (`simulation`).
 ///
 /// `existing` holds the lower-cased names already in the folder that aren't among the items. `media` holds
@@ -635,19 +687,7 @@ pub fn simulate(
             .replace("{album}", &safe(details.and_then(|d| d.album.as_deref())))
             .replace("{title}", &safe(details.and_then(|d| d.title.as_deref())))
             .replace("{track}", &track);
-        // A label or a tag is a part of the name as any is, not `safe`d: one with `/` or `:` makes a name the row
-        // refuses (`InvalidCharacters`) rather than a path into another folder. Many items have neither, so an
-        // empty one takes a space beside it along: `{label} {name}` is `report.pdf`, not ` report.pdf`.
-        for (token, value) in [("{label}", label), ("{tags}", tags)] {
-            built = if value.is_empty() {
-                built
-                    .replace(&format!("{token} "), "")
-                    .replace(&format!(" {token}"), "")
-                    .replace(token, "")
-            } else {
-                built.replace(token, value)
-            };
-        }
+        built = put_marks(built, label, tags);
         built = transform_case(&built, rules.case_mode);
         let new_name = if pattern_has_ext || ext.is_empty() {
             built
@@ -658,33 +698,7 @@ pub fn simulate(
         drafts.push((item, new_name, to));
     }
 
-    // How many items land on each path (case-insensitively), to spot two becoming one.
-    let mut counts: HashMap<String, usize> = HashMap::new();
-    for (_, _, to) in &drafts {
-        *counts.entry(to.to_lowercase()).or_insert(0) += 1;
-    }
-
-    let mut rows = Vec::with_capacity(drafts.len());
-    for (item, new_name, to) in drafts {
-        let changed = new_name != item.name;
-        let conflict = validate_target_name(&new_name).or_else(|| {
-            if counts.get(&to.to_lowercase()).copied().unwrap_or(0) > 1 {
-                Some(Conflict::Duplicate)
-            } else if changed && existing.contains(&new_name.to_lowercase()) {
-                Some(Conflict::Exists)
-            } else {
-                None
-            }
-        });
-        rows.push(Row {
-            from: item.path.clone(),
-            to,
-            name: item.name.clone(),
-            new_name,
-            changed,
-            conflict,
-        });
-    }
+    let rows = rows_of(drafts, existing);
     let changed_count = rows.iter().filter(|r| r.changed).count();
     let conflict_count = rows.iter().filter(|r| r.conflict.is_some()).count();
     Simulation {
