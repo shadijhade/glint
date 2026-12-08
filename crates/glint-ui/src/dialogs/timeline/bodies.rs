@@ -1,0 +1,200 @@
+//! What fills the dialog under the toolbar: the message, the changed files tab and the live tab.
+
+use super::{
+    AnyElement, Context, FontWeight, IconName, InteractiveElement, IntoElement, LIST_HEIGHT, ParentElement, Range,
+    Role, ScrollableElement, SharedString, StatefulInteractiveElement, Styled, TestSupportExt, TimelineDialog,
+    TimelineReport, col, div, format_count, icon, keeps_wheel, space, t, theme, uniform_list,
+};
+
+impl TimelineDialog {
+    /// A centred message in a list's place.
+    pub(super) fn message(
+        id: &'static str,
+        role: Role,
+        headline: SharedString,
+        height: f32,
+    ) -> impl ParentElement + IntoElement {
+        col()
+            .id(id)
+            .role(role)
+            .aria_label(headline)
+            .test_support()
+            .h(space(height))
+            .items_center()
+            .justify_center()
+            .gap(space(2.))
+            .text_center()
+    }
+
+    /// The changed files tab: summary, busiest folders, the list.
+    pub(super) fn history_body(
+        &self,
+        report: &TimelineReport,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let root = self.model.read(cx).root().to_string();
+        let list: AnyElement = if self.entries.is_empty() {
+            Self::message(
+                "timeline-empty",
+                Role::Status,
+                t!("No files modified in this time window"),
+                44.,
+            )
+            .child(icon(IconName::Clock).size_8().text_color(t.muted_foreground))
+            .child(
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(t!("No files modified in this time window")),
+            )
+            .child(
+                div()
+                    .text_size(theme::size::XS)
+                    .text_color(t.muted_foreground)
+                    .child(t!("Try selecting a wider time horizon above (e.g. 24h, 7d, or 30d).")),
+            )
+            .into_any_element()
+        } else {
+            let truncated = report.entries.len() < report.total_files_changed;
+            let note = truncated.then(|| {
+                div()
+                    .id("timeline-newest")
+                    .role(Role::Status)
+                    .aria_label(t!(
+                        "The newest {n} of {total} files touched",
+                        n = format_count(report.entries.len()),
+                        total = format_count(report.total_files_changed)
+                    ))
+                    .test_support()
+                    .px(space(3.))
+                    .py(space(1.5))
+                    .text_size(theme::size::XS)
+                    .text_color(t.muted_foreground)
+                    .child(t!(
+                        "The newest {n} of {total} files touched",
+                        n = format_count(report.entries.len()),
+                        total = format_count(report.total_files_changed)
+                    ))
+            });
+            let entries = report.entries.clone();
+            let shown = self.entries.clone();
+            let colors = t.clone();
+            let count = shown.len();
+            let uniform = uniform_list(
+                "timeline-entries",
+                count,
+                cx.processor(move |_, range: Range<usize>, _, cx| {
+                    range
+                        .filter_map(|slot| {
+                            let item = entries.get(*shown.get(slot)?)?;
+                            Some(Self::entry_row(slot, item, &root, &colors, cx))
+                        })
+                        .collect::<Vec<_>>()
+                }),
+            )
+            .track_scroll(&self.entry_scroll)
+            .size_full();
+            col()
+                .rounded(theme::size::RADIUS_LG)
+                .border_1()
+                .border_color(t.border)
+                .bg(t.card)
+                .overflow_hidden()
+                .children(note)
+                .child(
+                    div()
+                        .relative()
+                        .h(space(LIST_HEIGHT))
+                        .child(keeps_wheel(&self.entry_scroll))
+                        .child(
+                            div()
+                                .id("timeline-list")
+                                .role(Role::List)
+                                .aria_label(t!("Changed files"))
+                                .test_support()
+                                .size_full()
+                                .child(uniform),
+                        )
+                        .vertical_scrollbar(&self.entry_scroll),
+                )
+                .into_any_element()
+        };
+        col()
+            .gap(space(3.))
+            .child(self.summary(report, t, cx))
+            .child(list)
+            .into_any_element()
+    }
+
+    /// The live tab: the explanation, then the list.
+    pub(super) fn live_body(&self, report: &TimelineReport, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let intro = div()
+            .text_size(theme::size::XS)
+            .text_color(t.muted_foreground)
+            .child(t!("Changes Glint saw in folders open in its tabs since it started."));
+        let list: AnyElement = if self.live.is_empty() {
+            Self::message(
+                "timeline-live-empty",
+                Role::Status,
+                t!("No changes seen in this folder yet"),
+                48.,
+            )
+            .child(icon(IconName::Activity).size_8().text_color(t.success))
+            .child(
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(t!("No changes seen in this folder yet")),
+            )
+            .child(
+                div()
+                    .max_w(space(96.))
+                    .text_size(theme::size::XS)
+                    .text_color(t.muted_foreground)
+                    .child(t!(
+                        "Changes to files in folders open in Glint show here. Make some, then click Rescan."
+                    )),
+            )
+            .into_any_element()
+        } else {
+            let events = report.live_events.clone();
+            let shown = self.live.clone();
+            let colors = t.clone();
+            let count = shown.len();
+            let uniform = uniform_list(
+                "timeline-live-events",
+                count,
+                cx.processor(move |_, range: Range<usize>, _, cx| {
+                    range
+                        .filter_map(|slot| {
+                            let event = events.get(*shown.get(slot)?)?;
+                            Some(Self::live_row(slot, event, &colors, cx))
+                        })
+                        .collect::<Vec<_>>()
+                }),
+            )
+            .track_scroll(&self.live_scroll)
+            .size_full();
+            div()
+                .relative()
+                .h(space(LIST_HEIGHT + 20.))
+                .rounded(theme::size::RADIUS_LG)
+                .border_1()
+                .border_color(t.border)
+                .bg(t.card)
+                .overflow_hidden()
+                .child(keeps_wheel(&self.live_scroll))
+                .child(
+                    div()
+                        .id("timeline-live-list")
+                        .role(Role::List)
+                        .aria_label(t!("Live"))
+                        .test_support()
+                        .size_full()
+                        .child(uniform),
+                )
+                .vertical_scrollbar(&self.live_scroll)
+                .into_any_element()
+        };
+        col().gap(space(3.)).child(intro).child(list).into_any_element()
+    }
+}

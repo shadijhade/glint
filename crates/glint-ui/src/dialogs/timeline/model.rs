@@ -1,0 +1,249 @@
+//! The timeline's model: where the scan comes from, what the dialog does to the app, the scan's state and
+//! the filters over its answer.
+
+use super::*;
+
+/// One hour: where the dialog starts (`DEFAULT_WINDOW_MS`).
+pub const DEFAULT_WINDOW_MS: i64 = 60 * 60 * 1000;
+
+const MINUTE: i64 = 60 * 1000;
+pub(super) const HOUR: i64 = 60 * MINUTE;
+const DAY: i64 = 24 * HOUR;
+
+/// The time horizons offered: short label, long name, milliseconds.
+pub fn windows() -> [(&'static str, SharedString, i64); 6] {
+    [
+        ("15m", t!("Last 15 minutes"), 15 * MINUTE),
+        ("1h", t!("Last hour"), HOUR),
+        ("6h", t!("Last 6 hours"), 6 * HOUR),
+        ("24h", t!("Last 24 hours"), DAY),
+        ("7d", t!("Last 7 days"), 7 * DAY),
+        ("30d", t!("Last 30 days"), 30 * DAY),
+    ]
+}
+
+/// What the dialog asks glint-core: glint-core's in the app, a fake in tests.
+#[derive(Clone)]
+pub struct Source {
+    /// Scans a folder over a time horizon (`scan_timeline(root, window_ms)`).
+    pub scan: Arc<dyn Fn(String, i64) -> Fut<TimelineReport, CoreError> + Send + Sync>,
+    /// Stops the scan under way (`cancel_timeline`).
+    pub stop: Arc<dyn Fn() + Send + Sync>,
+}
+
+impl Source {
+    /// glint-core's timeline.
+    pub fn core() -> Self {
+        Self {
+            scan: Arc::new(|root, window_ms| {
+                Box::pin(async move {
+                    glint_core::timeline::scan_timeline(root.into(), window_ms)
+                        .await
+                        .map_err(CoreError::failed)
+                })
+            }),
+            stop: Arc::new(glint_core::timeline::cancel_timeline),
+        }
+    }
+}
+
+/// What happens to a path, given the app.
+type OnPath = Rc<dyn Fn(&str, &mut App)>;
+
+/// What the dialog does to the rest of the app: the explorer's, in the app; recorders in tests.
+#[derive(Clone)]
+pub struct Effects {
+    /// Shows a file in its folder, selected.
+    pub reveal: OnPath,
+    /// Opens a folder in the active tab (`navigate`).
+    pub navigate: OnPath,
+    /// Shows a file in Windows' File Explorer.
+    pub show_in_file_explorer: OnPath,
+}
+
+impl Effects {
+    /// The explorer's and Windows'.
+    pub fn app() -> Self {
+        Self {
+            reveal: Rc::new(|path, cx| {
+                if let Some(explorer) = explorer::try_explorer(cx) {
+                    let options = explorer::NavOptions::default().selecting(path.to_string());
+                    explorer.update(cx, |explorer, cx| explorer.navigate(parent_path(path), options, cx));
+                }
+            }),
+            navigate: Rc::new(|path, cx| {
+                if let Some(explorer) = explorer::try_explorer(cx) {
+                    explorer.update(cx, |explorer, cx| {
+                        explorer.navigate(path.to_string(), explorer::NavOptions::default(), cx);
+                    });
+                }
+            }),
+            show_in_file_explorer: Rc::new(|path, cx| {
+                // `explorer.exe /select,"path"` opens the folder with the file chosen. Starting it is quick, but
+                // it still isn't done on the UI thread.
+                let path = path.to_string();
+                cx.background_spawn(async move {
+                    use std::os::windows::process::CommandExt;
+                    if let Err(error) = std::process::Command::new("explorer.exe")
+                        .raw_arg(format!("/select,\"{path}\""))
+                        .spawn()
+                    {
+                        glint_core::crash::note(format_args!("couldn't start Explorer for {path}: {error}"));
+                    }
+                })
+                .detach();
+            }),
+        }
+    }
+}
+
+/// Where the scan stands.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum State {
+    /// Reading modification times across the folder.
+    Loading,
+    /// Core couldn't scan, with the reason.
+    Failed(CoreError),
+    /// `report` is the answer.
+    Ready,
+}
+
+/// The recent changes under a folder, for one time horizon.
+pub struct Timeline {
+    root: String,
+    window_ms: i64,
+    source: Source,
+    state: State,
+    report: Option<TimelineReport>,
+    /// The scan asked for last: an older one that answers late is ignored.
+    run: u64,
+}
+
+impl Timeline {
+    /// A model for `root`. It scans nothing until [`Timeline::scan`].
+    pub fn new(root: String, window_ms: i64, source: Source) -> Self {
+        Self {
+            root,
+            window_ms,
+            source,
+            state: State::Loading,
+            report: None,
+            run: 0,
+        }
+    }
+
+    pub fn root(&self) -> &str {
+        &self.root
+    }
+
+    pub fn window_ms(&self) -> i64 {
+        self.window_ms
+    }
+
+    pub fn state(&self) -> &State {
+        &self.state
+    }
+
+    pub fn report(&self) -> Option<&TimelineReport> {
+        self.report.as_ref()
+    }
+
+    /// Scans over `window_ms` (`None`: the horizon already chosen), in the background. A scan still running is
+    /// left to finish and ignored.
+    pub fn scan(&mut self, window_ms: Option<i64>, cx: &mut Context<Self>) {
+        if let Some(window_ms) = window_ms {
+            self.window_ms = window_ms;
+        }
+        self.run += 1;
+        let run = self.run;
+        self.state = State::Loading;
+        cx.notify();
+        let read = (self.source.scan)(self.root.clone(), self.window_ms);
+        cx.spawn(async move |this, cx| {
+            let result = core_bridge::call(read).await;
+            let _ = this.update(cx, |this, cx| {
+                if this.run != run {
+                    return;
+                }
+                match result {
+                    Ok(report) => {
+                        this.report = Some(report);
+                        this.state = State::Ready;
+                    }
+                    Err(error) => this.state = State::Failed(error),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+}
+
+impl Drop for Timeline {
+    /// Closing the dialog stops a scan still running.
+    fn drop(&mut self) {
+        if self.state == State::Loading {
+            (self.source.stop)();
+        }
+    }
+}
+
+/// Which list is showing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tab {
+    /// The files changed over the horizon, newest first.
+    History,
+    /// What Glint saw change since it started.
+    Live,
+}
+
+/// Indexes of `entries` whose name or path holds `query` (case-insensitive, trimmed) and, if given, that sit
+/// directly in `folder`.
+pub fn filter_entries(entries: &[TimelineEntry], query: &str, folder: Option<&str>) -> Vec<usize> {
+    let q = query.trim().to_lowercase();
+    entries
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| {
+            if folder.is_some_and(|f| !e.folder.eq_ignore_ascii_case(f) && e.folder.to_lowercase() != f.to_lowercase())
+            {
+                return false;
+            }
+            q.is_empty() || e.name.to_lowercase().contains(&q) || e.path.to_lowercase().contains(&q)
+        })
+        .map(|(ix, _)| ix)
+        .collect()
+}
+
+/// Indexes of the live events whose name or path holds `query`.
+pub fn filter_live(events: &[LiveFsEvent], query: &str) -> Vec<usize> {
+    let q = query.trim().to_lowercase();
+    events
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| q.is_empty() || e.name.to_lowercase().contains(&q) || e.path.to_lowercase().contains(&q))
+        .map(|(ix, _)| ix)
+        .collect()
+}
+
+/// A folder as the list shows it: from the root down (`sub\deeper`), "." for the root itself, else whole.
+pub fn relative_folder(root: &str, folder: &str) -> String {
+    if folder.starts_with(root) {
+        let rest: String = folder.chars().skip(root.chars().count()).collect();
+        let rest = rest.trim_start_matches('\\');
+        if rest.is_empty() {
+            ".".to_string()
+        } else {
+            rest.to_string()
+        }
+    } else {
+        folder.to_string()
+    }
+}
+
+/// The width of a hot folder's bar, in percent of the busiest's, at least 4.
+pub fn bar_percent(bytes: u64, busiest: u64) -> f32 {
+    let busiest = busiest.max(1);
+    let pct = (glint_model::num::nearest_f64(bytes) / glint_model::num::nearest_f64(busiest) * 100.0).round();
+    glint_model::num::nearest_f32(pct.clamp(4.0, 100.0))
+}

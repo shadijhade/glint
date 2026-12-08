@@ -1,3 +1,4 @@
+use super::model::HOUR;
 use super::*;
 use crate::testing::{self, has, role_of, window};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
