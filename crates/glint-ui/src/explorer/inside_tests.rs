@@ -4,7 +4,6 @@
 use super::fake::*;
 use super::inside::InsideEngine;
 use super::*;
-use crate::core_bridge::CallError;
 use crate::testing;
 use gpui_kit::{AppContext as _, Entity, TestAppContext};
 
@@ -347,8 +346,7 @@ fn a_content_search_that_fails_says_why_and_keeps_the_names(cx: &mut TestAppCont
     assert_eq!(r.lines(cx), ["needle-notes.txt"]);
 
     // One that can't start at all says so the same way.
-    r.disk
-        .refuse_next_inside(CallError::Failed("ripgrep is missing".into()));
+    r.disk.refuse_next_inside("ripgrep is missing");
     r.find(cx, "needle", &Wider::default());
     let run = r.run_of(cx);
     assert!(!run.inside.running);

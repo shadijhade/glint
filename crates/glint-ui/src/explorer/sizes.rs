@@ -16,11 +16,11 @@
 //! sizes redraws on [`ExplorerEvent::SizesChanged`] (or on any change of the explorer).
 
 use super::actions_types::{ActionFailure, ActionNotice, Measured, SizeRun};
+use super::errors::SizesError;
 use super::model::Explorer;
 use super::rows::RowSizes;
 use super::tab::Tab;
 use super::types::{ExplorerEvent, TabId, ViewMode};
-use crate::core_bridge::CallError;
 use glint_model::entries::SortKey;
 use glint_model::groups::GroupBy;
 use glint_model::paths::{is_folder_path, path_key, same_path};
@@ -212,7 +212,7 @@ impl Explorer {
     }
 
     /// The answer came.
-    fn sizes_measured(&mut self, began: Began, result: Result<Measured, CallError>, cx: &mut Context<Self>) {
+    fn sizes_measured(&mut self, began: Began, result: Result<Measured, SizesError>, cx: &mut Context<Self>) {
         let Began {
             tab,
             path,
@@ -250,10 +250,10 @@ impl Explorer {
                     });
                     self.save_sizes(&path, restored, cx);
                 }
-                if let CallError::Failed(message) = error {
+                if !matches!(error, SizesError::Cancelled) {
                     cx.emit(ExplorerEvent::Action(ActionNotice::Failed {
                         what: ActionFailure::FolderSizes,
-                        message,
+                        message: error.to_string(),
                     }));
                 }
             }

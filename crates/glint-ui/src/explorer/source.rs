@@ -7,14 +7,15 @@
 use super::actions_types::{Measured, PinState};
 use super::archive_types::{CompressFormat, OpenHow, ProgressSink, StageProgress, StagePurpose, Staged};
 use super::errors::{
-    AccessError, ArchiveError, ClipboardError, CreateError, EjectError, FileOpError, MountError, NewMenuError,
-    OpenError, OpenWithError, QueueError, ResolveError, RevealError, ShellError, VersionError,
+    AccessError, ArchiveError, ClipboardError, CreateError, EjectError, FileOpError, FindError, InsideError,
+    MountError, NewMenuError, OpenError, OpenWithError, QueueError, ResolveError, RevealError, ShellError, SizesError,
+    VersionError,
 };
 use super::find_types::{FindOptions, Found, SearchIndex};
 use super::inside::{InsideEngine, InsideRequest};
 use super::ops_types::{ClipboardFiles, FileOp, ItemResult, JobKind, MoveItem, NewKind, Performed};
 use super::types::{Drive, KnownFolder, KnownId, ListError, Listed};
-use crate::core_bridge::{self, CallError};
+use crate::core_bridge;
 use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::host::ipc::Channel;
 use glint_core::host::{AppHandle, Manager as _, Window};
@@ -169,15 +170,15 @@ pub trait Source {
         roots: Vec<String>,
         query: String,
         options: FindOptions,
-    ) -> Fut<Result<async_channel::Receiver<Found>, String>>;
+    ) -> Fut<Result<async_channel::Receiver<Found>, FindError>>;
     /// Ends the lane's search, if one runs. A search started after this call isn't touched by it.
     fn cancel_find(&self, lane: &str);
     /// How instant search stands (`IndexInfo`), or `None` when that can't be said.
     fn search_index(&self) -> Fut<Option<SearchIndex>>;
     /// Starts a search inside files; what it finds arrives as core's `search-event`s
     /// ([`Explorer::inside_heard`](super::Explorer::inside_heard)). A search replaced by a newer one, or stopped
-    /// while it starts, resolves to `Err(CallError::Cancelled)`.
-    fn inside_start(&self, engine: InsideEngine, request: InsideRequest) -> Fut<Result<(), CallError>>;
+    /// while it starts, resolves to `Err(InsideError::Cancelled)`.
+    fn inside_start(&self, engine: InsideEngine, request: InsideRequest) -> Fut<Result<(), InsideError>>;
     /// Stops the search inside files that runs. Never waits on the UI thread.
     fn inside_cancel(&self);
     /// These files as rows: each with its size and date as they are on disk now (a search inside files names
@@ -196,8 +197,8 @@ pub trait Source {
     fn set_cloud_pin(&self, paths: Vec<PathBuf>, state: PinState) -> Fut<Result<(), ShellError>>;
     /// The sizes of a folder's subfolders: from the index when it has the folder, else with pdu (an archive's folders
     /// are in its list). With `index_only` it is an `Err` instead of running pdu when the index can't answer. Each tab
-    /// measures in its own `lane`; `Err(CallError::Cancelled)` when [`Source::cancel_folder_sizes`] stopped it.
-    fn folder_sizes(&self, path: &str, lane: &str, index_only: bool) -> Fut<Result<Measured, CallError>>;
+    /// measures in its own `lane`; `Err(SizesError::Cancelled)` when [`Source::cancel_folder_sizes`] stopped it.
+    fn folder_sizes(&self, path: &str, lane: &str, index_only: bool) -> Fut<Result<Measured, SizesError>>;
     /// Stops the lane's measuring. Not waited for.
     fn cancel_folder_sizes(&self, lane: &str);
 }
@@ -625,7 +626,7 @@ impl Source for CoreSource {
         roots: Vec<String>,
         query: String,
         options: FindOptions,
-    ) -> Fut<Result<async_channel::Receiver<Found>, String>> {
+    ) -> Fut<Result<async_channel::Receiver<Found>, FindError>> {
         let (sender, receiver) = async_channel::unbounded::<Found>();
         // Runs on core's search thread, so rows are made there, never on the UI thread.
         let channel = Channel::new(move |event| {
@@ -635,14 +636,12 @@ impl Source for CoreSource {
         });
         let waits = std::mem::take(&mut *self.cancels.lock().unwrap_or_else(PoisonError::into_inner));
         let (app, lane) = (self.app.clone(), lane.to_string());
-        let running = core_bridge::run(async move {
+        let running = async_runtime::spawn(async move {
             for wait in waits {
                 // Closed when that search's end is done.
                 let _ = wait.recv().await;
             }
-            let state = app
-                .try_state::<glint_core::AppState>()
-                .ok_or_else(|| "Glint's search isn't ready yet".to_string())?;
+            let state = app.try_state::<glint_core::AppState>().ok_or(FindError::NotReady)?;
             let options = glint_core::find::FindOptions {
                 hidden: options.hidden,
                 respect_ignore: options.respect_ignore,
@@ -654,9 +653,12 @@ impl Source for CoreSource {
                     marks: options.matching.marks,
                 },
             };
-            glint_core::find::find_files(&state, roots, query, options, channel, lane).map_err(|e| e.to_string())
+            glint_core::find::find_files(&state, roots, query, options, channel, lane).map_err(FindError::from)
         });
-        Box::pin(async move { running.await.and_then(|started| started).map(|()| receiver) })
+        Box::pin(async move {
+            running.await??;
+            Ok(receiver)
+        })
     }
 
     fn cancel_find(&self, lane: &str) {
@@ -676,13 +678,11 @@ impl Source for CoreSource {
         });
     }
 
-    fn inside_start(&self, engine: InsideEngine, request: InsideRequest) -> Fut<Result<(), CallError>> {
+    fn inside_start(&self, engine: InsideEngine, request: InsideRequest) -> Fut<Result<(), InsideError>> {
         let (app, window) = (self.app.clone(), self.window());
-        let running = core_bridge::run(async move {
-            let window = window.ok_or_else(|| CallError::Failed(crate::t!("Glint's window isn't open").to_string()))?;
-            let state = app
-                .try_state::<glint_core::AppState>()
-                .ok_or_else(|| CallError::Failed("Glint's search isn't ready yet".to_string()))?;
+        let running = async_runtime::spawn(async move {
+            let window = window.ok_or(InsideError::NoWindow)?;
+            let state = app.try_state::<glint_core::AppState>().ok_or(InsideError::NotReady)?;
             match engine {
                 InsideEngine::Ripgrep => {
                     let text = glint_core::TextSearch {
@@ -707,9 +707,9 @@ impl Source for CoreSource {
                 }
             }
             .map(drop)
-            .map_err(CallError::new)
+            .map_err(InsideError::from)
         });
-        Box::pin(async move { running.await.map_err(CallError::from).and_then(|started| started) })
+        Box::pin(async move { running.await? })
     }
 
     fn inside_cancel(&self) {
@@ -796,15 +796,13 @@ impl Source for CoreSource {
         Box::pin(async move { Ok(running.await??) })
     }
 
-    fn folder_sizes(&self, path: &str, lane: &str, index_only: bool) -> Fut<Result<Measured, CallError>> {
+    fn folder_sizes(&self, path: &str, lane: &str, index_only: bool) -> Fut<Result<Measured, SizesError>> {
         let (app, path, lane) = (self.app.clone(), path.to_string(), lane.to_string());
-        let running = core_bridge::run(async move {
-            let state = app
-                .try_state::<glint_core::AppState>()
-                .ok_or_else(|| CallError::Failed("Glint's folder sizes aren't ready yet".to_string()))?;
+        let running = async_runtime::spawn(async move {
+            let state = app.try_state::<glint_core::AppState>().ok_or(SizesError::NotReady)?;
             glint_core::sizes::folder_sizes(state, path, Some(index_only), lane)
                 .await
-                .map_err(CallError::new)
+                .map_err(SizesError::from)
         });
         Box::pin(async move {
             let found = running.await??;

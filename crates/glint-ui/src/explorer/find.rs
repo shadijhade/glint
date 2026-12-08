@@ -32,6 +32,7 @@
 //! offers are saved by the address bar.
 
 use super::Tab;
+use super::errors::FindError;
 use super::find_types::{
     FLAT_QUERY, FindEngine, FindNotice, FindOptions, Found, InsideFiles, Matching, SearchIndex, Wider,
 };
@@ -413,8 +414,8 @@ impl Explorer {
             let _finished = finished;
             let stream = match starting.await {
                 Ok(stream) => stream,
-                Err(message) => {
-                    this.update(cx, |this, cx| this.find_failed(tab, id, message, cx)).ok();
+                Err(error) => {
+                    this.update(cx, |this, cx| this.find_failed(tab, id, &error, cx)).ok();
                     return;
                 }
             };
@@ -511,7 +512,7 @@ impl Explorer {
     }
 
     /// A search could not start or failed outright: its error shows, with nothing found.
-    fn find_failed(&mut self, tab: TabId, id: u64, message: String, cx: &mut Context<Self>) {
+    fn find_failed(&mut self, tab: TabId, id: u64, error: &FindError, cx: &mut Context<Self>) {
         let ours = self
             .tabs
             .get(&tab)
@@ -525,7 +526,7 @@ impl Explorer {
         self.update_tab(tab, |t| {
             if let Some(find) = &mut t.find {
                 find.running = false;
-                find.error = message;
+                find.error = error.to_string();
                 find.entries = no_entries();
                 find.inside = Inside::default();
             }

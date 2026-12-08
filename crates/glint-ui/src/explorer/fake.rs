@@ -4,8 +4,9 @@
 use super::actions_types::*;
 use super::archive_types::*;
 use super::errors::{
-    AccessError, ArchiveError, ClipboardError, CreateError, EjectError, FileOpError, MountError, NewMenuError,
-    OpenError, OpenWithError, QueueError, ResolveError, RevealError, ShellError, VersionError,
+    AccessError, ArchiveError, ClipboardError, CreateError, EjectError, FileOpError, FindError, InsideError,
+    MountError, NewMenuError, OpenError, OpenWithError, QueueError, ResolveError, RevealError, ShellError, SizesError,
+    VersionError,
 };
 use super::find_types::{FindEngine, FindOptions, Found, SearchIndex};
 use super::model::Explorer;
@@ -167,7 +168,7 @@ struct State {
     /// How many times the search inside files was told to stop.
     inside_cancels: usize,
     /// A search inside files that can't start, once.
-    inside_error: Option<CallError>,
+    inside_error: Option<String>,
     /// A test drives the searches inside files by hand (`Explorer::inside_heard`); otherwise each one ends as it
     /// starts, having found nothing.
     inside_live: bool,
@@ -585,9 +586,9 @@ impl FakeDisk {
         self.state.borrow().inside_cancels
     }
 
-    /// Makes the next search inside files fail to start.
-    pub fn refuse_next_inside(&self, error: CallError) {
-        self.state.borrow_mut().inside_error = Some(error);
+    /// Makes the next search inside files fail to start, saying `message`.
+    pub fn refuse_next_inside(&self, message: &str) {
+        self.state.borrow_mut().inside_error = Some(message.to_string());
     }
 
     /// Searches inside files stay running until the test says what they found (`Explorer::inside_heard` with the
@@ -1223,6 +1224,13 @@ fn archive_error(error: CallError) -> ArchiveError {
     }
 }
 
+/// A measuring failure that says `message`.
+fn sizes_failure(message: String) -> SizesError {
+    SizesError::Sizes(glint_core::sizes::Error::Archive(glint_core::archive::Failure::Io(
+        message,
+    )))
+}
+
 /// The words of a failure a test asked for, for a call that can't be stopped.
 fn failure_words(error: CallError) -> String {
     match error {
@@ -1778,7 +1786,7 @@ impl Source for FakeDisk {
         roots: Vec<String>,
         query: String,
         options: FindOptions,
-    ) -> Fut<Result<async_channel::Receiver<Found>, String>> {
+    ) -> Fut<Result<async_channel::Receiver<Found>, FindError>> {
         let state = self.state.clone();
         let call = FindCall {
             lane: lane.to_string(),
@@ -1790,7 +1798,7 @@ impl Source for FakeDisk {
             let mut state = state.borrow_mut();
             state.finds.push(call.clone());
             if let Some(message) = state.find_error.take() {
-                return Err(message);
+                return Err(FindError::Find(glint_core::find::Error::Fd(message)));
             }
             if let Some(stream) = state.live_finds.remove(&call.query) {
                 return Ok(stream);
@@ -1811,16 +1819,16 @@ impl Source for FakeDisk {
         &self,
         engine: super::inside::InsideEngine,
         request: super::inside::InsideRequest,
-    ) -> Fut<Result<(), CallError>> {
+    ) -> Fut<Result<(), InsideError>> {
         let state = self.state.clone();
         Box::pin(async move {
             let mut state = state.borrow_mut();
             state.inside.push((engine, request));
             match state.inside_error.take() {
-                Some(error) => Err(error),
+                Some(message) => Err(InsideError::Search(glint_core::SearchError::Fsx(core_error(message)))),
                 None if state.inside_live => Ok(()),
                 // Nobody sends this search's events: it ends at once, quietly, as a stopped one does.
-                None => Err(CallError::Cancelled),
+                None => Err(InsideError::Cancelled),
             }
         })
     }
@@ -1920,7 +1928,7 @@ impl Source for FakeDisk {
         })
     }
 
-    fn folder_sizes(&self, path: &str, lane: &str, index_only: bool) -> Fut<Result<Measured, CallError>> {
+    fn folder_sizes(&self, path: &str, lane: &str, index_only: bool) -> Fut<Result<Measured, SizesError>> {
         let state = self.state.clone();
         let (path, lane) = (path.to_string(), lane.to_string());
         let gate = {
@@ -1934,15 +1942,15 @@ impl Source for FakeDisk {
         };
         Box::pin(async move {
             if held_and_stopped(&state, gate, &lane, |st| &mut st.act.sizes_stopped).await {
-                return Err(CallError::Cancelled);
+                return Err(SizesError::Cancelled);
             }
             if let Some(message) = failure(&state, "sizes") {
-                return Err(CallError::Failed(message));
+                return Err(sizes_failure(message));
             }
             let state = state.borrow();
             let indexed = state.act.indexed.contains(&key(&path));
             if index_only && !indexed {
-                return Err(CallError::Failed("not indexed".to_string()));
+                return Err(SizesError::Sizes(glint_core::sizes::Error::NotIndexed));
             }
             if let Some(forced) = state.act.measured.get(&key(&path)) {
                 return Ok(forced.clone());

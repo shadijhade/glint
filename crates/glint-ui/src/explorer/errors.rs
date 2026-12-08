@@ -1,10 +1,11 @@
 //! Why a call through the [`Source`](super::Source) failed, with one type for each kind of call. Each holds the
-//! error glint-core gave, and only the notice that shows it turns it into text.
+//! error glint-core gave, and turns into text only where it is shown.
 
+use glint_core::SearchError;
 use glint_core::cancel::Cancellable as _;
 use glint_core::host::async_runtime::JoinError;
 use glint_core::shell::WindowsError;
-use glint_core::{access, archive, fsx, newmenu, queue, shell, versions};
+use glint_core::{access, archive, find, fsx, newmenu, queue, shell, sizes, versions};
 use std::io;
 use std::path::PathBuf;
 
@@ -220,3 +221,55 @@ pub enum ShellError {
     #[error(transparent)]
     Task(#[from] JoinError),
 }
+
+/// Why a search by name was refused or didn't start.
+#[derive(Debug, thiserror::Error)]
+pub enum FindError {
+    /// Core's search isn't set up yet.
+    #[error("Glint's search isn't ready yet")]
+    NotReady,
+    #[error(transparent)]
+    Find(#[from] find::Error),
+    /// The call on core's runtime gave no answer.
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
+/// Why a search inside files didn't start.
+#[derive(Debug, thiserror::Error)]
+pub enum InsideError {
+    /// A newer search replaced it, or it was stopped as it started, and nothing is shown.
+    #[error("cancelled")]
+    Cancelled,
+    /// Core sends what a search finds to a window, and Glint had none yet.
+    #[error("{}", crate::t!("Glint's window isn't open"))]
+    NoWindow,
+    /// Core's search isn't set up yet.
+    #[error("Glint's search isn't ready yet")]
+    NotReady,
+    #[error(transparent)]
+    Search(SearchError),
+    /// The call on core's runtime gave no answer.
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
+from_cancellable!(InsideError::Search(SearchError));
+
+/// Why a folder's subfolders weren't measured.
+#[derive(Debug, thiserror::Error)]
+pub enum SizesError {
+    /// Stop, or a newer measurement in the same tab, came first, and nothing is shown.
+    #[error("cancelled")]
+    Cancelled,
+    /// Core's measuring isn't set up yet.
+    #[error("Glint's folder sizes aren't ready yet")]
+    NotReady,
+    #[error(transparent)]
+    Sizes(sizes::Error),
+    /// The call on core's runtime gave no answer.
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
+from_cancellable!(SizesError::Sizes(sizes::Error));

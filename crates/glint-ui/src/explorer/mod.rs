@@ -58,6 +58,7 @@
 //! |---|---|
 //! | `types.rs` | ids, [`LoadState`], [`Drive`], [`ExplorerEvent`], [`Notice`], [`NavOptions`] |
 //! | `source.rs` | [`Source`] (what the model reads from) and [`CoreSource`] (glint-core) |
+//! | `errors.rs` | why a call through the [`Source`] failed, with one type for each kind of call |
 //! | `tab.rs` | [`Tab`] and [`Selection`] |
 //! | `rows.rs` | [`Rows`], [`RowSpec`](rows::RowSpec) and [`build_rows`](rows::build_rows): sorting, hidden items, filter, groups |
 //! | `memory.rs` | [`Memory`]: last folder, session, visits, folders' own views |
