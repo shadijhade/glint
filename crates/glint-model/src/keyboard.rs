@@ -1,15 +1,13 @@
 //! What a search means when it was typed on a keyboard that isn't an English one.
 //!
-//! A Chinese input method types its punctuation full width: `：` for the colon, `；` and `，` between values, `！`
-//! for not, `“ ”` for quotes, `》` and `《` where `>` and `<` are, and the space bar can give an ideographic space.
-//! Someone typing `label：重要` or `size：》10mb` would have to switch to English for every filter. [`ascii_syntax`]
-//! reads those as the ASCII the syntax wants, and only where the syntax is: before a filter's key, at its colon and
-//! in its value. The words to look for stay as typed, so a file named `报告：终稿` is still found by its name.
+//! A Chinese input method types its punctuation full width (`：` for the colon, `！` for not, `》` for `>`), so
+//! `label：重要` would need the English layout. [`ascii_syntax`] reads those as the ASCII the syntax wants, and only
+//! where the syntax is: before a filter's key, at its colon and in its value. The words to look for stay as typed.
 //!
-//! [`label_names`] is the other half: a label is found by its color in either language. `label:红色` finds the
-//! label named Red, and `label:red` finds the one an import from a Chinese XYplorer named 红色.
+//! [`label_names`] is the other half: `label:红色` finds the label named Red, and `label:red` the one an import from
+//! a Chinese XYplorer named 红色.
 //!
-//! Both answer the text as it was when there is nothing to change (nearly always), without copying it.
+//! Both answer the text as it was, without copying it, when there is nothing to change.
 
 use std::borrow::Cow;
 

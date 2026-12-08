@@ -1,26 +1,12 @@
 //! The interface's language: every text is written in English, and the catalogs translate it.
 //!
-//! A text is looked up by its English (`t!("Delete {name}?")` in the window, [`t`] and [`translate`] here):
-//! English is the key, and what a catalog lacks shows in English. The catalogs are gettext files in the
-//! repository's `locales/` folder (`zh-CN.po`, `de.po`, `ar.po`). build.rs compiles each into a table sorted by
-//! the English, so nothing is read or parsed at start, and a lookup is a binary search that borrows static
-//! text. `node scripts/i18n.mjs` lists the texts for the translators (docs/translating.md).
+//! A text is looked up by its English (`t!("Delete {name}?")`, [`t`], [`translate`]), and what a catalog lacks shows
+//! in English. The catalogs are gettext files in `locales/` that build.rs compiles into tables sorted by the
+//! English, so a lookup is a binary search that borrows static text (docs/translating.md).
 //!
-//! Which language. The first of Windows' display languages that Glint has a catalog for (English counts),
-//! else English: there is no choice in Settings (0.13 took it out). `GLINT_LANGUAGE` (`en`, `zh-CN`, `de`, `ar`,
-//! `qps-ploc`) overrides it, for translators and tests, and so does a catalog file
-//! (`GLINT_LANGUAGE=D:\work\zh-CN.po`, [`use_catalog_file`]): a translator sees their latest work in Glint as
-//! installed, without building it. The window sets the language once at start ([`set_current`]), before its
-//! first frame. A thread can speak another for a while ([`speaking`]): Ctrl+K reads its commands' English names
-//! that way. Arabic is written right to left ([`is_rtl`]), and the window mirrors itself for it.
-//!
-//! [`crate::format::plural`] reads a count's two texts, "{n} file" and "{n} files". A language with
-//! more forms ([`count_form`]: Arabic's zero, two, few and many) gives each as an entry of the "other" text with
-//! the form as its context ([`crate::po::COUNT_FORMS`]).
-//!
-//! A table's names (a column's label, a known folder's name) are looked
-//! up when they're drawn, through a variable. [`english!`](crate::english) marks them where they're written,
-//! so the extractor finds them; [`crate::format::plural`]'s nouns it finds by themselves.
+//! The language is the first of Windows' display languages that has a catalog, else English. `GLINT_LANGUAGE`, or a
+//! catalog file ([`use_catalog_file`]), overrides it. The window sets it once at start ([`set_current`]), and a
+//! thread can speak another for a while ([`speaking`]). Arabic is written right to left ([`is_rtl`]).
 
 use crate::cut::Cut;
 use crate::po::ParseError;

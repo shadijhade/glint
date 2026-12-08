@@ -1,16 +1,11 @@
 //! Glint's settings and saved state: their types, defaults, JSON shape and the pure update rules.
 //!
-//! The UI layer owns the live state; here is everything that decides what ends up on disk or is read back from it:
+//! The UI layer owns the live state. Here is everything that decides what ends up on disk or is read back from it:
+//! the types with their field names, the defaults, the `{"state": {...}, "version": 0}` wrapper, and the merge that
+//! gives fields missing from an older file their defaults ([`load_persisted`], [`persisted_json`]).
 //!
-//! - the types, with their field names (`camelCase`) and values;
-//! - the defaults ([`Settings::default`] and [`AppState::default`]);
-//! - the persisted shape: the `{"state": {...}, "version": 0}` wrapper, every data field of the state, and the
-//!   merge that gives fields missing from an older file their defaults ([`load_persisted`], [`persisted_json`]);
-//! - the update rules as pure functions on [`AppState`].
-//!
-//! Loading is tolerant: a file from an older or a newer Glint always loads. A value this version does not
-//! understand (an unknown enum value, a field of the wrong type) costs only that field, which gets its
-//! default; every other field is kept.
+//! Loading is tolerant: a file from an older or a newer Glint always loads. A value this version does not understand
+//! costs only its field, which gets its default.
 
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeMap;

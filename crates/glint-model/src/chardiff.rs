@@ -2,13 +2,9 @@
 //! inserts).
 //!
 //! The longest common subsequence of the two names' characters is what stays; the rest of the old name is deleted
-//! and the rest of the new name is inserted. Names are short (a file name is at most 255 characters), so the plain
-//! table is cheap; a pair too long for it is cut down to what lies between its common start and end. Combining marks
-//! (Arabic and Hebrew points, accents) and joiners stay with the character they follow, so a letter and its mark are
-//! never given different colors.
-//!
-//! The pieces are text, not positions: a view draws them as styled runs and lets the text system place them, which is
-//! what keeps Arabic and Hebrew names right.
+//! and the rest of the new name is inserted. A pair too long for the plain table is cut down to what lies between
+//! its common start and end. Combining marks and joiners stay with the character they follow. The pieces are text,
+//! not positions, so the text system places them and Arabic and Hebrew names stay right.
 
 use crate::cut::Cut;
 
