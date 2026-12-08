@@ -214,6 +214,7 @@ impl Workspace {
     /// sheet, another window), so those have a place to be found that isn't a key.
     fn mark(&self, cx: &mut Context<Self>) -> impl IntoElement {
         thread_local! {
+            // The picture is built once and shared by every redraw of the bar.
             static MARK: std::sync::Arc<Image> = {
                 // The drawing is 1024 units square; asked for at 40 px it is sharp at 20 px on any screen.
                 let svg = include_str!("../../../glint/installer/logo.svg")

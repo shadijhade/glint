@@ -176,7 +176,9 @@ impl Explorer {
     /// soon as it answers (asleep, it may take a minute or two to wake). Gives up after ten minutes.
     pub fn watch_server(id: TabId, path: String, cx: &mut Context<Self>) {
         thread_local! {
-            /// The tabs a server is watched for (Try again lands on the same page again: one watch is enough).
+            /// The tabs a server is watched for (Try again lands on the same page again: one watch is enough). Per thread
+            /// because the explorer lives on the UI thread only, and `watch_server` is an associated function with
+            /// no explorer to hold it.
             static WATCHED: std::cell::RefCell<HashSet<TabId>> = std::cell::RefCell::default();
         }
         if !WATCHED.with(|w| w.borrow_mut().insert(id)) {

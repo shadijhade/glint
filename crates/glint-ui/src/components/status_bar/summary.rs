@@ -329,7 +329,8 @@ type SizedBy = Option<(std::sync::Weak<HashMap<String, u64>>, u64)>;
 type Spectra = Vec<(std::sync::Weak<[FileEntry]>, bool, SizedBy, Vec<Category>)>;
 
 thread_local! {
-    /// The make-ups worked out last, newest first.
+    /// The make-ups worked out last, newest first. A cache, not state: the bar and both panes' heads ask from the
+    /// UI thread, and a miss only costs the work again.
     static SPECTRA: RefCell<Spectra> = const { RefCell::new(Vec::new()) };
 }
 

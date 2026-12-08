@@ -53,7 +53,8 @@ enum Aim {
     At(usize),
 }
 
-/// Every visit's number: what a walk through the history finds its place by.
+/// Every visit's number: what a walk through the history finds its place by. One counter for the process, so a
+/// number is never reused by another tab's history or by one that is loaded from the saved state.
 static NEXT_VISIT: AtomicU64 = AtomicU64::new(1);
 
 /// One place in a tab's Back or Forward history, as the tab showed it when it left.

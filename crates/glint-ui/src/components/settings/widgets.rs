@@ -17,6 +17,8 @@ pub fn id(parts: &[&str]) -> SharedString {
     SharedString::from(parts.join("-"))
 }
 
+// Rows are built by free functions that the pages call with only the theme, so the view that marks one can't hand it
+// its state. Both are read and written on the UI thread only.
 thread_local! {
     /// The label of the row search opened, marked for a moment ([`mark`]).
     static MARKED: std::cell::RefCell<Option<SharedString>> = const { std::cell::RefCell::new(None) };
