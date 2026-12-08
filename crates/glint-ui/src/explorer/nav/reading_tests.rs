@@ -1,10 +1,12 @@
 use super::*;
 use crate::explorer::fake::{FakeDisk, file};
-use crate::startup::ReadingSink;
+use crate::startup::{ReadingNote, ReadingSink};
 use crate::testing;
+use gpui_kit::AppContext as _;
 use gpui_kit::TestAppContext;
 use std::cell::RefCell;
-use std::sync::Mutex;
+use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 
 const ARCHIVE: &str = r"C:\big.tar.gz";
 

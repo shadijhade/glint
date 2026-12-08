@@ -1,0 +1,259 @@
+//! Reading a folder again, and the places that need watching.
+
+use super::walk::{Walk, navigate_in};
+use super::{REREAD_PAUSE_MAX, REREAD_SLOW, Refresh};
+use crate::explorer::model::Explorer;
+use crate::explorer::tab::Rereading;
+use crate::explorer::types::{ExplorerEvent, NavOptions, Notice, TabId};
+use glint_model::paths::{THIS_PC, parent_path, same_path};
+use gpui_kit::AppContext as _;
+use gpui_kit::{Context, Task};
+use std::collections::HashSet;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+impl Explorer {
+    /// Re-reads a tab's folder in place; if it's gone, opens its parent (`reload`). The tab is the active
+    /// one's by default.
+    #[must_use = "dropping the task cancels the reload; `.detach()` it to let it run"]
+    pub fn reload(&mut self, tab: Option<TabId>, cx: &mut Context<Self>) -> Task<()> {
+        let id = tab.unwrap_or_else(|| self.active_tab_id());
+        let Some(t) = self.tabs.get_mut(&id) else {
+            return Task::ready(());
+        };
+        if t.path == THIS_PC {
+            return self.refresh_drives(cx);
+        }
+        // The tab is on its way to a folder. Reading the one it is leaving again would be the newer navigation
+        // of the two, and the folder asked for would never open: a change on disk in the moment after Enter
+        // took the tab back. The read waits for the navigation instead: `finish_navigation` does it if the tab
+        // still shows this folder then.
+        if t.loading {
+            t.nav.reload_waiting = true;
+            return Task::ready(());
+        }
+        let (path, was_archive) = (t.path.clone(), t.archive().is_some());
+        // A false result from a navigation that was overtaken by a newer one isn't a missing folder.
+        let seq = t.nav.seq + 1;
+        let navigation = self.navigate_task(
+            path.clone(),
+            NavOptions {
+                no_history: true,
+                quiet: true,
+                silent: true,
+                tab: Some(id),
+                ..Default::default()
+            },
+            cx,
+        );
+        cx.spawn(async move |this, cx| {
+            if navigation.await {
+                return;
+            }
+            let still_there = this
+                .update(cx, |this, _| this.tabs.get(&id).is_some_and(|t| t.nav.seq == seq))
+                .unwrap_or(false);
+            if !still_there {
+                return;
+            }
+            this.update(cx, |_, cx| {
+                cx.emit(ExplorerEvent::Notice(Notice::NoLongerAvailable { path: path.clone() }));
+            })
+            .ok();
+            let up_options = |silent: bool| NavOptions {
+                no_history: true,
+                silent,
+                tab: Some(id),
+                ..Default::default()
+            };
+            if !was_archive {
+                navigate_in(&this, cx, parent_path(&path), up_options(false)).await;
+                return;
+            }
+            // A changed (or deleted) archive: the nearest folder above that's still there, in it or out of it.
+            let mut at = parent_path(&path);
+            while at != THIS_PC {
+                if navigate_in(&this, cx, at.clone(), up_options(true)).await != Walk::Failed {
+                    return;
+                }
+                if !this.update(cx, |this, _| this.tabs.contains_key(&id)).unwrap_or(false) {
+                    return;
+                }
+                at = parent_path(&at);
+            }
+            navigate_in(&this, cx, THIS_PC.to_string(), up_options(false)).await;
+        })
+    }
+
+    /// `folder` changed on disk: re-reads every tab on screen that shows it, or an archive in it.
+    pub fn reload_folder(&mut self, folder: &str, cx: &mut Context<Self>) {
+        let shown: Vec<TabId> = self
+            .visible_tabs()
+            .into_iter()
+            .filter(|id| {
+                self.tabs
+                    .get(id)
+                    .is_some_and(|t| t.find.is_none() && t.path != THIS_PC && same_path(folder, &t.watched_folder()))
+            })
+            .collect();
+        for id in shown {
+            self.reread(id, folder, cx);
+        }
+    }
+
+    /// One read at a time per tab, then one more for what changed meanwhile: a big folder that takes longer
+    /// to read than changes take to come (a build, an unzip) isn't read several times over at once.
+    fn reread(&mut self, id: TabId, folder: &str, cx: &mut Context<Self>) {
+        let Some(tab) = self.tabs.get_mut(&id) else {
+            return;
+        };
+        if !matches!(tab.rereading, Rereading::Idle) {
+            tab.rereading = Rereading::Changed(folder.to_string());
+            return;
+        }
+        tab.rereading = Rereading::Reading;
+        let reading = self.reload(Some(id), cx);
+        let started = Instant::now();
+        cx.spawn(async move |this, cx| {
+            reading.await;
+            // Changes came while it was read (a build, a download, an unzip): a folder that took a while to read waits
+            // ten times as long before it's read again (at most 2 s), so a big one isn't read back to back for as long
+            // as the changes go on. Changes meanwhile join the read that follows.
+            let took = started.elapsed();
+            let again = this
+                .read_with(cx, |this, _| {
+                    this.tabs
+                        .get(&id)
+                        .is_some_and(|t| matches!(t.rereading, Rereading::Changed(_)))
+                })
+                .unwrap_or(false);
+            if again && took >= REREAD_SLOW {
+                cx.background_executor().timer((took * 10).min(REREAD_PAUSE_MAX)).await;
+            }
+            this.update(cx, |this, cx| {
+                let again = this
+                    .tabs
+                    .get_mut(&id)
+                    .and_then(|t| match std::mem::take(&mut t.rereading) {
+                        Rereading::Changed(folder) => Some(folder),
+                        Rereading::Idle | Rereading::Reading => None,
+                    });
+                let wanted = again.filter(|again| {
+                    this.tabs
+                        .get(&id)
+                        .is_some_and(|t| t.find.is_none() && same_path(again, &t.watched_folder()))
+                });
+                if let Some(again) = wanted {
+                    this.reread(id, &again, cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Sends the tabs showing `folder` or a folder in it to This PC: a Windows share's connection was removed.
+    pub fn leave_place(&mut self, folder: &str, cx: &mut Context<Self>) {
+        let top = folder.trim_end_matches('\\').to_lowercase();
+        if top.is_empty() {
+            return;
+        }
+        let leaving: Vec<TabId> = self
+            .tabs
+            .values()
+            .filter(|t| {
+                let path = t.path.to_lowercase();
+                path == top || path.strip_prefix(&top).is_some_and(|rest| rest.starts_with('\\'))
+            })
+            .map(|t| t.id)
+            .collect();
+        for tab in leaving {
+            self.navigate(THIS_PC, NavOptions::in_tab(tab), cx);
+        }
+    }
+
+    /// A share whose server doesn't answer: knocked on every few seconds while the tab shows it so, and read again as
+    /// soon as it answers (asleep, it may take a minute or two to wake). Gives up after ten minutes.
+    pub fn watch_server(id: TabId, path: String, cx: &mut Context<Self>) {
+        thread_local! {
+            /// The tabs a server is watched for (Try again lands on the same page again: one watch is enough).
+            static WATCHED: std::cell::RefCell<HashSet<TabId>> = std::cell::RefCell::default();
+        }
+        if !WATCHED.with(|w| w.borrow_mut().insert(id)) {
+            return;
+        }
+        let server = glint_core::remote::smb::server_of(&path).to_string();
+        cx.spawn(async move |this, cx| {
+            struct Done(TabId);
+            impl Drop for Done {
+                fn drop(&mut self) {
+                    WATCHED.with(|w| w.borrow_mut().remove(&self.0));
+                }
+            }
+            let _done = Done(id);
+            let started = Instant::now();
+            while started.elapsed() < Duration::from_secs(600) {
+                cx.background_executor().timer(Duration::from_secs(4)).await;
+                let still = this
+                    .update(cx, |e, _| {
+                        e.tabs.get(&id).is_some_and(|t| {
+                            same_path(&t.path, &path)
+                                && t.no_access().is_some_and(|n| {
+                                    matches!(n.share, Some(glint_core::remote::smb::Trouble::Asleep { .. }))
+                                })
+                        })
+                    })
+                    .unwrap_or(false);
+                if !still {
+                    return;
+                }
+                let knocking = server.clone();
+                let answered = cx
+                    .background_spawn(async move { glint_core::remote::smb::answers(&knocking) })
+                    .await;
+                if answered {
+                    let _ = this.update(cx, |e, cx| e.reload(Some(id), cx).detach());
+                    return;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// F5: runs the search again when one is shown, otherwise re-reads the folder (`refresh`).
+    pub fn refresh(&mut self, cx: &mut Context<Self>) -> Refresh {
+        let id = self.active_tab_id();
+        if let Some(find) = self.tabs.get(&id).and_then(|t| t.find.as_ref()) {
+            return Refresh::Search {
+                query: find.query.clone(),
+                scope: find.scope.clone(),
+            };
+        }
+        Refresh::Folder(self.reload(Some(id), cx))
+    }
+
+    /// Reads the drives again. A failure keeps the drives already known.
+    #[must_use = "dropping the task cancels the read; `.detach()` it to let it run"]
+    pub fn refresh_drives(&mut self, cx: &mut Context<Self>) -> Task<()> {
+        let reading = self.source.drives();
+        cx.spawn(async move |this, cx| {
+            if let Ok(drives) = reading.await {
+                this.update(cx, |this, cx| {
+                    this.drives = drives.into();
+                    cx.emit(ExplorerEvent::DrivesChanged);
+                    // The drives name their tabs ("Local Disk (C:)").
+                    cx.notify();
+                })
+                .ok();
+            }
+        })
+    }
+
+    /// The folder's own date, read now in the background: milliseconds since 1970, as its row in its parent's list
+    /// has them, or 0 when it can't be read. Every add, delete and rename in the folder moves it at once; the row
+    /// catches up a moment later, and then the two agree.
+    pub fn folder_date(&self, path: &str) -> crate::explorer::source::Fut<i64> {
+        let reading = self.source.entries_of(vec![PathBuf::from(path)]);
+        Box::pin(async move { reading.await.first().map_or(0, |entry| entry.modified) })
+    }
+}

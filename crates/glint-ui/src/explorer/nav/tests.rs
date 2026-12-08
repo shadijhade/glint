@@ -1,5 +1,6 @@
 use super::*;
 use glint_model::entries::{RawEntry, with_details};
+use std::path::Path;
 
 fn entry(path: &str) -> glint_model::entries::FileEntry {
     let (dir, name) = path.rsplit_once('\\').unwrap_or(("", path));
