@@ -315,7 +315,19 @@ pub fn core_text_source() -> TextSource<glint_core::fsx::Error> {
 
 /// A conversion to UTF-8: the files and the encoding to read them as (None: as detected). The app uses core's;
 /// tests pass fakes through `init_convert_with`.
-pub type Convert = Arc<dyn Fn(Vec<String>, Option<String>) -> Fut<Report> + Send + Sync>;
+pub type Convert = Arc<dyn Fn(Vec<String>, Option<String>) -> Fut<Report, ConvertError> + Send + Sync>;
+
+/// Why a conversion to UTF-8 made nothing.
+#[derive(Debug, thiserror::Error)]
+pub enum ConvertError {
+    /// There is no main window or no core to run it, in `action_run`'s words.
+    #[error("{0}")]
+    Unavailable(String),
+    #[error(transparent)]
+    Task(#[from] TaskError),
+    #[error(transparent)]
+    Convert(#[from] glint_core::textenc::Error),
+}
 
 struct SharedConvert(Convert);
 
@@ -346,12 +358,12 @@ fn converter(cx: &App) -> Convert {
                         Output::Replace,
                         progress,
                     );
-                    core_bridge::call(async move { converting.await.map_err(|e| e.to_string()) })
+                    Box::pin(on_core::try_run(converting))
                 }
-                Err(reason) => Box::pin(async move { Err(reason) }),
+                Err(reason) => Box::pin(async move { Err(ConvertError::Unavailable(reason)) }),
             })
         }
-        None => Arc::new(|_, _| action_run::no_core()),
+        None => Arc::new(|_, _| Box::pin(async { action_run::no_core().await.map_err(ConvertError::Unavailable) })),
     }
 }
 
@@ -377,12 +389,12 @@ pub fn convert_to_utf8(paths: Vec<String>, encoding: Option<String>, window: &mu
 }
 
 /// Tells the person how a conversion went; whether it made anything.
-fn converted(outcome: Result<Report, String>, window: &mut Window, cx: &mut App) -> bool {
+fn converted(outcome: Result<Report, ConvertError>, window: &mut Window, cx: &mut App) -> bool {
     let report = match outcome {
         Ok(report) => report,
-        Err(reason) => {
+        Err(error) => {
             window.push_notification(
-                Notification::error(reason).title(t!("Couldn't convert it to UTF-8")),
+                Notification::error(error.to_string()).title(t!("Couldn't convert it to UTF-8")),
                 cx,
             );
             return false;
