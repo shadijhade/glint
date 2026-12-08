@@ -7,6 +7,7 @@
 //!
 //! Nothing here reads a file or calls Windows.
 
+#![forbid(unsafe_code)]
 // A test panics when it fails. clippy.toml's check-private-items also makes missing_panics_doc ask every test
 // function for a section saying so.
 #![cfg_attr(test, allow(clippy::missing_panics_doc))]
