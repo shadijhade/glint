@@ -207,6 +207,98 @@ impl<K> PerRow<K> {
     }
 }
 
+/// The order of rows by a mark: label, tags or comment.
+struct MarkOrder<'a, 'f> {
+    marks: Option<MarkReads<'a, 'f>>,
+    key: SortKey,
+    keys: PerRow<MarkKey>,
+}
+
+impl<'a, 'f> MarkOrder<'a, 'f> {
+    fn new(marks: Option<MarkReads<'a, 'f>>, key: SortKey) -> Self {
+        Self {
+            marks,
+            key,
+            keys: PerRow::new(),
+        }
+    }
+
+    /// What the sort keeps of `e`; `None` without marks read.
+    fn key_of(&self, e: &FileEntry) -> Option<Rc<MarkKey>> {
+        let m = self.marks?;
+        Some(self.keys.get(e, || {
+            let own = (m.of)(e);
+            let shown = own.map_or_else(|| shown(m.labels, &Marks::default()), |own| shown(m.labels, own));
+            let text = match self.key {
+                SortKey::Label => shown.label,
+                SortKey::Tags => (!shown.tags.is_empty()).then(|| shown.tags.join(", ")),
+                _ => own
+                    .and_then(|o| o.comment.as_deref())
+                    .and_then(|c| c.lines().next())
+                    .filter(|l| !l.is_empty())
+                    .map(String::from),
+            };
+            (shown.place, text.map(|text| sort_key(&text)))
+        }))
+    }
+
+    fn compare(&self, left: &FileEntry, right: &FileEntry) -> Ordering {
+        let (Some(left), Some(right)) = (self.key_of(left), self.key_of(right)) else {
+            return Ordering::Equal;
+        };
+        match (self.key, &left.1, &right.1, left.0, right.0) {
+            // Two labels this PC has: in the labels' own order.
+            (SortKey::Label, Some(_), Some(_), Some(i), Some(j)) => i.cmp(&j),
+            // A label this PC has sorts before one it doesn't; and something sorts before nothing.
+            (SortKey::Label, Some(_), Some(_), Some(_), None) | (_, Some(_), None, ..) => Ordering::Less,
+            (SortKey::Label, Some(_), Some(_), None, Some(_)) | (_, None, Some(_), ..) => Ordering::Greater,
+            (_, Some(p), Some(q), ..) => p.cmp(q),
+            (_, None, None, ..) => Ordering::Equal,
+        }
+    }
+}
+
+/// What a sort reads from the files' own facts: dimensions, duration, artist and album.
+struct FactOrder<'a, 'f> {
+    facts_of: Option<&'a FactsOf<'f>>,
+    key: SortKey,
+    text_keys: PerRow<Vec<u8>>,
+}
+
+impl<'a, 'f> FactOrder<'a, 'f> {
+    fn new(facts_of: Option<&'a FactsOf<'f>>, key: SortKey) -> Self {
+        Self {
+            facts_of,
+            key,
+            text_keys: PerRow::new(),
+        }
+    }
+
+    fn facts(&self, e: &FileEntry) -> Option<&'f MediaFacts> {
+        self.facts_of.and_then(|f| f(e))
+    }
+
+    fn pixels(&self, e: &FileEntry) -> u64 {
+        let f = self.facts(e);
+        u64::from(f.and_then(|f| f.width).unwrap_or(0)) * u64::from(f.and_then(|f| f.height).unwrap_or(0))
+    }
+
+    /// The artist's or the album's sort key; a file that names none sorts as empty text, before every other.
+    fn text_key(&self, e: &FileEntry) -> Rc<Vec<u8>> {
+        self.text_keys.get(e, || {
+            let said = self.facts(e).and_then(|f| match self.key {
+                SortKey::Artist => f.artist.as_deref(),
+                _ => f.album.as_deref(),
+            });
+            said.map(sort_key).unwrap_or_default()
+        })
+    }
+
+    fn duration(&self, e: &FileEntry) -> f64 {
+        self.facts(e).and_then(|f| f.duration).unwrap_or(-1.0)
+    }
+}
+
 /// [`entry_order`] over any items that stand for entries: `entry` says which, and `name_order` compares two
 /// items by name (natural order, ties by the name as written, as `by_name` does), so that a caller that has made
 /// the names' keys ([`crate::natural::NameKeys`]) compares those instead of reading each name again.
@@ -228,58 +320,11 @@ where
         facts_of,
         marks,
     } = reads;
-    let mark_keys: PerRow<MarkKey> = PerRow::new();
-    let key_of = move |e: &FileEntry| -> Option<Rc<MarkKey>> {
-        let m = marks?;
-        Some(mark_keys.get(e, || {
-            let own = (m.of)(e);
-            let shown = own.map_or_else(|| shown(m.labels, &Marks::default()), |own| shown(m.labels, own));
-            let text = match sort.key {
-                SortKey::Label => shown.label,
-                SortKey::Tags => (!shown.tags.is_empty()).then(|| shown.tags.join(", ")),
-                _ => own
-                    .and_then(|o| o.comment.as_deref())
-                    .and_then(|c| c.lines().next())
-                    .filter(|l| !l.is_empty())
-                    .map(String::from),
-            };
-            (shown.place, text.map(|text| sort_key(&text)))
-        }))
-    };
-    let by_mark = move |key: SortKey, a: &FileEntry, b: &FileEntry| -> Ordering {
-        let (Some(x), Some(y)) = (key_of(a), key_of(b)) else {
-            return Ordering::Equal;
-        };
-        match (key, &x.1, &y.1, x.0, y.0) {
-            // Two labels this PC has: in the labels' own order.
-            (SortKey::Label, Some(_), Some(_), Some(i), Some(j)) => i.cmp(&j),
-            // A label this PC has sorts before one it doesn't; and something sorts before nothing.
-            (SortKey::Label, Some(_), Some(_), Some(_), None) | (_, Some(_), None, ..) => Ordering::Less,
-            (SortKey::Label, Some(_), Some(_), None, Some(_)) | (_, None, Some(_), ..) => Ordering::Greater,
-            (_, Some(p), Some(q), ..) => p.cmp(q),
-            (_, None, None, ..) => Ordering::Equal,
-        }
-    };
+    let marks = MarkOrder::new(marks, sort.key);
+    let facts = FactOrder::new(facts_of, sort.key);
     let group = move |e: &FileEntry| usize::from(!(folders_first && e.dir));
     let size = move |e: &FileEntry| size_of.map_or(e.size, |f| f(e));
     let taken = move |e: &FileEntry| taken_of.and_then(|f| f(e)).unwrap_or(e.modified);
-    let facts = move |e: &FileEntry| -> Option<&'f MediaFacts> { facts_of.and_then(|f| f(e)) };
-    let pixels = move |e: &FileEntry| {
-        let f = facts(e);
-        u64::from(f.and_then(|f| f.width).unwrap_or(0)) * u64::from(f.and_then(|f| f.height).unwrap_or(0))
-    };
-    // The artist's or the album's sort key; a file that names none sorts as empty text, before every other.
-    let text_keys: PerRow<Vec<u8>> = PerRow::new();
-    let text_key = move |e: &FileEntry| -> Rc<Vec<u8>> {
-        text_keys.get(e, || {
-            let said = facts(e).and_then(|f| match sort.key {
-                SortKey::Artist => f.artist.as_deref(),
-                _ => f.album.as_deref(),
-            });
-            said.map(sort_key).unwrap_or_default()
-        })
-    };
-    let duration = move |e: &FileEntry| facts(e).and_then(|f| f.duration).unwrap_or(-1.0);
     move |item_a, item_b| {
         let (a, b) = (entry(item_a), entry(item_b));
         group(a)
@@ -293,13 +338,16 @@ where
                     SortKey::Size => size(a).cmp(&size(b)),
                     // Folders first, then by extension. (Extensions compare by code point.)
                     SortKey::Type => b.dir.cmp(&a.dir).then_with(|| a.ext().cmp(b.ext())),
-                    SortKey::Dimensions => pixels(a).cmp(&pixels(b)),
+                    SortKey::Dimensions => facts.pixels(a).cmp(&facts.pixels(b)),
                     // A NaN duration compares as "equal".
-                    SortKey::Duration => duration(a).partial_cmp(&duration(b)).unwrap_or(Ordering::Equal),
+                    SortKey::Duration => facts
+                        .duration(a)
+                        .partial_cmp(&facts.duration(b))
+                        .unwrap_or(Ordering::Equal),
                     // As `collate::compare_base_numeric` compares them: case and accents ignored, digits as numbers.
-                    SortKey::Artist | SortKey::Album => text_key(a).cmp(&text_key(b)),
+                    SortKey::Artist | SortKey::Album => facts.text_key(a).cmp(&facts.text_key(b)),
                     // Without `reads.marks` these keep the name's order.
-                    SortKey::Label | SortKey::Tags | SortKey::Comment => by_mark(sort.key, a, b),
+                    SortKey::Label | SortKey::Tags | SortKey::Comment => marks.compare(a, b),
                 };
                 if sort.desc { by.reverse() } else { by }
             })
