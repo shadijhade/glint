@@ -19,6 +19,19 @@ pub fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
 #[must_use]
 pub fn wide_path(path: &Path) -> Vec<u16> {
     let units: Vec<u16> = path.as_os_str().encode_wide().collect();
+    if units.len() < LONG_PATH || !path.is_relative() {
+        return prefixed(units);
+    }
+    // Windows never reads a prefixed path against the current folder, so a long relative path is made absolute first.
+    // One that can't be keeps no prefix, and fails as any long path without it does.
+    match std::path::absolute(path) {
+        Ok(absolute) => prefixed(absolute.as_os_str().encode_wide().collect()),
+        Err(_) => units.into_iter().chain(Some(0)).collect(),
+    }
+}
+
+/// A path's `units` ending in a zero, with the `\\?\` prefix when they are long. A long path given here is absolute.
+fn prefixed(units: Vec<u16>) -> Vec<u16> {
     let mut wide: Vec<u16> = if units.len() < LONG_PATH || starts_with(&units, r"\\?\") {
         units
     } else if starts_with(&units, r"\\") {
@@ -88,6 +101,21 @@ mod tests {
         assert_eq!(wide_path(Path::new(&share)), wide(format!(r"\\?\UNC\{tail}")));
         let prefixed = format!(r"\\?\C:\{}", "a".repeat(LONG_PATH));
         assert_eq!(wide_path(Path::new(&prefixed)), wide(&prefixed));
+    }
+
+    #[test]
+    fn a_long_relative_path_is_made_absolute_before_it_gets_the_prefix() {
+        let relative = "a".repeat(LONG_PATH);
+        let absolute = std::env::current_dir().expect("a current folder").join(&relative);
+        let made = wide_path(Path::new(&relative));
+        assert!(starts_with(&made, r"\\?\"));
+        assert_eq!(made, wide_path(&absolute));
+        let short = "a".repeat(LONG_PATH - 1);
+        assert_eq!(
+            wide_path(Path::new(&short)),
+            wide(&short),
+            "a short one is left as it is"
+        );
     }
 
     #[test]
