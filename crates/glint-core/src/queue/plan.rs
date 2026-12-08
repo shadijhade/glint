@@ -1,0 +1,150 @@
+//! What a job does before it copies. It renames what a move keeps on one drive, lists the files in its items, and
+//! checks that the destination has room for them.
+
+use super::{Failure, Job, Made, Step};
+use glint_model::format::format_size;
+use std::io;
+use std::path::{Path, PathBuf};
+/// What's in the items to copy: their files (and the folders to make, each with the one it is a copy of), under
+/// `dest`.
+pub(super) fn plan(
+    sources: &[String],
+    dest: &Path,
+    failures: &mut Vec<Failure>,
+) -> (Vec<Step>, Vec<(PathBuf, PathBuf)>) {
+    let mut steps = Vec::new();
+    let mut folders = Vec::new();
+    for (item, source) in sources.iter().enumerate() {
+        let from = PathBuf::from(source);
+        let Some(name) = from.file_name() else { continue };
+        let to = dest.join(name);
+        match crate::fsx::stat(&from) {
+            Some(e) if e.dir => {
+                folders.push((from.clone(), to.clone()));
+                let mut stack = vec![(from, to)];
+                while let Some((dir, into)) = stack.pop() {
+                    match crate::fsx::read_dir(&dir) {
+                        Ok(entries) => {
+                            for e in entries {
+                                let (a, b) = (dir.join(&e.name), into.join(&e.name));
+                                if e.dir && e.attrs & 0x400 != 0 {
+                                    // A link to another folder: what it points to isn't copied here.
+                                    failures.push(Failure {
+                                        path: a.to_string_lossy().into_owned(),
+                                        error: "A link to another folder: left out".into(),
+                                    });
+                                } else if e.dir {
+                                    folders.push((a.clone(), b.clone()));
+                                    stack.push((a, b));
+                                } else {
+                                    steps.push(Step {
+                                        from: a,
+                                        to: b,
+                                        size: e.size,
+                                        item,
+                                    });
+                                }
+                            }
+                        }
+                        Err(e) => failures.push(Failure {
+                            path: dir.to_string_lossy().into_owned(),
+                            error: e.to_string(),
+                        }),
+                    }
+                }
+            }
+            Some(e) => steps.push(Step {
+                from,
+                to,
+                size: e.size,
+                item,
+            }),
+            None => failures.push(Failure {
+                path: source.clone(),
+                error: "It isn't there any more".into(),
+            }),
+        }
+    }
+    (steps, folders)
+}
+
+/// Renames each item into `dest`, at once; the ones that can't be (or whose name is taken) are what's left to copy.
+pub(super) fn move_within_drive(job: &Job, sources: Vec<String>, dest: &Path) -> Vec<String> {
+    let mut left = Vec::new();
+    for source in sources {
+        let Some(name) = Path::new(&source).file_name() else {
+            continue;
+        };
+        let to = dest.join(name);
+        if to.exists() {
+            left.push(source);
+            continue;
+        }
+        match rename(Path::new(&source), &to) {
+            Ok(()) => {
+                crate::marks::carry::carry_one(&source, &to.to_string_lossy(), true);
+                job.set(|v| {
+                    v.made.push(Made {
+                        from: source.clone(),
+                        to: to.to_string_lossy().into_owned(),
+                    });
+                });
+            }
+            Err(_) => left.push(source),
+        }
+    }
+    left
+}
+
+/// Whether `dest` has the room `total` bytes need; when it hasn't, the job says so.
+pub(super) fn enough_room(job: &Job, sources: &[String], dest: &Path, total: u64) -> bool {
+    if let Some(free) = crate::archive::extract::free_space(dest) {
+        // Where Windows clones blocks (ReFS, a Dev Drive) a copy within the volume takes no room: it isn't
+        // refused for the room it would take, and what truly can't be made fails file by file.
+        if free < total && !clones_blocks(sources, dest) {
+            job.set(|v| {
+                v.errors.push(Failure {
+                    path: dest.to_string_lossy().into_owned(),
+                    error: format!(
+                        "Not enough space there: it needs {}, and has {}",
+                        format_size(total),
+                        format_size(free)
+                    ),
+                });
+            });
+            return false;
+        }
+    }
+    true
+}
+
+/// Whether every source is on `dest`'s volume and that volume clones blocks (ReFS, a Dev Drive). `CopyFileEx`
+/// clones inside Windows itself there on current Windows 11 (the queue passes no flag but `COPY_FILE_COPY_SYMLINK`,
+/// so nothing turns that off), and a clone shares the original's space.
+pub(super) fn clones_blocks(sources: &[String], dest: &Path) -> bool {
+    !sources.is_empty()
+        && sources.iter().all(|s| {
+            reflink_copy::check_reflink_support(s, dest)
+                .is_ok_and(|support| support == reflink_copy::ReflinkSupport::Supported)
+        })
+}
+
+/// Where an item goes in `dest`: its own name.
+pub(super) fn item_root(dest: &Path, source: &str) -> PathBuf {
+    dest.join(Path::new(source).file_name().unwrap_or_default())
+}
+
+/// Renames `from` to `to`.
+///
+/// # Errors
+///
+/// When Windows can't move it.
+fn rename(from: &Path, to: &Path) -> io::Result<()> {
+    use windows::Win32::Storage::FileSystem::{MOVE_FILE_FLAGS, MoveFileExW};
+    use windows::core::PCWSTR;
+    let (a, b) = (crate::fsx::wide(from), crate::fsx::wide(to));
+    // Not MOVEFILE_COPY_ALLOWED: across drives it fails, and the queue copies instead.
+    // SAFETY: `a` and `b` are NUL-terminated (`fsx::wide`) and outlive the call.
+    unsafe { MoveFileExW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), MOVE_FILE_FLAGS(0)) }
+        .map_err(|e| crate::fsx::io_error(&e))
+}

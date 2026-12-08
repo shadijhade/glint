@@ -1,5 +1,12 @@
+use super::add::protected;
+use super::copy::copy_file;
+use super::plan::{clones_blocks, plan};
+use super::run::{FORCE_WORKERS, SMALL_FILE};
+use super::verify::same;
 use super::*;
-use glint_model::num::usize_from_u64;
+use glint_model::num::{nearest_f64, usize_from_u64};
+use std::path::Path;
+use std::sync::atomic::AtomicU64;
 
 fn quiet() -> Job {
     Job {
