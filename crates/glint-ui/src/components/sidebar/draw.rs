@@ -150,90 +150,127 @@ impl Sidebar {
         let (title, folded) = (*title, *folded);
         let name = t!(title);
         let text = if link.is_some() {
-            div()
-                .id(("heading", ix))
-                .role(Role::Button)
-                .aria_label(name.clone())
-                .aria_selected(*active)
-                .test_support()
-                .rounded(theme::size::RADIUS_SM)
-                .border_1()
-                .border_color(ring(t, focused))
-                .cursor_pointer()
-                .text_size(theme::size::XS)
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(if *active { t.foreground } else { t.muted_foreground })
-                .hover({
-                    let color = t.foreground;
-                    move |s| s.text_color(color)
-                })
-                .on_click(cx.listener(move |this, _, window, cx| this.click(ix, window, cx)))
-                .child(name.clone())
+            Self::heading_link(ix, name.clone(), *active, t, focused, cx)
         } else {
-            let words = div()
-                .id(("heading", ix))
-                .role(Role::Heading)
-                .aria_label(name.clone())
-                .aria_level(2)
-                .test_support()
-                .rounded(theme::size::RADIUS_SM)
-                .border_1()
-                .border_color(ring(t, focused))
-                .text_size(theme::size::XS)
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(t.muted_foreground)
-                .child(name.clone());
-            match folded {
-                Some(_) => {
-                    let strong = t.foreground;
-                    words
-                        .cursor_pointer()
-                        .hover(move |s| s.text_color(strong))
-                        .on_click(cx.listener(move |_, _, _, cx| Self::toggle_fold(title, cx)))
-                }
-                None => words,
-            }
+            Self::heading_words(ix, title, name.clone(), folded.is_some(), t, focused, cx)
         };
-        let arrow = folded.map(|folded| {
-            let say = if folded {
-                t!("Show {section}", section = name.clone())
-            } else {
-                t!("Fold {section}", section = name.clone())
-            };
-            let sign = if !folded {
-                IconName::ChevronDown
-            } else if crate::i18n::is_rtl() {
-                IconName::ChevronLeft
-            } else {
-                IconName::ChevronRight
-            };
-            let (hover, pressed, strong) = (t.accent, t.pressed, t.foreground);
-            div()
-                .id(("fold", ix))
-                .role(Role::Button)
-                .aria_label(say.clone())
-                .aria_expanded(!folded)
-                .test_support()
-                .p(space(0.5))
-                .rounded(theme::size::RADIUS_SM)
-                .cursor_pointer()
-                .text_color(t.muted_foreground)
-                // A folded section says so; an open one shows its arrow to the pointer, and while the keyboard is
-                // on its title (Left folds it from there, Right opens it).
-                .opacity(if folded || focused { 1. } else { 0. })
-                .group_hover("heading", |s| s.opacity(1.))
-                .hover(move |s| s.bg(hover).text_color(strong))
-                .active(move |s| s.bg(pressed))
-                .tooltip(tooltip_of(say, ""))
-                .on_click(cx.listener(move |_, _, _, cx| Self::toggle_fold(title, cx)))
-                .child(icon(sign).size_3())
-        });
+        let arrow = folded.map(|folded| Self::fold_arrow(ix, title, &name, folded, t, focused, cx));
         row_start()
             .flex_none()
             .items_center()
             .gap(space(0.5))
             .child(text)
             .children(arrow)
+            .into_any_element()
+    }
+
+    /// A title that names a place: pressing it opens the place.
+    fn heading_link(
+        ix: usize,
+        name: SharedString,
+        active: bool,
+        t: &Tokens,
+        focused: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        div()
+            .id(("heading", ix))
+            .role(Role::Button)
+            .aria_label(name.clone())
+            .aria_selected(active)
+            .test_support()
+            .rounded(theme::size::RADIUS_SM)
+            .border_1()
+            .border_color(ring(t, focused))
+            .cursor_pointer()
+            .text_size(theme::size::XS)
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(if active { t.foreground } else { t.muted_foreground })
+            .hover({
+                let color = t.foreground;
+                move |s| s.text_color(color)
+            })
+            .on_click(cx.listener(move |this, _, window, cx| this.click(ix, window, cx)))
+            .child(name)
+            .into_any_element()
+    }
+
+    /// A title that is only words, which a press folds where the section folds.
+    fn heading_words(
+        ix: usize,
+        title: &'static str,
+        name: SharedString,
+        folds: bool,
+        t: &Tokens,
+        focused: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let words = div()
+            .id(("heading", ix))
+            .role(Role::Heading)
+            .aria_label(name.clone())
+            .aria_level(2)
+            .test_support()
+            .rounded(theme::size::RADIUS_SM)
+            .border_1()
+            .border_color(ring(t, focused))
+            .text_size(theme::size::XS)
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(t.muted_foreground)
+            .child(name);
+        if !folds {
+            return words.into_any_element();
+        }
+        let strong = t.foreground;
+        words
+            .cursor_pointer()
+            .hover(move |s| s.text_color(strong))
+            .on_click(cx.listener(move |_, _, _, cx| Self::toggle_fold(title, cx)))
+            .into_any_element()
+    }
+
+    /// The arrow after a title that folds its section.
+    fn fold_arrow(
+        ix: usize,
+        title: &'static str,
+        name: &SharedString,
+        folded: bool,
+        t: &Tokens,
+        focused: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let say = if folded {
+            t!("Show {section}", section = name.clone())
+        } else {
+            t!("Fold {section}", section = name.clone())
+        };
+        let sign = if !folded {
+            IconName::ChevronDown
+        } else if crate::i18n::is_rtl() {
+            IconName::ChevronLeft
+        } else {
+            IconName::ChevronRight
+        };
+        let (hover, pressed, strong) = (t.accent, t.pressed, t.foreground);
+        div()
+            .id(("fold", ix))
+            .role(Role::Button)
+            .aria_label(say.clone())
+            .aria_expanded(!folded)
+            .test_support()
+            .p(space(0.5))
+            .rounded(theme::size::RADIUS_SM)
+            .cursor_pointer()
+            .text_color(t.muted_foreground)
+            // A folded section says so; an open one shows its arrow to the pointer, and while the keyboard is
+            // on its title (Left folds it from there, Right opens it).
+            .opacity(if folded || focused { 1. } else { 0. })
+            .group_hover("heading", |s| s.opacity(1.))
+            .hover(move |s| s.bg(hover).text_color(strong))
+            .active(move |s| s.bg(pressed))
+            .tooltip(tooltip_of(say, ""))
+            .on_click(cx.listener(move |_, _, _, cx| Self::toggle_fold(title, cx)))
+            .child(icon(sign).size_3())
             .into_any_element()
     }
 
@@ -575,6 +612,30 @@ impl Sidebar {
     }
 
     fn draw_search(ix: usize, s: &rows::Search, t: &Tokens, focused: bool, cx: &mut Context<Self>) -> AnyElement {
+        let button = Self::hop(
+            Self::search_button(ix, s, t, focused, cx),
+            ix,
+            SharedString::from(s.query.clone()),
+            cx,
+        );
+        div()
+            .group("row")
+            .relative()
+            .w_full()
+            .pb(space(0.25))
+            .child(button)
+            .child(Self::search_remove(ix, s, t, cx))
+            .into_any_element()
+    }
+
+    /// The row's button: what is searched for, where, and how many items it finds now.
+    fn search_button(
+        ix: usize,
+        s: &rows::Search,
+        t: &Tokens,
+        focused: bool,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + ParentElement + use<> {
         let where_ = if s.folder == THIS_PC {
             t!("All drives")
         } else {
@@ -588,7 +649,7 @@ impl Sidebar {
         let query = SharedString::from(s.query.clone());
         let tip = tooltip_of(t!("Search for “{query}” in {place}", query = s.query, place = in_), "");
         let (accent, pressed) = (t.accent, t.pressed);
-        let button = row_start()
+        row_start()
             .id(("search", ix))
             .role(Role::Button)
             .aria_label(query.clone())
@@ -635,10 +696,14 @@ impl Sidebar {
                     .group_hover("row", Styled::invisible)
                     .tooltip(tooltip_of(t!("Found now, by instant search"), ""))
                     .child(SharedString::from(count))
-            }));
+            }))
+    }
 
-        let hover = t.accent;
-        let remove = div()
+    /// The button that takes the saved search out of the sidebar, at the row's end, shown while the pointer is on
+    /// the row.
+    fn search_remove(ix: usize, s: &rows::Search, t: &Tokens, cx: &mut Context<Self>) -> Div {
+        let (hover, pressed) = (t.accent, t.pressed);
+        div()
             .absolute()
             .top_0()
             .bottom_0()
@@ -663,16 +728,7 @@ impl Sidebar {
                     .tooltip(tooltip_of(t!("Remove from the sidebar"), ""))
                     .on_click(cx.listener(move |this, _, _, cx| this.remove_search(ix, cx)))
                     .child(icon(IconName::X).size_3p5()),
-            );
-        let button = Self::hop(button, ix, query, cx);
-        div()
-            .group("row")
-            .relative()
-            .w_full()
-            .pb(space(0.25))
-            .child(button)
-            .child(remove)
-            .into_any_element()
+            )
     }
 
     /// A label: its dot, in the line of them after their title. Its name and how many items have it are its tooltip
