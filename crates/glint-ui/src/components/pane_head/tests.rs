@@ -1,6 +1,8 @@
 //! The head of a pane: what it says of a folder, and that a chip narrows the list to its kind and back.
 
+use super::draw::{fitting, split_room};
 use super::*;
+use crate::components::status_bar::summary::{Category, FOLDERS};
 use crate::explorer::NavOptions;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::testing;
