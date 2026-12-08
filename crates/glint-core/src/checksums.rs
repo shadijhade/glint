@@ -7,6 +7,7 @@
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::aware::{Algo, Sums, SumsWant};
+use glint_win::security::cryptography;
 use rayon::prelude::*;
 use sha2::{Digest, Sha256, Sha512};
 use std::fmt::Write as _;
@@ -16,83 +17,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 /// How much of a file is read at once; `stop` is looked at between pieces.
 const PIECE: usize = 1024 * 1024;
-
-/// MD5 and SHA-1 by Windows' CNG, a piece at a time. Every failure is a `None`, never a panic.
-mod cng {
-    use windows::Win32::Security::Cryptography::{
-        BCRYPT_ALG_HANDLE, BCRYPT_HASH_HANDLE, BCRYPT_MD5_ALGORITHM, BCRYPT_OPEN_ALGORITHM_PROVIDER_FLAGS,
-        BCRYPT_SHA1_ALGORITHM, BCryptCloseAlgorithmProvider, BCryptCreateHash, BCryptDestroyHash, BCryptFinishHash,
-        BCryptHashData, BCryptOpenAlgorithmProvider,
-    };
-    use windows::core::PCWSTR;
-
-    /// One hash being made, and the provider it comes from; both are given back when it is dropped.
-    pub struct Hasher {
-        provider: BCRYPT_ALG_HANDLE,
-        hash: BCRYPT_HASH_HANDLE,
-        /// How long the finished hash is.
-        len: usize,
-    }
-
-    impl Hasher {
-        /// MD5 (`md5`) or SHA-1.
-        pub fn new(md5: bool) -> Option<Hasher> {
-            let (name, len): (PCWSTR, usize) = if md5 {
-                (BCRYPT_MD5_ALGORITHM, 16)
-            } else {
-                (BCRYPT_SHA1_ALGORITHM, 20)
-            };
-            let mut provider = BCRYPT_ALG_HANDLE::default();
-            // SAFETY: `provider` is a valid place for the handle, `name` is one of CNG's static algorithm names
-            // and a null implementation asks for the default one.
-            let opened = unsafe {
-                BCryptOpenAlgorithmProvider(
-                    &raw mut provider,
-                    name,
-                    PCWSTR::null(),
-                    BCRYPT_OPEN_ALGORITHM_PROVIDER_FLAGS(0),
-                )
-            };
-            if opened.is_err() {
-                return None;
-            }
-            let mut hash = BCRYPT_HASH_HANDLE::default();
-            // SAFETY: `provider` was opened above; CNG allocates the hash object itself when no buffer is given.
-            let created = unsafe { BCryptCreateHash(provider, &raw mut hash, None, None, 0) };
-            if created.is_err() {
-                // SAFETY: `provider` is open and nothing else uses it.
-                let _ = unsafe { BCryptCloseAlgorithmProvider(provider, 0) };
-                return None;
-            }
-            Some(Hasher { provider, hash, len })
-        }
-
-        /// Adds `piece`; false when CNG refuses it.
-        pub fn update(&mut self, piece: &[u8]) -> bool {
-            // SAFETY: `self.hash` is a live hash handle and `piece` is a valid slice for the call.
-            unsafe { BCryptHashData(self.hash, piece, 0) }.is_ok()
-        }
-
-        /// The hash of everything added, or None when CNG can't finish it.
-        pub fn finish(self) -> Option<Vec<u8>> {
-            let mut out = vec![0u8; self.len];
-            // SAFETY: `self.hash` is live and `out` is exactly the hash's length.
-            unsafe { BCryptFinishHash(self.hash, &mut out, 0) }
-                .is_ok()
-                .then_some(out)
-        }
-    }
-
-    impl Drop for Hasher {
-        fn drop(&mut self) {
-            // SAFETY: both handles were made by `new` and are given back once, here.
-            unsafe {
-                let _ = BCryptDestroyHash(self.hash);
-                let _ = BCryptCloseAlgorithmProvider(self.provider, 0);
-            }
-        }
-    }
-}
 
 /// The checksums `want` asks for, made in one pass over the file, in lower-case hexadecimal. None when the file
 /// can't be read, isn't `most` bytes long or less (when given), changed length while it was read, `stop` was set,
@@ -109,12 +33,12 @@ pub fn digest(path: &Path, want: SumsWant, most: Option<u64>, stop: &AtomicBool)
     let (mut sha256, mut sha512, mut blake3) = (Sha256::new(), Sha512::new(), blake3::Hasher::new());
     // A provider that can't be opened is a file that can't be checked.
     let mut md5 = if want.has(Algo::Md5) {
-        Some(cng::Hasher::new(true)?)
+        Some(cryptography::Hasher::new(cryptography::Algorithm::Md5).ok()?)
     } else {
         None
     };
     let mut sha1 = if want.has(Algo::Sha1) {
-        Some(cng::Hasher::new(false)?)
+        Some(cryptography::Hasher::new(cryptography::Algorithm::Sha1).ok()?)
     } else {
         None
     };
@@ -139,7 +63,7 @@ pub fn digest(path: &Path, want: SumsWant, most: Option<u64>, stop: &AtomicBool)
             blake3.update(piece);
         }
         for cng in [md5.as_mut(), sha1.as_mut()].into_iter().flatten() {
-            if !cng.update(piece) {
+            if cng.update(piece).is_err() {
                 return None;
             }
         }
@@ -151,11 +75,11 @@ pub fn digest(path: &Path, want: SumsWant, most: Option<u64>, stop: &AtomicBool)
     }
     Some(Sums {
         md5: match md5 {
-            Some(hasher) => Some(hex(&hasher.finish()?)),
+            Some(hasher) => Some(hex(&hasher.finish().ok()?)),
             None => None,
         },
         sha1: match sha1 {
-            Some(hasher) => Some(hex(&hasher.finish()?)),
+            Some(hasher) => Some(hex(&hasher.finish().ok()?)),
             None => None,
         },
         sha256: want.has(Algo::Sha256).then(|| hex(&sha256.finalize())),
@@ -489,9 +413,9 @@ mod tests {
         // CNG's, fed piece by piece, agree with CNG's fed the whole file at once.
         let both = SumsWant::of(Algo::Md5).with(Algo::Sha1);
         let cng = digest(&file, both, None, &never()).expect("readable");
-        let mut whole = cng::Hasher::new(true).expect("CNG");
-        assert!(whole.update(&bytes));
-        assert_eq!(cng.md5, whole.finish().map(|h| hex(&h)));
+        let mut whole = cryptography::Hasher::new(cryptography::Algorithm::Md5).expect("CNG");
+        assert!(whole.update(&bytes).is_ok());
+        assert_eq!(cng.md5, whole.finish().ok().map(|h| hex(&h)));
         assert_eq!(cng.sha1.as_deref().map(str::len), Some(40));
     }
 

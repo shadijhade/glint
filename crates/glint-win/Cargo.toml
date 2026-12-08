@@ -58,6 +58,8 @@ windows = { workspace = true, features = [
     "Win32_System_IO",
     # A folder unregistered as a cloud provider's sync root (files/placeholders.rs), which glint-core called before.
     "Win32_Storage_CloudFilters",
+    # MD5 and SHA-1 by CNG (security/cryptography.rs). glint-core builds it already, for sign.rs.
+    "Win32_Security_Cryptography",
 ] }
 windows-core = "0.101"
 windows-registry.workspace = true

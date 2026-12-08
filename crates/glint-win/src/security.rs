@@ -1,4 +1,6 @@
-//! Security: this process's integrity level, which decides where Windows lets it write.
+//! Security: this process's integrity level, which decides where Windows lets it write, and CNG's hashes.
+
+pub mod cryptography;
 
 use crate::abi::size_u32;
 use crate::error::{CallError, Named};
