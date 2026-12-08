@@ -390,21 +390,19 @@ fn rows_for(results: &[Command], empty: bool) -> Vec<Row> {
     rows
 }
 
-impl Render for Palette {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = theme::tokens(cx).clone();
+impl Palette {
+    /// The results, as tall as their rows (at most the most rows, and never taller than a menu may be: what doesn't
+    /// fit scrolls inside), or the note that nothing matches.
+    fn results_list(&self, t: &theme::Tokens, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let rows = self.rows.len();
-        let typed = self.query.trim().to_string();
-
-        // As tall as its rows, at most the most rows and never taller than a menu may be: what doesn't fit
-        // scrolls inside.
         let list_height = {
             let row = ROW.to_pixels(window.rem_size());
             let cap = (menu_max_height(window) - INPUT_BAND).max(row);
             (row * glint_model::num::nearest_f32(rows.min(MOST_ROWS))).min(cap)
         };
-        let list = if self.results.is_empty() {
-            div()
+        if self.results.is_empty() {
+            let typed = self.query.trim().to_string();
+            return div()
                 .id("palette-empty")
                 .role(Role::Status)
                 .aria_label(t!("Nothing matches “{query}”", query = typed.clone()))
@@ -415,23 +413,64 @@ impl Render for Palette {
                 .text_size(theme::size::SM)
                 .text_color(t.muted_foreground)
                 .child(t!("Nothing matches “{query}”", query = typed))
-                .into_any_element()
-        } else {
-            uniform_list(
-                "palette-results",
-                rows,
-                cx.processor(|this, range: Range<usize>, _, cx| {
-                    let t = theme::tokens(cx).clone();
-                    range
-                        .filter_map(|ix| this.rows.get(ix).cloned())
-                        .map(|row| this.row(&row, &t, cx))
-                        .collect::<Vec<_>>()
-                }),
+                .into_any_element();
+        }
+        uniform_list(
+            "palette-results",
+            rows,
+            cx.processor(|this, range: Range<usize>, _, cx| {
+                let t = theme::tokens(cx).clone();
+                range
+                    .filter_map(|ix| this.rows.get(ix).cloned())
+                    .map(|row| this.row(&row, &t, cx))
+                    .collect::<Vec<_>>()
+            }),
+        )
+        .track_scroll(&self.scroll)
+        .h(list_height)
+        .into_any_element()
+    }
+
+    /// The box the person types in, with its icon and the Esc key's cap.
+    fn input_band(&self, t: &theme::Tokens) -> impl IntoElement {
+        align_row(2.5)
+            .px(space(3.5))
+            .border_b_1()
+            .border_color(t.border)
+            .child(
+                icon(IconName::Search)
+                    .size_4()
+                    .flex_none()
+                    .text_color(t.muted_foreground),
             )
-            .track_scroll(&self.scroll)
-            .h(list_height)
-            .into_any_element()
-        };
+            .child(
+                div().flex_1().min_w_0().child(
+                    Input::new(&self.input)
+                        .appearance(false)
+                        .bordered(false)
+                        .focus_bordered(false)
+                        .aria_label(t!("Command or folder")),
+                ),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .px(space(1.5))
+                    .py(space(0.5))
+                    .rounded(theme::size::RADIUS_SM)
+                    .border_1()
+                    .border_color(t.border)
+                    .text_size(theme::size::XXS)
+                    .text_color(t.muted_foreground)
+                    .child("Esc"),
+            )
+    }
+}
+
+impl Render for Palette {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme::tokens(cx).clone();
+        let list = self.results_list(&t, window, cx);
 
         col()
             .id("palette")
@@ -451,39 +490,7 @@ impl Render for Palette {
             .on_action(cx.listener(|_, _: &PaletteCancel, window, cx| window.close_dialog(cx)))
             // The box keeps the keyboard; the arrows move through the list.
             .on_action(cx.listener(|_, _: &PaletteKeep, _, _| {}))
-            .child(
-                align_row(2.5)
-                    .px(space(3.5))
-                    .border_b_1()
-                    .border_color(t.border)
-                    .child(
-                        icon(IconName::Search)
-                            .size_4()
-                            .flex_none()
-                            .text_color(t.muted_foreground),
-                    )
-                    .child(
-                        div().flex_1().min_w_0().child(
-                            Input::new(&self.input)
-                                .appearance(false)
-                                .bordered(false)
-                                .focus_bordered(false)
-                                .aria_label(t!("Command or folder")),
-                        ),
-                    )
-                    .child(
-                        div()
-                            .flex_none()
-                            .px(space(1.5))
-                            .py(space(0.5))
-                            .rounded(theme::size::RADIUS_SM)
-                            .border_1()
-                            .border_color(t.border)
-                            .text_size(theme::size::XXS)
-                            .text_color(t.muted_foreground)
-                            .child("Esc"),
-                    ),
-            )
+            .child(self.input_band(&t))
             .child(
                 div()
                     .id("palette-list")
