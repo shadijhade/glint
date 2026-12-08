@@ -111,56 +111,33 @@ pub async fn recent_forget(paths: Vec<String>) -> Result<(), shell::Error> {
 
 mod imp {
     use super::{Entry, MOST, OsString};
+    use glint_win::shell::Shortcut;
     use std::collections::HashSet;
-    use std::os::windows::ffi::OsStringExt;
     use std::path::{Path, PathBuf};
-    use windows::Win32::System::Com::{IPersistFile, STGM_READ};
-    use windows::Win32::UI::Shell::{IShellLinkW, SLGP_RAWPATH, ShellLink};
-    use windows::core::{HSTRING, Interface, create_instance};
 
     /// Where `shortcut` points, read through a shell link object that is reused from one shortcut to the next.
-    ///
-    /// # Safety
-    /// Must be called on the thread that made `link` and `persist` (COM is initialized there), and `persist` must be
-    /// `link`'s own `IPersistFile`.
-    unsafe fn target_with(link: &IShellLinkW, persist: &IPersistFile, shortcut: &Path) -> Option<PathBuf> {
-        // SAFETY: COM calls on interfaces the caller made on this thread; `path` is a local buffer and GetPath is
-        // given its length.
-        unsafe {
-            persist.Load(&HSTRING::from(shortcut), STGM_READ).ok()?;
-            let mut path = [0u16; 1024];
-            link.GetPath(&mut path, std::ptr::null_mut(), SLGP_RAWPATH.0 as u32)
-                .ok()?;
-            let len = path.iter().position(|&c| c == 0).unwrap_or(0);
-            let expanded = super::expand_vars_os(&OsString::from_wide(&path[..len]));
-            let bytes = expanded.as_encoded_bytes();
-            (bytes.len() > 3 && (bytes.get(1) == Some(&b':') || bytes.starts_with(br"\\"))).then(|| expanded.into())
-        }
+    fn target_with(link: &Shortcut, shortcut: &Path) -> Option<PathBuf> {
+        link.load(shortcut).ok()?;
+        let expanded = super::expand_vars_os(&link.raw_target()?);
+        let bytes = expanded.as_encoded_bytes();
+        (bytes.len() > 3 && (bytes.get(1) == Some(&b':') || bytes.starts_with(br"\\"))).then(|| expanded.into())
     }
 
     /// Where a shortcut points: a file or folder's path (None for one to something else, such as a
     /// control panel or a web page).
     pub fn target(shortcut: &Path) -> Option<PathBuf> {
-        let link: IShellLinkW = create_instance(&ShellLink).ok()?;
-        let persist: IPersistFile = link.cast().ok()?;
-        // SAFETY: the two interfaces are made here, on this thread, and `persist` is `link`'s own `IPersistFile`.
-        unsafe { target_with(&link, &persist, shortcut) }
+        target_with(&Shortcut::new().ok()?, shortcut)
     }
 
     pub fn forget(shortcuts: &[(PathBuf, i64)], wanted: &HashSet<String>) {
         if wanted.is_empty() {
             return;
         }
-        let Ok(link) = create_instance::<IShellLinkW>(&ShellLink) else {
-            return;
-        };
-        let Ok(persist) = link.cast::<IPersistFile>() else {
+        let Ok(link) = Shortcut::new() else {
             return;
         };
         for (shortcut, _) in shortcuts {
-            // SAFETY: `link` and `persist` were made above on this thread, and `persist` is `link`'s own
-            // `IPersistFile`.
-            let target = unsafe { target_with(&link, &persist, shortcut) };
+            let target = target_with(&link, shortcut);
             // The paths wanted come as text.
             if target.is_some_and(|t| wanted.contains(&t.to_string_lossy().to_lowercase()))
                 && let Err(error) = std::fs::remove_file(shortcut)
@@ -178,19 +155,14 @@ mod imp {
         let mut seen = HashSet::new();
         let mut items = Vec::new();
         let mut drive_ok = [None::<bool>; 26];
-        let Ok(link) = create_instance::<IShellLinkW>(&ShellLink) else {
-            return items;
-        };
-        let Ok(persist) = link.cast::<IPersistFile>() else {
+        let Ok(link) = Shortcut::new() else {
             return items;
         };
         for (shortcut, opened) in shortcuts {
             if items.len() >= MOST {
                 break;
             }
-            // SAFETY: `link` and `persist` were made above on this thread, and `persist` is `link`'s own
-            // `IPersistFile`.
-            let Some(path) = (unsafe { target_with(&link, &persist, shortcut) }) else {
+            let Some(path) = target_with(&link, shortcut) else {
                 continue;
             };
             // Each once, in any case: by its text in lower case, or as it is when it holds what a String can't.

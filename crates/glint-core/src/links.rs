@@ -12,6 +12,7 @@
 use crate::fsx;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::shell::{self, WindowsError};
+use glint_win::shell::Shortcut;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -238,30 +239,20 @@ fn junction(target: &Path, link: &Path) -> Result<(), Error> {
 ///
 /// When Windows has no shortcut object, or the shortcut can't be pointed at `target` or saved at `link`.
 fn shortcut(target: &Path, link: &Path) -> Result<(), Error> {
-    use windows::Win32::System::Com::IPersistFile;
-    use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
-    use windows::core::{HSTRING, Interface, create_instance};
     let (target, link) = (target.to_path_buf(), link.to_path_buf());
-    // SAFETY: this runs on `in_sta`'s thread, where COM is initialized; the interfaces are the live ones just made, and
-    // every string is a NUL-terminated `HSTRING` that lives until its call returns.
-    shell::in_sta(move || unsafe {
-        let shell_link: IShellLinkW = create_instance(&ShellLink).map_err(|e| Error::NoShortcut(e.into()))?;
-        shell_link
-            .SetPath(&HSTRING::from(target.as_path()))
-            .map_err(|e| Error::Shortcut {
-                path: target.to_string_lossy().into_owned(),
-                error: e.into(),
-            })?;
+    shell::in_sta(move || {
+        let shortcut = Shortcut::new().map_err(|e| Error::NoShortcut(e.into()))?;
+        shortcut.set_target(&target).map_err(|e| Error::Shortcut {
+            path: target.to_string_lossy().into_owned(),
+            error: e.into(),
+        })?;
         if let Some(folder) = target.parent().filter(|_| target.is_file()) {
-            let _ = shell_link.SetWorkingDirectory(&HSTRING::from(folder));
+            let _ = shortcut.set_working_folder(folder);
         }
-        shell_link
-            .cast::<IPersistFile>()
-            .and_then(|file| file.Save(&HSTRING::from(link.as_path()), true))
-            .map_err(|e| Error::Shortcut {
-                path: link.display().to_string(),
-                error: e.into(),
-            })
+        shortcut.save(&link).map_err(|e| Error::Shortcut {
+            path: link.display().to_string(),
+            error: e.into(),
+        })
     })?
 }
 

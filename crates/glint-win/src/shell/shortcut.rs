@@ -5,7 +5,7 @@ use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
 use std::path::Path;
 use windows::Win32::System::Com::{IPersistFile, STGM_READ};
-use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
+use windows::Win32::UI::Shell::{IShellLinkW, SLGP_RAWPATH, ShellLink};
 use windows::core::{HSTRING, Interface, create_instance};
 
 /// A shell link object, which holds a shortcut's contents.
@@ -33,16 +33,60 @@ impl Shortcut {
         unsafe { file.Load(&HSTRING::from(path.as_os_str()), STGM_READ) }.named("IPersistFile::Load")
     }
 
+    /// Writes this one to the shortcut file at `path`.
+    ///
+    /// # Errors
+    ///
+    /// When the file can't be written.
+    pub fn save(&self, path: &Path) -> Result<(), CallError> {
+        let file = self.0.cast::<IPersistFile>().named("IShellLinkW::QueryInterface")?;
+        // SAFETY: as in `load`.
+        unsafe { file.Save(&HSTRING::from(path.as_os_str()), true) }.named("IPersistFile::Save")
+    }
+
+    /// Points this one at `target`.
+    ///
+    /// # Errors
+    ///
+    /// When the object refuses the path.
+    pub fn set_target(&self, target: &Path) -> Result<(), CallError> {
+        // SAFETY: as in `load`.
+        unsafe { self.0.SetPath(&HSTRING::from(target.as_os_str())) }.named("IShellLinkW::SetPath")
+    }
+
+    /// Sets the folder the target starts in.
+    ///
+    /// # Errors
+    ///
+    /// When the object refuses the path.
+    pub fn set_working_folder(&self, folder: &Path) -> Result<(), CallError> {
+        // SAFETY: as in `load`.
+        unsafe { self.0.SetWorkingDirectory(&HSTRING::from(folder.as_os_str())) }
+            .named("IShellLinkW::SetWorkingDirectory")
+    }
+
     /// The path the shortcut points to: empty when it points to something other than a file or folder, such as This
     /// PC, and `None` when Windows can't say.
     #[must_use]
     pub fn target(&self) -> Option<OsString> {
-        let mut target = vec![0u16; 32_768];
+        self.path(32_768, 0)
+    }
+
+    /// The path the shortcut points to as it is stored, with any environment variables in it unexpanded, and `None`
+    /// when Windows can't say.
+    #[must_use]
+    pub fn raw_target(&self) -> Option<OsString> {
+        self.path(1024, SLGP_RAWPATH.0.cast_unsigned())
+    }
+
+    /// The path `GetPath` gives with `flags`, read into a buffer of `units` UTF-16 units.
+    fn path(&self, units: usize, flags: u32) -> Option<OsString> {
+        let mut path = vec![0u16; units];
         // SAFETY: a method of a live object, given a local buffer as a slice, which carries its length, and no find
         // data to fill.
-        unsafe { self.0.GetPath(&mut target, std::ptr::null_mut(), 0) }.ok()?;
-        target.truncate(target.iter().position(|&c| c == 0)?);
-        Some(OsString::from_wide(&target))
+        unsafe { self.0.GetPath(&mut path, std::ptr::null_mut(), flags) }.ok()?;
+        path.truncate(path.iter().position(|&c| c == 0)?);
+        Some(OsString::from_wide(&path))
     }
 }
 
@@ -67,23 +111,20 @@ mod tests {
         let _apartment = Sta::enter().expect("COM starts on the test's thread");
         let folder = scratch("shortcut");
         let file = folder.join("to itself.lnk");
-        let link: IShellLinkW = create_instance(&ShellLink).expect("COM makes a shell link object");
-        // SAFETY: methods of a live object made on this thread, given NUL-terminated `HSTRING`s that outlive each call.
-        unsafe {
-            link.SetPath(&HSTRING::from(folder.as_os_str()))
-                .expect("the shortcut points to the folder");
-            link.cast::<IPersistFile>()
-                .expect("a shell link object saves to a file")
-                .Save(&HSTRING::from(file.as_os_str()), true)
-                .expect("the shortcut is saved");
-        }
+        let made = Shortcut::new().expect("COM makes a shell link object");
+        made.set_target(&folder).expect("the shortcut points to the folder");
+        made.set_working_folder(&folder)
+            .expect("the shortcut starts in the folder");
+        made.save(&file).expect("the shortcut is saved");
         let shortcut = Shortcut::new().expect("COM makes a shell link object");
         let loaded = shortcut.load(&file);
         let target = shortcut.target().map(PathBuf::from);
+        let raw = shortcut.raw_target().map(PathBuf::from);
         let missing = shortcut.load(&folder.join("no such.lnk"));
         std::fs::remove_dir_all(&folder).expect("the folder is removed");
         loaded.expect("the shortcut loads");
-        assert_eq!(target, Some(folder));
+        assert_eq!(target, Some(folder.clone()));
+        assert_eq!(raw, Some(folder));
         assert!(missing.is_err());
     }
 }
