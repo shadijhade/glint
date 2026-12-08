@@ -9,11 +9,12 @@
 
 use crate::history::{self, History, Paths};
 use crate::num;
-use crate::query::{Excludes, Filters, NameMatcher};
+use crate::query::{Excludes, NameMatcher};
 use crate::record::{self, AttributeList, Parsed};
 use crate::snapshot::{self, Checksum};
 use crate::tree::{LINK_USED, ROOT, RecordState, Search, Tree, make_ref};
 use crate::usn;
+use glint_query::Filters;
 use std::collections::HashMap;
 
 /// One file record of the $MFT: fixups, header, attributes, names, sizes and marks, both the way a scan reads it

@@ -3,10 +3,11 @@
 use crate::client::{self, Event};
 use crate::engine::{self, Stop};
 use crate::proto::{SearchAnswer, SearchMatching, SearchRequest, UsageRequest};
-use crate::query::{Excludes, Filters, NameMatcher};
+use crate::query::{Excludes, NameMatcher};
 use crate::tree::{ROOT, Rec, Search, Tree};
 use crate::volume::Volume;
 use crate::{access, install, proto, service, snapshot, update, win};
+use glint_query::Filters;
 use std::fmt::Write as _;
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;

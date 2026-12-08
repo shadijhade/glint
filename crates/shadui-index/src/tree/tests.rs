@@ -9,7 +9,8 @@ use super::{
 };
 use crate::num;
 use crate::proto::{HIT_BY_COMMENT, HIT_BY_TAG};
-use crate::query::{Excludes, Filters, NameMatcher, fold};
+use crate::query::{Excludes, NameMatcher};
+use glint_query::{Filters, fold};
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -213,7 +214,7 @@ fn assert_totals(tree: &mut Tree) {
 }
 
 fn find(tree: &Tree, query: &str, scope: u32, hidden: bool, excludes: &[&str]) -> Vec<String> {
-    let (names, filters) = crate::query::parse(query).unwrap();
+    let (names, filters) = glint_query::parse(query).unwrap();
     let matcher = NameMatcher::from_terms(names);
     // 2026-01-01 as a FILETIME, for dm:.
     let now = 134_116_992_000_000_000;
@@ -1110,7 +1111,7 @@ fn common_words_under_many_exclusions_cost_little() {
     let globs = forty_exclusions();
     let excludes = Excludes::new(&globs);
     for query in ["report", "photo 12", "notes.txt", "zzzz"] {
-        let matcher = NameMatcher::from_terms(crate::query::terms(query));
+        let matcher = NameMatcher::from_terms(glint_query::terms(query));
         let search = Search {
             matcher: &matcher,
             filters: &Filters::default(),
@@ -1159,7 +1160,7 @@ fn counting_below_a_folder_costs_little() {
         }
     }
     let tree = builder.finish();
-    let (names, filters) = crate::query::parse("file:").unwrap();
+    let (names, filters) = glint_query::parse("file:").unwrap();
     let matcher = NameMatcher::from_terms(names);
     let best = |f: &dyn Fn() -> u64| {
         let mut ms = f64::MAX;
@@ -1237,7 +1238,7 @@ fn close_matches_cost_little_more() {
         (found, started.elapsed().as_secs_f64() * 1000.0)
     };
     for query in ["reprot", "invoise", "downlaod", "summray meeting", "zzzzzz"] {
-        let terms = crate::query::terms(query);
+        let terms = glint_query::terms(query);
         let (exact, exact_ms) = time(&NameMatcher::from_terms(terms.clone()));
         let (close, close_ms) = time(&NameMatcher::near(terms).unwrap());
         println!("{query:>16}: as typed {exact} in {exact_ms:.0} ms, close {close} in {close_ms:.0} ms");
@@ -1294,14 +1295,14 @@ fn real_names_close_matches() {
         "summray meeting",
         "zzzzzz",
     ] {
-        let terms = crate::query::terms(query);
+        let terms = glint_query::terms(query);
         let (exact, exact_ms) = best(&NameMatcher::from_terms(terms.clone()));
         let near = NameMatcher::near(terms).unwrap();
         let (close, close_ms) = best(&near);
         // The same answer for every name, with and without the bits.
         let (mut kept, mut differ, mut past) = (0usize, 0usize, 0usize);
         for name in &names {
-            let folded = crate::query::fold(name);
+            let folded = glint_query::fold(name);
             let folded = (!name.is_ascii()).then_some(folded.as_bytes());
             let (with, without) = (
                 near.distance(name.as_bytes(), folded),
@@ -1442,7 +1443,7 @@ fn plain_search_conditions() {
         ("kernal32", false),
         ("kernal32", true),
     ] {
-        let terms = crate::query::terms(query);
+        let terms = glint_query::terms(query);
         let matcher = if near {
             NameMatcher::near(terms).unwrap()
         } else {
@@ -1705,7 +1706,7 @@ fn found_by_marks(
     hidden: bool,
     excl: &[&str],
 ) -> Vec<(String, u8)> {
-    let (names, filters) = crate::query::parse(query).unwrap();
+    let (names, filters) = glint_query::parse(query).unwrap();
     let matcher = NameMatcher::from_terms(names);
     let excludes = Excludes::new(&excl.iter().map(ToString::to_string).collect::<Vec<_>>());
     let words: Vec<String> = words.iter().map(|w| fold(w)).collect();

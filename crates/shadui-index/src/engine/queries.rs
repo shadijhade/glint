@@ -9,8 +9,9 @@ use crate::proto::{
     self, FRAME_GROWTH, FRAME_HITS, FRAME_USAGE, GrowthSummary, HistoryAnswer, HistoryEvent, HistoryRequest, Message,
     NEW, NO_PARENT, SearchRequest, Sizes, Status, UsageNode, UsageRequest, UsageSummary, WRITTEN, unix_ms,
 };
-use crate::query::{self, Excludes, Filters, NameMatcher};
+use crate::query::{Excludes, NameMatcher};
 use crate::tree::{self, Marked, NONE, ROOT, Rank, Rec, Search, Tree};
+use glint_query::Filters;
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::io::{self, Write};
@@ -145,7 +146,7 @@ impl Engine {
     ) -> io::Result<()> {
         let _req = self.begin_request();
         let started = Instant::now();
-        let (names, filters) = match query::parse(&request.query) {
+        let (names, filters) = match glint_query::parse(&request.query) {
             Ok(parsed) => parsed,
             Err(why) => return proto::write_message(out, &Message::error(&why)),
         };
@@ -161,7 +162,7 @@ impl Engine {
         let words: Option<Vec<String>> = (request.answer.marks
             && !names.is_empty()
             && names.iter().all(|t| !t.contains(['*', '?', '\\', '/', ':'])))
-        .then(|| names.iter().map(|t| query::fold(t)).collect());
+        .then(|| names.iter().map(|t| glint_query::fold(t)).collect());
         let run = SearchRun {
             targets: &targets,
             request,
@@ -474,13 +475,13 @@ fn ranking_word(names: &[String]) -> String {
         .first()
         .map(|w| {
             let seg = w.rsplit(['\\', '/', ':']).find(|s| !s.is_empty()).unwrap_or(w);
-            query::fold(seg).replace(['*', '?', '"'], "")
+            glint_query::fold(seg).replace(['*', '?', '"'], "")
         })
         .unwrap_or_default()
 }
 
 /// The labels and tags that exist on the drives nearest to the ones `filters` asks for, if any are near.
-fn nearest_marks(targets: &[(Arc<Slot>, u32)], filters: &Filters) -> Option<query::MarksFilter> {
+fn nearest_marks(targets: &[(Arc<Slot>, u32)], filters: &Filters) -> Option<glint_query::MarksFilter> {
     let (mut labels, mut tags) = (Vec::new(), Vec::new());
     for (slot, _) in targets {
         let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);

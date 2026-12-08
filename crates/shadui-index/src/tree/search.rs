@@ -4,7 +4,8 @@ use super::{FIRST_USER_RECORD, LINK_USED, Link, MAX_DEPTH, NONE, REACHED_KEPT, R
 use crate::growth::RecordHasher;
 use crate::num;
 use crate::proto::{HIT_BY_COMMENT, HIT_BY_TAG};
-use crate::query::{fold, is_hidden};
+use crate::query::is_hidden;
+use glint_query::fold;
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::hash::BuildHasherDefault;

@@ -5,16 +5,12 @@
 //! Names are matched as UTF-8 bytes. ASCII names, the vast majority, are compared without folding. The index
 //! keeps a lowercase copy of every other name, so matching never allocates.
 //!
-//! The filters that narrow matches (`ext:`, `size:`, `dm:`, `file:`, `folder:`) are parsed by `glint_query`,
-//! which this module re-exports for the engine and the app. The index applies them itself, and the app turns
-//! them into fd's flags.
+//! The filters that narrow matches (`ext:`, `size:`, `dm:`, `file:`, `folder:`) are parsed by `glint_query`.
+//! The index applies them itself, and the app turns them into fd's flags.
 
 #![forbid(unsafe_code)]
 
-pub use glint_query::{
-    Day, Filters, Has, Kind, MAX_NEAR, MarkTerms, MarksFilter, Prop, QueryError, Range, Taken, clean_term, edits, fold,
-    is_path_term, parse, split_drive_term, terms, without_marks, without_props,
-};
+use glint_query::{MAX_NEAR, clean_term, edits, fold, is_path_term, split_drive_term, terms};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Token<T> {

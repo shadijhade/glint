@@ -511,8 +511,9 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), LoadError>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::query::{Excludes, Filters, NameMatcher};
+    use crate::query::{Excludes, NameMatcher};
     use crate::tree::{ROOT, RecordState, Search, make_ref};
+    use glint_query::Filters;
     use std::collections::HashMap;
     use std::path::PathBuf;
 

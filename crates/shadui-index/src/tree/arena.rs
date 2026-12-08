@@ -2,7 +2,7 @@
 
 use super::{IdMap, LINK_FOLDED, LINK_USED, Link, NONE, Tree};
 use crate::num;
-use crate::query::fold;
+use glint_query::fold;
 
 impl Tree {
     #[must_use]

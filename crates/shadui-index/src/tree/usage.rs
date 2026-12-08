@@ -3,7 +3,7 @@
 use super::{FIRST_USER_RECORD, LINK_USED, Link, MAX_DEPTH, NONE, ROOT, Tree, UsageItem};
 use crate::growth::RecordHasher;
 use crate::num;
-use crate::query::fold;
+use glint_query::fold;
 use rayon::prelude::*;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};

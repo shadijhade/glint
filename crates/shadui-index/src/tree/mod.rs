@@ -6,7 +6,8 @@
 
 use crate::growth::{ABSENT, Growth, RecordHasher};
 use crate::num;
-use crate::query::{Excludes, Filters, NameMatcher};
+use crate::query::{Excludes, NameMatcher};
+use glint_query::Filters;
 use std::collections::{HashMap, HashSet};
 use std::hash::BuildHasherDefault;
 
