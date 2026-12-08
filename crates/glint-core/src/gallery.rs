@@ -92,7 +92,11 @@ fn files(folders: &[String]) -> Vec<Entry> {
     let mut found = from_index(folders).unwrap_or_else(|| walk(folders));
     // A folder inside another one is listed once.
     let mut seen = std::collections::HashSet::new();
-    found.retain(|e| e.path.as_ref().is_some_and(|p| seen.insert(p.to_lowercase())));
+    found.retain(|e| {
+        e.path
+            .as_ref()
+            .is_some_and(|p| seen.insert(p.to_string_lossy().to_lowercase()))
+    });
     found.truncate(MOST);
     found
 }
@@ -116,10 +120,10 @@ fn from_index(folders: &[String]) -> Option<Vec<Entry>> {
             // Every folder the index covers, or it's walked instead.
             Event::Plan { skipped, .. } => whole = skipped.is_empty(),
             Event::Hits(hits) => found.extend(hits.into_iter().filter(|h| !h.dir).map(|h| {
-                let name = h.path.rsplit('\\').next().unwrap_or(&h.path).to_string();
+                let name = h.path.rsplit('\\').next().unwrap_or(&h.path).into();
                 Entry {
                     name,
-                    path: Some(h.path),
+                    path: Some(h.path.into()),
                     dir: false,
                     size: h.size,
                     modified: h.modified,
@@ -149,9 +153,9 @@ fn walk_capped(folders: &[String], limit: usize) -> Vec<Entry> {
                 if entry.attrs & 0x406 == 0 {
                     stack.push(path);
                 }
-            } else if entry.attrs & 0x6 == 0 && is_media(&entry.name) {
+            } else if entry.attrs & 0x6 == 0 && is_media(&entry.name.to_string_lossy()) {
                 found.push(Entry {
-                    path: Some(path.to_string_lossy().into_owned()),
+                    path: Some(path),
                     ..entry
                 });
                 if found.len() >= limit {
@@ -172,8 +176,8 @@ pub fn listing(started: Instant) -> fsx::Listing {
     let mut unread = Vec::new();
     with_records(|records| {
         for e in &mut entries {
-            let path = e.path.as_deref().unwrap_or_default();
-            match records.get(&lower(path)) {
+            let path = e.path.as_ref().map(|path| path.to_string_lossy()).unwrap_or_default();
+            match records.get(&lower(&path)) {
                 Some(m) if m.is_of(e.size, e.modified) && m.flags & F_DATE != 0 => {
                     if m.taken > 0 {
                         e.modified = m.taken;
@@ -242,7 +246,7 @@ mod tests {
         std::fs::write(dir.join("2024").join("notes.txt"), "x").unwrap();
         let mut names: Vec<String> = walk(&[dir.to_string_lossy().into_owned()])
             .into_iter()
-            .map(|e| e.name)
+            .map(|e| e.name.into_string().unwrap())
             .collect();
         names.sort();
         assert_eq!(names, ["a.jpg", "b.MP4"]);

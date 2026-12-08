@@ -113,7 +113,7 @@ fn decode(listing: &crate::fsx::Listing) -> Decoded {
         cached: archive.cached,
         items: entries
             .iter()
-            .map(|e| (e.name.clone(), e.dir, e.size, e.attrs))
+            .map(|e| (e.name.clone().into_string().unwrap(), e.dir, e.size, e.attrs))
             .collect(),
     }
 }
@@ -1693,7 +1693,7 @@ fn reads_what_7zip_made() {
             &["photos".into()],
             Some(2),
             &AtomicBool::new(false),
-            &mut |e| globbed.push(e.name),
+            &mut |e| globbed.push(e.name.into_string().unwrap()),
         )
         .unwrap()
         .unwrap();

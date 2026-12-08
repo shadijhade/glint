@@ -15,6 +15,15 @@ pub fn nul_terminated(text: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
     text.as_ref().encode_wide().chain(Some(0)).collect()
 }
 
+/// A name or path as text: unchanged and not copied when it's valid Unicode, and with U+FFFD for each unpaired
+/// surrogate, which Windows allows in a name and a `String` can't hold.
+#[must_use]
+pub fn into_text(os: impl Into<std::ffi::OsString>) -> String {
+    os.into()
+        .into_string()
+        .unwrap_or_else(|os| os.to_string_lossy().into_owned())
+}
+
 /// The "This PC" view (drives and known folders) has no real path.
 pub const THIS_PC: &str = "";
 

@@ -42,7 +42,12 @@ fn shortcuts() -> Vec<(PathBuf, i64)> {
     let mut found: Vec<(PathBuf, i64)> = fsx::read_dir(&folder)
         .unwrap_or_default()
         .into_iter()
-        .filter(|e| !e.dir && e.name.to_ascii_lowercase().ends_with(".lnk"))
+        .filter(|e| {
+            !e.dir
+                && Path::new(&e.name)
+                    .extension()
+                    .is_some_and(|x| x.eq_ignore_ascii_case("lnk"))
+        })
         .map(|e| (folder.join(&e.name), e.modified))
         .collect();
     found.sort_by_key(|(_, at)| std::cmp::Reverse(*at));
@@ -202,8 +207,8 @@ mod imp {
                 .file_name()
                 .map_or_else(|| path.clone(), |n| n.to_string_lossy().into_owned());
             items.push(Entry {
-                name,
-                path: Some(path),
+                name: name.into(),
+                path: Some(path.into()),
                 dir: found.dir,
                 size: found.size,
                 modified: *opened,
@@ -244,7 +249,7 @@ mod tests {
     fn lists_this_accounts_recent_items() {
         let items = crate::shell::in_sta(|| imp::items(&shortcuts())).unwrap();
         for item in items.iter().take(10) {
-            println!("{} {} {}", item.modified, item.dir, item.path.as_deref().unwrap_or(""));
+            println!("{} {} {:?}", item.modified, item.dir, item.path);
         }
         assert!(
             items

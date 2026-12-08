@@ -1,5 +1,7 @@
 use super::*;
 use glint_model::num::usize_from_u64;
+use std::ffi::OsStr;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
 
 fn names(list: &[&str]) -> Vec<String> {
     let mut entries: Vec<Entry> = list
@@ -14,11 +16,11 @@ fn names(list: &[&str]) -> Vec<String> {
         })
         .collect();
     sort_entries(&mut entries);
-    entries.into_iter().map(|e| e.name).collect()
+    entries.into_iter().map(|e| e.name.into_string().unwrap()).collect()
 }
 
 #[test]
-fn names_from_units_are_the_lossy_ones() {
+fn names_from_units_keep_every_unit() {
     let samples = [
         "",
         "a",
@@ -32,32 +34,98 @@ fn names_from_units_are_the_lossy_ones() {
     ];
     for sample in samples {
         let units: Vec<u16> = sample.encode_utf16().collect();
-        assert_eq!(name_of(&units), String::from_utf16_lossy(&units), "{sample:?}");
+        assert_eq!(name_of(&units), sample, "{sample:?}");
     }
-    // An unpaired surrogate (Windows allows one in a name) turns into the replacement character either way.
+    // Windows allows an unpaired surrogate in a name, which a `String` can't hold: it is kept.
     let lone = [u16::from(b'a'), 0xD800, u16::from(b'b')];
-    assert_eq!(name_of(&lone), "a\u{FFFD}b");
+    assert_eq!(name_of(&lone).encode_wide().collect::<Vec<u16>>(), lone);
 }
 
-/// What reading a name costs, as it was and as it is, over 100,000 ASCII names. Prints the numbers.
+/// What reading a name costs, as it was and as it is, over 100,000 ASCII names and 100,000 accented ones. Prints the
+/// numbers.
 #[test]
 fn names_from_units_cost_little() {
-    let names: Vec<Vec<u16>> = (0..100_000)
-        .map(|i| format!("IMG_{i:06}_holiday.JPG").encode_utf16().collect())
-        .collect();
-    let time = |convert: &dyn Fn(&[u16]) -> String| {
-        let mut best = f64::MAX;
-        for _ in 0..9 {
-            let started = Instant::now();
-            let total: usize = names.iter().map(|units| convert(units).len()).sum();
-            std::hint::black_box(total);
-            best = best.min(ms_since(started));
-        }
-        best
+    for (kind, names) in [
+        (
+            "ASCII",
+            (0..100_000)
+                .map(|i| format!("IMG_{i:06}_holiday.JPG"))
+                .collect::<Vec<_>>(),
+        ),
+        (
+            "accented",
+            (0..100_000).map(|i| format!("Été_{i:06}_à_Noël.JPG")).collect(),
+        ),
+    ] {
+        let names: Vec<Vec<u16>> = names.iter().map(|name| name.encode_utf16().collect()).collect();
+        let time = |convert: &dyn Fn(&[u16]) -> usize| {
+            let mut best = f64::MAX;
+            for _ in 0..9 {
+                let started = Instant::now();
+                let total: usize = names.iter().map(|units| convert(units)).sum();
+                std::hint::black_box(total);
+                best = best.min(ms_since(started));
+            }
+            best
+        };
+        let lossy = time(&|units| String::from_utf16_lossy(units).len());
+        let kept = time(&|units| name_of(units).len());
+        println!("100,000 {kind} names: String::from_utf16_lossy {lossy:.2} ms, name_of {kept:.2} ms");
+    }
+}
+
+/// Makes a file `a\u{D800}b.txt` holding "kept" and a folder `dir\u{DC00}x` in `dir`, and gives their names. Windows
+/// allows an unpaired surrogate in a name, and a `String` can't hold one.
+fn surrogate_names(dir: &Path) -> (OsString, OsString) {
+    let units = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
+    let file = OsString::from_wide(&[units("a"), vec![0xD800], units("b.txt")].concat());
+    let folder = OsString::from_wide(&[units("dir"), vec![0xDC00], units("x")].concat());
+    std::fs::write(dir.join(&file), "kept").unwrap();
+    std::fs::create_dir(dir.join(&folder)).unwrap();
+    (file, folder)
+}
+
+#[test]
+fn listings_keep_names_that_are_not_valid_unicode() {
+    let dir = std::env::temp_dir().join(format!("glint-surrogates-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (file, folder) = surrogate_names(&dir);
+    let text = dir.to_string_lossy().into_owned();
+    let listing = crate::host::async_runtime::block_on(list_folder(text.clone(), |listing| listing)).unwrap();
+    let Listing::Folder { entries, .. } = listing else {
+        panic!("a folder lists as a folder")
     };
-    let lossy = time(&|units| String::from_utf16_lossy(units));
-    let fast = time(&|units| name_of(units));
-    println!("100,000 names: String::from_utf16_lossy {lossy:.2} ms, name_of {fast:.2} ms");
+    let names: Vec<&OsStr> = entries.iter().map(|e| e.name.as_os_str()).collect();
+    assert_eq!(names, [folder.as_os_str(), file.as_os_str()]);
+    // A path made of the folder and a listed name reaches the item.
+    assert_eq!(stat(&dir.join(&entries[1].name)).map(|e| e.size), Some(4));
+    assert!(stat(&dir.join(&entries[0].name)).is_some_and(|e| e.dir));
+    // The sidebar's tree and a search result keep them too.
+    let subfolders = crate::host::async_runtime::block_on(list_subfolders(text, false)).unwrap();
+    let names: Vec<&OsStr> = subfolders.iter().map(|s| s.name.as_os_str()).collect();
+    assert_eq!(names, [folder.as_os_str()]);
+    let found = entry_for_path(&dir.join(&file), false);
+    assert_eq!(
+        (found.name.as_os_str(), found.path.as_deref(), found.size),
+        (file.as_os_str(), Some(dir.join(&file).as_path()), 4)
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn paths_past_max_path_keep_their_names() {
+    let dir = std::env::temp_dir().join(format!("glint-surrogates-long-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let deep = dir.join("x".repeat(120)).join("y".repeat(120));
+    std::fs::create_dir_all(&deep).unwrap();
+    let (file, folder) = surrogate_names(&deep);
+    assert!(deep.join(&file).as_os_str().encode_wide().count() > 260);
+    assert_eq!(stat(&deep.join(&file)).map(|e| e.size), Some(4));
+    let mut names: Vec<OsString> = read_dir(&deep).unwrap().into_iter().map(|e| e.name).collect();
+    names.sort();
+    assert_eq!(names, [file, folder]);
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 /// Reading folders for real (FOLDERS=a;b), and a made-up one of 100,000 files when MAKE=1. Prints the best of 9.
@@ -138,7 +206,7 @@ fn sort_by_whole_keys(entries: &mut Vec<Entry>) {
             natural_key(&name.to_lowercase())
         }
     };
-    let mut keyed: Vec<(Vec<u8>, Entry)> = entries.drain(..).map(|e| (key(&e.name), e)).collect();
+    let mut keyed: Vec<(Vec<u8>, Entry)> = entries.drain(..).map(|e| (key(&e.name.to_string_lossy()), e)).collect();
     keyed.sort_unstable_by(|(ka, a), (kb, b)| {
         b.dir
             .cmp(&a.dir)
@@ -150,7 +218,7 @@ fn sort_by_whole_keys(entries: &mut Vec<Entry>) {
 
 fn entry(name: String, dir: bool) -> Entry {
     Entry {
-        name,
+        name: name.into(),
         path: None,
         dir,
         size: 0,
@@ -224,7 +292,7 @@ fn sort_speed_on_real_folders() {
         let keys = time(&|list: &mut Vec<Entry>| {
             let mut buffer = Vec::new();
             for e in list.iter() {
-                natural_key_into(&e.name, &mut buffer);
+                natural_key_into(&e.name.to_string_lossy(), &mut buffer);
             }
             std::hint::black_box(&buffer);
         });
@@ -311,7 +379,7 @@ fn knows_a_server_from_its_shares() {
         assert!(
             shares
                 .iter()
-                .all(|s| s.dir && (s.attrs & 0x2 != 0) == s.name.ends_with('$')),
+                .all(|s| s.dir && (s.attrs & 0x2 != 0) == s.name.to_string_lossy().ends_with('$')),
             "{:?}",
             shares.iter().map(|s| &s.name).collect::<Vec<_>>()
         );
@@ -337,7 +405,7 @@ fn lists_subfolders_for_the_tree() {
     std::fs::write(dir.join("a").join("only a file.txt"), "x").unwrap();
     let listed =
         crate::host::async_runtime::block_on(list_subfolders(dir.to_string_lossy().into_owned(), false)).unwrap();
-    let names: Vec<(&str, Option<bool>)> = listed.iter().map(|s| (s.name.as_str(), s.children)).collect();
+    let names: Vec<(&str, Option<bool>)> = listed.iter().map(|s| (s.name.to_str().unwrap(), s.children)).collect();
     assert_eq!(
         names,
         [
@@ -361,13 +429,13 @@ fn lists_and_stats_a_folder() {
     assert_eq!(
         entries
             .iter()
-            .map(|e| (e.name.as_str(), e.dir, e.size))
+            .map(|e| (e.name.to_str().unwrap(), e.dir, e.size))
             .collect::<Vec<_>>(),
         [("sub", true, 0), ("a.txt", false, 5)]
     );
     assert!(entries[1].modified > 1_600_000_000_000);
     let file = entry_for_path(&dir.join("a.txt"), false);
-    assert_eq!((file.name.as_str(), file.size, file.dir), ("a.txt", 5, false));
+    assert_eq!((file.name.to_str().unwrap(), file.size, file.dir), ("a.txt", 5, false));
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -393,7 +461,7 @@ fn a_folder_is_handed_over_as_it_was_read() {
     assert!(!from_index && archive.is_none());
     // Sorted as the list shows them: folders first, then natural order.
     assert_eq!(
-        entries.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
+        entries.iter().map(|e| e.name.to_str().unwrap()).collect::<Vec<_>>(),
         ["sub", "a2.txt", "a10.txt", "b.txt"]
     );
     // A folder that isn't there is an error that says so.

@@ -59,8 +59,8 @@ fn item(recycled: &str) -> Option<(Entry, String)> {
     let found = fsx::stat(path)?;
     let original = Path::new(&original);
     let entry = Entry {
-        name: original.file_name()?.to_string_lossy().into_owned(),
-        path: Some(recycled.to_string()),
+        name: original.file_name()?.to_os_string(),
+        path: Some(recycled.into()),
         dir: found.dir,
         size: if found.dir { size } else { found.size },
         modified: deleted,
@@ -77,7 +77,13 @@ fn item(recycled: &str) -> Option<(Entry, String)> {
 /// When the shell can't list the Recycle Bin.
 pub fn listing(started: Instant) -> Result<fsx::Listing, shell::Error> {
     let mut items: Vec<(Entry, String)> = imp::recycled()?.iter().filter_map(|path| item(path)).collect();
-    items.sort_by_cached_key(|(e, _)| (!e.dir, fsx::natural_key(&e.name.to_lowercase()), e.name.clone()));
+    items.sort_by_cached_key(|(e, _)| {
+        (
+            !e.dir,
+            fsx::natural_key(&e.name.to_string_lossy().to_lowercase()),
+            e.name.clone(),
+        )
+    });
     let (entries, origins): (Vec<Entry>, Vec<String>) = items.into_iter().unzip();
     Ok(fsx::Listing::Items {
         location: PLACE.into(),
@@ -257,15 +263,15 @@ mod tests {
         let (file, from) = item(&at("$RAB12CD.txt")).unwrap();
         assert_eq!(
             (
-                file.name.as_str(),
+                file.name.to_str(),
                 file.path.as_deref(),
                 file.dir,
                 file.size,
                 file.modified
             ),
             (
-                "notes.txt",
-                Some(at("$RAB12CD.txt").as_str()),
+                Some("notes.txt"),
+                Some(Path::new(&at("$RAB12CD.txt"))),
                 false,
                 5,
                 1_717_243_200_000
@@ -276,8 +282,8 @@ mod tests {
         // A folder's size is its record's: everything in it.
         let (folder, from) = item(&at("$RFOLDER")).unwrap();
         assert_eq!(
-            (folder.name.as_str(), folder.dir, folder.size, from.as_str()),
-            ("old", true, 4096, r"C:\Projects")
+            (folder.name.to_str(), folder.dir, folder.size, from.as_str()),
+            (Some("old"), true, 4096, r"C:\Projects")
         );
         // Without its record, or not a `$R` name: not an item.
         assert!(item(&at("$RLONELY.txt")).is_none());

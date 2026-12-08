@@ -42,10 +42,13 @@ pub enum Error {
 fn to_model_entries(folder: &str, raw: Vec<fsx::Entry>) -> Vec<FileEntry> {
     raw.into_iter()
         .map(|e| {
-            let full = e.path.unwrap_or_else(|| join_path(folder, &e.name));
+            let name = glint_model::paths::into_text(e.name);
+            let full = e
+                .path
+                .map_or_else(|| join_path(folder, &name), glint_model::paths::into_text);
             let mut item = with_details(
                 RawEntry {
-                    name: e.name,
+                    name,
                     dir: e.dir,
                     size: e.size,
                     modified: e.modified,

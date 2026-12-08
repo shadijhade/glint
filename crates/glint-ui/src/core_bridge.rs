@@ -420,8 +420,8 @@ pub fn file_entry(
     let attrs = entry.attrs | if entry.dir { attr::DIRECTORY } else { 0 };
     with_details(
         RawEntry {
-            name: entry.name,
-            path: entry.path,
+            name: glint_model::paths::into_text(entry.name),
+            path: entry.path.map(glint_model::paths::into_text),
             dir: attrs & attr::DIRECTORY != 0,
             size: entry.size,
             modified: entry.modified,

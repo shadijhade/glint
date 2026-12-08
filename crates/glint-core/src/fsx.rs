@@ -6,6 +6,7 @@ use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::remote::smb::{Refusal, Trouble};
 #[cfg(test)]
 use std::cmp::Ordering;
+use std::ffi::OsString;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicU32;
@@ -13,9 +14,10 @@ use std::time::Instant;
 
 #[derive(Clone, Debug)]
 pub struct Entry {
-    pub name: String,
+    /// The name as Windows has it. It may hold an unpaired surrogate, which a `String` can't.
+    pub name: OsString,
     /// Full path. Only search results carry it; a listing's entries all live in its folder.
-    pub path: Option<String>,
+    pub path: Option<PathBuf>,
     pub dir: bool,
     pub size: u64,
     /// Last write time in milliseconds since the Unix epoch, 0 when unknown.
@@ -378,7 +380,7 @@ pub async fn count_dir(path: String) -> Result<Option<DirCounts>, JoinError> {
 /// or too much in it to tell quickly).
 #[derive(Debug)]
 pub struct Subfolder {
-    pub name: String,
+    pub name: OsString,
     pub children: Option<bool>,
 }
 
@@ -485,10 +487,10 @@ fn shares(server: &str) -> io::Result<Vec<Entry>> {
             .map(|s| {
                 // SAFETY: the name is a NUL-terminated string inside the buffer `NetShareEnum` filled, which is freed
                 // only after this.
-                let name = unsafe { s.shi1_netname.to_string() }.unwrap_or_default();
-                let admin = s.shi1_type.0 & STYPE_SPECIAL.0 != 0 || name.ends_with('$');
+                let units = unsafe { s.shi1_netname.as_wide() };
+                let admin = s.shi1_type.0 & STYPE_SPECIAL.0 != 0 || units.last() == Some(&u16::from(b'$'));
                 Entry {
-                    name,
+                    name: std::os::windows::ffi::OsStringExt::from_wide(units),
                     path: None,
                     dir: true,
                     size: 0,
@@ -699,11 +701,12 @@ pub fn sort_entries(entries: &mut Vec<Entry>) {
         let mut items: Vec<Item> = Vec::with_capacity(names.len());
         for (i, e) in names.iter().enumerate() {
             let start = keys.len();
-            // natural_key lowercases ASCII itself: only other names need a lowercase copy first.
-            if e.name.is_ascii() {
-                natural_key_into(&e.name, &mut keys);
+            // natural_key lowercases ASCII itself: only other names need a lowercase copy first. A name that isn't
+            // valid Unicode sorts by its text.
+            if let Some(name) = e.name.to_str().filter(|name| name.is_ascii()) {
+                natural_key_into(name, &mut keys);
             } else {
-                natural_key_into(&e.name.to_lowercase(), &mut keys);
+                natural_key_into(&e.name.to_string_lossy().to_lowercase(), &mut keys);
             }
             let key = &keys[start..];
             let index = u32::try_from(block * BLOCK + i).expect("a folder has fewer than 2^32 entries");
@@ -799,20 +802,16 @@ fn trim_zeros(digits: &[u8]) -> &[u8] {
 /// Builds a search result from a path, with metadata when it can still be read.
 #[must_use]
 pub fn entry_for_path(path: &Path, dir_hint: bool) -> Entry {
-    let text = path.to_string_lossy();
-    let name = path
-        .file_name()
-        .map_or_else(|| text.to_string(), |n| n.to_string_lossy().into_owned());
     let mut entry = stat(path).unwrap_or(Entry {
-        name: String::new(),
+        name: OsString::new(),
         path: None,
         dir: dir_hint,
         size: 0,
         modified: 0,
         attrs: 0,
     });
-    entry.name = name;
-    entry.path = Some(text.into_owned());
+    entry.name = path.file_name().unwrap_or(path.as_os_str()).to_os_string();
+    entry.path = Some(path.to_path_buf());
     entry
 }
 

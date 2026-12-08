@@ -1,6 +1,8 @@
 use super::Entry;
+use std::ffi::OsString;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::path::Path;
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES, FILETIME, HANDLE};
 use windows::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_DIRECTORY, FIND_FIRST_EX_FLAGS, FIND_FIRST_EX_LARGE_FETCH, FindClose, FindExInfoBasic,
@@ -9,20 +11,21 @@ use windows::Win32::Storage::FileSystem::{
 };
 use windows::core::PCWSTR;
 
+/// `path` as Windows' wide calls take it, NUL-terminated. Paths past `MAX_PATH` only work with the \\?\ prefix (the
+/// app isn't long-path aware), so those get it.
 pub fn wide(path: &Path) -> Vec<u16> {
-    glint_model::paths::nul_terminated(long_path(path))
-}
-
-/// Paths past `MAX_PATH` only work with the \\?\ prefix (the app isn't long-path aware).
-fn long_path(path: &Path) -> PathBuf {
-    let text = path.to_string_lossy();
-    if text.len() < 248 || text.starts_with(r"\\?\") {
-        path.to_path_buf()
-    } else if let Some(unc) = text.strip_prefix(r"\\") {
-        PathBuf::from(format!(r"\\?\UNC\{unc}"))
+    let starts_with =
+        |units: &[u16], prefix: &str| prefix.encode_utf16().enumerate().all(|(i, u)| units.get(i) == Some(&u));
+    let units: Vec<u16> = path.as_os_str().encode_wide().collect();
+    let mut wide: Vec<u16> = if units.len() < 248 || starts_with(&units, r"\\?\") {
+        units
+    } else if starts_with(&units, r"\\") {
+        r"\\?\UNC".encode_utf16().chain(units.into_iter().skip(1)).collect()
     } else {
-        PathBuf::from(format!(r"\\?\{text}"))
-    }
+        r"\\?\".encode_utf16().chain(units).collect()
+    };
+    wide.push(0);
+    wide
 }
 
 pub fn io_error(e: &windows::core::Error) -> io::Error {
@@ -43,7 +46,7 @@ fn unix_ms(time: FILETIME) -> i64 {
     }
 }
 
-fn entry(name: String, attrs: u32, size_high: u32, size_low: u32, modified: FILETIME) -> Entry {
+fn entry(name: OsString, attrs: u32, size_high: u32, size_low: u32, modified: FILETIME) -> Entry {
     let dir = attrs & FILE_ATTRIBUTE_DIRECTORY.0 != 0;
     let size = if dir {
         0
@@ -177,17 +180,18 @@ fn mark_pending(entries: &mut [Entry]) {
     }
 }
 
-/// A name from the UTF-16 units Windows lists it in. Nearly every name is ASCII, and its units are its bytes:
-/// those are copied as they are, which makes the string `String::from_utf16_lossy` makes without decoding
-/// each unit as a character.
-pub(super) fn name_of(units: &[u16]) -> String {
+/// A name from the UTF-16 units Windows lists it in, every unit kept: a name may hold an unpaired surrogate, which
+/// a `String` can't. Nearly every name is ASCII, and its units are its bytes: those are copied as they are, without
+/// decoding each unit as a character. Other names are decoded as text, which `String::from_utf16` does faster than
+/// `OsString::from_wide`, and only a name with an unpaired surrogate is read unit by unit.
+pub(super) fn name_of(units: &[u16]) -> OsString {
     if units.iter().all(|&unit| unit < 0x80) {
         // `unit < 0x80` above, so the low byte is all of it.
         let bytes: Vec<u8> = units.iter().map(|&unit| unit.to_le_bytes()[0]).collect();
         // SAFETY: every byte is below 0x80, so the bytes are valid UTF-8.
-        unsafe { String::from_utf8_unchecked(bytes) }
+        OsString::from(unsafe { String::from_utf8_unchecked(bytes) })
     } else {
-        String::from_utf16_lossy(units)
+        String::from_utf16(units).map_or_else(|_| OsString::from_wide(units), OsString::from)
     }
 }
 
@@ -459,7 +463,7 @@ pub fn stat_sized(path: &Path) -> Option<(Entry, u64)> {
     let size = (u64::from(data.nFileSizeHigh) << 32) | u64::from(data.nFileSizeLow);
     Some((
         entry(
-            String::new(),
+            OsString::new(),
             data.dwFileAttributes,
             data.nFileSizeHigh,
             data.nFileSizeLow,

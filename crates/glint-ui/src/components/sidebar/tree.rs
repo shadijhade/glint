@@ -44,7 +44,7 @@ pub fn core_subfolders() -> SubfolderSource {
             Ok(found
                 .into_iter()
                 .map(|f| Subfolder {
-                    name: f.name,
+                    name: glint_model::paths::into_text(f.name),
                     children: f.children,
                 })
                 .collect())

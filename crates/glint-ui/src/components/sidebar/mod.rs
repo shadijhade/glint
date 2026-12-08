@@ -227,7 +227,11 @@ impl Sources {
                 let mut paths = Vec::new();
                 while let Ok(event) = receiver.recv().await {
                     match event {
-                        FindEvent::Found(entries) => paths.extend(entries.into_iter().filter_map(|e| e.path)),
+                        FindEvent::Found(entries) => paths.extend(
+                            entries
+                                .into_iter()
+                                .filter_map(|e| e.path.map(glint_model::paths::into_text)),
+                        ),
                         FindEvent::Error { message } => return Err(message),
                         FindEvent::Finished { .. } => break,
                         FindEvent::Started { .. } | FindEvent::Marked(_) => {}

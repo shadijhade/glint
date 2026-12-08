@@ -340,7 +340,10 @@ fn deletes_recycled_items_for_good() {
         .into_iter()
         .zip(origins)
         .filter(|(_, origin)| Path::new(origin) == folder.0)
-        .map(|(entry, origin)| (format!(r"{origin}\{}", entry.name), entry.path))
+        .map(|(entry, origin)| {
+            let path = entry.path.map(|path| path.display().to_string());
+            (format!(r"{origin}\{}", entry.name.display()), path)
+        })
         .collect();
     listed.sort();
     assert_eq!(listed, items);

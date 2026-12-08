@@ -265,8 +265,8 @@ mod tests {
     fn results_are_ranked_as_they_arrive() {
         use glint_core::fsx::Entry;
         let entry = |path: &str| Entry {
-            name: path.rsplit('\\').next().unwrap_or(path).to_string(),
-            path: Some(path.to_string()),
+            name: path.rsplit('\\').next().unwrap_or(path).into(),
+            path: Some(path.into()),
             dir: false,
             size: 10,
             modified: 0,

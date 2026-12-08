@@ -5,6 +5,7 @@
 use crate::fsx;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use std::collections::HashMap;
+use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -148,12 +149,12 @@ fn compare_dirs(
         Ok(entries
             .into_iter()
             .filter(|e| options.hidden || e.attrs & HIDDEN == 0)
-            .filter(|e| !options.exclude.contains(&e.name.to_lowercase()))
-            .map(|e| (e.name.to_lowercase(), e))
+            .map(|e| (e.name.to_string_lossy().to_lowercase(), e))
+            .filter(|(key, _)| !options.exclude.contains(key))
             .collect())
     };
     let (ours, theirs) = (list(left)?, list(right)?);
-    let copy = |name: &str, from: &Path, to: &Path| Copy {
+    let copy = |name: &OsStr, from: &Path, to: &Path| Copy {
         path: from.join(name).to_string_lossy().into_owned(),
         folder: to.to_string_lossy().into_owned(),
     };

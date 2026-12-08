@@ -13,6 +13,8 @@ use glint_model::format::now_ms;
 use shadui_index::client::{self, Cancel, Event};
 use shadui_index::proto::{Hit, SearchAnswer, SearchMatching, SearchRequest};
 use std::collections::{HashMap, VecDeque};
+use std::ffi::OsString;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
@@ -194,13 +196,20 @@ fn timeline(root: &Path, window_ms: i64, cancel: &AtomicBool, index: &Cancel) ->
 /// The folder to start from, without a separator at its end. A drive's root keeps its own: `C:` alone is the drive's
 /// current folder.
 fn first_folder(root: &Path) -> String {
-    let root = root.to_string_lossy();
-    let trimmed = root.trim_end_matches(['\\', '/']);
-    if trimmed.ends_with(':') {
-        format!("{trimmed}\\")
-    } else {
-        trimmed.to_string()
+    glint_model::paths::into_text(first_path(root))
+}
+
+/// [`first_folder`] with every unit of its name, even an unpaired surrogate.
+fn first_path(root: &Path) -> PathBuf {
+    let (backslash, slash, colon) = (u16::from(b'\\'), u16::from(b'/'), u16::from(b':'));
+    let mut units: Vec<u16> = root.as_os_str().encode_wide().collect();
+    while units.last().is_some_and(|&unit| unit == backslash || unit == slash) {
+        units.pop();
     }
+    if units.last() == Some(&colon) {
+        units.push(backslash);
+    }
+    OsString::from_wide(&units).into()
 }
 
 /// Lists what changed below `root` within `window_ms`, and the folders with the most change, by walking it.
@@ -225,7 +234,8 @@ fn walk(root: &Path, window_ms: i64, cancel: &AtomicBool, cap: usize, start: Ins
 
     let cutoff = cutoff(window_ms);
     let first = first_folder(root);
-    let mut queue = VecDeque::from([first.clone()]);
+    // Folders are entered by the names read; the report knows them as text.
+    let mut queue = VecDeque::from([first_path(root)]);
     let mut files_scanned = 0usize;
     let mut stopped_early = false;
     let mut tally = Tally::default();
@@ -240,24 +250,35 @@ fn walk(root: &Path, window_ms: i64, cancel: &AtomicBool, cap: usize, start: Ins
             stopped_early = true;
             break;
         }
-        let Ok(list) = fsx::read_dir(Path::new(&dir)) else {
+        let Ok(list) = fsx::read_dir(&dir) else {
             continue;
         };
-        let mut folder_key: Option<String> = None;
+        // The folder as text and in lowercase, once a file in it counts.
+        let mut folder: Option<(String, String)> = None;
         for item in list {
             // Links (reparse points) aren't followed.
             if (item.attrs & REPARSE_POINT) != 0 {
                 continue;
             }
             if item.dir {
-                if !skipped_folder(&item.name) {
-                    queue.push_back(child(&dir, &item.name));
+                if !item.name.to_str().is_some_and(skipped_folder) {
+                    queue.push_back(dir.join(&item.name));
                 }
             } else {
                 files_scanned += 1;
                 if item.modified >= cutoff {
-                    let key = folder_key.get_or_insert_with(|| dir.to_lowercase());
-                    tally.add(key, &dir, item.name, item.size, item.modified);
+                    let (text, key) = folder.get_or_insert_with(|| {
+                        let text = glint_model::paths::into_text(dir.clone());
+                        let key = text.to_lowercase();
+                        (text, key)
+                    });
+                    tally.add(
+                        key,
+                        text,
+                        glint_model::paths::into_text(item.name),
+                        item.size,
+                        item.modified,
+                    );
                 }
             }
         }
@@ -642,7 +663,7 @@ impl Links {
                     .map(|list| {
                         list.into_iter()
                             .filter(|item| item.attrs & REPARSE_POINT != 0)
-                            .map(|item| item.name.to_lowercase())
+                            .map(|item| item.name.to_string_lossy().to_lowercase())
                             .collect()
                     })
                     .unwrap_or_default()
@@ -708,6 +729,23 @@ mod tests {
 
         let stopped = build_timeline(&dir, 3_600_000, &AtomicBool::new(true));
         assert!(matches!(stopped, Err(Error::Cancelled)));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_walk_enters_a_folder_whose_name_is_not_unicode() {
+        let dir = std::env::temp_dir().join(format!("glint-timeline-surrogate-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let units = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
+        let folder = dir.join(OsString::from_wide(&[units("dir"), vec![0xDC00], units("x")].concat()));
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("inside.txt"), "inside").unwrap();
+
+        let report = walk(&dir, HOUR, &AtomicBool::new(false), usize::MAX, Instant::now()).unwrap();
+        assert_eq!(report.total_files_changed, 1);
+        assert_eq!(report.entries[0].name, "inside.txt");
+        assert_eq!(report.entries[0].folder, folder.to_string_lossy());
 
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -910,7 +948,7 @@ mod tests {
         let (mut hits, mut folders) = (Vec::new(), vec![first.clone()]);
         while let Some(folder) = folders.pop() {
             for item in fsx::read_dir(Path::new(&folder)).unwrap() {
-                let path = child(&folder, &item.name);
+                let path = child(&folder, &item.name.to_string_lossy());
                 if item.dir {
                     folders.push(path);
                 } else {

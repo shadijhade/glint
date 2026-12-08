@@ -186,7 +186,7 @@ pub const CLOSED: u32 = 0x8000_0000;
 pub(crate) fn listing(path: &str) -> Option<Vec<crate::fsx::Entry>> {
     let hits = shadui_index::client::list(path).ok()?;
     let entries = hits.into_iter().map(|hit| {
-        let name = hit.path.rsplit('\\').next().unwrap_or_default().to_string();
+        let name = hit.path.rsplit('\\').next().unwrap_or_default().into();
         // As a folder's own listing has them: a folder's size is measured apart.
         crate::fsx::Entry {
             name,

@@ -444,7 +444,7 @@ impl<'a> Out<'a> {
     /// An entry the index found, with how (0: by its name).
     fn push_hit(&mut self, entry: Entry, by: u8) {
         if let Some(path) = entry.path.as_ref().filter(|_| by != 0) {
-            self.marked.push((path.clone(), by));
+            self.marked.push((path.to_string_lossy().into_owned(), by));
         }
         self.push(entry);
     }
@@ -565,12 +565,12 @@ fn index_request(
 /// A batch of the index's hits becomes entries; the ones found by a comment or a tag are told as `Marked`.
 fn add_hits(hits: Vec<shadui_index::proto::Hit>, out: &mut Out<'_>) {
     for hit in hits {
-        let name = hit.path.rsplit('\\').next().unwrap_or(&hit.path).to_string();
+        let name = hit.path.rsplit('\\').next().unwrap_or(&hit.path).into();
         let by = hit.by;
         out.push_hit(
             Entry {
                 name,
-                path: Some(hit.path),
+                path: Some(hit.path.into()),
                 dir: hit.dir,
                 size: hit.size,
                 modified: hit.modified,
@@ -731,7 +731,8 @@ impl Checker<'_> {
             if self.stop.load(Ordering::SeqCst) {
                 continue;
             }
-            let path = entry.path.as_deref();
+            let text = entry.path.as_ref().map(|path| path.to_string_lossy());
+            let path = text.as_deref();
             if !self.props.is_empty()
                 && !path.is_some_and(|path| crate::media::matches(path, entry.size, entry.modified, self.props))
             {
@@ -869,8 +870,8 @@ impl Pass<'_> {
         more.retain(|e| {
             self.props.is_empty()
                 || e.path
-                    .as_deref()
-                    .is_some_and(|p| crate::media::matches(p, e.size, e.modified, self.props))
+                    .as_ref()
+                    .is_some_and(|p| crate::media::matches(&p.to_string_lossy(), e.size, e.modified, self.props))
         });
         let room = self.wanted.map_or(usize::MAX, |w| w.saturating_sub(count));
         limited |= more.len() > room;
@@ -1360,7 +1361,12 @@ mod tests {
         let marked = MarkedBy::with(wanted, lines);
         let roots = vec![r"Z:\gone".to_string()];
         let seen: HashSet<String> = [path_key(r"Z:\gone\seen.txt")].into();
-        let paths = |found: Vec<Entry>| found.into_iter().filter_map(|e| e.path).collect::<Vec<_>>();
+        let paths = |found: Vec<Entry>| {
+            found
+                .into_iter()
+                .filter_map(|e| e.path?.into_os_string().into_string().ok())
+                .collect::<Vec<_>>()
+        };
         assert_eq!(
             paths(marked.ledger_adds(&roots, &[], &seen)),
             [r"Z:\gone\inside.zip\other.txt", r"Z:\gone\inside.zip\report.txt"]

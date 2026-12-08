@@ -158,7 +158,10 @@ pub fn change(folder: &Path, changes: &[(String, Marks)], at: i64) -> Result<(),
     }
     if now.lines.len() > 32 {
         if let Ok(entries) = crate::fsx::read_dir(folder) {
-            let present: HashSet<String> = entries.into_iter().map(|e| e.name.to_lowercase()).collect();
+            let present: HashSet<String> = entries
+                .into_iter()
+                .map(|e| e.name.to_string_lossy().to_lowercase())
+                .collect();
             now.lines.retain(|l| present.contains(&l.name.to_lowercase()));
         } else {
             now.lines

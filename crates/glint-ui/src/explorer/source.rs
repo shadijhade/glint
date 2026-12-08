@@ -705,7 +705,7 @@ impl Source for CoreSource {
                         let entry = glint_core::fsx::entry_for_path(std::path::Path::new(path), false);
                         glint_model::entries::with_details(
                             glint_model::entries::RawEntry {
-                                name: entry.name,
+                                name: glint_model::paths::into_text(entry.name),
                                 path: Some(path.clone()),
                                 dir: entry.dir,
                                 size: entry.size,
@@ -953,7 +953,7 @@ mod tests {
 
     fn entry(name: &str, dir: bool, size: u64, attrs: u32) -> Entry {
         Entry {
-            name: name.to_string(),
+            name: name.into(),
             path: None,
             dir,
             size,
@@ -1070,7 +1070,7 @@ mod tests {
     #[test]
     fn items_keep_their_own_paths_and_where_they_came_from() {
         let item = |name: &str, path: &str| Entry {
-            path: Some(path.to_string()),
+            path: Some(path.into()),
             ..entry(name, false, 1, 0)
         };
         let shaped = shape(Listing::Items {

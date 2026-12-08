@@ -871,7 +871,7 @@ pub fn list(path: &str, started: Instant) -> Option<Result<fsx::Listing, Failure
             .map(|&c| {
                 let node = tree.node(c);
                 fsx::Entry {
-                    name: node.name.to_string(),
+                    name: node.name.to_string().into(),
                     path: None,
                     dir: node.dir,
                     size: node.size,
@@ -1046,8 +1046,8 @@ pub fn search(
                     }
                     found += 1;
                     push(Entry {
-                        name: c.name.to_string(),
-                        path: Some(full.clone()),
+                        name: c.name.to_string().into(),
+                        path: Some(full.clone().into()),
                         dir: c.dir,
                         size: c.size,
                         modified: c.modified,
