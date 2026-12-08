@@ -581,3 +581,16 @@ fn a_file_the_journal_only_remembers_cannot_be_looked_at() {
     assert!(!look::can_look(&e));
     let _ = point(px(0.), px(0.));
 }
+
+#[gpui_kit::test]
+fn an_entry_row_says_its_name_and_what_changed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Fake::new(vec![moment("m-new", 2_000_000_000_000, MomentSource::VssShadow)]);
+    let (_view, mut visual, _tab, _events) = open(cx, fake.source());
+    visual.update(TestWindowExt::render_frame);
+    visual.update(|window, _| {
+        // A deleted file's badge is in its label; an unchanged one has none.
+        assert!(window.try_find_by_label("lost.txt, Deleted since").is_some());
+        assert!(window.try_find_by_label("notes.txt").is_some());
+    });
+}

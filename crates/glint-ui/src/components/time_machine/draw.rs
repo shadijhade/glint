@@ -525,6 +525,7 @@ impl TimeMachineView {
                 Some((label, _)) => SharedString::from(format!("{}, {label}", entry.name)),
                 None => SharedString::from(entry.name.clone()),
             })
+            .test_support()
             .w_full()
             .h(px(36.))
             .px(space(4.))
