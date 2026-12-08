@@ -19,8 +19,8 @@ use std::path::PathBuf;
 use windows::Win32::Foundation::{POINT, POINTL};
 use windows::Win32::System::Com::{DVASPECT_CONTENT, FORMATETC, IDataObject, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL};
 use windows::Win32::System::Ole::{
-    CF_HDROP, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, DROPEFFECT_NONE, IDropTarget,
-    IDropTarget_Impl, RegisterDragDrop, ReleaseStgMedium, RevokeDragDrop,
+    CF_HDROP, DROPEFFECT, DROPEFFECT_MOVE, DROPEFFECT_NONE, IDropTarget, IDropTarget_Impl, RegisterDragDrop,
+    ReleaseStgMedium, RevokeDragDrop,
 };
 use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
 use windows::Win32::UI::Shell::{
@@ -225,7 +225,7 @@ impl IDropTarget_Impl for Target_Impl {
         *state.data.borrow_mut() = data.cloned();
         let reply = state.handler.enter(files, drag(*pt, keys, allowed));
         state.describe(&reply.description);
-        let chosen = to_ole(reply.effect);
+        let chosen = reply.effect.to_ole();
         // SAFETY: as above, the pointer is valid for the call.
         unsafe { *effect = chosen };
         if let (Some(helper), Some(data)) = (&state.helper, data) {
@@ -243,7 +243,7 @@ impl IDropTarget_Impl for Target_Impl {
         let allowed = unsafe { *effect };
         let reply = state.handler.over(drag(*pt, keys, allowed));
         state.describe(&reply.description);
-        let chosen = to_ole(reply.effect);
+        let chosen = reply.effect.to_ole();
         // SAFETY: as above, the pointer is valid for the call.
         unsafe { *effect = chosen };
         if let Some(helper) = &state.helper {
@@ -282,7 +282,7 @@ impl IDropTarget_Impl for Target_Impl {
         let data = data.as_ref();
         let files = data.map(files).unwrap_or_default();
         let done = state.handler.dropped(files, drag(*pt, keys, allowed));
-        let chosen = to_ole(done);
+        let chosen = done.to_ole();
         if let (Some(helper), Some(data)) = (&state.helper, data) {
             let at = POINT { x: pt.x, y: pt.y };
             // SAFETY: the point lives until the call returns and the data object is the drag's. A failure only means
@@ -312,7 +312,7 @@ fn drag(pt: POINTL, keys: MODIFIERKEYS_FLAGS, allowed: DROPEFFECT) -> Drag {
     Drag {
         at: Point { x: pt.x, y: pt.y },
         keys: keys_of(keys),
-        allowed: from_ole(allowed),
+        allowed: DropEffect::from_ole(allowed),
     }
 }
 
@@ -323,29 +323,6 @@ fn keys_of(state: MODIFIERKEYS_FLAGS) -> Keys {
         control: state.0 & MK_CONTROL != 0,
         alt: state.0 & MK_ALT != 0,
     }
-}
-
-/// Each effect with OLE's bit for it.
-const EFFECTS: [(DropEffect, DROPEFFECT); 3] = [
-    (DropEffect::COPY, DROPEFFECT_COPY),
-    (DropEffect::MOVE, DROPEFFECT_MOVE),
-    (DropEffect::LINK, DROPEFFECT_LINK),
-];
-
-/// The effects in OLE's `bits`. The rest, such as scrolling, are left out.
-fn from_ole(bits: DROPEFFECT) -> DropEffect {
-    EFFECTS
-        .iter()
-        .filter(|(_, bit)| bits.0 & bit.0 != 0)
-        .fold(DropEffect::NONE, |all, &(effect, _)| all | effect)
-}
-
-/// OLE's bits for `effect`.
-fn to_ole(effect: DropEffect) -> DROPEFFECT {
-    EFFECTS
-        .iter()
-        .filter(|&&(each, _)| effect.contains(each))
-        .fold(DROPEFFECT_NONE, |all, &(_, bit)| all | bit)
 }
 
 /// The files `data` carries (`CF_HDROP`), as paths. Empty when it carries none.
@@ -437,7 +414,7 @@ mod tests {
     use windows::Win32::Foundation::DRAGDROP_E_NOTREGISTERED;
     use windows::Win32::System::Com::IBindCtx;
     use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
-    use windows::Win32::System::Ole::{DROPEFFECT_SCROLL, OleInitialize};
+    use windows::Win32::System::Ole::{DROPEFFECT_COPY, OleInitialize};
     use windows::Win32::UI::Shell::{
         BHID_DataObject, CFSTR_DROPDESCRIPTION, CFSTR_LOGICALPERFORMEDDROPEFFECT, CFSTR_PERFORMEDDROPEFFECT,
     };
@@ -586,7 +563,7 @@ mod tests {
     }
 
     #[test]
-    fn keys_and_effects_come_from_oles_bits() {
+    fn keys_come_from_oles_bits() {
         assert_eq!(
             keys_of(MODIFIERKEYS_FLAGS(MK_SHIFT | MK_ALT | 0x01)),
             Keys {
@@ -602,11 +579,6 @@ mod tests {
                 ..Keys::default()
             }
         );
-        let ole = DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK;
-        assert_eq!(from_ole(ole | DROPEFFECT_SCROLL), all(), "scrolling isn't an effect");
-        assert_eq!(to_ole(all()), ole);
-        assert_eq!(from_ole(DROPEFFECT_MOVE), DropEffect::MOVE);
-        assert_eq!(to_ole(DropEffect::NONE), DROPEFFECT_NONE);
     }
 
     #[test]
@@ -615,7 +587,7 @@ mod tests {
         let data = data_object(&scratch.file);
         let handler = Recorder::new(DropEffect::COPY, copy_to_docs());
         let target = target(Hwnd::from_raw(0), Box::new(handler.clone()), None);
-        let mut effect = to_ole(all());
+        let mut effect = all().to_ole();
         let at = POINTL { x: 20, y: 30 };
         // SAFETY: called as OLE calls it, with a live data object and a valid pointer to the effects.
         unsafe { target.DragEnter(&data, MODIFIERKEYS_FLAGS(MK_SHIFT), at, &raw mut effect) }.expect("DragEnter");
@@ -649,7 +621,7 @@ mod tests {
                 insert: "Docs".into(),
             },
         };
-        effect = to_ole(all());
+        effect = all().to_ole();
         // SAFETY: as above.
         unsafe { target.DragOver(MODIFIERKEYS_FLAGS(0), POINTL { x: 40, y: 30 }, &raw mut effect) }.expect("DragOver");
         assert_eq!(effect, DROPEFFECT_MOVE);
@@ -674,7 +646,7 @@ mod tests {
         let handler = Recorder::new(DropEffect::COPY, copy_to_docs());
         let target = target(Hwnd::from_raw(0), Box::new(handler.clone()), None);
         let at = POINTL { x: 5, y: 6 };
-        let mut effect = to_ole(all());
+        let mut effect = all().to_ole();
         // SAFETY: called as OLE calls it, with a live data object and a valid pointer to the effects.
         unsafe { target.Drop(&data, MODIFIERKEYS_FLAGS(0), at, &raw mut effect) }.expect("Drop");
         assert_eq!(effect, DROPEFFECT_COPY, "a copy is said as it is");
@@ -689,7 +661,7 @@ mod tests {
         );
 
         handler.reply.borrow_mut().effect = DropEffect::MOVE;
-        effect = to_ole(all());
+        effect = all().to_ole();
         // SAFETY: as above.
         unsafe { target.Drop(&data, MODIFIERKEYS_FLAGS(MK_SHIFT), at, &raw mut effect) }.expect("Drop");
         assert_eq!(effect, DROPEFFECT_NONE, "the source deletes nothing");
@@ -721,7 +693,7 @@ mod tests {
         let data = data_object(&scratch.file);
         let handler = Recorder::new(DropEffect::COPY, Description::default());
         let target = target(Hwnd::from_raw(0), Box::new(handler.clone()), None);
-        let mut effect = to_ole(all());
+        let mut effect = all().to_ole();
         // SAFETY: called as OLE calls it, with a live data object and a valid pointer to the effects.
         unsafe { target.DragEnter(&data, MODIFIERKEYS_FLAGS(0), POINTL::default(), &raw mut effect) }
             .expect("DragEnter");
@@ -740,7 +712,7 @@ mod tests {
     fn a_drag_without_data_reaches_the_handler_without_files() {
         let handler = Recorder::new(DropEffect::NONE, Description::default());
         let target = target(Hwnd::from_raw(0), Box::new(handler.clone()), None);
-        let mut effect = to_ole(all());
+        let mut effect = all().to_ole();
         // SAFETY: called as OLE may call it, with no data object and a valid pointer to the effects.
         unsafe {
             target.DragEnter(

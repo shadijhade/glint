@@ -18,6 +18,9 @@ use windows::core::{GUID, create_instance};
 /// The shell's drag-and-drop helper (`CLSID_DragDropHelper`).
 const CLSID_DRAG_DROP_HELPER: GUID = GUID::from_u128(0x4657278a_411b_11d2_839a_00c04fd918d0);
 
+/// OLE's bits for the effects a drop can have.
+const EFFECTS: u32 = DROPEFFECT_COPY.0 | DROPEFFECT_MOVE.0 | DROPEFFECT_LINK.0;
+
 /// What a drop may do with the dragged items, or what it did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DropEffect(DROPEFFECT);
@@ -36,6 +39,16 @@ impl DropEffect {
     #[must_use]
     pub fn contains(self, other: Self) -> bool {
         self.0.0 & other.0.0 == other.0.0
+    }
+
+    /// The effects in OLE's `bits`. The other bits, such as scrolling, are left out.
+    pub(crate) fn from_ole(bits: DROPEFFECT) -> Self {
+        Self(DROPEFFECT(bits.0 & EFFECTS))
+    }
+
+    /// OLE's bits for the effects.
+    pub(crate) fn to_ole(self) -> DROPEFFECT {
+        DROPEFFECT(self.0.0 & EFFECTS)
     }
 }
 
@@ -125,6 +138,7 @@ impl DataObject {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use windows::Win32::System::Ole::DROPEFFECT_SCROLL;
 
     #[test]
     fn effects_combine_and_are_found_in_a_combination() {
@@ -133,5 +147,19 @@ mod tests {
         assert!(any.contains(DropEffect::MOVE) && any.contains(DropEffect::COPY | DropEffect::LINK));
         assert!(!DropEffect::COPY.contains(DropEffect::MOVE));
         assert!(!DropEffect::NONE.contains(DropEffect::COPY));
+    }
+
+    #[test]
+    fn oles_bits_become_effects_and_back() {
+        let ole = DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK;
+        let any = DropEffect::COPY | DropEffect::MOVE | DropEffect::LINK;
+        assert_eq!(
+            DropEffect::from_ole(ole | DROPEFFECT_SCROLL),
+            any,
+            "scrolling isn't an effect"
+        );
+        assert_eq!(any.to_ole(), ole);
+        assert_eq!(DropEffect::from_ole(DROPEFFECT_MOVE), DropEffect::MOVE);
+        assert_eq!(DropEffect::NONE.to_ole(), DROPEFFECT_NONE);
     }
 }
