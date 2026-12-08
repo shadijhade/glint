@@ -277,10 +277,7 @@ impl Explorer {
                             .collect::<Vec<_>>();
                         cx.emit(ExplorerEvent::Operation(OpNotice::Failed {
                             what: Failing::Link,
-                            message: detail.join(
-                                "
-",
-                            ),
+                            message: detail.join("\n"),
                         }));
                     }
                     if links.is_empty() {
