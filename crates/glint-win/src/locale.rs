@@ -1,0 +1,462 @@
+//! Locales: their settings, the dates and times they write, and the order they sort text in.
+
+use crate::error::CallError;
+use std::cmp::Ordering;
+use windows::Win32::Foundation::SYSTEMTIME;
+use windows::Win32::Globalization::{
+    COMPARE_STRING_FLAGS, CSTR_EQUAL, CSTR_GREATER_THAN, CSTR_LESS_THAN, CompareStringEx, DATE_LONGDATE,
+    ENUM_DATE_FORMATS_FLAGS, GetDateFormatEx, GetLocaleInfoEx, GetNumberFormatEx, GetTimeFormatEx,
+    LINGUISTIC_IGNORECASE, LINGUISTIC_IGNOREDIACRITIC, LOCALE_SGROUPING, LOCALE_SLONGDATE, LOCALE_STHOUSAND,
+    NUMBERFMTW, SORT_DIGITSASNUMBERS, TIME_FORMAT_FLAGS, TIME_NOSECONDS,
+};
+use windows::core::{HSTRING, PCWSTR, PWSTR};
+
+/// Case and accents ignored, and digits read as numbers.
+const BASE_NUMERIC: COMPARE_STRING_FLAGS =
+    COMPARE_STRING_FLAGS(LINGUISTIC_IGNORECASE.0 | LINGUISTIC_IGNOREDIACRITIC.0 | SORT_DIGITSASNUMBERS.0);
+
+/// `LCMAP_SORTKEY`: the answer is the text's sort key, in bytes.
+const LCMAP_SORTKEY: u32 = 0x400;
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    // Declared here for its destination, which for a sort key is bytes (the `windows` crate's takes UTF-16).
+    fn LCMapStringEx(
+        locale: *const u16,
+        flags: u32,
+        source: *const u16,
+        source_len: i32,
+        dest: *mut u8,
+        dest_len: i32,
+        version: *const std::ffi::c_void,
+        reserved: *const std::ffi::c_void,
+        sort_handle: isize,
+    ) -> i32;
+}
+
+/// Why a locale couldn't answer.
+#[derive(Debug, thiserror::Error)]
+pub enum LocaleError {
+    /// The text is longer than Windows takes, `i32::MAX` units.
+    #[error("the text is too long for Windows")]
+    TooLong,
+    /// Windows' answer isn't valid UTF-16.
+    #[error("Windows' answer isn't valid UTF-16")]
+    NotUtf16,
+    #[error(transparent)]
+    Call(#[from] CallError),
+}
+
+/// A setting of a locale, as text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Setting {
+    /// The sizes of a whole number's digit groups from the right, as "3;2;0" (`LOCALE_SGROUPING`).
+    DigitGrouping,
+    /// What goes between digit groups, as "," (`LOCALE_STHOUSAND`).
+    DigitSeparator,
+    /// The picture of the long date, as "dddd, MMMM d, yyyy" (`LOCALE_SLONGDATE`).
+    LongDatePicture,
+}
+
+/// Whether a time of day is written with its seconds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Seconds {
+    Shown,
+    Hidden,
+}
+
+/// A calendar date and a time of day, for a locale to write.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Moment {
+    pub year: u16,
+    /// 1 for January.
+    pub month: u16,
+    /// 0 for Sunday.
+    pub day_of_week: u16,
+    /// 1 for the first of the month.
+    pub day: u16,
+    pub hour: u16,
+    pub minute: u16,
+    pub second: u16,
+}
+
+impl Moment {
+    fn system_time(&self) -> SYSTEMTIME {
+        SYSTEMTIME {
+            wYear: self.year,
+            wMonth: self.month,
+            wDayOfWeek: self.day_of_week,
+            wDay: self.day,
+            wHour: self.hour,
+            wMinute: self.minute,
+            wSecond: self.second,
+            wMilliseconds: 0,
+        }
+    }
+}
+
+/// A date picture in Windows' letters, as "MMM d, yyyy", made once to write many dates with.
+#[derive(Clone, Debug)]
+pub struct DatePicture(HSTRING);
+
+impl DatePicture {
+    /// The picture `picture`: `d`, `M` and `y` for the date's fields, and text in single quotes as it is.
+    #[must_use]
+    pub fn new(picture: &str) -> Self {
+        Self(HSTRING::from(picture))
+    }
+}
+
+/// A locale: one by name, or the user's own, which is the default.
+#[derive(Clone, Debug, Default)]
+pub struct Locale(Option<HSTRING>);
+
+impl Locale {
+    /// The locale called `name`, such as "en-US" or "ar-SA", or the user's own for `None`.
+    #[must_use]
+    pub fn new(name: Option<&str>) -> Self {
+        Self(name.map(HSTRING::from))
+    }
+
+    /// The name as Windows' calls take it: null for the user's own locale.
+    fn name(&self) -> PCWSTR {
+        self.0.as_ref().map_or(PCWSTR::null(), |name| PCWSTR(name.as_ptr()))
+    }
+
+    /// The locale's `setting`.
+    ///
+    /// # Errors
+    ///
+    /// When Windows doesn't know the locale, or its answer isn't valid UTF-16.
+    pub fn setting(&self, setting: Setting) -> Result<String, LocaleError> {
+        let kind = match setting {
+            Setting::DigitGrouping => LOCALE_SGROUPING,
+            Setting::DigitSeparator => LOCALE_STHOUSAND,
+            Setting::LongDatePicture => LOCALE_SLONGDATE,
+        };
+        read_text("GetLocaleInfoEx", |buffer| {
+            // SAFETY: the name is null or a string ending in a zero that `self` keeps alive, and the call writes at
+            // most the length of `buffer`, which goes with it.
+            unsafe { GetLocaleInfoEx(self.name(), kind, buffer) }
+        })
+    }
+
+    /// `moment`'s date, written by `picture`.
+    ///
+    /// # Errors
+    ///
+    /// When Windows doesn't know the locale, or its answer isn't valid UTF-16.
+    pub fn date(&self, moment: &Moment, picture: &DatePicture) -> Result<String, LocaleError> {
+        let time = moment.system_time();
+        read_text("GetDateFormatEx", |buffer| {
+            // SAFETY: `time` lives across the call, and the name and `picture` are null or strings ending in a zero
+            // that outlive it. The calendar is null for the default one. The call writes at most the length of
+            // `buffer`, which goes with it.
+            unsafe {
+                GetDateFormatEx(
+                    self.name(),
+                    ENUM_DATE_FORMATS_FLAGS(0),
+                    Some(&raw const time),
+                    &picture.0,
+                    buffer,
+                    PCWSTR::null(),
+                )
+            }
+        })
+    }
+
+    /// `moment`'s date in the locale's long form, as "Saturday, October 3, 2026" in en-US.
+    ///
+    /// # Errors
+    ///
+    /// When Windows doesn't know the locale, or its answer isn't valid UTF-16.
+    pub fn long_date(&self, moment: &Moment) -> Result<String, LocaleError> {
+        let time = moment.system_time();
+        read_text("GetDateFormatEx", |buffer| {
+            // SAFETY: `time` lives across the call, and the name is null or a string ending in a zero that `self`
+            // keeps alive. The picture and the calendar are null. The call writes at most the length of `buffer`,
+            // which goes with it.
+            unsafe {
+                GetDateFormatEx(
+                    self.name(),
+                    DATE_LONGDATE,
+                    Some(&raw const time),
+                    PCWSTR::null(),
+                    buffer,
+                    PCWSTR::null(),
+                )
+            }
+        })
+    }
+
+    /// `moment`'s time of day in the locale's own format, as "9:31 PM" in en-US.
+    ///
+    /// # Errors
+    ///
+    /// When Windows doesn't know the locale, or its answer isn't valid UTF-16.
+    pub fn time(&self, moment: &Moment, seconds: Seconds) -> Result<String, LocaleError> {
+        let flags = match seconds {
+            Seconds::Shown => TIME_FORMAT_FLAGS::default(),
+            Seconds::Hidden => TIME_NOSECONDS,
+        };
+        let time = moment.system_time();
+        read_text("GetTimeFormatEx", |buffer| {
+            // SAFETY: `time` lives across the call, and the name is null or a string ending in a zero that `self`
+            // keeps alive. The picture is null. The call writes at most the length of `buffer`, which goes with it.
+            unsafe { GetTimeFormatEx(self.name(), flags, Some(&raw const time), PCWSTR::null(), buffer) }
+        })
+    }
+
+    /// `digits`, a whole number in ASCII digits, with `separator` between the groups that `grouping` gives in
+    /// `NUMBERFMT`'s form (32 for "3;2;0"), as Windows formats numbers.
+    ///
+    /// # Errors
+    ///
+    /// When Windows doesn't know the locale, refuses the digits, or its answer isn't valid UTF-16.
+    pub fn group_digits(&self, digits: &str, separator: &str, grouping: u32) -> Result<String, LocaleError> {
+        let mut decimal = crate::text::wide(".");
+        let mut separator = crate::text::wide(separator);
+        let format = NUMBERFMTW {
+            NumDigits: 0,
+            LeadingZero: 0,
+            Grouping: grouping,
+            lpDecimalSep: PWSTR(decimal.as_mut_ptr()),
+            lpThousandSep: PWSTR(separator.as_mut_ptr()),
+            NegativeOrder: 0,
+        };
+        let value = HSTRING::from(digits);
+        read_text("GetNumberFormatEx", |buffer| {
+            // SAFETY: `format` points at the two separator buffers, which end in a zero and live until the call
+            // returns, and the name and `value` are null or strings ending in a zero that outlive it. The call writes
+            // at most the length of `buffer`, which goes with it.
+            unsafe { GetNumberFormatEx(self.name(), 0, &value, Some(&raw const format), buffer) }
+        })
+    }
+
+    /// How `a` and `b` compare with case and accents ignored and digits read as numbers, as people order names.
+    ///
+    /// # Errors
+    ///
+    /// When Windows doesn't know the locale.
+    pub fn compare_base_numeric(&self, a: &str, b: &str) -> Result<Ordering, CallError> {
+        let (a, b): (Vec<u16>, Vec<u16>) = (a.encode_utf16().collect(), b.encode_utf16().collect());
+        // SAFETY: both strings go as slices with their lengths, the name is null or a string ending in a zero that
+        // `self` keeps alive, and the reserved parameters are null as documented.
+        match unsafe { CompareStringEx(self.name(), BASE_NUMERIC, &a, &b, None, None, None) } {
+            CSTR_LESS_THAN => Ok(Ordering::Less),
+            CSTR_EQUAL => Ok(Ordering::Equal),
+            CSTR_GREATER_THAN => Ok(Ordering::Greater),
+            _ => Err(CallError::last("CompareStringEx")),
+        }
+    }
+
+    /// What [`compare_base_numeric`](Self::compare_base_numeric) goes by, made once for a text: two texts' keys
+    /// compare as plain bytes the way the texts compare, as Windows says of `LCMapStringEx`'s sort keys made with
+    /// `CompareStringEx`'s flags. Empty for empty text.
+    ///
+    /// # Errors
+    ///
+    /// [`LocaleError::TooLong`] for text longer than Windows takes, and [`LocaleError::Call`] when Windows doesn't
+    /// know the locale.
+    pub fn sort_key(&self, text: &str) -> Result<Vec<u8>, LocaleError> {
+        let wide: Vec<u16> = text.encode_utf16().collect();
+        let length = i32::try_from(wide.len()).map_err(|_| LocaleError::TooLong)?;
+        if length == 0 {
+            return Ok(Vec::new());
+        }
+        let flags = LCMAP_SORTKEY | BASE_NUMERIC.0;
+        let map = |key: &mut [u8]| {
+            // SAFETY: the source goes with its length and the destination with its own, null with 0 to ask for the
+            // size; the name is null or a string ending in a zero that `self` keeps alive, and the reserved
+            // parameters are null as documented.
+            unsafe {
+                LCMapStringEx(
+                    self.name().0,
+                    flags,
+                    wide.as_ptr(),
+                    length,
+                    if key.is_empty() {
+                        std::ptr::null_mut()
+                    } else {
+                        key.as_mut_ptr()
+                    },
+                    i32::try_from(key.len()).unwrap_or(0),
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    0,
+                )
+            }
+        };
+        let mut key = vec![0u8; usize::try_from(map(&mut [])).unwrap_or(0)];
+        let written = usize::try_from(map(&mut key)).unwrap_or(0);
+        if written == 0 {
+            return Err(CallError::last("LCMapStringEx").into());
+        }
+        key.truncate(written);
+        Ok(key)
+    }
+}
+
+/// The text a call writes into a buffer: in one on the stack, which holds any date, time or setting in practice, or
+/// failing that in one of the length the call asks for.
+///
+/// `call` writes into the buffer it is given, or with `None` says how many units it needs. Either way it returns a
+/// count that includes the closing zero, and 0 when it fails, with the error left as the thread's last error.
+///
+/// # Errors
+///
+/// The error of `call`, named `name`, and [`LocaleError::NotUtf16`] when the text isn't valid UTF-16.
+fn read_text(name: &'static str, call: impl Fn(Option<&mut [u16]>) -> i32) -> Result<String, LocaleError> {
+    let mut stack = [0u16; 128];
+    if let Ok(written @ 1..) = usize::try_from(call(Some(&mut stack))) {
+        return text(&stack, written);
+    }
+    let needed = usize::try_from(call(None)).unwrap_or(0);
+    if needed == 0 {
+        return Err(CallError::last(name).into());
+    }
+    let mut buffer = vec![0u16; needed];
+    let Ok(written) = usize::try_from(call(Some(&mut buffer))) else {
+        return Err(CallError::last(name).into());
+    };
+    text(&buffer, written)
+}
+
+/// The first `written` units of `buffer` as text, less the closing zero that the count includes.
+///
+/// # Errors
+///
+/// When they aren't valid UTF-16.
+fn text(buffer: &[u16], written: usize) -> Result<String, LocaleError> {
+    let length = written.min(buffer.len()).saturating_sub(1);
+    String::from_utf16(&buffer[..length]).map_err(|_| LocaleError::NotUtf16)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+
+    /// A call that writes `text` and its closing zero into a buffer with room for them, says how long a buffer it
+    /// needs when given none, and fails, as Windows does, when the buffer is too short.
+    fn writes(text: &str) -> impl Fn(Option<&mut [u16]>) -> i32 {
+        let units: Vec<u16> = text.encode_utf16().chain(Some(0)).collect();
+        move |buffer| {
+            let needed = i32::try_from(units.len()).unwrap_or(i32::MAX);
+            match buffer {
+                None => needed,
+                Some(buffer) if buffer.len() < units.len() => 0,
+                Some(buffer) => {
+                    buffer[..units.len()].copy_from_slice(&units);
+                    needed
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn short_text_is_read_from_the_stack_and_long_text_from_a_buffer_of_its_length() {
+        assert_eq!(read_text("Test", writes("9:31 PM")).ok(), Some("9:31 PM".to_owned()));
+        let long = "d".repeat(300);
+        assert_eq!(read_text("Test", writes(&long)).ok(), Some(long));
+        assert_eq!(read_text("Test", writes("")).ok(), Some(String::new()));
+    }
+
+    #[test]
+    fn a_failed_call_is_an_error_and_so_is_text_that_isnt_utf16() {
+        assert!(matches!(read_text("Test", |_| 0), Err(LocaleError::Call(_))));
+        let lone = |buffer: Option<&mut [u16]>| {
+            if let Some(buffer) = buffer {
+                buffer[..2].copy_from_slice(&[0xD800, 0]);
+            }
+            2
+        };
+        assert!(matches!(read_text("Test", lone), Err(LocaleError::NotUtf16)));
+    }
+
+    #[test]
+    fn the_size_is_asked_for_only_when_the_stack_is_too_short() {
+        let asked = Cell::new(0);
+        let call = writes("Oct 3, 2026");
+        let counted = |buffer: Option<&mut [u16]>| {
+            if buffer.is_none() {
+                asked.set(asked.get() + 1);
+            }
+            call(buffer)
+        };
+        assert!(read_text("Test", counted).is_ok());
+        assert_eq!(asked.get(), 0);
+    }
+
+    #[test]
+    fn a_moment_is_the_system_time_windows_formats() {
+        let moment = Moment {
+            year: 2026,
+            month: 10,
+            day_of_week: 6,
+            day: 3,
+            hour: 16,
+            minute: 15,
+            second: 9,
+        };
+        let time = moment.system_time();
+        assert_eq!((time.wYear, time.wMonth, time.wDayOfWeek, time.wDay), (2026, 10, 6, 3));
+        assert_eq!(
+            (time.wHour, time.wMinute, time.wSecond, time.wMilliseconds),
+            (16, 15, 9, 0)
+        );
+    }
+
+    #[test]
+    fn a_named_locale_writes_its_own_dates_and_times() {
+        let us = Locale::new(Some("en-US"));
+        let moment = Moment {
+            year: 2026,
+            month: 10,
+            day_of_week: 6,
+            day: 3,
+            hour: 16,
+            minute: 15,
+            second: 9,
+        };
+        assert_eq!(
+            us.date(&moment, &DatePicture::new("MMM d, yyyy")).ok().as_deref(),
+            Some("Oct 3, 2026")
+        );
+        let long = us.long_date(&moment).unwrap_or_default();
+        assert!(long.contains("October 3") && long.contains("2026"), "{long:?}");
+        // The clock may be set to 12 or 24 hours.
+        let hidden = us.time(&moment, Seconds::Hidden).unwrap_or_default();
+        assert!(hidden.contains(":15") && !hidden.contains(":09"), "{hidden:?}");
+        let shown = us.time(&moment, Seconds::Shown).unwrap_or_default();
+        assert!(shown.contains(":15:09"), "{shown:?}");
+        assert_eq!(us.setting(Setting::DigitSeparator).ok().as_deref(), Some(","));
+        assert_eq!(us.group_digits("1234567", ",", 3).ok().as_deref(), Some("1,234,567"));
+    }
+
+    #[test]
+    fn an_unknown_locale_is_a_failed_call() {
+        let nowhere = Locale::new(Some("xx-NOPE-1"));
+        assert!(matches!(
+            nowhere.setting(Setting::DigitGrouping),
+            Err(LocaleError::Call(_))
+        ));
+        assert!(nowhere.compare_base_numeric("a", "b").is_err());
+    }
+
+    #[test]
+    fn names_compare_without_case_or_accents_and_with_numbers_by_value() {
+        let us = Locale::new(Some("en-US"));
+        assert_eq!(
+            us.compare_base_numeric("Beyoncé", "BEYONCE").ok(),
+            Some(Ordering::Equal)
+        );
+        assert_eq!(
+            us.compare_base_numeric("Track 9", "Track 10").ok(),
+            Some(Ordering::Less)
+        );
+        let key = |text| Locale::default().sort_key(text).unwrap_or_default();
+        assert!(key("Track 9") < key("Track 10"));
+        assert_eq!(key(""), Vec::<u8>::new());
+    }
+}

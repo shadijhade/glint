@@ -17,7 +17,8 @@ regex.workspace = true
 chrono.workspace = true
 num-traits.workspace = true
 glint-query = { path = "../glint-query" }
-windows.workspace = true
+# The locale's dates, times, digit groups and text order (format.rs, collate.rs).
+glint-win = { path = "../glint-win" }
 
 [dev-dependencies]
 # Text made up by the tests (proptests.rs).

@@ -2674,12 +2674,12 @@ version = "0.21.0"
 dependencies = [
  "chrono",
  "glint-query",
+ "glint-win",
  "num-traits",
  "proptest",
  "regex",
  "serde",
  "serde_json",
- "windows 0.101.0",
 ]
 
 [[package]]

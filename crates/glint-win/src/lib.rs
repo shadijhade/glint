@@ -18,6 +18,7 @@ pub mod gdi;
 pub mod hotkey;
 pub mod icon;
 pub mod jump_list;
+pub mod locale;
 pub mod menu;
 pub mod message;
 pub mod popup;

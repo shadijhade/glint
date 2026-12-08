@@ -11,7 +11,6 @@
 
 use crate::cut::Cut;
 use crate::num::{nearest_f64, saturating_u64};
-use crate::paths::nul_terminated;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -20,12 +19,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::i18n::{Language, translate};
 use chrono::{DateTime, Datelike, Local, NaiveDate, TimeZone, Timelike};
-use windows::Win32::Foundation::SYSTEMTIME;
-use windows::Win32::Globalization::{
-    DATE_LONGDATE, ENUM_DATE_FORMATS_FLAGS, GetDateFormatEx, GetLocaleInfoEx, GetTimeFormatEx, LOCALE_SGROUPING,
-    LOCALE_SLONGDATE, LOCALE_STHOUSAND, TIME_FORMAT_FLAGS, TIME_NOSECONDS,
-};
-use windows::core::PCWSTR;
+use glint_win::locale::{DatePicture, Locale, Moment, Seconds, Setting};
 
 const UNITS: [&str; 6] = ["B", "KB", "MB", "GB", "TB", "PB"];
 const DAY: i64 = 86_400_000;
@@ -326,7 +320,7 @@ fn format_date_with_today_cached(
     let time = cache
         .times
         .entry(minute_of_day)
-        .or_insert_with(|| format_time(&date, None, TIME_NOSECONDS))
+        .or_insert_with(|| format_time(&date, None, Seconds::Hidden))
         .clone();
     if ms >= today && ms < today + DAY {
         format!("{} {time}", translate(language, crate::english!("Today")))
@@ -349,7 +343,7 @@ fn format_date_with_today(ms: i64, today: i64, locale: Option<&str>, language: L
     let Some(date) = local_datetime(ms) else {
         return String::new();
     };
-    let time = format_time(&date, locale, TIME_NOSECONDS);
+    let time = format_time(&date, locale, Seconds::Hidden);
     if ms >= today && ms < today + DAY {
         format!("{} {time}", translate(language, crate::english!("Today")))
     } else if ms >= today - DAY && ms < today {
@@ -367,7 +361,7 @@ fn format_full(ms: i64, locale: Option<&str>) -> String {
     format!(
         "{} {}",
         format_long_date(&date, locale),
-        format_time(&date, locale, TIME_FORMAT_FLAGS::default())
+        format_time(&date, locale, Seconds::Shown)
     )
 }
 
@@ -406,52 +400,6 @@ pub fn now_ms() -> i64 {
         .ok()
         .and_then(|d| i64::try_from(d.as_millis()).ok())
         .unwrap_or(0)
-}
-
-/// A locale name as the Win32 calls take it: a NUL-terminated buffer, or NULL for the user's own locale.
-struct LocaleName(Option<Vec<u16>>);
-
-impl LocaleName {
-    fn new(locale: Option<&str>) -> Self {
-        Self(locale.map(nul_terminated))
-    }
-
-    fn ptr(&self) -> PCWSTR {
-        match &self.0 {
-            Some(name) => PCWSTR(name.as_ptr()),
-            None => PCWSTR(std::ptr::null()),
-        }
-    }
-}
-
-/// Runs a Win32 call that writes text into a buffer. It first uses a stack buffer, large enough for any date,
-/// time or locale string in practice. Only if that is too small does it call for the length and again to fill a
-/// buffer of that size. Returns `None` when Windows writes nothing, so the caller can fall back.
-fn read_wide(call: impl Fn(Option<&mut [u16]>) -> i32) -> Option<String> {
-    let mut stack = [0u16; 128];
-    if let Ok(written @ 1..) = usize::try_from(call(Some(&mut stack))) {
-        // The count includes the terminating NUL, which is not part of the text.
-        let len = written.min(stack.len()).saturating_sub(1);
-        return String::from_utf16(&stack[..len]).ok();
-    }
-    let needed = usize::try_from(call(None)).ok()?;
-    if needed == 0 {
-        return None;
-    }
-    let mut buf = vec![0u16; needed];
-    let written = usize::try_from(call(Some(buf.as_mut_slice()))).ok()?;
-    // The count includes the terminating NUL, which is not part of the text.
-    let len = written.min(buf.len()).saturating_sub(1);
-    String::from_utf16(&buf[..len]).ok()
-}
-
-/// One locale information string, such as the decimal separator (`lctype` is a LOCALE_* constant).
-fn locale_string(name: &LocaleName, lctype: u32) -> Option<String> {
-    read_wide(|buf| {
-        // SAFETY: the locale name is NULL or a NUL-terminated buffer that `name` keeps alive, and `buf` is either
-        // None or a writable slice whose length is passed along, so the call stays inside that memory.
-        unsafe { GetLocaleInfoEx(name.ptr(), lctype, buf) }
-    })
 }
 
 /// Converts Windows' digit grouping string ("3;2;0" as the locale gives it) to NUMBERFMT's form, "32". These are
@@ -502,9 +450,11 @@ impl DigitGroups {
     }
 
     fn read(locale: Option<&str>) -> DigitGroups {
-        let name = LocaleName::new(locale);
-        let grouping = grouping_code(&locale_string(&name, LOCALE_SGROUPING).unwrap_or_default());
-        let separator = locale_string(&name, LOCALE_STHOUSAND).unwrap_or_else(|| ",".to_owned());
+        let locale = Locale::new(locale);
+        let grouping = grouping_code(&locale.setting(Setting::DigitGrouping).unwrap_or_default());
+        let separator = locale
+            .setting(Setting::DigitSeparator)
+            .unwrap_or_else(|_| ",".to_owned());
         DigitGroups::from_code(separator, grouping)
     }
 
@@ -557,65 +507,54 @@ fn group_digits(digits: &str, locale: Option<&str>) -> String {
     out
 }
 
-/// The local date and time, as the SYSTEMTIME that Windows formats.
-fn system_time(date: &DateTime<Local>) -> SYSTEMTIME {
+/// The local date and time, for a locale to write.
+fn moment(date: &DateTime<Local>) -> Moment {
     // Each field fits in u16 for any real date. try_from keeps an absurd one from wrapping around.
-    SYSTEMTIME {
-        wYear: u16::try_from(date.year()).unwrap_or(0),
-        wMonth: u16::try_from(date.month()).unwrap_or(0),
-        wDayOfWeek: u16::try_from(date.weekday().num_days_from_sunday()).unwrap_or(0),
-        wDay: u16::try_from(date.day()).unwrap_or(0),
-        wHour: u16::try_from(date.hour()).unwrap_or(0),
-        wMinute: u16::try_from(date.minute()).unwrap_or(0),
-        wSecond: u16::try_from(date.second()).unwrap_or(0),
-        wMilliseconds: 0,
+    Moment {
+        year: u16::try_from(date.year()).unwrap_or(0),
+        month: u16::try_from(date.month()).unwrap_or(0),
+        day_of_week: u16::try_from(date.weekday().num_days_from_sunday()).unwrap_or(0),
+        day: u16::try_from(date.day()).unwrap_or(0),
+        hour: u16::try_from(date.hour()).unwrap_or(0),
+        minute: u16::try_from(date.minute()).unwrap_or(0),
+        second: u16::try_from(date.second()).unwrap_or(0),
     }
 }
 
 /// The locale's own short date: its long-date picture without the weekday and with the month name shortened,
 /// so en-US gives "Oct 3, 2026" and en-GB "3 Oct 2026". If Windows has no long-date picture, "MMM d, yyyy".
 fn format_short_date(date: &DateTime<Local>, locale: Option<&str>) -> String {
-    let name = LocaleName::new(locale);
-    let st = system_time(date);
+    let user = locale.is_none();
+    let locale = Locale::new(locale);
     let own;
-    let picture: &[u16] = if locale.is_none() {
+    let picture = if user {
         user_short_picture()
     } else {
-        own = short_picture_of(&name);
+        own = short_picture_of(&locale);
         &own
     };
-    read_wide(|buf| {
-        // SAFETY: `st` lives across the call, and `picture` is a NUL-terminated picture (flags 0 are required with
-        // a picture). The calendar is NULL for the default one. `buf` is as in `read_wide`.
-        unsafe {
-            GetDateFormatEx(
-                name.ptr(),
-                ENUM_DATE_FORMATS_FLAGS(0),
-                Some(&raw const st),
-                PCWSTR(picture.as_ptr()),
-                buf,
-                PCWSTR(std::ptr::null()),
-            )
-        }
-    })
-    .unwrap_or_else(|| format!("{}-{:02}-{:02}", date.year(), date.month(), date.day()))
+    locale
+        .date(&moment(date), picture)
+        .unwrap_or_else(|_| format!("{}-{:02}-{:02}", date.year(), date.month(), date.day()))
 }
 
-/// The short-date picture of a locale as Windows takes it (NUL-terminated UTF-16).
-fn short_picture_of(name: &LocaleName) -> Vec<u16> {
-    let picture = locale_string(name, LOCALE_SLONGDATE)
+/// The short-date picture of a locale.
+fn short_picture_of(locale: &Locale) -> DatePicture {
+    let picture = locale
+        .setting(Setting::LongDatePicture)
+        .ok()
         .map(|long| short_picture(&long))
         .filter(|picture| !picture.is_empty())
         .unwrap_or_else(|| "MMM d, yyyy".to_owned());
-    nul_terminated(&picture)
+    DatePicture::new(&picture)
 }
 
 /// The user's short-date picture, computed once per run like the digit grouping. Computing it costs a Windows
 /// call and a pass over the picture for every uncached date. A change to the region settings shows from Glint's
 /// next start.
-fn user_short_picture() -> &'static [u16] {
-    static USER: OnceLock<Vec<u16>> = OnceLock::new();
-    USER.get_or_init(|| short_picture_of(&LocaleName::new(None)))
+fn user_short_picture() -> &'static DatePicture {
+    static USER: OnceLock<DatePicture> = OnceLock::new();
+    USER.get_or_init(|| short_picture_of(&Locale::default()))
 }
 
 /// Turns a long-date picture ("dddd, MMMM d, yyyy") into the short one ("MMM d, yyyy"). The weekday, a run of
@@ -687,39 +626,21 @@ fn short_picture(long: &str) -> String {
 
 /// Saturday, October 3, 2026: the long date, as Windows writes it.
 fn format_long_date(date: &DateTime<Local>, locale: Option<&str>) -> String {
-    let name = LocaleName::new(locale);
-    let st = system_time(date);
-    read_wide(|buf| {
-        // SAFETY: `st` lives across the call. The format picture and calendar are NULL, for Windows' long date.
-        unsafe {
-            GetDateFormatEx(
-                name.ptr(),
-                DATE_LONGDATE,
-                Some(&raw const st),
-                PCWSTR(std::ptr::null()),
-                buf,
-                PCWSTR(std::ptr::null()),
-            )
-        }
-    })
-    .unwrap_or_else(|| format!("{}-{:02}-{:02}", date.year(), date.month(), date.day()))
+    Locale::new(locale)
+        .long_date(&moment(date))
+        .unwrap_or_else(|_| format!("{}-{:02}-{:02}", date.year(), date.month(), date.day()))
 }
 
-/// The time of day, as Windows writes it: "9:31 PM", or with seconds when `flags` does not drop them.
-fn format_time(date: &DateTime<Local>, locale: Option<&str>, flags: TIME_FORMAT_FLAGS) -> String {
-    let name = LocaleName::new(locale);
-    let st = system_time(date);
-    read_wide(|buf| {
-        // SAFETY: `st` lives across the call, and the format picture is NULL for Windows' own time format.
-        unsafe { GetTimeFormatEx(name.ptr(), flags, Some(&raw const st), PCWSTR(std::ptr::null()), buf) }
-    })
-    .unwrap_or_else(|| format!("{}:{:02}", date.hour(), date.minute()))
+/// The time of day, as Windows writes it: "9:31 PM", or with its seconds when they are shown.
+fn format_time(date: &DateTime<Local>, locale: Option<&str>, seconds: Seconds) -> String {
+    Locale::new(locale)
+        .time(&moment(date), seconds)
+        .unwrap_or_else(|_| format!("{}:{:02}", date.hour(), date.minute()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::cell::Cell;
 
     /// Local noon on 14 October 2026, as Unix milliseconds.
     fn noon_oct_14_2026() -> i64 {
@@ -940,35 +861,10 @@ mod tests {
     /// The result of Windows' `GetNumberFormatEx` for `digits` with the locale's separator and grouping, which is
     /// how Glint formatted numbers before grouping moved here. `DigitGroups::push` is checked against it.
     fn windows_grouped(digits: &str, locale: Option<&str>) -> String {
-        use windows::Win32::Globalization::{GetNumberFormatEx, NUMBERFMTW};
-        use windows::core::PWSTR;
         let groups = DigitGroups::read(locale);
-        let name = LocaleName::new(locale);
-        let mut decimal = nul_terminated(".");
-        let mut separator = nul_terminated(&groups.separator);
-        let number_format = NUMBERFMTW {
-            NumDigits: 0,
-            LeadingZero: 0,
-            Grouping: groups.grouping,
-            lpDecimalSep: PWSTR(decimal.as_mut_ptr()),
-            lpThousandSep: PWSTR(separator.as_mut_ptr()),
-            NegativeOrder: 0,
-        };
-        let value = nul_terminated(digits);
-        read_wide(|buf| {
-            // SAFETY: `number_format` points at the two separator buffers, which live until the call returns, and
-            // `value` is a NUL-terminated copy of the digits. The name and buffer rules are as in `locale_string`.
-            unsafe {
-                GetNumberFormatEx(
-                    name.ptr(),
-                    0,
-                    PCWSTR(value.as_ptr()),
-                    Some(&raw const number_format),
-                    buf,
-                )
-            }
-        })
-        .expect("Windows formats a whole number")
+        Locale::new(locale)
+            .group_digits(digits, &groups.separator, groups.grouping)
+            .expect("Windows formats a whole number")
     }
 
     #[test]
@@ -1037,75 +933,6 @@ mod tests {
         println!("a size: {now:.0} ns now, {then:.0} ns before ({:.0}x)", then / now);
     }
 
-    /// Counts this thread's heap allocations, so a test can say how many a piece of code makes.
-    struct Counting;
-
-    thread_local! {
-        static ALLOCATIONS: Cell<u64> = const { Cell::new(0) };
-    }
-
-    // SAFETY: every call goes straight to the system allocator, which upholds the contract; the counter is a
-    // plain thread-local cell that never allocates.
-    unsafe impl std::alloc::GlobalAlloc for Counting {
-        unsafe fn alloc(&self, layout: std::alloc::Layout) -> *mut u8 {
-            let _ = ALLOCATIONS.try_with(|n| n.set(n.get() + 1));
-            // SAFETY: as above.
-            unsafe { std::alloc::System.alloc(layout) }
-        }
-        unsafe fn dealloc(&self, ptr: *mut u8, layout: std::alloc::Layout) {
-            // SAFETY: as above.
-            unsafe { std::alloc::System.dealloc(ptr, layout) }
-        }
-    }
-
-    #[global_allocator]
-    static COUNTING: Counting = Counting;
-
-    fn allocations() -> u64 {
-        ALLOCATIONS.with(Cell::get)
-    }
-
-    /// Cost of the dates of one visible row on every frame, a short date for the cell and a full one for its
-    /// tooltip. Before, both were built for every row. Now only the short one is.
-    /// Run with --ignored --nocapture, in release.
-    #[test]
-    #[ignore = "a timing measurement: run it with --ignored in release"]
-    fn dates_cost_little() {
-        const ROWS: i64 = 60;
-        const FRAMES: i64 = 20_000;
-        let base = local_ms(2026, 3, 1, 9, 0);
-        let dates: Vec<i64> = (0..ROWS).map(|i| base + i * 7_919_000).collect();
-        let language = Language::En;
-        // The list's per-frame clock: read once a frame, not once a row.
-        let now = now_ms();
-        let measure = |per_row: &dyn Fn(i64) -> usize| {
-            for &ms in &dates {
-                per_row(ms);
-            }
-            let allocated = allocations();
-            let started = std::time::Instant::now();
-            let mut length = 0;
-            for _ in 0..FRAMES {
-                for &ms in &dates {
-                    length += per_row(ms);
-                }
-            }
-            let rows = nearest_f64(FRAMES * ROWS);
-            (
-                nearest_f64(started.elapsed().as_nanos()) / rows,
-                nearest_f64(allocations() - allocated) / rows,
-                length,
-            )
-        };
-        // Before: the short and the full date as Strings, a lock and a clock read for each of them.
-        let (then_ns, then_allocs, then_length) =
-            measure(&|ms| format_date(ms, None, language).len() + format_full_date(ms).len());
-        // Now: the short date shared with the cache (the full one is made when its tooltip is shown).
-        let (ns, allocs, length) = measure(&|ms| format_date_shared(ms, now, language).len());
-        assert!(then_length > length && length > 0);
-        println!("a row's dates: {ns:.0} ns, {allocs:.1} allocations now; {then_ns:.0} ns, {then_allocs:.1} before");
-    }
-
     #[test]
     fn shared_dates_say_what_the_plain_ones_say() {
         let now = now_ms();
@@ -1158,10 +985,9 @@ mod tests {
     #[test]
     fn the_short_date_picture_is_worked_out_once() {
         let first = user_short_picture();
-        assert!(
-            first.last() == Some(&0) && first.len() > 1,
-            "NUL-terminated and not empty"
-        );
+        let date = local_datetime(local_ms(2026, 1, 2, 9, 5)).expect("2 January 2026 is a local date");
+        let written = Locale::default().date(&moment(&date), first);
+        assert!(written.is_ok_and(|text| !text.is_empty()), "the picture writes a date");
         assert!(std::ptr::eq(first, user_short_picture()));
     }
 
