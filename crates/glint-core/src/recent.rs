@@ -247,11 +247,9 @@ mod tests {
     #[test]
     fn reads_shortcuts_paths() {
         assert!(is_place("shell:recent") && !is_place(r"C:\Recent"));
-        // SAFETY: sound on Windows, the one system this builds for: it keeps the environment behind its own lock, so a
-        // test on another thread may read it meanwhile.
-        unsafe { std::env::set_var("GLINT_RECENT_TEST", r"D:\Data") };
-        let expanded = expand_vars_os(std::ffi::OsStr::new(r"%GLINT_RECENT_TEST%\a.txt"));
-        assert_eq!(expanded, r"D:\Data\a.txt");
+        let mut root = std::env::var_os("SystemRoot").expect("SystemRoot is set");
+        root.push(r"\a.txt");
+        assert_eq!(expand_vars_os(std::ffi::OsStr::new(r"%SystemRoot%\a.txt")), root);
         assert!(!reachable(Path::new(r"\\server\share\a.txt")));
         assert!(reachable(Path::new(r"C:\Windows")));
     }

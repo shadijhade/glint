@@ -107,13 +107,10 @@ fn link_targets_keep_their_names() {
 
 #[test]
 fn variables_in_a_path_are_expanded_and_every_unit_kept() {
-    // SAFETY: sound on Windows, the one system this builds for: it keeps the environment behind its own lock, so a
-    // test on another thread may read it meanwhile.
-    unsafe { std::env::set_var("GLINT_EXPAND_TEST", r"D:\Data") };
+    let root = std::env::var("SystemRoot").expect("SystemRoot is set");
     let units = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
-    let path =
-        OsString::from_wide(&[units(r"%GLINT_EXPAND_TEST%\a"), vec![0xD800], units("b %NOPE_NOT_SET%")].concat());
-    let expanded = OsString::from_wide(&[units(r"D:\Data\a"), vec![0xD800], units("b %NOPE_NOT_SET%")].concat());
+    let path = OsString::from_wide(&[units(r"%SystemRoot%\a"), vec![0xD800], units("b %NOPE_NOT_SET%")].concat());
+    let expanded = OsString::from_wide(&[units(&root), units(r"\a"), vec![0xD800], units("b %NOPE_NOT_SET%")].concat());
     assert_eq!(expand_vars_os(&path), expanded);
     assert_eq!(expand_vars_os(OsStr::new("100% done %%")), "100% done %%");
 }
@@ -326,10 +323,8 @@ fn sort_keys_order_like_natural_cmp() {
 
 #[test]
 fn expands_variables() {
-    // SAFETY: sound on Windows, the one system this builds for: it keeps the environment behind its own lock, so a
-    // test on another thread may read it meanwhile.
-    unsafe { std::env::set_var("SHADUI_TEST_VAR", "X") };
-    assert_eq!(expand_vars("%SHADUI_TEST_VAR%\\a"), "X\\a");
+    let root = std::env::var("SystemRoot").expect("SystemRoot is set");
+    assert_eq!(expand_vars("%SystemRoot%\\a"), format!("{root}\\a"));
     assert_eq!(expand_vars("%NOPE_NOT_SET%\\a%"), "%NOPE_NOT_SET%\\a%");
     assert_eq!(expand_vars("100% done"), "100% done");
 }

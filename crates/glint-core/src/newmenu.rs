@@ -581,16 +581,14 @@ mod tests {
     fn reads_menus_and_commands_as_explorer_does() {
         assert_eq!(without_access_key("&Shortcut"), "Shortcut");
         assert_eq!(without_access_key("Fish && &Chips"), "Fish & Chips");
-        // SAFETY: sound on Windows, the one system this builds for: it keeps the environment behind its own lock, so a
-        // test on another thread may read it meanwhile.
-        unsafe { std::env::set_var("GLINT_NEWMENU_TEST", r"C:\Apps") };
+        let root = std::env::var("SystemRoot").expect("SystemRoot is set");
         assert_eq!(
-            expand_vars(r"%GLINT_NEWMENU_TEST%\app.exe %1 %NOT_SET_HERE%"),
-            r"C:\Apps\app.exe %1 %NOT_SET_HERE%"
+            expand_vars(r"%SystemRoot%\app.exe %1 %NOT_SET_HERE%"),
+            format!(r"{root}\app.exe %1 %NOT_SET_HERE%")
         );
         assert_eq!(
-            with_path(r#""%GLINT_NEWMENU_TEST%\a.exe" --new="%1""#, r"D:\x\New.gdoc"),
-            r#""C:\Apps\a.exe" --new="D:\x\New.gdoc""#
+            with_path(r#""%SystemRoot%\a.exe" --new="%1""#, r"D:\x\New.gdoc"),
+            format!(r#""{root}\a.exe" --new="D:\x\New.gdoc""#)
         );
         assert_eq!(
             with_path("app.exe /new", r"D:\x\New.db"),
