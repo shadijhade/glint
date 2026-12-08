@@ -64,14 +64,10 @@ pub async fn watch_dirs(window: Window, state: State<'_, FolderWatcher>, paths: 
 /// Known limit: USB hard drives report as fixed, so they're still watched. Closing the handles on
 /// `DBT_DEVICEQUERYREMOVE` would cover them too.
 fn removable(path: &str) -> bool {
-    if let Some(drive) = path.get(..2).filter(|d| d.ends_with(':')) {
-        use windows::Win32::Storage::FileSystem::GetDriveTypeW;
-        use windows::core::HSTRING;
-        const DRIVE_REMOVABLE: u32 = 2;
-        // SAFETY: the root is a NUL-terminated `HSTRING` that lives until the call returns.
-        return unsafe { GetDriveTypeW(&HSTRING::from(format!("{drive}\\"))) } == DRIVE_REMOVABLE;
-    }
-    false
+    use glint_win::volumes::{DriveType, drive_type};
+    path.get(..2)
+        .filter(|d| d.ends_with(':'))
+        .is_some_and(|drive| drive_type(Path::new(&format!("{drive}\\"))) == DriveType::Removable)
 }
 
 /// A watcher of `path` that tells `window` when it changes.

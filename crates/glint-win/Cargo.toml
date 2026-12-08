@@ -46,5 +46,15 @@ windows = { workspace = true, features = [
     "Win32_System_SystemInformation",
     "Win32_System_SystemServices",
     "Win32_System_WinRT",
+    # Drives read without Windows' "no disk" dialogs, and disc images attached as drives without File Explorer's window
+    # (volumes.rs), where AttachVirtualDisk's signature takes Win32_Security and Win32_System_IO. A server's shares,
+    # which NetApiBufferFree frees, and the share a letter is mapped to (network.rs). glint-core builds these already,
+    # so the build's features don't change.
+    "Win32_NetworkManagement_NetManagement",
+    "Win32_NetworkManagement_WNet",
+    "Win32_Security",
+    "Win32_Storage_Vhd",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_IO",
 ] }
 windows-core = "0.101"

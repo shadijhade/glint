@@ -1,0 +1,303 @@
+//! Drives and their volumes: the letters in use, what kind of drive each is, a volume's names and space, and disc
+//! images attached as drives.
+//!
+//! A call that reads a volume fails with an `io::Error`, as the file calls do.
+
+use crate::error::{CallError, Named};
+use crate::text::{until_zero, wide_path};
+use std::ffi::OsString;
+use std::io;
+use std::marker::PhantomData;
+use std::os::windows::ffi::OsStringExt;
+use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+use std::path::Path;
+use windows::Win32::Foundation::HANDLE;
+use windows::Win32::Storage::FileSystem::{
+    GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW,
+};
+use windows::Win32::Storage::Vhd::{
+    ATTACH_VIRTUAL_DISK_FLAG_PERMANENT_LIFETIME, ATTACH_VIRTUAL_DISK_FLAG_READ_ONLY, ATTACH_VIRTUAL_DISK_PARAMETERS,
+    ATTACH_VIRTUAL_DISK_VERSION_1, AttachVirtualDisk, OPEN_VIRTUAL_DISK_FLAG_NONE, OpenVirtualDisk,
+    VIRTUAL_DISK_ACCESS_READ, VIRTUAL_STORAGE_TYPE, VIRTUAL_STORAGE_TYPE_DEVICE_ISO,
+    VIRTUAL_STORAGE_TYPE_VENDOR_MICROSOFT,
+};
+use windows::Win32::System::Diagnostics::Debug::{SEM_FAILCRITICALERRORS, SetThreadErrorMode, THREAD_ERROR_MODE};
+use windows::core::{HSTRING, PCWSTR};
+
+/// The drive letters in use at one moment, as `GetLogicalDrives` gives them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DriveLetters(u32);
+
+impl DriveLetters {
+    /// The letters in use now: none when Windows can't tell.
+    #[must_use]
+    pub fn now() -> Self {
+        // SAFETY: the call takes nothing and returns a bit mask.
+        Self(unsafe { GetLogicalDrives() })
+    }
+
+    /// Whether `letter`, from A to Z in either case, is in use.
+    #[must_use]
+    pub fn contains(self, letter: char) -> bool {
+        let letter = letter.to_ascii_uppercase();
+        letter.is_ascii_uppercase() && self.0 & (1 << (u32::from(letter) - u32::from('A'))) != 0
+    }
+
+    /// The letters in use here that aren't in `before`.
+    #[must_use]
+    pub fn added_since(self, before: Self) -> Self {
+        Self(self.0 & !before.0)
+    }
+
+    /// The letters in use, from A to Z, as capitals.
+    pub fn iter(self) -> impl Iterator<Item = char> {
+        (0..26u8)
+            .filter(move |i| self.0 & (1 << i) != 0)
+            .map(|i| char::from(b'A' + i))
+    }
+}
+
+/// What kind of drive a root is, as `GetDriveTypeW` tells.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DriveType {
+    /// Windows can't tell.
+    Unknown,
+    /// The path isn't the root of a mounted volume.
+    NoRoot,
+    /// A USB stick, a memory card or a floppy disk.
+    Removable,
+    /// A disk in the PC. A USB hard drive is one too.
+    Fixed,
+    /// A share on another computer, mapped to a letter.
+    Remote,
+    /// A CD, DVD or Blu-ray drive, or a mounted disc image.
+    CdRom,
+    /// A RAM disk.
+    RamDisk,
+}
+
+impl DriveType {
+    /// The type that a `DRIVE_*` value names.
+    fn from_raw(value: u32) -> Self {
+        match value {
+            1 => Self::NoRoot,
+            2 => Self::Removable,
+            3 => Self::Fixed,
+            4 => Self::Remote,
+            5 => Self::CdRom,
+            6 => Self::RamDisk,
+            _ => Self::Unknown,
+        }
+    }
+}
+
+/// What kind of drive `root` is the root of. A root ends in a backslash, as `C:\` does.
+#[must_use]
+pub fn drive_type(root: &Path) -> DriveType {
+    let root = wide_path(root);
+    // SAFETY: `root` ends in a zero and outlives the call.
+    DriveType::from_raw(unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) })
+}
+
+/// A volume's label and the name of its file system, such as `Data` and `NTFS`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct VolumeNames {
+    /// The label: empty when the volume has none.
+    pub label: OsString,
+    /// The file system's name.
+    pub file_system: OsString,
+}
+
+/// The names of the volume at `root`, such as `C:\`.
+///
+/// # Errors
+///
+/// When no volume can be read there, as when a card reader is empty.
+pub fn volume_names(root: &Path) -> io::Result<VolumeNames> {
+    // MAX_PATH + 1, the most either name takes.
+    let mut label = [0u16; 261];
+    let mut file_system = [0u16; 261];
+    let root = wide_path(root);
+    // SAFETY: `root` ends in a zero and outlives the call; the two buffers go as slices, with their lengths.
+    unsafe {
+        GetVolumeInformationW(
+            PCWSTR(root.as_ptr()),
+            Some(&mut label),
+            None,
+            None,
+            None,
+            Some(&mut file_system),
+        )
+    }?;
+    Ok(VolumeNames {
+        label: OsString::from_wide(until_zero(&label)),
+        file_system: OsString::from_wide(until_zero(&file_system)),
+    })
+}
+
+/// Whether a volume can be read at `root`, as when a disc is in the drive or a card in the reader.
+#[must_use]
+pub fn has_volume(root: &Path) -> bool {
+    let root = wide_path(root);
+    // SAFETY: `root` ends in a zero and outlives the call, and nothing is asked back.
+    unsafe { GetVolumeInformationW(PCWSTR(root.as_ptr()), None, None, None, None, None) }.is_ok()
+}
+
+/// The size of a volume and its free space, both as far as the calling thread's user may use them under a quota.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Space {
+    /// The bytes the user can still write.
+    pub available: u64,
+    /// The volume's size in bytes.
+    pub total: u64,
+}
+
+/// The space on the volume that the folder `path` is on.
+///
+/// # Errors
+///
+/// When there is no folder at `path`, or Windows can't read its volume.
+pub fn space(path: &Path) -> io::Result<Space> {
+    let path = wide_path(path);
+    let (mut available, mut total) = (0u64, 0u64);
+    // SAFETY: `path` ends in a zero and outlives the call; `available` and `total` are locals the call writes.
+    unsafe {
+        GetDiskFreeSpaceExW(
+            PCWSTR(path.as_ptr()),
+            Some(&raw mut available),
+            Some(&raw mut total),
+            None,
+        )
+    }?;
+    Ok(Space { available, total })
+}
+
+/// Windows' critical-error dialogs, such as "There is no disk in the drive", kept from the calling thread until this is
+/// dropped. A call that would show one fails instead.
+#[derive(Debug)]
+pub struct NoDiskDialogs {
+    /// The thread's mode before, to put back. `None` when it wasn't changed.
+    before: Option<THREAD_ERROR_MODE>,
+    /// The mode is the calling thread's, so this stays on it.
+    thread: PhantomData<*const ()>,
+}
+
+impl NoDiskDialogs {
+    /// Keeps the dialogs from the calling thread.
+    #[must_use]
+    pub fn on_this_thread() -> Self {
+        let mut before = THREAD_ERROR_MODE::default();
+        // SAFETY: the mode goes by value, and `before` is a local the call writes.
+        let changed = unsafe { SetThreadErrorMode(SEM_FAILCRITICALERRORS, Some(&raw mut before)) }.is_ok();
+        Self {
+            before: changed.then_some(before),
+            thread: PhantomData,
+        }
+    }
+}
+
+impl Drop for NoDiskDialogs {
+    fn drop(&mut self) {
+        if let Some(before) = self.before {
+            // SAFETY: the mode goes by value, and the one it replaces isn't asked back.
+            let _ = unsafe { SetThreadErrorMode(before, None) };
+        }
+    }
+}
+
+/// Attaches the disc image at `path`, an ISO or a CD's `.img`, read-only as File Explorer's Mount does, without an
+/// administrator. It stays a drive until it is ejected.
+///
+/// # Errors
+///
+/// When the image can't be opened or attached.
+pub fn attach_disc_image(path: &Path) -> Result<(), CallError> {
+    let storage = VIRTUAL_STORAGE_TYPE {
+        DeviceId: VIRTUAL_STORAGE_TYPE_DEVICE_ISO,
+        VendorId: VIRTUAL_STORAGE_TYPE_VENDOR_MICROSOFT,
+    };
+    let mut disk = HANDLE::default();
+    // SAFETY: `storage` is a local, the path an `HSTRING` that lives until the call returns, and `disk` a local the
+    // call writes. The handle it gives is owned below.
+    unsafe {
+        OpenVirtualDisk(
+            &raw const storage,
+            &HSTRING::from(path.as_os_str()),
+            VIRTUAL_DISK_ACCESS_READ,
+            OPEN_VIRTUAL_DISK_FLAG_NONE,
+            None,
+            &raw mut disk,
+        )
+    }
+    .ok()
+    .named("OpenVirtualDisk")?;
+    // SAFETY: `OpenVirtualDisk` succeeded, so `disk` is an open handle that nothing else owns. Dropping it doesn't
+    // detach the disk, which is attached to outlive the handle.
+    let disk = unsafe { OwnedHandle::from_raw_handle(disk.0) };
+    let parameters = ATTACH_VIRTUAL_DISK_PARAMETERS {
+        Version: ATTACH_VIRTUAL_DISK_VERSION_1,
+        ..Default::default()
+    };
+    let flags = ATTACH_VIRTUAL_DISK_FLAG_READ_ONLY | ATTACH_VIRTUAL_DISK_FLAG_PERMANENT_LIFETIME;
+    // SAFETY: `disk` is open until it is dropped below; `parameters` is a local with its version set, and no security
+    // descriptor or `OVERLAPPED` is passed.
+    unsafe {
+        AttachVirtualDisk(
+            HANDLE(disk.as_raw_handle()),
+            None,
+            flags,
+            0,
+            Some(&raw const parameters),
+            None,
+        )
+    }
+    .ok()
+    .named("AttachVirtualDisk")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn letters_are_read_from_their_bits() {
+        let letters = DriveLetters(0b101);
+        assert_eq!(letters.iter().collect::<String>(), "AC");
+        assert!(letters.contains('a') && letters.contains('C') && !letters.contains('B'));
+        assert!(!letters.contains('1') && !letters.contains('é'));
+        assert_eq!(DriveLetters(0b111).added_since(letters).iter().collect::<String>(), "B");
+        // Bits past Z name no letter.
+        assert_eq!(DriveLetters(1 << 26).iter().next(), None);
+    }
+
+    #[test]
+    fn drive_types_are_read_from_their_values() {
+        let types = (0..8).map(DriveType::from_raw).collect::<Vec<_>>();
+        assert_eq!(
+            types,
+            [
+                DriveType::Unknown,
+                DriveType::NoRoot,
+                DriveType::Removable,
+                DriveType::Fixed,
+                DriveType::Remote,
+                DriveType::CdRom,
+                DriveType::RamDisk,
+                DriveType::Unknown,
+            ]
+        );
+    }
+
+    #[test]
+    fn the_system_drive_is_a_fixed_volume_with_space() {
+        let windows = std::path::PathBuf::from(std::env::var_os("SystemRoot").expect("SystemRoot is set"));
+        let root = windows.ancestors().last().expect("a root").to_path_buf();
+        assert!(DriveLetters::now().contains(root.to_string_lossy().chars().next().expect("a letter")));
+        assert_eq!(drive_type(&root), DriveType::Fixed);
+        let _dialogs = NoDiskDialogs::on_this_thread();
+        assert!(has_volume(&root));
+        assert!(!volume_names(&root).expect("the names").file_system.is_empty());
+        let space = space(&windows).expect("the space");
+        assert!(space.total > 0 && space.available <= space.total);
+    }
+}

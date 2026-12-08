@@ -24,6 +24,7 @@ pub mod jump_list;
 pub mod locale;
 pub mod menu;
 pub mod message;
+pub mod network;
 pub mod popup;
 pub mod preview;
 pub mod process;
@@ -35,6 +36,7 @@ pub mod taskbar;
 pub mod text;
 pub mod time;
 pub mod tray;
+pub mod volumes;
 pub mod window;
 
 pub use error::CallError;

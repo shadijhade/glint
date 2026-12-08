@@ -1,7 +1,10 @@
 //! The drives of this PC and its WSL distributions, with their names, file systems and sizes.
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
-use glint_win::text::wide;
+use glint_model::paths::into_text;
+use glint_win::network::mapped_share;
+use glint_win::volumes::{self, DriveLetters, DriveType, NoDiskDialogs};
+use std::path::Path;
 use std::sync::atomic::AtomicU32;
 use std::time::Instant;
 
@@ -39,16 +42,10 @@ pub async fn list_drives() -> Result<Vec<Drive>, JoinError> {
 }
 
 pub(crate) fn drives() -> Vec<Drive> {
-    use windows::Win32::Storage::FileSystem::GetLogicalDrives;
     // Static because a drive's thread can outlive the call that started it (see `ask_each`).
     static ASKED: AtomicU32 = AtomicU32::new(0);
 
-    // SAFETY: the call takes nothing and returns a bit mask.
-    let mask = unsafe { GetLogicalDrives() };
-    let letters: Vec<char> = (0..26u8)
-        .filter(|i| mask & (1 << i) != 0)
-        .map(|i| (b'A' + i) as char)
-        .collect();
+    let letters: Vec<char> = DriveLetters::now().iter().collect();
     let mut list = ask_each(&letters, &ASKED, drive_info);
     list.extend(wsl_distros());
     list
@@ -139,52 +136,34 @@ fn wsl_distros() -> Vec<Drive> {
 }
 
 fn drive_info(letter: char) -> Drive {
-    use windows::Win32::NetworkManagement::WNet::WNetGetConnectionW;
-    use windows::Win32::Storage::FileSystem::{GetDiskFreeSpaceExW, GetDriveTypeW, GetVolumeInformationW};
-    use windows::Win32::System::Diagnostics::Debug::{SEM_FAILCRITICALERRORS, SetThreadErrorMode};
-    use windows::core::{PCWSTR, PWSTR};
-
     let path = format!("{letter}:\\");
-    let root = wide(&path);
-    let mut label = [0u16; 261];
-    let mut fs = [0u16; 261];
-    let (mut free, mut total) = (0u64, 0u64);
-    // SAFETY: `root` is NUL-terminated and outlives the calls; the two name buffers go as slices, with their lengths;
-    // `free` and `total` are locals the last call writes.
-    let kind = unsafe {
-        // No "There is no disk in the drive" dialogs for empty card readers.
-        let _ = SetThreadErrorMode(SEM_FAILCRITICALERRORS, None);
-        let kind = match GetDriveTypeW(PCWSTR(root.as_ptr())) {
-            2 => DriveKind::Removable,
-            3 => DriveKind::Fixed,
-            4 => DriveKind::Network,
-            5 => DriveKind::Cdrom,
-            6 => DriveKind::Ram,
-            _ => DriveKind::Unknown,
-        };
-        let _ = GetVolumeInformationW(PCWSTR(root.as_ptr()), Some(&mut label), None, None, None, Some(&mut fs));
-        let _ = GetDiskFreeSpaceExW(PCWSTR(root.as_ptr()), Some(&raw mut free), Some(&raw mut total), None);
-        kind
+    let root = Path::new(&path);
+    // No "There is no disk in the drive" dialogs for empty card readers.
+    let _dialogs = NoDiskDialogs::on_this_thread();
+    let kind = match volumes::drive_type(root) {
+        DriveType::Removable => DriveKind::Removable,
+        DriveType::Fixed => DriveKind::Fixed,
+        DriveType::Remote => DriveKind::Network,
+        DriveType::CdRom => DriveKind::Cdrom,
+        DriveType::RamDisk => DriveKind::Ram,
+        DriveType::Unknown | DriveType::NoRoot => DriveKind::Unknown,
     };
-    let text = |buf: &[u16]| String::from_utf16_lossy(&buf[..buf.iter().position(|&c| c == 0).unwrap_or(buf.len())]);
-    let mut label = text(&label);
+    let names = volumes::volume_names(root).unwrap_or_default();
+    let space = volumes::space(root).unwrap_or_default();
+    // A drive's names are shown, so they are text.
+    let mut label = into_text(names.label);
     if kind == DriveKind::Network && label.is_empty() {
         // Mapped drives are best known by their share, e.g. \\server\projects.
-        let local = wide(format!("{letter}:"));
-        let mut remote = [0u16; 512];
-        let mut len = u32::try_from(remote.len()).unwrap_or(u32::MAX);
-        // SAFETY: `local` is NUL-terminated and outlives the call; `remote` is 512 units long and `len` says so.
-        if unsafe { WNetGetConnectionW(PCWSTR(local.as_ptr()), Some(PWSTR(remote.as_mut_ptr())), &raw mut len) }.is_ok()
-        {
-            label = text(&remote);
+        if let Some(share) = mapped_share(letter) {
+            label = into_text(share);
         }
     }
     Drive {
         path,
         label,
         kind,
-        fs: text(&fs),
-        total,
-        free,
+        fs: into_text(names.file_system),
+        total: space.total,
+        free: space.available,
     }
 }

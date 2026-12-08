@@ -59,6 +59,11 @@ pub fn from_wide(units: &[u16]) -> OsString {
     }
 }
 
+/// The units of `buffer` before its first zero, or all of them when it has none.
+pub(crate) fn until_zero(buffer: &[u16]) -> &[u16] {
+    buffer.split(|&unit| unit == 0).next().unwrap_or_default()
+}
+
 /// Whether `units` start with the UTF-16 of `prefix`.
 fn starts_with(units: &[u16], prefix: &str) -> bool {
     prefix
@@ -146,6 +151,14 @@ mod tests {
             let kept = time(&|units| from_wide(units).len());
             println!("100,000 {kind} names: String::from_utf16_lossy {lossy:.2} ms, from_wide {kept:.2} ms");
         }
+    }
+
+    #[test]
+    fn a_buffer_ends_at_its_first_zero() {
+        assert_eq!(until_zero(&[0x61, 0x62, 0, 0x63, 0]), [0x61, 0x62]);
+        assert_eq!(until_zero(&[0x61, 0x62]), [0x61, 0x62], "no zero");
+        assert_eq!(until_zero(&[0, 0x61]), [0u16; 0]);
+        assert_eq!(until_zero(&[]), [0u16; 0]);
     }
 
     #[test]

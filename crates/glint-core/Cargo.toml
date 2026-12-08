@@ -135,8 +135,6 @@ windows = { version = "0.101", features = [
     # The sync roots the live portals and the remotes shown in File Explorer left, forgotten (retired.rs).
     "Win32_Storage_CloudFilters",
     "Win32_System_CorrelationVector",
-    # A server's shares, listed at \\server (fsx.rs): NetShareEnum's answer is freed with NetApiBufferFree.
-    "Win32_NetworkManagement_NetManagement",
     "Win32_NetworkManagement_WNet",
     # A NAS's network card, for waking it (remote/smb.rs: SendARP).
     "Win32_NetworkManagement_IpHelper",
@@ -148,8 +146,6 @@ windows = { version = "0.101", features = [
     "Win32_Storage_FileSystem",
     # Whether this copy runs from an MSIX package, the Microsoft Store's (lib.rs).
     "Win32_Storage_Packaging_Appx",
-    # Mounting a disc image without File Explorer's window (shell/imp.rs).
-    "Win32_Storage_Vhd",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
     "Win32_System_Diagnostics_Debug",

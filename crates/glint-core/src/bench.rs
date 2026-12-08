@@ -344,16 +344,11 @@ fn make_files(folder: &Path, count: usize) -> std::io::Result<()> {
 }
 
 fn fixed_drives() -> Vec<String> {
-    use windows::Win32::Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives};
-    use windows::core::HSTRING;
-    const DRIVE_FIXED: u32 = 3;
-    // SAFETY: the call takes nothing and returns a bit mask.
-    let mask = unsafe { GetLogicalDrives() };
-    (0..26u8)
-        .filter(|i| mask & (1 << i) != 0)
-        .map(|i| format!("{}:\\", (b'A' + i) as char))
-        // SAFETY: the root is a NUL-terminated `HSTRING` that lives until the call returns.
-        .filter(|root| unsafe { GetDriveTypeW(&HSTRING::from(root.as_str())) } == DRIVE_FIXED)
+    use glint_win::volumes::{DriveLetters, DriveType, drive_type};
+    DriveLetters::now()
+        .iter()
+        .map(|letter| format!("{letter}:\\"))
+        .filter(|root| drive_type(Path::new(root)) == DriveType::Fixed)
         .collect()
 }
 

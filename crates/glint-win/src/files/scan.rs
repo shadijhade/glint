@@ -1,6 +1,6 @@
 //! A folder's entries, listed with `FindFirstFileExW` without their 8.3 names.
 
-use crate::text::{from_wide, wide_path};
+use crate::text::{from_wide, until_zero, wide_path};
 use std::ffi::OsString;
 use std::io;
 use std::path::Path;
@@ -128,8 +128,7 @@ impl Found<'_> {
     /// The name as Windows lists it, every UTF-16 unit kept.
     #[must_use]
     pub fn units(&self) -> &[u16] {
-        let name = &self.0.cFileName;
-        &name[..name.iter().position(|&unit| unit == 0).unwrap_or(name.len())]
+        until_zero(&self.0.cFileName)
     }
 
     /// The name. It may hold an unpaired surrogate, which a `String` can't.

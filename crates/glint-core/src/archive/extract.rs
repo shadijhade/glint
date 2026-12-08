@@ -187,13 +187,7 @@ pub fn finish() {
 
 /// Free space on the drive `dir` is on.
 pub fn free_space(dir: &Path) -> Option<u64> {
-    use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
-    use windows::core::PCWSTR;
-    let wide: Vec<u16> = glint_win::text::wide_path(dir);
-    let mut free = 0u64;
-    // SAFETY: `wide` ends in a NUL and outlives the call; `free` is a local the call writes.
-    unsafe { GetDiskFreeSpaceExW(PCWSTR(wide.as_ptr()), Some(&raw mut free), None, None) }.ok()?;
-    Some(free)
+    glint_win::volumes::space(dir).ok().map(|space| space.available)
 }
 
 /// Fails unless `bytes` fit on the drive `dir` is on, with room to spare.
