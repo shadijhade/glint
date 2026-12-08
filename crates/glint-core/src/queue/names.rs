@@ -21,14 +21,16 @@ pub(crate) fn free_name(path: &Path) -> PathBuf {
 pub(crate) fn clear_read_only(path: &Path) {
     use std::os::windows::fs::MetadataExt;
     use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_READONLY, FILE_FLAGS_AND_ATTRIBUTES, SetFileAttributesW};
-    use windows::core::HSTRING;
+    use windows::core::PCWSTR;
     let Ok(meta) = std::fs::metadata(path) else { return };
     let attributes = meta.file_attributes();
     if attributes & FILE_ATTRIBUTE_READONLY.0 != 0 {
-        // SAFETY: the path is an `HSTRING` that lives through the call.
+        // With the \\?\ prefix a path past MAX_PATH needs, which `fs` adds by itself.
+        let wide = glint_win::text::wide_path(path);
+        // SAFETY: `wide` ends in a zero and lives through the call.
         let _ = unsafe {
             SetFileAttributesW(
-                &HSTRING::from(path.as_os_str()),
+                PCWSTR(wide.as_ptr()),
                 FILE_FLAGS_AND_ATTRIBUTES(attributes & !FILE_ATTRIBUTE_READONLY.0),
             )
         };

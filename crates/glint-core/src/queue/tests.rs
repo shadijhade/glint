@@ -343,3 +343,23 @@ fn a_folder_that_cant_be_made_is_reported() {
     assert_eq!(view.state, JobState::Failed);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_read_only_file_past_max_path_is_made_writable() {
+    let dir = std::env::temp_dir().join(format!("glint-queue-read-only-{}", std::process::id()));
+    let file = dir.join("a".repeat(120)).join("b".repeat(120)).join("c.txt");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, b"kept").unwrap();
+    let set_read_only = |read_only: bool| {
+        let mut permissions = std::fs::metadata(&file).unwrap().permissions();
+        permissions.set_readonly(read_only);
+        std::fs::set_permissions(&file, permissions).unwrap();
+    };
+    set_read_only(true);
+    assert!(file.as_os_str().len() > 260);
+    clear_read_only(&file);
+    let writable = !std::fs::metadata(&file).unwrap().permissions().readonly();
+    set_read_only(false);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(writable);
+}
