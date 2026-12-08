@@ -53,12 +53,23 @@ pub enum Command {
 
 type Answer<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 
+/// Why a button's command didn't reach the queue.
+#[derive(Debug, thiserror::Error)]
+pub enum SendError {
+    /// Core refused it, for instance because the job has gone.
+    #[error(transparent)]
+    Core(#[from] glint_core::queue::Error),
+    /// There is no queue to tell.
+    #[error("The copy queue isn't available")]
+    Unavailable,
+}
+
 /// Where the queue is read and told what to do: glint-core in the app ([`CoreService`]), a fake in tests.
 pub trait Service: Send + Sync + 'static {
     /// The jobs as they are now (`queue_jobs`).
     fn jobs(&self) -> Answer<Vec<JobView>>;
     /// Does `command`. The jobs' new state arrives as a "copy-queue" event, not as the answer.
-    fn send(&self, command: Command) -> Answer<Result<(), String>>;
+    fn send(&self, command: Command) -> Answer<Result<(), SendError>>;
 }
 
 /// glint-core's queue.
@@ -69,7 +80,7 @@ impl Service for CoreService {
         Box::pin(async { glint_core::queue::queue_jobs() })
     }
 
-    fn send(&self, command: Command) -> Answer<Result<(), String>> {
+    fn send(&self, command: Command) -> Answer<Result<(), SendError>> {
         use glint_core::queue as q;
         Box::pin(async move {
             let sent = match command {
@@ -82,7 +93,7 @@ impl Service for CoreService {
                     Ok(())
                 }
             };
-            sent.map_err(|e| e.to_string())
+            Ok(sent?)
         })
     }
 }
@@ -253,8 +264,8 @@ impl Service for NoService {
         Box::pin(async { Vec::new() })
     }
 
-    fn send(&self, _: Command) -> Answer<Result<(), String>> {
-        Box::pin(async { Err("The copy queue isn't available".to_string()) })
+    fn send(&self, _: Command) -> Answer<Result<(), SendError>> {
+        Box::pin(async { Err(SendError::Unavailable) })
     }
 }
 

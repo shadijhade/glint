@@ -182,7 +182,7 @@ impl Service for Fake {
         Box::pin(async move { jobs })
     }
 
-    fn send(&self, command: Command) -> Answer<Result<(), String>> {
+    fn send(&self, command: Command) -> Answer<Result<(), SendError>> {
         self.sent.lock().unwrap_or_else(PoisonError::into_inner).push(command);
         Box::pin(async { Ok(()) })
     }
