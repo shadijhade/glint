@@ -1863,7 +1863,7 @@ fn ejecting_goes_to_the_source_and_reports_how_it_went(cx: &mut TestAppContext) 
     let _guard = testing::lock();
     let h = harness(cx);
     let result = h.task(cx, |e, cx| e.eject("E:\\", cx));
-    assert_eq!(result, Ok(()));
+    assert!(result.is_ok(), "{result:?}");
     assert_eq!(h.disk.ejected(), ["E:\\"]);
 }
 

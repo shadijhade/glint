@@ -90,7 +90,7 @@ impl Sidebar {
                     this.explorer.update(cx, |e, cx| e.refresh_drives(cx).detach());
                 }
                 Err(reason) => window.push_notification(
-                    Notification::error(reason).title(t!("Couldn't eject {name}", name = name)),
+                    Notification::error(reason.to_string()).title(t!("Couldn't eject {name}", name = name)),
                     cx,
                 ),
             });

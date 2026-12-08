@@ -300,7 +300,7 @@ impl ThisPc {
                     cx,
                 ),
                 Err(error) => window.push_notification(
-                    Notification::error(error).title(t!("Couldn't eject {name}", name = name.clone())),
+                    Notification::error(error.to_string()).title(t!("Couldn't eject {name}", name = name.clone())),
                     cx,
                 ),
             });

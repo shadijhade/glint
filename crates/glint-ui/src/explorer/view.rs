@@ -1,6 +1,7 @@
 //! What the views ask of the explorer besides opening and selecting one item: the keyboard's focus on its own, the
 //! marquee's selection, the list's columns, a folder's own view, the address bar's editing flag, and ejecting a drive.
 
+use super::errors::EjectError;
 use super::model::{Explorer, Prefs};
 use super::tab::{PathSet, Selection};
 use super::types::ExplorerEvent;
@@ -115,9 +116,8 @@ impl Explorer {
     /// Ejects a drive: a USB drive made safe to remove, a mounted disc image, a disc. Windows shows its own messages;
     /// the task says whether it worked, or why not.
     #[must_use = "dropping the task cancels waiting for it; `.detach()` it to let it run"]
-    pub fn eject(&mut self, path: &str, cx: &mut Context<Self>) -> Task<Result<(), String>> {
+    pub fn eject(&mut self, path: &str, cx: &mut Context<Self>) -> Task<Result<(), EjectError>> {
         let ejecting = self.source.eject(path);
-        // The sidebar and This PC show the reason as text.
-        cx.spawn(async move |_, _| ejecting.await.map_err(|error| error.to_string()))
+        cx.spawn(async move |_, _| ejecting.await)
     }
 }
