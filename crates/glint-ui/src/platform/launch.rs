@@ -29,9 +29,12 @@ use glint_core::{archive, fsx};
 use glint_model::cut::after_prefix;
 use glint_model::paths::percent_decode;
 use glint_win::com::Sta;
+use glint_win::message::{self, AppMessage, Poster, Procedure, Window as MessageWindow};
 use glint_win::shell_windows::{self, KnownFolder};
+use glint_win::window::{Hwnd, Show, allow_to_front};
 use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Global, Window};
 use serde::{Deserialize, Serialize};
+use std::cell::RefCell;
 use std::ffi::OsStr;
 use std::path::Path;
 use std::sync::atomic::{AtomicIsize, Ordering};
@@ -362,19 +365,19 @@ pub fn set_main_window(window: &Window) {
 pub fn bring_to_front() {
     let raw = MAIN_WINDOW.load(Ordering::Acquire);
     if raw != 0 {
-        bring_forward(windows::Win32::Foundation::HWND(raw as *mut _));
+        bring_forward(Hwnd::from_raw(raw));
     }
 }
 
 /// `SetForegroundWindow` rather than a synthetic focus request, which presses Alt when Windows says no.
 /// What asked for it (a launch handing over its folders, the shortcut, the tray) allowed this process to come forward.
-pub fn bring_forward(hwnd: windows::Win32::Foundation::HWND) {
-    use windows::Win32::UI::WindowsAndMessaging::{IsIconic, SW_RESTORE, SW_SHOW, SetForegroundWindow, ShowWindow};
-    // SAFETY: plain window calls; a stale handle makes them fail, never misbehave.
-    unsafe {
-        let _ = ShowWindow(hwnd, if IsIconic(hwnd).as_bool() { SW_RESTORE } else { SW_SHOW });
-        let _ = SetForegroundWindow(hwnd);
-    }
+pub fn bring_forward(window: Hwnd) {
+    window.show(if window.is_minimized() {
+        Show::Restored
+    } else {
+        Show::AsItWas
+    });
+    window.bring_to_front();
 }
 
 /// What [`begin`] decided.
@@ -565,15 +568,19 @@ fn window_title(name: &str) -> String {
 }
 
 /// The window class of the listener (the title tells the endpoints apart).
-const LISTENER_CLASS: windows::core::PCWSTR = windows::core::w!("GlintLaunchListener");
+const LISTENER_CLASS: &str = "GlintLaunchListener";
 /// Identifies our `WM_COPYDATA` among anything else sent to the window ("GLNT" + 1).
 const COPYDATA_ID: usize = 0x474C_4E54_0001;
 /// The largest request accepted: far more folders than anyone passes on a command line.
 const MAX_MESSAGE: usize = 1 << 20;
+/// How long a later launch waits for the listener to take a request, unless its thread is hung.
+const SEND_PATIENCE: Duration = Duration::from_secs(3);
+/// Message: the listener stops, which its endpoint asks as it is dropped.
+const STOP: AppMessage = AppMessage::app(0);
 
 enum ListenerState {
     Starting,
-    Ready(isize),
+    Ready(Poster),
     Failed,
 }
 
@@ -605,10 +612,8 @@ impl Endpoint {
 
 impl Drop for Endpoint {
     fn drop(&mut self) {
-        use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND};
-        use windows::Win32::Foundation::{LPARAM, WPARAM};
-        use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
-        let window = {
+        use windows::Win32::Foundation::{CloseHandle, HANDLE};
+        let listener = {
             let (lock, cv) = &*self.sync;
             let mut guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
             guard.stop = true;
@@ -616,20 +621,13 @@ impl Drop for Endpoint {
                 guard = cv.wait(guard).unwrap_or_else(PoisonError::into_inner);
             }
             match guard.state {
-                ListenerState::Ready(hwnd) => Some(hwnd),
+                ListenerState::Ready(listener) => Some(listener),
                 ListenerState::Starting | ListenerState::Failed => None,
             }
         };
-        if let Some(window) = window {
-            // SAFETY: `window` is the listener window made by `claim`; posting to a window is allowed from any thread.
-            let _ = unsafe {
-                PostMessageW(
-                    Some(HWND(window as *mut _)),
-                    WM_CLOSE,
-                    WPARAM::default(),
-                    LPARAM::default(),
-                )
-            };
+        if let Some(listener) = listener {
+            // A listener whose window is gone has stopped already.
+            let _ = listener.post(STOP, 0, 0);
         }
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
@@ -667,8 +665,8 @@ fn claim(name: &str) -> Option<Claim> {
     let sync_for_thread = sync.clone();
     let title = window_title(name);
     let sender = incoming_in.clone();
-    // Ownership is already claimed by `CreateMutexW`; don't block the main thread waiting for the listener
-    // HWND to finish creating (later launches retry `FindWindowW` for `FORWARD_PATIENCE`).
+    // Ownership is already claimed by `CreateMutexW`; don't block the main thread waiting for the listener window to
+    // be made (later launches look for it for `FORWARD_PATIENCE`).
     if let Ok(thread) = std::thread::Builder::new()
         .name("glint-launch".into())
         .spawn(move || listen(&title, incoming_in, &sync_for_thread))
@@ -686,178 +684,90 @@ fn claim(name: &str) -> Option<Claim> {
     }
 }
 
-/// Where each listener window's requests go, by window handle.
-static SINKS: Mutex<Vec<(isize, async_channel::Sender<Request>)>> = Mutex::new(Vec::new());
+thread_local! {
+    /// Where the listener window on this thread puts the requests it takes. Each listener has a thread of its own.
+    static SINK: RefCell<Option<async_channel::Sender<Request>>> = const { RefCell::new(None) };
+}
 
-/// The listener thread: makes the window, publishes its handle via `sync`, then runs its message loop
-/// until the window is closed.
+/// The listener thread: makes the window, publishes it via `sync`, then runs its message loop until the endpoint stops
+/// it or the window is destroyed.
 fn listen(
     title: &str,
     sink: async_channel::Sender<Request>,
     sync: &std::sync::Arc<(Mutex<ListenerSync>, std::sync::Condvar)>,
 ) {
-    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-    use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DestroyWindow, DispatchMessageW, GetMessageW, HWND_MESSAGE, MSG, RegisterClassW,
-        TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW,
-    };
-    use windows::core::HSTRING;
-
-    // SAFETY: class registration and window creation on this thread, with static class data and a
-    // procedure of the required signature; `title` outlives the call.
-    let window = unsafe {
-        let module = GetModuleHandleW(None).ok();
-        let class = WNDCLASSW {
-            lpfnWndProc: Some(listener_proc),
-            hInstance: module.map(Into::into).unwrap_or_default(),
-            lpszClassName: LISTENER_CLASS,
-            ..Default::default()
-        };
-        // Zero means it failed; a second endpoint in this process finds the class there already.
-        RegisterClassW(&raw const class);
-        CreateWindowExW(
-            WINDOW_EX_STYLE(0),
-            LISTENER_CLASS,
-            &HSTRING::from(title),
-            WINDOW_STYLE(0),
-            0,
-            0,
-            0,
-            0,
-            Some(HWND_MESSAGE),
-            None,
-            module.map(Into::into),
-            None,
-        )
-    };
-    let Ok(window) = window else {
+    let Ok(window) = MessageWindow::message_only::<Listener>(LISTENER_CLASS, title) else {
         let (lock, cv) = &**sync;
         let mut guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
         guard.state = ListenerState::Failed;
         cv.notify_all();
         return;
     };
-    let raw = window.0 as isize;
-    lock(&SINKS).push((raw, sink));
+    SINK.with(|slot| *slot.borrow_mut() = Some(sink));
     let stopped_early = {
         let (lock, cv) = &**sync;
         let mut guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
-        guard.state = ListenerState::Ready(raw);
+        guard.state = ListenerState::Ready(window.poster());
         cv.notify_all();
         guard.stop
     };
-    if stopped_early {
-        // SAFETY: the window was made on this thread just above, and is destroyed once, here.
-        let _ = unsafe { DestroyWindow(window) };
-        lock(&SINKS).retain(|(handle, _)| *handle != raw);
-        return;
+    if !stopped_early {
+        message::run();
     }
-
-    let mut message = MSG::default();
-    // SAFETY: the standard message loop on the thread that owns the window; ends on WM_QUIT (0) or an error (-1).
-    unsafe {
-        while GetMessageW(&raw mut message, None, 0, 0).0 > 0 {
-            let _ = TranslateMessage(&raw const message);
-            DispatchMessageW(&raw const message);
-        }
-    }
-    lock(&SINKS).retain(|(handle, _)| *handle != raw);
+    drop(window);
+    SINK.with(|slot| slot.borrow_mut().take());
 }
 
-/// The listener window's procedure: a later launch hands over what it was started with in a `WM_COPYDATA`, and closing
-/// the window ends its thread's message loop.
-///
-/// # Safety
-/// For Windows to call, as the window procedure of the listener's window.
-unsafe extern "system" fn listener_proc(
-    window: windows::Win32::Foundation::HWND,
-    message: u32,
-    wparam: windows::Win32::Foundation::WPARAM,
-    lparam: windows::Win32::Foundation::LPARAM,
-) -> windows::Win32::Foundation::LRESULT {
-    use windows::Win32::Foundation::LRESULT;
-    use windows::Win32::UI::WindowsAndMessaging::{
-        DefWindowProcW, DestroyWindow, PostQuitMessage, WM_CLOSE, WM_COPYDATA, WM_DESTROY,
-    };
-    match message {
-        WM_COPYDATA => LRESULT(isize::from(accept(window.0 as isize, lparam.0))),
-        WM_CLOSE => {
-            // SAFETY: destroying our own window from its own thread.
-            let _ = unsafe { DestroyWindow(window) };
-            LRESULT(0)
-        }
-        WM_DESTROY => {
-            // SAFETY: ends this thread's message loop.
-            unsafe { PostQuitMessage(0) };
-            LRESULT(0)
-        }
-        // SAFETY: forwarding an unhandled message to the default procedure with the arguments we were given.
-        _ => unsafe { DefWindowProcW(window, message, wparam, lparam) },
+/// The listener window's procedure: a later launch hands over what it was started with in a `WM_COPYDATA`, and
+/// [`STOP`] or the window's end ends its thread's message loop.
+struct Listener;
+
+impl Procedure for Listener {
+    fn handle(_: Hwnd, message: AppMessage, _: usize, _: isize) -> Option<isize> {
+        (message == STOP).then(|| {
+            message::quit();
+            0
+        })
+    }
+
+    fn copied(_: Hwnd, kind: usize, data: &[u8]) -> bool {
+        accept(kind, data)
+    }
+
+    fn destroyed(_: Hwnd) {
+        message::quit();
     }
 }
 
-/// Decodes a `WM_COPYDATA` (its `COPYDATASTRUCT` address is `lparam`) into the window's channel. False when
-/// it isn't ours or doesn't parse, so the sender knows.
-fn accept(window: isize, lparam: isize) -> bool {
-    use windows::Win32::System::DataExchange::COPYDATASTRUCT;
-    // SAFETY: for WM_COPYDATA, LPARAM is the address of a COPYDATASTRUCT that stays valid while the message is handled.
-    let Some(data) = (unsafe { (lparam as *const COPYDATASTRUCT).as_ref() }) else {
-        return false;
-    };
-    let len = data.cbData as usize;
-    if data.dwData != COPYDATA_ID || data.lpData.is_null() || len > MAX_MESSAGE {
+/// Decodes what a later launch copied to the listener window into this thread's channel. False when it isn't ours or
+/// doesn't parse, so the sender knows.
+fn accept(kind: usize, data: &[u8]) -> bool {
+    if kind != COPYDATA_ID || data.len() > MAX_MESSAGE {
         return false;
     }
-    // SAFETY: the struct says `lpData` points to `cbData` readable bytes, valid for this call; copied out at once.
-    let bytes = unsafe { std::slice::from_raw_parts(data.lpData as *const u8, len) };
-    let Ok(request) = serde_json::from_slice::<Request>(bytes) else {
+    let Ok(request) = serde_json::from_slice::<Request>(data) else {
         return false;
     };
-    let sink = lock(&SINKS)
-        .iter()
-        .find(|(handle, _)| *handle == window)
-        .map(|(_, sink)| sink.clone());
-    sink.is_some_and(|sink| sink.try_send(request).is_ok())
+    SINK.with(|sink| {
+        sink.borrow()
+            .as_ref()
+            .is_some_and(|sink| sink.try_send(request).is_ok())
+    })
 }
 
-/// Sends `payload` to the listener window titled for `name`, if there is one: true once it took it.
-fn send_copydata(window: windows::Win32::Foundation::HWND, id: usize, payload: &[u8]) -> bool {
-    use windows::Win32::System::DataExchange::COPYDATASTRUCT;
-    use windows::Win32::UI::WindowsAndMessaging::{SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_COPYDATA};
-    let data = COPYDATASTRUCT {
-        dwData: id,
-        cbData: u32::try_from(payload.len()).unwrap_or(u32::MAX),
-        lpData: payload.as_ptr().cast_mut().cast(),
-    };
-    let mut answer = 0usize;
-    // SAFETY: `data` and `payload` outlive this synchronous call, which only reads them.
-    let sent = unsafe {
-        SendMessageTimeoutW(
-            window,
-            WM_COPYDATA,
-            windows::Win32::Foundation::WPARAM::default(),
-            windows::Win32::Foundation::LPARAM(&raw const data as isize),
-            SMTO_ABORTIFHUNG,
-            3000,
-            Some(&raw mut answer),
-        )
-    };
-    sent.0 != 0 && answer == 1
+/// Sends `payload` to the listener `window` as `id`: true once it took it.
+fn send_copydata(window: Hwnd, id: usize, payload: &[u8]) -> bool {
+    message::send_copied(window, id, payload, SEND_PATIENCE).is_ok_and(|answer| answer == 1)
 }
 
 /// Finds the listener window of the copy that owns `name`.
-fn find_listener(name: &str) -> Option<windows::Win32::Foundation::HWND> {
-    use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, HWND_MESSAGE};
-    use windows::core::HSTRING;
-    let title = HSTRING::from(window_title(name));
-    // SAFETY: a plain window search among message-only windows; the strings outlive the call.
-    unsafe { FindWindowExW(Some(HWND_MESSAGE), None, LISTENER_CLASS, &title) }.ok()
+fn find_listener(name: &str) -> Option<Hwnd> {
+    message::find_message_only(LISTENER_CLASS, &window_title(name))
 }
 
 /// Hands `request` to the copy that owns `name`, waiting up to `patience` for its window to appear (it
 /// may still be starting). True once that copy has taken it.
 fn forward(name: &str, request: &Request, patience: Duration) -> bool {
-    use windows::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, GetWindowThreadProcessId};
     let Ok(payload) = serde_json::to_vec(request) else {
         return false;
     };
@@ -867,12 +777,8 @@ fn forward(name: &str, request: &Request, patience: Duration) -> bool {
     let deadline = Instant::now() + patience;
     loop {
         if let Some(window) = find_listener(name) {
-            let mut process = 0u32;
-            // SAFETY: `process` is a valid out-pointer for the call.
-            unsafe { GetWindowThreadProcessId(window, Some(&raw mut process)) };
             // The running copy may bring its window forward for this launch.
-            // SAFETY: plain call; failure only means no permission was granted.
-            let _ = unsafe { AllowSetForegroundWindow(process) };
+            allow_to_front(window.process_id());
             if send_copydata(window, COPYDATA_ID, &payload) {
                 return true;
             }

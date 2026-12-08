@@ -1,6 +1,6 @@
-//! Windows: a handle to any window, its place and how it shows, the top-level windows in order, the monitors' work
-//! areas, the classes of windows of our own, whether what is inside windows animates, and the window station's
-//! clipboard sequence number.
+//! Windows: a handle to any window, its place and how it shows, which processes may bring windows to the front, the
+//! top-level windows in order, the monitors' work areas, the classes of windows of our own, whether what is inside
+//! windows animates, and the window station's clipboard sequence number.
 
 use crate::abi::size_u32;
 use crate::error::{CallError, Named};
@@ -17,12 +17,12 @@ use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetWindowPlacement, GetWindowRect, GetWindowThreadProcessId, IDC_ARROW, IsIconic, IsWindow,
-    IsWindowVisible, LoadCursorW, MONITORINFOF_PRIMARY, RegisterClassW, SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD,
-    SPI_GETCLIENTAREAANIMATION, SW_HIDE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE,
-    SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetForegroundWindow,
-    SetWindowPlacement, SetWindowPos, ShowWindow, SystemParametersInfoW, WINDOWPLACEMENT, WNDCLASSW, WNDPROC,
-    WPF_RESTORETOMAXIMIZED,
+    AllowSetForegroundWindow, EnumWindows, GetWindowPlacement, GetWindowRect, GetWindowThreadProcessId, IDC_ARROW,
+    IsIconic, IsWindow, IsWindowVisible, LoadCursorW, MONITORINFOF_PRIMARY, RegisterClassW, SET_WINDOW_POS_FLAGS,
+    SHOW_WINDOW_CMD, SPI_GETCLIENTAREAANIMATION, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED,
+    SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+    SetForegroundWindow, SetWindowPlacement, SetWindowPos, ShowWindow, SystemParametersInfoW, WINDOWPLACEMENT,
+    WNDCLASSW, WNDPROC, WPF_RESTORETOMAXIMIZED,
 };
 use windows::core::{BOOL, HSTRING, PCWSTR};
 
@@ -349,6 +349,8 @@ pub enum Show {
     Normal,
     /// Shown maximized (`SW_SHOWMAXIMIZED`).
     Maximized,
+    /// Shown as it was before it was minimized, maximized or not (`SW_RESTORE`).
+    Restored,
 }
 
 impl Show {
@@ -358,8 +360,16 @@ impl Show {
             Self::AsItWas => SW_SHOW,
             Self::Normal => SW_SHOWNORMAL,
             Self::Maximized => SW_SHOWMAXIMIZED,
+            Self::Restored => SW_RESTORE,
         }
     }
+}
+
+/// Lets process `process` bring a window to the front, as this process may while it is in front or was let. Windows
+/// refuses otherwise, and nothing changes.
+pub fn allow_to_front(process: u32) {
+    // SAFETY: a number only.
+    let _ = unsafe { AllowSetForegroundWindow(process) };
 }
 
 /// Registers window class `class` in the program's module, for windows with `procedure` and the arrow cursor, and

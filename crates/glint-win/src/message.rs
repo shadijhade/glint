@@ -1,14 +1,17 @@
-//! Messages: hidden windows of this process's own, which get the messages an app defines, posting those to them, and
-//! handling a thread's messages.
+//! Messages: hidden windows of this process's own, which get the messages an app defines and the bytes other programs
+//! copy to them, posting and sending to such windows, and handling a thread's messages.
 
 use crate::error::{CallError, Named};
 use crate::window::{Hwnd, register_class};
 use std::marker::PhantomData;
+use std::time::Duration;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, MSG, PM_REMOVE, PeekMessageW,
-    PostMessageW, PostQuitMessage, RegisterWindowMessageW, SendMessageW, TranslateMessage, WINDOW_EX_STYLE, WM_APP,
-    WS_POPUP,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, FindWindowExW, GetMessageW, HWND_MESSAGE, MSG,
+    PM_REMOVE, PeekMessageW, PostMessageW, PostQuitMessage, RegisterWindowMessageW, SMTO_ABORTIFHUNG,
+    SendMessageTimeoutW, SendMessageW, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_COPYDATA,
+    WM_DESTROY, WS_POPUP,
 };
 use windows::core::HSTRING;
 
@@ -53,33 +56,65 @@ impl AppMessage {
     }
 }
 
-/// What a [`Window`] does with the app messages it gets.
+/// What a [`Window`] does with the app messages it gets, with the bytes other programs copy to it, and as it ends.
 pub trait Procedure {
     /// What `window` answers `message`, sent or posted with `wparam` and `lparam`, or `None` to leave the message to
     /// Windows, which answers 0. A panic here ends the process, as it can't unwind through Windows.
     fn handle(window: Hwnd, message: AppMessage, wparam: usize, lparam: isize) -> Option<isize>;
+
+    /// Whether `window` takes `data`, which a program copied to it as `kind` with `WM_COPYDATA` ([`send_copied`]). The
+    /// sender gets the answer. Unless a procedure says otherwise, a window takes nothing.
+    #[must_use]
+    fn copied(_window: Hwnd, _kind: usize, _data: &[u8]) -> bool {
+        false
+    }
+
+    /// Runs as `window` is being destroyed, by its [`Window`] being dropped or by a program closing it.
+    fn destroyed(_window: Hwnd) {}
 }
 
-/// The procedure of a window class registered for `P`: app messages go to `P`, and the rest to Windows.
+/// The procedure of a window class registered for `P`: app messages, copied bytes and the window's end go to `P`, and
+/// the rest to Windows.
 ///
 /// # Safety
 ///
 /// For Windows to call, with a message for a window of such a class.
 unsafe extern "system" fn procedure<P: Procedure>(window: HWND, id: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    if (WM_APP..=LAST_MESSAGE).contains(&id)
-        && let Some(answer) = P::handle(window.into(), AppMessage(id), wparam.0, lparam.0)
-    {
-        return LRESULT(answer);
+    let answer = match id {
+        WM_COPYDATA => {
+            // SAFETY: for WM_COPYDATA, LPARAM is null or the address of a COPYDATASTRUCT that stays valid while the
+            // message is handled.
+            let copy = unsafe { (lparam.0 as *const COPYDATASTRUCT).as_ref() };
+            let taken = copy.is_some_and(|copy| {
+                let data = if copy.lpData.is_null() {
+                    &[][..]
+                } else {
+                    // SAFETY: `lpData` points to `cbData` bytes that stay valid while the message is handled. Windows
+                    // copies them into this process when the sender is another one.
+                    unsafe { std::slice::from_raw_parts(copy.lpData.cast::<u8>(), copy.cbData as usize) }
+                };
+                P::copied(window.into(), copy.dwData, data)
+            });
+            Some(isize::from(taken))
+        }
+        WM_DESTROY => {
+            P::destroyed(window.into());
+            None
+        }
+        WM_APP..=LAST_MESSAGE => P::handle(window.into(), AppMessage(id), wparam.0, lparam.0),
+        _ => None,
+    };
+    match answer {
+        Some(answer) => LRESULT(answer),
+        // SAFETY: the message as Windows passed it in.
+        None => unsafe { DefWindowProcW(window, id, wparam, lparam) },
     }
-    // SAFETY: the message as Windows passed it in.
-    unsafe { DefWindowProcW(window, id, wparam, lparam) }
 }
 
-/// A hidden window of this process's own, whose app messages go to a [`Procedure`]. It is destroyed when dropped.
+/// A hidden window of this process's own, whose app messages go to a [`Procedure`]: a top-level window that is never
+/// shown ([`Window::hidden`]), or a message-only one ([`Window::message_only`]). It is destroyed when dropped.
 ///
-/// It is a top-level window that is never shown rather than a message-only one, as only top-level windows get the
-/// messages sent to every window, such as Explorer's `TaskbarCreated`. Only the thread that made a window can destroy
-/// it, so this stays on that thread: it isn't `Send`.
+/// Only the thread that made a window can destroy it, so this stays on that thread: it isn't `Send`.
 #[derive(Debug)]
 pub struct Window {
     handle: Hwnd,
@@ -87,15 +122,42 @@ pub struct Window {
 }
 
 impl Window {
-    /// Makes the window, with window class `class`, which is registered for `P` the first time. Give each procedure a
-    /// class of its own: a class keeps the procedure it was registered with.
+    /// Makes a top-level window that is never shown, with window class `class`, which is registered for `P` the first
+    /// time. Give each procedure a class of its own: a class keeps the procedure it was registered with.
+    ///
+    /// Only top-level windows get the messages sent to every window, such as Explorer's `TaskbarCreated`.
     ///
     /// # Errors
     ///
     /// When Windows won't register the class or make the window.
     pub fn hidden<P: Procedure>(class: &str, title: &str) -> Result<Self, CallError> {
+        Self::make::<P>(class, title, WS_POPUP, None)
+    }
+
+    /// Makes a message-only window, which gets only what is posted or sent to it, with window class `class`, which is
+    /// registered for `P` the first time. Other programs find it by its class and title ([`find_message_only`]).
+    ///
+    /// # Errors
+    ///
+    /// When Windows won't register the class or make the window.
+    pub fn message_only<P: Procedure>(class: &str, title: &str) -> Result<Self, CallError> {
+        Self::make::<P>(class, title, WINDOW_STYLE(0), Some(HWND_MESSAGE))
+    }
+
+    /// Makes a window of class `class`, registered for `P` the first time, with `style` and under `parent`.
+    ///
+    /// # Errors
+    ///
+    /// When Windows won't register the class or make the window.
+    fn make<P: Procedure>(
+        class: &str,
+        title: &str,
+        style: WINDOW_STYLE,
+        parent: Option<HWND>,
+    ) -> Result<Self, CallError> {
         let class = HSTRING::from(class);
-        // SAFETY: `procedure::<P>` gives app messages to safe code and the rest to Windows.
+        // SAFETY: `procedure::<P>` is sound for any message: it gives safe code numbers and bytes it checked, and the
+        // rest to Windows.
         let module = unsafe { register_class(&class, Some(procedure::<P>)) }?;
         // SAFETY: a registered class, strings that live until the call returns, and no creation data.
         let handle = unsafe {
@@ -103,12 +165,12 @@ impl Window {
                 WINDOW_EX_STYLE(0),
                 &class,
                 &HSTRING::from(title),
-                WS_POPUP,
+                style,
                 0,
                 0,
                 0,
                 0,
-                None,
+                parent,
                 None,
                 Some(module.into()),
                 None,
@@ -165,6 +227,61 @@ impl Poster {
     }
 }
 
+/// The message-only window with window class `class` and title `title`, made by this program or another. `None` when
+/// there is none.
+#[must_use]
+pub fn find_message_only(class: &str, title: &str) -> Option<Hwnd> {
+    // SAFETY: strings that live until the call returns.
+    unsafe { FindWindowExW(Some(HWND_MESSAGE), None, &HSTRING::from(class), &HSTRING::from(title)) }
+        .ok()
+        .map(Hwnd::from)
+}
+
+/// Why bytes couldn't be copied to a window.
+#[derive(Debug, thiserror::Error)]
+pub enum CopyError {
+    /// More bytes than `WM_COPYDATA` carries, which is `u32::MAX`.
+    #[error("too many bytes to copy to a window")]
+    TooLong,
+    /// The window is gone, didn't answer in time, or its thread is hung.
+    #[error(transparent)]
+    Call(#[from] CallError),
+}
+
+/// Copies `data` to `window` as `kind` with `WM_COPYDATA`, and returns the window's answer. It waits up to `timeout`,
+/// and not at all once the window's thread is hung. A window of the calling thread answers at once.
+///
+/// # Errors
+///
+/// [`CopyError::TooLong`] for more than `u32::MAX` bytes, and [`CopyError::Call`] when the window is gone, doesn't
+/// answer in time, or its thread is hung.
+pub fn send_copied(window: Hwnd, kind: usize, data: &[u8], timeout: Duration) -> Result<isize, CopyError> {
+    let copy = COPYDATASTRUCT {
+        dwData: kind,
+        cbData: u32::try_from(data.len()).map_err(|_| CopyError::TooLong)?,
+        lpData: data.as_ptr().cast_mut().cast(),
+    };
+    let milliseconds = u32::try_from(timeout.as_millis()).unwrap_or(u32::MAX);
+    let mut answer = 0;
+    // SAFETY: Windows checks the handle. `copy` and the bytes it points to outlive the call, which only reads them, and
+    // `answer` is a local the call writes.
+    let sent = unsafe {
+        SendMessageTimeoutW(
+            window.get(),
+            WM_COPYDATA,
+            WPARAM(0),
+            LPARAM(&raw const copy as isize),
+            SMTO_ABORTIFHUNG,
+            milliseconds,
+            Some(&raw mut answer),
+        )
+    };
+    if sent.0 == 0 {
+        return Err(CallError::last("SendMessageTimeoutW").into());
+    }
+    Ok(answer.cast_signed())
+}
+
 /// Handles the messages waiting for the calling thread, as its message loop would, and returns once there are none.
 pub fn pump() {
     let mut message = MSG::default();
@@ -178,7 +295,7 @@ pub fn pump() {
 }
 
 /// Handles the calling thread's messages, as its message loop, until [`quit`] is called on the thread.
-pub(crate) fn run() {
+pub fn run() {
     let mut message = MSG::default();
     // SAFETY: `message` is a local the calls write and read, for the calling thread's own queue.
     unsafe {
@@ -191,7 +308,7 @@ pub(crate) fn run() {
 }
 
 /// Makes the calling thread's [`run`] return, once it has handled the messages posted before.
-pub(crate) fn quit() {
+pub fn quit() {
     // SAFETY: a number only.
     unsafe { PostQuitMessage(0) };
 }
@@ -199,7 +316,7 @@ pub(crate) fn quit() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
     use windows::Win32::UI::WindowsAndMessaging::{GA_PARENT, GetAncestor, GetDesktopWindow};
 
     const ECHO: AppMessage = AppMessage::app(1);
@@ -276,6 +393,53 @@ mod tests {
         quit();
         run();
         assert!(heard().contains(&(ECHO.id(), 3, 4)));
+    }
+
+    /// Takes the bytes "take" copied to it as `KIND`, and keeps whether it was destroyed.
+    struct Mailbox;
+
+    const KIND: usize = 7;
+
+    thread_local! {
+        /// Whether a mailbox on this thread was destroyed.
+        static DESTROYED: Cell<bool> = const { Cell::new(false) };
+    }
+
+    impl Procedure for Mailbox {
+        fn handle(_: Hwnd, _: AppMessage, _: usize, _: isize) -> Option<isize> {
+            None
+        }
+
+        fn copied(_: Hwnd, kind: usize, data: &[u8]) -> bool {
+            kind == KIND && data == b"take"
+        }
+
+        fn destroyed(_: Hwnd) {
+            DESTROYED.with(|destroyed| destroyed.set(true));
+        }
+    }
+
+    #[test]
+    fn a_message_only_window_is_found_by_name_and_answers_what_is_copied_to_it() {
+        let window = Window::message_only::<Mailbox>("GlintWinTestMailbox", "mailbox").expect("a message-only window");
+        assert_eq!(
+            find_message_only("GlintWinTestMailbox", "mailbox"),
+            Some(window.handle())
+        );
+        assert_eq!(find_message_only("GlintWinTestMailbox", "nobody"), None);
+        let send = |kind, data: &[u8]| send_copied(window.handle(), kind, data, Duration::from_secs(1)).ok();
+        assert_eq!(send(KIND, b"take"), Some(1));
+        assert_eq!(send(KIND, b"leave"), Some(0));
+        assert_eq!(send(KIND + 1, b"take"), Some(0));
+        assert_eq!(send(KIND, b""), Some(0));
+        assert!(!DESTROYED.with(Cell::get));
+        let gone = window.handle();
+        drop(window);
+        assert!(DESTROYED.with(Cell::get));
+        assert!(
+            send_copied(gone, KIND, b"take", Duration::from_secs(1)).is_err(),
+            "a destroyed window answers nothing"
+        );
     }
 
     #[test]

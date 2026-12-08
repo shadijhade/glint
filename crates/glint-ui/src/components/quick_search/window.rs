@@ -292,7 +292,7 @@ fn round_corners(hwnd: HWND) {
 /// Centered, shown and brought forward (`center`, `show`, `bring_forward`). Runs from the message pump.
 fn show_now(hwnd: HWND) {
     center(hwnd);
-    crate::platform::launch::bring_forward(hwnd);
+    crate::platform::launch::bring_forward(hwnd.into());
 }
 
 /// Hides the window. Runs from the message pump.
