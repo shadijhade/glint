@@ -34,8 +34,8 @@ mod run;
 mod sections;
 mod words;
 
+pub(crate) use crate::explorer::put_labels_back;
 pub use backend::{Backend, CoreBackend};
-pub(crate) use run::put_labels_back;
 use run::run;
 use words::{Digest, is_tag_dat};
 

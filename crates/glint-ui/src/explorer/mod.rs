@@ -184,6 +184,7 @@ pub use rows::{RowSpec, build_rows};
 pub use source::{Fut, Source};
 pub use tab::{Selection, Tab};
 pub use types::*;
+pub(crate) use undo::put_labels_back;
 
 use crate::core_bridge::Core;
 use gpui_kit::{App, AppContext as _, Entity, Global};

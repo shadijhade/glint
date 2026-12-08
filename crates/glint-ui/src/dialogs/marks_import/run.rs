@@ -19,17 +19,6 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-/// Settings' labels become `before` when they are still `made` (what an import left them as): one the person
-/// changed since is theirs, and stays. Whether they were put back. Undo of an import and Settings' take back both say
-/// nothing more than their own words either way.
-pub(crate) fn put_labels_back(cx: &mut App, before: &[Label], made: &[Label]) -> bool {
-    let same = state::settings(cx).labels == made;
-    if same {
-        state::update(cx, |settings| settings.labels = before.to_vec());
-    }
-    same
-}
-
 /// The notice that says how far the import is.
 pub(super) struct ImportToast;
 

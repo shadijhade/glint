@@ -9,13 +9,12 @@ use super::model::Explorer;
 use super::ops_state::{UNDO_MOST, UndoStep};
 use super::ops_types::{BatchPair, OpNotice, UndoAction, UndoFut, UndoId, UndoRun, UndoRunner, Working};
 use super::types::ExplorerEvent;
+use crate::state;
 use glint_core::batch_rename::RenamePair;
 use glint_core::host;
-use glint_model::marks::Marks;
+use glint_model::marks::{Label, Marks};
 use glint_model::paths::base_name;
-#[cfg(test)]
-use gpui_kit::App;
-use gpui_kit::{Context, Global, Task};
+use gpui_kit::{App, Context, Global, Task};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -142,7 +141,7 @@ impl Explorer {
                     // Settings are the interface's: no file, no runner.
                     UndoRun::Labels { before, made } => this
                         .update(cx, |_, cx| {
-                            crate::dialogs::marks_import::put_labels_back(cx, &before, &made);
+                            put_labels_back(cx, &before, &made);
                         })
                         .map_err(|_| UndoError::WindowClosed),
                 };
@@ -171,6 +170,17 @@ impl Explorer {
             .ok();
         })
     }
+}
+
+/// Settings' labels become `before` when they are still `made` (what an import left them as): one the person
+/// changed since is theirs, and stays. Whether they were put back. Undo of an import and Settings' take back both say
+/// nothing more than their own words either way.
+pub(crate) fn put_labels_back(cx: &mut App, before: &[Label], made: &[Label]) -> bool {
+    let same = state::settings(cx).labels == made;
+    if same {
+        state::update(cx, |settings| settings.labels = before.to_vec());
+    }
+    same
 }
 
 #[cfg(test)]
