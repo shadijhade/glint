@@ -21,11 +21,6 @@ pub use open::{open_item, open_terminal, open_with, run_as_admin, show_propertie
 pub use pictures::{rotate_image, set_desktop_wallpaper};
 use std::ffi::CStr;
 use std::path::PathBuf;
-use windows::Win32::Foundation::HWND;
-
-fn hwnd(owner: isize) -> HWND {
-    HWND(owner as *mut _)
-}
 
 /// Runs `f` on a fresh single-threaded COM apartment, which the shell's dialogs need.
 ///
