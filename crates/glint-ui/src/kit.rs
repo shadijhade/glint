@@ -450,10 +450,14 @@ fn is_rtl_letter(ch: char) -> bool {
 /// row). Text that starts with a left-to-right letter, or has none, comes back unchanged. Visual text only:
 /// never put the wrapped string in a path, an input's value or an accessibility label.
 pub fn isolate(text: impl Into<SharedString>) -> SharedString {
-    let text = text.into();
+    enclose_if_rtl(text.into(), '\u{2067}', '\u{2069}')
+}
+
+/// `text` between `open` and `close` when its first letter reads right to left, else unchanged.
+fn enclose_if_rtl(text: SharedString, open: char, close: char) -> SharedString {
     let first_strong = text.chars().find(|ch| ch.is_alphabetic());
     if first_strong.is_some_and(is_rtl_letter) {
-        format!("\u{2067}{text}\u{2069}").into()
+        format!("{open}{text}{close}").into()
     } else {
         text
     }
@@ -465,13 +469,7 @@ pub fn isolate(text: impl Into<SharedString>) -> SharedString {
 /// embedding sets the whole line from the right. Text that starts with a left-to-right letter comes back unchanged.
 /// Visual text only, as with [`isolate`].
 pub fn rtl_line(text: impl Into<SharedString>) -> SharedString {
-    let text = text.into();
-    let first_strong = text.chars().find(|ch| ch.is_alphabetic());
-    if first_strong.is_some_and(is_rtl_letter) {
-        format!("\u{202B}{text}\u{202C}").into()
-    } else {
-        text
-    }
+    enclose_if_rtl(text.into(), '\u{202B}', '\u{202C}')
 }
 
 /// A number and its unit ("158 KB", "72 ms") kept in their reading order inside a right-to-left language's line:
