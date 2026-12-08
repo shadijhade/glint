@@ -117,7 +117,7 @@ pub fn replace_contents(path: &std::path::Path, content: &[u8]) -> std::io::Resu
             return fs::rename(temp, path);
         }
         // With the \\?\ prefix a path past MAX_PATH needs, which `fs` adds by itself.
-        let (old, new) = (fsx::wide(path), fsx::wide(temp));
+        let (old, new) = (glint_win::text::wide_path(path), glint_win::text::wide_path(temp));
         // SAFETY: both paths are NUL-terminated and live until the call returns; no backup name is given.
         unsafe {
             ReplaceFileW(

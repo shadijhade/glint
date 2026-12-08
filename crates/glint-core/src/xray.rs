@@ -131,7 +131,7 @@ pub(crate) fn list_streams(path: &Path) -> Vec<NtfsStream> {
     };
     use windows::core::PCWSTR;
 
-    let wide: Vec<u16> = glint_model::paths::nul_terminated(path);
+    let wide: Vec<u16> = glint_win::text::wide(path);
     let mut streams = Vec::new();
     let mut stream_data = WIN32_FIND_STREAM_DATA::default();
     // SAFETY: `wide` ends in a NUL and outlives the call; `stream_data` is a `WIN32_FIND_STREAM_DATA`, the structure

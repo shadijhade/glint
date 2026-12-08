@@ -1,7 +1,8 @@
 use super::Entry;
+use glint_win::text::wide_path;
 use std::ffi::OsString;
 use std::io;
-use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::os::windows::ffi::OsStringExt;
 use std::path::Path;
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES, FILETIME, HANDLE};
 use windows::Win32::Storage::FileSystem::{
@@ -10,23 +11,6 @@ use windows::Win32::Storage::FileSystem::{
     WIN32_FILE_ATTRIBUTE_DATA, WIN32_FIND_DATAW,
 };
 use windows::core::PCWSTR;
-
-/// `path` as Windows' wide calls take it, NUL-terminated. Paths past `MAX_PATH` only work with the \\?\ prefix (the
-/// app isn't long-path aware), so those get it.
-pub fn wide(path: &Path) -> Vec<u16> {
-    let starts_with =
-        |units: &[u16], prefix: &str| prefix.encode_utf16().enumerate().all(|(i, u)| units.get(i) == Some(&u));
-    let units: Vec<u16> = path.as_os_str().encode_wide().collect();
-    let mut wide: Vec<u16> = if units.len() < 248 || starts_with(&units, r"\\?\") {
-        units
-    } else if starts_with(&units, r"\\") {
-        r"\\?\UNC".encode_utf16().chain(units.into_iter().skip(1)).collect()
-    } else {
-        r"\\?\".encode_utf16().chain(units).collect()
-    };
-    wide.push(0);
-    wide
-}
 
 pub fn io_error(e: &windows::core::Error) -> io::Error {
     let code = e.code().0.cast_unsigned();
@@ -202,10 +186,10 @@ pub(super) fn name_of(units: &[u16]) -> OsString {
 ///
 /// When `dir` can't be opened or listed.
 pub fn read_dir(dir: &Path) -> io::Result<Vec<Entry>> {
-    let pattern = wide(&dir.join("*"));
+    let pattern = wide_path(&dir.join("*"));
     let mut data = WIN32_FIND_DATAW::default();
     let exposed = Exposed::new();
-    // SAFETY: `pattern` is NUL-terminated (`wide`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
+    // SAFETY: `pattern` is NUL-terminated (`wide_path`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
     // structure `FindExInfoBasic` fills.
     let found = unsafe {
         FindFirstFileExW(
@@ -261,9 +245,9 @@ pub fn read_dir(dir: &Path) -> io::Result<Vec<Entry>> {
 ///
 /// When `dir` can't be opened or listed.
 pub fn count_dir_raw(dir: &Path) -> io::Result<super::DirCounts> {
-    let pattern = wide(&dir.join("*"));
+    let pattern = wide_path(&dir.join("*"));
     let mut data = WIN32_FIND_DATAW::default();
-    // SAFETY: `pattern` is NUL-terminated (`wide`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
+    // SAFETY: `pattern` is NUL-terminated (`wide_path`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
     // structure `FindExInfoBasic` fills.
     let found = unsafe {
         FindFirstFileExW(
@@ -316,9 +300,9 @@ pub fn count_dir_raw(dir: &Path) -> io::Result<super::DirCounts> {
 /// When `dir` can't be opened or listed.
 pub fn read_subdirs(dir: &Path, hidden: bool) -> io::Result<Vec<Entry>> {
     use windows::Win32::Storage::FileSystem::FindExSearchLimitToDirectories;
-    let pattern = wide(&dir.join("*"));
+    let pattern = wide_path(&dir.join("*"));
     let mut data = WIN32_FIND_DATAW::default();
-    // SAFETY: `pattern` is NUL-terminated (`wide`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
+    // SAFETY: `pattern` is NUL-terminated (`wide_path`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
     // structure `FindExInfoBasic` fills.
     let found = unsafe {
         FindFirstFileExW(
@@ -370,9 +354,9 @@ pub fn read_subdirs(dir: &Path, hidden: bool) -> io::Result<Vec<Entry>> {
 #[must_use]
 pub fn has_subfolder(dir: &Path, hidden: bool) -> Option<bool> {
     use windows::Win32::Storage::FileSystem::FindExSearchLimitToDirectories;
-    let pattern = wide(&dir.join("*"));
+    let pattern = wide_path(&dir.join("*"));
     let mut data = WIN32_FIND_DATAW::default();
-    // SAFETY: `pattern` is NUL-terminated (`wide`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
+    // SAFETY: `pattern` is NUL-terminated (`wide_path`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
     // structure `FindExInfoBasic` fills.
     let handle = unsafe {
         FindFirstFileExW(
@@ -421,9 +405,9 @@ pub fn has_subfolder(dir: &Path, hidden: bool) -> Option<bool> {
 ///
 /// When `dir` can't be opened or its first entry can't be read.
 pub fn probe(dir: &Path) -> io::Result<()> {
-    let pattern = wide(&dir.join("*"));
+    let pattern = wide_path(&dir.join("*"));
     let mut data = WIN32_FIND_DATAW::default();
-    // SAFETY: `pattern` is NUL-terminated (`wide`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
+    // SAFETY: `pattern` is NUL-terminated (`wide_path`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
     // structure `FindExInfoBasic` fills.
     let found = unsafe {
         FindFirstFileExW(
@@ -456,7 +440,7 @@ pub fn stat(path: &Path) -> Option<Entry> {
 #[must_use]
 pub fn stat_sized(path: &Path) -> Option<(Entry, u64)> {
     let mut data = WIN32_FILE_ATTRIBUTE_DATA::default();
-    let wide = wide(path);
+    let wide = wide_path(path);
     // SAFETY: `wide` is NUL-terminated and outlives the call; `data` is a `WIN32_FILE_ATTRIBUTE_DATA`, the
     // structure `GetFileExInfoStandard` fills.
     unsafe { GetFileAttributesExW(PCWSTR(wide.as_ptr()), GetFileExInfoStandard, (&raw mut data).cast()) }.ok()?;

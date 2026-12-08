@@ -549,7 +549,7 @@ pub fn hide(folder: &Path) {
     use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_HIDDEN, SetFileAttributesW};
     use windows::core::PCWSTR;
     // With the \\?\ prefix a path past MAX_PATH needs.
-    let path = crate::fsx::wide(folder);
+    let path = glint_win::text::wide_path(folder);
     // SAFETY: the path is NUL-terminated and lives until the call returns, and nothing else is passed by pointer.
     let _ = unsafe { SetFileAttributesW(PCWSTR(path.as_ptr()), FILE_ATTRIBUTE_HIDDEN) };
 }

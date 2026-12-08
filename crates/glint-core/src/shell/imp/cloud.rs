@@ -23,8 +23,8 @@ pub fn set_cloud_pin(paths: &[PathBuf], state: &str) -> Result<(), Error> {
         _ => (0, FILE_ATTRIBUTE_PINNED | FILE_ATTRIBUTE_UNPINNED),
     };
     for path in paths {
-        let wide = crate::fsx::wide(path);
-        // SAFETY: `wide` is NUL-terminated (`fsx::wide`) and outlives both calls.
+        let wide = glint_win::text::wide_path(path);
+        // SAFETY: `wide` is NUL-terminated (`wide_path`) and outlives both calls.
         unsafe {
             let cur = GetFileAttributesW(PCWSTR(wide.as_ptr()));
             if cur == INVALID_FILE_ATTRIBUTES {

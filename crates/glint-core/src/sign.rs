@@ -79,7 +79,7 @@ mod imp {
     };
     use windows::core::{HRESULT, PCWSTR, w};
 
-    use glint_model::paths::nul_terminated as wide;
+    use glint_win::text::wide;
 
     fn ms_of(time: FILETIME) -> i64 {
         shadui_index::proto::unix_ms(i64::from(time.dwHighDateTime) << 32 | i64::from(time.dwLowDateTime))

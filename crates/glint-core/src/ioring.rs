@@ -139,7 +139,7 @@ fn open_all(batch: &[Ask<'_>]) -> Vec<Option<Owned<HANDLE>>> {
     batch
         .iter()
         .map(|ask| {
-            let wide: Vec<u16> = glint_model::paths::nul_terminated(ask.path);
+            let wide: Vec<u16> = glint_win::text::wide(ask.path);
             // SAFETY: `wide` ends in a NUL and outlives the call; no security attributes and no template are
             // passed.
             unsafe {

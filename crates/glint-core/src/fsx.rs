@@ -29,10 +29,10 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 pub use text_preview::{TextPreview, read_text_preview};
+pub(crate) use win::io_error;
 #[cfg(test)]
 use win::name_of;
 pub use win::{has_subfolder, probe, read_dir, stat, stat_sized};
-pub(crate) use win::{io_error, wide};
 
 #[derive(Clone, Debug)]
 pub struct Entry {

@@ -27,7 +27,7 @@ pub mod shell_windows;
 pub mod subclass;
 mod sync;
 pub mod taskbar;
-mod text;
+pub mod text;
 pub mod time;
 pub mod tray;
 pub mod window;

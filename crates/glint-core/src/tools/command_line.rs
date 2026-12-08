@@ -206,7 +206,7 @@ impl StatusLine {
     fn show(&self, what: &str) {
         use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
         use windows::Win32::UI::WindowsAndMessaging::{SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_SETTEXT};
-        let line: Vec<u16> = glint_model::paths::nul_terminated(format!("{}: {what}", self.prefix));
+        let line: Vec<u16> = glint_win::text::wide(format!("{}: {what}", self.prefix));
         // SAFETY: `line` ends in a NUL and outlives the call; the window handle goes by value.
         unsafe {
             SendMessageTimeoutW(

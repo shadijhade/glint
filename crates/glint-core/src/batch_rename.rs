@@ -150,12 +150,12 @@ pub async fn batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, Err
 ///
 /// When Windows can't move `from` to `to`, such as when something is already at `to`.
 pub(crate) fn move_no_replace(from: &Path, to: &Path) -> io::Result<()> {
-    use crate::fsx::wide;
+    use glint_win::text::wide_path;
     use windows::Win32::Storage::FileSystem::{MOVE_FILE_FLAGS, MoveFileExW};
     use windows::core::PCWSTR;
-    let (from, to) = (wide(from), wide(to));
+    let (from, to) = (wide_path(from), wide_path(to));
     // As a Win32 error, so a name that's taken is AlreadyExists.
-    // SAFETY: `from` and `to` are NUL-terminated (`fsx::wide`) and outlive the call.
+    // SAFETY: `from` and `to` are NUL-terminated (`wide_path`) and outlive the call.
     unsafe { MoveFileExW(PCWSTR(from.as_ptr()), PCWSTR(to.as_ptr()), MOVE_FILE_FLAGS(0)) }
         .map_err(|e| crate::fsx::io_error(&e))
 }

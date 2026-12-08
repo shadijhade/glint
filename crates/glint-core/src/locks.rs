@@ -277,7 +277,7 @@ mod imp {
     ///
     /// If a batch holds more than `u32::MAX` files, which `RM_BATCH_SIZE` rules out.
     fn register_files(session: &RmSession, candidates: &[PathBuf]) -> Result<(), Error> {
-        let wide_files: Vec<Vec<u16>> = candidates.iter().map(glint_model::paths::nul_terminated).collect();
+        let wide_files: Vec<Vec<u16>> = candidates.iter().map(glint_win::text::wide).collect();
         for chunk in wide_files.chunks(RM_BATCH_SIZE) {
             let ptrs: Vec<*const u16> = chunk.iter().map(Vec::as_ptr).collect();
             // SAFETY: `ptrs` holds `ptrs.len()` pointers to NUL-terminated strings owned by `wide_files`, which

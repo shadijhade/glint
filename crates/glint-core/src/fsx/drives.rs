@@ -1,7 +1,7 @@
 //! The drives of this PC and its WSL distributions, with their names, file systems and sizes.
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
-use glint_model::paths::nul_terminated;
+use glint_win::text::wide;
 use std::sync::atomic::AtomicU32;
 use std::time::Instant;
 
@@ -145,7 +145,7 @@ fn drive_info(letter: char) -> Drive {
     use windows::core::{PCWSTR, PWSTR};
 
     let path = format!("{letter}:\\");
-    let root = nul_terminated(&path);
+    let root = wide(&path);
     let mut label = [0u16; 261];
     let mut fs = [0u16; 261];
     let (mut free, mut total) = (0u64, 0u64);
@@ -170,7 +170,7 @@ fn drive_info(letter: char) -> Drive {
     let mut label = text(&label);
     if kind == DriveKind::Network && label.is_empty() {
         // Mapped drives are best known by their share, e.g. \\server\projects.
-        let local = nul_terminated(format!("{letter}:"));
+        let local = wide(format!("{letter}:"));
         let mut remote = [0u16; 512];
         let mut len = u32::try_from(remote.len()).unwrap_or(u32::MAX);
         // SAFETY: `local` is NUL-terminated and outlives the call; `remote` is 512 units long and `len` says so.

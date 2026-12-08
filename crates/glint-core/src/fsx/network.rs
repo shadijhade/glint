@@ -1,7 +1,7 @@
 //! Whether a path is on another computer, the server a path names on its own, and the folders a server shares.
 
 use super::Entry;
-use glint_model::paths::nul_terminated;
+use glint_win::text::wide;
 use std::io;
 
 /// On a network share or a mapped network drive: that computer decides who may open what.
@@ -15,7 +15,7 @@ pub fn on_other_computer(path: &str) -> bool {
     }
     path.get(..3)
         // SAFETY: the wide string is NUL-terminated, and the temporary that holds it lives until the call has returned.
-        .is_some_and(|root| unsafe { GetDriveTypeW(PCWSTR(nul_terminated(root).as_ptr())) } == DRIVE_REMOTE)
+        .is_some_and(|root| unsafe { GetDriveTypeW(PCWSTR(wide(root).as_ptr())) } == DRIVE_REMOTE)
 }
 
 /// The server `path` names on its own (`\\nas`, as File Explorer opens it to show its shares); None
@@ -36,7 +36,7 @@ pub(super) fn shares(server: &str) -> io::Result<Vec<Entry>> {
     use windows::Win32::Storage::FileSystem::{NetShareEnum, SHARE_INFO_1, STYPE_DISKTREE, STYPE_MASK, STYPE_SPECIAL};
     use windows::core::PCWSTR;
     const ERROR_MORE_DATA: u32 = 234;
-    let name = nul_terminated(format!(r"\\{server}"));
+    let name = wide(format!(r"\\{server}"));
     let mut buffer: *mut SHARE_INFO_1 = std::ptr::null_mut();
     let (mut read, mut total) = (0u32, 0u32);
     // SAFETY: the out-parameters live through the call; what it fills in is freed below.

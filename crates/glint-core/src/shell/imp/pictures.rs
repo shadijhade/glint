@@ -14,7 +14,7 @@ pub fn set_desktop_wallpaper(path: &Path) -> Result<(), Error> {
     use windows::Win32::UI::WindowsAndMessaging::{
         SPI_SETDESKWALLPAPER, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SystemParametersInfoW,
     };
-    let wide: Vec<u16> = glint_model::paths::nul_terminated(path);
+    let wide: Vec<u16> = glint_win::text::wide(path);
     // SAFETY: `wide` ends in a NUL and outlives the call, which only reads it for this action (the `*mut` is the
     // parameter's type).
     unsafe {

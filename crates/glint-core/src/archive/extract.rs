@@ -189,7 +189,7 @@ pub fn finish() {
 pub fn free_space(dir: &Path) -> Option<u64> {
     use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
     use windows::core::PCWSTR;
-    let wide: Vec<u16> = glint_model::paths::nul_terminated(dir);
+    let wide: Vec<u16> = glint_win::text::wide(dir);
     let mut free = 0u64;
     // SAFETY: `wide` ends in a NUL and outlives the call; `free` is a local the call writes.
     unsafe { GetDiskFreeSpaceExW(PCWSTR(wide.as_ptr()), Some(&raw mut free), None, None) }.ok()?;

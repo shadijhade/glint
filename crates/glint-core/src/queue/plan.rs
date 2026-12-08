@@ -143,9 +143,9 @@ pub(super) fn item_root(dest: &Path, source: &str) -> PathBuf {
 fn rename(from: &Path, to: &Path) -> io::Result<()> {
     use windows::Win32::Storage::FileSystem::{MOVE_FILE_FLAGS, MoveFileExW};
     use windows::core::PCWSTR;
-    let (a, b) = (crate::fsx::wide(from), crate::fsx::wide(to));
+    let (a, b) = (glint_win::text::wide_path(from), glint_win::text::wide_path(to));
     // Not MOVEFILE_COPY_ALLOWED: across drives it fails, and the queue copies instead.
-    // SAFETY: `a` and `b` are NUL-terminated (`fsx::wide`) and outlive the call.
+    // SAFETY: `a` and `b` are NUL-terminated (`wide_path`) and outlive the call.
     unsafe { MoveFileExW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), MOVE_FILE_FLAGS(0)) }
         .map_err(|e| crate::fsx::io_error(&e))
 }

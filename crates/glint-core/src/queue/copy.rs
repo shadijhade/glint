@@ -15,8 +15,8 @@ pub(super) fn copy_plain(from: &Path, to: &Path) -> io::Result<()> {
     use windows::Win32::Foundation::ERROR_PATH_NOT_FOUND;
     use windows::Win32::Storage::FileSystem::{COPY_FILE_COPY_SYMLINK, CopyFileExW};
     use windows::core::PCWSTR;
-    let (a, b) = (crate::fsx::wide(from), crate::fsx::wide(to));
-    // SAFETY: `a` and `b` are NUL-terminated (`fsx::wide`) and outlive the call; no progress routine and no cancel flag
+    let (a, b) = (glint_win::text::wide_path(from), glint_win::text::wide_path(to));
+    // SAFETY: `a` and `b` are NUL-terminated (`wide_path`) and outlive the call; no progress routine and no cancel flag
     // are passed.
     let mut res = unsafe {
         CopyFileExW(
@@ -34,7 +34,7 @@ pub(super) fn copy_plain(from: &Path, to: &Path) -> io::Result<()> {
         if let Some(parent) = to.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        // SAFETY: `a` and `b` are NUL-terminated (`fsx::wide`) and outlive the call; no progress routine and no cancel
+        // SAFETY: `a` and `b` are NUL-terminated (`wide_path`) and outlive the call; no progress routine and no cancel
         // flag are passed.
         res = unsafe {
             CopyFileExW(
@@ -106,7 +106,7 @@ pub(super) fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, bas
     use windows::Win32::Foundation::ERROR_PATH_NOT_FOUND;
     use windows::Win32::Storage::FileSystem::{COPY_FILE_COPY_SYMLINK, CopyFileExW};
     use windows::core::PCWSTR;
-    let (a, b) = (crate::fsx::wide(from), crate::fsx::wide(to));
+    let (a, b) = (glint_win::text::wide_path(from), glint_win::text::wide_path(to));
     let context = Progress { job, done, base };
     // SAFETY: `a` and `b` are NUL-terminated and outlive the call; `context` is a local that does too, and `progress`
     // is called only during the call, with that pointer.
