@@ -22,19 +22,18 @@
 //!   on core's thread, never inside a GPUI callback, so no modal loop runs on the UI thread. Its owner window is
 //!   the main window, found through the app handle.
 
+use super::action_run::{CoreError, Fut, main_window};
 use crate::core_bridge::{self, Core};
 use crate::explorer::{self, NavOptions};
 use crate::kit::prelude::*;
 use crate::platform::local_time::local_system_time;
 use crate::{t, theme};
-use glint_core::host::{AppHandle, Manager};
+use glint_core::host::AppHandle;
 use glint_core::index::HistoryError;
 use glint_model::calendar::days_from_civil;
 use glint_model::format::{format_count, format_duration, format_full_date, now_ms};
 use glint_model::paths::{base_name, parent_path};
 use std::fmt::Write as _;
-use std::future::Future;
-use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -192,15 +191,13 @@ impl From<String> for Problem {
     }
 }
 
-type Fut<T, E = String> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
-
 /// Where the dialog gets its answers: glint-core in the app, fakes in tests.
 #[derive(Clone)]
 pub struct Source {
     /// Changes whose path has `query` in it, since `since` (Unix ms), at most `max` (`index_history`).
     pub answer: Arc<dyn Fn(String, i64, u32) -> Fut<HistoryAnswer, Problem> + Send + Sync>,
     /// Installs and starts instant search, after the administrator prompt (`index_enable`).
-    pub enable: Arc<dyn Fn() -> Fut<()> + Send + Sync>,
+    pub enable: Arc<dyn Fn() -> Fut<(), CoreError> + Send + Sync>,
 }
 
 /// glint-core's history and instant search, as a [`Source`]. Needs the app handle, which the enable call
@@ -218,10 +215,12 @@ pub fn core_source(app: &AppHandle) -> Source {
         enable: Arc::new(move || {
             let app = enable_app.clone();
             Box::pin(async move {
-                let window = app
-                    .window("main")
-                    .ok_or_else(|| "the main window isn't registered".to_string())?;
-                glint_core::index::index_enable(window).await.map(|_| ())
+                let window = main_window::<CoreError>(&app)?;
+                // `index_enable` is the installer's call, which reports its failure as text.
+                glint_core::index::index_enable(window)
+                    .await
+                    .map(|_| ())
+                    .map_err(CoreError::Failed)
             })
         }),
     }
@@ -299,10 +298,7 @@ impl History {
         let since = now_ms() - self.span.millis();
         let read = (self.source.answer)(self.query.clone(), since, MAX);
         self.load_task = Some(cx.spawn(async move |this, cx| {
-            let result = core_bridge::run(read)
-                .await
-                .map_err(Problem::from)
-                .and_then(|inner| inner);
+            let result = core_bridge::call(read).await;
             let _ = this.update(cx, |this, cx| {
                 this.loading = false;
                 this.generation = this.generation.wrapping_add(1);
@@ -341,10 +337,10 @@ impl History {
 
     /// Turns instant search on (or updates it), then asks for the history. The task says whether that worked, so
     /// the dialog can tell the person when it didn't.
-    pub fn enable(&mut self, cx: &mut Context<Self>) -> Task<Result<(), String>> {
+    pub fn enable(&mut self, cx: &mut Context<Self>) -> Task<Result<(), CoreError>> {
         let turn_on = (self.source.enable)();
         cx.spawn(async move |this, cx| {
-            let result = core_bridge::run(turn_on).await.and_then(|inner| inner);
+            let result = core_bridge::call(turn_on).await;
             if result.is_ok() {
                 let _ = this.update(cx, History::load);
             }
@@ -615,10 +611,13 @@ impl HistoryDialog {
     fn enable(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let turned_on = self.history.update(cx, History::enable);
         cx.spawn_in(window, async move |_, cx| {
-            if let Err(reason) = turned_on.await {
+            if let Err(error) = turned_on.await {
                 let _ = cx.update(|window, cx| {
                     window.push_notification(
-                        Notification::error(t!("Couldn't turn on instant search: {reason}", reason = reason)),
+                        Notification::error(t!(
+                            "Couldn't turn on instant search: {reason}",
+                            reason = error.to_string()
+                        )),
                         cx,
                     );
                 });

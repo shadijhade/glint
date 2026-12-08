@@ -19,29 +19,25 @@
 //! - At start, and whenever `AppState.remotes` changes elsewhere: `remote::push_to_core(cx)`. (This file calls it after
 //!   each change it makes itself.)
 
+use super::action_run::{CoreError, Fut};
 use crate::kit::prelude::*;
 use crate::{core_bridge, explorer, persistence, t, theme};
 use glint_model::paths::base_name;
 use glint_model::store::RemoteConnection;
-use std::future::Future;
-use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
-
-/// A boxed core call.
-pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
 
 /// What the dialog asks of the PC. [`CoreBackend`] is the real one; tests give a fake.
 pub trait Backend: Send + Sync {
     /// Tries a connection as it is typed: `secret` is what was typed, or (`None`) the one kept; what is at its
     /// top, or why it didn't connect (`remote_test`).
-    fn test(&self, connection: RemoteConnection, secret: Option<String>) -> Fut<String>;
+    fn test(&self, connection: RemoteConnection, secret: Option<String>) -> Fut<String, CoreError>;
     /// Whether a connection has a secret kept in Credential Manager (`remote_secret_saved`).
-    fn secret_saved(&self, id: String) -> Fut<bool>;
+    fn secret_saved(&self, id: String) -> Fut<bool, CoreError>;
     /// Keeps a connection's secret (`remote_secret_set`).
-    fn secret_set(&self, id: String, secret: String) -> Fut<()>;
+    fn secret_set(&self, id: String, secret: String) -> Fut<(), CoreError>;
     /// Forgets a connection's secret (`remote_secret_delete`).
-    fn secret_delete(&self, id: String) -> Fut<()>;
+    fn secret_delete(&self, id: String) -> Fut<(), CoreError>;
 }
 
 /// core's connection for a saved one.
@@ -57,21 +53,21 @@ fn to_core(connection: &RemoteConnection) -> glint_core::remote::Connection {
 pub struct CoreBackend;
 
 impl Backend for CoreBackend {
-    fn test(&self, connection: RemoteConnection, secret: Option<String>) -> Fut<String> {
+    fn test(&self, connection: RemoteConnection, secret: Option<String>) -> Fut<String, CoreError> {
         let trying = glint_core::remote::remote_test(to_core(&connection), secret);
-        core_bridge::call(async move { trying.await.map_err(|e| e.to_string()) })
+        core_bridge::call(async move { trying.await.map_err(CoreError::failed) })
     }
 
-    fn secret_saved(&self, id: String) -> Fut<bool> {
+    fn secret_saved(&self, id: String) -> Fut<bool, CoreError> {
         core_bridge::call(async move { Ok(glint_core::remote::remote_secret_saved(&id)) })
     }
 
-    fn secret_set(&self, id: String, secret: String) -> Fut<()> {
-        core_bridge::call(async move { glint_core::remote::remote_secret_set(&id, &secret).map_err(|e| e.to_string()) })
+    fn secret_set(&self, id: String, secret: String) -> Fut<(), CoreError> {
+        core_bridge::call(async move { glint_core::remote::remote_secret_set(&id, &secret).map_err(CoreError::failed) })
     }
 
-    fn secret_delete(&self, id: String) -> Fut<()> {
-        core_bridge::call(async move { glint_core::remote::remote_secret_delete(&id).map_err(|e| e.to_string()) })
+    fn secret_delete(&self, id: String) -> Fut<(), CoreError> {
+        core_bridge::call(async move { glint_core::remote::remote_secret_delete(&id).map_err(CoreError::failed) })
     }
 }
 
@@ -189,9 +185,10 @@ fn finish_removal(window: &mut Window, cx: &mut App, backend: Arc<dyn Backend>, 
             let forgotten = backend.secret_delete(remote.id.clone()).await;
             let _ = cx.update(|window, cx| {
                 // The connection goes all the same. Its secret is still in Credential Manager, which the person is told.
-                if let Err(why) = forgotten {
+                if let Err(error) = forgotten {
                     window.push_notification(
-                        Notification::warning(why).title(t!("Couldn't take the secret out of Credential Manager")),
+                        Notification::warning(error.to_string())
+                            .title(t!("Couldn't take the secret out of Credential Manager")),
                         cx,
                     );
                 }
@@ -231,7 +228,7 @@ pub enum Test {
     /// Connected: what is at its top.
     Ok(String),
     /// Why it didn't connect.
-    Failed(String),
+    Failed(CoreError),
 }
 
 /// What the form tells the view.
@@ -240,7 +237,7 @@ pub enum FormEvent {
     /// Saved (its secret kept): store the connection, close, and (for a new one) open it.
     Saved(Box<RemoteConnection>),
     /// The secret couldn't be kept in Credential Manager, so nothing was saved.
-    SecretFailed(String),
+    SecretFailed(CoreError),
 }
 
 /// A connection being added or edited: what is typed, the test, and saving.
@@ -396,7 +393,7 @@ impl Form {
                 }
                 this.test = Some(match answer {
                     Ok(said) => Test::Ok(said),
-                    Err(reason) => Test::Failed(reason),
+                    Err(error) => Test::Failed(error),
                 });
                 cx.notify();
             });
@@ -416,12 +413,12 @@ impl Form {
         let keeping = (!secret.is_empty()).then(|| self.backend.secret_set(made.id.clone(), secret));
         cx.spawn(async move |this, cx| {
             if let Some(keeping) = keeping
-                && let Err(reason) = keeping.await
+                && let Err(error) = keeping.await
             {
                 let _ = this.update(cx, |this, cx| {
                     this.saving = false;
                     cx.notify();
-                    cx.emit(FormEvent::SecretFailed(reason));
+                    cx.emit(FormEvent::SecretFailed(error));
                 });
                 return;
             }
@@ -522,8 +519,8 @@ impl RemoteDialog {
                     let new = form.read(cx).editing().is_none();
                     this.store(window, cx, (**made).clone(), new);
                 }
-                FormEvent::SecretFailed(reason) => window.push_notification(
-                    Notification::error(reason.clone()).title(t!("Couldn't keep the secret in Credential Manager")),
+                FormEvent::SecretFailed(error) => window.push_notification(
+                    Notification::error(error.to_string()).title(t!("Couldn't keep the secret in Credential Manager")),
                     cx,
                 ),
             }),
@@ -627,8 +624,8 @@ impl RemoteDialog {
     fn test_row(test: &Test, t: &theme::Tokens) -> impl IntoElement {
         let (line, tone, mark): (SharedString, Hsla, AnyElement) = match test {
             Test::Running => (t!("Connecting…"), t.muted_foreground, Spinner::new().into_any_element()),
-            Test::Failed(reason) => (
-                reason.clone().into(),
+            Test::Failed(error) => (
+                error.to_string().into(),
                 t.destructive,
                 icon(IconName::TriangleAlert).size_3p5().into_any_element(),
             ),
@@ -897,7 +894,7 @@ mod tests {
     #[derive(Default)]
     struct Log {
         calls: Vec<String>,
-        test: Vec<Result<String, String>>,
+        test: Vec<Result<String, CoreError>>,
         kept: bool,
         secret_fails: bool,
     }
@@ -926,7 +923,7 @@ mod tests {
     }
 
     impl Backend for Fake {
-        fn test(&self, connection: RemoteConnection, secret: Option<String>) -> Fut<String> {
+        fn test(&self, connection: RemoteConnection, secret: Option<String>) -> Fut<String, CoreError> {
             self.log(format!(
                 "test {} {} {}",
                 connection.id,
@@ -945,29 +942,29 @@ mod tests {
             Box::pin(async move { answer })
         }
 
-        fn secret_saved(&self, _: String) -> Fut<bool> {
+        fn secret_saved(&self, _: String) -> Fut<bool, CoreError> {
             let kept = self.0.lock().unwrap().kept;
             Box::pin(async move { Ok(kept) })
         }
 
-        fn secret_set(&self, id: String, secret: String) -> Fut<()> {
+        fn secret_set(&self, id: String, secret: String) -> Fut<(), CoreError> {
             self.log(format!("secret-set {id} {secret}"));
             let fails = self.0.lock().unwrap().secret_fails;
             Box::pin(async move {
                 if fails {
-                    Err("Credential Manager said no".into())
+                    Err(CoreError::failed("Credential Manager said no"))
                 } else {
                     Ok(())
                 }
             })
         }
 
-        fn secret_delete(&self, id: String) -> Fut<()> {
+        fn secret_delete(&self, id: String) -> Fut<(), CoreError> {
             self.log(format!("secret-delete {id}"));
             let fails = self.0.lock().unwrap().secret_fails;
             Box::pin(async move {
                 if fails {
-                    Err("Credential Manager said no".into())
+                    Err(CoreError::failed("Credential Manager said no"))
                 } else {
                     Ok(())
                 }
@@ -1223,7 +1220,7 @@ mod tests {
         let _guard = testing::lock();
         let mut visual = window(cx, vec![]);
         let fake = Fake::new();
-        fake.with(|l| l.test = vec![Err("nas didn't take that user name and password".into())]);
+        fake.with(|l| l.test = vec![Err(CoreError::failed("nas didn't take that user name and password"))]);
         let (_, view) = open(&mut visual, &fake, None);
         fill(&mut visual, &view, "X", r"\\nas\photos", "");
         click(&mut visual, "remote-test-button");

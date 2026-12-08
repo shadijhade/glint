@@ -13,48 +13,45 @@
 //! The list is virtually always short (one entry per shadow copy that differs, at most a few dozen), so it
 //! is a plain scrolling column.
 
+use super::action_run::{CoreError, Fut};
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
 use glint_core::host::Manager as _;
 use glint_core::versions::Version;
 use glint_model::format::{format_full_date, format_size};
 use glint_model::paths::{base_name, parent_path, set_shadow_name};
-use std::future::Future;
-use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
-
-type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
 
 /// Where the answers come from: glint-core in the app, fakes in tests.
 #[derive(Clone)]
 pub struct Source {
     /// Shadow copies that have the path (`previous_versions`).
-    pub previous: Arc<dyn Fn(String) -> Fut<Vec<Version>> + Send + Sync>,
+    pub previous: Arc<dyn Fn(String) -> Fut<Vec<Version>, CoreError> + Send + Sync>,
     /// `restore(from, to, replace)`: copies a version out; where it went.
-    pub restore: Arc<dyn Fn(String, String, bool) -> Fut<String> + Send + Sync>,
+    pub restore: Arc<dyn Fn(String, String, bool) -> Fut<String, CoreError> + Send + Sync>,
     /// A version file copied to a temp folder, for its app to open.
-    pub version_copy: Arc<dyn Fn(String) -> Fut<String> + Send + Sync>,
+    pub version_copy: Arc<dyn Fn(String) -> Fut<String, CoreError> + Send + Sync>,
     /// Opens a file as a double-click does.
-    pub open_item: Arc<dyn Fn(String) -> Fut<()> + Send + Sync>,
+    pub open_item: Arc<dyn Fn(String) -> Fut<(), CoreError> + Send + Sync>,
 }
 
 /// glint-core's functions, as a [`Source`]. The ones that need a window for shell dialogs use the main one;
-/// without it (it never happens in the running app) they fail with a message.
+/// without it (it never happens in the running app) they fail with [`CoreError::NoWindow`].
 pub fn core_source(cx: &App) -> Source {
     let host = cx.try_global::<core_bridge::Core>().and_then(|core| {
         core.app
             .window(crate::workspace::MAIN)
             .or_else(|| core.app.windows().into_values().next())
     });
-    let need = move || host.clone().ok_or_else(|| "Windows didn't answer".to_string());
+    let need = move || host.clone().ok_or(CoreError::NoWindow);
     let (h1, h2) = (need.clone(), need);
     Source {
         previous: Arc::new(|path| {
             Box::pin(async {
                 glint_core::versions::previous_versions(path)
                     .await
-                    .map_err(|e| e.to_string())
+                    .map_err(CoreError::failed)
             })
         }),
         restore: Arc::new(move |from, to, replace| {
@@ -62,14 +59,14 @@ pub fn core_source(cx: &App) -> Source {
             Box::pin(async move {
                 glint_core::versions::restore_version(window?, from, to, replace)
                     .await
-                    .map_err(|e| e.to_string())
+                    .map_err(CoreError::failed)
             })
         }),
         version_copy: Arc::new(|path| {
             Box::pin(async {
                 glint_core::versions::version_copy(path.into())
                     .await
-                    .map_err(|e| e.to_string())
+                    .map_err(CoreError::failed)
             })
         }),
         open_item: Arc::new(move |path| {
@@ -78,7 +75,7 @@ pub fn core_source(cx: &App) -> Source {
                 glint_core::shell::open_item(window?, path.into())
                     .await
                     .map(drop)
-                    .map_err(|e| e.to_string())
+                    .map_err(CoreError::failed)
             })
         }),
     }
@@ -106,7 +103,7 @@ pub fn when(v: &Version) -> SharedString {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum State {
     Loading,
-    Failed(SharedString),
+    Failed(CoreError),
     Ready,
 }
 
@@ -118,7 +115,7 @@ pub enum VersionsEvent {
     /// Restored: `Restored “name”` (replace, with the Recycle Bin note) or `Restored a copy: “name”`, and Show.
     Restored { replace: bool, name: String, at: String },
     /// Something failed: `title` with the reason as description.
-    Failed { title: String, reason: String },
+    Failed { title: String, reason: CoreError },
 }
 
 /// The versions of one path.
@@ -168,7 +165,7 @@ impl Versions {
         let previous = (self.source.previous)(self.path.clone());
         let drive = self.path.get(..2).unwrap_or("").to_uppercase();
         cx.spawn(async move |this, cx| {
-            let result = core_bridge::run(previous).await.and_then(|inner| inner);
+            let result = core_bridge::call(previous).await;
             let _ = this.update(cx, |this, cx| {
                 if this.generation != generation {
                     return;
@@ -181,9 +178,9 @@ impl Versions {
                         this.found = versions;
                         this.state = State::Ready;
                     }
-                    Err(reason) => {
+                    Err(error) => {
                         this.found = Vec::new();
-                        this.state = State::Failed(reason.into());
+                        this.state = State::Failed(error);
                     }
                 }
                 cx.notify();
@@ -198,7 +195,7 @@ impl Versions {
         let (from, now) = (version.path.clone(), self.path.clone());
         let work = (self.source.restore)(from, now.clone(), replace);
         cx.spawn(async move |this, cx| {
-            let result = core_bridge::run(work).await.and_then(|inner| inner);
+            let result = core_bridge::call(work).await;
             let _ = this.update(cx, |this, cx| match result {
                 Ok(at) => {
                     cx.emit(VersionsEvent::Restored {
@@ -225,12 +222,11 @@ impl Versions {
         ));
         let source = self.source.clone();
         cx.spawn(async move |this, cx| {
-            let result = core_bridge::run(async move {
+            let result = core_bridge::call(async move {
                 let copy = (source.version_copy)(version_path).await?;
                 (source.open_item)(copy).await
             })
-            .await
-            .and_then(|inner| inner);
+            .await;
             if let Err(reason) = result {
                 let _ = this.update(cx, |_, cx| {
                     cx.emit(VersionsEvent::Failed {
@@ -247,7 +243,7 @@ impl Versions {
     pub fn open_system_protection(&mut self, cx: &mut Context<Self>) {
         let work = (self.source.open_item)("C:\\Windows\\System32\\SystemPropertiesProtection.exe".to_string());
         cx.spawn(async move |this, cx| {
-            if let Err(reason) = core_bridge::run(work).await.and_then(|inner| inner) {
+            if let Err(reason) = core_bridge::call(work).await {
                 let _ = this.update(cx, |_, cx| {
                     cx.emit(VersionsEvent::Failed {
                         title: t!("Couldn't open System Protection").to_string(),
@@ -353,7 +349,8 @@ impl VersionsDialog {
                     );
                 }
                 VersionsEvent::Failed { title, reason } => window.push_notification(
-                    Notification::error(SharedString::from(reason.clone())).title(SharedString::from(title.clone())),
+                    Notification::error(SharedString::from(reason.to_string()))
+                        .title(SharedString::from(title.clone())),
                     cx,
                 ),
             },
@@ -628,17 +625,17 @@ impl VersionsDialog {
                     .child(Spinner::new().color(t.primary))
                     .into_any_element(),
             ),
-            State::Failed(reason) => Some(
+            State::Failed(error) => Some(
                 div()
                     .id("versions-error")
                     .role(Role::Alert)
-                    .aria_label(reason.to_string())
+                    .aria_label(error.to_string())
                     .test_support()
                     .py(space(12.))
                     .px(space(6.))
                     .text_center()
                     .text_color(t.destructive)
-                    .child(reason.to_string())
+                    .child(error.to_string())
                     .into_any_element(),
             ),
             _ if nothing => {
@@ -819,7 +816,7 @@ mod tests {
         calls: Arc<Mutex<Calls>>,
     }
 
-    fn fake(versions: Result<Vec<Version>, String>, restore_fails: bool) -> Fake {
+    fn fake(versions: Result<Vec<Version>, CoreError>, restore_fails: bool) -> Fake {
         let calls = Arc::new(Mutex::new(Calls::default()));
         let (c1, c2, c3) = (calls.clone(), calls.clone(), calls.clone());
         let source = Source {
@@ -831,7 +828,7 @@ mod tests {
                 c1.lock().unwrap().restores.push((from, to.clone(), replace));
                 Box::pin(async move {
                     if restore_fails {
-                        Err("Access is denied".to_string())
+                        Err(CoreError::failed("Access is denied"))
                     } else if replace {
                         Ok(to)
                     } else {
@@ -1041,7 +1038,7 @@ mod tests {
         let _guard = testing::lock();
         let mut visual = window(cx);
         let reason = "Previous versions are for what's on this PC's drives";
-        let fake = fake(Err(reason.into()), false);
+        let fake = fake(Err(CoreError::failed(reason)), false);
         open_fake(&mut visual, "\\\\server\\share\\a.txt", fake.source);
         settle(&mut visual, "the error", |cx| has(cx, reason));
         assert_eq!(role_of(&mut visual, reason), Some(Role::Alert));

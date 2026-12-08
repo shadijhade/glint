@@ -16,14 +16,13 @@
 //! The changed files (the newest 400) and the live events (up to 500) are lists of equally
 //! tall rows, so only what is on screen is drawn.
 
+use super::action_run::{CoreError, Fut};
 use crate::kit::prelude::*;
 use crate::{core_bridge, explorer, i18n, t, theme};
 use glint_model::format::{format_count, format_date, format_full_date, format_size, plural};
 use glint_model::paths::{base_name, parent_path};
 use std::fmt::Write as _;
-use std::future::Future;
 use std::ops::Range;
-use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -48,13 +47,11 @@ pub fn windows() -> [(&'static str, SharedString, i64); 6] {
     ]
 }
 
-type Work<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
-
 /// What the dialog asks glint-core: glint-core's in the app, a fake in tests.
 #[derive(Clone)]
 pub struct Source {
     /// Scans a folder over a time horizon (`scan_timeline(root, window_ms)`).
-    pub scan: Arc<dyn Fn(String, i64) -> Work<TimelineReport> + Send + Sync>,
+    pub scan: Arc<dyn Fn(String, i64) -> Fut<TimelineReport, CoreError> + Send + Sync>,
     /// Stops the scan under way (`cancel_timeline`).
     pub stop: Arc<dyn Fn() + Send + Sync>,
 }
@@ -67,7 +64,7 @@ impl Source {
                 Box::pin(async move {
                     glint_core::timeline::scan_timeline(root.into(), window_ms)
                         .await
-                        .map_err(|e| e.to_string())
+                        .map_err(CoreError::failed)
                 })
             }),
             stop: Arc::new(glint_core::timeline::cancel_timeline),
@@ -128,7 +125,7 @@ pub enum State {
     /// Reading modification times across the folder.
     Loading,
     /// Core couldn't scan, with the reason.
-    Failed(SharedString),
+    Failed(CoreError),
     /// `report` is the answer.
     Ready,
 }
@@ -185,8 +182,7 @@ impl Timeline {
         cx.notify();
         let read = (self.source.scan)(self.root.clone(), self.window_ms);
         cx.spawn(async move |this, cx| {
-            // Two layers: the core task may panic (outer Err), the scan may fail (inner Err).
-            let result = core_bridge::run(read).await.and_then(|inner| inner);
+            let result = core_bridge::call(read).await;
             let _ = this.update(cx, |this, cx| {
                 if this.run != run {
                     return;
@@ -196,7 +192,7 @@ impl Timeline {
                         this.report = Some(report);
                         this.state = State::Ready;
                     }
-                    Err(reason) => this.state = State::Failed(reason.into()),
+                    Err(error) => this.state = State::Failed(error),
                 }
                 cx.notify();
             });
@@ -468,7 +464,8 @@ impl TimelineDialog {
     }
 
     /// The message for a scan that failed.
-    fn failed_message(reason: &str, t: &theme::Tokens) -> AnyElement {
+    fn failed_message(error: &CoreError, t: &theme::Tokens) -> AnyElement {
+        let reason = error.to_string();
         let headline = t!("Couldn't scan folder timeline");
         Self::message("timeline-error", Role::Alert, headline.clone(), 64.)
             .child(icon(IconName::TriangleAlert).size_6().text_color(t.destructive))
@@ -477,12 +474,12 @@ impl TimelineDialog {
                 div()
                     .id("timeline-error-reason")
                     .role(Role::Status)
-                    .aria_label(reason.to_string())
+                    .aria_label(reason.clone())
                     .test_support()
                     .max_w(space(112.))
                     .text_size(theme::size::XS)
                     .text_color(t.muted_foreground)
-                    .child(reason.to_string()),
+                    .child(reason),
             )
             .into_any_element()
     }
@@ -1195,7 +1192,7 @@ impl Render for TimelineDialog {
                 name = isolate(name)
             )))
             .into_any_element(),
-            (State::Failed(reason), _) => Self::failed_message(reason, &t),
+            (State::Failed(error), _) => Self::failed_message(error, &t),
             (State::Ready, Some(report)) => match self.tab {
                 Tab::History => self.history_body(report, &t, cx),
                 Tab::Live => self.live_body(report, &t, cx),

@@ -34,6 +34,7 @@ image = { version = "0.25", default-features = false }
 # minisign signature with the key the releases are signed with, and downloads over rustls.
 minisign-verify = "0.3"
 semver = { workspace = true }
+thiserror = { workspace = true }
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "system-proxy", "stream"] }
 windows = { workspace = true, features = [
     "Win32_UI_WindowsAndMessaging",

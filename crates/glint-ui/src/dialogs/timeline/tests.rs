@@ -79,7 +79,7 @@ struct Log {
     shown: Mutex<Vec<String>>,
 }
 
-fn fake(answer: Result<TimelineReport, String>) -> (Source, Arc<Log>) {
+fn fake(answer: Result<TimelineReport, CoreError>) -> (Source, Arc<Log>) {
     let log = Arc::new(Log::default());
     let (a, b) = (log.clone(), log.clone());
     let source = Source {
@@ -99,7 +99,7 @@ fn fake(answer: Result<TimelineReport, String>) -> (Source, Arc<Log>) {
 /// [`fake`] whose scans answer only when the test lets them: one message on the returned sender lets one scan
 /// answer. A scan that "is under way" is then a state the test holds for as long as it likes, rather than one
 /// that an answer from core's threads may end before the test has looked.
-fn gated(answer: Result<TimelineReport, String>) -> (Source, Arc<Log>, async_channel::Sender<()>) {
+fn gated(answer: Result<TimelineReport, CoreError>) -> (Source, Arc<Log>, async_channel::Sender<()>) {
     let (source, log) = fake(Ok(report()));
     let (release, released) = async_channel::unbounded::<()>();
     let ungated = source.scan.clone();
@@ -387,7 +387,7 @@ fn the_summary_shows_an_answer_cut_short(cx: &mut TestAppContext) {
 fn errors_are_said_in_words(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut visual = window(cx);
-    let (source, log) = fake(Err("Folder does not exist".into()));
+    let (source, log) = fake(Err(CoreError::failed("Folder does not exist")));
     open_dialog(&mut visual, "C:\\Gone", source, effects(&log));
     settle(&mut visual, "the error", |cx| has(cx, "Couldn't scan folder timeline"));
     assert_eq!(role_of(&mut visual, "Couldn't scan folder timeline"), Some(Role::Alert));

@@ -20,18 +20,61 @@ use std::sync::Arc;
 /// A boxed core call.
 pub type Fut<T, E = String> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
 
+/// Why a call to core or to a Windows prompt gave no answer.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum CoreError {
+    /// Core isn't started (never in the app).
+    #[error("Glint's core isn't running")]
+    NotRunning,
+    /// The window core takes as the owner of its dialogs isn't open.
+    #[error("{}", t!("Glint's window isn't open"))]
+    NoWindow,
+    /// The task that made the call panicked or was dropped, with the reason.
+    #[error("{0}")]
+    Lost(String),
+    /// Core or the prompt said no, with its reason.
+    #[error("{0}")]
+    Failed(String),
+}
+
+impl CoreError {
+    /// A call that failed with `reason`.
+    pub fn failed(reason: impl std::fmt::Display) -> Self {
+        Self::Failed(reason.to_string())
+    }
+}
+
+/// What [`crate::core_bridge::call`] makes of a task that never answered.
+impl From<String> for CoreError {
+    fn from(reason: String) -> Self {
+        Self::Lost(reason)
+    }
+}
+
+/// For the callers that still carry a call's failure as text (the encoding menu's conversion).
+impl From<CoreError> for String {
+    fn from(error: CoreError) -> Self {
+        error.to_string()
+    }
+}
+
+/// A call whose failure is a platform prompt's text, as one that fails with [`CoreError`].
+pub fn prompted<T: Send + 'static>(call: Fut<T>) -> Fut<T, CoreError> {
+    Box::pin(async move { call.await.map_err(CoreError::Failed) })
+}
+
 /// The main window core's calls take as their owner, or why there is none.
 ///
 /// # Errors
-/// When the main window isn't open.
-pub fn main_window(app: &glint_core::host::AppHandle) -> Result<glint_core::host::Window, String> {
+/// [`CoreError::NoWindow`] when the main window isn't open.
+pub fn main_window<E: From<CoreError>>(app: &glint_core::host::AppHandle) -> Result<glint_core::host::Window, E> {
     app.window(crate::workspace::MAIN)
-        .ok_or_else(|| t!("Glint's window isn't open").to_string())
+        .ok_or_else(|| CoreError::NoWindow.into())
 }
 
 /// What core says when it isn't started (never in the app).
-pub fn no_core<T: Send + 'static>() -> Fut<T> {
-    Box::pin(async { Err("Glint's core isn't running".to_string()) })
+pub fn no_core<T: Send + 'static, E: From<CoreError> + Send + 'static>() -> Fut<T, E> {
+    Box::pin(async { Err(CoreError::NotRunning.into()) })
 }
 
 /// One choice of a [`choices`] group.
@@ -403,5 +446,33 @@ mod undo_tests {
         none.made.clear();
         assert!(cx.update(|cx| record_undo(&none, "x", cx)).is_none());
         assert!(e.read_with(cx, |e, _| e.next_undo().is_none()));
+    }
+}
+
+#[cfg(test)]
+mod error_tests {
+    use super::*;
+
+    #[test]
+    fn a_failure_reads_as_the_reason_it_was_given() {
+        assert_eq!(CoreError::failed("access denied").to_string(), "access denied");
+        assert_eq!(
+            CoreError::from("the task panicked".to_string()).to_string(),
+            "the task panicked"
+        );
+        assert_eq!(CoreError::NotRunning.to_string(), "Glint's core isn't running");
+        assert_eq!(CoreError::NoWindow.to_string(), "Glint's window isn't open");
+    }
+
+    #[test]
+    fn a_task_that_never_answered_is_lost_not_failed() {
+        assert_eq!(CoreError::from("gone".to_string()), CoreError::Lost("gone".to_string()));
+        assert_ne!(CoreError::failed("gone"), CoreError::Lost("gone".to_string()));
+    }
+
+    #[test]
+    fn callers_that_carry_text_get_the_reason() {
+        let text: String = CoreError::failed("denied").into();
+        assert_eq!(text, "denied");
     }
 }

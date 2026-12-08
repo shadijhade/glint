@@ -1,7 +1,7 @@
 //! Export marks…: a folder's marks below it into one file, Glint's lines or XYplorer's
 //! format. The file's name starts as the folder's own; the work is core's (on its runtime, ended by Stop).
 
-use super::action_run::{Choice, Fut, choices};
+use super::action_run::{Choice, CoreError, Fut, choices, prompted};
 use crate::kit::prelude::*;
 use crate::platform::pickers::{self, Options};
 use crate::{core_bridge, state, t, theme};
@@ -15,23 +15,37 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// What the dialog asks of the world, so tests give it a fake.
 pub trait Backend: Send + Sync {
     /// Windows' Save as: where the file goes (None: cancelled). `owner` is the window's handle.
-    fn pick_save(&self, owner: isize, folder: String, name: String) -> Fut<Option<String>>;
+    fn pick_save(&self, owner: isize, folder: String, name: String) -> Fut<Option<String>, CoreError>;
     /// Writes the marks of everything below `root` to `to`; how many items. `stop` ends it.
-    fn export(&self, root: String, to: String, format: Format, labels: Vec<Label>, stop: Arc<AtomicBool>) -> Fut<u64>;
+    fn export(
+        &self,
+        root: String,
+        to: String,
+        format: Format,
+        labels: Vec<Label>,
+        stop: Arc<AtomicBool>,
+    ) -> Fut<u64, CoreError>;
 }
 
 /// Core's export and Windows' picker.
 pub struct CoreBackend;
 
 impl Backend for CoreBackend {
-    fn pick_save(&self, owner: isize, folder: String, name: String) -> Fut<Option<String>> {
+    fn pick_save(&self, owner: isize, folder: String, name: String) -> Fut<Option<String>, CoreError> {
         let options = Options::new().title(t!("Export marks")).start(folder).owner(owner);
-        pickers::save_file(options, &name)
+        prompted(pickers::save_file(options, &name))
     }
 
-    fn export(&self, root: String, to: String, format: Format, labels: Vec<Label>, stop: Arc<AtomicBool>) -> Fut<u64> {
+    fn export(
+        &self,
+        root: String,
+        to: String,
+        format: Format,
+        labels: Vec<Label>,
+        stop: Arc<AtomicBool>,
+    ) -> Fut<u64, CoreError> {
         let exporting = glint_core::marks::export::marks_export_with(root.into(), to.into(), format, labels, stop);
-        crate::core_bridge::call(async move { exporting.await.map_err(|e| e.to_string()) })
+        crate::core_bridge::call(async move { exporting.await.map_err(CoreError::failed) })
     }
 }
 
@@ -43,7 +57,7 @@ pub enum Run {
     Running,
     /// How many items were written (0: no file).
     Done(u64),
-    Failed(SharedString),
+    Failed(CoreError),
 }
 
 /// The file's name for a format: the folder's own for Glint's lines, the name XYplorer's tagload is told for its.
@@ -169,7 +183,7 @@ impl ExportDialog {
             let _ = this.update(cx, |this, cx| {
                 this.run = match result {
                     Ok(n) => Run::Done(n),
-                    Err(reason) => Run::Failed(reason.into()),
+                    Err(error) => Run::Failed(error),
                 };
                 cx.notify();
             });
@@ -356,9 +370,13 @@ impl Render for ExportDialog {
                 t.foreground,
             )
             .into_any_element(),
-            Run::Failed(reason) => {
-                Self::status("marks-export-error", Role::Alert, reason.clone(), t.destructive).into_any_element()
-            }
+            Run::Failed(error) => Self::status(
+                "marks-export-error",
+                Role::Alert,
+                error.to_string().into(),
+                t.destructive,
+            )
+            .into_any_element(),
         };
 
         let footer = Self::footer(running, finished, &t, cx);
@@ -403,14 +421,14 @@ mod tests {
 
     /// A backend that answers as told and records what it was asked.
     struct Fake {
-        answer: Mutex<Result<u64, String>>,
+        answer: Mutex<Result<u64, CoreError>>,
         hang: bool,
         picks: Option<String>,
         asked: Mutex<Vec<Asked>>,
     }
 
     impl Fake {
-        fn new(answer: Result<u64, String>, hang: bool, picks: Option<&str>) -> Arc<Self> {
+        fn new(answer: Result<u64, CoreError>, hang: bool, picks: Option<&str>) -> Arc<Self> {
             Arc::new(Self {
                 answer: Mutex::new(answer),
                 hang,
@@ -425,7 +443,7 @@ mod tests {
     }
 
     impl Backend for Fake {
-        fn pick_save(&self, _: isize, _: String, _: String) -> Fut<Option<String>> {
+        fn pick_save(&self, _: isize, _: String, _: String) -> Fut<Option<String>, CoreError> {
             let picked = self.picks.clone();
             Box::pin(async move { Ok(picked) })
         }
@@ -437,7 +455,7 @@ mod tests {
             format: Format,
             labels: Vec<Label>,
             stop: Arc<AtomicBool>,
-        ) -> Fut<u64> {
+        ) -> Fut<u64, CoreError> {
             if let Ok(mut asked) = self.asked.lock() {
                 asked.push((root, to, format, labels, stop));
             }
@@ -516,7 +534,7 @@ mod tests {
             (Ok(12), "Exported the marks of 12 items"),
             (Ok(1), "Exported the marks of 1 item"),
             (Ok(0), "Nothing below “Docs” is marked"),
-            (Err("access denied".to_string()), "access denied"),
+            (Err(CoreError::failed("access denied")), "access denied"),
         ] {
             let fake = Fake::new(answer, false, None);
             let (mut visual, view) = opened(cx, &fake, "C:\\Docs");

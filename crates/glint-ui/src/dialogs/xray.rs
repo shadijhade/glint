@@ -6,21 +6,17 @@
 //!
 //! `MenuEvent::XRay { path }` is `dialogs::xray::open(window, cx, path)`.
 
+use super::action_run::{CoreError, Fut};
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
 use glint_core::xray::FileXRayReport;
 use glint_model::paths::base_name;
-use std::future::Future;
-use std::pin::Pin;
 use std::sync::Arc;
-
-/// A boxed core call.
-pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
 
 /// The calls an X-Ray makes. The app uses [`CoreBackend`]; tests a fake.
 pub trait Backend: Send + Sync {
     /// `inspect_file_xray`: hashes the first 256 MB, or the whole file when `full`.
-    fn inspect(&self, path: String, full: bool) -> Fut<FileXRayReport>;
+    fn inspect(&self, path: String, full: bool) -> Fut<FileXRayReport, CoreError>;
     /// `cancel_xray`.
     fn cancel(&self);
 }
@@ -29,11 +25,11 @@ pub trait Backend: Send + Sync {
 pub struct CoreBackend;
 
 impl Backend for CoreBackend {
-    fn inspect(&self, path: String, full: bool) -> Fut<FileXRayReport> {
+    fn inspect(&self, path: String, full: bool) -> Fut<FileXRayReport, CoreError> {
         Box::pin(async move {
             glint_core::xray::inspect_file_xray(path.into(), Some(full))
                 .await
-                .map_err(|e| e.to_string())
+                .map_err(CoreError::failed)
         })
     }
     fn cancel(&self) {
@@ -61,7 +57,7 @@ pub fn matched_algo(report: &FileXRayReport, pasted: &str) -> Option<&'static st
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Load {
     Loading,
-    Failed(SharedString),
+    Failed(CoreError),
     Ready,
 }
 
@@ -101,7 +97,7 @@ impl XRay {
         cx.notify();
         let work = self.backend.inspect(self.path.clone(), full);
         cx.spawn(async move |this, cx| {
-            let result = core_bridge::run(work).await.and_then(|inner| inner);
+            let result = core_bridge::call(work).await;
             let _ = this.update(cx, |this, cx| {
                 if this.run != run {
                     return;
@@ -111,7 +107,7 @@ impl XRay {
                         this.report = Some(report);
                         this.load = Load::Ready;
                     }
-                    Err(reason) => this.load = Load::Failed(reason.into()),
+                    Err(error) => this.load = Load::Failed(error),
                 }
                 cx.notify();
             });
@@ -380,7 +376,8 @@ impl XRayDialog {
     }
 
     /// The message for an item that couldn't be X-Rayed.
-    fn failed_body(reason: &str, t: &theme::Tokens) -> AnyElement {
+    fn failed_body(error: &CoreError, t: &theme::Tokens) -> AnyElement {
+        let reason = error.to_string();
         col()
             .id("xray-error")
             .role(Role::Alert)
@@ -401,7 +398,7 @@ impl XRayDialog {
                     .max_w(rems(28.))
                     .text_size(theme::size::XS)
                     .text_color(t.muted_foreground)
-                    .child(reason.to_string()),
+                    .child(reason),
             )
             .into_any_element()
     }
@@ -500,7 +497,7 @@ impl Render for XRayDialog {
 
         let body: AnyElement = match (&load, &report) {
             (Load::Loading, _) => Self::loading_body(full, &t),
-            (Load::Failed(reason), _) => Self::failed_body(reason, &t),
+            (Load::Failed(error), _) => Self::failed_body(error, &t),
             (Load::Ready, Some(report)) => self.checksums(report, &t, cx).into_any_element(),
             _ => div().into_any_element(),
         };
@@ -577,7 +574,7 @@ mod tests {
     }
 
     struct Fake {
-        report: Mutex<Result<FileXRayReport, String>>,
+        report: Mutex<Result<FileXRayReport, CoreError>>,
         inspected: Mutex<Vec<bool>>,
         cancelled: AtomicUsize,
         /// The inspection waits for this (the cancel test).
@@ -596,7 +593,7 @@ mod tests {
     }
 
     impl Backend for Fake {
-        fn inspect(&self, _: String, full: bool) -> Fut<FileXRayReport> {
+        fn inspect(&self, _: String, full: bool) -> Fut<FileXRayReport, CoreError> {
             self.inspected.lock().unwrap().push(full);
             let answer = self.report.lock().unwrap().clone();
             let gate = self.gate.lock().unwrap().clone();
@@ -711,7 +708,7 @@ mod tests {
         let _guard = testing::lock();
         let mut visual = window(cx);
         let fake = Arc::new(Fake::new(report("C:\\x")));
-        *fake.report.lock().unwrap() = Err("Access is denied.".into());
+        *fake.report.lock().unwrap() = Err(CoreError::failed("Access is denied."));
         open_fake(&mut visual, &fake, "C:\\x");
         settle(&mut visual, "the error", |cx| {
             has(cx, "Couldn't X-Ray this item. Access is denied.")

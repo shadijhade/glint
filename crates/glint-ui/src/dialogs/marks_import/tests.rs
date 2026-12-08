@@ -9,7 +9,7 @@ use gpui_kit::{AppContext as _, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
 use std::sync::Mutex;
 
-type Answer = Box<dyn Fn(&ImportOptions) -> Result<ImportPlan, String> + Send + Sync>;
+type Answer = Box<dyn Fn(&ImportOptions) -> Result<ImportPlan, CoreError> + Send + Sync>;
 
 /// A backend that answers plans made by hand, writes down what it was asked, and can fail.
 struct Fake {
@@ -18,14 +18,14 @@ struct Fake {
     never: bool,
     file: Option<String>,
     folder: Option<String>,
-    report: Mutex<Result<ImportReport, String>>,
+    report: Mutex<Result<ImportReport, CoreError>>,
     asked: Mutex<Vec<(String, ImportOptions)>>,
     applied: Mutex<Vec<ImportPlan>>,
     picked: Mutex<Vec<&'static str>>,
 }
 
 impl Fake {
-    fn new(answer: impl Fn(&ImportOptions) -> Result<ImportPlan, String> + Send + Sync + 'static) -> Self {
+    fn new(answer: impl Fn(&ImportOptions) -> Result<ImportPlan, CoreError> + Send + Sync + 'static) -> Self {
         Fake {
             answer: Box::new(answer),
             never: false,
@@ -56,7 +56,7 @@ impl Fake {
 }
 
 impl Backend for Fake {
-    fn pick(&self, _: isize) -> Fut<Option<String>> {
+    fn pick(&self, _: isize) -> Fut<Option<String>, CoreError> {
         if let Ok(mut picked) = self.picked.lock() {
             picked.push("file");
         }
@@ -64,7 +64,7 @@ impl Backend for Fake {
         Box::pin(async move { Ok(file) })
     }
 
-    fn pick_folder(&self, _: isize) -> Fut<Option<String>> {
+    fn pick_folder(&self, _: isize) -> Fut<Option<String>, CoreError> {
         if let Ok(mut picked) = self.picked.lock() {
             picked.push("folder");
         }
@@ -72,7 +72,7 @@ impl Backend for Fake {
         Box::pin(async move { Ok(folder) })
     }
 
-    fn plan(&self, source: String, options: ImportOptions) -> Fut<ImportPlan> {
+    fn plan(&self, source: String, options: ImportOptions) -> Fut<ImportPlan, CoreError> {
         let answer = (self.answer)(&options);
         if let Ok(mut asked) = self.asked.lock() {
             asked.push((source, options));
@@ -83,7 +83,7 @@ impl Backend for Fake {
         Box::pin(async move { answer })
     }
 
-    fn apply(&self, plan: ImportPlan, progress: Channel<Progress>) -> Fut<ImportReport> {
+    fn apply(&self, plan: ImportPlan, progress: Channel<Progress>) -> Fut<ImportReport, CoreError> {
         if let Ok(mut applied) = self.applied.lock() {
             applied.push(plan);
         }
@@ -91,7 +91,7 @@ impl Backend for Fake {
         let report = self
             .report
             .lock()
-            .map_or_else(|_| Err("poisoned".into()), |r| r.clone());
+            .map_or_else(|_| Err(CoreError::failed("poisoned")), |r| r.clone());
         Box::pin(async move { report })
     }
 }
@@ -625,7 +625,7 @@ fn the_follow_switch_is_for_a_tag_dat_only_and_sets_the_setting_when_the_import_
 #[gpui_kit::test]
 fn a_plan_that_fails_shows_its_words_and_an_apply_that_fails_says_so_and_remembers_no_step(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let failing = Arc::new(Fake::new(|_| Err("That file is not a tag database".to_string())));
+    let failing = Arc::new(Fake::new(|_| Err(CoreError::failed("That file is not a tag database"))));
     let mut rig1 = rig(cx, &failing, "C:\\x\\tag.dat", false);
     assert!(rig1.has("That file is not a tag database"));
     assert!(rig1.visual.update(|window, cx| {
@@ -639,7 +639,7 @@ fn a_plan_that_fails_shows_its_words_and_an_apply_that_fails_says_so_and_remembe
 
     let fake = Fake::of(plan("C:\\x\\tag.dat", 5, two_items()));
     if let Ok(mut r) = fake.report.lock() {
-        *r = Err("The disk is full".to_string());
+        *r = Err(CoreError::failed("The disk is full"));
     }
     let mut rig2 = rig(cx, &fake, "C:\\x\\tag.dat", true);
     rig2.click("marks-import-apply");

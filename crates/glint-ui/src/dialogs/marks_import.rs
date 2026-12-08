@@ -16,6 +16,7 @@
 //! while Settings' labels are still what the import made them: the person's own changes since stay (and Undo says
 //! nothing more than its own words).
 
+use super::action_run::{CoreError, Fut, prompted};
 use super::tags;
 use crate::explorer::{self, UndoAction};
 use crate::kit::prelude::*;
@@ -32,9 +33,7 @@ use glint_model::paths::base_name;
 use gpui_kit::UniformListScrollHandle;
 use std::cell::Cell;
 use std::collections::HashSet;
-use std::future::Future;
 use std::ops::Range;
-use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -47,47 +46,46 @@ const ROW_HEIGHT: f32 = 1.75;
 /// want to read the list).
 const NOTICE_FOR: Duration = Duration::from_secs(20);
 
-/// A boxed core call.
-pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
-
 /// What the dialog asks of the PC. [`CoreBackend`] is the real one; tests give a fake.
 pub trait Backend: Send + Sync {
     /// A file the person picks (Windows' open dialog); None when cancelled. `owner` is the window's handle.
-    fn pick(&self, owner: isize) -> Fut<Option<String>>;
+    fn pick(&self, owner: isize) -> Fut<Option<String>, CoreError>;
     /// XYplorer's folder, picked the same way.
-    fn pick_folder(&self, owner: isize) -> Fut<Option<String>>;
+    fn pick_folder(&self, owner: isize) -> Fut<Option<String>, CoreError>;
     /// Reads `source` and plans the import (`import_plan`).
-    fn plan(&self, source: String, options: ImportOptions) -> Fut<ImportPlan>;
+    fn plan(&self, source: String, options: ImportOptions) -> Fut<ImportPlan, CoreError>;
     /// Applies the plan, saying how far it is on `progress` (`import_apply`).
-    fn apply(&self, plan: ImportPlan, progress: Channel<Progress>) -> Fut<ImportReport>;
+    fn apply(&self, plan: ImportPlan, progress: Channel<Progress>) -> Fut<ImportReport, CoreError>;
 }
 
 /// glint-core's import, and Windows' pickers.
 pub struct CoreBackend;
 
 impl Backend for CoreBackend {
-    fn pick(&self, owner: isize) -> Fut<Option<String>> {
-        pickers::open_file(
+    fn pick(&self, owner: isize) -> Fut<Option<String>, CoreError> {
+        prompted(pickers::open_file(
             Options::new()
                 .title(t!("Import marks").to_string())
                 .filter(Filter::new(t!("Marks files").to_string(), &["dat", "jsonl"]))
                 .filter(Filter::new(t!("All files").to_string(), &["*"]))
                 .owner(owner),
-        )
+        ))
     }
 
-    fn pick_folder(&self, owner: isize) -> Fut<Option<String>> {
-        pickers::open_folder(Options::new().title(t!("XYplorer's folder").to_string()).owner(owner))
+    fn pick_folder(&self, owner: isize) -> Fut<Option<String>, CoreError> {
+        prompted(pickers::open_folder(
+            Options::new().title(t!("XYplorer's folder").to_string()).owner(owner),
+        ))
     }
 
-    fn plan(&self, source: String, options: ImportOptions) -> Fut<ImportPlan> {
+    fn plan(&self, source: String, options: ImportOptions) -> Fut<ImportPlan, CoreError> {
         let planning = glint_core::marks::import_plan(source.into(), options);
-        core_bridge::call(async move { planning.await.map_err(|e| e.to_string()) })
+        core_bridge::call(async move { planning.await.map_err(CoreError::failed) })
     }
 
-    fn apply(&self, plan: ImportPlan, progress: Channel<Progress>) -> Fut<ImportReport> {
+    fn apply(&self, plan: ImportPlan, progress: Channel<Progress>) -> Fut<ImportReport, CoreError> {
         let applying = glint_core::marks::import_apply(plan, progress);
-        core_bridge::call(async move { applying.await.map_err(|e| e.to_string()) })
+        core_bridge::call(async move { applying.await.map_err(CoreError::failed) })
     }
 }
 
@@ -252,7 +250,7 @@ enum Phase {
     /// Asking core for the first plan.
     Reading,
     /// Core couldn't, with why.
-    Failed(SharedString),
+    Failed(CoreError),
     /// The plan, as it is shown (and applied).
     Ready(Box<ImportPlan>),
 }
@@ -343,7 +341,7 @@ impl ImportDialog {
                         this.digest = Digest::of(&plan, this.options.meet);
                         this.phase = Phase::Ready(Box::new(plan));
                     }
-                    Err(reason) => this.phase = Phase::Failed(reason.into()),
+                    Err(error) => this.phase = Phase::Failed(error),
                 }
                 cx.notify();
             });
@@ -542,13 +540,16 @@ fn undo_step(report: &ImportReport, before: Vec<Label>, made: Vec<Label>) -> Opt
 }
 
 /// What happens when the import ends (see the module's note for the order).
-fn finish(window: &mut Window, cx: &mut App, plan: &ImportPlan, follow: bool, result: Result<ImportReport, String>) {
+fn finish(window: &mut Window, cx: &mut App, plan: &ImportPlan, follow: bool, result: Result<ImportReport, CoreError>) {
     window.remove_notification1::<ImportToast>(0usize, cx);
     window_state::taskbar_progress(window, ProgressState::None, None, None);
     let report = match result {
         Ok(report) => report,
-        Err(reason) => {
-            window.push_notification(Notification::error(reason).title(t!("Couldn't import the marks")), cx);
+        Err(error) => {
+            window.push_notification(
+                Notification::error(error.to_string()).title(t!("Couldn't import the marks")),
+                cx,
+            );
             return;
         }
     };
@@ -989,8 +990,9 @@ impl Render for ImportDialog {
                         .child(t!("Reading…")),
                 )
             }
-            Phase::Failed(reason) => {
+            Phase::Failed(error) => {
                 super::main_action(cx, true, |_, window, cx| window.close_dialog(cx));
+                let reason = SharedString::from(error.to_string());
                 root.child(
                     div()
                         .id("marks-import-error")
