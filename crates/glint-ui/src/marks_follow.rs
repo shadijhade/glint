@@ -23,9 +23,20 @@ use std::time::{Duration, Instant};
 /// Not asked again within this long of the last answer (coming to the front twice is not two questions).
 pub const QUIET: Duration = Duration::from_secs(5);
 
+/// Why "did the followed `tag.dat` change?" got no answer.
+#[derive(Debug, thiserror::Error)]
+pub enum FollowError {
+    /// Core's follow couldn't read what XYplorer left.
+    #[error(transparent)]
+    Plan(#[from] glint_core::marks::import::PlanError),
+    /// Core's task panicked or was cancelled (the bridge says so as text).
+    #[error("{0}")]
+    Task(String),
+}
+
 /// What answers "did the followed `tag.dat` change?", given Settings' labels as they are now: in the app core's
 /// `marks::apply::follow_with`, in a test a fake.
-pub type Source = Rc<dyn Fn(Vec<Label>) -> Pin<Box<dyn Future<Output = Result<Option<Followed>, String>>>>>;
+pub type Source = Rc<dyn Fn(Vec<Label>) -> Pin<Box<dyn Future<Output = Result<Option<Followed>, FollowError>>>>>;
 
 struct Follow {
     source: Source,
@@ -52,8 +63,9 @@ pub fn init(cx: &mut App) {
         Rc::new(|have| {
             Box::pin(async {
                 core_bridge::run(glint_core::marks::apply::follow_with(have))
-                    .await?
-                    .map_err(|e| e.to_string())
+                    .await
+                    .map_err(FollowError::Task)?
+                    .map_err(FollowError::from)
             })
         }),
     );
@@ -133,7 +145,7 @@ fn line(marks: u64) -> SharedString {
 }
 
 /// What came: the rows read again and one quiet line. An error says nothing (it is tried again next time).
-fn answered(cx: &mut App, answer: Result<Option<Followed>, String>) {
+fn answered(cx: &mut App, answer: Result<Option<Followed>, FollowError>) {
     let follow = cx.global_mut::<Follow>();
     follow.asking = false;
     follow.last_answer = Some((follow.clock)());
@@ -167,7 +179,7 @@ mod tests {
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::cell::{Cell, RefCell};
 
-    type Answer = Result<Option<Followed>, String>;
+    type Answer = Result<Option<Followed>, FollowError>;
 
     /// A fake source: counts its questions and answers from a list (then with nothing); `hang` never answers.
     struct Fake {
@@ -264,7 +276,7 @@ mod tests {
         let answers = vec![
             Ok(Some(followed)),
             Ok(None),
-            Err("tag.dat is locked".into()),
+            Err(FollowError::Task("tag.dat is locked".into())),
             Ok(Some(Followed::default())),
         ];
         let (mut visual, fake) = start(cx, false, false, answers);
