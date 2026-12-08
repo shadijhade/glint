@@ -627,7 +627,14 @@ fn run(job: &Job) {
         done: Arc::new(AtomicU64::new(0)),
     };
     for (_, folder) in &work.folders {
-        let _ = std::fs::create_dir_all(folder);
+        if let Err(e) = std::fs::create_dir_all(folder) {
+            job.set(|v| {
+                v.errors.push(Failure {
+                    path: folder.to_string_lossy().into_owned(),
+                    error: crate::fsx::describe(&e),
+                });
+            });
+        }
     }
     let Some(todo) = work.ask_names() else {
         return finish(job, JobState::Cancelled);
@@ -1201,7 +1208,7 @@ fn copy_plain(from: &Path, to: &Path) -> io::Result<()> {
         && e.code() == ERROR_PATH_NOT_FOUND.to_hresult()
     {
         if let Some(parent) = to.parent() {
-            let _ = std::fs::create_dir_all(parent);
+            std::fs::create_dir_all(parent)?;
         }
         // SAFETY: `a` and `b` are NUL-terminated (`fsx::wide`) and outlive the call; no progress routine and no cancel
         // flag are passed.
@@ -1294,7 +1301,7 @@ fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, base: u64) -> 
         && e.code() == ERROR_PATH_NOT_FOUND.to_hresult()
     {
         if let Some(parent) = to.parent() {
-            let _ = std::fs::create_dir_all(parent);
+            std::fs::create_dir_all(parent).map_err(FileError::Copy)?;
         }
         // SAFETY: `a` and `b` are NUL-terminated and outlive the call; `context` is a local that does too, and
         // `progress` is called only during the call, with that pointer.

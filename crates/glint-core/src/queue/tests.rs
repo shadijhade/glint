@@ -308,3 +308,31 @@ fn only_a_volume_that_clones_blocks_skips_the_room_check() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_folder_that_cant_be_made_is_reported() {
+    let dir = std::env::temp_dir().join(format!("glint-queue-no-folder-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (from, to) = (dir.join("from"), dir.join("to"));
+    std::fs::create_dir_all(from.join("empty")).unwrap();
+    std::fs::create_dir_all(&to).unwrap();
+    // A file where the copy of the folder belongs.
+    std::fs::write(to.join("from"), "in the way").unwrap();
+
+    let job = quiet();
+    job.set(|v| {
+        v.kind = JobKind::Copy;
+        v.sources = vec![from.to_string_lossy().into_owned()];
+        v.dest = to.to_string_lossy().into_owned();
+    });
+    run(&job);
+
+    let view = job.view().clone();
+    assert!(
+        view.errors.iter().any(|f| f.path == to.join("from").to_string_lossy()),
+        "{:?}",
+        view.errors
+    );
+    assert_eq!(view.state, JobState::Failed);
+    let _ = std::fs::remove_dir_all(&dir);
+}
