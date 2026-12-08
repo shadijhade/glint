@@ -1,0 +1,308 @@
+//! Single entries extracted on demand. Temp copies serve previews, thumbnails and opening a file, and text previews
+//! read a file's first bytes.
+
+use super::locate::is_inside;
+use super::open::spot;
+use super::read::{ItemIndex, Source};
+use super::tree::number;
+use super::{
+    COPIES_KEPT, Error, Failure, MAX_RATIO, NESTED_MAX, Opened, PREVIEW_BUDGET, RATIO_FLOOR, THUMB_BUDGET, count_text,
+    extract, guarded, state,
+};
+use crate::host::async_runtime::spawn_blocking;
+use glint_model::format::format_size;
+use std::collections::HashMap;
+use std::io::Read;
+use std::path::PathBuf;
+use std::sync::{Arc, PoisonError};
+/// Why a single entry is extracted, which sets how big it may be.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Purpose {
+    Thumbnail,
+    Preview,
+    Open,
+    Nested,
+}
+
+impl Purpose {
+    fn budget(self) -> (u64, &'static str) {
+        match self {
+            Purpose::Thumbnail => (THUMB_BUDGET, "make a thumbnail of"),
+            Purpose::Preview => (PREVIEW_BUDGET, "preview"),
+            Purpose::Nested => (NESTED_MAX, "open"),
+            Purpose::Open => (u64::MAX, "open"),
+        }
+    }
+}
+
+/// Refuses an entry that looks like a bomb: one that expands more than `MAX_RATIO` times over
+/// what's stored of it, once it's past `RATIO_FLOOR`.
+///
+/// # Errors
+///
+/// `Failure::Bomb` when the entry expands too far.
+pub(super) fn check_ratio(source: &Source, item: ItemIndex, size: u64) -> Result<(), Failure> {
+    let ratio = source.ratio(item, size);
+    if size > RATIO_FLOOR && ratio > MAX_RATIO {
+        return Err(Failure::Bomb(format!(
+            "it would expand {} times over, to {}",
+            count_text(ratio),
+            format_size(size)
+        )));
+    }
+    Ok(())
+}
+
+/// The entries to read along with `node`: for a thumbnail or a preview, the cheaper thumbnails
+/// of the same solid block that aren't copied yet (`is_copied` says which are).
+fn read_together(archive: &Opened, node: u32, purpose: Purpose, is_copied: &dyn Fn(u32) -> bool) -> Vec<u32> {
+    let mut wanted = vec![node];
+    let item = archive.tree.node(node).item as ItemIndex;
+    if let (Some(b), Purpose::Thumbnail | Purpose::Preview) = (archive.source.block_of(item), purpose) {
+        let before = archive.source.cost(item, 0);
+        for (other, o) in archive.tree.nodes.iter().enumerate() {
+            let other = number(other);
+            // Cheapest tests first: this runs over every entry of the archive.
+            if other != node
+                && !o.dir
+                && o.size <= THUMB_BUDGET
+                && archive.source.block_of(o.item as ItemIndex) == Some(b)
+                && archive.source.cost(o.item as ItemIndex, 0) < before
+                && has_thumbnail(&o.name)
+                && wanted.len() < 200
+                && !is_copied(other)
+            {
+                wanted.push(other);
+            }
+        }
+    }
+    wanted
+}
+
+/// A temp copy of the file `node` of `archive`, read-only, made once and reused while the app runs.
+///
+/// # Errors
+///
+/// When the entry is a folder, has a problem of its own, is over the budget or a bomb, or can't be extracted.
+pub(super) fn copy_of(archive: &Arc<Opened>, node: u32, purpose: Purpose) -> Result<PathBuf, Failure> {
+    let n = archive.tree.node(node);
+    if n.dir {
+        return Err(Failure::NotAFolder);
+    }
+    let item = n.item as ItemIndex;
+    if let Some(problem) = archive.source.problem(item) {
+        return Err(problem);
+    }
+    let (budget, what) = purpose.budget();
+    let cost = archive.source.cost(item, n.size);
+    if cost > budget {
+        return Err(Failure::TooBig { size: cost, what });
+    }
+    check_ratio(&archive.source, item, n.size)?;
+    let key = |node: u32| {
+        format!(
+            "{}|{}|{}|{}",
+            archive.path.to_lowercase(),
+            archive.tree.path_of(node).to_lowercase(),
+            archive.stamp.0,
+            archive.stamp.1
+        )
+    };
+    let cached = |key: &str| state().copies.get(key).filter(|p| p.exists()).cloned();
+    if let Some(path) = cached(&key(node)) {
+        return Ok(path);
+    }
+    // One read at a time of each 7z block (each entry, in a zip): two requests for one file (its
+    // thumbnail and its preview) get one copy, and two thumbnails from one solid block one read.
+    let block = archive.source.block_of(item);
+    let unit = (archive.path.to_lowercase(), block.map_or((false, item), |b| (true, b)));
+    let lock = state().reading.entry(unit.clone()).or_default().clone();
+    let reading = lock.lock().unwrap_or_else(PoisonError::into_inner);
+    let done_reading = || {
+        drop(reading);
+        let mut state = state();
+        // Nobody else waits for it (they'd hold it too): forget it.
+        if Arc::strong_count(&lock) <= 2 {
+            state.reading.remove(&unit);
+        }
+    };
+    if let Some(path) = cached(&key(node)) {
+        done_reading();
+        return Ok(path);
+    }
+    let wanted = read_together(archive, node, purpose, &|other| cached(&key(other)).is_some());
+    let total: u64 = wanted.iter().map(|&w| archive.tree.node(w).size).sum();
+    let folder = extract::new_folder(if purpose == Purpose::Nested { "nested" } else { "open" })?;
+    extract::check_space(&folder, total)?;
+    let mut dests = HashMap::new();
+    for (i, &w) in wanted.iter().enumerate() {
+        // Each in a folder of its own, so it keeps its name.
+        let dest = extract::inside(&folder, &[&i.to_string(), &archive.tree.node(w).name])?;
+        dests.insert(archive.tree.node(w).item as ItemIndex, (w, dest));
+    }
+    let items: Vec<ItemIndex> = dests.keys().copied().collect();
+    let mut done = Vec::new();
+    let mut failure = None;
+    let failed = archive.source.read_each(
+        &archive.file,
+        &items,
+        &mut |item, reader| {
+            let (w, dest) = &dests[&item];
+            let n = archive.tree.node(*w);
+            match extract::write_entry(reader, dest, n.size, n.modified, true, &mut |_| true) {
+                Ok(()) => done.push(*w),
+                Err(e) if *w == node => failure = Some(e),
+                Err(_) => {}
+            }
+            true
+        },
+        &mut |_| true,
+    );
+    let mut state = state();
+    for w in done {
+        let k = key(w);
+        state.copy_order.push(k.clone());
+        state
+            .copies
+            .insert(k, dests[&(archive.tree.node(w).item as ItemIndex)].1.clone());
+    }
+    // Old copies are forgotten (not deleted: one may be open in another app); they go when the app closes.
+    let extra = state.copy_order.len().saturating_sub(COPIES_KEPT);
+    for k in state.copy_order.drain(..extra).collect::<Vec<_>>() {
+        state.copies.remove(&k);
+    }
+    drop(state);
+    done_reading();
+    if let Some(e) = failure.or_else(|| failed.into_iter().find(|(i, _)| *i == item).map(|(_, e)| e)) {
+        return Err(e);
+    }
+    cached(&key(node)).ok_or(Failure::NotFound)
+}
+
+/// Types Windows makes thumbnails of that are worth keeping while reading through a solid block.
+fn has_thumbnail(name: &str) -> bool {
+    let ext = name
+        .rsplit_once('.')
+        .map(|(_, e)| e.to_ascii_lowercase())
+        .unwrap_or_default();
+    matches!(
+        ext.as_str(),
+        "jpg"
+            | "jpeg"
+            | "png"
+            | "gif"
+            | "bmp"
+            | "webp"
+            | "tif"
+            | "tiff"
+            | "heic"
+            | "heif"
+            | "avif"
+            | "jxl"
+            | "ico"
+            | "jfif"
+            | "dng"
+            | "cr2"
+            | "nef"
+            | "arw"
+            | "mp4"
+            | "mov"
+            | "m4v"
+            | "wmv"
+            | "avi"
+            | "mkv"
+            | "pdf"
+    )
+}
+
+/// The first `limit` bytes of a file in an archive (and whether there's more), for text previews.
+#[must_use]
+pub fn read_prefix(path: &str, limit: usize) -> Option<Result<(Vec<u8>, bool), Failure>> {
+    if !is_inside(path) {
+        return None;
+    }
+    let found = spot(path)?;
+    Some(found.and_then(|spot| guarded(|| head_of(&spot.archive, spot.node, limit))))
+}
+
+/// The first `limit` bytes of the file `node` of `archive`, and whether there's more.
+///
+/// # Errors
+///
+/// When the entry is a folder, has a problem of its own, is over the preview budget, or can't be read.
+pub(super) fn head_of(archive: &Opened, node: u32, limit: usize) -> Result<(Vec<u8>, bool), Failure> {
+    let n = archive.tree.node(node);
+    if n.dir {
+        return Err(Failure::NotAFolder);
+    }
+    let item = n.item as ItemIndex;
+    if let Some(problem) = archive.source.problem(item) {
+        return Err(problem);
+    }
+    let cost = archive.source.cost(item, 0).saturating_add((limit as u64).min(n.size));
+    if cost > PREVIEW_BUDGET {
+        return Err(Failure::TooBig {
+            size: cost,
+            what: "preview",
+        });
+    }
+    let mut bytes = Vec::new();
+    let mut error = None;
+    let failed = archive.source.read_each(
+        &archive.file,
+        &[item],
+        &mut |_, reader| {
+            if let Err(e) = reader.take(limit as u64 + 1).read_to_end(&mut bytes) {
+                error = Some(Failure::from(e));
+            }
+            false
+        },
+        &mut |_| true,
+    );
+    if let Some(e) = error.or_else(|| {
+        failed
+            .into_iter()
+            .map(|(_, e)| e)
+            .find(|e| !matches!(e, Failure::Cancelled))
+    }) {
+        return Err(e);
+    }
+    let more = bytes.len() > limit;
+    bytes.truncate(limit);
+    Ok((bytes, more))
+}
+
+/// For `thumbs`: the temp copy of a file in an archive to make a thumbnail from. None when `path`
+/// isn't in an archive; an error when there's none to make (too big, encrypted…).
+#[must_use]
+pub fn thumbnail_source(path: &str) -> Option<Result<String, Failure>> {
+    if !is_inside(path) {
+        return None;
+    }
+    let found = spot(path)?;
+    Some(
+        found
+            .and_then(|spot| guarded(|| copy_of(&spot.archive, spot.node, Purpose::Thumbnail)))
+            .map(|p| p.to_string_lossy().into_owned()),
+    )
+}
+
+/// A file in an archive extracted to a temp copy: to preview it (`purpose` "preview", within a
+/// budget) or open it ("open"). The copy is read-only: changes to it can't go back into the archive.
+///
+/// # Errors
+///
+/// When `path` isn't in an archive, or the entry can't be extracted (too big, encrypted, damaged).
+pub async fn archive_extract(path: String, purpose: String) -> Result<String, Error> {
+    let purpose = if purpose == "open" {
+        Purpose::Open
+    } else {
+        Purpose::Preview
+    };
+    spawn_blocking(move || {
+        let spot = spot(&path).ok_or(Error::NotInArchive)??;
+        let copy = guarded(|| copy_of(&spot.archive, spot.node, purpose))?;
+        Ok(copy.to_string_lossy().into_owned())
+    })
+    .await?
+}

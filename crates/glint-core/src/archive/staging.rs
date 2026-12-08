@@ -1,11 +1,12 @@
 //! What a tab runs in its lane, with progress and Cancel: a selection staged out of archives for Windows' file engine
 //! to copy from, Compress, and Extract here.
 
+use super::copies::check_ratio;
+use super::open::spot;
 use super::read::ItemIndex;
 use super::tree::{ROOT, Tree};
 use super::{
-    Error, Failure, Format, Opened, StageProgress, check_ratio, compress, extract, guarded, is_inside, is_read_only,
-    spot, state,
+    Error, Failure, Format, Opened, StageProgress, compress, extract, guarded, is_inside, is_read_only, state,
 };
 use crate::fsx;
 use crate::host::async_runtime::spawn_blocking;
