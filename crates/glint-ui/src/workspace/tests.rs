@@ -6,6 +6,7 @@ use super::{SIDEBAR, SIDEBAR_START, Shown, Workspace};
 use crate::components::disk_usage;
 use crate::components::hop;
 use crate::components::menus::{MenuEvent, Node};
+use crate::components::palette;
 use crate::components::preview;
 use crate::components::sidebar::SidebarEvent;
 use crate::components::time_machine;
@@ -1110,6 +1111,32 @@ fn new_window_starts_another_glint_on_the_folder_shown_or_the_one_asked_for(cx: 
             .iter()
             .any(|b| b.keys == "ctrl-n" && b.context == "Workspace" && (b.action)().name() == "glint::NewWindow")
     );
+}
+
+#[gpui_kit::test]
+fn a_menu_command_chosen_in_the_palette_reaches_the_workspace_through_the_menus_host(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx, false);
+    let spawned = record_windows(&mut visual);
+    visual.update(|window, cx| palette::open_with(window, cx, palette::Sources::none()));
+    settle(&mut visual);
+    // Enter on "New window", a menu's command, tells it to the menus' host, and the workspace opens the window.
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.input("new window", cx);
+    });
+    settle(&mut visual);
+    visual.update(|window, cx| window.press("enter", cx));
+    settle(&mut visual);
+    let folders: Vec<_> = spawned
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .iter()
+        .filter_map(|spawn| secondary::parse(spawn.args.clone()).ok().flatten())
+        .map(|w| w.folder)
+        .collect();
+    assert_eq!(folders, ["C:\\Work"]);
+    visual.update(|window, cx| assert!(!window.has_active_dialog(cx), "the palette closed"));
 }
 
 #[gpui_kit::test]

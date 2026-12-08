@@ -161,6 +161,13 @@ pub fn host(cx: &App) -> Option<Entity<MenuHost>> {
     cx.try_global::<SharedHost>().and_then(|shared| shared.0.upgrade())
 }
 
+/// Tells the window `event` through its menu host, as a menu's row would (nothing before the host is made).
+pub fn run(event: MenuEvent, cx: &mut App) {
+    if let Some(host) = host(cx) {
+        host.update(cx, |_, cx| cx.emit(event));
+    }
+}
+
 /// The tooltip of something a menu opens over (a row of the list, a tile): [`tooltip`], and nothing while a menu
 /// is on screen or about to be. GPUI asks for a tooltip half a second after the pointer came to rest, and the
 /// pointer rests where the right-click was: without this the row's name opens over the menu's rows.

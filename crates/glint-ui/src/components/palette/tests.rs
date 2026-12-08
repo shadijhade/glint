@@ -477,16 +477,8 @@ impl World {
         })
     }
 
-    /// Sources that find no editors.
-    fn sources() -> Sources {
-        Sources {
-            tools: Arc::new(|_| Box::pin(async { Tools::default() })),
-        }
-    }
-
     fn open(&mut self) {
-        let sources = Self::sources();
-        self.open_with(sources);
+        self.open_with(Sources::none());
     }
 
     fn open_with(&mut self, sources: Sources) {

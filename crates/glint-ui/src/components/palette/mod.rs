@@ -3,8 +3,8 @@
 //! Type a few letters of a folder you have been to or of a command and Enter takes you there or does it. Text that
 //! looks like a path gets a "Go to" line first. [`Palette`] is opened with [`open`] / [`toggle`]; `commands` holds the
 //! commands, their ranking and highlights; [`Sources`] finds the editors. It is a dialog of the kit's dialog layer; its keys
-//! are bound here, not in `actions::BINDINGS`. A command that does things to files hands a [`MenuEvent`] to the main
-//! window ([`crate::workspace::run_menu_command`]); one that only changes the explorer or a setting is a
+//! are bound here, not in `actions::BINDINGS`. A command that does things to files tells the window a [`MenuEvent`]
+//! through the menus' host ([`crate::components::menus::run`]); one that only changes the explorer or a setting is a
 //! [`commands::Change`].
 
 pub mod commands;
@@ -64,6 +64,14 @@ impl Sources {
                     }
                 })
             }),
+        }
+    }
+
+    /// Sources that find no editors, so a test asks nothing of this PC.
+    #[cfg(test)]
+    pub fn none() -> Self {
+        Sources {
+            tools: Arc::new(|_| Box::pin(async { Tools::default() })),
         }
     }
 }
@@ -503,12 +511,8 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
             window.defer(cx, move |window, cx| window.dispatch_action(action, cx));
         }
         Run::Change(change) => apply(change, cx),
-        // What a menu item does, once the palette's layer is gone (a dialog opens over the window).
-        Run::Menu(event) => {
-            window.defer(cx, move |window, cx| {
-                crate::workspace::run_menu_command(&event, window, cx);
-            });
-        }
+        // What a menu item does, told to the window once the palette's layer is gone (a dialog opens over the window).
+        Run::Menu(event) => crate::components::menus::run(event, cx),
         Run::Saved(saved) => {
             explorer(cx).update(cx, |e, cx| e.run_saved_search(saved, cx).detach());
         }

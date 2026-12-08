@@ -104,8 +104,7 @@ pub enum Run {
     Action(ActionMaker),
     /// Something with no action.
     Change(Change),
-    /// What a menu item does: handed to the main window as if it were chosen from a menu
-    /// ([`crate::workspace::run_menu_command`]).
+    /// What a menu item does, told to the window as if it were chosen from a menu ([`crate::components::menus::run`]).
     Menu(MenuEvent),
     /// A saved search: its folder opens in the active tab with its query searched.
     Saved(SavedSearch),

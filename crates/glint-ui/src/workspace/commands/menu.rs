@@ -104,8 +104,8 @@ impl Workspace {
         Self::explorer(cx, |e, cx| e.add_to_basket(paths.to_vec(), cx));
     }
 
-    /// Runs one of the menus' commands as if it were chosen from a menu: the menus, and the Ctrl+K palette through
-    /// [`run_menu_command`](super::run_menu_command).
+    /// Runs what the menus' host tells the window, from its menus and from
+    /// [`menus::run`](crate::components::menus::run) (the Ctrl+K palette, the preview's Unblock).
     pub fn menu_command(event: &MenuEvent, window: &mut Window, cx: &mut Context<Self>) {
         match event {
             // A menu covers the preview pane: Windows' previewer (a window of its own) steps aside meanwhile.

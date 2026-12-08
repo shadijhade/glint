@@ -36,7 +36,7 @@ use crate::components::file_list::FileList;
 use crate::components::frequent_folders::{FrequentFolders, FrequentFoldersEvent};
 use crate::components::gallery_months::GalleryMonths;
 use crate::components::hop::HopOverlay;
-use crate::components::menus::{MenuEvent, MenuHost};
+use crate::components::menus::MenuHost;
 use crate::components::pane_bars::PaneBars;
 use crate::components::pane_head::PaneHead;
 use crate::components::preview::{self, PreviewPane};
@@ -673,14 +673,6 @@ impl Workspace {
                 e.go_forward(cx).detach();
             }
         });
-    }
-}
-
-/// Runs one of the menus' commands in the main window, as if it were chosen from a menu (the Ctrl+K palette offers
-/// them). Does nothing before the main window exists.
-pub fn run_menu_command(event: &MenuEvent, window: &mut Window, cx: &mut App) {
-    if let Some(main) = crate::startup::main_workspace(cx) {
-        main.update(cx, |_, cx| Workspace::menu_command(event, window, cx));
     }
 }
 

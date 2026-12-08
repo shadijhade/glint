@@ -2,7 +2,7 @@
 //! cleared, for what is selected.
 
 use super::super::commands::{self, Command, Inputs, Listing, Run, Selection};
-use super::super::{Current, Palette};
+use super::super::{Current, Palette, Sources};
 use super::{World, world};
 use crate::components::menus::MenuEvent;
 use crate::explorer::fake::file;
@@ -179,7 +179,7 @@ fn each_command_runs_what_it_names_on_the_selected_paths() {
 
 /// Opens the palette over `inputs` (as `open_with` does over what it reads).
 fn open_over(w: &mut World, inputs: Inputs, labels: &[String]) {
-    let sources = World::sources();
+    let sources = Sources::none();
     w.cx.update(|window, cx| {
         super::super::keys::ensure_bound(cx);
         let view = cx.new(|cx| Palette::new(inputs, sources, window, cx));

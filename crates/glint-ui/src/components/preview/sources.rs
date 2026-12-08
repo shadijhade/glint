@@ -7,7 +7,7 @@
 //! the path is turned into text here.
 
 use super::on_core::{self, TaskError};
-use crate::components::menus::MenuEvent;
+use crate::components::menus::{self, MenuEvent};
 use crate::core_bridge;
 use crate::platform::preview_host::{self, Event, PreviewError};
 use glint_model::paths::into_text;
@@ -262,9 +262,9 @@ impl Sources {
             }),
             ocr: Rc::new(|path| Box::pin(on_core::try_run(glint_core::ocr::ocr_text(path.to_path_buf())))),
             reveal: Rc::new(reveal_in_file_explorer),
-            unblock: Rc::new(|path, window, cx| {
+            unblock: Rc::new(|path, _, cx| {
                 let paths = vec![into_text(path)];
-                crate::workspace::run_menu_command(&MenuEvent::Unblock { paths }, window, cx);
+                menus::run(MenuEvent::Unblock { paths }, cx);
             }),
             native: Native::host(),
         }
