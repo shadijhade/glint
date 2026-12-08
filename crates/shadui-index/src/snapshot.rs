@@ -6,6 +6,7 @@
 //! records (28 bytes each), the links (20 bytes each), the name arena, the growth marks (24 bytes
 //! each) and notes (16 bytes each), and a checksum of everything before it.
 
+#![forbid(unsafe_code)]
 #![deny(clippy::indexing_slicing)]
 #![cfg_attr(
     not(test),

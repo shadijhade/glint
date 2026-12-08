@@ -6,6 +6,7 @@
 //! Microsoft's `FILE_RECORD_SEGMENT_HEADER` / `ATTRIBUTE_RECORD_HEADER`. Every offset is bounds-checked:
 //! a malformed record is skipped, never trusted.
 
+#![cfg_attr(not(test), forbid(unsafe_code))]
 #![deny(clippy::indexing_slicing)]
 #![cfg_attr(
     not(test),

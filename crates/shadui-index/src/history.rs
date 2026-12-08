@@ -8,6 +8,7 @@
 //! `AppData`, caches and tool folders. Past the first 50 of a burst of deletes in one folder, the rest
 //! are counted, so a build or a cleanup doesn't push a month of history out.
 
+#![forbid(unsafe_code)]
 #![cfg_attr(
     not(test),
     deny(clippy::cast_possible_truncation, clippy::cast_possible_wrap, clippy::cast_sign_loss)

@@ -1,5 +1,7 @@
 //! Number conversions that `as` would make silently. Each says what it does with a value that doesn't fit.
 
+#![forbid(unsafe_code)]
+
 pub use glint_query::num::nearest_f64;
 
 // The index is built for 64-bit Windows only, so a `u64` always fits in a `usize`.

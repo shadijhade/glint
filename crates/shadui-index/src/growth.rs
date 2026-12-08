@@ -5,6 +5,7 @@
 //! says. That's exact, and only folders that changed take room. Files need nothing kept: their last
 //! write time says whether they changed since.
 
+#![forbid(unsafe_code)]
 #![cfg_attr(
     not(test),
     deny(clippy::cast_possible_truncation, clippy::cast_possible_wrap, clippy::cast_sign_loss)

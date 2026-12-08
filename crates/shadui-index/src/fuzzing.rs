@@ -5,6 +5,8 @@
 //! The crate's own tests build this module too and run every entry over the seeds the targets start from. An
 //! input that once failed is kept under tests/data/fuzz, with a test of its own next to the parser it broke.
 
+#![forbid(unsafe_code)]
+
 use crate::history::{self, History, Paths};
 use crate::num;
 use crate::query::{Excludes, Filters, NameMatcher};

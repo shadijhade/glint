@@ -3,6 +3,8 @@
 //! messages, and search results and disk-usage maps in a compact binary form (thousands of paths a
 //! frame).
 
+#![forbid(unsafe_code)]
+
 pub use crate::history::Kind;
 use crate::le;
 use serde::{Deserialize, Serialize};

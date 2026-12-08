@@ -2,6 +2,8 @@
 //! number, every name (hard links included) as a link from a record to its parent folder, and the
 //! total size below every folder, kept current as changes come in.
 
+#![cfg_attr(not(test), forbid(unsafe_code))]
+
 use crate::growth::{ABSENT, Growth, RecordHasher};
 use crate::num;
 use crate::query::{Excludes, Filters, NameMatcher};

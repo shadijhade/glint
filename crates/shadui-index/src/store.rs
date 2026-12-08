@@ -8,6 +8,8 @@
 //! till it's opened again, still counts) and no folder of it is left in `WindowsApps`, which an uninstall
 //! takes away last; anything it can't tell counts as there.
 
+#![forbid(unsafe_code)]
+
 use std::fs;
 use std::io;
 use std::path::Path;

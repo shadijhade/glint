@@ -2,6 +2,7 @@
 //! of them touched. The index doesn't replay what the records say happened: it rereads each touched
 //! record as it is now, which gives the same result however often or late a change is seen.
 
+#![forbid(unsafe_code)]
 #![deny(clippy::indexing_slicing)]
 #![cfg_attr(
     not(test),
