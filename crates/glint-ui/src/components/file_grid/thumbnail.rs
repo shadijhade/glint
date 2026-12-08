@@ -44,13 +44,24 @@ use glint_model::entries::{FileEntry, is_archived, is_locked, is_online_only};
 use glint_model::file_types::Kind;
 use glint_model::grid::thumb_step;
 use glint_model::num::{nearest_f32, nearest_f64, saturating_i32};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::hash::{Hash, Hasher};
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
+
+mod look;
+mod lru;
+mod source;
+
+use look::ARRIVE;
+pub use look::{Drawn, Look, fit, kind_icon_filled, thumbnail_square};
+use lru::Lru;
+#[cfg(test)]
+pub use source::Fut;
+pub use source::{Ask, CoreThumbs, NoThumbs, Origin, ThumbSource, Thumbnail};
 
 /// A decoded picture's budget: about 1,100 tiles' worth at the grid's medium size and 150 at its biggest, ten
 /// screenfuls or more either way. Pictures on screen are always kept (`HELD_BUDGET`).
@@ -64,119 +75,6 @@ const NONE_COST: usize = 64;
 
 /// An SVG the grid draws itself, up to this size (`MAX_SVG`): Windows has no thumbnail handler for SVG as it comes.
 const MAX_SVG: u64 = 4 << 20;
-
-/// A boxed future, as the explorer's `Fut`.
-pub type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
-
-/// One thumbnail asked of the source.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Ask {
-    pub path: String,
-    /// Device pixels, the most on either side.
-    pub size: u32,
-    /// The file's date and size from its listing: a file that changed gets a new thumbnail.
-    pub modified: i64,
-    pub bytes: u64,
-    /// Only from Windows' cache (an online-only file, which making a thumbnail would download).
-    pub cached_only: bool,
-    /// The tab asking, and the request's number in it.
-    pub lane: String,
-    pub seq: u32,
-    /// A prefetch for what the view will show once it scrolls on: served after every real ask, and promoted
-    /// when the same thumbnail is asked for for real.
-    pub ahead: bool,
-}
-
-/// Where thumbnails come from: glint-core in the app, a fake in tests.
-pub trait ThumbSource {
-    /// One item's thumbnail as core answers it, or the reason it failed. `Err(CallError::Cancelled)` once
-    /// [`ThumbSource::cancel`] dropped it.
-    fn thumbnail(&self, ask: Ask) -> Fut<Result<Thumbnail, CallError>>;
-
-    /// Drops `lane`'s requests up to number `up_to`, for `paths` or (None) all of them. Never
-    /// waits.
-    fn cancel(&self, lane: &str, paths: Option<Vec<String>>, up_to: u32);
-
-    /// Drops `lane`'s prefetches (the view scrolled the other way) and only those. Never waits.
-    fn cancel_ahead(&self, _lane: &str) {}
-}
-
-/// glint-core's thumbnail service (`glint_core::thumbs`), through the app handle that registered its `Thumbs`.
-pub struct CoreThumbs {
-    app: glint_core::host::AppHandle,
-}
-
-impl CoreThumbs {
-    pub fn new(app: glint_core::host::AppHandle) -> Self {
-        CoreThumbs { app }
-    }
-}
-
-impl ThumbSource for CoreThumbs {
-    fn thumbnail(&self, ask: Ask) -> Fut<Result<Thumbnail, CallError>> {
-        use glint_core::host::Manager as _;
-        let app = self.app.clone();
-        let running = crate::core_bridge::run(async move {
-            let state = app.state::<glint_core::thumbs::Thumbs>();
-            let ahead = ask.ahead;
-            let ask = glint_core::thumbs::Ask {
-                path: ask.path,
-                size: ask.size,
-                modified: nearest_f64(ask.modified),
-                bytes: nearest_f64(ask.bytes),
-                cached_only: ask.cached_only,
-                lane: ask.lane,
-                seq: ask.seq,
-            };
-            if ahead {
-                glint_core::thumbs::thumbnail_ahead(state, ask).await
-            } else {
-                glint_core::thumbs::thumbnail(state, ask).await
-            }
-        });
-        // Two layers: the core task may panic (outer Err), the thumbnail may not come (inner Err).
-        Box::pin(async move {
-            running
-                .await
-                .map_err(CallError::from)
-                .and_then(|answer| answer.map_err(CallError::new))
-        })
-    }
-
-    fn cancel(&self, lane: &str, paths: Option<Vec<String>>, up_to: u32) {
-        use glint_core::host::Manager as _;
-        let app = self.app.clone();
-        let lane = lane.to_string();
-        // It only drops the waits (a lock and a few moves), but it is core's, so it runs on core's runtime.
-        drop(glint_core::host::async_runtime::spawn(async move {
-            let state = app.state::<glint_core::thumbs::Thumbs>();
-            glint_core::thumbs::cancel_thumbnails(&state, &lane, paths, up_to);
-        }));
-    }
-
-    fn cancel_ahead(&self, lane: &str) {
-        use glint_core::host::Manager as _;
-        let app = self.app.clone();
-        let lane = lane.to_string();
-        drop(glint_core::host::async_runtime::spawn(async move {
-            let state = app.state::<glint_core::thumbs::Thumbs>();
-            glint_core::thumbs::cancel_prefetches(&state, &lane);
-        }));
-    }
-}
-
-/// A source that never has a thumbnail, for an app whose core isn't up (and for tests that don't care).
-pub struct NoThumbs;
-
-impl ThumbSource for NoThumbs {
-    fn thumbnail(&self, _ask: Ask) -> Fut<Result<Thumbnail, CallError>> {
-        Box::pin(async { Err(CallError::Failed("no thumbnails here".to_string())) })
-    }
-
-    fn cancel(&self, _lane: &str, _paths: Option<Vec<String>>, _up_to: u32) {}
-}
-
-pub use glint_core::thumbs::{ThumbFrom as Origin, Thumbnail};
 
 /// What an answer says besides its picture.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -384,130 +282,6 @@ fn draw_vector(path: &str, step: u32, renderer: &SvgRenderer) -> Option<Arc<Rend
         saturating_i32((f64::from(step) / tall).round()).clamp(1, step)
     };
     renderer.render_parsed(&svg, at(width)).ok()
-}
-
-/// A picture, sized for the square it goes in, in CSS pixels.
-#[derive(Clone)]
-pub struct Drawn {
-    pub image: Arc<RenderImage>,
-    pub width: f32,
-    pub height: f32,
-    /// How much of the picture shows, 0 to 1: under 1 for the moment after a file's first picture came in, while it
-    /// fades in over its icon ([`Thumbnails::look_arriving`]); always 1 from [`Thumbnails::look`].
-    pub shown: f32,
-}
-
-/// How long a file's first picture takes to fade in over its icon.
-const ARRIVE: std::time::Duration = std::time::Duration::from_millis(150);
-
-/// What a tile draws in its square.
-#[derive(Clone)]
-pub enum Look {
-    /// The file's kind icon: no thumbnail yet, or none at all. It stays until the picture is in, so a tile
-    /// never blinks out first.
-    Icon,
-    /// This size's picture.
-    Picture(Drawn),
-    /// Another size's picture, until this size's is in (a zoom), filling the square as the new one will.
-    StandIn(Drawn),
-}
-
-impl Look {
-    /// A picture that is still fading in: the view drawing it must draw again next frame.
-    pub fn arriving(&self) -> bool {
-        matches!(self, Look::Picture(drawn) if drawn.shown < 1.)
-    }
-}
-
-/// How big to draw a picture of `w` x `h` CSS pixels, asked for a `picture_box` square, in a `box_` square: one
-/// device pixel to one, so a small one isn't blown up, except a stand-in from another size that filled its
-/// square: it fills this one, as the new one will (`fit`). `w` and `h` are the picture's natural size.
-pub fn fit(w: f32, h: f32, picture_box: f32, box_: f32, stand_in: bool) -> (f32, f32) {
-    let long = w.max(h);
-    if long.is_nan() || box_.is_nan() || long <= 0.0 || box_ <= 0.0 {
-        return (0.0, 0.0);
-    }
-    let scale = if stand_in && long >= picture_box - 2.0 {
-        box_ / long
-    } else {
-        1f32.min(box_ / w).min(box_ / h)
-    };
-    (w * scale, h * scale)
-}
-
-/// A map that remembers how recently each entry was used.
-struct Lru<K, V> {
-    map: HashMap<K, (V, u64)>,
-    order: BTreeMap<u64, K>,
-    tick: u64,
-}
-
-impl<K: Hash + Eq + Clone, V> Lru<K, V> {
-    fn new() -> Self {
-        Lru {
-            map: HashMap::new(),
-            order: BTreeMap::new(),
-            tick: 0,
-        }
-    }
-
-    fn len(&self) -> usize {
-        self.map.len()
-    }
-
-    fn get(&self, key: &K) -> Option<&V> {
-        self.get_by(key)
-    }
-
-    /// [`Lru::get`] with any borrowed form of the key.
-    fn get_by<Q>(&self, key: &Q) -> Option<&V>
-    where
-        K: std::borrow::Borrow<Q>,
-        Q: Hash + Eq + ?Sized,
-    {
-        self.map.get(key).map(|(value, _)| value)
-    }
-
-    fn contains(&self, key: &K) -> bool {
-        self.map.contains_key(key)
-    }
-
-    /// Makes `key` the most recently used.
-    fn touch(&mut self, key: &K) {
-        if let Some((_, tick)) = self.map.get_mut(key) {
-            self.order.remove(tick);
-            self.tick += 1;
-            *tick = self.tick;
-            self.order.insert(self.tick, key.clone());
-        }
-    }
-
-    fn insert(&mut self, key: K, value: V) -> Option<V> {
-        self.tick += 1;
-        let old = self.map.insert(key.clone(), (value, self.tick));
-        if let Some((_, tick)) = &old {
-            self.order.remove(tick);
-        }
-        self.order.insert(self.tick, key);
-        old.map(|(value, _)| value)
-    }
-
-    fn remove(&mut self, key: &K) -> Option<V> {
-        let (value, tick) = self.map.remove(key)?;
-        self.order.remove(&tick);
-        Some(value)
-    }
-
-    /// Removes the least recently used entry `keep` doesn't want kept.
-    fn pop_oldest(&mut self, keep: impl Fn(&K, &V) -> bool) -> Option<(K, V)> {
-        let victim = self
-            .order
-            .values()
-            .find(|key| self.map.get(*key).is_some_and(|(value, _)| !keep(key, value)))
-            .cloned()?;
-        let value = self.remove(&victim)?;
-        Some((victim, value))
-    }
 }
 
 /// A thumbnail on hand: its picture (or none, for a file that has none), where it was asked for, what it costs.
@@ -1170,64 +944,6 @@ impl Thumbnails {
     #[cfg(test)]
     pub fn set_budget(&mut self, bytes: usize) {
         self.budget = bytes;
-    }
-}
-
-/// A kind's picture, `icon_px` square: Glint's folder, or the kind's page ([`crate::art`]).
-pub fn kind_icon_filled(kind: &Kind, icon_px: Pixels, cx: &App) -> Div {
-    crate::art::kind(kind, icon_px, cx)
-}
-
-/// A tile's thumbnail square: the kind's icon, `icon_px` square, until the picture is in; then the picture, centred and
-/// (with `bottom`) sitting on the bottom of its square as in File Explorer, so names line up under pictures of any
-/// shape.
-pub fn thumbnail_square(look: &Look, kind: &Kind, box_px: f32, icon_px: f32, bottom: bool, cx: &App) -> Div {
-    let square = div()
-        .relative()
-        .flex_none()
-        .size(px(box_px))
-        .flex()
-        .items_center()
-        .justify_center();
-    match look {
-        Look::Icon => square.child(kind_icon_filled(kind, px(icon_px), cx)),
-        Look::Picture(drawn) | Look::StandIn(drawn) => {
-            // A picture that has just come in fades in over the icon it takes the place of.
-            let arriving = drawn.shown < 1.;
-            let square = if arriving {
-                square.child(
-                    div()
-                        .opacity(1. - drawn.shown)
-                        .child(kind_icon_filled(kind, px(icon_px), cx)),
-                )
-            } else {
-                square
-            };
-            // A tile's own picture is a small print: rounded, lifted off the sheet. A row's stays a plain square
-            // with its corners just taken off; a stand-in (a kind's icon as a picture) gets neither.
-            let print = !matches!(look, Look::StandIn(_));
-            let picture = img(drawn.image.clone())
-                .w(px(drawn.width))
-                .h(px(drawn.height))
-                .flex_none()
-                .when(print && bottom, |picture| {
-                    picture
-                        .rounded(theme::size::RADIUS)
-                        .shadow(theme::elevation::raised(cx))
-                })
-                .when(print && !bottom, |picture| picture.rounded(px(2.)));
-            square.child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .flex()
-                    .justify_center()
-                    .when(bottom, Styled::items_end)
-                    .when(!bottom, Styled::items_center)
-                    .when(arriving, |layer| layer.opacity(drawn.shown))
-                    .child(picture),
-            )
-        }
     }
 }
 
