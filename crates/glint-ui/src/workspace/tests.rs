@@ -15,7 +15,7 @@ use crate::platform::secondary;
 use crate::{actions, state, t, theme};
 use glint_model::store::{SavedSearch, ViewMode};
 
-use crate::explorer::fake::{FakeDisk, file, folder, path_with_unit};
+use crate::explorer::fake::{FakeDisk, file, file_at, folder, path_with_unit};
 use crate::testing::{self, bounds_of, role_of};
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -605,6 +605,33 @@ fn opening_and_showing_a_name_with_an_unpaired_surrogate_reach_the_disk_as_it_is
     visual.run_until_parked();
     assert_eq!(disk.opened(), [(odd.clone(), editor)]);
     assert_eq!(disk.revealed(), [vec![odd]]);
+}
+
+#[gpui_kit::test]
+fn deleting_a_row_named_with_an_unpaired_surrogate_reaches_the_disk_by_its_exact_path(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut kept = None;
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| kept = Some(disk.clone()));
+    let disk = kept.expect("the disk is prepared");
+    let odd = path_with_unit("C:\\Work\\", 0xDC00, ".txt");
+    disk.folder(
+        "C:\\Work",
+        vec![file("C:\\Work", "notes.txt", 120, 0), file_at(&odd, 1, 0)],
+    );
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.reload(None, cx).detach()));
+    settle(&mut visual);
+    visual.update(|window, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| e.select_only(Some(&odd), cx));
+        workspace.update(cx, |workspace, cx| workspace.focus_files(window, cx));
+        window.render_frame(cx);
+        window.press("delete", cx);
+    });
+    settle(&mut visual);
+    let ops = disk.ops();
+    assert!(
+        matches!(&ops[..], [explorer::FileOp::Delete { paths, permanent: false, .. }] if *paths == [odd.clone()]),
+        "the row's own path went to the Recycle Bin: {ops:?}"
+    );
 }
 
 #[gpui_kit::test]

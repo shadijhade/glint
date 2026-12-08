@@ -135,6 +135,8 @@ mod actions_tests;
 mod archive_tests;
 #[cfg(test)]
 mod compare_tests;
+#[cfg(test)]
+mod core_source_tests;
 /// A fake disk for tests: views' tests use it too (`crate::explorer::fake::{FakeDisk, file, folder}`).
 #[cfg(test)]
 pub(crate) mod fake;
