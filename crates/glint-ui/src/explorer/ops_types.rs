@@ -5,6 +5,7 @@
 //! goes in): the workspace says it with `t!`. `{what}` is always `plural(count, "item")` ("1 item", "3 items"), and a
 //! name is the last part of a path (`base_name`, which keeps the whole path for a drive).
 
+use super::errors::UndoError;
 use super::types::TabId;
 use glint_model::marks::{Label, Marks};
 use std::ffi::OsString;
@@ -247,11 +248,11 @@ pub type UndoFut<T> = std::pin::Pin<Box<dyn std::future::Future<Output = T>>>;
 /// (install one with `Explorer::set_undo_runner`).
 pub trait UndoRunner: Send + Sync {
     /// Renames every pair or none (glint-core's `batch_rename`).
-    fn rename_batch(&self, pairs: Vec<BatchPair>) -> UndoFut<Result<(), String>>;
+    fn rename_batch(&self, pairs: Vec<BatchPair>) -> UndoFut<Result<(), UndoError>>;
     /// Removes links Paste as link made, and only the links (`glint_core::links::undo_links`).
-    fn remove_links(&self, paths: Vec<PathBuf>) -> UndoFut<Result<(), String>>;
+    fn remove_links(&self, paths: Vec<PathBuf>) -> UndoFut<Result<(), UndoError>>;
     /// Puts these marks back on these items (glint-core's `marks_put`).
-    fn put_marks(&self, items: Vec<(String, Marks)>) -> UndoFut<Result<(), String>>;
+    fn put_marks(&self, items: Vec<(String, Marks)>) -> UndoFut<Result<(), UndoError>>;
 }
 
 /// An [`UndoRunner`] for tests: it writes down what it was asked and answers as told.
@@ -265,7 +266,7 @@ pub struct FakeUndoRunner {
     /// Every set of marks it was asked to put back, in order.
     pub marks: std::sync::Mutex<Vec<Vec<(String, Marks)>>>,
     /// What the next call says, once: it fails with this.
-    pub fail: std::sync::Mutex<Option<String>>,
+    pub fail: std::sync::Mutex<Option<UndoError>>,
 }
 
 #[cfg(test)]
@@ -292,14 +293,14 @@ impl FakeUndoRunner {
         self.marks.lock().map(|m| m.clone()).unwrap_or_default()
     }
 
-    fn failure(&self) -> Option<String> {
+    fn failure(&self) -> Option<UndoError> {
         self.fail.lock().ok().and_then(|mut f| f.take())
     }
 }
 
 #[cfg(test)]
 impl UndoRunner for FakeUndoRunner {
-    fn rename_batch(&self, pairs: Vec<BatchPair>) -> UndoFut<Result<(), String>> {
+    fn rename_batch(&self, pairs: Vec<BatchPair>) -> UndoFut<Result<(), UndoError>> {
         if let Ok(mut asked) = self.batches.lock() {
             asked.push(pairs);
         }
@@ -307,7 +308,7 @@ impl UndoRunner for FakeUndoRunner {
         Box::pin(async move { answer })
     }
 
-    fn remove_links(&self, paths: Vec<PathBuf>) -> UndoFut<Result<(), String>> {
+    fn remove_links(&self, paths: Vec<PathBuf>) -> UndoFut<Result<(), UndoError>> {
         if let Ok(mut asked) = self.links.lock() {
             asked.push(paths);
         }
@@ -315,7 +316,7 @@ impl UndoRunner for FakeUndoRunner {
         Box::pin(async move { answer })
     }
 
-    fn put_marks(&self, items: Vec<(String, Marks)>) -> UndoFut<Result<(), String>> {
+    fn put_marks(&self, items: Vec<(String, Marks)>) -> UndoFut<Result<(), UndoError>> {
         if let Ok(mut asked) = self.marks.lock() {
             asked.push(items);
         }

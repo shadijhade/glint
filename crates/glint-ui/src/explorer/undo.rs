@@ -4,12 +4,13 @@
 //! copy-queue job) calls [`Explorer::remember_undo`] with what takes it back and says so with an
 //! [`OpNotice`] that carries the step's [`UndoId`]: its Undo button calls [`Explorer::undo`] with it.
 
+use super::errors::UndoError;
 use super::model::Explorer;
 use super::ops_state::{UNDO_MOST, UndoStep};
 use super::ops_types::{BatchPair, OpNotice, UndoAction, UndoFut, UndoId, UndoRun, UndoRunner, Working};
 use super::types::ExplorerEvent;
-use crate::core_bridge;
 use glint_core::batch_rename::RenamePair;
+use glint_core::host;
 use glint_model::marks::Marks;
 use glint_model::paths::base_name;
 #[cfg(test)]
@@ -22,7 +23,7 @@ use std::sync::Arc;
 struct CoreRunner;
 
 impl UndoRunner for CoreRunner {
-    fn rename_batch(&self, pairs: Vec<BatchPair>) -> UndoFut<Result<(), String>> {
+    fn rename_batch(&self, pairs: Vec<BatchPair>) -> UndoFut<Result<(), UndoError>> {
         let pairs = pairs
             .into_iter()
             .map(|pair| RenamePair {
@@ -30,25 +31,31 @@ impl UndoRunner for CoreRunner {
                 to: pair.to,
             })
             .collect();
-        let call = core_bridge::run(glint_core::batch_rename::batch_rename(pairs));
-        Box::pin(async move { call.await?.map(drop).map_err(|e| e.to_string()) })
-    }
-
-    fn remove_links(&self, paths: Vec<PathBuf>) -> UndoFut<Result<(), String>> {
-        let call = core_bridge::run(glint_core::links::undo_links(paths));
-        Box::pin(async move { call.await?.map_err(|e| e.to_string()) })
-    }
-
-    fn put_marks(&self, items: Vec<(String, Marks)>) -> UndoFut<Result<(), String>> {
-        let call = core_bridge::run(glint_core::marks::marks_put(items));
+        let call = host::async_runtime::spawn(glint_core::batch_rename::batch_rename(pairs));
         Box::pin(async move {
-            let outcomes = call.await?.map_err(|e| e.to_string())?;
-            // The first item that couldn't be put back, with its words.
+            call.await??;
+            Ok(())
+        })
+    }
+
+    fn remove_links(&self, paths: Vec<PathBuf>) -> UndoFut<Result<(), UndoError>> {
+        let call = host::async_runtime::spawn(glint_core::links::undo_links(paths));
+        Box::pin(async move { Ok(call.await??) })
+    }
+
+    fn put_marks(&self, items: Vec<(String, Marks)>) -> UndoFut<Result<(), UndoError>> {
+        let call = host::async_runtime::spawn(glint_core::marks::marks_put(items));
+        Box::pin(async move {
+            let outcomes = call.await??;
+            // The first item that couldn't be put back.
             match outcomes
                 .iter()
                 .find_map(|o| o.after.as_ref().err().map(|why| (&o.path, why)))
             {
-                Some((path, why)) => Err(format!("“{}”: {why}", base_name(path))),
+                Some((path, why)) => Err(UndoError::Marks {
+                    name: base_name(path).to_string(),
+                    reason: why.clone(),
+                }),
                 None => Ok(()),
             }
         })
@@ -128,8 +135,7 @@ impl Explorer {
             let mut result = Ok(());
             for run in runs {
                 let done = match run {
-                    // Each kind of step fails with an error of its own, and an undo shows only the reason.
-                    UndoRun::File(op) => source.file_op(op).await.map(|_| ()).map_err(|error| error.to_string()),
+                    UndoRun::File(op) => source.file_op(op).await.map(|_| ()).map_err(UndoError::from),
                     UndoRun::RenameBatch(pairs) => runner.rename_batch(pairs).await,
                     UndoRun::RemoveLinks(paths) => runner.remove_links(paths).await,
                     UndoRun::Marks(items) => runner.put_marks(items).await,
@@ -138,10 +144,10 @@ impl Explorer {
                         .update(cx, |_, cx| {
                             crate::dialogs::marks_import::put_labels_back(cx, &before, &made);
                         })
-                        .map_err(|e| e.to_string()),
+                        .map_err(|_| UndoError::WindowClosed),
                 };
-                if let Err(message) = done {
-                    result = Err(message);
+                if let Err(error) = done {
+                    result = Err(error);
                     break;
                 }
             }
@@ -149,7 +155,11 @@ impl Explorer {
                 this.end_busy(busy, cx);
                 cx.emit(ExplorerEvent::Operation(match result {
                     Ok(()) => OpNotice::Undid { label },
-                    Err(message) => OpNotice::UndoFailed { label, message },
+                    // The notice carries words: the error becomes them here, where the undo is told.
+                    Err(error) => OpNotice::UndoFailed {
+                        label,
+                        message: error.to_string(),
+                    },
                 }));
                 this.reload(None, cx).detach();
                 for folder in &folders {
@@ -170,6 +180,7 @@ mod tests {
     use crate::explorer::ops_types::{FakeUndoRunner, FileOp, MoveItem};
     use crate::explorer::types::NavOptions;
     use crate::{state, testing};
+    use glint_core::batch_rename;
     use glint_model::marks::Label;
     use gpui_kit::{AppContext as _, TestAppContext};
 
@@ -458,11 +469,11 @@ mod tests {
         let (_disk, explorer, runner) = explorer_in_a(cx);
         let told = told_by(cx, &explorer);
         explorer.update(cx, |e, cx| e.remember_undo("rename of 2 items", batch(), cx));
-        *runner.fail.lock().unwrap() = Some("“one.txt” is taken".into());
+        *runner.fail.lock().unwrap() = Some(UndoError::Rename(batch_rename::Error::NameTaken("one.txt".into())));
         undo_now(cx, &explorer, None);
         assert!(told.borrow().contains(&OpNotice::UndoFailed {
             label: "rename of 2 items".into(),
-            message: "“one.txt” is taken".into()
+            message: "“one.txt” already exists in this folder.".into()
         }));
         assert!(explorer.read_with(cx, |e, _| e.next_undo().is_none()));
     }
@@ -502,7 +513,10 @@ mod tests {
         let (_disk, explorer, runner) = explorer_in_a(cx);
         let told = told_by(cx, &explorer);
         let id = explorer.update(cx, |e, cx| e.remember_undo("label of 2 items", marks_step(), cx));
-        *runner.fail.lock().unwrap() = Some("“1.txt”: read-only".into());
+        *runner.fail.lock().unwrap() = Some(UndoError::Marks {
+            name: "1.txt".into(),
+            reason: "read-only".into(),
+        });
         undo_now(cx, &explorer, None);
         assert!(told.borrow().contains(&OpNotice::UndoFailed {
             label: "label of 2 items".into(),

@@ -5,7 +5,7 @@ use glint_core::SearchError;
 use glint_core::cancel::Cancellable as _;
 use glint_core::host::async_runtime::JoinError;
 use glint_core::shell::WindowsError;
-use glint_core::{access, archive, find, fsx, newmenu, queue, shell, sizes, versions};
+use glint_core::{access, archive, batch_rename, find, fsx, links, newmenu, queue, shell, sizes, versions};
 use std::io;
 use std::path::PathBuf;
 
@@ -36,6 +36,26 @@ pub enum FileOpError {
     /// The call on core's runtime gave no answer.
     #[error(transparent)]
     Task(#[from] JoinError),
+}
+
+/// Why a step of an undo couldn't be taken back.
+#[derive(Debug, thiserror::Error)]
+pub enum UndoError {
+    #[error(transparent)]
+    File(#[from] FileOpError),
+    #[error(transparent)]
+    Rename(#[from] batch_rename::Error),
+    #[error(transparent)]
+    Links(#[from] links::Error),
+    /// The marks of one item couldn't be put back; `reason` is core's words.
+    #[error("“{name}”: {reason}")]
+    Marks { name: String, reason: String },
+    /// The call on core's runtime gave no answer.
+    #[error(transparent)]
+    Task(#[from] JoinError),
+    /// The settings that a labels step puts back belong to a window that has closed.
+    #[error("{}", crate::t!("Glint's window has closed"))]
+    WindowClosed,
 }
 
 /// Why the clipboard wasn't read, written or emptied, or what it holds wasn't pasted as a file.
