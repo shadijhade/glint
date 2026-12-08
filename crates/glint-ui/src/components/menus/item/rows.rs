@@ -1,0 +1,589 @@
+//! The rows of an item's menu above More: the quick strip, Open, the kind's own rows, Organize and Compress.
+
+use super::*;
+
+impl Facts<'_> {
+    /// The quick-action strip: Cut, Copy, Rename, Copy path, Share, Pin and Delete.
+    pub(super) fn quick_strip(&self) -> Vec<Entry> {
+        let Facts {
+            targets,
+            one,
+            ref paths,
+            n,
+            fixed,
+            ref why_fixed,
+            ..
+        } = *self;
+        let pinned = self.pinned();
+        let mut strip: Vec<Entry> = vec![
+            Entry::command(t!("Cut"), IconName::Scissors, Command::Cut).disabled_because(fixed, why_fixed.as_ref()),
+            Entry::command(t!("Copy"), IconName::Copy, Command::Copy),
+        ];
+        if let Some(e) = one.filter(|e| e.dir) {
+            strip.push(
+                Entry::ask(
+                    t!("Paste into folder"),
+                    IconName::ClipboardPaste,
+                    MenuEvent::PasteInto { folder: e.path.clone() },
+                )
+                .disabled_because(fixed, why_fixed.as_ref()),
+            );
+        }
+        strip.push(
+            if one.is_some() {
+                Entry::command(t!("Rename"), IconName::PenLine, Command::Rename)
+            } else {
+                Entry::command(t!("Rename {n} items…", n = n), IconName::PenLine, Command::BatchRename).hinted("F2")
+            }
+            .disabled_because(fixed, why_fixed.as_ref()),
+        );
+        strip.push(Entry::command(
+            if n == 1 { t!("Copy path") } else { t!("Copy paths") },
+            IconName::ClipboardCopy,
+            Command::CopyPath,
+        ));
+        // Windows' Share takes files, not folders.
+        if !fixed && targets.iter().all(|e| !e.dir) {
+            strip.push(Entry::ask(
+                t!("Share…"),
+                IconName::Share2,
+                MenuEvent::Share { paths: paths.clone() },
+            ));
+        }
+        if let Some(e) = one.filter(|e| e.dir) {
+            strip.push(
+                Entry::task(
+                    if pinned {
+                        t!("Unpin from sidebar")
+                    } else {
+                        t!("Pin to sidebar")
+                    },
+                    if pinned { IconName::PinOff } else { IconName::Pin },
+                    Task::TogglePin(path_text(e)),
+                )
+                .active(pinned),
+            );
+        }
+        strip.push(
+            Entry::command(t!("Delete"), IconName::Trash, Command::Delete)
+                .danger(!fixed)
+                .disabled_because(fixed, why_fixed.as_ref()),
+        );
+        strip
+    }
+
+    /// The rows the menu leads with: Open, where the item is, archives and folders in tabs.
+    pub(super) fn lead_open_rows(&self, m: &mut Vec<Option<Node>>) {
+        let Facts {
+            c,
+            one,
+            ref paths,
+            n,
+            ref folders,
+            ..
+        } = *self;
+        let browses = self.browses();
+        m.push(Some(
+            Entry::command(
+                if let Some(app) = self.opens_in() {
+                    t!("Open in {app}", app = isolate(app.to_string()))
+                } else if browses || n == 1 {
+                    t!("Open")
+                } else {
+                    t!("Open {n} items", n = n)
+                },
+                if browses {
+                    if one.is_some_and(|e| e.dir) {
+                        IconName::FolderOpen
+                    } else {
+                        IconName::FileArchive
+                    }
+                } else {
+                    IconName::ExternalLink
+                },
+                Command::Open,
+            )
+            .node(),
+        ));
+        // Search results, Recent and the Gallery show files from everywhere: the way to the folder is next to Open.
+        if let Some(e) = one.filter(|_| c.find || is_recent(&c.folder) || is_gallery(&c.folder)) {
+            m.push(Some(
+                Entry::ask(
+                    t!("Open file location"),
+                    IconName::FolderInput,
+                    MenuEvent::OpenFileLocation { path: e.path.clone() },
+                )
+                .node(),
+            ));
+        }
+        if is_recent(&c.folder) && !c.find {
+            m.push(Some(
+                Entry::ask(
+                    t!("Remove from Recent"),
+                    IconName::ClockArrowLeft,
+                    MenuEvent::ForgetRecent { paths: paths.clone() },
+                )
+                .node(),
+            ));
+        }
+        self.archive_rows(m);
+        // Several folders open in tabs; one folder in a tab, beside this pane, or in a terminal.
+        if one.is_none() && !folders.is_empty() {
+            m.push(Some(
+                Entry::task(
+                    if folders.len() > 1 {
+                        t!("Open {n} folders in new tabs", n = folders.len())
+                    } else {
+                        t!("Open in new tab")
+                    },
+                    IconName::SquarePlus,
+                    Task::OpenInNewTabs(folders.iter().map(|f| path_text(f)).collect()),
+                )
+                .hint_of(Command::OpenInNewTab)
+                .node(),
+            ));
+        }
+    }
+
+    /// What an archive file offers: its extracted folder, extracting it here, and opening it with its app.
+    fn archive_rows(&self, m: &mut Vec<Option<Node>>) {
+        let Facts {
+            c,
+            fixed,
+            closed,
+            ref archived,
+            archive_file,
+            ..
+        } = *self;
+        // An archive that was extracted before: its folder is a click away, ahead of extracting it again.
+        if let Some(folder) = archive_file
+            .filter(|_| !fixed)
+            .and(c.probed.as_ref())
+            .and_then(|probed| probed.extracted.clone().flatten())
+        {
+            m.push(Some(
+                Entry::task(
+                    t!("Open extracted folder"),
+                    IconName::FolderOpen,
+                    Task::OpenExtracted(folder),
+                )
+                .node(),
+            ));
+        }
+        if let Some(e) = archive_file.filter(|_| !fixed) {
+            m.push(Some(
+                Entry::ask(
+                    t!("Extract here"),
+                    IconName::ArchiveRestore,
+                    MenuEvent::ExtractHere { path: e.path.clone() },
+                )
+                .node(),
+            ));
+        }
+        if let Some(e) = archive_file.filter(|_| !closed) {
+            m.push(Some(
+                Entry::ask(
+                    t!("Open with its app"),
+                    IconName::AppWindow,
+                    MenuEvent::OpenWithItsApp {
+                        path: e.path.clone(),
+                        extract_first: archived.is_some(),
+                    },
+                )
+                .node(),
+            ));
+        }
+    }
+
+    /// The rows that follow: a folder in a pane or a terminal, a file in an app or the editor, Quick Look.
+    pub(super) fn lead_app_rows(&self, m: &mut Vec<Option<Node>>) {
+        let Facts {
+            c,
+            one,
+            closed,
+            fixed,
+            ref archived,
+            folder_one,
+            ..
+        } = *self;
+        if let Some(e) = folder_one {
+            m.push(Some(
+                Entry::task(
+                    t!("Open in new tab"),
+                    IconName::SquarePlus,
+                    Task::OpenInNewTabs(vec![path_text(e)]),
+                )
+                .hint_of(Command::OpenInNewTab)
+                .node(),
+            ));
+        }
+        if let Some(e) = folder_one.filter(|e| !closed && !is_recycled(e)) {
+            m.push(Some(
+                Entry::task(
+                    if c.dual {
+                        t!("Open in the other pane")
+                    } else {
+                        t!("Open side by side")
+                    },
+                    IconName::Columns2,
+                    Task::OpenInOtherPane {
+                        path: path_text(e),
+                        from: c.pane,
+                    },
+                )
+                .node(),
+            ));
+        }
+        if let Some(e) = folder_one.filter(|_| !fixed) {
+            m.push(Some(
+                Entry::task(
+                    t!("Open in Terminal"),
+                    IconName::SquareTerminal,
+                    Task::OpenTerminal(path_text(e)),
+                )
+                .node(),
+            ));
+        }
+        // A file: choose the app, or the editor Settings names, then a look at it.
+        if let Some(e) = one.filter(|e| !e.dir && !closed && !is_archive_file(e)) {
+            let run = if archived.is_some() {
+                Entry::ask(
+                    t!("Open with…"),
+                    IconName::AppWindow,
+                    MenuEvent::OpenWithPicker { path: e.path.clone() },
+                )
+            } else {
+                Entry::task(t!("Open with…"), IconName::AppWindow, Task::OpenWith(e.path.clone()))
+            };
+            m.push(Some(run.node()));
+        }
+        if let Some(e) = one.filter(|e| !e.dir && !closed && !c.editor_name.is_empty()) {
+            m.push(Some(
+                Entry::ask(
+                    t!("Open with {editor}", editor = c.editor_name),
+                    IconName::Code,
+                    MenuEvent::OpenWithEditor {
+                        path: e.path.clone(),
+                        editor: c.editor_path.trim().to_string(),
+                        extract_first: archived.is_some(),
+                    },
+                )
+                .node(),
+            ));
+        }
+        if one.is_some_and(|e| !e.dir) {
+            m.push(Some(
+                Entry::command(t!("Quick Look"), IconName::Eye, Command::QuickLook).node(),
+            ));
+        }
+    }
+
+    /// What kind of thing it is: a heading and the rows of each kind that applies to the items.
+    pub(super) fn kind_sections(&self) -> Vec<Option<Node>> {
+        let Facts {
+            targets,
+            one,
+            ref rotatable,
+            ..
+        } = *self;
+        let readable_picture =
+            |e: &&FileEntry| !e.dir && on_disk(e) && !is_online_only(e) && TEXT_PICTURES.contains(&e.ext());
+        let pic_count = targets
+            .iter()
+            .filter(|e| is_picture_file(e) || can_rotate(e) || can_wallpaper(e) || readable_picture(e))
+            .count();
+        let any_picture = pic_count > 0;
+        let mut sections: Vec<Option<Node>> = Vec::new();
+
+        if any_picture {
+            sections.push(Some(Node::Heading(if pic_count > 1 {
+                t!("Pictures")
+            } else {
+                t!("Picture")
+            })));
+            let rotate_paths: Vec<PathBuf> = rotatable.iter().map(|e| e.path.clone()).collect();
+            sections.push(when(!rotatable.is_empty(), || {
+                entry_node(Entry::ask(
+                    t!("Rotate right"),
+                    IconName::RotateCwSquare,
+                    MenuEvent::Rotate {
+                        paths: rotate_paths.clone(),
+                        clockwise: true,
+                    },
+                ))
+            }));
+            sections.push(when(!rotatable.is_empty(), || {
+                entry_node(Entry::ask(
+                    t!("Rotate left"),
+                    IconName::RotateCcwSquare,
+                    MenuEvent::Rotate {
+                        paths: rotate_paths.clone(),
+                        clockwise: false,
+                    },
+                ))
+            }));
+            if let Some(e) = one.filter(|e| can_wallpaper(e)) {
+                sections.push(Some(
+                    Entry::ask(
+                        t!("Set as desktop background"),
+                        IconName::Wallpaper,
+                        MenuEvent::SetWallpaper { path: e.path.clone() },
+                    )
+                    .node(),
+                ));
+            }
+            sections.push(one.filter(readable_picture).map(|e| {
+                Entry::ask(
+                    t!("Copy the text in it"),
+                    IconName::ScanText,
+                    MenuEvent::CopyTextIn { path: path_text(e) },
+                )
+                .node()
+            }));
+        }
+
+        self.program_and_cloud_rows(&mut sections);
+        sections
+    }
+
+    /// Programs, disk images and cloud files.
+    fn program_and_cloud_rows(&self, sections: &mut Vec<Option<Node>>) {
+        let Facts {
+            c,
+            one,
+            fixed,
+            closed,
+            ref archived,
+            ref blocked,
+            cloud,
+            ..
+        } = *self;
+        // Programs, scripts and installers: Windows asks for administrator approval.
+        let loose = |e: &&FileEntry| !e.dir && !closed && archived.is_none() && !is_recycle_bin(&c.folder);
+        let program_rows: Vec<Option<Node>> = vec![
+            one.filter(|e| loose(e) && is_program(&e.name)).map(|e| {
+                Entry::task(
+                    t!("Run as administrator"),
+                    IconName::ShieldCheck,
+                    Task::RunAsAdmin(path_text(e)),
+                )
+                .node()
+            }),
+            // Unblock takes the downloaded-from-the-internet mark off every file listed.
+            when(!blocked.is_empty(), || {
+                entry_node(Entry::ask(
+                    if blocked.len() > 1 {
+                        t!("Unblock {n} files", n = blocked.len())
+                    } else {
+                        t!("Unblock")
+                    },
+                    IconName::LockOpen,
+                    MenuEvent::Unblock {
+                        paths: blocked.iter().map(|e| path_text(e)).collect(),
+                    },
+                ))
+            }),
+        ];
+        if program_rows.iter().any(Option::is_some) {
+            sections.push(Some(Node::Heading(t!("Program"))));
+            sections.extend(program_rows);
+        }
+
+        if let Some(e) = one.filter(|e| is_disk_image(e) && !fixed) {
+            sections.push(Some(Node::Heading(t!("Disk image"))));
+            sections.push(Some(
+                Entry::ask(t!("Mount"), IconName::Disc3, MenuEvent::Mount { path: e.path.clone() }).node(),
+            ));
+        }
+        if let Some(Cloud { kept, freed }) = cloud {
+            sections.push(Some(Node::Heading(t!("Cloud file"))));
+            sections.push(Some(
+                Entry::ask(
+                    t!("Always keep on this device"),
+                    IconName::CloudDownload,
+                    MenuEvent::CloudPin {
+                        paths: self.target_paths(),
+                        state: if kept { CloudPin::Auto } else { CloudPin::Keep },
+                    },
+                )
+                .checked(kept)
+                .node(),
+            ));
+            sections.push(Some(
+                Entry::ask(
+                    t!("Free up space"),
+                    IconName::CloudOff,
+                    MenuEvent::CloudPin {
+                        paths: self.target_paths(),
+                        state: CloudPin::Free,
+                    },
+                )
+                .disabled_because(freed, Some(&t!("It is online only already")))
+                .node(),
+            ));
+        }
+    }
+
+    /// Organize: send to, copy and move to the other pane, compress, compare and rename.
+    pub(super) fn organize_rows(&self, m: &mut Vec<Option<Node>>) {
+        let Facts {
+            c,
+            fixed,
+            ref why_fixed,
+            ref why_no_other,
+            ..
+        } = *self;
+        let other = self.other();
+        // Not in the Recycle Bin's menu (it has its own), and not for what can't be moved or copied from here.
+        if !fixed {
+            m.push(Some(send_to::menu(&self.target_paths())));
+        }
+        if c.dual {
+            let name = c.other_folder.clone();
+            m.push(Some(
+                Entry::ask(
+                    match &name {
+                        Some(name) => t!("Copy to “{name}” in the other pane", name = name),
+                        None => t!("Copy to the other pane"),
+                    },
+                    IconName::CopyPlus,
+                    MenuEvent::CopyToOtherPane {
+                        paths: self.target_paths(),
+                        moving: false,
+                    },
+                )
+                .disabled_because(!other, why_no_other.as_ref())
+                .node(),
+            ));
+            m.push(Some(
+                Entry::ask(
+                    match &name {
+                        Some(name) => t!("Move to “{name}” in the other pane", name = name),
+                        None => t!("Move to the other pane"),
+                    },
+                    IconName::FolderOutput,
+                    MenuEvent::CopyToOtherPane {
+                        paths: self.target_paths(),
+                        moving: true,
+                    },
+                )
+                .disabled_because(!other || fixed, if other { why_fixed } else { why_no_other }.as_ref())
+                .node(),
+            ));
+        }
+    }
+
+    /// Compress, compare and batch rename.
+    pub(super) fn compress_and_compare_rows(&self, m: &mut Vec<Option<Node>>) {
+        let Facts {
+            c,
+            targets,
+            one,
+            n,
+            fixed,
+            pair,
+            other_chosen,
+            namesake,
+            ..
+        } = *self;
+        if !fixed {
+            m.push(Some(self.compress_menu()));
+        }
+        if let Some((a, b)) = pair {
+            m.push(Some(
+                Entry::ask(
+                    t!("Compare “{a}” and “{b}”", a = a.name, b = b.name),
+                    IconName::GitCompareArrows,
+                    MenuEvent::Compare {
+                        left: path_text(a),
+                        right: path_text(b),
+                    },
+                )
+                .hint_of(Command::CompareFiles)
+                .node(),
+            ));
+        }
+        if let (Some(e), Some(chosen)) = (one, other_chosen) {
+            let (left, right) = if c.pane == 0 {
+                (path_text(e), path_text(chosen))
+            } else {
+                (path_text(chosen), path_text(e))
+            };
+            m.push(Some(
+                Entry::ask(
+                    t!("Compare with “{name}” in the other pane", name = chosen.name),
+                    IconName::GitCompareArrows,
+                    MenuEvent::Compare { left, right },
+                )
+                .hint_of(Command::CompareFiles)
+                .node(),
+            ));
+        }
+        if let (Some(e), Some(other)) = (one, namesake) {
+            let (left, right) = if c.pane == 0 {
+                (path_text(e), path_text(other))
+            } else {
+                (path_text(other), path_text(e))
+            };
+            let entry = Entry::ask(
+                t!("Compare with “{name}” in the other pane", name = e.name),
+                IconName::GitCompareArrows,
+                MenuEvent::Compare { left, right },
+            );
+            // Ctrl+M compares the pair it can tell; with two ways to compare it is the other one's.
+            m.push(Some(
+                if other_chosen.is_some() {
+                    entry
+                } else {
+                    entry.hint_of(Command::CompareFiles)
+                }
+                .node(),
+            ));
+        }
+        if one.is_none() && !fixed {
+            m.push(Some(
+                Entry::command(t!("Rename {n} items…", n = n), IconName::PenLine, Command::BatchRename)
+                    .hinted("F2")
+                    .node(),
+            ));
+            // Beside it, as renaming many is what the menu is for; one item's is under More.
+            m.push(quick::rename_as_menu(targets, &c.data));
+        }
+    }
+
+    /// The Compress to submenu: a format each, then with a password.
+    fn compress_menu(&self) -> Node {
+        let paths = &self.paths;
+        let compress = |label: SharedString, format| {
+            Some(
+                Entry::ask(
+                    label,
+                    IconName::FileArchive,
+                    MenuEvent::Compress {
+                        paths: paths.clone(),
+                        format,
+                    },
+                )
+                .node(),
+            )
+        };
+        Node::menu(
+            t!("Compress to"),
+            IconName::FileArchive,
+            vec![
+                compress(t!("Zip file"), CompressFormat::Zip),
+                compress(t!("7z file"), CompressFormat::SevenZ),
+                compress(t!("tar.zst file"), CompressFormat::TarZst),
+                Some(separator()),
+                Some(
+                    Entry::ask(
+                        t!("With a password…"),
+                        IconName::KeyRound,
+                        MenuEvent::CompressWithPassword { paths: paths.clone() },
+                    )
+                    .node(),
+                ),
+            ],
+        )
+    }
+}

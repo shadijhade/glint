@@ -1,0 +1,231 @@
+//! The rows of an item's More menu, and the rows that end the menu.
+
+use super::{
+    Command, Entry, Facts, IconName, MenuEvent, Node, Task, closed_note, is_archive_file, is_browsable, is_recycled,
+    marks_menu, on_a_drive, open_in_menu, path_text, quick, read_only_note, separator, shell_menu_fits, t,
+};
+
+impl Facts<'_> {
+    /// The first rows of More: what belongs to this kind of item, and where to see it.
+    pub(super) fn more_file_rows(&self, more: &mut Vec<Option<Node>>) {
+        let Facts {
+            one,
+            closed,
+            fixed,
+            ref archived,
+            archive_file,
+            folder_one,
+            ..
+        } = *self;
+        // What isn't one of the first rows for this kind of item, but is still its own.
+        if let Some(e) = archive_file.filter(|_| !closed) {
+            more.push(Some(
+                Entry::task(
+                    t!("Open in new tab"),
+                    IconName::SquarePlus,
+                    Task::OpenInNewTabs(vec![path_text(e)]),
+                )
+                .hint_of(Command::OpenInNewTab)
+                .node(),
+            ));
+            more.push(Some(
+                if archived.is_some() {
+                    Entry::ask(
+                        t!("Open with…"),
+                        IconName::AppWindow,
+                        MenuEvent::OpenWithPicker { path: e.path.clone() },
+                    )
+                } else {
+                    Entry::task(t!("Open with…"), IconName::AppWindow, Task::OpenWith(e.path.clone()))
+                }
+                .node(),
+            ));
+        }
+        // A .docx or .jar is a zip too: Enter opens it in its app, this looks inside.
+        if let Some(e) = one.filter(|e| is_browsable(e) && !closed) {
+            more.push(Some(
+                Entry::task(
+                    t!("Open as archive"),
+                    IconName::FileArchive,
+                    Task::Navigate(path_text(e)),
+                )
+                .node(),
+            ));
+        }
+        if let Some(e) = one.filter(|e| is_browsable(e) && !is_archive_file(e) && !fixed) {
+            more.push(Some(
+                Entry::ask(
+                    t!("Extract here"),
+                    IconName::ArchiveRestore,
+                    MenuEvent::ExtractHere { path: e.path.clone() },
+                )
+                .node(),
+            ));
+        }
+        if folder_one.is_some() {
+            more.push(Some(
+                Entry::command(t!("Quick Look"), IconName::Eye, Command::QuickLook).node(),
+            ));
+        }
+        if let Some(e) = folder_one.filter(|e| archived.is_none() && !closed && !is_recycled(e)) {
+            more.push(Some(
+                Entry::ask(
+                    t!("Open in new window"),
+                    IconName::AppWindow,
+                    MenuEvent::OpenInNewWindow { path: path_text(e) },
+                )
+                .hinted("Ctrl+N")
+                .node(),
+            ));
+        }
+        more.push(Some(
+            match &archived {
+                Some(archive) => Entry::ask(
+                    t!("Show the archive in File Explorer"),
+                    IconName::FolderSearch,
+                    MenuEvent::RevealArchive {
+                        archive: archive.outer.clone(),
+                    },
+                ),
+                None => Entry::ask(
+                    t!("Show in File Explorer"),
+                    IconName::FolderSearch,
+                    MenuEvent::RevealInFileExplorer {
+                        paths: self.target_paths(),
+                    },
+                ),
+            }
+            .node(),
+        ));
+        // As File Explorer's Previous Versions: what Windows' restore points and backups kept of it.
+        if let Some(e) = one.filter(|e| !closed && archived.is_none() && on_a_drive(&e.path)) {
+            more.push(Some(
+                Entry::ask(
+                    t!("Previous versions…"),
+                    IconName::ArchiveRestore,
+                    MenuEvent::PreviousVersions { path: path_text(e) },
+                )
+                .node(),
+            ));
+        }
+        more.push(Some(separator()));
+    }
+
+    /// The rest of More: open in, marks, rename, search and the inspect tools.
+    pub(super) fn more_tool_rows(&self, more: &mut Vec<Option<Node>>) {
+        let Facts {
+            c,
+            targets,
+            one,
+            ref paths,
+            fixed,
+            folder_one,
+            ..
+        } = *self;
+        if let Some(e) = one.filter(|_| !fixed && !c.data.openers.is_empty()) {
+            more.push(Some(open_in_menu(&path_text(e), &c.data)));
+        }
+        if !fixed {
+            more.push(Some(marks_menu(paths, &c.data)));
+        }
+        if one.is_some() && !c.find && !fixed {
+            more.push(Some(
+                Entry::ask(
+                    t!("Rename items in this folder…"),
+                    IconName::PenLine,
+                    MenuEvent::BatchRenameFolder,
+                )
+                .hinted("Ctrl+Shift+R")
+                .node(),
+            ));
+        }
+        if one.is_some() && !fixed {
+            more.push(quick::rename_as_menu(targets, &c.data));
+        }
+        if let Some(e) = folder_one.filter(|_| !fixed) {
+            more.push(Some(
+                Entry::ask(
+                    t!("Search here"),
+                    IconName::Search,
+                    MenuEvent::SearchText { folder: path_text(e) },
+                )
+                .node(),
+            ));
+        }
+        more.push(Some(separator()));
+        more.push(Some(Node::menu(
+            t!("Inspect & check"),
+            IconName::ScanSearch,
+            vec![
+                one.filter(|e| !e.dir && !fixed).map(|e| {
+                    Entry::ask(
+                        t!("File X-Ray"),
+                        IconName::FingerprintPattern,
+                        MenuEvent::XRay { path: path_text(e) },
+                    )
+                    .node()
+                }),
+                // A checksum file (`.sha256`, `.sha512`, `.b3sum`): the files it lists are checked against it.
+                one.filter(|e| !e.dir && !fixed && glint_core::checksums::is_sums_file(&e.name))
+                    .map(|e| {
+                        Entry::ask(
+                            t!("Check files in this folder"),
+                            IconName::FileCheck,
+                            MenuEvent::CheckSums { path: path_text(e) },
+                        )
+                        .node()
+                    }),
+                folder_one.filter(|_| !fixed).map(|e| {
+                    Entry::ask(
+                        t!("Recent changes"),
+                        IconName::FileClock,
+                        MenuEvent::Timeline { folder: path_text(e) },
+                    )
+                    .node()
+                }),
+            ],
+        )));
+        more.push(folder_one.filter(|_| !fixed).map(|e| {
+            Entry::ask(
+                t!("Clean up…"),
+                IconName::BrushCleaning,
+                MenuEvent::Cleanup { folder: path_text(e) },
+            )
+            .node()
+        }));
+    }
+
+    /// The end of the menu: Properties, Windows' own menu and the note on why things are greyed out.
+    pub(super) fn end_rows(&self, m: &mut Vec<Option<Node>>) {
+        let Facts {
+            targets,
+            one,
+            ref paths,
+            ref archived,
+            closed,
+            ..
+        } = *self;
+        if one.is_some() && archived.is_none() {
+            m.push(Some(
+                Entry::command(t!("Properties"), IconName::Info, Command::Properties).node(),
+            ));
+        }
+        if shell_menu_fits(targets) {
+            m.push(Some(
+                Entry::task(
+                    t!("Show more options"),
+                    IconName::Ellipsis,
+                    Task::WindowsMenu { paths: paths.clone() },
+                )
+                .hinted("Shift+right-click")
+                .node(),
+            ));
+        }
+        if archived.is_some() {
+            m.push(Some(read_only_note()));
+        }
+        if closed {
+            m.push(Some(closed_note()));
+        }
+    }
+}
