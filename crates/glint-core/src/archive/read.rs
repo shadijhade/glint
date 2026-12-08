@@ -12,6 +12,7 @@ use super::stream::{self, Kind, Scan, StreamSource};
 use super::tree::{ENCRYPTED, Item, UNREADABLE};
 use glint_model::calendar::days_from_civil;
 use glint_model::num::usize_from_u64;
+use glint_model::paths::into_text;
 use sevenz::open_7z;
 use sevenz_rust2::Archive as SevenZ;
 use std::collections::BTreeMap;
@@ -654,17 +655,11 @@ pub(super) fn zip_name(raw: &[u8], utf8: bool) -> String {
 }
 
 fn oem_name(raw: &[u8]) -> String {
-    use windows::Win32::Globalization::{CP_OEMCP, MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar};
-    let flags = MULTI_BYTE_TO_WIDE_CHAR_FLAGS(0);
-    // SAFETY: the input goes as a slice, and with no output buffer the call only measures.
-    let len = unsafe { MultiByteToWideChar(CP_OEMCP, flags, raw, None) };
-    let Some(len) = usize::try_from(len).ok().filter(|&n| n > 0) else {
-        return String::from_utf8_lossy(raw).into_owned();
-    };
-    let mut wide = vec![0u16; len];
-    // SAFETY: the output slice is the `len` units the first call asked for.
-    let written = unsafe { MultiByteToWideChar(CP_OEMCP, flags, raw, Some(&mut wide)) };
-    String::from_utf16_lossy(&wide[..usize::try_from(written).unwrap_or(0)])
+    match glint_win::locale::from_oem(raw) {
+        // A name an archive lists is text, and Windows' code pages make no unpaired surrogates.
+        Some(name) => into_text(name),
+        None => String::from_utf8_lossy(raw).into_owned(),
+    }
 }
 
 /// The exact modification time from a zip entry's extra fields, when it has one: NTFS (0x000a,

@@ -3,12 +3,15 @@
 
 use crate::error::CallError;
 use std::cmp::Ordering;
+use std::ffi::OsString;
+use std::os::windows::ffi::OsStringExt;
 use windows::Win32::Foundation::SYSTEMTIME;
 use windows::Win32::Globalization::{
-    COMPARE_STRING_FLAGS, CSTR_EQUAL, CSTR_GREATER_THAN, CSTR_LESS_THAN, CompareStringEx, DATE_LONGDATE,
+    COMPARE_STRING_FLAGS, CP_OEMCP, CSTR_EQUAL, CSTR_GREATER_THAN, CSTR_LESS_THAN, CompareStringEx, DATE_LONGDATE,
     ENUM_DATE_FORMATS_FLAGS, GetACP, GetDateFormatEx, GetLocaleInfoEx, GetNumberFormatEx, GetOEMCP, GetTimeFormatEx,
     LINGUISTIC_IGNORECASE, LINGUISTIC_IGNOREDIACRITIC, LOCALE_SGROUPING, LOCALE_SLONGDATE, LOCALE_STHOUSAND,
-    NUMBERFMTW, SORT_DIGITSASNUMBERS, TIME_FORMAT_FLAGS, TIME_NOSECONDS,
+    MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar, NUMBERFMTW, SORT_DIGITSASNUMBERS, TIME_FORMAT_FLAGS,
+    TIME_NOSECONDS,
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
@@ -338,6 +341,20 @@ pub fn oem_code_page() -> u32 {
     unsafe { GetOEMCP() }
 }
 
+/// `bytes` read as text in the code page `oem_code_page` names. `None` when Windows can't read them.
+#[must_use]
+pub fn from_oem(bytes: &[u8]) -> Option<OsString> {
+    let flags = MULTI_BYTE_TO_WIDE_CHAR_FLAGS(0);
+    // SAFETY: the input goes as a slice, and with no output buffer the call only measures.
+    let len = unsafe { MultiByteToWideChar(CP_OEMCP, flags, bytes, None) };
+    let len = usize::try_from(len).ok().filter(|&n| n > 0)?;
+    let mut wide = vec![0u16; len];
+    // SAFETY: the output slice is the `len` units the first call asked for.
+    let written = unsafe { MultiByteToWideChar(CP_OEMCP, flags, bytes, Some(&mut wide)) };
+    wide.truncate(usize::try_from(written).unwrap_or(0));
+    Some(OsString::from_wide(&wide))
+}
+
 /// The first `written` units of `buffer` as text, less the closing zero that the count includes.
 ///
 /// # Errors
@@ -356,6 +373,9 @@ mod tests {
     #[test]
     fn this_windows_has_code_pages_for_text_that_isnt_unicode() {
         assert!(ansi_code_page() > 0 && oem_code_page() > 0);
+        // Every OEM code page has ASCII as its first half.
+        assert_eq!(from_oem(b"plain text"), Some("plain text".into()));
+        assert_eq!(from_oem(b""), None);
     }
 
     /// A call that writes `text` and its closing zero into a buffer with room for them, says how long a buffer it
