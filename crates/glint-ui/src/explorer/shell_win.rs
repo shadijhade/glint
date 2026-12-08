@@ -6,6 +6,8 @@
 use super::errors::RevealError;
 use super::nav::same_item;
 use glint_model::paths::parent_path;
+use glint_win::com::Sta;
+use glint_win::shell_windows::{self, SelectError};
 use std::path::{Path, PathBuf};
 
 /// The folder that holds `path`, by the rules of [`parent_path`] when `path` is valid Unicode and by
@@ -42,56 +44,17 @@ pub(super) fn by_folder(paths: &[PathBuf]) -> Vec<(PathBuf, Vec<PathBuf>)> {
 /// [`RevealError::UnknownFolder`] when Windows doesn't know one of the folders, and [`RevealError::NotShown`] when
 /// File Explorer can't open it and select the items.
 pub(super) fn reveal(paths: &[PathBuf]) -> Result<(), RevealError> {
-    use windows::Win32::System::Com::IBindCtx;
-    use windows::Win32::UI::Shell::Common::ITEMIDLIST;
-    use windows::Win32::UI::Shell::{ILFindLastID, ILFree, SHOpenFolderAndSelectItems, SHParseDisplayName};
-    use windows::core::HSTRING;
-
-    /// A path as an item ID list the shell allocated; freed with `ILFree`.
-    struct Pidl(*mut ITEMIDLIST);
-
-    impl Pidl {
-        fn of(path: &Path) -> Option<Pidl> {
-            let mut pidl: *mut ITEMIDLIST = std::ptr::null_mut();
-            // SAFETY: parsing a path into an item ID list, which the shell allocates; it is freed on drop.
-            unsafe { SHParseDisplayName(&HSTRING::from(path), None::<&IBindCtx>, &raw mut pidl, 0, None) }
-                .ok()
-                .filter(|()| !pidl.is_null())
-                .map(|()| Pidl(pidl))
-        }
-    }
-
-    impl Drop for Pidl {
-        fn drop(&mut self) {
-            // SAFETY: the list was allocated by the shell in `of` and is freed only here.
-            unsafe { ILFree(Some(self.0.cast_const())) };
-        }
-    }
-
     if paths.is_empty() {
         return Ok(());
     }
-    let _apartment = windows::core::init_sta();
+    // A thread already in the multithreaded apartment stays in it.
+    let _apartment = Sta::enter().ok();
     let mut failure = None;
     for (folder, items) in by_folder(paths) {
-        let shown = (|| -> Result<(), RevealError> {
-            let folder = Pidl::of(&folder).ok_or_else(|| RevealError::UnknownFolder(folder.clone()))?;
-            let items: Vec<Pidl> = items.iter().filter_map(|item| Pidl::of(item)).collect();
-            if items.is_empty() {
-                // Nothing in it by those names any more: the folder alone.
-                // SAFETY: the folder's list is valid for the call.
-                return unsafe { SHOpenFolderAndSelectItems(folder.0, None, 0) }
-                    .map_err(|error| RevealError::NotShown(error.into()));
-            }
-            // SAFETY: each item's last ID is a child of the folder, valid while its owner (`items`) lives.
-            let children: Vec<*const ITEMIDLIST> = items
-                .iter()
-                .map(|item| unsafe { ILFindLastID(item.0).cast_const() })
-                .collect();
-            // SAFETY: the folder's list and the children are valid for the call.
-            unsafe { SHOpenFolderAndSelectItems(folder.0, Some(&children), 0) }
-                .map_err(|error| RevealError::NotShown(error.into()))
-        })();
+        let shown = shell_windows::open_and_select(&folder, &items).map_err(|error| match error {
+            SelectError::UnknownFolder => RevealError::UnknownFolder(folder.clone()),
+            SelectError::Call(error) => RevealError::NotShown(error.into()),
+        });
         if let Err(error) = shown {
             failure.get_or_insert(error);
         }
