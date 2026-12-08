@@ -28,8 +28,18 @@ use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
 
+/// Why a password didn't open what it was tried on.
+#[derive(Debug, thiserror::Error)]
+pub enum UnlockError {
+    #[error(transparent)]
+    Archive(#[from] glint_core::archive::Error),
+    /// The call on core's runtime gave no answer.
+    #[error("{0}")]
+    Task(String),
+}
+
 /// A boxed core call.
-pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
+pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, UnlockError>> + Send>>;
 
 /// The call into glint-core. The app uses [`CoreBackend`]; tests a fake.
 pub trait Backend: Send + Sync {
@@ -42,11 +52,7 @@ pub struct CoreBackend;
 
 impl Backend for CoreBackend {
     fn unlock(&self, path: String, password: String) -> Fut<()> {
-        Box::pin(async move {
-            glint_core::archive::archive_unlock(path, password)
-                .await
-                .map_err(|e| e.to_string())
-        })
+        Box::pin(async move { Ok(glint_core::archive::archive_unlock(path, password).await?) })
     }
 }
 
@@ -151,7 +157,10 @@ impl PasswordForm {
         cx.notify();
         let call = self.unlocks.read(cx).backend.unlock(self.path.clone(), password);
         cx.spawn_in(window, async move |this, cx| {
-            let result = core_bridge::run(call).await.and_then(|inner| inner);
+            let result = core_bridge::run(call)
+                .await
+                .map_err(UnlockError::Task)
+                .and_then(|inner| inner);
             let _ = this.update_in(cx, |this, window, cx| match result {
                 Ok(()) => {
                     this.unlocks.update(cx, |unlocks, cx| {
@@ -164,7 +173,7 @@ impl PasswordForm {
                     on_unlocked(window, cx);
                 }
                 Err(reason) => {
-                    this.error = Some(reason.into());
+                    this.error = Some(reason.to_string().into());
                     this.busy = false;
                     cx.notify();
                 }
@@ -530,7 +539,9 @@ mod tests {
                 if password == right {
                     Ok(())
                 } else {
-                    Err("The password doesn't open it".to_string())
+                    Err(UnlockError::Archive(
+                        glint_core::archive::Failure::WrongPassword(String::new()).into(),
+                    ))
                 }
             })
         }
@@ -594,8 +605,8 @@ mod tests {
             window.input("wrong", cx);
             window.press("enter", cx);
         });
-        settle(&mut visual, |cx| has(cx, "The password doesn't open it"));
-        assert_eq!(role_of(&mut visual, "The password doesn't open it"), Some(Role::Alert));
+        settle(&mut visual, |cx| has(cx, "The password doesn't open it."));
+        assert_eq!(role_of(&mut visual, "The password doesn't open it."), Some(Role::Alert));
         visual.update(|window, cx| assert!(window.has_active_dialog(cx), "a wrong password keeps the dialog"));
         visual.update(|window, cx| {
             window.press("ctrl-a", cx);
