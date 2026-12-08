@@ -1164,4 +1164,76 @@ mod tests {
         assert_eq!(doubt, vec![false, false]);
         assert!(synthesize_with_doubt(&[], &inputs).is_none());
     }
+
+    fn example(index: usize, from: &str, to: &str) -> Example {
+        Example {
+            index,
+            from: from.to_string(),
+            to: to.to_string(),
+        }
+    }
+
+    fn names(names: &[&str]) -> Vec<String> {
+        names.iter().map(ToString::to_string).collect()
+    }
+
+    #[test]
+    fn one_example_numbers_the_rest_from_its_position() {
+        let inputs = names(&["DSC_0042_holiday.JPG", "DSC_0043_beach.JPG", "DSC_0044_sunset.JPG"]);
+        let rule = synthesize(&[example(0, &inputs[0], "holiday_01.jpg")], &inputs).expect("a numbered rule");
+        assert_eq!(rule.apply(&inputs[1], 1), "beach_02.jpg");
+        assert_eq!(rule.apply(&inputs[2], 2), "sunset_03.jpg");
+    }
+
+    #[test]
+    fn two_examples_with_the_same_number_keep_it() {
+        let inputs = names(&["a_x.txt", "b_y.txt", "c_z.txt"]);
+        let rule = synthesize(
+            &[example(0, &inputs[0], "x_05.txt"), example(1, &inputs[1], "y_05.txt")],
+            &inputs,
+        )
+        .expect("a rule with a fixed number");
+        assert_eq!(rule.apply(&inputs[2], 2), "z_05.txt");
+    }
+
+    #[test]
+    fn numbers_that_fall_by_a_step_keep_falling() {
+        let inputs = names(&["a_x.txt", "b_y.txt", "c_z.txt", "d_w.txt"]);
+        let rule = synthesize(
+            &[example(0, &inputs[0], "x_9.txt"), example(1, &inputs[1], "y_7.txt")],
+            &inputs,
+        )
+        .expect("a counting-down rule");
+        assert_eq!(rule.apply(&inputs[2], 2), "z_5.txt");
+        assert_eq!(rule.apply(&inputs[3], 3), "w_3.txt");
+    }
+
+    #[test]
+    fn numbers_no_step_gets_from_one_row_to_the_next_make_no_rule() {
+        let inputs = names(&["a_x.txt", "b_y.txt", "c_z.txt"]);
+        // 1 at row 0 and 2 at row 2: half a step a row.
+        assert!(
+            synthesize(
+                &[example(0, &inputs[0], "x_1.txt"), example(2, &inputs[2], "z_2.txt")],
+                &inputs
+            )
+            .is_none()
+        );
+        // Two different numbers for the same row.
+        assert!(
+            synthesize(
+                &[example(0, &inputs[0], "x_1.txt"), example(0, &inputs[1], "y_2.txt")],
+                &inputs
+            )
+            .is_none()
+        );
+        // Letters where the second example should have its number.
+        assert!(
+            synthesize(
+                &[example(0, &inputs[0], "x_1.txt"), example(1, &inputs[1], "y_b.txt")],
+                &inputs
+            )
+            .is_none()
+        );
+    }
 }
