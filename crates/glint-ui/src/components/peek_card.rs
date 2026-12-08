@@ -430,16 +430,102 @@ fn hint_row(hint: SharedString, rtl: bool, t: &theme::Tokens) -> Stateful<Div> {
         .child(div().flex_1().min_w_0().truncate().child(hint))
 }
 
-impl Render for PeekHost {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // GPUI says nothing when an element stops being drawn (a tab closed or shown, the crumbs of a folder left), so
-        // the pointer has left the elements this frame didn't draw.
+impl PeekHost {
+    /// GPUI says nothing when an element stops being drawn (a tab closed or shown, the crumbs of a folder left), so
+    /// the pointer has left the elements this frame didn't draw.
+    fn forget_undrawn(&mut self, cx: &mut Context<Self>) {
         let drawn = std::mem::take(&mut self.drawn);
         let before = self.hovering.len();
         self.hovering.retain(|element| drawn.contains(element));
         if self.hovering.len() < before && self.hovering.is_empty() {
             self.hide(cx);
         }
+    }
+}
+
+/// Where the card sits against the point it opens at: which corner it hangs from, and how far off it is.
+fn placement(rtl: bool, is_tab: bool) -> (Anchor, f32, f32) {
+    match (rtl, is_tab) {
+        (false, true) => (Anchor::TopLeft, 24., 6.),
+        (true, true) => (Anchor::TopRight, -24., 6.),
+        (false, false) => (Anchor::TopLeft, 12., 22.),
+        (true, false) => (Anchor::TopRight, -12., 22.),
+    }
+}
+
+/// The card: the picture and name, the path, what is known of the folder, and the hint.
+fn card(shown: &Shown, rtl: bool, reduce: bool, t: &theme::Tokens, cx: &App) -> impl IntoElement + Styled + 'static {
+    let folder_art = folder_art(shown.known, cx);
+    let facts_block = shown
+        .facts
+        .as_ref()
+        .map(|facts| facts_block(facts, shown.facts_arrival, reduce, t));
+    col()
+        .id("peek-card")
+        .role(Role::Tooltip)
+        .aria_label(PeekHost::describe(shown))
+        .test_support()
+        .align_start()
+        .gap(space(1.))
+        .min_w(rems(13.))
+        .max_w(rems(22.))
+        .px(space(3.))
+        .py(space(2.5))
+        .rounded(theme::size::RADIUS_LG)
+        .border_1()
+        .border_color(t.stroke)
+        .bg(t.popover)
+        .text_color(t.popover_foreground)
+        .shadow(theme::elevation::floating(cx))
+        .child(
+            row_start()
+                .w_full()
+                .items_center()
+                .gap(space(1.5))
+                .child(folder_art.flex_none())
+                .child(
+                    div()
+                        .id("peek-card-name")
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .text_size(theme::size::SM)
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(crate::kit::isolate(shown.target.name.clone())),
+                ),
+        )
+        .child(
+            div()
+                .id("peek-card-path")
+                .max_w_full()
+                .truncate()
+                .text_size(theme::size::XS)
+                .text_color(t.muted_foreground)
+                .child(crate::kit::isolate(elide_middle(&shown.target.path, 48))),
+        )
+        .children(facts_block)
+        .children(shown.target.hint.clone().map(|hint| hint_row(hint, rtl, t)))
+}
+
+/// The card arriving readable from its first frame, by GPU offset rather than layout shift.
+fn arriving(card: impl IntoElement + Styled + 'static, arrival: u64, reduce: bool) -> AnyElement {
+    if reduce {
+        return card.into_any_element();
+    }
+    card.with_animation(
+        ("peek-card-in", arrival),
+        Animation::new(theme::motion::FAST).with_easing(theme::motion::enter),
+        |card, delta| {
+            card.opacity(0.35 + 0.65 * delta)
+                .paint_offset(px(0.), px(4. * (1. - delta)))
+        },
+    )
+    .into_any_element()
+}
+
+impl Render for PeekHost {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.forget_undrawn(cx);
         if suppressed(cx) {
             return div().hidden().into_any_element();
         }
@@ -448,82 +534,9 @@ impl Render for PeekHost {
         };
         let t = theme::tokens(cx).clone();
         let rtl = i18n::is_rtl();
-        let is_tab = shown.target.element.starts_with("tab-");
-        let (anchor, dx, dy) = match (rtl, is_tab) {
-            (false, true) => (Anchor::TopLeft, 24., 6.),
-            (true, true) => (Anchor::TopRight, -24., 6.),
-            (false, false) => (Anchor::TopLeft, 12., 22.),
-            (true, false) => (Anchor::TopRight, -12., 22.),
-        };
-        let label = Self::describe(shown);
+        let (anchor, dx, dy) = placement(rtl, shown.target.element.starts_with("tab-"));
         let reduce = cx.reduce_motion();
-        let facts_arrival = shown.facts_arrival;
-        let folder_art = folder_art(shown.known, cx);
-        let facts_block = shown
-            .facts
-            .as_ref()
-            .map(|facts| facts_block(facts, facts_arrival, reduce, &t));
-        let arrival = shown.arrival;
-        let display_path = elide_middle(&shown.target.path, 48);
-        let card = col()
-            .id("peek-card")
-            .role(Role::Tooltip)
-            .aria_label(label)
-            .test_support()
-            .align_start()
-            .gap(space(1.))
-            .min_w(rems(13.))
-            .max_w(rems(22.))
-            .px(space(3.))
-            .py(space(2.5))
-            .rounded(theme::size::RADIUS_LG)
-            .border_1()
-            .border_color(t.stroke)
-            .bg(t.popover)
-            .text_color(t.popover_foreground)
-            .shadow(theme::elevation::floating(cx))
-            .child(
-                row_start()
-                    .w_full()
-                    .items_center()
-                    .gap(space(1.5))
-                    .child(folder_art.flex_none())
-                    .child(
-                        div()
-                            .id("peek-card-name")
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .text_size(theme::size::SM)
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(crate::kit::isolate(shown.target.name.clone())),
-                    ),
-            )
-            .child(
-                div()
-                    .id("peek-card-path")
-                    .max_w_full()
-                    .truncate()
-                    .text_size(theme::size::XS)
-                    .text_color(t.muted_foreground)
-                    .child(crate::kit::isolate(display_path)),
-            )
-            .children(facts_block)
-            .children(shown.target.hint.clone().map(|hint| hint_row(hint, rtl, &t)));
-        let card = if reduce {
-            card.into_any_element()
-        } else {
-            // It arrives readable from its first frame via GPU offset rather than layout shift.
-            card.with_animation(
-                ("peek-card-in", arrival),
-                Animation::new(theme::motion::FAST).with_easing(theme::motion::enter),
-                |card, delta| {
-                    card.opacity(0.35 + 0.65 * delta)
-                        .paint_offset(px(0.), px(4. * (1. - delta)))
-                },
-            )
-            .into_any_element()
-        };
+        let card = arriving(card(shown, rtl, reduce, &t, cx), shown.arrival, reduce);
         deferred(
             anchored()
                 .position(shown.at)
