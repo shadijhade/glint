@@ -11,6 +11,7 @@ use glint_model::num::saturating_i32;
 use glint_model::paths::into_text;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
+use std::path::PathBuf;
 
 /// The window's content: the bar in a box of a width the test sets, listening for every action the bar
 /// dispatches (the workspace's handlers, here a log) and for the bar's own events.
@@ -416,7 +417,7 @@ fn extract_all_extracts_the_archive_beside_itself(cx: &mut TestAppContext) {
     }
     assert_eq!(
         rig.disk.extractions().first().map(|(archive, _)| archive.clone()),
-        Some("C:\\Work\\pack.zip".to_string())
+        Some(PathBuf::from("C:\\Work\\pack.zip"))
     );
     testing::set_rtl(false);
 }

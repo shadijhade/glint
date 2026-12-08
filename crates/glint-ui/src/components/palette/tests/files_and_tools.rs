@@ -115,7 +115,7 @@ fn an_archive_extracts_by_name_and_inside_one_nothing_is_compressed() {
     assert_eq!(
         menu_event(extract),
         MenuEvent::ExtractHere {
-            path: path("bundle.zip")
+            path: path("bundle.zip").into()
         }
     );
     inputs.listing.in_archive = true;

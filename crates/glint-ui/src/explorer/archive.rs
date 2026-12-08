@@ -17,6 +17,7 @@ use super::archive_types::{
     StagePurpose, Staged, Subject,
 };
 use super::model::Explorer;
+use super::nav::same_item;
 use super::ops_types::{ArchiveJob, UndoAction};
 use super::source::{CompressRequest, Fut, Source};
 use super::types::{ExplorerEvent, Handoff, NavOptions, Notice, TabId};
@@ -385,10 +386,11 @@ impl Explorer {
     /// after it (Explorer's Extract All); a single compressed file (.gz…) comes out as the file itself. Ctrl+Z takes it
     /// back. Shown selected where the archive is; elsewhere [`ArchiveNotice::Extracted`] offers to open it.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn extract_here(&mut self, path: &str, cx: &mut Context<Self>) -> Task<()> {
+    pub fn extract_here(&mut self, path: &Path, cx: &mut Context<Self>) -> Task<()> {
         let tab = self.active_tab_id();
-        let path = path.to_string();
-        let name = base_name(&path).to_string();
+        let path = path.to_path_buf();
+        // The name is only shown.
+        let name = into_text(path.file_name().unwrap_or_default());
         let subject = Subject::One(name.clone());
         cx.spawn(async move |this, cx| {
             let archive = path.clone();
@@ -418,13 +420,19 @@ impl Explorer {
                     let here = this
                         .tabs
                         .get(&tab)
-                        .filter(|t| t.find.is_none() && same_path(&t.path, &parent_path(&path)))
+                        .filter(|t| {
+                            t.find.is_none()
+                                && path
+                                    .parent()
+                                    .is_some_and(|folder| same_item(Path::new(&t.path), folder))
+                        })
                         .map(|t| t.path.clone());
                     if let Some(folder) = here {
                         Some(this.show_in(tab, &folder, Some(vec![staged.folder.clone().into()]), cx))
                     } else {
                         cx.emit(ExplorerEvent::Archive(ArchiveNotice::Extracted {
-                            archive: path.clone(),
+                            // The archive is only named.
+                            archive: into_text(path.as_path()),
                             folder: staged.folder.clone(),
                             file,
                         }));
@@ -482,7 +490,7 @@ impl Explorer {
                     copying.await;
                 }
                 // The copies are done with, whether or not they went.
-                let _ = source.unstage(&staged.folder).await;
+                let _ = source.unstage(Path::new(&staged.folder)).await;
             }
             ArchiveJob::ToClipboard { paths } => {
                 if paths.is_empty() {
@@ -586,9 +594,10 @@ impl Explorer {
 
     /// A file in a shadow copy (a previous version), opened as a read-only copy: apps can't open it where it is.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn open_version_file(path: &str, cx: &mut Context<Self>) -> Task<()> {
-        let path = path.to_string();
-        let name = base_name(&path).to_string();
+    pub fn open_version_file(path: &Path, cx: &mut Context<Self>) -> Task<()> {
+        let path = path.to_path_buf();
+        // The name is only shown.
+        let name = into_text(path.file_name().unwrap_or_default());
         cx.spawn(async move |this, cx| {
             let from = path.clone();
             let copy = busy_work(&this, cx, Doing::CopyingOut(name), move |source| {
@@ -601,6 +610,8 @@ impl Explorer {
                 Err(CallError::Failed(message)) => Err(message),
             };
             if let Err(message) = opened {
+                // The path is only shown.
+                let path = into_text(path);
                 this.update(cx, |_, cx| {
                     cx.emit(ExplorerEvent::Notice(Notice::CouldNotOpenFile { path, message }));
                 })
@@ -612,10 +623,11 @@ impl Explorer {
     /// Mounts a disc image (.iso, .img, .vhd, .vhdx) as a drive, and opens the new drive in `tab` (the active one by
     /// default) if one is found. Says what it mounted as, or why it couldn't.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn mount_image(&mut self, path: &str, tab: Option<TabId>, cx: &mut Context<Self>) -> Task<()> {
+    pub fn mount_image(&mut self, path: &Path, tab: Option<TabId>, cx: &mut Context<Self>) -> Task<()> {
         let tab = tab.unwrap_or_else(|| self.active_tab_id());
-        let path = path.to_string();
-        let name = base_name(&path).to_string();
+        let path = path.to_path_buf();
+        // The name is only shown.
+        let name = into_text(path.file_name().unwrap_or_default());
         cx.spawn(async move |this, cx| {
             let from = path.clone();
             let mounted = busy_work(&this, cx, Doing::Mounting(name.clone()), move |source| {
@@ -656,8 +668,8 @@ impl Explorer {
     /// A disc or disk image opens as it does from File Explorer: mounted (and its drive shown here, with no File
     /// Explorer window) when Windows' Mount is its default app, else in the app chosen for it.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn open_disk_image(&mut self, path: &str, cx: &mut Context<Self>) -> Task<()> {
-        let path = path.to_string();
+    pub fn open_disk_image(&mut self, path: &Path, cx: &mut Context<Self>) -> Task<()> {
+        let path = path.to_path_buf();
         let asking = self.source.mounts_by_default(&path);
         cx.spawn(async move |this, cx| {
             let mounting = asking.await;
@@ -694,9 +706,9 @@ impl Explorer {
 /// # Errors
 ///
 /// The message of the failure to open `copy` the way `how` says.
-async fn open_copy(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, copy: &str, how: &OpenHow) -> Result<(), String> {
+async fn open_copy(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, copy: &Path, how: &OpenHow) -> Result<(), String> {
     let Ok(source) = this.update(cx, |this, _| this.source.clone()) else {
         return Ok(());
     };
-    source.open_with(Path::new(copy), how).await
+    source.open_with(copy, how).await
 }

@@ -148,7 +148,8 @@ cx, t, Word { id: "empty-bin", icon: IconName::Trash, label: t!("Empty the Recyc
                     )
                     .on_click(cx.listener(move |this, _, _, cx| {
                         let archive = archive.clone();
-                        this.explorer.update(cx, |e, cx| e.extract_here(&archive, cx).detach());
+                        this.explorer
+                            .update(cx, |e, cx| e.extract_here(std::path::Path::new(&archive), cx).detach());
                     }))
                     .into_any_element(),
                 );

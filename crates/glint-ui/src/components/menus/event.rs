@@ -65,9 +65,9 @@ pub enum MenuEvent {
     /// "Paste as link": what is on the clipboard linked into the folder (junction, hardlink or shortcut).
     PasteAsLink { folder: PathBuf },
     /// "Extract here".
-    ExtractHere { path: String },
+    ExtractHere { path: PathBuf },
     /// "Mount" a disk image.
-    Mount { path: String },
+    Mount { path: PathBuf },
     /// "Open with its app" on an archive, also when it is inside another archive.
     OpenWithItsApp { path: PathBuf, extract_first: bool },
     /// "Open with `<editor>`"; `extract_first` for a file in an archive or on a remote.

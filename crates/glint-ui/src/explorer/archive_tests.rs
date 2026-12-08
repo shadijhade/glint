@@ -441,8 +441,8 @@ fn extract_here_makes_a_folder_next_to_the_archive_selects_it_and_undo_recycles_
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
     h.disk.archive_contents(ARCHIVE, &[("ملف.txt", 20), ("b.txt", 5)]);
-    h.task(cx, |e, cx| e.extract_here(ARCHIVE, cx));
-    assert_eq!(h.disk.extractions(), [(ARCHIVE.to_string(), "tab1".to_string())]);
+    h.task(cx, |e, cx| e.extract_here(Path::new(ARCHIVE), cx));
+    assert_eq!(h.disk.extractions(), [(PathBuf::from(ARCHIVE), "tab1".to_string())]);
     assert!(h.disk.exists("C:\\a\\أرشيف"), "named after the archive");
     assert!(h.disk.exists("C:\\a\\أرشيف\\ملف.txt"));
     assert_eq!(h.selected(cx), ["C:\\a\\أرشيف"]);
@@ -461,7 +461,7 @@ fn extracting_a_single_compressed_file_shows_the_file_itself(cx: &mut TestAppCon
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
     h.disk.single_file_archive("C:\\a\\notes.txt.gz", "notes.txt");
-    h.task(cx, |e, cx| e.extract_here("C:\\a\\notes.txt.gz", cx));
+    h.task(cx, |e, cx| e.extract_here(Path::new("C:\\a\\notes.txt.gz"), cx));
     assert!(h.disk.exists("C:\\a\\notes.txt"));
     assert_eq!(h.selected(cx), ["C:\\a\\notes.txt"]);
     assert_eq!(
@@ -475,9 +475,9 @@ fn extracting_where_the_archive_is_not_shown_offers_to_open_the_result(cx: &mut 
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\b"));
-    h.task(cx, |e, cx| e.extract_here(ARCHIVE, cx));
+    h.task(cx, |e, cx| e.extract_here(Path::new(ARCHIVE), cx));
     h.disk.single_file_archive("C:\\a\\notes.txt.gz", "notes.txt");
-    h.task(cx, |e, cx| e.extract_here("C:\\a\\notes.txt.gz", cx));
+    h.task(cx, |e, cx| e.extract_here(Path::new("C:\\a\\notes.txt.gz"), cx));
     assert_eq!(
         h.said()
             .into_iter()
@@ -513,7 +513,7 @@ fn a_failed_extraction_is_told_and_leaves_nothing_to_undo(cx: &mut TestAppContex
     assert!(h.go(cx, "C:\\a"));
     h.disk
         .fail_archive_next(CallError::Failed("The archive is damaged".into()));
-    h.task(cx, |e, cx| e.extract_here(ARCHIVE, cx));
+    h.task(cx, |e, cx| e.extract_here(Path::new(ARCHIVE), cx));
     assert!(h.said().contains(&ArchiveNotice::Failed {
         what: ArchiveFailure::Extract(Subject::One("أرشيف.zip".into())),
         message: "The archive is damaged".into(),
@@ -564,7 +564,7 @@ fn copying_out_of_an_archive_to_the_other_pane_extracts_copies_shows_them_and_re
         assert_eq!(e.active_pane(), 0, "the keyboard stays where it was");
     });
     // The staged copies are removed, and the archive is untouched.
-    assert_eq!(h.disk.unstaged(), [format!("{STAGE_ROOT}1")]);
+    assert_eq!(h.disk.unstaged(), [PathBuf::from(format!("{STAGE_ROOT}1"))]);
     assert_eq!(staged_names(&h.disk), Vec::<String>::new());
     assert_eq!(h.disk.names(ARCHIVE_DIR), ["docs", "inner.txt", "ملف.txt"]);
     assert_eq!(h.read(cx, Explorer::busy_count), 0);
@@ -608,7 +608,7 @@ fn copying_out_of_an_archive_that_cannot_be_extracted_copies_nothing_and_says_wh
         message: "The password doesn't open it.".into(),
     }));
     assert_eq!(h.disk.ops(), []);
-    assert_eq!(h.disk.unstaged(), Vec::<String>::new());
+    assert_eq!(h.disk.unstaged(), Vec::<PathBuf>::new());
 }
 
 #[gpui_kit::test]
@@ -662,7 +662,7 @@ fn copying_from_an_archive_to_the_clipboard_extracts_first_and_puts_the_copies_o
     );
     assert!(h.operations().contains(&OpNotice::OnClipboard { count: 2, cut: false }));
     // They stay until they are off the clipboard: Glint removes them itself.
-    assert_eq!(h.disk.unstaged(), Vec::<String>::new());
+    assert_eq!(h.disk.unstaged(), Vec::<PathBuf>::new());
 }
 
 #[gpui_kit::test]
@@ -878,8 +878,8 @@ fn mounting_an_image_reads_the_drives_says_so_and_opens_the_new_drive(cx: &mut T
     assert!(h.go(cx, "C:\\a"));
     h.disk.set_mount_drive(Some("F:\\"));
     h.disk.folder("F:\\", vec![file("F:\\", "setup.exe", 1, 1)]);
-    h.task(cx, |e, cx| e.mount_image("C:\\a\\disc.iso", None, cx));
-    assert_eq!(h.disk.mounted(), ["C:\\a\\disc.iso"]);
+    h.task(cx, |e, cx| e.mount_image(Path::new("C:\\a\\disc.iso"), None, cx));
+    assert_eq!(h.disk.mounted(), [PathBuf::from("C:\\a\\disc.iso")]);
     // The drives were read again, and the new drive is open in the tab.
     h.read(cx, |e| assert!(e.drives().iter().any(|d| d.path == "F:\\")));
     assert_eq!(h.read(cx, |e| e.current_path().to_string()), "F:\\");
@@ -895,7 +895,7 @@ fn mounting_with_no_new_drive_just_says_it_mounted_and_a_failure_says_why(cx: &m
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
-    h.task(cx, |e, cx| e.mount_image("C:\\a\\disc.iso", None, cx));
+    h.task(cx, |e, cx| e.mount_image(Path::new("C:\\a\\disc.iso"), None, cx));
     assert!(h.said().contains(&ArchiveNotice::Mounted {
         name: "disc.iso".into(),
         drive: None
@@ -904,7 +904,7 @@ fn mounting_with_no_new_drive_just_says_it_mounted_and_a_failure_says_why(cx: &m
 
     h.disk
         .fail_archive_next(CallError::Failed("The image is corrupt".into()));
-    h.task(cx, |e, cx| e.mount_image("C:\\a\\disc.iso", None, cx));
+    h.task(cx, |e, cx| e.mount_image(Path::new("C:\\a\\disc.iso"), None, cx));
     assert!(h.said().contains(&ArchiveNotice::Failed {
         what: ArchiveFailure::Mount("disc.iso".into()),
         message: "The image is corrupt".into()
@@ -919,7 +919,7 @@ fn the_new_drive_opens_in_the_tab_asked_for(cx: &mut TestAppContext) {
     h.disk.set_mount_drive(Some("G:\\"));
     h.disk.folder("G:\\", vec![]);
     let right = h.read(cx, |e| e.pane_tab_id(1));
-    h.task(cx, |e, cx| e.mount_image("C:\\a\\disc.iso", Some(right), cx));
+    h.task(cx, |e, cx| e.mount_image(Path::new("C:\\a\\disc.iso"), Some(right), cx));
     h.read(cx, |e| {
         assert_eq!(e.tab(right).map(|t| t.path.clone()), Some("G:\\".to_string()));
         assert_eq!(e.active_tab().map(|t| t.path.clone()), Some("C:\\a".to_string()));
@@ -943,11 +943,11 @@ fn a_disk_image_mounts_when_windows_does_by_default_else_it_opens_in_its_app(cx:
     // Windows' Mount is not the default app: it opens in the app chosen for it.
     h.disk.on_open("C:\\a\\disc.iso", None);
     h.task(cx, |e, cx| e.handoff(Handoff::DiskImage("C:\\a\\disc.iso".into()), cx));
-    assert_eq!(h.disk.mounted(), Vec::<String>::new());
+    assert_eq!(h.disk.mounted(), Vec::<PathBuf>::new());
 
     h.disk.set_mounts_by_default(true);
     h.task(cx, |e, cx| e.handoff(Handoff::DiskImage("C:\\a\\disc.iso".into()), cx));
-    assert_eq!(h.disk.mounted(), ["C:\\a\\disc.iso"]);
+    assert_eq!(h.disk.mounted(), [PathBuf::from("C:\\a\\disc.iso")]);
 }
 
 #[gpui_kit::test]
@@ -956,7 +956,7 @@ fn a_previous_version_of_a_file_is_copied_out_and_that_copy_is_opened(cx: &mut T
     let h = harness(cx);
     let version = "C:\\a\\@GMT-2026.11.01-10.00.00\\تقرير.pdf";
     h.task(cx, |e, cx| e.handoff(Handoff::VersionFile(version.into()), cx));
-    assert_eq!(h.disk.version_copies(), [version]);
+    assert_eq!(h.disk.version_copies(), [PathBuf::from(version)]);
     assert_eq!(
         h.disk.opened(),
         [(PathBuf::from(format!("{VERSION_ROOT}\\تقرير.pdf")), OpenHow::Default)]
@@ -965,7 +965,7 @@ fn a_previous_version_of_a_file_is_copied_out_and_that_copy_is_opened(cx: &mut T
 
     h.disk
         .fail_archive_next(CallError::Failed("Couldn't copy it out".into()));
-    h.task(cx, |_, cx| Explorer::open_version_file(version, cx));
+    h.task(cx, |_, cx| Explorer::open_version_file(Path::new(version), cx));
     assert_eq!(
         h.notices(),
         [Notice::CouldNotOpenFile {
@@ -977,12 +977,35 @@ fn a_previous_version_of_a_file_is_copied_out_and_that_copy_is_opened(cx: &mut T
 }
 
 #[gpui_kit::test]
+fn an_image_and_a_previous_version_named_with_an_unpaired_surrogate_reach_the_disk_as_they_are(
+    cx: &mut TestAppContext,
+) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let image = path_with_unit("C:\\a\\disc", 0xD800, ".iso");
+    h.task(cx, |e, cx| e.mount_image(&image, None, cx));
+    assert_eq!(h.disk.mounted(), [image]);
+    let version = path_with_unit(
+        "\\\\?\\GLOBALROOT\\Device\\HarddiskVolumeShadowCopy3\\a\\",
+        0xDC00,
+        ".pdf",
+    );
+    let entry = file_at(&version, 1, 1);
+    h.task(cx, |e, cx| e.open_entry(&entry, cx));
+    assert_eq!(h.handoffs(), [Handoff::VersionFile(version.clone())]);
+    h.task(cx, |e, cx| e.handoff(Handoff::VersionFile(version.clone()), cx));
+    assert_eq!(h.disk.version_copies(), std::slice::from_ref(&version));
+    let copy = Path::new(VERSION_ROOT).join(version.file_name().expect("a version has a name"));
+    assert_eq!(h.disk.opened(), [(copy, OpenHow::Default)], "the copy keeps the name");
+}
+
+#[gpui_kit::test]
 fn the_busy_count_includes_archive_work_so_an_update_waits_for_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
     let gate = h.disk.hold_stages();
-    let job = h.explorer.update(cx, |e, cx| e.extract_here(ARCHIVE, cx));
+    let job = h.explorer.update(cx, |e, cx| e.extract_here(Path::new(ARCHIVE), cx));
     cx.run_until_parked();
     assert_eq!(h.read(cx, Explorer::busy_count), 1);
     gate.close();

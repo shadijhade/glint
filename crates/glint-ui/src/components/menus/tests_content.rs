@@ -360,6 +360,21 @@ fn the_rows_that_open_or_show_an_item_carry_its_exact_path() {
 }
 
 #[test]
+fn the_rows_for_an_image_and_an_archive_carry_their_exact_paths() {
+    let _guard = english();
+    let run = |nodes: &[Node], label: &str| find(nodes, label).map(|e| e.run.clone());
+    let image = path_with_unit("C:\\x\\disc", 0xD800, ".iso");
+    let menu = item_menu(&[file_at(&image, 100, 0)], &ctx());
+    assert_eq!(run(&menu, "Mount"), Some(Run::Ask(MenuEvent::Mount { path: image })));
+    let zip = path_with_unit("C:\\x\\pack", 0xDC00, ".zip");
+    let menu = item_menu(&[file_at(&zip, 100, 0)], &ctx());
+    assert_eq!(
+        run(&menu, "Extract here"),
+        Some(Run::Ask(MenuEvent::ExtractHere { path: zip }))
+    );
+}
+
+#[test]
 fn inside_an_archive_rows_that_cant_apply_are_absent_and_read_only_ones_are_greyed() {
     let _guard = english();
     let inside = with_attrs(text("a.jpg"), attr::IN_ARCHIVE);

@@ -943,7 +943,7 @@ fn file_commands(
                 },
                 I::ArchiveRestore,
                 MenuEvent::ExtractHere {
-                    path: top.outer.clone(),
+                    path: PathBuf::from(&top.outer),
                 },
             ),
         );

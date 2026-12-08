@@ -210,16 +210,16 @@ struct ArchiveFake {
     progress: Vec<(u64, u64)>,
     stages: Vec<StageCall>,
     compressions: Vec<(CompressRequest, String)>,
-    extractions: Vec<(String, String)>,
+    extractions: Vec<(PathBuf, String)>,
     /// The lanes asked to stop.
     stopped: Vec<String>,
-    unstaged: Vec<String>,
+    unstaged: Vec<PathBuf>,
     extracted_files: Vec<String>,
-    mounted: Vec<String>,
+    mounted: Vec<PathBuf>,
     /// The drive the next mount gives (and adds to the drives).
     mount_drive: Option<String>,
     mounts_by_default: bool,
-    version_copies: Vec<String>,
+    version_copies: Vec<PathBuf>,
     opened: Vec<(PathBuf, OpenHow)>,
     /// The next archive call fails with this.
     fail: Option<CallError>,
@@ -697,7 +697,7 @@ impl FakeDisk {
     }
 
     /// Every extract here asked for: the archive and the lane.
-    pub fn extractions(&self) -> Vec<(String, String)> {
+    pub fn extractions(&self) -> Vec<(PathBuf, String)> {
         self.state.borrow().arch.extractions.clone()
     }
 
@@ -707,7 +707,7 @@ impl FakeDisk {
     }
 
     /// The staging folders removed.
-    pub fn unstaged(&self) -> Vec<String> {
+    pub fn unstaged(&self) -> Vec<PathBuf> {
         self.state.borrow().arch.unstaged.clone()
     }
 
@@ -717,12 +717,12 @@ impl FakeDisk {
     }
 
     /// The images mounted.
-    pub fn mounted(&self) -> Vec<String> {
+    pub fn mounted(&self) -> Vec<PathBuf> {
         self.state.borrow().arch.mounted.clone()
     }
 
     /// The previous versions copied out.
-    pub fn version_copies(&self) -> Vec<String> {
+    pub fn version_copies(&self) -> Vec<PathBuf> {
         self.state.borrow().arch.version_copies.clone()
     }
 
@@ -1556,14 +1556,16 @@ impl Source for FakeDisk {
         })
     }
 
-    fn extract_here(&self, path: &str, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, CallError>> {
+    fn extract_here(&self, path: &Path, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, CallError>> {
         let state = self.state.clone();
-        let (path, lane) = (path.to_string(), lane.to_string());
+        let (archive, lane) = (path.to_path_buf(), lane.to_string());
         Box::pin(async move {
             send_progress(&state, &progress);
             wait_stage(&state, &lane).await?;
             let mut state = state.borrow_mut();
-            state.arch.extractions.push((path.clone(), lane));
+            // Core's staging names everything by text, and so does the fake's.
+            let path = into_text(archive.as_path());
+            state.arch.extractions.push((archive, lane));
             if entry_of(&state, &path).is_none() {
                 return Err(CallError::Failed(format!("Can't find “{path}”")));
             }
@@ -1611,18 +1613,18 @@ impl Source for FakeDisk {
         self.state.borrow_mut().arch.stopped.push(lane.to_string());
     }
 
-    fn unstage(&self, folder: &str) -> Fut<Result<(), String>> {
+    fn unstage(&self, folder: &Path) -> Fut<Result<(), String>> {
         let state = self.state.clone();
-        let folder = folder.to_string();
+        let folder = folder.to_path_buf();
         Box::pin(async move {
             let mut state = state.borrow_mut();
-            remove_tree(&mut state, Path::new(&folder));
+            remove_tree(&mut state, &folder);
             state.arch.unstaged.push(folder);
             Ok(())
         })
     }
 
-    fn extract_file(&self, path: &str) -> Fut<Result<String, CallError>> {
+    fn extract_file(&self, path: &str) -> Fut<Result<PathBuf, CallError>> {
         let state = self.state.clone();
         let path = path.to_string();
         Box::pin(async move {
@@ -1634,20 +1636,15 @@ impl Source for FakeDisk {
             state.arch.extracted_files.push(path);
             // Made once and reused.
             if taken(&state, Path::new(OPEN_ROOT), own_name(&entry)) {
-                return Ok(format!("{OPEN_ROOT}\\{}", entry.name));
+                return Ok(Path::new(OPEN_ROOT).join(own_name(&entry)));
             }
-            Ok(into_text(copy_tree(
-                &mut state,
-                &entry,
-                Path::new(OPEN_ROOT),
-                own_name(&entry),
-            )))
+            Ok(copy_tree(&mut state, &entry, Path::new(OPEN_ROOT), own_name(&entry)))
         })
     }
 
-    fn mount_image(&self, path: &str) -> Fut<Result<Option<String>, CallError>> {
+    fn mount_image(&self, path: &Path) -> Fut<Result<Option<String>, CallError>> {
         let state = self.state.clone();
-        let path = path.to_string();
+        let path = path.to_path_buf();
         Box::pin(async move {
             let mut state = state.borrow_mut();
             if let Some(error) = state.arch.fail.take() {
@@ -1669,22 +1666,22 @@ impl Source for FakeDisk {
         })
     }
 
-    fn mounts_by_default(&self, _path: &str) -> Fut<bool> {
+    fn mounts_by_default(&self, _path: &Path) -> Fut<bool> {
         let yes = self.state.borrow().arch.mounts_by_default;
         Box::pin(async move { yes })
     }
 
-    fn version_copy(&self, path: &str) -> Fut<Result<String, CallError>> {
+    fn version_copy(&self, path: &Path) -> Fut<Result<PathBuf, CallError>> {
         let state = self.state.clone();
-        let path = path.to_string();
+        let path = path.to_path_buf();
         Box::pin(async move {
             let mut state = state.borrow_mut();
             if let Some(error) = state.arch.fail.take() {
                 return Err(error);
             }
-            let name = path.rsplit('\\').next().unwrap_or(&path).to_string();
+            let copy = Path::new(VERSION_ROOT).join(path.file_name().unwrap_or_default());
             state.arch.version_copies.push(path);
-            Ok(format!("{VERSION_ROOT}\\{name}"))
+            Ok(copy)
         })
     }
 

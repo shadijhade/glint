@@ -121,20 +121,20 @@ pub trait Source {
     fn compress(&self, request: CompressRequest, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, CallError>>;
     /// Extract here: the archive on disk into a new folder next to it, named after it; a single compressed file
     /// (.gz...) comes out as the file itself. The folder (or file) is [`Staged::folder`].
-    fn extract_here(&self, path: &str, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, CallError>>;
+    fn extract_here(&self, path: &Path, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, CallError>>;
     /// Stops the lane's running staging, compression or extraction. Not waited for.
     fn cancel_stage(&self, lane: &str);
     /// Deletes a staging folder once its contents are copied.
-    fn unstage(&self, folder: &str) -> Fut<Result<(), String>>;
+    fn unstage(&self, folder: &Path) -> Fut<Result<(), String>>;
     /// One file in an archive extracted to a read-only temporary copy, made once and reused: its
     /// path.
-    fn extract_file(&self, path: &str) -> Fut<Result<String, CallError>>;
+    fn extract_file(&self, path: &str) -> Fut<Result<PathBuf, CallError>>;
     /// Mounts a disc or disk image as a drive: the drive (`F:\`) if one showed up.
-    fn mount_image(&self, path: &str) -> Fut<Result<Option<String>, CallError>>;
+    fn mount_image(&self, path: &Path) -> Fut<Result<Option<String>, CallError>>;
     /// Whether opening this image mounts it: Windows' own Mount is its default app.
-    fn mounts_by_default(&self, path: &str) -> Fut<bool>;
+    fn mounts_by_default(&self, path: &Path) -> Fut<bool>;
     /// A file in a shadow copy copied to a temporary folder, read-only, for its app to open.
-    fn version_copy(&self, path: &str) -> Fut<Result<String, CallError>>;
+    fn version_copy(&self, path: &Path) -> Fut<Result<PathBuf, CallError>>;
     /// Opens a file on disk the way `how` says.
     fn open_with(&self, path: &Path, how: &OpenHow) -> Fut<Result<(), String>>;
     /// Whether every one of these is still on disk (a drag's extracted copies may be gone by the next drag).
@@ -502,9 +502,11 @@ impl Source for CoreSource {
         Box::pin(async move { running.await?.map_err(CallError::new) })
     }
 
-    fn extract_here(&self, path: &str, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, CallError>> {
+    fn extract_here(&self, path: &Path, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, CallError>> {
+        // Core's archive calls take paths as text.
+        let path = into_text(path);
         let running = core_bridge::run(glint_core::archive::archive_extract_here(
-            path.to_string(),
+            path,
             lane.to_string(),
             progress_channel(progress),
         ));
@@ -515,35 +517,40 @@ impl Source for CoreSource {
         glint_core::archive::cancel_archive_stage(lane);
     }
 
-    fn unstage(&self, folder: &str) -> Fut<Result<(), String>> {
-        let running = core_bridge::run(glint_core::archive::archive_unstage(folder.into()));
+    fn unstage(&self, folder: &Path) -> Fut<Result<(), String>> {
+        let running = core_bridge::run(glint_core::archive::archive_unstage(folder.to_path_buf()));
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
-    fn extract_file(&self, path: &str) -> Fut<Result<String, CallError>> {
+    fn extract_file(&self, path: &str) -> Fut<Result<PathBuf, CallError>> {
         let running = core_bridge::run(glint_core::archive::archive_extract(
             path.to_string(),
             "open".to_string(),
         ));
-        Box::pin(async move { running.await?.map_err(CallError::new) })
+        Box::pin(async move { running.await?.map(PathBuf::from).map_err(CallError::new) })
     }
 
-    fn mount_image(&self, path: &str) -> Fut<Result<Option<String>, CallError>> {
+    fn mount_image(&self, path: &Path) -> Fut<Result<Option<String>, CallError>> {
         let Some(window) = self.window() else {
             return Box::pin(async { Err(CallError::Failed("Glint has no window to mount from".to_string())) });
         };
-        let running = core_bridge::run(glint_core::shell::mount_disk_image(window, path.into()));
+        let running = core_bridge::run(glint_core::shell::mount_disk_image(window, path.to_path_buf()));
         Box::pin(async move { running.await?.map_err(|e| CallError::Failed(e.to_string())) })
     }
 
-    fn mounts_by_default(&self, path: &str) -> Fut<bool> {
-        let running = core_bridge::run(glint_core::shell::mounts_by_default(path.into()));
+    fn mounts_by_default(&self, path: &Path) -> Fut<bool> {
+        let running = core_bridge::run(glint_core::shell::mounts_by_default(path.to_path_buf()));
         Box::pin(async move { running.await.ok().and_then(Result::ok).unwrap_or(false) })
     }
 
-    fn version_copy(&self, path: &str) -> Fut<Result<String, CallError>> {
-        let running = core_bridge::run(glint_core::versions::version_copy(path.into()));
-        Box::pin(async move { running.await?.map_err(|e| CallError::Failed(e.to_string())) })
+    fn version_copy(&self, path: &Path) -> Fut<Result<PathBuf, CallError>> {
+        let running = core_bridge::run(glint_core::versions::version_copy(path.to_path_buf()));
+        Box::pin(async move {
+            running
+                .await?
+                .map(PathBuf::from)
+                .map_err(|e| CallError::Failed(e.to_string()))
+        })
     }
 
     fn all_exist(&self, paths: Vec<String>) -> Fut<bool> {

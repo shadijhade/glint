@@ -58,10 +58,7 @@ pub(super) fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
                 "extract",
                 t!("Extract “{name}” here", name = one.name),
                 I::ArchiveRestore,
-                // The menus' events carry paths as text.
-                MenuEvent::ExtractHere {
-                    path: into_text(one.path.clone()),
-                },
+                MenuEvent::ExtractHere { path: one.path.clone() },
             ),
         );
     }

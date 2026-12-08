@@ -113,15 +113,14 @@ impl Explorer {
             // A tab's folder is text.
             return self.navigate_task(into_text(entry.path.clone()), NavOptions::default(), cx);
         }
-        // Versions and disk images are handed on by their paths as text.
-        let path = into_text(entry.path.clone());
-        // A previous version opens as a read-only copy: apps can't open it where it is.
-        if is_shadow_path(&path) {
-            cx.emit(ExplorerEvent::Handoff(Handoff::VersionFile(path)));
+        // A previous version opens as a read-only copy: apps can't open it where it is. A shadow copy is told
+        // by the path's text.
+        if is_shadow_path(&into_text(entry.path.as_path())) {
+            cx.emit(ExplorerEvent::Handoff(Handoff::VersionFile(entry.path.clone())));
             return Task::ready(true);
         }
         if is_disk_image(entry) {
-            cx.emit(ExplorerEvent::Handoff(Handoff::DiskImage(path)));
+            cx.emit(ExplorerEvent::Handoff(Handoff::DiskImage(entry.path.clone())));
             return Task::ready(true);
         }
         if is_archived(entry) {

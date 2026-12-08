@@ -378,10 +378,10 @@ pub enum Notice {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Handoff {
     /// A previous version of a file (a shadow copy): opens as a read-only copy.
-    VersionFile(String),
+    VersionFile(PathBuf),
     /// A disc or disk image (.iso, .vhd…): mounts as a drive when that's Windows' default, else opens in its
     /// app.
-    DiskImage(String),
+    DiskImage(PathBuf),
     /// A file inside an archive: extracted to a temporary place, then opened.
     ArchivedFile(Box<FileEntry>),
 }

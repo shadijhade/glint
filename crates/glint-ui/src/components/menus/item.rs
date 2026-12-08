@@ -437,7 +437,7 @@ impl Facts<'_> {
                 Entry::ask(
                     t!("Extract here"),
                     IconName::ArchiveRestore,
-                    MenuEvent::ExtractHere { path: path_text(e) },
+                    MenuEvent::ExtractHere { path: e.path.clone() },
                 )
                 .node(),
             ));
@@ -655,7 +655,7 @@ impl Facts<'_> {
         if let Some(e) = one.filter(|e| is_disk_image(e) && !fixed) {
             sections.push(Some(Node::Heading(t!("Disk image"))));
             sections.push(Some(
-                Entry::ask(t!("Mount"), IconName::Disc3, MenuEvent::Mount { path: path_text(e) }).node(),
+                Entry::ask(t!("Mount"), IconName::Disc3, MenuEvent::Mount { path: e.path.clone() }).node(),
             ));
         }
         if let Some(Cloud { kept, freed }) = cloud {
@@ -901,7 +901,7 @@ impl Facts<'_> {
                 Entry::ask(
                     t!("Extract here"),
                     IconName::ArchiveRestore,
-                    MenuEvent::ExtractHere { path: path_text(e) },
+                    MenuEvent::ExtractHere { path: e.path.clone() },
                 )
                 .node(),
             ));
