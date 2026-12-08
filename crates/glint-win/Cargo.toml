@@ -33,5 +33,18 @@ windows = { workspace = true, features = [
     "Win32_UI_Shell_Common",
     "Win32_UI_Shell_PropertiesSystem",
     "Win32_UI_WindowsAndMessaging",
+    # The window's calls that move here from glint-ui: the video and audio preview (Media Foundation's media engine,
+    # frames copied through a Direct3D 11 texture), files dropped on the window, and the start's timings. glint-ui
+    # builds them already, so the build's features don't change.
+    "Wdk_System_SystemServices",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Imaging",
+    "Win32_Media_MediaFoundation",
+    "Win32_System_SystemInformation",
+    "Win32_System_SystemServices",
+    "Win32_System_WinRT",
 ] }
 windows-core = "0.101"
