@@ -9,34 +9,36 @@
 )]
 
 use super::{Hwnd, Point};
+use crate::clipboard::{Format, dropped, global_copy};
 use crate::com::OnThread;
 use crate::error::{CallError, Named};
 use crate::shell::drag::DropEffect;
 use std::cell::RefCell;
-use std::ffi::OsString;
 use std::mem::{ManuallyDrop, size_of};
-use std::os::windows::ffi::OsStringExt as _;
 use std::path::PathBuf;
 use windows::Win32::Foundation::{POINT, POINTL};
 use windows::Win32::System::Com::{DVASPECT_CONTENT, FORMATETC, IDataObject, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL};
-use windows::Win32::System::DataExchange::RegisterClipboardFormatW;
-use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
 use windows::Win32::System::Ole::{
     CF_HDROP, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, DROPEFFECT_NONE, IDropTarget,
     IDropTarget_Impl, RegisterDragDrop, ReleaseStgMedium, RevokeDragDrop,
 };
 use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
 use windows::Win32::UI::Shell::{
-    CFSTR_DROPDESCRIPTION, CFSTR_LOGICALPERFORMEDDROPEFFECT, CFSTR_PERFORMEDDROPEFFECT, CLSID_DragDropHelper,
-    DROPDESCRIPTION, DROPIMAGE_COPY, DROPIMAGE_INVALID, DROPIMAGE_LINK, DROPIMAGE_MOVE, DROPIMAGE_NONE, DROPIMAGETYPE,
-    DragQueryFileW, HDROP, IDropTargetHelper,
+    CLSID_DragDropHelper, DROPDESCRIPTION, DROPIMAGE_COPY, DROPIMAGE_INVALID, DROPIMAGE_LINK, DROPIMAGE_MOVE,
+    DROPIMAGE_NONE, DROPIMAGETYPE, HDROP, IDropTargetHelper,
 };
-use windows::core::{Owned, PCWSTR, Ref, create_instance, implement};
+use windows::core::{Owned, Ref, create_instance, implement};
 
 /// Modifier-key bits in the key state OLE passes (the windows crate leaves `MK_ALT` out).
 const MK_SHIFT: u32 = 0x04;
 const MK_CONTROL: u32 = 0x08;
 const MK_ALT: u32 = 0x20;
+
+/// The shell's names of the formats put on what is dragged (`CFSTR_DROPDESCRIPTION`, `CFSTR_PERFORMEDDROPEFFECT` and
+/// `CFSTR_LOGICALPERFORMEDDROPEFFECT`).
+const DROP_DESCRIPTION: &str = "DropDescription";
+const PERFORMED_DROP_EFFECT: &str = "Performed DropEffect";
+const LOGICAL_PERFORMED_DROP_EFFECT: &str = "Logical Performed DropEffect";
 
 /// The modifier keys held during a drag.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -291,8 +293,8 @@ impl IDropTarget_Impl for Target_Impl {
         // them afterwards, as File Explorer tells it.
         let result = if done == DropEffect::MOVE {
             if let Some(data) = data {
-                put_number(data, CFSTR_PERFORMEDDROPEFFECT, DROPEFFECT_NONE.0);
-                put_number(data, CFSTR_LOGICALPERFORMEDDROPEFFECT, DROPEFFECT_MOVE.0);
+                put_number(data, PERFORMED_DROP_EFFECT, DROPEFFECT_NONE.0);
+                put_number(data, LOGICAL_PERFORMED_DROP_EFFECT, DROPEFFECT_MOVE.0);
             }
             DROPEFFECT_NONE
         } else {
@@ -361,26 +363,6 @@ fn files(data: &IDataObject) -> Vec<PathBuf> {
     paths
 }
 
-/// The paths in `drop`.
-///
-/// # Safety
-///
-/// `drop` must stay a valid HDROP until this returns.
-unsafe fn dropped(drop: HDROP) -> Vec<PathBuf> {
-    // SAFETY: the caller vouches for `drop`, and with no buffer the call counts the paths.
-    let count = unsafe { DragQueryFileW(drop, u32::MAX, None) };
-    (0..count)
-        .map(|i| {
-            // SAFETY: as above, and with no buffer the call gives the path's length, its zero left out.
-            let len = unsafe { DragQueryFileW(drop, i, None) } as usize;
-            let mut path = vec![0u16; len + 1];
-            // SAFETY: as above, and the call writes at most the buffer's length, its zero included.
-            unsafe { DragQueryFileW(drop, i, Some(&mut path)) };
-            PathBuf::from(OsString::from_wide(&path[..len]))
-        })
-        .collect()
-}
-
 /// Format `format` of data in global memory, for its whole content.
 fn in_memory(format: u16) -> FORMATETC {
     FORMATETC {
@@ -393,26 +375,17 @@ fn in_memory(format: u16) -> FORMATETC {
 }
 
 /// Hands `data` `bytes` in the format registered as `name`. The data object keeps the memory once it takes it.
-fn put(data: &IDataObject, name: PCWSTR, bytes: &[u8]) {
-    // SAFETY: one of the shell's constant names. Registered formats are numbered 0xC000 to 0xFFFF, and 0 is a failure.
-    let Ok(id @ 1..) = u16::try_from(unsafe { RegisterClipboardFormatW(name) }) else {
+fn put(data: &IDataObject, name: &str, bytes: &[u8]) {
+    // Registered formats are numbered 0xC000 to 0xFFFF.
+    let Some(id) = Format::registered(name)
+        .ok()
+        .and_then(|format| u16::try_from(format.0).ok())
+    else {
         return;
     };
-    // SAFETY: no pointers. The block is owned below.
-    let Ok(block) = (unsafe { GlobalAlloc(GMEM_MOVEABLE, bytes.len()) }) else {
+    let Ok(block) = global_copy(bytes) else {
         return;
     };
-    // SAFETY: a block just allocated, which nothing else owns or frees.
-    let block = unsafe { Owned::new(block) };
-    // SAFETY: a block of ours. Locking it gives its memory, or null.
-    let at = unsafe { GlobalLock(*block) };
-    if at.is_null() {
-        return;
-    }
-    // SAFETY: the locked block holds `bytes.len()` bytes, and nothing else touches it.
-    unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), at.cast::<u8>(), bytes.len()) };
-    // SAFETY: a block this locked. The result says whether it is still locked, not whether the call worked.
-    let _ = unsafe { GlobalUnlock(*block) };
     let format = in_memory(id);
     let medium = STGMEDIUM {
         tymed: TYMED_HGLOBAL.0 as u32,
@@ -427,7 +400,7 @@ fn put(data: &IDataObject, name: PCWSTR, bytes: &[u8]) {
 }
 
 /// Hands `data` one number in the format registered as `name`.
-fn put_number(data: &IDataObject, name: PCWSTR, value: u32) {
+fn put_number(data: &IDataObject, name: &str, value: u32) {
     put(data, name, &value.to_ne_bytes());
 }
 
@@ -449,7 +422,7 @@ fn put_words(data: &IDataObject, words: &Description) {
     // SAFETY: the description is a plain struct of numbers, read as its own bytes while it lives.
     let bytes =
         unsafe { std::slice::from_raw_parts((&raw const description).cast::<u8>(), size_of::<DROPDESCRIPTION>()) };
-    put(data, CFSTR_DROPDESCRIPTION, bytes);
+    put(data, DROP_DESCRIPTION, bytes);
 }
 
 #[cfg(test)]
@@ -457,13 +430,17 @@ mod tests {
     use super::*;
     use crate::message::{AppMessage, Procedure, Window};
     use crate::shell::ShellItems;
+    use std::ffi::OsString;
+    use std::os::windows::ffi::OsStringExt as _;
     use std::path::Path;
     use std::rc::Rc;
     use windows::Win32::Foundation::DRAGDROP_E_NOTREGISTERED;
     use windows::Win32::System::Com::IBindCtx;
-    use windows::Win32::System::Memory::GlobalSize;
+    use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
     use windows::Win32::System::Ole::{DROPEFFECT_SCROLL, OleInitialize};
-    use windows::Win32::UI::Shell::BHID_DataObject;
+    use windows::Win32::UI::Shell::{
+        BHID_DataObject, CFSTR_DROPDESCRIPTION, CFSTR_LOGICALPERFORMEDDROPEFFECT, CFSTR_PERFORMEDDROPEFFECT,
+    };
 
     /// A call the handler got.
     #[derive(Debug, PartialEq)]
@@ -553,9 +530,8 @@ mod tests {
     }
 
     /// What `data` holds in the format registered as `name`.
-    fn read(data: &IDataObject, name: PCWSTR) -> Option<Vec<u8>> {
-        // SAFETY: one of the shell's constant names.
-        let format = in_memory(u16::try_from(unsafe { RegisterClipboardFormatW(name) }).ok()?);
+    fn read(data: &IDataObject, name: &str) -> Option<Vec<u8>> {
+        let format = in_memory(u16::try_from(Format::registered(name).ok()?.0).ok()?);
         // SAFETY: a method of a live data object, given a format that lives until the call returns.
         let mut medium = unsafe { data.GetData(&raw const format) }.ok()?;
         // SAFETY: the medium holds its block in `hGlobal` until it is released below, and the block is read within its
@@ -574,7 +550,7 @@ mod tests {
 
     /// The icon and the words of the description on `data`.
     fn words_on(data: &IDataObject) -> Option<(i32, String)> {
-        let bytes = read(data, CFSTR_DROPDESCRIPTION)?;
+        let bytes = read(data, DROP_DESCRIPTION)?;
         let kind = i32::from_ne_bytes(bytes.get(..4)?.try_into().ok()?);
         let message: Vec<u16> = bytes
             .get(4..4 + 2 * 260)?
@@ -588,7 +564,7 @@ mod tests {
     }
 
     /// The number on `data` in the format registered as `name`.
-    fn number_on(data: &IDataObject, name: PCWSTR) -> Option<u32> {
+    fn number_on(data: &IDataObject, name: &str) -> Option<u32> {
         Some(u32::from_ne_bytes(read(data, name)?.get(..4)?.try_into().ok()?))
     }
 
@@ -702,7 +678,7 @@ mod tests {
         // SAFETY: called as OLE calls it, with a live data object and a valid pointer to the effects.
         unsafe { target.Drop(&data, MODIFIERKEYS_FLAGS(0), at, &raw mut effect) }.expect("Drop");
         assert_eq!(effect, DROPEFFECT_COPY, "a copy is said as it is");
-        assert_eq!(number_on(&data, CFSTR_PERFORMEDDROPEFFECT), None);
+        assert_eq!(number_on(&data, PERFORMED_DROP_EFFECT), None);
         let calls = handler.take();
         let [Call::Dropped(files, _)] = calls.as_slice() else {
             panic!("unexpected calls: {calls:?}")
@@ -717,11 +693,21 @@ mod tests {
         // SAFETY: as above.
         unsafe { target.Drop(&data, MODIFIERKEYS_FLAGS(MK_SHIFT), at, &raw mut effect) }.expect("Drop");
         assert_eq!(effect, DROPEFFECT_NONE, "the source deletes nothing");
-        assert_eq!(number_on(&data, CFSTR_PERFORMEDDROPEFFECT), Some(DROPEFFECT_NONE.0));
-        assert_eq!(
-            number_on(&data, CFSTR_LOGICALPERFORMEDDROPEFFECT),
-            Some(DROPEFFECT_MOVE.0)
-        );
+        assert_eq!(number_on(&data, PERFORMED_DROP_EFFECT), Some(DROPEFFECT_NONE.0));
+        assert_eq!(number_on(&data, LOGICAL_PERFORMED_DROP_EFFECT), Some(DROPEFFECT_MOVE.0));
+    }
+
+    #[test]
+    fn the_format_names_are_the_shells() {
+        let shells = [
+            CFSTR_DROPDESCRIPTION,
+            CFSTR_PERFORMEDDROPEFFECT,
+            CFSTR_LOGICALPERFORMEDDROPEFFECT,
+        ]
+        // SAFETY: the shell's constant names, which end in a NUL.
+        .map(|name| unsafe { name.to_string() }.ok());
+        let ours = [DROP_DESCRIPTION, PERFORMED_DROP_EFFECT, LOGICAL_PERFORMED_DROP_EFFECT];
+        assert_eq!(shells, ours.map(|name| Some(name.to_owned())));
     }
 
     #[test]

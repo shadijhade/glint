@@ -21,7 +21,7 @@ use windows::core::{HSTRING, Owned};
 
 /// A clipboard format, standard or registered by name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Format(u32);
+pub struct Format(pub(crate) u32);
 
 impl Format {
     /// A device-independent bitmap (`CF_DIB`).
@@ -207,7 +207,7 @@ unsafe fn copy_of(block: HGLOBAL) -> Option<Vec<u8>> {
 /// # Errors
 ///
 /// When the block can't be had, or Windows won't lock it to fill it.
-fn global_copy(bytes: &[u8]) -> Result<Owned<HGLOBAL>, PutError> {
+pub(crate) fn global_copy(bytes: &[u8]) -> Result<Owned<HGLOBAL>, PutError> {
     // SAFETY: GlobalAlloc takes a size and flags only, and the block it makes is this function's alone to free.
     let block = unsafe { Owned::new(GlobalAlloc(GMEM_MOVEABLE, bytes.len()).named("GlobalAlloc")?) };
     // SAFETY: the block was just made, and nothing else has it.
@@ -254,7 +254,7 @@ fn files_block(paths: &[PathBuf]) -> Vec<u8> {
 /// # Safety
 ///
 /// `block` must be a live `CF_HDROP` block that nothing frees while this runs.
-unsafe fn dropped(block: HDROP) -> Vec<PathBuf> {
+pub(crate) unsafe fn dropped(block: HDROP) -> Vec<PathBuf> {
     // SAFETY: the caller vouches for the block, and each buffer is as long as DragQueryFileW says the path is, plus
     // its NUL.
     unsafe {
