@@ -252,6 +252,29 @@ impl Store {
     }
 }
 
+/// Why a read brought nothing back.
+#[derive(Debug, thiserror::Error)]
+enum ReadError {
+    /// The task that made the read panicked or was cancelled.
+    #[error("the read didn't finish: {0}")]
+    Task(String),
+    /// The backend failed.
+    #[error("{0}")]
+    Backend(String),
+}
+
+/// Runs a backend's read on core's runtime.
+///
+/// # Errors
+///
+/// When the task didn't finish, or the backend failed.
+async fn on_core<T: Send + 'static>(read: Fut<T>) -> Result<T, ReadError> {
+    core_bridge::run(read)
+        .await
+        .map_err(ReadError::Task)?
+        .map_err(ReadError::Backend)
+}
+
 /// A read to make, for the folder `folder`.
 struct TagsAsk {
     folder: String,
@@ -409,14 +432,14 @@ impl RowFacts {
                 let Some(batch) = batch else { return };
                 for part in batch.tags.chunks(TAGS_BATCH) {
                     let paths = part.iter().map(|ask| ask.path.clone()).collect();
-                    let read = core_bridge::run(batch.backend.read_marks(paths)).await.and_then(|r| r);
+                    let read = on_core(batch.backend.read_marks(paths)).await;
                     if this.update(cx, |this, cx| this.tags_arrived(part, read, cx)).is_err() {
                         return;
                     }
                 }
                 // A folder read whole is one call, however long (core reads a long list on every core).
                 for whole in &batch.whole {
-                    let read = Ok(read_whole(&batch.backend, whole).await);
+                    let read: Result<_, ReadError> = Ok(read_whole(&batch.backend, whole).await);
                     let landed = this.update(cx, |this, cx| this.whole_arrived(whole.ticket, &whole.asks, read, cx));
                     if landed.is_err() {
                         return;
@@ -424,7 +447,7 @@ impl RowFacts {
                 }
                 for part in batch.media.chunks(MEDIA_BATCH) {
                     let paths = part.iter().map(|ask| ask.path.clone()).collect();
-                    let read = core_bridge::run(batch.source.read(paths)).await.and_then(|r| r);
+                    let read = on_core(batch.source.read(paths)).await;
                     if this.update(cx, |this, cx| this.media_arrived(part, read, cx)).is_err() {
                         return;
                     }
@@ -449,7 +472,7 @@ impl RowFacts {
         })
     }
 
-    fn tags_arrived(&mut self, asked: &[TagsAsk], read: Result<Vec<Marks>, String>, cx: &mut Context<Self>) {
+    fn tags_arrived(&mut self, asked: &[TagsAsk], read: Result<Vec<Marks>, ReadError>, cx: &mut Context<Self>) {
         if self.keep_marks(asked, read) {
             cx.notify();
         }
@@ -461,7 +484,7 @@ impl RowFacts {
         &mut self,
         ticket: u64,
         asked: &[TagsAsk],
-        read: Result<Vec<Marks>, String>,
+        read: Result<Vec<Marks>, ReadError>,
         cx: &mut Context<Self>,
     ) {
         let kept = self.keep_marks(asked, read);
@@ -480,8 +503,15 @@ impl RowFacts {
     }
 
     /// Keeps what a read answered for the paths asked; whether anything shown is different now.
-    fn keep_marks(&mut self, asked: &[TagsAsk], read: Result<Vec<Marks>, String>) -> bool {
-        let mut lists = read.unwrap_or_default().into_iter();
+    fn keep_marks(&mut self, asked: &[TagsAsk], read: Result<Vec<Marks>, ReadError>) -> bool {
+        let read = read.unwrap_or_else(|error| {
+            glint_core::crash::note(format_args!(
+                "couldn't read the marks of {} items: {error}",
+                asked.len()
+            ));
+            Vec::new()
+        });
+        let mut lists = read.into_iter();
         let mut changed = false;
         for ask in asked {
             // A failed or short answer says nothing for the paths it lacks.
@@ -506,10 +536,17 @@ impl RowFacts {
     fn media_arrived(
         &mut self,
         asked: &[MediaAsk],
-        read: Result<Vec<Option<MediaFacts>>, String>,
+        read: Result<Vec<Option<MediaFacts>>, ReadError>,
         cx: &mut Context<Self>,
     ) {
-        let mut found = read.unwrap_or_default().into_iter();
+        let found = read.unwrap_or_else(|error| {
+            glint_core::crash::note(format_args!(
+                "couldn't read the media facts of {} files: {error}",
+                asked.len()
+            ));
+            Vec::new()
+        });
+        let mut found = found.into_iter();
         let mut changed = false;
         for ask in asked {
             let facts = found.next().flatten();
