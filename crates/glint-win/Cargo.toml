@@ -60,6 +60,8 @@ windows = { workspace = true, features = [
     "Win32_Storage_CloudFilters",
     # MD5 and SHA-1 by CNG (security/cryptography.rs). glint-core builds it already, for sign.rs.
     "Win32_Security_Cryptography",
+    # Connections' passwords in Credential Manager (security/credentials.rs), which glint-core kept there before.
+    "Win32_Security_Credentials",
 ] }
 windows-core = "0.101"
 windows-registry.workspace = true

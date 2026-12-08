@@ -111,11 +111,7 @@ pub fn init(app: &str) {
 /// Connections' secrets, in Windows Credential Manager as generic credentials `"<app>/remote/<id>"`.
 pub(crate) mod secrets {
     use super::WindowsError;
-    use windows::Win32::Foundation::E_INVALIDARG;
-    use windows::Win32::Security::Credentials::{
-        CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC, CREDENTIALW, CredDeleteW, CredFree, CredReadW, CredWriteW,
-    };
-    use windows::core::{HSTRING, PWSTR};
+    use glint_win::security::credentials;
 
     /// A connection's credential's name.
     pub fn target(id: &str) -> String {
@@ -150,44 +146,12 @@ pub(crate) mod secrets {
     ///
     /// When `secret` is too long for a credential, or Credential Manager can't keep it.
     pub fn write_target(target: &str, secret: &str) -> Result<(), WindowsError> {
-        let user = HSTRING::from(target.rsplit('/').next().unwrap_or(target));
-        let target = HSTRING::from(target);
-        let blob = secret.as_bytes().to_vec();
-        let blob_size = u32::try_from(blob.len()).map_err(|_| windows::core::Error::from(E_INVALIDARG))?;
-        let credential = CREDENTIALW {
-            Type: CRED_TYPE_GENERIC,
-            TargetName: PWSTR(target.as_ptr().cast_mut()),
-            CredentialBlobSize: blob_size,
-            CredentialBlob: blob.as_ptr().cast_mut(),
-            Persist: CRED_PERSIST_LOCAL_MACHINE,
-            UserName: PWSTR(user.as_ptr().cast_mut()),
-            ..Default::default()
-        };
-        // SAFETY: `target`, `user` and `blob` outlive the call, which copies them: the two names end in a NUL and the
-        // blob goes with its length. The `*mut` casts are what the structure asks for; `CredWriteW` only reads.
-        unsafe { CredWriteW(&raw const credential, 0) }.map_err(WindowsError::from)
+        let user = target.rsplit('/').next().unwrap_or(target);
+        credentials::write(target, user, secret.as_bytes()).map_err(WindowsError::from)
     }
 
     pub fn read_target(target: &str) -> Option<String> {
-        let mut found: *mut CREDENTIALW = std::ptr::null_mut();
-        // SAFETY: the target is a NUL-terminated `HSTRING` that lives until the call returns; `found` is a local the
-        // call writes.
-        unsafe { CredReadW(&HSTRING::from(target), CRED_TYPE_GENERIC, None, &raw mut found) }.ok()?;
-        // SAFETY: `CredReadW` succeeded, so `found` points to a credential Windows allocated, valid until `CredFree`
-        // below.
-        let credential = unsafe { &*found };
-        // A credential saved with no secret has no blob to point to.
-        let bytes = if credential.CredentialBlob.is_null() {
-            Vec::new()
-        } else {
-            // SAFETY: the blob isn't null, and is `CredentialBlobSize` bytes of that same allocation.
-            unsafe { std::slice::from_raw_parts(credential.CredentialBlob, credential.CredentialBlobSize as usize) }
-                .to_vec()
-        };
-        // SAFETY: `found` is the credential `CredReadW` allocated; the secret was copied, nothing reads it after
-        // this, and it is freed once.
-        unsafe { CredFree(found as *const std::ffi::c_void) };
-        String::from_utf8(bytes).ok()
+        String::from_utf8(credentials::read(target).ok()?).ok()
     }
 
     /// Deletes the entry `target` from Credential Manager.
@@ -196,8 +160,7 @@ pub(crate) mod secrets {
     ///
     /// When Credential Manager has no entry for `target`, or can't delete it.
     pub fn delete_target(target: &str) -> Result<(), WindowsError> {
-        // SAFETY: the target is a NUL-terminated `HSTRING` that lives until the call returns.
-        unsafe { CredDeleteW(&HSTRING::from(target), CRED_TYPE_GENERIC, None) }.map_err(WindowsError::from)
+        credentials::delete(target).map_err(WindowsError::from)
     }
 }
 

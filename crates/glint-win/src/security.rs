@@ -1,5 +1,7 @@
-//! Security: this process's integrity level, which decides where Windows lets it write, and CNG's hashes.
+//! Security: this process's integrity level, which decides where Windows lets it write, CNG's hashes, and the
+//! credentials Credential Manager keeps.
 
+pub mod credentials;
 pub mod cryptography;
 
 use crate::abi::size_u32;
