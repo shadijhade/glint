@@ -14,7 +14,7 @@ use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{
-    ERROR_BROKEN_PIPE, ERROR_IO_PENDING, ERROR_NO_DATA, ERROR_PIPE_CONNECTED, ERROR_PIPE_NOT_CONNECTED, HANDLE,
+    ERROR_BROKEN_PIPE, ERROR_IO_PENDING, ERROR_NO_DATA, ERROR_PIPE_CONNECTED, ERROR_PIPE_NOT_CONNECTED,
     INVALID_HANDLE_VALUE, WAIT_OBJECT_0, WAIT_TIMEOUT,
 };
 use windows::Win32::Storage::FileSystem::{
@@ -23,7 +23,7 @@ use windows::Win32::Storage::FileSystem::{
 use windows::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
 use windows::Win32::System::Pipes::{
     ConnectNamedPipe, CreateNamedPipeW, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
-    PIPE_UNLIMITED_INSTANCES, PIPE_WAIT, PeekNamedPipe,
+    PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
 };
 use windows::Win32::System::Threading::{CreateEventW, INFINITE, ResetEvent, SetEvent, WaitForMultipleObjects};
 use windows::core::PCWSTR;
@@ -141,16 +141,6 @@ fn instance_ex(name: &str, sd: &SecurityDescriptor, first: bool, overlapped: boo
         return Err(io::Error::last_os_error());
     }
     Ok(Handle(handle))
-}
-
-/// A synchronous instance of the pipe, for tests.
-///
-/// # Errors
-///
-/// As `instance_ex`.
-#[cfg(test)]
-fn instance(name: &str, sd: &SecurityDescriptor, first: bool) -> io::Result<Handle> {
-    instance_ex(name, sd, first, false)
 }
 
 /// Reads and writes an overlapped server pipe handle with bounded timeouts, waking at once on `stop`.
@@ -667,14 +657,10 @@ fn request_arrives(pipe: &Handle, limit: Duration) -> bool {
     let started = Instant::now();
     let mut pause = Duration::from_millis(1);
     loop {
-        let mut available = 0u32;
-        // SAFETY: the pipe is open as long as the borrowed `Handle`; no bytes are read, and `available` is a local the
-        // call writes.
-        if unsafe { PeekNamedPipe(pipe.0, None, 0, None, Some(&raw mut available), None) }.is_err() {
-            return false;
-        }
-        if available > 0 {
-            return true;
+        match win::pipe_available(pipe) {
+            Ok(0) => {}
+            Ok(_) => return true,
+            Err(_) => return false,
         }
         if started.elapsed() >= limit {
             return false;
@@ -717,20 +703,20 @@ fn receive_update(
 /// the search a newer key press replaced, and that search then stops (`Engine::search_until`). The pipe is asked
 /// (`PeekNamedPipe`, which fails once the other end is closed) at most every 2 ms, by whichever of the search's
 /// threads asks first; nothing else uses the pipe while the search runs.
-struct ClientGone {
-    pipe: isize,
+struct ClientGone<'a> {
+    pipe: &'a Handle,
     began: Instant,
     /// When the pipe was last asked, in µs since `began`.
     asked: AtomicU64,
     gone: AtomicBool,
 }
 
-impl ClientGone {
+impl<'a> ClientGone<'a> {
     const EVERY_US: u64 = 2_000;
 
-    fn new(pipe: &Handle) -> Self {
+    fn new(pipe: &'a Handle) -> Self {
         ClientGone {
-            pipe: pipe.0.0 as isize,
+            pipe,
             began: Instant::now(),
             asked: AtomicU64::new(0),
             gone: AtomicBool::new(false),
@@ -751,9 +737,8 @@ impl ClientGone {
         {
             return false;
         }
-        // SAFETY: the handle goes by value and nothing is asked back: a pipe that is closed makes the call fail, which
-        // is what is looked for.
-        let gone = unsafe { PeekNamedPipe(HANDLE(self.pipe as *mut _), None, 0, None, None, None) }.is_err();
+        // A pipe whose other end is closed makes the call fail, which is what is looked for.
+        let gone = win::pipe_available(self.pipe).is_err();
         if gone {
             self.gone.store(true, Ordering::Relaxed);
         }
@@ -974,9 +959,7 @@ mod tests {
     #[test]
     fn a_search_the_app_ends_closes_its_pipe_and_the_service_sees_it() {
         let name = test_pipe("cancel");
-        let me = win::current_user_sid().unwrap();
-        let sd = SecurityDescriptor::from_sddl(&format!("{}(A;;GA;;;{me})", sddl(&[]))).unwrap();
-        let pipe = instance(&name, &sd, true).unwrap();
+        let pipe = win::TestPipe::create(&name).unwrap();
         let cancel = Arc::new(client::Cancel::default());
         let app = {
             let (name, cancel) = (name.clone(), cancel.clone());
@@ -997,9 +980,7 @@ mod tests {
             })
         };
         // The service's side: the request arrives, and no answer comes yet (a scan of millions of names).
-        // SAFETY: `pipe` is the open instance made above, and with no `OVERLAPPED` the call returns once a client is
-        // there.
-        let _ = unsafe { ConnectNamedPipe(pipe.0, None) };
+        let pipe = pipe.accept().unwrap();
         assert!(request_arrives(&pipe, Duration::from_secs(10)));
         assert!(matches!(
             proto::read_request(&mut PipeIo(&pipe)),

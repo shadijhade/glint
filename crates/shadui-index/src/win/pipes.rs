@@ -1,11 +1,11 @@
 //! Named pipes.
 
-use super::wide;
 #[cfg(test)]
-use super::{Handle, os_error};
+use super::os_error;
+use super::{Handle, wide};
 #[cfg(test)]
 use std::io;
-use windows::Win32::System::Pipes::WaitNamedPipeW;
+use windows::Win32::System::Pipes::{PeekNamedPipe, WaitNamedPipeW};
 use windows::core::PCWSTR;
 
 /// Waits up to `limit_ms` for the pipe `name` to have a free instance. It reports no result, because the caller
@@ -14,6 +14,19 @@ pub fn wait_for_pipe(name: &str, limit_ms: u32) {
     let name = wide(name);
     // SAFETY: `name` ends in a NUL and outlives the call.
     let _ = unsafe { WaitNamedPipeW(PCWSTR(name.as_ptr()), limit_ms) };
+}
+
+/// How many bytes wait to be read on `pipe`, which are left there.
+///
+/// # Errors
+///
+/// Any error from `PeekNamedPipe`, which fails once the other end is closed.
+pub fn pipe_available(pipe: &Handle) -> windows::core::Result<u32> {
+    let mut available = 0u32;
+    // SAFETY: `pipe` is open as long as the reference lives, no bytes are read, and `available` is a local the call
+    // writes.
+    unsafe { PeekNamedPipe(pipe.0, None, 0, None, Some(&raw mut available), None) }?;
+    Ok(available)
 }
 
 /// The only instance of a pipe that a test serves by hand, for synchronous I/O, with Windows' default security,
