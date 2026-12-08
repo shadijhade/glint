@@ -82,16 +82,16 @@ pub trait Source {
     /// core's "copy-queue" event.
     fn queue_add(&self, kind: JobKind, sources: Vec<PathBuf>, dest: PathBuf, verify: bool) -> Fut<Result<u64, String>>;
     /// Puts files on the clipboard the way File Explorer does.
-    fn clipboard_set_files(&self, paths: Vec<String>, cut: bool) -> Fut<Result<(), String>>;
+    fn clipboard_set_files(&self, paths: Vec<PathBuf>, cut: bool) -> Fut<Result<(), String>>;
     /// The files copied or cut, here or in File Explorer, if the clipboard holds any.
     fn clipboard_get_files(&self) -> Fut<Result<Option<ClipboardFiles>, String>>;
     /// Empties the clipboard.
     fn clipboard_clear(&self) -> Fut<Result<(), String>>;
     /// Paste with no files on the clipboard: its picture or text as a new file in `folder`; the file made.
-    fn clipboard_paste_file(&self, folder: &str) -> Fut<Result<Option<String>, String>>;
+    fn clipboard_paste_file(&self, folder: &Path) -> Fut<Result<Option<PathBuf>, String>>;
     /// Paste as link: links to `sources` made in `dest` (junctions, hardlinks, shortcuts), what was made and what
     /// couldn't be (`glint_core::links::paste_as_links`).
-    fn paste_as_links(&self, sources: Vec<String>, dest: String) -> Fut<Result<glint_core::links::Report, String>>;
+    fn paste_as_links(&self, sources: Vec<PathBuf>, dest: PathBuf) -> Fut<Result<glint_core::links::Report, String>>;
     /// Empties the Recycle Bin, every drive's, after Windows' own question: whether it's empty now.
     fn recycle_empty(&self) -> Fut<Result<bool, String>>;
     /// A folder or empty file in `parent`, numbered like Explorer when the name is taken: its path.
@@ -383,15 +383,11 @@ impl Source for CoreSource {
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
-    fn clipboard_set_files(&self, paths: Vec<String>, cut: bool) -> Fut<Result<(), String>> {
+    fn clipboard_set_files(&self, paths: Vec<PathBuf>, cut: bool) -> Fut<Result<(), String>> {
         let Some(window) = self.window() else {
             return Box::pin(async { Err("Glint has no window to reach the clipboard from".to_string()) });
         };
-        let running = core_bridge::run(glint_core::shell::clipboard_set_files(
-            window,
-            paths.into_iter().map(PathBuf::from).collect(),
-            cut,
-        ));
+        let running = core_bridge::run(glint_core::shell::clipboard_set_files(window, paths, cut));
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
@@ -403,7 +399,7 @@ impl Source for CoreSource {
         Box::pin(async move {
             let files = running.await?.map_err(|e| e.to_string())?;
             Ok(files.map(|files| ClipboardFiles {
-                paths: files.paths.into_iter().map(into_text).collect(),
+                paths: files.paths,
                 cut: files.cut,
             }))
         })
@@ -417,19 +413,22 @@ impl Source for CoreSource {
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
-    fn clipboard_paste_file(&self, folder: &str) -> Fut<Result<Option<String>, String>> {
+    fn clipboard_paste_file(&self, folder: &Path) -> Fut<Result<Option<PathBuf>, String>> {
         let Some(window) = self.window() else {
             return Box::pin(async { Err("Glint has no window to reach the clipboard from".to_string()) });
         };
-        let running = core_bridge::run(glint_core::shell::clipboard_paste_file(window, folder.to_string()));
-        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
+        // glint-core makes the pasted file in a folder given as text, and names it as text.
+        let running = core_bridge::run(glint_core::shell::clipboard_paste_file(window, into_text(folder)));
+        Box::pin(async move {
+            running
+                .await?
+                .map(|made| made.map(PathBuf::from))
+                .map_err(|e| e.to_string())
+        })
     }
 
-    fn paste_as_links(&self, sources: Vec<String>, dest: String) -> Fut<Result<glint_core::links::Report, String>> {
-        let running = core_bridge::run(glint_core::links::paste_as_links(
-            sources.into_iter().map(PathBuf::from).collect(),
-            dest.into(),
-        ));
+    fn paste_as_links(&self, sources: Vec<PathBuf>, dest: PathBuf) -> Fut<Result<glint_core::links::Report, String>> {
+        let running = core_bridge::run(glint_core::links::paste_as_links(sources, dest));
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 

@@ -242,6 +242,26 @@ impl Explorer {
         )
     }
 
+    /// Whether `tab` shows the folder `dest` itself, not a search in it.
+    pub(super) fn shows(&self, tab: TabId, dest: &Path) -> bool {
+        self.tabs
+            .get(&tab)
+            .is_some_and(|t| same_item(dest, Path::new(&t.path)) && t.find.is_none())
+    }
+
+    /// [`Explorer::show_in`] for `dest` when `tab` shows it ([`Explorer::shows`]); `None` when it doesn't.
+    pub(super) fn show_again(
+        &mut self,
+        tab: TabId,
+        dest: &Path,
+        select: Vec<PathBuf>,
+        cx: &mut Context<Self>,
+    ) -> Option<Task<bool>> {
+        // A tab shows a folder named by text, so a folder it shows becomes text as it was.
+        self.shows(tab, dest)
+            .then(|| self.show_in(tab, &into_text(dest), Some(select), cx))
+    }
+
     /// The folder open in the other pane, when there is one to copy or move into: an archive isn't one, nor a
     /// folder Windows keeps closed, nor the Recycle Bin.
     pub fn other_pane_folder(&self) -> Option<(TabId, String)> {

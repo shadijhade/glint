@@ -654,7 +654,12 @@ fn copying_from_an_archive_to_the_clipboard_extracts_first_and_puts_the_copies_o
     let clipboard = h.disk.clipboard().expect("files on the clipboard");
     assert!(!clipboard.cut);
     assert_eq!(clipboard.paths.len(), 2);
-    assert!(clipboard.paths.iter().all(|p| p.starts_with(STAGE_ROOT)));
+    assert!(
+        clipboard
+            .paths
+            .iter()
+            .all(|p| p.to_string_lossy().starts_with(STAGE_ROOT))
+    );
     assert!(h.operations().contains(&OpNotice::OnClipboard { count: 2, cut: false }));
     // They stay until they are off the clipboard: Glint removes them itself.
     assert_eq!(h.disk.unstaged(), Vec::<String>::new());

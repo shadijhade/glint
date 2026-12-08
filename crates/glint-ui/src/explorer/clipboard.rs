@@ -6,14 +6,16 @@
 //! text on it becomes a new file.
 
 use super::model::Explorer;
+use super::nav::same_item;
 use super::ops::{notify_failed, run_op_busy};
 use super::ops_types::{ArchiveJob, Failing, FileOp, JobKind, OpNotice, UndoAction, Working};
 use super::queue::queue_in;
 use super::types::{ExplorerEvent, TabId};
-use glint_model::paths::{THIS_PC, base_name, into_text, is_folder_path, join_path, same_path};
+use glint_model::entries::child_path;
+use glint_model::paths::{THIS_PC, base_name, into_text, is_folder_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 impl Explorer {
@@ -63,10 +65,7 @@ impl Explorer {
             }
             return Task::ready(());
         }
-        // Source takes the paths as text.
-        let setting = self
-            .source
-            .clipboard_set_files(paths.iter().map(into_text).collect(), cut);
+        let setting = self.source.clipboard_set_files(paths.clone(), cut);
         cx.spawn(async move |this, cx| {
             let result = setting.await;
             this.update(cx, |this, cx| match result {
@@ -89,17 +88,15 @@ impl Explorer {
     /// Files extracted from an archive for the clipboard are on it: the second half of
     /// [`ArchiveJob::ToClipboard`]. They are copies, so nothing shows as cut.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn copied_staged(&mut self, staged: Vec<String>, cx: &mut Context<Self>) -> Task<()> {
-        let setting = self.source.clipboard_set_files(staged.clone(), false);
+    pub fn copied_staged(&mut self, staged: Vec<PathBuf>, cx: &mut Context<Self>) -> Task<()> {
+        let count = staged.len();
+        let setting = self.source.clipboard_set_files(staged, false);
         cx.spawn(async move |this, cx| {
             let result = setting.await;
             this.update(cx, |this, cx| match result {
                 Ok(()) => {
                     this.set_cut(Vec::new(), cx);
-                    cx.emit(ExplorerEvent::Operation(OpNotice::OnClipboard {
-                        count: staged.len(),
-                        cut: false,
-                    }));
+                    cx.emit(ExplorerEvent::Operation(OpNotice::OnClipboard { count, cut: false }));
                 }
                 Err(message) => cx.emit(ExplorerEvent::Operation(OpNotice::Failed {
                     what: Failing::Clipboard,
@@ -113,8 +110,8 @@ impl Explorer {
     /// Ctrl+V: pastes files copied or cut here or in File Explorer into `dest` (the open folder by default)
     /// (`paste`). With no files on the clipboard, a picture or text on it becomes a new file named in place.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn paste(&mut self, dest: Option<&str>, cx: &mut Context<Self>) -> Task<()> {
-        let dest = dest.map_or_else(|| self.current_path().to_string(), str::to_string);
+    pub fn paste(&mut self, dest: Option<&Path>, cx: &mut Context<Self>) -> Task<()> {
+        let dest = dest.map_or_else(|| PathBuf::from(self.current_path()), Path::to_path_buf);
         let Some(tab) = self.paste_target(&dest, cx) else {
             return Task::ready(());
         };
@@ -128,21 +125,24 @@ impl Explorer {
                 return paste_as_file(&this, cx, dest, tab).await;
             };
             let count = files.paths.len();
-            // The clipboard's files are read as text.
-            let sources: Vec<PathBuf> = files.paths.iter().map(PathBuf::from).collect();
+            let select: Vec<PathBuf> = files
+                .paths
+                .iter()
+                .map(|path| child_path(&dest, path.file_name().unwrap_or_default()))
+                .collect();
             let (op, working) = if files.cut {
                 (
                     FileOp::Move {
-                        sources,
-                        dest: dest.clone().into(),
+                        sources: files.paths,
+                        dest: dest.clone(),
                     },
                     Working::Moving(count),
                 )
             } else {
                 (
                     FileOp::Copy {
-                        sources,
-                        dest: dest.clone().into(),
+                        sources: files.paths,
+                        dest: dest.clone(),
                     },
                     Working::Copying(count),
                 )
@@ -154,18 +154,7 @@ impl Explorer {
                         forget_cut(&this, cx).await;
                     }
                     let navigation = this
-                        .update(cx, |this, cx| {
-                            let shows = this
-                                .tabs
-                                .get(&tab)
-                                .is_some_and(|t| same_path(&dest, &t.path) && t.find.is_none());
-                            let select = files
-                                .paths
-                                .iter()
-                                .map(|p| join_path(&dest, base_name(p)).into())
-                                .collect();
-                            shows.then(|| this.show_in(tab, &dest, Some(select), cx))
-                        })
+                        .update(cx, |this, cx| this.show_again(tab, &dest, select, cx))
                         .ok()
                         .flatten();
                     if let Some(navigation) = navigation {
@@ -177,12 +166,15 @@ impl Explorer {
     }
 
     /// Checks that `dest` can be pasted into, saying why not if it can't; the active tab's id if it can.
-    pub(super) fn paste_target(&mut self, dest: &str, cx: &mut Context<Self>) -> Option<TabId> {
+    pub(super) fn paste_target(&mut self, dest: &Path, cx: &mut Context<Self>) -> Option<TabId> {
         let tab = self.active_tab_id();
-        if !is_folder_path(dest) {
+        if !pastes_into(dest) {
             return None;
         }
-        let here = same_path(dest, self.tabs.get(&tab).map_or(THIS_PC, |t| t.path.as_str()));
+        let here = same_item(
+            dest,
+            Path::new(self.tabs.get(&tab).map_or(THIS_PC, |t| t.path.as_str())),
+        );
         if here && self.archive_of(Some(tab)).is_some() {
             Self::read_only_notice(cx);
             return None;
@@ -197,9 +189,9 @@ impl Explorer {
     /// Paste with the copy queue: what's on the clipboard copied (or, cut, moved) into `dest` in turn, with Pause
     /// and Resume, and checked after copying (Settings → Files).
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn paste_queued(&mut self, dest: Option<&str>, cx: &mut Context<Self>) -> Task<()> {
-        let dest = dest.map_or_else(|| self.current_path().to_string(), str::to_string);
-        if !is_folder_path(&dest) {
+    pub fn paste_queued(&mut self, dest: Option<&Path>, cx: &mut Context<Self>) -> Task<()> {
+        let dest = dest.map_or_else(|| PathBuf::from(self.current_path()), Path::to_path_buf);
+        if !pastes_into(&dest) {
             return Task::ready(());
         }
         let reading = self.source.clipboard_get_files();
@@ -216,9 +208,7 @@ impl Explorer {
                 return;
             };
             let kind = if files.cut { JobKind::Move } else { JobKind::Copy };
-            // The clipboard's files are read as text.
-            let sources = files.paths.iter().map(PathBuf::from).collect();
-            queue_in(&this, cx, kind, sources, dest.into()).await;
+            queue_in(&this, cx, kind, files.paths, dest).await;
             if files.cut {
                 forget_cut(&this, cx).await;
             }
@@ -231,8 +221,8 @@ impl Explorer {
     /// junction for a folder, a hardlink for a file on the same drive, a shortcut across drives. Nothing on the
     /// clipboard moves, even a cut. Every link made is a step of its own for Ctrl+Z, which removes the link only.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn paste_as_links(&mut self, dest: Option<&str>, cx: &mut Context<Self>) -> Task<()> {
-        let dest = dest.map_or_else(|| self.current_path().to_string(), str::to_string);
+    pub fn paste_as_links(&mut self, dest: Option<&Path>, cx: &mut Context<Self>) -> Task<()> {
+        let dest = dest.map_or_else(|| PathBuf::from(self.current_path()), Path::to_path_buf);
         let Some(tab) = self.paste_target(&dest, cx) else {
             return Task::ready(());
         };
@@ -258,14 +248,15 @@ impl Explorer {
             };
             let navigation = this
                 .update(cx, |this, cx| {
+                    // glint-core names the links it made as text.
+                    let links: Vec<PathBuf> = report.made.iter().map(|made| PathBuf::from(&made.path)).collect();
                     let mut last = None;
-                    for made in &report.made {
+                    for (made, link) in report.made.iter().zip(&links) {
                         // A clone is a file of its own that may have been changed since: back to the Recycle Bin, as
                         // a pasted copy goes. A link is only taken away (see glint_core::links).
-                        // The links are named as text.
                         let undo = match made.kind {
-                            glint_core::links::Kind::Clone => UndoAction::Recycle(vec![PathBuf::from(&made.path)]),
-                            _ => UndoAction::RemoveLinks(vec![made.path.clone()]),
+                            glint_core::links::Kind::Clone => UndoAction::Recycle(vec![link.clone()]),
+                            _ => UndoAction::RemoveLinks(vec![link.clone()]),
                         };
                         last = Some(this.remember_undo(format!("link “{}”", base_name(&made.path)), undo, cx));
                     }
@@ -292,12 +283,11 @@ impl Explorer {
                             ),
                         }));
                     }
-                    let shows = this
-                        .tabs
-                        .get(&tab)
-                        .is_some_and(|t| same_path(&dest, &t.path) && t.find.is_none());
-                    let select: Vec<PathBuf> = report.made.iter().map(|m| m.path.clone().into()).collect();
-                    (shows && !select.is_empty()).then(|| this.show_in(tab, &dest, Some(select), cx))
+                    if links.is_empty() {
+                        None
+                    } else {
+                        this.show_again(tab, &dest, links, cx)
+                    }
                 })
                 .ok()
                 .flatten();
@@ -306,6 +296,12 @@ impl Explorer {
             }
         })
     }
+}
+
+/// Whether files can be pasted into `dest`: any folder, but none of Glint's places (This PC, the Recycle Bin, Recent,
+/// the Gallery), which are named by text.
+fn pastes_into(dest: &Path) -> bool {
+    dest.to_str().is_none_or(is_folder_path)
 }
 
 /// What was cut has been pasted: it shows normal again, and the clipboard is emptied.
@@ -322,7 +318,7 @@ async fn forget_cut(this: &WeakEntity<Explorer>, cx: &mut AsyncApp) {
 
 /// Paste with no files on the clipboard: its picture or its text as a new file in `dest` (`"Pasted image <date>.png"`,
 /// `"Pasted text <date>.txt"`), selected to be named in the folder shown, and Undo recycles it.
-async fn paste_as_file(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, dest: String, tab: TabId) {
+async fn paste_as_file(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, dest: PathBuf, tab: TabId) {
     let Ok(source) = this.update(cx, |this, _| this.source.clone()) else {
         return;
     };
@@ -338,24 +334,18 @@ async fn paste_as_file(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, dest: Str
     let navigation = this
         .update(cx, |this, cx| {
             this.remember_undo(
-                format!("paste of “{}”", base_name(&made)),
-                // The pasted file is named as text.
-                UndoAction::Recycle(vec![PathBuf::from(&made)]),
+                format!("paste of “{}”", base_name(&into_text(&made))),
+                UndoAction::Recycle(vec![made.clone()]),
                 cx,
             );
-            let shows = this
-                .tabs
-                .get(&tab)
-                .is_some_and(|t| same_path(&dest, &t.path) && t.find.is_none());
-            if shows {
-                Some(this.show_in(tab, &dest, Some(vec![made.clone().into()]), cx))
-            } else {
+            let shown = this.show_again(tab, &dest, vec![made.clone()], cx);
+            if shown.is_none() {
                 cx.emit(ExplorerEvent::Operation(OpNotice::PastedInto {
                     made: made.clone(),
                     dest: dest.clone(),
                 }));
-                None
             }
+            shown
         })
         .ok()
         .flatten();

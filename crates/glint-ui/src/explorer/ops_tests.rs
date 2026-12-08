@@ -211,6 +211,27 @@ fn copying_to_the_clipboard_marks_cut_items_and_says_so(cx: &mut TestAppContext)
 }
 
 #[gpui_kit::test]
+fn a_name_with_an_unpaired_surrogate_goes_through_the_clipboard_as_it_is(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\a"));
+    let lone = path_with_unit("C:\\a\\x", 0xD800, "y.txt");
+    h.task(cx, |e, cx| e.copy_to_clipboard(vec![lone.clone()], true, cx));
+    assert!(h.read(cx, |e| e.cut_paths().contains(&lone)));
+    assert_eq!(h.disk.clipboard().map(|c| c.paths), Some(vec![lone.clone()]));
+
+    h.task(cx, |e, cx| e.paste(Some(Path::new("C:\\b")), cx));
+    assert!(
+        h.disk
+            .ops()
+            .iter()
+            .any(|op| matches!(op, FileOp::Move { sources, dest } if *sources == [lone.clone()] && dest == "C:\\b")),
+        "{:?}",
+        h.disk.ops()
+    );
+}
+
+#[gpui_kit::test]
 fn the_recycle_bin_and_closed_folders_cant_be_cut_or_copied_from(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
@@ -258,7 +279,7 @@ fn pasting_with_no_files_makes_a_file_of_the_picture_or_text_and_starts_renaming
 
     // Into a folder that isn't the one shown, it is said instead.
     h.disk.set_paste_file(Some("Pasted image.png"));
-    h.task(cx, |e, cx| e.paste(Some("C:\\b"), cx));
+    h.task(cx, |e, cx| e.paste(Some(Path::new("C:\\b")), cx));
     assert!(h.disk.exists("C:\\b\\Pasted image.png"));
     assert!(h.said().contains(&OpNotice::PastedInto {
         made: "C:\\b\\Pasted image.png".into(),
@@ -442,8 +463,8 @@ fn paste_as_link_links_what_is_on_the_clipboard_and_each_link_is_its_own_undo_st
     assert_eq!(
         h.disk.linked(),
         [(
-            vec!["C:\\a\\one.txt".to_string(), "C:\\a\\two.txt".to_string()],
-            "C:\\b".to_string()
+            vec![PathBuf::from("C:\\a\\one.txt"), PathBuf::from("C:\\a\\two.txt")],
+            PathBuf::from("C:\\b")
         )]
     );
     // Two links, no Undo button on the toast (it could only take one back), and the clipboard is as it was.
@@ -460,10 +481,10 @@ fn paste_as_link_links_what_is_on_the_clipboard_and_each_link_is_its_own_undo_st
 
     // Ctrl+Z takes the last link away, then the one before: the links only, through the links' own undo.
     h.task(cx, |e, cx| e.undo(None, cx));
-    assert_eq!(runner.links_removed(), [vec!["C:\\b\\two.txt".to_string()]]);
+    assert_eq!(runner.links_removed(), [vec![PathBuf::from("C:\\b\\two.txt")]]);
     h.task(cx, |e, cx| e.undo(None, cx));
     assert_eq!(runner.links_removed().len(), 2);
-    assert_eq!(runner.links_removed()[1], ["C:\\b\\one.txt".to_string()]);
+    assert_eq!(runner.links_removed()[1], [PathBuf::from("C:\\b\\one.txt")]);
     assert!(
         h.disk.ops().iter().all(|op| !matches!(op, FileOp::Delete { .. })),
         "nothing was recycled"
@@ -496,7 +517,9 @@ fn paste_as_link_into_a_place_that_cannot_hold_files_does_nothing(cx: &mut TestA
     let _guard = testing::lock();
     let h = harness(cx);
     h.disk.set_clipboard(&["C:\\a\\one.txt"], false);
-    h.task(cx, |e, cx| e.paste_as_links(Some(glint_model::paths::RECYCLE_BIN), cx));
+    h.task(cx, |e, cx| {
+        e.paste_as_links(Some(Path::new(glint_model::paths::RECYCLE_BIN)), cx)
+    });
     assert_eq!(h.disk.linked(), []);
 }
 
@@ -540,7 +563,7 @@ fn paste_queued_adds_the_clipboard_to_the_copy_queue_and_a_cut_empties_it(cx: &m
     assert!(h.disk.clipboard().is_some(), "a copy leaves the clipboard");
 
     h.disk.set_clipboard(&["C:\\a\\two.txt"], true);
-    h.task(cx, |e, cx| e.paste_queued(Some("C:\\c"), cx));
+    h.task(cx, |e, cx| e.paste_queued(Some(Path::new("C:\\c")), cx));
     assert_eq!(h.disk.queued()[1].0, JobKind::Move);
     assert_eq!(h.disk.queued()[1].2, Path::new("C:\\c"));
     assert_eq!(h.disk.clipboard(), None);
@@ -605,7 +628,7 @@ fn with_the_copy_queue_on_windows_still_does_what_the_queue_doesnt(cx: &mut Test
     assert!(matches!(&h.disk.ops()[..], [FileOp::Copy { dest, .. }] if dest == "C:\\a"));
     // A cut pasted where it is, with one from elsewhere: nothing for the queue to ask about.
     h.disk.set_clipboard(&["C:\\b\\b1.txt", "C:\\A\\two.txt"], true);
-    h.task(cx, |e, cx| e.paste(Some("C:\\a\\"), cx));
+    h.task(cx, |e, cx| e.paste(Some(Path::new("C:\\a\\")), cx));
     assert!(matches!(&h.disk.ops()[..], [_, FileOp::Move { .. }]));
     assert_eq!(h.disk.queued(), []);
     assert!(!h.events().contains(&ExplorerEvent::QueueOpened));

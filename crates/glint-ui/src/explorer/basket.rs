@@ -11,7 +11,7 @@ use super::queue::queue_in;
 use super::types::ExplorerEvent;
 use glint_model::paths::{in_archive_path, is_recycle_bin, parent_path, same_path};
 use gpui_kit::{Context, Task};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 impl Explorer {
     /// What the basket holds, in the order it was filled.
@@ -95,7 +95,7 @@ impl Explorer {
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn basket_to_here(&mut self, kind: JobKind, cx: &mut Context<Self>) -> Task<()> {
         let dest = self.current_path().to_string();
-        if self.paste_target(&dest, cx).is_none() {
+        if self.paste_target(Path::new(&dest), cx).is_none() {
             return Task::ready(());
         }
         let pruning = self.prune_basket(cx);

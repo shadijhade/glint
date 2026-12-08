@@ -17,6 +17,7 @@ use gpui_kit::{AppContext as _, Entity, TestAppContext};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
+use std::os::windows::ffi::OsStringExt as _;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -57,6 +58,17 @@ pub fn hidden(dir: &str, name: &str) -> FileEntry {
         },
         dir,
     )
+}
+
+/// The path `before`, the UTF-16 unit `unit`, then `after`. With a lone surrogate for `unit` it names an item that
+/// Windows allows and no `String` can hold.
+pub fn path_with_unit(before: &str, unit: u16, after: &str) -> PathBuf {
+    let units: Vec<u16> = before
+        .encode_utf16()
+        .chain([unit])
+        .chain(after.encode_utf16())
+        .collect();
+    PathBuf::from(OsString::from_wide(&units))
 }
 
 /// What the fake knows about one folder.
@@ -104,7 +116,7 @@ struct State {
     /// The name of the file a paste with no files on the clipboard makes (a picture or text there).
     paste_file: Option<String>,
     /// What Paste as link was asked to link, and where, in order.
-    linked: Vec<(Vec<String>, String)>,
+    linked: Vec<(Vec<PathBuf>, PathBuf)>,
     /// What Paste as link makes of a file: a hardlink unless a test says otherwise (a clone, on a ReFS drive).
     link_kind: Option<glint_core::links::Kind>,
     new_kinds: Vec<NewKind>,
@@ -448,9 +460,9 @@ impl FakeDisk {
     // ---- File operations: what a test sets up and checks ------------------------------------------------
 
     /// Puts files on the clipboard, as another app would.
-    pub fn set_clipboard(&self, paths: &[&str], cut: bool) {
+    pub fn set_clipboard(&self, paths: &[impl AsRef<Path>], cut: bool) {
         self.state.borrow_mut().clipboard = Some(ClipboardFiles {
-            paths: paths.iter().map(ToString::to_string).collect(),
+            paths: paths.iter().map(|path| path.as_ref().to_path_buf()).collect(),
             cut,
         });
     }
@@ -461,7 +473,7 @@ impl FakeDisk {
     }
 
     /// What Paste as link was asked for: the sources and the folder, each time.
-    pub fn linked(&self) -> Vec<(Vec<String>, String)> {
+    pub fn linked(&self) -> Vec<(Vec<PathBuf>, PathBuf)> {
         self.state.borrow().linked.clone()
     }
 
@@ -1308,7 +1320,7 @@ impl Source for FakeDisk {
         })
     }
 
-    fn clipboard_set_files(&self, paths: Vec<String>, cut: bool) -> Fut<Result<(), String>> {
+    fn clipboard_set_files(&self, paths: Vec<PathBuf>, cut: bool) -> Fut<Result<(), String>> {
         let state = self.state.clone();
         Box::pin(async move {
             let mut state = state.borrow_mut();
@@ -1339,19 +1351,19 @@ impl Source for FakeDisk {
         })
     }
 
-    fn clipboard_paste_file(&self, folder: &str) -> Fut<Result<Option<String>, String>> {
+    fn clipboard_paste_file(&self, folder: &Path) -> Fut<Result<Option<PathBuf>, String>> {
         let state = self.state.clone();
-        let folder = folder.to_string();
+        let folder = folder.to_path_buf();
         Box::pin(async move {
             let mut state = state.borrow_mut();
             let Some(name) = state.paste_file.take() else {
                 return Ok(None);
             };
-            make_numbered(&mut state, &folder, &name, false).map(|made| Some(into_text(made)))
+            make_numbered(&mut state, &folder, &name, false).map(Some)
         })
     }
 
-    fn paste_as_links(&self, sources: Vec<String>, dest: String) -> Fut<Result<glint_core::links::Report, String>> {
+    fn paste_as_links(&self, sources: Vec<PathBuf>, dest: PathBuf) -> Fut<Result<glint_core::links::Report, String>> {
         let state = self.state.clone();
         Box::pin(async move {
             let mut state = state.borrow_mut();
@@ -1362,14 +1374,16 @@ impl Source for FakeDisk {
             let kind = state.link_kind.unwrap_or(glint_core::links::Kind::Hardlink);
             let mut report = glint_core::links::Report::default();
             for source in sources {
-                let name = glint_model::paths::base_name(&source).to_string();
+                // glint-core's report names the links and their targets as text.
+                let target = into_text(source);
+                let name = glint_model::paths::base_name(&target).to_string();
                 match make_numbered(&mut state, &dest, &name, false) {
                     Ok(path) => report.made.push(glint_core::links::Made {
                         path: into_text(path),
-                        target: source,
+                        target,
                         kind,
                     }),
-                    Err(why) => report.failed.push((source, why)),
+                    Err(why) => report.failed.push((target, why)),
                 }
             }
             Ok(report)

@@ -286,7 +286,7 @@ impl Facts<'_> {
                 Entry::ask(
                     t!("Paste into folder"),
                     IconName::ClipboardPaste,
-                    MenuEvent::PasteInto { folder: path_text(e) },
+                    MenuEvent::PasteInto { folder: e.path.clone() },
                 )
                 .disabled_because(fixed, why_fixed.as_ref()),
             );

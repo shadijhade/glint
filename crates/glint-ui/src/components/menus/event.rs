@@ -45,9 +45,9 @@ pub enum MenuEvent {
     EmptyRecycleBin,
 
     /// "Paste into folder" / "Paste" on a folder that isn't the one shown (`paste(folder)`).
-    PasteInto { folder: String },
+    PasteInto { folder: PathBuf },
     /// "Paste with the copy queue".
-    PasteQueued { folder: String },
+    PasteQueued { folder: PathBuf },
     /// "Add to basket" (Ctrl+Shift+B): these items join what the basket holds.
     BasketAdd { paths: Vec<String> },
     /// The basket's "Move here": what it holds moves into the folder shown.
@@ -63,7 +63,7 @@ pub enum MenuEvent {
     /// An item taken out of the basket.
     BasketRemove { path: String },
     /// "Paste as link": what is on the clipboard linked into the folder (junction, hardlink or shortcut).
-    PasteAsLink { folder: String },
+    PasteAsLink { folder: PathBuf },
     /// "Extract here".
     ExtractHere { path: String },
     /// "Mount" a disk image.

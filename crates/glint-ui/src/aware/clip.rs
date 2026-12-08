@@ -71,6 +71,7 @@ pub(super) fn read(cx: &mut App) -> Task<Clip> {
     cx.spawn(async move |cx| {
         if let Some(main) = main {
             let files = core_bridge::run(glint_core::shell::clipboard_get_files(main)).await;
+            // Paste's tooltip shows these files by name, with the folder they came from.
             if let Ok(Ok(Some(files))) = files
                 && let paths = files
                     .paths

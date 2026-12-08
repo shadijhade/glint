@@ -1042,7 +1042,7 @@ fn edit_commands(inputs: &Inputs, path: &str, in_folder: bool, writable: bool, p
             I::ClipboardPaste,
             Kind::Action,
             Run::Menu(MenuEvent::PasteQueued {
-                folder: inputs.path.clone(),
+                folder: PathBuf::from(&inputs.path),
             }),
         ),
     );
@@ -1081,7 +1081,7 @@ fn basket_and_properties(inputs: &Inputs, writable: bool, place: &Place, push: &
             I::Link,
             Kind::Action,
             Run::Menu(MenuEvent::PasteAsLink {
-                folder: inputs.path.clone(),
+                folder: PathBuf::from(&inputs.path),
             }),
         ),
     );

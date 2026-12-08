@@ -95,7 +95,7 @@ pub struct Performed {
 /// Files copied or cut, here or in File Explorer, as the clipboard holds them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClipboardFiles {
-    pub paths: Vec<String>,
+    pub paths: Vec<PathBuf>,
     pub cut: bool,
 }
 
@@ -137,7 +137,7 @@ pub enum UndoAction {
     /// Links made by Paste as link taken away again: only the links go, never what they point to (junctions are
     /// removed as links, see `glint_core::links`). Not Windows' file engine: it would recycle, and a junction in
     /// the Recycle Bin is not a promise Glint can keep.
-    RemoveLinks(Vec<String>),
+    RemoveLinks(Vec<PathBuf>),
     /// Several actions taken back as one step, one Ctrl+Z and one label: undone last-recorded first (a run that
     /// replaced files records `[Restore(replaced), Recycle(made)]`: what was made is recycled, then the
     /// originals come back).
@@ -159,7 +159,7 @@ pub enum UndoRun {
     /// Through glint-core's batch renamer.
     RenameBatch(Vec<BatchPair>),
     /// Through glint-core's `undo_links`.
-    RemoveLinks(Vec<String>),
+    RemoveLinks(Vec<PathBuf>),
     /// Through glint-core's `marks_put`.
     Marks(Vec<(String, Marks)>),
     /// In the interface: Settings' labels (see [`UndoAction::Labels`]).
@@ -249,7 +249,7 @@ pub trait UndoRunner: Send + Sync {
     /// Renames every pair or none (glint-core's `batch_rename`).
     fn rename_batch(&self, pairs: Vec<BatchPair>) -> UndoFut<Result<(), String>>;
     /// Removes links Paste as link made, and only the links (`glint_core::links::undo_links`).
-    fn remove_links(&self, paths: Vec<String>) -> UndoFut<Result<(), String>>;
+    fn remove_links(&self, paths: Vec<PathBuf>) -> UndoFut<Result<(), String>>;
     /// Puts these marks back on these items (glint-core's `marks_put`).
     fn put_marks(&self, items: Vec<(String, Marks)>) -> UndoFut<Result<(), String>>;
 }
@@ -261,7 +261,7 @@ pub struct FakeUndoRunner {
     /// Every batch it was asked to rename, in order.
     pub batches: std::sync::Mutex<Vec<Vec<BatchPair>>>,
     /// Every set of links it was asked to remove, in order.
-    pub links: std::sync::Mutex<Vec<Vec<String>>>,
+    pub links: std::sync::Mutex<Vec<Vec<PathBuf>>>,
     /// Every set of marks it was asked to put back, in order.
     pub marks: std::sync::Mutex<Vec<Vec<(String, Marks)>>>,
     /// What the next call says, once: it fails with this.
@@ -283,7 +283,7 @@ impl FakeUndoRunner {
     }
 
     /// The links asked to be removed, in order.
-    pub fn links_removed(&self) -> Vec<Vec<String>> {
+    pub fn links_removed(&self) -> Vec<Vec<PathBuf>> {
         self.links.lock().map(|l| l.clone()).unwrap_or_default()
     }
 
@@ -307,7 +307,7 @@ impl UndoRunner for FakeUndoRunner {
         Box::pin(async move { answer })
     }
 
-    fn remove_links(&self, paths: Vec<String>) -> UndoFut<Result<(), String>> {
+    fn remove_links(&self, paths: Vec<PathBuf>) -> UndoFut<Result<(), String>> {
         if let Ok(mut asked) = self.links.lock() {
             asked.push(paths);
         }
@@ -439,12 +439,12 @@ pub enum OpNotice {
     NothingToPaste,
     /// Success: `Pasted “{name of made}” into “{dest name}”` (a picture or text pasted as a file into a folder
     /// that isn't on screen).
-    PastedInto { made: String, dest: String },
+    PastedInto { made: PathBuf, dest: PathBuf },
     /// Success: `Linked {what} into “{dest}”` (Paste as link). `undo` is offered when exactly one link was made:
     /// each link is its own Ctrl+Z step.
     Linked {
         count: usize,
-        dest: String,
+        dest: PathBuf,
         undo: Option<UndoId>,
     },
     /// Success when `added` is more than none (`Added {what} to the basket`), info when everything was in it

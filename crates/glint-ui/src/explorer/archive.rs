@@ -491,7 +491,9 @@ impl Explorer {
                 let Ok(staged) = extracting(&this, cx, paths, StagePurpose::Out).await else {
                     return;
                 };
-                if let Ok(setting) = this.update(cx, |this, cx| this.copied_staged(staged.paths, cx)) {
+                // The staged copies are named as text.
+                let copies = staged.paths.into_iter().map(PathBuf::from).collect();
+                if let Ok(setting) = this.update(cx, |this, cx| this.copied_staged(copies, cx)) {
                     setting.await;
                 }
             }

@@ -307,7 +307,7 @@ impl Facts<'_> {
                     t!("Paste into folder"),
                     IconName::ClipboardPaste,
                     MenuEvent::PasteInto {
-                        folder: folder.to_string(),
+                        folder: PathBuf::from(folder),
                     },
                 )
             }
@@ -461,7 +461,7 @@ impl Facts<'_> {
                     t!("Paste with the copy queue"),
                     IconName::ClipboardPaste,
                     MenuEvent::PasteQueued {
-                        folder: folder.to_string(),
+                        folder: PathBuf::from(folder),
                     },
                 )
                 .disabled_because(find || in_archive || shut, why_not(in_archive, shut, find).as_ref()),
@@ -473,7 +473,7 @@ impl Facts<'_> {
                     t!("Paste as link"),
                     IconName::Link,
                     MenuEvent::PasteAsLink {
-                        folder: folder.to_string(),
+                        folder: PathBuf::from(folder),
                     },
                 )
                 .disabled_because(

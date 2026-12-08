@@ -34,10 +34,8 @@ impl UndoRunner for CoreRunner {
         Box::pin(async move { call.await?.map(drop).map_err(|e| e.to_string()) })
     }
 
-    fn remove_links(&self, paths: Vec<String>) -> UndoFut<Result<(), String>> {
-        let call = core_bridge::run(glint_core::links::undo_links(
-            paths.into_iter().map(PathBuf::from).collect(),
-        ));
+    fn remove_links(&self, paths: Vec<PathBuf>) -> UndoFut<Result<(), String>> {
+        let call = core_bridge::run(glint_core::links::undo_links(paths));
         Box::pin(async move { call.await?.map_err(|e| e.to_string()) })
     }
 
@@ -449,7 +447,7 @@ mod tests {
         });
         undo_now(cx, &explorer, Some(first));
         assert_eq!(runner.renamed().len(), 1);
-        assert_eq!(runner.links_removed(), Vec::<Vec<String>>::new());
+        assert_eq!(runner.links_removed(), Vec::<Vec<PathBuf>>::new());
         assert!(explorer.read_with(cx, |e, _| e.has_undo(second) && !e.has_undo(first)));
     }
 
