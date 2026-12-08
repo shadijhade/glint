@@ -87,18 +87,18 @@ fn quarter_turns_go_round() {
     for start in 1..=8 {
         let mut at = start;
         for _ in 0..4 {
-            at = imp::turn(at, true);
+            at = imp::pictures::turn(at, true);
         }
         assert_eq!(at, start, "four turns of {start}");
         assert_eq!(
-            imp::turn(imp::turn(start, true), false),
+            imp::pictures::turn(imp::pictures::turn(start, true), false),
             start,
             "a turn and back from {start}"
         );
     }
     // As taken, then turned right: the viewer turns it a quarter clockwise (EXIF 6).
-    assert_eq!(imp::turn(1, true), 6);
-    assert_eq!(imp::turn(0, false), 8);
+    assert_eq!(imp::pictures::turn(1, true), 6);
+    assert_eq!(imp::pictures::turn(0, false), 8);
 }
 
 #[test]
@@ -185,7 +185,7 @@ fn dropped_files_keep_names_that_are_not_unicode() {
         )),
         PathBuf::from(r"C:\plain.txt"),
     ];
-    let bytes = imp::drop_files(&paths);
+    let bytes = imp::clipboard::drop_files(&paths);
     // SAFETY: the block is made here with room for the bytes and filled while it is locked; it holds a CF_HDROP block
     // while it is read, and `Owned` frees it once.
     let read = unsafe {
@@ -194,7 +194,7 @@ fn dropped_files_keep_names_that_are_not_unicode() {
         assert!(!at.is_null());
         std::ptr::copy_nonoverlapping(bytes.as_ptr(), at, bytes.len());
         let _ = GlobalUnlock(*block);
-        imp::dropped(HDROP(block.0))
+        imp::clipboard::dropped(HDROP(block.0))
     };
     assert_eq!(read, paths);
 }
