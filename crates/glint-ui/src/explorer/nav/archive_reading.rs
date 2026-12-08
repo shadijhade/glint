@@ -2,9 +2,9 @@
 
 use super::{READING_EVERY, READING_FIRST};
 use crate::explorer::model::Explorer;
-use crate::startup::ReadingNote;
+use crate::explorer::types::{ExplorerEvent, ReadingNote};
 use gpui_kit::AppContext as _;
-use gpui_kit::{App, AsyncApp, Context, Global, Task};
+use gpui_kit::{App, AsyncApp, Context, Global, Task, WeakEntity};
 use std::cell::Cell;
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -68,6 +68,8 @@ pub(super) fn stop_key(target: &str) -> String {
 
 /// Watches one navigation for an archive being read whole; [`ReadingWatch::finish`] ends it.
 pub(super) struct ReadingWatch {
+    /// The explorer navigating, which tells the notice ([`ExplorerEvent::Reading`]).
+    explorer: WeakEntity<Explorer>,
     target: String,
     /// The notice was shown.
     shown: Rc<Cell<bool>>,
@@ -79,6 +81,7 @@ impl ReadingWatch {
     /// The folder is listed or failed: the looking stops and the notice goes.
     pub(super) fn finish(self, cx: &mut AsyncApp) {
         let ReadingWatch {
+            explorer,
             target,
             shown,
             _poll: poll,
@@ -87,8 +90,12 @@ impl ReadingWatch {
         cx.update(|cx| {
             let stopped = cx.default_global::<ReadingStops>().0.remove(&stop_key(&target));
             // Stop already took the notice away.
-            if shown.get() && !stopped {
-                crate::startup::archive_reading(cx, ReadingNote::Ended { target, shown: true });
+            if shown.get()
+                && !stopped
+                && let Some(explorer) = explorer.upgrade()
+            {
+                let note = ReadingNote::Ended { target, shown: true };
+                explorer.update(cx, |_, cx| cx.emit(ExplorerEvent::Reading(note)));
             }
         });
     }
@@ -101,7 +108,7 @@ impl Explorer {
         let shown = Rc::new(Cell::new(false));
         let seen = shown.clone();
         let asked = target.to_string();
-        let poll = cx.spawn(async move |_, cx| {
+        let poll = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(READING_FIRST).await;
             loop {
                 let probe = cx.update(|cx| archive_probe(cx));
@@ -123,12 +130,15 @@ impl Explorer {
                         done: read.done,
                         total: read.total,
                     };
-                    cx.update(|cx| crate::startup::archive_reading(cx, note));
+                    if this.update(cx, |_, cx| cx.emit(ExplorerEvent::Reading(note))).is_err() {
+                        return;
+                    }
                 }
                 cx.background_executor().timer(READING_EVERY).await;
             }
         });
         ReadingWatch {
+            explorer: cx.weak_entity(),
             target: target.to_string(),
             shown,
             _poll: poll,
@@ -137,7 +147,7 @@ impl Explorer {
 
     /// Stop on the archive-reading notice: the first read of the archive `target` is in is cancelled (its
     /// listing then fails as cancelled, which says nothing), and the notice isn't shown again meanwhile. The
-    /// caller takes the notice down ([`crate::startup`] does) once this has returned.
+    /// caller takes the notice down once this has returned.
     pub fn stop_archive_reading(target: &str, cx: &mut Context<Self>) {
         cx.default_global::<ReadingStops>().0.insert(stop_key(target));
         let probe = archive_probe(cx);

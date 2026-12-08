@@ -1,7 +1,7 @@
 use super::toasts::{ToolInstall, ToolInstaller, notice_for, reading_key, reading_percent};
 use super::*;
 use crate::explorer::fake::{FakeDisk, file};
-use crate::explorer::{Notice, init_with};
+use crate::explorer::{Notice, ReadingNote, init_with};
 use crate::testing;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::sync::Mutex;
@@ -71,6 +71,14 @@ impl World {
 
     fn say(&mut self, notice: &Notice) {
         self.cx.update(|cx| show_notice(cx, notice));
+        self.settle();
+    }
+
+    /// The explorer tells the archive-reading notice `note`, as its navigation does.
+    fn reading(&mut self, note: ReadingNote) {
+        self.cx.update(|cx| {
+            explorer::explorer(cx).update(cx, |_, cx| cx.emit(explorer::ExplorerEvent::Reading(note)));
+        });
         self.settle();
     }
 
@@ -230,35 +238,30 @@ fn the_other_notices_are_plain_notifications(cx: &mut TestAppContext) {
 fn the_archive_reading_notice_comes_with_stop_follows_the_read_and_goes_when_it_ends(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx);
+    w.cx.update(|cx| {
+        let explorer = explorer::explorer(cx);
+        follow_explorer(cx, &explorer);
+    });
     let progress = |done| ReadingNote::Progress {
         target: "C:\\big.tar.gz".into(),
         archive: "C:\\big.tar.gz".into(),
         done,
         total: 100,
     };
-    w.cx.update(|cx| archive_reading(cx, progress(10)));
-    w.settle();
+    w.reading(progress(10));
     assert_eq!(w.notifications(), 1);
     assert!(w.has("Stop"));
     // Asked again as it goes: the same notice, not another.
-    w.cx.update(|cx| archive_reading(cx, progress(60)));
-    w.settle();
+    w.reading(progress(60));
     assert_eq!(w.notifications(), 1);
     // The read ends: it goes.
-    w.cx.update(|cx| {
-        archive_reading(
-            cx,
-            ReadingNote::Ended {
-                target: "C:\\BIG.tar.gz".into(),
-                shown: true,
-            },
-        );
+    w.reading(ReadingNote::Ended {
+        target: "C:\\BIG.tar.gz".into(),
+        shown: true,
     });
-    w.settle();
     assert_eq!(w.notifications(), 0, "found by the folder in any case");
     // Stop takes the notice down by itself.
-    w.cx.update(|cx| archive_reading(cx, progress(30)));
-    w.settle();
+    w.reading(progress(30));
     w.press("Stop");
     assert_eq!(w.notifications(), 0);
 }

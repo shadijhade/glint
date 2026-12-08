@@ -29,10 +29,7 @@ mod toasts;
 mod tray_settings;
 
 use jump_list::{keep_jump_list, keep_thumb_buttons};
-#[cfg(test)]
-pub(crate) use toasts::ReadingSink;
-use toasts::show_notice;
-pub(crate) use toasts::{ReadingNote, archive_reading};
+use toasts::{archive_reading, show_notice};
 use tray_settings::start_tray;
 
 /// The main window waits this long for its first folder before it is shown without it.
@@ -661,7 +658,12 @@ fn start_explorer(cx: &mut App) {
             explorer.set_memory(explorer::Memory::from_app_state(saved), cx);
         });
     }
-    cx.subscribe(&explorer, |explorer, event: &explorer::ExplorerEvent, cx| match event {
+    follow_explorer(cx, &explorer);
+}
+
+/// Saves what the explorer keeps between runs, and shows or hands on what it raises.
+fn follow_explorer(cx: &mut App, explorer: &Entity<Explorer>) {
+    cx.subscribe(explorer, |explorer, event: &explorer::ExplorerEvent, cx| match event {
         explorer::ExplorerEvent::MemoryChanged => {
             // The explorer's four parts of the saved state; the rest of its copy is stale.
             let kept = explorer.read(cx).memory().app();
@@ -677,6 +679,7 @@ fn start_explorer(cx: &mut App) {
             });
         }
         explorer::ExplorerEvent::Notice(notice) => show_notice(cx, notice),
+        explorer::ExplorerEvent::Reading(note) => archive_reading(cx, note.clone()),
         // A previous version, a disk image, a file inside an archive: copied out, mounted or extracted, then opened.
         explorer::ExplorerEvent::Handoff(handoff) => {
             let handoff = handoff.clone();

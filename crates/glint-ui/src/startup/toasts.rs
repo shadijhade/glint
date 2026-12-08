@@ -7,6 +7,7 @@ use super::{
     Window, WindowExt as _, copying, core_bridge, describe_progress, explorer, main_window, name_of, t, window_state,
 };
 use crate::components::settings::Backend as _;
+use crate::explorer::ReadingNote;
 
 /// Says what the explorer has to say in the main window: a notification, or for an archive whose list of files
 /// is encrypted the password question, then the folder again.
@@ -218,27 +219,6 @@ fn install_seven_zip(
         .detach();
 }
 
-/// What the archive-reading notice is told (the explorer's navigation tells it while a folder takes a moment).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum ReadingNote {
-    /// The first read of `archive` (what `target` is in) has come this far: `done` of `total` compressed bytes.
-    Progress {
-        target: String,
-        archive: String,
-        done: u64,
-        total: u64,
-    },
-    /// The folder opened, failed or was stopped: the notice goes, and the taskbar button with it if it was shown.
-    Ended { target: String, shown: bool },
-}
-
-/// A test's stand-in for the main window: gets every [`ReadingNote`].
-#[cfg(test)]
-pub(crate) struct ReadingSink(pub(crate) Rc<dyn Fn(&ReadingNote)>);
-
-#[cfg(test)]
-impl Global for ReadingSink {}
-
 /// Where the notice's percent stands: whole percent of the file read, at most 99 until it ends, and 0 while the
 /// size isn't known.
 pub(super) fn reading_percent(done: u64, total: u64) -> u8 {
@@ -300,12 +280,7 @@ fn end_reading(window: &mut Window, cx: &mut App, target: &str, idle: bool) {
 
 /// Shows how far a big archive's first read has come, with Stop, and the taskbar button with it; takes them away
 /// when it ends. Never from inside an update of the explorer or of the window.
-pub(crate) fn archive_reading(cx: &mut App, note: ReadingNote) {
-    #[cfg(test)]
-    if let Some(sink) = cx.try_global::<ReadingSink>().map(|sink| sink.0.clone()) {
-        sink(&note);
-        return;
-    }
+pub(super) fn archive_reading(cx: &mut App, note: ReadingNote) {
     let Some(main) = main_window(cx) else {
         return;
     };

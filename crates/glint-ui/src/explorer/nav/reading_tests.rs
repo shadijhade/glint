@@ -1,6 +1,6 @@
 use super::*;
 use crate::explorer::fake::{FakeDisk, file};
-use crate::startup::{ReadingNote, ReadingSink};
+use crate::explorer::types::ReadingNote;
 use crate::testing;
 use gpui_kit::AppContext as _;
 use gpui_kit::TestAppContext;
@@ -34,9 +34,16 @@ fn rig(cx: &mut TestAppContext) -> Rig {
             progress: Arc::new(move |_| asked.lock().unwrap().clone()),
             cancel: Arc::new(move |path| stopped.lock().unwrap().push(path.to_string())),
         });
-        cx.set_global(ReadingSink(Rc::new(move |note| heard.borrow_mut().push(note.clone()))));
     });
     let explorer = cx.update(|cx| cx.new(|cx| Explorer::new(disk.source(), cx)));
+    cx.update(|cx| {
+        cx.subscribe(&explorer, move |_, event: &ExplorerEvent, _| {
+            if let ExplorerEvent::Reading(note) = event {
+                heard.borrow_mut().push(note.clone());
+            }
+        })
+        .detach();
+    });
     Rig {
         explorer,
         gate,

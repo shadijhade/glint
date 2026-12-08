@@ -347,6 +347,20 @@ pub enum Notice {
     Message(String),
 }
 
+/// What the archive-reading notice is told (the explorer's navigation tells it while a folder takes a moment).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ReadingNote {
+    /// The first read of `archive` (what `target` is in) has come this far: `done` of `total` compressed bytes.
+    Progress {
+        target: String,
+        archive: String,
+        done: u64,
+        total: u64,
+    },
+    /// The folder opened, failed or was stopped: the notice goes, and the taskbar button with it if it was shown.
+    Ended { target: String, shown: bool },
+}
+
 /// Work this part hands to the parts that own it (archives, disk images, previous versions). The view that
 /// owns the matching feature listens for [`ExplorerEvent::Handoff`] and does it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -399,6 +413,8 @@ pub enum ExplorerEvent {
     FindDropped { tab: TabId, was_running: bool },
     /// The person should be told something.
     Notice(Notice),
+    /// How far the first read of an archive being opened has come, or that it ended (see [`ReadingNote`]).
+    Reading(ReadingNote),
     /// Searching has something to say that is not about one file (see [`FindNotice`](super::FindNotice)).
     Find(super::FindNotice),
     /// Work for another part (see [`Handoff`]).
