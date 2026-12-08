@@ -1,20 +1,12 @@
 //! Recent changes: the files touched in a folder over the last quarter hour to month, the busiest subfolders, and what
-//! Glint saw change live. It works through glint-core's `timeline.rs`.
+//! Glint saw change live.
 //!
-//! - [`open`]; [`Timeline::scan`] for another time window.
-//! - The model's `Drop` cancels a scan still running.
-//! - `WINDOWS`: the time windows.
-//! - `Timeline::run`: a newer scan wins.
-//! - [`TimelineDialog`] caches its filters, redone when the query, the folder or the report changes.
-//! - The time windows and tabs are buttons (radio and tab roles), and the filter box a kit `Input`.
+//! The scan is core's `scan_timeline` on core's runtime, reached through a [`Source`] so the tests inject fakes.
+//! A newer scan wins, and dropping the model cancels one still running. The scan uses the instant search index
+//! when it covers the folder. Showing a file and opening a folder are [`Effects`], recorded in tests.
 //!
-//! The scan is glint-core's `scan_timeline` on core's runtime, reached through a
-//! [`Source`] so the tests inject fakes. Showing a file in its folder, opening a folder and "Show in File
-//! Explorer" are [`Effects`], recorded in tests. The scan uses the instant search index when it covers the folder,
-//! and the summary line then includes "from the index". Otherwise the folder is walked.
-//!
-//! The changed files (the newest 400) and the live events (up to 500) are lists of equally
-//! tall rows, so only what is on screen is drawn.
+//! The changed files (the newest 400) and the live events (up to 500) are lists of equally tall rows, so only
+//! what is on screen is drawn.
 
 use super::action_run::{CoreError, Fut};
 use crate::kit::prelude::*;

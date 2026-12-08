@@ -1,19 +1,11 @@
 //! The keyboard shortcuts sheet.
 //!
-//! - [`sheet`], built from [`crate::actions::BINDINGS`] and [`DOCUMENTED`]: the groups of key and text.
-//! - [`open`], which the `ShowShortcuts` action calls (F1, Ctrl+/, the palette).
-//! - [`Shortcuts`]: the view. [`key_cap`]: a key.
+//! [`sheet`] is built from [`crate::actions::BINDINGS`], the table the keys are bound from, and from [`DOCUMENTED`],
+//! the rows no binding carries yet. [`open`] shows it for the `ShowShortcuts` action.
 //!
-//! There is no core call here, so there is no model and no `Source`. The sheet reads [`crate::actions::BINDINGS`]
-//! (the table the keys are bound from, so what is shown is what is bound) and the Quick search shortcut from
-//! the settings, and it redraws when the settings change.
-//!
-//! - Each binding is one row, since each is one action (back, forward and up are three rows). Bindings that do the same
-//!   thing share a row: Space and Esc in Quick Look, the nine tab keys (shown as `Ctrl+1…9`).
-//! - [`DOCUMENTED`] holds the rows no binding carries yet (type to select, the search box's keys, Shift+drop, the
-//!   compare editor's keys). Those parts will bind them and move them into `BINDINGS`; until then the sheet shows them
-//!   from here.
-//! - Quick Look's four arrows have two rows: left and up go back, as the bindings do.
+//! Each binding is one row. Bindings that do the same thing share a row, such as Space and Esc in Quick Look and the
+//! nine tab keys. There is no core call, so there is no model and no `Source`. The sheet redraws when the settings
+//! change, because the Quick search shortcut comes from them.
 
 use crate::actions::{BINDINGS, Binding};
 use crate::kit::prelude::*;

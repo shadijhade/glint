@@ -1,6 +1,6 @@
 //! What the dialogs and previews that hand work to core share.
 //!
-//! - `on_core`, [`main_window`], [`no_core`]: core's calls, boxed as [`Fut`].
+//! - [`main_window`], [`no_core`]: core's calls, boxed as [`Fut`], and why they fail, [`CoreError`].
 //! - [`choices`] over [`Choice`]: a group of choices, one picked.
 //! - [`offer_undo`]: Ctrl+Z for what a run made, and the notification that offers Undo.
 //! - [`tools_model`], and [`Tooling`] over `settings::tools::needed`: the card for a tool that isn't installed.

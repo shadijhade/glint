@@ -1,23 +1,11 @@
 //! Adding and editing a connection to a Windows share (`\\nas\photos`), and removing one.
 //!
-//! - [`open_add`] adds a connection; [`open_edit`] edits one (by the connection's id).
-//! - [`sign_in_to_share`]: "Sign in…" in a share's folder that Windows refused.
-//! - [`remove_remote`] removes one (by id; the form's Remove uses [`remove_remote_then`]).
-//! - [`Form`], a model entity: the form's state, the test, saving.
-//! - [`RemoteDialog`], the view.
-//! - [`Backend`] (a fake in the tests), [`CoreBackend`]: the test and the passwords.
-//! - `persistence::update_app` with `AppState::save_remote` / `remove_remote` keeps the connections.
-//! - `Explorer::leave_place` for a connection that goes.
-//! - [`push_to_core`], called after every change made here, tells core the connections.
-//! - `dialogs::confirm` asks before removing.
+//! [`open_add`], [`open_edit`] (by id), [`remove_remote`] and [`sign_in_to_share`] open the dialogs. [`Form`] is the
+//! form's model, [`RemoteDialog`] its view, and [`Backend`] the test and the secrets in Credential Manager.
 //!
-//! **How it is wired.**
-//! - Sidebar `SidebarEvent::AddConnection` (and Ctrl+K's "Add a remote connection"): `open_add(window, cx)`.
-//! - `MenuEvent::EditConnection { id }`: `open_edit(window, cx, id)`.
-//! - `MenuEvent::RemoveConnection { id }`: `remove_remote(window, cx, id)`.
-//! - `FileListEvent::SignInToShare { path }`: `sign_in_to_share(window, cx, path)`.
-//! - At start, and whenever `AppState.remotes` changes elsewhere: `remote::push_to_core(cx)`. (This file calls it after
-//!   each change it makes itself.)
+//! The connections are kept by `persistence::update_app`. [`push_to_core`] tells core of them after every change
+//! made here, at start, and whenever `AppState.remotes` changes elsewhere. A removed connection's tabs leave
+//! through `Explorer::leave_place`.
 
 use super::action_run::{CoreError, Fut};
 use crate::kit::prelude::*;
@@ -141,8 +129,6 @@ pub fn remote_id(name: &str, taken: &[String]) -> String {
     id
 }
 
-// ---- Removing ---------------------------------------------------------------------------------------------------
-
 /// What runs once a connection is gone.
 type Then = Rc<dyn Fn(&mut Window, &mut App)>;
 
@@ -203,8 +189,6 @@ fn finish_removal(window: &mut Window, cx: &mut App, backend: Arc<dyn Backend>, 
         })
         .detach();
 }
-
-// ---- The form's model -------------------------------------------------------------------------------------------
 
 /// The form's text boxes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -428,8 +412,6 @@ impl Form {
         .detach();
     }
 }
-
-// ---- The dialog -------------------------------------------------------------------------------------------------
 
 /// A label, its box and its hint (`Field`).
 fn field(label: SharedString, hint: Option<SharedString>, content: impl IntoElement, t: &theme::Tokens) -> Div {
@@ -770,8 +752,6 @@ impl Render for RemoteDialog {
     }
 }
 
-// ---- Opening ----------------------------------------------------------------------------------------------------
-
 /// Opens the dialog that adds a connection.
 pub fn open_add(window: &mut Window, cx: &mut App) {
     let backend = backend(cx);
@@ -880,8 +860,6 @@ fn title_of(editing: Option<&RemoteConnection>) -> SharedString {
         None => t!("Add a remote connection"),
     }
 }
-
-// ---- Tests ------------------------------------------------------------------------------------------------------
 
 #[cfg(test)]
 mod tests {

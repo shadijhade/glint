@@ -1,15 +1,10 @@
 //! The copy that plays, for a video the player can't play as it is.
 //!
-//! Not a dialog but a small view the preview pane places in place of a video's player. The player itself is the
-//! preview pane's (`Body::Player` in `components/preview/choose.rs`); this view talks to it with an event, so it
-//! works with whatever plays. The run uses `dialogs::action_run` (the install card).
+//! A small view the preview pane places in place of a video's player, not a dialog. It talks to the player with
+//! [`CantPlayEvent::Ready`], so it works with whatever plays. [`Backend`] makes the playable copy and cancels it.
 //!
-//! - [`CantPlay`], [`CantPlayEvent::Ready`]: the copy that plays.
-//! - [`Backend`] (a fake in the tests): the playable copy, and cancel.
-//!
-//! When the player says a local video failed: `let card =
-//! media_tools::cant_play(cx, path, size)`, subscribe to [`CantPlayEvent::Ready`] and play the copy at that
-//! path.
+//! When a local video fails to play, call `media_tools::cant_play(cx, path, size)`, subscribe to
+//! [`CantPlayEvent::Ready`] and play the copy at that path.
 
 use super::action_run::{Fut, Tooling};
 use crate::core_bridge::CallError;

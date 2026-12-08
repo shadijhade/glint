@@ -1,17 +1,10 @@
 //! Previous versions of a file or folder: Windows' shadow copies (restore points).
 //!
-//! - [`Versions`] (model) and [`open`].
-//! - [`Source`]: the versions, restoring one, a copy of one.
-//! - The model teaches `glint_model::paths::set_shadow_name` each version's name.
-//! - [`VersionsDialog`]: the view.
-//! - Notifications (with Show) are raised by the view from [`VersionsEvent`].
-//! - [`Request`]s to the `on_request` callback [`open`] takes: open in a new tab, compare with now, go to a restored
-//!   item.
-//! - Opening a version's file is done here: `version_copy`, then the shell opens the copy (the explorer's own
-//!   `Handoff::VersionFile` is what a double-click on a version in a folder emits).
+//! [`Versions`] is the model, [`VersionsDialog`] the view and [`Source`] where the answers come from. The view turns
+//! each [`VersionsEvent`] into a notification, and each [`Request`] goes to the callback [`open`] takes. A version's
+//! file is opened from a copy in a temp folder.
 //!
-//! The list is virtually always short (one entry per shadow copy that differs, at most a few dozen), so it
-//! is a plain scrolling column.
+//! The list is short, one entry per shadow copy that differs, so it is a plain scrolling column.
 
 use super::action_run::{CoreError, Fut};
 use crate::kit::prelude::*;
@@ -81,8 +74,6 @@ pub fn core_source(cx: &App) -> Source {
     }
 }
 
-// ---- Words ------------------------------------------------------------------------------------------------
-
 /// "About" for a time found from the copy itself rather than told by VSS.
 pub fn when(v: &Version) -> SharedString {
     if v.created != 0 {
@@ -96,8 +87,6 @@ pub fn when(v: &Version) -> SharedString {
         t!("When isn't known")
     }
 }
-
-// ---- The model --------------------------------------------------------------------------------------------
 
 /// Where the list stands.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -275,8 +264,6 @@ fn shadow_name(drive: &str, created: i64, exact: bool) -> String {
         t!("{drive} (shadow copy)", drive = drive).to_string()
     }
 }
-
-// ---- The view ---------------------------------------------------------------------------------------------
 
 /// Work the dialog hands to the explorer, which owns tabs, comparing and navigating.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -776,8 +763,6 @@ pub fn open_with(
     let view = cx.new(|cx| VersionsDialog::new(model, on_request, window, cx));
     super::show(window, cx, title, px(768.), view);
 }
-
-// ---- Tests -------------------------------------------------------------------------------------------------
 
 #[cfg(test)]
 mod tests {

@@ -1,26 +1,12 @@
 //! A file's history: what was renamed, moved, deleted, sent to the Recycle Bin or taken out of it, on the drives
 //! instant search covers.
 //!
-//! - [`History`], a model entity: query, span, answer, loading, problem.
-//! - [`Source::answer`], glint-core's `index_history`; [`Source::enable`], glint-core's `index_enable`.
-//! - [`open`]: the Explorer's folder menu passes the folder; the palette passes none.
-//! - [`HistoryDialog`]: the view.
-//! - [`describe`], [`old_folder`], [`day_heading`]: a change in words, where it was, and its day.
-//! - [`History::set_typed`]: the 250 ms wait after typing.
+//! [`History`] is the model, [`HistoryDialog`] the view and [`Source`] where the answers come from. A new load
+//! cancels the one under way, so only the newest answer reaches the model. Days start at local midnight by
+//! Windows' time zone rules, and times are written as Windows writes them.
 //!
-//! Starting a load drops the one under way (its task is cancelled), so only the newest answer
-//! reaches the model.
-//!
-//! glint-core hands over the service's own `HistoryAnswer` as it is.
-//!
-//! Days are counted from local midnights, through Windows' own time zone rules ([`local_day`]). The
-//! older days' heading is the date alone in Windows' long form, and a change's row shows the time alone, as Windows
-//! writes it ([`time_of_day`]); hovering it gives the full date.
-//!
-//! - The span (24 h, 7 d, 30 d) starts at 7 d each time the dialog opens.
-//! - "Turn on instant search" runs glint-core's installer, which asks for administrator approval (UAC). It runs
-//!   on core's thread, never inside a GPUI callback, so no modal loop runs on the UI thread. Its owner window is
-//!   the main window, found through the app handle.
+//! "Turn on instant search" runs core's installer, which asks for administrator approval. It runs on core's
+//! thread, so no modal loop runs inside a GPUI callback.
 
 use super::action_run::{CoreError, Fut, main_window};
 use crate::core_bridge::{self, Core};
