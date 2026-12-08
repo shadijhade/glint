@@ -8,7 +8,6 @@
 //! the lane is rayon's own global pool for good, and nothing else changes.
 
 use super::Lane;
-use glint_model::num::size_u32;
 use std::cell::Cell;
 use std::num::NonZero;
 use std::sync::OnceLock;
@@ -44,31 +43,11 @@ pub fn in_mta() -> bool {
 /// What a lane's thread does first: COM (shortcuts and the PDF reader need it), and for the quiet lane the
 /// efficiency mode and background priority. Older Windows may refuse either: the answers are ignored.
 fn begin_thread(lane: Lane) {
-    use windows::Win32::System::Threading::{
-        GetCurrentThread, SetThreadInformation, SetThreadPriority, THREAD_MODE_BACKGROUND_BEGIN,
-        THREAD_POWER_THROTTLING_CURRENT_VERSION, THREAD_POWER_THROTTLING_EXECUTION_SPEED,
-        THREAD_POWER_THROTTLING_STATE, ThreadPowerThrottling,
-    };
-
     glint_win::com::mta();
     IN_MTA.with(|flag| flag.set(true));
     if lane == Lane::Quiet {
-        // SAFETY: the handle is this thread's own pseudo-handle, and the struct outlives the call.
-        unsafe {
-            let thread = GetCurrentThread();
-            let _ = SetThreadPriority(thread, THREAD_MODE_BACKGROUND_BEGIN);
-            let state = THREAD_POWER_THROTTLING_STATE {
-                Version: THREAD_POWER_THROTTLING_CURRENT_VERSION,
-                ControlMask: THREAD_POWER_THROTTLING_EXECUTION_SPEED,
-                StateMask: THREAD_POWER_THROTTLING_EXECUTION_SPEED,
-            };
-            let _ = SetThreadInformation(
-                thread,
-                ThreadPowerThrottling,
-                (&raw const state).cast(),
-                size_u32::<THREAD_POWER_THROTTLING_STATE>(),
-            );
-        }
+        let _ = glint_win::thread::background_mode();
+        let _ = glint_win::thread::efficiency_mode();
     }
 }
 

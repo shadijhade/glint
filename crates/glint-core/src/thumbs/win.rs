@@ -13,9 +13,8 @@ use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, GetDIBits, GetObjectW,
     HBITMAP, HDC, HGDIOBJ,
 };
-use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, IBindCtx};
+use windows::Win32::System::Com::IBindCtx;
 use windows::Win32::System::Registry::KEY_QUERY_VALUE;
-use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL};
 use windows::Win32::UI::Shell::{
     ISharedBitmap, IShellItem, IShellItemImageFactory, IThumbnailCache, LocalThumbnailCache,
     SHCreateItemFromParsingName, SIIGBF_INCACHEONLY, SIIGBF_THUMBNAILONLY, WTS_EXTRACTINPROC, WTS_SCALETOREQUESTEDSIZE,
@@ -54,13 +53,9 @@ const BUILT_IN: [&str; 14] = [
 /// object here is made, used and let go on its own thread, COM pumps messages itself during calls
 /// out (to the isolated process), and without OLE1 DDE there's no window for broadcasts to reach.
 pub fn init_thread(makes: bool) {
-    // SAFETY: neither call takes a pointer of ours: the thread joins an apartment of its own, and its own
-    // pseudo-handle sets its priority.
-    unsafe {
-        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-        if makes {
-            let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
-        }
+    glint_win::com::sta();
+    if makes {
+        let _ = glint_win::thread::below_normal_priority();
     }
 }
 
