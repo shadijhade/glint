@@ -367,11 +367,11 @@ impl QuickSearch {
             };
             let receiver = match source.find(roots, text, options).await {
                 Ok(receiver) => receiver,
-                Err(message) => {
+                Err(error) => {
                     this.update(cx, |this, cx| {
                         if this.serial == serial {
                             this.progress.busy = false;
-                            this.status = message.into();
+                            this.status = error.to_string().into();
                             cx.notify();
                         }
                     })
@@ -560,7 +560,9 @@ impl QuickSearch {
         // The drag's loop runs from the message pump (core posts it); this resolves when it ends.
         let dragging = self.source.drag(cx, vec![drag.path.clone()]);
         cx.spawn(async move |this, cx| {
-            let _ = dragging.await;
+            if let Err(error) = dragging.await {
+                glint_core::crash::note(format_args!("Quick Search's drag out failed: {error}"));
+            }
             this.update(cx, |this, _| this.drag = None).ok();
         })
         .detach();

@@ -2,7 +2,7 @@
 //! The window plumbing (showing, placing, hiding the Win32 window) is checked in the real app.
 
 use super::search::Collector;
-use super::source::Fut;
+use super::source::{Fut, SourceError};
 use super::*;
 use crate::testing;
 use glint_model::entries::{RawEntry, with_details};
@@ -24,7 +24,7 @@ struct Log {
 struct FakeSource {
     drives: Vec<String>,
     corpus: Vec<FileEntry>,
-    open_answer: Result<Option<String>, String>,
+    open_answer: Result<Option<String>, SourceError>,
     dialog: bool,
     jump_answer: bool,
     refuse: Option<String>,
@@ -61,10 +61,10 @@ impl Source for FakeSource {
         roots: Vec<String>,
         query: String,
         options: Options,
-    ) -> Fut<Result<async_channel::Receiver<Found>, String>> {
+    ) -> Fut<Result<async_channel::Receiver<Found>, SourceError>> {
         self.log.borrow_mut().asked.push((roots, query.clone(), options));
         if let Some(refused) = self.refuse.clone() {
-            return Box::pin(async move { Err(refused) });
+            return Box::pin(async move { Err(SourceError::Refused(refused)) });
         }
         let words = search::words_of(&query);
         let matching: Vec<FileEntry> = self
@@ -92,7 +92,7 @@ impl Source for FakeSource {
         self.log.borrow_mut().cancelled += 1;
     }
 
-    fn open(&self, path: String) -> Fut<Result<Option<String>, String>> {
+    fn open(&self, path: String) -> Fut<Result<Option<String>, SourceError>> {
         self.log.borrow_mut().opened.push(path);
         let answer = self.open_answer.clone();
         Box::pin(async move { answer })
@@ -108,7 +108,7 @@ impl Source for FakeSource {
         Box::pin(async move { answer })
     }
 
-    fn drag(&self, _: &gpui_kit::App, paths: Vec<PathBuf>) -> Fut<Result<String, String>> {
+    fn drag(&self, _: &gpui_kit::App, paths: Vec<PathBuf>) -> Fut<Result<String, SourceError>> {
         self.log.borrow_mut().dragged.push(paths);
         Box::pin(async { Ok("copy".to_string()) })
     }
@@ -400,7 +400,7 @@ fn a_shortcut_to_a_folder_opens_that_folder_in_glint_and_a_failure_shows_the_fil
     );
 
     let mut source = FakeSource::new();
-    source.open_answer = Err("It isn't there anymore.".into());
+    source.open_answer = Err(SourceError::Refused("It isn't there anymore.".into()));
     let mut rig = self::rig(cx, false, source);
     rig.search("report");
     rig.press("enter");

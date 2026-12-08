@@ -113,12 +113,23 @@ pub fn warm(cx: &mut App) {
     .detach();
 }
 
+/// Why [`make`] couldn't make the window.
+#[derive(Debug, thiserror::Error)]
+enum MakeError {
+    /// GPUI refused to open the window or to reach it, with its message.
+    #[error("{0}")]
+    Open(String),
+    /// The window has no native handle.
+    #[error("the window has no handle")]
+    NoHandle,
+}
+
 /// Opens the Quick Search window, hidden.
 ///
 /// # Errors
 ///
-/// When the window can't be opened or has no native handle: the message says which.
-fn make(cx: &mut App) -> Result<QuickWindow, String> {
+/// When the window can't be opened or has no native handle.
+fn make(cx: &mut App) -> Result<QuickWindow, MakeError> {
     let bounds = Bounds::centered(None, size(px(WIDTH), px(HEIGHT)), cx);
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
@@ -136,7 +147,7 @@ fn make(cx: &mut App) -> Result<QuickWindow, String> {
         core_bridge::register_window(cx, LABEL, window);
         cx.new(|cx| QuickSearch::new(window, cx))
     })
-    .map_err(|e| format!("{e:#}"))?;
+    .map_err(|e| MakeError::Open(format!("{e:#}")))?;
 
     let hwnd = handle
         .update(cx, |_, window, cx| {
@@ -147,8 +158,8 @@ fn make(cx: &mut App) -> Result<QuickWindow, String> {
             });
             core_bridge::hwnd_of(window)
         })
-        .map_err(|e| format!("{e:#}"))?
-        .ok_or("the window has no handle")?;
+        .map_err(|e| MakeError::Open(format!("{e:#}")))?
+        .ok_or(MakeError::NoHandle)?;
     let raw = hwnd.0 as isize;
     core_bridge::post_to_ui(move || round_corners(HWND(raw as *mut _)));
 

@@ -20,6 +20,23 @@ use std::sync::{Mutex, PoisonError};
 /// A future that needn't be `Send`: the view awaits it on the UI thread.
 pub type Fut<T> = Pin<Box<dyn Future<Output = T>>>;
 
+/// Why [`Source`] couldn't do what it was asked.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum SourceError {
+    /// Core hasn't made its search state yet.
+    #[error("Glint's search isn't ready yet")]
+    NotReady,
+    /// The window core hands dialogs to isn't there.
+    #[error("Quick Search has no window to open it from")]
+    NoWindow,
+    /// The task that made the call panicked or was dropped, with the reason.
+    #[error("{0}")]
+    Lost(String),
+    /// Core refused, with its reason (a bad filter, a file that won't open).
+    #[error("{0}")]
+    Refused(String),
+}
+
 /// What a search is told besides its words (the settings it follows).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Options {
@@ -59,14 +76,14 @@ pub trait Source {
         roots: Vec<String>,
         query: String,
         options: Options,
-    ) -> Fut<Result<async_channel::Receiver<Found>, String>>;
+    ) -> Fut<Result<async_channel::Receiver<Found>, SourceError>>;
 
     /// Ends the search in flight, if there is one.
     fn cancel(&self);
 
     /// Opens a file with its app, a program, a folder in File Explorer's way: `Some(folder)` when the item was a
     /// shortcut to a folder, for Glint to open.
-    fn open(&self, path: String) -> Fut<Result<Option<String>, String>>;
+    fn open(&self, path: String) -> Fut<Result<Option<String>, SourceError>>;
 
     /// Whether Quick Search was summoned over an Open or Save As dialog (`quick_dialog`).
     fn over_dialog(&self) -> bool;
@@ -76,7 +93,7 @@ pub trait Source {
 
     /// Drags `paths` out into another app (Explorer, a mail…) once the pointer has moved far enough. Resolves
     /// when the drag ends.
-    fn drag(&self, cx: &gpui_kit::App, paths: Vec<PathBuf>) -> Fut<Result<String, String>>;
+    fn drag(&self, cx: &gpui_kit::App, paths: Vec<PathBuf>) -> Fut<Result<String, SourceError>>;
 }
 
 /// What core's search said, as a [`Found`]. `collector` ranks the results so far.
@@ -146,7 +163,7 @@ impl Source for CoreSource {
         roots: Vec<String>,
         query: String,
         options: Options,
-    ) -> Fut<Result<async_channel::Receiver<Found>, String>> {
+    ) -> Fut<Result<async_channel::Receiver<Found>, SourceError>> {
         let (sender, receiver) = async_channel::unbounded::<Found>();
         let collector = Mutex::new(Collector::new(&query));
         // Runs on core's search thread, so making rows and ranking never touch the UI thread.
@@ -157,9 +174,7 @@ impl Source for CoreSource {
         });
         let app = self.app.clone();
         let running = core_bridge::run(async move {
-            let state = app
-                .try_state::<glint_core::AppState>()
-                .ok_or_else(|| "Glint's search isn't ready yet".to_string())?;
+            let state = app.try_state::<glint_core::AppState>().ok_or(SourceError::NotReady)?;
             let options = glint_core::find::FindOptions {
                 hidden: options.hidden,
                 respect_ignore: false,
@@ -172,9 +187,12 @@ impl Source for CoreSource {
                 },
             };
             glint_core::find::find_files(&state, roots, query, options, channel, LANE.to_string())
-                .map_err(|e| e.to_string())
+                .map_err(|e| SourceError::Refused(e.to_string()))
         });
-        Box::pin(async move { running.await.and_then(|started| started).map(|()| receiver) })
+        Box::pin(async move {
+            running.await.map_err(SourceError::Lost)??;
+            Ok(receiver)
+        })
     }
 
     fn cancel(&self) {
@@ -187,13 +205,16 @@ impl Source for CoreSource {
         });
     }
 
-    fn open(&self, path: String) -> Fut<Result<Option<String>, String>> {
+    fn open(&self, path: String) -> Fut<Result<Option<String>, SourceError>> {
         let Some(window) = self.app.window(super::window::LABEL) else {
-            return Box::pin(async { Err("Quick Search has no window to open it from".to_string()) });
+            return Box::pin(async { Err(SourceError::NoWindow) });
         };
         let running = core_bridge::run(glint_core::shell::open_item(window, path.into()));
         Box::pin(async move {
-            let folder = running.await?.map_err(|e| e.to_string())?;
+            let folder = running
+                .await
+                .map_err(SourceError::Lost)?
+                .map_err(|e| SourceError::Refused(e.to_string()))?;
             Ok(folder.map(glint_model::paths::into_text))
         })
     }
@@ -208,13 +229,10 @@ impl Source for CoreSource {
         Box::pin(async move { running.await.ok().and_then(Result::ok).unwrap_or(false) })
     }
 
-    fn drag(&self, cx: &gpui_kit::App, paths: Vec<PathBuf>) -> Fut<Result<String, String>> {
-        Box::pin(crate::platform::dragdrop::drag_out(
-            cx,
-            super::window::LABEL,
-            paths,
-            false,
-        ))
+    fn drag(&self, cx: &gpui_kit::App, paths: Vec<PathBuf>) -> Fut<Result<String, SourceError>> {
+        let dragging = crate::platform::dragdrop::drag_out(cx, super::window::LABEL, paths, false);
+        // `drag_out` reports its failures as text.
+        Box::pin(async move { dragging.await.map_err(SourceError::Refused) })
     }
 }
 
