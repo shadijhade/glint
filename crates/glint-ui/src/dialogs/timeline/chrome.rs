@@ -1,6 +1,13 @@
 //! The dialog's controls: the horizon buttons, the folder chip, the toolbar and the footer.
 
-use super::*;
+use super::TimelineDialog;
+use super::model::{Tab, windows};
+use crate::dialogs::action_run::CoreError;
+use crate::kit::prelude::*;
+use crate::{i18n, t, theme};
+use glint_core::timeline::TimelineReport;
+use glint_model::format::{format_count, plural};
+use glint_model::paths::base_name;
 
 impl TimelineDialog {
     /// The time horizon buttons, then refresh.

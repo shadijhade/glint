@@ -1,7 +1,13 @@
 //! The timeline's model: where the scan comes from, what the dialog does to the app, the scan's state and
 //! the filters over its answer.
 
-use super::*;
+use crate::dialogs::action_run::{CoreError, Fut};
+use crate::kit::prelude::*;
+use crate::{core_bridge, explorer, t};
+use glint_core::timeline::{LiveFsEvent, TimelineEntry, TimelineReport};
+use glint_model::paths::parent_path;
+use std::rc::Rc;
+use std::sync::Arc;
 
 /// One hour: where the dialog starts (`DEFAULT_WINDOW_MS`).
 pub const DEFAULT_WINDOW_MS: i64 = 60 * 60 * 1000;

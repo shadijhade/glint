@@ -1,6 +1,12 @@
 //! The preview's sections: the labels, the extra columns, where the marks go and how Glint's own are met.
 
-use super::*;
+use super::ImportDialog;
+use super::words::{becomes_words, count, extra_words};
+use crate::kit::prelude::*;
+use crate::kit::rtl_line;
+use crate::{t, theme};
+use glint_core::marks::ImportPlan;
+use glint_model::marks::{MAX_LABELS, Meet};
 
 /// A label's dot in its own color (never the accent: a label is not a state).
 pub(super) fn dot(color: u32) -> Div {

@@ -1,6 +1,10 @@
 //! How a folder tile and a drive tile are drawn, and what each does.
 
-use super::*;
+use super::{DriveTile, FOLDER_GROUP, KnownTile, ThisPc, ThisPcEvent, model};
+use crate::explorer::DriveKind;
+use crate::kit::prelude::*;
+use crate::{t, theme};
+use std::rc::Rc;
 
 impl ThisPc {
     /// A folder tile: a click opens it, a middle click opens it in a new tab, a right click asks for the menu.

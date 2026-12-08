@@ -1,10 +1,21 @@
+use super::list::{Item, flatten, kind_label};
+use super::model::{Filter, History, Problem, Source};
+use super::words::{day_heading, describe, local_day, old_folder};
 use super::words::{long_date, windows_text};
-use super::*;
+use super::{DAY, DEBOUNCE, MAX, open_with};
+use crate::kit::prelude::*;
+use crate::platform::local_time::local_system_time;
 use crate::testing::{self, has, role_of, window};
+use glint_core::index::HistoryKind as Kind;
+use glint_core::index::{HistoryAnswer, HistoryEvent};
+use glint_model::format::now_ms;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
+use std::rc::Rc;
+use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 /// A source whose answer the test can change, which records what it was asked and counts enables.
 #[derive(Clone)]

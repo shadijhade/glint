@@ -1,6 +1,13 @@
 //! What each pane shows, and the cue its stage is given when that changes.
 
-use super::*;
+use crate::kit::prelude::*;
+use crate::platform::haptics;
+use crate::platform::haptics::HapticCue;
+use crate::workspace::{Showing, Shown, Workspace};
+use crate::{explorer, stage, state};
+use glint_model::store::ViewMode;
+use std::path::Path;
+use std::rc::Rc;
 
 impl Workspace {
     /// What pane `pane` shows, as its stage tells one view from the next.

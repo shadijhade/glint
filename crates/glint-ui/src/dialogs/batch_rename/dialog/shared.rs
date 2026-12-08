@@ -1,6 +1,11 @@
 //! What more than one part of the dialog draws with: the card, the diff text and the placeholders.
 
-use super::*;
+use crate::kit::prelude::*;
+use crate::{t, theme};
+use glint_model::chardiff;
+use glint_model::chardiff::Edit;
+use glint_model::text::trim;
+use std::ops::Range;
 
 /// A rules card: bordered, on the card color.
 pub(super) fn card(t: &theme::Tokens) -> Div {

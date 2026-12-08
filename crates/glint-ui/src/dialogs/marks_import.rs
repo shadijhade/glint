@@ -8,26 +8,15 @@
 //! [`tags::TagsChanged`] are updated, and one Undo step is made. Undo takes the labels back too, but only while
 //! Settings' labels are still what the import made them.
 
-use super::action_run::{CoreError, Fut, prompted};
-use super::tags;
+use super::action_run::CoreError;
 use super::{main_action, show};
-use crate::explorer::{self, UndoAction};
 use crate::kit::prelude::*;
-use crate::kit::rtl_line;
-use crate::platform::pickers::{self, Filter, Options};
-use crate::platform::window_state::{self, ProgressState};
-use crate::{core_bridge, i18n, state, t, theme};
-use glint_core::host::ipc::Channel;
-use glint_core::marks::apply::apply_labels;
-use glint_core::marks::{At, ImportOptions, ImportPlan, ImportReport, LabelPlan, Progress};
-use glint_model::format::{format_count, format_date, plural};
-use glint_model::marks::{Label, MAX_LABELS, Meet, XyExtra, XyKind, meet, tidy};
+use crate::platform::pickers;
+use crate::{i18n, state, t, theme};
+use glint_core::marks::{ImportOptions, ImportPlan};
+use glint_model::format::{format_date, plural};
+use glint_model::marks::{Label, Meet, XyExtra};
 use glint_model::paths::base_name;
-use gpui_kit::UniformListScrollHandle;
-use std::cell::Cell;
-use std::collections::HashSet;
-use std::ops::Range;
-use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -46,10 +35,9 @@ mod sections;
 mod words;
 
 pub use backend::{Backend, CoreBackend};
-pub use happened::open_what_happened;
 pub(crate) use run::put_labels_back;
 use run::run;
-use words::{Digest, becomes_words, count, extra_words, is_tag_dat, notice_words_for};
+use words::{Digest, is_tag_dat};
 
 /// Where the plan stands.
 enum Phase {

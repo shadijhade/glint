@@ -1,6 +1,11 @@
 //! The window's parts below the bar: a pane, the sheet, the rail, the dock and the sidebar's handle.
 
-use super::*;
+use super::dragged_preview_width;
+use crate::components::tab_strip::PaneDropZone;
+use crate::components::{frequent_folders, preview};
+use crate::kit::prelude::*;
+use crate::workspace::{DOCK_HEIGHT, RAIL_FOOT, SHEET_EDGE, SIDEBAR, SIDEBAR_START, Shown, Workspace};
+use crate::{explorer, stage, state, t, theme};
 
 impl Workspace {
     /// Pane `pane`: the view its tab asks for, and the zone a dragged tab can be dropped on.

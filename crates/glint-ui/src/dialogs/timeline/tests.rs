@@ -1,8 +1,16 @@
 use super::model::HOUR;
-use super::*;
+use super::model::{
+    DEFAULT_WINDOW_MS, Effects, Source, Tab, bar_percent, filter_entries, filter_live, relative_folder, windows,
+};
+use super::{make, open_with, title_for};
+use crate::dialogs::action_run::CoreError;
+use crate::kit::prelude::*;
 use crate::testing::{self, has, role_of, window};
+use glint_core::timeline::{Change, HotSubfolder, LiveFsEvent, TimelineEntry, TimelineReport};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
+use std::rc::Rc;
+use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::time::Duration;

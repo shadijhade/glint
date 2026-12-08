@@ -1,6 +1,16 @@
 //! The copy queue's events, new files, deleting, copying paths, Settings, Properties and opening.
 
-use super::*;
+use crate::components::copy_queue::{CopyQueue, CopyQueueEvent};
+use crate::components::settings;
+use crate::explorer::Tab;
+use crate::kit::prelude::*;
+use crate::workspace::{MAIN, Workspace};
+use crate::{core_bridge, dialogs, explorer, t};
+use glint_core::host::Manager as _;
+use glint_model::paths::into_text;
+use std::collections::HashSet;
+use std::ffi::OsStr;
+use std::path::PathBuf;
 
 impl Workspace {
     pub(in crate::workspace) fn on_queue_event(

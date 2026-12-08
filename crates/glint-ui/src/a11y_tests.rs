@@ -576,7 +576,8 @@ fn batch_rename_has_every_control_named(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn the_history_dialog_has_every_control_named(cx: &mut TestAppContext) {
-    use history::{HistoryAnswer, HistoryEvent, Kind, Source};
+    use glint_core::index::HistoryAnswer;
+    use history::{HistoryEvent, Kind, Source};
     let _guard = testing::lock();
     for rtl in [false, true] {
         let mut visual = dialog_window(cx, rtl);

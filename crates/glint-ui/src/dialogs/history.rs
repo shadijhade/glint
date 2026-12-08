@@ -8,20 +8,13 @@
 //! "Turn on instant search" runs core's installer, which asks for administrator approval. It runs on core's
 //! thread, so no modal loop runs inside a GPUI callback.
 
-use super::action_run::{CoreError, Fut, main_window};
-use crate::core_bridge::{self, Core};
-use crate::explorer::{self, NavOptions};
+use crate::core_bridge::Core;
 use crate::kit::prelude::*;
 use crate::platform::local_time::local_system_time;
 use crate::{t, theme};
-use glint_core::host::AppHandle;
-use glint_core::index::HistoryError;
 use glint_model::calendar::days_from_civil;
-use glint_model::format::{format_count, format_duration, format_full_date, now_ms};
+use glint_model::format::{format_count, now_ms};
 use glint_model::paths::{base_name, parent_path};
-use std::fmt::Write as _;
-use std::rc::Rc;
-use std::sync::Arc;
 use std::time::Duration;
 
 /// One day in milliseconds.
@@ -34,7 +27,7 @@ const DEBOUNCE: Duration = Duration::from_millis(250);
 const BIN_DIR: &str = "$recycle.bin\\";
 
 /// What was renamed, moved and deleted, newest first: the service's own answer, as core hands it over.
-pub use glint_core::index::{HistoryAnswer, HistoryEvent, HistoryKind as Kind};
+pub use glint_core::index::{HistoryEvent, HistoryKind as Kind};
 
 mod chrome;
 mod list;
@@ -42,10 +35,8 @@ mod model;
 mod rows;
 mod words;
 
-use list::{Item, Shown, flatten, kind_icon, kind_label, kind_tone};
-pub use model::{Filter, History, Problem, Source, Span, core_source};
-use words::{count_text, day_heading, in_recycle_bin, local_day, time_of_day};
-pub use words::{describe, old_folder};
+use list::Shown;
+pub use model::{Filter, History, Source, core_source};
 
 /// The history in a dialog: the search and filters, the day groups, the states (loading, the service off or
 /// too old, another failure, nothing found), and the summary.

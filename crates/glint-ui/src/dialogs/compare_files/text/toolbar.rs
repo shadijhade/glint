@@ -1,6 +1,13 @@
 //! The toolbar: both files' names, the engine, the filters, the options and the change navigator.
 
-use super::*;
+use super::TextPane;
+use super::helpers::{pill, side_tone};
+use crate::components::settings::tools::Tools;
+use crate::dialogs::compare_files::analysis::{Analysis, RowFilter};
+use crate::kit::prelude::*;
+use crate::{t, theme};
+use glint_core::filediff::{CompareOptions, IgnoreWhitespace, TextEngine};
+use glint_model::format::{format_count, format_duration, plural};
 
 impl TextPane {
     /// A message in the middle of the pane, named for a screen reader by the message itself.

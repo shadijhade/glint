@@ -1,6 +1,14 @@
 //! The list's lines: a changed or equal line, the gutter, and one side's half of a line.
 
-use super::*;
+use super::helpers::{clipped, find_tone, side_tone};
+use super::{Frame, TextPane};
+use crate::dialogs::compare_files::LINE;
+use crate::dialogs::compare_files::analysis::{Item, Mark, Shaped, find_spans_in_line, marks};
+use crate::kit::prelude::*;
+use crate::{t, theme};
+use glint_model::format::format_count;
+use gpui_kit::{HighlightStyle, StyledText};
+use std::ops::Range;
 
 impl TextPane {
     /// The list's line `vix`.

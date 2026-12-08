@@ -1,24 +1,13 @@
 //! The text comparison: its model and its view.
 
-use super::LINE;
-use super::analysis::{
-    Analysis, ChangeBlock, Item, Mark, RowFilter, Shaped, find_spans_in_line, marks, matching_rows, visible_index_of,
-    visible_items,
-};
-use super::backend::{Backend, CompareError, Side, run};
+use super::analysis::{Analysis, ChangeBlock, Item, RowFilter, matching_rows, visible_index_of, visible_items};
 use crate::components::settings::tools::Tools;
 use crate::kit::prelude::*;
 use crate::{t, theme};
-use glint_core::filediff::{CompareOptions, IgnoreWhitespace, TextEngine};
-use glint_model::format::{format_count, format_duration, plural};
 use gpui_kit::base::actions::Cancel;
-use gpui_kit::{
-    Bounds, HighlightStyle, MouseButton, MouseDownEvent, ScrollStrategy, StyledText, UniformListScrollHandle, canvas,
-    fill, point,
-};
+use gpui_kit::{Bounds, ScrollStrategy, UniformListScrollHandle, point};
 use std::cell::Cell;
 use std::collections::HashSet;
-use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -29,7 +18,6 @@ mod helpers;
 mod model;
 mod toolbar;
 
-use helpers::{clipped, find_tone};
 pub(super) use helpers::{page_list, pill, side_tone};
 pub use model::{State, TextEvent, TextModel};
 

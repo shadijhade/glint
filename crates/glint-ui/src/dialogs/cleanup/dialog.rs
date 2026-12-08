@@ -1,16 +1,13 @@
 //! The dialog view and the functions that open it.
 
+use super::LANE;
 use super::model::{Cleanup, CleanupEvent, LastKind, Outcome};
-use super::rules::{
-    Kind, Line, Options, Ready, SIZES, Source, core_source, entry_of, in_root, size_at, size_titles, summary,
-};
-use super::{DAY, Item, LANE};
-use crate::components::file_grid::thumbnail::{self, Look, Thumbnails, Want};
+use super::rules::{Kind, Line, Options, Ready, Source, core_source, entry_of, size_at, size_titles};
+use crate::components::file_grid::thumbnail::{self, Thumbnails, Want};
 use crate::explorer::{self, LaunchTarget};
 use crate::kit::prelude::*;
-use crate::{i18n, t, theme};
-use glint_model::file_types::{is_picture_or_video, kind_of};
-use glint_model::format::{format_count, format_date, format_duration, format_size, now_ms, plural};
+use crate::{t, theme};
+use glint_model::file_types::is_picture_or_video;
 use glint_model::paths::{base_name, parent_path};
 use gpui_kit::UniformListScrollHandle;
 use std::collections::HashSet;
@@ -33,7 +30,7 @@ mod frame;
 mod lines;
 mod notices;
 
-use frame::{Frame, Group, Mark, Pick, Snap, box_mark, pick_item};
+use frame::Snap;
 
 /// The dialog: kinds at the start, the results beside them, the helpers and the big button under them.
 pub struct CleanupDialog {

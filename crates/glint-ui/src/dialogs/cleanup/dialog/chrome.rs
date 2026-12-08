@@ -1,6 +1,14 @@
 //! The dialog's frame: the header, the kind list, the options bar and the footer.
 
-use super::*;
+use super::CleanupDialog;
+use super::frame::{Group, Pick, Snap, pick_item};
+use crate::dialogs::cleanup::Item;
+use crate::dialogs::cleanup::model::{Cleanup, Outcome};
+use crate::dialogs::cleanup::rules::{Kind, Options, SIZES, size_at, size_titles, summary};
+use crate::kit::prelude::*;
+use crate::{i18n, t, theme};
+use glint_model::format::{format_count, format_size, now_ms};
+use std::rc::Rc;
 
 impl CleanupDialog {
     /// The path, the badge for what was found, and Refresh.

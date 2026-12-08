@@ -1,6 +1,18 @@
 //! The results list and its lines: a group's heading and an item with its thumbnail.
 
-use super::*;
+use super::frame::{Frame, Mark, Snap, box_mark};
+use super::{CleanupDialog, ROW, THUMB};
+use crate::components::file_grid::thumbnail::{self, Look};
+use crate::dialogs::cleanup::DAY;
+use crate::dialogs::cleanup::model::Outcome;
+use crate::dialogs::cleanup::rules::{Kind, Line, Ready, entry_of, in_root};
+use crate::kit::prelude::*;
+use crate::{i18n, t, theme};
+use glint_model::file_types::{is_picture_or_video, kind_of};
+use glint_model::format::{format_date, format_size, now_ms, plural};
+use glint_model::paths::base_name;
+use std::ops::Range;
+use std::rc::Rc;
 
 impl CleanupDialog {
     /// One line of the results.

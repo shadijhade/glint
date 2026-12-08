@@ -1,6 +1,11 @@
 //! The rows of the two lists: a changed file and a live event.
 
-use super::*;
+use super::model::relative_folder;
+use super::{ROW_HEIGHT, TimelineDialog};
+use crate::kit::prelude::*;
+use crate::{i18n, t, theme};
+use glint_core::timeline::{Change, LiveFsEvent, TimelineEntry};
+use glint_model::format::{format_date, format_full_date, format_size};
 
 impl TimelineDialog {
     /// A changed file's row.

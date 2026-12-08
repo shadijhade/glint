@@ -20,20 +20,15 @@ mod tests;
 mod tests_aware;
 
 use crate::components::file_grid::thumbnail::{self, Thumbnails};
-use crate::components::viz;
 use crate::explorer::{self, Explorer};
 use crate::kit::prelude::*;
-use crate::{i18n, t, theme};
+use crate::{t, theme};
 use glint_model::entries::FileEntry;
-use glint_model::format::format_size;
 use glint_model::paths::into_text;
 use index::{Index, IndexError, IndexModel, Volume};
 use std::cell::Cell;
 use std::rc::Rc;
-use summary::{
-    Category, Summary, Thumbs, Work, chip_active, chip_title, drives, items, segment_title, stages, thumbs_line,
-    thumbs_stage, thumbs_title,
-};
+use summary::{Summary, Thumbs, stages, thumbs_stage};
 
 /// The bar's height: the dock's, at the foot of the sheet (the commands' island sits over its middle).
 pub const HEIGHT: Pixels = px(52.);

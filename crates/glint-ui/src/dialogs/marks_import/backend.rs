@@ -1,6 +1,11 @@
 //! What the import dialog asks of the PC: Windows' pickers, and core's plan and apply.
 
-use super::*;
+use crate::dialogs::action_run::{CoreError, Fut, prompted};
+use crate::platform::pickers;
+use crate::platform::pickers::{Filter, Options};
+use crate::{core_bridge, t};
+use glint_core::host::ipc::Channel;
+use glint_core::marks::{ImportOptions, ImportPlan, ImportReport, Progress};
 
 /// What the dialog asks of the PC. [`CoreBackend`] is the real one; tests give a fake.
 pub trait Backend: Send + Sync {

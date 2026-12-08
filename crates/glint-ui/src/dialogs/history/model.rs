@@ -1,6 +1,15 @@
 //! The history's model: the spans and filters, the service's answers and the problems that come instead.
 
-use super::*;
+use super::{DAY, DEBOUNCE, MAX};
+use crate::dialogs::action_run::{CoreError, Fut, main_window};
+use crate::kit::prelude::*;
+use crate::{core_bridge, t};
+use glint_core::host::AppHandle;
+use glint_core::index::HistoryKind as Kind;
+use glint_core::index::{HistoryAnswer, HistoryError};
+use glint_model::format::now_ms;
+use std::rc::Rc;
+use std::sync::Arc;
 
 /// The span the dialog looks back over. The default is a week.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

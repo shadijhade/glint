@@ -1,6 +1,20 @@
 //! What the window does for the menus' commands, and the smaller things they start.
 
-use super::*;
+use super::{compress_format, pin_state, toggle_sizes, unblock_failure};
+use crate::components::menus::MenuEvent;
+use crate::components::{disk_usage, preview, time_machine};
+use crate::dialogs::batch_rename::quick;
+use crate::explorer::Explorer;
+use crate::kit::prelude::*;
+use crate::platform::haptics::HapticCue;
+use crate::platform::{haptics, pickers};
+use crate::workspace::{MAIN, Workspace};
+use crate::{core_bridge, dialogs, explorer, state, t};
+use glint_core::host::Manager as _;
+use glint_model::paths::same_path;
+use std::collections::HashSet;
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
 
 impl Workspace {
     /// Opens the Time Machine on `folder` in the active tab.

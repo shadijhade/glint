@@ -1,6 +1,23 @@
 //! What the window does for each event its views send.
 
-use super::*;
+use crate::components::address_bar::{AddressBar, AddressBarEvent};
+use crate::components::command_bar::CommandBarEvent;
+use crate::components::disk_usage;
+use crate::components::disk_usage::DiskUsageEvent;
+use crate::components::file_grid::{FileGrid, FileGridEvent};
+use crate::components::file_list::FileListEvent;
+use crate::components::sidebar::{Sidebar, SidebarEvent, SidebarRequest};
+use crate::components::status_bar::{Insight, StatusBar, StatusBarEvent};
+use crate::components::this_pc::ThisPcEvent;
+use crate::components::time_machine::TimeMachineEvent;
+use crate::explorer::Explorer;
+use crate::kit::prelude::*;
+use crate::platform::haptics::HapticCue;
+use crate::platform::{dragdrop, haptics, secondary};
+use crate::workspace::{MAIN, Workspace};
+use crate::{actions, core_bridge, dialogs, explorer, notices, state, t};
+use glint_model::paths::{base_name, into_text};
+use std::path::PathBuf;
 
 impl Workspace {
     pub(in crate::workspace) fn on_time_machine_event(event: &TimeMachineEvent, window: &mut Window, cx: &mut App) {

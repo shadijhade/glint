@@ -1,6 +1,12 @@
 //! The numbers a plan comes to, and the words for what it would do and what it did.
 
-use super::*;
+use crate::kit::prelude::*;
+use crate::t;
+use glint_core::marks::{At, ImportPlan, ImportReport, LabelPlan};
+use glint_model::format::format_count;
+use glint_model::marks::{Meet, XyExtra, XyKind, meet, tidy};
+use glint_model::paths::base_name;
+use std::collections::HashSet;
 
 /// The numbers the plan comes to, made once when it arrives (a frame only reads them).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

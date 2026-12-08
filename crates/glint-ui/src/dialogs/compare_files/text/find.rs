@@ -1,6 +1,13 @@
 //! The find bar, and the minimap strip beside the list.
 
-use super::*;
+use super::TextPane;
+use super::helpers::side_tone;
+use crate::dialogs::compare_files::analysis::Analysis;
+use crate::kit::prelude::*;
+use crate::{t, theme};
+use glint_model::format::plural;
+use gpui_kit::{Bounds, MouseButton, MouseDownEvent, canvas, fill, point};
+use std::sync::Arc;
 
 impl TextPane {
     /// The find box's bar (`Inline search bar`).

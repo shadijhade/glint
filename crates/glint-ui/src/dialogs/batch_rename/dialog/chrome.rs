@@ -1,6 +1,12 @@
 //! The dialog's frame: the mode switch, the header, the footer and the status line.
 
-use super::*;
+use super::BatchRenameDialog;
+use crate::dialogs::batch_rename::engine::Simulation;
+use crate::dialogs::batch_rename::model::{Applied, RenameMode, undo_batch};
+use crate::explorer::UndoId;
+use crate::kit::prelude::*;
+use crate::{t, theme};
+use glint_model::format::{format_count, plural};
 
 impl BatchRenameDialog {
     /// The mode switch.

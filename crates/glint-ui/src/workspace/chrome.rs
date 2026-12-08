@@ -4,27 +4,20 @@ mod handlers;
 mod layout;
 mod staging;
 
-use super::{
-    DOCK_HEIGHT, LIGHT_TURNS_IN, Light, RAIL_FOOT, SHEET_EDGE, SIDEBAR, SIDEBAR_START, Showing, Shown,
-    TITLE_BAR_HEIGHT, Workspace,
-};
+use super::{LIGHT_TURNS_IN, Light, TITLE_BAR_HEIGHT, Workspace};
 use crate::components::address_bar::AddressBar;
 use crate::components::command_bar::keys_of;
-use crate::components::frequent_folders;
 use crate::components::hop;
 use crate::components::menus::{MenuHost, Node};
 use crate::components::palette;
 use crate::components::preview;
-use crate::components::tab_strip::{PaneDropZone, menu as tab_menu};
+use crate::components::tab_strip::menu as tab_menu;
 use crate::explorer;
 use crate::explorer::{Explorer, Tab};
 use crate::kit::prelude::*;
-use crate::platform::haptics::{self, HapticCue};
-use crate::{actions, dialogs, stage, state, t, theme};
+use crate::{actions, dialogs, state, t, theme};
 use glint_model::paths::{into_text, same_path};
 use glint_model::store::ViewMode;
-use std::path::Path;
-use std::rc::Rc;
 use std::time::Instant;
 
 impl Workspace {

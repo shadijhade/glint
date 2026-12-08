@@ -1,6 +1,11 @@
 //! What happened: every item of an import with what became of it, in a list that draws what is on screen.
 
-use super::*;
+use super::{ROW_HEIGHT, WIDTH};
+use crate::kit::prelude::*;
+use crate::{t, theme};
+use gpui_kit::UniformListScrollHandle;
+use std::ops::Range;
+use std::sync::Arc;
 
 /// Every item of an import with what happened to it, in a list that draws only the rows on screen.
 pub struct WhatHappened {

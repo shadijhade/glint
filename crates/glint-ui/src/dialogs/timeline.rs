@@ -8,17 +8,13 @@
 //! The changed files (the newest 400) and the live events (up to 500) are lists of equally tall rows, so only
 //! what is on screen is drawn.
 
-use super::action_run::{CoreError, Fut};
 use crate::kit::prelude::*;
-use crate::{core_bridge, explorer, i18n, t, theme};
-use glint_model::format::{format_count, format_date, format_full_date, format_size, plural};
-use glint_model::paths::{base_name, parent_path};
-use std::fmt::Write as _;
+use crate::{t, theme};
+use glint_model::format::format_count;
+use glint_model::paths::base_name;
 use std::ops::Range;
-use std::rc::Rc;
-use std::sync::Arc;
 
-pub use glint_core::timeline::{Change, HotSubfolder, LiveFsEvent, TimelineEntry, TimelineReport};
+pub use glint_core::timeline::TimelineReport;
 
 mod bodies;
 mod cards;
@@ -26,10 +22,7 @@ mod chrome;
 mod model;
 mod rows;
 
-pub use model::{
-    DEFAULT_WINDOW_MS, Effects, Source, State, Tab, Timeline, bar_percent, filter_entries, filter_live,
-    relative_folder, windows,
-};
+pub use model::{DEFAULT_WINDOW_MS, Effects, Source, State, Tab, Timeline, filter_entries, filter_live};
 
 /// Each list row is this tall (in 4 px units), so the lists can be virtualized.
 const ROW_HEIGHT: f32 = 12.;

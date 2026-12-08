@@ -1,6 +1,17 @@
 //! The day list's rows, and the cache that keeps the list from being rebuilt every frame.
 
-use super::*;
+use super::list::{Item, Shown, flatten, kind_icon, kind_label, kind_tone};
+use super::model::Filter;
+use super::words::{describe, in_recycle_bin, old_folder, time_of_day};
+use super::{HistoryDialog, list};
+use crate::explorer::NavOptions;
+use crate::kit::prelude::*;
+use crate::{explorer, t, theme};
+use glint_core::index::HistoryKind as Kind;
+use glint_core::index::{HistoryAnswer, HistoryEvent};
+use glint_model::format::format_full_date;
+use glint_model::paths::parent_path;
+use std::rc::Rc;
 
 impl HistoryDialog {
     /// The kind of change, as a badge in its color.

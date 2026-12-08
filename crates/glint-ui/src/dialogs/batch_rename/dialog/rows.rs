@@ -1,6 +1,14 @@
 //! The preview list: its heading, its rows with the changed letters marked, and the badges on a row.
 
-use super::*;
+use super::shared::edit_text;
+use super::{BatchRenameDialog, ROW};
+use crate::dialogs::batch_rename::engine::{Conflict, Row, Simulation};
+use crate::kit::prelude::*;
+use crate::{t, theme};
+use glint_model::chardiff::{CharDiff, Edit};
+use glint_model::format::format_count;
+use std::ops::Range;
+use std::sync::Arc;
 
 impl BatchRenameDialog {
     /// The preview's header.

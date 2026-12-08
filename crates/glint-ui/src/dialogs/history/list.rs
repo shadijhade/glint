@@ -1,6 +1,12 @@
 //! The day list's data: a badge's word, icon and color for a kind of change, and the items built from an answer.
 
-use super::*;
+use super::model::Filter;
+use super::words::{day_heading, local_day};
+use crate::kit::prelude::*;
+use crate::{t, theme};
+use glint_core::index::HistoryKind as Kind;
+use glint_core::index::{HistoryAnswer, HistoryEvent};
+use std::rc::Rc;
 
 /// The badge's word for a kind of change.
 pub(super) fn kind_label(kind: Kind) -> SharedString {

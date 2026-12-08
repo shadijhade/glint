@@ -1,6 +1,12 @@
 //! What stands in the results' place: loading, stopped, failed, and nothing found.
 
-use super::*;
+use super::CleanupDialog;
+use super::frame::Snap;
+use crate::dialogs::cleanup::model::Cleanup;
+use crate::dialogs::cleanup::rules::Ready;
+use crate::kit::prelude::*;
+use crate::{t, theme};
+use glint_model::format::{format_duration, plural};
 
 impl CleanupDialog {
     /// The notice while the scan runs, with a button that stops it.

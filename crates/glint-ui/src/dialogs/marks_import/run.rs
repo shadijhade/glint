@@ -1,6 +1,23 @@
 //! Applying an import: the progress notice, the run on core's runtime, and what happens when it ends.
 
-use super::*;
+use super::NOTICE_FOR;
+use super::backend::Backend;
+use super::happened::open_what_happened;
+use super::words::notice_words_for;
+use crate::dialogs::action_run::CoreError;
+use crate::dialogs::tags;
+use crate::explorer::UndoAction;
+use crate::kit::prelude::*;
+use crate::platform::window_state;
+use crate::platform::window_state::ProgressState;
+use crate::{core_bridge, explorer, state, t};
+use glint_core::marks::apply::apply_labels;
+use glint_core::marks::{ImportPlan, ImportReport, Progress};
+use glint_model::format::plural;
+use glint_model::marks::Label;
+use std::cell::Cell;
+use std::rc::Rc;
+use std::sync::Arc;
 
 /// Settings' labels become `before` when they are still `made` (what an import left them as): one the person
 /// changed since is theirs, and stays. Whether they were put back. Undo of an import and Settings' take back both say

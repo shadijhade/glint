@@ -1,21 +1,15 @@
 //! The dialog view and the functions that open it.
 
-use super::engine::{CaseMode, Conflict, Item, PatternError, Row, Rules, Simulation, TOKENS, token_help};
-use super::model::{
-    Applied, BatchRename, DiffCache, LastBatch, RenameMode, Source, core_source, gather, renamed, run, undo_batch,
-};
+use super::engine::{Item, Rules};
+use super::model::{Applied, BatchRename, DiffCache, LastBatch, RenameMode, Source, core_source, gather, renamed, run};
 use crate::explorer::{UndoId, try_explorer};
 use crate::kit::prelude::*;
 use crate::{t, theme};
-use glint_model::chardiff::{self, CharDiff, Edit};
-use glint_model::format::{format_count, plural};
-use glint_model::text::trim;
+use glint_model::format::plural;
 use gpui_kit::UniformListScrollHandle;
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
-use std::ops::Range;
+use std::collections::HashSet;
 use std::rc::Rc;
-use std::sync::Arc;
 
 /// What a text box sets in the rules, once the person has typed in it.
 type SetRule = fn(&mut Rules, String);
@@ -36,7 +30,7 @@ mod shared;
 #[cfg(test)]
 pub(super) use shared::edit_runs;
 pub(super) use shared::whole_number;
-use shared::{card, edit_text, find_placeholder, replace_placeholder};
+use shared::{find_placeholder, replace_placeholder};
 
 /// The dialog: the rules at the top, the preview of every new name under them, and the buttons.
 pub struct BatchRenameDialog {

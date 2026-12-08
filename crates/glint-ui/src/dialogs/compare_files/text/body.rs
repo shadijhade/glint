@@ -1,7 +1,13 @@
 //! The pane's body once the files are compared: the notice for files that aren't text, and the two files side by
 //! side with their toolbar, find bar and minimap.
 
-use super::*;
+use super::{Frame, PaneEvent, TextPane};
+use crate::dialogs::compare_files::analysis::Analysis;
+use crate::kit::prelude::*;
+use crate::{t, theme};
+use std::ops::Range;
+use std::rc::Rc;
+use std::sync::Arc;
 
 impl TextPane {
     /// The notice for files that aren't text, or are too big to be compared as text, with the way to their bytes.

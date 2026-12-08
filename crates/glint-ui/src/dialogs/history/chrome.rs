@@ -1,6 +1,13 @@
 //! The dialog's controls and notices: the toolbar, the filters, the problem views, the summary line.
 
-use super::*;
+use super::model::{Filter, History, Problem, Span};
+use super::words::count_text;
+use super::{HistoryDialog, MAX};
+use crate::kit::prelude::*;
+use crate::{t, theme};
+use glint_core::index::HistoryAnswer;
+use glint_model::format::{format_count, format_duration, format_full_date};
+use std::fmt::Write as _;
 
 impl HistoryDialog {
     /// The span buttons and the refresh button, then the search box at the end of the row.

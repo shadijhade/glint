@@ -1,6 +1,11 @@
 //! The dialog's cards: the find card, the pattern card and the examples card.
 
-use super::*;
+use super::BatchRenameDialog;
+use super::shared::card;
+use crate::dialogs::batch_rename::engine::{CaseMode, Item, PatternError, Rules, TOKENS, token_help};
+use crate::kit::prelude::*;
+use crate::{t, theme};
+use std::collections::HashMap;
 
 impl BatchRenameDialog {
     /// A small switch button in the rules' cards.

@@ -1,6 +1,10 @@
 //! The comparison's model: where it stands, what it asks of the backend, and what it emits to the panes.
 
-use super::*;
+use crate::dialogs::compare_files::analysis::Analysis;
+use crate::dialogs::compare_files::backend::{Backend, CompareError, Side, run};
+use crate::kit::prelude::*;
+use glint_core::filediff::{CompareOptions, IgnoreWhitespace, TextEngine};
+use std::sync::Arc;
 
 /// Where the comparison stands.
 #[derive(Clone, Debug, PartialEq, Eq)]

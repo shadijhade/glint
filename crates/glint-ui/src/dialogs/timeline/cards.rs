@@ -1,6 +1,12 @@
 //! The changed files tab's top: the summary banner and the busiest folders' cards.
 
-use super::*;
+use super::TimelineDialog;
+use super::model::bar_percent;
+use crate::kit::prelude::*;
+use crate::{i18n, t, theme};
+use glint_core::timeline::{HotSubfolder, TimelineReport};
+use glint_model::format::{format_count, format_size, plural};
+use std::fmt::Write as _;
 
 impl TimelineDialog {
     /// The summary banner and the busiest folders.
