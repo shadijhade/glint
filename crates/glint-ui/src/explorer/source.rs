@@ -1,19 +1,21 @@
 //! Where the explorer gets folders from: glint-core in the app, a fake in tests.
 //!
 //! The model never calls glint-core directly. It holds a [`Source`], so the model tests list a fake disk and
-//! never touch the real one. Every method returns a
-//! future the model awaits in a GPUI task: [`CoreSource`] runs them on core's runtime through
-//! [`core_bridge::run`], so the UI thread never waits, and decodes big listings off the UI thread too.
+//! never touch the real one. Every method returns a future the model awaits in a GPUI task: [`CoreSource`] runs
+//! them on core's runtime, so the UI thread never waits, and decodes big listings off the UI thread too.
 
 use super::actions_types::{Measured, PinState};
 use super::archive_types::{CompressFormat, OpenHow, ProgressSink, StageProgress, StagePurpose, Staged};
+use super::errors::{CreateError, FileOpError, NewMenuError, QueueError};
 use super::find_types::{FindOptions, Found, SearchIndex};
 use super::inside::{InsideEngine, InsideRequest};
 use super::ops_types::{ClipboardFiles, FileOp, ItemResult, JobKind, MoveItem, NewKind, Performed};
 use super::types::{Drive, KnownFolder, KnownId, ListError, Listed};
 use crate::core_bridge::{self, CallError};
+use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::host::ipc::Channel;
 use glint_core::host::{AppHandle, Manager as _, Window};
+use glint_core::links;
 use glint_model::paths::into_text;
 use std::ffi::OsString;
 use std::future::Future;
@@ -78,10 +80,16 @@ pub trait Source {
 
     /// A copy, move, rename, delete or restore through Windows' own file engine: its progress and conflict dialogs
     /// belong to the main window. Says what became of each item.
-    fn file_op(&self, op: FileOp) -> Fut<Result<Performed, String>>;
+    fn file_op(&self, op: FileOp) -> Fut<Result<Performed, FileOpError>>;
     /// Adds a copy or move to Glint's copy queue (`queue_add`): the job's id. The queue tells how it goes with
     /// core's "copy-queue" event.
-    fn queue_add(&self, kind: JobKind, sources: Vec<PathBuf>, dest: PathBuf, verify: bool) -> Fut<Result<u64, String>>;
+    fn queue_add(
+        &self,
+        kind: JobKind,
+        sources: Vec<PathBuf>,
+        dest: PathBuf,
+        verify: bool,
+    ) -> Fut<Result<u64, QueueError>>;
     /// Puts files on the clipboard the way File Explorer does.
     fn clipboard_set_files(&self, paths: Vec<PathBuf>, cut: bool) -> Fut<Result<(), String>>;
     /// The files copied or cut, here or in File Explorer, if the clipboard holds any.
@@ -91,17 +99,17 @@ pub trait Source {
     /// Paste with no files on the clipboard: its picture or text as a new file in `folder`; the file made.
     fn clipboard_paste_file(&self, folder: &Path) -> Fut<Result<Option<PathBuf>, String>>;
     /// Paste as link: links to `sources` made in `dest` (junctions, hardlinks, shortcuts), what was made and what
-    /// couldn't be (`glint_core::links::paste_as_links`).
-    fn paste_as_links(&self, sources: Vec<PathBuf>, dest: PathBuf) -> Fut<Result<glint_core::links::Report, String>>;
+    /// couldn't be (`glint_core::links::paste_as_links`). It fails only when core's task gave no answer.
+    fn paste_as_links(&self, sources: Vec<PathBuf>, dest: PathBuf) -> Fut<Result<links::Report, JoinError>>;
     /// Empties the Recycle Bin, every drive's, after Windows' own question: whether it's empty now.
-    fn recycle_empty(&self) -> Fut<Result<bool, String>>;
+    fn recycle_empty(&self) -> Fut<Result<bool, FileOpError>>;
     /// A folder or empty file in `parent`, numbered like Explorer when the name is taken: its path.
-    fn create_entry(&self, parent: &Path, name: &str, dir: bool) -> Fut<Result<PathBuf, String>>;
+    fn create_entry(&self, parent: &Path, name: &str, dir: bool) -> Fut<Result<PathBuf, CreateError>>;
     /// The kinds of file File Explorer's New menu has on this PC (`new_kinds`).
-    fn new_kinds(&self) -> Fut<Result<Vec<NewKind>, String>>;
+    fn new_kinds(&self) -> Fut<Result<Vec<NewKind>, NewMenuError>>;
     /// Makes a file of the kind with extension `ext` in `folder`: its path, or `None` when its app hasn't made
     /// it within a few seconds.
-    fn new_file(&self, folder: &Path, ext: &str) -> Fut<Result<Option<PathBuf>, String>>;
+    fn new_file(&self, folder: &Path, ext: &str) -> Fut<Result<Option<PathBuf>, NewMenuError>>;
     /// Ejects a drive: a USB drive made safe to remove, a mounted disc image, a disc.
     fn eject(&self, path: &str) -> Fut<Result<(), String>>;
 
@@ -348,13 +356,13 @@ impl Source for CoreSource {
         true
     }
 
-    fn file_op(&self, op: FileOp) -> Fut<Result<Performed, String>> {
+    fn file_op(&self, op: FileOp) -> Fut<Result<Performed, FileOpError>> {
         let Some(window) = self.window() else {
-            return Box::pin(async { Err("Glint has no window to ask from".to_string()) });
+            return Box::pin(async { Err(FileOpError::NoWindow) });
         };
-        let running = core_bridge::run(glint_core::shell::file_op(window, core_op(op)));
+        let running = async_runtime::spawn(glint_core::shell::file_op(window, core_op(op)));
         Box::pin(async move {
-            let done = running.await?.map_err(|e| e.to_string())?;
+            let done = running.await??;
             Ok(Performed {
                 completed: done.completed,
                 items: done
@@ -369,16 +377,22 @@ impl Source for CoreSource {
         })
     }
 
-    fn queue_add(&self, kind: JobKind, sources: Vec<PathBuf>, dest: PathBuf, verify: bool) -> Fut<Result<u64, String>> {
+    fn queue_add(
+        &self,
+        kind: JobKind,
+        sources: Vec<PathBuf>,
+        dest: PathBuf,
+        verify: bool,
+    ) -> Fut<Result<u64, QueueError>> {
         // The copy queue takes its paths as text.
-        let running = core_bridge::run(glint_core::queue::queue_add(
+        let running = async_runtime::spawn(glint_core::queue::queue_add(
             self.app.clone(),
             kind,
             sources.into_iter().map(into_text).collect(),
             into_text(dest),
             verify,
         ));
-        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
+        Box::pin(async move { Ok(running.await??) })
     }
 
     fn clipboard_set_files(&self, paths: Vec<PathBuf>, cut: bool) -> Fut<Result<(), String>> {
@@ -425,39 +439,34 @@ impl Source for CoreSource {
         })
     }
 
-    fn paste_as_links(&self, sources: Vec<PathBuf>, dest: PathBuf) -> Fut<Result<glint_core::links::Report, String>> {
-        let running = core_bridge::run(glint_core::links::paste_as_links(sources, dest));
-        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
+    fn paste_as_links(&self, sources: Vec<PathBuf>, dest: PathBuf) -> Fut<Result<links::Report, JoinError>> {
+        let running = async_runtime::spawn(links::paste_as_links(sources, dest));
+        Box::pin(async move { running.await? })
     }
 
-    fn recycle_empty(&self) -> Fut<Result<bool, String>> {
+    fn recycle_empty(&self) -> Fut<Result<bool, FileOpError>> {
         let Some(window) = self.window() else {
-            return Box::pin(async { Err("Glint has no window to ask from".to_string()) });
+            return Box::pin(async { Err(FileOpError::NoWindow) });
         };
-        let running = core_bridge::run(glint_core::recycle::recycle_empty(window));
-        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
+        let running = async_runtime::spawn(glint_core::recycle::recycle_empty(window));
+        Box::pin(async move { Ok(running.await??) })
     }
 
-    fn create_entry(&self, parent: &Path, name: &str, dir: bool) -> Fut<Result<PathBuf, String>> {
+    fn create_entry(&self, parent: &Path, name: &str, dir: bool) -> Fut<Result<PathBuf, CreateError>> {
         // glint-core makes the item in a folder given as text.
-        let running = core_bridge::run(glint_core::fsx::create_entry(into_text(parent), name.to_string(), dir));
-        Box::pin(async move { running.await?.map(PathBuf::from).map_err(|e| e.to_string()) })
+        let running = async_runtime::spawn(glint_core::fsx::create_entry(into_text(parent), name.to_string(), dir));
+        Box::pin(async move { Ok(PathBuf::from(running.await??)) })
     }
 
-    fn new_kinds(&self) -> Fut<Result<Vec<NewKind>, String>> {
-        let running = core_bridge::run(glint_core::newmenu::new_kinds());
-        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
+    fn new_kinds(&self) -> Fut<Result<Vec<NewKind>, NewMenuError>> {
+        let running = async_runtime::spawn(glint_core::newmenu::new_kinds());
+        Box::pin(async move { Ok(running.await??) })
     }
 
-    fn new_file(&self, folder: &Path, ext: &str) -> Fut<Result<Option<PathBuf>, String>> {
+    fn new_file(&self, folder: &Path, ext: &str) -> Fut<Result<Option<PathBuf>, NewMenuError>> {
         // The New menu's files are made in a folder given as text.
-        let running = core_bridge::run(glint_core::newmenu::new_file(into_text(folder), ext.to_string()));
-        Box::pin(async move {
-            running
-                .await?
-                .map(|made| made.map(PathBuf::from))
-                .map_err(|e| e.to_string())
-        })
+        let running = async_runtime::spawn(glint_core::newmenu::new_file(into_text(folder), ext.to_string()));
+        Box::pin(async move { Ok(running.await??.map(PathBuf::from)) })
     }
 
     fn eject(&self, path: &str) -> Fut<Result<(), String>> {

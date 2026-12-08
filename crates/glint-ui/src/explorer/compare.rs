@@ -760,8 +760,8 @@ impl Explorer {
         }
         let count = items.len();
         cx.spawn(async move |this, cx| {
-            if let Err(message) = run_op_busy(&this, cx, FileOp::CopyInto { items }, Working::Copying(count)).await {
-                notify_failed(&this, cx, Failing::CopyOrMove { moving: false, count }, message);
+            if let Err(error) = run_op_busy(&this, cx, FileOp::CopyInto { items }, Working::Copying(count)).await {
+                notify_failed(&this, cx, Failing::CopyOrMove { moving: false, count }, error);
             }
             this.update(cx, |this, cx| {
                 for id in this.visible_tabs() {

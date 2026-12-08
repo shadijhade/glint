@@ -46,8 +46,8 @@ impl Explorer {
         let count = items.len();
         cx.spawn(async move |this, cx| {
             let op = FileOp::Restore { items };
-            if let Err(message) = run_op_busy(&this, cx, op, Working::Restoring(count)).await {
-                notify_failed(&this, cx, Failing::Restore, message);
+            if let Err(error) = run_op_busy(&this, cx, op, Working::Restoring(count)).await {
+                notify_failed(&this, cx, Failing::Restore, error);
             }
         })
     }
@@ -78,7 +78,7 @@ impl Explorer {
         cx.spawn(async move |this, cx| {
             let op = FileOp::Purge { paths: ask.paths };
             match run_op_busy(&this, cx, op, Working::Deleting(count)).await {
-                Err(message) => notify_failed(&this, cx, Failing::Delete, message),
+                Err(error) => notify_failed(&this, cx, Failing::Delete, error),
                 Ok(_) => {
                     this.update(cx, |this, cx| {
                         let in_bin = this.recycle_bin_of(Some(ask.tab));
@@ -109,9 +109,9 @@ impl Explorer {
                     Ok(true) => cx.emit(ExplorerEvent::Operation(OpNotice::EmptiedBin)),
                     // Windows asked and the answer was no.
                     Ok(false) => {}
-                    Err(message) => cx.emit(ExplorerEvent::Operation(OpNotice::Failed {
+                    Err(error) => cx.emit(ExplorerEvent::Operation(OpNotice::Failed {
                         what: Failing::EmptyBin,
-                        message,
+                        message: error.to_string(),
                     })),
                 }
                 this.reload_recycle_bins(cx);

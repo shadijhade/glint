@@ -98,6 +98,7 @@ mod basket;
 mod clipboard;
 mod compare;
 mod create;
+mod errors;
 mod find;
 mod find_types;
 mod freeze;

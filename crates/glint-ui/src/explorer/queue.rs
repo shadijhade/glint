@@ -5,6 +5,7 @@
 //! didn't go is said, and the folders it touched are read again. The queue's panel (progress,
 //! Pause, Resume, Cancel, the conflict question) and the taskbar progress are the copy queue view's.
 
+use super::errors::QueueError;
 use super::model::{Explorer, Prefs};
 use super::ops::notify_failed;
 use super::ops_types::{Failing, JobKind, MoveItem, OpNotice, UndoAction};
@@ -20,14 +21,14 @@ use std::path::{Path, PathBuf};
 ///
 /// # Errors
 ///
-/// The queue's word on why it won't take the job (a folder this account may not change, a folder into itself…).
+/// Why the queue won't take the job (a folder this account may not change, a folder into itself…).
 pub(super) async fn queue_take(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
     kind: JobKind,
     sources: Vec<PathBuf>,
     dest: PathBuf,
-) -> Result<(), String> {
+) -> Result<(), QueueError> {
     let Ok((source, verify)) = this.update(cx, |this, cx| {
         (this.source.clone(), Prefs::one(cx, |s| s.file_ops.verify_copies))
     }) else {
@@ -47,8 +48,8 @@ pub(super) async fn queue_in(
     sources: Vec<PathBuf>,
     dest: PathBuf,
 ) {
-    if let Err(message) = queue_take(this, cx, kind, sources, dest).await {
-        notify_failed(this, cx, Failing::Queue(kind), message);
+    if let Err(error) = queue_take(this, cx, kind, sources, dest).await {
+        notify_failed(this, cx, Failing::Queue(kind), error);
     }
 }
 

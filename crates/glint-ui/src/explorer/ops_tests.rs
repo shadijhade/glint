@@ -3,6 +3,7 @@
 //! `Source` the app uses for glint-core, which really moves entries about, so every test checks what ended up
 //! on the "disk", what the tab shows and what the person is told.
 
+use super::errors::FileOpError;
 use super::fake::*;
 use super::*;
 use crate::testing;
@@ -575,7 +576,7 @@ fn paste_queued_adds_the_clipboard_to_the_copy_queue_and_a_cut_empties_it(cx: &m
     assert!(!h.disk.queued()[2].3);
 
     // A queue that refuses is told.
-    h.disk.fail_queue("“C:\\a” can't go into itself");
+    h.disk.fail_queue(glint_core::queue::Error::IntoItself("C:\\a".into()));
     h.task(cx, |e, cx| e.paste_queued(None, cx));
     assert!(h.said().contains(&OpNotice::Failed {
         what: Failing::Queue(JobKind::Copy),
@@ -637,7 +638,7 @@ fn with_the_copy_queue_on_windows_still_does_what_the_queue_doesnt(cx: &mut Test
     // prompt: no failure is said, and the queue's panel doesn't open.
     assert!(h.go(cx, "C:\\c"));
     let before = h.disk.ops().len();
-    h.disk.fail_queue("This account may not change “C:\\c”");
+    h.disk.fail_queue(glint_core::queue::Error::Protected("C:\\c".into()));
     h.disk.set_clipboard(&["C:\\a\\two.txt"], true);
     h.task(cx, |e, cx| e.paste(None, cx));
     assert_eq!(h.disk.queued(), []);
@@ -1884,12 +1885,14 @@ fn a_file_operation_called_directly_does_what_the_operations_above_do(cx: &mut T
             cx,
         )
     });
-    assert_eq!(done, Ok(true));
+    assert!(matches!(done, Ok(true)));
     assert!(h.disk.exists("C:\\b\\synced.txt") && h.disk.exists("C:\\a\\one.txt"));
     assert!(h.said().iter().any(|n| matches!(n, OpNotice::Synced { count: 1, .. })));
     assert_eq!(h.next_undo(cx).map(|(_, l)| l).as_deref(), Some("sync of 1 item"));
     // A failure comes back to the caller.
     h.disk.fail_next("Nope");
     let failed = h.task(cx, |_, cx| Explorer::file_op(FileOp::Purge { paths: vec![] }, cx));
-    assert_eq!(failed, Err("Nope".to_string()));
+    let error = failed.expect_err("the failure comes back");
+    assert!(matches!(error, FileOpError::Shell(_)));
+    assert_eq!(error.to_string(), "Nope");
 }

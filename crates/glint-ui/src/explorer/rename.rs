@@ -286,14 +286,14 @@ impl Explorer {
             };
             match run_op(&this, cx, op).await {
                 Ok(false) => failed(&this, cx),
-                Err(message) => {
+                Err(error) => {
                     notify_failed(
                         &this,
                         cx,
                         Failing::Rename {
                             name: entry.name.clone(),
                         },
-                        message,
+                        error,
                     );
                     failed(&this, cx)
                 }

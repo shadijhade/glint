@@ -122,7 +122,7 @@ impl Explorer {
         cx.spawn(async move |this, cx| {
             let created = match creating.await {
                 Ok(created) => created,
-                Err(message) => return notify_failed(&this, cx, Failing::Create { dir }, message),
+                Err(error) => return notify_failed(&this, cx, Failing::Create { dir }, error),
             };
             let navigation = this
                 .update(cx, |this, cx| {
@@ -159,14 +159,14 @@ impl Explorer {
         cx.spawn(async move |this, cx| {
             let created = match making.await {
                 Ok(created) => created,
-                Err(message) => {
+                Err(error) => {
                     return notify_failed(
                         &this,
                         cx,
                         Failing::MakeNew {
                             kind: kind.name.clone(),
                         },
-                        message,
+                        error,
                     );
                 }
             };

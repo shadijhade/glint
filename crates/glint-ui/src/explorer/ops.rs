@@ -7,6 +7,7 @@
 //! done the model offers Undo, reads the folder again and selects what arrived. Every method returns a `Task` that
 //! resolves when all that is done; detach it to let it run (dropping it stops waiting, not Windows).
 
+use super::errors::FileOpError;
 use super::model::{Explorer, Prefs};
 use super::nav::same_item;
 use super::ops_types::{
@@ -19,6 +20,7 @@ use glint_model::paths::{base_name, into_text, is_folder_path, is_recycle_bin};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashSet;
 use std::ffi::OsStr;
+use std::fmt::Display;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -83,13 +85,13 @@ impl Explorer {
 ///
 /// # Errors
 ///
-/// The message of the file engine's failure, as [`run_op`] gives it.
+/// Why the file engine failed, as [`run_op`] gives it.
 pub(super) async fn run_op_busy(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
     op: FileOp,
     what: Working,
-) -> Result<bool, String> {
+) -> Result<bool, FileOpError> {
     let id = this.update(cx, |this, cx| this.begin_busy(what, cx)).ok();
     let result = run_op(this, cx, op).await;
     if let Some(id) = id {
@@ -119,8 +121,8 @@ fn for_queue(op: &FileOp) -> Option<(JobKind, Vec<PathBuf>, PathBuf)> {
 ///
 /// # Errors
 ///
-/// The message of the failure from Windows' file engine.
-pub(super) async fn run_op(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, op: FileOp) -> Result<bool, String> {
+/// Why Windows' file engine failed.
+pub(super) async fn run_op(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, op: FileOp) -> Result<bool, FileOpError> {
     let Ok((source, prefs)) = this.update(cx, |this, cx| (this.source.clone(), Prefs::read(cx))) else {
         return Ok(false);
     };
@@ -141,7 +143,7 @@ impl Explorer {
     /// and moves through the copy queue; Undo is offered for what was done). Resolves `Ok(false)` if the person
     /// cancelled in one of Windows' dialogs. No toast of its own: the operations below wrap it in one.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn file_op(op: FileOp, cx: &mut Context<Self>) -> Task<Result<bool, String>> {
+    pub fn file_op(op: FileOp, cx: &mut Context<Self>) -> Task<Result<bool, FileOpError>> {
         cx.spawn(async move |this, cx| run_op(&this, cx, op).await)
     }
 
@@ -384,8 +386,8 @@ impl Explorer {
                     permanent: false,
                     confirm,
                 };
-                if let Err(message) = run_op_busy(&this, cx, op, Working::Deleting(count)).await {
-                    notify_failed(&this, cx, Failing::DeleteItems { count }, message);
+                if let Err(error) = run_op_busy(&this, cx, op, Working::Deleting(count)).await {
+                    notify_failed(&this, cx, Failing::DeleteItems { count }, error);
                 }
             });
         }
@@ -440,7 +442,7 @@ impl Explorer {
                         navigation.await;
                     }
                 }
-                Err(message) => notify_failed(&this, cx, Failing::CopyOrMove { moving: move_, count }, message),
+                Err(error) => notify_failed(&this, cx, Failing::CopyOrMove { moving: move_, count }, error),
             }
         })
     }
@@ -476,7 +478,7 @@ impl Explorer {
                 confirm,
             };
             match run_op_busy(&this, cx, op, Working::Deleting(count)).await {
-                Err(message) => notify_failed(&this, cx, Failing::Delete, message),
+                Err(error) => notify_failed(&this, cx, Failing::Delete, error),
                 Ok(done) => {
                     let navigation = this
                         .update(cx, |this, cx| this.after_delete(tab, &paths, done, next.as_deref(), cx))
@@ -602,7 +604,7 @@ async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto
                 .ok();
             }
         }
-        Err(message) => notify_failed(this, cx, Failing::CopyOrMove { moving: move_, count }, message),
+        Err(error) => notify_failed(this, cx, Failing::CopyOrMove { moving: move_, count }, error),
     }
 }
 
@@ -622,8 +624,9 @@ fn in_folder(path: &Path, folder: &Path) -> bool {
     path.parent().is_some_and(|parent| same_item(parent, folder))
 }
 
-/// Says an operation failed.
-pub(super) fn notify_failed(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, what: Failing, message: String) {
+/// Says an operation failed, and why in `error`'s words.
+pub(super) fn notify_failed(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, what: Failing, error: impl Display) {
+    let message = error.to_string();
     this.update(cx, |_, cx| {
         cx.emit(ExplorerEvent::Operation(OpNotice::Failed { what, message }));
     })

@@ -318,11 +318,11 @@ impl Cleanup {
         let missing = self.source.missing.clone();
         cx.spawn(async move |this, cx| {
             let done = task.await;
-            if let Err(reason) = done {
+            if let Err(error) = done {
                 let _ = this.update(cx, |_, cx| {
                     cx.emit(CleanupEvent::RecycleFailed {
                         folders: at.folders(),
-                        reason: reason.into(),
+                        reason: error.to_string().into(),
                     });
                 });
             }

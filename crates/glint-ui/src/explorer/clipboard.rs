@@ -148,7 +148,7 @@ impl Explorer {
                 )
             };
             match run_op_busy(&this, cx, op, working).await {
-                Err(message) => notify_failed(&this, cx, Failing::Paste, message),
+                Err(error) => notify_failed(&this, cx, Failing::Paste, error),
                 Ok(done) => {
                     if done && files.cut {
                         forget_cut(&this, cx).await;
@@ -244,7 +244,7 @@ impl Explorer {
             };
             let report = match linking.await {
                 Ok(report) => report,
-                Err(message) => return notify_failed(&this, cx, Failing::Link, message),
+                Err(error) => return notify_failed(&this, cx, Failing::Link, error),
             };
             let navigation = this
                 .update(cx, |this, cx| {

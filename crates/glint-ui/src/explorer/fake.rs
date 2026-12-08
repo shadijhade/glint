@@ -3,6 +3,7 @@
 
 use super::actions_types::*;
 use super::archive_types::*;
+use super::errors::{CreateError, FileOpError, NewMenuError, QueueError};
 use super::find_types::{FindEngine, FindOptions, Found, SearchIndex};
 use super::model::Explorer;
 use super::nav::same_item;
@@ -10,6 +11,7 @@ use super::ops_types::*;
 use super::source::{Access, CompressRequest, Effect, Fut, Resolved, Source};
 use super::types::*;
 use crate::core_bridge::CallError;
+use glint_core::host::async_runtime::JoinError;
 use glint_model::cut::Cut;
 use glint_model::entries::{FileEntry, InArchive, RawEntry, Sort, SortKey, attr, sort_entries, with_details};
 use glint_model::paths::{RECYCLE_BIN, into_text, parent_path};
@@ -135,7 +137,7 @@ struct State {
     new_kinds: Vec<NewKind>,
     ops: Vec<FileOp>,
     queued: Vec<(JobKind, Vec<PathBuf>, PathBuf, bool)>,
-    queue_error: Option<String>,
+    queue_error: Option<glint_core::queue::Error>,
     ejected: Vec<String>,
     fail: Option<String>,
     /// How the file operations answer.
@@ -538,9 +540,9 @@ impl FakeDisk {
         gate
     }
 
-    /// The copy queue refuses the next job.
-    pub fn fail_queue(&self, message: &str) {
-        self.state.borrow_mut().queue_error = Some(message.to_string());
+    /// The copy queue refuses the next job with `error`.
+    pub fn fail_queue(&self, error: glint_core::queue::Error) {
+        self.state.borrow_mut().queue_error = Some(error);
     }
 
     /// Every file operation asked for, in order.
@@ -1197,6 +1199,11 @@ fn failure(state: &Rc<RefCell<State>>, kind: &'static str) -> Option<String> {
     state.borrow_mut().act.fail.remove(kind)
 }
 
+/// One of core's errors that says `message`, for a call a test asked to fail.
+fn core_error<E: From<std::io::Error>>(message: String) -> E {
+    std::io::Error::other(message).into()
+}
+
 /// Waits while the gate is held; true when the lane was asked to stop meanwhile (the ask is used up).
 async fn held_and_stopped(
     state: &Rc<RefCell<State>>,
@@ -1308,7 +1315,7 @@ impl Source for FakeDisk {
         self.state.borrow_mut().effects.push(effect);
     }
 
-    fn file_op(&self, op: FileOp) -> Fut<Result<Performed, String>> {
+    fn file_op(&self, op: FileOp) -> Fut<Result<Performed, FileOpError>> {
         let state = self.state.clone();
         Box::pin(async move {
             let gate = state.borrow().op_gate.clone();
@@ -1317,16 +1324,22 @@ impl Source for FakeDisk {
             }
             let mut state = state.borrow_mut();
             state.ops.push(op.clone());
-            apply(&mut state, &op)
+            apply(&mut state, &op).map_err(|why| FileOpError::Shell(core_error(why)))
         })
     }
 
-    fn queue_add(&self, kind: JobKind, sources: Vec<PathBuf>, dest: PathBuf, verify: bool) -> Fut<Result<u64, String>> {
+    fn queue_add(
+        &self,
+        kind: JobKind,
+        sources: Vec<PathBuf>,
+        dest: PathBuf,
+        verify: bool,
+    ) -> Fut<Result<u64, QueueError>> {
         let state = self.state.clone();
         Box::pin(async move {
             let mut state = state.borrow_mut();
-            if let Some(message) = state.queue_error.take() {
-                return Err(message);
+            if let Some(error) = state.queue_error.take() {
+                return Err(error.into());
             }
             state.queued.push((kind, sources, dest, verify));
             Ok(state.queued.len() as u64)
@@ -1376,19 +1389,26 @@ impl Source for FakeDisk {
         })
     }
 
-    fn paste_as_links(&self, sources: Vec<PathBuf>, dest: PathBuf) -> Fut<Result<glint_core::links::Report, String>> {
+    fn paste_as_links(
+        &self,
+        sources: Vec<PathBuf>,
+        dest: PathBuf,
+    ) -> Fut<Result<glint_core::links::Report, JoinError>> {
         let state = self.state.clone();
         Box::pin(async move {
             let mut state = state.borrow_mut();
-            if let Some(message) = state.fail.take() {
-                return Err(message);
-            }
+            // Core says in its report why each link wasn't made, so a failure asked for fails every link.
+            let refused = state.fail.take();
             state.linked.push((sources.clone(), dest.clone()));
             let kind = state.link_kind.unwrap_or(glint_core::links::Kind::Hardlink);
             let mut report = glint_core::links::Report::default();
             for source in sources {
                 // glint-core's report names the links and their targets as text.
                 let target = into_text(source);
+                if let Some(why) = &refused {
+                    report.failed.push((target, why.clone()));
+                    continue;
+                }
                 let name = glint_model::paths::base_name(&target).to_string();
                 match make_numbered(&mut state, &dest, &name, false) {
                     Ok(path) => report.made.push(glint_core::links::Made {
@@ -1403,12 +1423,12 @@ impl Source for FakeDisk {
         })
     }
 
-    fn recycle_empty(&self) -> Fut<Result<bool, String>> {
+    fn recycle_empty(&self) -> Fut<Result<bool, FileOpError>> {
         let state = self.state.clone();
         Box::pin(async move {
             let mut state = state.borrow_mut();
             if let Some(message) = state.fail.take() {
-                return Err(message);
+                return Err(FileOpError::Shell(core_error(message)));
             }
             if !state.answers.recycle {
                 return Ok(false);
@@ -1419,30 +1439,30 @@ impl Source for FakeDisk {
         })
     }
 
-    fn create_entry(&self, parent: &Path, name: &str, dir: bool) -> Fut<Result<PathBuf, String>> {
+    fn create_entry(&self, parent: &Path, name: &str, dir: bool) -> Fut<Result<PathBuf, CreateError>> {
         let state = self.state.clone();
         let (parent, name) = (parent.to_path_buf(), name.to_string());
         Box::pin(async move {
             let mut state = state.borrow_mut();
             if let Some(message) = state.fail.take() {
-                return Err(message);
+                return Err(CreateError::Disk(core_error(message)));
             }
-            make_numbered(&mut state, &parent, &name, dir)
+            make_numbered(&mut state, &parent, &name, dir).map_err(|why| CreateError::Disk(core_error(why)))
         })
     }
 
-    fn new_kinds(&self) -> Fut<Result<Vec<NewKind>, String>> {
+    fn new_kinds(&self) -> Fut<Result<Vec<NewKind>, NewMenuError>> {
         let state = self.state.clone();
         Box::pin(async move {
             let mut state = state.borrow_mut();
             if let Some(message) = state.fail.take() {
-                return Err(message);
+                return Err(NewMenuError::NewMenu(core_error(message)));
             }
             Ok(state.new_kinds.clone())
         })
     }
 
-    fn new_file(&self, folder: &Path, ext: &str) -> Fut<Result<Option<PathBuf>, String>> {
+    fn new_file(&self, folder: &Path, ext: &str) -> Fut<Result<Option<PathBuf>, NewMenuError>> {
         let state = self.state.clone();
         let (folder, ext) = (folder.to_path_buf(), ext.to_string());
         Box::pin(async move {
@@ -1452,11 +1472,13 @@ impl Source for FakeDisk {
                 .iter()
                 .find(|k| k.ext == ext)
                 .map(|k| k.name.clone())
-                .ok_or_else(|| format!("This PC has no {ext} in its New menu"))?;
+                .ok_or(glint_core::newmenu::Error::NoSuchKind)?;
             if state.answers.new_pending {
                 return Ok(None);
             }
-            make_numbered(&mut state, &folder, &format!("New {kind}{ext}"), false).map(Some)
+            make_numbered(&mut state, &folder, &format!("New {kind}{ext}"), false)
+                .map(Some)
+                .map_err(|why| NewMenuError::NewMenu(core_error(why)))
         })
     }
 

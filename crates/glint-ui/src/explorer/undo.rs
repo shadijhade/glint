@@ -128,7 +128,8 @@ impl Explorer {
             let mut result = Ok(());
             for run in runs {
                 let done = match run {
-                    UndoRun::File(op) => source.file_op(op).await.map(|_| ()),
+                    // Each kind of step fails with an error of its own, and an undo shows only the reason.
+                    UndoRun::File(op) => source.file_op(op).await.map(|_| ()).map_err(|error| error.to_string()),
                     UndoRun::RenameBatch(pairs) => runner.rename_batch(pairs).await,
                     UndoRun::RemoveLinks(paths) => runner.remove_links(paths).await,
                     UndoRun::Marks(items) => runner.put_marks(items).await,
