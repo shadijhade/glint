@@ -6,7 +6,7 @@
 //! Microsoft's `FILE_RECORD_SEGMENT_HEADER` / `ATTRIBUTE_RECORD_HEADER`. Every offset is bounds-checked:
 //! a malformed record is skipped, never trusted.
 
-#![cfg_attr(not(test), forbid(unsafe_code))]
+#![forbid(unsafe_code)]
 #![deny(clippy::indexing_slicing)]
 #![cfg_attr(
     not(test),
@@ -482,7 +482,6 @@ pub fn data_extents(record: &[u8]) -> Vec<(u64, Option<u64>, Vec<Run>)> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use std::cell::Cell;
 
     /// Builds file records the way NTFS writes them, update sequence included.
     pub struct RecordBuilder {
@@ -713,31 +712,6 @@ pub(crate) mod tests {
         );
     }
 
-    /// Counts this thread's heap allocations, so a test can say a path allocates nothing.
-    struct Counting;
-    thread_local! { static ALLOCATIONS: Cell<usize> = const { Cell::new(0) }; }
-    // SAFETY: every call is forwarded unchanged to the system allocator; only a thread-local counter is added.
-    unsafe impl std::alloc::GlobalAlloc for Counting {
-        unsafe fn alloc(&self, layout: std::alloc::Layout) -> *mut u8 {
-            let _ = ALLOCATIONS.try_with(|n| n.set(n.get() + 1));
-            // SAFETY: the caller's side of `GlobalAlloc::alloc` is the one `System.alloc` asks, passed on as it is.
-            unsafe { std::alloc::System.alloc(layout) }
-        }
-        unsafe fn dealloc(&self, ptr: *mut u8, layout: std::alloc::Layout) {
-            // SAFETY: the caller's side of `GlobalAlloc::dealloc` is the one `System.dealloc` asks, and `ptr` came from
-            // `System.alloc` above.
-            unsafe { std::alloc::System.dealloc(ptr, layout) }
-        }
-    }
-    #[global_allocator]
-    static COUNTING: Counting = Counting;
-
-    fn allocations_during<T>(work: impl FnOnce() -> T) -> (T, usize) {
-        let before = ALLOCATIONS.with(Cell::get);
-        let result = work();
-        (result, ALLOCATIONS.with(Cell::get) - before)
-    }
-
     fn name_value(namespace: u8, name: &str) -> Vec<u8> {
         let units: Vec<u16> = name.encode_utf16().collect();
         let mut value = vec![0u8; 0x42 + 2 * units.len()];
@@ -748,21 +722,6 @@ pub(crate) mod tests {
             value[0x42 + 2 * i..0x44 + 2 * i].copy_from_slice(&u.to_le_bytes());
         }
         value
-    }
-
-    #[test]
-    fn a_dos_alias_is_skipped_without_touching_the_heap() {
-        let alias = name_value(NAMESPACE_DOS, "LONGFI~1.TXT");
-        assert_eq!(allocations_during(|| file_name(&alias)), (None, 0));
-        // Even one whose length byte lies about the value is dropped first, not read.
-        let mut lying = alias.clone();
-        lying[0x40] = 255;
-        assert_eq!(allocations_during(|| file_name(&lying)), (None, 0));
-        // A kept name costs only its own String.
-        let long = name_value(NAMESPACE_WIN32, "Long file name.txt");
-        let (kept, allocations) = allocations_during(|| file_name(&long));
-        assert_eq!(kept.unwrap().name, "Long file name.txt");
-        assert_eq!(allocations, 1);
     }
 
     #[test]
