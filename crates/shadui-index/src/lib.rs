@@ -67,6 +67,18 @@ pub fn log_path() -> Option<std::path::PathBuf> {
     win::data_dir().ok().map(|dir| dir.join("service.log"))
 }
 
+/// Removes a file or folder that a test made, with everything in it, if it is there. A test calls this before it
+/// starts, for what an earlier run left, and when it ends. What can't be removed, as when something still has it
+/// open, stays in the temp folder and changes no test's result.
+#[cfg(test)]
+pub(crate) fn remove_test_files(path: &std::path::Path) {
+    let _ = if path.is_dir() {
+        std::fs::remove_dir_all(path)
+    } else {
+        std::fs::remove_file(path)
+    };
+}
+
 /// The Windows service's name (as `sc query` shows it).
 pub const SERVICE_NAME: &str = "ShadUIRipgrepIndex";
 /// What Services and Task Manager call it.

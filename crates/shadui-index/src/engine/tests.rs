@@ -118,7 +118,7 @@ fn maps_what_grew_since_a_mark() {
 
 fn marks_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("glint-marks-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
+    crate::remove_test_files(&dir);
     fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -151,7 +151,7 @@ fn marks_saved_beside_a_snapshot_come_back_the_same_the_far_ones_too() {
     save_marks(&file, &marks, &far).unwrap();
     assert_eq!(load_marks(&file), (marks, far));
     assert!(!dir.join("C.marks.tmp").exists());
-    let _ = fs::remove_dir_all(&dir);
+    crate::remove_test_files(&dir);
 }
 
 #[test]
@@ -190,7 +190,7 @@ fn a_tags_file_as_0_16_wrote_it_is_read_when_there_is_no_marks_file_and_goes_onc
     save_marks(&dir.join("C.marks"), &marks, &HashSet::new()).unwrap();
     assert!(!dir.join("C.tags").exists());
     assert_eq!(load_marks(&dir.join("C.marks")).0, marks);
-    let _ = fs::remove_dir_all(&dir);
+    crate::remove_test_files(&dir);
 }
 
 #[test]
@@ -219,7 +219,7 @@ fn a_damaged_marks_file_is_no_marks_and_no_panic() {
     assert!(read_marks(&bad).is_none());
     fs::write(&file, &bad).unwrap();
     assert_eq!(load_marks(&file), Default::default());
-    let _ = fs::remove_dir_all(&dir);
+    crate::remove_test_files(&dir);
 }
 
 #[test]
@@ -826,7 +826,7 @@ fn a_far_round_over_a_tree_with_nothing_far_takes_nothing_and_the_thread_ends_wh
     let at = Instant::now();
     started.stop();
     assert!(at.elapsed() < Duration::from_secs(5));
-    let _ = fs::remove_dir_all(&dir);
+    crate::remove_test_files(&dir);
 }
 
 #[test]
@@ -842,7 +842,7 @@ fn the_old_tags_file_goes_and_one_that_cant_is_an_error() {
     // A folder can't be removed as a file.
     fs::create_dir(dir.join("c.tags")).unwrap();
     assert!(remove_stale_tags(&marks).is_err());
-    let _ = fs::remove_dir_all(&dir);
+    crate::remove_test_files(&dir);
 }
 
 #[test]
@@ -850,5 +850,5 @@ fn a_log_that_cant_be_opened_still_takes_lines() {
     let dir = marks_dir("no-log");
     let log = Log::open(&dir.join("missing").join("service.log"), false);
     log.line("nothing to write to");
-    let _ = fs::remove_dir_all(&dir);
+    crate::remove_test_files(&dir);
 }

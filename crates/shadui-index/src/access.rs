@@ -187,7 +187,7 @@ mod tests {
         // A folder of the test's own that keeps its owner out, as C:\PerfLogs keeps users out, with a
         // subfolder and a file that inherit that. As the owner, the test may still change who may open it.
         let dir = std::env::temp_dir().join(format!("glint-access-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        crate::remove_test_files(&dir);
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         std::fs::write(dir.join("sub").join("notes.txt"), "hi").unwrap();
         icacls(&dir, &["/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F"]);
@@ -206,7 +206,7 @@ mod tests {
         let inside = std::fs::read_to_string(dir.join("sub").join("notes.txt"));
         // Restored before anything can fail, so the folder can be deleted.
         icacls(&dir, &["/reset", "/T", "/Q"]);
-        let _ = std::fs::remove_dir_all(&dir);
+        crate::remove_test_files(&dir);
 
         result.unwrap();
         assert!(acl.contains("(OI)(CI)(RX)"), "{acl}");
@@ -227,7 +227,7 @@ mod tests {
         let me = win::current_user_sid().unwrap();
         let file_result = grant(&file.to_string_lossy(), &me);
         let bad_sid = grant(&dir.to_string_lossy(), "S-1-5-21)(A;;GA;;;WD");
-        let _ = std::fs::remove_dir_all(&dir);
+        crate::remove_test_files(&dir);
         assert!(matches!(file_result, Err(Failure::NotAFolder)));
         assert!(matches!(grant(r"\\server\share\folder", &me), Err(Failure::NotAFolder)));
         assert!(matches!(bad_sid, Err(Failure::Other(_))));

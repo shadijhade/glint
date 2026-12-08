@@ -137,7 +137,7 @@ mod tests {
     #[test]
     fn finds_any_version_of_the_package() {
         let apps = std::env::temp_dir().join(format!("shadui-index-store-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&apps);
+        crate::remove_test_files(&apps);
         fs::create_dir_all(apps.join("Microsoft.WindowsTerminal_1.21.0.0_x64__8wekyb3d8bbwe")).unwrap();
         fs::create_dir_all(apps.join("Glint.Testing_0.8.0.0_x64__4cqh9yg7jc6m4")).unwrap();
         // A file, not a package's folder.

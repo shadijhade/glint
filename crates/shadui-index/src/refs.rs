@@ -308,7 +308,8 @@ impl Queue {
 ///
 /// Any error from opening `root_path`, reading its id or listing it, and `Interrupted` when `progress` says to stop.
 fn walk(root_path: &str, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Result<(Tree, Ids)> {
-    // The service holds this privilege, which lets the walk open folders that belong to other users.
+    // The service holds this privilege, which lets the walk open folders that belong to other users. Without it, as
+    // in a test, such folders are left out like any other folder that can't be listed.
     let _ = win::enable_privilege("SeBackupPrivilege");
     // The root is opened by its path and listed through that handle. A root that can't be listed fails the walk,
     // rather than leaving the drive indexed as empty. Every folder below it is opened by its id, with this handle
@@ -941,7 +942,7 @@ pub(crate) mod tests {
         bytes.extend([0u8; 16]);
         fs::write(&path, &bytes).unwrap();
         let loaded = Ids::load(&path);
-        let _ = fs::remove_file(&path);
+        crate::remove_test_files(&path);
         assert_eq!(loaded.err().map(|e| e.kind()), Some(io::ErrorKind::InvalidData));
     }
 
@@ -1023,6 +1024,6 @@ pub(crate) mod tests {
             (back.number(folder), back.number(file), back.number(root)),
             (16, 17, ROOT)
         );
-        let _ = fs::remove_file(&path);
+        crate::remove_test_files(&path);
     }
 }

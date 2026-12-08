@@ -79,11 +79,10 @@ unsafe impl Sync for Handle {}
 impl Drop for Handle {
     fn drop(&mut self) {
         if !self.0.is_invalid() {
-            // SAFETY: the handle belongs to this value alone and isn't the invalid one (checked): it is closed once,
-            // here.
-            unsafe {
-                let _ = CloseHandle(self.0);
-            }
+            // A close that fails leaves nothing to undo, and a drop has nowhere to report it.
+            // SAFETY: the handle belongs to this value alone and isn't the invalid one, as checked, so it is closed
+            // once, here.
+            let _ = unsafe { CloseHandle(self.0) };
         }
     }
 }

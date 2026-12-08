@@ -15,6 +15,7 @@ pub fn service_exists(name: &str) -> bool {
             return false;
         };
         let service = OpenServiceW(manager, PCWSTR(wide(name).as_ptr()), SERVICE_QUERY_STATUS);
+        // A close that fails leaves nothing to undo, as the answer is known by then.
         if let Ok(service) = service {
             let _ = CloseServiceHandle(service);
         }
