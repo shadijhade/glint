@@ -943,15 +943,15 @@ fn numbered(name: &str, dir: bool, n: u32) -> String {
 /// # Errors
 ///
 /// When `folder` isn't on the fake disk, or no free name is found.
-fn make_numbered(state: &mut State, folder: impl AsRef<Path>, name: &str, dir: bool) -> Result<PathBuf, String> {
+fn make_numbered(state: &mut State, folder: impl AsRef<Path>, name: &str, dir: bool) -> Result<PathBuf, DiskError> {
     let folder = folder.as_ref();
     if !state.folders.contains_key(&key(folder)) {
-        return Err("The system cannot find the path specified".to_string());
+        return Err(DiskError::NoFolder);
     }
     let free = (1..10_000)
         .map(|n| numbered(name, dir, n))
         .find(|candidate| !taken(state, folder, OsStr::new(candidate)))
-        .ok_or("Couldn't find a free name")?;
+        .ok_or(DiskError::NoFreeName)?;
     let made = with_details(
         RawEntry {
             name: free.into(),
@@ -978,9 +978,9 @@ fn make_numbered(state: &mut State, folder: impl AsRef<Path>, name: &str, dir: b
 /// # Errors
 ///
 /// The message a test set to fail the next operation, or when an item to copy, move, delete or rename isn't on the fake disk, or a rename's name is taken.
-fn apply(state: &mut State, op: &FileOp) -> Result<Performed, String> {
+fn apply(state: &mut State, op: &FileOp) -> Result<Performed, DiskError> {
     if let Some(message) = state.fail.take() {
-        return Err(message);
+        return Err(DiskError::Told(message));
     }
     if std::mem::take(&mut state.answers.cancel) {
         return Ok(Performed {
@@ -1001,8 +1001,20 @@ fn apply(state: &mut State, op: &FileOp) -> Result<Performed, String> {
     Ok(Performed { completed: true, items })
 }
 
-fn missing(path: &Path) -> String {
-    format!("Can't find “{}”", path.display())
+/// Why an operation on the fake disk failed.
+#[derive(Debug, thiserror::Error)]
+enum DiskError {
+    /// What a test asked the next operation to say.
+    #[error("{0}")]
+    Told(String),
+    #[error("Can't find “{}”", .0.display())]
+    Missing(PathBuf),
+    #[error("The system cannot find the path specified")]
+    NoFolder,
+    #[error("Couldn't find a free name")]
+    NoFreeName,
+    #[error("A file with that name already exists")]
+    NameTaken,
 }
 
 /// Copies or moves `sources` into `dest`; one whose name is taken there is skipped.
@@ -1010,10 +1022,10 @@ fn missing(path: &Path) -> String {
 /// # Errors
 ///
 /// When a source isn't on the fake disk.
-fn transfer(state: &mut State, sources: &[PathBuf], dest: &Path, moving: bool) -> Result<Vec<ItemResult>, String> {
+fn transfer(state: &mut State, sources: &[PathBuf], dest: &Path, moving: bool) -> Result<Vec<ItemResult>, DiskError> {
     let mut items = Vec::new();
     for from in sources {
-        let entry = entry_of(state, from).ok_or_else(|| missing(from))?;
+        let entry = entry_of(state, from).ok_or_else(|| DiskError::Missing(from.clone()))?;
         if taken(state, dest, own_name(&entry)) {
             items.push(ItemResult {
                 from: from.clone(),
@@ -1038,10 +1050,10 @@ fn transfer(state: &mut State, sources: &[PathBuf], dest: &Path, moving: bool) -
 /// # Errors
 ///
 /// When a path isn't on the fake disk.
-fn delete(state: &mut State, paths: &[PathBuf], permanent: bool) -> Result<Vec<ItemResult>, String> {
+fn delete(state: &mut State, paths: &[PathBuf], permanent: bool) -> Result<Vec<ItemResult>, DiskError> {
     let mut items = Vec::new();
     for from in paths {
-        let entry = entry_of(state, from).ok_or_else(|| missing(from))?;
+        let entry = entry_of(state, from).ok_or_else(|| DiskError::Missing(from.clone()))?;
         if permanent {
             remove_tree(state, from);
             items.push(ItemResult {
@@ -1085,11 +1097,11 @@ fn delete(state: &mut State, paths: &[PathBuf], permanent: bool) -> Result<Vec<I
 /// # Errors
 ///
 /// When `path` isn't on the fake disk, or its folder already has an item named `name`.
-fn rename(state: &mut State, path: &Path, name: &OsStr) -> Result<Vec<ItemResult>, String> {
-    let entry = entry_of(state, path).ok_or_else(|| missing(path))?;
-    let folder = path.parent().ok_or_else(|| missing(path))?;
+fn rename(state: &mut State, path: &Path, name: &OsStr) -> Result<Vec<ItemResult>, DiskError> {
+    let entry = entry_of(state, path).ok_or_else(|| DiskError::Missing(path.to_path_buf()))?;
+    let folder = path.parent().ok_or_else(|| DiskError::Missing(path.to_path_buf()))?;
     if taken(state, folder, name) {
-        return Err("A file with that name already exists".to_string());
+        return Err(DiskError::NameTaken);
     }
     let to = copy_tree(state, &entry, folder, name);
     remove_tree(state, path);
@@ -1115,10 +1127,10 @@ enum Placing {
 /// # Errors
 ///
 /// When an item isn't on the fake disk.
-fn place_back(state: &mut State, back: &[MoveItem], placing: Placing) -> Result<Vec<ItemResult>, String> {
+fn place_back(state: &mut State, back: &[MoveItem], placing: Placing) -> Result<Vec<ItemResult>, DiskError> {
     let mut items = Vec::new();
     for item in back {
-        let entry = entry_of(state, &item.path).ok_or_else(|| missing(&item.path))?;
+        let entry = entry_of(state, &item.path).ok_or_else(|| DiskError::Missing(item.path.clone()))?;
         if taken(state, &item.folder, &item.name) {
             items.push(ItemResult {
                 from: item.path.clone(),
@@ -1212,12 +1224,12 @@ fn failure(state: &Rc<RefCell<State>>, kind: &'static str) -> Option<String> {
 }
 
 /// One of core's errors that says `message`, for a call a test asked to fail.
-fn core_error<E: From<std::io::Error>>(message: String) -> E {
+fn core_error<E: From<std::io::Error>>(message: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> E {
     std::io::Error::other(message).into()
 }
 
 /// An archive call's failure that says `message`.
-fn archive_failure(message: String) -> ArchiveError {
+fn archive_failure(message: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> ArchiveError {
     ArchiveError::Archive(glint_core::archive::Error::Fsx(core_error(message)))
 }
 
@@ -1450,7 +1462,7 @@ impl Source for FakeDisk {
                         target,
                         kind,
                     }),
-                    Err(why) => report.failed.push((target, why)),
+                    Err(why) => report.failed.push((target, why.to_string())),
                 }
             }
             Ok(report)
