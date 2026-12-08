@@ -233,7 +233,7 @@ mod tests {
             (data.Mft2StartLcn, data.MftZoneStart, data.MftZoneEnd),
             (2, 786_432, -1)
         );
-        // What a call that wrote less leaves: the fields it didn't reach stay 0.
+        // A call that wrote less leaves the fields it didn't reach at 0.
         let short = ntfs_volume_data_in(&bytes[..44]);
         assert_eq!((short.BytesPerSector, short.BytesPerCluster), (512, 0));
         assert_eq!(short.MftStartLcn, 0);

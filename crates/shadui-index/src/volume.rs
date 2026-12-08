@@ -738,7 +738,7 @@ pub(crate) fn merge(builder: &mut Builder, number: u64, parsed: Parsed) {
 }
 
 /// The record in the first `len` bytes of `out`, which `FSCTL_GET_NTFS_FILE_RECORD` wrote, when it is record
-/// `number`: for a record not in use, NTFS answers with the closest one before it that is. The bytes are the number
+/// `number`. For a record not in use, NTFS answers with the closest one before it that is. The bytes are the number
 /// of the record given (its sequence number in the top 16 bits), the record's length, then the record.
 fn record_in(out: &[u8], len: usize, number: u64) -> Option<Vec<u8>> {
     let (returned, size) = (le::u64_at(out, 0)?, le::u32_at(out, 8)?);
@@ -906,7 +906,7 @@ mod tests {
         assert_eq!(record_in(&out, out.len(), 42), Some(record.clone()));
         // NTFS gave the record before, as it does for one not in use.
         assert_eq!(record_in(&out, out.len(), 43), None);
-        // A call that wrote less: what it wrote of the record, and nothing when it didn't reach the record.
+        // A call that wrote less gives what it wrote of the record, or nothing when it didn't reach the record.
         assert_eq!(record_in(&out, 12 + 10, 42).as_deref(), Some(&record[..10]));
         assert_eq!(record_in(&out, 11, 42), None);
         // A length past what was written stops at what was written, a count past the buffer gives nothing, and so do

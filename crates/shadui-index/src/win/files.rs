@@ -136,8 +136,9 @@ pub enum ByReference {
 }
 
 /// Opens the file or folder with the NTFS file reference `reference` on the volume that `root` is open on, with
-/// `access`: no path, a link opened as itself, every share mode, nothing fetched for a file whose data is kept
-/// somewhere else (a cloud folder's), and no waiting for a program that holds it with an oplock.
+/// `access`. No path is used, a link is opened as itself, every share mode is allowed, nothing is fetched for a file
+/// whose data is kept somewhere else (a cloud folder's), and the open doesn't wait for a program that holds the
+/// file with an oplock.
 ///
 /// # Errors
 ///

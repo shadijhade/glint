@@ -73,7 +73,7 @@ fn open_ref(root: &Handle, reference: u64, access: u32) -> Opened {
     OPENS.with(|o| o.borrow_mut().push(access));
     match win::open_by_reference(root, reference, access) {
         Ok(win::ByReference::File(handle)) => Opened::File(handle),
-        // Opened, but a program's oplock is being broken: the file isn't ours to look at yet.
+        // Opened while a program's oplock is being broken, so the file isn't ours to look at yet.
         Ok(win::ByReference::OplockBreaking) => Opened::Busy,
         Err(_) => Opened::Gone,
     }

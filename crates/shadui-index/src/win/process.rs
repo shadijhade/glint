@@ -31,8 +31,8 @@ pub fn on_console_control(handle: impl Fn() + Send + Sync + 'static) -> io::Resu
     unsafe { SetConsoleCtrlHandler(Some(console_control), true) }.map_err(os_error)
 }
 
-/// The console control handler: every kind of control runs what `on_console_control` was given, and counts as
-/// handled.
+/// The console control handler, which runs what `on_console_control` was given for every kind of control and
+/// counts the control as handled.
 extern "system" fn console_control(_kind: u32) -> BOOL {
     if let Some(handle) = CONSOLE_CONTROL.get() {
         handle();

@@ -78,7 +78,7 @@ impl Key {
     ///
     /// # Errors
     ///
-    /// As `get`: `NotFound` when the key has no such value, and any other error from reading it.
+    /// `NotFound` when the key has no such value, and any other error from reading it, as `get` gives.
     pub fn string(&self, name: &str) -> io::Result<String> {
         let buf = self.get(name, RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ)?;
         // Windows expands a value in place, which can leave characters of the original after the NUL.
