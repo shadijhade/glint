@@ -563,7 +563,7 @@ impl Facts<'_> {
             } else {
                 t!("Picture")
             })));
-            let rotate_paths: Vec<String> = rotatable.iter().map(|e| path_text(e)).collect();
+            let rotate_paths: Vec<PathBuf> = rotatable.iter().map(|e| e.path.clone()).collect();
             sections.push(when(!rotatable.is_empty(), || {
                 entry_node(Entry::ask(
                     t!("Rotate right"),
@@ -589,7 +589,7 @@ impl Facts<'_> {
                     Entry::ask(
                         t!("Set as desktop background"),
                         IconName::Wallpaper,
-                        MenuEvent::SetWallpaper { path: path_text(e) },
+                        MenuEvent::SetWallpaper { path: e.path.clone() },
                     )
                     .node(),
                 ));
@@ -613,7 +613,6 @@ impl Facts<'_> {
         let Facts {
             c,
             one,
-            ref paths,
             fixed,
             closed,
             ref archived,
@@ -665,7 +664,7 @@ impl Facts<'_> {
                     t!("Always keep on this device"),
                     IconName::CloudDownload,
                     MenuEvent::CloudPin {
-                        paths: paths.clone(),
+                        paths: self.target_paths(),
                         state: if kept { CloudPin::Auto } else { CloudPin::Keep },
                     },
                 )
@@ -677,7 +676,7 @@ impl Facts<'_> {
                     t!("Free up space"),
                     IconName::CloudOff,
                     MenuEvent::CloudPin {
-                        paths: paths.clone(),
+                        paths: self.target_paths(),
                         state: CloudPin::Free,
                     },
                 )

@@ -12,7 +12,7 @@ use super::actions_types::{ActionFailure, ActionNotice, PinState, Request, SizeR
 use super::archive_types::OpenHow;
 use super::model::Explorer;
 use super::types::{ExplorerEvent, NavOptions, TabId};
-use glint_model::paths::{base_name, into_text, is_folder_path, parent_path};
+use glint_model::paths::{into_text, is_folder_path, parent_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -150,9 +150,10 @@ impl Explorer {
 
     /// "Set as desktop background". Says [`ActionNotice::WallpaperSet`] or why not.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn set_wallpaper(&mut self, path: &str, cx: &mut Context<Self>) -> Task<()> {
+    pub fn set_wallpaper(&mut self, path: &Path, cx: &mut Context<Self>) -> Task<()> {
         let setting = self.source.set_wallpaper(path);
-        let path = path.to_string();
+        // The path is only shown.
+        let path = into_text(path);
         cx.spawn(async move |this, cx| {
             let notice = match setting.await {
                 Ok(()) => ActionNotice::WallpaperSet { path },
@@ -169,14 +170,16 @@ impl Explorer {
     /// that couldn't be turned are told together ([`ActionNotice::RotateFailed`], the first three with their reasons),
     /// and the active tab is read again.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn rotate_pictures(&mut self, paths: Vec<String>, clockwise: bool, cx: &mut Context<Self>) -> Task<()> {
+    pub fn rotate_pictures(&mut self, paths: Vec<PathBuf>, clockwise: bool, cx: &mut Context<Self>) -> Task<()> {
         let tab = self.active_tab_id();
         let source = self.source.clone();
         cx.spawn(async move |this, cx| {
             let mut failed: Vec<String> = Vec::new();
             for path in &paths {
                 if let Err(message) = source.rotate_image(path, clockwise).await {
-                    failed.push(format!("{}: {message}", base_name(path)));
+                    // The name is only shown.
+                    let name = into_text(path.file_name().unwrap_or_default());
+                    failed.push(format!("{name}: {message}"));
                 }
             }
             let notice = (!failed.is_empty()).then(|| ActionNotice::RotateFailed {
@@ -193,9 +196,11 @@ impl Explorer {
     /// "Always keep on this device", "Free up space" and taking the first back: OneDrive's, iCloud's and Dropbox's
     /// files. Says [`ActionNotice::CloudPinned`] or why not, and reads the active tab again.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn cloud_pin(&mut self, paths: Vec<String>, state: PinState, cx: &mut Context<Self>) -> Task<()> {
+    pub fn cloud_pin(&mut self, paths: Vec<PathBuf>, state: PinState, cx: &mut Context<Self>) -> Task<()> {
         let tab = self.active_tab_id();
         let pinning = self.source.set_cloud_pin(paths.clone(), state);
+        // The paths are only shown.
+        let paths: Vec<String> = paths.into_iter().map(into_text).collect();
         cx.spawn(async move |this, cx| {
             let notice = match pinning.await {
                 Ok(()) => ActionNotice::CloudPinned { state, paths },

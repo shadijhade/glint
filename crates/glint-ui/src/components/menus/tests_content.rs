@@ -360,6 +360,25 @@ fn the_rows_that_open_or_show_an_item_carry_its_exact_path() {
 }
 
 #[test]
+fn the_rows_for_a_picture_carry_its_exact_path() {
+    let _guard = english();
+    let run = |nodes: &[Node], label: &str| find(nodes, label).map(|e| e.run.clone());
+    let picture = path_with_unit("C:\\x\\pic", 0xD800, ".jpg");
+    let menu = item_menu(&[file_at(&picture, 100, 0)], &ctx());
+    assert_eq!(
+        run(&menu, "Set as desktop background"),
+        Some(Run::Ask(MenuEvent::SetWallpaper { path: picture.clone() }))
+    );
+    assert_eq!(
+        run(&menu, "Rotate right"),
+        Some(Run::Ask(MenuEvent::Rotate {
+            paths: vec![picture],
+            clockwise: true
+        }))
+    );
+}
+
+#[test]
 fn the_rows_for_an_image_and_an_archive_carry_their_exact_paths() {
     let _guard = english();
     let run = |nodes: &[Node], label: &str| find(nodes, label).map(|e| e.run.clone());

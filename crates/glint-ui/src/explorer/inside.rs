@@ -34,6 +34,7 @@ use glint_model::store::SearchOptions;
 use glint_model::text::{self, RgMatch, Submatch};
 use gpui_kit::{Context, Task};
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -419,7 +420,7 @@ impl Explorer {
     }
 
     /// The files a batch names that were not read yet (none when the batch is another search's).
-    fn inside_unread(&mut self, heard: &Heard) -> Vec<String> {
+    fn inside_unread(&mut self, heard: &Heard) -> Vec<PathBuf> {
         let Some(job) = self.searching.inside.as_mut().filter(|job| job.id == heard.id) else {
             return Vec::new();
         };
@@ -428,7 +429,7 @@ impl Explorer {
             if let Said::Matches(matches) = said {
                 for m in matches {
                     if !m.path.is_empty() && job.seen.insert(m.path.clone()) {
-                        unread.push(m.path.clone());
+                        unread.push(PathBuf::from(&m.path));
                     }
                 }
             }

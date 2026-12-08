@@ -284,10 +284,10 @@ fn rename_items_in_this_folder_says_when_the_folder_is_read_only(cx: &mut TestAp
 fn a_picture_becomes_the_desktop_background_or_the_reason_it_could_not_is_told(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
-    h.task(cx, |e, cx| e.set_wallpaper("C:\\a\\صورة.png", cx));
-    assert_eq!(h.disk.wallpapers(), ["C:\\a\\صورة.png"]);
+    h.task(cx, |e, cx| e.set_wallpaper(Path::new("C:\\a\\صورة.png"), cx));
+    assert_eq!(h.disk.wallpapers(), [PathBuf::from("C:\\a\\صورة.png")]);
     h.disk.fail_action("wallpaper", "Windows refused");
-    h.task(cx, |e, cx| e.set_wallpaper("C:\\a\\pic.jpg", cx));
+    h.task(cx, |e, cx| e.set_wallpaper(Path::new("C:\\a\\pic.jpg"), cx));
     assert_eq!(
         h.said(),
         [
@@ -315,9 +315,9 @@ fn rotating_turns_each_picture_says_nothing_when_all_turned_and_reads_the_folder
     assert_eq!(
         h.disk.rotated(),
         [
-            ("C:\\a\\pic.jpg".to_string(), true),
-            ("C:\\a\\two.png".to_string(), true),
-            ("C:\\a\\pic.jpg".to_string(), false),
+            (PathBuf::from("C:\\a\\pic.jpg"), true),
+            (PathBuf::from("C:\\a\\two.png"), true),
+            (PathBuf::from("C:\\a\\pic.jpg"), false),
         ]
     );
     assert_eq!(h.said(), []);
@@ -334,12 +334,12 @@ fn pictures_that_would_not_turn_are_told_together_with_the_first_three_reasons(c
     for path in bad {
         h.disk.fail_rotating(path, "Not a picture");
     }
-    let mut paths: Vec<String> = bad.iter().map(ToString::to_string).collect();
+    let mut paths: Vec<PathBuf> = bad.iter().map(PathBuf::from).collect();
     paths.push("C:\\a\\pic.jpg".into());
     h.task(cx, |e, cx| e.rotate_pictures(paths, true, cx));
     assert_eq!(
         h.disk.rotated(),
-        [("C:\\a\\pic.jpg".to_string(), true)],
+        [(PathBuf::from("C:\\a\\pic.jpg"), true)],
         "the others went on"
     );
     assert_eq!(
@@ -353,12 +353,37 @@ fn pictures_that_would_not_turn_are_told_together_with_the_first_three_reasons(c
 }
 
 #[gpui_kit::test]
+fn a_picture_named_with_an_unpaired_surrogate_is_set_turned_and_pinned_by_its_exact_path(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let odd = path_with_unit("C:\\a\\pic", 0xDC00, ".jpg");
+    h.task(cx, |e, cx| e.set_wallpaper(&odd, cx));
+    assert_eq!(h.disk.wallpapers(), std::slice::from_ref(&odd));
+    h.task(cx, |e, cx| e.rotate_pictures(vec![odd.clone()], true, cx));
+    assert_eq!(h.disk.rotated(), [(odd.clone(), true)]);
+    h.task(cx, |e, cx| e.cloud_pin(vec![odd.clone()], PinState::Keep, cx));
+    assert_eq!(h.disk.pins(), [(vec![odd.clone()], PinState::Keep)]);
+    let shown = glint_model::paths::into_text(&odd);
+    assert_eq!(
+        h.said(),
+        [
+            ActionNotice::WallpaperSet { path: shown.clone() },
+            ActionNotice::CloudPinned {
+                state: PinState::Keep,
+                paths: vec![shown]
+            },
+        ],
+        "only what is shown is text"
+    );
+}
+
+#[gpui_kit::test]
 fn cloud_pins_are_set_told_and_read_again_and_each_failure_has_its_own_words(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
     let before = h.listed("C:\\a");
-    let paths = vec![REPORT.to_string()];
+    let paths = vec![PathBuf::from(REPORT)];
     h.task(cx, |e, cx| e.cloud_pin(paths.clone(), PinState::Keep, cx));
     h.task(cx, |e, cx| e.cloud_pin(paths.clone(), PinState::Free, cx));
     h.task(cx, |e, cx| e.cloud_pin(paths.clone(), PinState::Auto, cx));
@@ -374,7 +399,7 @@ fn cloud_pins_are_set_told_and_read_again_and_each_failure_has_its_own_words(cx:
         h.said(),
         [PinState::Keep, PinState::Free, PinState::Auto].map(|state| ActionNotice::CloudPinned {
             state,
-            paths: paths.clone()
+            paths: vec![REPORT.to_string()]
         })
     );
     assert_eq!(h.listed("C:\\a"), before + 3);

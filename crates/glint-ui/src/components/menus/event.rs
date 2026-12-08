@@ -140,11 +140,11 @@ pub enum MenuEvent {
     /// "Compress to > With a password…".
     CompressWithPassword { paths: Vec<String> },
     /// "Set as desktop background".
-    SetWallpaper { path: String },
+    SetWallpaper { path: PathBuf },
     /// "Rotate right" / "Rotate left".
-    Rotate { paths: Vec<String>, clockwise: bool },
+    Rotate { paths: Vec<PathBuf>, clockwise: bool },
     /// "Always keep on this device" / "Free up space".
-    CloudPin { paths: Vec<String>, state: CloudPin },
+    CloudPin { paths: Vec<PathBuf>, state: CloudPin },
 
     /// "File X-Ray".
     XRay { path: String },

@@ -336,7 +336,7 @@ impl Explorer {
                 // A folder that is gone is skipped, saying so: on to the place before it (after it, going forward).
                 let asking = this
                     .update(cx, |this, _| {
-                        checkable(&path).then(|| this.source.all_exist(vec![path.clone()]))
+                        checkable(&path).then(|| this.source.all_exist(vec![PathBuf::from(&path)]))
                     })
                     .ok()
                     .flatten();

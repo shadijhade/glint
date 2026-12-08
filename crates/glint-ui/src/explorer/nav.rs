@@ -1120,7 +1120,7 @@ impl Explorer {
     /// has them, or 0 when it can't be read. Every add, delete and rename in the folder moves it at once; the row
     /// catches up a moment later, and then the two agree.
     pub fn folder_date(&self, path: &str) -> super::source::Fut<i64> {
-        let reading = self.source.entries_of(vec![path.to_string()]);
+        let reading = self.source.entries_of(vec![PathBuf::from(path)]);
         Box::pin(async move { reading.await.first().map_or(0, |entry| entry.modified) })
     }
 

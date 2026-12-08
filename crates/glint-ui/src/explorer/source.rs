@@ -138,7 +138,7 @@ pub trait Source {
     /// Opens a file on disk the way `how` says.
     fn open_with(&self, path: &Path, how: &OpenHow) -> Fut<Result<(), String>>;
     /// Whether every one of these is still on disk (a drag's extracted copies may be gone by the next drag).
-    fn all_exist(&self, paths: Vec<String>) -> Fut<bool>;
+    fn all_exist(&self, paths: Vec<PathBuf>) -> Fut<bool>;
     /// Which of these are gone from the disk (search results brought back from the history). Only an answer of "not
     /// there" counts: a path Windows won't say anything about (closed to this account, a share that's offline) is
     /// not gone.
@@ -166,18 +166,18 @@ pub trait Source {
     fn inside_cancel(&self);
     /// These files as rows: each with its size and date as they are on disk now (a search inside files names
     /// only their paths). One that can't be read still gets its row.
-    fn entries_of(&self, paths: Vec<String>) -> Fut<Vec<glint_model::entries::FileEntry>>;
+    fn entries_of(&self, paths: Vec<PathBuf>) -> Fut<Vec<glint_model::entries::FileEntry>>;
 
     /// Shows items in File Explorer with them selected, one window for each folder they are in.
     fn reveal(&self, paths: Vec<PathBuf>) -> Fut<Result<(), String>>;
     /// Takes items out of Recent; the files stay where they are.
     fn forget_recent(&self, paths: Vec<String>) -> Fut<Result<(), String>>;
     /// Sets the desktop background.
-    fn set_wallpaper(&self, path: &str) -> Fut<Result<(), String>>;
+    fn set_wallpaper(&self, path: &Path) -> Fut<Result<(), String>>;
     /// Turns a picture a quarter clockwise or back, in place.
-    fn rotate_image(&self, path: &str, clockwise: bool) -> Fut<Result<(), String>>;
+    fn rotate_image(&self, path: &Path, clockwise: bool) -> Fut<Result<(), String>>;
     /// Keeps cloud files on this device, frees up their space or leaves them to Windows.
-    fn set_cloud_pin(&self, paths: Vec<String>, state: PinState) -> Fut<Result<(), String>>;
+    fn set_cloud_pin(&self, paths: Vec<PathBuf>, state: PinState) -> Fut<Result<(), String>>;
     /// The sizes of a folder's subfolders: from the index when it has the folder, else with pdu (an archive's folders
     /// are in its list). With `index_only` it is an `Err` instead of running pdu when the index can't answer. Each tab
     /// measures in its own `lane`; `Err(CallError::Cancelled)` when [`Source::cancel_folder_sizes`] stopped it.
@@ -553,9 +553,9 @@ impl Source for CoreSource {
         })
     }
 
-    fn all_exist(&self, paths: Vec<String>) -> Fut<bool> {
+    fn all_exist(&self, paths: Vec<PathBuf>) -> Fut<bool> {
         let running = core_bridge::run(async move {
-            glint_core::fsx::blocking(move || Ok(paths.iter().all(|p| std::path::Path::new(p).exists()))).await
+            glint_core::fsx::blocking(move || Ok(paths.iter().all(|path| path.exists()))).await
         });
         Box::pin(async move { running.await.ok().and_then(Result::ok).unwrap_or(false) })
     }
@@ -717,13 +717,13 @@ impl Source for CoreSource {
         });
     }
 
-    fn entries_of(&self, paths: Vec<String>) -> Fut<Vec<glint_model::entries::FileEntry>> {
+    fn entries_of(&self, paths: Vec<PathBuf>) -> Fut<Vec<glint_model::entries::FileEntry>> {
         let running = core_bridge::run(async move {
             glint_core::fsx::blocking(move || {
                 Ok(paths
                     .iter()
                     .map(|path| {
-                        let entry = glint_core::fsx::entry_for_path(std::path::Path::new(path), false);
+                        let entry = glint_core::fsx::entry_for_path(path, false);
                         glint_model::entries::with_details(
                             glint_model::entries::RawEntry {
                                 name: entry.name,
@@ -777,21 +777,18 @@ impl Source for CoreSource {
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
-    fn set_wallpaper(&self, path: &str) -> Fut<Result<(), String>> {
-        let running = core_bridge::run(glint_core::shell::set_desktop_wallpaper(path.into()));
+    fn set_wallpaper(&self, path: &Path) -> Fut<Result<(), String>> {
+        let running = core_bridge::run(glint_core::shell::set_desktop_wallpaper(path.to_path_buf()));
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
-    fn rotate_image(&self, path: &str, clockwise: bool) -> Fut<Result<(), String>> {
-        let running = core_bridge::run(glint_core::shell::rotate_image(path.into(), clockwise));
+    fn rotate_image(&self, path: &Path, clockwise: bool) -> Fut<Result<(), String>> {
+        let running = core_bridge::run(glint_core::shell::rotate_image(path.to_path_buf(), clockwise));
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
-    fn set_cloud_pin(&self, paths: Vec<String>, state: PinState) -> Fut<Result<(), String>> {
-        let running = core_bridge::run(glint_core::shell::set_cloud_pin(
-            paths.into_iter().map(PathBuf::from).collect(),
-            state.as_str().to_string(),
-        ));
+    fn set_cloud_pin(&self, paths: Vec<PathBuf>, state: PinState) -> Fut<Result<(), String>> {
+        let running = core_bridge::run(glint_core::shell::set_cloud_pin(paths, state.as_str().to_string()));
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 

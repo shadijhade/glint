@@ -530,7 +530,7 @@ impl Explorer {
         let source = self.source.clone();
         cx.spawn(async move |this, cx| {
             if let Some(copies) = ready
-                && source.all_exist(copies.clone()).await
+                && source.all_exist(copies.iter().map(PathBuf::from).collect()).await
             {
                 return Ok(copies);
             }

@@ -183,9 +183,9 @@ pub struct SizeCall {
 struct ActionFake {
     revealed: Vec<Vec<PathBuf>>,
     forgotten: Vec<Vec<String>>,
-    wallpapers: Vec<String>,
-    rotated: Vec<(String, bool)>,
-    pins: Vec<(Vec<String>, PinState)>,
+    wallpapers: Vec<PathBuf>,
+    rotated: Vec<(PathBuf, bool)>,
+    pins: Vec<(Vec<PathBuf>, PinState)>,
     sizing: Vec<SizeCall>,
     sizes_stopped: Vec<String>,
     /// Measuring waits here until released (slow work).
@@ -781,17 +781,17 @@ impl FakeDisk {
     }
 
     /// The pictures set as the desktop background.
-    pub fn wallpapers(&self) -> Vec<String> {
+    pub fn wallpapers(&self) -> Vec<PathBuf> {
         self.state.borrow().act.wallpapers.clone()
     }
 
     /// The pictures turned: (path, clockwise).
-    pub fn rotated(&self) -> Vec<(String, bool)> {
+    pub fn rotated(&self) -> Vec<(PathBuf, bool)> {
         self.state.borrow().act.rotated.clone()
     }
 
     /// The cloud pins set.
-    pub fn pins(&self) -> Vec<(Vec<String>, PinState)> {
+    pub fn pins(&self) -> Vec<(Vec<PathBuf>, PinState)> {
         self.state.borrow().act.pins.clone()
     }
 
@@ -1698,7 +1698,7 @@ impl Source for FakeDisk {
         })
     }
 
-    fn all_exist(&self, paths: Vec<String>) -> Fut<bool> {
+    fn all_exist(&self, paths: Vec<PathBuf>) -> Fut<bool> {
         let state = self.state.clone();
         Box::pin(async move {
             let state = state.borrow();
@@ -1771,7 +1771,7 @@ impl Source for FakeDisk {
         self.state.borrow_mut().inside_cancels += 1;
     }
 
-    fn entries_of(&self, paths: Vec<String>) -> Fut<Vec<FileEntry>> {
+    fn entries_of(&self, paths: Vec<PathBuf>) -> Fut<Vec<FileEntry>> {
         let state = self.state.clone();
         Box::pin(async move {
             let gates: Vec<_> = {
@@ -1792,8 +1792,8 @@ impl Source for FakeDisk {
                     entry_of(&state, path).unwrap_or_else(|| {
                         glint_model::entries::with_details(
                             glint_model::entries::RawEntry {
-                                name: glint_model::paths::base_name(path).into(),
-                                path: Some(path.into()),
+                                name: path.file_name().unwrap_or_default().to_os_string(),
+                                path: Some(path.clone()),
                                 ..Default::default()
                             },
                             "",
@@ -1826,9 +1826,9 @@ impl Source for FakeDisk {
         })
     }
 
-    fn set_wallpaper(&self, path: &str) -> Fut<Result<(), String>> {
+    fn set_wallpaper(&self, path: &Path) -> Fut<Result<(), String>> {
         let state = self.state.clone();
-        let path = path.to_string();
+        let path = path.to_path_buf();
         Box::pin(async move {
             if let Some(message) = failure(&state, "wallpaper") {
                 return Err(message);
@@ -1838,9 +1838,9 @@ impl Source for FakeDisk {
         })
     }
 
-    fn rotate_image(&self, path: &str, clockwise: bool) -> Fut<Result<(), String>> {
+    fn rotate_image(&self, path: &Path, clockwise: bool) -> Fut<Result<(), String>> {
         let state = self.state.clone();
-        let path = path.to_string();
+        let path = path.to_path_buf();
         Box::pin(async move {
             let mut state = state.borrow_mut();
             if let Some(message) = state.act.fail_rotate.get(&key(&path)) {
@@ -1851,7 +1851,7 @@ impl Source for FakeDisk {
         })
     }
 
-    fn set_cloud_pin(&self, paths: Vec<String>, pin: PinState) -> Fut<Result<(), String>> {
+    fn set_cloud_pin(&self, paths: Vec<PathBuf>, pin: PinState) -> Fut<Result<(), String>> {
         let state = self.state.clone();
         Box::pin(async move {
             if let Some(message) = failure(&state, "pin") {
