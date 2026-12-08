@@ -26,7 +26,7 @@ mod queries;
 mod tests;
 
 pub(crate) use marks::encode_marks;
-use marks::{load_marks, load_tags, write_marks};
+use marks::{load_marks, load_tags, remove_stale_tags, write_marks};
 #[cfg(any(test, fuzzing))]
 pub(crate) use marks::{read_marks, read_tags};
 pub(crate) use queries::collect_hits;
@@ -419,14 +419,27 @@ pub struct Log {
 impl Log {
     pub fn open(path: &Path, echo: bool) -> Log {
         // Start over past 1 MiB, so it never grows unbounded.
-        if fs::metadata(path).is_ok_and(|m| m.len() > 1 << 20) {
-            let _ = fs::rename(path, path.with_extension("old.log"));
-        }
-        let file = fs::OpenOptions::new().create(true).append(true).open(path).ok();
-        Log {
+        let restarted = if fs::metadata(path).is_ok_and(|m| m.len() > 1 << 20) {
+            fs::rename(path, path.with_extension("old.log"))
+        } else {
+            Ok(())
+        };
+        let opened = fs::OpenOptions::new().create(true).append(true).open(path);
+        let (file, unopened) = match opened {
+            Ok(file) => (Some(file), None),
+            Err(e) => (None, Some(e)),
+        };
+        let log = Log {
             file: Mutex::new(file),
             echo,
+        };
+        if let Err(e) = restarted {
+            log.line(&format!("couldn't start a new log: {e}"));
         }
+        if let Some(e) = unopened {
+            log.line(&format!("couldn't open {}: {e}", path.display()));
+        }
+        log
     }
 
     pub fn line(&self, text: &str) {
@@ -441,8 +454,12 @@ impl Log {
         if self.echo {
             eprint!("{line}");
         }
-        if let Some(file) = self.file.lock().unwrap_or_else(PoisonError::into_inner).as_mut() {
-            let _ = file.write_all(line.as_bytes());
+        if let Some(file) = self.file.lock().unwrap_or_else(PoisonError::into_inner).as_mut()
+            && let Err(e) = file.write_all(line.as_bytes())
+            && self.echo
+        {
+            // The log can't report its own failure to the file.
+            eprintln!("couldn't write the log: {e}");
         }
     }
 
@@ -625,8 +642,11 @@ impl Engine {
     }
 
     pub fn start(data: PathBuf, only: Option<Vec<char>>, echo: bool) -> Arc<Engine> {
-        let _ = fs::create_dir_all(&data);
+        let made = fs::create_dir_all(&data);
         let log = Log::open(&data.join("service.log"), echo);
+        if let Err(e) = made {
+            log.line(&format!("couldn't create {}: {e}", data.display()));
+        }
         let engine = Arc::new(Engine {
             data,
             only,
@@ -883,8 +903,14 @@ impl Engine {
         // By serial and letter: a cloned disk next to its original has the same serial (and journal).
         let path = self.data.join(format!("{:016X}-{letter}.idx", volume.serial));
         let legacy = self.data.join(format!("{:016X}.idx", volume.serial));
-        if !path.exists() && legacy.exists() {
-            let _ = fs::rename(&legacy, &path);
+        if !path.exists()
+            && legacy.exists()
+            && let Err(e) = fs::rename(&legacy, &path)
+        {
+            self.log.line(&format!(
+                "{letter}: couldn't move the old snapshot to {}: {e}",
+                path.display()
+            ));
         }
         path
     }
@@ -1219,8 +1245,15 @@ impl Engine {
             (marks, written)
         };
         drop(saving);
-        if let Err(e) = write_marks(&path.with_extension("marks"), &marks_bytes) {
-            self.log.line(&format!("{}: couldn't save the marks: {e}", slot.letter));
+        let marks_path = path.with_extension("marks");
+        match write_marks(&marks_path, &marks_bytes) {
+            Ok(()) => {
+                if let Err(e) = remove_stale_tags(&marks_path) {
+                    self.log
+                        .line(&format!("{}: couldn't remove the old tags file: {e}", slot.letter));
+                }
+            }
+            Err(e) => self.log.line(&format!("{}: couldn't save the marks: {e}", slot.letter)),
         }
         let saved = written.and_then(snapshot::Written::finish);
         match saved {

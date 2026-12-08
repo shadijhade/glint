@@ -823,3 +823,27 @@ fn a_far_round_over_a_tree_with_nothing_far_takes_nothing_and_the_thread_ends_wh
     assert!(at.elapsed() < Duration::from_secs(5));
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_old_tags_file_goes_and_one_that_cant_is_an_error() {
+    let dir = marks_dir("stale-tags");
+    let marks = dir.join("c.marks");
+    write_marks(&marks, b"marks").unwrap();
+    remove_stale_tags(&marks).unwrap();
+    fs::write(dir.join("c.tags"), b"a\n").unwrap();
+    remove_stale_tags(&marks).unwrap();
+    assert!(!dir.join("c.tags").exists());
+    assert_eq!(fs::read(&marks).unwrap(), b"marks");
+    // A folder can't be removed as a file.
+    fs::create_dir(dir.join("c.tags")).unwrap();
+    assert!(remove_stale_tags(&marks).is_err());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_log_that_cant_be_opened_still_takes_lines() {
+    let dir = marks_dir("no-log");
+    let log = Log::open(&dir.join("missing").join("service.log"), false);
+    log.line("nothing to write to");
+    let _ = fs::remove_dir_all(&dir);
+}

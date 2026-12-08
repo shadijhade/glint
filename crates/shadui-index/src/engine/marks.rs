@@ -38,24 +38,35 @@ pub(crate) fn encode_marks(marks: &HashMap<u32, Marked>, far: &HashSet<u32>) -> 
 ///
 /// # Errors
 ///
-/// Any error from writing the temporary file or renaming it to `path`.
+/// Any error from writing the temporary file or renaming it to `path`: the marks are not saved then.
 pub(super) fn write_marks(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let tmp = path.with_extension("marks.tmp");
     fs::write(&tmp, bytes)?;
-    fs::rename(tmp, path)?;
-    // From now on the old tags file is stale.
-    let _ = fs::remove_file(path.with_extension("tags"));
-    Ok(())
+    fs::rename(tmp, path)
 }
 
-/// Writes the marks of a snapshot to `path`.
+/// Removes the tags file beside the marks file `path`, which the marks file replaces. One that is already gone is
+/// what's wanted.
 ///
 /// # Errors
 ///
-/// As `write_marks`.
+/// Any error from removing it other than `NotFound`.
+pub(super) fn remove_stale_tags(path: &Path) -> io::Result<()> {
+    match fs::remove_file(path.with_extension("tags")) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
+/// Writes the marks of a snapshot to `path`, and removes the old tags file.
+///
+/// # Errors
+///
+/// As `write_marks` and `remove_stale_tags`.
 #[cfg(test)]
 pub(super) fn save_marks(path: &Path, marks: &HashMap<u32, Marked>, far: &HashSet<u32>) -> io::Result<()> {
-    write_marks(path, &encode_marks(marks, far))
+    write_marks(path, &encode_marks(marks, far))?;
+    remove_stale_tags(path)
 }
 
 /// What `save_marks` wrote; no marks at all for a file that is missing or damaged in any way.

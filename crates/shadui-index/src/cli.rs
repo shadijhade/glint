@@ -584,7 +584,9 @@ fn bench_snapshot(letter: char, volume: &Volume, tree: &Tree) {
         ms(started),
         if loaded { "" } else { " (FAILED)" }
     );
-    let _ = std::fs::remove_file(&path);
+    if let Err(e) = std::fs::remove_file(&path) {
+        eprintln!("    couldn't remove {}: {e}", path.display());
+    }
 }
 
 /// Times recounting the folder totals and building the disk-usage map at several depths.
