@@ -273,7 +273,7 @@ pub struct DiskUsage {
 impl DiskUsage {
     /// The map for `pane`'s tab. It follows the pane's tab and the shared model; it draws nothing until the
     /// tab shows its map ([`set`]).
-    pub fn new(pane: usize, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(pane: usize, _window: &mut Window, cx: &mut Context<Self>) -> Self {
         let explorer = explorer(cx);
         let usage = shared(cx);
         let focus = cx.focus_handle().tab_stop(true);
@@ -304,7 +304,6 @@ impl DiskUsage {
             }
         });
         subscriptions.push(intercept);
-        let _ = window;
         Self {
             pane,
             explorer,

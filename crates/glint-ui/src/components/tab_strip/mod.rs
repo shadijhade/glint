@@ -835,7 +835,7 @@ impl TabStrip {
 }
 
 impl Render for TabStrip {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _span = crate::perf::span("tab strip");
         let t = theme::tokens(cx).clone();
         let panes = self.collect(cx);
@@ -845,7 +845,6 @@ impl Render for TabStrip {
         if !dragging {
             self.drag_from = None;
         }
-        let _ = window;
 
         let mut strips = Vec::with_capacity(panes.len());
         for pane in &panes {

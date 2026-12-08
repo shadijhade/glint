@@ -31,9 +31,8 @@ enum Tone {
 
 impl SettingsView {
     /// The Overview page's body.
-    pub(super) fn overview(&mut self, t: &theme::Tokens, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let tiles = vec![self.instant_tile(t, cx), self.tools_tile(cx), Self::theme_tile(cx)];
-        let _ = window;
+    pub(super) fn overview(&mut self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let tiles = vec![self.instant_tile(cx), self.tools_tile(cx), Self::theme_tile(cx)];
         col()
             .id("settings-overview")
             .role(Role::Group)
@@ -51,7 +50,7 @@ impl SettingsView {
             .into_any_element()
     }
 
-    fn instant_tile(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> Tile {
+    fn instant_tile(&self, cx: &mut Context<Self>) -> Tile {
         let instant = self.instant.read(cx);
         let working = instant.working();
         let (value, tone, offer) = match instant.info() {
@@ -76,7 +75,6 @@ impl SettingsView {
                 IndexState::NoAccess | IndexState::Untrusted => (t!("Needs your attention"), Tone::Wants, false),
             },
         };
-        let _ = t;
         let action = offer.then(|| {
             widgets::primary_button("overview-index", t!("Index all drives"), Some(IconName::Zap))
                 .loading(working)

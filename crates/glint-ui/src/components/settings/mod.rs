@@ -747,7 +747,7 @@ impl Render for SettingsView {
             body.push(self.page_header(&t).into_any_element());
             if self.page == Page::Overview {
                 order.push("overview");
-                body.push(self.overview(&t, window, cx));
+                body.push(self.overview(&t, cx));
             } else {
                 for slot in self.page.sections() {
                     if let Some(section) = self.section_of(slot, &t, cx) {
