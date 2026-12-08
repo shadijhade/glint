@@ -542,62 +542,76 @@ impl TimeMachineView {
                     window.focus(&this.focus_handle, cx);
                 }
             }))
+            .child(Self::entry_name(entry, badge, t))
+            .child(Self::entry_facts(ix, entry, folder, size_label, when, t, cx))
+            .into_any_element()
+    }
+
+    /// An entry's icon and name, and the badge that says what changed.
+    fn entry_name(entry: &TimeEntry, badge: Option<(SharedString, Hsla)>, t: &theme::Tokens) -> impl IntoElement {
+        row_start()
+            .flex_1()
+            .min_w_0()
+            .items_center()
+            .gap(space(2.))
             .child(
-                row_start()
+                icon(if entry.dir { IconName::Folder } else { IconName::File })
+                    .size_4()
+                    .flex_none()
+                    .text_color(t.muted_foreground),
+            )
+            .child(
+                div()
                     .flex_1()
                     .min_w_0()
-                    .items_center()
-                    .gap(space(2.))
-                    .child(
-                        icon(if entry.dir { IconName::Folder } else { IconName::File })
-                            .size_4()
-                            .flex_none()
-                            .text_color(t.muted_foreground),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .text_size(theme::size::SM)
-                            .child(entry.name.clone()),
-                    )
-                    .when_some(badge, |row, (label, color)| {
-                        row.child(
-                            div()
-                                .px(space(1.5))
-                                .py(px(1.))
-                                .rounded_full()
-                                .bg(color.opacity(0.16))
-                                .text_color(color)
-                                .text_size(theme::size::XS)
-                                .child(label),
-                        )
-                    }),
+                    .truncate()
+                    .text_size(theme::size::SM)
+                    .child(entry.name.clone()),
+            )
+            .when_some(badge, |row, (label, color)| {
+                row.child(
+                    div()
+                        .px(space(1.5))
+                        .py(px(1.))
+                        .rounded_full()
+                        .bg(color.opacity(0.16))
+                        .text_color(color)
+                        .text_size(theme::size::XS)
+                        .child(label),
+                )
+            })
+    }
+
+    /// An entry's size and date, and what can be done with it.
+    fn entry_facts(
+        ix: usize,
+        entry: &TimeEntry,
+        folder: &str,
+        size_label: SharedString,
+        when: SharedString,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        row_start()
+            .items_center()
+            .gap(space(3.))
+            .child(
+                div()
+                    .w(px(76.))
+                    .text_end()
+                    .text_size(theme::size::XS)
+                    .text_color(t.muted_foreground)
+                    .child(size_label),
             )
             .child(
-                row_start()
-                    .items_center()
-                    .gap(space(3.))
-                    .child(
-                        div()
-                            .w(px(76.))
-                            .text_end()
-                            .text_size(theme::size::XS)
-                            .text_color(t.muted_foreground)
-                            .child(size_label),
-                    )
-                    .child(
-                        div()
-                            .w(px(120.))
-                            .text_end()
-                            .text_size(theme::size::XS)
-                            .text_color(t.muted_foreground)
-                            .child(when),
-                    )
-                    .children(Self::entry_actions(ix, entry, folder, cx)),
+                div()
+                    .w(px(120.))
+                    .text_end()
+                    .text_size(theme::size::XS)
+                    .text_color(t.muted_foreground)
+                    .child(when),
             )
-            .into_any_element()
+            .children(Self::entry_actions(ix, entry, folder, cx))
     }
 
     /// Quick Look, Compare with today and Restore, for what each can be done to.
