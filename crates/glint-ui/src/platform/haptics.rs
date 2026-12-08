@@ -131,7 +131,7 @@ mod win {
     }
 
     pub(super) fn worker(rx: &Receiver<HapticCue>) {
-        glint_core::com::mta();
+        glint_win::com::mta();
         let controller = probe_controller();
         let supported: Vec<SimpleHapticsControllerFeedback> = controller
             .as_ref()

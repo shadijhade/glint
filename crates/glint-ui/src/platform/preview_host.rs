@@ -420,7 +420,7 @@ fn ui_ready() {
 
 /// Cancels a call into a handler that hangs, so the UI thread comes back.
 fn watchdog(thread: u32) -> ! {
-    glint_core::com::mta();
+    glint_win::com::mta();
     loop {
         std::thread::sleep(Duration::from_secs(1));
         let since = BUSY.load(Ordering::Relaxed);
