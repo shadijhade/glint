@@ -109,9 +109,12 @@ impl Effects {
                 let path = path.to_string();
                 cx.background_spawn(async move {
                     use std::os::windows::process::CommandExt;
-                    let _ = std::process::Command::new("explorer.exe")
+                    if let Err(error) = std::process::Command::new("explorer.exe")
                         .raw_arg(format!("/select,\"{path}\""))
-                        .spawn();
+                        .spawn()
+                    {
+                        glint_core::crash::note(format_args!("couldn't start Explorer for {path}: {error}"));
+                    }
                 })
                 .detach();
             }),
