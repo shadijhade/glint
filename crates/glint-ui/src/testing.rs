@@ -49,7 +49,7 @@ pub(crate) fn init(cx: &mut App) {
     theme::apply(cx);
     actions::init(cx);
     core_bridge::init_with(cx, false);
-    crate::components::settings::about::init(cx);
+    crate::about::init(cx);
 }
 
 /// Opens a window the way the app does (`gpui_kit::open_window`, so the dialog and notification layers are

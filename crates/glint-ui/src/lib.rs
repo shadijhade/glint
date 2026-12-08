@@ -11,7 +11,7 @@
 //!
 //! Start-up order (in [`run`]): one copy per session (`platform::launch::begin`), the language
 //! (`i18n::init`), then `gpui_kit::init`, `state::init`, `persistence::init`, `theme::init`, `actions::init`,
-//! `core_bridge::init`;
+//! `core_bridge::init`, `about::init`;
 //! then `startup::start`: the preview host, the explorer and its saved share, the tray, the Jump List, the
 //! main window (hidden, placed, shown), the first folders and later launches. startup.rs is where the
 //! services meet.
@@ -20,6 +20,7 @@
 // their safety, also makes missing_panics_doc ask every test function for a section saying so.
 #![cfg_attr(test, expect(clippy::missing_panics_doc, reason = "tests panic when they fail"))]
 
+mod about;
 mod actions;
 mod art;
 mod aware;
@@ -95,7 +96,7 @@ pub fn run() -> i32 {
         glint_core::startup::mark("theme, language, actions");
         core_bridge::init(cx);
         glint_core::startup::mark("core");
-        components::settings::about::init(cx);
+        about::init(cx);
 
         // Closing the last window quits. With the tray keeping Glint running, closing only hides the window
         // (startup.rs), so this doesn't come.

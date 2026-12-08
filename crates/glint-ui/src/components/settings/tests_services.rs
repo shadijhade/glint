@@ -24,11 +24,11 @@ fn label_of(cx: &mut VisualTestContext, id: &str) -> Option<String> {
 }
 
 /// The About card of a Settings opened after `testing::init`, which fills its slot.
-fn about_of(view: &Entity<SettingsView>, cx: &App) -> Entity<about::About> {
+fn about_of(view: &Entity<SettingsView>, cx: &App) -> Entity<crate::about::About> {
     view.read(cx)
         .about
         .clone()
-        .and_then(|about| about.downcast::<about::About>().ok())
+        .and_then(|about| about.downcast::<crate::about::About>().ok())
         .expect("Settings has the About card")
 }
 

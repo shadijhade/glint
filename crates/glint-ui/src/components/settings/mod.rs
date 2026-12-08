@@ -6,10 +6,9 @@
 //!
 //! Every control reads `state::settings(cx)` and writes through `state::update`, so the app reacts and saves by
 //! itself. Settings keeps only what is being typed and what core said last. The pieces are in [`widgets`],
-//! [`pattern`], [`instant`], [`tools`], [`integration`], [`about`], [`transfer`], `general.rs` and [`backend`], the
-//! calls to core and Windows' dialogs (a fake in the tests).
+//! [`pattern`], [`instant`], [`tools`], [`integration`], [`transfer`], `general.rs` and [`backend`], the calls to
+//! core and Windows' dialogs (a fake in the tests). The app makes About, through [`AboutSlot`].
 
-pub mod about;
 mod backend;
 mod general;
 pub mod instant;
