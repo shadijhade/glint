@@ -208,12 +208,12 @@ const LINK_HANDLER: &str = "URL:Glint link";
 ///
 /// When the registry keys can't be read or deleted.
 fn sweep_link_handler(classes: &str, this_copy: Option<&Path>) -> std::io::Result<()> {
-    use crate::verbs::reg;
+    use glint_win::registry;
     let key = format!(r"{classes}\glint");
-    if reg::get_string(&key, "").as_deref() != Some(LINK_HANDLER) {
+    if registry::get_string(&key, "").as_deref() != Some(LINK_HANDLER) {
         return Ok(());
     }
-    let command = reg::get_string(&format!(r"{key}\shell\open\command"), "").unwrap_or_default();
+    let command = registry::get_string(&format!(r"{key}\shell\open\command"), "").unwrap_or_default();
     // The command is the program in quotes, then "%1".
     let program = command.strip_prefix('"').and_then(|rest| rest.split('"').next());
     let Some(program) = program.map(Path::new) else {
@@ -221,7 +221,7 @@ fn sweep_link_handler(classes: &str, this_copy: Option<&Path>) -> std::io::Resul
     };
     let ours = this_copy.is_some_and(|exe| exe.as_os_str().eq_ignore_ascii_case(program.as_os_str()));
     if ours || !program.exists() {
-        reg::delete_tree(&key)?;
+        registry::delete_tree(&key)?;
     }
     Ok(())
 }
@@ -233,12 +233,12 @@ fn sweep_link_handler(classes: &str, this_copy: Option<&Path>) -> std::io::Resul
 /// When the registry keys can't be written.
 #[cfg(test)]
 pub(crate) fn register_link_handler(classes: &str, exe: &Path) -> std::io::Result<()> {
-    use crate::verbs::reg;
+    use glint_win::registry;
     let key = format!(r"{classes}\glint");
     let command = format!("\"{}\" \"%1\"", exe.display());
-    reg::set_string(&key, "", LINK_HANDLER)?;
-    reg::set_string(&key, "URL Protocol", "")?;
-    reg::set_string(&format!(r"{key}\shell\open\command"), "", &command)
+    registry::set_string(&key, "", LINK_HANDLER)?;
+    registry::set_string(&key, "URL Protocol", "")?;
+    registry::set_string(&format!(r"{key}\shell\open\command"), "", &command)
 }
 
 /// Whether `arg` is a `glint://` link, which an old handler still passes to Glint.
@@ -278,7 +278,7 @@ mod tests {
 
     #[test]
     fn the_link_handler_goes_only_when_it_is_ours_or_its_program_is_gone() {
-        use crate::verbs::reg;
+        use glint_win::registry;
         let classes = format!(r"Software\GlintTests-links-{}", std::process::id());
         let key = format!(r"{classes}\glint");
         let this = std::env::current_exe().unwrap();
@@ -296,14 +296,14 @@ mod tests {
         ] {
             register_link_handler(&classes, exe).unwrap();
             sweep_link_handler(&classes, this_copy).unwrap();
-            assert_eq!(reg::exists(&key), stays, "{exe:?} with {this_copy:?}");
+            assert_eq!(registry::exists(&key), stays, "{exe:?} with {this_copy:?}");
         }
         // Another app's handler of the same name is never touched.
         register_link_handler(&classes, gone).unwrap();
-        reg::set_string(&key, "", "URL:Another app").unwrap();
+        registry::set_string(&key, "", "URL:Another app").unwrap();
         sweep_link_handler(&classes, Some(&this)).unwrap();
-        assert!(reg::exists(&key));
-        reg::delete_tree(&classes).unwrap();
+        assert!(registry::exists(&key));
+        registry::delete_tree(&classes).unwrap();
     }
 
     #[test]

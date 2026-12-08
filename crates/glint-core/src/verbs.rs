@@ -88,8 +88,6 @@ pub fn repair(app: &AppHandle) {
     imp::repair(app);
 }
 
-pub(crate) use imp::reg;
-
 /// The current user's registry and the exe its entries run, for the Run key too (Start with Windows), the Jump
 /// List and the tray's File Explorer entries.
 pub use imp::{installed_exe, launch_exe};
@@ -104,6 +102,7 @@ pub fn folders_open_here() -> bool {
 mod imp {
     use super::{Entries, Error, Integration};
     use crate::host::AppHandle;
+    use glint_win::registry;
     use std::io;
     use std::path::{Path, PathBuf};
 
@@ -176,7 +175,7 @@ mod imp {
 
         /// (menu, by default)
         pub fn status(&self) -> (bool, bool) {
-            let menu = PLACES.iter().any(|place| reg::exists(&self.key(place)));
+            let menu = PLACES.iter().any(|place| registry::exists(&self.key(place)));
             (menu, menu && self.is_default())
         }
 
@@ -212,9 +211,9 @@ mod imp {
             for place in PLACES {
                 let key = self.key(place);
                 // The command first: an entry is never there without it.
-                reg::set_string(&format!(r"{key}\command"), "", &self.command())?;
-                reg::set_string(&key, "", &self.label)?;
-                reg::set_string(&key, "Icon", &format!("{},0", self.exe.display()))?;
+                registry::set_string(&format!(r"{key}\command"), "", &self.command())?;
+                registry::set_string(&key, "", &self.label)?;
+                registry::set_string(&key, "Icon", &format!("{},0", self.exe.display()))?;
             }
             Ok(())
         }
@@ -226,10 +225,10 @@ mod imp {
         /// When a registry entry can't be deleted.
         fn remove(&self) -> io::Result<()> {
             for place in PLACES {
-                reg::delete_tree(&self.key(place))?;
+                registry::delete_tree(&self.key(place))?;
             }
             for parent in PARENTS {
-                reg::delete_if_empty(&format!(r"{}\{parent}", self.classes))?;
+                registry::delete_if_empty(&format!(r"{}\{parent}", self.classes))?;
             }
             Ok(())
         }
@@ -243,11 +242,11 @@ mod imp {
         fn take_default(&self) -> io::Result<()> {
             if !self.is_default() {
                 let verb = self.key(FOLDERS);
-                match reg::get(&self.folders(), "") {
-                    Some(previous) => reg::set(&verb, PREVIOUS, &previous)?,
-                    None => reg::delete_value(&verb, PREVIOUS)?,
+                match registry::get(&self.folders(), "") {
+                    Some(previous) => registry::set(&verb, PREVIOUS, &previous)?,
+                    None => registry::delete_value(&verb, PREVIOUS)?,
                 }
-                reg::set_string(&self.folders(), "", &self.name)?;
+                registry::set_string(&self.folders(), "", &self.name)?;
             }
             self.take_explore()
         }
@@ -261,12 +260,12 @@ mod imp {
         fn give_back_default(&self) -> io::Result<()> {
             let verb = self.key(FOLDERS);
             if self.is_default() {
-                match reg::get(&verb, PREVIOUS) {
-                    Some(previous) => reg::set(&self.folders(), "", &previous)?,
-                    None => reg::delete_value(&self.folders(), "")?,
+                match registry::get(&verb, PREVIOUS) {
+                    Some(previous) => registry::set(&self.folders(), "", &previous)?,
+                    None => registry::delete_value(&self.folders(), "")?,
                 }
             }
-            reg::delete_value(&verb, PREVIOUS)?;
+            registry::delete_value(&verb, PREVIOUS)?;
             self.give_back_explore()
         }
 
@@ -287,12 +286,12 @@ mod imp {
         /// When a registry entry can't be written.
         fn take_explore(&self) -> io::Result<()> {
             let key = self.explore_key();
-            if reg::exists(&key) && self.explore_exe().is_none() {
+            if registry::exists(&key) && self.explore_exe().is_none() {
                 return Ok(());
             }
             // The command first: an entry is never there without it.
-            reg::set_string(&format!(r"{key}\command"), "", &self.command())?;
-            reg::set_string(&key, HIDDEN, "")
+            registry::set_string(&format!(r"{key}\command"), "", &self.command())?;
+            registry::set_string(&key, HIDDEN, "")
         }
 
         /// Removes "explore" where it runs a Glint, which gives it back to File Explorer.
@@ -302,7 +301,7 @@ mod imp {
         /// When a registry entry can't be deleted.
         fn give_back_explore(&self) -> io::Result<()> {
             if self.explore_exe().is_some() {
-                reg::delete_tree(&self.explore_key())?;
+                registry::delete_tree(&self.explore_key())?;
             }
             Ok(())
         }
@@ -324,7 +323,7 @@ mod imp {
             if !by_default && ours {
                 self.give_back_explore()?;
                 for parent in PARENTS {
-                    reg::delete_if_empty(&format!(r"{}\{parent}", self.classes))?;
+                    registry::delete_if_empty(&format!(r"{}\{parent}", self.classes))?;
                 }
                 return Ok(true);
             }
@@ -335,7 +334,7 @@ mod imp {
         fn exes(&self) -> Vec<String> {
             PLACES
                 .iter()
-                .filter_map(|place| reg::get_string(&format!(r"{}\command", self.key(place)), ""))
+                .filter_map(|place| registry::get_string(&format!(r"{}\command", self.key(place)), ""))
                 .filter_map(|command| Some(command.strip_prefix('"')?.split('"').next()?.to_string()))
                 .chain(self.explore_exe())
                 .chain(self.win_e_exe())
@@ -354,7 +353,7 @@ mod imp {
         /// The exe the command at `key` runs, when it is this app's by its name (so a copy since moved counts
         /// too).
         fn own_exe(&self, key: &str) -> Option<String> {
-            let command = reg::get_string(key, "")?;
+            let command = registry::get_string(key, "")?;
             let exe = command.strip_prefix('"')?.split('"').next()?.to_string();
             let name = self.exe.file_name()?.to_string_lossy().into_owned();
             Path::new(&exe)
@@ -376,11 +375,11 @@ mod imp {
         pub fn set_win_e(&self, enabled: bool) -> io::Result<()> {
             if enabled {
                 let cmd = self.win_e_command_key();
-                reg::set_string(&cmd, "", &format!(r#""{}" "this-pc:""#, self.exe.display()))?;
-                reg::set_string(&cmd, "DelegateExecute", "")?;
+                registry::set_string(&cmd, "", &format!(r#""{}" "this-pc:""#, self.exe.display()))?;
+                registry::set_string(&cmd, "DelegateExecute", "")?;
             } else if self.win_e_exe().is_some() {
-                reg::delete_tree(&format!(r"{}\{WIN_E_CLSID}", self.classes))?;
-                reg::delete_if_empty(&format!(r"{}\CLSID", self.classes))?;
+                registry::delete_tree(&format!(r"{}\{WIN_E_CLSID}", self.classes))?;
+                registry::delete_if_empty(&format!(r"{}\CLSID", self.classes))?;
             } else {
                 return Ok(());
             }
@@ -398,7 +397,7 @@ mod imp {
 
     /// The folders' default verb under `classes` is `name`.
     fn opens_folders(classes: &str, name: &str) -> bool {
-        reg::get_string(&format!(r"{classes}\{FOLDERS}"), "").is_some_and(|verb| verb.eq_ignore_ascii_case(name))
+        registry::get_string(&format!(r"{classes}\{FOLDERS}"), "").is_some_and(|verb| verb.eq_ignore_ascii_case(name))
     }
 
     pub fn status(app: &AppHandle) -> Integration {
@@ -518,225 +517,35 @@ mod imp {
         unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
     }
 
-    /// The registry under `HKEY_CURRENT_USER`, by path.
-    pub(crate) mod reg {
-        use std::io;
-        use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;
-        use windows::Win32::System::Registry::{
-            HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_VALUE_TYPE, RRF_NOEXPAND, RRF_RT_ANY,
-            RegGetValueW, RegQueryInfoKeyW,
-        };
-        use windows::core::HSTRING;
-        use windows_registry::{CURRENT_USER, Key, Type};
-
-        /// A value as stored: its type and bytes.
-        #[derive(Clone, Debug, PartialEq, Eq)]
-        pub struct Value {
-            pub kind: REG_VALUE_TYPE,
-            pub data: Vec<u8>,
-        }
-
-        /// Missing is fine for deleting.
-        ///
-        /// # Errors
-        ///
-        /// When `result` is an error other than the key or value being missing.
-        fn gone(result: windows::core::Result<()>) -> io::Result<()> {
-            match result {
-                Err(e) if e.code() != ERROR_FILE_NOT_FOUND.to_hresult() => Err(e.into()),
-                _ => Ok(()),
-            }
-        }
-
-        /// Opens the registry key `path` with `access` only.
-        ///
-        /// # Errors
-        ///
-        /// When the key can't be opened.
-        fn open(path: &str, access: u32) -> windows::core::Result<Key> {
-            CURRENT_USER.options().access(access).open(path)
-        }
-
-        pub fn exists(path: &str) -> bool {
-            open(path, KEY_QUERY_VALUE.0).is_ok()
-        }
-
-        /// The value as stored, except that string data always ends in a NUL: `RegGetValueW` adds one where the
-        /// stored value has none, which `set` needs to write it back.
-        pub fn get(path: &str, name: &str) -> Option<Value> {
-            let (path, name) = (HSTRING::from(path), HSTRING::from(name));
-            let mut kind = REG_VALUE_TYPE::default();
-            let mut size = 0u32;
-            let flags = RRF_RT_ANY | RRF_NOEXPAND;
-            // SAFETY: `path` and `name` are NUL-terminated `HSTRING`s that outlive the call; with no data buffer it
-            // only writes the type and the size, into two locals.
-            unsafe {
-                RegGetValueW(
-                    HKEY_CURRENT_USER,
-                    &path,
-                    &name,
-                    flags,
-                    Some(&raw mut kind),
-                    None,
-                    Some(&raw mut size),
-                )
-            }
-            .ok()
-            .ok()?;
-            let mut data = vec![0u8; size as usize];
-            // SAFETY: as above, and `data` is `size` bytes long, as `size` tells the call.
-            unsafe {
-                RegGetValueW(
-                    HKEY_CURRENT_USER,
-                    &path,
-                    &name,
-                    flags,
-                    Some(&raw mut kind),
-                    Some(data.as_mut_ptr().cast()),
-                    Some(&raw mut size),
-                )
-            }
-            .ok()
-            .ok()?;
-            data.truncate(size as usize);
-            Some(Value { kind, data })
-        }
-
-        pub fn get_string(path: &str, name: &str) -> Option<String> {
-            let value = get(path, name)?;
-            let units: Vec<u16> = value
-                .data
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .map(|b| u16::from_le_bytes(*b))
-                .collect();
-            let end = units.iter().position(|&u| u == 0).unwrap_or(units.len());
-            Some(String::from_utf16_lossy(&units[..end]))
-        }
-
-        /// Opens the key to write values, making it (and any above it) if needed.
-        ///
-        /// # Errors
-        ///
-        /// When the key can't be created or opened.
-        pub fn create(path: &str) -> io::Result<Key> {
-            Ok(CURRENT_USER.options().access(KEY_SET_VALUE.0).create().open(path)?)
-        }
-
-        /// Writes the registry value `name` of the key `path`.
-        ///
-        /// # Errors
-        ///
-        /// When the key can't be created or the value can't be written.
-        pub fn set(path: &str, name: &str, value: &Value) -> io::Result<()> {
-            Ok(create(path)?.set_bytes(name, Type::from(value.kind.0), &value.data)?)
-        }
-
-        /// Writes a string value.
-        ///
-        /// # Errors
-        ///
-        /// When the key can't be created or the value can't be written.
-        pub fn set_string(path: &str, name: &str, text: &str) -> io::Result<()> {
-            Ok(create(path)?.set_string(name, text)?)
-        }
-
-        /// Deletes a registry value; one that isn't there is fine.
-        ///
-        /// # Errors
-        ///
-        /// When the value can't be deleted.
-        pub fn delete_value(path: &str, name: &str) -> io::Result<()> {
-            match open(path, KEY_SET_VALUE.0) {
-                Ok(key) => gone(key.remove_value(name)),
-                Err(e) => gone(Err(e)),
-            }
-        }
-
-        /// Deletes a registry key and everything under it.
-        ///
-        /// # Errors
-        ///
-        /// When the key can't be deleted.
-        pub fn delete_tree(path: &str) -> io::Result<()> {
-            gone(CURRENT_USER.remove_tree(path))
-        }
-
-        /// Deletes the key if it has no subkeys and no values (a default value counts).
-        ///
-        /// # Errors
-        ///
-        /// When the key can't be opened, read or deleted.
-        pub fn delete_if_empty(path: &str) -> io::Result<()> {
-            let key = match open(path, KEY_QUERY_VALUE.0) {
-                Ok(key) => key,
-                Err(e) if io::Error::from(e.clone()).kind() == io::ErrorKind::NotFound => return Ok(()),
-                Err(e) => return Err(e.into()),
-            };
-            let (mut subkeys, mut values) = (0u32, 0u32);
-            // SAFETY: `key` is open (it drops below); the two counts are locals the call writes.
-            unsafe {
-                RegQueryInfoKeyW(
-                    HKEY(key.as_raw()),
-                    None,
-                    None,
-                    None,
-                    Some(&raw mut subkeys),
-                    None,
-                    None,
-                    Some(&raw mut values),
-                    None,
-                    None,
-                    None,
-                    None,
-                )
-            }
-            .ok()?;
-            drop(key);
-            if subkeys == 0 && values == 0 {
-                delete_tree(path)?;
-            }
-            Ok(())
-        }
-
-        #[cfg(test)]
-        pub use test_only::*;
-
-        #[cfg(test)]
-        mod test_only {
-            use super::*;
-            use glint_model::cut::Cut;
-
-            /// Everything under `path` (keys and values, sorted), to compare before and after.
-            pub fn dump(path: &str) -> Vec<String> {
-                let mut lines = Vec::new();
-                walk(path, path, &mut lines);
-                lines.sort();
-                lines
-            }
-
-            fn walk(root: &str, path: &str, lines: &mut Vec<String>) {
-                let Ok(key) = CURRENT_USER.open(path) else { return };
-                let relative = path.cut(root.len()..).to_string();
-                lines.push(format!("[{relative}]"));
-                for name in key.values().into_iter().flatten().map(|(name, _)| name) {
-                    let value = get(path, &name).unwrap();
-                    lines.push(format!("[{relative}] {name:?} = {:?} {:?}", value.kind, value.data));
-                }
-                let children: Vec<String> = key.keys().into_iter().flatten().collect();
-                for child in children {
-                    walk(root, &format!(r"{path}\{child}"), lines);
-                }
-            }
-        }
-    }
-
     #[cfg(test)]
     mod tests {
         use super::*;
+        use glint_model::cut::Cut;
         use std::sync::PoisonError;
         use windows::Win32::System::Registry::REG_EXPAND_SZ;
+        use windows_registry::CURRENT_USER;
+
+        /// Everything under `path` (keys and values, sorted), to compare before and after.
+        fn dump(path: &str) -> Vec<String> {
+            let mut lines = Vec::new();
+            walk(path, path, &mut lines);
+            lines.sort();
+            lines
+        }
+
+        fn walk(root: &str, path: &str, lines: &mut Vec<String>) {
+            let Ok(key) = CURRENT_USER.open(path) else { return };
+            let relative = path.cut(root.len()..).to_string();
+            lines.push(format!("[{relative}]"));
+            for name in key.values().into_iter().flatten().map(|(name, _)| name) {
+                let value = registry::get(path, &name).unwrap();
+                lines.push(format!("[{relative}] {name:?} = {:?} {:?}", value.kind, value.data));
+            }
+            let children: Vec<String> = key.keys().into_iter().flatten().collect();
+            for child in children {
+                walk(root, &format!(r"{path}\{child}"), lines);
+            }
+        }
 
         /// How many tests hold a `Scratch`: the last one out removes Software\GlintTests, and one that
         /// starts meanwhile waits, so the key isn't deleted under a test making its own (`ERROR_KEY_DELETED`).
@@ -749,9 +558,9 @@ mod imp {
             fn new(test: &str) -> Scratch {
                 let mut running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
                 let root = format!(r"Software\GlintTests\{}-{test}", std::process::id());
-                let _ = reg::delete_tree(&root);
+                let _ = registry::delete_tree(&root);
                 // Software\Classes is always there.
-                reg::create(&format!(r"{root}\Classes")).unwrap();
+                registry::create(&format!(r"{root}\Classes")).unwrap();
                 *running += 1;
                 Scratch(root)
             }
@@ -768,11 +577,11 @@ mod imp {
 
         impl Drop for Scratch {
             fn drop(&mut self) {
-                let _ = reg::delete_tree(&self.0);
+                let _ = registry::delete_tree(&self.0);
                 let mut running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
                 *running -= 1;
                 if *running == 0 {
-                    let _ = reg::delete_if_empty(r"Software\GlintTests");
+                    let _ = registry::delete_if_empty(r"Software\GlintTests");
                 }
             }
         }
@@ -781,50 +590,50 @@ mod imp {
         fn menu_entries_come_and_go_exactly() {
             let scratch = Scratch::new("menu");
             let verbs = verbs_with_neighbours(&scratch);
-            let before = reg::dump(&scratch.0);
+            let before = dump(&scratch.0);
 
             verbs.set(true, false).unwrap();
             assert_eq!(verbs.status(), (true, false));
             for place in PLACES {
                 let key = verbs.key(place);
-                assert_eq!(reg::get_string(&key, "").as_deref(), Some("Open in GlintTest"));
+                assert_eq!(registry::get_string(&key, "").as_deref(), Some("Open in GlintTest"));
                 assert_eq!(
-                    reg::get_string(&key, "Icon").as_deref(),
+                    registry::get_string(&key, "Icon").as_deref(),
                     Some(r"C:\Apps\Glint Test\Glint.exe,0")
                 );
                 assert_eq!(
-                    reg::get_string(&format!(r"{key}\command"), "").as_deref(),
+                    registry::get_string(&format!(r"{key}\command"), "").as_deref(),
                     Some(r#""C:\Apps\Glint Test\Glint.exe" "%V""#)
                 );
             }
             assert_eq!(verbs.exes(), [r"C:\Apps\Glint Test\Glint.exe"; 3]);
             // On twice changes nothing.
-            let on = reg::dump(&scratch.0);
+            let on = dump(&scratch.0);
             verbs.set(true, false).unwrap();
-            assert_eq!(reg::dump(&scratch.0), on);
+            assert_eq!(dump(&scratch.0), on);
 
             verbs.set(false, false).unwrap();
             assert_eq!(verbs.status(), (false, false));
-            assert_eq!(reg::dump(&scratch.0), before);
+            assert_eq!(dump(&scratch.0), before);
         }
 
         /// What Windows and other apps keep there, which must be left alone.
         fn verbs_with_neighbours(scratch: &Scratch) -> Verbs {
             let verbs = scratch.verbs();
             let classes = &verbs.classes;
-            reg::set_string(
+            registry::set_string(
                 &format!(r"{classes}\Directory\background\ShellEx\ContextMenuHandlers\PowerRenameExt"),
                 "",
                 "{0440049F}",
             )
             .unwrap();
-            reg::set_string(
+            registry::set_string(
                 &format!(r"{classes}\Drive\ShellEx\ContextMenuHandlers\FileLocksmithExt"),
                 "",
                 "{84D68575}",
             )
             .unwrap();
-            reg::set_string(&format!(r"{classes}\Directory"), "AlwaysShowExt", "").unwrap();
+            registry::set_string(&format!(r"{classes}\Directory"), "AlwaysShowExt", "").unwrap();
             verbs
         }
 
@@ -835,40 +644,40 @@ mod imp {
             let folders = verbs.folders();
 
             // Nothing there before: nothing there after.
-            let before = reg::dump(&scratch.0);
+            let before = dump(&scratch.0);
             verbs.set(true, true).unwrap();
             assert_eq!(verbs.status(), (true, true));
-            assert_eq!(reg::get_string(&folders, "").as_deref(), Some("GlintTest"));
+            assert_eq!(registry::get_string(&folders, "").as_deref(), Some("GlintTest"));
             verbs.set(true, false).unwrap();
             assert_eq!(verbs.status(), (true, false));
-            assert_eq!(reg::get(&folders, ""), None);
+            assert_eq!(registry::get(&folders, ""), None);
             verbs.set(false, false).unwrap();
-            assert_eq!(reg::dump(&scratch.0), before);
+            assert_eq!(dump(&scratch.0), before);
 
             // Another default (with another app's verb, and an odd type): back as it was, type and all.
-            let other = reg::Value {
+            let other = registry::Value {
                 kind: REG_EXPAND_SZ,
                 data: "OtherApp\0".encode_utf16().flat_map(u16::to_le_bytes).collect(),
             };
-            reg::set(&folders, "", &other).unwrap();
-            reg::set_string(&format!(r"{folders}\OtherApp\command"), "", r#""C:\Other.exe" "%1""#).unwrap();
-            let before = reg::dump(&scratch.0);
+            registry::set(&folders, "", &other).unwrap();
+            registry::set_string(&format!(r"{folders}\OtherApp\command"), "", r#""C:\Other.exe" "%1""#).unwrap();
+            let before = dump(&scratch.0);
             verbs.set(true, true).unwrap();
-            assert_eq!(reg::get_string(&folders, "").as_deref(), Some("GlintTest"));
+            assert_eq!(registry::get_string(&folders, "").as_deref(), Some("GlintTest"));
             // On twice keeps the first default it replaced.
             verbs.set(true, true).unwrap();
             // Turning the menu off turns the default off too.
             verbs.set(false, false).unwrap();
-            assert_eq!(reg::get(&folders, ""), Some(other));
-            assert_eq!(reg::dump(&scratch.0), before);
+            assert_eq!(registry::get(&folders, ""), Some(other));
+            assert_eq!(dump(&scratch.0), before);
 
             // Something else took the default since: it stays.
             verbs.set(true, true).unwrap();
-            reg::set_string(&folders, "", "ThirdApp").unwrap();
+            registry::set_string(&folders, "", "ThirdApp").unwrap();
             assert_eq!(verbs.status(), (true, false));
             verbs.set(false, false).unwrap();
-            assert_eq!(reg::get_string(&folders, "").as_deref(), Some("ThirdApp"));
-            assert!(!reg::exists(&verbs.key(FOLDERS)));
+            assert_eq!(registry::get_string(&folders, "").as_deref(), Some("ThirdApp"));
+            assert!(!registry::exists(&verbs.key(FOLDERS)));
         }
 
         #[test]
@@ -877,39 +686,39 @@ mod imp {
             let verbs = scratch.verbs();
             let command = format!(r"{}\command", verbs.explore_key());
             let ours = r#""C:\Apps\Glint Test\Glint.exe" "%V""#;
-            let before = reg::dump(&scratch.0);
+            let before = dump(&scratch.0);
 
             // The menu alone leaves it File Explorer's.
             verbs.set(true, false).unwrap();
-            assert!(!reg::exists(&verbs.explore_key()));
+            assert!(!registry::exists(&verbs.explore_key()));
             // Folders opening here takes it, and "open" stays as it is.
             verbs.set(true, true).unwrap();
-            assert_eq!(reg::get_string(&command, "").as_deref(), Some(ours));
+            assert_eq!(registry::get_string(&command, "").as_deref(), Some(ours));
             // Off the menu, as Windows' own is.
-            assert_eq!(reg::get_string(&verbs.explore_key(), HIDDEN).as_deref(), Some(""));
-            assert!(!reg::exists(&format!(r"{}\open", verbs.folders())));
+            assert_eq!(registry::get_string(&verbs.explore_key(), HIDDEN).as_deref(), Some(""));
+            assert!(!registry::exists(&format!(r"{}\open", verbs.folders())));
             assert_eq!(verbs.exes(), [r"C:\Apps\Glint Test\Glint.exe"; 4]);
             verbs.set(true, false).unwrap();
-            assert!(!reg::exists(&verbs.explore_key()));
+            assert!(!registry::exists(&verbs.explore_key()));
             verbs.set(false, false).unwrap();
-            assert_eq!(reg::dump(&scratch.0), before);
+            assert_eq!(dump(&scratch.0), before);
 
             // Another app's stays, on and off.
             let other = r#""C:\Other\Files.exe" "%1""#;
-            reg::set_string(&command, "", other).unwrap();
-            let before = reg::dump(&scratch.0);
+            registry::set_string(&command, "", other).unwrap();
+            let before = dump(&scratch.0);
             verbs.set(true, true).unwrap();
             assert_eq!(verbs.status(), (true, true));
-            assert_eq!(reg::get_string(&command, "").as_deref(), Some(other));
+            assert_eq!(registry::get_string(&command, "").as_deref(), Some(other));
             verbs.set(false, false).unwrap();
-            assert_eq!(reg::dump(&scratch.0), before);
-            reg::delete_tree(&verbs.explore_key()).unwrap();
+            assert_eq!(dump(&scratch.0), before);
+            registry::delete_tree(&verbs.explore_key()).unwrap();
 
             // A copy moved since: it runs this one once folders are set to open here again.
             verbs.set(true, true).unwrap();
-            reg::set_string(&command, "", r#""D:\Old\Glint.exe" "%V""#).unwrap();
+            registry::set_string(&command, "", r#""D:\Old\Glint.exe" "%V""#).unwrap();
             verbs.set(true, true).unwrap();
-            assert_eq!(reg::get_string(&command, "").as_deref(), Some(ours));
+            assert_eq!(registry::get_string(&command, "").as_deref(), Some(ours));
             verbs.set(false, false).unwrap();
         }
 
@@ -917,32 +726,32 @@ mod imp {
         fn explore_is_kept_in_step_with_the_default() {
             let scratch = Scratch::new("explore_settle");
             let verbs = scratch.verbs();
-            let before = reg::dump(&scratch.0);
+            let before = dump(&scratch.0);
             // Nothing on: nothing to do.
             assert!(!verbs.settle_explore(true).unwrap());
-            assert_eq!(reg::dump(&scratch.0), before);
+            assert_eq!(dump(&scratch.0), before);
 
             // A copy from before "explore" was taken: the default without it.
             verbs.set(true, true).unwrap();
-            let on = reg::dump(&scratch.0);
-            reg::delete_tree(&verbs.explore_key()).unwrap();
+            let on = dump(&scratch.0);
+            registry::delete_tree(&verbs.explore_key()).unwrap();
             // A copy that isn't installed adds nothing.
             assert!(!verbs.settle_explore(false).unwrap());
-            assert!(!reg::exists(&verbs.explore_key()));
+            assert!(!registry::exists(&verbs.explore_key()));
             assert!(verbs.settle_explore(true).unwrap());
-            assert_eq!(reg::dump(&scratch.0), on);
+            assert_eq!(dump(&scratch.0), on);
             assert!(!verbs.settle_explore(true).unwrap(), "in step already");
 
             // Something else took the default since: "explore" goes back to File Explorer.
-            reg::set_string(&verbs.folders(), "", "ThirdApp").unwrap();
+            registry::set_string(&verbs.folders(), "", "ThirdApp").unwrap();
             assert!(verbs.settle_explore(false).unwrap());
-            assert!(!reg::exists(&verbs.explore_key()));
-            assert!(reg::exists(&verbs.key(FOLDERS)), "the menu entry stays");
+            assert!(!registry::exists(&verbs.explore_key()));
+            assert!(registry::exists(&verbs.key(FOLDERS)), "the menu entry stays");
             verbs.set(false, false).unwrap();
-            reg::delete_value(&verbs.folders(), "").unwrap();
-            reg::delete_if_empty(&verbs.folders()).unwrap();
-            reg::delete_if_empty(&format!(r"{}\Directory", verbs.classes)).unwrap();
-            assert_eq!(reg::dump(&scratch.0), before);
+            registry::delete_value(&verbs.folders(), "").unwrap();
+            registry::delete_if_empty(&verbs.folders()).unwrap();
+            registry::delete_if_empty(&format!(r"{}\Directory", verbs.classes)).unwrap();
+            assert_eq!(dump(&scratch.0), before);
         }
 
         #[test]
@@ -950,7 +759,7 @@ mod imp {
             let scratch = Scratch::new("status");
             let verbs = scratch.verbs();
             assert_eq!(verbs.status(), (false, false));
-            reg::set_string(
+            registry::set_string(
                 &format!(r"{}\command", verbs.key(r"Drive\shell")),
                 "",
                 r#""C:\Gone\Glint.exe" "%V""#,
@@ -960,28 +769,28 @@ mod imp {
             assert_eq!(verbs.exes(), [r"C:\Gone\Glint.exe"]);
             verbs.set(false, false).unwrap();
             assert_eq!(verbs.status(), (false, false));
-            assert_eq!(reg::dump(&scratch.0), [r"[\Classes]", "[]"]);
+            assert_eq!(dump(&scratch.0), [r"[\Classes]", "[]"]);
         }
 
         #[test]
         fn win_e_override_comes_and_goes_cleanly() {
             let scratch = Scratch::new("win_e");
             let verbs = scratch.verbs();
-            let before = reg::dump(&scratch.0);
+            let before = dump(&scratch.0);
             assert!(!verbs.is_win_e());
             verbs.set_win_e(true).unwrap();
             assert!(verbs.is_win_e());
             assert_eq!(
-                reg::get_string(&verbs.win_e_command_key(), "").as_deref(),
+                registry::get_string(&verbs.win_e_command_key(), "").as_deref(),
                 Some(r#""C:\Apps\Glint Test\Glint.exe" "this-pc:""#)
             );
             assert_eq!(
-                reg::get_string(&verbs.win_e_command_key(), "DelegateExecute").as_deref(),
+                registry::get_string(&verbs.win_e_command_key(), "DelegateExecute").as_deref(),
                 Some("")
             );
             verbs.set_win_e(false).unwrap();
             assert!(!verbs.is_win_e());
-            assert_eq!(reg::dump(&scratch.0), before);
+            assert_eq!(dump(&scratch.0), before);
         }
 
         #[test]
@@ -989,16 +798,19 @@ mod imp {
             let scratch = Scratch::new("win_e_other");
             let verbs = scratch.verbs();
             let files = r#""C:\Program Files\Files\Files.exe" "%1""#;
-            reg::set_string(&verbs.win_e_command_key(), "", files).unwrap();
+            registry::set_string(&verbs.win_e_command_key(), "", files).unwrap();
             assert!(!verbs.is_win_e());
             assert_eq!(verbs.exes(), Vec::<String>::new());
             verbs.set_win_e(false).unwrap();
-            assert_eq!(reg::get_string(&verbs.win_e_command_key(), "").as_deref(), Some(files));
+            assert_eq!(
+                registry::get_string(&verbs.win_e_command_key(), "").as_deref(),
+                Some(files)
+            );
             // A moved copy's is Glint's own: turning it off removes it.
-            reg::set_string(&verbs.win_e_command_key(), "", r#""D:\Old\Glint.exe" "this-pc:""#).unwrap();
+            registry::set_string(&verbs.win_e_command_key(), "", r#""D:\Old\Glint.exe" "this-pc:""#).unwrap();
             assert_eq!(verbs.exes(), [r"D:\Old\Glint.exe"]);
             verbs.set_win_e(false).unwrap();
-            assert_eq!(reg::get_string(&verbs.win_e_command_key(), ""), None);
+            assert_eq!(registry::get_string(&verbs.win_e_command_key(), ""), None);
         }
 
         /// A folder in %TEMP%, removed afterwards (the links in it, not what they lead to).
@@ -1087,25 +899,25 @@ mod imp {
 
             // With another default, which goes back as it was.
             let folders = verbs.folders();
-            reg::set(
+            registry::set(
                 &folders,
                 "",
-                &reg::Value {
+                &registry::Value {
                     kind: REG_EXPAND_SZ,
                     data: "OtherApp\0".encode_utf16().flat_map(u16::to_le_bytes).collect(),
                 },
             )
             .unwrap();
-            reg::set_string(&format!(r"{folders}\OtherApp\command"), "", r#""C:\Other.exe" "%1""#).unwrap();
-            let before = reg::dump(&scratch.0);
+            registry::set_string(&format!(r"{folders}\OtherApp\command"), "", r#""C:\Other.exe" "%1""#).unwrap();
+            let before = dump(&scratch.0);
             verbs.set(true, true).unwrap();
             // The handler of glint:// links that a Scoop copy of 0.15 to 0.18 registered.
             crate::retired::register_link_handler(&verbs.classes, &verbs.exe).unwrap();
-            let on = reg::dump(&scratch.0);
+            let on = dump(&scratch.0);
             scoop("update");
-            assert_eq!(reg::dump(&scratch.0), on);
+            assert_eq!(dump(&scratch.0), on);
             scoop("uninstall");
-            assert_eq!(reg::dump(&scratch.0), before);
+            assert_eq!(dump(&scratch.0), before);
 
             // Entries that run another copy stay.
             let setup = Verbs {
@@ -1114,19 +926,19 @@ mod imp {
             };
             setup.set(true, true).unwrap();
             crate::retired::register_link_handler(&setup.classes, &setup.exe).unwrap();
-            let on = reg::dump(&scratch.0);
+            let on = dump(&scratch.0);
             scoop("uninstall");
-            assert_eq!(reg::dump(&scratch.0), on);
+            assert_eq!(dump(&scratch.0), on);
             setup.set(false, false).unwrap();
-            reg::delete_tree(&format!(r"{}\glint", setup.classes)).unwrap();
+            registry::delete_tree(&format!(r"{}\glint", setup.classes)).unwrap();
 
             // Something else took the default since: it stays.
             verbs.set(true, true).unwrap();
-            reg::set_string(&folders, "", "ThirdApp").unwrap();
+            registry::set_string(&folders, "", "ThirdApp").unwrap();
             scoop("uninstall");
             assert_eq!(verbs.status(), (false, false));
-            assert_eq!(reg::get_string(&folders, "").as_deref(), Some("ThirdApp"));
-            assert!(!reg::exists(&verbs.key(FOLDERS)));
+            assert_eq!(registry::get_string(&folders, "").as_deref(), Some("ThirdApp"));
+            assert!(!registry::exists(&verbs.key(FOLDERS)));
         }
 
         /// makensis, where scripts/gpui-installer.mjs looks for it.
@@ -1198,15 +1010,15 @@ mod imp {
 
             // With another default, which goes back as it was. (Software\Classes\CLSID is Windows' own.)
             let folders = verbs.folders();
-            reg::set_string(&folders, "", "OtherApp").unwrap();
-            reg::set_string(&format!(r"{folders}\OtherApp\command"), "", r#""C:\Other.exe" "%1""#).unwrap();
-            reg::create(&format!(r"{}\CLSID", verbs.classes)).unwrap();
-            let before = reg::dump(&scratch.0);
+            registry::set_string(&folders, "", "OtherApp").unwrap();
+            registry::set_string(&format!(r"{folders}\OtherApp\command"), "", r#""C:\Other.exe" "%1""#).unwrap();
+            registry::create(&format!(r"{}\CLSID", verbs.classes)).unwrap();
+            let before = dump(&scratch.0);
             verbs.set(true, true).unwrap();
             verbs.set_win_e(true).unwrap();
-            assert_ne!(reg::dump(&scratch.0), before);
+            assert_ne!(dump(&scratch.0), before);
             uninstall();
-            assert_eq!(reg::dump(&scratch.0), before);
+            assert_eq!(dump(&scratch.0), before);
 
             // Entries that run another copy stay.
             let scoop = Verbs {
@@ -1215,20 +1027,20 @@ mod imp {
             };
             scoop.set(true, true).unwrap();
             scoop.set_win_e(true).unwrap();
-            let on = reg::dump(&scratch.0);
+            let on = dump(&scratch.0);
             uninstall();
-            assert_eq!(reg::dump(&scratch.0), on);
+            assert_eq!(dump(&scratch.0), on);
             scoop.set_win_e(false).unwrap();
             scoop.set(false, false).unwrap();
 
             // Something else took the default since: it stays.
             verbs.set(true, true).unwrap();
-            reg::set_string(&folders, "", "ThirdApp").unwrap();
+            registry::set_string(&folders, "", "ThirdApp").unwrap();
             uninstall();
             assert_eq!(verbs.status(), (false, false));
-            assert_eq!(reg::get_string(&folders, "").as_deref(), Some("ThirdApp"));
-            assert!(!reg::exists(&verbs.key(FOLDERS)));
-            assert!(!reg::exists(&verbs.explore_key()));
+            assert_eq!(registry::get_string(&folders, "").as_deref(), Some("ThirdApp"));
+            assert!(!registry::exists(&verbs.key(FOLDERS)));
+            assert!(!registry::exists(&verbs.explore_key()));
         }
     }
 }

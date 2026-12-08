@@ -117,7 +117,7 @@ fn wsl_distros() -> Vec<Drive> {
         if !sub.starts_with('{') {
             continue;
         }
-        if let Some(name) = crate::verbs::reg::get_string(&format!(r"{lxss}\{sub}"), "DistributionName") {
+        if let Some(name) = glint_win::registry::get_string(&format!(r"{lxss}\{sub}"), "DistributionName") {
             let trimmed = name.trim();
             if !trimmed.is_empty() && !trimmed.to_ascii_lowercase().starts_with("docker-desktop") {
                 distros.push(Drive {

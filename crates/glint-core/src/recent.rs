@@ -25,7 +25,7 @@ pub fn is_place(path: &str) -> bool {
 
 /// Windows' "Show recently opened items in Start, Jump Lists and File Explorer".
 fn kept() -> bool {
-    let value = crate::verbs::reg::get(
+    let value = glint_win::registry::get(
         r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
         "Start_TrackDocs",
     );

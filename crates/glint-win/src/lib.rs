@@ -28,6 +28,7 @@ pub mod network;
 pub mod popup;
 pub mod preview;
 pub mod process;
+pub mod registry;
 pub mod restart_manager;
 pub mod shell;
 pub mod shell_windows;
