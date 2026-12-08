@@ -1,0 +1,332 @@
+//! A fake disk for the model tests: folders with entries, held in memory, behind the same
+//! [`Source`](super::Source) the app uses for glint-core. Listings can be held back and released, to test results that
+//! arrive out of order.
+
+use super::actions_types::*;
+use super::archive_types::*;
+use super::find_types::{FindOptions, Found, SearchIndex};
+use super::ops_types::*;
+use super::source::{CompressRequest, Effect, Resolved};
+use super::types::*;
+use glint_model::entries::{FileEntry, InArchive, RawEntry, Sort, SortKey, attr, sort_entries, with_details};
+use glint_model::paths::into_text;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::ffi::OsString;
+use std::os::windows::ffi::OsStringExt as _;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
+mod actions;
+mod archives;
+mod disk;
+mod harness;
+mod operations;
+mod search;
+mod source;
+
+pub use harness::{EventRig, ExplorerRig, GoAsserts, GoSettles, explorer_on_disk, indexed, tab_names};
+pub use search::{inside_event, inside_match};
+
+/// A file entry in `dir`.
+pub fn file(dir: &str, name: &str, size: u64, modified: i64) -> FileEntry {
+    with_details(
+        RawEntry {
+            name: name.into(),
+            size,
+            modified,
+            ..Default::default()
+        },
+        dir,
+    )
+}
+
+/// A folder entry in `dir`.
+pub fn folder(dir: &str, name: &str) -> FileEntry {
+    with_details(
+        RawEntry {
+            name: name.into(),
+            dir: true,
+            attrs: attr::DIRECTORY,
+            ..Default::default()
+        },
+        dir,
+    )
+}
+
+/// A hidden file entry in `dir`.
+pub fn hidden(dir: &str, name: &str) -> FileEntry {
+    with_details(
+        RawEntry {
+            name: name.into(),
+            attrs: attr::HIDDEN,
+            ..Default::default()
+        },
+        dir,
+    )
+}
+
+/// The path `before`, the UTF-16 unit `unit`, then `after`. With a lone surrogate for `unit` it names an item that
+/// Windows allows and no `String` can hold.
+pub fn path_with_unit(before: &str, unit: u16, after: &str) -> PathBuf {
+    let units: Vec<u16> = before
+        .encode_utf16()
+        .chain([unit])
+        .chain(after.encode_utf16())
+        .collect();
+    PathBuf::from(OsString::from_wide(&units))
+}
+
+/// A file entry at `path`, named as `path` names it (with an unpaired surrogate, too).
+pub fn file_at(path: &Path, size: u64, modified: i64) -> FileEntry {
+    with_details(
+        RawEntry {
+            name: path.file_name().unwrap_or_default().to_os_string(),
+            size,
+            modified,
+            ..Default::default()
+        },
+        path.parent().unwrap_or(Path::new("")),
+    )
+}
+
+/// What the fake knows about one folder.
+struct Folder {
+    entries: Vec<FileEntry>,
+    stamp: f64,
+    denied: bool,
+    /// Listed as a folder in an archive (read-only), when set.
+    archive: Option<InArchive>,
+    /// Listed from instant search's index: Windows keeps the folder closed to this account.
+    from_index: bool,
+    /// A Windows share Windows won't open, and why (glint-core's remote/smb.rs).
+    trouble: Option<glint_core::remote::smb::Trouble>,
+}
+
+/// What a test makes the file operations do.
+#[derive(Default)]
+struct OpAnswers {
+    /// Whether a delete goes to the Recycle Bin when asked to.
+    recycle: bool,
+    /// A New menu file whose app has not made it yet.
+    new_pending: bool,
+    /// The next operation is cancelled by the person.
+    cancel: bool,
+}
+
+#[derive(Default)]
+struct State {
+    folders: HashMap<String, Folder>,
+    /// Listings held back until released: path (lower case) to the gate's receiver.
+    gates: HashMap<String, async_channel::Receiver<()>>,
+    /// Reads of a path as a row (`entries_of`) held back the same way.
+    row_gates: HashMap<String, async_channel::Receiver<()>>,
+    drives: Vec<Drive>,
+    known: Vec<KnownFolder>,
+    resolves: HashMap<String, Resolved>,
+    opens: HashMap<PathBuf, Option<PathBuf>>,
+    watched: Vec<Vec<String>>,
+    effects: Vec<Effect>,
+    listed: Vec<String>,
+    window: bool,
+    bin_seq: u64,
+    clipboard: Option<ClipboardFiles>,
+    /// The name of the file a paste with no files on the clipboard makes (a picture or text there).
+    paste_file: Option<String>,
+    /// What Paste as link was asked to link, and where, in order.
+    linked: Vec<(Vec<PathBuf>, PathBuf)>,
+    /// What Paste as link makes of a file: a hardlink unless a test says otherwise (a clone, on a ReFS drive).
+    link_kind: Option<glint_core::links::Kind>,
+    new_kinds: Vec<NewKind>,
+    ops: Vec<FileOp>,
+    queued: Vec<(JobKind, Vec<PathBuf>, PathBuf, bool)>,
+    queue_error: Option<glint_core::queue::Error>,
+    ejected: Vec<String>,
+    fail: Option<String>,
+    /// How the file operations answer.
+    answers: OpAnswers,
+    clipboard_fail: Option<String>,
+    /// File operations wait here until released (slow work).
+    op_gate: Option<async_channel::Receiver<()>>,
+    /// Every search started, in order.
+    finds: Vec<FindCall>,
+    /// The lanes asked to end, in order.
+    cancelled: Vec<String>,
+    /// Searches a test drives by hand: the stream a query gets, by the query.
+    live_finds: HashMap<String, async_channel::Receiver<Found>>,
+    /// A search that is refused (a bad filter), once.
+    find_error: Option<String>,
+    index: Option<SearchIndex>,
+    /// How many times instant search was asked how it does.
+    index_asked: usize,
+    /// Every search inside files started, in order.
+    inside: Vec<(super::inside::InsideEngine, super::inside::InsideRequest)>,
+    /// How many times the search inside files was told to stop.
+    inside_cancels: usize,
+    /// A search inside files that can't start, once.
+    inside_error: Option<String>,
+    /// A test drives the searches inside files by hand (`Explorer::inside_heard`); otherwise each one ends as it
+    /// starts, having found nothing.
+    inside_live: bool,
+    arch: ArchiveFake,
+    act: ActionFake,
+}
+
+/// A measuring the fake was asked for.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SizeCall {
+    pub path: String,
+    pub lane: String,
+    pub index_only: bool,
+}
+
+/// What the fake keeps for the menu actions: what it was asked, and what it answers.
+#[derive(Default)]
+struct ActionFake {
+    revealed: Vec<Vec<PathBuf>>,
+    forgotten: Vec<Vec<String>>,
+    wallpapers: Vec<PathBuf>,
+    rotated: Vec<(PathBuf, bool)>,
+    pins: Vec<(Vec<PathBuf>, PinState)>,
+    sizing: Vec<SizeCall>,
+    sizes_stopped: Vec<String>,
+    /// Measuring waits here until released (slow work).
+    sizes_gate: Option<async_channel::Receiver<()>>,
+    /// Folders the index has (lower-case keys): measured as "index", and the only ones an index-only ask answers.
+    indexed: HashSet<String>,
+    /// What a folder measures to when a test says so (lower-case keys).
+    measured: HashMap<String, Measured>,
+    /// The next call of this kind ("reveal"...) fails with this.
+    fail: HashMap<&'static str, String>,
+    /// Pictures that can't be turned (lower-case keys), with the reason.
+    fail_rotate: HashMap<String, String>,
+}
+
+/// What the fake keeps for archives, disk images and previous versions.
+#[derive(Default)]
+struct ArchiveFake {
+    stage_seq: u32,
+    /// Staging, compressing and extracting wait here until released (slow work).
+    gate: Option<async_channel::Receiver<()>>,
+    /// Sent to the progress sink when a staging starts.
+    progress: Vec<(u64, u64)>,
+    stages: Vec<StageCall>,
+    compressions: Vec<(CompressRequest, String)>,
+    extractions: Vec<(PathBuf, String)>,
+    /// The lanes asked to stop.
+    stopped: Vec<String>,
+    unstaged: Vec<PathBuf>,
+    extracted_files: Vec<String>,
+    mounted: Vec<PathBuf>,
+    /// The drive the next mount gives (and adds to the drives).
+    mount_drive: Option<String>,
+    mounts_by_default: bool,
+    version_copies: Vec<PathBuf>,
+    opened: Vec<(PathBuf, OpenHow)>,
+    /// The next archive call fails saying this.
+    fail: Option<String>,
+    /// The next staging, compressing or extracting is stopped.
+    stop: bool,
+    /// The next open fails with this.
+    fail_open: Option<String>,
+    /// Items that can't be extracted (lower-case path to reason).
+    skip: HashMap<String, String>,
+    /// What an archive file extracts to (lower-case path to names and sizes); a readme otherwise.
+    contents: HashMap<String, Vec<(String, u64)>>,
+    /// A single compressed file (lower-case path) extracts as this one file.
+    single: HashMap<String, String>,
+}
+
+/// A staging the fake was asked for.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StageCall {
+    pub paths: Vec<String>,
+    pub purpose: StagePurpose,
+    pub lane: String,
+}
+
+/// Where the fake stages what it extracts, where it keeps a file in an archive opened, and a version's copy.
+pub const STAGE_ROOT: &str = "C:\\Temp\\Glint\\stage";
+pub const OPEN_ROOT: &str = "C:\\Temp\\Glint\\open";
+pub const VERSION_ROOT: &str = "C:\\Temp\\Glint\\Previous versions";
+
+/// A search the fake was asked to start.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FindCall {
+    pub lane: String,
+    pub roots: Vec<String>,
+    pub query: String,
+    pub options: FindOptions,
+}
+
+/// Where the fake keeps what is in the Recycle Bin (the listing of the bin itself holds only their entries).
+const BIN_STORE: &str = "C:\\$Recycle.Bin";
+
+/// The fake disk and the source reading it. Cloning shares the disk.
+#[derive(Clone, Default)]
+pub struct FakeDisk {
+    state: Rc<RefCell<State>>,
+}
+
+/// The fake's key for a folder: its path as lowercase text without a closing separator. A test's paths are Unicode,
+/// so the text stands for the path.
+fn key(path: impl AsRef<Path>) -> String {
+    into_text(path.as_ref()).trim_end_matches(['\\', '/']).to_lowercase()
+}
+
+fn empty_folder() -> Folder {
+    Folder {
+        entries: Vec::new(),
+        stamp: 1.0,
+        denied: false,
+        archive: None,
+        from_index: false,
+        trouble: None,
+    }
+}
+
+fn sorted(entries: Vec<FileEntry>) -> Vec<FileEntry> {
+    sort_entries(
+        entries,
+        Sort {
+            key: SortKey::Name,
+            desc: false,
+        },
+        true,
+        false,
+        None,
+        None,
+        None,
+    )
+}
+
+/// Takes the failure asked for `kind`, once.
+fn failure(state: &Rc<RefCell<State>>, kind: &'static str) -> Option<String> {
+    state.borrow_mut().act.fail.remove(kind)
+}
+
+/// One of core's errors that says `message`, for a call a test asked to fail.
+fn core_error<E: From<std::io::Error>>(message: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> E {
+    std::io::Error::other(message).into()
+}
+
+/// Waits while the gate is held; true when the lane was asked to stop meanwhile (the ask is used up).
+async fn held_and_stopped(
+    state: &Rc<RefCell<State>>,
+    gate: Option<async_channel::Receiver<()>>,
+    lane: &str,
+    stopped: fn(&mut State) -> &mut Vec<String>,
+) -> bool {
+    if let Some(gate) = gate {
+        let _ = gate.recv().await;
+    }
+    let mut state = state.borrow_mut();
+    let list = stopped(&mut state);
+    match list.iter().position(|l| l == lane) {
+        Some(at) => {
+            list.remove(at);
+            true
+        }
+        None => false,
+    }
+}

@@ -1,0 +1,184 @@
+//! Archives, disk images and previous versions on the fake disk.
+
+use super::{ArchiveFake, FakeDisk, StageCall, State, core_error, key};
+use crate::explorer::archive_types::*;
+use crate::explorer::errors::ArchiveError;
+use crate::explorer::source::CompressRequest;
+use glint_model::entries::{FileEntry, InArchive, attr};
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::rc::Rc;
+
+impl FakeDisk {
+    /// Makes a folder inside an archive: listed like any folder, but read-only, with the archive it is in. Its
+    /// entries get the in-archive mark, as core's do.
+    pub fn archive_folder(&self, path: &str, outer: &str, entries: Vec<FileEntry>) -> &Self {
+        let entries: Vec<FileEntry> = entries
+            .into_iter()
+            .map(|mut e| {
+                e.attrs |= attr::IN_ARCHIVE;
+                e
+            })
+            .collect();
+        self.folder(path, entries);
+        if let Some(folder) = self.state.borrow_mut().folders.get_mut(&key(path)) {
+            folder.archive = Some(InArchive {
+                path: path.to_string(),
+                outer: outer.to_string(),
+                format: "zip",
+                entries: 3,
+                cached: true,
+                read_ms: 0.0,
+            });
+        }
+        self
+    }
+
+    /// Holds staging, compressing and extracting back until the returned sender sends (or is dropped).
+    pub fn hold_stages(&self) -> async_channel::Sender<()> {
+        let (gate, wait) = async_channel::bounded(1);
+        self.state.borrow_mut().arch.gate = Some(wait);
+        gate
+    }
+
+    /// What a staging reports as it starts: (done, total) pairs.
+    pub fn script_progress(&self, steps: &[(u64, u64)]) {
+        self.state.borrow_mut().arch.progress = steps.to_vec();
+    }
+
+    /// The next archive call (staging, compressing, extracting, mounting, a version's copy) fails saying `message`.
+    pub fn fail_archive_next(&self, message: &str) {
+        self.state.borrow_mut().arch.fail = Some(message.to_string());
+    }
+
+    /// The next staging, compressing or extracting is stopped, as Stop or newer work stops it.
+    pub fn stop_archive_next(&self) {
+        self.state.borrow_mut().arch.stop = true;
+    }
+
+    /// The next opening of a file fails with this.
+    pub fn fail_open_next(&self, message: &str) {
+        self.state.borrow_mut().arch.fail_open = Some(message.to_string());
+    }
+
+    /// This item of an archive can't be extracted (password-protected, damaged), for this reason.
+    pub fn skip_in_archive(&self, path: &str, reason: &str) {
+        self.state.borrow_mut().arch.skip.insert(key(path), reason.to_string());
+    }
+
+    /// What the archive file at `path` extracts to: names with sizes.
+    pub fn archive_contents(&self, path: &str, files: &[(&str, u64)]) {
+        self.state
+            .borrow_mut()
+            .arch
+            .contents
+            .insert(key(path), files.iter().map(|(n, s)| (n.to_string(), *s)).collect());
+    }
+
+    /// The compressed file at `path` (a .gz) holds one file, which comes out as itself.
+    pub fn single_file_archive(&self, path: &str, inner: &str) {
+        self.state.borrow_mut().arch.single.insert(key(path), inner.to_string());
+    }
+
+    /// The drive the next mount of a disk image gives; it is added to the drives, so reading them finds it.
+    pub fn set_mount_drive(&self, drive: Option<&str>) {
+        self.state.borrow_mut().arch.mount_drive = drive.map(str::to_string);
+    }
+
+    /// Windows' Mount is the default app of disk images (default: it isn't).
+    pub fn set_mounts_by_default(&self, yes: bool) {
+        self.state.borrow_mut().arch.mounts_by_default = yes;
+    }
+
+    /// Every staging asked for, in order.
+    pub fn stages(&self) -> Vec<StageCall> {
+        self.state.borrow().arch.stages.clone()
+    }
+
+    /// Every compression asked for, with its lane.
+    pub fn compressions(&self) -> Vec<(CompressRequest, String)> {
+        self.state.borrow().arch.compressions.clone()
+    }
+
+    /// Every extract here asked for: the archive and the lane.
+    pub fn extractions(&self) -> Vec<(PathBuf, String)> {
+        self.state.borrow().arch.extractions.clone()
+    }
+
+    /// The lanes whose staging was asked to stop and hasn't stopped yet.
+    pub fn stopped(&self) -> Vec<String> {
+        self.state.borrow().arch.stopped.clone()
+    }
+
+    /// The staging folders removed.
+    pub fn unstaged(&self) -> Vec<PathBuf> {
+        self.state.borrow().arch.unstaged.clone()
+    }
+
+    /// The files in archives extracted to open.
+    pub fn extracted_files(&self) -> Vec<String> {
+        self.state.borrow().arch.extracted_files.clone()
+    }
+
+    /// The images mounted.
+    pub fn mounted(&self) -> Vec<PathBuf> {
+        self.state.borrow().arch.mounted.clone()
+    }
+
+    /// The previous versions copied out.
+    pub fn version_copies(&self) -> Vec<PathBuf> {
+        self.state.borrow().arch.version_copies.clone()
+    }
+
+    /// What was opened, and how.
+    pub fn opened(&self) -> Vec<(PathBuf, OpenHow)> {
+        self.state.borrow().arch.opened.clone()
+    }
+
+    /// The drives asked to eject.
+    pub fn ejected(&self) -> Vec<String> {
+        self.state.borrow().ejected.clone()
+    }
+}
+
+/// Waits while staging is held, then stops if the lane was asked to (the ask is used up).
+///
+/// # Errors
+///
+/// [`ArchiveError::Cancelled`] when the lane was asked to stop; otherwise the error a test set for staging.
+pub(super) async fn wait_stage(state: &Rc<RefCell<State>>, lane: &str) -> Result<(), ArchiveError> {
+    let gate = state.borrow().arch.gate.clone();
+    if let Some(gate) = gate {
+        let _ = gate.recv().await;
+    }
+    let mut state = state.borrow_mut();
+    if let Some(at) = state.arch.stopped.iter().position(|l| l == lane) {
+        state.arch.stopped.remove(at);
+        return Err(ArchiveError::Cancelled);
+    }
+    if let Some(error) = archive_refusal(&mut state.arch) {
+        return Err(error);
+    }
+    Ok(())
+}
+
+/// What a staging sends to its progress sink when it starts.
+pub(super) fn send_progress(state: &Rc<RefCell<State>>, progress: &ProgressSink) {
+    let steps = state.borrow().arch.progress.clone();
+    for (done, total) in steps {
+        let _ = progress.try_send(StageProgress { done, total });
+    }
+}
+
+/// An archive call's failure that says `message`.
+pub(super) fn archive_failure(message: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> ArchiveError {
+    ArchiveError::Archive(glint_core::archive::Error::Fsx(core_error(message)))
+}
+
+/// Takes the stop or the failure a test asked for the next archive work.
+pub(super) fn archive_refusal(arch: &mut ArchiveFake) -> Option<ArchiveError> {
+    if std::mem::take(&mut arch.stop) {
+        return Some(ArchiveError::Cancelled);
+    }
+    arch.fail.take().map(archive_failure)
+}

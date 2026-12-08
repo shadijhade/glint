@@ -1,0 +1,184 @@
+//! The fake disk's folders, drives and listings, as a test sets them up.
+
+use super::{BIN_STORE, FakeDisk, Folder, empty_folder, key};
+use crate::explorer::source::{Effect, Resolved, Source};
+use crate::explorer::types::*;
+use glint_model::entries::{FileEntry, Sort, SortKey, sort_entries};
+use glint_model::paths::RECYCLE_BIN;
+use std::path::PathBuf;
+use std::rc::Rc;
+
+impl FakeDisk {
+    pub fn new() -> Self {
+        let disk = FakeDisk::default();
+        {
+            let mut state = disk.state.borrow_mut();
+            state.window = true;
+            state.answers.recycle = true;
+            // The Recycle Bin and where its items really are start empty.
+            state.folders.insert(key(RECYCLE_BIN), empty_folder());
+            state.folders.insert(key(BIN_STORE), empty_folder());
+        }
+        disk
+    }
+
+    /// Makes a folder, listing `entries` as the engine would (folders first, natural order).
+    pub fn folder(&self, path: &str, entries: Vec<FileEntry>) -> &Self {
+        let sorted = sort_entries(
+            entries,
+            Sort {
+                key: SortKey::Name,
+                desc: false,
+            },
+            true,
+            false,
+            None,
+            None,
+            None,
+        );
+        self.state.borrow_mut().folders.insert(
+            key(path),
+            Folder {
+                entries: sorted,
+                stamp: 1.0,
+                denied: false,
+                archive: None,
+                from_index: false,
+                trouble: None,
+            },
+        );
+        self
+    }
+
+    /// Makes a folder that is listed from instant search's index: the tab opens it as a folder Windows keeps
+    /// closed (read-only, with the closed bar), as core's listing says when the disk refuses and the index has it.
+    /// Making it again with [`FakeDisk::folder`] is Windows letting this account in.
+    pub fn index_folder(&self, path: &str, entries: Vec<FileEntry>) -> &Self {
+        self.folder(path, entries);
+        if let Some(folder) = self.state.borrow_mut().folders.get_mut(&key(path)) {
+            folder.from_index = true;
+        }
+        self
+    }
+
+    /// Makes a Windows share Windows won't open, for `trouble` (a sign-in, a guest-only server, one asleep…).
+    pub fn refuse_share(&self, path: &str, trouble: glint_core::remote::smb::Trouble) -> &Self {
+        if !self.state.borrow().folders.contains_key(&key(path)) {
+            self.folder(path, Vec::new());
+        }
+        if let Some(folder) = self.state.borrow_mut().folders.get_mut(&key(path)) {
+            folder.trouble = Some(trouble);
+        }
+        self
+    }
+
+    /// Opens a share that was refused: its trouble is gone.
+    pub fn accept_share(&self, path: &str) -> &Self {
+        if let Some(folder) = self.state.borrow_mut().folders.get_mut(&key(path)) {
+            folder.trouble = None;
+        }
+        self
+    }
+
+    /// Makes a folder Windows keeps this account out of.
+    pub fn deny(&self, path: &str) -> &Self {
+        let mut state = self.state.borrow_mut();
+        match state.folders.get_mut(&key(path)) {
+            Some(folder) => folder.denied = true,
+            None => {
+                state.folders.insert(
+                    key(path),
+                    Folder {
+                        entries: Vec::new(),
+                        stamp: 1.0,
+                        denied: true,
+                        archive: None,
+                        from_index: false,
+                        trouble: None,
+                    },
+                );
+            }
+        }
+        drop(state);
+        self
+    }
+
+    /// Changes a folder's date, as an add, delete or rename in it does.
+    pub fn touch(&self, path: &str) {
+        if let Some(folder) = self.state.borrow_mut().folders.get_mut(&key(path)) {
+            folder.stamp += 1.0;
+        }
+    }
+
+    /// Removes a folder from the disk.
+    pub fn remove(&self, path: &str) {
+        self.state.borrow_mut().folders.remove(&key(path));
+    }
+
+    /// Holds listings of `path` back until the returned sender sends (or is dropped).
+    pub fn hold(&self, path: &str) -> async_channel::Sender<()> {
+        let (gate, wait) = async_channel::bounded(1);
+        self.state.borrow_mut().gates.insert(key(path), wait);
+        gate
+    }
+
+    /// Holds reads of `path` as a row ([`Source::entries_of`]) back until the returned sender sends (or is dropped).
+    pub fn hold_row(&self, path: &str) -> async_channel::Sender<()> {
+        let (gate, wait) = async_channel::bounded(1);
+        self.state.borrow_mut().row_gates.insert(key(path), wait);
+        gate
+    }
+
+    pub fn set_drives(&self, drives: Vec<Drive>) {
+        self.state.borrow_mut().drives = drives;
+    }
+
+    pub fn set_known(&self, known: Vec<KnownFolder>) {
+        self.state.borrow_mut().known = known;
+    }
+
+    pub fn on_resolve(&self, text: &str, path: &str, dir: bool) {
+        self.state.borrow_mut().resolves.insert(
+            text.to_string(),
+            Resolved {
+                path: path.to_string(),
+                dir,
+            },
+        );
+    }
+
+    pub fn on_open(&self, path: impl Into<PathBuf>, folder: Option<&str>) {
+        self.state
+            .borrow_mut()
+            .opens
+            .insert(path.into(), folder.map(PathBuf::from));
+    }
+
+    /// Whether `watch` has a window to watch for.
+    pub fn set_window(&self, there: bool) {
+        self.state.borrow_mut().window = there;
+    }
+
+    /// How many times each folder was listed, in order.
+    pub fn listed(&self) -> Vec<String> {
+        self.state.borrow().listed.clone()
+    }
+
+    /// The last set of watched folders.
+    pub fn watched(&self) -> Vec<String> {
+        self.state.borrow().watched.last().cloned().unwrap_or_default()
+    }
+
+    pub fn watch_calls(&self) -> usize {
+        self.state.borrow().watched.len()
+    }
+
+    pub fn effects(&self) -> Vec<Effect> {
+        self.state.borrow().effects.clone()
+    }
+
+    /// A [`Source`] reading this disk.
+    pub fn source(&self) -> Rc<dyn Source> {
+        Rc::new(self.clone())
+    }
+}

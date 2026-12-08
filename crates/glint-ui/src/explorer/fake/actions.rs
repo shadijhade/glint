@@ -1,0 +1,100 @@
+//! What the fake keeps for the menu actions: what it was asked, and what it answers.
+
+use super::{FakeDisk, SizeCall, State, key};
+use crate::explorer::actions_types::*;
+use crate::explorer::errors::SizesError;
+use std::path::PathBuf;
+
+impl FakeDisk {
+    /// The next call of this kind fails with `message`: "reveal", "`forget_recent`",
+    /// "wallpaper", "pin", "sizes", "export", "mount", "unmount".
+    pub fn fail_action(&self, kind: &'static str, message: &str) {
+        self.state.borrow_mut().act.fail.insert(kind, message.to_string());
+    }
+
+    /// Turning this picture fails with `message`.
+    pub fn fail_rotating(&self, path: &str, message: &str) {
+        self.state
+            .borrow_mut()
+            .act
+            .fail_rotate
+            .insert(key(path), message.to_string());
+    }
+
+    /// Marks a folder as one the index has: it measures as "index", instantly, and an index-only ask answers.
+    pub fn set_indexed(&self, path: &str) {
+        self.state.borrow_mut().act.indexed.insert(key(path));
+    }
+
+    /// What measuring this folder gives, instead of adding up the fake disk.
+    pub fn set_measured(&self, path: &str, measured: Measured) {
+        self.state.borrow_mut().act.measured.insert(key(path), measured);
+    }
+
+    /// Holds measuring back until the returned sender sends (or is dropped).
+    pub fn hold_sizes(&self) -> async_channel::Sender<()> {
+        let (gate, wait) = async_channel::bounded(1);
+        self.state.borrow_mut().act.sizes_gate = Some(wait);
+        gate
+    }
+
+    /// What was shown in File Explorer.
+    pub fn revealed(&self) -> Vec<Vec<PathBuf>> {
+        self.state.borrow().act.revealed.clone()
+    }
+
+    /// What was taken out of Recent.
+    pub fn forgotten(&self) -> Vec<Vec<String>> {
+        self.state.borrow().act.forgotten.clone()
+    }
+
+    /// The pictures set as the desktop background.
+    pub fn wallpapers(&self) -> Vec<PathBuf> {
+        self.state.borrow().act.wallpapers.clone()
+    }
+
+    /// The pictures turned: (path, clockwise).
+    pub fn rotated(&self) -> Vec<(PathBuf, bool)> {
+        self.state.borrow().act.rotated.clone()
+    }
+
+    /// The cloud pins set.
+    pub fn pins(&self) -> Vec<(Vec<PathBuf>, PinState)> {
+        self.state.borrow().act.pins.clone()
+    }
+
+    /// Every measuring asked for, in order.
+    pub fn size_calls(&self) -> Vec<SizeCall> {
+        self.state.borrow().act.sizing.clone()
+    }
+
+    /// The lanes asked to stop measuring.
+    pub fn sizes_stopped(&self) -> Vec<String> {
+        self.state.borrow().act.sizes_stopped.clone()
+    }
+}
+
+/// The bytes of every file under a folder of the fake disk.
+pub(super) fn tree_size(state: &State, folder: &str) -> u64 {
+    let Some(found) = state.folders.get(&key(folder)) else {
+        return 0;
+    };
+    found
+        .entries
+        .iter()
+        .map(|e| {
+            if e.dir {
+                tree_size(state, &e.path.to_string_lossy())
+            } else {
+                e.size
+            }
+        })
+        .sum()
+}
+
+/// A measuring failure that says `message`.
+pub(super) fn sizes_failure(message: String) -> SizesError {
+    SizesError::Sizes(glint_core::sizes::Error::Archive(glint_core::archive::Failure::Io(
+        message,
+    )))
+}
