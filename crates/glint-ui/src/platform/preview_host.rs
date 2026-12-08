@@ -25,10 +25,15 @@
 use crate::core_bridge;
 use crate::t;
 use glint_model::format::now_ms;
+use glint_win::CallError;
+use glint_win::com::CallCanceller;
+use glint_win::preview::{Colors, PreviewHandler, Previewer};
+use glint_win::window::{Hwnd, Rect};
 use gpui_kit::{Bounds, Pixels, Window};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashSet, VecDeque};
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::channel;
 use std::sync::{Mutex, Once, PoisonError};
 use std::time::Duration;
@@ -36,21 +41,11 @@ use windows::Win32::Foundation::{
     COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, RPC_E_CALL_CANCELED, RPC_E_DISCONNECTED, S_FALSE, WPARAM,
 };
 use windows::Win32::Graphics::Gdi::{ClientToScreen, CreateSolidBrush, FillRect, HDC};
-use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;
-use windows::Win32::System::Com::{
-    CLSCTX_LOCAL_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCancelCall, CoCreateInstance,
-    CoEnableCallCancellation, CoInitializeEx, IBindCtx, IStream, STGM_READ, STGM_SHARE_DENY_NONE,
-};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::System::Ole::IObjectWithSite;
-use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
-use windows::Win32::UI::Shell::PropertiesSystem::{IInitializeWithFile, IInitializeWithStream};
 use windows::Win32::UI::Shell::{
-    ASSOCF_NONE, ASSOCSTR_SHELLEXTENSION, AssocQueryStringW, DefSubclassProc, IInitializeWithItem, IPreviewHandler,
-    IPreviewHandlerFrame, IPreviewHandlerFrame_Impl, IPreviewHandlerVisuals, IShellItem, IsUserAnAdmin,
-    PREVIEWHANDLERFRAMEINFO, RemoveWindowSubclass, SHCreateItemFromParsingName, SHCreateStreamOnFileEx,
+    DefSubclassProc, IPreviewHandlerFrame, IPreviewHandlerFrame_Impl, PREVIEWHANDLERFRAMEINFO, RemoveWindowSubclass,
     SetWindowSubclass,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -60,10 +55,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_ERASEBKGND, WM_MOUSEACTIVATE, WM_MOVE, WM_NCDESTROY, WM_SHOWWINDOW, WM_SIZE, WM_WINDOWPOSCHANGED, WNDCLASSW,
     WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
 };
-use windows::core::{ComObject, GUID, HSTRING, Interface, Owned, PCWSTR, PWSTR, Result as WinResult, w};
+use windows::core::{ComObject, Owned, PCWSTR, Result as WinResult, w};
 
-/// The shellex key a file type's preview handler is registered under (`IPreviewHandler`'s IID).
-const PREVIEW_HANDLER: &str = "{8895b1c6-b41f-4c1c-a562-0d564250836f}";
 const CLASS: PCWSTR = w!("GlintPreviewHost");
 /// The subclass id on the GPUI window ("prev" in ASCII), so other subclasses of it don't clash.
 const SUBCLASS_ID: usize = 0x7072_6576;
@@ -72,6 +65,11 @@ const HUNG: Duration = Duration::from_secs(15);
 /// HTML and mail previewers run a browser engine on the file, which would load what a page or a message links to:
 /// Glint's own preview shows the HTML types, and mail is text.
 const SKIPPED: [&str; 7] = ["htm", "html", "xhtml", "mht", "mhtml", "eml", "svg"];
+/// The pane's colors in the dark theme, for a handler that takes colors.
+const DARK: Colors = Colors {
+    background: 0x001C_1C1C,
+    text: 0x00F2_F2F2,
+};
 
 /// What happened to a preview, sent on the channel [`show`] returns.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -240,7 +238,7 @@ fn release(paths: &[String]) {
     if !holds {
         return;
     }
-    if UI_THREAD.load(Ordering::Relaxed) == current_thread() {
+    if ON_UI_THREAD.with(Cell::get) {
         // Already on the UI thread: nobody else can run the job, so don't wait for it.
         let paths = paths.to_vec();
         serialized(move || release_job(&paths));
@@ -318,8 +316,8 @@ struct Wanted {
 struct Shown {
     claimant: u32,
     path: String,
-    clsid: GUID,
-    handler: IPreviewHandler,
+    previewer: Previewer,
+    handler: PreviewHandler,
     popup: HWND,
     owner: HWND,
     /// The size last given to the handler, in physical pixels.
@@ -333,7 +331,7 @@ struct Host {
     /// The pop-up and the window it is owned by, while a preview has one (the placement needs no more).
     tracked: Option<(HWND, HWND)>,
     /// Handlers that hung or failed this session: not tried again.
-    bad: Vec<GUID>,
+    bad: Vec<Previewer>,
 }
 
 thread_local! {
@@ -348,13 +346,13 @@ thread_local! {
     static RUNNING: Cell<bool> = const { Cell::new(false) };
     static SUBCLASSED: RefCell<HashSet<isize>> = RefCell::new(HashSet::new());
     static APPLY_QUEUED: Cell<bool> = const { Cell::new(false) };
+    /// Set by [`ui_ready`] on the UI thread.
+    static ON_UI_THREAD: Cell<bool> = const { Cell::new(false) };
 }
 
 /// Bumped by every show and unload, so a show that has been overtaken is not made at all (arrowing through
 /// files asks for many previews and wants the last).
 static GENERATION: AtomicU64 = AtomicU64::new(0);
-/// The UI thread's id, set by [`init`]; 0 before.
-static UI_THREAD: AtomicU32 = AtomicU32::new(0);
 /// When a call into a handler started (ms since the epoch), 0 when none is running.
 static BUSY: AtomicU64 = AtomicU64::new(0);
 /// The file on screen, for core's release hook, which runs on other threads.
@@ -364,11 +362,6 @@ static PENDING_PATHS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-fn current_thread() -> u32 {
-    // SAFETY: no arguments, no failure.
-    unsafe { GetCurrentThreadId() }
 }
 
 /// Runs `job` now, or after the job running now if that one is inside a handler call: those pump messages,
@@ -395,31 +388,24 @@ fn serialized(job: impl FnOnce() + 'static) {
 
 /// Makes this thread ready to talk to handlers: COM, call cancellation, the window class, the watchdog.
 fn ui_ready() {
-    thread_local! {
-        static READY: Cell<bool> = const { Cell::new(false) };
-    }
     static WATCHDOG: Once = Once::new();
-    if READY.with(Cell::get) {
+    if ON_UI_THREAD.with(|on| on.replace(true)) {
         return;
     }
-    READY.with(|r| r.set(true));
-    let thread = current_thread();
-    UI_THREAD.store(thread, Ordering::Relaxed);
-    // SAFETY: plain COM and window-class setup on this thread. GPUI has usually initialised COM already
-    // (a changed-mode error then is fine: we keep whatever apartment it chose).
-    unsafe {
-        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-        // Lets the watchdog cancel a call that hangs.
-        let _ = CoEnableCallCancellation(None);
-        register_class();
+    // GPUI has usually put the thread in an apartment already, and then it stays in that one.
+    glint_win::com::sta();
+    // SAFETY: window-class setup on the thread that makes the pop-ups.
+    unsafe { register_class() };
+    // Without cancelling, the watchdog could only watch a hung handler.
+    if let Ok(canceller) = CallCanceller::enable() {
+        WATCHDOG.call_once(|| {
+            glint_core::named_thread("glint-preview-watchdog", move || watchdog(canceller));
+        });
     }
-    WATCHDOG.call_once(|| {
-        glint_core::named_thread("glint-preview-watchdog", move || watchdog(thread));
-    });
 }
 
 /// Cancels a call into a handler that hangs, so the UI thread comes back.
-fn watchdog(thread: u32) -> ! {
+fn watchdog(canceller: CallCanceller) -> ! {
     glint_win::com::mta();
     loop {
         std::thread::sleep(Duration::from_secs(1));
@@ -428,10 +414,8 @@ fn watchdog(thread: u32) -> ! {
             && now_ms().cast_unsigned().saturating_sub(since) > u64::try_from(HUNG.as_millis()).unwrap_or(u64::MAX)
         {
             BUSY.store(0, Ordering::Relaxed);
-            // SAFETY: cancelling is allowed from any thread; the target enabled cancellation in `ui_ready`.
-            unsafe {
-                let _ = CoCancelCall(thread, 0);
-            }
+            // The call may have ended since BUSY was read, and then there is none to cancel.
+            let _ = canceller.cancel();
         }
     }
 }
@@ -441,7 +425,7 @@ fn watchdog(thread: u32) -> ! {
 /// # Errors
 ///
 /// Any error from `call`.
-fn watched<T>(call: impl FnOnce() -> WinResult<T>) -> WinResult<T> {
+fn watched<T>(call: impl FnOnce() -> Result<T, CallError>) -> Result<T, CallError> {
     BUSY.store(now_ms().cast_unsigned(), Ordering::Relaxed);
     let result = call();
     BUSY.store(0, Ordering::Relaxed);
@@ -449,38 +433,19 @@ fn watched<T>(call: impl FnOnce() -> WinResult<T>) -> WinResult<T> {
 }
 
 /// The watchdog cancelled the call, or the handler's process went away: that handler isn't used again.
-fn broken<T>(result: &WinResult<T>) -> bool {
+fn broken<T>(result: &Result<T, CallError>) -> bool {
     result
         .as_ref()
         .is_err_and(|e| e.code() == RPC_E_CALL_CANCELED || e.code() == RPC_E_DISCONNECTED)
 }
 
-/// The preview handler for files like `path`: by extension, `ProgID`, `SystemFileAssociations` and perceived
-/// type, as File Explorer looks it up.
-fn handler_for(path: &str) -> Option<GUID> {
-    let ext = std::path::Path::new(path).extension()?.to_string_lossy().to_lowercase();
+/// The preview handler for files like `path`, unless the type is one Glint keeps away from.
+fn handler_for(path: &str) -> Option<Previewer> {
+    let ext = Path::new(path).extension()?.to_string_lossy().to_lowercase();
     if SKIPPED.contains(&ext.as_str()) {
         return None;
     }
-    let mut buf = [0u16; 64];
-    let mut len = u32::try_from(buf.len()).unwrap_or(u32::MAX);
-    // SAFETY: `buf` and `len` live through the call, and `len` is its capacity in characters.
-    unsafe {
-        AssocQueryStringW(
-            ASSOCF_NONE,
-            ASSOCSTR_SHELLEXTENSION,
-            &HSTRING::from(format!(".{ext}")),
-            &HSTRING::from(PREVIEW_HANDLER),
-            Some(PWSTR(buf.as_mut_ptr())),
-            &raw mut len,
-        )
-    }
-    .ok()
-    .ok()?;
-    // `len` counts the terminating zero; it is never trusted past the buffer.
-    let used = (len as usize).saturating_sub(1).min(buf.len());
-    let text = String::from_utf16_lossy(buf.get(..used)?);
-    GUID::try_from(text.trim_matches(['{', '}'])).ok()
+    Previewer::for_extension(&ext)
 }
 
 /// The host's side of the conversation: no accelerators of its own, no keys taken back.
@@ -668,17 +633,15 @@ fn apply() {
     let now = (at.right - at.left, at.bottom - at.top);
     place_popup(popup, at, may_show(&wanted, owner), true);
     if let (Some(handler), true) = (handler, size.is_some_and(|size| size != now)) {
-        let inside = RECT {
+        let inside = Rect {
             left: 0,
             top: 0,
             right: now.0,
             bottom: now.1,
         };
-        // No borrow is held: the call pumps messages, which may come back into this module.
-        let _ = watched(|| {
-            // SAFETY: `handler` is a live interface on this thread's apartment.
-            unsafe { handler.SetRect(&raw const inside) }
-        });
+        // No borrow is held: the call pumps messages, which may come back into this module. A handler that fails
+        // keeps its old size.
+        let _ = watched(|| handler.set_rect(inside));
         HOST.with(|host| {
             if let Some(shown) = host.borrow_mut().shown.as_mut().filter(|s| s.popup == popup) {
                 shown.size = now;
@@ -853,18 +816,17 @@ fn open(
     dark: bool,
     reply: &async_channel::Sender<Event>,
 ) -> Result<(), Refusal> {
-    // SAFETY: a plain query.
-    if unsafe { IsUserAnAdmin().as_bool() } {
+    if glint_win::process::is_admin() {
         let reason = t!("Windows' previewers don't run while Glint runs as administrator.");
         return Err(Refusal::Unavailable(reason.to_string()));
     }
-    if glint_core::xray::zone_of(std::path::Path::new(path)).is_some_and(|zone| zone >= 3) {
+    if glint_core::xray::zone_of(Path::new(path)).is_some_and(|zone| zone >= 3) {
         return Err(Refusal::Downloaded);
     }
-    let Some(clsid) = handler_for(path) else {
+    let Some(previewer) = handler_for(path) else {
         return Err(Refusal::Unavailable(String::new()));
     };
-    if HOST.with(|host| host.borrow().bad.contains(&clsid)) {
+    if HOST.with(|host| host.borrow().bad.contains(&previewer)) {
         let reason = t!("This kind of file's previewer stopped responding. Open it to see it.");
         return Err(Refusal::Unavailable(reason.to_string()));
     }
@@ -880,18 +842,25 @@ fn open(
     );
     let (width, height) = ((at.right - at.left).max(1), (at.bottom - at.top).max(1));
     let popup = create_popup(owner, at, dark)?;
-    let inside = RECT {
+    let inside = Rect {
         left: 0,
         top: 0,
         right: width,
         bottom: height,
     };
+    let frame: IPreviewHandlerFrame = ComObject::new(Frame).to_interface();
     let handler = watched(|| {
-        // SAFETY: `popup` is a live window of this thread.
-        unsafe { preview(&clsid, path, popup, inside, dark) }
+        PreviewHandler::open(
+            previewer,
+            Path::new(path),
+            Hwnd::from(popup),
+            inside,
+            &frame,
+            dark.then_some(DARK),
+        )
     });
     if broken(&handler) {
-        HOST.with(|host| host.borrow_mut().bad.push(clsid));
+        HOST.with(|host| host.borrow_mut().bad.push(previewer));
     }
     let handler = match handler {
         Ok(handler) => handler,
@@ -910,7 +879,7 @@ fn open(
         host.shown = Some(Shown {
             claimant,
             path: path.to_string(),
-            clsid,
+            previewer,
             handler,
             popup,
             owner,
@@ -937,69 +906,16 @@ fn close_current(released: bool) {
         let _ = ShowWindow(shown.popup, SW_HIDE);
     }
     // No borrow is held during the calls: they pump messages.
-    let unloaded = watched(|| {
-        // SAFETY: a live handler interface on this thread's apartment.
-        unsafe { shown.handler.Unload() }
-    });
+    let unloaded = watched(|| shown.handler.unload());
     if broken(&unloaded) {
-        HOST.with(|host| host.borrow_mut().bad.push(shown.clsid));
+        HOST.with(|host| host.borrow_mut().bad.push(shown.previewer));
     }
-    if let Ok(site) = shown.handler.cast::<IObjectWithSite>() {
-        // SAFETY: same interface, same thread; clearing the site lets the handler drop our frame.
-        unsafe {
-            let _ = site.SetSite(None);
-        }
-    }
-    drop(shown.handler);
     // SAFETY: the pop-up is ours.
     unsafe {
         let _ = DestroyWindow(shown.popup);
     }
     if released {
         let _ = shown.reply.try_send(Event::Released);
-    }
-}
-
-/// Creates the handler out of process, gives it the file (as a stream, a path or a shell item, whichever
-/// it takes) and has it draw in `host`.
-///
-/// # Errors
-///
-/// Any error from creating the handler, giving it the file, or having it draw in `host`.
-///
-/// # Safety
-/// `host` must be a live window of the calling thread.
-unsafe fn preview(clsid: &GUID, path: &str, host: HWND, inside: RECT, dark: bool) -> WinResult<IPreviewHandler> {
-    // SAFETY: COM calls on this thread's apartment with interfaces this function made.
-    unsafe {
-        let handler: IPreviewHandler = CoCreateInstance(clsid, None, CLSCTX_LOCAL_SERVER)?;
-        if let Ok(init) = handler.cast::<IInitializeWithStream>() {
-            // Shared every way: the file can still be renamed, deleted or written while it shows.
-            let stream: IStream = SHCreateStreamOnFileEx(
-                &HSTRING::from(path),
-                (STGM_READ | STGM_SHARE_DENY_NONE).0,
-                FILE_ATTRIBUTE_NORMAL.0,
-                false,
-                None::<&IStream>,
-            )?;
-            init.Initialize(&stream, STGM_READ.0)?;
-        } else if let Ok(init) = handler.cast::<IInitializeWithFile>() {
-            init.Initialize(&HSTRING::from(path), STGM_READ.0)?;
-        } else {
-            let item: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(path), None::<&IBindCtx>)?;
-            handler.cast::<IInitializeWithItem>()?.Initialize(&item, STGM_READ.0)?;
-        }
-        if let Ok(site) = handler.cast::<IObjectWithSite>() {
-            site.SetSite(&*ComObject::new(Frame).as_interface::<IPreviewHandlerFrame>())?;
-        }
-        if let (true, Ok(visuals)) = (dark, handler.cast::<IPreviewHandlerVisuals>()) {
-            let _ = visuals.SetBackgroundColor(COLORREF(0x001C_1C1C));
-            let _ = visuals.SetTextColor(COLORREF(0x00F2_F2F2));
-        }
-        handler.SetWindow(host, &raw const inside)?;
-        handler.DoPreview()?;
-        handler.SetRect(&raw const inside)?;
-        Ok(handler)
     }
 }
 
@@ -1179,9 +1095,9 @@ mod tests {
     /// A pop-up owner at [`off_screen`], shown only when `shown` is true.
     fn test_window(shown: bool) -> HWND {
         let (left, top) = off_screen();
+        glint_win::com::sta();
         // SAFETY: plain window creation on this test's thread, which pumps its own messages.
         unsafe {
-            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
             let module = GetModuleHandleW(None).unwrap_or_default();
             let class = w!("GlintPreviewHostTestOwner");
             let wc = WNDCLASSW {

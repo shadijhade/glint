@@ -1,4 +1,4 @@
-//! Other processes: waiting for one to end.
+//! Processes: whether this one runs as administrator, and waiting for another to end.
 
 use crate::error::{CallError, Named};
 use crate::sync::wait;
@@ -6,6 +6,14 @@ use std::os::windows::io::{AsHandle, FromRawHandle, OwnedHandle};
 use std::time::Duration;
 use windows::Win32::Foundation::ERROR_INVALID_PARAMETER;
 use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE};
+use windows::Win32::UI::Shell::IsUserAnAdmin;
+
+/// Whether this process runs with an administrator's rights, as it does when elevated.
+#[must_use]
+pub fn is_admin() -> bool {
+    // SAFETY: no arguments.
+    unsafe { IsUserAnAdmin() }.as_bool()
+}
 
 /// Why a process couldn't be opened.
 #[derive(Debug, thiserror::Error)]

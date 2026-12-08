@@ -1,4 +1,5 @@
-//! COM apartments, strings COM allocates, and values kept to the thread of an apartment-threaded object.
+//! COM apartments, cancelling calls, strings COM allocates, and values kept to the thread of an apartment-threaded
+//! object.
 
 use crate::error::{CallError, Named};
 use std::ffi::OsString;
@@ -8,7 +9,8 @@ use std::os::windows::ffi::OsStringExt;
 use std::sync::Once;
 use windows::Win32::Foundation::RPC_E_WRONG_THREAD;
 use windows::Win32::System::Com::{
-    COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoTaskMemFree, CoUninitialize,
+    COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCancelCall, CoEnableCallCancellation, CoInitializeEx,
+    CoTaskMemFree, CoUninitialize,
 };
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::core::PWSTR;
@@ -24,6 +26,43 @@ pub fn mta() {
         // It fails only when COM can't start at all, and then every COM call says so itself.
         let _ = windows::core::init_mta();
     });
+}
+
+/// Puts the calling thread in a single-threaded apartment for the rest of its life, or leaves it in the apartment it
+/// is in. For a thread that runs windows, such as a UI thread.
+pub fn sta() {
+    // SAFETY: no pointers. A thread in an apartment already fails or only counts it again, and nothing balances
+    // the call, so the thread stays in its apartment until it ends.
+    let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
+}
+
+/// Cancels, from any thread, the COM call that the thread which made it is waiting on.
+#[derive(Clone, Copy, Debug)]
+pub struct CallCanceller {
+    thread: u32,
+}
+
+impl CallCanceller {
+    /// Lets other threads cancel the COM calls the calling thread makes, for the rest of its life.
+    ///
+    /// # Errors
+    ///
+    /// When COM won't allow it, as on a thread in no apartment.
+    pub fn enable() -> Result<Self, CallError> {
+        // SAFETY: no arguments. Nothing balances the call, so cancelling stays allowed until the thread ends.
+        unsafe { CoEnableCallCancellation(None) }.named("CoEnableCallCancellation")?;
+        Ok(Self { thread: this_thread() })
+    }
+
+    /// Cancels the call the thread is waiting on, which then fails with `RPC_E_CALL_CANCELED`.
+    ///
+    /// # Errors
+    ///
+    /// When the thread is waiting on no call.
+    pub fn cancel(self) -> Result<(), CallError> {
+        // SAFETY: numbers only. A timeout of 0 doesn't wait for the call to end.
+        unsafe { CoCancelCall(self.thread, 0) }.named("CoCancelCall")
+    }
 }
 
 /// The calling thread's single-threaded apartment, which the thread stays in until this is dropped.
@@ -205,6 +244,41 @@ mod tests {
             // SAFETY: balances the CoInitializeEx above.
             unsafe { CoUninitialize() };
             assert_eq!(refused, Err(RPC_E_CHANGED_MODE));
+        })
+        .join()
+        .expect("the thread finishes");
+    }
+
+    #[test]
+    fn a_thread_joins_a_single_threaded_apartment_for_good_unless_it_is_in_another() {
+        std::thread::spawn(|| {
+            sta();
+            sta();
+            assert!(single_threaded());
+        })
+        .join()
+        .expect("the thread finishes");
+        std::thread::spawn(|| {
+            // SAFETY: no pointers; balanced below.
+            unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }
+                .ok()
+                .expect("the thread joins the MTA");
+            sta();
+            let kind = apartment();
+            // SAFETY: balances the CoInitializeEx above.
+            unsafe { CoUninitialize() };
+            assert_eq!(kind, Some(APTTYPE_MTA));
+        })
+        .join()
+        .expect("the thread finishes");
+    }
+
+    #[test]
+    fn a_thread_waiting_on_no_call_has_none_to_cancel() {
+        std::thread::spawn(|| {
+            let _apartment = Sta::enter().expect("a new thread enters an apartment");
+            let canceller = CallCanceller::enable().expect("a thread in an apartment allows cancelling");
+            assert!(canceller.cancel().is_err());
         })
         .join()
         .expect("the thread finishes");

@@ -1,10 +1,6 @@
 //! Glint's calls into Windows, behind safe types. It depends on no other Glint crate, so that each of them can use it.
 //!
-//! The modules follow Windows' areas: `com` (apartments, and values kept to one thread), `window` (handles to any
-//! window, placement and monitors), `message` (hidden windows of our own and their messages), `subclass` (the messages
-//! of a window this thread made), `menu`, `tray` (the notification area), `taskbar` (a window's taskbar button),
-//! `jump_list`, `icon`, `gdi` (drawing in memory), `hotkey` (system-wide shortcuts), `dialogs` (the file pickers),
-//! `files` (a folder's changes), `process` (waiting for another process) and `time` (local time).
+//! The modules follow Windows' areas, such as COM, windows and their messages, the shell, and GDI.
 //!
 //! A type that holds a Windows resource releases it when dropped. A failed call is a [`CallError`], which names the
 //! call and keeps Windows' error as its source.
@@ -24,6 +20,7 @@ pub mod icon;
 pub mod jump_list;
 pub mod menu;
 pub mod message;
+pub mod preview;
 pub mod process;
 pub mod subclass;
 mod sync;
