@@ -697,7 +697,7 @@ fn learn(server: &str) {
     if !probe(&[IpAddr::V4(ip)], KNOCK_WAIT) {
         return;
     }
-    let mac = mac_of(ip).map(|m| hex(&m)).unwrap_or_default();
+    let mac = mac_of(ip).map(|m| mac_text(&m)).unwrap_or_default();
     let at = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
@@ -903,7 +903,8 @@ fn mac_of(ip: Ipv4Addr) -> Option<[u8; 6]> {
     (status == 0 && length >= 6 && card != [0; 6]).then_some(card)
 }
 
-fn hex(bytes: &[u8]) -> String {
+/// A network card's address as the usual colon-separated text.
+fn mac_text(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(":")
 }
 
@@ -1083,7 +1084,7 @@ mod tests {
         let packet = magic_packet(mac);
         assert_eq!(packet[..6], [0xFF; 6]);
         assert!(packet[6..].chunks(6).all(|c| c == mac));
-        assert_eq!(hex(&mac), "00:11:32:AA:BB:CC");
+        assert_eq!(mac_text(&mac), "00:11:32:AA:BB:CC");
         assert_eq!(unhex("00:11:32:aa:bb:cc"), Some(mac));
         assert_eq!(unhex("00-11-32-AA-BB-CC"), Some(mac));
         assert_eq!(unhex("00:11"), None);

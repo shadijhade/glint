@@ -9,7 +9,7 @@
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::{AppHandle, Event};
 use crate::remote::smb::Refusal;
-use glint_model::format::now_ms;
+use glint_model::format::{format_size, now_ms};
 use glint_model::num::nearest_f64;
 use std::collections::VecDeque;
 use std::io;
@@ -689,8 +689,8 @@ fn enough_room(job: &Job, sources: &[String], dest: &Path, total: u64) -> bool {
                     path: dest.to_string_lossy().into_owned(),
                     error: format!(
                         "Not enough space there: it needs {}, and has {}",
-                        size_text(total),
-                        size_text(free)
+                        format_size(total),
+                        format_size(free)
                     ),
                 });
             });
@@ -1039,22 +1039,6 @@ fn clones_blocks(sources: &[String], dest: &Path) -> bool {
             reflink_copy::check_reflink_support(s, dest)
                 .is_ok_and(|support| support == reflink_copy::ReflinkSupport::Supported)
         })
-}
-
-/// "1.5 GB", "320 KB": a size in words.
-fn size_text(bytes: u64) -> String {
-    let units = ["bytes", "KB", "MB", "GB", "TB"];
-    let mut value = nearest_f64(bytes);
-    let mut unit = 0;
-    while value >= 1024.0 && unit < units.len() - 1 {
-        value /= 1024.0;
-        unit += 1;
-    }
-    if unit == 0 {
-        format!("{bytes} bytes")
-    } else {
-        format!("{value:.1} {}", units[unit])
-    }
 }
 
 fn finish(job: &Job, state: JobState) {

@@ -37,6 +37,7 @@ pub(crate) mod tree;
 use crate::fsx::{self, Entry, InArchive, Resolved, ms_since};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::cut::Cut;
+use glint_model::format::format_size;
 use glint_model::num::usize_from_u64;
 pub use read::Format;
 use read::{ItemIndex, Source};
@@ -95,9 +96,9 @@ pub enum Failure {
     #[error("Glint won't extract it, because it looks like a zip bomb: {0}.")]
     Bomb(String),
     /// Bigger (or deeper in a solid block) than `what` may extract.
-    #[error("It's too big to {what} from inside the archive ({}). Copy it out first.", size_text(*.size))]
+    #[error("It's too big to {what} from inside the archive ({}). Copy it out first.", format_size(*.size))]
     TooBig { size: u64, what: &'static str },
-    #[error("There isn't enough free space: it needs {}, and {} is free.", size_text(*.need), size_text(*.free))]
+    #[error("There isn't enough free space: it needs {}, and {} is free.", format_size(*.need), format_size(*.free))]
     NoSpace { need: u64, free: u64 },
     #[error(
         "This archive has {} entries, more than Glint opens ({}).",
@@ -186,24 +187,6 @@ pub enum MemberError {
     Failure(#[from] Failure),
     #[error(transparent)]
     Io(#[from] io::Error),
-}
-
-/// "1.5 GB", like the UI's sizes.
-fn size_text(bytes: u64) -> String {
-    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
-    let mut value = glint_model::num::nearest_f64(bytes);
-    let mut unit = 0;
-    while value >= 1024.0 && unit < UNITS.len() - 1 {
-        value /= 1024.0;
-        unit += 1;
-    }
-    if unit == 0 {
-        format!("{bytes} B")
-    } else if value < 10.0 {
-        format!("{value:.1} {}", UNITS[unit])
-    } else {
-        format!("{value:.0} {}", UNITS[unit])
-    }
 }
 
 /// "17,543,859".
@@ -651,7 +634,7 @@ fn check_ratio(source: &Source, item: ItemIndex, size: u64) -> Result<(), Failur
         return Err(Failure::Bomb(format!(
             "it would expand {} times over, to {}",
             count_text(ratio),
-            size_text(size)
+            format_size(size)
         )));
     }
     Ok(())
