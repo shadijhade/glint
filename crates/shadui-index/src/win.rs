@@ -8,8 +8,10 @@ use std::io;
 use std::ops::{Deref, DerefMut};
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::io::IntoRawHandle;
-use std::path::PathBuf;
-use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HANDLE, HLOCAL, LocalFree, MAX_PATH};
+use std::path::{Path, PathBuf};
+use windows::Win32::Foundation::{
+    CloseHandle, ERROR_CANCELLED, ERROR_SUCCESS, FILETIME, HANDLE, HLOCAL, HWND, LocalFree, MAX_PATH,
+};
 use windows::Win32::Security::Authorization::{
     ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, ConvertStringSidToSidW,
     GetSecurityInfo, SDDL_REVISION_1, SE_KERNEL_OBJECT,
@@ -20,18 +22,28 @@ use windows::Win32::Security::{
     TOKEN_ADJUST_PRIVILEGES, TOKEN_ELEVATION, TOKEN_PRIVILEGES, TOKEN_QUERY, TOKEN_USER, TokenElevation, TokenUser,
 };
 use windows::Win32::Storage::FileSystem::{
-    FILE_INFO_BY_HANDLE_CLASS, GetDriveTypeW, GetFileInformationByHandleEx, GetLogicalDrives, GetVolumeInformationW,
+    FILE_INFO_BY_HANDLE_CLASS, FileTimeToLocalFileTime, GetDriveTypeW, GetFileAttributesW,
+    GetFileInformationByHandleEx, GetLogicalDrives, GetVolumeInformationW, INVALID_FILE_ATTRIBUTES,
 };
 use windows::Win32::System::Com::CoTaskMemFree;
+use windows::Win32::System::IO::CancelSynchronousIo;
+use windows::Win32::System::Pipes::WaitNamedPipeW;
 use windows::Win32::System::Registry::{
     HKEY, REG_ROUTINE_FLAGS, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_MULTI_SZ, RRF_RT_REG_SZ, RegGetValueW,
 };
-use windows::Win32::System::Threading::{
-    GetCurrentProcess, GetCurrentThread, OpenProcessToken, SetThreadInformation,
-    THREAD_POWER_THROTTLING_CURRENT_VERSION, THREAD_POWER_THROTTLING_EXECUTION_SPEED, THREAD_POWER_THROTTLING_STATE,
-    ThreadPowerThrottling,
+use windows::Win32::System::Services::{
+    CloseServiceHandle, OpenSCManagerW, OpenServiceW, SC_MANAGER_CONNECT, SERVICE_QUERY_STATUS,
 };
-use windows::Win32::UI::Shell::{KF_FLAG_DEFAULT, SHGetKnownFolderPath};
+use windows::Win32::System::Threading::{
+    GetCurrentProcess, GetCurrentThread, GetCurrentThreadId, GetExitCodeProcess, INFINITE, OpenProcessToken,
+    OpenThread, SetThreadInformation, THREAD_POWER_THROTTLING_CURRENT_VERSION, THREAD_POWER_THROTTLING_EXECUTION_SPEED,
+    THREAD_POWER_THROTTLING_STATE, THREAD_TERMINATE, ThreadPowerThrottling, WaitForSingleObject,
+};
+use windows::Win32::UI::Shell::{
+    KF_FLAG_DEFAULT, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, SHGetKnownFolderPath,
+    ShellExecuteExW,
+};
+use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
 use windows::core::{GUID, PCWSTR, PWSTR};
 use windows_registry::LOCAL_MACHINE;
 
@@ -202,6 +214,127 @@ pub fn volume_information(root: &str) -> io::Result<(u32, String)> {
     .map_err(os_error)?;
     let name = name.split(|&unit| unit == 0).next().unwrap_or_default();
     Ok((serial, String::from_utf16_lossy(name)))
+}
+
+/// The attributes of the file or folder at `path`.
+///
+/// # Errors
+///
+/// Any error from Windows for `path`, such as that nothing is there.
+pub fn file_attributes(path: &Path) -> io::Result<u32> {
+    let path = wide(path);
+    // SAFETY: `path` ends in a NUL and outlives the call.
+    let attributes = unsafe { GetFileAttributesW(PCWSTR(path.as_ptr())) };
+    if attributes == INVALID_FILE_ATTRIBUTES {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(attributes)
+}
+
+/// `utc`, a Windows file time (100 ns ticks since 1601), in this PC's time zone; None when Windows can't convert it.
+pub fn local_file_time(utc: i64) -> Option<i64> {
+    let [l0, l1, l2, l3, h0, h1, h2, h3] = utc.to_le_bytes();
+    let at = FILETIME {
+        dwLowDateTime: u32::from_le_bytes([l0, l1, l2, l3]),
+        dwHighDateTime: u32::from_le_bytes([h0, h1, h2, h3]),
+    };
+    let mut local = FILETIME::default();
+    // SAFETY: the call reads one local structure and writes another.
+    unsafe { FileTimeToLocalFileTime(&raw const at, &raw mut local) }.ok()?;
+    Some(i64::from(local.dwHighDateTime) << 32 | i64::from(local.dwLowDateTime))
+}
+
+/// Waits up to `limit_ms` for the pipe `name` to have a free instance. It reports nothing: the caller opens the pipe
+/// again either way, and that says what is wrong.
+pub fn wait_for_pipe(name: &str, limit_ms: u32) {
+    let name = wide(name);
+    // SAFETY: `name` ends in a NUL and outlives the call.
+    let _ = unsafe { WaitNamedPipeW(PCWSTR(name.as_ptr()), limit_ms) };
+}
+
+/// A handle to the calling thread, with the access `cancel_synchronous_io` needs, for another thread to hold.
+///
+/// # Errors
+///
+/// Any error from Windows for the handle.
+pub fn open_current_thread() -> io::Result<Handle> {
+    // SAFETY: the calls take no pointers: a handle to this thread is asked for.
+    unsafe { OpenThread(THREAD_TERMINATE, false, GetCurrentThreadId()) }
+        .map(Handle)
+        .map_err(os_error)
+}
+
+/// Cancels the synchronous call (a pipe read, say) that the thread `thread` waits in. It reports nothing: when the
+/// thread isn't in a call there is nothing to cancel.
+pub fn cancel_synchronous_io(thread: &Handle) {
+    // SAFETY: `thread` is an open handle for as long as the reference lives.
+    let _ = unsafe { CancelSynchronousIo(thread.0) };
+}
+
+/// Whether a service called `name` is registered with Windows, running or not.
+pub fn service_exists(name: &str) -> bool {
+    // SAFETY: both handles are closed here, once each, after their last use; the service's name ends in a NUL, and the
+    // temporary that holds it lives until `OpenServiceW` has returned.
+    unsafe {
+        let Ok(manager) = OpenSCManagerW(PCWSTR::null(), PCWSTR::null(), SC_MANAGER_CONNECT) else {
+            return false;
+        };
+        let service = OpenServiceW(manager, PCWSTR(wide(name).as_ptr()), SERVICE_QUERY_STATUS);
+        if let Ok(service) = service {
+            let _ = CloseServiceHandle(service);
+        }
+        let _ = CloseServiceHandle(manager);
+        service.is_ok()
+    }
+}
+
+/// Why a program couldn't be run elevated.
+#[derive(Debug, thiserror::Error)]
+pub enum ElevateError {
+    /// Windows' prompt was declined.
+    #[error("cancelled")]
+    Cancelled,
+    #[error(transparent)]
+    Io(#[from] io::Error),
+}
+
+/// Runs `exe args` elevated (Windows shows the UAC prompt over `owner`) and waits for it to finish: its exit code.
+///
+/// # Errors
+///
+/// `Cancelled` when the prompt is declined, and `Io` when `exe` can't be started or its exit code can't be read.
+pub fn run_elevated(exe: &Path, args: &str, owner: Option<isize>) -> Result<u32, ElevateError> {
+    let verb = wide("runas");
+    let file = wide(exe);
+    let params = wide(args);
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: num::size_u32::<SHELLEXECUTEINFOW>(),
+        fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC,
+        hwnd: HWND(owner.unwrap_or(0) as *mut _),
+        lpVerb: PCWSTR(verb.as_ptr()),
+        lpFile: PCWSTR(file.as_ptr()),
+        lpParameters: PCWSTR(params.as_ptr()),
+        nShow: SW_HIDE.0,
+        ..Default::default()
+    };
+    // SAFETY: `info` has its size set and points to `verb`, `file` and `params`, NUL-terminated strings that outlive
+    // the call.
+    if let Err(e) = unsafe { ShellExecuteExW(&raw mut info) } {
+        return Err(if e.code() == ERROR_CANCELLED.to_hresult() {
+            ElevateError::Cancelled
+        } else {
+            os_error(e).into()
+        });
+    }
+    let process = Handle(info.hProcess);
+    let mut code = 0;
+    // SAFETY: `process` owns the handle `ShellExecuteExW` gave (asked for with `SEE_MASK_NOCLOSEPROCESS`) until it
+    // drops, after this; `code` is a local the call writes.
+    unsafe {
+        WaitForSingleObject(process.0, INFINITE);
+        GetExitCodeProcess(process.0, &raw mut code).map_err(os_error)?;
+    }
+    Ok(code)
 }
 
 /// Memory that Windows allocated with `LocalAlloc`, freed when dropped.
@@ -686,6 +819,25 @@ mod tests {
         assert!(key.string("Package").is_err());
         drop(key);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn reads_the_attributes_of_a_folder_and_says_when_nothing_is_there() {
+        let attributes = file_attributes(&std::env::temp_dir()).unwrap();
+        assert_ne!(
+            attributes & windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_DIRECTORY.0,
+            0
+        );
+        let missing = std::env::temp_dir().join(format!("glint-no-such-{}", std::process::id()));
+        assert_eq!(file_attributes(&missing).unwrap_err().kind(), io::ErrorKind::NotFound);
+    }
+
+    #[test]
+    fn a_file_time_in_local_time_is_within_a_day_of_utc() {
+        // 2024-06-15 12:00:00 UTC.
+        let utc = 133_629_648_000_000_000;
+        let local = local_file_time(utc).unwrap();
+        assert!((local - utc).abs() <= 14 * 3600 * 10_000_000, "{}", local - utc);
     }
 
     #[test]

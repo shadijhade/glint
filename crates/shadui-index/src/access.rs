@@ -8,7 +8,7 @@
 use crate::client::{ElevatedError, run_elevated};
 use crate::win::{self, LocalMemory, Sid, os_error, wide};
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_SUCCESS, WIN32_ERROR};
 use windows::Win32::Security::Authorization::{
     EXPLICIT_ACCESS_W, GRANT_ACCESS, GetNamedSecurityInfoW, NO_MULTIPLE_TRUSTEE, SE_FILE_OBJECT, SetEntriesInAclW,
@@ -20,7 +20,6 @@ use windows::Win32::Security::{
 };
 use windows::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_GENERIC_EXECUTE, FILE_GENERIC_READ,
-    GetFileAttributesW, INVALID_FILE_ATTRIBUTES,
 };
 use windows::core::{PCWSTR, PWSTR};
 
@@ -92,11 +91,7 @@ fn local_folder(path: &str) -> Result<(), Failure> {
     if win::drive_type(root) == win::DRIVE_REMOTE {
         return Err(Failure::NotAFolder);
     }
-    // SAFETY: the wide string ends in a NUL, and the temporary that holds it lives until the call has returned.
-    let attrs = unsafe { GetFileAttributesW(PCWSTR(wide(path).as_ptr())) };
-    if attrs == INVALID_FILE_ATTRIBUTES {
-        return Err(Failure::Other(io::Error::last_os_error()));
-    }
+    let attrs = win::file_attributes(Path::new(path))?;
     if attrs & FILE_ATTRIBUTE_DIRECTORY.0 == 0 || attrs & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 {
         return Err(Failure::NotAFolder);
     }

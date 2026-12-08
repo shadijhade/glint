@@ -1,6 +1,8 @@
 //! The running index: a worker per NTFS drive (read the MFT or load the last snapshot, catch up with
 //! the journal, then follow it), and the answers to the app's requests.
 
+#![forbid(unsafe_code)]
+
 use crate::growth::Growth;
 use crate::history::{self, History, Paths};
 use crate::proto::{UsageSummary, VolumeStatus};
@@ -8,6 +10,7 @@ use crate::snapshot::{self, Meta};
 use crate::tree::{self, Marked, ROOT, Rec, Tree};
 use crate::usn;
 use crate::volume::{self, Journal, JournalError, Volume};
+use crate::win;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{self, Write};
@@ -17,8 +20,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError, RwLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-use windows::Win32::Foundation::FILETIME;
-use windows::Win32::Storage::FileSystem::FileTimeToLocalFileTime;
 
 mod marks;
 mod queries;
@@ -374,18 +375,7 @@ pub fn now_ms() -> i64 {
 /// are taken a day apart, as people count days.
 fn local_day(ms: i64) -> i64 {
     let utc = ms * 10_000 + 116_444_736_000_000_000;
-    let [l0, l1, l2, l3, h0, h1, h2, h3] = utc.to_le_bytes();
-    let at = FILETIME {
-        dwLowDateTime: u32::from_le_bytes([l0, l1, l2, l3]),
-        dwHighDateTime: u32::from_le_bytes([h0, h1, h2, h3]),
-    };
-    let mut local = FILETIME::default();
-    // SAFETY: the call reads one local structure and writes another.
-    let local = match unsafe { FileTimeToLocalFileTime(&raw const at, &raw mut local) } {
-        Ok(()) => i64::from(local.dwHighDateTime) << 32 | i64::from(local.dwLowDateTime),
-        Err(_) => utc,
-    };
-    local / 864_000_000_000
+    win::local_file_time(utc).unwrap_or(utc) / 864_000_000_000
 }
 
 /// Whether the service reads the marks a record doesn't show (`far.rs`). On: the read opens each item by its file

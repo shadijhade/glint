@@ -1,14 +1,15 @@
 //! The app's end of the pipe: whether the service is there (and really is the service), asking it
 //! things, and turning it on or off, which runs the service executable elevated behind the UAC prompt.
 
+#![cfg_attr(not(test), forbid(unsafe_code))]
+
 use crate::install::StepError;
-use crate::num;
 use crate::pipe::PipeIo;
 use crate::proto::{
     self, FRAME_GROWTH, FRAME_HITS, FRAME_JSON, FRAME_USAGE, HistoryAnswer, HistoryRequest, Hit, MAX_FRAME, Message,
     Request, SearchRequest, Sizes, Status, UsageMap, UsageRequest,
 };
-use crate::win::{self, Handle, os_error, wide};
+use crate::win::{self, Handle};
 use std::fs::OpenOptions;
 use std::io::{self, Read, Write};
 use std::os::windows::fs::OpenOptionsExt;
@@ -16,21 +17,9 @@ use std::path::Path;
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{
-    ERROR_ACCESS_DENIED, ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, ERROR_OPERATION_ABORTED, ERROR_PIPE_BUSY, HWND,
-    WIN32_ERROR,
+    ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_OPERATION_ABORTED, ERROR_PIPE_BUSY, WIN32_ERROR,
 };
 use windows::Win32::Storage::FileSystem::{FILE_SHARE_NONE, SECURITY_IDENTIFICATION};
-use windows::Win32::System::IO::CancelSynchronousIo;
-use windows::Win32::System::Pipes::WaitNamedPipeW;
-use windows::Win32::System::Services::{
-    CloseServiceHandle, OpenSCManagerW, OpenServiceW, SC_MANAGER_CONNECT, SERVICE_QUERY_STATUS,
-};
-use windows::Win32::System::Threading::{
-    GetCurrentThreadId, GetExitCodeProcess, INFINITE, OpenThread, THREAD_TERMINATE, WaitForSingleObject,
-};
-use windows::Win32::UI::Shell::{SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW};
-use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
-use windows::core::PCWSTR;
 
 const SYSTEM: &str = "S-1-5-18";
 const ADMINISTRATORS: &str = "S-1-5-32-544";
@@ -106,11 +95,7 @@ pub(crate) fn connect_to(name: &str, trust: &dyn Fn(&str) -> bool) -> Result<Han
             Err(e) => e,
         };
         match error.raw_os_error().map(|code| WIN32_ERROR(code.cast_unsigned())) {
-            Some(ERROR_PIPE_BUSY) => {
-                let name = wide(name);
-                // SAFETY: `name` ends in a NUL and outlives the call.
-                let _ = unsafe { WaitNamedPipeW(PCWSTR(name.as_ptr()), 500) };
-            }
+            Some(ERROR_PIPE_BUSY) => win::wait_for_pipe(name, 500),
             Some(ERROR_FILE_NOT_FOUND) => return Err(Error::NotRunning),
             Some(ERROR_ACCESS_DENIED) => return Err(Error::NoAccess),
             _ => return Err(Error::Io(error)),
@@ -259,8 +244,8 @@ fn watch() {
             };
             let next = if deadline <= now {
                 entry.expired = true;
-                // SAFETY: the handle stays open while its entry is listed, and the lock held here keeps it listed.
-                let _ = unsafe { CancelSynchronousIo(entry.thread.0) };
+                // The handle stays open while its entry is listed, and the lock held here keeps it listed.
+                win::cancel_synchronous_io(&entry.thread);
                 now + CANCEL_AGAIN
             } else {
                 deadline
@@ -312,9 +297,7 @@ impl<'a> Watched<'a> {
     fn new(pipe: &'a Handle, limit: Duration) -> Self {
         #[cfg(test)]
         let limit = TEST_LIMIT.get().unwrap_or(limit);
-        // SAFETY: the calls take no pointers: a handle to this thread is asked for.
-        let thread = unsafe { OpenThread(THREAD_TERMINATE, false, GetCurrentThreadId()) };
-        let id = thread.ok().map(Handle).and_then(|thread| {
+        let id = win::open_current_thread().ok().and_then(|thread| {
             let mut waits = lock_waits();
             if !waits.watching {
                 let spawned = std::thread::Builder::new().name("index-watchdog".into()).spawn(watch);
@@ -967,8 +950,8 @@ impl Cancel {
         let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         state.cancelled = true;
         if let Some(reader) = &state.reader {
-            // SAFETY: `reader` is an open thread handle, and the lock keeps it open during the call.
-            let _ = unsafe { CancelSynchronousIo(reader.0) };
+            // The lock keeps the handle open during the call.
+            win::cancel_synchronous_io(reader);
         }
     }
 
@@ -982,9 +965,7 @@ impl Cancel {
         if state.cancelled {
             return None;
         }
-        // SAFETY: the calls take no pointers: a handle to this thread is asked for.
-        let thread = unsafe { OpenThread(THREAD_TERMINATE, false, GetCurrentThreadId()) };
-        state.reader = thread.ok().map(Handle);
+        state.reader = win::open_current_thread().ok();
         Some(Reading { cancel: self })
     }
 }
@@ -1072,23 +1053,7 @@ pub(crate) fn search_on_until(
 /// Whether the service is registered with Windows (running or not).
 #[must_use]
 pub fn installed() -> bool {
-    // SAFETY: both handles are closed here, once each, after their last use; the service's name ends in a NUL, and the
-    // temporary that holds it lives until `OpenServiceW` has returned.
-    unsafe {
-        let Ok(manager) = OpenSCManagerW(PCWSTR::null(), PCWSTR::null(), SC_MANAGER_CONNECT) else {
-            return false;
-        };
-        let service = OpenServiceW(
-            manager,
-            PCWSTR(wide(crate::SERVICE_NAME).as_ptr()),
-            SERVICE_QUERY_STATUS,
-        );
-        if let Ok(service) = service {
-            let _ = CloseServiceHandle(service);
-        }
-        let _ = CloseServiceHandle(manager);
-        service.is_ok()
-    }
+    win::service_exists(crate::SERVICE_NAME)
 }
 
 /// Why the service's executable couldn't be run elevated, or what it couldn't do once it was.
@@ -1104,43 +1069,22 @@ pub enum ElevatedError {
     Step(#[from] StepError),
 }
 
+impl From<win::ElevateError> for ElevatedError {
+    fn from(e: win::ElevateError) -> Self {
+        match e {
+            win::ElevateError::Cancelled => ElevatedError::Cancelled,
+            win::ElevateError::Io(e) => ElevatedError::Io(e),
+        }
+    }
+}
+
 /// Runs `exe args` elevated (Windows shows the UAC prompt over `owner`) and waits for it to finish: its exit code.
 ///
 /// # Errors
 ///
 /// `Cancelled` when the UAC prompt is declined, and `Io` when `exe` can't be started, or its exit code can't be read.
 pub(crate) fn run_elevated(exe: &Path, args: &str, owner: Option<isize>) -> Result<u32, ElevatedError> {
-    let verb = wide("runas");
-    let file = wide(exe);
-    let params = wide(args);
-    let mut info = SHELLEXECUTEINFOW {
-        cbSize: num::size_u32::<SHELLEXECUTEINFOW>(),
-        fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC,
-        hwnd: HWND(owner.unwrap_or(0) as *mut _),
-        lpVerb: PCWSTR(verb.as_ptr()),
-        lpFile: PCWSTR(file.as_ptr()),
-        lpParameters: PCWSTR(params.as_ptr()),
-        nShow: SW_HIDE.0,
-        ..Default::default()
-    };
-    // SAFETY: `info` has its size set and points to `verb`, `file` and `params`, NUL-terminated strings that outlive
-    // the call.
-    if let Err(e) = unsafe { ShellExecuteExW(&raw mut info) } {
-        return Err(if e.code() == ERROR_CANCELLED.to_hresult() {
-            ElevatedError::Cancelled
-        } else {
-            os_error(e).into()
-        });
-    }
-    let process = Handle(info.hProcess);
-    let mut code = 0;
-    // SAFETY: `process` owns the handle `ShellExecuteExW` gave (asked for with `SEE_MASK_NOCLOSEPROCESS`) until it
-    // drops, after this; `code` is a local the call writes.
-    unsafe {
-        WaitForSingleObject(process.0, INFINITE);
-        GetExitCodeProcess(process.0, &raw mut code).map_err(os_error)?;
-    }
-    Ok(code)
+    Ok(win::run_elevated(exe, args, owner)?)
 }
 
 /// Installs and starts the service for the current user, from the executable bundled with the app:
@@ -1178,6 +1122,7 @@ pub fn disable(bundled: &Path, owner: Option<isize>) -> Result<(), ElevatedError
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::win::wide;
 
     #[test]
     fn names_the_store_package_only_for_the_stores_copy() {
@@ -1249,6 +1194,7 @@ mod tests {
             ConnectNamedPipe, CreateNamedPipeW, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
             PIPE_WAIT,
         };
+        use windows::core::PCWSTR;
         let name = format!(r"\\.\pipe\shadui-index-test-client-{tag}-{}", std::process::id());
         // SAFETY: the name ends in a NUL, and the temporary that holds it lives until the call has returned; without
         // security attributes the pipe gets the default descriptor, which lets the user who made it in.
