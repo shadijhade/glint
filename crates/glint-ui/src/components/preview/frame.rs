@@ -374,8 +374,7 @@ impl EntryView {
             if is_archived(&entry) || entry.dir || is_closed(&entry) {
                 explorer.open_entry(&entry, cx).detach();
             } else {
-                // Files are opened by their paths as text.
-                explorer.open_file(&into_text(entry.path.clone()), None, cx).detach();
+                explorer.open_file(&entry.path, None, cx).detach();
             }
         });
     }
