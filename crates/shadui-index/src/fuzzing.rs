@@ -14,6 +14,7 @@ use crate::record::{self, AttributeList, Parsed};
 use crate::snapshot::{self, Checksum};
 use crate::tree::{LINK_USED, ROOT, RecordState, Search, Tree, make_ref};
 use crate::usn;
+use crate::wtf8;
 use glint_query::Filters;
 use std::collections::HashMap;
 
@@ -37,10 +38,8 @@ pub fn mft_record(data: &[u8]) {
             );
         }
         for name in &parsed.names {
-            assert!(
-                name.name.encode_utf16().count() <= 255,
-                "an NTFS name is 255 UTF-16 units at most"
-            );
+            let units = wtf8::to_wide(name.name.as_bytes()).expect("a name is WTF-8");
+            assert!(units.len() <= 255, "an NTFS name is 255 UTF-16 units at most");
         }
         if let Some(AttributeList::Resident(list)) = &parsed.attribute_list {
             let _ = record::extension_records(list, parsed.base);
@@ -117,7 +116,7 @@ fn state_of(parsed: Parsed) -> RecordState {
         attrs: parsed.attrs,
         modified: parsed.modified.unwrap_or(0),
         size: parsed.size.unwrap_or(0),
-        names: parsed.names.into_iter().map(|n| (n.parent, n.name.into())).collect(),
+        names: parsed.names.into_iter().map(|n| (n.parent, n.name)).collect(),
         tags: parsed.tags,
         label: parsed.label,
         comment: parsed.comment,
@@ -169,10 +168,8 @@ pub fn ntfs_parts(data: &[u8]) {
         );
     }
     if let Some(name) = record::file_name(data) {
-        assert!(
-            name.name.encode_utf16().count() <= 255,
-            "an NTFS name is 255 UTF-16 units at most"
-        );
+        let units = wtf8::to_wide(name.name.as_bytes()).expect("a name is WTF-8");
+        assert!(units.len() <= 255, "an NTFS name is 255 UTF-16 units at most");
     }
     let _ = record::extension_records(data, 0);
     if let Some(label) = record::label_text(data) {

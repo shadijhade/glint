@@ -15,8 +15,8 @@ use crate::le;
 use crate::num;
 use crate::tree::{Builder, FIRST_USER_RECORD, ROOT, ROOT_SEQ, RecordState, Tree, make_ref};
 use crate::win::{self, AlignedBuf, Handle, SyncHandle, os_error};
+use crate::wtf8::Wtf8Buf;
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::ffi::OsStr;
 use std::fs;
 use std::io::{self, IntoInnerError, Read, Write};
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
@@ -41,7 +41,7 @@ pub struct Ids {
     by_record: Vec<u128>,
     root: u128,
     /// The latest name and folder (record number) the journal gave each record, for rereading it.
-    names: HashMap<u32, (u32, String)>,
+    names: HashMap<u32, (u32, Wtf8Buf)>,
     /// The records whose latest name came with a hard link change: it names the link given, or the one taken away,
     /// so it is kept only while it still leads to the file.
     linked: HashSet<u32>,
@@ -183,7 +183,7 @@ fn open_dir_by_id(volume: &Handle, id: u128) -> io::Result<Handle> {
 pub(crate) struct Found {
     parent: u128,
     id: u128,
-    name: String,
+    name: Wtf8Buf,
     attrs: u32,
     size: u64,
     modified: i64,
@@ -246,8 +246,7 @@ pub(crate) fn entries(raw: &[u8], parent: u128, out: &mut Vec<Found>, subfolders
         let Some(name) = entry.get(ENTRY_NAME..ENTRY_NAME + name_len) else {
             break;
         };
-        let units: Vec<u16> = name.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
-        let name = String::from_utf16_lossy(&units);
+        let name: Wtf8Buf = name.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
         if name != "." && name != ".." {
             let dir = attrs & FILE_ATTRIBUTE_DIRECTORY != 0;
             if dir && attrs & FILE_ATTRIBUTE_REPARSE_POINT == 0 {
@@ -394,7 +393,7 @@ fn walk(root_path: &str, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Re
             builder.size(n, f.size);
         }
         let parent = ids.reference(f.parent);
-        builder.name(n, parent, &f.name.as_str().into());
+        builder.name(n, parent, &f.name);
     }
     Ok((builder.finish(), ids))
 }
@@ -447,17 +446,17 @@ pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
         };
         let (n, parent_n) = (ids.number(file), ids.number(parent));
         let (file_ref, parent_ref) = (ids.reference(file), ids.reference(parent));
-        let units: Vec<u16> = name_bytes
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|c| u16::from_le_bytes(*c))
-            .collect();
         if reason & crate::usn::REASON_FILE_DELETE != 0 {
             ids.names.remove(&n);
             ids.linked.remove(&n);
         } else if reason & crate::usn::REASON_RENAME_OLD_NAME == 0 {
-            ids.names.insert(n, (parent_n, String::from_utf16_lossy(&units)));
+            let name = name_bytes
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|c| u16::from_le_bytes(*c))
+                .collect();
+            ids.names.insert(n, (parent_n, name));
             if reason & crate::usn::REASON_HARD_LINK_CHANGE != 0 {
                 ids.linked.insert(n);
             } else {
@@ -511,7 +510,7 @@ fn state_with(
     volume: &Handle,
     ids: &mut Ids,
     number: u32,
-    read_place: fn(&SyncHandle, &mut Ids) -> io::Result<(u32, String)>,
+    read_place: fn(&SyncHandle, &mut Ids) -> io::Result<(u32, Wtf8Buf)>,
 ) -> io::Result<Option<RecordState>> {
     let Some(id) = ids.id(number) else { return Ok(None) };
     let opened = win::open_by_id(volume, id, FILE_READ_ATTRIBUTES.0);
@@ -534,7 +533,7 @@ fn state_with(
         None => Some(read_place(&file, ids)?),
     };
     let names = place
-        .map(|(parent, name)| vec![(make_ref(parent, if parent == ROOT { ROOT_SEQ } else { 1 }), name.into())])
+        .map(|(parent, name)| vec![(make_ref(parent, if parent == ROOT { ROOT_SEQ } else { 1 }), name)])
         .unwrap_or_default();
     Ok(Some(RecordState {
         seq: if number == ROOT { ROOT_SEQ } else { 1 },
@@ -549,15 +548,21 @@ fn state_with(
 
 /// Whether `name` in the folder with record number `parent` is the file with id `id`: the folder is opened by its id
 /// and the name in it as itself, so only that folder's entry is looked at and no link is followed. False when either
-/// can't be opened, and for a name that isn't one entry's (empty, `.`, `..`, or with a separator or a stream's colon).
-fn leads_to(volume: &Handle, ids: &Ids, (parent, name): &(u32, String), id: u128) -> bool {
-    if matches!(name.as_str(), "" | "." | "..") || name.contains(['\\', '/', ':']) {
+/// can't be opened, and for a name that isn't one entry's (see [`is_entry_name`]).
+fn leads_to(volume: &Handle, ids: &Ids, (parent, name): &(u32, Wtf8Buf), id: u128) -> bool {
+    if !is_entry_name(name) {
         return false;
     }
     let Some(folder) = ids.id(*parent).and_then(|folder| open_dir_by_id(volume, folder).ok()) else {
         return false;
     };
-    win::open_in(&folder, OsStr::new(name)).is_ok_and(|entry| id_of(&entry).is_ok_and(|found| found == id))
+    win::open_in(&folder, &name.to_os_string()).is_ok_and(|entry| id_of(&entry).is_ok_and(|found| found == id))
+}
+
+/// Whether `name` can be the name of one entry in a folder: not empty, `.` or `..`, and without a separator or a
+/// stream's colon. In WTF-8 those ASCII bytes never appear inside another character, so the bytes are checked.
+fn is_entry_name(name: &Wtf8Buf) -> bool {
+    !matches!(name.as_bytes(), b"" | b"." | b"..") && !name.as_bytes().iter().any(|b| matches!(b, b'\\' | b'/' | b':'))
 }
 
 /// A file's name and folder when the journal didn't say: from the file system's own record of the file
@@ -567,7 +572,7 @@ fn leads_to(volume: &Handle, ids: &Ids, (parent, name): &(u32, String), id: u128
 /// # Errors
 ///
 /// Any error from the call, and `InvalidData` when what it gives isn't a version 3 record with its name inside it.
-fn place_of(file: &SyncHandle, ids: &mut Ids) -> io::Result<(u32, String)> {
+fn place_of(file: &SyncHandle, ids: &mut Ids) -> io::Result<(u32, Wtf8Buf)> {
     // Version 3 only, whose ids are 128-bit as ReFS's are.
     let ask = READ_FILE_USN_DATA {
         MinMajorVersion: 3,
@@ -584,25 +589,33 @@ fn place_of(file: &SyncHandle, ids: &mut Ids) -> io::Result<(u32, String)> {
 
 /// The folder's id and the name in a `USN_RECORD_V3` (its version at 4, the folder's id at 24, the name's length and
 /// offset in bytes at 72 and 74); None for a record of another version, or one whose name lies outside it.
-fn usn_place(record: &[u8]) -> Option<(u128, String)> {
+fn usn_place(record: &[u8]) -> Option<(u128, Wtf8Buf)> {
     let (version, parent) = (le::u16_at(record, 4)?, le::u128_at(record, 24)?);
     let (size, offset) = (
         usize::from(le::u16_at(record, 72)?),
         usize::from(le::u16_at(record, 74)?),
     );
     let name = record.get(offset..offset + size).filter(|_| version == 3)?;
-    let units: Vec<u16> = name.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
-    Some((parent, String::from_utf16_lossy(&units)))
+    Some((
+        parent,
+        name.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect(),
+    ))
 }
 
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::wtf8::Wtf8Buf;
+    use std::ffi::OsString;
+    use std::os::windows::ffi::OsStringExt;
     use windows::Win32::Foundation::GENERIC_READ;
 
     pub(crate) fn v3(usn: i64, file: u128, parent: u128, reason: u32, name: &str) -> Vec<u8> {
-        let units: Vec<u8> = name.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        v3_wide(usn, file, parent, reason, &name.encode_utf16().collect::<Vec<_>>())
+    }
+
+    /// A version 3 record whose name is `name`, which may hold unpaired surrogates.
+    fn v3_wide(usn: i64, file: u128, parent: u128, reason: u32, name: &[u16]) -> Vec<u8> {
+        let units: Vec<u8> = name.iter().copied().flat_map(u16::to_le_bytes).collect();
         let len = (76 + units.len()).div_ceil(8) * 8;
         let mut r = vec![0u8; len];
         r[0..4].copy_from_slice(&u32::try_from(len).unwrap().to_le_bytes());
@@ -623,13 +636,80 @@ pub(crate) mod tests {
     #[test]
     fn a_files_place_comes_from_its_own_record_and_fails_rather_than_guess() {
         let record = v3(1, 7, 42, 0, "naïve.txt");
-        assert_eq!(usn_place(&record), Some((42, "naïve.txt".to_string())));
+        assert_eq!(usn_place(&record), Some((42, Wtf8Buf::from("naïve.txt"))));
         let mut v2 = record.clone();
         v2[4] = 2;
         assert_eq!(usn_place(&v2), None);
         assert_eq!(usn_place(&record[..80]), None, "a name past the end");
         let nul = SyncHandle::open("NUL", GENERIC_READ.0, 0).unwrap();
         assert!(place_of(&nul, &mut Ids::with_root(1)).is_err());
+    }
+
+    /// A name that isn't valid UTF-16 comes from a listing, the journal and a file's own record as it is, and only
+    /// a name that one entry can have is opened to check a hard link.
+    #[test]
+    fn names_that_arent_valid_unicode_are_kept() {
+        let units = [u16::from(b'a'), 0xD800, u16::from(b'b')];
+        let name = Wtf8Buf::from_wide(&units);
+        assert_eq!(usn_place(&v3_wide(1, 7, 42, 0, &units)), Some((42, name.clone())));
+
+        let mut page = 1i64.to_le_bytes().to_vec();
+        page.extend(v3_wide(2, 7, 1, crate::usn::REASON_FILE_CREATE, &units));
+        let mut ids = Ids::with_root(1);
+        let len = page.len();
+        translate_page(&mut page, len, &mut ids);
+        let file = ids.number(7);
+        assert_eq!(ids.names.get(&file), Some(&(ROOT, name.clone())));
+
+        let mut raw = vec![0u8; 256];
+        raw[60..64].copy_from_slice(&6u32.to_le_bytes());
+        for (i, unit) in units.iter().enumerate() {
+            raw[ENTRY_NAME + 2 * i..ENTRY_NAME + 2 * i + 2].copy_from_slice(&unit.to_le_bytes());
+        }
+        let (mut found, mut subfolders) = (Vec::new(), Vec::new());
+        entries(&raw, 1, &mut found, &mut subfolders);
+        assert_eq!(found.iter().map(|f| &f.name).collect::<Vec<_>>(), [&name]);
+
+        assert!(is_entry_name(&name) && is_entry_name(&"a.txt".into()));
+        for name in ["", ".", "..", "a/b", "a\\b", "a:stream"] {
+            assert!(!is_entry_name(&name.into()), "{name}");
+        }
+    }
+
+    /// On a real folder, such a name is listed, read from the file's own record and opened as itself to check the
+    /// name a hard link change gave.
+    #[test]
+    fn a_name_that_isnt_valid_unicode_is_read_from_the_disk_as_it_is() {
+        // NTFS supports the same calls as ReFS, so this reads a temporary folder.
+        let dir = std::env::temp_dir().join(format!("shadui-index-refs-wtf8-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let units = [u16::from(b'a'), 0xD800, u16::from(b'b')];
+        fs::write(dir.join(OsString::from_wide(&units)), b"1").unwrap();
+        let path = fs::canonicalize(&dir).unwrap().to_string_lossy().into_owned();
+        let folder = open_dir(&path).unwrap();
+        let root = id_of(&folder).unwrap();
+        let (mut found, mut subfolders) = (Vec::new(), Vec::new());
+        list(&folder, root, &mut found, &mut subfolders).unwrap();
+        let name = Wtf8Buf::from_wide(&units);
+        assert_eq!(found.iter().map(|f| &f.name).collect::<Vec<_>>(), [&name]);
+
+        let mut ids = Ids::with_root(root);
+        let file = ids.number(found[0].id);
+        let in_root = (make_ref(ROOT, ROOT_SEQ), name.clone());
+        let state = record_state(&folder, &mut ids, file).unwrap().unwrap();
+        assert_eq!(state.names, std::slice::from_ref(&in_root));
+
+        let mut page = 1i64.to_le_bytes().to_vec();
+        let reason = crate::usn::REASON_HARD_LINK_CHANGE | crate::usn::REASON_CLOSE;
+        page.extend(v3_wide(2, found[0].id, root, reason, &units));
+        let len = page.len();
+        translate_page(&mut page, len, &mut ids);
+        // Asked only when the journal's name doesn't open as the file.
+        let fails: fn(&SyncHandle, &mut Ids) -> io::Result<(u32, Wtf8Buf)> = |_, _| Err(io::ErrorKind::Other.into());
+        let state = state_with(&folder, &mut ids, file, fails).unwrap().unwrap();
+        assert_eq!(state.names, [in_root]);
+        drop(folder);
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     /// A log names a record by its file id, as `fsutil file queryfileid` prints it, so the file can be found.
@@ -657,7 +737,7 @@ pub(crate) mod tests {
 
         let mut ids = Ids::with_root(root);
         let file = ids.number(found[0].id);
-        let fails: fn(&SyncHandle, &mut Ids) -> io::Result<(u32, String)> = |_, _| Err(io::ErrorKind::Other.into());
+        let fails: fn(&SyncHandle, &mut Ids) -> io::Result<(u32, Wtf8Buf)> = |_, _| Err(io::ErrorKind::Other.into());
         let failed = state_with(&folder, &mut ids, file, fails).map(drop);
         assert_eq!(failed.unwrap_err().kind(), io::ErrorKind::Other);
         ids.names.insert(file, (ROOT, "f.txt".into()));
@@ -697,7 +777,7 @@ pub(crate) mod tests {
             let len = page.len();
             translate_page(&mut page, len, ids);
         };
-        let fails: fn(&SyncHandle, &mut Ids) -> io::Result<(u32, String)> = |_, _| Err(io::ErrorKind::Other.into());
+        let fails: fn(&SyncHandle, &mut Ids) -> io::Result<(u32, Wtf8Buf)> = |_, _| Err(io::ErrorKind::Other.into());
         let names = |state: Option<RecordState>| state.unwrap().names;
         let [in_a, in_b, in_c] = [(a, "one.txt"), (b, "twö.txt"), (c, "three.txt")]
             .map(|(parent, name)| (make_ref(parent, 1), Wtf8Buf::from(name)));
@@ -748,9 +828,9 @@ pub(crate) mod tests {
 
         let (mut found, mut subfolders) = (Vec::new(), Vec::new());
         list(&folder, root, &mut found, &mut subfolders).unwrap();
-        found.sort_by(|a, b| a.name.cmp(&b.name));
-        let items: Vec<(&str, u64, u128)> = found.iter().map(|f| (f.name.as_str(), f.size, f.parent)).collect();
-        assert_eq!(items, [("sub", 0, root), ("ünï.txt", 5, root)]);
+        found.sort_by(|a, b| a.name.as_bytes().cmp(b.name.as_bytes()));
+        let items: Vec<(&[u8], u64, u128)> = found.iter().map(|f| (f.name.as_bytes(), f.size, f.parent)).collect();
+        assert_eq!(items, [(b"sub".as_slice(), 0, root), ("ünï.txt".as_bytes(), 5, root)]);
         assert_eq!(subfolders, [found[0].id]);
 
         let mut ids = Ids::with_root(1);
@@ -809,7 +889,7 @@ pub(crate) mod tests {
         // Listed by its id (a folder turned into a junction after the walk saw it), it shows nothing of the target.
         let (mut inside, mut deeper) = (Vec::new(), Vec::new());
         let listed = list(&folder, link.id, &mut inside, &mut deeper);
-        let names: Vec<&str> = inside.iter().map(|f| f.name.as_str()).collect();
+        let names: Vec<&Wtf8Buf> = inside.iter().map(|f| &f.name).collect();
         assert!(listed.is_err() || names.is_empty(), "{names:?}");
 
         // Read again by its id, as after a journal record: the junction's own attributes and name.
@@ -852,7 +932,7 @@ pub(crate) mod tests {
         assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
 
         list(&volume, g, &mut in_g, &mut sub_g).unwrap();
-        let names: Vec<&str> = in_g.iter().map(|f| f.name.as_str()).collect();
+        let names: Vec<&Wtf8Buf> = in_g.iter().map(|f| &f.name).collect();
         assert_eq!(names, ["real.txt"]);
         drop(volume);
         fs::remove_dir_all(&dir).unwrap();
@@ -969,7 +1049,7 @@ pub(crate) mod tests {
         let (mut found, mut subfolders) = (Vec::new(), Vec::new());
         entries(&raw, 1, &mut found, &mut subfolders);
         // The zeroes 8 bytes on are not read as another entry, one with no name.
-        assert_eq!(found.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["a"]);
+        assert_eq!(found.iter().map(|f| &f.name).collect::<Vec<_>>(), ["a"]);
     }
 
     #[test]
@@ -1015,7 +1095,7 @@ pub(crate) mod tests {
         );
         assert_eq!(
             ids.names.get(&17),
-            Some(&(16, "lib.rs".to_string())),
+            Some(&(16, Wtf8Buf::from("lib.rs"))),
             "the latest name, not the old one"
         );
         // Saved and read back, the numbers stay.

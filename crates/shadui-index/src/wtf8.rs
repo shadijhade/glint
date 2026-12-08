@@ -9,7 +9,11 @@
 #![deny(clippy::indexing_slicing)]
 
 use std::borrow::Cow;
+#[cfg(windows)]
+use std::ffi::OsString;
 use std::fmt::{self, Write};
+#[cfg(windows)]
+use std::os::windows::ffi::OsStringExt;
 
 /// A name in WTF-8.
 #[derive(Clone, PartialEq, Eq)]
@@ -19,9 +23,7 @@ impl Wtf8Buf {
     /// The name that UTF-16 `units` spell, unpaired surrogates included.
     #[must_use]
     pub fn from_wide(units: &[u16]) -> Wtf8Buf {
-        let mut bytes = Vec::with_capacity(units.len());
-        push_wide(&mut bytes, units);
-        Wtf8Buf(bytes)
+        units.iter().copied().collect()
     }
 
     #[must_use]
@@ -46,6 +48,23 @@ impl Wtf8Buf {
                 .push_to(&mut units);
         }
         units
+    }
+
+    #[cfg(windows)]
+    #[must_use]
+    pub fn to_os_string(&self) -> OsString {
+        OsString::from_wide(&self.to_wide())
+    }
+}
+
+/// The name that the UTF-16 units spell, unpaired surrogates included.
+impl FromIterator<u16> for Wtf8Buf {
+    fn from_iter<I: IntoIterator<Item = u16>>(units: I) -> Wtf8Buf {
+        let units = units.into_iter();
+        // Room for an ASCII name, the usual one.
+        let mut bytes = Vec::with_capacity(units.size_hint().0);
+        push_wide(&mut bytes, units);
+        Wtf8Buf(bytes)
     }
 }
 
@@ -73,12 +92,13 @@ impl PartialEq<&str> for Wtf8Buf {
     }
 }
 
-/// Written as a string, with each unpaired surrogate as an escape such as `\u{d800}`.
+/// Written as a `str` is, with each unpaired surrogate as an escape such as `\u{d800}`.
 impl fmt::Debug for Wtf8Buf {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_char('"')?;
         for point in Points(&self.0) {
             match point {
+                Some(Point::Char('\'')) => f.write_char('\'')?,
                 Some(Point::Char(c)) => write!(f, "{}", c.escape_debug())?,
                 Some(Point::Surrogate(unit)) => write!(f, "\\u{{{unit:x}}}")?,
                 None => f.write_char(char::REPLACEMENT_CHARACTER)?,
@@ -89,8 +109,8 @@ impl fmt::Debug for Wtf8Buf {
 }
 
 /// Appends UTF-16 `units` to `out` in WTF-8.
-pub fn push_wide(out: &mut Vec<u8>, units: &[u16]) {
-    for unit in char::decode_utf16(units.iter().copied()) {
+pub fn push_wide(out: &mut Vec<u8>, units: impl IntoIterator<Item = u16>) {
+    for unit in char::decode_utf16(units) {
         match unit {
             Ok(c) => out.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes()),
             Err(unpaired) => {
@@ -233,6 +253,8 @@ mod tests {
         assert_eq!(Wtf8Buf::from_wide(&units).as_bytes(), text.as_bytes());
         assert_eq!(Wtf8Buf::from_wide(&units), Wtf8Buf::from(text));
         assert_eq!(to_wide(text.as_bytes()), Some(units));
+        let quoted = "it's \"x\"\n\u{301}";
+        assert_eq!(format!("{:?}", Wtf8Buf::from(quoted)), format!("{quoted:?}"));
     }
 
     #[test]

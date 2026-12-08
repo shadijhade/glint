@@ -14,6 +14,7 @@
 )]
 
 use crate::le::{i64_at, u16_at, u32_at, u64_at};
+use crate::wtf8::Wtf8Buf;
 
 pub const ATTR_STANDARD_INFORMATION: u32 = 0x10;
 pub const ATTR_ATTRIBUTE_LIST: u32 = 0x20;
@@ -311,7 +312,7 @@ pub fn attributes<'a>(record: &'a [u8], header: &Header) -> impl Iterator<Item =
 pub struct FileName {
     pub parent: u64,
     pub namespace: u8,
-    pub name: String,
+    pub name: Wtf8Buf,
 }
 
 /// Reads a $`FILE_NAME` value. None for a DOS 8.3 alias (the index keeps the long name beside it) and for a value too
@@ -325,10 +326,13 @@ pub fn file_name(value: &[u8]) -> Option<FileName> {
     let len = usize::from(*value.get(0x40)?);
     let namespace = *value.get(0x41)?;
     let raw = value.get(0x42..0x42 + 2 * len)?;
-    let units = raw.as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit));
-    // One allocation, sized for an all-ASCII name (the usual one); unpaired surrogates become U+FFFD.
-    let mut name = String::with_capacity(len);
-    name.extend(char::decode_utf16(units).map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER)));
+    // One allocation, sized for an all-ASCII name (the usual one). An unpaired surrogate is kept.
+    let name = raw
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|unit| u16::from_le_bytes(*unit))
+        .collect();
     Some(FileName {
         parent: u64_at(value, 0)?,
         namespace,
@@ -702,12 +706,12 @@ pub(crate) mod tests {
             (7, 0, 0x0040_0022, Some(5))
         );
         assert_eq!(parsed.modified, Some(133_000_000_000_000_000));
-        let names: Vec<(u64, &str)> = parsed.names.iter().map(|n| (n.parent, n.name.as_str())).collect();
+        let names: Vec<(u64, &[u8])> = parsed.names.iter().map(|n| (n.parent, n.name.as_bytes())).collect();
         assert_eq!(
             names,
             [
-                (0x5 | 5 << 48, "Long file name.txt"),
-                (0x28 | 2 << 48, "a much longer hard link name.txt")
+                (0x5 | 5 << 48, b"Long file name.txt".as_slice()),
+                (0x28 | 2 << 48, b"a much longer hard link name.txt")
             ]
         );
     }
@@ -727,7 +731,10 @@ pub(crate) mod tests {
     #[test]
     fn names_from_a_damaged_disk_never_panic() {
         let full = "é".repeat(255);
-        assert_eq!(file_name(&name_value(NAMESPACE_WIN32, &full)).unwrap().name, full);
+        assert_eq!(
+            file_name(&name_value(NAMESPACE_WIN32, &full)).unwrap().name,
+            full.as_str()
+        );
         let value = name_value(NAMESPACE_WIN32, "abc");
         // Every cut of the value, with every length byte over each cut, answers without panicking.
         for cut in 0..value.len() {
@@ -744,10 +751,12 @@ pub(crate) mod tests {
         let mut short = value.clone();
         short[0x40] = 4;
         assert_eq!(file_name(&short), None);
-        // Unpaired surrogates become U+FFFD instead of failing.
+        // An unpaired surrogate is kept, and shows as U+FFFD.
         let mut broken = name_value(NAMESPACE_WIN32, "ab");
         broken[0x42..0x44].copy_from_slice(&0xD800u16.to_le_bytes());
-        assert_eq!(file_name(&broken).unwrap().name, "\u{FFFD}b");
+        let name = file_name(&broken).unwrap().name;
+        assert_eq!(name.to_wide(), [0xD800, u16::from(b'b')]);
+        assert_eq!(name.to_text_lossy(), "\u{FFFD}b");
     }
 
     #[test]

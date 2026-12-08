@@ -460,7 +460,7 @@ impl Volume {
             attrs: parsed.attrs,
             modified: parsed.modified.unwrap_or(0),
             size: parsed.size.unwrap_or(0),
-            names: parsed.names.into_iter().map(|n| (n.parent, n.name.into())).collect(),
+            names: parsed.names.into_iter().map(|n| (n.parent, n.name)).collect(),
             tags: parsed.tags,
             label: parsed.label,
             comment: parsed.comment,
@@ -486,9 +486,7 @@ impl Volume {
             if !parsed.in_use || split_ref(parsed.base).0 != u64::from(number) {
                 continue;
             }
-            state
-                .names
-                .extend(parsed.names.into_iter().map(|n| (n.parent, n.name.into())));
+            state.names.extend(parsed.names.into_iter().map(|n| (n.parent, n.name)));
             size = size.or(parsed.size);
             state.tags = state.tags.take().or(parsed.tags);
             state.label = state.label.take().or(parsed.label);
@@ -735,7 +733,7 @@ pub(crate) fn merge(builder: &mut Builder, number: u64, parsed: Parsed) {
         builder.far(owner);
     }
     for name in parsed.names {
-        builder.name(owner, name.parent, &name.name.into());
+        builder.name(owner, name.parent, &name.name);
     }
 }
 
