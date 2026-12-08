@@ -394,7 +394,7 @@ fn walk(root_path: &str, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Re
             builder.size(n, f.size);
         }
         let parent = ids.reference(f.parent);
-        builder.name(n, parent, &f.name);
+        builder.name(n, parent, &f.name.as_str().into());
     }
     Ok((builder.finish(), ids))
 }
@@ -534,7 +534,7 @@ fn state_with(
         None => Some(read_place(&file, ids)?),
     };
     let names = place
-        .map(|(parent, name)| vec![(make_ref(parent, if parent == ROOT { ROOT_SEQ } else { 1 }), name)])
+        .map(|(parent, name)| vec![(make_ref(parent, if parent == ROOT { ROOT_SEQ } else { 1 }), name.into())])
         .unwrap_or_default();
     Ok(Some(RecordState {
         seq: if number == ROOT { ROOT_SEQ } else { 1 },
@@ -598,6 +598,7 @@ fn usn_place(record: &[u8]) -> Option<(u128, String)> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::wtf8::Wtf8Buf;
     use windows::Win32::Foundation::GENERIC_READ;
 
     pub(crate) fn v3(usn: i64, file: u128, parent: u128, reason: u32, name: &str) -> Vec<u8> {
@@ -661,7 +662,7 @@ pub(crate) mod tests {
         assert_eq!(failed.unwrap_err().kind(), io::ErrorKind::Other);
         ids.names.insert(file, (ROOT, "f.txt".into()));
         let state = state_with(&folder, &mut ids, file, fails).unwrap().unwrap();
-        assert_eq!(state.names, [(make_ref(ROOT, ROOT_SEQ), "f.txt".to_string())]);
+        assert_eq!(state.names, [(make_ref(ROOT, ROOT_SEQ), Wtf8Buf::from("f.txt"))]);
         drop(folder);
         fs::remove_dir_all(&dir).unwrap();
     }
@@ -699,7 +700,7 @@ pub(crate) mod tests {
         let fails: fn(&SyncHandle, &mut Ids) -> io::Result<(u32, String)> = |_, _| Err(io::ErrorKind::Other.into());
         let names = |state: Option<RecordState>| state.unwrap().names;
         let [in_a, in_b, in_c] = [(a, "one.txt"), (b, "twö.txt"), (c, "three.txt")]
-            .map(|(parent, name)| (make_ref(parent, 1), name.to_string()));
+            .map(|(parent, name)| (make_ref(parent, 1), Wtf8Buf::from(name)));
 
         fs::hard_link(&one, &two).unwrap();
         link_change(&mut ids, 2, b_id, "twö.txt");
@@ -771,7 +772,7 @@ pub(crate) mod tests {
         let deep = record_state(&folder, &mut ids, deep).unwrap().unwrap();
         assert_eq!(
             deep.names,
-            [(make_ref(ids.number(found[0].id), 1), "deep.txt".to_string())]
+            [(make_ref(ids.number(found[0].id), 1), Wtf8Buf::from("deep.txt"))]
         );
 
         let missing = ids.number(u128::MAX >> 1);
@@ -816,7 +817,7 @@ pub(crate) mod tests {
         let number = ids.number(link.id);
         let state = record_state(&folder, &mut ids, number).unwrap().unwrap();
         assert_ne!(state.attrs & FILE_ATTRIBUTE_REPARSE_POINT, 0);
-        assert_eq!(state.names[0], (make_ref(ids.number(root), 1), "link".to_string()));
+        assert_eq!(state.names[0], (make_ref(ids.number(root), 1), Wtf8Buf::from("link")));
         drop(folder);
         fs::remove_dir_all(&dir).unwrap();
     }
@@ -872,6 +873,7 @@ pub(crate) mod tests {
         let mut paths: Vec<String> = (0..u32::try_from(tree.recs.len()).unwrap())
             .flat_map(|n| tree.links_of(n))
             .filter_map(|link| tree.path(link, &mut cache))
+            .map(|path| String::from_utf8(path).unwrap())
             .collect();
         paths.sort();
         assert_eq!(paths, ["a", r"a\b", r"a\b\x.txt", r"a\c", "y.txt"]);

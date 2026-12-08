@@ -7,6 +7,7 @@
 use crate::growth::{ABSENT, Growth, RecordHasher};
 use crate::num;
 use crate::query::{Excludes, NameMatcher};
+use crate::wtf8::Wtf8Buf;
 use glint_query::Filters;
 use std::collections::{HashMap, HashSet};
 use std::hash::BuildHasherDefault;
@@ -148,7 +149,7 @@ pub struct Link {
     pub parent: u32,
     /// Where the name starts in the arena.
     pub name: u32,
-    /// Its length in bytes (UTF-8).
+    /// Its length in bytes (WTF-8).
     pub len: u16,
     pub flags: u16,
 }
@@ -166,7 +167,7 @@ pub struct RecordState {
     /// The unnamed data stream's size. Ignored for folders, whose size is the total below them.
     pub size: u64,
     /// Every name as (parent's file reference, name): one per hard link, DOS 8.3 aliases left out.
-    pub names: Vec<(u64, String)>,
+    pub names: Vec<(u64, Wtf8Buf)>,
     /// Glint's tags (one per line), from the file's `glint.tags` stream.
     pub tags: Option<String>,
     /// Its label, from the file's `glint.label` stream.
@@ -410,7 +411,7 @@ impl Tree {
         }
     }
 
-    fn add_link(&mut self, rec: u32, parent: u32, name: &str) {
+    fn add_link(&mut self, rec: u32, parent: u32, name: &[u8]) {
         let (at, len, flags) = self.push_name(name);
         let link = Link {
             rec,
@@ -618,10 +619,10 @@ impl Tree {
         if state.dir && !used {
             self.growth.note(n, state.seq, ABSENT);
         }
-        let mut wanted: Vec<(u32, &str)> = state
+        let mut wanted: Vec<(u32, &[u8])> = state
             .names
             .iter()
-            .map(|(parent, name)| (self.parent_number(*parent), name.as_str()))
+            .map(|(parent, name)| (self.parent_number(*parent), name.as_bytes()))
             .filter(|&(p, _)| p != n)
             .collect();
         let current: Vec<u32> = self.links_of(n).collect();
@@ -629,7 +630,7 @@ impl Tree {
             let link = self.links[id as usize];
             match wanted
                 .iter()
-                .position(|&(p, name)| p == link.parent && name.as_bytes() == self.name_bytes(id))
+                .position(|&(p, name)| p == link.parent && name == self.name_bytes(id))
             {
                 Some(i) => {
                     wanted.swap_remove(i);

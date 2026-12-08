@@ -11,6 +11,7 @@ use crate::proto::{
 };
 use crate::query::{Excludes, NameMatcher};
 use crate::tree::{self, Marked, NONE, ROOT, Rank, Rec, Search, Tree};
+use crate::wtf8;
 use glint_query::Filters;
 use rayon::prelude::*;
 use std::collections::HashMap;
@@ -101,7 +102,7 @@ impl Engine {
         Ok(children
             .into_iter()
             .map(|(id, marked)| crate::proto::MarkedChild {
-                name: tree.name(id).to_string(),
+                name: tree.name(id).into_owned(),
                 label: marked.label.to_string(),
                 tags: marked.tags.lines().map(str::to_string).collect(),
                 comment: !marked.comment.is_empty(),
@@ -360,7 +361,7 @@ impl Engine {
                 (
                     dir,
                     if dir == ROOT || name == NONE {
-                        ""
+                        "".into()
                     } else {
                         tree.name(name)
                     },
@@ -372,7 +373,7 @@ impl Engine {
             let Some(r) = tree.rec(rec) else { continue };
             let node = UsageNode {
                 parent,
-                name: name.to_string(),
+                name: name.into_owned(),
                 dir: item.dir,
                 size: item.size,
                 modified: unix_ms(r.modified),
@@ -459,13 +460,14 @@ impl Engine {
     }
 }
 
-/// Where the file `file` (a file reference) is now, if its record still holds it.
-fn now_at(tree: &Tree, file: u64, letter: char, dirs: &mut HashMap<u32, String>) -> Option<String> {
+/// Where the file `file` (a file reference) is now, if its record still holds it. A history answer holds text, so
+/// an unpaired surrogate in the path shows as U+FFFD.
+fn now_at(tree: &Tree, file: u64, letter: char, dirs: &mut HashMap<u32, Vec<u8>>) -> Option<String> {
     let (number, seq) = tree::split_ref(file);
     let rec = tree
         .rec(u32::try_from(number).ok()?)
         .filter(|r| r.used() && r.seq() == seq && r.first_link != NONE)?;
-    Some(format!("{letter}:\\{}", tree.path(rec.first_link, dirs)?))
+    Some(format!("{letter}:\\{}", wtf8::lossy(&tree.path(rec.first_link, dirs)?)))
 }
 
 /// The text a ranked search compares names with: the first word (or the last path segment), case-folded and
@@ -760,8 +762,9 @@ fn encode_ranked_frames(
     drive: &str,
     gone: &(dyn Fn() -> bool + Sync),
 ) -> (Vec<Vec<u8>>, usize) {
-    let mut dirs: HashMap<u32, String, std::hash::BuildHasherDefault<crate::growth::RecordHasher>> = HashMap::default();
-    let mut path_buf = String::with_capacity(256);
+    let mut dirs: HashMap<u32, Vec<u8>, std::hash::BuildHasherDefault<crate::growth::RecordHasher>> =
+        HashMap::default();
+    let mut path_buf = Vec::with_capacity(256);
     let mut frames = Vec::with_capacity(ranked.len().div_ceil(BATCH));
     let mut sent = 0usize;
     for chunk in ranked.chunks(BATCH) {
@@ -783,7 +786,7 @@ fn encode_ranked_frames(
             };
             proto::encode_hit_raw(
                 &mut frame,
-                &path_buf,
+                &wtf8::lossy(&path_buf),
                 rec.dir(),
                 rec.attrs(),
                 rec.size(),
@@ -807,8 +810,9 @@ fn encode_ranked(
     drive: &str,
     gone: &(dyn Fn() -> bool + Sync),
 ) -> (Vec<u8>, Vec<(Rank, std::ops::Range<usize>)>) {
-    let mut dirs: HashMap<u32, String, std::hash::BuildHasherDefault<crate::growth::RecordHasher>> = HashMap::default();
-    let mut path_buf = String::with_capacity(256);
+    let mut dirs: HashMap<u32, Vec<u8>, std::hash::BuildHasherDefault<crate::growth::RecordHasher>> =
+        HashMap::default();
+    let mut path_buf = Vec::with_capacity(256);
     let mut out = Vec::with_capacity(ranked.len() * 96);
     let mut hits = Vec::with_capacity(ranked.len());
     for (i, &rank) in ranked.iter().enumerate() {
@@ -824,7 +828,7 @@ fn encode_ranked(
         let start = out.len();
         proto::encode_hit_raw(
             &mut out,
-            &path_buf,
+            &wtf8::lossy(&path_buf),
             rec.dir(),
             rec.attrs(),
             rec.size(),
@@ -874,8 +878,9 @@ fn collect_hits_until(
 
 /// The hits of `ids`, each with how it was found (0: by its name).
 fn encode_hits(tree: &Tree, ids: impl ExactSizeIterator<Item = (u32, u8)>, drive: &str, with_head: bool) -> Vec<u8> {
-    let mut dirs: HashMap<u32, String, std::hash::BuildHasherDefault<crate::growth::RecordHasher>> = HashMap::default();
-    let mut path_buf = String::with_capacity(256);
+    let mut dirs: HashMap<u32, Vec<u8>, std::hash::BuildHasherDefault<crate::growth::RecordHasher>> =
+        HashMap::default();
+    let mut path_buf = Vec::with_capacity(256);
     let mut out = Vec::with_capacity(ids.len() * 96 + if with_head { 5 } else { 0 });
     if with_head {
         out.extend_from_slice(&[0u8; 5]);
@@ -889,7 +894,7 @@ fn encode_hits(tree: &Tree, ids: impl ExactSizeIterator<Item = (u32, u8)>, drive
         };
         proto::encode_hit_raw(
             &mut out,
-            &path_buf,
+            &wtf8::lossy(&path_buf),
             rec.dir(),
             rec.attrs(),
             rec.size(),

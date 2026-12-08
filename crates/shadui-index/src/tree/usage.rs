@@ -10,12 +10,12 @@ use std::collections::{BinaryHeap, HashMap};
 use std::hash::BuildHasherDefault;
 
 impl Tree {
-    /// Path of folder `dir` below the root ("" for the root), if it hangs off the root.
+    /// Path of folder `dir` below the root in WTF-8 (empty for the root), if it hangs off the root.
     pub fn dir_path<'c, S: std::hash::BuildHasher>(
         &self,
         dir: u32,
-        cache: &'c mut HashMap<u32, String, S>,
-    ) -> Option<&'c str> {
+        cache: &'c mut HashMap<u32, Vec<u8>, S>,
+    ) -> Option<&'c [u8]> {
         if !cache.contains_key(&dir) {
             let mut chain = Vec::new();
             let mut at = dir;
@@ -24,7 +24,7 @@ impl Tree {
                     break path.clone();
                 }
                 if at == ROOT {
-                    break String::new();
+                    break Vec::new();
                 }
                 let rec = self.recs.get(at as usize)?;
                 if !rec.used() || rec.first_link == NONE || chain.len() >= MAX_DEPTH {
@@ -35,36 +35,37 @@ impl Tree {
             };
             for &id in chain.iter().rev() {
                 if !path.is_empty() {
-                    path.push('\\');
+                    path.push(b'\\');
                 }
-                path.push_str(self.name(id));
+                path.extend_from_slice(self.name_bytes(id));
                 cache.insert(self.links[id as usize].rec, path.clone());
             }
             cache.entry(dir).or_insert(path);
         }
-        cache.get(&dir).map(String::as_str)
+        cache.get(&dir).map(Vec::as_slice)
     }
 
-    /// Path of a name below the root, e.g. `Users\me\notes.txt`.
-    pub fn path<S: std::hash::BuildHasher>(&self, id: u32, cache: &mut HashMap<u32, String, S>) -> Option<String> {
+    /// Path of a name below the root in WTF-8, e.g. `Users\me\notes.txt`.
+    pub fn path<S: std::hash::BuildHasher>(&self, id: u32, cache: &mut HashMap<u32, Vec<u8>, S>) -> Option<Vec<u8>> {
         let link = self.links[id as usize];
         let dir = self.dir_path(link.parent, cache)?;
-        let mut path = String::with_capacity(dir.len() + 1 + link.len as usize);
-        path.push_str(dir);
+        let mut path = Vec::with_capacity(dir.len() + 1 + link.len as usize);
+        path.extend_from_slice(dir);
         if !path.is_empty() {
-            path.push('\\');
+            path.push(b'\\');
         }
-        path.push_str(self.name(id));
+        path.extend_from_slice(self.name_bytes(id));
         Some(path)
     }
 
-    /// Writes `drive` + the path of `id` into `buf` (reusing its allocation). Returns `false` if unreachable.
+    /// Writes `drive` + the path of `id` into `buf` in WTF-8 (reusing its allocation). Returns `false` if
+    /// unreachable.
     pub fn write_path_into<S: std::hash::BuildHasher>(
         &self,
         id: u32,
         drive: &str,
-        cache: &mut HashMap<u32, String, S>,
-        buf: &mut String,
+        cache: &mut HashMap<u32, Vec<u8>, S>,
+        buf: &mut Vec<u8>,
     ) -> bool {
         let link = self.links[id as usize];
         let Some(dir) = self.dir_path(link.parent, cache) else {
@@ -72,12 +73,12 @@ impl Tree {
         };
         buf.clear();
         buf.reserve(drive.len() + dir.len() + 1 + link.len as usize);
-        buf.push_str(drive);
-        buf.push_str(dir);
+        buf.extend_from_slice(drive.as_bytes());
+        buf.extend_from_slice(dir);
         if !dir.is_empty() {
-            buf.push('\\');
+            buf.push(b'\\');
         }
-        buf.push_str(self.name(id));
+        buf.extend_from_slice(self.name_bytes(id));
         true
     }
 
@@ -107,7 +108,7 @@ impl Tree {
             .iter()
             .map(|&id| {
                 (
-                    self.name(id).to_string(),
+                    self.name(id).into_owned(),
                     self.recs[self.links[id as usize].rec as usize].size(),
                 )
             })

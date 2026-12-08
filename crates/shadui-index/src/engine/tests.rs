@@ -618,7 +618,7 @@ fn a_folder_named_twice_is_searched_once_and_a_search_scans_at_most_max_targets(
         dir,
         attrs: if dir { 0x10 } else { 0x20 },
         modified: 2,
-        names: vec![(parent, name)],
+        names: vec![(parent, name.into())],
         ..Default::default()
     };
     let mut tree = Tree::default();
@@ -677,7 +677,7 @@ fn a_ranked_search_over_several_roots_returns_the_global_best_max_in_rank_order(
         dir,
         attrs: if dir { 0x10 } else { 0x20 },
         modified: 2,
-        names: vec![(parent, name)],
+        names: vec![(parent, name.into())],
         ..Default::default()
     };
     let mut tree = Tree::default();
@@ -734,7 +734,7 @@ fn measure_a_count_of_100_000_with_and_without_its_hits() {
         dir,
         attrs: if dir { 0x10 } else { 0x20 },
         modified: 2,
-        names: vec![(parent, name)],
+        names: vec![(parent, name.into())],
         ..Default::default()
     };
     let mut tree = Tree::default();

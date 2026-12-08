@@ -1,19 +1,22 @@
 //! The name arena (storing, folding and compacting names) and the flat per-folder lists of child links.
 
 use super::{IdMap, LINK_FOLDED, LINK_USED, Link, NONE, Tree};
-use crate::num;
+use crate::{num, wtf8};
 use glint_query::fold;
+use std::borrow::Cow;
 
 impl Tree {
+    /// The name in WTF-8, which is what a path to it is built from.
     #[must_use]
     pub fn name_bytes(&self, id: u32) -> &[u8] {
         let link = &self.links[id as usize];
         &self.names[link.name as usize..link.name as usize + link.len as usize]
     }
 
+    /// The name as text, with U+FFFD for each unpaired surrogate, for showing it.
     #[must_use]
-    pub fn name(&self, id: u32) -> &str {
-        std::str::from_utf8(self.name_bytes(id)).unwrap_or_default()
+    pub fn name(&self, id: u32) -> Cow<'_, str> {
+        wtf8::lossy(self.name_bytes(id))
     }
 
     /// The lowercase name, kept only for names that aren't ASCII.
@@ -36,15 +39,16 @@ impl Tree {
         link.len as usize + Tree::folded_in(names, link).map_or(0, |f| 2 + f.len())
     }
 
-    pub(super) fn push_name(&mut self, name: &str) -> (u32, u16, u16) {
+    /// Stores WTF-8 `name`, with a lowercase copy of its text when it isn't ASCII, which matching reads.
+    pub(super) fn push_name(&mut self, name: &[u8]) -> (u32, u16, u16) {
         let at = num::index_u32(self.names.len());
-        // NTFS names are at most 255 UTF-16 units, so 765 bytes of UTF-8.
-        let (name, _) = name.split_at(name.floor_char_boundary(u16::MAX as usize / 4));
+        // NTFS names are at most 255 UTF-16 units, so 765 bytes of WTF-8.
+        let name = wtf8::truncated(name, u16::MAX as usize / 4);
         make_room(&mut self.names, 2 + 2 * name.len());
-        self.names.extend_from_slice(name.as_bytes());
+        self.names.extend_from_slice(name);
         let mut flags = LINK_USED;
         if !name.is_ascii() {
-            let folded = fold(name);
+            let folded = fold(&wtf8::lossy(name));
             let (folded, _) = folded.split_at(folded.floor_char_boundary(u16::MAX as usize / 4));
             self.names
                 .extend_from_slice(&u16::try_from(folded.len()).unwrap_or(u16::MAX).to_le_bytes());

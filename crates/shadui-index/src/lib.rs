@@ -29,6 +29,7 @@ pub mod store;
 pub mod tree;
 pub mod update;
 pub mod usn;
+pub mod wtf8;
 
 #[cfg(windows)]
 pub mod access;

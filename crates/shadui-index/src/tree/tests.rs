@@ -10,11 +10,17 @@ use super::{
 use crate::num;
 use crate::proto::{HIT_BY_COMMENT, HIT_BY_TAG};
 use crate::query::{Excludes, NameMatcher};
+use crate::wtf8::Wtf8Buf;
 use glint_query::{Filters, fold};
 use std::collections::HashMap;
 use std::path::Path;
 
 const KB: u64 = 1024;
+
+/// A path the tree built, as text.
+fn text(path: Option<Vec<u8>>) -> String {
+    String::from_utf8(path.unwrap()).unwrap()
+}
 
 /// A reference to folder `n`: the root has sequence number 5, the test's other folders 1.
 fn parent_ref(n: u32) -> u64 {
@@ -213,6 +219,63 @@ fn assert_totals(tree: &mut Tree) {
     assert_eq!(counts, tree.desc_counts, "counts below each folder");
 }
 
+#[test]
+fn a_name_that_isnt_valid_unicode_is_kept_and_matched_as_its_text() {
+    let mut tree = sample();
+    let wide = |text: &str, surrogate: u16| {
+        let mut units: Vec<u16> = text.encode_utf16().collect();
+        units.insert(2, surrogate);
+        Wtf8Buf::from_wide(&units)
+    };
+    // Users\Fo\u{dc00}lder\Fi\u{d800}le.txt
+    let (folder, name) = (wide("Folder", 0xDC00), wide("File.txt", 0xD800));
+    tree.set_record(
+        40,
+        &RecordState {
+            names: vec![(parent_ref(20), folder.clone())],
+            ..dir(1, &[])
+        },
+    );
+    tree.set_record(
+        41,
+        &RecordState {
+            names: vec![(parent_ref(40), name.clone())],
+            ..file(5, &[])
+        },
+    );
+    let id = tree.links_of(41).next().unwrap();
+    assert_eq!(tree.name_bytes(id), name.as_bytes());
+    assert_eq!(tree.name(id), "Fi\u{FFFD}le.txt");
+    let mut cache = HashMap::new();
+    assert_eq!(
+        tree.path(id, &mut cache).unwrap(),
+        [b"Users\\".as_slice(), folder.as_bytes(), b"\\", name.as_bytes()].concat()
+    );
+    assert_eq!(tree.resolve("users\\fo\u{FFFD}lder"), Some(40));
+    // The same names again keep the same link.
+    tree.set_record(
+        41,
+        &RecordState {
+            names: vec![(parent_ref(40), name)],
+            ..file(5, &[])
+        },
+    );
+    assert_eq!(tree.links_of(41).collect::<Vec<_>>(), [id]);
+    let excludes = Excludes::default();
+    for query in ["fi\u{FFFD}le", "Fi?le.txt", "le.txt", "fo\u{FFFD}lder\\ le.txt"] {
+        let matcher = NameMatcher::new(query).unwrap();
+        let found = tree.search(&Search {
+            matcher: &matcher,
+            filters: &Filters::default(),
+            now: 0,
+            scope: ROOT,
+            hidden: true,
+            excludes: &excludes,
+        });
+        assert_eq!(found, [id], "{query}");
+    }
+}
+
 fn find(tree: &Tree, query: &str, scope: u32, hidden: bool, excludes: &[&str]) -> Vec<String> {
     let (names, filters) = glint_query::parse(query).unwrap();
     let matcher = NameMatcher::from_terms(names);
@@ -230,7 +293,7 @@ fn find(tree: &Tree, query: &str, scope: u32, hidden: bool, excludes: &[&str]) -
             excludes: &excludes,
         })
         .into_iter()
-        .map(|id| tree.path(id, &mut cache).unwrap())
+        .map(|id| text(tree.path(id, &mut cache)))
         .collect();
     paths.sort();
     paths
@@ -513,7 +576,7 @@ fn ranks_the_best_matches_first() {
     let mut paths = |ranked: Vec<Rank>| {
         ranked
             .into_iter()
-            .map(|r| tree.path(r.id, &mut cache).unwrap())
+            .map(|r| text(tree.path(r.id, &mut cache)))
             .collect::<Vec<_>>()
     };
     // As typed (the shorter path first), starting with it, a word starting with it, then inside a
@@ -557,7 +620,7 @@ fn close_matches_come_closest_first() {
             excludes: &Excludes::default(),
         })
         .into_iter()
-        .map(|id| tree.path(id, &mut cache).unwrap())
+        .map(|id| text(tree.path(id, &mut cache)))
         .collect();
     assert_eq!(
         found,
@@ -581,8 +644,8 @@ fn resolves_paths_and_lists_folder_sizes() {
         [("Data".to_string(), 1024 * KB), ("Users".to_string(), 111 * KB)]
     );
     let mut cache = HashMap::new();
-    assert_eq!(tree.dir_path(25, &mut cache), Some(r"Users\me\docs\.hidden"));
-    assert_eq!(tree.dir_path(ROOT, &mut cache), Some(""));
+    assert_eq!(tree.dir_path(25, &mut cache), Some(&br"Users\me\docs\.hidden"[..]));
+    assert_eq!(tree.dir_path(ROOT, &mut cache), Some(&b""[..]));
 }
 
 #[test]
@@ -786,7 +849,7 @@ fn usage_by_hand(tree: &Tree, dir: u32, depth: u32, max: usize) -> (Vec<(String,
                 tree.name(id).to_string(),
                 rec.size(),
                 rec.dir(),
-                tree.dir_path(tree.link(id).parent, &mut cache).unwrap().to_string(),
+                text(tree.dir_path(tree.link(id).parent, &mut cache).map(<[u8]>::to_vec)),
             )
         })
         .collect();
@@ -838,7 +901,7 @@ fn deep_maps_skip_only_what_cant_make_the_map() {
                             tree.name(i.link).to_string(),
                             i.size,
                             i.dir,
-                            tree.dir_path(tree.link(i.link).parent, &mut cache).unwrap().to_string(),
+                            text(tree.dir_path(tree.link(i.link).parent, &mut cache).map(<[u8]>::to_vec)),
                         )
                     })
                     .collect();
@@ -971,18 +1034,18 @@ fn a_folder_made_again_keeps_what_is_made_in_it() {
 fn builder_links_names_once_all_records_are_known() {
     let mut builder = Builder::new(32);
     // A damaged extension record naming a base record far past the scan is ignored, not made room for.
-    builder.name(1 << 30, make_ref(20, 1), "far.txt");
+    builder.name(1 << 30, make_ref(20, 1), &"far.txt".into());
     builder.size(1 << 30, 1);
     // Children before their folder, and a name from an extension record.
     builder.record(30, 1, false, 0x20, 7);
     builder.size(30, 300);
-    builder.name(30, make_ref(20, 1), "late.txt");
+    builder.name(30, make_ref(20, 1), &"late.txt".into());
     builder.record(20, 1, true, 0, 0);
-    builder.name(20, make_ref(ROOT, 5), "Folder");
+    builder.name(20, make_ref(ROOT, 5), &"Folder".into());
     builder.record(ROOT, 5, true, 0, 0);
-    builder.name(ROOT, make_ref(ROOT, 5), ".");
-    builder.name(31, make_ref(20, 1), "never-used.txt");
-    builder.name(3, make_ref(ROOT, 5), "$LogFile");
+    builder.name(ROOT, make_ref(ROOT, 5), &".".into());
+    builder.name(31, make_ref(20, 1), &"never-used.txt".into());
+    builder.name(3, make_ref(ROOT, 5), &"$LogFile".into());
     let tree = builder.finish();
     assert_eq!(tree.resolve("folder"), Some(20));
     assert_eq!((size(&tree, 20), size(&tree, ROOT)), (300, 300));
@@ -1020,17 +1083,17 @@ fn common_words_tree() -> Tree {
         let t = n;
         n += 1;
         builder.record(t, 1, true, 0x10, 0);
-        builder.name(t, make_ref(ROOT, 5), &format!("{} {top}", WORDS[next(24)]));
+        builder.name(t, make_ref(ROOT, 5), &format!("{} {top}", WORDS[next(24)]).into());
         for mid in 0..10 {
             let m = n;
             n += 1;
             builder.record(m, 1, true, 0x10, 0);
-            builder.name(m, make_ref(t, 1), &format!("{}{mid}", WORDS[next(24)]));
+            builder.name(m, make_ref(t, 1), &format!("{}{mid}", WORDS[next(24)]).into());
             for low in 0..10 {
                 let l = n;
                 n += 1;
                 builder.record(l, 1, true, 0x10, 0);
-                builder.name(l, make_ref(m, 1), &format!("{} {low}", WORDS[next(24)]));
+                builder.name(l, make_ref(m, 1), &format!("{} {low}", WORDS[next(24)]).into());
                 leaves.push(l);
             }
         }
@@ -1047,7 +1110,7 @@ fn common_words_tree() -> Tree {
                 next(10_000),
                 ["txt", "pdf", "jpg", "dll"][next(4)]
             );
-            builder.name(f, make_ref(leaf, 1), &name);
+            builder.name(f, make_ref(leaf, 1), &name.into());
         }
     }
     builder.finish()
@@ -1146,15 +1209,15 @@ fn counting_below_a_folder_costs_little() {
         n += 1;
         tops.push(t);
         builder.record(t, 1, true, 0x10, 0);
-        builder.name(t, make_ref(ROOT, 5), &format!("top {top}"));
+        builder.name(t, make_ref(ROOT, 5), &format!("top {top}").into());
         for mid in 0..10 {
             let m = n;
             n += 1;
             builder.record(m, 1, true, 0x10, 0);
-            builder.name(m, make_ref(t, 1), &format!("mid {mid}"));
+            builder.name(m, make_ref(t, 1), &format!("mid {mid}").into());
             for file in 0..1000 {
                 builder.record(n, 1, false, 0x20, 0);
-                builder.name(n, make_ref(m, 1), &format!("file {file}.txt"));
+                builder.name(n, make_ref(m, 1), &format!("file {file}.txt").into());
                 n += 1;
             }
         }
@@ -1210,7 +1273,7 @@ fn close_matches_cost_little_more() {
     let mut builder = Builder::new(count as usize + 32);
     builder.record(ROOT, 5, true, 0, 0);
     builder.record(20, 1, true, 0, 0);
-    builder.name(20, make_ref(ROOT, 5), "Folder");
+    builder.name(20, make_ref(ROOT, 5), &"Folder".into());
     for n in 21..count {
         builder.record(n, 1, false, 0x20, 0);
         let name = format!(
@@ -1220,7 +1283,7 @@ fn close_matches_cost_little_more() {
             next(10_000),
             ["txt", "pdf", "jpg", "dll"][num::usize_from_u64(next(4))]
         );
-        builder.name(n, make_ref(20, 1), &name);
+        builder.name(n, make_ref(20, 1), &name.into());
     }
     let tree = builder.finish();
     let time = |matcher: &NameMatcher| {
@@ -1257,11 +1320,11 @@ fn real_names_close_matches() {
     let mut builder = Builder::new(names.len() + 32);
     builder.record(ROOT, 5, true, 0, 0);
     builder.record(20, 1, true, 0, 0);
-    builder.name(20, make_ref(ROOT, 5), "Folder");
+    builder.name(20, make_ref(ROOT, 5), &"Folder".into());
     for (i, name) in names.iter().enumerate() {
         let n = 21 + u32::try_from(i).unwrap();
         builder.record(n, 1, false, 0x20, 0);
-        builder.name(n, make_ref(20, 1), name);
+        builder.name(n, make_ref(20, 1), &Wtf8Buf::from(*name));
     }
     let tree = builder.finish();
     println!("{} names", names.len());
@@ -1368,11 +1431,11 @@ fn plain_search_conditions() {
     let mut builder = Builder::new(names.len() + 32);
     builder.record(ROOT, 5, true, 0, 0);
     builder.record(20, 1, true, 0, 0);
-    builder.name(20, make_ref(ROOT, 5), "Folder");
+    builder.name(20, make_ref(ROOT, 5), &"Folder".into());
     for (i, name) in names.iter().enumerate() {
         let n = 21 + u32::try_from(i).unwrap();
         builder.record(n, 1, false, 0x20, 0);
-        builder.name(n, make_ref(20, 1), name);
+        builder.name(n, make_ref(20, 1), &Wtf8Buf::from(*name));
     }
     let tree = builder.finish();
     let mut pool =
@@ -1548,10 +1611,10 @@ fn links_with_the_same_name_share_it() {
     // Many different names: the table grows.
     let mut builder = Builder::new(20_000);
     builder.record(20, 1, true, 0, 0);
-    builder.name(20, make_ref(ROOT, 5), "Folder");
+    builder.name(20, make_ref(ROOT, 5), &"Folder".into());
     for n in 21..20_000u32 {
         builder.record(n, 1, false, 0x20, 0);
-        builder.name(n, make_ref(20, 1), &format!("{}.txt", n % 7_000));
+        builder.name(n, make_ref(20, 1), &format!("{}.txt", n % 7_000).into());
     }
     let tree = builder.finish();
     assert_eq!(
@@ -1566,12 +1629,16 @@ fn records_and_names_take_what_they_need() {
     let mut builder = Builder::new(101_000);
     for n in 20..1_020u32 {
         builder.record(n, 1, true, 0, 0);
-        builder.name(n, make_ref(ROOT, 5), &format!("folder {n}"));
+        builder.name(n, make_ref(ROOT, 5), &format!("folder {n}").into());
     }
     for n in 1_020..101_000u32 {
         builder.record(n, 1, false, 0x20, 0);
         builder.size(n, 100);
-        builder.name(n, make_ref(20 + n % 1_000, 1), &format!("file {}.txt", n % 5_000));
+        builder.name(
+            n,
+            make_ref(20 + n % 1_000, 1),
+            &format!("file {}.txt", n % 5_000).into(),
+        );
     }
     let tree = builder.finish();
     // 24 bytes a record, 16 a name (and a sixteenth more for what comes next), 5,000 different
@@ -1589,11 +1656,11 @@ fn small_changes_dont_double_memory() {
     let mut builder = Builder::new(200_000);
     builder.record(ROOT, 5, true, 0, 0);
     builder.record(20, 1, true, 0, 0);
-    builder.name(20, make_ref(ROOT, 5), "Folder");
+    builder.name(20, make_ref(ROOT, 5), &"Folder".into());
     for n in 21..200_000u32 {
         builder.record(n, 1, false, 0x20, 0);
         builder.size(n, 100);
-        builder.name(n, make_ref(20, 1), &format!("file number {n}.txt"));
+        builder.name(n, make_ref(20, 1), &format!("file number {n}.txt").into());
     }
     let mut tree = builder.finish();
     let before = tree.stats().memory;
@@ -1677,7 +1744,7 @@ fn found_by_marks(
     let mut cache = HashMap::new();
     tree.search_marks(&search, &words, &|| false)
         .into_iter()
-        .map(|(id, by)| (tree.path(id, &mut cache).unwrap(), by))
+        .map(|(id, by)| (text(tree.path(id, &mut cache)), by))
         .collect()
 }
 

@@ -632,7 +632,7 @@ mod tests {
         assert_eq!(
             found
                 .iter()
-                .map(|&id| loaded.path(id, &mut HashMap::new()).unwrap())
+                .map(|&id| String::from_utf8(loaded.path(id, &mut HashMap::new()).unwrap()).unwrap())
                 .collect::<Vec<_>>(),
             [r"Üsers\a.txt"]
         );
@@ -698,7 +698,7 @@ mod tests {
         });
         let mut paths: Vec<String> = found
             .iter()
-            .map(|&id| old.path(id, &mut HashMap::new()).unwrap())
+            .map(|&id| String::from_utf8(old.path(id, &mut HashMap::new()).unwrap()).unwrap())
             .collect();
         paths.sort();
         assert_eq!(paths, ["a.txt", r"Üsers\a.txt"]);

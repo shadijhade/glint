@@ -552,7 +552,7 @@ impl Tree {
             if !relative.is_empty() {
                 relative.push('\\');
             }
-            relative.push_str(self.name(part));
+            relative.push_str(&self.name(part));
             search.excludes.path(&relative)
         })
     }

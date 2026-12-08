@@ -6,6 +6,7 @@ use super::{
     split_ref,
 };
 use crate::num;
+use crate::wtf8::Wtf8Buf;
 use std::collections::HashMap;
 
 /// Puts each record of a batch after the folders it's in now, where they're in the batch too. NTFS
@@ -134,11 +135,11 @@ impl Builder {
     }
 
     /// A name of record `n` (from the base record or an extension record).
-    pub fn name(&mut self, n: u32, parent: u64, name: &str) {
+    pub fn name(&mut self, n: u32, parent: u64, name: &Wtf8Buf) {
         if n == ROOT || self.slot(n).is_none() {
             return;
         }
-        let (at, len, flags) = self.tree.push_name(name);
+        let (at, len, flags) = self.tree.push_name(name.as_bytes());
         self.pending.push((n, parent, at, len, flags));
     }
 

@@ -22,6 +22,7 @@ use crate::usn::{
     REASON_CLOSE, REASON_FILE_CREATE, REASON_FILE_DELETE, REASON_RENAME_NEW_NAME, REASON_RENAME_OLD_NAME, UsnRecord,
 };
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::collections::{HashMap, VecDeque};
 use std::fs;
 use std::io::{self, Write};
@@ -158,7 +159,8 @@ impl<'a> Paths<'a> {
     }
 
     fn resolve_folder(&self, folder: u64) -> Option<String> {
-        let mut names: Vec<&str> = Vec::new();
+        // History answers hold text, so an unpaired surrogate in a name shows as U+FFFD.
+        let mut names: Vec<Cow<'_, str>> = Vec::new();
         let mut at = folder;
         loop {
             let (number, seq) = split_ref(at);
@@ -166,14 +168,14 @@ impl<'a> Paths<'a> {
                 break;
             }
             if number == EXTEND {
-                names.push("$Extend");
+                names.push("$Extend".into());
                 break;
             }
             if names.len() >= MAX_DEPTH {
                 return None;
             }
             if let Some((up, name)) = self.dirs.get(&at) {
-                names.push(name);
+                names.push(name.as_str().into());
                 at = *up;
                 continue;
             }

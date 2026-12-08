@@ -806,7 +806,7 @@ mod tests {
                 &RecordState {
                     seq: 1,
                     far: true,
-                    names: vec![(make_ref(20, 1), format!("name{n}"))],
+                    names: vec![(make_ref(20, 1), format!("name{n}").into())],
                     ..Default::default()
                 },
             );

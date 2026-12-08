@@ -117,7 +117,7 @@ fn state_of(parsed: Parsed) -> RecordState {
         attrs: parsed.attrs,
         modified: parsed.modified.unwrap_or(0),
         size: parsed.size.unwrap_or(0),
-        names: parsed.names.into_iter().map(|n| (n.parent, n.name)).collect(),
+        names: parsed.names.into_iter().map(|n| (n.parent, n.name.into())).collect(),
         tags: parsed.tags,
         label: parsed.label,
         comment: parsed.comment,
