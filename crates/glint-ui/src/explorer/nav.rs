@@ -133,6 +133,57 @@ struct Arrival {
     visible: bool,
 }
 
+/// What the tab selects on arrival, as paths and as the selection (anchor and focus included): what was asked for, or
+/// what it had selected, or where it came from, as far as the new listing has it; a place brought back has its own.
+fn arrival_selection(
+    state: &super::tab::Tab,
+    options: &NavOptions,
+    same: bool,
+    path: &str,
+    listing: Option<&Listed>,
+    restored_run: Option<&FindRun>,
+) -> (Vec<PathBuf>, super::tab::Selection) {
+    let wanted = wanted_selection(state, options.select.as_ref(), same, path);
+    let selected: Vec<PathBuf> = match listing {
+        Some(listing) if !wanted.is_empty() => match_selection(&listing.entries, &wanted),
+        _ => Vec::new(),
+    };
+    let focus = match state.selection.focus() {
+        Some(old) if same && selected.iter().any(|p| p.as_os_str() == old.as_os_str()) => Some(old.to_path_buf()),
+        _ => selected.last().cloned(),
+    };
+    let mut selection = super::tab::Selection {
+        paths: std::sync::Arc::new(selected.iter().map(PathBuf::as_path).collect()),
+        anchor: focus.clone(),
+        focus,
+    };
+    if let Some(visit) = options.restore.as_deref().filter(|v| !v.selection.is_empty()) {
+        let empty: &[glint_model::entries::FileEntry] = &[];
+        let shown = match (restored_run, listing) {
+            (Some(run), _) => &run.entries[..],
+            (None, Some(listing)) => &listing.entries[..],
+            (None, None) => empty,
+        };
+        selection = super::history::restored_selection(&visit.selection, shown);
+    }
+    (selected, selection)
+}
+
+/// How the tab's load stands on arrival: refused, or read from `listing` (or This PC, which has none).
+fn arrival_load(no_access: Option<NoAccess>, listing: Option<&Listed>) -> LoadState {
+    match (no_access, listing) {
+        (Some(no_access), _) => LoadState::NoAccess(no_access),
+        (None, Some(listing)) => LoadState::Ready(Loaded {
+            read_ms: listing.elapsed,
+            engine: listing.engine(),
+        }),
+        (None, None) => LoadState::Ready(Loaded {
+            read_ms: 0.0,
+            engine: Engine::ThisPc,
+        }),
+    }
+}
+
 /// Listed from the index or not at all, the folder is one Windows keeps closed; a refresh keeps what Get access
 /// found out.
 fn closed_off(denied: Option<&ListError>, listing: Option<&Listed>) -> Option<NoAccess> {
@@ -381,49 +432,18 @@ impl Explorer {
         });
         let asleep =
             no_access.is_some_and(|n| matches!(n.share, Some(glint_core::remote::smb::Trouble::Asleep { .. })));
-        let wanted = wanted_selection(state, options.select.as_ref(), same, &path);
-        let selected: Vec<PathBuf> = match &listing {
-            Some(listing) if !wanted.is_empty() => match_selection(&listing.entries, &wanted),
-            _ => Vec::new(),
-        };
-        let focus = match state.selection.focus() {
-            Some(old) if same && selected.iter().any(|p| p.as_os_str() == old.as_os_str()) => Some(old.to_path_buf()),
-            _ => selected.last().cloned(),
-        };
-        let mut selection = super::tab::Selection {
-            paths: std::sync::Arc::new(selected.iter().map(PathBuf::as_path).collect()),
-            anchor: focus.clone(),
-            focus,
-        };
         // A place brought back shows its search's results, if they were kept (else the search runs again once it is
         // back), and what was selected there, as far as it is still there.
         let (restored_run, rerun) = restore.map(Self::restored_run).unwrap_or_default();
-        if let Some(visit) = restore.filter(|v| !v.selection.is_empty()) {
-            let empty: &[glint_model::entries::FileEntry] = &[];
-            let shown = match (&restored_run, &listing) {
-                (Some(run), _) => &run.entries[..],
-                (None, Some(listing)) => &listing.entries[..],
-                (None, None) => empty,
-            };
-            selection = super::history::restored_selection(&visit.selection, shown);
-        }
+        let (selected, selection) =
+            arrival_selection(state, options, same, &path, listing.as_ref(), restored_run.as_ref());
         // Going to another folder ends the search shown; so does a place brought back, which shows its own.
         let leaving_find = !same || restore.is_some();
         let was_running = leaving_find && state.find.as_ref().is_some_and(|f| f.running);
         let dropped_find = (leaving_find && state.find.is_some()).then_some(was_running);
         let was_ready = state.ready;
 
-        let load = match (&no_access, &listing) {
-            (Some(no_access), _) => LoadState::NoAccess(*no_access),
-            (None, Some(listing)) => LoadState::Ready(Loaded {
-                read_ms: listing.elapsed,
-                engine: listing.engine(),
-            }),
-            (None, None) => LoadState::Ready(Loaded {
-                read_ms: 0.0,
-                engine: Engine::ThisPc,
-            }),
-        };
+        let load = arrival_load(no_access, listing.as_ref());
         let keep_history = !options.no_history && was_ready && !same;
         // The place the tab leaves, as it is now: Back brings it back.
         let left = (was_ready && (keep_history || restore.is_some())).then(|| state.visit());
