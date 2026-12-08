@@ -510,7 +510,7 @@ fn watch_folder(
     use windows::Win32::System::Threading::WaitForSingleObject;
     use windows::core::HSTRING;
 
-    let path = HSTRING::from(folder.to_string_lossy().as_ref());
+    let path = HSTRING::from(folder);
     // SAFETY: a plain change-notification request for a folder name that outlives the call; the handle is used
     // only on this thread and closed when `ChangeNotification` is dropped.
     let handle = unsafe {
@@ -863,6 +863,29 @@ mod tests {
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected)
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_file_whose_folder_name_is_not_valid_unicode_is_followed() {
+        use std::os::windows::ffi::OsStringExt;
+        let top = std::env::temp_dir().join(format!("glint-follow-surrogate-{}", std::process::id()));
+        // An unpaired surrogate, which a folder's name can hold and text can't.
+        let dir = top.join(std::ffi::OsString::from_wide(&[0x0066, 0xD800, 0x0067]));
+        std::fs::create_dir_all(&dir).expect("a folder");
+        let file = dir.join("state.json");
+        std::fs::write(&file, "one").expect("writes");
+        let (heard_in, heard) = std::sync::mpsc::channel();
+        let watch = watch_file(&file, move || {
+            let _ = heard_in.send(());
+        })
+        .expect("Windows watches the folder");
+        std::fs::write(&file, "two, longer").expect("writes");
+        assert!(
+            heard.recv_timeout(Duration::from_secs(5)).is_ok(),
+            "the change is noticed"
+        );
+        drop(watch);
+        let _ = std::fs::remove_dir_all(&top);
     }
 
     /// Starts a process that ends by itself after about a second.
