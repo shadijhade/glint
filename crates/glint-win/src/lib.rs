@@ -10,6 +10,7 @@
 #![cfg_attr(test, expect(clippy::missing_panics_doc, reason = "tests panic when they fail"))]
 
 mod abi;
+pub mod clipboard;
 pub mod com;
 pub mod dialogs;
 mod error;

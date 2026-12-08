@@ -154,14 +154,12 @@ windows = { version = "0.101", features = [
     "Win32_Storage_Vhd",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
-    "Win32_System_DataExchange",
     "Win32_System_Diagnostics_Debug",
     "Win32_System_IO",
     "Win32_System_Ioctl",
     "Win32_System_JobObjects",
     # Cloud files' (OneDrive's) states, asked of Windows where it has them (fsx.rs).
     "Win32_System_LibraryLoader",
-    "Win32_System_Memory",
     "Win32_System_Ole",
     "Win32_System_Registry",
     # How long ago this process started, for the start's timings (startup.rs).

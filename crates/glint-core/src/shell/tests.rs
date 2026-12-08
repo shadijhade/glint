@@ -165,34 +165,3 @@ fn a_clipboard_call_is_tried_again_while_busy_and_not_after_another_error() {
     assert!(tries > 5);
     assert_eq!(waited, CLIPBOARD_PATIENCE);
 }
-
-#[test]
-fn dropped_files_keep_names_that_are_not_unicode() {
-    use std::ffi::OsString;
-    use std::os::windows::ffi::OsStringExt;
-    use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
-    use windows::Win32::UI::Shell::HDROP;
-    use windows::core::Owned;
-    let units = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
-    let paths = vec![
-        PathBuf::from(OsString::from_wide(
-            &[units(r"C:\a"), vec![0xD800], units("b.txt")].concat(),
-        )),
-        PathBuf::from(OsString::from_wide(
-            &[units(r"C:\dir"), vec![0xDC00], units("x")].concat(),
-        )),
-        PathBuf::from(r"C:\plain.txt"),
-    ];
-    let bytes = imp::clipboard::drop_files(&paths);
-    // SAFETY: the block is made here with room for the bytes and filled while it is locked; it holds a CF_HDROP block
-    // while it is read, and `Owned` frees it once.
-    let read = unsafe {
-        let block = Owned::new(GlobalAlloc(GMEM_MOVEABLE, bytes.len()).unwrap());
-        let at = GlobalLock(*block).cast::<u8>();
-        assert!(!at.is_null());
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), at, bytes.len());
-        let _ = GlobalUnlock(*block);
-        imp::clipboard::dropped(HDROP(block.0))
-    };
-    assert_eq!(read, paths);
-}

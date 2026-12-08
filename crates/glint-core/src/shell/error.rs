@@ -4,6 +4,7 @@ use crate::host::async_runtime::JoinError;
 use crate::remote::smb::Refusal;
 use crate::{fsx, host};
 use glint_win::CallError;
+use glint_win::clipboard::PutError;
 use std::io;
 use windows::core::HRESULT;
 
@@ -109,5 +110,14 @@ impl From<windows::core::Error> for Error {
 impl From<CallError> for Error {
     fn from(e: CallError) -> Self {
         Self::Windows(e.into())
+    }
+}
+
+impl From<PutError> for Error {
+    fn from(e: PutError) -> Self {
+        match e {
+            PutError::Lock => Self::OutOfMemory,
+            PutError::Call(e) => e.into(),
+        }
     }
 }
