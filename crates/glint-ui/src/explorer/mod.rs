@@ -127,6 +127,7 @@ mod source;
 mod start;
 mod tab;
 mod tabs;
+pub mod tags;
 mod types;
 mod undo;
 mod view;

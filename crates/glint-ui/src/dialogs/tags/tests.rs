@@ -1,9 +1,10 @@
 use super::dialog::*;
 use super::*;
 use crate::testing::{self, Host, has, press, role_of};
+use glint_model::marks::Home;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// A refusal that says `why` in words.
