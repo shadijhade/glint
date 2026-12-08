@@ -1,6 +1,7 @@
 //! A change in words: what happened, where it was, and the day and time it is shown under.
 
 use super::*;
+use glint_win::locale::{Locale, Moment, Seconds};
 
 /// A count in the user's own grouping.
 pub(super) fn count_text(n: u32) -> String {
@@ -130,34 +131,22 @@ pub(super) fn windows_text(
     locale: Option<&str>,
     long: bool,
 ) -> Option<String> {
-    use windows::Win32::Globalization::{DATE_LONGDATE, GetDateFormatEx, GetTimeFormatEx, TIME_NOSECONDS};
-    use windows::core::PCWSTR;
-    let name = locale.map(glint_model::paths::nul_terminated);
-    let name = name.as_ref().map_or(PCWSTR::null(), |n| PCWSTR(n.as_ptr()));
-    let ask = |buf: Option<&mut [u16]>| -> i32 {
-        // SAFETY: `st` lives across the call; the locale name is NULL or a NUL-terminated buffer kept alive by
-        // `locale`'s copy above; the picture and calendar are NULL (Windows' own); `buf` is None or a writable
-        // slice whose length Windows is told.
-        unsafe {
-            if long {
-                GetDateFormatEx(
-                    name,
-                    DATE_LONGDATE,
-                    Some(std::ptr::from_ref(st)),
-                    PCWSTR::null(),
-                    buf,
-                    PCWSTR::null(),
-                )
-            } else {
-                GetTimeFormatEx(name, TIME_NOSECONDS, Some(std::ptr::from_ref(st)), PCWSTR::null(), buf)
-            }
-        }
+    let moment = Moment {
+        year: st.wYear,
+        month: st.wMonth,
+        day_of_week: st.wDayOfWeek,
+        day: st.wDay,
+        hour: st.wHour,
+        minute: st.wMinute,
+        second: st.wSecond,
     };
-    let needed = usize::try_from(ask(None)).ok().filter(|&n| n > 0)?;
-    let mut buf = vec![0u16; needed];
-    let written = usize::try_from(ask(Some(buf.as_mut_slice()))).ok()?;
-    // The count includes the terminating NUL, which is not part of the text.
-    String::from_utf16(buf.get(..written.min(needed).saturating_sub(1))?).ok()
+    let locale = Locale::new(locale);
+    let text = if long {
+        locale.long_date(&moment)
+    } else {
+        locale.time(&moment, Seconds::Hidden)
+    };
+    text.ok()
 }
 
 /// The date alone in Windows' long form ("Saturday, October 3, 2026"), for an older day's heading.
