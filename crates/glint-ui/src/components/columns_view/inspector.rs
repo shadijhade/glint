@@ -1,0 +1,100 @@
+//! The last column, for a file: its picture, what is known about it and the keys.
+
+use super::{
+    AnyElement, ColumnsView, Context, Extras, FileEntry, FontWeight, InteractiveElement, IntoElement, ParentElement,
+    Role, StatefulInteractiveElement, Styled, THUMB, TestSupportExt, Tone, Window, aware, col, div, head_of, icon,
+    isolate, kind_of, px, row_start, space, t, theme, thumbnail,
+};
+
+impl ColumnsView {
+    /// The last column for a file: its thumbnail, what is known about it (the menu's head says it: type, size, size
+    /// in pixels, length, lines, pages, each once it is found out), the badges the menu would show, and the keys.
+    pub(super) fn inspector(&mut self, entry: &FileEntry, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let t = theme::tokens(cx).clone();
+        let look = self.thumbs.read(cx).look(entry, THUMB, window.scale_factor());
+        let probed = aware::try_shared(cx).and_then(|aware| aware.read(cx).probed(entry).cloned());
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| i64::try_from(since.as_millis()).unwrap_or(i64::MAX));
+        // No checksum verdict: a mismatch is said only in the right-click menu's head, never in passing.
+        let head = head_of(
+            std::slice::from_ref(entry),
+            probed.as_ref(),
+            &Extras { now, checksum: None },
+        );
+        let badges = head.badges.iter().take(3).enumerate().map(|(ix, badge)| {
+            let (fg, bg) = match badge.tone {
+                Tone::Plain => (t.foreground, t.accent),
+                Tone::Warn => (t.warning, t.warning.opacity(0.13)),
+                Tone::Good => (t.success, t.success.opacity(0.13)),
+            };
+            let pill = row_start()
+                .id(("columns-file-badge", ix))
+                .role(Role::Label)
+                .aria_label(badge.label.clone())
+                .test_support()
+                .flex_none()
+                .h(px(20.))
+                .px(space(2.))
+                .gap(space(1.))
+                .rounded_full()
+                .bg(bg)
+                .text_color(fg)
+                .text_size(theme::size::XXS)
+                .font_weight(FontWeight::MEDIUM)
+                .child(icon(badge.icon).size(px(11.)).flex_none())
+                .child(div().whitespace_nowrap().child(isolate(badge.label.clone())));
+            match badge.tip.clone() {
+                Some(tip) => pill.tooltip(move |window, cx| crate::kit::tooltip_under(tip.clone(), window, cx)),
+                None => pill,
+            }
+        });
+        let picture = thumbnail::thumbnail_square(&look, kind_of(entry), THUMB, 56., false, cx);
+        col()
+            .id("columns-file")
+            .role(Role::Group)
+            .aria_label(t!("{name}, details", name = entry.name.clone()))
+            .test_support()
+            .gap(space(1.))
+            .p(space(3.))
+            .text_size(theme::size::XS)
+            .text_color(t.muted_foreground)
+            .child(
+                div()
+                    .id("columns-file-picture")
+                    .role(Role::Image)
+                    .aria_label(entry.name.clone())
+                    .test_support()
+                    .flex()
+                    .justify_center()
+                    .pb(space(2.))
+                    .child(picture),
+            )
+            .child(
+                div()
+                    .truncate()
+                    .text_size(theme::size::SM)
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(t.foreground)
+                    .child(isolate(entry.name.clone())),
+            )
+            .child(
+                div()
+                    .id("columns-file-facts")
+                    .role(Role::Label)
+                    .aria_label(head.line.clone())
+                    .test_support()
+                    .child(isolate(head.line.clone())),
+            )
+            .child(
+                row_start()
+                    .flex_wrap()
+                    .gap(space(1.))
+                    .py(space(1.))
+                    .children(badges)
+                    .children(head.changed.clone().map(|changed| div().child(isolate(changed)))),
+            )
+            .child(div().child(t!("Space shows it full size; Alt+P the preview pane.")))
+            .into_any_element()
+    }
+}

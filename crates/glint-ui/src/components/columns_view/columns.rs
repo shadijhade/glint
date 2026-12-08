@@ -1,0 +1,299 @@
+//! The columns drawn: the rows of a side column, its list, the frames and headers, and the three columns.
+
+use super::*;
+
+impl ColumnsView {
+    /// The rows `range` of a side column.
+    pub(super) fn rows(
+        &mut self,
+        which: Which,
+        range: Range<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let t = theme::tokens(cx).clone();
+        let side = self.side(which);
+        let has_keyboard = side.focus.is_focused(window);
+        let art_px = (theme::rem_size(cx) * 1.125).round();
+        let rtl = i18n::is_rtl();
+        range
+            .filter_map(|index| {
+                let entry = side.entry(index)?;
+                let current = which == Which::Parent && same_item(&entry.path, Path::new(&self.tab_path));
+                let under_cursor = has_keyboard && side.cursor == index;
+                let lit = self.drop_over == Some(DropOver::Row(which, index));
+                let name = entry.name.clone();
+                let label = match which {
+                    Which::Parent => t!("{name}, in the folder above", name = name),
+                    Which::Next => t!("{name}, in the focused folder", name = name),
+                };
+                let tip = isolate(name.clone());
+                let id = match which {
+                    Which::Parent => ("columns-parent-row", index),
+                    Which::Next => ("columns-next-row", index),
+                };
+                let glyph = crate::art::kind(glint_model::file_types::kind_of(entry), art_px, cx);
+                let (accent, ring, primary, muted) = (t.accent, t.ring, t.primary, t.muted_foreground);
+                Some(
+                    row_start()
+                        .id(id)
+                        .role(Role::ListBoxOption)
+                        .aria_selected(current)
+                        .aria_label(label)
+                        .aria_description(SharedString::from(into_text(entry.path.clone())))
+                        .tooltip(move |window, cx| crate::kit::tooltip_under(tip.clone(), window, cx))
+                        .test_support()
+                        .h(space(7.))
+                        .w_full()
+                        .flex_none()
+                        .gap(space(2.))
+                        .px(space(2.))
+                        .rounded(theme::size::RADIUS_SM)
+                        .border_1()
+                        .border_color(if under_cursor {
+                            ring
+                        } else {
+                            gpui_kit::transparent_black()
+                        })
+                        .text_size(theme::size::SM)
+                        .cursor_pointer()
+                        .hover(move |style| style.bg(accent))
+                        .when(current, |row| {
+                            row.bg(primary.opacity(0.15)).font_weight(FontWeight::MEDIUM)
+                        })
+                        .when(lit, |row| row.bg(primary.opacity(0.3)).border_color(primary))
+                        .when(!entry.dir, |row| row.text_color(muted))
+                        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                            let side = this.side_mut(which);
+                            side.cursor = index;
+                            side.focus.focus(window, cx);
+                            this.open_row(which, index, cx);
+                        }))
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, event: &MouseDownEvent, _, _| {
+                                this.row_pressed(which, index, event.position);
+                            }),
+                        )
+                        .on_mouse_down(
+                            MouseButton::Right,
+                            cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                                this.row_menu(which, index, event.position, window, cx);
+                            }),
+                        )
+                        .on_mouse_down(
+                            MouseButton::Middle,
+                            cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                                this.middle_down(which, Some(index), event.position, window, cx);
+                            }),
+                        )
+                        .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                            this.rest_on_row(which, index, *hovered, cx);
+                        }))
+                        .child(glyph)
+                        .child(div().min_w_0().flex_1().truncate().child(isolate(name)))
+                        .when(entry.dir, |row| {
+                            row.child(
+                                icon(if rtl {
+                                    IconName::ChevronLeft
+                                } else {
+                                    IconName::ChevronRight
+                                })
+                                .size(rems(0.875))
+                                .opacity(0.5)
+                                .flex_none(),
+                            )
+                        })
+                        .into_any_element(),
+                )
+            })
+            .collect()
+    }
+
+    /// A side column's list: virtualized, with its scrollbar, and the cursor keys.
+    pub(super) fn list(&mut self, which: Which, label: SharedString, cx: &mut Context<Self>) -> AnyElement {
+        let side = self.side(which);
+        let count = side.shown.len();
+        let scroll = side.scroll.clone();
+        let (id, list_id) = match which {
+            Which::Parent => ("columns-parent-box", "columns-parent-list"),
+            Which::Next => ("columns-next-box", "columns-next-list"),
+        };
+        let list = uniform_list(
+            list_id,
+            count,
+            cx.processor(move |this, range, window, cx| this.rows(which, range, window, cx)),
+        )
+        .track_scroll(&scroll)
+        .size_full();
+        let focus = side.focus.clone();
+        let (ring, dropping) = (theme::tokens(cx).ring, self.drop_over == Some(DropOver::Column(which)));
+        // Files dragged over the list, and dropped on it: the folder under the pointer takes them, else the column's.
+        let drop_id = match which {
+            Which::Parent => "columns-parent-drop",
+            Which::Next => "columns-next-drop",
+        };
+        let list = div()
+            .id(drop_id)
+            .test_support()
+            .size_full()
+            .on_drag_move::<ExternalPaths>(cx.listener(
+                move |this, event: &DragMoveEvent<ExternalPaths>, window, cx| this.files_over(which, event, window, cx),
+            ))
+            .on_drop::<ExternalPaths>(cx.listener(move |this, dropped: &ExternalPaths, window, cx| {
+                this.files_dropped(which, dropped, window, cx);
+            }))
+            .child(list);
+        div()
+            .id(id)
+            .role(Role::ListBox)
+            .aria_label(label)
+            .test_support()
+            .track_focus(&focus)
+            .key_context("ColumnsColumn")
+            .on_key_down(
+                cx.listener(move |this, event: &KeyDownEvent, window, cx| this.on_key(which, event, window, cx)),
+            )
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    this.column_menu(which, event.position, window, cx);
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Middle,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    this.middle_down(which, None, event.position, window, cx);
+                }),
+            )
+            .border_1()
+            .border_color(if dropping { ring } else { gpui_kit::transparent_black() })
+            .relative()
+            .min_h_0()
+            .flex_1()
+            .p(space(1.))
+            .child(list)
+            .vertical_scrollbar(&scroll)
+            .into_any_element()
+    }
+
+    /// A column's frame: its width, which gives way in a pane too narrow for the three columns ([`CENTER_WIDTH`]), and
+    /// a border on its end edge (`faces_end`, the parent's `border-e`) or its start edge (the next column's
+    /// `border-s`).
+    pub(super) fn frame(id: &'static str, label: SharedString, width: f32, faces_end: bool, cx: &App) -> Stateful<Div> {
+        let t = theme::tokens(cx);
+        let mut frame = col()
+            .id(id)
+            .role(Role::Group)
+            .aria_label(label)
+            .h_full()
+            .w(rems(width))
+            .min_w_0()
+            .flex_grow_0()
+            .flex_shrink(1.)
+            .overflow_hidden()
+            .border_color(t.border);
+        // `border-e` / `border-s`: the right edge in English for the end, the left in Arabic.
+        frame = if faces_end == i18n::is_rtl() {
+            frame.border_l_1()
+        } else {
+            frame.border_r_1()
+        };
+        frame
+    }
+
+    /// A column's title: `px-3 py-1.5 text-xs font-semibold`, truncated.
+    pub(super) fn header(id: &'static str, text: String, tip: String, cx: &App) -> Stateful<Div> {
+        let t = theme::tokens(cx);
+        let (label, tip) = (SharedString::from(text.clone()), isolate(tip));
+        div()
+            .id(id)
+            .role(Role::Heading)
+            .aria_label(label)
+            .tooltip(move |window, cx| crate::kit::tooltip_under(tip.clone(), window, cx))
+            .flex_none()
+            .border_b_1()
+            .border_color(t.border)
+            .px(space(3.))
+            .py(space(1.5))
+            .truncate()
+            .text_size(theme::size::XS)
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(t.muted_foreground)
+            .child(isolate(text))
+    }
+
+    pub(super) fn parent_column(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let parent = self.parent.path.clone()?;
+        let name = match base_name(&parent) {
+            "" => parent.clone(),
+            name => name.to_string(),
+        };
+        let header = Self::header("columns-parent-header", name.clone(), parent, cx).test_support();
+        let list = self.list(Which::Parent, t!("Items in the folder above"), cx);
+        Some(
+            Self::frame(
+                "columns-parent",
+                t!("The folder above: {name}", name = name),
+                PARENT_WIDTH,
+                true,
+                cx,
+            )
+            .child(header)
+            .child(list)
+            .test_support()
+            .into_any_element(),
+        )
+    }
+
+    pub(super) fn next_column(&mut self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let t = theme::tokens(cx).clone();
+        let label = t!("What's in the focused folder");
+        let body: AnyElement = match self.focused.clone() {
+            Some(entry) if entry.dir => {
+                let count = self.next.raw.as_ref().map(|_| self.next.shown.len());
+                let mut title = entry.name.clone();
+                if let Some(count) = count {
+                    title = format!("{title} ({})", format_count(count));
+                }
+                // The tip shows the folder's path as text.
+                let header = Self::header("columns-next-header", title, into_text(entry.path), cx).test_support();
+                let empty = count == Some(0);
+                let list = self.list(Which::Next, t!("Items in the focused folder"), cx);
+                col()
+                    .size_full()
+                    .child(header)
+                    .when(empty, |column| {
+                        // The same look as the list's and the grid's message: a picture, one line, centred.
+                        column.child(
+                            div().flex_1().min_h_0().child(
+                                calm::centered(&t, "columns-empty")
+                                    .role(Role::Status)
+                                    .aria_label(t!("It's empty"))
+                                    .test_support()
+                                    .child(calm::faded(&t, IconName::Folder))
+                                    .child(calm::title(&t, t!("It's empty"))),
+                            ),
+                        )
+                    })
+                    .when(!empty, |column| column.child(list))
+                    .into_any_element()
+            }
+            Some(entry) => self.inspector(&entry, window, cx),
+            None => div()
+                .id("columns-hint")
+                .role(Role::Status)
+                .aria_label(t!("← and → move between the columns."))
+                .test_support()
+                .p(space(3.))
+                .text_size(theme::size::XS)
+                .text_color(t.muted_foreground)
+                .child(t!("← and → move between the columns."))
+                .into_any_element(),
+        };
+        Self::frame("columns-next", label, NEXT_WIDTH, false, cx)
+            .child(body)
+            .test_support()
+            .into_any_element()
+    }
+}
