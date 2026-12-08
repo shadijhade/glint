@@ -1,9 +1,12 @@
+use super::rows::key_text;
+use super::source::{AnswerError, JqAnswer, parse_answer};
 use super::table_viewer::TableLoad;
 use super::*;
 use crate::components::preview::table::shown_rows;
 use crate::components::settings::{Backend, tests::Fake};
 use crate::testing::{self, frames, has};
 use glint_core::data_lens::{ColumnKind, TableColumn};
+use glint_model::json_tree::{preview, size_of};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::sync::atomic::{AtomicUsize, Ordering};
