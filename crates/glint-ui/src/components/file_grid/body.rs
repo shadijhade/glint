@@ -1,0 +1,176 @@
+//! The body of the grid: the tiles in their rows, the pointer listeners over them and the marquee.
+
+use super::{
+    Context, DispatchPhase, FileGrid, FileGridEvent, InteractiveElement, IntoElement, Measured, MouseButton,
+    MouseMoveEvent, MouseUpEvent, ParentElement, PinchEvent, Pixels, Point, Rc, Role, ScrollEvent, ScrollableElement,
+    SortScope, StatefulInteractiveElement, Styled, TestSupportExt, Window, autoscroll, canvas, div, empty, px, t,
+    theme, tile, uniform_list,
+};
+
+impl FileGrid {
+    /// The tiles, and over them what a folder with none says, the marquee and the pointer taps.
+    pub(super) fn body(
+        &self,
+        frame: &Rc<tile::Frame>,
+        scope: SortScope,
+        empty: Option<empty::Empty>,
+        m: &Measured,
+        tokens: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let list = uniform_list("file-grid-rows", m.line_count, {
+            let frame = frame.clone();
+            move |range, window, cx| tile::rows_in(&frame, range, window, cx)
+        })
+        .track_scroll(&self.scroll)
+        .size_full()
+        .pr(px(m.gutter));
+        // How a folder's tiles arrive is the pane's stage's to say (`crate::stage`): into a folder, out of one. A
+        // change of their size is the grid's own: only the tiles zoom, under a header that stays.
+        let list = crate::stage::stage(&self.zooming, self.zoom_cue.clone(), div().size_full().child(list));
+
+        let name = if scope.in_search {
+            t!("Search results")
+        } else if scope.recycled() {
+            t!("Recycle Bin")
+        } else {
+            t!("Files")
+        };
+        div()
+            .id("file-grid-body")
+            .test_support()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .child(
+                div()
+                    .id("file-grid")
+                    .role(Role::ListBox)
+                    .aria_label(name)
+                    .test_support()
+                    .size_full()
+                    .on_mouse_down(MouseButton::Left, cx.listener(FileGrid::background_down))
+                    .on_mouse_down(MouseButton::Right, cx.listener(FileGrid::background_down))
+                    .on_mouse_down(MouseButton::Middle, cx.listener(FileGrid::background_down))
+                    .on_mouse_up(
+                        MouseButton::Right,
+                        cx.listener(|_, event: &MouseUpEvent, _, cx| {
+                            cx.emit(FileGridEvent::BackgroundContextMenu {
+                                position: event.position,
+                            });
+                        }),
+                    )
+                    .child(list),
+            )
+            .vertical_scrollbar(&self.scroll)
+            .children(empty.map(|empty| {
+                let tab = self.explorer.read(cx).pane_tab_id(self.pane);
+                div().absolute().inset_0().child(empty::view(&empty, tab, cx))
+            }))
+            .children(self.marquee_rect(tokens))
+            .child(self.taps(m.width, m.body_height, cx))
+            // The middle button's scrolling: its mark, and the window's pointer while it lasts.
+            .children(
+                self.autoscroll
+                    .as_ref()
+                    .map(|scroll| autoscroll::layer(scroll, cx.weak_entity(), cx)),
+            )
+    }
+
+    /// The middle button went down at `at`, on a tile of `opens` (the folder or archive its click opens in a new
+    /// tab) or of nothing to open, or on the empty part: the body scrolls with it.
+    pub(super) fn middle_down(
+        &mut self,
+        opens: Option<String>,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let handle = self.scroll.0.borrow().base_handle.clone();
+        autoscroll::press(self, at, opens, handle, window, cx);
+    }
+
+    /// The marquee being dragged, as a rectangle over the body (clipped to it): from where it started in the
+    /// content, so it stays with the tiles as the body scrolls, to the pointer.
+    fn marquee_rect(&self, tokens: &theme::Tokens) -> Option<impl IntoElement> {
+        let marquee = self.marquee.as_ref().filter(|marquee| marquee.shown)?;
+        let body = self.body.get();
+        let (width, height) = (f32::from(body.size.width), f32::from(body.size.height));
+        let end = self.content_point(marquee.pointer);
+        let (left, right) = (marquee.start.x.min(end.x), marquee.start.x.max(end.x));
+        let top = marquee.start.y.min(end.y) - self.scroll_top();
+        let bottom = marquee.start.y.max(end.y) - self.scroll_top();
+        // Kept to the body, so it neither draws over the header nor grows past the window.
+        let (left, right) = (left.clamp(0.0, width), right.clamp(0.0, width));
+        let (top, bottom) = (top.clamp(0.0, height), bottom.clamp(0.0, height));
+        // `border border-primary/80 bg-primary/15 rounded-[4px]`, a faint ring around.
+        let mark = div()
+            .id("file-grid-marquee")
+            .test_support()
+            .absolute()
+            .left(px(left))
+            .top(px(top))
+            .w(px(right - left))
+            .h(px(bottom - top))
+            .rounded(theme::size::RADIUS_SM)
+            .border_1()
+            .border_color(tokens.primary.opacity(0.8))
+            .bg(tokens.primary.opacity(0.15));
+        Some(div().absolute().inset_0().overflow_hidden().child(mark))
+    }
+
+    /// An invisible element over the body that measures it and listens to the window's pointer: the width and
+    /// height for the layout, the Ctrl+wheel (which must be taken before the list scrolls with it), and the
+    /// button going up anywhere after a press.
+    fn taps(&self, drawn_width: f32, drawn_height: f32, cx: &mut Context<Self>) -> impl IntoElement {
+        let view = cx.entity().downgrade();
+        let body = self.body.clone();
+        let busy = self.busy.clone();
+        canvas(
+            |bounds, _, _| bounds,
+            move |bounds, _, window, cx| {
+                let was = body.replace(bounds);
+                let size_changed = (f32::from(bounds.size.width) - drawn_width).abs() > 0.5
+                    || (f32::from(bounds.size.height) - drawn_height).abs() > 0.5;
+                if size_changed || was.origin != bounds.origin {
+                    // The grid was laid out for another size: draw it again for this one.
+                    let view = view.clone();
+                    window.defer(cx, move |_, cx| {
+                        view.update(cx, |_, cx| cx.notify()).ok();
+                    });
+                }
+                let moved = view.clone();
+                let moving = busy.clone();
+                window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+                    if phase == DispatchPhase::Bubble && moving.get() {
+                        moved.update(cx, |this, cx| this.pointer_moved(event, cx)).ok();
+                    }
+                });
+                let released = view.clone();
+                let pressing = busy.clone();
+                window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+                    if phase == DispatchPhase::Capture && pressing.get() {
+                        released.update(cx, |this, cx| this.pointer_released(event, cx)).ok();
+                    }
+                });
+                let wheeled = view.clone();
+                window.on_mouse_event(move |event: &ScrollEvent, phase, _, cx| {
+                    // Only an active listener can stop the list scrolling too: the capture phase comes first.
+                    if phase == DispatchPhase::Capture && event.modifiers.control && bounds.contains(&event.position) {
+                        wheeled.update(cx, |this, cx| this.ctrl_wheel(event, cx)).ok();
+                        cx.stop_propagation();
+                    }
+                });
+                let pinched = view;
+                window.on_mouse_event(move |event: &PinchEvent, phase, _, cx| {
+                    if phase == DispatchPhase::Capture && bounds.contains(&event.position) {
+                        pinched.update(cx, |this, cx| this.pinched(event, cx)).ok();
+                        cx.stop_propagation();
+                    }
+                });
+            },
+        )
+        .absolute()
+        .inset_0()
+    }
+}
