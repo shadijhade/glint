@@ -23,6 +23,7 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
+mod body;
 mod draw;
 mod find;
 mod helpers;
@@ -386,77 +387,9 @@ impl Render for TextPane {
                 .child(Spinner::new().color(t.primary))
                 .into_any_element(),
             (_, Some(analysis)) if analysis.compare.binary || analysis.compare.too_big => {
-                let text = if analysis.compare.binary {
-                    t!("They aren't text: their bytes can be compared.")
-                } else {
-                    t!("Too big to compare as text here (over 8 MB).")
-                };
-                Self::centered("compare-binary", Role::Status, &text, &t)
-                    .child(icon(IconName::Binary).size_10())
-                    .child(text)
-                    .child(
-                        Button::new("compare-their-bytes")
-                            .outline()
-                            .small()
-                            .icon(IconName::Binary)
-                            .label(t!("Compare their bytes"))
-                            .on_click(cx.listener(|_, _, _, cx| cx.emit(PaneEvent::ShowBytes))),
-                    )
-                    .into_any_element()
+                Self::binary_notice(&analysis, &t, cx)
             }
-            (_, Some(analysis)) => {
-                let frame = Rc::new(Frame {
-                    analysis: analysis.clone(),
-                    items: self.items.clone(),
-                    t: t.clone(),
-                    mono: theme::mono_font(cx),
-                    at: self.at,
-                    query: SharedString::from(self.find.query.clone()),
-                });
-                let list_frame = frame.clone();
-                let list = uniform_list(
-                    "compare-rows",
-                    frame.items.len(),
-                    cx.processor(move |_, range: Range<usize>, _, cx| {
-                        range.map(|vix| Self::row(vix, &list_frame, cx)).collect::<Vec<_>>()
-                    }),
-                )
-                .track_scroll(&self.scroll)
-                .size_full();
-                let rows_area = div()
-                    .id("compare-table")
-                    .role(Role::Table)
-                    .aria_label(t!("Side by side"))
-                    .test_support()
-                    .relative()
-                    // Code and bytes read left to right even in the Arabic interface.
-                    .text_left()
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .font_family(frame.mono.clone())
-                    .text_size(theme::size::XS)
-                    .child(keeps_wheel(&self.scroll))
-                    .child(list)
-                    .vertical_scrollbar(&self.scroll);
-                col()
-                    .size_full()
-                    .min_h_0()
-                    .child(self.side_headers(&t, cx))
-                    .child(self.toolbar(&analysis, &t, cx))
-                    .when(self.find.open, |this| this.child(self.find_bar(&t, cx)))
-                    .child(
-                        row()
-                            .flex_1()
-                            .min_h_0()
-                            .w_full()
-                            .child(rows_area)
-                            .when(!analysis.compare.rows.is_empty(), |this| {
-                                this.child(self.minimap_strip(&analysis, &t, cx))
-                            }),
-                    )
-                    .into_any_element()
-            }
+            (_, Some(analysis)) => self.side_by_side(&analysis, &t, cx),
         };
 
         div()
