@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-/// Why [`write_atomic`](super::write_atomic) couldn't put a file in place.
+/// Why [`write_atomic`](super::file::write_atomic) couldn't put a file in place.
 #[derive(Debug, thiserror::Error)]
 pub enum WriteError {
     /// The path has no folder to write in.
@@ -19,7 +19,7 @@ pub enum WriteError {
     Replace { path: PathBuf, source: std::io::Error },
 }
 
-/// Why the saved state couldn't be written ([`save_to`](super::save_to)).
+/// Why the saved state couldn't be written ([`save_to`](super::file::save_to)).
 #[derive(Debug, thiserror::Error)]
 pub enum SaveError {
     /// The state couldn't be turned into JSON.
