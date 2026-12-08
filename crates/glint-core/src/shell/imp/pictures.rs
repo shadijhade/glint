@@ -46,7 +46,7 @@ pub fn rotate_image(path: &Path, clockwise: bool) -> Result<(), Error> {
     let bytes = std::thread::scope(|scope| {
         scope
             .spawn(|| -> Result<Vec<u8>, Error> {
-                crate::com::mta();
+                glint_win::com::mta();
                 let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(path.as_os_str()))?.join()?;
                 let in_stream = file.OpenAsync(FileAccessMode::Read)?.join()?;
                 let decoder = BitmapDecoder::CreateAsync(&in_stream)?.join()?;

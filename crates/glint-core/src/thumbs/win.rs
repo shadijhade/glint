@@ -238,7 +238,7 @@ pub fn pdf_page(path: &Path, size: u32) -> windows::core::Result<Pixels> {
     std::thread::scope(|scope| {
         scope
             .spawn(|| -> windows::core::Result<Pixels> {
-                crate::com::mta();
+                glint_win::com::mta();
                 let file = StorageFile::GetFileFromPathAsync(&path)?.join()?;
                 let document = PdfDocument::LoadFromFileAsync(&file)?.join()?;
                 let page = document.GetPage(0)?;

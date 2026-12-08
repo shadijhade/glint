@@ -25,6 +25,8 @@ glint-query = { path = "../glint-query" }
 # The aware probes (aware/) answer in glint-model's types, which the window ranks with; and they count a text
 # file's lines with memchr (SIMD), which shadui-index already builds.
 glint-model = { path = "../glint-model" }
+# Its calls into Windows, behind safe types.
+glint-win = { path = "../glint-win" }
 memchr = "2"
 # The File X-Ray's checksums: RustCrypto's SHA-256 (with the CPU's SHA instructions where it has them)
 # and crc32fast, both already in the build (flate2 brings the latter), and BLAKE3 (several times SHA-256's

@@ -188,7 +188,7 @@ pub fn pages(path: &Path) -> Option<u32> {
         std::thread::scope(|scope| {
             scope
                 .spawn(|| {
-                    crate::com::mta();
+                    glint_win::com::mta();
                     count_pages(&path)
                 })
                 .join()

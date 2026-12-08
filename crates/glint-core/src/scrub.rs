@@ -65,7 +65,7 @@ fn frames(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error> {
     use crate::mfapi::{mf_shutdown, mf_startup};
     use windows::Win32::Media::MediaFoundation::{MF_VERSION, MFSTARTUP_LITE};
 
-    crate::com::mta();
+    glint_win::com::mta();
     // SAFETY: Media Foundation is started here and stopped below on every way out, on this one thread, where
     // `read_video` makes and uses every interface.
     unsafe {

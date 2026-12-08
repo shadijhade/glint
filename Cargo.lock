@@ -2628,6 +2628,7 @@ dependencies = [
  "gix-imara-diff",
  "glint-model",
  "glint-query",
+ "glint-win",
  "imagesize 0.15.0",
  "jaq-fmts",
  "jaq-json",

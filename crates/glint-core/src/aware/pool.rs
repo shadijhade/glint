@@ -50,7 +50,7 @@ fn begin_thread(lane: Lane) {
         THREAD_POWER_THROTTLING_STATE, ThreadPowerThrottling,
     };
 
-    crate::com::mta();
+    glint_win::com::mta();
     IN_MTA.with(|flag| flag.set(true));
     if lane == Lane::Quiet {
         // SAFETY: the handle is this thread's own pseudo-handle, and the struct outlives the call.

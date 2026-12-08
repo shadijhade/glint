@@ -42,7 +42,7 @@ pub fn lines(path: &Path) -> Result<Vec<String>, Error> {
     let read = std::thread::scope(|scope| {
         scope
             .spawn(|| -> windows::core::Result<Option<Vec<String>>> {
-                crate::com::mta();
+                glint_win::com::mta();
                 let Ok(engine) = OcrEngine::TryCreateFromUserProfileLanguages() else {
                     return Ok(None);
                 };
