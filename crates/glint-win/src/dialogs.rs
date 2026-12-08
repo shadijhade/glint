@@ -311,7 +311,11 @@ mod tests {
     #[test]
     fn a_path_keeps_a_name_that_is_not_valid_unicode() {
         let _apartment = Sta::enter().expect("a test thread enters an apartment");
-        let folder = std::env::temp_dir().join(format!("glint-win-dialogs-{}", std::process::id()));
+        // The temp folder's path can be a short one, such as C:\Users\RUNNER~1, and the shell returns the long one.
+        let temp = std::fs::canonicalize(std::env::temp_dir()).expect("the temp folder exists");
+        let temp = temp.to_str().expect("the temp folder's path is Unicode");
+        let temp = Path::new(temp.trim_start_matches(r"\\?\"));
+        let folder = temp.join(format!("glint-win-dialogs-{}", std::process::id()));
         let name = std::ffi::OsString::from_wide(&[0x0061, 0xD800, 0x0062]);
         let path = folder.join(&name);
         std::fs::create_dir_all(&path).expect("a folder with an unpaired surrogate in its name");
