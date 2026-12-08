@@ -111,15 +111,15 @@ impl Workspace {
             // A menu covers the preview pane: Windows' previewer (a window of its own) steps aside meanwhile.
             MenuEvent::Shown => preview::cover(cx),
             MenuEvent::Closed => preview::uncover(cx),
-            MenuEvent::Timeline { folder } => dialogs::timeline::open(window, cx, folder.clone()),
-            MenuEvent::OpenTimeMachine { folder } => Self::open_time_machine(folder.clone(), cx),
-            MenuEvent::Cleanup { folder } => dialogs::cleanup::open(window, cx, folder),
-            MenuEvent::XRay { path } => dialogs::xray::open(window, cx, path.clone()),
-            MenuEvent::CheckSums { path } => dialogs::check_sums::open(window, cx, path.clone()),
+            // The Recycle Bin.
             MenuEvent::Restore { paths } => Self::explorer(cx, |e, cx| Self::restore_paths(e, paths, cx)),
             MenuEvent::EmptyRecycleBin => Self::confirm_empty_recycle_bin(window, cx),
+            // Pasting, the basket, and sending items to another folder.
             MenuEvent::PasteInto { folder } => Self::explorer(cx, |e, cx| e.paste(Some(folder), cx).detach()),
             MenuEvent::PasteQueued { folder } => Self::explorer(cx, |e, cx| e.paste_queued(Some(folder), cx).detach()),
+            MenuEvent::PasteAsLink { folder } => {
+                Self::explorer(cx, |e, cx| e.paste_as_links(Some(folder), cx).detach());
+            }
             MenuEvent::BasketAdd { paths } => Self::add_to_basket(paths, cx),
             MenuEvent::BasketMove => {
                 Self::explorer(cx, |e, cx| e.basket_to_here(explorer::JobKind::Move, cx).detach());
@@ -131,32 +131,26 @@ impl Workspace {
             MenuEvent::BasketEmpty => Self::explorer(cx, Explorer::empty_basket),
             MenuEvent::BasketRemove { path } => Self::explorer(cx, |e, cx| e.remove_from_basket(path, cx)),
             MenuEvent::BasketZip => Self::zip_basket(window, cx),
-            MenuEvent::PasteAsLink { folder } => {
-                Self::explorer(cx, |e, cx| e.paste_as_links(Some(folder), cx).detach());
-            }
             MenuEvent::CopyToOtherPane { paths, moving } => Self::explorer(cx, |e, cx| {
                 e.copy_to_other_pane(*moving, Some(paths.clone()), cx).detach();
             }),
+            MenuEvent::ChooseSendTo { paths, moving } => Self::choose_send_to(paths.clone(), *moving, window, cx),
+            // New items and renames.
             MenuEvent::NewTextDocument => Self::new_of_kind(".txt", cx),
             MenuEvent::NewOfKind { ext } => Self::new_of_kind(ext, cx),
             MenuEvent::NewFolderNamed { name } => Self::explorer(cx, |e, cx| e.new_folder_named(name, cx).detach()),
             MenuEvent::RenameAs { items, pattern, now } => quick::rename_as(window, cx, items.clone(), pattern, *now),
+            MenuEvent::BatchRenameFolder => Self::explorer(cx, Explorer::batch_rename_folder),
             MenuEvent::EditQuickNames => Self::open_settings_at(Some("quick-names"), window, cx),
-            MenuEvent::PreviousVersions { path } => Self::previous_versions(path.clone(), window, cx),
-            MenuEvent::History { folder } => dialogs::history::open(window, cx, folder),
-            MenuEvent::EditTags { paths } => dialogs::tags::open(window, cx, paths.clone()),
             // Marks.
             MenuEvent::SetLabel { paths, label } => crate::marking::set_label(paths.clone(), label.clone(), window, cx),
+            MenuEvent::EditTags { paths } => dialogs::tags::open(window, cx, paths.clone()),
             MenuEvent::EditComment { paths } => dialogs::comment::open(window, cx, paths.clone()),
             MenuEvent::CopyMarks { path } => crate::marking::copy_marks(path, window, cx),
             MenuEvent::PasteMarks { paths } => crate::marking::paste_marks(paths.clone(), window, cx),
             MenuEvent::ClearMarks { paths } => crate::marking::clear_marks(paths.clone(), window, cx),
             MenuEvent::ImportMarks { source } => dialogs::marks_import::open(window, cx, source.clone()),
             MenuEvent::ExportMarks { folder } => dialogs::marks_export::open(window, cx, folder.clone()),
-            MenuEvent::EditConnection { id } => dialogs::remote::open_edit(window, cx, id),
-            MenuEvent::RemoveConnection { id } => dialogs::remote::remove_remote(window, cx, id),
-            MenuEvent::SearchText { folder } => Self::search_in(folder, window, cx),
-            MenuEvent::Compare { left, right } => dialogs::compare_files::open(window, cx, left.clone(), right.clone()),
             // Archives and disk images.
             MenuEvent::ExtractHere { path } => Self::explorer(cx, |e, cx| e.extract_here(path, cx).detach()),
             MenuEvent::Mount { path } => Self::explorer(cx, |e, cx| e.mount_image(path, None, cx).detach()),
@@ -173,9 +167,7 @@ impl Workspace {
                 Self::compress(paths.clone(), compress_format(*format), window, cx);
             }
             MenuEvent::CompressWithPassword { paths } => Self::compress_with_password(paths.clone(), window, cx),
-            // Doing things to files.
-            MenuEvent::Share { paths } => Self::windows_share(paths.clone(), window, cx),
-            // Opening, showing, Recent.
+            // Opening, showing, searching, Recent.
             MenuEvent::OpenWithItsApp {
                 path,
                 extract_first: false,
@@ -197,9 +189,21 @@ impl Workspace {
             MenuEvent::RevealArchive { archive } => Self::explorer(cx, |e, cx| {
                 e.reveal_in_file_explorer(vec![PathBuf::from(archive)], cx).detach();
             }),
-            // Folders and pictures.
+            MenuEvent::SearchText { folder } => Self::search_in(folder, window, cx),
+            // Looking into files and folders: their history, what they hold, their checksums, two side by side.
+            MenuEvent::Timeline { folder } => dialogs::timeline::open(window, cx, folder.clone()),
+            MenuEvent::OpenTimeMachine { folder } => Self::open_time_machine(folder.clone(), cx),
+            MenuEvent::History { folder } => dialogs::history::open(window, cx, folder),
+            MenuEvent::PreviousVersions { path } => Self::previous_versions(path.clone(), window, cx),
+            MenuEvent::Cleanup { folder } => dialogs::cleanup::open(window, cx, folder),
+            MenuEvent::XRay { path } => dialogs::xray::open(window, cx, path.clone()),
+            MenuEvent::CheckSums { path } => dialogs::check_sums::open(window, cx, path.clone()),
+            MenuEvent::Compare { left, right } => dialogs::compare_files::open(window, cx, left.clone(), right.clone()),
+            // Doing things to files and folders.
             MenuEvent::FolderSizes => Self::explorer(cx, toggle_sizes),
-            MenuEvent::BatchRenameFolder => Self::explorer(cx, Explorer::batch_rename_folder),
+            MenuEvent::Share { paths } => Self::windows_share(paths.clone(), window, cx),
+            MenuEvent::Unblock { paths } => Self::unblock(paths.clone(), window, cx),
+            MenuEvent::CopyTextIn { path } => Self::copy_text_in(path.clone(), window, cx),
             MenuEvent::SetWallpaper { path } => Self::explorer(cx, |e, cx| e.set_wallpaper(path, cx).detach()),
             MenuEvent::Rotate { paths, clockwise } => {
                 Self::explorer(cx, |e, cx| e.rotate_pictures(paths.clone(), *clockwise, cx).detach());
@@ -208,11 +212,9 @@ impl Workspace {
                 let state = pin_state(*state);
                 Self::explorer(cx, |e, cx| e.cloud_pin(paths.clone(), state, cx).detach());
             }
-            // Scripts and tools.
-            // What Glint knows.
-            MenuEvent::Unblock { paths } => Self::unblock(paths.clone(), window, cx),
-            MenuEvent::CopyTextIn { path } => Self::copy_text_in(path.clone(), window, cx),
-            MenuEvent::ChooseSendTo { paths, moving } => Self::choose_send_to(paths.clone(), *moving, window, cx),
+            // Connections to other machines.
+            MenuEvent::EditConnection { id } => dialogs::remote::open_edit(window, cx, id),
+            MenuEvent::RemoveConnection { id } => dialogs::remote::remove_remote(window, cx, id),
         }
     }
 
