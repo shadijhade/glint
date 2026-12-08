@@ -92,7 +92,7 @@ mod imp {
     use crate::thumbs::Pixels;
     use glint_model::num::size_u32;
     use glint_win::registry;
-    use glint_win::shell::associations;
+    use glint_win::shell::{associations, known_folder};
     use std::collections::HashSet;
     use std::ffi::OsStr;
     use std::io::Write;
@@ -104,14 +104,13 @@ mod imp {
         GetObjectW, HBITMAP, HGDIOBJ,
     };
     use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;
-    use windows::Win32::System::Com::CoTaskMemFree;
     use windows::Win32::System::Registry::REG_BINARY;
     use windows::Win32::System::Threading::{
         CREATE_UNICODE_ENVIRONMENT, CreateProcessW, PROCESS_INFORMATION, STARTUPINFOW,
     };
     use windows::Win32::UI::Shell::{
-        FOLDERID_CommonTemplates, FOLDERID_Templates, KF_FLAG_DEFAULT, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON,
-        SHGFI_USEFILEATTRIBUTES, SHGetFileInfoW, SHGetKnownFolderPath, SHLoadIndirectString,
+        FOLDERID_CommonTemplates, FOLDERID_Templates, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON,
+        SHGFI_USEFILEATTRIBUTES, SHGetFileInfoW, SHLoadIndirectString,
     };
     use windows::Win32::UI::WindowsAndMessaging::{GetIconInfo, HICON, ICONINFO};
     use windows::core::{HSTRING, Owned, PCWSTR, PWSTR};
@@ -204,14 +203,7 @@ mod imp {
         if named.is_absolute() {
             return named.is_file().then(|| named.to_path_buf());
         }
-        // SAFETY: the path Windows returns is a NUL-terminated string it allocated for us: it is copied, then freed
-        // once with `CoTaskMemFree`, as the call documents.
-        let known = |id| unsafe {
-            let path = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?;
-            let text = path.to_string().ok();
-            CoTaskMemFree(Some(path.0 as *const _));
-            text.map(PathBuf::from)
-        };
+        let known = |id| known_folder(id).ok();
         let windows = std::env::var_os("SystemRoot").map(|r| PathBuf::from(r).join("ShellNew"));
         [known(&FOLDERID_Templates), known(&FOLDERID_CommonTemplates), windows]
             .into_iter()
