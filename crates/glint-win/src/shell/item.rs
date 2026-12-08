@@ -1,12 +1,16 @@
-//! Items in the shell's namespace, and their names.
+//! Items in the shell's namespace, their names and their pictures.
 
 use crate::com::CoTaskString;
 use crate::error::{CallError, Named};
+use crate::gdi::Bitmap;
 use std::ffi::OsString;
 use std::path::Path;
+use windows::Win32::Foundation::SIZE;
 use windows::Win32::System::Com::IBindCtx;
-use windows::Win32::UI::Shell::{IShellItem, SHCreateItemFromParsingName, SIGDN};
-use windows::core::HSTRING;
+use windows::Win32::UI::Shell::{
+    IShellItem, IShellItemImageFactory, SHCreateItemFromParsingName, SIGDN, SIIGBF, SIIGBF_ICONONLY, SIIGBF_INCACHEONLY,
+};
+use windows::core::{HSTRING, Interface as _};
 
 /// An item in the shell's namespace, such as a file, a folder or a drive.
 #[derive(Clone, Debug)]
@@ -25,10 +29,36 @@ impl ShellItem {
             .named("SHCreateItemFromParsingName")
     }
 
+    /// A picture of the item, at most `size` pixels on each side.
+    ///
+    /// # Errors
+    ///
+    /// When the item has no picture of that kind, or Windows can't make it.
+    pub fn picture(&self, size: u16, kind: PictureKind) -> Result<Bitmap, CallError> {
+        let factory: IShellItemImageFactory = self.0.cast().named("IUnknown::QueryInterface")?;
+        let edge = i32::from(size);
+        // SAFETY: a method of the item's factory, with a size and flags by value.
+        let bitmap = unsafe { factory.GetImage(SIZE { cx: edge, cy: edge }, kind.0) }
+            .named("IShellItemImageFactory::GetImage")?;
+        // SAFETY: GetImage hands the bitmap over to the caller.
+        Ok(unsafe { Bitmap::from_raw(bitmap) })
+    }
+
     /// The item as windows-rs takes it.
     pub(crate) fn get(&self) -> &IShellItem {
         &self.0
     }
+}
+
+/// Which picture of an item to ask for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PictureKind(SIIGBF);
+
+impl PictureKind {
+    /// Only what Windows' thumbnail cache has, at a smaller size when that is all it has.
+    pub const IN_CACHE_ONLY: Self = Self(SIIGBF_INCACHEONLY);
+    /// The item's icon, never a thumbnail.
+    pub const ICON_ONLY: Self = Self(SIIGBF_ICONONLY);
 }
 
 /// The name of kind `kind` that `item` has, with every unit of it, even an unpaired surrogate. `None` when the item has
@@ -38,4 +68,22 @@ pub(crate) fn display_name(item: &IShellItem, kind: SIGDN) -> Option<OsString> {
     // and hands over, which `CoTaskString` frees once.
     let name = unsafe { CoTaskString::new(item.GetDisplayName(kind).ok()?) };
     Some(name.to_os_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::com::Sta;
+    use std::path::PathBuf;
+
+    #[test]
+    fn a_folder_gives_its_icon() {
+        let _apartment = Sta::enter().expect("the test thread enters an apartment");
+        let windows = PathBuf::from(std::env::var_os("SystemRoot").expect("SystemRoot is set"));
+        let item = ShellItem::from_path(&windows).expect("an item for Windows' folder");
+        let icon = item.picture(32, PictureKind::ICON_ONLY).expect("the folder's icon");
+        let pixels = icon.pixels(256).expect("the icon's pixels");
+        assert!((1..=32).contains(&pixels.width) && (1..=32).contains(&pixels.height));
+        assert_eq!(pixels.bgra.len(), pixels.width * pixels.height * 4);
+    }
 }

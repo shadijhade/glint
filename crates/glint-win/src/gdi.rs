@@ -1,14 +1,15 @@
-//! Drawing in memory with GDI, for a glyph of an icon font as how much of each pixel it covers.
+//! Drawing in memory with GDI, for a glyph of an icon font as how much of each pixel it covers, and reading the pixels
+//! of a bitmap.
 
 use crate::abi::size_u32;
 use crate::error::{CallError, Named};
 use std::ffi::c_void;
 use windows::Win32::Foundation::{COLORREF, RECT};
 use windows::Win32::Graphics::Gdi::{
-    ANTIALIASED_QUALITY, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CLIP_DEFAULT_PRECIS, CreateCompatibleDC,
+    ANTIALIASED_QUALITY, BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CLIP_DEFAULT_PRECIS, CreateCompatibleDC,
     CreateDIBSection, CreateFontW, DEFAULT_CHARSET, DEFAULT_PITCH, DIB_RGB_COLORS, DT_CENTER, DT_NOPREFIX,
-    DT_SINGLELINE, DT_VCENTER, DeleteDC, DrawTextW, FW_NORMAL, GdiFlush, GetTextFaceW, HBITMAP, HDC, HGDIOBJ,
-    OUT_DEFAULT_PRECIS, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
+    DT_SINGLELINE, DT_VCENTER, DeleteDC, DrawTextW, FW_NORMAL, GdiFlush, GetDIBits, GetObjectW, GetTextFaceW, HBITMAP,
+    HDC, HGDIOBJ, OUT_DEFAULT_PRECIS, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
 };
 use windows::core::{Free, HSTRING, Owned};
 
@@ -235,6 +236,90 @@ impl Surface {
     pub(crate) fn bitmap(&self) -> HBITMAP {
         *self.bitmap
     }
+
+    /// The bitmap, for a call that takes it over.
+    pub(crate) fn into_bitmap(self) -> HBITMAP {
+        Owned::into_raw(self.bitmap)
+    }
+}
+
+/// A bitmap that GDI made for this process, deleted when dropped.
+#[derive(Debug)]
+pub struct Bitmap(Owned<HBITMAP>);
+
+impl Bitmap {
+    /// Takes over a bitmap a call made.
+    ///
+    /// # Safety
+    ///
+    /// `bitmap` must be a bitmap that nothing else deletes.
+    pub(crate) unsafe fn from_raw(bitmap: HBITMAP) -> Self {
+        // SAFETY: the caller vouches that the bitmap is this value's alone to delete.
+        Self(unsafe { Owned::new(bitmap) })
+    }
+
+    /// Its pixels as 32 bits each. `None` when GDI can't read them, or a side is zero or longer than `max_side`.
+    #[must_use]
+    pub fn pixels(&self, max_side: u32) -> Option<Pixels> {
+        let mut bitmap = BITMAP::default();
+        // SAFETY: the bitmap is alive, and `bitmap` is a local as large as the call is told.
+        let read = unsafe {
+            GetObjectW(
+                HGDIOBJ::from(*self.0),
+                size_u32::<BITMAP>().cast_signed(),
+                Some((&raw mut bitmap).cast()),
+            )
+        };
+        if read == 0 {
+            return None;
+        }
+        let (width, height) = (bitmap.bmWidth.unsigned_abs(), bitmap.bmHeight.unsigned_abs());
+        if width == 0 || height == 0 || width > max_side || height > max_side {
+            return None;
+        }
+        let mut info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: size_u32::<BITMAPINFOHEADER>(),
+                biWidth: width.cast_signed(),
+                biHeight: -height.cast_signed(),
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let (columns, rows) = (width as usize, height as usize);
+        let mut bgra = vec![0u8; columns * rows * 4];
+        let dc = MemoryDc::new().ok()?;
+        // SAFETY: the DC and the bitmap are alive, and `bgra` has room for the 32-bit pixels of the lines `info` asks
+        // for.
+        let lines = unsafe {
+            GetDIBits(
+                dc.0,
+                *self.0,
+                0,
+                height,
+                Some(bgra.as_mut_ptr().cast()),
+                &raw mut info,
+                DIB_RGB_COLORS,
+            )
+        };
+        (lines != 0).then_some(Pixels {
+            width: columns,
+            height: rows,
+            bgra,
+        })
+    }
+}
+
+/// A picture's pixels.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pixels {
+    pub width: usize,
+    pub height: usize,
+    /// Each pixel as blue, green, red and alpha, row by row from the top, as GDI gives them.
+    pub bgra: Vec<u8>,
 }
 
 #[cfg(test)]
@@ -274,5 +359,22 @@ pub(crate) mod tests {
         surface.pixels_mut().fill(7);
         assert_eq!(surface.pixels().len(), 64);
         assert!(surface.pixels().iter().all(|&byte| byte == 7));
+    }
+
+    #[test]
+    fn a_bitmap_reads_back_as_drawn() {
+        let mut surface = Surface::new(3).expect("a surface");
+        // Each pixel differs, so that rows read in the wrong order show. Alpha stays zero, as GDI may not keep it.
+        for (at, pixel) in surface.pixels_mut().as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let at = u8::try_from(at).expect("nine pixels");
+            *pixel = [at, at + 10, at + 20, 0];
+        }
+        let drawn = surface.pixels().to_vec();
+        // SAFETY: the surface hands its bitmap over.
+        let bitmap = unsafe { Bitmap::from_raw(surface.into_bitmap()) };
+        let pixels = bitmap.pixels(3).expect("GDI reads the bitmap");
+        assert_eq!((pixels.width, pixels.height), (3, 3));
+        assert_eq!(pixels.bgra, drawn);
+        assert!(bitmap.pixels(2).is_none(), "a side longer than allowed");
     }
 }

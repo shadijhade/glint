@@ -2,25 +2,12 @@
 //! thumbnail or icon on a card, with a count when there are several).
 
 use super::super::Error;
-use super::hwnd;
-use glint_model::num::{nearest_f32, saturating_u8, size_u32};
+use glint_model::num::{nearest_f32, saturating_u8};
+use glint_win::input;
+use glint_win::shell::drag::{DataObject, DragPicture, DropEffect};
+use glint_win::shell::{PictureKind, ShellItem, ShellItems};
+use glint_win::window::Hwnd;
 use std::path::{Path, PathBuf};
-use windows::Win32::Foundation::{COLORREF, POINT, SIZE};
-use windows::Win32::Graphics::Gdi::{
-    BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS, DeleteDC,
-    DeleteObject, GetDIBits, GetObjectW, HBITMAP, HGDIOBJ,
-};
-use windows::Win32::System::Com::{IBindCtx, IDataObject};
-use windows::Win32::System::Ole::{DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, IDropSource};
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
-use windows::Win32::UI::Shell::Common::ITEMIDLIST;
-use windows::Win32::UI::Shell::{
-    BHID_DataObject, DSH_ALLOWDROPDESCRIPTIONTEXT, IDragSourceHelper2, ILCreateFromPathW, ILFree,
-    IShellItemImageFactory, SHCreateItemFromParsingName, SHCreateShellItemArrayFromIDLists, SHDRAGIMAGE, SHDoDragDrop,
-    SIIGBF_ICONONLY, SIIGBF_INCACHEONLY,
-};
-use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SWAPBUTTON};
-use windows::core::{GUID, HSTRING, Owned, create_instance};
 
 /// Runs on the UI thread (OLE is initialized there and the drag loop needs it).
 ///
@@ -28,205 +15,76 @@ use windows::core::{GUID, HSTRING, Owned, create_instance};
 ///
 /// When the shell items or the drag data can't be made, or the drag fails.
 pub fn start_drag(owner: isize, paths: &[PathBuf], copy_only: bool) -> Result<String, Error> {
-    // SAFETY: this is the UI thread, where OLE is initialized, as `attach_drag_image` and the drag loop need. Each
-    // ID list comes from `ILCreateFromPathW` and is freed once below, after the data object made from them (which
-    // keeps its own copies) is done with; none that is null is used.
-    unsafe {
-        // The drag drops wherever the pointer is once the button is up, so if it was released while
-        // this request was on its way, don't start: that would drop at once, under the pointer.
-        let primary = if GetSystemMetrics(SM_SWAPBUTTON) != 0 {
-            VK_RBUTTON
-        } else {
-            VK_LBUTTON
-        };
-        if GetAsyncKeyState(i32::from(primary.0)) >= 0 {
-            return Ok("released".into());
-        }
-        let pidls: Vec<*mut ITEMIDLIST> = paths
-            .iter()
-            .map(|p| ILCreateFromPathW(&HSTRING::from(p.as_os_str())))
-            .collect();
-        let dragged = (|| {
-            if pidls.iter().any(|p| p.is_null()) {
-                return Err(Error::ItemsNotFound);
-            }
-            let list: Vec<*const ITEMIDLIST> = pidls.iter().map(|&p| p.cast_const()).collect();
-            // The shell's data object carries every format Explorer offers (file list, shell IDs…).
-            let data: IDataObject = SHCreateShellItemArrayFromIDLists(&list)
-                .and_then(|items| items.BindToHandler(None::<&IBindCtx>, &BHID_DataObject))?;
-            attach_drag_image(&data, paths);
-            let allowed = if copy_only {
-                DROPEFFECT_COPY
-            } else {
-                DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK
-            };
-            let effect = SHDoDragDrop(Some(hwnd(owner)), &data, None::<&IDropSource>, allowed)?;
-            Ok(if effect.0 & DROPEFFECT_MOVE.0 != 0 {
-                "move"
-            } else if effect.0 & DROPEFFECT_COPY.0 != 0 {
-                "copy"
-            } else if effect.0 & DROPEFFECT_LINK.0 != 0 {
-                "link"
-            } else {
-                "none"
-            }
-            .to_string())
-        })();
-        for pidl in pidls.into_iter().filter(|p| !p.is_null()) {
-            ILFree(Some(pidl.cast_const()));
-        }
-        dragged
+    // The drag drops wherever the pointer is once the button is up, so if it was released while
+    // this request was on its way, don't start: that would drop at once, under the pointer.
+    if !input::primary_button_down() {
+        return Ok("released".into());
     }
+    // The shell's data object carries every format Explorer offers (file list, shell IDs…).
+    let data = DataObject::of(&ShellItems::from_paths(paths)?)?;
+    if let Some(picture) = paths.first().and_then(|first| drag_picture(first, paths.len())) {
+        data.show_picture(&picture);
+    }
+    let allowed = if copy_only {
+        DropEffect::COPY
+    } else {
+        DropEffect::COPY | DropEffect::MOVE | DropEffect::LINK
+    };
+    let effect = data.drag(Some(Hwnd::from_raw(owner)), allowed)?;
+    Ok(if effect.contains(DropEffect::MOVE) {
+        "move"
+    } else if effect.contains(DropEffect::COPY) {
+        "copy"
+    } else if effect.contains(DropEffect::LINK) {
+        "link"
+    } else {
+        "none"
+    }
+    .to_string())
 }
 
-/// Attaches a Windows 11-style translucent drag preview card (the first item's cached thumbnail
-/// or icon, a stacked card behind it when dragging several items, and a count badge) plus
-/// `DSH_ALLOWDROPDESCRIPTIONTEXT` so targets show "Move to Desktop", "Copy to Documents", etc.
-///
-/// # Safety
-/// Must be called on the thread `data` was made on, with COM initialized there.
-unsafe fn attach_drag_image(data: &IDataObject, paths: &[PathBuf]) {
-    // SAFETY: COM calls on a live data object and a helper made here; the bitmap is the helper's once it takes it,
-    // and deleted here when it doesn't.
-    unsafe {
-        const CLSID_DRAG_DROP_HELPER: GUID = GUID::from_u128(0x4657278a_411b_11d2_839a_00c04fd918d0);
-        let Some(first) = paths.first() else { return };
-        let Ok(helper) = create_instance::<IDragSourceHelper2>(&CLSID_DRAG_DROP_HELPER) else {
-            return;
-        };
-        let _ = helper.SetFlags(DSH_ALLOWDROPDESCRIPTIONTEXT.0 as u32);
-        if let Some(drag_img) = make_drag_bitmap(first, paths.len())
-            && helper.InitializeFromBitmap(&raw const drag_img, data).is_err()
-        {
-            let _ = DeleteObject(HGDIOBJ(drag_img.hbmpDragImage.0));
-        }
-    }
+/// A Windows 11-style translucent drag preview card, 96 pixels square: the first item's cached thumbnail or icon, a
+/// stacked card behind it when dragging several items, and a count badge. Only the thumbnail cache is asked, and then
+/// the icon, so that the UI thread never waits on a thumbnail handler.
+fn drag_picture(first: &Path, count: usize) -> Option<DragPicture> {
+    const SIDE: u16 = 96;
+    let item = ShellItem::from_path(first).ok()?;
+    let mut icon = item
+        .picture(56, PictureKind::IN_CACHE_ONLY)
+        .or_else(|_| item.picture(56, PictureKind::ICON_ONLY))
+        .ok()?
+        .pixels(256)?;
+    premultiply(&mut icon.bgra);
+    let side = usize::from(SIDE);
+    let mut pixels = vec![0; side * side * 4];
+    draw_drag_card(&mut pixels, side, &icon.bgra, icon.width, icon.height, count);
+    Some(DragPicture {
+        side: SIDE,
+        pixels,
+        pointer: (44, 52),
+    })
 }
 
-/// Reads an HBITMAP's top-down 32-bit BGRA pixels (up to 64×64) for the drag card.
-///
-/// # Safety
-/// `bitmap` must be a bitmap that stays valid for the call.
-unsafe fn bitmap_bgra(bitmap: HBITMAP) -> Option<(usize, usize, Vec<u8>)> {
-    // SAFETY: `bitmap` is a live bitmap of the caller's; `bgra` has room for the `w` by `h` 32-bit pixels `info`
-    // asks GetDIBits for.
-    unsafe {
-        let mut bm = BITMAP::default();
-        if GetObjectW(
-            HGDIOBJ(bitmap.0),
-            size_u32::<BITMAP>().cast_signed(),
-            Some((&raw mut bm).cast()),
-        ) == 0
-        {
-            return None;
+/// Premultiplies a thumbnail's colors by its alpha unless they already are, and makes it opaque when it has no alpha
+/// at all.
+fn premultiply(bgra: &mut [u8]) {
+    // Opaque thumbnails (like JPEGs) come with alpha 0 everywhere: premultiply / make opaque.
+    if bgra.as_chunks::<4>().0.iter().all(|p| p[3] == 0) {
+        for p in bgra.as_chunks_mut::<4>().0 {
+            p[3] = 255;
         }
-        let (width, height) = (bm.bmWidth.unsigned_abs(), bm.bmHeight.unsigned_abs());
-        if width == 0 || height == 0 || width > 256 || height > 256 {
-            return None;
+    } else if bgra
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .any(|p| p[0] > p[3] || p[1] > p[3] || p[2] > p[3])
+    {
+        for p in bgra.as_chunks_mut::<4>().0 {
+            let a = u32::from(p[3]);
+            p[0] = ((u32::from(p[0]) * a + 127) / 255).to_le_bytes()[0];
+            p[1] = ((u32::from(p[1]) * a + 127) / 255).to_le_bytes()[0];
+            p[2] = ((u32::from(p[2]) * a + 127) / 255).to_le_bytes()[0];
         }
-        let (w, h) = (width as usize, height as usize);
-        let mut info = BITMAPINFO {
-            bmiHeader: BITMAPINFOHEADER {
-                biSize: size_u32::<BITMAPINFOHEADER>(),
-                biWidth: width.cast_signed(),
-                biHeight: -height.cast_signed(),
-                biPlanes: 1,
-                biBitCount: 32,
-                biCompression: BI_RGB.0,
-                ..Default::default()
-            },
-            ..Default::default()
-        };
-        let mut bgra = vec![0u8; w * h * 4];
-        let dc = CreateCompatibleDC(None);
-        let got = GetDIBits(
-            dc,
-            bitmap,
-            0,
-            height,
-            Some(bgra.as_mut_ptr().cast()),
-            &raw mut info,
-            DIB_RGB_COLORS,
-        );
-        let _ = DeleteDC(dc);
-        if got == 0 {
-            return None;
-        }
-        // Opaque thumbnails (like JPEGs) come with alpha 0 everywhere: premultiply / make opaque.
-        if bgra.as_chunks::<4>().0.iter().all(|p| p[3] == 0) {
-            for p in bgra.as_chunks_mut::<4>().0 {
-                p[3] = 255;
-            }
-        } else if bgra
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .any(|p| p[0] > p[3] || p[1] > p[3] || p[2] > p[3])
-        {
-            for p in bgra.as_chunks_mut::<4>().0 {
-                let a = u32::from(p[3]);
-                p[0] = ((u32::from(p[0]) * a + 127) / 255).to_le_bytes()[0];
-                p[1] = ((u32::from(p[1]) * a + 127) / 255).to_le_bytes()[0];
-                p[2] = ((u32::from(p[2]) * a + 127) / 255).to_le_bytes()[0];
-            }
-        }
-        Some((w, h, bgra))
-    }
-}
-
-/// Builds a 96×96 premultiplied ARGB DIB section for `SHDRAGIMAGE`. Uses `SIIGBF_INCACHEONLY`
-/// first and falls back to `SIIGBF_ICONONLY` so it never blocks the UI thread.
-///
-/// # Safety
-/// Must be called on a thread where COM is initialized. The bitmap in what it returns is the caller's, to hand to a
-/// drag helper or to delete.
-unsafe fn make_drag_bitmap(first: &Path, count: usize) -> Option<SHDRAGIMAGE> {
-    const SIDE: i32 = 96;
-    // SAFETY: shell and GDI calls on objects made here, each handed its own live locals.
-    unsafe {
-        let factory: IShellItemImageFactory =
-            SHCreateItemFromParsingName(&HSTRING::from(first.as_os_str()), None::<&IBindCtx>).ok()?;
-        let ask = SIZE { cx: 56, cy: 56 };
-        let hbmp = Owned::new(
-            factory
-                .GetImage(ask, SIIGBF_INCACHEONLY)
-                .or_else(|_| factory.GetImage(ask, SIIGBF_ICONONLY))
-                .ok()?,
-        );
-        let extracted = bitmap_bgra(*hbmp);
-        drop(hbmp);
-        let (iw, ih, icon) = extracted?;
-
-        let info = BITMAPINFO {
-            bmiHeader: BITMAPINFOHEADER {
-                biSize: size_u32::<BITMAPINFOHEADER>(),
-                biWidth: SIDE,
-                biHeight: -SIDE,
-                biPlanes: 1,
-                biBitCount: 32,
-                biCompression: BI_RGB.0,
-                ..Default::default()
-            },
-            ..Default::default()
-        };
-        let mut bits: *mut std::ffi::c_void = std::ptr::null_mut();
-        let dc = CreateCompatibleDC(None);
-        let dib = CreateDIBSection(Some(dc), &raw const info, DIB_RGB_COLORS, &raw mut bits, None, 0).ok();
-        let _ = DeleteDC(dc);
-        let dib = Owned::new(dib?);
-        if bits.is_null() {
-            return None;
-        }
-        let side = SIDE.cast_unsigned() as usize;
-        let canvas = std::slice::from_raw_parts_mut(bits.cast::<u8>(), side * side * 4);
-        draw_drag_card(canvas, side, &icon, iw, ih, count);
-
-        Some(SHDRAGIMAGE {
-            sizeDragImage: SIZE { cx: SIDE, cy: SIDE },
-            ptOffset: POINT { x: 44, y: 52 },
-            hbmpDragImage: Owned::into_raw(dib),
-            crColorKey: COLORREF(0xFF00_FF00),
-        })
     }
 }
 

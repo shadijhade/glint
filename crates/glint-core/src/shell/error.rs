@@ -5,6 +5,7 @@ use crate::remote::smb::Refusal;
 use crate::{fsx, host};
 use glint_win::CallError;
 use glint_win::clipboard::PutError;
+use glint_win::shell::ItemsError;
 use std::io;
 use windows::core::HRESULT;
 
@@ -118,6 +119,15 @@ impl From<PutError> for Error {
         match e {
             PutError::Lock => Self::OutOfMemory,
             PutError::Call(e) => e.into(),
+        }
+    }
+}
+
+impl From<ItemsError> for Error {
+    fn from(e: ItemsError) -> Self {
+        match e {
+            ItemsError::NotFound(_) => Self::ItemsNotFound,
+            ItemsError::Call(e) => e.into(),
         }
     }
 }

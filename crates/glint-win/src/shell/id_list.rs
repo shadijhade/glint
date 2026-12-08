@@ -7,7 +7,7 @@ use windows::Win32::Foundation::{E_POINTER, HWND};
 use windows::Win32::System::Com::{CoTaskMemFree, IBindCtx};
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{
-    ILIsEqual, SHGetDesktopFolder, SHGetNameFromIDList, SHParseDisplayName, SIGDN_FILESYSPATH,
+    ILCreateFromPathW, ILIsEqual, SHGetDesktopFolder, SHGetNameFromIDList, SHParseDisplayName, SIGDN_FILESYSPATH,
 };
 use windows::core::HSTRING;
 
@@ -27,6 +27,14 @@ impl IdList {
     /// The ID list, for a call that reads it while `self` lives.
     pub(crate) fn as_ptr(&self) -> *const ITEMIDLIST {
         self.0.cast_const()
+    }
+
+    /// The ID list of `path` down from its drive, as `ILCreateFromPath` makes it. `None` when the shell can't find
+    /// the item.
+    pub(crate) fn from_path(path: &Path) -> Option<IdList> {
+        // SAFETY: the path is a NUL-terminated string that outlives the call, which returns null or an ID list for the
+        // caller to free.
+        unsafe { IdList::from_raw(ILCreateFromPathW(&HSTRING::from(path.as_os_str()))) }
     }
 
     /// Every ID list an app may ask the shell's windows for `path` by. The shell has two for a folder in the user's
@@ -132,7 +140,6 @@ mod tests {
     use crate::com::Sta;
     use std::ffi::OsString;
     use std::os::windows::ffi::OsStringExt;
-    use windows::Win32::UI::Shell::ILCreateFromPathW;
 
     /// The names a folder is registered under are the folder's own, each once, and every way an app parses the
     /// folder's path gives one of them, which is how the shell's windows are found. Windows' own folder has one;
@@ -158,9 +165,7 @@ mod tests {
             }
             // As apps come by the ID list they ask with: `SHParseDisplayName`, the desktop folder's
             // `ParseDisplayName` (Chromium, Electron), `ILCreateFromPath` (most others).
-            // SAFETY: a NUL-terminated path; the ID list it returns is freed by `IdList`.
-            let created = IdList(unsafe { ILCreateFromPathW(&HSTRING::from(folder.as_os_str())) });
-            assert!(!created.0.is_null(), "{shown}");
+            let created = IdList::from_path(&folder).expect("the shell finds the folder");
             let asked = [
                 (
                     "SHParseDisplayName",
