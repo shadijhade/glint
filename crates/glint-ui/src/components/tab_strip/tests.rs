@@ -1,5 +1,6 @@
 //! Headless tests of the tabs (a list in the rail, one tab under the other), on a fake disk behind the explorer.
 
+use super::draw::drop_marker;
 use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::testing::{self, bounds_of as bounds, card};
@@ -277,6 +278,17 @@ fn the_gap_a_tab_would_take_is_before_the_first_tab_whose_middle_is_below_the_po
     assert_eq!(slot_at(px(50.), &tabs), 2);
     assert_eq!(slot_at(px(80.), &tabs), 3, "below the last one's middle: at the end");
     assert_eq!(slot_at(px(10.), &[]), 0);
+}
+
+#[test]
+fn a_dragged_tab_marks_the_tab_at_its_slot_and_the_last_one_past_the_end() {
+    let slot = |pane, index| Some(Slot { pane, index });
+    assert!(drop_marker(slot(0, 1), 0, 1, 3) == Some(Edge::Start));
+    assert!(drop_marker(slot(0, 1), 0, 0, 3).is_none());
+    assert!(drop_marker(slot(0, 3), 0, 2, 3) == Some(Edge::End));
+    assert!(drop_marker(slot(0, 3), 0, 1, 3).is_none());
+    assert!(drop_marker(slot(1, 1), 0, 1, 3).is_none(), "a slot of the other pane");
+    assert!(drop_marker(None, 0, 1, 3).is_none());
 }
 
 #[test]

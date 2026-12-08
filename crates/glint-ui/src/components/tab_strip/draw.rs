@@ -179,27 +179,14 @@ impl TabStrip {
 
     fn tab(&self, seat: &Seat, d: &TabData, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let Seat {
-            pane,
-            index,
-            count,
-            selected,
-            can_close,
-            ..
+            pane, index, selected, ..
         } = *seat;
         let id = d.id;
         let group = SharedString::from(format!("tab-group-{}", id.0));
         let tip = d.tooltip.clone();
         let ring = t.ring;
-        let drop_into = d.drop_into.clone();
-        let over_name = d.name.to_string();
-        let drop_dest = d.drop_into.clone();
         let peek_target = Self::peek_target(d, selected);
-        let drag = DraggedTab {
-            id,
-            name: d.name.clone(),
-            glyph: d.glyph,
-        };
-        div()
+        let tab = div()
             .id(SharedString::from(format!("tab-{}", id.0)))
             .test_support()
             .role(Role::Tab)
@@ -217,22 +204,31 @@ impl TabStrip {
             .py(px(1.))
             .child(self.tab_fill(seat, d, t, cx))
             // Hop mode (Alt+J): a tab is a target, and a hint on it shows it, as a press does.
-            .map(|tab| {
-                crate::components::hop::mark(tab, || {
-                    let explorer = self.explorer.clone();
-                    crate::components::hop::Mark::new(
-                        crate::components::hop::Kind::Tab,
-                        pane as u64,
-                        d.name.clone(),
-                        move |_, cx| explorer.update(cx, |e, cx| e.activate_tab(id, cx)),
-                    )
-                })
-            })
+            .map(|tab| crate::components::hop::mark(tab, || self.hop_mark(pane, d)))
             .track_focus(&self.focus[&id])
             .tab_stop(true)
             .focus_visible(move |s| s.rounded(theme::size::RADIUS_ROW).border_1().border_color(ring))
             .when(peek_target.is_none(), |tab| tab.tooltip(menu::tip(tip.clone())))
-            .when_some(peek_target, |tab, target| peek_card::hover(tab, &self.peek, target, cx))
+            .when_some(peek_target, |tab, target| peek_card::hover(tab, &self.peek, target, cx));
+        Self::drag_and_drop(Self::presses(tab, seat, id, cx), seat, d, cx)
+    }
+
+    /// What marks the tab as a target in hop mode.
+    fn hop_mark(&self, pane: usize, d: &TabData) -> crate::components::hop::Mark {
+        let explorer = self.explorer.clone();
+        let id = d.id;
+        crate::components::hop::Mark::new(
+            crate::components::hop::Kind::Tab,
+            pane as u64,
+            d.name.clone(),
+            move |_, cx| explorer.update(cx, |e, cx| e.activate_tab(id, cx)),
+        )
+    }
+
+    /// What pressing a tab does: shows it, closes it (middle button), takes keys, opens its menu (right button).
+    fn presses<E: StatefulInteractiveElement>(tab: E, seat: &Seat, id: TabId, cx: &mut Context<Self>) -> E {
+        let Seat { pane, can_close, .. } = *seat;
+        tab
             // Pressing a tab shows it; the keyboard focus stays where it was.
             .on_mouse_down(
                 MouseButton::Left,
@@ -251,32 +247,6 @@ impl TabStrip {
             .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
                 this.key(pane, id, event, window, cx);
             }))
-            .on_drag(drag, |drag, _, _, cx| {
-                cx.new(|_| DragChip {
-                    name: drag.name.clone(),
-                    glyph: drag.glyph,
-                })
-            })
-            // Files dragged over it: the tab under the pointer lights and, if it isn't showing, opens after a
-            // moment; a drop there goes into its folder (the drag's words say so). Every tab hears every move.
-            .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<ExternalPaths>, _, cx| {
-                let inside = event.bounds.contains(&event.event.position);
-                if inside {
-                    this.spring_to(Some(id), cx);
-                    if drop_into.is_some() {
-                        crate::drops::answer(cx, Answer::Accept(crate::drops::into_folder(&over_name, false)));
-                    }
-                } else if this.spring == Some(id) {
-                    this.spring_to(None, cx);
-                }
-            }))
-            .on_drop(cx.listener(move |this, drop: &ExternalPaths, _, cx| {
-                this.drop_files_on(drop_dest.as_deref(), drop.paths().to_vec(), cx);
-            }))
-            // Tabs occlude the strip, so a tab dropped on a tab is dropped here.
-            .on_drop(cx.listener(move |this, dragged: &DraggedTab, _, cx| {
-                this.drop_tab(pane, count, dragged.id, cx);
-            }))
             .on_mouse_up(
                 MouseButton::Right,
                 cx.listener(move |this, event: &MouseUpEvent, window, cx| {
@@ -284,6 +254,46 @@ impl TabStrip {
                     this.open_tab_menu(id, event.position, window, cx);
                 }),
             )
+    }
+
+    /// The tab dragged, and what is dragged onto it: files, or another tab.
+    fn drag_and_drop<E: StatefulInteractiveElement>(tab: E, seat: &Seat, d: &TabData, cx: &mut Context<Self>) -> E {
+        let Seat { pane, count, .. } = *seat;
+        let id = d.id;
+        let drop_into = d.drop_into.clone();
+        let over_name = d.name.to_string();
+        let drop_dest = d.drop_into.clone();
+        let drag = DraggedTab {
+            id,
+            name: d.name.clone(),
+            glyph: d.glyph,
+        };
+        tab.on_drag(drag, |drag, _, _, cx| {
+            cx.new(|_| DragChip {
+                name: drag.name.clone(),
+                glyph: drag.glyph,
+            })
+        })
+        // Files dragged over it: the tab under the pointer lights and, if it isn't showing, opens after a
+        // moment; a drop there goes into its folder (the drag's words say so). Every tab hears every move.
+        .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<ExternalPaths>, _, cx| {
+            let inside = event.bounds.contains(&event.event.position);
+            if inside {
+                this.spring_to(Some(id), cx);
+                if drop_into.is_some() {
+                    crate::drops::answer(cx, Answer::Accept(crate::drops::into_folder(&over_name, false)));
+                }
+            } else if this.spring == Some(id) {
+                this.spring_to(None, cx);
+            }
+        }))
+        .on_drop(cx.listener(move |this, drop: &ExternalPaths, _, cx| {
+            this.drop_files_on(drop_dest.as_deref(), drop.paths().to_vec(), cx);
+        }))
+        // Tabs occlude the strip, so a tab dropped on a tab is dropped here.
+        .on_drop(cx.listener(move |this, dragged: &DraggedTab, _, cx| {
+            this.drop_tab(pane, count, dragged.id, cx);
+        }))
     }
 
     /// The list of a pane's tabs, with the gap a dragged tab would take.
@@ -297,80 +307,26 @@ impl TabStrip {
     ) -> Div {
         let index = pane.index;
         let count = pane.tabs.len();
-        let can_close = count > 1 || dual;
         let scroll = self.scrolls[index].clone();
-        let tabs: Vec<AnyElement> = pane
-            .tabs
-            .iter()
-            .enumerate()
-            .map(|(i, d)| {
-                let mark = slot.and_then(|s| {
-                    if s.pane != index {
-                        None
-                    } else if s.index == i {
-                        Some(Edge::Start)
-                    } else if s.index == count && i + 1 == count {
-                        Some(Edge::End)
-                    } else {
-                        None
-                    }
-                });
-                let seat = Seat {
-                    pane: index,
-                    index: i,
-                    count,
-                    mark,
-                    selected: d.id == pane.active,
-                    current: d.id == pane.active && pane.current,
-                    can_close,
-                };
-                self.tab(&seat, d, t, cx).into_any_element()
-            })
-            .collect();
-        let list_label = if !dual {
-            t!("Tabs")
-        } else if (index == 0) != i18n::is_rtl() {
-            t!("Left pane tabs")
-        } else {
-            t!("Right pane tabs")
-        };
-        let drop_scroll = scroll.clone();
-        let list = div()
-            .id(SharedString::from(format!("tablist-{index}")))
-            .test_support()
-            .role(Role::TabList)
-            .aria_label(list_label)
-            .flex()
-            .flex_col()
-            .w_full()
-            // As tall as its tabs, up to a few; then it scrolls.
-            .max_h(TAB_HEIGHT * MOST_SHOWN)
-            .overflow_y_scroll()
-            .track_scroll(&scroll)
-            // A tab dragged over the list: the gap it would take.
-            .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedTab>, _, cx| {
-                let over = event.bounds.contains(&event.event.position);
-                let new = if over {
-                    let bounds: Vec<Bounds<Pixels>> =
-                        (0..count).filter_map(|i| drop_scroll.bounds_for_item(i)).collect();
-                    Some(Slot {
-                        pane: index,
-                        index: slot_at(event.event.position.y, &bounds),
-                    })
-                } else if this.slot.is_some_and(|s| s.pane == index) {
-                    None
-                } else {
-                    this.slot
-                };
-                if new != this.slot {
-                    this.slot = new;
-                    cx.notify();
-                }
-            }))
-            .on_drop(cx.listener(move |this, dragged: &DraggedTab, _, cx| {
-                this.drop_tab(index, count, dragged.id, cx);
-            }))
-            .children(tabs);
+        let list = Self::drag_gap(
+            div()
+                .id(SharedString::from(format!("tablist-{index}")))
+                .test_support()
+                .role(Role::TabList)
+                .aria_label(Self::list_label(index, dual))
+                .flex()
+                .flex_col()
+                .w_full()
+                // As tall as its tabs, up to a few; then it scrolls.
+                .max_h(TAB_HEIGHT * MOST_SHOWN)
+                .overflow_y_scroll()
+                .track_scroll(&scroll),
+            index,
+            count,
+            &scroll,
+            cx,
+        )
+        .children(self.tabs_of(pane, dual, slot, t, cx));
         div()
             .relative()
             .w_full()
@@ -390,6 +346,78 @@ impl TabStrip {
             .when(glint_model::num::nearest_f32(count) > MOST_SHOWN, |wrap| {
                 wrap.vertical_scrollbar(&scroll)
             })
+    }
+
+    /// The pane's tabs, each seated with the drop marker it takes while a tab is dragged over the list.
+    fn tabs_of(
+        &self,
+        pane: &PaneData,
+        dual: bool,
+        slot: Option<Slot>,
+        t: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let count = pane.tabs.len();
+        let can_close = count > 1 || dual;
+        pane.tabs
+            .iter()
+            .enumerate()
+            .map(|(i, d)| {
+                let seat = Seat {
+                    pane: pane.index,
+                    index: i,
+                    count,
+                    mark: drop_marker(slot, pane.index, i, count),
+                    selected: d.id == pane.active,
+                    current: d.id == pane.active && pane.current,
+                    can_close,
+                };
+                self.tab(&seat, d, t, cx).into_any_element()
+            })
+            .collect()
+    }
+
+    /// What a screen reader calls the list: the pane it is in, when there are two.
+    fn list_label(index: usize, dual: bool) -> SharedString {
+        if !dual {
+            t!("Tabs")
+        } else if (index == 0) != i18n::is_rtl() {
+            t!("Left pane tabs")
+        } else {
+            t!("Right pane tabs")
+        }
+    }
+
+    /// A tab dragged over the list: the gap it would take, and where it is dropped.
+    fn drag_gap<E: StatefulInteractiveElement>(
+        list: E,
+        index: usize,
+        count: usize,
+        scroll: &ScrollHandle,
+        cx: &mut Context<Self>,
+    ) -> E {
+        let drop_scroll = scroll.clone();
+        list.on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedTab>, _, cx| {
+            let over = event.bounds.contains(&event.event.position);
+            let new = if over {
+                let bounds: Vec<Bounds<Pixels>> = (0..count).filter_map(|i| drop_scroll.bounds_for_item(i)).collect();
+                Some(Slot {
+                    pane: index,
+                    index: slot_at(event.event.position.y, &bounds),
+                })
+            } else if this.slot.is_some_and(|s| s.pane == index) {
+                None
+            } else {
+                this.slot
+            };
+            if new != this.slot {
+                this.slot = new;
+                cx.notify();
+            }
+        }))
+        .on_drop(cx.listener(move |this, dragged: &DraggedTab, _, cx| {
+            this.drop_tab(index, count, dragged.id, cx);
+        }))
     }
 
     /// The + that makes a tab in a pane.
@@ -513,5 +541,18 @@ impl TabStrip {
                     .in_focus(|s| s.opacity(1.))
                     .child(new_tab),
             )
+    }
+}
+
+/// Where a dragged tab's drop marker is drawn on tab `i` of the `count` tabs in pane `index`: before the tab the slot
+/// is at, or after the last one when the slot is past the end.
+pub(super) fn drop_marker(slot: Option<Slot>, index: usize, i: usize, count: usize) -> Option<Edge> {
+    let slot = slot.filter(|s| s.pane == index)?;
+    if slot.index == i {
+        Some(Edge::Start)
+    } else if slot.index == count && i + 1 == count {
+        Some(Edge::End)
+    } else {
+        None
     }
 }
