@@ -242,7 +242,7 @@ impl Hwnd {
     /// Brings the window to the front. Windows may refuse, as when another program is in front, and then flashes the
     /// window's taskbar button instead.
     pub fn bring_to_front(self) {
-        // SAFETY: Windows checks the handle, the only argument. A refusal leaves the window where it is.
+        // SAFETY: Windows checks the handle, the only argument.
         let _ = unsafe { SetForegroundWindow(self.get()) };
     }
 
