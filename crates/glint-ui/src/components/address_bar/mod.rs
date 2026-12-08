@@ -1,29 +1,11 @@
-//! Breadcrumbs, editing and completion.
+//! The address bar: breadcrumbs, editing and completion.
 //!
-//! The row above the files: Back, Forward, Up and Refresh, the address field (the folder as clickable
-//! breadcrumbs; a click on empty space or Ctrl+L turns it into a text box with completion), and the search
-//! box. It follows the active tab of the [`Explorer`] and keeps none of its state:
-//! the folder, history, filter and "typing a path" flag all live there.
-//!
-//! # Where things are
-//!
-//! - [`AddressBar`] (this file): the bar, its buttons, the address box and its list of suggestions.
-//! - `completion.rs`: what the address box offers as you type.
-//! - `flyout.rs`: the chevron menus.
-//! - `search.rs` (the rules) and `find.rs` (the box and its hints): the search box.
-//! - `keys.rs`: arrows, Tab and Escape in the fields.
-//!
-//! # Not here yet (each is a later part)
-//!
-//! - the box filters the folder as you type (`Explorer::set_filter`) and, where the index answers at
-//!   once, searches below it (`Explorer::find_as_typed`); Enter, leaving and clearing are [`AddressBarEvent`]s
-//!   the workspace answers.
-//! - dropping files on a breadcrumb, dragging a breadcrumb out.
-//!
-//! # Right to left
-//!
-//! Every row is built with the kit's start/end helpers, so the Arabic interface mirrors it: Back is on the
-//! right, the breadcrumbs read right to left, the first crumbs fold away at the right.
+//! The row above the files: Back, Forward, Up and Refresh, the address field (clickable breadcrumbs; a click on empty
+//! space or Ctrl+L makes it a text box with completion) and the search box. It follows the active tab of the
+//! [`Explorer`] and keeps none of its state. `completion.rs` offers what the box suggests, `flyout.rs` is the chevron
+//! menus, `search.rs` and `find.rs` are the search box, `keys.rs` the keys in the fields. Enter, leaving and clearing
+//! are [`AddressBarEvent`]s the workspace answers. Every row is built with the kit's start/end helpers, so the Arabic
+//! interface mirrors it.
 
 mod completion;
 mod field;

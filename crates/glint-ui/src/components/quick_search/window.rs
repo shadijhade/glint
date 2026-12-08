@@ -1,20 +1,10 @@
-//! The Quick Search window itself: made hidden ahead of time, then shown and hidden (never destroyed while
-//! Glint runs), so the shortcut brings it up at once.
+//! The Quick Search window itself: made hidden ahead of time, then shown and hidden.
 //!
-//! - [`prepare`] makes the window once, hidden (a GPUI `PopUp` window, `show: false`).
-//! - [`warm`] does that a second after the main window.
-//! - [`toggle`] (shortcut, tray, `--quick-search`) shows it, or hides it when it is up and in front; [`summon`] always
-//!   shows.
-//! - [`hide`] puts it away; [`close`] destroys it when no tray keeps Glint running.
-//!
-//! 640 × 440, no title bar, not resizable, on top while open (`WindowKind::PopUp` is a
-//! tool window: it has no taskbar button), centered on its monitor each time it is shown, with the rounded
-//! corners Windows 11 gives its own pop-ups. Escape, a click elsewhere (it loses the foreground) or Alt+F4
-//! put it away.
-//!
-//! Win32 calls never run inside a GPUI callback (docs/architecture/ui.md): showing, placing, hiding and bringing
-//! the window forward all send it messages at once, so they are posted ([`core_bridge::post_to_ui`]) and run
-//! from the message pump. The checks that only read (is it in front?) are made where they are asked.
+//! It is never destroyed while Glint runs, so the shortcut brings it up at once. [`prepare`] makes it once, hidden;
+//! [`warm`] does that a second after the main window; [`toggle`] and [`summon`] show it; [`hide`] puts it away and
+//! [`close`] destroys it when no tray keeps Glint running. It is 640 x 440, without a title bar, on top while open and
+//! centered on its monitor each time. Win32 calls never run inside a GPUI callback (docs/architecture/ui.md): the ones
+//! that send messages are posted with [`core_bridge::post_to_ui`].
 
 use super::{QuickSearch, QuickSearchEvent};
 use crate::kit::prelude::*;
@@ -36,7 +26,8 @@ const WIDTH: f32 = 640.;
 const HEIGHT: f32 = 440.;
 
 /// Whether the window has been shown and not put away since. Set synchronously by [`summon`] and [`hide`], so a
-/// second call before the posted job has run still sees what the first decided.
+/// second call before the posted job has run still sees what the first decided. One per process, as there is one
+/// Quick Search window.
 static SHOWN: AtomicBool = AtomicBool::new(false);
 
 /// The window, once [`prepare`] has made it.

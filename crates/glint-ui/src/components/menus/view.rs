@@ -1,28 +1,11 @@
 //! Draws a menu and drives it from the keyboard.
 //!
-//! The kit's `PopupMenu` is not used for this because Glint's menus need three things it doesn't have: a strip of
-//! icon buttons at the top, headings, and rows that are not mirrored by the kit for the Arabic interface. This
-//! view is those, with the kit's tokens and the same keys.
-//!
-//! Submenus are flyouts. A submenu opens beside the menu (toward the end of the line; toward the start when
-//! there is no room), as a column of its own drawn in a deferred layer, so a menu that scrolls doesn't clip it.
-//! The pointer resting on its row for [`OPEN_AFTER`] opens it; moving toward it keeps it open (a safe triangle
-//! from where the pointer was, and a [`GRACE`] period inside it); resting on another row of the parent closes it;
-//! a click opens it at once. Flyouts nest. `levels[0]` is the menu, the rest are its flyouts, and `active` is
-//! the column the keyboard is in.
-//!
-//! Down and Up move through everything that can be chosen in the active column, round the ends; Home and End
-//! jump; Enter and Space choose; the arrow toward the end of the line (Right in English, Left in Arabic) opens a
-//! submenu and moves into it or, in the strip, moves to the next button; the arrow toward the start (and Backspace)
-//! goes back to the submenu's row; Escape does that too, and closes the menu from the top. The first row past the strip
-//! is selected when a menu opens.
-//!
-//! No column is taller than `kit::menu_max_height`. The head and the strip stay put and the rows
-//! scroll under them, with a thin scroll bar, and the bottom edge fades while more is below.
-//!
-//! What Glint knows (`crate::aware`) adds two things: a menu may start with a *head* (the item's picture, name,
-//! facts and badges: [`Node::Head`]), and a row may say why it is greyed out. Typing in an open menu *filters* every
-//! row, flyouts included (`filter::matches`).
+//! The kit's `PopupMenu` lacks a strip of icon buttons, headings and rows that stay unmirrored in Arabic, so this view
+//! draws them with the kit's tokens and keys. A submenu is a flyout: a column of its own in a deferred layer, opened by
+//! the pointer resting on its row for [`OPEN_AFTER`] (moving toward it keeps it open for [`GRACE`]) or by a click.
+//! `levels[0]` is the menu and `active` is the column the keyboard is in. Up, Down, Home, End, Enter, Space and the
+//! arrows work as in the kit. No column is taller than `kit::menu_max_height`; the rows scroll under the head.
+//! Typing in an open menu filters every row, flyouts included (`filter::matches`).
 
 mod draw;
 

@@ -1,35 +1,11 @@
 //! The Quick Search window: the shortcut's and the tray's search.
 //!
-//! Names on every drive as you type, from the instant search index where it runs (fd where it doesn't). Enter
-//! opens, Alt+Enter shows the item in Glint, Esc or a click elsewhere puts it away. Before anything is typed it
-//! offers the folders used most.
-//!
-//! - [`QuickSearch`], a GPUI view, in a window of its own.
-//! - [`window`]: [`prepare`](window::prepare), [`warm`], [`summon`](window::summon), [`toggle`],
-//!   [`hide`](window::hide), [`close`].
-//! - [`Source`] (core in the app, a fake in tests) finds, opens and drags; see [`source`].
-//! - [`search`]: the words, the ranking and the status text.
-//! - [`search::used_folders`]: the folders offered before anything is typed.
-//! - [`QuickSearchEvent::Reveal`]: show an item in Glint.
-//!
-//! # What start-up wires
-//!
-//! 1. After `actions::init`: `let hub = quick_search::init(cx);` and subscribe to it for [`QuickSearchEvent::Reveal`]:
-//!    open `path` in a new tab (a folder), or its folder with the file selected (`dir == false`), through
-//!    `Explorer::open_requested`, then bring the main window forward.
-//! 2. The shortcut's callback, the tray menu's "Quick search" and a `--quick-search` launch call
-//!    [`toggle`] (shortcut, tray: it also puts the window away when it is up and in front) or
-//!    [`summon`](window::summon) (always shows).
-//! 3. Once the main window has shown its first folder: [`warm`], which makes the hidden window a second later
-//!    if the shortcut or the tray is on, so the first press is instant.
-//! 4. Closing the main window without the tray keeping Glint running: [`close`] first, and have the "last window
-//!    closed" check leave out [`is_quick_window`], or the hidden window keeps Glint alive.
-//!
-//! # How the keys work
-//!
-//! The text field keeps the keyboard the whole time; the arrows, Enter, Tab, Ctrl+C and Escape are bound in the
-//! key context `QuickSearch > Input` (deeper than the field's own `Input` bindings, so these win), as the
-//! address bar's are. Nothing is bound in `actions::BINDINGS`: they mean something only in this window.
+//! Names on every drive as you type, from the instant search index where it runs (fd where it doesn't). Enter opens,
+//! Alt+Enter shows the item in Glint ([`QuickSearchEvent::Reveal`]), Esc or a click elsewhere puts it away. Before
+//! anything is typed it offers the folders used most. [`QuickSearch`] is a GPUI view in a window of its own (`window`);
+//! a [`Source`] finds, opens and drags (core in the app, a fake in tests); `search` has the words and the ranking.
+//! Start-up calls [`init`], then [`warm`]; the shortcut and tray call [`toggle`]. Its keys are bound in the context
+//! `QuickSearch > Input`, not in `actions::BINDINGS`.
 
 use crate::components::file_grid::thumbnail::kind_icon_filled;
 use crate::kit::prelude::*;

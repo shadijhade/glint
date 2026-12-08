@@ -1,26 +1,11 @@
 //! Ctrl+K: commands, and folders by frecency.
 //!
 //! Type a few letters of a folder you have been to or of a command and Enter takes you there or does it. Text that
-//! looks like a path (`C:\…`, `\\server`, `~`, `%APPDATA%`, `.\…`) gets a "Go to" line first.
-//!
-//! - [`Palette`], opened with [`open`] / [`toggle`].
-//! - [`commands::Command`], [`commands::all_with`]: the commands.
-//! - [`commands::results`], [`commands::rank`]: the ranking, and "Go to" for text that looks like a path.
-//! - [`commands::highlight_ranges`]: the matched letters, drawn by the view.
-//! - [`commands`] ranks the folders used. [`Sources`] finds the editors.
-//!
-//! It is a dialog (the kit's dialog layer: the window behind is covered, Escape closes, focus returns where it was),
-//! without a title, placed near the top. The keys inside it (arrows, Enter, Escape, Tab) are bound here, not in
-//! `actions::BINDINGS`: they only mean something while the palette has the focus.
-//!
-//! To wire it: the workspace's `CommandPalette` action handler calls [`toggle`] (or [`open`]).
-//!
-//! The commands that do things to files and the tools do what their menu items do: [`commands::Run::Menu`] hands
-//! the same [`MenuEvent`](crate::components::menus::MenuEvent) to the main window
-//! ([`crate::workspace::run_menu_command`]); the commands that only change the explorer or a setting (Even out the panes,
-//! Invert selection, Get access, Move the tab) are [`commands::Change`]s. "Convert the selected text files to
-//! UTF-8" is [`commands::Run::ToUtf8`]: it runs [`crate::components::preview::text::convert_to_utf8`], the same
-//! call as the text preview's encoding menu, and offers Undo.
+//! looks like a path gets a "Go to" line first. [`Palette`] is opened with [`open`] / [`toggle`]; `commands` holds the
+//! commands, their ranking and highlights; [`Sources`] finds the editors. It is a dialog of the kit's dialog layer; its keys
+//! are bound here, not in `actions::BINDINGS`. A command that does things to files hands a [`MenuEvent`] to the main
+//! window ([`crate::workspace::run_menu_command`]); one that only changes the explorer or a setting is a
+//! [`commands::Change`].
 
 pub mod commands;
 mod keys;

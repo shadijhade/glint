@@ -1,34 +1,11 @@
 //! Places and the folder tree.
 //!
-//! - [`Sidebar`] draws [`rows::Row`]s from [`rows::build_rows`].
-//! - [`tree::Tree`] and its functions: the folder tree's data.
-//! - `Row::Folder` rows, drawn by [`Sidebar::draw_folder`]: the tree's folders.
-//! - [`Sidebar::on_key_down`]: the keys.
-//! - [`Sidebar::recount`]: the saved searches' counts.
-//! - [`rows::shown_tags`], [`Sidebar::read_tags`], [`Sidebar::draw_tag`]: the tags.
-//! - [`SidebarRequest::ContextMenu`]: a place's menu is the window's shared menu.
-//! - [`drop::target_of`], [`Sidebar::drag_over`], [`Sidebar::drop_on`]: files dropped on a row.
-//!
-//! A tree of thousands of folders is possible, so the sidebar lists what is on screen
-//! as plain rows ([`rows::build_rows`], a pure function, tested without a window) and draws only the visible ones with
-//! GPUI's `list` (rows differ in height: a drive has its space bar). The rows are rebuilt only when something they are
-//! made from changed, and only the part of the list that differs is replaced, so scrolling and measurements stay.
-//!
-//! The view keeps only its own: the keyboard's row, the open folders and what was read of them
-//! ([`tree::Tree`]), cloud space and saved-search counts. The folder shown, the drives and the known folders are
-//! the explorer's; the pinned folders, saved searches and connections are the saved state's; the folder tree
-//! settings are the settings'. The view observes all three.
-//!
-//! Also here: the Workspaces button at the top ([`workspaces`]: the window's tabs and panes
-//! kept under a name, switched to from its menu or from Ctrl+K).
-//!
-//! The list's items are [`rows::Line`]s, not rows: Quick access is tiles, two to a line
-//! (or a list again, from the switch at its title: a tile has no room for the folder tree); the labels are one
-//! line of dots after their title and the tags are chips after theirs; a section folds to its title (kept in
-//! `settings.sidebar_folded`); and This PC comes before what finds things, so the drives are in sight without a
-//! scroll. A row is still a row to everything that acts on one (the keyboard, a click, a drop, its menu, Hop):
-//! only where it is drawn changed. The arrows move by lines, and Left and Right along a line of tiles, dots or
-//! chips.
+//! [`Sidebar`] draws [`rows::Line`]s built by [`rows::build_rows`], a pure function tested without a window, with
+//! GPUI's `list`. The rows are rebuilt only when something they are made from changed. The view keeps its own state:
+//! the keyboard's row, the open folders ([`tree::Tree`]), cloud space and saved-search counts. The folder shown, the
+//! drives and the known folders are the explorer's; the pinned folders, saved searches and connections are the
+//! saved state's. `sources.rs` reads them, `reads.rs` has the reads, `interact.rs` the keys, drags and drops. A place's
+//! menu is the window's shared menu ([`SidebarRequest::ContextMenu`]). [`workspaces`] has the Workspaces button.
 
 mod draw;
 mod drop;

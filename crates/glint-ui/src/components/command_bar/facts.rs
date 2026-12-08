@@ -194,7 +194,8 @@ impl Facts {
 }
 
 thread_local! {
-    /// The listing last asked whether it holds a folder, and its answer (Weak: `let_go` frees listings).
+    /// The listing last asked whether it holds a folder, and its answer (Weak: `let_go` frees listings). It is a
+    /// per-thread memo, not state of a bar: `Facts::read` is called from the preview and the palette too, with no owner to hold it.
     static HAS_FOLDERS: std::cell::RefCell<Option<(std::sync::Weak<[FileEntry]>, bool)>> = const { std::cell::RefCell::new(None) };
 }
 

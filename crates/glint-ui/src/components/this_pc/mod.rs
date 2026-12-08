@@ -1,39 +1,11 @@
 //! This PC: the known folders, then every drive with its space and quick actions.
 //!
-//! - [`ThisPc`], shown while the pane's tab is This PC (one per pane).
-//! - The drives and known folders are the explorer model's (`explorer.drives()`, `known_folders()`).
-//! - [`KnownTile`]s, icons from `kit::known_icon`: the known folders.
-//! - [`DriveTile`], titles in [`drive_title`]: the drives.
-//! - `kit::capacity_bar`, `kit::free_of`, `kit::drive_icon`: a drive's space and icon.
-//! - [`ThisPcEvent`]s for the disk-usage map and recent changes: the windows that own them show them.
-//! - [`ThisPc::eject`], through `Explorer::eject`.
-//! - The totals line above the drives (`model::totals`).
-//! - [`ThisPc::drag_over_tile`] and [`ThisPc::drop_on_tile`]: files dropped on a tile.
-//!
-//! Every tile is a tab stop. Tab and Shift+Tab move between them; the arrows move one tile to
-//! the next or previous (reversed in Arabic) and up or down a row of its grid, and the page scrolls so the tile
-//! with the focus is in view. Home and End go to the first and last tile; Enter and Space open the tile. A
-//! tile's own buttons (eject, map, recent changes) are tab stops of their own, and their Enter and
-//! Space are theirs. Those buttons show when the tile is hovered or has the focus inside it.
-//!
-//! A click opens the folder or drive in this pane; a middle click opens it in a new tab; a right
-//! click emits [`ThisPcEvent::ContextMenu`] for the window's menu.
-//!
-//! Files dragged over a folder or drive tile light it, and the drag's words say what a drop does
-//! ("Copy to Downloads"). A drop copies the files into it, or moves them with Shift. A CD or DVD drive, a place
-//! that is read-only, and a folder the files are already in refuse the drop.
-//!
-//! Instant search card, between the folders and the drives. It reads the service's state from the status bar's
-//! `IndexModel` (so both say the same, and ask the same way) and shows while instant search is off or stopped (a "Turn
-//! on instant search" button), starting, reading a drive ("Indexing C: 40%…") or has a drive that failed ("D: couldn't
-//! be indexed", with "Retry" once nothing is being read). Turning on and Retry are `IndexModel::enable`, which restarts
-//! the service; Windows asks for administrator approval. The card says nothing for a service of another account, an
-//! impostor or no NTFS (Settings explains those). Missing: the status bar's `Volume` doesn't carry the service's own
-//! message for a failed drive, so the reason isn't shown after "couldn't be indexed" (it needs the text on `Volume`
-//! there).
-//!
-//! The disk-usage map, recent changes and duplicates are the window's (`ThisPcEvent`s); this view only says
-//! which drive was asked for.
+//! [`ThisPc`] is shown while the pane's tab is This PC. The drives and known folders are the explorer model's; tiles
+//! are [`KnownTile`] and [`DriveTile`] (titles in [`drive_title`]). Every tile is a tab stop; the arrows move by tile
+//! and row (reversed in Arabic) and Enter opens one. A click opens it in this pane, a middle click in a new tab, a
+//! right click emits [`ThisPcEvent::ContextMenu`]. Files dragged over a tile light it and a drop copies them in, or
+//! moves with Shift. The instant search card reads the service's state from `IndexModel`. The disk-usage map, recent
+//! changes and duplicates are the window's; this view only says which drive was asked for.
 
 mod model;
 mod tiles;

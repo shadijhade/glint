@@ -2,7 +2,6 @@
 
 use super::*;
 
-/// The tooltip builder for `.tooltip(..)` (the kit's tooltip).
 /// A navigation button that comes to life when it becomes enabled: it fades up from the dimmed look instead of
 /// snapping to it. Disabled buttons are dimmed by the button itself.
 pub(super) fn eased(id: &'static str, enabled: bool, button: impl IntoElement, cx: &App) -> AnyElement {

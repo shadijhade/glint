@@ -1,15 +1,9 @@
-//! The bar's menus as plain data, drawn by the menus' own [`MenuView`](crate::components::menus).
+//! The bar's menus as plain data, drawn by the menus' own view.
 //!
-//! A menu is a list of [`Node`]s. What a row does is its [`Run`]:
-//! - a workspace command is `Run::Command` (Cut, Copy, Paste, Rename, Delete, New folder, Compare);
-//! - what a dialog or another part does is `Run::Ask(MenuEvent)`, which the bar passes on as
-//!   [`CommandBarEvent::Menu`](super::CommandBarEvent), so the window's one `MenuEvent` handler answers it;
-//! - what only the bar knows how to do is a [`Pick`], carried in a `Run`.
-//!
-//! The menu view hands back the `Run` of the row chosen and nothing else, and
-//! `Run` has no variant for "call the bar". A `Pick` is encoded as `Task::Navigate("command-bar:<id>")` and decoded
-//! by the bar when the row comes back; nothing else ever sees one (the bar draws these menus itself, not the
-//! shared `MenuHost`, which would try to open the folder).
+//! A menu is a list of [`Node`]s. What a row does is its [`Run`]: a workspace command is `Run::Command`; what a dialog or
+//! another part does is `Run::Ask(MenuEvent)`, passed on as a [`CommandBarEvent::Menu`](super::CommandBarEvent); what only
+//! the bar knows how to do is a [`Pick`], encoded as `Task::Navigate("command-bar:<id>")` and decoded when the row
+//! comes back. The bar draws these menus itself, not the shared `MenuHost`, which would try to open the folder.
 // (A `Run::Custom(u32)` in menus/spec.rs, a variant a caller can fill, would let a row carry its own meaning and
 // this encoding go.)
 

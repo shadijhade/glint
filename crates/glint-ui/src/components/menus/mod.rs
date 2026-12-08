@@ -1,54 +1,11 @@
 //! The item, background and folder menus, and Windows' own menu.
 //!
-//! # How the menus are made
-//!
-//! - [`Node`], [`Entry`] in [`spec`]: a menu's items, as data.
-//! - [`visible_items`]: what a menu shows once the hidden items are gone.
-//! - [`MenuView`] ([`view`]), shown by [`MenuHost`]: the popover and its keys.
-//! - [`OpenMenu`] ([`open`]): a `MenuView` that a bar or the list's header shows itself.
-//! - [`item_menu`] ([`item`]): the menu of items, and of items in the Recycle Bin.
-//! - [`folder_menu`] ([`folder`]): a folder's menu.
-//! - `folder::new_items`, [`item::open_in_menu`]: the New and Open in submenus.
-//! - [`MenuHost::open_list_menu`], [`MenuHost::open_background_menu`], [`MenuHost::open_folder_menu`]: opening a menu
-//!   for a row, the empty part, or a place.
-//! - [`MenuHost::show_windows_menu`], [`shell_menu_fits`]: Windows' own menu.
-//!
-//! A menu is data first ([`spec`]): `item_menu` and `folder_menu` read the items and the facts about their pane and
-//! return a list, and the tests read that list. [`MenuHost`] reads the explorer and the saved state to fill in the
-//! facts, shows the list in a [`MenuView`] at a point in the window (an anchored, deferred layer that closes on Escape,
-//! a press outside, or a choice), and runs what is chosen.
-//!
-//! # What choosing an item does
-//!
-//! - File operations are dispatched as workspace actions (Copy, Cut, Paste, Delete, Rename, Undo,
-//!   Properties, Copy path, Quick Look, Open, New folder, Select all, Refresh) to what had the keyboard when the
-//!   menu opened, so the workspace's own handlers do them, with their undo and confirmations. The key a menu
-//!   shows beside an item is the one `actions::BINDINGS` gives that action.
-//! - Navigation is done here, with the explorer: Open, Open in new tab(s), Open in the other pane, Get
-//!   access, Refresh on This PC, and Pin. So are a few shell calls with nothing more to them: Copy path, Open in
-//!   Terminal, Open with…, Run as administrator, Properties of a folder, Open in an editor, Open in File Explorer.
-//! - "Show more options" (and Shift+right-click) shows Windows' own menu through
-//!   `glint_core::shellmenu::shell_menu`, posted to the UI thread's message window by `core_bridge::run`, never
-//!   inside a GPUI callback. Rename and Delete come back from it and run as Glint's own, with Undo.
-//! - Everything whose part isn't built (share, compress, inspect, tags, the dialogs of the tools)
-//!   is a [`MenuEvent`] naming what was chosen and for which paths. [`MenuHost`] emits it.
-//!
-//! # Wiring
-//!
-//! 1. Make the host once per window, keep it, and draw it as the last child of the window's root so the
-//!    menu is above everything: `let menus = cx.new(MenuHost::new);` ... `.child(self.menus.clone())`.
-//! 2. Subscribe to it for [`MenuEvent`]s and hand each to its part.
-//! 3. Call it from the views' events:
-//!    - `FileListEvent::ContextMenu { target, at, shift }` -> `menus.update(cx, |m, cx| m.open_list_menu(pane, target.as_deref(), at, shift, window, cx))`.
-//!      `None` for `at` puts the menu at the middle of the window (the list passes the focused row's bottom edge
-//!      for the keyboard, see [`MenuHost::anchor`]).
-//!    - `FileGridEvent::ContextMenu { path, position, shift }` -> `open_list_menu(pane, Some(&path), Some(position), shift, ..)`.
-//!    - `FileGridEvent::BackgroundContextMenu { position }` -> `open_background_menu(pane, Some(position), ..)`.
-//!    - `ThisPcEvent::ContextMenu { path, position }` -> `open_folder_menu(&path, position, ..)`.
-//!    - The sidebar has a menu of its own (`components/sidebar/menu.rs`) with the places' items; the shared one is
-//!      `open_folder_menu`, once `SidebarEvent` can ask for it.
-//!
-//! What Undo would take back is read from the explorer (`next_undo`) each time a folder menu opens.
+//! A menu is data first (`spec`): `item_menu` and `folder_menu` read the items and the facts about their pane and return
+//! a list of [`Node`]s, and the tests read that list. [`MenuHost`] fills in the facts, shows the list in a [`MenuView`]
+//! at a point in the window, and runs what is chosen. File operations go out as workspace actions to what had the
+//! keyboard, so the workspace's handlers do them with Undo; navigation is done here; Windows' own menu comes from
+//! `glint_core::shellmenu`, posted to the UI thread's message window. What has no handler here is a [`MenuEvent`].
+//! Make the host once per window, draw it as the last child of the root, and subscribe to its events.
 
 mod data;
 mod event;

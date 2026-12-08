@@ -1,14 +1,9 @@
-//! Named workspaces in the window: the whole layout (tabs and their folders, the dual-pane split and its ratio, each
-//! tab's view, where each list was scrolled) kept under a name and put back with one choice. They came with 0.16.
+//! Named workspaces in the window: the whole layout kept under a name and put back with one choice.
 //!
-//! The layout is the session that already remembers the tabs between runs, taken by name
-//! ([`Explorer::workspace_layout`]) and kept in the saved state ([`glint_model::store::Workspace`]), so there is
-//! nothing to run in the background: saving and switching are single choices. Switching keeps the tabs that
-//! already show a wanted folder ([`Explorer::apply_workspace`]), so folders open in both layouts are not read again.
-//!
-//! Where it is offered: the Workspaces button at the top of the sidebar (a menu: one row per workspace, Save
-//! current layout as…, Rename, Delete) and Ctrl+K ("Save workspace as…", "Workspace: name", "Rename workspace:
-//! name", "Delete workspace: name"). Both call the functions here.
+//! The layout is the session that already remembers the tabs between runs ([`Explorer::workspace_layout`]), kept in the
+//! saved state ([`glint_model::store::Workspace`]), so saving and switching are single choices. Switching keeps the tabs
+//! that already show a wanted folder ([`Explorer::apply_workspace`]). The Workspaces button at the top of the sidebar
+//! and Ctrl+K call the functions here.
 
 use super::*;
 use crate::components::menus::{Entry, Node};

@@ -1,58 +1,11 @@
-//! The command bar: New, Cut, Copy, Paste, Rename, Delete, the view buttons, Tools... It is an island in the middle of
-//! the dock under the files (it was a strip over them): the actions sit by the hand, and the files start right under
-//! the address.
+//! The command bar: New, Cut, Copy, Paste, Rename, Delete, the view buttons, Tools...
 //!
-//! # What the bar is
-//!
-//! A 2.5 rem tall island for the active tab: it keeps no copy of what the explorer holds. [`Facts`] (`facts.rs`) is
-//! worked out from the explorer, the settings and the disk usage map when one of them changes, so a draw scans
-//! nothing. Buttons act through the workspace's actions (New folder, Cut, Copy, Paste, Rename, Delete, Disk usage,
-//! the palette, the view toggles...), through explorer methods (Restore, Extract all, the other pane,
-//! the views) or, for what the window owns, through a [`CommandBarEvent`].
-//!
-//! | Button | Does |
-//! |---|---|
-//! | New folder, Cut, Copy, Paste, Rename, Delete | the action of that name (the workspace's handler, with Undo) |
-//! | New's arrow | the New menu (`menus::new_menu`); a kind chosen is a [`CommandBarEvent::Menu`] |
-//! | Copy / Move to the other pane | `Explorer::copy_to_other_pane` |
-//! | Compare | [`MenuEvent::Compare`] with the two files shown in its tooltip |
-//! | Restore, Delete for good (Recycle Bin) | `Explorer::restore_recycled`; the Delete action (the workspace purges) |
-//! | Empty the Recycle Bin | [`MenuEvent::EmptyRecycleBin`] (the window asks first) |
-//! | Extract all (archive) | `Explorer::extract_here` |
-//! | Tools | the Tools menu: dialogs by [`CommandBarEvent::Menu`] |
-//! | List, Grid, Columns, tile sizes | `Explorer::set_view` after taking the disk usage map off; the sizes set `tile_size` |
-//! | Disk usage, the palette | the `DiskUsage` and `CommandPalette` actions |
-//! | Folder sizes | [`CommandBarEvent::FolderSizes`] |
-//! | Hidden items, Preview pane, Dual pane | the `ToggleHidden`, `TogglePreview` and `DualPane` actions |
-//! | Compare panes | flips `Explorer::compare_panes` (no handler for its action exists yet) |
-//!
-//! Sort, Group by and Columns have no menus here: those are the list header's menu and Settings →
-//! Files.
-//!
-//! A button doesn't take the keyboard when it is
-//! pressed, so with nothing focused an action would start at the window's root and never reach the workspace's
-//! handlers; the bar takes the keyboard first in that case.
-//!
-//! # Folding
-//!
-//! As its place narrows its labels go, then buttons move into menus (see [`Folding`]). Cut, Copy, Rename and
-//! Delete are in it only while something is selected. The widths are measured as docs/architecture/ui.md says: three canvases
-//! record the place's (the dock's), the left group's and the right group's widths while painting
-//! and ask for another frame with `window.on_next_frame` (never `cx.notify` during a draw); the next render hands
-//! them to [`Folding::settle`]. A bar that has just been laid out may show one frame at its old fold.
-//!
-//! # Wiring
-//!
-//! 1. Make it once per window, beside the panes: `let bar = cx.new(|cx| CommandBar::new(window, cx));` and
-//!    subscribe: `cx.subscribe_in(&bar, window, Workspace::on_command_bar_event)`.
-//! 2. Place it over the middle of the dock (the status bar's row at the foot of the sheet): a layer the size of the
-//!    dock holding the bar's view, which centers its island there and measures the dock's width. Tell it how much room
-//!    each side keeps for the status bar's words with [`CommandBar::set_side_room`]; the window reads
-//!    [`CommandBar::widths`] to tell the status bar how much is left beside the island. Its menus open upward. It is
-//!    drawn for every place, This PC included (its folder buttons are greyed there).
-//! 3. Its Disk usage button has the accessible name "Disk usage", which a window must not have twice.
-//! 4. Handle [`CommandBarEvent`]: see its variants.
-//! 5. Call [`CommandBar::set_folder_sizes_running`] from the folder sizes part when it starts and ends.
+//! An island in the middle of the dock under the files. It keeps no copy of what the explorer holds: [`Facts`]
+//! (`facts.rs`) is worked out when the explorer, the settings or the disk usage map change, so a draw scans nothing.
+//! Buttons act through the workspace's actions, through explorer methods, or, for what the window owns, through a
+//! [`CommandBarEvent`]. As its place narrows its labels go, then buttons move into menus (see [`Folding`]).
+//! Make one per window, subscribe to its events, place it over the dock, and tell it the room each side keeps with
+//! [`CommandBar::set_side_room`]. docs/architecture/ui.md says how the widths are measured.
 
 mod facts;
 mod groups;
