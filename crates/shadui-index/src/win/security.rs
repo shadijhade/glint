@@ -4,7 +4,7 @@ use super::{Handle, LocalMemory, os_error, wide};
 use crate::num;
 use std::io;
 use std::path::Path;
-use windows::Win32::Foundation::{ERROR_SUCCESS, HANDLE};
+use windows::Win32::Foundation::{ERROR_NOT_ALL_ASSIGNED, ERROR_SUCCESS, GetLastError, HANDLE};
 use windows::Win32::Security::Authorization::{
     ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, ConvertStringSidToSidW,
     EXPLICIT_ACCESS_W, GRANT_ACCESS, GetNamedSecurityInfoW, GetSecurityInfo, NO_MULTIPLE_TRUSTEE, SDDL_REVISION_1,
@@ -38,7 +38,8 @@ fn process_token(access: TOKEN_ACCESS_MASK) -> io::Result<Handle> {
 ///
 /// # Errors
 ///
-/// When the process's token can't be opened, `name` isn't a privilege Windows knows, or the token can't be adjusted.
+/// When the process's token can't be opened, `name` isn't a privilege Windows knows, the token can't be adjusted,
+/// or the process doesn't hold the privilege (`ERROR_NOT_ALL_ASSIGNED`).
 pub fn enable_privilege(name: &str) -> io::Result<()> {
     let token = process_token(TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY)?;
     let name = wide(name);
@@ -52,7 +53,14 @@ pub fn enable_privilege(name: &str) -> io::Result<()> {
     unsafe { LookupPrivilegeValueW(PCWSTR::null(), PCWSTR(name.as_ptr()), &raw mut privilege.Luid) }
         .map_err(os_error)?;
     // SAFETY: `token` is open, and `privileges` is a local that holds the one privilege it counts.
-    unsafe { AdjustTokenPrivileges(token.0, false, Some(&raw const privileges), 0, None, None) }.map_err(os_error)
+    unsafe { AdjustTokenPrivileges(token.0, false, Some(&raw const privileges), 0, None, None) }.map_err(os_error)?;
+    // It succeeds without enabling a privilege the token doesn't hold, and says so only in the last error, which
+    // nothing has changed since.
+    // SAFETY: `GetLastError` only reads this thread's last error.
+    if unsafe { GetLastError() } == ERROR_NOT_ALL_ASSIGNED {
+        return Err(io::Error::from_raw_os_error(ERROR_NOT_ALL_ASSIGNED.0.cast_signed()));
+    }
+    Ok(())
 }
 
 /// Whether this process runs with an administrator's full token (after the UAC prompt).
@@ -310,6 +318,20 @@ pub fn owner_of(handle: HANDLE) -> io::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every process holds the right to pass through folders, and only the system holds the right to act as part of
+    /// the operating system.
+    #[test]
+    fn enables_only_a_privilege_the_process_holds() {
+        enable_privilege("SeChangeNotifyPrivilege").unwrap();
+        let not_held = enable_privilege("SeTcbPrivilege").unwrap_err();
+        assert_eq!(
+            not_held.raw_os_error(),
+            Some(ERROR_NOT_ALL_ASSIGNED.0.cast_signed()),
+            "{not_held}"
+        );
+        assert!(enable_privilege("SeNoSuchPrivilege").is_err());
+    }
 
     #[test]
     fn knows_who_it_runs_as() {
