@@ -104,7 +104,6 @@ impl CleanupDialog {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let (t, ready, mono) = (&frame.t, &*frame.ready, &frame.mono);
-        let now = frame.now;
         let Some(found) = ready.scan.items.get(item) else {
             return div().into_any_element();
         };
@@ -112,37 +111,8 @@ impl CleanupDialog {
         let shown_path = in_root(&frame.root, &found.path);
         let entry = entry_of(frame.kind, found);
         let kind = kind_of(&entry);
-        let tone = theme::kind_tone(kind, cx);
-        let picture = !entry.dir && is_picture_or_video(&entry);
-        let mark = if picture {
-            let look = self.thumbs.read(cx).look(&entry, THUMB, window.scale_factor());
-            let look = if matches!(look, Look::Icon) { Look::Icon } else { look };
-            div()
-                .flex_none()
-                .size(px(THUMB))
-                .overflow_hidden()
-                .rounded(theme::size::RADIUS_SM)
-                .child(thumbnail::thumbnail_square(&look, kind, THUMB, 18., false, cx))
-                .into_any_element()
-        } else {
-            icon(kind_icon(kind.icon))
-                .size(rems(0.875))
-                .flex_none()
-                .text_color(tone.color)
-                .into_any_element()
-        };
-        let date = (found.date > 0).then(|| {
-            // Developer junk of a project untouched for a month is quieter: it is the safer to clear.
-            let old = frame.kind == Kind::Junk && found.date < now - 30 * DAY;
-            let tip = frame.kind.dated();
-            div()
-                .id(("cleanup-date", ix))
-                .flex_none()
-                .text_size(theme::size::XXS)
-                .text_color(if old { t.muted_foreground } else { t.foreground })
-                .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
-                .child(format_date(found.date, None, i18n::language()))
-        });
+        let mark = self.item_mark(&entry, kind, window, cx);
+        let date = (found.date > 0).then(|| Self::item_date(ix, found.date, frame));
         let full_path = SharedString::from(found.path.clone());
         row_start()
             .id(("cleanup-line", ix))
@@ -200,6 +170,49 @@ impl CleanupDialog {
                     })),
             )
             .into_any_element()
+    }
+
+    /// What stands before an item's path: its thumbnail when it is a picture or a video, else its kind's icon.
+    fn item_mark(
+        &self,
+        entry: &glint_model::entries::FileEntry,
+        kind: &glint_model::file_types::Kind,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        if !entry.dir && is_picture_or_video(entry) {
+            let look = self.thumbs.read(cx).look(entry, THUMB, window.scale_factor());
+            let look = if matches!(look, Look::Icon) { Look::Icon } else { look };
+            div()
+                .flex_none()
+                .size(px(THUMB))
+                .overflow_hidden()
+                .rounded(theme::size::RADIUS_SM)
+                .child(thumbnail::thumbnail_square(&look, kind, THUMB, 18., false, cx))
+                .into_any_element()
+        } else {
+            let tone = theme::kind_tone(kind, cx);
+            icon(kind_icon(kind.icon))
+                .size(rems(0.875))
+                .flex_none()
+                .text_color(tone.color)
+                .into_any_element()
+        }
+    }
+
+    /// An item's date, with what the date is of in a tooltip.
+    fn item_date(ix: usize, date: i64, frame: &Frame) -> impl IntoElement {
+        let t = &frame.t;
+        // Developer junk of a project untouched for a month is quieter: it is the safer to clear.
+        let old = frame.kind == Kind::Junk && date < frame.now - 30 * DAY;
+        let tip = frame.kind.dated();
+        div()
+            .id(("cleanup-date", ix))
+            .flex_none()
+            .text_size(theme::size::XXS)
+            .text_color(if old { t.muted_foreground } else { t.foreground })
+            .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
+            .child(format_date(date, None, i18n::language()))
     }
 
     /// The results area: a message for each state that isn't a list, else the list.
