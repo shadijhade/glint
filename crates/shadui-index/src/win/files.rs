@@ -24,6 +24,10 @@ use windows::Win32::Storage::FileSystem::{
     INVALID_FILE_ATTRIBUTES, OpenFileById, SYNCHRONIZE,
 };
 use windows::Win32::System::IO::IO_STATUS_BLOCK;
+#[cfg(test)]
+use windows::Win32::System::IO::OVERLAPPED;
+#[cfg(test)]
+use windows::Win32::System::Ioctl::{REQUEST_OPLOCK_INPUT_BUFFER, REQUEST_OPLOCK_OUTPUT_BUFFER};
 use windows::core::{PCWSTR, PWSTR};
 
 /// Fills `buf` with the information that `class` names about an open file.
@@ -308,6 +312,103 @@ pub fn local_file_time(utc: i64) -> Option<i64> {
     // SAFETY: the call reads one local structure and writes another.
     unsafe { FileTimeToLocalFileTime(&raw const at, &raw mut local) }.ok()?;
     Some(i64::from(local.dwHighDateTime) << 32 | i64::from(local.dwLowDateTime))
+}
+
+/// A file held as a program that caches it holds it, with a read, write and handle oplock on an overlapped handle.
+/// The break that another open brings stays pending until this is dropped.
+#[cfg(test)]
+pub struct Oplock {
+    file: Option<Handle>,
+    event: Handle,
+    request: Option<Box<OplockRequest>>,
+}
+
+/// What a pending oplock request reads, and what Windows writes when it completes.
+#[cfg(test)]
+struct OplockRequest {
+    over: OVERLAPPED,
+    input: REQUEST_OPLOCK_INPUT_BUFFER,
+    output: REQUEST_OPLOCK_OUTPUT_BUFFER,
+}
+
+#[cfg(test)]
+impl Oplock {
+    /// Opens the file at `path` and takes the oplock on it. `None` when the oplock isn't granted, as when another
+    /// program has the file or the drive can't.
+    pub fn hold(path: &str) -> Option<Oplock> {
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows::Win32::Foundation::ERROR_IO_PENDING;
+        use windows::Win32::Storage::FileSystem::FILE_FLAG_OVERLAPPED;
+        use windows::Win32::System::IO::DeviceIoControl;
+        use windows::Win32::System::Ioctl::{
+            FSCTL_REQUEST_OPLOCK, OPLOCK_LEVEL_CACHE_HANDLE, OPLOCK_LEVEL_CACHE_READ, OPLOCK_LEVEL_CACHE_WRITE,
+            REQUEST_OPLOCK_INPUT_FLAG_REQUEST,
+        };
+        use windows::Win32::System::Threading::CreateEventW;
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode((FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE).0)
+            .custom_flags(FILE_FLAG_OVERLAPPED.0)
+            .open(path)
+            .ok()?;
+        let file = Handle::from(file);
+        // SAFETY: the call takes no pointers, and the event it makes is closed by its `Handle`.
+        let event = Handle(unsafe { CreateEventW(None, true, false, PCWSTR::null()) }.ok()?);
+        let mut request = Box::new(OplockRequest {
+            over: OVERLAPPED {
+                hEvent: event.0,
+                ..Default::default()
+            },
+            input: REQUEST_OPLOCK_INPUT_BUFFER {
+                StructureVersion: 1,
+                StructureLength: u16::try_from(size_of::<REQUEST_OPLOCK_INPUT_BUFFER>()).unwrap(),
+                RequestedOplockLevel: OPLOCK_LEVEL_CACHE_READ | OPLOCK_LEVEL_CACHE_WRITE | OPLOCK_LEVEL_CACHE_HANDLE,
+                Flags: REQUEST_OPLOCK_INPUT_FLAG_REQUEST,
+            },
+            output: REQUEST_OPLOCK_OUTPUT_BUFFER {
+                StructureVersion: 1,
+                StructureLength: u16::try_from(size_of::<REQUEST_OPLOCK_OUTPUT_BUFFER>()).unwrap(),
+                ..Default::default()
+            },
+        });
+        // SAFETY: the file and the event are open. The request is boxed, and the box lives until Windows is done with
+        // it. A call that completes at once is done when it returns, and a pending one once the drop sees it complete.
+        let sent = unsafe {
+            DeviceIoControl(
+                file.0,
+                FSCTL_REQUEST_OPLOCK,
+                Some((&raw const request.input).cast()),
+                num::size_u32::<REQUEST_OPLOCK_INPUT_BUFFER>(),
+                Some((&raw mut request.output).cast()),
+                num::size_u32::<REQUEST_OPLOCK_OUTPUT_BUFFER>(),
+                None,
+                Some(&raw mut request.over),
+            )
+        };
+        // A granted oplock leaves the request pending. Any other answer has completed it, with no oplock held.
+        sent.is_err_and(|e| e.code() == ERROR_IO_PENDING.to_hresult())
+            .then(|| Oplock {
+                file: Some(file),
+                event,
+                request: Some(request),
+            })
+    }
+}
+
+#[cfg(test)]
+impl Drop for Oplock {
+    fn drop(&mut self) {
+        use windows::Win32::Foundation::WAIT_OBJECT_0;
+        use windows::Win32::System::Threading::WaitForSingleObject;
+        // Closing the handle completes the request.
+        self.file = None;
+        // SAFETY: the event is open, and nothing is passed by address.
+        let completed = unsafe { WaitForSingleObject(self.event.0, 5000) } == WAIT_OBJECT_0;
+        if !completed {
+            // Windows may still write to the request, so it is never freed.
+            std::mem::forget(self.request.take());
+        }
+    }
 }
 
 #[cfg(test)]

@@ -367,22 +367,11 @@ mod tests {
     use super::*;
     use crate::num;
     use crate::tree::{ROOT, RecordState, marks_of};
-    use std::os::windows::io::AsRawHandle;
     use std::path::PathBuf;
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::time::Instant;
-    use windows::Win32::Foundation::{ERROR_IO_PENDING, HANDLE};
-    use windows::Win32::Storage::FileSystem::{
-        BY_HANDLE_FILE_INFORMATION, FILE_FLAG_OVERLAPPED, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
-        GetFileInformationByHandle,
-    };
-    use windows::Win32::System::IO::{DeviceIoControl, OVERLAPPED};
-    use windows::Win32::System::Ioctl::{
-        FSCTL_REQUEST_OPLOCK, OPLOCK_LEVEL_CACHE_HANDLE, OPLOCK_LEVEL_CACHE_READ, OPLOCK_LEVEL_CACHE_WRITE,
-        REQUEST_OPLOCK_INPUT_BUFFER, REQUEST_OPLOCK_INPUT_FLAG_REQUEST, REQUEST_OPLOCK_OUTPUT_BUFFER,
-    };
-    use windows::Win32::System::Threading::{CreateEventW, WaitForSingleObject};
+    use windows::Win32::Storage::FileSystem::{FILE_ID_INFO, FileIdInfo};
 
     /// A folder of its own under the temp folder, removed when dropped.
     struct Dir(PathBuf);
@@ -424,10 +413,11 @@ mod tests {
             .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0)
             .open(path)
             .unwrap();
-        let mut info = BY_HANDLE_FILE_INFORMATION::default();
-        // SAFETY: the handle is open and `info` is ours.
-        unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &raw mut info) }.unwrap();
-        u64::from(info.nFileIndexHigh) << 32 | u64::from(info.nFileIndexLow)
+        let mut info = AlignedBuf::new(size_of::<FILE_ID_INFO>());
+        win::file_information(&Handle::from(file), FileIdInfo, &mut info).unwrap();
+        // `FILE_ID_INFO` holds the volume's serial number, in 8 bytes, and then the 128-bit id, of which NTFS uses
+        // the low 64 bits.
+        le::u64_at(&info, 8).unwrap()
     }
 
     fn read(item: &str) -> Option<Marked> {
@@ -455,79 +445,6 @@ mod tests {
         }
     }
 
-    /// A file held the way a program that caches it holds it: an overlapped handle with a read, write and handle
-    /// oplock. The break that another open brings stays pending until this is dropped.
-    struct Oplock {
-        file: Option<Handle>,
-        event: Handle,
-        // Windows writes to these when the request completes, so they outlive the handle (see the drop).
-        _over: Box<OVERLAPPED>,
-        _input: Box<REQUEST_OPLOCK_INPUT_BUFFER>,
-        _output: Box<REQUEST_OPLOCK_OUTPUT_BUFFER>,
-    }
-
-    impl Oplock {
-        /// `None` when the oplock isn't granted (another program has the file, or the drive can't).
-        fn hold(path: &str) -> Option<Oplock> {
-            let file = std::fs::OpenOptions::new()
-                .read(true)
-                .share_mode(FILE_SHARE_READ.0 | FILE_SHARE_WRITE.0 | FILE_SHARE_DELETE.0)
-                .custom_flags(FILE_FLAG_OVERLAPPED.0)
-                .open(path)
-                .ok()?;
-            let file = Handle::from(file);
-            // SAFETY: a plain event, closed by its `Handle`.
-            let event = Handle(unsafe { CreateEventW(None, true, false, windows::core::PCWSTR::null()) }.ok()?);
-            let mut over = Box::new(OVERLAPPED {
-                hEvent: event.0,
-                ..Default::default()
-            });
-            let mut input = Box::new(REQUEST_OPLOCK_INPUT_BUFFER {
-                StructureVersion: 1,
-                StructureLength: u16::try_from(size_of::<REQUEST_OPLOCK_INPUT_BUFFER>()).unwrap(),
-                RequestedOplockLevel: OPLOCK_LEVEL_CACHE_READ | OPLOCK_LEVEL_CACHE_WRITE | OPLOCK_LEVEL_CACHE_HANDLE,
-                Flags: REQUEST_OPLOCK_INPUT_FLAG_REQUEST,
-            });
-            let mut output = Box::new(REQUEST_OPLOCK_OUTPUT_BUFFER {
-                StructureVersion: 1,
-                StructureLength: u16::try_from(size_of::<REQUEST_OPLOCK_OUTPUT_BUFFER>()).unwrap(),
-                ..Default::default()
-            });
-            // SAFETY: the buffers and the OVERLAPPED are boxed and kept until the request completes (the drop).
-            let sent = unsafe {
-                DeviceIoControl(
-                    file.0,
-                    FSCTL_REQUEST_OPLOCK,
-                    Some((&raw mut *input).cast()),
-                    num::size_u32::<REQUEST_OPLOCK_INPUT_BUFFER>(),
-                    Some((&raw mut *output).cast()),
-                    num::size_u32::<REQUEST_OPLOCK_OUTPUT_BUFFER>(),
-                    None,
-                    Some(&raw mut *over),
-                )
-            };
-            // A granted oplock leaves the request pending; anything else means none is held.
-            let pending = sent.is_err_and(|e| e.code() == ERROR_IO_PENDING.to_hresult());
-            let held = Oplock {
-                file: Some(file),
-                event,
-                _over: over,
-                _input: input,
-                _output: output,
-            };
-            pending.then_some(held)
-        }
-    }
-
-    impl Drop for Oplock {
-        fn drop(&mut self) {
-            // Closing the handle completes the request; the buffers must stay until it has.
-            self.file = None;
-            // SAFETY: the event is open.
-            unsafe { WaitForSingleObject(self.event.0, 5000) };
-        }
-    }
-
     #[test]
     fn a_file_another_program_holds_with_an_oplock_is_skipped_at_once_and_read_once_it_is_let_go() {
         let dir = Dir::new();
@@ -538,7 +455,7 @@ mod tests {
         std::fs::write(&p, b"data").unwrap();
         std::fs::write(format!("{p}:glint.label"), b"Red").unwrap();
         let (reference, root) = (reference(&p), root());
-        let Some(held) = Oplock::hold(&p) else {
+        let Some(held) = win::Oplock::hold(&p) else {
             println!("no oplock could be taken here: the oplock test did not run");
             return;
         };

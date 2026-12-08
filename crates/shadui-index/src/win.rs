@@ -13,6 +13,8 @@ mod shell;
 mod volumes;
 
 pub use backup::BackupReader;
+#[cfg(test)]
+pub use files::Oplock;
 pub use files::{
     ByReference, DRIVE_REMOTE, drive_type, file_attributes, file_information, fixed_drives, local_file_time,
     open_by_id, open_by_reference, open_in, volume_information, volume_mount_paths, volume_names,
