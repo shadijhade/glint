@@ -3,7 +3,7 @@
 //! fake probe behind Aware, and a fake index behind the bar.
 
 use super::chips::{Insight, insight};
-use super::index::{Index, IndexState, Source};
+use super::index::{Index, IndexError, IndexState, Source};
 use super::sentence::{Deep, MOST, counts_deep, deep, deep_with};
 use super::summary::{Summary, counts};
 use super::{StatusBar, StatusBarEvent};
@@ -366,7 +366,7 @@ fn a_quiet_index() -> Source {
             let now = answer.clone();
             Box::pin(async move { Ok(now) })
         }),
-        enable: Arc::new(|| Box::pin(async { Err("not in a test".to_string()) })),
+        enable: Arc::new(|| Box::pin(async { Err(IndexError::Failed("not in a test".to_string())) })),
     }
 }
 

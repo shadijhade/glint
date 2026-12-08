@@ -1,11 +1,12 @@
 //! Settings → Instant search: turning the NTFS index service on and off, and how it is doing.
 //!
 //! The service runs elevated, so turning it on or off makes Windows ask for administrator approval; that
-//! prompt belongs to the main window (core takes it as the owner). A declined prompt says nothing. Turning on answers
-//! "cancelled" for one, and turning off [`CallError::Cancelled`].
+//! prompt belongs to the main window (core takes it as the owner). A declined prompt says nothing. Turning on
+//! fails with [`IndexError::Cancelled`] for one, and turning off with [`CallError::Cancelled`].
 
 use super::backend::{Backend, IndexInfo, IndexState, Volume};
 use super::widgets::{self, bad, good};
+use crate::components::status_bar::index::IndexError;
 use crate::core_bridge::CallError;
 use crate::kit::prelude::*;
 use crate::{t, theme};
@@ -114,7 +115,7 @@ impl InstantSearch {
                         }
                         this.refresh(window, cx);
                     }
-                    Err(reason) if reason == "cancelled" => {}
+                    Err(IndexError::Cancelled) => {}
                     Err(reason) => bad(
                         window,
                         cx,
@@ -123,7 +124,7 @@ impl InstantSearch {
                         } else {
                             t!("Couldn't turn on instant search")
                         },
-                        reason,
+                        reason.to_string(),
                     ),
                 }
                 cx.notify();

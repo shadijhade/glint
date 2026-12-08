@@ -4,6 +4,7 @@
 use super::backend::IndexState;
 use super::tests::*;
 use super::*;
+use crate::components::status_bar::index::IndexError;
 use crate::core_bridge::CallError;
 use crate::testing;
 use gpui_kit::test::TestWindowExt as _;
@@ -61,7 +62,7 @@ fn instant_search_failing_to_start_keeps_offering_it(cx: &mut TestAppContext) {
     let fake = Arc::new(Fake::new());
     let (mut visual, view) = open_settings(cx, &fake, None);
     go_to(&mut visual, "instant-search");
-    *lock(&fake.fail_next) = Some("access denied".into());
+    *lock(&fake.fail_next) = Some(IndexError::Failed("access denied".into()));
     click(&mut visual, "settings-button-instant-on");
     settle(&mut visual, |_| fake.calls().contains(&"index_enable".to_string()));
     // The reason is said in a notice, and the service stays off, with the spinner gone.
@@ -72,7 +73,7 @@ fn instant_search_failing_to_start_keeps_offering_it(cx: &mut TestAppContext) {
         Some(IndexState::Off)
     );
     // A declined approval prompt says nothing at all.
-    *lock(&fake.fail_next) = Some("cancelled".into());
+    *lock(&fake.fail_next) = Some(IndexError::Cancelled);
     click(&mut visual, "settings-button-instant-on");
     settle(&mut visual, |_| {
         fake.calls().iter().filter(|c| *c == "index_enable").count() == 2

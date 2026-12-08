@@ -7,6 +7,7 @@
 //! exception is [`service_update`]: start-up calls it once, after the first folders are open.
 
 use crate::components::settings::{Backend as _, CoreBackend, Fut as SettingsFut, IndexInfo};
+use crate::components::status_bar::index::IndexError;
 use crate::explorer::{
     self, ActionFailure, ActionNotice, ArchiveFailure, ArchiveNotice, Ask, BusyEvent, Doing, Explorer, Failing,
     FindNotice, JobKind, OpNotice, OtherPane, PinState, SkippedVerb, Subject, UndoId, Working,
@@ -314,11 +315,14 @@ pub fn turn_on_instant_search(window: &mut Window, cx: &mut App) {
     let turning_on = crate::core_bridge::run((source.enable)());
     let handle = window.window_handle();
     cx.spawn(async move |cx| {
-        let result = turning_on.await.and_then(|inner| inner.map(|_| ()));
+        let result = turning_on
+            .await
+            .map_err(IndexError::Task)
+            .and_then(|inner| inner.map(|_| ()));
         let _ = handle.update(cx, |_, window, cx| {
             let note = match result {
                 Ok(()) => Notification::success(t!("Instant search is on")),
-                Err(error) => Notification::error(error).title(t!("Couldn't turn on instant search")),
+                Err(error) => Notification::error(error.to_string()).title(t!("Couldn't turn on instant search")),
             };
             window.push_notification(note, cx);
         });
@@ -340,11 +344,11 @@ const SERVICE_OFFER_FOR: Duration = Duration::from_secs(15);
 #[derive(Clone)]
 pub struct ServiceSource {
     /// How the service does (`index_status`).
-    pub status: Arc<dyn Fn() -> SettingsFut<IndexInfo> + Send + Sync>,
+    pub status: Arc<dyn Fn() -> SettingsFut<IndexInfo, IndexError> + Send + Sync>,
     /// Updates it without administrator approval (`index_update`); fails with why not.
-    pub update: Arc<dyn Fn() -> SettingsFut<IndexInfo> + Send + Sync>,
+    pub update: Arc<dyn Fn() -> SettingsFut<IndexInfo, IndexError> + Send + Sync>,
     /// Updates it after Windows asks for administrator approval (`index_enable`).
-    pub enable: Arc<dyn Fn() -> SettingsFut<IndexInfo> + Send + Sync>,
+    pub enable: Arc<dyn Fn() -> SettingsFut<IndexInfo, IndexError> + Send + Sync>,
 }
 
 impl ServiceSource {
@@ -479,9 +483,9 @@ pub fn update_instant_search(window: &mut Window, cx: &mut App) {
                 window.remove_notification::<ServiceToast>(cx);
                 match result {
                     Ok(now) => window.push_notification(service_updated(&now.app_version), cx),
-                    Err(reason) if reason == "cancelled" => {}
+                    Err(IndexError::Cancelled) => {}
                     Err(reason) => window.push_notification(
-                        Notification::error(reason).title(t!("Couldn't update instant search")),
+                        Notification::error(reason.to_string()).title(t!("Couldn't update instant search")),
                         cx,
                     ),
                 }
@@ -811,15 +815,15 @@ mod service_tests {
 
     fn rig(
         cx: &mut TestAppContext,
-        status: Result<IndexInfo, String>,
-        update: Result<IndexInfo, String>,
-        enable: Result<IndexInfo, String>,
+        status: Result<IndexInfo, IndexError>,
+        update: Result<IndexInfo, IndexError>,
+        enable: Result<IndexInfo, IndexError>,
     ) -> Rig {
         cx.update(testing::init);
         let asked = Arc::new(Mutex::new(Vec::new()));
         let answer = |what: &'static str,
-                      answer: Result<IndexInfo, String>|
-         -> Arc<dyn Fn() -> SettingsFut<IndexInfo> + Send + Sync> {
+                      answer: Result<IndexInfo, IndexError>|
+         -> Arc<dyn Fn() -> SettingsFut<IndexInfo, IndexError> + Send + Sync> {
             let asked = asked.clone();
             Arc::new(move || {
                 if let Ok(mut asked) = asked.lock() {
@@ -874,7 +878,7 @@ mod service_tests {
             cx,
             Ok(info(IndexState::On, "0.9.5", "0.10.0")),
             Ok(info(IndexState::On, "0.10.0", "0.10.0")),
-            Err("never asked".into()),
+            Err(IndexError::Failed("never asked".into())),
         );
         let _secondary = crate::platform::secondary::as_secondary(crate::platform::secondary::window_on("C:\\"));
         rig.start();
@@ -889,7 +893,7 @@ mod service_tests {
             cx,
             Ok(info(IndexState::On, "0.9.5", "0.10.0")),
             Ok(info(IndexState::On, "0.10.0", "0.10.0")),
-            Err("never asked".into()),
+            Err(IndexError::Failed("never asked".into())),
         );
         rig.start();
         assert_eq!(
@@ -908,9 +912,14 @@ mod service_tests {
     }
 
     /// A service that needs nothing: only asked how it does, and nothing said.
-    fn left_alone(cx: &mut TestAppContext, status: Result<IndexInfo, String>) {
+    fn left_alone(cx: &mut TestAppContext, status: Result<IndexInfo, IndexError>) {
         let _guard = testing::lock();
-        let mut rig = rig(cx, status, Err("never asked".into()), Err("never asked".into()));
+        let mut rig = rig(
+            cx,
+            status,
+            Err(IndexError::Failed("never asked".into())),
+            Err(IndexError::Failed("never asked".into())),
+        );
         rig.start();
         assert_eq!(rig.asked(), ["status"]);
         assert_eq!(rig.notifications(), 0);
@@ -933,7 +942,7 @@ mod service_tests {
 
     #[gpui_kit::test]
     fn a_service_that_cannot_be_asked_is_left_alone(cx: &mut TestAppContext) {
-        left_alone(cx, Err("no pipe".into()));
+        left_alone(cx, Err(IndexError::Failed("no pipe".into())));
     }
 
     #[gpui_kit::test]
@@ -942,7 +951,9 @@ mod service_tests {
         let mut rig = rig(
             cx,
             Ok(info(IndexState::On, "0.9.0", "0.10.0")),
-            Err("the service (0.9.0) is from before it could update itself".into()),
+            Err(IndexError::Failed(
+                "the service (0.9.0) is from before it could update itself".into(),
+            )),
             Ok(info(IndexState::On, "0.10.0", "0.10.0")),
         );
         rig.start();
@@ -957,13 +968,13 @@ mod service_tests {
     }
 
     /// The approval route ends with `answer`, after the offer's Update is pressed; how many notifications are left.
-    fn after_update_pressed(cx: &mut TestAppContext, answer: &str) -> usize {
+    fn after_update_pressed(cx: &mut TestAppContext, answer: IndexError) -> usize {
         let _guard = testing::lock();
         let mut rig = rig(
             cx,
             Ok(info(IndexState::On, "0.9.0", "0.10.0")),
-            Err("not quietly".into()),
-            Err(answer.into()),
+            Err(IndexError::Failed("not quietly".into())),
+            Err(answer),
         );
         rig.start();
         rig.press("Update");
@@ -973,13 +984,13 @@ mod service_tests {
 
     #[gpui_kit::test]
     fn declining_the_approval_says_nothing(cx: &mut TestAppContext) {
-        assert_eq!(after_update_pressed(cx, "cancelled"), 0);
+        assert_eq!(after_update_pressed(cx, IndexError::Cancelled), 0);
     }
 
     #[gpui_kit::test]
     fn a_failure_after_the_approval_says_why(cx: &mut TestAppContext) {
         assert_eq!(
-            after_update_pressed(cx, "The service didn't start"),
+            after_update_pressed(cx, IndexError::Failed("The service didn't start".into())),
             1,
             "'Couldn't update instant search'"
         );
@@ -991,8 +1002,8 @@ mod service_tests {
         let mut rig = rig(
             cx,
             Ok(info(IndexState::On, "0.9.0", "0.10.0")),
-            Err("not quietly".into()),
-            Err("never asked".into()),
+            Err(IndexError::Failed("not quietly".into())),
+            Err(IndexError::Failed("never asked".into())),
         );
         rig.start();
         assert_eq!(rig.notifications(), 1);
@@ -1023,8 +1034,8 @@ mod service_tests {
         let mut rig = rig(
             cx,
             Ok(info(IndexState::On, "0.9.0", "0.10.0")),
-            Err("not quietly".into()),
-            Err("never asked".into()),
+            Err(IndexError::Failed("not quietly".into())),
+            Err(IndexError::Failed("never asked".into())),
         );
         restart(&mut rig, &path);
         rig.start();
@@ -1050,8 +1061,8 @@ mod service_tests {
         let mut rig = rig(
             cx,
             Ok(info(IndexState::On, "0.10.0", "0.10.0")),
-            Err("never asked".into()),
-            Err("never asked".into()),
+            Err(IndexError::Failed("never asked".into())),
+            Err(IndexError::Failed("never asked".into())),
         );
         restart(&mut rig, &path);
         rig.window

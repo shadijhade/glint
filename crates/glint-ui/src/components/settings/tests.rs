@@ -5,6 +5,7 @@
 
 use super::backend::{Backend, Fut, IndexInfo, IndexState, Origin, ToolInfo, Volume};
 use super::*;
+use crate::components::status_bar::index::IndexError;
 use crate::core_bridge::CallError;
 pub(super) use crate::testing::type_into;
 use crate::testing::{self, Host};
@@ -32,7 +33,7 @@ pub struct Fake {
     /// The next answers of the pickers, in order (`None` is "cancelled").
     pub picks: Mutex<VecDeque<Option<String>>>,
     pub integration_available: bool,
-    pub fail_next: Mutex<Option<String>>,
+    pub fail_next: Mutex<Option<IndexError>>,
     /// How turning instant search off fails next.
     pub fail_disable: Mutex<Option<CallError>>,
 }
@@ -73,7 +74,7 @@ impl Fake {
         ready(Ok(lock(&self.picks).pop_front().flatten()))
     }
 
-    fn failure(&self) -> Option<String> {
+    fn failure(&self) -> Option<IndexError> {
         lock(&self.fail_next).take()
     }
 }
@@ -94,11 +95,11 @@ pub(super) fn tool(id: &str, name: &str, origin: Option<Origin>) -> ToolInfo {
 }
 
 impl Backend for Fake {
-    fn index_status(&self) -> Fut<IndexInfo> {
+    fn index_status(&self) -> Fut<IndexInfo, IndexError> {
         ready(Ok(lock(&self.index).clone()))
     }
 
-    fn index_enable(&self) -> Fut<IndexInfo> {
+    fn index_enable(&self) -> Fut<IndexInfo, IndexError> {
         self.said("index_enable");
         if let Some(reason) = self.failure() {
             return ready(Err(reason));

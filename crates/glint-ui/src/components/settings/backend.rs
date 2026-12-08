@@ -8,6 +8,7 @@
 //! Core hands back some answers as types with private fields (`ToolStatus`, `tools::Progress`, the index's
 //! volumes). Those cross here as JSON and become the plain types below.
 
+use crate::components::status_bar::index::IndexError;
 use crate::core_bridge::{self, CallError};
 use crate::platform::pickers::{self, Filter, Options};
 use glint_core::host::{self, Manager as _};
@@ -132,12 +133,12 @@ impl ToolInfo {
 /// Everything Settings asks of the PC. See the module notes.
 pub trait Backend: Send + Sync + 'static {
     // Instant search (the NTFS index service).
-    fn index_status(&self) -> Fut<IndexInfo>;
-    fn index_enable(&self) -> Fut<IndexInfo>;
+    fn index_status(&self) -> Fut<IndexInfo, IndexError>;
+    fn index_enable(&self) -> Fut<IndexInfo, IndexError>;
     /// Updates an older service to this app's build without administrator approval; fails with why not when only the
     /// approval route can, for the caller to offer it. A backend with no service says so.
-    fn index_update(&self) -> Fut<IndexInfo> {
-        Box::pin(async { Err(crate::t!("Instant search isn't available here").to_string()) })
+    fn index_update(&self) -> Fut<IndexInfo, IndexError> {
+        Box::pin(async { Err(IndexError::Unavailable) })
     }
     fn index_disable(&self) -> Fut<IndexInfo, CallError>;
     // Tools.
@@ -206,24 +207,32 @@ pub(crate) fn fetch_channel(progress: async_channel::Sender<Fetch>) -> host::ipc
 }
 
 impl Backend for CoreBackend {
-    fn index_status(&self) -> Fut<IndexInfo> {
+    fn index_status(&self) -> Fut<IndexInfo, IndexError> {
         core_bridge::call(async {
             glint_core::index::index_status()
                 .await
                 .map(IndexInfo::from)
-                .map_err(|e| e.to_string())
+                .map_err(|e| IndexError::Task(e.to_string()))
         })
     }
 
-    fn index_update(&self) -> Fut<IndexInfo> {
-        core_bridge::call(async { glint_core::index::index_update().await.map(IndexInfo::from) })
+    fn index_update(&self) -> Fut<IndexInfo, IndexError> {
+        core_bridge::call(async {
+            glint_core::index::index_update()
+                .await
+                .map(IndexInfo::from)
+                .map_err(IndexError::from_core)
+        })
     }
 
-    fn index_enable(&self) -> Fut<IndexInfo> {
+    fn index_enable(&self) -> Fut<IndexInfo, IndexError> {
         let app = self.app.clone();
         core_bridge::call(async move {
-            let window = Self::window(&app).map_err(|e| e.to_string())?;
-            glint_core::index::index_enable(window).await.map(IndexInfo::from)
+            let window = Self::window(&app).map_err(|NoMainWindow| IndexError::NoWindow)?;
+            glint_core::index::index_enable(window)
+                .await
+                .map(IndexInfo::from)
+                .map_err(IndexError::from_core)
         })
     }
 

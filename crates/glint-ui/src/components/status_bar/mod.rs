@@ -27,7 +27,7 @@ use crate::{i18n, t, theme};
 use glint_model::entries::FileEntry;
 use glint_model::format::format_size;
 use glint_model::paths::into_text;
-use index::{Index, IndexModel, Volume};
+use index::{Index, IndexError, IndexModel, Volume};
 use std::cell::Cell;
 use std::rc::Rc;
 use summary::{
@@ -386,11 +386,11 @@ impl StatusBar {
                             .title(t!("Instant search is on")),
                         cx,
                     ),
-                    Err(message) if message != "cancelled" => window.push_notification(
-                        Notification::error(message).title(t!("Couldn't turn on instant search")),
+                    Err(IndexError::Cancelled) => {}
+                    Err(error) => window.push_notification(
+                        Notification::error(error.to_string()).title(t!("Couldn't turn on instant search")),
                         cx,
                     ),
-                    Err(_) => {}
                 }
                 cx.notify();
             })

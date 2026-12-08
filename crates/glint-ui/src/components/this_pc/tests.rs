@@ -611,12 +611,12 @@ fn the_arrow_keys_scroll_the_page_to_bring_the_focused_tile_into_view(cx: &mut T
     );
 }
 
-use crate::components::status_bar::index::{Index, IndexState, Source, Volume};
+use crate::components::status_bar::index::{Index, IndexError, IndexState, Source, Volume};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 /// An index source answering `status` (changeable through the returned handle), and turning on as `enable` says.
-fn fake_index(status: Index, enable: Result<Index, String>) -> (Source, Arc<Mutex<Index>>, Arc<AtomicUsize>) {
+fn fake_index(status: Index, enable: Result<Index, IndexError>) -> (Source, Arc<Mutex<Index>>, Arc<AtomicUsize>) {
     let shared = Arc::new(Mutex::new(status));
     let enables = Arc::new(AtomicUsize::new(0));
     let (read, count) = (shared.clone(), enables.clone());
@@ -647,7 +647,7 @@ fn volume(name: &str, scanning: bool, error: bool, progress: u64, total: u64) ->
 fn card_setup(
     cx: &mut TestAppContext,
     status: Index,
-    enable: Result<Index, String>,
+    enable: Result<Index, IndexError>,
 ) -> (VisualTestContext, Arc<Mutex<Index>>, Arc<AtomicUsize>) {
     let (source, shared, enables) = fake_index(status, enable);
     let (visual, _view, _explorer, _disk) = setup_with_index(cx, standard_drives(), false, Some(source));
@@ -692,7 +692,8 @@ fn the_card_offers_turning_on_when_the_service_is_off_and_turning_on_calls_the_s
 #[gpui_kit::test]
 fn a_stopped_service_gets_the_same_offer(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, _shared, _enables) = card_setup(cx, index(IndexState::Stopped, vec![]), Err("cancelled".into()));
+    let (mut visual, _shared, _enables) =
+        card_setup(cx, index(IndexState::Stopped, vec![]), Err(IndexError::Cancelled));
     wait_until(&mut visual, |cx| has(cx, OFFER));
     assert!(has(&mut visual, OFFER));
     // A declined approval says nothing and keeps the offer.

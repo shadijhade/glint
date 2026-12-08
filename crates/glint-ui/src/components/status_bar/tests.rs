@@ -1,7 +1,7 @@
 //! Headless tests of the status bar: what it draws, and that clicks and keys change the explorer. A fake disk stands
 //! behind the explorer, and a fake index behind the bar.
 
-use super::index::{Index, IndexModel, IndexState, Source, Volume};
+use super::index::{Index, IndexError, IndexModel, IndexState, Source, Volume};
 use super::summary::Thumbs;
 use super::{StatusBar, summary};
 use crate::components::file_grid::thumbnail::{self, Ask, Fut, ThumbSource, Want};
@@ -23,7 +23,7 @@ use std::time::Duration;
 type Answer = Arc<Mutex<Index>>;
 
 /// An index source answering with what `answer` holds, and turning on as `enable` says. Counts the turn-ons.
-fn fake_index(answer: Index, enable: Result<Index, String>) -> (Source, Answer, Arc<AtomicUsize>) {
+fn fake_index(answer: Index, enable: Result<Index, IndexError>) -> (Source, Answer, Arc<AtomicUsize>) {
     let shared: Answer = Arc::new(Mutex::new(answer));
     let enables = Arc::new(AtomicUsize::new(0));
     let status_answer = shared.clone();
@@ -108,7 +108,7 @@ struct Setup {
 }
 
 /// The skeleton's globals, a fake disk, a fake index answering `answer`, and a window holding the status bar.
-fn setup(cx: &mut TestAppContext, answer: Index, enable: Result<Index, String>) -> Setup {
+fn setup(cx: &mut TestAppContext, answer: Index, enable: Result<Index, IndexError>) -> Setup {
     setup_with(cx, answer, enable, None)
 }
 
@@ -116,7 +116,7 @@ fn setup(cx: &mut TestAppContext, answer: Index, enable: Result<Index, String>) 
 fn setup_with(
     cx: &mut TestAppContext,
     answer: Index,
-    enable: Result<Index, String>,
+    enable: Result<Index, IndexError>,
     thumbs: Option<Rc<dyn ThumbSource>>,
 ) -> Setup {
     cx.update(testing::init);
@@ -335,7 +335,7 @@ fn this_pc_counts_drives_and_offers_instant_search_when_it_is_off(cx: &mut TestA
 #[gpui_kit::test]
 fn a_declined_turn_on_says_nothing_and_keeps_the_offer(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut setup = setup(cx, index(IndexState::Off, vec![]), Err("cancelled".into()));
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Err(IndexError::Cancelled));
     settle(&mut setup.visual, |cx| has(cx, "Turn on instant search"));
     click(&mut setup, "status-bar-turn-on");
     assert_eq!(setup.enables.load(Ordering::SeqCst), 1);

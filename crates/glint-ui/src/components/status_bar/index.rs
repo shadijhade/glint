@@ -104,8 +104,46 @@ impl From<&glint_core::index::IndexInfo> for Index {
     }
 }
 
+/// Why a question to the service, or turning it on, failed.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum IndexError {
+    /// Windows' approval prompt was declined. Nothing is shown.
+    #[error("cancelled")]
+    Cancelled,
+    /// Turning it on needs the main window, as the prompt's owner.
+    #[error("{}", t!("Glint's window isn't open"))]
+    NoWindow,
+    /// This build has no service to ask.
+    #[error("{}", t!("Instant search isn't available here"))]
+    Unavailable,
+    /// The task that asks the service panicked or was cancelled.
+    #[error("{0}")]
+    Task(String),
+    /// The service or its installer failed, and this says why.
+    #[error("{0}")]
+    Failed(String),
+}
+
+impl IndexError {
+    /// Core's answer to a failed enable or update: it reports a declined prompt as the text "cancelled".
+    pub fn from_core(message: String) -> Self {
+        if message == "cancelled" {
+            Self::Cancelled
+        } else {
+            Self::Failed(message)
+        }
+    }
+}
+
+/// A call that couldn't be made, or that panicked.
+impl From<String> for IndexError {
+    fn from(message: String) -> Self {
+        Self::Task(message)
+    }
+}
+
 /// A question the model asks, answered on another thread.
-pub type Fut = Pin<Box<dyn Future<Output = Result<Index, String>> + Send>>;
+pub type Fut = Pin<Box<dyn Future<Output = Result<Index, IndexError>> + Send>>;
 
 /// Where the model's answers come from: glint-core in the app, a fake in tests.
 #[derive(Clone)]
@@ -128,18 +166,17 @@ impl Source {
                     glint_core::index::index_status()
                         .await
                         .map(|info| Index::from(&info))
-                        .map_err(|e| e.to_string())
+                        .map_err(|e| IndexError::Task(e.to_string()))
                 })
             }),
             enable: Arc::new(move || {
                 let app = for_enable.clone();
                 Box::pin(async move {
-                    let window = app
-                        .window(crate::workspace::MAIN)
-                        .ok_or_else(|| t!("Glint's window isn't open").to_string())?;
+                    let window = app.window(crate::workspace::MAIN).ok_or(IndexError::NoWindow)?;
                     glint_core::index::index_enable(window)
                         .await
                         .map(|info| Index::from(&info))
+                        .map_err(IndexError::from_core)
                 })
             }),
         }
@@ -147,7 +184,7 @@ impl Source {
 
     /// For a status bar made before the app's index is wired: it says it can't be reached.
     pub fn unavailable() -> Source {
-        let failed = || -> Fut { Box::pin(async { Err(t!("Instant search isn't available here").to_string()) }) };
+        let failed = || -> Fut { Box::pin(async { Err(IndexError::Unavailable) }) };
         Source {
             status: Arc::new(failed),
             enable: Arc::new(failed),
@@ -232,7 +269,10 @@ impl IndexModel {
         let question = (self.source.status)();
         cx.spawn(async move |this, cx| {
             // Two layers, as core's runs go: the task may panic (outer Err), the service may not answer (inner Err).
-            let answer = core_bridge::run(question).await.and_then(|inner| inner);
+            let answer = core_bridge::run(question)
+                .await
+                .map_err(IndexError::Task)
+                .and_then(|inner| inner);
             this.update(cx, |this, cx| {
                 this.reading = false;
                 // A failed question keeps the last answer, and stops asking.
@@ -254,10 +294,13 @@ impl IndexModel {
 
     /// Turns instant search on (or starts it). The task resolves with what went wrong, if anything; the answer
     /// replaces the last one when it works.
-    pub fn enable(&mut self, cx: &mut Context<Self>) -> Task<Result<(), String>> {
+    pub fn enable(&mut self, cx: &mut Context<Self>) -> Task<Result<(), IndexError>> {
         let question = (self.source.enable)();
         cx.spawn(async move |this, cx| {
-            let answer = core_bridge::run(question).await.and_then(|inner| inner)?;
+            let answer = core_bridge::run(question)
+                .await
+                .map_err(IndexError::Task)
+                .and_then(|inner| inner)?;
             this.update(cx, |this, cx| {
                 let next = answer.next_poll();
                 this.info = Some(answer);
@@ -301,6 +344,16 @@ mod tests {
             volumes,
             error: None,
         }
+    }
+
+    #[test]
+    fn core_reports_a_declined_prompt_as_cancelled_and_anything_else_as_failed() {
+        assert_eq!(IndexError::from_core("cancelled".into()), IndexError::Cancelled);
+        assert_eq!(
+            IndexError::from_core("access denied".into()),
+            IndexError::Failed("access denied".into())
+        );
+        assert_eq!(IndexError::Failed("access denied".into()).to_string(), "access denied");
     }
 
     #[test]

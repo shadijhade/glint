@@ -13,7 +13,7 @@ mod tiles;
 #[cfg(test)]
 mod tests;
 
-use crate::components::status_bar::index::{IndexModel, shared_model};
+use crate::components::status_bar::index::{IndexError, IndexModel, shared_model};
 use crate::explorer::{Drive, DriveKind, Explorer, ExplorerEvent, KnownId, NavOptions, Tab, TabId};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect};
@@ -331,11 +331,11 @@ impl ThisPc {
                             .title(t!("Instant search is on")),
                         cx,
                     ),
-                    Err(message) if message != "cancelled" => window.push_notification(
-                        Notification::error(message).title(t!("Couldn't turn on instant search")),
+                    Err(IndexError::Cancelled) => {}
+                    Err(error) => window.push_notification(
+                        Notification::error(error.to_string()).title(t!("Couldn't turn on instant search")),
                         cx,
                     ),
-                    Err(_) => {}
                 }
                 cx.notify();
             });
