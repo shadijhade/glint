@@ -140,29 +140,45 @@ impl TableViewer {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let query = !self.filter.read(cx).value().trim().is_empty();
-        let counts = {
-            let total = format_count(table.total_rows_sampled);
-            let plus = if table.truncated { "+" } else { "" };
-            let cols = format_count(table.columns.len());
-            if query {
-                t!(
-                    "{cols} cols · {shown} of {total}{plus} rows",
-                    cols = cols,
-                    shown = format_count(shown),
-                    total = total,
-                    plus = plus
+        row_start()
+            .flex_none()
+            .flex_wrap()
+            .items_center()
+            .gap(space(2.))
+            .px(space(3.))
+            .py(space(2.))
+            .border_b_1()
+            .border_color(t.border)
+            .bg(t.muted.opacity(0.2))
+            .text_size(theme::size::XS)
+            .child(format_badge(&table.format, t))
+            .child(counts_status(counts_text(table, query.then_some(shown)), t))
+            .child(read_time(table.elapsed_ms, t, cx))
+            .child(self.filter_and_raw(t, cx))
+    }
+
+    /// The filter box while the grid shows, and the button that swaps the grid and the file's text.
+    fn filter_and_raw(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+        align_row(1.)
+            .ms(0.)
+            .flex_1()
+            .justify_end()
+            .when(!self.showing_raw, |this| {
+                this.child(
+                    div().w(space(40.)).child(
+                        Input::new(&self.filter)
+                            .small()
+                            .aria_label(t!("Filter rows…"))
+                            .prefix(icon(IconName::Search).size_3().text_color(t.muted_foreground)),
+                    ),
                 )
-            } else {
-                t!(
-                    "{cols} cols · {total}{plus} rows",
-                    cols = cols,
-                    total = total,
-                    plus = plus
-                )
-            }
-        };
-        let green = theme::tailwind(if t.dark { "emerald-400" } else { "emerald-600" }).unwrap_or(t.primary);
-        let raw_button = Button::new("table-raw")
+            })
+            .child(self.raw_button(cx))
+    }
+
+    /// Raw, or Table while the file's text shows.
+    fn raw_button(&self, cx: &mut Context<Self>) -> Button {
+        Button::new("table-raw")
             .outline()
             .small()
             .icon(if self.showing_raw {
@@ -176,68 +192,69 @@ impl TableViewer {
             } else {
                 t!("Switch to raw text view")
             })
-            .on_click(cx.listener(|this, _, window, cx| this.toggle_raw(window, cx)));
-        row_start()
-            .flex_none()
-            .flex_wrap()
-            .items_center()
-            .gap(space(2.))
-            .px(space(3.))
-            .py(space(2.))
-            .border_b_1()
-            .border_color(t.border)
-            .bg(t.muted.opacity(0.2))
-            .text_size(theme::size::XS)
-            .child(
-                row_start()
-                    .id("table-format")
-                    .role(Role::Group)
-                    .aria_label(SharedString::from(table.format.clone()))
-                    .test_support()
-                    .gap(space(1.))
-                    .px(space(2.))
-                    .py(space(0.5))
-                    .rounded(theme::size::RADIUS)
-                    .bg(green.opacity(0.15))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(green)
-                    .child(icon(IconName::Table2).size_3())
-                    .child(SharedString::from(table.format.clone())),
-            )
-            .child(
-                div()
-                    .id("table-counts")
-                    .role(Role::Status)
-                    .aria_label(counts.clone())
-                    .test_support()
-                    .text_color(t.muted_foreground)
-                    .child(counts),
-            )
-            .child(
-                div()
-                    .font_family(theme::mono_font(cx))
-                    .text_size(theme::size::XXS)
-                    .text_color(t.muted_foreground)
-                    .child(format!("{:.2} ms", table.elapsed_ms)),
-            )
-            .child(
-                align_row(1.)
-                    .ms(0.)
-                    .flex_1()
-                    .justify_end()
-                    .when(!self.showing_raw, |this| {
-                        this.child(
-                            div().w(space(40.)).child(
-                                Input::new(&self.filter)
-                                    .small()
-                                    .aria_label(t!("Filter rows…"))
-                                    .prefix(icon(IconName::Search).size_3().text_color(t.muted_foreground)),
-                            ),
-                        )
-                    })
-                    .child(raw_button),
-            )
+            .on_click(cx.listener(|this, _, window, cx| this.toggle_raw(window, cx)))
     }
+}
+
+/// How many columns and rows the table has, and how many rows the filter left (`shown`) while one is typed.
+fn counts_text(table: &TablePreview, shown: Option<usize>) -> SharedString {
+    let total = format_count(table.total_rows_sampled);
+    let plus = if table.truncated { "+" } else { "" };
+    let cols = format_count(table.columns.len());
+    match shown {
+        Some(shown) => t!(
+            "{cols} cols · {shown} of {total}{plus} rows",
+            cols = cols,
+            shown = format_count(shown),
+            total = total,
+            plus = plus
+        ),
+        None => t!(
+            "{cols} cols · {total}{plus} rows",
+            cols = cols,
+            total = total,
+            plus = plus
+        ),
+    }
+}
+
+/// The file's format on a green badge.
+fn format_badge(format: &str, t: &theme::Tokens) -> impl IntoElement {
+    let green = theme::tailwind(if t.dark { "emerald-400" } else { "emerald-600" }).unwrap_or(t.primary);
+    row_start()
+        .id("table-format")
+        .role(Role::Group)
+        .aria_label(SharedString::from(format.to_owned()))
+        .test_support()
+        .gap(space(1.))
+        .px(space(2.))
+        .py(space(0.5))
+        .rounded(theme::size::RADIUS)
+        .bg(green.opacity(0.15))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(green)
+        .child(icon(IconName::Table2).size_3())
+        .child(SharedString::from(format.to_owned()))
+}
+
+/// The counts, as a status that a screen reader reads.
+fn counts_status(counts: SharedString, t: &theme::Tokens) -> impl IntoElement {
+    div()
+        .id("table-counts")
+        .role(Role::Status)
+        .aria_label(counts.clone())
+        .test_support()
+        .text_color(t.muted_foreground)
+        .child(counts)
+}
+
+/// How long the sample took to read, in milliseconds.
+fn read_time(ms: f64, t: &theme::Tokens, cx: &App) -> impl IntoElement {
+    div()
+        .font_family(theme::mono_font(cx))
+        .text_size(theme::size::XXS)
+        .text_color(t.muted_foreground)
+        .child(format!("{ms:.2} ms"))
 }
 
 impl Render for TableViewer {
