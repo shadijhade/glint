@@ -259,9 +259,9 @@ fn read_listing(path: &str) -> Result<Listing, ListError> {
         Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {
             let remote = on_other_computer(&path);
             if let Some((entries, target)) =
-                link_target(Path::new(&path)).and_then(|target| Some((read_dir(Path::new(&target)).ok()?, target)))
+                link_target(Path::new(&path)).and_then(|target| Some((read_dir(&target).ok()?, target)))
             {
-                (target, entries)
+                (glint_model::paths::into_text(target), entries)
             } else if let Some(entries) = (!remote).then(|| crate::index::listing(&path)).flatten() {
                 from_index = true;
                 (path, entries)
@@ -414,7 +414,7 @@ pub async fn list_subfolders(path: String, hidden: bool) -> Result<Vec<Subfolder
 }
 
 /// Where a junction or symbolic link to a folder points, made absolute; None for anything else.
-fn link_target(path: &Path) -> Option<String> {
+fn link_target(path: &Path) -> Option<PathBuf> {
     if stat(path)?.attrs & 0x400 == 0 {
         return None;
     }
@@ -424,7 +424,7 @@ fn link_target(path: &Path) -> Option<String> {
         Some(parent) => parent.join(target),
         None => target,
     };
-    normalize(&target.to_string_lossy()).ok()
+    normalize_path(&target).ok()
 }
 
 /// On a network share or a mapped network drive: that computer decides who may open what.
@@ -631,24 +631,36 @@ pub fn normalize(input: &str) -> Result<String, Error> {
     if text.len() == 2 && text.ends_with(':') {
         text.push('\\');
     }
-    // A shadow copy's top (versions.rs) is a root like "C:\\", its closing backslash kept.
-    if crate::versions::is_shadow_root(&text) {
-        return Ok(format!("{}\\", text.trim_end_matches('\\')));
-    }
-    let mut path = std::path::absolute(&text)?.to_string_lossy().into_owned();
-    while path.len() > 1 && path.ends_with(['\\', '/']) && !is_drive_root(&path) {
-        path.pop();
-    }
-    if path.as_bytes().get(1) == Some(&b':')
-        && let Some(letter) = path.get_mut(..1)
-    {
-        letter.make_ascii_uppercase();
-    }
-    Ok(path)
+    Ok(glint_model::paths::into_text(normalize_path(Path::new(&text))?))
 }
 
-fn is_drive_root(path: &str) -> bool {
-    path.len() == 3 && path.ends_with(":\\")
+/// A path made absolute, with no trailing separator except on a drive root and the drive's letter in upper case. Every
+/// unit of its names is kept, so it serves a path from the disk (a link's target) as well as one someone typed.
+///
+/// # Errors
+///
+/// When its absolute path can't be made.
+fn normalize_path(path: &Path) -> io::Result<PathBuf> {
+    // A shadow copy's top (versions.rs) is a root like "C:\\", its closing backslash kept.
+    if let Some(text) = path.to_str()
+        && crate::versions::is_shadow_root(text)
+    {
+        return Ok(format!("{}\\", text.trim_end_matches('\\')).into());
+    }
+    let (backslash, slash, colon) = (u16::from(b'\\'), u16::from(b'/'), u16::from(b':'));
+    let mut units: Vec<u16> = std::path::absolute(path)?.as_os_str().encode_wide().collect();
+    let drive_root = |units: &[u16]| units.len() == 3 && units.get(1) == Some(&colon);
+    while units.len() > 1 && units.last().is_some_and(|&unit| unit == backslash || unit == slash) && !drive_root(&units)
+    {
+        units.pop();
+    }
+    if units.get(1) == Some(&colon)
+        && let Some(letter) = units.first_mut()
+        && let Ok(byte) = u8::try_from(*letter)
+    {
+        *letter = u16::from(byte.to_ascii_uppercase());
+    }
+    Ok(OsString::from_wide(&units).into())
 }
 
 /// Expands Windows-style %NAME% variables; unknown names are left as typed.

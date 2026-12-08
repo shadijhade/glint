@@ -129,6 +129,29 @@ fn paths_past_max_path_keep_their_names() {
 }
 
 #[test]
+fn link_targets_keep_their_names() {
+    let dir = std::env::temp_dir().join(format!("glint-surrogates-link-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (_, folder) = surrogate_names(&dir);
+    let target = dir.join(&folder);
+    let mut trailing = target.clone().into_os_string();
+    trailing.push(r"\");
+    assert_eq!(normalize_path(Path::new(&trailing)).unwrap(), target);
+    assert_eq!(normalize_path(Path::new(r"c:\")).unwrap(), Path::new(r"C:\"));
+    let link = dir.join("link");
+    let made = std::process::Command::new("cmd")
+        .args([OsStr::new("/C"), OsStr::new("mklink"), OsStr::new("/J")])
+        .args([&link, &target])
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{made:?}");
+    assert_eq!(link_target(&link), Some(target));
+    std::fs::remove_dir(&link).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn variables_in_a_path_are_expanded_and_every_unit_kept() {
     // SAFETY: sound on Windows, the one system this builds for: it keeps the environment behind its own lock, so a
     // test on another thread may read it meanwhile.
