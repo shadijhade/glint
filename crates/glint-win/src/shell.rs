@@ -1,6 +1,8 @@
 //! The shell: items in its namespace, their properties and right-click menu, opening them, shortcuts, the copy
-//! engine, the Recycle Bin, dragging items out, and news of changes it doesn't watch for.
+//! engine, the Recycle Bin, dragging items out, news of changes it doesn't watch for, and what each file type has
+//! registered.
 
+pub mod associations;
 mod context_menu;
 pub mod copy_engine;
 pub mod drag;

@@ -2,10 +2,11 @@
 
 use super::super::Error;
 use super::{context_verb, in_sta};
+use glint_win::shell::associations;
 use glint_win::volumes::{self, DriveLetters};
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use windows::core::{HSTRING, PCWSTR};
 
 /// Ejects a drive as its right-click menu's Eject does: a USB drive is made safe to remove, a
 /// disc image unmounted, a disc drive opened. Windows tells why it can't (a file on it is still
@@ -38,35 +39,16 @@ pub fn eject_drive(owner: isize, path: &Path) -> Result<(), Error> {
 /// Whether Windows' own Mount is what opening `path` (a disc or disk image) does, rather than
 /// another app the user chose for it (7-Zip, a disc burner…).
 pub fn mounts_by_default(path: &Path) -> bool {
-    use windows::Win32::UI::Shell::{ASSOCF_NONE, ASSOCSTR_PROGID, AssocQueryStringW};
-    use windows::core::PWSTR;
-
     let Some(ext) = path.extension() else {
         return false;
     };
-    let ext = HSTRING::from(format!(".{}", ext.to_string_lossy()));
-    let mut buf = [0u16; 128];
-    let mut len = u32::try_from(buf.len()).unwrap_or(u32::MAX);
-    // SAFETY: `ext` is a NUL-terminated `HSTRING` that outlives the call; `buf` is 128 units long and `len` says
-    // so.
-    if unsafe {
-        AssocQueryStringW(
-            ASSOCF_NONE,
-            ASSOCSTR_PROGID,
-            &ext,
-            PCWSTR::null(),
-            Some(PWSTR(buf.as_mut_ptr())),
-            &raw mut len,
-        )
-    }
-    .is_err()
-    {
-        return false;
-    }
-    let progid = String::from_utf16_lossy(&buf[..(len as usize).saturating_sub(1).min(buf.len())]);
-    ["Windows.IsoFile", "Windows.VhdFile"]
-        .iter()
-        .any(|own| progid.eq_ignore_ascii_case(own))
+    let mut dotted = OsString::from(".");
+    dotted.push(ext);
+    associations::prog_id(&dotted).is_some_and(|progid| {
+        ["Windows.IsoFile", "Windows.VhdFile"]
+            .iter()
+            .any(|own| progid.eq_ignore_ascii_case(own))
+    })
 }
 
 /// Mounts a disc or disk image and returns its drive (`"F:\"`), if one shows up. A disc image is

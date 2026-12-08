@@ -3,6 +3,8 @@
 
 use super::{Outcome, Pixels, from_smaller_size, straighten_alpha};
 use glint_model::num::{nearest_f32, saturating_u32, size_u32};
+use glint_win::shell::associations;
+use std::ffi::OsStr;
 use std::path::Path;
 use std::sync::OnceLock;
 use std::time::Instant;
@@ -15,11 +17,11 @@ use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1D
 use windows::Win32::System::Registry::KEY_QUERY_VALUE;
 use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL};
 use windows::Win32::UI::Shell::{
-    ASSOCF_NONE, ASSOCSTR_SHELLEXTENSION, AssocQueryStringW, ISharedBitmap, IShellItem, IShellItemImageFactory,
-    IThumbnailCache, LocalThumbnailCache, SHCreateItemFromParsingName, SIIGBF_INCACHEONLY, SIIGBF_THUMBNAILONLY,
-    WTS_EXTRACTINPROC, WTS_SCALETOREQUESTEDSIZE, WTSAT_RGB,
+    ISharedBitmap, IShellItem, IShellItemImageFactory, IThumbnailCache, LocalThumbnailCache,
+    SHCreateItemFromParsingName, SIIGBF_INCACHEONLY, SIIGBF_THUMBNAILONLY, WTS_EXTRACTINPROC, WTS_SCALETOREQUESTEDSIZE,
+    WTSAT_RGB,
 };
-use windows::core::{HRESULT, HSTRING, Owned, PWSTR, create_instance};
+use windows::core::{HRESULT, HSTRING, Owned, create_instance};
 use windows_registry::{CURRENT_USER, Type};
 
 /// Not in the thumbnail cache (`STG_E_FILENOTFOUND`), or being made elsewhere (`WTS_E_EXTRACTIONPENDING`,
@@ -288,22 +290,7 @@ pub fn pdf_page(path: &Path, size: u32) -> windows::core::Result<Pixels> {
 
 /// The thumbnail handler registered for `assoc` (an extension or a `ProgID`), as a CLSID string.
 fn handler(assoc: &str) -> Option<String> {
-    let mut buf = [0u16; 64];
-    let mut len = u32::try_from(buf.len()).unwrap_or(u32::MAX);
-    // SAFETY: both names are NUL-terminated `HSTRING`s that live until the call returns; `buf` is 64 units long and
-    // `len` says so.
-    let hr = unsafe {
-        AssocQueryStringW(
-            ASSOCF_NONE,
-            ASSOCSTR_SHELLEXTENSION,
-            &HSTRING::from(assoc),
-            &HSTRING::from(THUMBNAIL_PROVIDER),
-            Some(PWSTR(buf.as_mut_ptr())),
-            &raw mut len,
-        )
-    };
-    hr.is_ok()
-        .then(|| String::from_utf16_lossy(&buf[..(len as usize).saturating_sub(1)]))
+    associations::shell_extension(OsStr::new(assoc), THUMBNAIL_PROVIDER)
 }
 
 /// The `ProgID` of the app chosen in Windows' "Open with" for `ext`, if one was.

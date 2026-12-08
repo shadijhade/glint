@@ -91,7 +91,9 @@ mod imp {
     use crate::fsx;
     use crate::thumbs::Pixels;
     use glint_model::num::size_u32;
+    use glint_win::shell::associations;
     use std::collections::HashSet;
+    use std::ffi::OsStr;
     use std::io::Write;
     use std::path::{Path, PathBuf};
     use std::time::{Duration, Instant};
@@ -109,9 +111,8 @@ mod imp {
         CREATE_UNICODE_ENVIRONMENT, CreateProcessW, PROCESS_INFORMATION, STARTUPINFOW,
     };
     use windows::Win32::UI::Shell::{
-        ASSOCF_NONE, ASSOCSTR_FRIENDLYDOCNAME, AssocQueryStringW, FOLDERID_CommonTemplates, FOLDERID_Templates,
-        KF_FLAG_DEFAULT, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGFI_USEFILEATTRIBUTES, SHGetFileInfoW,
-        SHGetKnownFolderPath, SHLoadIndirectString,
+        FOLDERID_CommonTemplates, FOLDERID_Templates, KF_FLAG_DEFAULT, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON,
+        SHGFI_USEFILEATTRIBUTES, SHGetFileInfoW, SHGetKnownFolderPath, SHLoadIndirectString,
     };
     use windows::Win32::UI::WindowsAndMessaging::{GetIconInfo, HICON, ICONINFO};
     use windows::core::{HSTRING, Owned, PCWSTR, PWSTR};
@@ -197,28 +198,6 @@ mod imp {
         Some(String::from_utf16_lossy(
             &out[..out.iter().position(|&u| u == 0).unwrap_or(0)],
         ))
-    }
-
-    /// A file type's name, as File Explorer's Type column has it ("Microsoft Word Document").
-    fn friendly(ext: &str) -> Option<String> {
-        let mut out = [0u16; 512];
-        let mut len = u32::try_from(out.len()).unwrap_or(u32::MAX);
-        // SAFETY: the extension is a NUL-terminated `HSTRING` that lives until the call returns; `out` is 512 units
-        // long and `len` says so.
-        unsafe {
-            AssocQueryStringW(
-                ASSOCF_NONE,
-                ASSOCSTR_FRIENDLYDOCNAME,
-                &HSTRING::from(ext),
-                PCWSTR::null(),
-                Some(PWSTR(out.as_mut_ptr())),
-                &raw mut len,
-            )
-        }
-        .ok()
-        .ok()?;
-        let name = String::from_utf16_lossy(&out[..out.iter().position(|&u| u == 0).unwrap_or(0)]);
-        (!name.is_empty()).then_some(name)
     }
 
     /// Where a file type's New menu entry is: under the type its extension names (`.docx\Word.Document.12\ShellNew`), or the extension's own.
@@ -318,7 +297,7 @@ mod imp {
                 .map(|t| without_access_key(&t))
                 .filter(|t| !t.trim().is_empty())
         };
-        let friendly = friendly(ext);
+        let friendly = associations::type_name(OsStr::new(ext));
         let name = read("MenuText").or_else(|| friendly.clone())?;
         let item = read("ItemName").or_else(|| friendly.map(|f| format!("New {f}")))?;
         Some(Entry { name, item, how })
