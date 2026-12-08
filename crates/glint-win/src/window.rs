@@ -1,6 +1,7 @@
 //! Windows: a handle to any window, its place, corners and how it shows, the window in front and which processes may
-//! bring windows there, the top-level windows in order, the monitors' work areas, the classes of windows of our own,
-//! whether what is inside windows animates, and the window station's clipboard sequence number.
+//! bring windows there, the top-level windows in order, the monitors' work areas, the classes of windows of our own and
+//! the files dropped on them, whether what is inside windows animates, and the window station's clipboard sequence
+//! number.
 
 use crate::abi::size_u32;
 use crate::error::{CallError, Named};
@@ -12,7 +13,7 @@ use windows::Win32::Graphics::Dwm::{
 };
 use windows::Win32::Graphics::Gdi::{
     ClientToScreen, EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO,
-    MonitorFromWindow,
+    MonitorFromWindow, ScreenToClient,
 };
 use windows::Win32::System::DataExchange::GetClipboardSequenceNumber;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -28,6 +29,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SystemParametersInfoW, WINDOWPLACEMENT, WNDCLASSW, WNDPROC, WPF_RESTORETOMAXIMIZED,
 };
 use windows::core::{BOOL, HSTRING, PCWSTR};
+
+pub mod drop;
 
 /// A handle to a window of this process or of another.
 ///
@@ -112,6 +115,20 @@ impl Hwnd {
         unsafe { ClientToScreen(self.get(), &raw mut point) }
             .ok()
             .named("ClientToScreen")?;
+        Ok(point.into())
+    }
+
+    /// Where `point` on the screen is from the corner of the window's client area.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window.
+    pub fn screen_to_client(self, point: Point) -> Result<Point, CallError> {
+        let mut point = POINT::from(point);
+        // SAFETY: Windows checks the handle, and `point` is a local the call reads and writes.
+        unsafe { ScreenToClient(self.get(), &raw mut point) }
+            .ok()
+            .named("ScreenToClient")?;
         Ok(point.into())
     }
 
@@ -645,6 +662,10 @@ mod tests {
             Some(Point { x: 52, y: 68 }),
             "a window without a frame has its client area at its corner"
         );
+        assert_eq!(
+            window.0.screen_to_client(Point { x: 52, y: 68 }).ok(),
+            Some(Point { x: 4, y: 8 })
+        );
         window.0.move_corner_to(Point { x: 80, y: 100 }).expect("a move");
         assert_eq!(
             window.0.rect().ok(),
@@ -717,6 +738,7 @@ mod tests {
         assert_eq!(nothing.process_id(), 0);
         assert!(nothing.rect().is_err());
         assert!(nothing.client_to_screen(Point::default()).is_err());
+        assert!(nothing.screen_to_client(Point::default()).is_err());
         assert!(nothing.placement().is_err());
         assert!(nothing.move_to(Rect::default()).is_err());
         assert!(nothing.show_in(Rect::default()).is_err());

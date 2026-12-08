@@ -5,7 +5,6 @@ pub mod dragdrop;
 pub mod haptics;
 pub mod launch;
 pub mod local_time;
-mod on_thread;
 pub mod pickers;
 pub mod preview_host;
 pub mod secondary;

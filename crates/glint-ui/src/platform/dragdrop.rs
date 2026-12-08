@@ -1,6 +1,6 @@
 //! Glint's own drop target and drag-out on GPUI windows.
 //!
-//! It takes the place of GPUI's own target: `RevokeDragDrop` on the GPUI window, then `RegisterDragDrop` with ours.
+//! It takes the place of GPUI's own target, through glint-win's drop target (`glint_win::window::drop`).
 //! GPUI's own target only hands over paths and always copies; Glint's decides the effect itself (copy by default, Shift
 //! moves, Alt or Ctrl+Shift makes a shortcut, the Recycle Bin always moves), shows the words on the dragged picture
 //! ("Move to Documents") as File Explorer does, and tells the UI.
@@ -18,37 +18,15 @@
 //! picture, `SHDoDragDrop`) to the UI thread through `core_bridge::post_to_ui`, so its modal loop runs from
 //! the message pump and never inside a GPUI callback.
 
-use super::on_thread::OnThread;
 use crate::core_bridge;
+use glint_win::shell::drag::DropEffect as Effects;
+use glint_win::window::drop::{Description, Drag, DropHandler, DropIcon, DropTarget as Registration, Keys, Reply};
+use glint_win::window::{Hwnd, Point};
 use gpui_kit::App;
-use std::cell::{Cell, RefCell};
-use std::ffi::OsString;
-use std::mem::{ManuallyDrop, size_of};
-use std::os::windows::ffi::OsStringExt as _;
+use std::cell::Cell;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
-use windows::Win32::Foundation::{HWND, POINT, POINTL};
-use windows::Win32::Graphics::Gdi::ScreenToClient;
-use windows::Win32::System::Com::{DVASPECT_CONTENT, FORMATETC, IDataObject, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL};
-use windows::Win32::System::DataExchange::RegisterClipboardFormatW;
-use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
-use windows::Win32::System::Ole::{
-    CF_HDROP, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, DROPEFFECT_NONE, IDropTarget,
-    IDropTarget_Impl, RegisterDragDrop, ReleaseStgMedium, RevokeDragDrop,
-};
-use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
-use windows::Win32::UI::HiDpi::GetDpiForWindow;
-use windows::Win32::UI::Shell::{
-    CFSTR_DROPDESCRIPTION, CFSTR_LOGICALPERFORMEDDROPEFFECT, CFSTR_PERFORMEDDROPEFFECT, CLSID_DragDropHelper,
-    DROPDESCRIPTION, DROPIMAGE_COPY, DROPIMAGE_INVALID, DROPIMAGE_LINK, DROPIMAGE_MOVE, DROPIMAGE_NONE, DROPIMAGETYPE,
-    DragQueryFileW, HDROP, IDropTargetHelper,
-};
-use windows::core::{Owned, PCWSTR, Ref, create_instance};
-
-/// Modifier-key bits in the key state OLE passes (the windows crate leaves `MK_ALT` out).
-const MK_SHIFT: u32 = 0x04;
-const MK_CONTROL: u32 = 0x08;
-const MK_ALT: u32 = 0x20;
+use windows::Win32::Foundation::HWND;
 
 /// What a drop does.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -65,12 +43,13 @@ pub enum DropEffect {
 }
 
 impl DropEffect {
-    fn to_ole(self) -> DROPEFFECT {
+    /// The effect as glint-win names it.
+    fn to_win(self) -> Effects {
         match self {
-            DropEffect::None => DROPEFFECT_NONE,
-            DropEffect::Copy => DROPEFFECT_COPY,
-            DropEffect::Move => DROPEFFECT_MOVE,
-            DropEffect::Link => DROPEFFECT_LINK,
+            DropEffect::None => Effects::NONE,
+            DropEffect::Copy => Effects::COPY,
+            DropEffect::Move => Effects::MOVE,
+            DropEffect::Link => Effects::LINK,
         }
     }
 }
@@ -147,17 +126,19 @@ pub enum DropEvent {
     },
 }
 
-/// The effect Glint's rules give for the key state `keys` (OLE's MK_ bits), what the source `allowed`
-/// (DROPEFFECT bits) and whether the place `always_move`s. Copy by default; Shift moves where the source lets
-/// it; Alt or Ctrl+Shift makes a shortcut; a source that only moves, or the Recycle Bin, moves.
-pub fn effect_for(keys: u32, allowed: u32, always_move: bool) -> DropEffect {
-    let can = |effect: DROPEFFECT| allowed & effect.0 != 0;
-    let (can_copy, can_move, can_link) = (can(DROPEFFECT_COPY), can(DROPEFFECT_MOVE), can(DROPEFFECT_LINK));
-    let shift = keys & MK_SHIFT != 0;
-    let link_keys = keys & MK_ALT != 0 || (keys & MK_CONTROL != 0 && shift);
+/// The effect Glint's rules give for the `keys` held, what the source `allowed` and whether the place
+/// `always_move`s. Copy by default; Shift moves where the source lets it; Alt or Ctrl+Shift makes a shortcut; a source
+/// that only moves, or the Recycle Bin, moves.
+pub fn effect_for(keys: Keys, allowed: Effects, always_move: bool) -> DropEffect {
+    let (can_copy, can_move, can_link) = (
+        allowed.contains(Effects::COPY),
+        allowed.contains(Effects::MOVE),
+        allowed.contains(Effects::LINK),
+    );
+    let link_keys = keys.alt || (keys.control && keys.shift);
     if link_keys && can_link && !always_move {
         DropEffect::Link
-    } else if can_move && (shift || always_move || !can_copy) {
+    } else if can_move && (keys.shift || always_move || !can_copy) {
         DropEffect::Move
     } else if can_copy {
         DropEffect::Copy
@@ -183,18 +164,7 @@ pub struct DropTarget {
     pub events: async_channel::Receiver<DropEvent>,
     /// Where the UI says what is under the pointer.
     pub answers: DropAnswers,
-    hwnd: HWND,
-    // Keeps the COM object alive as long as it is registered.
-    _target: IDropTarget,
-}
-
-impl Drop for DropTarget {
-    fn drop(&mut self) {
-        // SAFETY: revoking a registration this value made; a window that has gone makes it fail, harmlessly.
-        unsafe {
-            let _ = RevokeDragDrop(self.hwnd);
-        }
-    }
+    _registration: Registration,
 }
 
 /// Takes over drops on the GPUI window `hwnd` (get it with `core_bridge::hwnd_of(window)`): revokes GPUI's
@@ -203,127 +173,54 @@ impl Drop for DropTarget {
 ///
 /// # Errors
 ///
-/// When Windows refuses to register the drop target on `hwnd`.
+/// When Windows refuses to register the drop target on `hwnd`, with Windows' words for why.
 pub fn register(hwnd: HWND) -> Result<DropTarget, String> {
-    // The picture dragged over the window, with the words on it; without it the drag still works.
-    let helper = create_instance::<IDropTargetHelper>(&CLSID_DragDropHelper).ok();
-    let (target, events, answers) = make_target(hwnd, helper);
-    // SAFETY: registering an object we own on a window handle; both calls are fine on a window that has none.
-    unsafe {
-        let _ = RevokeDragDrop(hwnd);
-        RegisterDragDrop(hwnd, &target).map_err(|e| e.message())?;
-    }
+    let window = Hwnd::from(hwnd);
+    let (handler, events, answers) = handler(window);
+    let registration = Registration::register(window, handler).map_err(|error| error.message())?;
     Ok(DropTarget {
         events,
         answers,
-        hwnd,
-        _target: target,
+        _registration: registration,
     })
 }
 
-fn make_target(
-    hwnd: HWND,
-    helper: Option<IDropTargetHelper>,
-) -> (IDropTarget, async_channel::Receiver<DropEvent>, DropAnswers) {
+/// Glint's side of a drop target on `window`, with the events it sends and the answers it reads.
+fn handler(window: Hwnd) -> (Handler, async_channel::Receiver<DropEvent>, DropAnswers) {
     let (sender, events) = async_channel::unbounded();
     let answers = DropAnswers::default();
-    let target: IDropTarget = Target {
+    let handler = Handler {
+        window,
         sender,
         answers: answers.clone(),
-        ui: OnThread::new(Ui {
-            hwnd,
-            helper,
-            data: RefCell::new(None),
-            files: Cell::new(false),
-            allowed: Cell::new(0),
-            sent: Cell::new(None),
-            said: RefCell::new(None),
-        }),
-    }
-    .into();
-    (target, events, answers)
+        files: Cell::new(false),
+        sent: Cell::new(None),
+    };
+    (handler, events, answers)
 }
 
-/// The drop target Windows calls while something is dragged over the window.
-#[expect(
-    clippy::inline_always,
-    reason = "windows-rs' #[implement] adds #[inline(always)] helpers, spanned to the interface named here"
-)]
-mod target {
-    use super::{DropAnswers, DropEvent, OnThread, Ui};
-    use windows::Win32::System::Ole::IDropTarget;
-    use windows::core::implement;
-
-    #[implement(IDropTarget)]
-    pub(super) struct Target {
-        pub(super) sender: async_channel::Sender<DropEvent>,
-        pub(super) answers: DropAnswers,
-        /// What only the UI thread uses: Windows calls the target there, on the thread that registered it.
-        pub(super) ui: OnThread<Ui>,
-    }
-}
-use target::{Target, Target_Impl};
-
-/// What the drop target keeps on the UI thread.
-struct Ui {
-    /// The window it is registered on, which the pointer is measured from.
-    hwnd: HWND,
-    helper: Option<IDropTargetHelper>,
-    /// What is being dragged, while it is over the window: the words go on it.
-    data: RefCell<Option<IDataObject>>,
-    /// Whether it carries files (only files are taken).
+/// Glint's side of the drop target, which the target calls on the UI thread: the key rules, what the UI said is under
+/// the pointer, and the events for the UI.
+struct Handler {
+    /// The window the target is on, which the pointer is measured from.
+    window: Hwnd,
+    sender: async_channel::Sender<DropEvent>,
+    answers: DropAnswers,
+    /// Whether what is dragged carries files (only files are taken).
     files: Cell<bool>,
-    /// What its source lets a drop do (DROPEFFECT bits).
-    allowed: Cell<u32>,
     /// Where the UI was last told the pointer is.
     sent: Cell<Option<(i32, i32)>>,
-    /// The words last put on the drag.
-    said: RefCell<Option<(i32, String, String)>>,
 }
 
-impl Ui {
-    /// The pointer in logical pixels from the window's corner.
-    fn point(&self, pt: &POINTL) -> (f32, f32, (i32, i32)) {
-        let mut p = POINT { x: pt.x, y: pt.y };
-        // SAFETY: converting a point for a window handle; a dead window leaves the point as it was.
-        let dpi = unsafe {
-            let _ = ScreenToClient(self.hwnd, &raw mut p);
-            GetDpiForWindow(self.hwnd)
-        };
-        (to_logical(p.x, dpi), to_logical(p.y, dpi), (p.x, p.y))
-    }
-
-    /// Puts what a drop does on the dragged picture, when that changed.
-    fn describe(&self, effect: DropEffect, into: Option<&Under>) {
-        let data = self.data.borrow();
-        let Some(data) = data.as_ref() else { return };
-        let (kind, message, insert) = match (into, effect) {
-            (Some(u), DropEffect::Move) if !u.moves.is_empty() => (DROPIMAGE_MOVE, u.moves.clone(), u.name.clone()),
-            (Some(u), DropEffect::Copy) if !u.copy.is_empty() => (DROPIMAGE_COPY, u.copy.clone(), u.name.clone()),
-            (Some(_), DropEffect::Link) => (DROPIMAGE_LINK, String::new(), String::new()),
-            (_, DropEffect::None) => (DROPIMAGE_NONE, String::new(), String::new()),
-            // Before the UI has said: the source's own picture.
-            _ => (DROPIMAGE_INVALID, String::new(), String::new()),
-        };
-        let now = (kind.0, message, insert);
-        if self.said.borrow().as_ref() == Some(&now) {
-            return;
-        }
-        // SAFETY: `data` is the live data object of this drag.
-        unsafe { words(data, DROPIMAGETYPE(now.0), &now.1, &now.2) };
-        *self.said.borrow_mut() = Some(now);
-    }
-}
-
-impl Target {
+impl Handler {
     fn tell(&self, event: DropEvent) {
         // Unbounded: never blocks OLE's callback. It only fails once the UI has stopped listening.
         let _ = self.sender.try_send(event);
     }
 
     /// What a drop here does now, and into what, as far as the UI has said.
-    fn effect(&self, ui: &Ui, keys: MODIFIERKEYS_FLAGS) -> (DropEffect, Option<Under>) {
-        if !ui.files.get() {
+    fn effect(&self, drag: Drag) -> (DropEffect, Option<Under>) {
+        if !self.files.get() {
             return (DropEffect::None, None);
         }
         let into = match self.answers.get() {
@@ -332,262 +229,97 @@ impl Target {
             Answer::Unknown => None,
         };
         let always = into.as_ref().is_some_and(|u| u.always_move);
-        (effect_for(keys.0, ui.allowed.get(), always), into)
+        (effect_for(drag.keys, drag.allowed, always), into)
     }
 
-    fn done(&self, ui: &Ui) {
-        ui.data.replace(None);
-        ui.said.replace(None);
-        ui.sent.set(None);
-        ui.files.set(false);
+    /// The pointer in logical pixels from the window's corner, and in physical ones.
+    fn point(&self, at: Point) -> (f32, f32, (i32, i32)) {
+        // A window that has gone leaves the point as it was.
+        let p = self.window.screen_to_client(at).unwrap_or(at);
+        let dpi = self.window.dpi();
+        (to_logical(p.x, dpi), to_logical(p.y, dpi), (p.x, p.y))
+    }
+
+    fn done(&self) {
+        self.sent.set(None);
+        self.files.set(false);
         self.answers.set(Answer::Unknown);
     }
 }
 
-impl IDropTarget_Impl for Target_Impl {
-    fn DragEnter(
-        &self,
-        data: Ref<IDataObject>,
-        keys: MODIFIERKEYS_FLAGS,
-        pt: &POINTL,
-        effect: *mut DROPEFFECT,
-    ) -> windows::core::Result<()> {
-        let ui = self.ui.get()?;
+impl DropHandler for Handler {
+    fn enter(&self, files: Vec<PathBuf>, drag: Drag) -> Reply {
         // The UI says anew what is under the pointer.
-        self.done(ui);
-        // SAFETY: OLE passes a valid pointer to the effects the source allows.
-        ui.allowed.set(unsafe { *effect }.0);
-        let data = data.as_ref();
-        // SAFETY: `d` is the drag's live data object.
-        let paths = data.map(|d| unsafe { files(d) }).unwrap_or_default();
-        ui.files.set(!paths.is_empty());
-        *ui.data.borrow_mut() = data.cloned();
-        let (chosen, into) = self.effect(ui, keys);
-        ui.describe(chosen, into.as_ref());
-        // SAFETY: as above, the out-pointer is valid for the call.
-        unsafe { *effect = chosen.to_ole() };
-        if let (Some(helper), Some(data)) = (&ui.helper, data) {
-            let at = POINT { x: pt.x, y: pt.y };
-            // SAFETY: the helper draws the picture for this drag; failure just means no picture.
-            unsafe {
-                let _ = helper.DragEnter(ui.hwnd, data, &raw const at, chosen.to_ole());
-            }
-        }
-        if !paths.is_empty() {
-            let (x, y, physical) = ui.point(pt);
-            ui.sent.set(Some(physical));
+        self.done();
+        self.files.set(!files.is_empty());
+        let (effect, into) = self.effect(drag);
+        let reply = Reply {
+            effect: effect.to_win(),
+            description: description(effect, into.as_ref()),
+        };
+        if !files.is_empty() {
+            let (x, y, physical) = self.point(drag.at);
+            self.sent.set(Some(physical));
             self.tell(DropEvent::Enter {
-                paths,
+                paths: files,
                 x,
                 y,
-                effect: chosen,
+                effect,
             });
         }
-        Ok(())
+        reply
     }
 
-    fn DragOver(&self, keys: MODIFIERKEYS_FLAGS, pt: &POINTL, effect: *mut DROPEFFECT) -> windows::core::Result<()> {
-        let ui = self.ui.get()?;
-        // SAFETY: OLE passes a valid pointer to the effects the source allows.
-        ui.allowed.set(unsafe { *effect }.0);
-        let (chosen, into) = self.effect(ui, keys);
-        ui.describe(chosen, into.as_ref());
-        // SAFETY: as above.
-        unsafe { *effect = chosen.to_ole() };
-        if let Some(helper) = &ui.helper {
-            let at = POINT { x: pt.x, y: pt.y };
-            // SAFETY: see DragEnter.
-            unsafe {
-                let _ = helper.DragOver(&raw const at, chosen.to_ole());
+    fn over(&self, drag: Drag) -> Reply {
+        let (effect, into) = self.effect(drag);
+        let reply = Reply {
+            effect: effect.to_win(),
+            description: description(effect, into.as_ref()),
+        };
+        if self.files.get() {
+            let (x, y, physical) = self.point(drag.at);
+            if self.sent.get() != Some(physical) {
+                self.sent.set(Some(physical));
+                self.tell(DropEvent::Over { x, y, effect });
             }
         }
-        if ui.files.get() {
-            let (x, y, physical) = ui.point(pt);
-            if ui.sent.get() != Some(physical) {
-                ui.sent.set(Some(physical));
-                self.tell(DropEvent::Over { x, y, effect: chosen });
-            }
-        }
-        Ok(())
+        reply
     }
 
-    fn DragLeave(&self) -> windows::core::Result<()> {
-        let ui = self.ui.get()?;
-        if let Some(helper) = &ui.helper {
-            // SAFETY: see DragEnter.
-            unsafe {
-                let _ = helper.DragLeave();
-            }
-        }
-        // Past the window, the source's own words again.
-        if let Some(data) = ui.data.borrow().as_ref() {
-            // SAFETY: the drag's live data object.
-            unsafe { words(data, DROPIMAGE_INVALID, "", "") };
-        }
-        if ui.files.get() {
+    fn leave(&self) {
+        if self.files.get() {
             self.tell(DropEvent::Leave);
         }
-        self.done(ui);
-        Ok(())
+        self.done();
     }
 
-    fn Drop(
-        &self,
-        data: Ref<IDataObject>,
-        keys: MODIFIERKEYS_FLAGS,
-        pt: &POINTL,
-        effect: *mut DROPEFFECT,
-    ) -> windows::core::Result<()> {
-        let ui = self.ui.get()?;
-        // SAFETY: OLE passes a valid pointer to the effects the source allows.
-        ui.allowed.set(unsafe { *effect }.0);
-        let (chosen, _) = self.effect(ui, keys);
-        let data = data.as_ref();
-        if let (Some(helper), Some(data)) = (&ui.helper, data) {
-            let at = POINT { x: pt.x, y: pt.y };
-            // SAFETY: see DragEnter.
-            unsafe {
-                let _ = helper.Drop(data, &raw const at, chosen.to_ole());
-            }
-        }
-        // SAFETY: `d` is the drag's live data object.
-        let paths = data.map(|d| unsafe { files(d) }).unwrap_or_default();
-        if !paths.is_empty() {
-            let (x, y, _) = ui.point(pt);
+    fn dropped(&self, files: Vec<PathBuf>, drag: Drag) -> Effects {
+        let (effect, _) = self.effect(drag);
+        if !files.is_empty() {
+            let (x, y, _) = self.point(drag.at);
             self.tell(DropEvent::Drop {
-                paths,
+                paths: files,
                 x,
                 y,
-                effect: chosen,
+                effect,
             });
         }
-        // Glint moves the files itself (an optimized move, in Windows' words): the source is told not to
-        // delete them afterwards, as File Explorer tells it.
-        let result = if chosen == DropEffect::Move {
-            if let Some(data) = data {
-                // SAFETY: the drag's live data object.
-                unsafe {
-                    set_dword(data, CFSTR_PERFORMEDDROPEFFECT, DROPEFFECT_NONE.0);
-                    set_dword(data, CFSTR_LOGICALPERFORMEDDROPEFFECT, DROPEFFECT_MOVE.0);
-                }
-            }
-            DROPEFFECT_NONE
-        } else {
-            chosen.to_ole()
-        };
-        // SAFETY: as above, the out-pointer is valid for the call.
-        unsafe { *effect = result };
-        self.done(ui);
-        Ok(())
+        self.done();
+        effect.to_win()
     }
 }
 
-/// The files a drag carries (`CF_HDROP`), as paths. Empty when it carries none.
-///
-/// # Safety
-/// `data` must be a live data object.
-unsafe fn files(data: &IDataObject) -> Vec<PathBuf> {
-    // SAFETY: `data` is a live data object (this function's contract); the medium it hands out is released here.
-    unsafe {
-        let format = FORMATETC {
-            cfFormat: CF_HDROP.0,
-            ptd: std::ptr::null_mut(),
-            dwAspect: DVASPECT_CONTENT.0,
-            lindex: -1,
-            tymed: TYMED_HGLOBAL.0 as u32,
-        };
-        let Ok(mut medium) = data.GetData(&raw const format) else {
-            return Vec::new();
-        };
-        let drop = HDROP(medium.u.hGlobal.0);
-        let count = DragQueryFileW(drop, u32::MAX, None);
-        let mut paths = Vec::new();
-        for i in 0..count {
-            let len = DragQueryFileW(drop, i, None) as usize;
-            let mut buf = vec![0u16; len + 1];
-            DragQueryFileW(drop, i, Some(&mut buf));
-            paths.push(PathBuf::from(OsString::from_wide(&buf[..len])));
-        }
-        ReleaseStgMedium(&raw mut medium);
-        paths
-    }
-}
-
-/// Hands the drag's data `bytes` in a format of its own; the data keeps the memory once it takes it.
-///
-/// # Safety
-/// `data` must be a live data object.
-unsafe fn set(data: &IDataObject, format: PCWSTR, bytes: &[u8]) {
-    // SAFETY: `data` is a live data object (this function's contract); the block is allocated here with room for
-    // `bytes` and freed here unless the data object takes it.
-    unsafe {
-        // Registered formats are numbered 0xC000 to 0xFFFF, and 0 is a failure.
-        let Ok(cf @ 1..) = u16::try_from(RegisterClipboardFormatW(format)) else {
-            return;
-        };
-        let Ok(global) = GlobalAlloc(GMEM_MOVEABLE, bytes.len()) else {
-            return;
-        };
-        let global = Owned::new(global);
-        let at = GlobalLock(*global);
-        if at.is_null() {
-            return;
-        }
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), at.cast::<u8>(), bytes.len());
-        let _ = GlobalUnlock(*global);
-        let format = FORMATETC {
-            cfFormat: cf,
-            ptd: std::ptr::null_mut(),
-            dwAspect: DVASPECT_CONTENT.0,
-            lindex: -1,
-            tymed: TYMED_HGLOBAL.0 as u32,
-        };
-        let medium = STGMEDIUM {
-            tymed: TYMED_HGLOBAL.0 as u32,
-            u: STGMEDIUM_0 { hGlobal: *global },
-            pUnkForRelease: ManuallyDrop::new(None),
-        };
-        if data.SetData(&raw const format, &raw const medium, true).is_ok() {
-            // The data object owns the block now.
-            let _ = Owned::into_raw(global);
-        }
-    }
-}
-
-/// Hands the drag's data one number in a format of its own.
-///
-/// # Safety
-/// `data` must be a live data object, as [`set`] asks.
-unsafe fn set_dword(data: &IDataObject, format: PCWSTR, value: u32) {
-    // SAFETY: `data` is a live data object, as `set` asks.
-    unsafe {
-        set(data, format, &value.to_ne_bytes());
-    }
-}
-
-/// The words on the dragged picture: `message` with `%1` for `insert`, beside the kind's icon.
-///
-/// # Safety
-/// `data` must be a live data object, as [`set`] asks.
-unsafe fn words(data: &IDataObject, kind: DROPIMAGETYPE, message: &str, insert: &str) {
-    // SAFETY: `data` is a live data object, as `set` asks; the description is a plain struct read as its own bytes.
-    unsafe {
-        // The struct is packed: its text is made apart, then put in whole.
-        let text = |text: &str| {
-            let mut out = [0u16; 260];
-            for (slot, unit) in out.iter_mut().zip(text.encode_utf16().take(259)) {
-                *slot = unit;
-            }
-            out
-        };
-        let description = DROPDESCRIPTION {
-            r#type: kind,
-            szMessage: text(message),
-            szInsert: text(insert),
-        };
-        let bytes = std::slice::from_raw_parts((&raw const description).cast::<u8>(), size_of::<DROPDESCRIPTION>());
-        set(data, CFSTR_DROPDESCRIPTION, bytes);
-    }
+/// What the dragged picture says a drop doing `effect` into `into` does.
+fn description(effect: DropEffect, into: Option<&Under>) -> Description {
+    let (icon, message, insert) = match (into, effect) {
+        (Some(u), DropEffect::Move) if !u.moves.is_empty() => (DropIcon::Move, u.moves.clone(), u.name.clone()),
+        (Some(u), DropEffect::Copy) if !u.copy.is_empty() => (DropIcon::Copy, u.copy.clone(), u.name.clone()),
+        (Some(_), DropEffect::Link) => (DropIcon::Link, String::new(), String::new()),
+        (_, DropEffect::None) => (DropIcon::None, String::new(), String::new()),
+        // Before the UI has said: the source's own picture.
+        _ => (DropIcon::Source, String::new(), String::new()),
+    };
+    Description { icon, message, insert }
 }
 
 /// Starts dragging `paths` out of the window registered as `label` ("main"…) into Explorer, the desktop, a
@@ -621,50 +353,56 @@ pub fn drag_out(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::Path;
-    use windows::Win32::System::Com::IBindCtx;
-    use windows::Win32::System::Ole::OleInitialize;
-    use windows::Win32::UI::Shell::Common::ITEMIDLIST;
-    use windows::Win32::UI::Shell::{BHID_DataObject, SHCreateShellItemArrayFromIDLists, SHParseDisplayName};
-    use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DestroyWindow, HWND_MESSAGE, WINDOW_EX_STYLE, WINDOW_STYLE,
-    };
-    use windows::core::{HSTRING, Interface, w};
+    use glint_win::message::{AppMessage, Procedure, Window as MessageWindow};
 
-    const ALL: u32 = DROPEFFECT_COPY.0 | DROPEFFECT_MOVE.0 | DROPEFFECT_LINK.0;
+    const PLAIN: Keys = Keys {
+        shift: false,
+        control: false,
+        alt: false,
+    };
+    const SHIFT: Keys = Keys { shift: true, ..PLAIN };
+    const CONTROL: Keys = Keys { control: true, ..PLAIN };
+    const ALT: Keys = Keys { alt: true, ..PLAIN };
+
+    fn all() -> Effects {
+        Effects::COPY | Effects::MOVE | Effects::LINK
+    }
 
     #[test]
     fn a_plain_drop_copies_and_shift_moves() {
-        assert_eq!(effect_for(0, ALL, false), DropEffect::Copy);
-        assert_eq!(effect_for(MK_SHIFT, ALL, false), DropEffect::Move);
-        assert_eq!(effect_for(MK_CONTROL, ALL, false), DropEffect::Copy);
+        assert_eq!(effect_for(PLAIN, all(), false), DropEffect::Copy);
+        assert_eq!(effect_for(SHIFT, all(), false), DropEffect::Move);
+        assert_eq!(effect_for(CONTROL, all(), false), DropEffect::Copy);
     }
 
     #[test]
     fn alt_or_ctrl_shift_makes_a_shortcut() {
-        assert_eq!(effect_for(MK_ALT, ALL, false), DropEffect::Link);
-        assert_eq!(effect_for(MK_CONTROL | MK_SHIFT, ALL, false), DropEffect::Link);
+        assert_eq!(effect_for(ALT, all(), false), DropEffect::Link);
+        assert_eq!(
+            effect_for(Keys { control: true, ..SHIFT }, all(), false),
+            DropEffect::Link
+        );
         // A source that offers no shortcut falls back to the other rules.
-        let no_link = DROPEFFECT_COPY.0 | DROPEFFECT_MOVE.0;
-        assert_eq!(effect_for(MK_ALT, no_link, false), DropEffect::Copy);
+        let no_link = Effects::COPY | Effects::MOVE;
+        assert_eq!(effect_for(ALT, no_link, false), DropEffect::Copy);
     }
 
     #[test]
     fn the_source_limits_what_the_keys_can_do() {
         // Out of an archive the source only copies: Shift can't make it a move.
-        assert_eq!(effect_for(MK_SHIFT, DROPEFFECT_COPY.0, false), DropEffect::Copy);
+        assert_eq!(effect_for(SHIFT, Effects::COPY, false), DropEffect::Copy);
         // A source that only moves.
-        assert_eq!(effect_for(0, DROPEFFECT_MOVE.0, false), DropEffect::Move);
-        assert_eq!(effect_for(0, 0, false), DropEffect::None);
-        assert_eq!(effect_for(0, DROPEFFECT_LINK.0, false), DropEffect::Link);
+        assert_eq!(effect_for(PLAIN, Effects::MOVE, false), DropEffect::Move);
+        assert_eq!(effect_for(PLAIN, Effects::NONE, false), DropEffect::None);
+        assert_eq!(effect_for(PLAIN, Effects::LINK, false), DropEffect::Link);
     }
 
     #[test]
     fn the_recycle_bin_always_moves() {
-        assert_eq!(effect_for(0, ALL, true), DropEffect::Move);
-        assert_eq!(effect_for(MK_ALT, ALL, true), DropEffect::Move);
+        assert_eq!(effect_for(PLAIN, all(), true), DropEffect::Move);
+        assert_eq!(effect_for(ALT, all(), true), DropEffect::Move);
         // ...unless the source can't move.
-        assert_eq!(effect_for(0, DROPEFFECT_COPY.0, true), DropEffect::Copy);
+        assert_eq!(effect_for(PLAIN, Effects::COPY, true), DropEffect::Copy);
     }
 
     #[test]
@@ -691,107 +429,90 @@ mod tests {
         assert_eq!(answers.get(), Answer::Refuse);
     }
 
-    /// A real shell data object for files, as File Explorer hands one over when dragging.
-    fn data_object(paths: &[PathBuf]) -> Option<IDataObject> {
-        let mut pidls: Vec<*const ITEMIDLIST> = Vec::new();
-        for path in paths {
-            let mut pidl: *mut ITEMIDLIST = std::ptr::null_mut();
-            // SAFETY: parsing a path into an item ID list, which the shell allocates (leaked: it's a test).
-            if unsafe { SHParseDisplayName(&HSTRING::from(path.as_path()), None, &raw mut pidl, 0, None) }.is_ok() {
-                pidls.push(pidl);
+    #[test]
+    fn the_dragged_picture_says_what_a_drop_into_the_place_does() {
+        let docs = Under {
+            name: "Docs".into(),
+            copy: "Copy to %1".into(),
+            moves: "Move to %1".into(),
+            always_move: false,
+        };
+        assert_eq!(
+            description(DropEffect::Move, Some(&docs)),
+            Description {
+                icon: DropIcon::Move,
+                message: "Move to %1".into(),
+                insert: "Docs".into(),
             }
-        }
-        // SAFETY: the list holds valid item IDs for the call.
-        unsafe {
-            SHCreateShellItemArrayFromIDLists(&pidls)
-                .and_then(|items| items.BindToHandler::<_, IDataObject>(None::<&IBindCtx>, &BHID_DataObject))
-                .ok()
+        );
+        assert_eq!(
+            description(DropEffect::Copy, Some(&docs)),
+            Description {
+                icon: DropIcon::Copy,
+                message: "Copy to %1".into(),
+                insert: "Docs".into(),
+            }
+        );
+        assert_eq!(
+            description(DropEffect::Link, Some(&docs)),
+            Description {
+                icon: DropIcon::Link,
+                ..Description::default()
+            }
+        );
+        assert_eq!(description(DropEffect::None, None).icon, DropIcon::None);
+        // Before the UI has said, or into a place without words: the source's own picture.
+        assert_eq!(description(DropEffect::Copy, None), Description::default());
+        assert_eq!(
+            description(DropEffect::Move, Some(&Under::default())),
+            Description::default()
+        );
+    }
+
+    /// Takes no messages of its own.
+    struct Quiet;
+
+    impl Procedure for Quiet {
+        fn handle(_: Hwnd, _: AppMessage, _: usize, _: isize) -> Option<isize> {
+            None
         }
     }
 
-    /// A hidden window to measure the pointer from, and OLE on this thread.
-    fn test_window() -> HWND {
-        // SAFETY: OLE init on this test's thread; a message-only window of the system's own STATIC class.
-        unsafe {
-            let _ = OleInitialize(None);
-            CreateWindowExW(
-                WINDOW_EX_STYLE(0),
-                w!("STATIC"),
-                w!("dragdrop test"),
-                WINDOW_STYLE(0),
-                0,
-                0,
-                0,
-                0,
-                Some(HWND_MESSAGE),
-                None,
-                None,
-                None,
-            )
-            .unwrap_or_default()
+    /// A window to measure the pointer from.
+    fn test_window() -> MessageWindow {
+        MessageWindow::message_only::<Quiet>("GlintUiDragDropTest", "dragdrop test").expect("a message-only window")
+    }
+
+    /// A call of the target's with the pointer at `x`, the `keys` held and a source that allows everything.
+    fn drag(x: i32, keys: Keys) -> Drag {
+        Drag {
+            at: Point { x, y: 30 },
+            keys,
+            allowed: all(),
         }
     }
 
     #[test]
-    fn a_synthetic_drop_with_a_shell_data_object_reaches_the_ui_side() {
+    fn a_drop_follows_the_keys_and_what_the_ui_says() {
         let window = test_window();
-        let file = std::env::temp_dir().join("glint-dragdrop-test.txt");
-        assert!(std::fs::write(&file, "x").is_ok());
-        let Some(data) = data_object(std::slice::from_ref(&file)) else {
-            panic!("no shell data object")
-        };
+        let (handler, events, answers) = handler(window.handle());
+        let file = PathBuf::from(r"C:\Docs\report.txt");
+        assert_eq!(handler.enter(vec![file.clone()], drag(20, PLAIN)).effect, Effects::COPY);
+        // The UI answers that the pointer is over the Recycle Bin: a move, whatever the keys.
+        answers.set(Answer::Accept(Under {
+            name: "Recycle Bin".into(),
+            always_move: true,
+            ..Under::default()
+        }));
+        assert_eq!(handler.over(drag(40, PLAIN)).effect, Effects::MOVE);
+        // A region that takes nothing.
+        answers.set(Answer::Refuse);
+        assert_eq!(handler.over(drag(60, PLAIN)).effect, Effects::NONE);
+        // Back to "not said": Shift moves.
+        answers.set(Answer::Unknown);
+        assert_eq!(handler.dropped(vec![file.clone()], drag(20, SHIFT)), Effects::MOVE);
 
-        let (target, events, answers) = make_target(window, None);
-        let pt = POINTL { x: 20, y: 30 };
-        let mut effect = DROPEFFECT(ALL);
-        // SAFETY: calling the target the way OLE does, with a live data object and valid out-pointer.
-        unsafe {
-            assert!(
-                target
-                    .DragEnter(&data, MODIFIERKEYS_FLAGS(0), pt, &raw mut effect)
-                    .is_ok()
-            );
-            assert_eq!(effect, DROPEFFECT_COPY);
-            // The UI answers that the pointer is over the Recycle Bin: a move, whatever the keys.
-            answers.set(Answer::Accept(Under {
-                name: "Recycle Bin".into(),
-                always_move: true,
-                ..Under::default()
-            }));
-            let moved_to = POINTL { x: 40, y: 30 };
-            let farther = POINTL { x: 60, y: 30 };
-            // OLE hands the source's allowed effects in afresh on every call.
-            effect = DROPEFFECT(ALL);
-            assert!(
-                target
-                    .DragOver(MODIFIERKEYS_FLAGS(0), moved_to, &raw mut effect)
-                    .is_ok()
-            );
-            assert_eq!(effect, DROPEFFECT_MOVE);
-            // A region that takes nothing.
-            answers.set(Answer::Refuse);
-            effect = DROPEFFECT(ALL);
-            assert!(target.DragOver(MODIFIERKEYS_FLAGS(0), farther, &raw mut effect).is_ok());
-            assert_eq!(effect, DROPEFFECT_NONE);
-            // Back to "not said": Shift moves, and the drop tells the source not to delete.
-            answers.set(Answer::Unknown);
-            effect = DROPEFFECT(ALL);
-            assert!(
-                target
-                    .Drop(&data, MODIFIERKEYS_FLAGS(MK_SHIFT), pt, &raw mut effect)
-                    .is_ok()
-            );
-            assert_eq!(effect, DROPEFFECT_NONE);
-        }
-
-        let mut heard = Vec::new();
-        while let Ok(event) = events.try_recv() {
-            heard.push(event);
-        }
-        // Compared as files, not as text: %TEMP% can be an 8.3 path (C:\Users\RUNNER~1 on GitHub's runners), and the
-        // shell's data object returns the long form.
-        let same =
-            |a: &Path, b: &Path| std::fs::canonicalize(a).is_ok_and(|a| std::fs::canonicalize(b).is_ok_and(|b| a == b));
+        let heard: Vec<DropEvent> = std::iter::from_fn(|| events.try_recv().ok()).collect();
         let [
             DropEvent::Enter {
                 paths: entered,
@@ -809,101 +530,28 @@ mod tests {
         else {
             panic!("unexpected events: {heard:?}");
         };
-        assert!(
-            entered.len() == 1 && same(&entered[0], &file),
-            "{entered:?} vs {file:?}"
-        );
-        assert!(dropped.len() == 1 && same(&dropped[0], &file));
+        assert_eq!((entered, dropped), (&vec![file.clone()], &vec![file]));
         assert_eq!(
             (*first, *second, *third, *last),
             (DropEffect::Copy, DropEffect::Move, DropEffect::None, DropEffect::Move)
         );
         // The drag ended, so the answer is forgotten.
         assert_eq!(answers.get(), Answer::Unknown);
-        let _ = std::fs::remove_file(&file);
-        // SAFETY: destroying the window this test made.
-        unsafe {
-            let _ = DestroyWindow(window);
-        }
-        let _ = target.cast::<IDropTarget>();
     }
 
     #[test]
-    fn a_dropped_name_with_an_unpaired_surrogate_arrives_as_it_is() {
+    fn leaving_tells_the_ui_and_drags_without_files_are_refused() {
         let window = test_window();
-        let name: Vec<u16> = "glint-dragdrop-"
-            .encode_utf16()
-            .chain([0xD800])
-            .chain(".txt".encode_utf16())
-            .collect();
-        let file = std::env::temp_dir().join(OsString::from_wide(&name));
-        assert!(std::fs::write(&file, "x").is_ok());
-        let Some(data) = data_object(std::slice::from_ref(&file)) else {
-            panic!("no shell data object")
-        };
-        let (target, events, _answers) = make_target(window, None);
-        let mut effect = DROPEFFECT(ALL);
-        // SAFETY: calling the target the way OLE does, with a live data object and a valid out-pointer.
-        unsafe {
-            assert!(
-                target
-                    .DragEnter(&data, MODIFIERKEYS_FLAGS(0), POINTL { x: 0, y: 0 }, &raw mut effect)
-                    .is_ok()
-            );
-        }
-        let Ok(DropEvent::Enter { paths, .. }) = events.try_recv() else {
-            panic!("no Enter event")
-        };
-        // %TEMP% can be an 8.3 path and the shell names the folder in its long form, so only the name is compared.
-        assert!(
-            matches!(paths.as_slice(), [only] if only.file_name() == file.file_name()),
-            "{paths:?}"
-        );
-        let _ = std::fs::remove_file(&file);
-        // SAFETY: destroying the window this test made.
-        unsafe {
-            let _ = DestroyWindow(window);
-        }
-    }
-
-    #[test]
-    fn leaving_tells_the_ui_and_non_file_drags_are_refused() {
-        let window = test_window();
-        let (target, events, _answers) = make_target(window, None);
-        let mut effect = DROPEFFECT(ALL);
-        let pt = POINTL { x: 0, y: 0 };
-        let file = std::env::temp_dir().join("glint-dragdrop-test-leave.txt");
-        assert!(std::fs::write(&file, "x").is_ok());
-        let Some(data) = data_object(std::slice::from_ref(&file)) else {
-            panic!("no shell data object")
-        };
-        // SAFETY: calling the target the way OLE does.
-        unsafe {
-            assert!(
-                target
-                    .DragEnter(&data, MODIFIERKEYS_FLAGS(0), pt, &raw mut effect)
-                    .is_ok()
-            );
-            assert!(target.DragLeave().is_ok());
-        }
+        let (handler, events, _answers) = handler(window.handle());
+        let _ = handler.enter(vec![PathBuf::from(r"C:\Docs\report.txt")], drag(0, PLAIN));
+        handler.leave();
         assert!(matches!(events.try_recv(), Ok(DropEvent::Enter { .. })));
         assert_eq!(events.try_recv(), Ok(DropEvent::Leave));
         assert!(events.try_recv().is_err());
-        // SAFETY: no data object at all, which OLE may pass: refused, no event.
-        unsafe {
-            effect = DROPEFFECT(ALL);
-            assert!(
-                target
-                    .DragEnter(None::<&IDataObject>, MODIFIERKEYS_FLAGS(0), pt, &raw mut effect)
-                    .is_ok()
-            );
-        }
-        assert_eq!(effect, DROPEFFECT_NONE);
+        // What carries no files, or no data at all, which OLE may pass: refused, and the UI hears nothing.
+        let refused = handler.enter(Vec::new(), drag(0, PLAIN));
+        assert_eq!(refused.effect, Effects::NONE);
+        assert_eq!(refused.description.icon, DropIcon::None);
         assert!(events.try_recv().is_err());
-        let _ = std::fs::remove_file(&file);
-        // SAFETY: destroying the window this test made.
-        unsafe {
-            let _ = DestroyWindow(window);
-        }
     }
 }
