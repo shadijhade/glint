@@ -5,7 +5,7 @@ use crate::marks::MARK_KEYS;
 use crate::terms::terms;
 use crate::values::{duration, range, seconds, size, split_op, taken, whole};
 
-/// A filter that doesn't read right. Its text is for whoever typed it: the term, and how the filter goes.
+/// A malformed filter. Its text is shown to the user and gives the term and the expected syntax.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum QueryError {
     #[error("“label:”: give a label, like label:important or label:red;orange")]
@@ -30,14 +30,13 @@ pub enum QueryError {
     Date(String),
 }
 
-/// A query's name terms and its filters. A `word:` term that isn't a filter stays a name term (which
-/// can't match: names can't hold a colon); a filter that doesn't read right is an error saying how
-/// it goes.
+/// A query's name terms and filters. A `word:` term that isn't a filter stays a name term, which can't match
+/// because names can't contain a colon. A malformed filter is an error that states the expected syntax.
 ///
 /// # Errors
 ///
-/// A `QueryError` for a filter that doesn't read right: a `size:`, `dm:`, `has:` or property term that can't be
-/// understood, or an empty `label:`, `tag:`, `comment:` or `path:`.
+/// A `QueryError` for a malformed filter: a `size:`, `dm:`, `has:` or property term that can't be understood,
+/// or an empty `label:`, `tag:`, `comment:` or `path:`.
 pub fn parse(query: &str) -> Result<(Vec<String>, Filters), QueryError> {
     let mut names = Vec::new();
     let mut filters = Filters::default();
@@ -94,7 +93,7 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), QueryError> {
     Ok((names, filters))
 }
 
-/// A property filter that doesn't read right.
+/// A malformed property filter.
 fn prop_error(key: &str, term: String) -> QueryError {
     match key {
         "width" | "height" => QueryError::Pixels(term),
@@ -116,14 +115,14 @@ fn prop(key: &str, value: &str) -> Option<Prop> {
     })
 }
 
-/// The query without its `Prop` filters, for the index and fd, which can't read them.
+/// The query without its `Prop` filters, for the index and fd, which can't evaluate them.
 #[must_use]
 pub fn without_props(query: &str) -> String {
     without(query, |key| PROPS.contains(&key.to_ascii_lowercase().as_str()))
 }
 
-/// The query without its marks terms (`label:`, `tag:`, `comment:`, `has:`, with or without `!`), for what can't
-/// read marks (fd).
+/// The query without its marks terms (`label:`, `tag:`, `comment:`, `has:`, with or without `!`), for fd,
+/// which can't read marks.
 #[must_use]
 pub fn without_marks(query: &str) -> String {
     without(query, |key| {
@@ -131,8 +130,8 @@ pub fn without_marks(query: &str) -> String {
     })
 }
 
-/// The query without the `key:value` terms whose key `dropped` says yes to. A term with a space in it gets its
-/// quotes back.
+/// The query without the `key:value` terms whose key `dropped` accepts. A term containing a space is
+/// re-quoted.
 fn without(query: &str, dropped: impl Fn(&str) -> bool) -> String {
     terms(query)
         .into_iter()

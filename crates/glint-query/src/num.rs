@@ -1,8 +1,8 @@
-//! Number conversions that `From` can't make, shared by the index and glint-model, which both depend on this crate.
-//! Each says what it does with a value that doesn't fit, so a call site doesn't have to.
+//! Number conversions that `From` can't make, shared by the index and glint-model. Each documents what it does
+//! with a value that doesn't fit, so call sites don't have to.
 //!
-//! The `saturating_` ones convert a float the way `as` would: the fraction is dropped, a value past either end
-//! becomes that end, and NaN becomes 0. They take anything that widens to an `f64` without loss.
+//! The `saturating_` functions convert a float as `as` does. The fraction is dropped, a value past either end
+//! becomes that end, and NaN becomes 0. They accept anything that widens to an `f64` without loss.
 
 use num_traits::{Bounded, FromPrimitive, ToPrimitive};
 
@@ -15,7 +15,7 @@ pub fn usize_from_u64(n: u64) -> usize {
     usize::try_from(n).unwrap_or(usize::MAX)
 }
 
-/// The size of `T` in bytes as a `u32`, the type Windows takes structure sizes in. A type too big for that doesn't
+/// The size of `T` in bytes as a `u32`, the type Windows takes structure sizes in. A larger type fails to
 /// compile.
 #[must_use]
 pub fn size_u32<T>() -> u32 {
@@ -23,8 +23,8 @@ pub fn size_u32<T>() -> u32 {
     u32::try_from(size_of::<T>()).unwrap_or(u32::MAX)
 }
 
-/// `x` as the nearest `f32`. An integer is exact up to 2^24 and rounded past it; a float past `f32`'s range becomes
-/// the infinity of its sign.
+/// `x` as the nearest `f32`. An integer is exact up to 2^24 and rounded beyond. A float outside `f32`'s range
+/// becomes the infinity of its sign.
 #[must_use]
 pub fn nearest_f32(x: impl ToPrimitive + Copy) -> f32 {
     x.to_f32().unwrap_or_else(|| {

@@ -1,4 +1,4 @@
-//! What a query asks of items besides their names.
+//! The filters of a query, which test items on more than their names.
 
 use crate::marks::MarksFilter;
 
@@ -16,10 +16,10 @@ pub struct Filters {
     pub newer_than: Option<u64>,
     pub older_than: Option<u64>,
     pub kind: Option<Kind>,
-    /// What photos, videos and songs say of themselves (`Prop`), which the app reads: the index and fd
-    /// are given the query `without_props`.
+    /// Properties of photos, videos and songs (`Prop`), which only the app reads. The index and fd receive the
+    /// query `without_props`.
     pub props: Vec<Prop>,
-    /// `label:`, `tag:`, `comment:` and `has:`, and their `!` forms: asked of the record's marks.
+    /// `label:`, `tag:`, `comment:` and `has:`, and their `!` forms, tested against the record's marks.
     pub marks: MarksFilter,
 }
 
@@ -29,9 +29,9 @@ pub enum Kind {
     Folders,
 }
 
-/// What a photo, video or song says of itself: `width:>1920` and `height:` in pixels, `duration:>5m`
-/// (seconds, or s, m, h, or 1:30), `taken:2024` (2024-06, 2024-06-15, after `>` or `<` too, or 7d and
-/// >1y as dm: goes), and `camera:`, `artist:` and `album:` with some of their text (any case).
+/// A property of a photo, video or song: `width:>1920` and `height:` in pixels, `duration:>5m` (seconds, or
+/// s, m, h, or 1:30), `taken:2024` (also 2024-06, 2024-06-15, with `>` or `<`, or 7d and >1y as `dm:` takes),
+/// and `camera:`, `artist:` and `album:` matching part of the text in any case.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Prop {
     Width(Range),
@@ -58,10 +58,10 @@ impl Range {
     }
 }
 
-/// A day (year, month, day), at midnight where the app is.
+/// A day (year, month, day), at midnight in the app's local time zone.
 pub type Day = (i32, u32, u32);
 
-/// When something was taken: from one day (included) to another (not), or more or less than so many
+/// When something was taken: from one day (included) to another (excluded), or more or less than so many
 /// seconds ago.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Taken {
@@ -86,15 +86,14 @@ impl Filters {
             && self.marks.is_empty()
     }
 
-    /// `file:`, or a size or a `Prop`, which only files have.
+    /// `file:`, a size or a `Prop`, all of which only files have.
     #[must_use]
     pub fn files_only(&self) -> bool {
         self.kind == Some(Kind::Files) || self.min_size.is_some() || self.max_size.is_some() || !self.props.is_empty()
     }
 
-    /// Whether an item passes by name, size and date. Marks are asked of `marks`, with the record's.
-    /// `folded` is its name's lowercase form when the name isn't ASCII, and
-    /// `age` how many seconds ago it was modified.
+    /// Whether an item passes by name, size and date. Marks are tested separately with `marks`.
+    /// `folded` is the lowercase name when it isn't ASCII, and `age` is how many seconds ago it was modified.
     #[must_use]
     pub fn accepts(&self, name: &[u8], folded: Option<&[u8]>, dir: bool, size: u64, age: i64) -> bool {
         if (dir && self.files_only()) || (!dir && self.kind == Some(Kind::Folders)) {

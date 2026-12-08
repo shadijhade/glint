@@ -1,4 +1,4 @@
-//! How the value of a filter is read: numbers with units, ranges, durations and dates.
+//! Parsing of filter values: numbers with units, ranges, durations and dates.
 
 use crate::filters::{Day, Range, Taken};
 use crate::num;
@@ -32,7 +32,7 @@ pub(crate) fn range(value: &str, number: impl Fn(&str) -> Option<u64>) -> Option
     })
 }
 
-/// A width or height in pixels, as Rust reads a whole number (a leading `+` is taken).
+/// A width or height in pixels, parsed as a Rust whole number. A leading `+` is accepted.
 pub(crate) fn whole(text: &str) -> Option<u64> {
     text.parse().ok()
 }
@@ -70,7 +70,7 @@ fn days_in(year: i32, month: u32) -> u32 {
     }
 }
 
-/// `2024`, `2024-06` or `2024-06-15`: the first day of that year, month or day, and the first day after.
+/// `2024`, `2024-06` or `2024-06-15`, as the first day of that year, month or day and the first day after it.
 fn period(text: &str) -> Option<(Day, Day)> {
     let parts: Vec<&str> = text.split('-').collect();
     let number = |part: &str, digits: usize| {
@@ -108,8 +108,8 @@ fn period(text: &str) -> Option<(Day, Day)> {
     })
 }
 
-/// `taken:`'s value: a period (in it, or `>` after it, `>=` from it, `<` before it, `<=` to its end),
-/// or an age as dm: takes it (`7d` within it, `>1y` before it).
+/// The value of `taken:`. A period matches inside it, `>` after it, `>=` from its start, `<` before it and
+/// `<=` to its end. An age works as for `dm:`, `7d` within it and `>1y` before it.
 pub(crate) fn taken(value: &str) -> Option<Taken> {
     let (op, amount) = split_op(value);
     if let Some(secs) = duration(amount) {

@@ -4,7 +4,7 @@ use crate::parse::QueryError;
 use crate::terms::fold;
 use crate::typos::{MAX_NEAR, edits};
 
-/// What `has:` asks for.
+/// The kinds of mark `has:` can test for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Has {
     Label,
@@ -16,11 +16,11 @@ pub enum Has {
 /// One side of a marks filter: every term of it must hold.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MarkTerms {
-    /// `label:`: groups of names, any one of which will do.
+    /// `label:`: groups of names. Any one matches.
     pub labels: Vec<Vec<String>>,
-    /// `tag:`: groups the same way; a label answers too.
+    /// `tag:`: groups of names, as for `label:`. A label matches too.
     pub tags: Vec<Vec<String>>,
-    /// `comment:`: words or phrases, every one in the comment.
+    /// `comment:`: words or phrases that must all appear in the comment.
     pub words: Vec<String>,
     pub has: Vec<Has>,
 }
@@ -31,8 +31,8 @@ impl MarkTerms {
     }
 }
 
-/// `label:`, `tag:`, `comment:` and `has:` (`yes`), and the same after `!` (`no`). Every name, word and phrase is
-/// kept folded, so `accepts` folds only the item's side.
+/// The `label:`, `tag:`, `comment:` and `has:` terms (`yes`), and the same after `!` (`no`). Names, words and
+/// phrases are stored folded, so `accepts` folds only the item's side.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MarksFilter {
     pub yes: MarkTerms,
@@ -45,13 +45,14 @@ impl MarksFilter {
         self.yes.is_empty() && self.no.is_empty()
     }
 
-    /// Whether an item with these marks is wanted: `label` and `comment` are "" for none, `tags` one a line.
+    /// Whether an item with these marks passes. `label` and `comment` are "" when absent, and `tags` has one tag
+    /// per line.
     #[must_use]
     pub fn accepts(&self, label: &str, tags: &str, comment: &str) -> bool {
         self.accepts_tags(label, tags.lines(), comment)
     }
 
-    /// `accepts` with the tags as they are kept, one item each.
+    /// `accepts` with the tags as a list, one item per tag.
     #[must_use]
     pub fn accepts_tags<'a>(&self, label: &str, tags: impl Iterator<Item = &'a str> + Clone, comment: &str) -> bool {
         if self.is_empty() {
@@ -98,11 +99,12 @@ impl MarksFilter {
         true
     }
 
-    /// This filter with the names nothing has replaced by the nearest that something has; None when none is.
+    /// This filter with each name that nothing has replaced by the nearest name that something has. `None` if
+    /// no name changed.
     #[must_use]
     pub fn nearest(&self, labels: &[&str], tags: &[&str]) -> Option<MarksFilter> {
         let labels: Vec<String> = labels.iter().map(|l| fold(l)).collect();
-        // A tag: also answers to a label.
+        // A tag term also matches a label.
         let tags: Vec<String> = tags.iter().map(|t| fold(t)).chain(labels.iter().cloned()).collect();
         let mut out = self.clone();
         let a = near_groups(&mut out.yes.labels, &labels);
@@ -111,7 +113,7 @@ impl MarksFilter {
     }
 }
 
-/// Replaces each group none of whose names is known by the known names nearest to its names; whether any changed.
+/// Replaces each group with no known name by the known names nearest to its own. Returns whether any changed.
 fn near_groups(groups: &mut [Vec<String>], known: &[String]) -> bool {
     let mut changed = false;
     for group in groups {
@@ -134,7 +136,7 @@ fn near_groups(groups: &mut [Vec<String>], known: &[String]) -> bool {
     changed
 }
 
-/// The known names within the allowance of `name`, those at the smallest distance only.
+/// The known names within the typo allowance of `name`, keeping only those at the smallest distance.
 fn nearest_names(name: &str, known: &[String]) -> Vec<String> {
     let a: Vec<char> = name.chars().collect();
     let allowed = usize::from(edits(a.len()));
@@ -159,8 +161,8 @@ fn nearest_names(name: &str, known: &[String]) -> Vec<String> {
     found
 }
 
-/// The fewest of inserting a letter, dropping one, changing one or swapping two neighbours that turn `a` into
-/// `b`; None when their first letters differ (unless the first two are swapped).
+/// The fewest edits that turn `a` into `b`, where an edit inserts, drops or changes a letter or swaps two
+/// neighbours. `None` if the first letters differ, unless the first two are swapped.
 fn name_distance(a: &[char], b: &[char]) -> Option<usize> {
     let (a0, a1, b0, b1) = (a.first(), a.get(1), b.first(), b.get(1));
     if a0 != b0 && !(a0 == b1 && a1 == b0 && a0.is_some()) {
@@ -190,12 +192,12 @@ fn name_distance(a: &[char], b: &[char]) -> Option<usize> {
 pub const MARK_KEYS: [&str; 7] = ["label", "lbl", "tag", "tags", "comment", "cmt", "has"];
 
 impl MarksFilter {
-    /// Reads `term` into the filter when it is a marks term (`label:`, `tag:`, `comment:` or `has:`, each also
-    /// after `!`), and says whether it was one. Any other term leaves the filter as it was.
+    /// Reads `term` into the filter if it is a marks term (`label:`, `tag:`, `comment:` or `has:`, each also
+    /// after `!`) and returns whether it was one. Any other term leaves the filter unchanged.
     ///
     /// # Errors
     ///
-    /// The `QueryError` for a marks term that is empty or doesn't read right.
+    /// A `QueryError` for a marks term that is empty or malformed.
     pub fn add_term(&mut self, term: &str) -> Result<bool, QueryError> {
         let Some((key, value)) = term.split_once(':') else {
             return Ok(false);
@@ -215,11 +217,12 @@ impl MarksFilter {
 }
 
 impl MarkTerms {
-    /// Adds the term `key:value` (`key` in lowercase and in `MARK_KEYS`); `term` is the whole of it, for the error.
+    /// Adds the term `key:value`, where `key` is lowercase and in `MARK_KEYS`. `term` is the whole term, for the
+    /// error message.
     ///
     /// # Errors
     ///
-    /// The `QueryError` for a term that is empty or doesn't read right.
+    /// A `QueryError` for a term that is empty or malformed.
     fn add(&mut self, key: &str, value: &str, term: &str) -> Result<(), QueryError> {
         match key {
             "label" | "lbl" => {
@@ -255,7 +258,7 @@ impl MarkTerms {
     }
 }
 
-/// The folded names of `value`, split at `separators`, with the empty ones dropped.
+/// The folded names in `value`, split at `separators`, without empty ones.
 fn names(value: &str, separators: &[char]) -> Vec<String> {
     value
         .split(separators)
@@ -264,7 +267,7 @@ fn names(value: &str, separators: &[char]) -> Vec<String> {
         .collect()
 }
 
-/// A name as written in a filter: without spaces or quotes around it, folded.
+/// A name as written in a filter, folded and stripped of surrounding spaces and quotes.
 fn fold_name(name: &str) -> String {
     fold(name.trim().trim_matches('"').trim())
 }

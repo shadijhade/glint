@@ -1,5 +1,5 @@
-//! Glint's search syntax, read once for every part that takes a query: the instant search service, the
-//! window's filter and the engine's fd search.
+//! Glint's search syntax, shared by every part that takes a query: the instant search service, the window's
+//! filter and the engine's fd search.
 //!
 //! A query is name terms (`terms`) and filters (`parse`): `ext:`, `size:`, `dm:`, `file:`, `folder:`,
 //! `path:`, the properties of photos, videos and songs, and the marks (`label:`, `tag:`, `comment:`,

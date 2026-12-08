@@ -1,7 +1,7 @@
-//! How far a word may be from a name's and still count as a typo of it.
+//! How many edits still count as a typo.
 
-/// How many edits a word of a search for close matches may be from a name's: one from 4 letters, two
-/// from 8 (as search engines allow typos); a shorter word must be there as typed.
+/// How many edits a search word may differ from a name's word in a close-match search. One edit from 4 letters
+/// and two from 8, as search engines allow. A shorter word must match as typed.
 #[must_use]
 pub fn edits(letters: usize) -> u8 {
     match letters {

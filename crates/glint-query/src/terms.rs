@@ -38,14 +38,14 @@ pub fn is_path_term(term: &str) -> bool {
     term.contains(['\\', '/']) || after_path_key(term).is_some()
 }
 
-/// What follows `path:` (in any case), in a term that starts with it.
+/// The text after a leading `path:` (any case), if the term starts with it.
 fn after_path_key(term: &str) -> Option<&str> {
     let (key, rest) = term.split_at_checked(5)?;
     key.eq_ignore_ascii_case("path:").then_some(rest)
 }
 
-/// Normalizes a path term (`/` to `\`, strips `path:` and `\\?\`, collapses duplicate slashes, and
-/// trims a trailing backslash below the root); leaves plain name terms unchanged.
+/// Normalizes a path term. It turns `/` into `\`, strips `path:` and `\\?\`, collapses duplicate slashes and
+/// trims a trailing backslash below the root. Plain name terms are unchanged.
 #[must_use]
 pub fn clean_term(term: &str) -> String {
     if !is_path_term(term) {
