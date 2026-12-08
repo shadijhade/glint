@@ -13,6 +13,7 @@ use glint_model::paths::{
     parent_path, same_path,
 };
 use gpui_kit::{Context, Task};
+use std::path::Path;
 
 use super::source::Access;
 
@@ -52,12 +53,19 @@ impl Explorer {
     /// Opens a file with its app, as a double-click in File Explorer does; a shortcut to a folder opens the
     /// folder in `tab` (the active one by default). Resolves whether it opened.
     #[must_use = "dropping the task cancels opening; `.detach()` it to let it run"]
-    pub fn open_file(&mut self, path: &str, tab: Option<TabId>, cx: &mut Context<Self>) -> Task<bool> {
+    pub fn open_file(
+        &mut self,
+        path: &(impl AsRef<Path> + ?Sized),
+        tab: Option<TabId>,
+        cx: &mut Context<Self>,
+    ) -> Task<bool> {
         let id = tab.unwrap_or_else(|| self.active_tab_id());
-        let opening = self.source.open_item(path);
-        let path = path.to_string();
+        let path = path.as_ref().to_path_buf();
+        let opening = self.source.open_item(&path);
         cx.spawn(async move |this, cx| match opening.await {
             Ok(Some(folder)) => {
+                // A tab's folder is text.
+                let folder = into_text(folder);
                 match this.update(cx, |this, cx| this.navigate_task(folder, NavOptions::in_tab(id), cx)) {
                     Ok(navigation) => navigation.await,
                     Err(_) => false,
@@ -65,6 +73,8 @@ impl Explorer {
             }
             Ok(None) => true,
             Err(message) => {
+                // The path is only shown.
+                let path = into_text(path);
                 this.update(cx, |_, cx| {
                     cx.emit(ExplorerEvent::Notice(Notice::CouldNotOpenFile { path, message }));
                 })
@@ -103,7 +113,7 @@ impl Explorer {
             // A tab's folder is text.
             return self.navigate_task(into_text(entry.path.clone()), NavOptions::default(), cx);
         }
-        // Files are opened, and versions and disk images handed on, by their paths as text.
+        // Versions and disk images are handed on by their paths as text.
         let path = into_text(entry.path.clone());
         // A previous version opens as a read-only copy: apps can't open it where it is.
         if is_shadow_path(&path) {
@@ -118,7 +128,7 @@ impl Explorer {
             cx.emit(ExplorerEvent::Handoff(Handoff::ArchivedFile(Box::new(entry.clone()))));
             return Task::ready(true);
         }
-        self.open_file(&path, None, cx)
+        self.open_file(&entry.path, None, cx)
     }
 
     /// Opens what someone typed: "This PC", "Recycle Bin", a folder, or a file (its folder, with it selected). The task

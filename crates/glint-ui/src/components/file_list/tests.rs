@@ -2326,7 +2326,7 @@ fn a_matching_line_shows_in_the_preview_when_pressed_and_opens_the_editor_at_it_
             .map(|spot| (spot.path.clone(), spot.line))
     });
     assert_eq!(spot, Some(("C:\\x\\big.rs".to_string(), 9)));
-    assert_eq!(disk.opened(), Vec::<(String, OpenHow)>::new());
+    assert_eq!(disk.opened(), Vec::<(PathBuf, OpenHow)>::new());
     // Two presses, with an editor named in Settings: the editor opens the file at the line.
     ui.visual
         .update(|_, cx| crate::state::update(cx, |s| s.editor_path = "C:\\Code\\code.exe".into()));
@@ -2338,7 +2338,7 @@ fn a_matching_line_shows_in_the_preview_when_pressed_and_opens_the_editor_at_it_
     assert_eq!(
         disk.opened(),
         [(
-            "C:\\x\\big.rs".to_string(),
+            PathBuf::from("C:\\x\\big.rs"),
             OpenHow::EditorAt {
                 editor: "C:\\Code\\code.exe".into(),
                 line: 12

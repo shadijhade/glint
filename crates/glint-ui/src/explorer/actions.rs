@@ -15,6 +15,7 @@ use super::types::{ExplorerEvent, NavOptions, TabId};
 use glint_model::paths::{base_name, into_text, is_folder_path, parent_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 
 /// What the menu actions keep in the [`Explorer`]: the folder sizes measured (`sizes.rs`).
 #[derive(Default)]
@@ -40,7 +41,7 @@ impl Explorer {
     /// Settings, or Windows' app picker. Failing says `Couldn't open the file` (the editor) or `Couldn't open the
     /// app picker`. (A file in an archive goes through [`Explorer::open_archived_with`].)
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn open_on_disk(&mut self, path: &str, how: &OpenHow, cx: &mut Context<Self>) -> Task<()> {
+    pub fn open_on_disk(&mut self, path: &Path, how: &OpenHow, cx: &mut Context<Self>) -> Task<()> {
         let failure = match how {
             OpenHow::Default => {
                 let opening = self.open_file(path, None, cx);
@@ -83,16 +84,17 @@ impl Explorer {
     /// "Open file location": the folder the item is in opens in the active tab with it selected. (The text search mode
     /// is the workspace's: it switches back to Files first.)
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
-    pub fn reveal_in_app(&mut self, path: &str, cx: &mut Context<Self>) -> Task<bool> {
+    pub fn reveal_in_app(&mut self, path: &Path, cx: &mut Context<Self>) -> Task<bool> {
         let options = NavOptions::default().selecting(path);
-        self.navigate_task(parent_path(path), options, cx)
+        // A tab's folder is text.
+        self.navigate_task(parent_path(&into_text(path)), options, cx)
     }
 
     /// "Show in File Explorer" and "Show the archive in File Explorer": File Explorer opens with the items selected, a
     /// window for each folder they are in. Pass the archive file itself for an item in an archive. Failing says
     /// `Couldn't open File Explorer`.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn reveal_in_file_explorer(&mut self, paths: Vec<String>, cx: &mut Context<Self>) -> Task<()> {
+    pub fn reveal_in_file_explorer(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) -> Task<()> {
         let showing = self.source.reveal(paths);
         cx.spawn(async move |this, cx| {
             if let Err(message) = showing.await {

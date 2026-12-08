@@ -7,6 +7,7 @@ use super::*;
 use crate::testing;
 use gpui_kit::{Entity, TestAppContext};
 use std::cell::RefCell;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 pub(super) struct Harness {
@@ -99,12 +100,14 @@ fn a_file_on_disk_opens_with_its_app_and_a_shortcut_to_a_folder_opens_that_folde
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
     h.disk.on_open(REPORT, None);
-    h.task(cx, |e, cx| e.open_on_disk(REPORT, &OpenHow::Default, cx));
+    h.task(cx, |e, cx| e.open_on_disk(Path::new(REPORT), &OpenHow::Default, cx));
     assert_eq!(h.path(cx), "C:\\a", "the file's app opened it, the tab stayed");
     assert_eq!(h.notices(), []);
 
     h.disk.on_open("C:\\a\\one.txt", Some("C:\\b"));
-    h.task(cx, |e, cx| e.open_on_disk("C:\\a\\one.txt", &OpenHow::Default, cx));
+    h.task(cx, |e, cx| {
+        e.open_on_disk(Path::new("C:\\a\\one.txt"), &OpenHow::Default, cx)
+    });
     assert_eq!(h.path(cx), "C:\\b");
 }
 
@@ -114,24 +117,24 @@ fn the_editor_and_the_app_picker_open_a_file_and_say_why_when_they_cannot(cx: &m
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
     h.task(cx, |e, cx| {
-        e.open_on_disk(REPORT, &OpenHow::Editor("C:\\Code\\code.exe".into()), cx)
+        e.open_on_disk(Path::new(REPORT), &OpenHow::Editor("C:\\Code\\code.exe".into()), cx)
     });
-    h.task(cx, |e, cx| e.open_on_disk(REPORT, &OpenHow::Picker, cx));
+    h.task(cx, |e, cx| e.open_on_disk(Path::new(REPORT), &OpenHow::Picker, cx));
     assert_eq!(
         h.disk.opened(),
         [
-            (REPORT.to_string(), OpenHow::Editor("C:\\Code\\code.exe".into())),
-            (REPORT.to_string(), OpenHow::Picker),
+            (PathBuf::from(REPORT), OpenHow::Editor("C:\\Code\\code.exe".into())),
+            (PathBuf::from(REPORT), OpenHow::Picker),
         ]
     );
     assert_eq!(h.said(), []);
 
     h.disk.fail_open_next("The editor isn't there");
     h.task(cx, |e, cx| {
-        e.open_on_disk(REPORT, &OpenHow::Editor("C:\\gone.exe".into()), cx)
+        e.open_on_disk(Path::new(REPORT), &OpenHow::Editor("C:\\gone.exe".into()), cx)
     });
     h.disk.fail_open_next("No picker");
-    h.task(cx, |e, cx| e.open_on_disk(REPORT, &OpenHow::Picker, cx));
+    h.task(cx, |e, cx| e.open_on_disk(Path::new(REPORT), &OpenHow::Picker, cx));
     assert_eq!(
         h.said(),
         [
@@ -175,7 +178,7 @@ fn open_file_location_opens_the_folder_the_item_is_in_with_it_selected(cx: &mut 
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\b"));
-    assert!(h.task(cx, |e, cx| e.reveal_in_app(REPORT, cx)));
+    assert!(h.task(cx, |e, cx| e.reveal_in_app(Path::new(REPORT), cx)));
     assert_eq!(h.path(cx), "C:\\a");
     assert_eq!(
         h.read(cx, |e| e.active_tab().map(|t| t.selection.to_vec())),
@@ -184,15 +187,36 @@ fn open_file_location_opens_the_folder_the_item_is_in_with_it_selected(cx: &mut 
 }
 
 #[gpui_kit::test]
+fn a_name_with_an_unpaired_surrogate_is_opened_and_shown_by_its_exact_path(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let odd = path_with_unit("C:\\b\\", 0xD800, ".txt");
+    h.disk.folder("C:\\b", vec![file_at(&odd, 1, 1)]);
+    h.disk.on_open(&odd, None);
+    h.task(cx, |e, cx| e.open_on_disk(&odd, &OpenHow::Default, cx));
+    assert_eq!(h.notices(), [], "its app was asked for it by its exact path");
+    h.task(cx, |e, cx| e.open_on_disk(&odd, &OpenHow::Picker, cx));
+    assert_eq!(h.disk.opened(), [(odd.clone(), OpenHow::Picker)]);
+    h.task(cx, |e, cx| e.reveal_in_file_explorer(vec![odd.clone()], cx));
+    assert_eq!(h.disk.revealed(), [vec![odd.clone()]]);
+    assert!(h.task(cx, |e, cx| e.reveal_in_app(&odd, cx)));
+    assert_eq!(h.path(cx), "C:\\b");
+    assert_eq!(
+        h.read(cx, |e| e.active_tab().map(|t| t.selection.to_vec())),
+        Some(vec![odd])
+    );
+}
+
+#[gpui_kit::test]
 fn show_in_file_explorer_hands_over_the_items_and_says_when_it_could_not(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
     h.task(cx, |e, cx| {
-        e.reveal_in_file_explorer(vec![REPORT.to_string(), "C:\\b\\b1.txt".to_string()], cx)
+        e.reveal_in_file_explorer(vec![PathBuf::from(REPORT), PathBuf::from("C:\\b\\b1.txt")], cx)
     });
     assert_eq!(
         h.disk.revealed(),
-        [vec![REPORT.to_string(), "C:\\b\\b1.txt".to_string()]]
+        [vec![PathBuf::from(REPORT), PathBuf::from("C:\\b\\b1.txt")]]
     );
     h.disk.fail_action("reveal", "Windows doesn't know the folder");
     h.task(cx, |e, cx| e.reveal_in_file_explorer(vec!["C:\\gone\\x".into()], cx));

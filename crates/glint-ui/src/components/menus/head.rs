@@ -13,7 +13,7 @@ use glint_model::file_types::{kind_of, type_label};
 use glint_model::format::{format_count, format_date, format_size};
 use glint_model::num::usize_from_u64;
 use glint_model::paths::{base_name, into_text};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// What the head needs that isn't in the entries or the answers.
 #[derive(Clone, Debug, Default)]
@@ -319,7 +319,9 @@ fn copy_badges(probed: &Probed, all: &mut Vec<Badge>) {
             IconName::Files,
             Tone::Plain,
             Some(tip.into()),
-            Run::Ask(MenuEvent::OpenFileLocation { path: first.clone() }),
+            Run::Ask(MenuEvent::OpenFileLocation {
+                path: PathBuf::from(first),
+            }),
         ));
     }
 }
@@ -374,7 +376,9 @@ fn badges(entry: &FileEntry, probed: Option<&Probed>, extras: &Extras) -> Vec<Ba
             IconName::ExternalLink,
             Tone::Plain,
             Some(target.clone().into()),
-            Run::Ask(MenuEvent::OpenFileLocation { path: target.clone() }),
+            Run::Ask(MenuEvent::OpenFileLocation {
+                path: PathBuf::from(target),
+            }),
         ));
     }
     all

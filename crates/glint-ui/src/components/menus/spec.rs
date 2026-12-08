@@ -13,6 +13,7 @@ use crate::actions::{self, BINDINGS};
 use crate::kit::prelude::*;
 use glint_model::file_types::Kind;
 use glint_model::paths::THIS_PC;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 /// One thing in a menu.
@@ -397,7 +398,7 @@ pub enum Task {
     /// A terminal in a folder.
     OpenTerminal(String),
     /// Windows' "Open with" picker.
-    OpenWith(String),
+    OpenWith(PathBuf),
     /// Runs a program or script as administrator.
     RunAsAdmin(String),
     /// Windows' Properties window.

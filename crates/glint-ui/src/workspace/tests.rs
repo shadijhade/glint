@@ -15,7 +15,7 @@ use crate::platform::secondary;
 use crate::{actions, state, t, theme};
 use glint_model::store::{SavedSearch, ViewMode};
 
-use crate::explorer::fake::{FakeDisk, file, folder};
+use crate::explorer::fake::{FakeDisk, file, folder, path_with_unit};
 use crate::testing::{self, bounds_of, role_of};
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -579,6 +579,32 @@ fn opening_many_files_asks_first_and_opens_them_on_yes(cx: &mut TestAppContext) 
         *opened.borrow(),
         paths.iter().map(|p| p.to_str().unwrap()).collect::<Vec<_>>()
     );
+}
+
+#[gpui_kit::test]
+fn opening_and_showing_a_name_with_an_unpaired_surrogate_reach_the_disk_as_it_is(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut kept = None;
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| kept = Some(disk.clone()));
+    let disk = kept.expect("the disk is prepared");
+    let odd = path_with_unit("C:\\Work\\", 0xD800, ".txt");
+    let editor = explorer::OpenHow::Editor("C:\\Tools\\Code.exe".into());
+    let events = [
+        MenuEvent::OpenWithEditor {
+            path: odd.clone(),
+            editor: "C:\\Tools\\Code.exe".into(),
+            extract_first: false,
+        },
+        MenuEvent::RevealInFileExplorer {
+            paths: vec![odd.clone()],
+        },
+    ];
+    for event in &events {
+        visual.update(|window, cx| workspace.update(cx, |_, cx| Workspace::menu_command(event, window, cx)));
+    }
+    visual.run_until_parked();
+    assert_eq!(disk.opened(), [(odd.clone(), editor)]);
+    assert_eq!(disk.revealed(), [vec![odd]]);
 }
 
 #[gpui_kit::test]

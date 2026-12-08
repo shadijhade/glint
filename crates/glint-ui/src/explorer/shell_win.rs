@@ -3,17 +3,28 @@
 //! It runs on a blocking thread (core's `blocking`), never on the UI thread: the shell may take a moment to
 //! answer, and it sets COM up for itself.
 
-use glint_model::paths::{parent_path, same_path};
+use super::nav::same_item;
+use glint_model::paths::parent_path;
+use std::path::{Path, PathBuf};
+
+/// The folder that holds `path`, by the rules of [`parent_path`] when `path` is valid Unicode and by
+/// [`Path::parent`] when it holds an unpaired surrogate.
+fn folder_of(path: &Path) -> PathBuf {
+    match path.to_str() {
+        Some(text) => PathBuf::from(parent_path(text)),
+        None => path.parent().map(Path::to_path_buf).unwrap_or_default(),
+    }
+}
 
 /// The items grouped by the folder they are in, in the order the folders first appear: one File Explorer window can
 /// select items of one folder only.
-pub(super) fn by_folder(paths: &[String]) -> Vec<(String, Vec<String>)> {
-    let mut groups: Vec<(String, Vec<String>)> = Vec::new();
+pub(super) fn by_folder(paths: &[PathBuf]) -> Vec<(PathBuf, Vec<PathBuf>)> {
+    let mut groups: Vec<(PathBuf, Vec<PathBuf>)> = Vec::new();
     for path in paths {
-        let folder = parent_path(path);
-        match groups.iter_mut().find(|(known, _)| same_path(known, &folder)) {
+        let folder = folder_of(path);
+        match groups.iter_mut().find(|(known, _)| same_item(known, &folder)) {
             Some((_, items)) => {
-                if !items.iter().any(|item| same_path(item, path)) {
+                if !items.iter().any(|item| same_item(item, path)) {
                     items.push(path.clone());
                 }
             }
@@ -28,7 +39,7 @@ pub(super) fn by_folder(paths: &[String]) -> Vec<(String, Vec<String>)> {
 /// # Errors
 ///
 /// When Windows doesn't know one of the folders, or File Explorer can't open it and select the items.
-pub(super) fn reveal(paths: &[String]) -> Result<(), String> {
+pub(super) fn reveal(paths: &[PathBuf]) -> Result<(), String> {
     use windows::Win32::System::Com::IBindCtx;
     use windows::Win32::UI::Shell::Common::ITEMIDLIST;
     use windows::Win32::UI::Shell::{ILFindLastID, ILFree, SHOpenFolderAndSelectItems, SHParseDisplayName};
@@ -38,7 +49,7 @@ pub(super) fn reveal(paths: &[String]) -> Result<(), String> {
     struct Pidl(*mut ITEMIDLIST);
 
     impl Pidl {
-        fn of(path: &str) -> Option<Pidl> {
+        fn of(path: &Path) -> Option<Pidl> {
             let mut pidl: *mut ITEMIDLIST = std::ptr::null_mut();
             // SAFETY: parsing a path into an item ID list, which the shell allocates; it is freed on drop.
             unsafe { SHParseDisplayName(&HSTRING::from(path), None::<&IBindCtx>, &raw mut pidl, 0, None) }
@@ -62,7 +73,8 @@ pub(super) fn reveal(paths: &[String]) -> Result<(), String> {
     let mut failure = None;
     for (folder, items) in by_folder(paths) {
         let shown = (|| -> Result<(), String> {
-            let folder = Pidl::of(&folder).ok_or_else(|| format!("Windows doesn't know the folder “{folder}”"))?;
+            let folder =
+                Pidl::of(&folder).ok_or_else(|| format!("Windows doesn't know the folder “{}”", folder.display()))?;
             let items: Vec<Pidl> = items.iter().filter_map(|item| Pidl::of(item)).collect();
             if items.is_empty() {
                 // Nothing in it by those names any more: the folder alone.
@@ -87,25 +99,40 @@ pub(super) fn reveal(paths: &[String]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::explorer::fake::path_with_unit;
+
+    fn paths(all: &[&str]) -> Vec<PathBuf> {
+        all.iter().map(PathBuf::from).collect()
+    }
 
     #[test]
     fn items_are_grouped_by_their_folder_in_the_order_the_folders_appear() {
-        let groups = by_folder(&[
-            "C:\\a\\one.txt".to_string(),
-            "C:\\b\\تقرير.pdf".to_string(),
-            "c:\\A\\two.txt".to_string(),
-            "C:\\a\\one.txt".to_string(),
-        ]);
+        let groups = by_folder(&paths(&[
+            "C:\\a\\one.txt",
+            "C:\\b\\تقرير.pdf",
+            "c:\\A\\two.txt",
+            "C:\\a\\one.txt",
+        ]));
         assert_eq!(
             groups,
             vec![
-                (
-                    "C:\\a".to_string(),
-                    vec!["C:\\a\\one.txt".to_string(), "c:\\A\\two.txt".to_string()]
-                ),
-                ("C:\\b".to_string(), vec!["C:\\b\\تقرير.pdf".to_string()]),
+                (PathBuf::from("C:\\a"), paths(&["C:\\a\\one.txt", "c:\\A\\two.txt"])),
+                (PathBuf::from("C:\\b"), paths(&["C:\\b\\تقرير.pdf"])),
             ]
         );
         assert_eq!(by_folder(&[]), []);
+    }
+
+    #[test]
+    fn names_with_an_unpaired_surrogate_are_grouped_unit_by_unit_and_kept_as_they_are() {
+        let folder = path_with_unit("C:\\dir", 0xDC00, "x");
+        let inside = folder.join("a.txt");
+        let file = path_with_unit("C:\\a\\", 0xD800, "b.txt");
+        let plain = PathBuf::from("C:\\a\\c.txt");
+        let groups = by_folder(&[inside.clone(), file.clone(), inside.clone(), plain.clone()]);
+        assert_eq!(
+            groups,
+            vec![(folder, vec![inside]), (PathBuf::from("C:\\a"), vec![file, plain])]
+        );
     }
 }

@@ -1194,8 +1194,8 @@ impl MenuHost {
 
     /// Windows' app picker for the file at `path`, owned by `main`. Its "Always use this app" can change what
     /// opens every file of the kind, so the apps named before are forgotten once it closes ([`apps_changed`]).
-    fn pick_app(main: glint_core::host::Window, path: String, window: &mut Window, cx: &mut Context<Self>) {
-        let work = glint_core::shell::open_with(main, path.into());
+    fn pick_app(main: glint_core::host::Window, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let work = glint_core::shell::open_with(main, path);
         cx.spawn_in(window, async move |_, cx| {
             let picked = core_bridge::run(work)
                 .await

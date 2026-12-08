@@ -71,6 +71,19 @@ pub fn path_with_unit(before: &str, unit: u16, after: &str) -> PathBuf {
     PathBuf::from(OsString::from_wide(&units))
 }
 
+/// A file entry at `path`, named as `path` names it (with an unpaired surrogate, too).
+pub fn file_at(path: &Path, size: u64, modified: i64) -> FileEntry {
+    with_details(
+        RawEntry {
+            name: path.file_name().unwrap_or_default().to_os_string(),
+            size,
+            modified,
+            ..Default::default()
+        },
+        path.parent().unwrap_or(Path::new("")),
+    )
+}
+
 /// What the fake knows about one folder.
 struct Folder {
     entries: Vec<FileEntry>,
@@ -105,7 +118,7 @@ struct State {
     drives: Vec<Drive>,
     known: Vec<KnownFolder>,
     resolves: HashMap<String, Resolved>,
-    opens: HashMap<String, Option<String>>,
+    opens: HashMap<PathBuf, Option<PathBuf>>,
     watched: Vec<Vec<String>>,
     effects: Vec<Effect>,
     listed: Vec<String>,
@@ -168,7 +181,7 @@ pub struct SizeCall {
 /// What the fake keeps for the menu actions: what it was asked, and what it answers.
 #[derive(Default)]
 struct ActionFake {
-    revealed: Vec<Vec<String>>,
+    revealed: Vec<Vec<PathBuf>>,
     forgotten: Vec<Vec<String>>,
     wallpapers: Vec<String>,
     rotated: Vec<(String, bool)>,
@@ -207,7 +220,7 @@ struct ArchiveFake {
     mount_drive: Option<String>,
     mounts_by_default: bool,
     version_copies: Vec<String>,
-    opened: Vec<(String, OpenHow)>,
+    opened: Vec<(PathBuf, OpenHow)>,
     /// The next archive call fails with this.
     fail: Option<CallError>,
     /// The next open fails with this.
@@ -422,11 +435,11 @@ impl FakeDisk {
         );
     }
 
-    pub fn on_open(&self, path: &str, folder: Option<&str>) {
+    pub fn on_open(&self, path: impl Into<PathBuf>, folder: Option<&str>) {
         self.state
             .borrow_mut()
             .opens
-            .insert(path.to_string(), folder.map(str::to_string));
+            .insert(path.into(), folder.map(PathBuf::from));
     }
 
     /// Whether `watch` has a window to watch for.
@@ -714,7 +727,7 @@ impl FakeDisk {
     }
 
     /// What was opened, and how.
-    pub fn opened(&self) -> Vec<(String, OpenHow)> {
+    pub fn opened(&self) -> Vec<(PathBuf, OpenHow)> {
         self.state.borrow().arch.opened.clone()
     }
 
@@ -758,7 +771,7 @@ impl FakeDisk {
     }
 
     /// What was shown in File Explorer.
-    pub fn revealed(&self) -> Vec<Vec<String>> {
+    pub fn revealed(&self) -> Vec<Vec<PathBuf>> {
         self.state.borrow().act.revealed.clone()
     }
 
@@ -1265,7 +1278,7 @@ impl Source for FakeDisk {
         Box::pin(async move { found.ok_or_else(|| CallError::Failed(format!("Can't find “{text}”."))) })
     }
 
-    fn open_item(&self, path: &str) -> Fut<Result<Option<String>, String>> {
+    fn open_item(&self, path: &Path) -> Fut<Result<Option<PathBuf>, String>> {
         let found = self.state.borrow().opens.get(path).cloned();
         Box::pin(async move { found.ok_or_else(|| "no app opens it".to_string()) })
     }
@@ -1675,9 +1688,9 @@ impl Source for FakeDisk {
         })
     }
 
-    fn open_with(&self, path: &str, how: &OpenHow) -> Fut<Result<(), String>> {
+    fn open_with(&self, path: &Path, how: &OpenHow) -> Fut<Result<(), String>> {
         let state = self.state.clone();
-        let (path, how) = (path.to_string(), how.clone());
+        let (path, how) = (path.to_path_buf(), how.clone());
         Box::pin(async move {
             let mut state = state.borrow_mut();
             state.arch.opened.push((path, how));
@@ -1794,7 +1807,7 @@ impl Source for FakeDisk {
         })
     }
 
-    fn reveal(&self, paths: Vec<String>) -> Fut<Result<(), String>> {
+    fn reveal(&self, paths: Vec<PathBuf>) -> Fut<Result<(), String>> {
         let state = self.state.clone();
         Box::pin(async move {
             if let Some(message) = failure(&state, "reveal") {

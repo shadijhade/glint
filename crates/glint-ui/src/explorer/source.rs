@@ -15,6 +15,7 @@ use crate::core_bridge::{self, CallError};
 use glint_core::host::ipc::Channel;
 use glint_core::host::{AppHandle, Manager as _, Window};
 use glint_model::paths::into_text;
+use std::ffi::OsString;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -66,7 +67,7 @@ pub trait Source {
     /// Checks a typed location.
     fn resolve(&self, text: &str) -> Fut<Result<Resolved, CallError>>;
     /// Opens a file as a double-click in File Explorer does; a shortcut to a folder comes back as that folder.
-    fn open_item(&self, path: &str) -> Fut<Result<Option<String>, String>>;
+    fn open_item(&self, path: &Path) -> Fut<Result<Option<PathBuf>, String>>;
     /// Get access to a folder Windows keeps closed. `Err(CallError::Cancelled)` when the approval was declined.
     fn grant_access(&self, path: &str) -> Fut<Result<Access, CallError>>;
     /// Watches exactly these folders; each change raises core's "dir-changed". Returns whether it took (false when
@@ -135,7 +136,7 @@ pub trait Source {
     /// A file in a shadow copy copied to a temporary folder, read-only, for its app to open.
     fn version_copy(&self, path: &str) -> Fut<Result<String, CallError>>;
     /// Opens a file on disk the way `how` says.
-    fn open_with(&self, path: &str, how: &OpenHow) -> Fut<Result<(), String>>;
+    fn open_with(&self, path: &Path, how: &OpenHow) -> Fut<Result<(), String>>;
     /// Whether every one of these is still on disk (a drag's extracted copies may be gone by the next drag).
     fn all_exist(&self, paths: Vec<String>) -> Fut<bool>;
     /// Which of these are gone from the disk (search results brought back from the history). Only an answer of "not
@@ -168,7 +169,7 @@ pub trait Source {
     fn entries_of(&self, paths: Vec<String>) -> Fut<Vec<glint_model::entries::FileEntry>>;
 
     /// Shows items in File Explorer with them selected, one window for each folder they are in.
-    fn reveal(&self, paths: Vec<String>) -> Fut<Result<(), String>>;
+    fn reveal(&self, paths: Vec<PathBuf>) -> Fut<Result<(), String>>;
     /// Takes items out of Recent; the files stay where they are.
     fn forget_recent(&self, paths: Vec<String>) -> Fut<Result<(), String>>;
     /// Sets the desktop background.
@@ -311,15 +312,12 @@ impl Source for CoreSource {
         })
     }
 
-    fn open_item(&self, path: &str) -> Fut<Result<Option<String>, String>> {
+    fn open_item(&self, path: &Path) -> Fut<Result<Option<PathBuf>, String>> {
         let Some(window) = self.window() else {
             return Box::pin(async { Err("Glint has no window to open it from".to_string()) });
         };
-        let running = core_bridge::run(glint_core::shell::open_item(window, path.into()));
-        Box::pin(async move {
-            let folder = running.await?.map_err(|e| e.to_string())?;
-            Ok(folder.map(into_text))
-        })
+        let running = core_bridge::run(glint_core::shell::open_item(window, path.to_path_buf()));
+        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn grant_access(&self, path: &str) -> Fut<Result<Access, CallError>> {
@@ -568,26 +566,31 @@ impl Source for CoreSource {
         Box::pin(async move { running.await.ok().and_then(Result::ok).unwrap_or_default() })
     }
 
-    fn open_with(&self, path: &str, how: &OpenHow) -> Fut<Result<(), String>> {
-        let path = path.to_string();
+    fn open_with(&self, path: &Path, how: &OpenHow) -> Fut<Result<(), String>> {
         match how {
             OpenHow::Default => {
-                let opening = self.open_item(&path);
+                let opening = self.open_item(path);
                 Box::pin(async move { opening.await.map(drop) })
             }
             OpenHow::Picker => {
                 let Some(window) = self.window() else {
                     return Box::pin(async { Err("Glint has no window to ask from".to_string()) });
                 };
-                let running = core_bridge::run(glint_core::shell::open_with(window, path.into()));
+                let running = core_bridge::run(glint_core::shell::open_with(window, path.to_path_buf()));
                 Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
             }
             // The program starts on a blocking thread; it isn't waited for.
             OpenHow::Editor(editor) | OpenHow::EditorAt { editor, .. } => {
                 let editor = editor.clone();
-                let args = match how {
-                    OpenHow::EditorAt { line, .. } => glint_model::editor::editor_args(&editor, &path, *line),
-                    _ => vec![path],
+                let args: Vec<OsString> = match (how, path.to_str()) {
+                    // The arguments for a line are made as text, so a name that text can't hold opens at its top.
+                    (OpenHow::EditorAt { line, .. }, Some(text)) => {
+                        glint_model::editor::editor_args(&editor, text, *line)
+                            .into_iter()
+                            .map(OsString::from)
+                            .collect()
+                    }
+                    _ => vec![path.as_os_str().to_owned()],
                 };
                 let running = core_bridge::run(async move {
                     glint_core::fsx::blocking(move || {
@@ -756,7 +759,7 @@ impl Source for CoreSource {
         })
     }
 
-    fn reveal(&self, paths: Vec<String>) -> Fut<Result<(), String>> {
+    fn reveal(&self, paths: Vec<PathBuf>) -> Fut<Result<(), String>> {
         let running =
             core_bridge::run(async move { glint_core::fsx::blocking(move || super::shell_win::reveal(&paths)).await });
         Box::pin(async move { running.await? })

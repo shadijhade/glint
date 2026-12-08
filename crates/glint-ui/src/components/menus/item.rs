@@ -373,7 +373,7 @@ impl Facts<'_> {
                 Entry::ask(
                     t!("Open file location"),
                     IconName::FolderInput,
-                    MenuEvent::OpenFileLocation { path: path_text(e) },
+                    MenuEvent::OpenFileLocation { path: e.path.clone() },
                 )
                 .node(),
             ));
@@ -448,7 +448,7 @@ impl Facts<'_> {
                     t!("Open with its app"),
                     IconName::AppWindow,
                     MenuEvent::OpenWithItsApp {
-                        path: path_text(e),
+                        path: e.path.clone(),
                         extract_first: archived.is_some(),
                     },
                 )
@@ -512,10 +512,10 @@ impl Facts<'_> {
                 Entry::ask(
                     t!("Open with…"),
                     IconName::AppWindow,
-                    MenuEvent::OpenWithPicker { path: path_text(e) },
+                    MenuEvent::OpenWithPicker { path: e.path.clone() },
                 )
             } else {
-                Entry::task(t!("Open with…"), IconName::AppWindow, Task::OpenWith(path_text(e)))
+                Entry::task(t!("Open with…"), IconName::AppWindow, Task::OpenWith(e.path.clone()))
             };
             m.push(Some(run.node()));
         }
@@ -525,7 +525,7 @@ impl Facts<'_> {
                     t!("Open with {editor}", editor = c.editor_name),
                     IconName::Code,
                     MenuEvent::OpenWithEditor {
-                        path: path_text(e),
+                        path: e.path.clone(),
                         editor: c.editor_path.trim().to_string(),
                         extract_first: archived.is_some(),
                     },
@@ -854,7 +854,6 @@ impl Facts<'_> {
     fn more_file_rows(&self, more: &mut Vec<Option<Node>>) {
         let Facts {
             one,
-            ref paths,
             closed,
             fixed,
             ref archived,
@@ -878,10 +877,10 @@ impl Facts<'_> {
                     Entry::ask(
                         t!("Open with…"),
                         IconName::AppWindow,
-                        MenuEvent::OpenWithPicker { path: path_text(e) },
+                        MenuEvent::OpenWithPicker { path: e.path.clone() },
                     )
                 } else {
-                    Entry::task(t!("Open with…"), IconName::AppWindow, Task::OpenWith(path_text(e)))
+                    Entry::task(t!("Open with…"), IconName::AppWindow, Task::OpenWith(e.path.clone()))
                 }
                 .node(),
             ));
@@ -935,7 +934,9 @@ impl Facts<'_> {
                 None => Entry::ask(
                     t!("Show in File Explorer"),
                     IconName::FolderSearch,
-                    MenuEvent::RevealInFileExplorer { paths: paths.clone() },
+                    MenuEvent::RevealInFileExplorer {
+                        paths: self.target_paths(),
+                    },
                 ),
             }
             .node(),

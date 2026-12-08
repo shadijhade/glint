@@ -4,7 +4,7 @@
 use super::tests::{an_archive, ctx, english, find, labels, submenu, text, with_attrs};
 use super::tests_keys::{keys, top_rows};
 use super::*;
-use crate::explorer::fake::folder;
+use crate::explorer::fake::{file_at, folder, path_with_unit};
 use glint_model::aware::Probed;
 use glint_model::entries::attr;
 
@@ -324,6 +324,39 @@ fn in_search_results_recent_and_the_gallery_open_file_location_follows_open() {
     c.folder = glint_model::paths::RECENT.into();
     let rows = top(&item_menu(&[text("a.txt")], &c));
     assert_eq!(&rows[..3], ["Open", "Open file location", "Remove from Recent"]);
+}
+
+#[test]
+fn the_rows_that_open_or_show_an_item_carry_its_exact_path() {
+    let _guard = english();
+    let odd = path_with_unit("C:\\x\\", 0xD800, ".txt");
+    let entry = file_at(&odd, 100, 0);
+    let mut c = ctx();
+    c.editor_path = "C:\\Tools\\Code.exe".into();
+    c.editor_name = "Code".into();
+    let menu = item_menu(std::slice::from_ref(&entry), &c);
+    let run = |nodes: &[Node], label: &str| find(nodes, label).map(|e| e.run.clone());
+    assert_eq!(run(&menu, "Open with…"), Some(Run::Do(Task::OpenWith(odd.clone()))));
+    assert_eq!(
+        run(&menu, "Open with Code"),
+        Some(Run::Ask(MenuEvent::OpenWithEditor {
+            path: odd.clone(),
+            editor: "C:\\Tools\\Code.exe".into(),
+            extract_first: false,
+        }))
+    );
+    assert_eq!(
+        run(&menu, "Show in File Explorer"),
+        Some(Run::Ask(MenuEvent::RevealInFileExplorer {
+            paths: vec![odd.clone()]
+        }))
+    );
+    c.find = true;
+    let found = item_menu(std::slice::from_ref(&entry), &c);
+    assert_eq!(
+        run(&found, "Open file location"),
+        Some(Run::Ask(MenuEvent::OpenFileLocation { path: odd }))
+    );
 }
 
 #[test]

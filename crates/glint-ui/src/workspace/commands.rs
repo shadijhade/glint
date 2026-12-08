@@ -87,19 +87,19 @@ impl Workspace {
     }
 
     /// The file the menu names, as the active tab lists it (an archive's items open from their entries).
-    fn entry_of(path: &str, cx: &App) -> Option<FileEntry> {
+    fn entry_of(path: &Path, cx: &App) -> Option<FileEntry> {
         let explorer = explorer::explorer(cx);
         let explorer = explorer.read(cx);
         explorer
             .active_tab()?
             .rows
             .iter()
-            .find(|entry| entry.path.as_os_str() == path)
+            .find(|entry| entry.path == path)
             .cloned()
     }
 
     /// A file inside an archive, extracted first, then opened `how`.
-    fn open_archived(path: &str, how: explorer::OpenHow, cx: &mut App) {
+    fn open_archived(path: &Path, how: explorer::OpenHow, cx: &mut App) {
         if let Some(entry) = Self::entry_of(path, cx) {
             Self::explorer(cx, |_, cx| Explorer::open_archived_with(&entry, how, cx).detach());
         }
@@ -614,14 +614,14 @@ impl Workspace {
     }
 
     /// Opens `path`, a file on disk, the way `how` says.
-    fn open_on_disk(path: &str, how: &explorer::OpenHow, cx: &mut Context<Self>) {
+    fn open_on_disk(path: &Path, how: &explorer::OpenHow, cx: &mut Context<Self>) {
         Self::explorer(cx, |e, cx| {
             e.open_on_disk(path, how, cx).detach();
         });
     }
 
     /// Opens `path` with the app the person picks, extracting it first from an archive.
-    fn open_with_picker(path: &str, cx: &mut Context<Self>) {
+    fn open_with_picker(path: &Path, cx: &mut Context<Self>) {
         if Self::in_an_archive(cx) {
             Self::open_archived(path, explorer::OpenHow::Picker, cx);
         } else {
@@ -729,7 +729,7 @@ impl Workspace {
                 Self::explorer(cx, |e, cx| e.reveal_in_file_explorer(paths.clone(), cx).detach());
             }
             MenuEvent::RevealArchive { archive } => Self::explorer(cx, |e, cx| {
-                e.reveal_in_file_explorer(vec![archive.clone()], cx).detach();
+                e.reveal_in_file_explorer(vec![PathBuf::from(archive)], cx).detach();
             }),
             // Folders and pictures.
             MenuEvent::FolderSizes => Self::explorer(cx, toggle_sizes),
@@ -1030,9 +1030,8 @@ impl Workspace {
             false,
             move |_, cx| {
                 Self::explorer(cx, |e, cx| {
-                    // Files are opened by their paths as text.
                     for path in &paths {
-                        e.open_file(&into_text(path.as_path()), None, cx).detach();
+                        e.open_file(path, None, cx).detach();
                     }
                 });
             },

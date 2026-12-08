@@ -25,7 +25,7 @@ use glint_model::entries::{FileEntry, is_archived, is_closed};
 use glint_model::paths::{base_name, into_text, parent_path, same_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// One archive job in progress.
 struct Run {
@@ -698,5 +698,5 @@ async fn open_copy(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, copy: &str, h
     let Ok(source) = this.update(cx, |this, _| this.source.clone()) else {
         return Ok(());
     };
-    source.open_with(copy, how).await
+    source.open_with(Path::new(copy), how).await
 }

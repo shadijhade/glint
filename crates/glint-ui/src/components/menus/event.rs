@@ -69,25 +69,25 @@ pub enum MenuEvent {
     /// "Mount" a disk image.
     Mount { path: String },
     /// "Open with its app" on an archive, also when it is inside another archive.
-    OpenWithItsApp { path: String, extract_first: bool },
+    OpenWithItsApp { path: PathBuf, extract_first: bool },
     /// "Open with `<editor>`"; `extract_first` for a file in an archive or on a remote.
     OpenWithEditor {
-        path: String,
+        path: PathBuf,
         editor: String,
         extract_first: bool,
     },
     /// "Open with…" on a file in an archive: extract it, then show Windows' picker.
-    OpenWithPicker { path: String },
+    OpenWithPicker { path: PathBuf },
     /// "Previous versions…" of a file, or "Previous versions of this folder".
     PreviousVersions { path: String },
     /// "Open in new window".
     OpenInNewWindow { path: String },
     /// "Open file location": the folder the item is in, with it selected.
-    OpenFileLocation { path: String },
+    OpenFileLocation { path: PathBuf },
     /// "Remove from Recent".
     ForgetRecent { paths: Vec<String> },
     /// "Show in File Explorer".
-    RevealInFileExplorer { paths: Vec<String> },
+    RevealInFileExplorer { paths: Vec<PathBuf> },
     /// "Show the archive in File Explorer": the archive file on disk.
     RevealArchive { archive: String },
     /// "Search here" on a folder: it opens, with the search box ready (names, and inside the files).

@@ -104,8 +104,9 @@ impl FileList {
         } else {
             OpenHow::EditorAt { editor, line }
         };
-        self.explorer
-            .update(cx, |explorer, cx| explorer.open_on_disk(path, &how, cx).detach());
+        self.explorer.update(cx, |explorer, cx| {
+            explorer.open_on_disk(Path::new(path), &how, cx).detach();
+        });
     }
 
     pub(super) fn row_down(&mut self, i: usize, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {

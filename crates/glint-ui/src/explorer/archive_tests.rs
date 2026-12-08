@@ -808,7 +808,7 @@ fn opening_a_file_in_an_archive_extracts_a_read_only_copy_and_opens_that(cx: &mu
     assert_eq!(h.disk.extracted_files(), std::slice::from_ref(&entry.path));
     assert_eq!(
         h.disk.opened(),
-        [(format!("{OPEN_ROOT}\\ملف.txt"), OpenHow::Default)],
+        [(PathBuf::from(format!("{OPEN_ROOT}\\ملف.txt")), OpenHow::Default)],
         "the copy is opened, not the file in the archive"
     );
     assert_eq!(h.notices(), []);
@@ -824,7 +824,7 @@ fn a_file_in_an_archive_opens_with_the_editor_or_the_picker_when_asked(cx: &mut 
         Explorer::open_archived_with(&entry, OpenHow::Editor("C:\\Tools\\Code.exe".into()), cx)
     });
     h.task(cx, |_, cx| Explorer::open_archived_with(&entry, OpenHow::Picker, cx));
-    let copy = format!("{OPEN_ROOT}\\inner.txt");
+    let copy = PathBuf::from(format!("{OPEN_ROOT}\\inner.txt"));
     assert_eq!(
         h.disk.opened(),
         [
@@ -959,7 +959,7 @@ fn a_previous_version_of_a_file_is_copied_out_and_that_copy_is_opened(cx: &mut T
     assert_eq!(h.disk.version_copies(), [version]);
     assert_eq!(
         h.disk.opened(),
-        [(format!("{VERSION_ROOT}\\تقرير.pdf"), OpenHow::Default)]
+        [(PathBuf::from(format!("{VERSION_ROOT}\\تقرير.pdf")), OpenHow::Default)]
     );
     assert_eq!(h.notices(), []);
 
