@@ -5,6 +5,7 @@
 //! file that isn't on the disk: the probe doesn't ask them to.
 
 use super::{Media, Origin, Signer, Text};
+use crate::sign::State;
 use glint_model::aware::{Sums, SumsWant};
 use glint_model::num::usize_from_u64;
 use glint_win::shell::associations;
@@ -64,8 +65,8 @@ fn host_of(address: &str) -> Option<String> {
 pub fn signer(path: &Path) -> Option<Signer> {
     let signature = crate::sign::verify(path);
     match signature.state {
-        "valid" => signature.signer.filter(|name| !name.is_empty()).map(Signer::Signed),
-        "unsigned" => Some(Signer::Unsigned),
+        State::Valid => signature.signer.filter(|name| !name.is_empty()).map(Signer::Signed),
+        State::Unsigned => Some(Signer::Unsigned),
         _ => None,
     }
 }

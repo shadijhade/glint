@@ -6,11 +6,25 @@
 use glint_win::security::trust::{self, Verdict};
 use std::path::Path;
 
+/// Whether a signature holds, as Windows answered.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum State {
+    Valid,
+    Unsigned,
+    /// Changed since it was signed, or a damaged signature.
+    Invalid,
+    /// By a certificate Windows doesn't trust.
+    Untrusted,
+    Expired,
+    Revoked,
+    /// Any other answer.
+    #[default]
+    Unknown,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Signature {
-    /// "valid", "unsigned", "invalid" (changed since it was signed, or a damaged signature),
-    /// "untrusted" (by a certificate Windows doesn't trust), "expired", "revoked", or "unknown".
-    pub state: &'static str,
+    pub state: State,
     /// Signed in a Windows catalog rather than in the file itself.
     pub catalog: bool,
     /// Who signed it (its certificate's name), and who issued that certificate.
@@ -36,19 +50,19 @@ const CRYPT_E_BAD_MSG: i32 = 0x8009_200D_u32.cast_signed();
 const CRYPT_E_SECURITY_SETTINGS: i32 = 0x8009_2026_u32.cast_signed();
 
 /// What `WinVerifyTrust`'s answer means.
-fn state_of(status: i32) -> &'static str {
+fn state_of(status: i32) -> State {
     match status {
-        0 => "valid",
-        TRUST_E_NOSIGNATURE | TRUST_E_SUBJECT_FORM_UNKNOWN | TRUST_E_PROVIDER_UNKNOWN => "unsigned",
-        TRUST_E_BAD_DIGEST | CRYPT_E_BAD_MSG => "invalid",
-        CERT_E_EXPIRED => "expired",
-        CERT_E_REVOKED => "revoked",
+        0 => State::Valid,
+        TRUST_E_NOSIGNATURE | TRUST_E_SUBJECT_FORM_UNKNOWN | TRUST_E_PROVIDER_UNKNOWN => State::Unsigned,
+        TRUST_E_BAD_DIGEST | CRYPT_E_BAD_MSG => State::Invalid,
+        CERT_E_EXPIRED => State::Expired,
+        CERT_E_REVOKED => State::Revoked,
         CERT_E_UNTRUSTEDROOT
         | CERT_E_CHAINING
         | TRUST_E_EXPLICIT_DISTRUST
         | TRUST_E_SUBJECT_NOT_TRUSTED
-        | CRYPT_E_SECURITY_SETTINGS => "untrusted",
-        _ => "unknown",
+        | CRYPT_E_SECURITY_SETTINGS => State::Untrusted,
+        _ => State::Unknown,
     }
 }
 
@@ -57,12 +71,12 @@ pub fn verify(path: &Path) -> Signature {
     let own = signature(trust::verify_file(path), false);
     // A catalog is found by the whole file's hash: past 100 MB that's slow, and Windows' own
     // files that big are signed in themselves.
-    if own.state != "unsigned" || std::fs::metadata(path).is_ok_and(|m| m.len() > CATALOG_LIMIT) {
+    if own.state != State::Unsigned || std::fs::metadata(path).is_ok_and(|m| m.len() > CATALOG_LIMIT) {
         return own;
     }
     trust::verify_in_catalog(path).map_or_else(
         || Signature {
-            state: "unsigned",
+            state: State::Unsigned,
             ..Default::default()
         },
         |verdict| signature(verdict, true),
@@ -93,7 +107,7 @@ mod tests {
         // Windows' own: signed, by Microsoft (in a catalog or in the file).
         let windows = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
         let kernel32 = verify(Path::new(&format!(r"{windows}\System32\kernel32.dll")));
-        assert_eq!(kernel32.state, "valid", "{kernel32:?}");
+        assert_eq!(kernel32.state, State::Valid, "{kernel32:?}");
         assert!(
             kernel32.signer.as_deref().is_some_and(|s| s.contains("Microsoft")),
             "{kernel32:?}"
@@ -104,7 +118,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let plain = dir.join("plain.exe");
         std::fs::write(&plain, b"MZ not really a program").unwrap();
-        assert_eq!(verify(&plain).state, "unsigned");
+        assert_eq!(verify(&plain).state, State::Unsigned);
 
         // A program signed in itself (Edge, as Windows ships it; Windows' own are in catalogs), changed
         // after it was signed: the signature no longer holds.
@@ -113,7 +127,7 @@ mod tests {
         if std::path::Path::new(&signed).exists() {
             let original = verify(Path::new(&signed));
             assert!(
-                original.state == "valid" && !original.catalog && original.signed_at.is_some(),
+                original.state == State::Valid && !original.catalog && original.signed_at.is_some(),
                 "{original:?}"
             );
             let mut bytes = std::fs::read(&signed).unwrap();
@@ -122,7 +136,7 @@ mod tests {
             let changed = dir.join("changed.exe");
             std::fs::write(&changed, bytes).unwrap();
             let after = verify(&changed);
-            assert_eq!(after.state, "invalid", "{signed}: {after:?}");
+            assert_eq!(after.state, State::Invalid, "{signed}: {after:?}");
             assert!(after.signer.is_some() && after.detail.is_some(), "{after:?}");
         }
         let _ = std::fs::remove_dir_all(&dir);
@@ -130,9 +144,9 @@ mod tests {
 
     #[test]
     fn tells_what_windows_answered() {
-        assert_eq!(state_of(0), "valid");
-        assert_eq!(state_of(TRUST_E_NOSIGNATURE), "unsigned");
-        assert_eq!(state_of(TRUST_E_BAD_DIGEST), "invalid");
-        assert_eq!(state_of(CERT_E_UNTRUSTEDROOT), "untrusted");
+        assert_eq!(state_of(0), State::Valid);
+        assert_eq!(state_of(TRUST_E_NOSIGNATURE), State::Unsigned);
+        assert_eq!(state_of(TRUST_E_BAD_DIGEST), State::Invalid);
+        assert_eq!(state_of(CERT_E_UNTRUSTEDROOT), State::Untrusted);
     }
 }
