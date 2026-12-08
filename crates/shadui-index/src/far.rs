@@ -14,13 +14,10 @@
 use crate::record::{COMMENT_KEPT, comment_text, label_text, tags_text};
 use crate::tree::{Marked, Rec, Tree, make_ref};
 use crate::win::{self, AlignedBuf, Handle};
-use std::ffi::c_void;
 use std::os::windows::fs::OpenOptionsExt;
 use std::sync::{PoisonError, RwLock};
 use windows::Win32::Foundation::{ERROR_HANDLE_EOF, ERROR_MORE_DATA};
-use windows::Win32::Storage::FileSystem::{
-    BackupRead, BackupSeek, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FileStreamInfo,
-};
+use windows::Win32::Storage::FileSystem::{FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FileStreamInfo};
 
 /// The most records one pass of [`drain`] takes.
 pub const BATCH: usize = 256;
@@ -239,45 +236,14 @@ pub(crate) fn collect(src: &mut dyn Backup) -> Marked {
     }
 }
 
-/// An item opened for reading, walked by `BackupRead`. Dropping it frees the read's context.
-struct Reading {
-    file: Handle,
-    context: *mut c_void,
-}
-
-impl Backup for Reading {
+/// An item opened for reading, walked by `BackupRead`. A read that fails ends the walk, as the end does.
+impl Backup for win::BackupReader {
     fn read(&mut self, buf: &mut [u8]) -> usize {
-        let mut got = 0u32;
-        // SAFETY: the handle is open, `got` is ours, `context` is only ever Windows' own.
-        let ok = unsafe { BackupRead(self.file.0, buf, &raw mut got, false, false, &raw mut self.context) };
-        if ok.is_ok() { (got as usize).min(buf.len()) } else { 0 }
+        win::BackupReader::read(self, buf).unwrap_or(0)
     }
 
     fn seek(&mut self, n: u64) -> u64 {
-        let (mut low, mut high) = (0u32, 0u32);
-        // SAFETY: the handle is open, the two outputs are ours, `context` is only ever Windows' own.
-        // It answers false when it moved less than asked, having set what it did move.
-        let _ = unsafe {
-            BackupSeek(
-                self.file.0,
-                u32::try_from(n & 0xFFFF_FFFF).unwrap_or(0),
-                u32::try_from(n >> 32).unwrap_or(0),
-                &raw mut low,
-                &raw mut high,
-                &raw mut self.context,
-            )
-        };
-        u64::from(high) << 32 | u64::from(low)
-    }
-}
-
-impl Drop for Reading {
-    fn drop(&mut self) {
-        if !self.context.is_null() {
-            let mut got = 0u32;
-            // SAFETY: the abort call frees the context a read made; nothing is read into the empty buffer.
-            let _ = unsafe { BackupRead(self.file.0, &mut [], &raw mut got, true, false, &raw mut self.context) };
-        }
+        win::BackupReader::seek(self, n)
     }
 }
 
@@ -307,10 +273,7 @@ fn read_outcome(root: &Handle, reference: u64) -> Result<Option<Marked>, Busy> {
     }
     drop(probe);
     match open_ref(root, reference, GENERIC_READ) {
-        Opened::File(file) => Ok(Some(collect(&mut Reading {
-            file,
-            context: std::ptr::null_mut(),
-        }))),
+        Opened::File(file) => Ok(Some(collect(&mut win::BackupReader::new(file)))),
         Opened::Busy => Err(Busy),
         Opened::Gone => Ok(None),
     }

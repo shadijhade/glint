@@ -1,6 +1,7 @@
 //! Small safe wrappers over the Win32 calls the service, the installer and the client share, in modules by
 //! Windows area.
 
+mod backup;
 mod files;
 mod pipes;
 mod process;
@@ -10,6 +11,7 @@ mod services;
 mod shadow;
 mod shell;
 
+pub use backup::BackupReader;
 pub use files::{
     ByReference, DRIVE_REMOTE, drive_type, file_attributes, file_information, fixed_drives, local_file_time,
     open_by_id, open_by_reference, open_in, volume_information, volume_mount_paths, volume_names,
