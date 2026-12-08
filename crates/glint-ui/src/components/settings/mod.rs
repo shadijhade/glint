@@ -519,87 +519,16 @@ impl SettingsView {
         let rtl = crate::i18n::is_rtl();
         let searching = !self.search.read(cx).value().is_empty();
         let updates = self.tools.read(cx).counts().updates;
-        let mut items: Vec<AnyElement> = vec![
-            div()
-                .id("settings-search")
-                .flex_none()
-                .pb(space(2.))
-                .child(
-                    Input::new(&self.search)
-                        .small()
-                        .prefix(icon(IconName::Search).size_3p5().text_color(t.muted_foreground))
-                        .cleanable(true)
-                        .aria_label(t!("Search settings")),
-                )
-                .into_any_element(),
-        ];
+        let mut items: Vec<AnyElement> = vec![self.search_box(t)];
         let mut last_group = None;
         for page in Page::ALL {
             let group = page.group();
             if last_group != Some(group) {
                 last_group = Some(group);
-                if let Some(heading) = group.heading() {
-                    items.push(
-                        div()
-                            .flex_none()
-                            .pt(space(2.5))
-                            .pb(space(0.5))
-                            .px(space(2.5))
-                            .text_size(theme::size::XXS)
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(t.muted_foreground)
-                            .child(heading.to_uppercase())
-                            .into_any_element(),
-                    );
-                }
+                items.extend(group.heading().map(|heading| Self::group_heading(&heading, t)));
             }
             let chosen = page == self.page && !searching;
-            let name = page.name();
-            let (over, foreground, pressed, ring) = (t.accent, t.foreground, t.pressed, t.ring);
-            let badge = (page == Page::Tools && updates > 0).then(|| {
-                div()
-                    .flex_none()
-                    .px(space(1.5))
-                    .rounded_full()
-                    .bg(t.primary)
-                    .text_size(theme::size::XXS)
-                    .text_color(t.primary_foreground)
-                    .child(updates.to_string())
-            });
-            items.push(
-                // A row of its own rather than the kit's button, which centres its label: a list of names reads
-                // from the start edge, each behind its sign.
-                row_start()
-                    .id(widgets::id(&["settings-nav", page.slot()]))
-                    .role(Role::Button)
-                    .aria_label(name.clone())
-                    .aria_selected(chosen)
-                    .test_support()
-                    .tab_index(0)
-                    .w_full()
-                    .flex_none()
-                    .h(space(7.))
-                    .gap(space(2.5))
-                    .px(space(2.5))
-                    .rounded(theme::size::RADIUS)
-                    .border_1()
-                    .border_color(gpui_kit::transparent_black())
-                    .cursor_pointer()
-                    .text_color(if chosen { t.foreground } else { t.muted_foreground })
-                    .when(chosen, |row| row.bg(over).font_weight(FontWeight::MEDIUM))
-                    .hover(move |style| style.bg(over).text_color(foreground))
-                    .active(move |style| style.bg(pressed))
-                    .focus_visible(move |style| style.border_color(ring))
-                    .on_click(cx.listener(move |this, _, window, cx| this.show_page(page, window, cx)))
-                    .child(icon(page.icon()).size_4().flex_none().text_color(if chosen {
-                        t.primary
-                    } else {
-                        t.muted_foreground
-                    }))
-                    .child(div().flex_1().min_w_0().truncate().child(name))
-                    .children(badge)
-                    .into_any_element(),
-            );
+            items.push(Self::page_row(page, chosen, updates, t, cx));
         }
         col()
             .id("settings-sections")
@@ -616,6 +545,84 @@ impl SettingsView {
             .when(rtl, Styled::border_l_1)
             .when(!rtl, Styled::border_r_1)
             .children(items)
+    }
+
+    /// The box that searches every page.
+    fn search_box(&self, t: &theme::Tokens) -> AnyElement {
+        div()
+            .id("settings-search")
+            .flex_none()
+            .pb(space(2.))
+            .child(
+                Input::new(&self.search)
+                    .small()
+                    .prefix(icon(IconName::Search).size_3p5().text_color(t.muted_foreground))
+                    .cleanable(true)
+                    .aria_label(t!("Search settings")),
+            )
+            .into_any_element()
+    }
+
+    /// The small capitals over a group of pages.
+    fn group_heading(heading: &str, t: &theme::Tokens) -> AnyElement {
+        div()
+            .flex_none()
+            .pt(space(2.5))
+            .pb(space(0.5))
+            .px(space(2.5))
+            .text_size(theme::size::XXS)
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(t.muted_foreground)
+            .child(heading.to_uppercase())
+            .into_any_element()
+    }
+
+    /// A page in the side list, with the count of updates waiting on the Tools page.
+    fn page_row(page: Page, chosen: bool, updates: usize, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let name = page.name();
+        let (over, foreground, pressed, ring) = (t.accent, t.foreground, t.pressed, t.ring);
+        let badge = (page == Page::Tools && updates > 0).then(|| {
+            div()
+                .flex_none()
+                .px(space(1.5))
+                .rounded_full()
+                .bg(t.primary)
+                .text_size(theme::size::XXS)
+                .text_color(t.primary_foreground)
+                .child(updates.to_string())
+        });
+        // A row of its own rather than the kit's button, which centres its label: a list of names reads from the
+        // start edge, each behind its sign.
+        row_start()
+            .id(widgets::id(&["settings-nav", page.slot()]))
+            .role(Role::Button)
+            .aria_label(name.clone())
+            .aria_selected(chosen)
+            .test_support()
+            .tab_index(0)
+            .w_full()
+            .flex_none()
+            .h(space(7.))
+            .gap(space(2.5))
+            .px(space(2.5))
+            .rounded(theme::size::RADIUS)
+            .border_1()
+            .border_color(gpui_kit::transparent_black())
+            .cursor_pointer()
+            .text_color(if chosen { t.foreground } else { t.muted_foreground })
+            .when(chosen, |row| row.bg(over).font_weight(FontWeight::MEDIUM))
+            .hover(move |style| style.bg(over).text_color(foreground))
+            .active(move |style| style.bg(pressed))
+            .focus_visible(move |style| style.border_color(ring))
+            .on_click(cx.listener(move |this, _, window, cx| this.show_page(page, window, cx)))
+            .child(icon(page.icon()).size_4().flex_none().text_color(if chosen {
+                t.primary
+            } else {
+                t.muted_foreground
+            }))
+            .child(div().flex_1().min_w_0().truncate().child(name))
+            .children(badge)
+            .into_any_element()
     }
 
     /// The top of a page: its sign in a tile of the accent's tint, its name and what it is for.
