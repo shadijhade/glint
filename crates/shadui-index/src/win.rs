@@ -15,7 +15,9 @@ pub use files::{
 pub use pipes::wait_for_pipe;
 pub use process::{cancel_synchronous_io, high_qos, open_current_thread};
 pub use registry::{Key, data_dir, windows_version};
-pub use security::{SecurityDescriptor, Sid, current_user_sid, enable_privilege, is_elevated, is_sid, owner_of};
+pub use security::{
+    SecurityDescriptor, Sid, current_user_sid, enable_privilege, grant_inherited_access, is_elevated, is_sid, owner_of,
+};
 pub use services::service_exists;
 pub use shell::{ElevateError, known_folder, run_elevated};
 
@@ -103,16 +105,9 @@ impl DerefMut for AlignedBuf {
     }
 }
 
-/// Memory that Windows allocated with `LocalAlloc`, freed when dropped.
-pub struct LocalMemory(*mut c_void);
-
-impl LocalMemory {
-    /// # Safety
-    /// `memory` must be null or allocated with `LocalAlloc`, and nothing else may free it.
-    pub unsafe fn new(memory: *mut c_void) -> Self {
-        LocalMemory(memory)
-    }
-}
+/// Memory that Windows allocated with `LocalAlloc`, freed when dropped. Only this module and its children make
+/// one, each from memory that a call has just returned.
+struct LocalMemory(*mut c_void);
 
 impl Drop for LocalMemory {
     fn drop(&mut self) {

@@ -6,22 +6,13 @@
 //! Windows or the apps it holds.
 
 use crate::client::{ElevatedError, run_elevated};
-use crate::win::{self, LocalMemory, Sid, os_error, wide};
+use crate::win::{self, Sid};
 use std::io;
 use std::path::{Path, PathBuf};
-use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_SUCCESS, WIN32_ERROR};
-use windows::Win32::Security::Authorization::{
-    EXPLICIT_ACCESS_W, GRANT_ACCESS, GetNamedSecurityInfoW, NO_MULTIPLE_TRUSTEE, SE_FILE_OBJECT, SetEntriesInAclW,
-    SetNamedSecurityInfoW, TRUSTEE_IS_SID, TRUSTEE_IS_USER, TRUSTEE_W,
-};
-use windows::Win32::Security::{
-    ACL, DACL_SECURITY_INFORMATION, GetSecurityDescriptorControl, PROTECTED_DACL_SECURITY_INFORMATION,
-    PSECURITY_DESCRIPTOR, SE_DACL_PROTECTED, SUB_CONTAINERS_AND_OBJECTS_INHERIT, UNPROTECTED_DACL_SECURITY_INFORMATION,
-};
+use windows::Win32::Foundation::ERROR_ACCESS_DENIED;
 use windows::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_GENERIC_EXECUTE, FILE_GENERIC_READ,
 };
-use windows::core::{PCWSTR, PWSTR};
 
 /// "Read & execute" on a folder's Security tab: open it and its subfolders, read and run its files.
 const READ_AND_EXECUTE: u32 = FILE_GENERIC_READ.0 | FILE_GENERIC_EXECUTE.0;
@@ -66,16 +57,12 @@ impl Failure {
     }
 }
 
-/// A Win32 status as a result.
-///
-/// # Errors
-///
-/// `Refused` for access denied, and `Other` for any other status but success.
-fn win32(error: WIN32_ERROR) -> Result<(), Failure> {
-    match error {
-        ERROR_SUCCESS => Ok(()),
-        ERROR_ACCESS_DENIED => Err(Failure::Refused),
-        error => Err(Failure::Other(io::Error::from_raw_os_error(error.0.cast_signed()))),
+/// `Refused` for an access-denied error, and `Other` for any other.
+fn failure(error: io::Error) -> Failure {
+    if error.raw_os_error() == Some(ERROR_ACCESS_DENIED.0.cast_signed()) {
+        Failure::Refused
+    } else {
+        Failure::Other(error)
     }
 }
 
@@ -108,61 +95,7 @@ fn local_folder(path: &str) -> Result<(), Failure> {
 pub fn grant(path: &str, sid: &str) -> Result<(), Failure> {
     let user = Sid::parse(sid)?;
     local_folder(path)?;
-    let name = wide(path);
-    // SAFETY: the security descriptor and the new ACL, which Windows allocates with `LocalAlloc`, each go into a
-    // `LocalMemory` as soon as they exist, so each is freed once, after its last use. `dacl` points into the
-    // descriptor and is only used while that lives. The trustee's name is the SID, as `TRUSTEE_IS_SID` says, and
-    // `user` outlives the calls. `name` ends in a NUL and outlives the calls.
-    unsafe {
-        let mut dacl: *mut ACL = std::ptr::null_mut();
-        let mut sd = PSECURITY_DESCRIPTOR::default();
-        win32(GetNamedSecurityInfoW(
-            PCWSTR(name.as_ptr()),
-            SE_FILE_OBJECT,
-            DACL_SECURITY_INFORMATION,
-            None,
-            None,
-            Some(&raw mut dacl),
-            None,
-            &raw mut sd,
-        ))?;
-        let _sd = LocalMemory::new(sd.0);
-        let (mut control, mut revision) = (0u16, 0u32);
-        GetSecurityDescriptorControl(sd, &raw mut control, &raw mut revision)
-            .map_err(|e| Failure::Other(os_error(e)))?;
-        // Keep the existing setting. A folder that doesn't inherit its parent's permissions must not start to.
-        let inheritance = if control & SE_DACL_PROTECTED.0 != 0 {
-            PROTECTED_DACL_SECURITY_INFORMATION
-        } else {
-            UNPROTECTED_DACL_SECURITY_INFORMATION
-        };
-
-        let access = EXPLICIT_ACCESS_W {
-            grfAccessPermissions: READ_AND_EXECUTE,
-            grfAccessMode: GRANT_ACCESS,
-            grfInheritance: SUB_CONTAINERS_AND_OBJECTS_INHERIT,
-            Trustee: TRUSTEE_W {
-                pMultipleTrustee: std::ptr::null_mut(),
-                MultipleTrusteeOperation: NO_MULTIPLE_TRUSTEE,
-                TrusteeForm: TRUSTEE_IS_SID,
-                TrusteeType: TRUSTEE_IS_USER,
-                ptstrName: PWSTR(user.as_psid().0.cast()),
-            },
-        };
-        let mut granted: *mut ACL = std::ptr::null_mut();
-        win32(SetEntriesInAclW(Some(&[access]), Some(dacl), &raw mut granted))?;
-        let _granted = LocalMemory::new(granted.cast());
-        // Windows passes the new entry on to everything inside that inherits its folder's permissions.
-        win32(SetNamedSecurityInfoW(
-            PCWSTR(name.as_ptr()),
-            SE_FILE_OBJECT,
-            DACL_SECURITY_INFORMATION | inheritance,
-            None,
-            None,
-            Some(granted),
-            None,
-        ))
-    }
+    win::grant_inherited_access(Path::new(path), &user, READ_AND_EXECUTE).map_err(failure)
 }
 
 /// Quotes one command-line argument so the C runtime's rules, which Rust's `args` follow, read it back

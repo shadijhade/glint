@@ -3,15 +3,20 @@
 use super::{Handle, LocalMemory, os_error, wide};
 use crate::num;
 use std::io;
+use std::path::Path;
 use windows::Win32::Foundation::{ERROR_SUCCESS, HANDLE};
 use windows::Win32::Security::Authorization::{
     ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, ConvertStringSidToSidW,
-    GetSecurityInfo, SDDL_REVISION_1, SE_KERNEL_OBJECT,
+    EXPLICIT_ACCESS_W, GRANT_ACCESS, GetNamedSecurityInfoW, GetSecurityInfo, NO_MULTIPLE_TRUSTEE, SDDL_REVISION_1,
+    SE_FILE_OBJECT, SE_KERNEL_OBJECT, SetEntriesInAclW, SetNamedSecurityInfoW, TRUSTEE_IS_SID, TRUSTEE_IS_USER,
+    TRUSTEE_W,
 };
 use windows::Win32::Security::{
-    AdjustTokenPrivileges, GetTokenInformation, LookupPrivilegeValueW, OWNER_SECURITY_INFORMATION,
-    PSECURITY_DESCRIPTOR, PSID, SE_PRIVILEGE_ENABLED, SECURITY_ATTRIBUTES, SECURITY_MAX_SID_SIZE, TOKEN_ACCESS_MASK,
-    TOKEN_ADJUST_PRIVILEGES, TOKEN_ELEVATION, TOKEN_PRIVILEGES, TOKEN_QUERY, TOKEN_USER, TokenElevation, TokenUser,
+    ACL, AdjustTokenPrivileges, DACL_SECURITY_INFORMATION, GetSecurityDescriptorControl, GetTokenInformation,
+    LookupPrivilegeValueW, OWNER_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID,
+    SE_DACL_PROTECTED, SE_PRIVILEGE_ENABLED, SECURITY_ATTRIBUTES, SECURITY_MAX_SID_SIZE,
+    SUB_CONTAINERS_AND_OBJECTS_INHERIT, TOKEN_ACCESS_MASK, TOKEN_ADJUST_PRIVILEGES, TOKEN_ELEVATION, TOKEN_PRIVILEGES,
+    TOKEN_QUERY, TOKEN_USER, TokenElevation, TokenUser, UNPROTECTED_DACL_SECURITY_INFORMATION,
 };
 use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 use windows::core::{PCWSTR, PWSTR};
@@ -153,6 +158,83 @@ impl Sid {
 /// Whether `text` is a SID that Windows accepts.
 pub fn is_sid(text: &str) -> bool {
     Sid::parse(text).is_ok()
+}
+
+/// Adds an entry to the access list of the folder at `path` that grants `user` the rights in `access`, which its
+/// subfolders and files inherit. The rest of the list stays as it is, including whether the folder inherits its
+/// parent's entries.
+///
+/// # Errors
+///
+/// Any error from Windows for reading or changing the folder's access list, such as `ERROR_ACCESS_DENIED` when
+/// the caller may not change it.
+pub fn grant_inherited_access(path: &Path, user: &Sid, access: u32) -> io::Result<()> {
+    let name = wide(path);
+    let mut dacl: *mut ACL = std::ptr::null_mut();
+    let mut sd = PSECURITY_DESCRIPTOR::default();
+    // SAFETY: `name` ends in a NUL and outlives the call, and `dacl` and `sd` are locals the call writes.
+    unsafe {
+        GetNamedSecurityInfoW(
+            PCWSTR(name.as_ptr()),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION,
+            None,
+            None,
+            Some(&raw mut dacl),
+            None,
+            &raw mut sd,
+        )
+    }
+    .ok()
+    .map_err(os_error)?;
+    // Windows allocated the descriptor with `LocalAlloc`. `dacl` points into it, so it is freed after the last use
+    // of `dacl`, when this function returns.
+    let _sd = LocalMemory(sd.0);
+    let (mut control, mut revision) = (0u16, 0u32);
+    // SAFETY: `sd` is the descriptor Windows just returned, alive in `_sd`, and `control` and `revision` are locals.
+    unsafe { GetSecurityDescriptorControl(sd, &raw mut control, &raw mut revision) }.map_err(os_error)?;
+    // Keep the existing setting. A folder that doesn't inherit its parent's permissions must not start to.
+    let inheritance = if control & SE_DACL_PROTECTED.0 != 0 {
+        PROTECTED_DACL_SECURITY_INFORMATION
+    } else {
+        UNPROTECTED_DACL_SECURITY_INFORMATION
+    };
+    let entry = EXPLICIT_ACCESS_W {
+        grfAccessPermissions: access,
+        grfAccessMode: GRANT_ACCESS,
+        grfInheritance: SUB_CONTAINERS_AND_OBJECTS_INHERIT,
+        Trustee: TRUSTEE_W {
+            pMultipleTrustee: std::ptr::null_mut(),
+            MultipleTrusteeOperation: NO_MULTIPLE_TRUSTEE,
+            TrusteeForm: TRUSTEE_IS_SID,
+            TrusteeType: TRUSTEE_IS_USER,
+            ptstrName: PWSTR(user.as_psid().0.cast()),
+        },
+    };
+    let mut granted: *mut ACL = std::ptr::null_mut();
+    // SAFETY: the trustee's name is the SID, as `TRUSTEE_IS_SID` says, and `user` outlives the call. `dacl` is null
+    // or points into the descriptor that `_sd` keeps alive, and `granted` is a local the call writes.
+    unsafe { SetEntriesInAclW(Some(&[entry]), Some(dacl), &raw mut granted) }
+        .ok()
+        .map_err(os_error)?;
+    // Allocated with `LocalAlloc` as well.
+    let _granted = LocalMemory(granted.cast());
+    // Windows passes the new entry on to everything inside that inherits its folder's permissions.
+    // SAFETY: `name` ends in a NUL and outlives the call, and `granted` is the list `SetEntriesInAclW` made, alive in
+    // `_granted`.
+    unsafe {
+        SetNamedSecurityInfoW(
+            PCWSTR(name.as_ptr()),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION | inheritance,
+            None,
+            None,
+            Some(granted),
+            None,
+        )
+    }
+    .ok()
+    .map_err(os_error)
 }
 
 /// A security descriptor built from SDDL, to create an object with.
