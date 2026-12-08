@@ -18,11 +18,40 @@ use std::future::Future;
 use std::pin::Pin;
 
 /// A question to the PC, answered later.
-pub type Fut<T, E = String> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
+pub type Fut<T, E> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
 
-/// A picker's answer as a [`Fut`] (the pickers' futures are `Send` already: they hold only a channel).
-pub(crate) fn from_picker(picked: pickers::Fut<Result<Option<String>, String>>) -> Fut<Option<String>> {
+/// A picker's answer as a [`Fut`] (the pickers' futures are `Send` already: they hold only a channel). The pickers
+/// still fail with text.
+pub(crate) fn from_picker(picked: pickers::Fut<Result<Option<String>, String>>) -> Fut<Option<String>, String> {
     picked
+}
+
+/// The task that asked glint-core panicked or was cancelled, so there is no answer.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("{0}")]
+pub struct TaskError(String);
+
+impl From<String> for TaskError {
+    fn from(message: String) -> Self {
+        Self(message)
+    }
+}
+
+/// Why a tool couldn't be removed.
+#[derive(Debug, thiserror::Error)]
+pub enum RemoveToolError {
+    /// The task that removes it panicked or was cancelled.
+    #[error("{0}")]
+    Task(String),
+    /// The tool isn't there to remove, or its folder can't be deleted.
+    #[error(transparent)]
+    Tool(#[from] glint_core::tools::Error),
+}
+
+impl From<String> for RemoveToolError {
+    fn from(message: String) -> Self {
+        Self::Task(message)
+    }
 }
 
 /// How an install or download is going: what it's doing, and bytes when it knows them.
@@ -142,23 +171,28 @@ pub trait Backend: Send + Sync + 'static {
     }
     fn index_disable(&self) -> Fut<IndexInfo, CallError>;
     // Tools.
-    fn tools_status(&self) -> Fut<Vec<ToolInfo>>;
+    fn tools_status(&self) -> Fut<Vec<ToolInfo>, TaskError>;
     fn tool_install(&self, id: String, progress: async_channel::Sender<Fetch>) -> Fut<(), CallError>;
-    fn tool_remove(&self, id: String) -> Fut<()>;
+    fn tool_remove(&self, id: String) -> Fut<(), RemoveToolError>;
     /// Stops the install of the tool `id`.
     fn cancel_install(&self, id: String);
     // Editors, File Explorer.
-    fn openers(&self) -> Fut<Vec<openers::Opener>>;
-    fn explorer_integration(&self) -> Fut<verbs::Integration>;
-    fn set_explorer_integration(&self, menu: bool, by_default: bool, win_e: Option<bool>) -> Fut<verbs::Integration>;
-    fn diagnostics(&self) -> Fut<String>;
+    fn openers(&self) -> Fut<Vec<openers::Opener>, TaskError>;
+    fn explorer_integration(&self) -> Fut<verbs::Integration, TaskError>;
+    fn set_explorer_integration(
+        &self,
+        menu: bool,
+        by_default: bool,
+        win_e: Option<bool>,
+    ) -> Fut<verbs::Integration, TaskError>;
+    fn diagnostics(&self) -> Fut<String, TaskError>;
     // The PC.
     /// A folder the person picks (`None`: cancelled). `owner` is the window's handle.
-    fn pick_folder(&self, title: String, start: Option<String>, owner: isize) -> Fut<Option<String>>;
+    fn pick_folder(&self, title: String, start: Option<String>, owner: isize) -> Fut<Option<String>, String>;
     /// A settings file to read.
-    fn pick_settings_file(&self, owner: isize) -> Fut<Option<String>>;
+    fn pick_settings_file(&self, owner: isize) -> Fut<Option<String>, String>;
     /// Where to write a settings file, suggesting `file_name`.
-    fn save_settings_file(&self, file_name: String, owner: isize) -> Fut<Option<String>>;
+    fn save_settings_file(&self, file_name: String, owner: isize) -> Fut<Option<String>, String>;
 }
 
 /// The real thing: glint-core through the app's handle.
@@ -247,9 +281,11 @@ impl Backend for CoreBackend {
         })
     }
 
-    fn tools_status(&self) -> Fut<Vec<ToolInfo>> {
+    fn tools_status(&self) -> Fut<Vec<ToolInfo>, TaskError> {
         core_bridge::call(async {
-            let tools = glint_core::tools::tools_status().await.map_err(|e| e.to_string())?;
+            let tools = glint_core::tools::tools_status()
+                .await
+                .map_err(|e| TaskError::from(e.to_string()))?;
             Ok(tools.iter().map(ToolInfo::of).collect())
         })
     }
@@ -265,13 +301,8 @@ impl Backend for CoreBackend {
         })
     }
 
-    fn tool_remove(&self, id: String) -> Fut<()> {
-        core_bridge::call(async move {
-            glint_core::tools::tool_remove(id)
-                .await
-                .map(drop)
-                .map_err(|e| e.to_string())
-        })
+    fn tool_remove(&self, id: String) -> Fut<(), RemoveToolError> {
+        core_bridge::call(async move { glint_core::tools::tool_remove(id).await.map(drop).map_err(Into::into) })
     }
 
     fn cancel_install(&self, id: String) {
@@ -279,26 +310,31 @@ impl Backend for CoreBackend {
         glint_core::tools::tool_cancel_install(&id, &installs);
     }
 
-    fn openers(&self) -> Fut<Vec<openers::Opener>> {
-        core_bridge::call(async { openers::openers().await.map_err(|e| e.to_string()) })
+    fn openers(&self) -> Fut<Vec<openers::Opener>, TaskError> {
+        core_bridge::call(async { openers::openers().await.map_err(|e| TaskError::from(e.to_string())) })
     }
 
-    fn explorer_integration(&self) -> Fut<verbs::Integration> {
+    fn explorer_integration(&self) -> Fut<verbs::Integration, TaskError> {
         let reading = verbs::explorer_integration(self.app.clone());
-        core_bridge::call(async move { reading.await.map_err(|e| e.to_string()) })
+        core_bridge::call(async move { reading.await.map_err(|e| TaskError::from(e.to_string())) })
     }
 
-    fn set_explorer_integration(&self, menu: bool, by_default: bool, win_e: Option<bool>) -> Fut<verbs::Integration> {
+    fn set_explorer_integration(
+        &self,
+        menu: bool,
+        by_default: bool,
+        win_e: Option<bool>,
+    ) -> Fut<verbs::Integration, TaskError> {
         let changing = verbs::set_explorer_integration(self.app.clone(), menu, by_default, win_e);
-        core_bridge::call(async move { changing.await.map_err(|e| e.to_string()) })
+        core_bridge::call(async move { changing.await.map_err(|e| TaskError::from(e.to_string())) })
     }
 
-    fn diagnostics(&self) -> Fut<String> {
+    fn diagnostics(&self) -> Fut<String, TaskError> {
         let gathering = glint_core::diagnostics(self.app.clone());
-        core_bridge::call(async move { gathering.await.map_err(|e| e.to_string()) })
+        core_bridge::call(async move { gathering.await.map_err(|e| TaskError::from(e.to_string())) })
     }
 
-    fn pick_folder(&self, title: String, start: Option<String>, owner: isize) -> Fut<Option<String>> {
+    fn pick_folder(&self, title: String, start: Option<String>, owner: isize) -> Fut<Option<String>, String> {
         let mut options = Options::new().title(title).owner(owner);
         if let Some(start) = start.filter(|s| !s.trim().is_empty()) {
             options = options.start(start);
@@ -306,7 +342,7 @@ impl Backend for CoreBackend {
         from_picker(pickers::open_folder(options))
     }
 
-    fn pick_settings_file(&self, owner: isize) -> Fut<Option<String>> {
+    fn pick_settings_file(&self, owner: isize) -> Fut<Option<String>, String> {
         let options = Options::new()
             .title(crate::t!("Import settings"))
             .filter(Filter::new("Glint settings", &["json"]))
@@ -314,7 +350,7 @@ impl Backend for CoreBackend {
         from_picker(pickers::open_file(options))
     }
 
-    fn save_settings_file(&self, file_name: String, owner: isize) -> Fut<Option<String>> {
+    fn save_settings_file(&self, file_name: String, owner: isize) -> Fut<Option<String>, String> {
         let options = Options::new()
             .title(crate::t!("Export settings"))
             .filter(Filter::new("Glint settings", &["json"]))

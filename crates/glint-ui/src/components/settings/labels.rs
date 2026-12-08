@@ -6,12 +6,13 @@
 //! for each Settings window: [panels]), because a name box needs a window to be made and a section is built
 //! without one. What the PC knows about the last import comes through a [Source], which tests replace.
 
-use super::backend::Fut;
+use super::backend::{Fut, TaskError};
 use super::widgets;
 use crate::dialogs::tags::{self, TagsChanged};
 use crate::kit::prelude::*;
 use crate::{core_bridge, i18n, state, t, theme};
 use glint_core::marks::LastImport;
+use glint_core::marks::apply::TakeBackError;
 use glint_model::format::{format_count, format_date};
 use glint_model::marks::{Label, MAX_LABELS, default_labels, label_of};
 use std::collections::HashMap;
@@ -186,24 +187,35 @@ pub fn remove(labels: &[Label], at: usize) -> Vec<Label> {
 /// the section a fake (the real one is [`CoreSource`]).
 pub trait Source: Send + Sync {
     /// The last import whose journal is still kept.
-    fn last_import(&self) -> Fut<Option<LastImport>>;
+    fn last_import(&self) -> Fut<Option<LastImport>, TaskError>;
     /// Puts back what the import with this journal changed; answers the paths whose marks changed.
-    fn take_back(&self, journal: String) -> Fut<Vec<String>>;
+    fn take_back(&self, journal: String) -> Fut<Vec<String>, TakeBackFailed>;
+}
+
+/// Why an import couldn't be taken back.
+#[derive(Debug, thiserror::Error)]
+pub enum TakeBackFailed {
+    /// The task that puts it back panicked or was cancelled.
+    #[error("{0}")]
+    Task(String),
+    /// Core refused: no data folder, not a journal, or one that can't be read.
+    #[error(transparent)]
+    Core(#[from] TakeBackError),
 }
 
 /// Core's answer.
 struct CoreSource;
 
 impl Source for CoreSource {
-    fn last_import(&self) -> Fut<Option<LastImport>> {
-        Box::pin(async { core_bridge::run(async { glint_core::marks::last_import() }).await })
+    fn last_import(&self) -> Fut<Option<LastImport>, TaskError> {
+        Box::pin(async { Ok(core_bridge::run(async { glint_core::marks::last_import() }).await?) })
     }
 
-    fn take_back(&self, journal: String) -> Fut<Vec<String>> {
+    fn take_back(&self, journal: String) -> Fut<Vec<String>, TakeBackFailed> {
         Box::pin(async move {
             let outcomes = core_bridge::run(glint_core::marks::import_take_back(journal))
-                .await?
-                .map_err(|e| e.to_string())?;
+                .await
+                .map_err(TakeBackFailed::Task)??;
             Ok(outcomes
                 .into_iter()
                 .filter(|o| o.after.is_ok())
@@ -638,7 +650,7 @@ impl MarksRows {
                         );
                         Self::ask(cx);
                     }
-                    Err(reason) => window.push_notification(Notification::error(reason), cx),
+                    Err(error) => window.push_notification(Notification::error(error.to_string()), cx),
                 }
                 cx.notify();
             })

@@ -55,7 +55,12 @@ impl FileExplorerRows {
                 this.working = false;
                 match answer {
                     Ok(state) => this.state = Some(state),
-                    Err(reason) => bad(window, cx, t!("Couldn't change File Explorer's settings"), reason),
+                    Err(error) => bad(
+                        window,
+                        cx,
+                        t!("Couldn't change File Explorer's settings"),
+                        error.to_string(),
+                    ),
                 }
                 cx.notify();
             })

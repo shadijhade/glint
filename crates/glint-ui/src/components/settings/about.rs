@@ -84,7 +84,7 @@ impl About {
                         Some(t!("Paste them into your bug report.")),
                     );
                 }
-                Err(reason) => bad(window, cx, t!("Couldn't copy diagnostics"), reason),
+                Err(error) => bad(window, cx, t!("Couldn't copy diagnostics"), error.to_string()),
             })
             .ok();
         })

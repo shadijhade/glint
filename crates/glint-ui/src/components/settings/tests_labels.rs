@@ -1,7 +1,8 @@
 //! Tests of Settings → Files → Labels and Marks: the section's rows, the edits through
 //! the page, the switch, taking back the last import through a fake source, search, the keyboard and Arabic.
 
-use super::labels::{self, PALETTE, Source};
+use super::backend::TaskError;
+use super::labels::{self, PALETTE, Source, TakeBackFailed};
 use super::tests::*;
 use super::*;
 use crate::dialogs::tags::{self, TagsChanged};
@@ -32,12 +33,12 @@ impl FakeSource {
 }
 
 impl Source for FakeSource {
-    fn last_import(&self) -> backend::Fut<Option<LastImport>> {
+    fn last_import(&self) -> backend::Fut<Option<LastImport>, TaskError> {
         *lock(&self.asked) += 1;
         ready(Ok(lock(&self.last).clone()))
     }
 
-    fn take_back(&self, journal: String) -> backend::Fut<Vec<String>> {
+    fn take_back(&self, journal: String) -> backend::Fut<Vec<String>, TakeBackFailed> {
         lock(&self.taken).push(journal);
         *lock(&self.last) = None;
         ready(Ok(self.paths.clone()))

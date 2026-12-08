@@ -247,7 +247,7 @@ impl Tools {
                         this.refresh(cx);
                         good(window, cx, t!("{name} is removed", name = name), None);
                     }
-                    Err(reason) => bad(window, cx, t!("Couldn't remove {name}", name = name), reason),
+                    Err(error) => bad(window, cx, t!("Couldn't remove {name}", name = name), error.to_string()),
                 }
                 cx.notify();
             })

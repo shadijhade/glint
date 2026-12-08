@@ -3,7 +3,7 @@
 //!
 //! Public to the crate so the accessibility sweep (`a11y_tests`) can open Settings over the same fake backend.
 
-use super::backend::{Backend, Fut, IndexInfo, IndexState, Origin, ToolInfo, Volume};
+use super::backend::{Backend, Fut, IndexInfo, IndexState, Origin, RemoveToolError, TaskError, ToolInfo, Volume};
 use super::*;
 use crate::components::status_bar::index::IndexError;
 use crate::core_bridge::CallError;
@@ -69,7 +69,7 @@ impl Fake {
         lock(&self.calls).clone()
     }
 
-    fn pick(&self, what: &str) -> Fut<Option<String>> {
+    fn pick(&self, what: &str) -> Fut<Option<String>, String> {
         self.said(what);
         ready(Ok(lock(&self.picks).pop_front().flatten()))
     }
@@ -132,7 +132,7 @@ impl Backend for Fake {
         ready(Ok(index.clone()))
     }
 
-    fn tools_status(&self) -> Fut<Vec<ToolInfo>> {
+    fn tools_status(&self) -> Fut<Vec<ToolInfo>, TaskError> {
         ready(Ok(lock(&self.tools).clone()))
     }
 
@@ -150,7 +150,7 @@ impl Backend for Fake {
         ready(Ok(()))
     }
 
-    fn tool_remove(&self, id: String) -> Fut<()> {
+    fn tool_remove(&self, id: String) -> Fut<(), RemoveToolError> {
         self.said(format!("tool_remove {id}"));
         ready(Ok(()))
     }
@@ -159,7 +159,7 @@ impl Backend for Fake {
         self.said(format!("cancel_install {id}"));
     }
 
-    fn openers(&self) -> Fut<Vec<openers::Opener>> {
+    fn openers(&self) -> Fut<Vec<openers::Opener>, TaskError> {
         ready(Ok(vec![
             openers::Opener {
                 id: "vscode",
@@ -176,14 +176,19 @@ impl Backend for Fake {
         ]))
     }
 
-    fn explorer_integration(&self) -> Fut<verbs::Integration> {
+    fn explorer_integration(&self) -> Fut<verbs::Integration, TaskError> {
         ready(Ok(verbs::Integration {
             available: self.integration_available,
             ..Default::default()
         }))
     }
 
-    fn set_explorer_integration(&self, menu: bool, by_default: bool, win_e: Option<bool>) -> Fut<verbs::Integration> {
+    fn set_explorer_integration(
+        &self,
+        menu: bool,
+        by_default: bool,
+        win_e: Option<bool>,
+    ) -> Fut<verbs::Integration, TaskError> {
         self.said(format!("set_explorer_integration {menu} {by_default} {win_e:?}"));
         ready(Ok(verbs::Integration {
             available: true,
@@ -196,19 +201,19 @@ impl Backend for Fake {
         }))
     }
 
-    fn diagnostics(&self) -> Fut<String> {
+    fn diagnostics(&self) -> Fut<String, TaskError> {
         ready(Ok("Glint 0.10.0\nrg 14".into()))
     }
 
-    fn pick_folder(&self, title: String, _start: Option<String>, _owner: isize) -> Fut<Option<String>> {
+    fn pick_folder(&self, title: String, _start: Option<String>, _owner: isize) -> Fut<Option<String>, String> {
         self.pick(&format!("pick_folder {title}"))
     }
 
-    fn pick_settings_file(&self, _owner: isize) -> Fut<Option<String>> {
+    fn pick_settings_file(&self, _owner: isize) -> Fut<Option<String>, String> {
         self.pick("pick_settings_file")
     }
 
-    fn save_settings_file(&self, file_name: String, _owner: isize) -> Fut<Option<String>> {
+    fn save_settings_file(&self, file_name: String, _owner: isize) -> Fut<Option<String>, String> {
         self.pick(&format!("save_settings_file {file_name}"))
     }
 }
