@@ -1,16 +1,13 @@
 //! Clean up: what can go to free space below a folder.
 //!
-//! - Developer junk: build output and package caches that a project's own tools make again
-//!   (`node_modules` next to a package.json, `target` next to a Cargo.toml…), told apart from
-//!   folders that only share the name by the project file beside them (kondo's rule).
+//! - Developer junk: build output and package caches that a project's own tools make again.
 //! - Empty folders: nothing in them, down through their subfolders, but more empty folders.
-//! - Temporary files: what programs leave behind (`*.tmp`, Office's `~$` owner files,
-//!   Thumbs.db…), less what a program still has open.
+//! - Temporary files: what programs leave behind, less what a program still has open.
 //! - Big files: everything over a size.
 //!
-//! Found from the instant search index where it answers, otherwise with fd (and sized with pdu).
-//! Windows' own folder, the Recycle Bin and System Volume Information are left out. Nothing is
-//! removed here: the UI recycles what's chosen, which Ctrl+Z takes back.
+//! Found from the instant search index where it answers, otherwise with fd (and sized with pdu). Windows' own folder,
+//! the Recycle Bin and System Volume Information are left out. Nothing is removed here: the UI recycles what's chosen,
+//! which Ctrl+Z takes back.
 
 mod big;
 mod empty;

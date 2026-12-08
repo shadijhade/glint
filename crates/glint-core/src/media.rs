@@ -537,8 +537,6 @@ fn song(path: &Path, cover: bool) -> Option<MediaDetails> {
     Some(out)
 }
 
-// Property filters: width:, height:, duration:, taken:, camera:, artist: and album: (glint_query::Prop).
-
 /// The extensions of the files that can satisfy all of `props`: photos and videos have a size, a date
 /// taken and a camera; songs an artist and an album; videos and songs a length. Empty when none can.
 pub(crate) fn exts_for(props: &[Prop]) -> Vec<&'static str> {

@@ -1,27 +1,13 @@
-//! A Windows share as a connection (`\\nas\photos`, [#10](https://github.com/shadijhade/glint/issues/10)): Glint
-//! signs in to it with Windows' own SMB client, the one File Explorer uses, and then reads and writes it at its own
-//! path, as any folder on this PC. The sign-in is deviceless (`WNetAddConnection2` with no local name): no drive
-//! letter, nothing in File Explorer, and Windows doesn't bring it back at the next logon, so Glint signs in again,
-//! once a session, the first time it lists, opens or changes something there ([`ensure`]).
+//! A Windows share as a connection (`\\nas\photos`, [#10](https://github.com/shadijhade/glint/issues/10)): Glint signs
+//! in to it with Windows' own SMB client, the one File Explorer uses, and then reads and writes it at its own path, as
+//! any folder on this PC. The sign-in is deviceless (`WNetAddConnection2` with no local name): no drive letter, nothing
+//! in File Explorer, and Windows doesn't bring it back at the next logon, so Glint signs in again, once a session, the
+//! first time it lists, opens or changes something there ([`ensure`]).
 //!
 //! The user name is the connection's; the password is in Windows Credential Manager (`"<app>/remote/<id>"`), never in
-//! Glint's settings. With neither, Windows signs in as this account, or with what it already keeps for that server.
-//! A share's folders are `\\server\share\…`, so everything Glint does with files works there, read and write.
-//!
-//! Where Windows' client stops, Glint goes on:
-//! - Another account on the same server. Windows lets a logon session reach a server with one account at a time
-//!   (`ERROR_SESSION_CREDENTIAL_CONFLICT`). Its client tells servers apart by the name they're reached by, so Glint
-//!   signs in through another name of the same server, an address its name has ([`aliases`]), and the share opens
-//!   there. A connection is for its share by any name of its server (`connection_for`).
-//! - A refused password isn't tried again on every listing: what Windows said is kept until the user name or
-//!   password changes, since a NAS may lock an account after a few wrong ones.
-//! - Why, said plainly ([`Trouble`]): a share that wants a user name and password, an account that's locked or
-//!   off, a server that lets in guests only or doesn't sign what it sends (Windows 11 24H2 and later refuse both, and
-//!   guests are refused by Windows' Pro editions before it too), a server that doesn't answer. The folder view offers
-//!   what fits: signing in right there, or waking it.
-//! - A sleeping NAS. Once a share has opened, Glint notes its server's address and network card. When the server
-//!   later doesn't answer, Glint says so at once ([`asleep`]) rather than after Windows' half-minute wait, can wake
-//!   it with a Wake-on-LAN packet ([`wake`]), and the folder opens when it answers ([`answers`]).
+//! Glint's settings. Where Windows' client stops, Glint goes on: another account on the same server through another
+//! name of it ([`aliases`]), a refused password not tried again until it changes, why a share won't open ([`Trouble`]),
+//! and a sleeping NAS, reported at once and woken with Wake-on-LAN ([`asleep`], [`wake`]).
 
 use super::{Connection, connections, secrets};
 use crate::host::async_runtime::JoinError;
@@ -53,7 +39,8 @@ static SIGNED_IN: LazyLock<Mutex<HashMap<String, Signed>>> = LazyLock::new(Defau
 /// were tried (a fingerprint, in memory only), and the answer.
 type Tried = (String, u64, Refusal);
 
-/// What was refused, by the share asked for (lower case).
+/// What was refused, by the share asked for (lower case), kept because a NAS may lock an account after a few
+/// wrong passwords.
 static REFUSED: LazyLock<Mutex<HashMap<String, Tried>>> = LazyLock::new(Default::default);
 
 /// Why Glint couldn't sign in to a share or open it, said for people, and the kind of trouble it is when the folder

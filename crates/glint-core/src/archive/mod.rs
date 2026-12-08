@@ -1,21 +1,13 @@
-//! Archives opened like folders, read-only: zip, 7z, RAR, cabinets, installer packages, tar and
-//! single compressed files. A path goes on into an archive the way it goes into a folder
-//! (`C:\Downloads\photos.zip\2024\summer`),
-//! and archives inside archives open the same way. An archive's list of entries (the zip central
-//! directory, the 7z header, a tar's headers) is read once, without extracting anything, into a tree
-//! of folders kept in memory while it's in use, so every folder in it lists in well under a
-//! millisecond after the first.
+//! Archives opened like folders, read-only: zip, 7z, RAR, cabinets, installer packages, tar and single compressed
+//! files. A path goes on into an archive the way it goes into a folder (`C:\Downloads\photos.zip\2024\summer`), and
+//! archives inside archives open the same way. An archive's list of entries is read once, without extracting anything,
+//! into a tree of folders kept in memory while it's in use.
 //!
-//! Entries are extracted only when something needs their bytes: one at a time for previews,
-//! thumbnails and opening a file (into this run's temp folder, see `extract`), or a selection at a
-//! time into a staging folder that Windows' file engine copies from (copy, copy to the other pane,
-//! drag out), so progress and *Replace or Skip* work as for any other copy.
+//! Entries are extracted only when something needs their bytes: one at a time for previews, thumbnails and opening a
+//! file (see `extract`), or a selection at a time into a staging folder that Windows' file engine copies from.
 //!
-//! Safety: names are made Windows-safe and every path is kept inside the folder it's extracted to
-//! (no "zip slip"); each entry is cut off at its declared size, entries that expand more than 1,000
-//! times (past 64 MB) and zips whose entries overlap are refused as bombs; extractions that wouldn't
-//! fit on the drive don't start; encrypted entries and unknown methods get a clear message; and a
-//! damaged archive is an error, never a crash (every read runs under `catch_unwind`).
+//! Safety: names are kept inside the folder they're extracted to (no "zip slip"), each entry is cut off at its declared
+//! size, bombs and extractions that wouldn't fit are refused, and a damaged archive is an error, never a crash.
 
 mod cab;
 mod codec;

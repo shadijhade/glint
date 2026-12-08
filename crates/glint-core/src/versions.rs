@@ -75,7 +75,7 @@ pub fn is_shadow_root(path: &str) -> bool {
     is_shadow(path) && after_devices(path).is_some_and(|rest| !rest.trim_end_matches('\\').contains('\\'))
 }
 
-/// Every shadow copy: the service's answer (exact times), VSS's (as an administrator, within [`VSS_WAIT`], one listing
+/// Every shadow copy: the service's answer (exact times), VSS's (as an administrator, within `VSS_WAIT`, one listing
 /// at a time), or found by name.
 #[must_use]
 pub fn snapshots() -> Vec<Snapshot> {

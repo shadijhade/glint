@@ -1,14 +1,13 @@
-//! Where extracted entries go, and writing them there. Everything lands under one folder in the
-//! user's temp folder, `%TEMP%\Glint\archives`:
+//! Where extracted entries go, and writing them there. Everything lands under one folder in the user's temp folder,
+//! `%TEMP%\Glint\archives`:
 //!
-//! - `s<pid>-<n>`: this run's copies, for previews, thumbnails, opening a file, archives inside
-//!   archives, and copies to the other pane on their way through Windows' file engine. A lock file
-//!   in it, held open while the app runs, keeps another running Glint from deleting it. It goes when
-//!   the app closes; whatever was still open elsewhere then goes the next time it starts.
-//! - `out\<time>-<n>`: copies put on the clipboard or dragged out, which another app reads after
-//!   Glint has handed them over (pasting can happen long after copying, even after Glint closes).
-//!   They go once they're no longer on the clipboard: the next time Glint starts, or an hour after
-//!   they were made, when the next one is.
+//! - `s<pid>-<n>`: this run's copies, for previews, thumbnails, opening a file, archives inside archives, and copies to
+//!   the other pane on their way through Windows' file engine. A lock file in it, held open while the app runs, keeps
+//!   another running Glint from deleting it. It goes when the app closes; whatever was still open elsewhere then goes
+//!   the next time it starts.
+//! - `out\<time>-<n>`: copies put on the clipboard or dragged out, which another app reads after Glint has handed them
+//!   over. They go once they're no longer on the clipboard: the next time Glint starts, or an hour after they were
+//!   made, when the next one is.
 
 use super::Failure;
 use glint_model::format::now_ms;

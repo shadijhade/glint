@@ -62,7 +62,7 @@ pub fn cli() -> Option<i32> {
     Some(i32::from(failed > 0))
 }
 
-/// What `tools install` says after "Couldn't install <id>:".
+/// What `tools install` says after `Couldn't install <id>:`.
 pub(super) fn reason(error: &Error) -> String {
     match error {
         Error::Unknown(id) => format!("no tool is called {id}"),

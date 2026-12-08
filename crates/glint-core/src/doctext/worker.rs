@@ -55,7 +55,7 @@ pub fn worker() -> Option<i32> {
 pub enum WorkerError {
     #[error(transparent)]
     Start(io::Error),
-    /// The worker couldn't read the document. It sends its [`Error`] as text.
+    /// The worker couldn't read the document. It sends its [`Error`](super::Error) as text.
     #[error("{0}")]
     Unread(String),
     /// The worker ended, took too long, or its search stopped.

@@ -1,15 +1,13 @@
 //! Paste as link: what is on the clipboard made into links in a folder instead of copies.
 //!
-//! A folder becomes a directory junction (`mklink /J`, which needs no administrator rights), a file on the same
-//! drive a hardlink (one file with two names, no space used twice), and a file from another drive or a network
-//! share a `.lnk` shortcut, which is the only link that crosses drives. A drive that keeps no hardlinks but clones
-//! blocks (ReFS, a Dev Drive) gets a block clone instead of a shortcut: a copy that shares the original's space
-//! until either changes. Names that are taken are numbered like Glint's other pastes ("a (2).txt").
+//! A folder becomes a directory junction (`mklink /J`, which needs no administrator rights), a file on the same drive a
+//! hardlink, and a file from another drive or a network share a `.lnk` shortcut, which is the only link that crosses
+//! drives. A drive that keeps no hardlinks but clones blocks (ReFS, a Dev Drive) gets a block clone instead of a
+//! shortcut: a copy that shares the original's space until either changes.
 //!
-//! Taking a link back ([`remove_links`]) must never touch what it points to. A junction is removed with
-//! `remove_dir`, which on a junction removes the link only and on a real folder with anything in it fails; a
-//! folder that is not a reparse point is refused outright. Nothing here deletes recursively. A clone is a file of
-//! its own, which may have been changed since, so the app takes it back to the Recycle Bin rather than here.
+//! Taking a link back ([`remove_links`]) must never touch what it points to. A junction is removed with `remove_dir`,
+//! which on a junction removes the link only and on a real folder with anything in it fails; a folder that is not a
+//! reparse point is refused outright. A clone may have changed since it was made, so the app recycles it instead.
 
 use crate::fsx;
 use crate::host::async_runtime::{JoinError, spawn_blocking};

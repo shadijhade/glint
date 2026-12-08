@@ -16,7 +16,7 @@ pub struct ToolStatus {
     pub name: &'static str,
     pub used_for: &'static str,
     /// What Install tries first: always "release", the tool's own pinned download (winget only when that
-    /// can't be had; see [`install`]). Kept for the window's hint.
+    /// can't be had; see `install`). Kept for the window's hint.
     pub source: &'static str,
     /// Where the copy that runs came from; None when it's missing.
     pub origin: Option<Origin>,
@@ -115,7 +115,7 @@ pub(super) fn version_args(exe: &str) -> &'static [&'static str] {
     }
 }
 
-/// The version a program says it is (asked as [`version_args`] says for it); None when it doesn't answer within
+/// The version a program says it is (asked as `version_args` says for it); None when it doesn't answer within
 /// a few seconds. An answer is kept for as long as the program file stays the same, so opening Settings again
 /// runs nothing.
 pub fn version_of(path: &Path) -> Option<String> {

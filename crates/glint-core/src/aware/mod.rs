@@ -1,14 +1,12 @@
-//! Finding things out about files and folders ahead of the click: who has a file open,
-//! where it came from, who signed it, a picture's size, a text file's lines, what is in a folder, whether the
-//! same bytes are elsewhere on the PC.
+//! Finding things out about files and folders ahead of the click: who has a file open, where it came from, who signed
+//! it, a picture's size, a text file's lines, what is in a folder, whether the same bytes are elsewhere on the PC.
 //!
-//! [`probe()`] is the one door: it is given paths and what to ask about each ([`Ask`]), answers a part at a time
-//! on a channel ([`Answer`]), and never holds its caller. The work runs on one of two lanes of threads
-//! ([`Lane`], [`pool`]): *quiet* for looking ahead (Windows' efficiency mode: what nobody is waiting for costs
-//! nothing that is felt), *now* for what something on screen waits for.
+//! [`probe()`] is the one door: it is given paths and what to ask about each ([`Ask`]), answers a part at a time on a
+//! channel ([`Answer`]), and never holds its caller. The work runs on one of two lanes of threads ([`Lane`], [`pool`]):
+//! *quiet* for looking ahead (Windows' efficiency mode: what nobody is waiting for costs nothing that is felt), *now*
+//! for what something on screen waits for.
 //!
-//! The answers are glint-model's types ([`Part`], [`Probed`]): the window ranks with them, with no engine in
-//! between.
+//! The answers are glint-model's types ([`Part`], [`Probed`]): the window ranks with them, with no engine in between.
 
 pub mod file;
 pub mod inside;

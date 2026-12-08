@@ -1,15 +1,13 @@
 //! The Microsoft Store copy's data folders, and the one-time copy that fills them.
 //!
-//! A Store copy named its folders after the setup copy's (`com.shado.shadui-ripgrep`) until it got an identifier
-//! of its own, so the two shared one. Windows' file system virtualization makes that worse than sharing: a packaged
-//! app sees `%APPDATA%` and `%LOCALAPPDATA%` as the real folders with its own changes laid over them (kept under
-//! `%LOCALAPPDATA%\Packages\<family>\LocalCache`, and gone with the package), so what a Store copy saved under the
-//! shared name sits in that overlay, visible only to it.
+//! A Store copy named its folders after the setup copy's (`com.shado.shadui-ripgrep`) until it got an identifier of its
+//! own, so the two shared one. Windows' file system virtualization makes that worse than sharing: a packaged app sees
+//! `%APPDATA%` and `%LOCALAPPDATA%` as the real folders with its own changes laid over them, so what a Store copy saved
+//! under the shared name sits in that overlay, visible only to it.
 //!
-//! The first time a Store copy runs with folders of its own, [`fill`] fills each from the shared folder as the
-//! Store copy sees it (the overlay laid over the real folder, so its own earlier settings come along with a setup
-//! copy's). The copy only reads the shared folder: the setup copy keeps using it. What it writes is the Store
-//! copy's own folder, which Windows keeps in the package's overlay like every other write.
+//! The first time a Store copy runs with folders of its own, [`fill`] fills each from the shared folder as the Store
+//! copy sees it (the overlay laid over the real folder, so its own earlier settings come along with a setup copy's).
+//! The copy only reads the shared folder: the setup copy keeps using it.
 
 use std::fs;
 use std::io;

@@ -1,19 +1,13 @@
-//! Thumbnails for the grid view (and the list's icons), from Windows' own thumbnail cache: the one
-//! Explorer fills, read through `IShellItemImageFactory`. Only what's on screen is asked for, and it's
-//! answered in two steps, so a slow file never holds up a fast one:
+//! Thumbnails for the grid view (and the list's icons), from Windows' own thumbnail cache: the one Explorer fills, read
+//! through `IShellItemImageFactory`. Only what's on screen is asked for, and it's answered in two steps, so a slow file
+//! never holds up a fast one:
 //!
 //! 1. Lookups: the thumbnail as Windows has it cached (`SIIGBF_INCACHEONLY`), about a millisecond each.
-//! 2. Making: for those Windows hasn't seen yet (or has only at a smaller size), the file type's
-//!    thumbnail handler decodes the file (20–35 ms for a photo), on lower-priority threads; Windows
-//!    caches the result for next time.
+//! 2. Making: for those Windows hasn't seen yet (or has only at a smaller size), the file type's thumbnail handler
+//!    decodes the file (20–35 ms for a photo), on lower-priority threads; Windows caches the result for next time.
 //!
-//! A third, lowest lane serves prefetches: what the grid asks for one screenful ahead of where it is
-//! scrolling. It is served only when no lookup and no make waits, a prefetch is promoted to a real request
-//! when the same thumbnail is then asked for, and a tab can drop its prefetches (scroll reversed).
-//!
-//! Both run on worker threads of their own (each a COM apartment), never on the UI thread or the async
-//! runtime. Requests wait in their tab's lane and are dropped when that tab scrolls them out of view or
-//! moves on, and every thumbnail goes back as its pixels, kept in memory here too (shared, not copied).
+//! Both run on worker threads of their own (each a COM apartment), never on the UI thread or the async runtime.
+//! Requests wait in their tab's lane and are dropped when that tab scrolls them out of view or moves on.
 
 use crate::host::State;
 use crate::host::async_runtime::{JoinError, Sender, channel, spawn_blocking};

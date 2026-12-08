@@ -1,5 +1,3 @@
-//! Tests of the shell module.
-
 use super::clipboard::*;
 use super::*;
 

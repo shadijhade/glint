@@ -91,7 +91,7 @@ pub(super) fn aside_of(into: &Path) -> PathBuf {
     into.with_extension("old")
 }
 
-/// Deletes what installs left in the tools folder: old copies [`replace`] couldn't delete while they ran
+/// Deletes what installs left in the tools folder: old copies `replace` couldn't delete while they ran
 /// (`<id>.old`), fresh folders an install stopped filling (`<id>.new`), and downloads cut off (`.<id>-<pid>.download`).
 /// Once per start, on a background thread (with [`crate::retired::sweep`]). A fresh folder or a download is only
 /// taken once it's an hour old: another Glint (the setup's `tools install`) may be filling it now.

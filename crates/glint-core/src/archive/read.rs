@@ -413,8 +413,6 @@ impl Source {
     }
 }
 
-// Zip
-
 /// Serves reads from the end of a zip file (its central directory and the records after it) out of
 /// memory: the zip crate reads the directory a few bytes at a time with a seek between, which makes
 /// 50,000 entries take 150 ms straight from the file, and 13 ms this way.
@@ -821,8 +819,6 @@ impl ZipSource {
         failed
     }
 }
-
-// Cabinets
 
 pub struct CabSource {
     cabinet: Cabinet,

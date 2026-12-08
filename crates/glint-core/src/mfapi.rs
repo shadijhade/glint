@@ -1,13 +1,11 @@
-//! Media Foundation's functions, looked up when first needed instead of linked. Windows' N editions have no
-//! Media Foundation until the Media Feature Pack is added, and a Glint.exe that linked mfplat.dll or
-//! mfreadwrite.dll would not start there at all: Windows refuses a program whose DLLs it can't find, before
-//! any of its code runs (as Windows 10 did with the I/O ring's DLL, issue #6). Looked up, each function
-//! fails like any other Media Foundation error, so a video's frames, the player and a recording's waveform
-//! say Windows can't play it, and everything else works.
+//! Media Foundation's functions, looked up when first needed instead of linked. Windows' N editions have no Media
+//! Foundation until the Media Feature Pack is added, and a Glint.exe that linked mfplat.dll or mfreadwrite.dll would
+//! not start there at all: Windows refuses a program whose DLLs it can't find, before any of its code runs (as Windows
+//! 10 did with the I/O ring's DLL, issue #6). Looked up, each function fails like any other Media Foundation error, so
+//! a video's frames, the player and a recording's waveform say Windows can't play it, and everything else works.
 //!
-//! Same signatures as the windows crate's own, under Rust-style names: a file that called
-//! `MFStartup` calls `mf_startup` from `use glint_core::mfapi::{mf_startup, ...};`. Any other function of these
-//! DLLs that gets used has to come here too: the installer and MSIX scripts refuse to pack a Glint.exe that
+//! Same signatures as the windows crate's own, under Rust-style names (`MFStartup` is `mf_startup`). Any other function
+//! of these DLLs that gets used has to come here too: the installer and MSIX scripts refuse to pack a Glint.exe that
 //! imports them (scripts/lib/windows-imports.mjs).
 
 use std::ffi::c_void;
