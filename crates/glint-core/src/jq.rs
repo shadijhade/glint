@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
-use crate::proc::Job;
+use glint_win::job_objects::Job;
 
 const WORKER_ARG: &str = "--data-worker";
 /// The biggest file read (the preview offers the tree up to this size).
@@ -320,11 +320,11 @@ fn query(path: PathBuf, format: String, filter: &str) -> Result<Queried, Error> 
         .stderr(Stdio::piped())
         .creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS)
         .spawn()?;
-    let job = match Job::new(MEMORY).and_then(|job| job.assign(&child).map(|()| job)) {
+    let job = match Job::limited(MEMORY).and_then(|job| job.assign(&child).map(|()| job)) {
         Ok(job) => job,
         Err(e) => {
             let _ = child.kill();
-            return Err(e.into());
+            return Err(windows::core::Error::from(e).into());
         }
     };
     let me = QUERIES.fetch_add(1, Ordering::Relaxed) + 1;

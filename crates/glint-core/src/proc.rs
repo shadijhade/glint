@@ -1,4 +1,4 @@
-use glint_model::num::size_u32;
+use glint_win::job_objects::Job;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::{Child, Command};
@@ -295,102 +295,6 @@ fn in_winget_packages(packages: &std::path::Path, package: &str, file: &str) -> 
         .find(|p| p.is_file())
 }
 
-/// A Windows job holding processes Glint started: closing it (dropping this) ends them, as Glint's own
-/// end does, however it ends.
-pub(crate) struct Job(windows::Win32::Foundation::HANDLE);
-
-// SAFETY: a job's handle is good on any thread; all this value does to it on its own is close it, once, when it
-// drops.
-unsafe impl Send for Job {}
-// SAFETY: `assign` is all a shared `Job` does, and Windows lets any thread assign a process to a job.
-unsafe impl Sync for Job {}
-
-impl Job {
-    /// One that also holds its process to `memory` and to no child processes of its own: jq's, the RAR
-    /// worker's and Documents search's workers' (doctext.rs).
-    ///
-    /// # Errors
-    ///
-    /// When Windows can't make the job or limit it.
-    pub(crate) fn new(memory: usize) -> windows::core::Result<Self> {
-        use windows::Win32::System::JobObjects::{
-            CreateJobObjectW, JOB_OBJECT_LIMIT_ACTIVE_PROCESS, JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION,
-            JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOB_OBJECT_LIMIT_PROCESS_MEMORY, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
-            JobObjectExtendedLimitInformation, SetInformationJobObject,
-        };
-        // SAFETY: the job handle is new and owned by `job` (closed when it drops, also on the error path); `info` is a
-        // local, passed with its own size.
-        unsafe {
-            let job = Job(CreateJobObjectW(None, windows::core::PCWSTR::null())?);
-            let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
-            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_PROCESS_MEMORY
-                | JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-                | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION
-                | JOB_OBJECT_LIMIT_ACTIVE_PROCESS;
-            info.BasicLimitInformation.ActiveProcessLimit = 1;
-            info.ProcessMemoryLimit = memory;
-            SetInformationJobObject(
-                job.0,
-                JobObjectExtendedLimitInformation,
-                (&raw const info).cast(),
-                size_u32::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>(),
-            )?;
-            Ok(job)
-        }
-    }
-
-    /// One that only ends what it holds: programs that mustn't outlive Glint.
-    ///
-    /// # Errors
-    ///
-    /// When Windows can't make the job or set it up.
-    pub(crate) fn ending() -> windows::core::Result<Self> {
-        use windows::Win32::System::JobObjects::{
-            CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
-            JobObjectExtendedLimitInformation, SetInformationJobObject,
-        };
-        // SAFETY: the job handle is new and owned by `job` (closed when it drops, also on the error path); `info` is a
-        // local, passed with its own size.
-        unsafe {
-            let job = Job(CreateJobObjectW(None, windows::core::PCWSTR::null())?);
-            let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
-            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-            SetInformationJobObject(
-                job.0,
-                JobObjectExtendedLimitInformation,
-                (&raw const info).cast(),
-                size_u32::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>(),
-            )?;
-            Ok(job)
-        }
-    }
-
-    /// Puts `child` in the job.
-    ///
-    /// # Errors
-    ///
-    /// When Windows can't assign the process to the job.
-    pub(crate) fn assign(&self, child: &Child) -> windows::core::Result<()> {
-        use std::os::windows::io::AsRawHandle;
-        // SAFETY: the job's handle is open as long as `self`, and the child's as long as the borrowed `Child`.
-        unsafe {
-            windows::Win32::System::JobObjects::AssignProcessToJobObject(
-                self.0,
-                windows::Win32::Foundation::HANDLE(child.as_raw_handle()),
-            )
-        }
-    }
-}
-
-impl Drop for Job {
-    fn drop(&mut self) {
-        // SAFETY: the handle came from `CreateJobObjectW`, belongs to this value alone and is closed once, here.
-        unsafe {
-            let _ = windows::Win32::Foundation::CloseHandle(self.0);
-        }
-    }
-}
-
 /// The command-line arguments without the program path. Invalid Unicode, which Windows allows in paths, becomes
 /// U+FFFD. `std::env::args` panics on it.
 pub fn args() -> impl Iterator<Item = String> {
@@ -413,7 +317,6 @@ mod tests {
     /// update's setup couldn't replace it.
     #[test]
     fn rg_and_fd_end_with_glint() {
-        use std::os::windows::io::AsRawHandle;
         use std::process::Stdio;
         // rg waits for what it reads on its standard input until that closes, so it runs while this looks.
         let mut command = tool("rg").unwrap();
@@ -424,20 +327,10 @@ mod tests {
             .stderr(Stdio::null());
         let mut child = spawn_tool(&mut command).unwrap();
         let job = helpers().expect("the helpers' job");
-        let mut inside = windows::core::BOOL::default();
-        // SAFETY: both handles are open (the child isn't waited for yet, the job is borrowed), and `inside` is a local
-        // the call writes.
-        let looked = unsafe {
-            windows::Win32::System::JobObjects::IsProcessInJob(
-                windows::Win32::Foundation::HANDLE(child.as_raw_handle()),
-                Some(job.0),
-                &raw mut inside,
-            )
-        };
+        let inside = job.holds(&child);
         let _ = child.kill();
         let _ = child.wait();
-        looked.unwrap();
-        assert!(inside.as_bool(), "rg isn't in the job that ends it with Glint");
+        assert!(inside.unwrap(), "rg isn't in the job that ends it with Glint");
     }
 
     #[test]

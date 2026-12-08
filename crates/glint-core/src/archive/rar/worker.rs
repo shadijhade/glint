@@ -10,7 +10,7 @@
 
 use super::super::Failure;
 use super::unrar;
-use crate::proc::Job;
+use glint_win::job_objects::Job;
 use glint_win::security::lower_integrity;
 use serde::{Deserialize, Serialize};
 use std::ffi::OsStr;
@@ -207,11 +207,11 @@ impl Worker {
             .stderr(Stdio::null())
             .spawn()?;
         // In its job before it's asked: it does nothing until then.
-        let job = match Job::new(MEMORY).and_then(|job| job.assign(&child).map(|()| job)) {
+        let job = match Job::limited(MEMORY).and_then(|job| job.assign(&child).map(|()| job)) {
             Ok(job) => job,
             Err(e) => {
                 let _ = child.kill();
-                return Err(io::Error::other(e));
+                return Err(io::Error::other(windows::core::Error::from(e)));
             }
         };
         let (Some(mut stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {

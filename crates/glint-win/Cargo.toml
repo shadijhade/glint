@@ -68,6 +68,8 @@ windows = { workspace = true, features = [
     "Win32_Security_Credentials",
     # A NAS's network card, for waking it (network.rs: SendARP), which glint-core asked before.
     "Win32_NetworkManagement_IpHelper",
+    # Jobs that end the processes Glint starts with it (job_objects.rs), which glint-core made before.
+    "Win32_System_JobObjects",
 ] }
 windows-core = "0.101"
 windows-registry.workspace = true

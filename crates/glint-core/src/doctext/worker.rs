@@ -3,7 +3,7 @@
 
 use super::search::current;
 use super::{Lines, read};
-use crate::proc::Job;
+use glint_win::job_objects::Job;
 use serde::{Deserialize, Serialize};
 use std::ffi::OsStr;
 use std::io::{self, BufRead, BufReader, Write};
@@ -113,11 +113,11 @@ impl Reader {
             .creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS)
             .spawn()?;
         // In its job before it's given a document (it reads nothing until then).
-        let job = match Job::new(MEMORY).and_then(|job| job.assign(&child).map(|()| job)) {
+        let job = match Job::limited(MEMORY).and_then(|job| job.assign(&child).map(|()| job)) {
             Ok(job) => job,
             Err(e) => {
                 let _ = child.kill();
-                return Err(io::Error::other(e));
+                return Err(io::Error::other(windows::core::Error::from(e)));
             }
         };
         let (Some(stdout), Some(stdin)) = (child.stdout.take(), child.stdin.take()) else {

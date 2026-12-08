@@ -38,6 +38,12 @@ impl CallError {
     }
 }
 
+impl From<CallError> for windows::core::Error {
+    fn from(error: CallError) -> Self {
+        error.source
+    }
+}
+
 /// Names the call a `windows::core::Result` came from.
 pub(crate) trait Named<T> {
     /// The result, with any error naming `call`.

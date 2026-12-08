@@ -470,7 +470,7 @@ pub fn run_tool(
         name: name.to_string(),
         error,
     })?;
-    let job = crate::proc::Job::ending().ok();
+    let job = glint_win::job_objects::Job::ending().ok();
     if let Some(job) = &job {
         let _ = job.assign(&child);
     }

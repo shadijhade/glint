@@ -241,7 +241,7 @@ impl ImageSource {
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
         let mut child = command.spawn().map_err(|e| Failure::Io(e.to_string()))?;
-        let job = crate::proc::Job::ending().ok();
+        let job = glint_win::job_objects::Job::ending().ok();
         if let Some(job) = &job {
             let _ = job.assign(&child);
         }
