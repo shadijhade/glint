@@ -328,7 +328,7 @@ fn files_held_over_a_hidden_tab_open_it_after_a_moment_and_a_drop_goes_into_its_
     act(&mut cx, |e, cx| e.new_tab(Some("C:\\b"), cx));
     assert_eq!(active(&mut cx), TabId(3));
     let answers = DropAnswers::default();
-    let files = vec!["C:\\a\\one.txt".to_string()];
+    let files = vec![PathBuf::from("C:\\a\\one.txt")];
     let (x, y) = middle(&mut cx, "tab-2");
     drag_event(
         &mut cx,
@@ -394,7 +394,7 @@ fn files_dropped_on_a_tab_with_an_arabic_folder_move_there_with_the_move_effect_
     act(&mut cx, |e, cx| e.new_tab(Some("C:\\تقارير"), cx));
     act(&mut cx, |e, cx| e.new_tab(Some("C:\\a"), cx));
     let answers = DropAnswers::default();
-    let files = vec!["C:\\a\\one.txt".to_string()];
+    let files = vec![PathBuf::from("C:\\a\\one.txt")];
     let (x, y) = middle(&mut cx, "tab-2");
     drag_event(
         &mut cx,

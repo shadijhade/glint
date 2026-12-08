@@ -691,7 +691,6 @@ impl Facts<'_> {
     fn organize_rows(&self, m: &mut Vec<Option<Node>>) {
         let Facts {
             c,
-            ref paths,
             fixed,
             ref why_fixed,
             ref why_no_other,
@@ -700,7 +699,7 @@ impl Facts<'_> {
         let other = self.other();
         // Not in the Recycle Bin's menu (it has its own), and not for what can't be moved or copied from here.
         if !fixed {
-            m.push(Some(send_to::menu(paths)));
+            m.push(Some(send_to::menu(&self.target_paths())));
         }
         if c.dual {
             let name = c.other_folder.clone();

@@ -6,9 +6,10 @@ use super::event::MenuEvent;
 use super::spec::{Entry, Node};
 use crate::kit::prelude::*;
 use crate::t;
+use std::path::PathBuf;
 
 /// "Choose a folder…" under one heading, moving or copying.
-fn choose(paths: &[String], moving: bool) -> Node {
+fn choose(paths: &[PathBuf], moving: bool) -> Node {
     Entry::ask(
         t!("Choose a folder…"),
         IconName::FolderSearch,
@@ -21,7 +22,7 @@ fn choose(paths: &[String], moving: bool) -> Node {
 }
 
 /// The "Move or copy to" submenu for `paths`.
-pub fn menu(paths: &[String]) -> Node {
+pub fn menu(paths: &[PathBuf]) -> Node {
     let items = vec![
         Some(Node::Heading(t!("Move to"))),
         Some(choose(paths, true)),

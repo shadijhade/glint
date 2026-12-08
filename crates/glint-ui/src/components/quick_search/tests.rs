@@ -17,7 +17,7 @@ struct Log {
     cancelled: usize,
     opened: Vec<String>,
     jumped: Vec<String>,
-    dragged: Vec<Vec<String>>,
+    dragged: Vec<Vec<PathBuf>>,
 }
 
 /// A source with a few drives and a corpus of names, answering at once.
@@ -108,7 +108,7 @@ impl Source for FakeSource {
         Box::pin(async move { answer })
     }
 
-    fn drag(&self, _: &gpui_kit::App, paths: Vec<String>) -> Fut<Result<String, String>> {
+    fn drag(&self, _: &gpui_kit::App, paths: Vec<PathBuf>) -> Fut<Result<String, String>> {
         self.log.borrow_mut().dragged.push(paths);
         Box::pin(async { Ok("copy".to_string()) })
     }
@@ -627,7 +627,7 @@ fn hovering_a_result_highlights_it_and_dragging_one_out_starts_a_drag(cx: &mut T
     rig.settle();
     assert_eq!(
         rig.log.borrow().dragged,
-        [vec![r"C:\Users\me\Documents\report.pdf".to_string()]]
+        [vec![PathBuf::from(r"C:\Users\me\Documents\report.pdf")]]
     );
     // A press and release in place is a click, not a drag.
     assert_eq!(rig.log.borrow().dragged.len(), 1);

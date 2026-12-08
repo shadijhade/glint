@@ -47,6 +47,7 @@ use crate::{drops, i18n, t, theme};
 use glint_model::format::format_size;
 use model::Step;
 use std::cell::{Cell, RefCell};
+use std::path::Path;
 use std::rc::Rc;
 
 /// What This PC asks the window to do: the menus and windows that belong to other parts of the app.
@@ -477,8 +478,7 @@ impl ThisPc {
             self.leave_tile(index, cx);
             return;
         }
-        let paths = drops::paths(event.drag(cx));
-        if model::drop_accepted(&paths, dest, disc) {
+        if model::drop_accepted(drops::dragged(event), dest, disc) {
             drops::answer(cx, Answer::Accept(drops::into_folder(name, false)));
             if self.drop_over.get() != Some(index) {
                 self.drop_over.set(Some(index));
@@ -503,13 +503,15 @@ impl ThisPc {
     fn drop_on_tile(&mut self, dest: &str, disc: bool, dropped: &ExternalPaths, cx: &mut Context<Self>) {
         self.drop_over.set(None);
         cx.notify();
-        let paths = drops::paths(dropped);
-        if !model::drop_accepted(&paths, dest, disc) {
+        if !model::drop_accepted(dropped.paths(), dest, disc) {
             return;
         }
+        let paths = dropped.paths().to_vec();
         let moves = drops::effect(cx) == DropEffect::Move;
         let explorer = crate::explorer::explorer(cx);
-        explorer.update(cx, |_, cx| Explorer::drop_files(paths, dest, moves, cx).detach());
+        explorer.update(cx, |_, cx| {
+            Explorer::drop_files(paths, Path::new(dest), moves, cx).detach();
+        });
     }
 
     /// Keys on the tiles: the arrows move, Home and End jump, Enter and Space open the tile under the focus.

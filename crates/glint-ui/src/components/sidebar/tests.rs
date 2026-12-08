@@ -11,6 +11,7 @@ use glint_model::store::RemoteConnection;
 use gpui_kit::test::{ClickOptions, ElementSnapshot, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -1358,7 +1359,7 @@ impl World {
     }
 
     /// Drags `files` over the middle of element `id` (entering, then moving), as File Explorer would.
-    fn drag_over(&mut self, answers: &DropAnswers, files: &[String], id: impl Into<ElementId>, effect: DropEffect) {
+    fn drag_over(&mut self, answers: &DropAnswers, files: &[PathBuf], id: impl Into<ElementId>, effect: DropEffect) {
         let at = self.bounds_of(id).center();
         let (x, y) = (f32::from(at.x), f32::from(at.y));
         let paths = files.to_vec();
@@ -1370,7 +1371,7 @@ impl World {
         self.frame();
     }
 
-    fn drop_at(&mut self, answers: &DropAnswers, files: &[String], id: impl Into<ElementId>, effect: DropEffect) {
+    fn drop_at(&mut self, answers: &DropAnswers, files: &[PathBuf], id: impl Into<ElementId>, effect: DropEffect) {
         let at = self.bounds_of(id).center();
         let (x, y) = (f32::from(at.x), f32::from(at.y));
         let paths = files.to_vec();
@@ -1473,7 +1474,7 @@ fn files_dropped_on_a_place_or_a_tree_folder_are_copied_or_moved_into_it(cx: &mu
         "D:\\Inbox",
         vec![file("D:\\Inbox", "a.txt", 3, 1), file("D:\\Inbox", "ملف.txt", 3, 1)],
     );
-    let files = vec!["D:\\Inbox\\a.txt".to_string(), "D:\\Inbox\\ملف.txt".to_string()];
+    let files = vec![PathBuf::from("D:\\Inbox\\a.txt"), PathBuf::from("D:\\Inbox\\ملف.txt")];
     let answers = DropAnswers::default();
     let docs = w.row_of(&format!("p:{DOCS}"));
     // Over Documents: the drag says where it goes, and the row is lit.
@@ -1495,7 +1496,7 @@ fn files_dropped_on_a_place_or_a_tree_folder_are_copied_or_moved_into_it(cx: &mu
     assert!(w.disk.names("D:\\Inbox").contains(&"a.txt".to_string()));
     // Shift moves them.
     w.disk.folder("D:\\Box", vec![file("D:\\Box", "b.txt", 3, 1)]);
-    let moved = vec!["D:\\Box\\b.txt".to_string()];
+    let moved = vec![PathBuf::from("D:\\Box\\b.txt")];
     w.drag_over(&answers, &moved, ("place", docs), DropEffect::Move);
     w.drop_at(&answers, &moved, ("place", docs), DropEffect::Move);
     w.settle(|w| w.disk.names(DOCS).contains(&"b.txt".to_string()));
@@ -1507,7 +1508,7 @@ fn files_dropped_on_a_place_or_a_tree_folder_are_copied_or_moved_into_it(cx: &mu
     let pictures = w.row_of(&format!("f:{HOME}\\Pictures"));
     w.drag_over(&answers, &files, ("folder", pictures), DropEffect::Copy);
     assert!(matches!(answers.get(), Answer::Accept(u) if u.name == "Pictures"));
-    let home_files = vec![format!("{HOME}\\readme.txt")];
+    let home_files = vec![PathBuf::from(format!("{HOME}\\readme.txt"))];
     let home = w.row_of(&format!("p:{HOME}"));
     w.drag_over(&answers, &home_files, ("place", home), DropEffect::Copy);
     assert_eq!(answers.get(), Answer::Refuse, "already in Home");
@@ -1519,7 +1520,7 @@ fn views_and_titles_refuse_files_and_the_bin_takes_them(cx: &mut TestAppContext)
     let _guard = testing::lock();
     let mut w = world(cx, "drop-refuse");
     w.disk.folder("D:\\Inbox", vec![file("D:\\Inbox", "a.txt", 3, 1)]);
-    let files = vec!["D:\\Inbox\\a.txt".to_string()];
+    let files = vec![PathBuf::from("D:\\Inbox\\a.txt")];
     let answers = DropAnswers::default();
     // Recent, Gallery and the This PC title take nothing.
     for (key, id) in [

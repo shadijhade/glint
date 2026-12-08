@@ -37,6 +37,7 @@ use glint_model::paths::{
 };
 use std::cell::Cell;
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -714,14 +715,15 @@ impl TabStrip {
     }
 
     /// Files dropped on a tab go into its folder: copied, or moved when the drop moves.
-    fn drop_files_on(&mut self, dest: Option<&str>, paths: Vec<String>, cx: &mut Context<Self>) {
+    fn drop_files_on(&mut self, dest: Option<&str>, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
         self.spring_to(None, cx);
         let Some(dest) = dest else {
             return;
         };
         let moves = crate::drops::effect(cx) == DropEffect::Move;
-        self.explorer
-            .update(cx, |_, cx| Explorer::drop_files(paths, dest, moves, cx).detach());
+        self.explorer.update(cx, |_, cx| {
+            Explorer::drop_files(paths, Path::new(dest), moves, cx).detach();
+        });
     }
 
     /// A tab dropped on pane `pane`'s strip (`count` tabs): into the gap it was shown for, else at the end.

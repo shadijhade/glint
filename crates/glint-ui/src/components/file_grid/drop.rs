@@ -2,13 +2,13 @@
 
 use super::{DropOver, FileGrid, FileGridEvent};
 use crate::components::file_list::{drop_path, lego};
-use crate::explorer::Explorer;
+use crate::explorer::{Explorer, droppable, is_bin};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect, Under};
 use crate::{drops, i18n};
 use glint_model::num::{nearest_f32, saturating_usize};
-use glint_model::paths::{droppable, into_text, is_gallery, is_recent, is_recycle_bin};
-use std::path::PathBuf;
+use glint_model::paths::{into_text, is_gallery, is_recent};
+use std::path::{Path, PathBuf};
 
 impl lego::Host for FileGrid {
     fn hover(&mut self) -> &mut Option<lego::Hover> {
@@ -49,7 +49,7 @@ impl FileGrid {
 
     /// What a drop of `dragged` at `at` would go into: the folder tile under the pointer, else the folder shown. `None`
     /// where nothing can be dropped, or where it would do nothing.
-    pub(super) fn drop_under(&self, at: Point<Pixels>, dragged: &[String], cx: &App) -> Option<(String, DropOver)> {
+    pub(super) fn drop_under(&self, at: Point<Pixels>, dragged: &[PathBuf], cx: &App) -> Option<(PathBuf, DropOver)> {
         let explorer = self.explorer.read(cx);
         let tab = explorer.pane_tab(self.pane)?;
         let over = self
@@ -57,8 +57,7 @@ impl FileGrid {
             .and_then(|i| tab.rows.get(i))
             .and_then(drop_path);
         let (dest, over) = match over {
-            // The files dropped are sent to a folder named by text.
-            Some(path) => (into_text(path), DropOver::Tile(path.to_path_buf())),
+            Some(path) => (path.to_path_buf(), DropOver::Tile(path.to_path_buf())),
             // Nothing can be dropped into an archive (it is read-only), into a folder Windows keeps closed, or
             // into This PC, a search's results, the Gallery or Recent, which are no folder.
             None if !tab.is_this_pc()
@@ -68,19 +67,20 @@ impl FileGrid {
                 && !is_gallery(&tab.path)
                 && !is_recent(&tab.path) =>
             {
-                (tab.path.clone(), DropOver::Pane)
+                (PathBuf::from(&tab.path), DropOver::Pane)
             }
             None => return None,
         };
         // Where they all are already, or into one of them: nothing to do there.
-        let nothing = !dragged.is_empty() && !is_recycle_bin(&dest) && droppable(dragged, &dest).is_empty();
+        let nothing = !dragged.is_empty() && !is_bin(&dest) && !dragged.iter().any(|path| droppable(path, &dest));
         (!nothing).then_some((dest, over))
     }
 
     /// The words on the drag's picture for a drop into `dest`, and whether it always moves.
-    pub(super) fn drop_words(&self, dest: &str, cx: &App) -> Under {
-        // The fixed names ("This PC", "Recycle Bin"...) are translated; a folder's name is as it is.
-        drops::into_folder(self.explorer.read(cx).tab_name(dest), is_recycle_bin(dest))
+    pub(super) fn drop_words(&self, dest: &Path, cx: &App) -> Under {
+        // The name is only shown. The fixed names ("This PC", "Recycle Bin"...) are translated; a folder's name is
+        // as it is.
+        drops::into_folder(self.explorer.read(cx).tab_name(&into_text(dest)), is_bin(dest))
     }
 
     /// Files dragged over the grid moved (every grid hears every move): answer what a drop at the pointer would
@@ -93,11 +93,7 @@ impl FileGrid {
             }
             return;
         }
-        let dragged = event
-            .dragged_item()
-            .downcast_ref::<ExternalPaths>()
-            .map(drops::paths)
-            .unwrap_or_default();
+        let dragged = drops::dragged(event);
 
         // File Lego first: a file's tile may take what is dragged, once the pointer has dwelt on it.
         let hovered_file = {
@@ -109,7 +105,7 @@ impl FileGrid {
                     .cloned()
             })
         };
-        let active_lego = lego::under(self, hovered_file, &dragged, cx);
+        let active_lego = lego::under(self, hovered_file, dragged, cx);
 
         if let Some((path, name, recipe)) = active_lego {
             lego::accept(name, &recipe, cx);
@@ -121,7 +117,7 @@ impl FileGrid {
             return;
         }
 
-        let target = self.drop_under(event.event.position, &dragged, cx);
+        let target = self.drop_under(event.event.position, dragged, cx);
         if let Some((dest, _)) = &target {
             drops::answer(cx, Answer::Accept(self.drop_words(dest, cx)));
         }
@@ -144,7 +140,7 @@ impl FileGrid {
         if drops::effect(cx) == DropEffect::None {
             return;
         }
-        let paths = drops::paths(drop);
+        let paths = drop.paths();
         if let Some(lego_path) = lego {
             let entry = {
                 let explorer = self.explorer.read(cx);
@@ -154,17 +150,17 @@ impl FileGrid {
             };
             if let Some(entry) = entry
                 && entry.path.as_os_str().eq_ignore_ascii_case(&lego_path)
-                // File Lego names files by text.
-                && let Some(fresh) = glint_model::file_lego::classify_drop(&paths, &into_text(entry.path), entry.dir)
+                && let Some(fresh) = lego::recipe(paths, &entry)
             {
                 cx.emit(FileGridEvent::FileLego(fresh));
                 return;
             }
         }
-        let Some((dest, _)) = self.drop_under(at, &paths, cx) else {
+        let Some((dest, _)) = self.drop_under(at, paths, cx) else {
             return;
         };
         let moves = drops::effect(cx) == DropEffect::Move;
+        let paths = paths.to_vec();
         self.explorer
             .update(cx, |_, cx| Explorer::drop_files(paths, &dest, moves, cx).detach());
     }

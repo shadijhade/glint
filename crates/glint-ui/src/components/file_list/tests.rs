@@ -2,7 +2,7 @@
 //! presses and keys change the explorer, an Arabic name, and the Arabic interface.
 
 use super::*;
-use crate::explorer::fake::{FakeDisk, file, folder, hidden, inside_event, inside_match};
+use crate::explorer::fake::{FakeDisk, file, folder, hidden, inside_event, inside_match, path_with_unit};
 use crate::explorer::{NavOptions, OpenHow, ViewMode};
 use crate::testing::{self, under};
 use glint_model::columns::ColumnId;
@@ -1709,7 +1709,7 @@ fn with_list_thumbnails_off_nothing_is_asked(cx: &mut TestAppContext) {
     assert!(!ui.frame_of().thumbnails);
 }
 
-fn started() -> Vec<(Vec<String>, bool)> {
+fn started() -> Vec<(Vec<PathBuf>, bool)> {
     pointer::STARTED.with(|started| std::mem::take(&mut *started.borrow_mut()))
 }
 
@@ -1724,19 +1724,19 @@ fn a_press_on_the_selection_that_moves_six_pixels_drags_it_out_of_the_window(cx:
     ui.down(start);
     // Less than the threshold is not a drag.
     ui.drag_to(point(start.x + px(3.), start.y + px(3.)));
-    assert_eq!(started(), Vec::<(Vec<String>, bool)>::new());
+    assert_eq!(started(), Vec::<(Vec<PathBuf>, bool)>::new());
     ui.drag_to(point(start.x + px(6.), start.y + px(2.)));
     assert_eq!(
         started(),
         [(
-            vec!["C:\\x\\alpha.txt".to_string(), "C:\\x\\berry.png".to_string()],
+            vec![PathBuf::from("C:\\x\\alpha.txt"), PathBuf::from("C:\\x\\berry.png")],
             false
         )]
     );
     // Further moves don't start it again, and the release doesn't narrow the selection.
     ui.drag_to(point(start.x + px(60.), start.y));
     ui.up(start);
-    assert_eq!(started(), Vec::<(Vec<String>, bool)>::new());
+    assert_eq!(started(), Vec::<(Vec<PathBuf>, bool)>::new());
     assert_eq!(ui.selected(), ["alpha.txt", "berry.png"]);
 }
 
@@ -1799,7 +1799,7 @@ fn items_in_an_archive_are_extracted_first_and_those_in_the_recycle_bin_cannot_b
     ui.down(start);
     ui.drag_to(point(start.x + px(20.), start.y));
     ui.up(start);
-    assert_eq!(started(), Vec::<(Vec<String>, bool)>::new());
+    assert_eq!(started(), Vec::<(Vec<PathBuf>, bool)>::new());
 }
 
 impl Ui {
@@ -1810,8 +1810,14 @@ impl Ui {
     }
 
     /// Files come over `at`, and what the list answered.
-    fn over(&mut self, answers: &DropAnswers, paths: &[&str], at: Point<Pixels>, effect: DropEffect) -> Answer {
-        let paths: Vec<String> = paths.iter().map(ToString::to_string).collect();
+    fn over(
+        &mut self,
+        answers: &DropAnswers,
+        paths: &[impl AsRef<Path>],
+        at: Point<Pixels>,
+        effect: DropEffect,
+    ) -> Answer {
+        let paths: Vec<PathBuf> = paths.iter().map(|path| path.as_ref().to_path_buf()).collect();
         // Each drag starts anew: GPUI keeps the files of the first one entered until the drag exits.
         self.dispatch(answers, DropEvent::Leave);
         self.dispatch(
@@ -1868,10 +1874,12 @@ fn a_drop_copies_or_moves_into_the_folder_under_the_pointer(cx: &mut TestAppCont
     let disk = small_disk();
     let mut ui = open(cx, &disk, "C:\\x");
     let answers = DropAnswers::default();
-    let files = vec!["D:\\Work\\report.docx".to_string(), "D:\\Work\\ملف.txt".to_string()];
-    let paths: Vec<&str> = files.iter().map(String::as_str).collect();
+    let files = vec![
+        PathBuf::from("D:\\Work\\report.docx"),
+        PathBuf::from("D:\\Work\\ملف.txt"),
+    ];
     let docs = ui.row_at(0).center();
-    ui.over(&answers, &paths, docs, DropEffect::Copy);
+    ui.over(&answers, &files, docs, DropEffect::Copy);
     ui.dispatch(
         &answers,
         DropEvent::Drop {
@@ -1892,7 +1900,7 @@ fn a_drop_copies_or_moves_into_the_folder_under_the_pointer(cx: &mut TestAppCont
     );
     // Shift moves; on a file row it is the folder shown.
     let beta = ui.row_at(2).center();
-    ui.over(&answers, &paths, beta, DropEffect::Move);
+    ui.over(&answers, &files, beta, DropEffect::Move);
     ui.dispatch(
         &answers,
         DropEvent::Drop {
@@ -1923,6 +1931,35 @@ fn a_drop_copies_or_moves_into_the_folder_under_the_pointer(cx: &mut TestAppCont
         },
     );
     assert_eq!(disk.ops().len(), before);
+}
+
+#[gpui_kit::test]
+fn a_dropped_name_with_an_unpaired_surrogate_reaches_the_copy_as_it_is(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = small_disk();
+    let mut ui = open(cx, &disk, "C:\\x");
+    let answers = DropAnswers::default();
+    let lone = vec![path_with_unit("D:\\Work\\a", 0xDC00, "b.txt")];
+    let docs = ui.row_at(0).center();
+    assert_eq!(ui.over(&answers, &lone, docs, DropEffect::Copy), under("docs"));
+    ui.dispatch(
+        &answers,
+        DropEvent::Drop {
+            paths: lone.clone(),
+            x: f32::from(docs.x),
+            y: f32::from(docs.y),
+            effect: DropEffect::Copy,
+        },
+    );
+    ui.frame();
+    assert!(
+        disk.ops()
+            .iter()
+            .any(|op| matches!(op, crate::explorer::FileOp::Copy { sources, dest }
+            if *sources == lone && dest == "C:\\x\\docs")),
+        "{:?}",
+        disk.ops()
+    );
 }
 
 #[gpui_kit::test]
@@ -2725,7 +2762,7 @@ fn file_lego_hover_dwell_lights_target_and_emits_compare(cx: &mut TestAppContext
     ui.dispatch(
         &answers,
         DropEvent::Drop {
-            paths: vec!["C:\\notes\\b.txt".to_string()],
+            paths: vec![PathBuf::from("C:\\notes\\b.txt")],
             x: f32::from(row0.x),
             y: f32::from(row0.y),
             effect: DropEffect::Copy,

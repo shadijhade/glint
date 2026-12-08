@@ -46,7 +46,8 @@ use crate::components::file_list::pointer::{DRAG_AFTER, start_drag};
 use crate::components::menus::head::{Extras, head_of};
 use crate::components::menus::{self, Tone};
 use crate::explorer::{
-    CoreSource, Explorer, Fut, ListError, Listed, NavOptions, Source, Tab, ViewMode, explorer, same_item,
+    CoreSource, Explorer, Fut, ListError, Listed, NavOptions, Source, Tab, ViewMode, droppable, explorer, is_bin,
+    same_item,
 };
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect, Under};
@@ -55,9 +56,7 @@ use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_hidden, i
 use glint_model::file_types::kind_of;
 use glint_model::format::format_count;
 use glint_model::num::saturating_usize;
-use glint_model::paths::{
-    THIS_PC, base_name, droppable, in_archive_path, into_text, is_folder_path, is_recycle_bin, is_root, parent_path,
-};
+use glint_model::paths::{THIS_PC, base_name, in_archive_path, into_text, is_folder_path, is_root, parent_path};
 use gpui_kit::{ScrollStrategy, UniformListScrollHandle};
 use std::cell::Cell;
 use std::ops::Range;
@@ -592,8 +591,7 @@ impl ColumnsView {
         if is_archived(entry) || is_recycled(entry) {
             return;
         }
-        // The paths a drag hands to Windows are text.
-        let ended = start_drag(cx, vec![into_text(entry.path.clone())], false);
+        let ended = start_drag(cx, vec![entry.path.clone()], false);
         cx.spawn_in(window, async move |this, cx| {
             let result = ended.await;
             this.update_in(cx, |this, window, cx| match result {
@@ -628,35 +626,40 @@ impl ColumnsView {
         which: Which,
         at: Point<Pixels>,
         list: Bounds<Pixels>,
-        dragged: &[String],
+        dragged: &[PathBuf],
         window: &Window,
-    ) -> Option<(DropOver, String)> {
+    ) -> Option<(DropOver, PathBuf)> {
         let side = self.side(which);
         let height = f32::from(space(7.).to_pixels(window.rem_size()));
         let scrolled = -f32::from(side.scroll.0.borrow().base_handle.offset().y);
         let line = (f32::from(at.y - list.origin.y) + scrolled) / height;
         let row = (line >= 0.).then_some(saturating_usize(line));
-        // The files dropped are sent to a folder named by text.
-        let over_folder = row.and_then(|row| side.entry(row).and_then(drop_path).map(|path| (row, into_text(path))));
+        let over_folder = row.and_then(|row| {
+            side.entry(row)
+                .and_then(drop_path)
+                .map(|path| (row, path.to_path_buf()))
+        });
         let (place, dest) = if let Some((row, path)) = over_folder {
             (DropOver::Row(which, row), path)
         } else {
-            let folder = side.path.clone().filter(|path| is_folder_path(path))?;
-            (DropOver::Column(which), folder)
+            let folder = side.path.as_deref().filter(|path| is_folder_path(path))?;
+            (DropOver::Column(which), PathBuf::from(folder))
         };
-        if in_archive_path(&dest) {
+        // Paths inside an archive are text.
+        if dest.to_str().is_some_and(in_archive_path) {
             return None;
         }
         // Where they all are already, or into one of them: nothing to do there.
-        if !is_recycle_bin(&dest) && droppable(dragged, &dest).is_empty() {
+        if !is_bin(&dest) && !dragged.iter().any(|path| droppable(path, &dest)) {
             return None;
         }
         Some((place, dest))
     }
 
     /// What a folder is called on the dragged picture, with the words for copying and moving into it.
-    fn drop_words(dest: &str, cx: &App) -> Under {
-        drops::into_folder(explorer(cx).read(cx).tab_name(dest), is_recycle_bin(dest))
+    fn drop_words(dest: &Path, cx: &App) -> Under {
+        // The name is only shown.
+        drops::into_folder(explorer(cx).read(cx).tab_name(&into_text(dest)), is_bin(dest))
     }
 
     /// Files are dragged over the window (every listener hears every move): when the pointer is over this column's
@@ -670,8 +673,7 @@ impl ColumnsView {
     ) {
         self.side_mut(which).list_at = event.bounds;
         let found = if event.bounds.contains(&event.event.position) {
-            let dragged = drops::paths(event.drag(cx));
-            self.drop_target(which, event.event.position, event.bounds, &dragged, window)
+            self.drop_target(which, event.event.position, event.bounds, drops::dragged(event), window)
         } else {
             None
         };
@@ -697,11 +699,12 @@ impl ColumnsView {
             DropEffect::Move => true,
             DropEffect::Copy | DropEffect::Link => false,
         };
-        let paths = drops::paths(dropped);
+        let paths = dropped.paths();
         let list = self.side(which).list_at;
-        let Some((_, dest)) = self.drop_target(which, window.mouse_position(), list, &paths, window) else {
+        let Some((_, dest)) = self.drop_target(which, window.mouse_position(), list, paths, window) else {
             return;
         };
+        let paths = paths.to_vec();
         let pane = self.pane;
         explorer(cx).update(cx, |explorer, cx| {
             explorer.focus_pane(pane, cx);

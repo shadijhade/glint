@@ -15,7 +15,7 @@ use super::ops_types::{
 use super::types::{ExplorerEvent, NavOptions, TabId};
 use glint_model::entries::child_path;
 use glint_model::format::plural;
-use glint_model::paths::{base_name, into_text, is_folder_path, is_recycle_bin, join_path, same_path};
+use glint_model::paths::{base_name, into_text, is_folder_path, is_recycle_bin};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashSet;
 use std::ffi::OsStr;
@@ -373,15 +373,14 @@ impl Explorer {
     /// (Shift was held, as the drag's picture said); on the Recycle Bin, recycled. Which folder is under the pointer,
     /// and the drag's picture, are the drag and drop part's.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn drop_files(paths: Vec<String>, dest: &str, move_: bool, cx: &mut Context<Self>) -> Task<()> {
-        let dest = dest.to_string();
-        if is_recycle_bin(&dest) {
+    pub fn drop_files(paths: Vec<PathBuf>, dest: &Path, move_: bool, cx: &mut Context<Self>) -> Task<()> {
+        let dest = dest.to_path_buf();
+        if is_bin(&dest) {
             let count = paths.len();
             let confirm = Prefs::one(cx, |s| s.file_ops.confirm_delete);
             return cx.spawn(async move |this, cx| {
-                // A drop names its items as text.
                 let op = FileOp::Delete {
-                    paths: paths.into_iter().map(PathBuf::from).collect(),
+                    paths,
                     permanent: false,
                     confirm,
                 };
@@ -390,24 +389,25 @@ impl Explorer {
                 }
             });
         }
-        let sources = glint_model::paths::droppable(&paths, &dest);
+        let sources: Vec<PathBuf> = paths.into_iter().filter(|path| droppable(path, &dest)).collect();
         if sources.is_empty() {
             return Task::ready(());
         }
         let count = sources.len();
         cx.spawn(async move |this, cx| {
-            // A drop names its items and its folder as text.
-            let (items, folder): (Vec<PathBuf>, PathBuf) =
-                (sources.iter().map(PathBuf::from).collect(), dest.clone().into());
+            let select: Vec<PathBuf> = sources
+                .iter()
+                .map(|path| child_path(&dest, path.file_name().unwrap_or_default()))
+                .collect();
             let op = if move_ {
                 FileOp::Move {
-                    sources: items,
-                    dest: folder,
+                    sources,
+                    dest: dest.clone(),
                 }
             } else {
                 FileOp::Copy {
-                    sources: items,
-                    dest: folder,
+                    sources,
+                    dest: dest.clone(),
                 }
             };
             let working = if move_ {
@@ -420,25 +420,19 @@ impl Explorer {
                 Ok(true) => {
                     let shown = this
                         .update(cx, |this, cx| {
-                            let showing = this.visible_tabs().into_iter().find(|id| {
-                                this.tabs
-                                    .get(id)
-                                    .is_some_and(|t| t.find.is_none() && !t.is_this_pc() && same_path(&dest, &t.path))
+                            let showing = this.visible_tabs().into_iter().find(|&id| {
+                                this.tabs.get(&id).is_some_and(|t| !t.is_this_pc()) && this.shows(id, &dest)
                             });
-                            let select = sources.iter().map(|p| join_path(&dest, base_name(p)).into()).collect();
-                            if let Some(tab) = showing {
-                                Some(this.show_in(tab, &dest, Some(select), cx))
-                            } else {
-                                // A move said so already, with Undo.
-                                if !move_ {
-                                    cx.emit(ExplorerEvent::Operation(OpNotice::Copied {
-                                        count,
-                                        dest: PathBuf::from(&dest),
-                                        undo: None,
-                                    }));
-                                }
-                                None
+                            let shown = showing.and_then(|tab| this.show_again(tab, &dest, select, cx));
+                            // A move said so already, with Undo.
+                            if shown.is_none() && !move_ {
+                                cx.emit(ExplorerEvent::Operation(OpNotice::Copied {
+                                    count,
+                                    dest: dest.clone(),
+                                    undo: None,
+                                }));
                             }
+                            shown
                         })
                         .ok()
                         .flatten();
@@ -610,6 +604,17 @@ async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto
         }
         Err(message) => notify_failed(this, cx, Failing::CopyOrMove { moving: move_, count }, message),
     }
+}
+
+/// Whether a drop on the folder `dest` would do something with `path`: it isn't in `dest` already, and it is neither
+/// `dest` nor a folder above it.
+pub(crate) fn droppable(path: &Path, dest: &Path) -> bool {
+    !in_folder(path, dest) && !dest.ancestors().any(|above| same_item(above, path))
+}
+
+/// Whether `dest` is the Recycle Bin, which takes every drop as a move. Glint's places are named by text.
+pub(crate) fn is_bin(dest: &Path) -> bool {
+    dest.to_str().is_some_and(is_recycle_bin)
 }
 
 /// Whether `path` is an item right in `folder`.

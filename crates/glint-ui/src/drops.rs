@@ -10,12 +10,13 @@
 //!   answer what a drop there would do with [`answer`] (`Answer::Accept(Under { name, copy, moves, always_move })`
 //!   or `Answer::Refuse`). Nothing answering means no drop there: each move starts refused.
 //! - `.on_drop::<ExternalPaths>(cx.listener(|this, drop: &ExternalPaths, _, cx| ..))` takes the drop; [`effect`]
-//!   says what it does (copy, move or link), [`paths`] gives the files as strings. An effect of `None` never
+//!   says what it does (copy, move or link), and `drop.paths()` gives the files. An effect of `None` never
 //!   reaches a view: a refused drop isn't handed over.
 
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent, Under};
 use crate::t;
-use gpui_kit::{App, ExternalPaths, FileDropEvent, Global, PlatformInput, Window, point, px};
+use gpui_kit::{App, DragMoveEvent, ExternalPaths, FileDropEvent, Global, PlatformInput, Window, point, px};
+use std::path::PathBuf;
 
 /// The drag in progress over a window: what a drop would do, and where the views' answers go.
 struct Drops {
@@ -38,9 +39,13 @@ pub fn answer(cx: &App, answer: Answer) {
     }
 }
 
-/// The dropped files as strings, as the explorer takes them.
-pub fn paths(drop: &ExternalPaths) -> Vec<String> {
-    drop.paths().iter().map(|p| p.to_string_lossy().into_owned()).collect()
+/// The files being dragged, from the event an `on_drag_move` listener gets.
+pub fn dragged(event: &DragMoveEvent<ExternalPaths>) -> &[PathBuf] {
+    event
+        .dragged_item()
+        .downcast_ref::<ExternalPaths>()
+        .map(ExternalPaths::paths)
+        .unwrap_or_default()
 }
 
 /// Hands one of the drop target's events to GPUI. Call it with the window, outside any entity update (GPUI
@@ -54,7 +59,7 @@ pub(crate) fn dispatch(event: DropEvent, answers: &DropAnswers, window: &mut Win
                 effect,
             });
             answers.set(Answer::Refuse);
-            let paths = ExternalPaths(paths.into_iter().map(std::path::PathBuf::from).collect());
+            let paths = ExternalPaths(paths.into_iter().collect());
             FileDropEvent::Entered {
                 position: at(x, y),
                 paths,
@@ -108,7 +113,7 @@ mod tests {
 
     /// A view that takes drops over its whole area and answers for them, as the file list will.
     struct Target {
-        dropped: Vec<(Vec<String>, DropEffect)>,
+        dropped: Vec<(Vec<PathBuf>, DropEffect)>,
     }
 
     impl Render for Target {
@@ -130,7 +135,7 @@ mod tests {
                     }
                 }))
                 .on_drop::<ExternalPaths>(cx.listener(|this, drop: &ExternalPaths, _, cx| {
-                    this.dropped.push((paths(drop), effect(cx)));
+                    this.dropped.push((drop.paths().to_vec(), effect(cx)));
                 }))
         }
     }
@@ -152,7 +157,7 @@ mod tests {
         cx.update(testing::init);
         let (mut visual, view) = testing::open_window(cx, |_, cx| cx.new(|_| Target { dropped: Vec::new() }));
         let answers = DropAnswers::default();
-        let files = vec![r"C:\Work.txt".to_string(), r"C:\Work\ملف.txt".to_string()];
+        let files = vec![PathBuf::from(r"C:\Work.txt"), PathBuf::from(r"C:\Work\ملف.txt")];
         visual.update(|window, cx| {
             window.render_frame(cx);
             if key_first {

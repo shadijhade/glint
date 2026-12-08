@@ -602,7 +602,7 @@ fn with_the_copy_queue_on_settings_send_pastes_and_drops_to_the_queue(cx: &mut T
     );
 
     h.task(cx, |_, cx| {
-        Explorer::drop_files(vec!["C:\\a\\two.txt".into()], "C:\\b", false, cx)
+        Explorer::drop_files(vec!["C:\\a\\two.txt".into()], Path::new("C:\\b"), false, cx)
     });
     assert_eq!(h.disk.queued().len(), 2);
     assert_eq!(h.disk.queued()[1].0, JobKind::Copy);
@@ -868,14 +868,14 @@ fn dropping_files_on_the_open_folder_copies_or_moves_and_selects_them(cx: &mut T
     let h = harness(cx);
     assert!(h.go(cx, "C:\\b"));
     h.task(cx, |_, cx| {
-        Explorer::drop_files(vec!["C:\\a\\one.txt".into()], "C:\\b", false, cx)
+        Explorer::drop_files(vec!["C:\\a\\one.txt".into()], Path::new("C:\\b"), false, cx)
     });
     assert!(h.disk.exists("C:\\b\\one.txt") && h.disk.exists("C:\\a\\one.txt"));
     assert_eq!(h.selected(cx), ["one.txt"]);
     assert_eq!(h.names(cx), ["b1.txt", "one.txt"]);
 
     h.task(cx, |_, cx| {
-        Explorer::drop_files(vec!["C:\\a\\تقرير.pdf".into()], "C:\\b", true, cx)
+        Explorer::drop_files(vec!["C:\\a\\تقرير.pdf".into()], Path::new("C:\\b"), true, cx)
     });
     assert!(h.disk.exists("C:\\b\\تقرير.pdf") && !h.disk.exists("C:\\a\\تقرير.pdf"));
     assert!(h.said().iter().any(|n| matches!(n, OpNotice::Moved { count: 1, .. })));
@@ -889,16 +889,36 @@ fn a_drop_that_would_do_nothing_does_nothing(cx: &mut TestAppContext) {
     assert!(h.go(cx, "C:\\a"));
     // Into the folder they are already in, onto themselves, into themselves.
     h.task(cx, |_, cx| {
-        Explorer::drop_files(vec!["C:\\a\\one.txt".into()], "C:\\a", false, cx)
+        Explorer::drop_files(vec!["C:\\a\\one.txt".into()], Path::new("C:\\a"), false, cx)
     });
     h.task(cx, |_, cx| {
-        Explorer::drop_files(vec!["C:\\a".into()], "C:\\a", true, cx)
+        Explorer::drop_files(vec!["C:\\a".into()], Path::new("C:\\a"), true, cx)
     });
     h.task(cx, |_, cx| {
-        Explorer::drop_files(vec!["C:\\a".into()], "C:\\a\\sub", true, cx)
+        Explorer::drop_files(vec!["C:\\a".into()], Path::new("C:\\a\\sub"), true, cx)
     });
     assert_eq!(h.disk.ops(), []);
     assert_eq!(h.said(), []);
+}
+
+#[test]
+fn a_drop_does_something_only_outside_the_items_folder_and_above_its_destination() {
+    let drops = |path: &str, dest: &str| droppable(Path::new(path), Path::new(dest));
+    assert!(drops("C:\\b\\y.txt", "C:\\a"));
+    assert!(!drops("C:\\a\\x.txt", "C:\\a"));
+    assert!(
+        !drops("C:\\A\\X.txt", "c:\\a\\"),
+        "case and a trailing separator don't matter"
+    );
+    assert!(!drops("C:\\a", "C:\\a"));
+    assert!(!drops("C:\\a", "C:\\a\\sub"));
+    assert!(drops("C:\\ab", "C:\\a\\sub"));
+    assert!(drops("D:\\photos", "C:\\"));
+    // A name with an unpaired surrogate is compared unit for unit.
+    let lone = path_with_unit("C:\\a\\d", 0xDC00, "");
+    assert!(!droppable(&lone, &lone.join("sub")));
+    assert!(!droppable(&lone.join("x.txt"), &lone));
+    assert!(droppable(&lone, Path::new("C:\\b")));
 }
 
 #[gpui_kit::test]
@@ -908,7 +928,7 @@ fn a_drop_on_another_folder_says_it_copied_and_a_drop_on_the_recycle_bin_recycle
     assert!(h.go(cx, "C:\\b"));
     // The folder isn't on screen: it can only be said.
     h.task(cx, |_, cx| {
-        Explorer::drop_files(vec!["C:\\a\\one.txt".into()], "C:\\c", false, cx)
+        Explorer::drop_files(vec!["C:\\a\\one.txt".into()], Path::new("C:\\c"), false, cx)
     });
     assert!(h.disk.exists("C:\\c\\one.txt"));
     let copied: Vec<_> = h
@@ -928,7 +948,7 @@ fn a_drop_on_another_folder_says_it_copied_and_a_drop_on_the_recycle_bin_recycle
     h.task(cx, |_, cx| {
         Explorer::drop_files(
             vec!["C:\\a\\two.txt".into()],
-            glint_model::paths::RECYCLE_BIN,
+            Path::new(glint_model::paths::RECYCLE_BIN),
             false,
             cx,
         )
@@ -943,7 +963,12 @@ fn a_drop_on_another_folder_says_it_copied_and_a_drop_on_the_recycle_bin_recycle
     // A failure there is told by its count.
     h.disk.fail_next("Access is denied");
     h.task(cx, |_, cx| {
-        Explorer::drop_files(vec!["C:\\a\\sub".into()], glint_model::paths::RECYCLE_BIN, false, cx)
+        Explorer::drop_files(
+            vec!["C:\\a\\sub".into()],
+            Path::new(glint_model::paths::RECYCLE_BIN),
+            false,
+            cx,
+        )
     });
     assert!(h.said().contains(&OpNotice::Failed {
         what: Failing::DeleteItems { count: 1 },

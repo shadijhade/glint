@@ -73,7 +73,7 @@ mod words;
 #[cfg(test)]
 mod tests;
 
-use crate::explorer::{Explorer, NavOptions, Tab, TabId, explorer};
+use crate::explorer::{Explorer, NavOptions, Tab, TabId, droppable, explorer, is_bin};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect, Under};
 use crate::{drops, i18n, t};
@@ -81,12 +81,12 @@ use colors::{ColorMode, MapColors};
 use glint_model::entries::FileEntry;
 use glint_model::format::{format_duration, format_size};
 use glint_model::num::saturating_u64;
-use glint_model::paths::{droppable, is_recycle_bin, same_path};
+use glint_model::paths::{into_text, same_path};
 use glint_model::usage::UsageEngine;
 use model::{Shown, Usage};
 use plan::{LabelCache, Plan, Want};
 use std::cell::{Cell, RefCell};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -622,32 +622,28 @@ impl DiskUsage {
     /// What a drop of `dragged` on the map would go into: the folder mapped (`data-drop={run.path}`). `None`
     /// where nothing can be dropped (an archive is read-only, a folder Windows keeps closed takes nothing) or
     /// where it would do nothing (they are in it already).
-    fn drop_target(&self, dragged: &[String], cx: &App) -> Option<String> {
+    fn drop_target(&self, dragged: &[PathBuf], cx: &App) -> Option<PathBuf> {
         let explorer = self.explorer.read(cx);
         let tab = explorer.pane_tab(self.pane)?;
         if tab.is_this_pc() || tab.find.is_some() || tab.archive().is_some() || tab.is_closed() {
             return None;
         }
-        let dest = tab.path.clone();
-        let nothing = !dragged.is_empty() && !is_recycle_bin(&dest) && droppable(dragged, &dest).is_empty();
+        let dest = PathBuf::from(&tab.path);
+        let nothing = !dragged.is_empty() && !is_bin(&dest) && !dragged.iter().any(|path| droppable(path, &dest));
         (!nothing).then_some(dest)
     }
 
     /// The words on the drag's picture for a drop into `dest`.
-    fn drop_words(&self, dest: &str, cx: &App) -> Under {
-        drops::into_folder(self.explorer.read(cx).tab_name(dest), is_recycle_bin(dest))
+    fn drop_words(&self, dest: &Path, cx: &App) -> Under {
+        // The name is only shown.
+        drops::into_folder(self.explorer.read(cx).tab_name(&into_text(dest)), is_bin(dest))
     }
 
     /// Files dragged over the window moved (every listener hears every move): when the pointer is over the map,
     /// answer what a drop would do and outline the map.
     fn files_over(&mut self, event: &DragMoveEvent<ExternalPaths>, cx: &mut Context<Self>) {
-        let dragged = event
-            .dragged_item()
-            .downcast_ref::<ExternalPaths>()
-            .map(drops::paths)
-            .unwrap_or_default();
         let target = if event.bounds.contains(&event.event.position) && self.live(cx).is_some() {
-            self.drop_target(&dragged, cx)
+            self.drop_target(drops::dragged(event), cx)
         } else {
             None
         };
@@ -666,10 +662,10 @@ impl DiskUsage {
     fn files_dropped(&mut self, drop: &ExternalPaths, cx: &mut Context<Self>) {
         self.drop_over = false;
         cx.notify();
-        let paths = drops::paths(drop);
-        let Some(dest) = self.drop_target(&paths, cx) else {
+        let Some(dest) = self.drop_target(drop.paths(), cx) else {
             return;
         };
+        let paths = drop.paths().to_vec();
         let moves = drops::effect(cx) == DropEffect::Move;
         self.explorer
             .update(cx, |_, cx| Explorer::drop_files(paths, &dest, moves, cx).detach());

@@ -530,9 +530,10 @@ impl AddressBar {
                     return;
                 };
                 let moves = crate::drops::effect(cx) == crate::platform::dragdrop::DropEffect::Move;
-                let paths = crate::drops::paths(drop);
-                this.explorer
-                    .update(cx, |_, cx| Explorer::drop_files(paths, &dest, moves, cx).detach());
+                let paths = drop.paths().to_vec();
+                this.explorer.update(cx, |_, cx| {
+                    Explorer::drop_files(paths, std::path::Path::new(&dest), moves, cx).detach();
+                });
             }))
     }
 
@@ -695,6 +696,8 @@ impl AddressBar {
                         return;
                     }
                     this.crumb_press = None;
+                    // A crumb is a tab's folder, named by text.
+                    let path = std::path::PathBuf::from(path);
                     let drag = crate::platform::dragdrop::drag_out(cx, crate::workspace::MAIN, vec![path], false);
                     cx.spawn(async move |_, _| {
                         if let Err(error) = drag.await {

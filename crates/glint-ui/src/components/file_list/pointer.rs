@@ -122,7 +122,7 @@ pub(crate) type Dragging = Pin<Box<dyn Future<Output = Result<String, String>>>>
 /// Starts dragging `paths` out of the window. `platform::dragdrop` posts the modal loop to the window's message pump
 /// itself.
 #[cfg(not(test))]
-pub(crate) fn start_drag(cx: &App, paths: Vec<String>, copy_only: bool) -> Dragging {
+pub(crate) fn start_drag(cx: &App, paths: Vec<PathBuf>, copy_only: bool) -> Dragging {
     Box::pin(crate::platform::dragdrop::drag_out(
         cx,
         crate::workspace::MAIN,
@@ -134,11 +134,12 @@ pub(crate) fn start_drag(cx: &App, paths: Vec<String>, copy_only: bool) -> Dragg
 thread_local! {
     /// Tests only: the drags that were started, in place of the shell's drag loop.
     #[cfg(test)]
-    pub(crate) static STARTED: std::cell::RefCell<Vec<(Vec<String>, bool)>> = const { std::cell::RefCell::new(Vec::new()) };
+    pub(crate) static STARTED: std::cell::RefCell<Vec<(Vec<PathBuf>, bool)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
 }
 
 #[cfg(test)]
-pub(crate) fn start_drag(_: &App, paths: Vec<String>, copy_only: bool) -> Dragging {
+pub(crate) fn start_drag(_: &App, paths: Vec<PathBuf>, copy_only: bool) -> Dragging {
     STARTED.with(|started| started.borrow_mut().push((paths, copy_only)));
     Box::pin(async { Ok("copy".to_string()) })
 }
@@ -275,13 +276,14 @@ impl FileList {
         if chosen.is_empty() || chosen.iter().any(|entry| is_recycled(entry)) {
             return;
         }
-        // Paths inside an archive are text, and so are the paths a drag hands to Windows.
-        let paths: Vec<String> = chosen.iter().map(|entry| into_text(entry.path.clone())).collect();
         if chosen.iter().any(|entry| is_archived(entry)) {
+            // Paths inside an archive are text.
+            let paths = chosen.iter().map(|entry| into_text(&entry.path)).collect();
             cx.emit(DragFromArchive { paths });
             return;
         }
-        self.dragging = Arc::new(chosen.iter().map(|entry| entry.path.clone()).collect::<HashSet<_>>());
+        let paths: Vec<PathBuf> = chosen.iter().map(|entry| entry.path.clone()).collect();
+        self.dragging = Arc::new(paths.iter().cloned().collect::<HashSet<_>>());
         cx.notify();
         let ended = start_drag(cx, paths, false);
         cx.spawn_in(window, async move |this, cx| {

@@ -169,6 +169,7 @@ pub(crate) use model::let_go;
 pub use nav::Refresh;
 pub(crate) use nav::same_item;
 pub use open::is_disk_image;
+pub(crate) use ops::{droppable, is_bin};
 pub use ops_types::*;
 pub use rows::{HitLine, Line, Rows};
 #[cfg(test)]

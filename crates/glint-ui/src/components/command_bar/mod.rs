@@ -81,6 +81,7 @@ use glint_model::aware::Clip;
 use glint_model::format::{now_ms, plural};
 use glint_model::grid::{TileSize, zoom_tiles};
 use glint_model::num::saturating_u32;
+use glint_model::paths::into_text;
 use glint_model::store::ViewMode;
 use gpui_kit::{Anchor, Stateful, anchored, deferred};
 use std::cell::{Cell, RefCell};
@@ -968,7 +969,8 @@ impl Render for CommandBar {
                 }
             }))
             .on_drop(cx.listener(|this, drop: &ExternalPaths, _, cx| {
-                let paths = crate::drops::paths(drop);
+                // The basket holds its items as text.
+                let paths = drop.paths().iter().map(into_text).collect();
                 this.explorer.update(cx, |e, cx| e.add_to_basket(paths, cx));
             }));
         // The dock's whole width is measured, and the island sits in its middle. Nothing here takes the mouse

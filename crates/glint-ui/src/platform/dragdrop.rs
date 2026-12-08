@@ -22,7 +22,10 @@ use super::on_thread::OnThread;
 use crate::core_bridge;
 use gpui_kit::App;
 use std::cell::{Cell, RefCell};
+use std::ffi::OsString;
 use std::mem::{ManuallyDrop, size_of};
+use std::os::windows::ffi::OsStringExt as _;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use windows::Win32::Foundation::{HWND, POINT, POINTL};
 use windows::Win32::Graphics::Gdi::ScreenToClient;
@@ -124,7 +127,7 @@ impl DropAnswers {
 pub enum DropEvent {
     /// Files came over the window. Answer with [`DropAnswers::set`] as the pointer moves.
     Enter {
-        paths: Vec<String>,
+        paths: Vec<PathBuf>,
         x: f32,
         y: f32,
         effect: DropEffect,
@@ -137,7 +140,7 @@ pub enum DropEvent {
     /// `effect` [`DropEffect::None`] means the place under the pointer refused it (its last answer was
     /// [`Answer::Refuse`]): do nothing with the files.
     Drop {
-        paths: Vec<String>,
+        paths: Vec<PathBuf>,
         x: f32,
         y: f32,
         effect: DropEffect,
@@ -483,7 +486,7 @@ impl IDropTarget_Impl for Target_Impl {
 ///
 /// # Safety
 /// `data` must be a live data object.
-unsafe fn files(data: &IDataObject) -> Vec<String> {
+unsafe fn files(data: &IDataObject) -> Vec<PathBuf> {
     // SAFETY: `data` is a live data object (this function's contract); the medium it hands out is released here.
     unsafe {
         let format = FORMATETC {
@@ -503,7 +506,7 @@ unsafe fn files(data: &IDataObject) -> Vec<String> {
             let len = DragQueryFileW(drop, i, None) as usize;
             let mut buf = vec![0u16; len + 1];
             DragQueryFileW(drop, i, Some(&mut buf));
-            paths.push(String::from_utf16_lossy(&buf[..len]));
+            paths.push(PathBuf::from(OsString::from_wide(&buf[..len])));
         }
         ReleaseStgMedium(&raw mut medium);
         paths
@@ -600,7 +603,7 @@ unsafe fn words(data: &IDataObject, kind: DROPIMAGETYPE, message: &str, insert: 
 pub fn drag_out(
     cx: &App,
     label: &str,
-    paths: Vec<String>,
+    paths: Vec<PathBuf>,
     copy_only: bool,
 ) -> impl std::future::Future<Output = Result<String, String>> + 'static + use<> {
     use glint_core::host::Manager as _;
@@ -609,19 +612,16 @@ pub fn drag_out(
         .and_then(|core| core.app.window(label));
     async move {
         let window = window.ok_or_else(|| "this window isn't registered with core".to_string())?;
-        core_bridge::run(glint_core::shell::start_drag(
-            window,
-            paths.into_iter().map(std::path::PathBuf::from).collect(),
-            Some(copy_only),
-        ))
-        .await?
-        .map_err(|e| e.to_string())
+        core_bridge::run(glint_core::shell::start_drag(window, paths, Some(copy_only)))
+            .await?
+            .map_err(|e| e.to_string())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
     use windows::Win32::System::Com::IBindCtx;
     use windows::Win32::System::Ole::OleInitialize;
     use windows::Win32::UI::Shell::Common::ITEMIDLIST;
@@ -692,12 +692,12 @@ mod tests {
     }
 
     /// A real shell data object for files, as File Explorer hands one over when dragging.
-    fn data_object(paths: &[String]) -> Option<IDataObject> {
+    fn data_object(paths: &[PathBuf]) -> Option<IDataObject> {
         let mut pidls: Vec<*const ITEMIDLIST> = Vec::new();
         for path in paths {
             let mut pidl: *mut ITEMIDLIST = std::ptr::null_mut();
             // SAFETY: parsing a path into an item ID list, which the shell allocates (leaked: it's a test).
-            if unsafe { SHParseDisplayName(&HSTRING::from(path.as_str()), None, &raw mut pidl, 0, None) }.is_ok() {
+            if unsafe { SHParseDisplayName(&HSTRING::from(path.as_path()), None, &raw mut pidl, 0, None) }.is_ok() {
                 pidls.push(pidl);
             }
         }
@@ -737,8 +737,7 @@ mod tests {
         let window = test_window();
         let file = std::env::temp_dir().join("glint-dragdrop-test.txt");
         assert!(std::fs::write(&file, "x").is_ok());
-        let path = file.to_string_lossy().to_string();
-        let Some(data) = data_object(std::slice::from_ref(&path)) else {
+        let Some(data) = data_object(std::slice::from_ref(&file)) else {
             panic!("no shell data object")
         };
 
@@ -792,7 +791,7 @@ mod tests {
         // Compared as files, not as text: %TEMP% can be an 8.3 path (C:\Users\RUNNER~1 on GitHub's runners), and the
         // shell's data object returns the long form.
         let same =
-            |a: &str, b: &str| matches!((std::fs::canonicalize(a), std::fs::canonicalize(b)), (Ok(a), Ok(b)) if a == b);
+            |a: &Path, b: &Path| std::fs::canonicalize(a).is_ok_and(|a| std::fs::canonicalize(b).is_ok_and(|b| a == b));
         let [
             DropEvent::Enter {
                 paths: entered,
@@ -810,8 +809,11 @@ mod tests {
         else {
             panic!("unexpected events: {heard:?}");
         };
-        assert!(entered.len() == 1 && same(&entered[0], &path), "{entered:?} vs {path}");
-        assert!(dropped.len() == 1 && same(&dropped[0], &path));
+        assert!(
+            entered.len() == 1 && same(&entered[0], &file),
+            "{entered:?} vs {file:?}"
+        );
+        assert!(dropped.len() == 1 && same(&dropped[0], &file));
         assert_eq!(
             (*first, *second, *third, *last),
             (DropEffect::Copy, DropEffect::Move, DropEffect::None, DropEffect::Move)
@@ -827,6 +829,44 @@ mod tests {
     }
 
     #[test]
+    fn a_dropped_name_with_an_unpaired_surrogate_arrives_as_it_is() {
+        let window = test_window();
+        let name: Vec<u16> = "glint-dragdrop-"
+            .encode_utf16()
+            .chain([0xD800])
+            .chain(".txt".encode_utf16())
+            .collect();
+        let file = std::env::temp_dir().join(OsString::from_wide(&name));
+        assert!(std::fs::write(&file, "x").is_ok());
+        let Some(data) = data_object(std::slice::from_ref(&file)) else {
+            panic!("no shell data object")
+        };
+        let (target, events, _answers) = make_target(window, None);
+        let mut effect = DROPEFFECT(ALL);
+        // SAFETY: calling the target the way OLE does, with a live data object and a valid out-pointer.
+        unsafe {
+            assert!(
+                target
+                    .DragEnter(&data, MODIFIERKEYS_FLAGS(0), POINTL { x: 0, y: 0 }, &raw mut effect)
+                    .is_ok()
+            );
+        }
+        let Ok(DropEvent::Enter { paths, .. }) = events.try_recv() else {
+            panic!("no Enter event")
+        };
+        // %TEMP% can be an 8.3 path and the shell names the folder in its long form, so only the name is compared.
+        assert!(
+            matches!(paths.as_slice(), [only] if only.file_name() == file.file_name()),
+            "{paths:?}"
+        );
+        let _ = std::fs::remove_file(&file);
+        // SAFETY: destroying the window this test made.
+        unsafe {
+            let _ = DestroyWindow(window);
+        }
+    }
+
+    #[test]
     fn leaving_tells_the_ui_and_non_file_drags_are_refused() {
         let window = test_window();
         let (target, events, _answers) = make_target(window, None);
@@ -834,7 +874,7 @@ mod tests {
         let pt = POINTL { x: 0, y: 0 };
         let file = std::env::temp_dir().join("glint-dragdrop-test-leave.txt");
         assert!(std::fs::write(&file, "x").is_ok());
-        let Some(data) = data_object(&[file.to_string_lossy().to_string()]) else {
+        let Some(data) = data_object(std::slice::from_ref(&file)) else {
             panic!("no shell data object")
         };
         // SAFETY: calling the target the way OLE does.

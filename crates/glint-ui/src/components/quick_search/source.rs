@@ -13,6 +13,7 @@ use glint_core::host::Manager as _;
 use glint_core::host::ipc::Channel;
 use glint_model::entries::FileEntry;
 use std::future::Future;
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::{Mutex, PoisonError};
 
@@ -75,7 +76,7 @@ pub trait Source {
 
     /// Drags `paths` out into another app (Explorer, a mail…) once the pointer has moved far enough. Resolves
     /// when the drag ends.
-    fn drag(&self, cx: &gpui_kit::App, paths: Vec<String>) -> Fut<Result<String, String>>;
+    fn drag(&self, cx: &gpui_kit::App, paths: Vec<PathBuf>) -> Fut<Result<String, String>>;
 }
 
 /// What core's search said, as a [`Found`]. `collector` ranks the results so far.
@@ -207,7 +208,7 @@ impl Source for CoreSource {
         Box::pin(async move { running.await.ok().and_then(Result::ok).unwrap_or(false) })
     }
 
-    fn drag(&self, cx: &gpui_kit::App, paths: Vec<String>) -> Fut<Result<String, String>> {
+    fn drag(&self, cx: &gpui_kit::App, paths: Vec<PathBuf>) -> Fut<Result<String, String>> {
         Box::pin(crate::platform::dragdrop::drag_out(
             cx,
             super::window::LABEL,

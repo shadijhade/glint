@@ -4,8 +4,8 @@ use super::tests::*;
 use super::*;
 use glint_model::entries::attr;
 
-fn paths() -> Vec<String> {
-    vec![r"C:\x\a.pdf".into()]
+fn paths() -> Vec<PathBuf> {
+    vec![PathBuf::from(r"C:\x\a.pdf")]
 }
 
 fn menu_items() -> Vec<Node> {

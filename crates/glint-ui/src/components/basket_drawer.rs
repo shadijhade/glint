@@ -362,6 +362,8 @@ impl BasketDrawer {
         }
         #[cfg(not(test))]
         {
+            // The basket holds its items as text.
+            let paths = paths.into_iter().map(std::path::PathBuf::from).collect();
             let drag = crate::platform::dragdrop::drag_out(cx, crate::workspace::MAIN, paths, false);
             window
                 .spawn(cx, async move |cx| {

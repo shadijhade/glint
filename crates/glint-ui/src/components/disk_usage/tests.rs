@@ -1201,14 +1201,14 @@ fn the_labels_of_an_arabic_name_are_shaped_and_placed_at_the_start_edge(cx: &mut
 /// The window's drop target's events for files dragged in, as `drops::dispatch` hands them over.
 struct Dragging {
     answers: crate::platform::dragdrop::DropAnswers,
-    files: Vec<String>,
+    files: Vec<PathBuf>,
 }
 
 impl Dragging {
     fn new(files: &[&str]) -> Self {
         Dragging {
             answers: crate::platform::dragdrop::DropAnswers::default(),
-            files: files.iter().map(ToString::to_string).collect(),
+            files: files.iter().map(PathBuf::from).collect(),
         }
     }
 

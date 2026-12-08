@@ -14,13 +14,13 @@ use super::lego;
 use super::pointer::layout_rows;
 use super::{FileList, FileListEvent, ROW_HEIGHT};
 use crate::drops;
-use crate::explorer::Explorer;
+use crate::explorer::{Explorer, droppable, is_bin};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect};
-use glint_model::file_lego::{LegoRecipe, classify_drop};
+use glint_model::file_lego::LegoRecipe;
 use glint_model::num::saturating_usize;
-use glint_model::paths::{THIS_PC, droppable, into_text, is_gallery, is_recent, is_recycle_bin};
-use std::path::PathBuf;
+use glint_model::paths::{THIS_PC, into_text, is_gallery, is_recent};
+use std::path::{Path, PathBuf};
 
 /// Where on the list a drop would land.
 #[derive(Clone, Debug, PartialEq)]
@@ -65,10 +65,10 @@ impl FileList {
     pub(super) fn drop_dest(
         &self,
         at: Point<Pixels>,
-        dragged: &[String],
+        dragged: &[PathBuf],
         window: &Window,
         cx: &App,
-    ) -> Option<(DropAt, String)> {
+    ) -> Option<(DropAt, PathBuf)> {
         let tab = self.explorer.read(cx).pane_tab(self.pane)?;
         let area = self.area.get();
         // A folder row under the pointer takes them; any other row (a file, a folder nothing can be dropped
@@ -88,8 +88,7 @@ impl FileList {
             })
             .flatten();
         let (place, dest) = if let Some(folder) = folder_row {
-            // The files dropped are sent to a folder named by text.
-            (DropAt::Row(folder.to_path_buf()), into_text(folder))
+            (DropAt::Row(folder.to_path_buf()), folder.to_path_buf())
         } else {
             // The folder shown: not This PC, a search, an archive (read-only), a folder Windows keeps closed.
             let plain = tab.path != THIS_PC
@@ -101,10 +100,10 @@ impl FileList {
             if !plain {
                 return None;
             }
-            (DropAt::Folder, tab.path.clone())
+            (DropAt::Folder, PathBuf::from(&tab.path))
         };
         // Where they all are already, or into one of them: nothing to do there.
-        if !is_recycle_bin(&dest) && droppable(dragged, &dest).is_empty() {
+        if !is_bin(&dest) && !dragged.iter().any(|path| droppable(path, &dest)) {
             return None;
         }
         Some((place, dest))
@@ -112,8 +111,9 @@ impl FileList {
 
     /// What a folder is called on the dragged picture: a drive's name, a known folder's, else its own, in the
     /// interface language.
-    fn drop_name(&self, path: &str, cx: &App) -> String {
-        self.explorer.read(cx).tab_name(path)
+    fn drop_name(&self, path: &Path, cx: &App) -> String {
+        // The name is only shown.
+        self.explorer.read(cx).tab_name(&into_text(path))
     }
 
     /// Files are dragged over the list (every pointer move, for every list: only the one under the pointer
@@ -132,10 +132,10 @@ impl FileList {
             return;
         }
 
-        let dragged = drops::paths(event.drag(cx));
+        let dragged = drops::dragged(event);
         let hovered_file = self.entry_at(event.event.position, window, cx).filter(|e| !e.dir);
 
-        let active_lego = lego::under(self, hovered_file, &dragged, cx);
+        let active_lego = lego::under(self, hovered_file, dragged, cx);
 
         if let Some((path, name, recipe)) = active_lego {
             lego::accept(name, &recipe, cx);
@@ -147,11 +147,11 @@ impl FileList {
             return;
         }
 
-        let found = self.drop_dest(event.event.position, &dragged, window, cx);
+        let found = self.drop_dest(event.event.position, dragged, window, cx);
         if let Some((_, dest)) = &found {
             drops::answer(
                 cx,
-                Answer::Accept(drops::into_folder(self.drop_name(dest, cx), is_recycle_bin(dest))),
+                Answer::Accept(drops::into_folder(self.drop_name(dest, cx), is_bin(dest))),
             );
         }
         let place = found.map(|(place, _)| place);
@@ -173,13 +173,12 @@ impl FileList {
         if drops::effect(cx) == DropEffect::None {
             return;
         }
-        let paths = drops::paths(dropped);
+        let paths = dropped.paths();
         let at = window.mouse_position();
         if let Some((lego_path, _)) = lego
             && let Some(entry) = self.entry_at(at, window, cx)
             && entry.path.as_os_str().eq_ignore_ascii_case(&lego_path)
-            // File Lego names files by text.
-            && let Some(fresh) = classify_drop(&paths, &into_text(entry.path), entry.dir)
+            && let Some(fresh) = lego::recipe(paths, &entry)
         {
             cx.emit(FileListEvent::FileLego(fresh));
             return;
@@ -189,9 +188,10 @@ impl FileList {
             DropEffect::Move => true,
             DropEffect::Copy | DropEffect::Link => false,
         };
-        let Some((_, dest)) = self.drop_dest(at, &paths, window, cx) else {
+        let Some((_, dest)) = self.drop_dest(at, paths, window, cx) else {
             return;
         };
+        let paths = paths.to_vec();
         self.explorer
             .update(cx, |_, cx| Explorer::drop_files(paths, &dest, move_, cx).detach());
     }

@@ -713,7 +713,7 @@ fn a_press_that_moves_six_pixels_drags_the_item_out_and_one_that_does_not_does_n
     });
     settle(&mut rig.visual);
     let started = crate::components::file_list::pointer::STARTED.with(|s| s.borrow().clone());
-    assert_eq!(started, [(vec![NOTES_IN_ME.to_string()], false)]);
+    assert_eq!(started, [(vec![PathBuf::from(NOTES_IN_ME)], false)]);
 }
 
 const NOTES_IN_ME: &str = r"C:\Users\me\ملاحظات.txt";
@@ -724,7 +724,7 @@ fn files_dropped_go_into_the_folder_row_under_the_pointer_else_the_columns_folde
     let mut rig = setup(cx, false);
     rig.frame();
     let (view, which) = (rig.view.clone(), Which::Parent);
-    let elsewhere = vec![r"D:\Elsewhere\a.txt".to_string()];
+    let elsewhere = vec![PathBuf::from(r"D:\Elsewhere\a.txt")];
     let (over_folder, over_empty, same_place) = rig.visual.update(|window, cx| {
         window.render_frame(cx);
         let index = view.read(cx).side(which).shown.iter().position(|&i| {
@@ -757,7 +757,7 @@ fn files_dropped_go_into_the_folder_row_under_the_pointer_else_the_columns_folde
                 which,
                 point(list.origin.x + px(20.), list.origin.y + list.size.height - px(4.)),
                 list,
-                &[r"C:\Users\me\x.txt".to_string()],
+                &[PathBuf::from(r"C:\Users\me\x.txt")],
                 window,
             ),
         )
@@ -766,7 +766,7 @@ fn files_dropped_go_into_the_folder_row_under_the_pointer_else_the_columns_folde
         matches!(over_folder, Some((DropOver::Row(Which::Parent, _), ref dest)) if dest.ends_with("الصور")),
         "{over_folder:?}"
     );
-    assert_eq!(over_empty, Some((DropOver::Column(Which::Parent), ME.to_string())));
+    assert_eq!(over_empty, Some((DropOver::Column(Which::Parent), PathBuf::from(ME))));
     // A file already in the column's folder, dropped on its empty part: nowhere to go.
     assert!(same_place.is_none(), "{same_place:?}");
 }

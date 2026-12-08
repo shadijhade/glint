@@ -133,7 +133,7 @@ pub enum FileGridEvent {
     BackgroundContextMenu { position: Point<Pixels> },
     /// A press on a tile moved far enough to be a drag: drag these out of the window (or into the other pane).
     /// `from_archive` says they are inside an archive and must be extracted first, and dragged as copies.
-    DragStart { paths: Vec<String>, from_archive: bool },
+    DragStart { paths: Vec<PathBuf>, from_archive: bool },
     /// Enter on more than ten files: ask "Open N files?", then `Explorer::open_file` each.
     OpenMany { paths: Vec<PathBuf> },
     /// The zoom (Ctrl+wheel, a pinch) went out past the smallest tiles: the folder is shown as the list, with

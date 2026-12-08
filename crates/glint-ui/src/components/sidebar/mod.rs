@@ -63,6 +63,7 @@ pub(crate) use rows::{label_search, tag_search};
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
 use std::future::Future;
+use std::path::Path;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -1060,13 +1061,8 @@ impl Sidebar {
             }
             return;
         }
-        let dragged = event
-            .dragged_item()
-            .downcast_ref::<ExternalPaths>()
-            .map(drops::paths)
-            .unwrap_or_default();
         let name = row_name(row);
-        let accepted = drop::under(row, &name, &dragged);
+        let accepted = drop::under(row, &name, drops::dragged(event));
         let hover = accepted.is_some().then_some(key);
         if let Some(under) = accepted {
             drops::answer(cx, Answer::Accept(under));
@@ -1085,19 +1081,19 @@ impl Sidebar {
         let Some(target) = self.rows.get(ix).and_then(drop::target_of) else {
             return;
         };
-        let paths = drops::paths(files);
+        let paths = files.paths().to_vec();
         if paths.is_empty() {
             return;
         }
         // A link (Alt) is copied: the explorer makes no shortcuts.
         let moving = drops::effect(cx) == DropEffect::Move;
         match target {
-            drop::Target::Folder(dest) => self
-                .explorer
-                .update(cx, |_, cx| Explorer::drop_files(paths, &dest, moving, cx).detach()),
-            drop::Target::Bin => self
-                .explorer
-                .update(cx, |_, cx| Explorer::drop_files(paths, RECYCLE_BIN, true, cx).detach()),
+            drop::Target::Folder(dest) => self.explorer.update(cx, |_, cx| {
+                Explorer::drop_files(paths, Path::new(&dest), moving, cx).detach();
+            }),
+            drop::Target::Bin => self.explorer.update(cx, |_, cx| {
+                Explorer::drop_files(paths, Path::new(RECYCLE_BIN), true, cx).detach();
+            }),
         }
     }
 }

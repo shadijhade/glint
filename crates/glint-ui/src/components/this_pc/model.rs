@@ -5,8 +5,9 @@
 //! elements, and translates the words (`t!`).
 
 use crate::components::status_bar::index::{Index, IndexState};
-use crate::explorer::{Drive, DriveKind};
-use glint_model::paths::{droppable, in_archive_path};
+use crate::explorer::{Drive, DriveKind, droppable};
+use glint_model::paths::in_archive_path;
+use std::path::{Path, PathBuf};
 
 /// The folders' cards are at least 10.5rem wide, with the same gap between them as the drives' (every card of a
 /// section the same width, the row shared out between them, the last row left-aligned: see [`card_width`]).
@@ -84,8 +85,8 @@ pub fn is_ejectable(kind: DriveKind) -> bool {
 
 /// Whether a drop of `paths` on the tile at `dest` is taken. Not on a CD or DVD drive (`disc`: its disc is read-only),
 /// not into an archive (read-only), and not where every file already is, so the tile doesn't light for them.
-pub fn drop_accepted(paths: &[String], dest: &str, disc: bool) -> bool {
-    !disc && !in_archive_path(dest) && !droppable(paths, dest).is_empty()
+pub fn drop_accepted(paths: &[PathBuf], dest: &str, disc: bool) -> bool {
+    !disc && !in_archive_path(dest) && paths.iter().any(|path| droppable(path, Path::new(dest)))
 }
 
 /// Where the focus goes from a tile. The view maps the arrow keys to these, reversing left and right in
@@ -365,12 +366,12 @@ mod tests {
 
     #[test]
     fn a_drop_is_refused_on_a_disc_and_where_the_files_already_are() {
-        let files = vec!["C:\\Users\\me\\Downloads\\ملف.txt".to_string()];
+        let files = vec![PathBuf::from("C:\\Users\\me\\Downloads\\ملف.txt")];
         assert!(drop_accepted(&files, "C:\\Users\\me\\Documents", false));
         // The files are in Downloads already: dropping them there does nothing, so the tile doesn't light.
         assert!(!drop_accepted(&files, "C:\\Users\\me\\Downloads", false));
         // A drive's root is refused for files at its top (they're there already) and taken for others.
-        assert!(!drop_accepted(&["C:\\readme.txt".to_string()], "C:\\", false));
+        assert!(!drop_accepted(&[PathBuf::from("C:\\readme.txt")], "C:\\", false));
         assert!(drop_accepted(&files, "C:\\", false));
         // A CD or DVD drive is read-only, whatever is dropped.
         assert!(!drop_accepted(&files, "D:\\", true));

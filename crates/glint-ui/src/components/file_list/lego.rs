@@ -101,18 +101,22 @@ pub(crate) fn accept(name: String, recipe: &LegoRecipe, cx: &App) {
     );
 }
 
+/// The File Lego recipe for dropping `dragged` on `entry`, if there is one.
+pub(crate) fn recipe(dragged: &[PathBuf], entry: &FileEntry) -> Option<LegoRecipe> {
+    // File Lego names files by text.
+    let sources: Vec<String> = dragged.iter().map(into_text).collect();
+    classify_drop(&sources, &into_text(&entry.path), entry.dir)
+}
+
 /// The file under the pointer (`hovered_file`) that a File Lego recipe for `dragged` may be armed on: once the
 /// pointer has dwelt on it long enough, the recipe is ready, and this is it with the file's path and name.
 pub(crate) fn under<V: Host>(
     view: &mut V,
     hovered_file: Option<FileEntry>,
-    dragged: &[String],
+    dragged: &[PathBuf],
     cx: &mut Context<V>,
 ) -> Option<(PathBuf, String, LegoRecipe)> {
-    // File Lego names files by text.
-    let recipe = hovered_file
-        .as_ref()
-        .and_then(|entry| classify_drop(dragged, &into_text(entry.path.as_path()), false));
+    let recipe = hovered_file.as_ref().and_then(|entry| recipe(dragged, entry));
     let (Some(entry), Some(recipe)) = (hovered_file, recipe) else {
         *view.hover() = None;
         return None;

@@ -271,7 +271,7 @@ impl TabStrip {
                 }
             }))
             .on_drop(cx.listener(move |this, drop: &ExternalPaths, _, cx| {
-                this.drop_files_on(drop_dest.as_deref(), crate::drops::paths(drop), cx);
+                this.drop_files_on(drop_dest.as_deref(), drop.paths().to_vec(), cx);
             }))
             // Tabs occlude the strip, so a tab dropped on a tab is dropped here.
             .on_drop(cx.listener(move |this, dragged: &DraggedTab, _, cx| {

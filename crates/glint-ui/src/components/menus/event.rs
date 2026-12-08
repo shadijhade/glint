@@ -172,5 +172,5 @@ pub enum MenuEvent {
     /// "Copy the text in it": the text Windows reads in a picture, to the clipboard.
     CopyTextIn { path: String },
     /// "Choose a folder…" under "Move or copy to": asks where these items go.
-    ChooseSendTo { paths: Vec<String>, moving: bool },
+    ChooseSendTo { paths: Vec<PathBuf>, moving: bool },
 }

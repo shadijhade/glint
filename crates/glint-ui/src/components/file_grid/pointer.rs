@@ -310,8 +310,7 @@ impl FileGrid {
         if chosen.is_empty() || chosen.iter().any(|entry| is_recycled(entry)) {
             return;
         }
-        // Paths inside an archive are text, and so are the paths a drag hands to Windows.
-        let paths: Vec<String> = chosen.iter().map(|entry| into_text(entry.path.clone())).collect();
+        let paths: Vec<PathBuf> = chosen.iter().map(|entry| entry.path.clone()).collect();
         let from_archive = chosen.iter().any(|entry| is_archived(entry));
         // The dragged items show dim (`dragging`) until the drag is over; out of an archive they are extracted
         // first, so those wait for their copies and aren't dimmed.

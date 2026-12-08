@@ -970,7 +970,7 @@ fn files_dropped_on_a_crumb_go_into_its_folder_with_the_drag_words(cx: &mut Test
     let _guard = testing::lock();
     let mut rig = rig(cx, false, 1400., "C:\\Users\\me\\Documents");
     let answers = DropAnswers::default();
-    let files = vec!["C:\\Users\\readme.txt".to_string()];
+    let files = vec![std::path::PathBuf::from("C:\\Users\\readme.txt")];
     let (x, y) = rig.centre("me");
     rig.drop_event(
         &answers,

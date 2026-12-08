@@ -913,14 +913,14 @@ fn the_arabic_interface_counts_the_marquees_columns_from_the_right(cx: &mut Test
 /// Hands Glint's drop target's events to the window, as it would, and returns what the views answered.
 struct Dragging {
     answers: DropAnswers,
-    files: Vec<String>,
+    files: Vec<PathBuf>,
 }
 
 impl Dragging {
     fn new(files: &[&str]) -> Self {
         Dragging {
             answers: DropAnswers::default(),
-            files: files.iter().map(ToString::to_string).collect(),
+            files: files.iter().map(PathBuf::from).collect(),
         }
     }
 
@@ -1000,7 +1000,7 @@ fn files_dragged_onto_a_folder_tile_go_into_it_and_onto_the_background_into_the_
     // The words are the ones File Explorer's picture will show.
     let words = env
         .grid
-        .read_with(&env.visual, |grid, cx| grid.drop_words(r"C:\x\docs", cx));
+        .read_with(&env.visual, |grid, cx| grid.drop_words(Path::new(r"C:\x\docs"), cx));
     assert_eq!(
         (words.copy.as_str(), words.moves.as_str(), words.always_move),
         ("Copy to %1", "Move to %1", false)
@@ -1070,13 +1070,13 @@ fn the_recycle_bin_always_moves_and_a_folders_own_name_is_on_the_drag(cx: &mut T
     let _guard = testing::lock();
     let env = env(cx, &disk(0), plain());
     env.grid.read_with(&env.visual, |grid, cx| {
-        let bin = grid.drop_words(glint_model::paths::RECYCLE_BIN, cx);
+        let bin = grid.drop_words(Path::new(glint_model::paths::RECYCLE_BIN), cx);
         assert!(bin.always_move);
         assert_eq!(bin.name, "Recycle Bin");
-        let folder = grid.drop_words(r"C:\x\docs", cx);
+        let folder = grid.drop_words(Path::new(r"C:\x\docs"), cx);
         assert!(!folder.always_move);
         assert_eq!(folder.name, "docs");
-        let arabic = grid.drop_words(r"C:\x\تقارير", cx);
+        let arabic = grid.drop_words(Path::new(r"C:\x\تقارير"), cx);
         assert_eq!(arabic.name, "تقارير");
     });
 }

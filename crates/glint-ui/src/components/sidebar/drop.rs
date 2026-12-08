@@ -5,8 +5,10 @@
 
 use super::rows::Row;
 use crate::drops::into_folder;
+use crate::explorer::droppable;
 use crate::platform::dragdrop::Under;
-use glint_model::paths::{droppable, in_archive_path, is_gallery, is_recent, is_recycle_bin};
+use glint_model::paths::{in_archive_path, is_gallery, is_recent, is_recycle_bin};
+use std::path::{Path, PathBuf};
 
 /// Where a drop on a row goes.
 #[derive(Clone, Debug, PartialEq)]
@@ -37,9 +39,12 @@ pub(super) fn target_of(row: &Row) -> Option<Target> {
 /// The drag picture's words for dropping `dragged` on `row` named `name`, or `None` where the drop is
 /// refused: the row takes nothing, or the files are already there (or are that folder or above it), so there
 /// is nothing to do. `name` is the row's name as the person reads it.
-pub(super) fn under(row: &Row, name: &str, dragged: &[String]) -> Option<Under> {
+pub(super) fn under(row: &Row, name: &str, dragged: &[PathBuf]) -> Option<Under> {
     match target_of(row)? {
-        Target::Folder(dest) => (!droppable(dragged, &dest).is_empty()).then(|| into_folder(name, false)),
+        Target::Folder(dest) => dragged
+            .iter()
+            .any(|path| droppable(path, Path::new(&dest)))
+            .then(|| into_folder(name, false)),
         Target::Bin => Some(into_folder(name, true)),
     }
 }
@@ -97,7 +102,7 @@ mod tests {
 
     #[test]
     fn files_already_in_the_folder_are_refused_and_the_bin_always_moves() {
-        let dragged = vec!["D:\\Work\\a.txt".to_string()];
+        let dragged = vec![PathBuf::from("D:\\Work\\a.txt")];
         assert_eq!(under(&folder("D:\\Work"), "Work", &dragged), None, "already there");
         let into = under(&folder("D:\\Other"), "Other", &dragged);
         assert!(matches!(&into, Some(u) if u.name == "Other" && !u.always_move));

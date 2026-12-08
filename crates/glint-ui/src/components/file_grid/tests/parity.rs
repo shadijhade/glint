@@ -119,7 +119,7 @@ fn the_arrow_keys_landing_on_a_folder_read_it_ahead(cx: &mut TestAppContext) {
 }
 
 /// What a drop of a file from another drive would go into, with the pointer on `tile` (or on nothing).
-fn drop_into(env: &mut Env, tile: Option<usize>) -> Option<String> {
+fn drop_into(env: &mut Env, tile: Option<usize>) -> Option<PathBuf> {
     let at = env.visual.update(|window, cx| {
         window.render_frame(cx);
         match tile {
@@ -127,7 +127,7 @@ fn drop_into(env: &mut Env, tile: Option<usize>) -> Option<String> {
             None => point(px(2.), px(2.)),
         }
     });
-    let dragged = vec!["D:\\elsewhere\\z.txt".to_string()];
+    let dragged = vec![PathBuf::from("D:\\elsewhere\\z.txt")];
     env.grid
         .read_with(&env.visual, |grid, cx| grid.drop_under(at, &dragged, cx))
         .map(|(dest, _)| dest)
@@ -141,8 +141,8 @@ fn nothing_is_dropped_into_the_gallery_or_recent(cx: &mut TestAppContext) {
     disk.folder(RECENT, vec![]);
     let mut env = env(cx, &disk, plain());
     // A folder tile takes it, and so does the folder itself.
-    assert_eq!(drop_into(&mut env, Some(0)).as_deref(), Some("C:\\x\\docs"));
-    assert_eq!(drop_into(&mut env, None).as_deref(), Some("C:\\x"));
+    assert_eq!(drop_into(&mut env, Some(0)).as_deref(), Some(Path::new("C:\\x\\docs")));
+    assert_eq!(drop_into(&mut env, None).as_deref(), Some(Path::new("C:\\x")));
 
     for place in [GALLERY, RECENT] {
         env.go(place);

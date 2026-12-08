@@ -29,16 +29,17 @@
 #[cfg(test)]
 mod tests;
 
-use crate::explorer::{Explorer, NavOptions, Tab, explorer};
+use crate::explorer::{Explorer, NavOptions, Tab, droppable, explorer};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect};
 use crate::{drops, theme};
 use crate::{i18n, t};
 use glint_model::format::now_ms;
-use glint_model::paths::{base_name, droppable, in_archive_path, is_folder_path, is_recent, parent_path};
+use glint_model::paths::{base_name, in_archive_path, is_folder_path, is_recent, parent_path};
 use glint_model::rank::{Visit, frecency};
 use glint_model::store::OrderedMap;
 use std::cell::Cell;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 /// The most folders shown.
@@ -185,8 +186,8 @@ impl FrequentFolders {
 
     /// Whether a drop of `paths` on the folder is taken: not into an archive (read-only), and not where every file
     /// already is.
-    fn drop_accepted(paths: &[String], dest: &str) -> bool {
-        !in_archive_path(dest) && !droppable(paths, dest).is_empty()
+    fn drop_accepted(paths: &[PathBuf], dest: &str) -> bool {
+        !in_archive_path(dest) && paths.iter().any(|path| droppable(path, Path::new(dest)))
     }
 
     /// Files dragged over tile `index`: says what a drop would do, and lights the tile while it is taken.
@@ -198,8 +199,7 @@ impl FrequentFolders {
             self.leave_tile(index, cx);
             return;
         }
-        let paths = drops::paths(event.drag(cx));
-        if Self::drop_accepted(&paths, &tile.path) {
+        if Self::drop_accepted(drops::dragged(event), &tile.path) {
             drops::answer(cx, Answer::Accept(drops::into_folder(tile.name.to_string(), false)));
             if self.drop_over.get() != Some(index) {
                 self.drop_over.set(Some(index));
@@ -225,12 +225,14 @@ impl FrequentFolders {
         let Some(dest) = self.tiles.get(index).map(|tile| tile.path.clone()) else {
             return;
         };
-        let paths = drops::paths(dropped);
-        if !Self::drop_accepted(&paths, &dest) {
+        if !Self::drop_accepted(dropped.paths(), &dest) {
             return;
         }
+        let paths = dropped.paths().to_vec();
         let moves = drops::effect(cx) == DropEffect::Move;
-        explorer(cx).update(cx, |_, cx| Explorer::drop_files(paths, &dest, moves, cx).detach());
+        explorer(cx).update(cx, |_, cx| {
+            Explorer::drop_files(paths, Path::new(&dest), moves, cx).detach();
+        });
     }
 
     /// Keys on the tiles: the arrows move (left and right along the reading direction), Home and End jump, Enter

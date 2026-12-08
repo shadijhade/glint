@@ -393,7 +393,7 @@ fn tile_middle(visual: &mut VisualTestContext, view: &Entity<ThisPc>, index: usi
 /// A drag of `paths` over the point (x, y), dropped there with `effect` if the tile takes it. Returns the answer
 /// the tile gave while the drag was over the point.
 fn drop_at(visual: &mut VisualTestContext, paths: &[&str], (x, y): (f32, f32), effect: DropEffect) -> Answer {
-    let files: Vec<String> = paths.iter().map(ToString::to_string).collect();
+    let files: Vec<std::path::PathBuf> = paths.iter().map(std::path::PathBuf::from).collect();
     let answers = DropAnswers::default();
     visual.update(|window, cx| {
         window.render_frame(cx);
@@ -518,7 +518,7 @@ fn the_tile_under_the_files_lights_up_and_lets_go_when_they_leave(cx: &mut TestA
     let (mut visual, view, _explorer, _disk) = setup(cx, standard_drives(), false);
     let (x, y) = tile_middle(&mut visual, &view, 1);
     let answers = DropAnswers::default();
-    let files = vec!["C:\\Users\\me\\Desktop\\a.txt".to_string()];
+    let files = vec![std::path::PathBuf::from("C:\\Users\\me\\Desktop\\a.txt")];
     visual.update(|window, cx| {
         window.render_frame(cx);
         dispatch(

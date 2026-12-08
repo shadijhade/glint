@@ -29,7 +29,7 @@ use glint_model::paths::{base_name, into_text, same_path};
 use glint_model::store::ViewMode;
 use std::collections::HashSet;
 use std::ffi::OsStr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 impl Workspace {
     /// "Search here" on a folder (the folder menu, the sidebar's): the folder opens in this tab and the search
@@ -63,7 +63,11 @@ impl Workspace {
             // A failure was told already (and a cancel says nothing).
             let copies = extracting.await;
             let effect = match &copies {
-                Ok(copies) => Some(cx.update(|cx| dragdrop::drag_out(cx, MAIN, copies.clone(), true)).await),
+                // The staged copies are named as text.
+                Ok(copies) => {
+                    let copies = copies.iter().map(PathBuf::from).collect();
+                    Some(cx.update(|cx| dragdrop::drag_out(cx, MAIN, copies, true)).await)
+                }
                 Err(_) => None,
             };
             cx.update(|cx| {
@@ -427,8 +431,8 @@ impl Workspace {
                     return;
                 };
                 if *from_archive {
-                    // They're extracted first, then dragged as copies.
-                    Self::drag_from_archive(paths.clone(), Some(grid), cx);
+                    // They're extracted first, then dragged as copies. Paths inside an archive are text.
+                    Self::drag_from_archive(paths.iter().map(into_text).collect(), Some(grid), cx);
                 } else {
                     let drag = dragdrop::drag_out(cx, MAIN, paths.clone(), false);
                     cx.spawn(async move |_, cx| {
@@ -827,12 +831,12 @@ impl Workspace {
     }
 
     /// "Move or copy to": the items go to `folder` (the explorer counts the place, as for every copy and move).
-    fn send_to(paths: Vec<String>, folder: &str, moving: bool, cx: &mut Context<Self>) {
+    fn send_to(paths: Vec<PathBuf>, folder: &Path, moving: bool, cx: &mut Context<Self>) {
         Self::explorer(cx, |_, cx| Explorer::drop_files(paths, folder, moving, cx).detach());
     }
 
     /// "Choose a folder…": asks where, then moves or copies there.
-    fn choose_send_to(paths: Vec<String>, moving: bool, window: &mut Window, cx: &mut Context<Self>) {
+    fn choose_send_to(paths: Vec<PathBuf>, moving: bool, window: &mut Window, cx: &mut Context<Self>) {
         let title = if moving { t!("Move to") } else { t!("Copy to") };
         let options = pickers::Options::new()
             .title(title.to_string())
@@ -840,7 +844,8 @@ impl Workspace {
         let picked = pickers::open_folder(options);
         cx.spawn_in(window, async move |this, cx| {
             if let Ok(Some(folder)) = picked.await {
-                let _ = this.update(cx, |_, cx| Self::send_to(paths, &folder, moving, cx));
+                // The folder picker names its folder as text.
+                let _ = this.update(cx, |_, cx| Self::send_to(paths, Path::new(&folder), moving, cx));
             }
         })
         .detach();

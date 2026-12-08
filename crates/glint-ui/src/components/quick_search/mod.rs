@@ -558,8 +558,7 @@ impl QuickSearch {
         }
         drag.started = true;
         // The drag's loop runs from the message pump (core posts it); this resolves when it ends.
-        // The paths a drag hands to Windows are text.
-        let dragging = self.source.drag(cx, vec![into_text(drag.path.clone())]);
+        let dragging = self.source.drag(cx, vec![drag.path.clone()]);
         cx.spawn(async move |this, cx| {
             let _ = dragging.await;
             this.update(cx, |this, _| this.drag = None).ok();
