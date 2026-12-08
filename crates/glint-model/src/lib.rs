@@ -28,6 +28,7 @@ pub mod hex;
 pub mod i18n;
 pub mod json_tree;
 pub mod keyboard;
+pub mod location;
 pub mod markdown;
 pub mod marks;
 pub mod natural;
@@ -43,3 +44,5 @@ pub mod store;
 pub mod text;
 pub mod time_machine;
 pub mod usage;
+
+pub use location::{Location, Place};

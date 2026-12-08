@@ -1,0 +1,270 @@
+use super::*;
+use serde_json::json;
+use std::collections::HashSet;
+
+const SHADOW_TOP: &str = r"\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy7\";
+
+/// `text` with each `|` replaced by the next of `lone`, unpaired surrogates (`|` can't be in a Windows name).
+fn with_lone(text: &str, lone: &[u16]) -> OsString {
+    let mut lone = lone.iter();
+    let units: Vec<u16> = text
+        .encode_utf16()
+        .map(|unit| match unit {
+            0x7C => *lone.next().expect("a surrogate for each |"),
+            unit => unit,
+        })
+        .collect();
+    OsString::from_wide(&units)
+}
+
+fn names(trail: &[Crumb]) -> Vec<&str> {
+    trail.iter().map(|crumb| crumb.name.as_str()).collect()
+}
+
+fn locations(trail: &[Crumb]) -> Vec<&Location> {
+    trail.iter().map(|crumb| &crumb.location).collect()
+}
+
+#[test]
+fn the_empty_text_is_this_pc_and_places_go_by_name_in_any_case() {
+    assert_eq!(Location::parse(paths::THIS_PC), Location::Place(Place::ThisPc));
+    assert_eq!(Location::default(), Location::Place(Place::ThisPc));
+    for (text, place) in [
+        (paths::RECYCLE_BIN, Place::RecycleBin),
+        ("SHELL:recyclebinfolder", Place::RecycleBin),
+        (paths::RECENT, Place::Recent),
+        ("shell:RECENT", Place::Recent),
+        (paths::GALLERY, Place::Gallery),
+        ("Shell:gallery", Place::Gallery),
+    ] {
+        let location = Location::parse(text);
+        assert_eq!(location, Location::Place(place), "{text}");
+        assert_eq!(location.text(), place.text(), "{text} comes back as Glint spells it");
+    }
+    for near in [
+        "shell:",
+        r"shell:Recent\",
+        " shell:Recent",
+        "shell:RecycleBin",
+        r"C:\$Recycle.Bin",
+    ] {
+        assert!(matches!(Location::parse(near), Location::Disk(_)), "{near}");
+    }
+}
+
+#[test]
+fn a_disk_path_is_taken_as_it_is_written() {
+    for text in [
+        r"C:\Users\me",
+        "C:",
+        "c:/a//b/",
+        r"\\nas\photos\2024",
+        r"\\nas",
+        r"\\?\C:\long\path",
+        r"\\?\UNC\nas\share\docs",
+        r"\\wsl.localhost\Ubuntu\home",
+        r"\\wsl$\Debian",
+        SHADOW_TOP,
+        r"C:\a\b.zipper",
+        r"C:\a\.zip.txt",
+        "relative",
+        "/home/me",
+    ] {
+        let location = Location::parse(text);
+        assert_eq!(location, Location::Disk(PathBuf::from(text)), "{text}");
+        assert_eq!(location.text(), text);
+    }
+}
+
+#[test]
+fn an_archive_path_is_cut_after_its_first_archive_name() {
+    let nested = r"C:\Dö\photos.zip\2024\old.7z\summer";
+    let location = Location::parse(nested);
+    assert_eq!(
+        location,
+        Location::Archive {
+            file: PathBuf::from(r"C:\Dö\photos.zip"),
+            inside: r"\2024\old.7z\summer".to_string(),
+        }
+    );
+    assert_eq!(location.text(), nested);
+    assert_eq!(
+        Location::parse(r"C:\a\b.7z"),
+        Location::Archive {
+            file: PathBuf::from(r"C:\a\b.7z"),
+            inside: String::new(),
+        }
+    );
+    assert_eq!(
+        Location::parse("C:/a/B.ZIP/x"),
+        Location::Archive {
+            file: PathBuf::from("C:/a/B.ZIP"),
+            inside: "/x".to_string(),
+        }
+    );
+    assert_eq!(
+        Location::parse(r"\\nas\share\backup.tar.gz\etc"),
+        Location::Archive {
+            file: PathBuf::from(r"\\nas\share\backup.tar.gz"),
+            inside: r"\etc".to_string(),
+        }
+    );
+    // A real folder named like an archive reads as one, as `archive_in_path` reads it.
+    assert!(Location::parse(r"D:\backups.zip\2024").in_archive_path());
+}
+
+#[test]
+fn equal_locations_hold_the_same_units_and_same_ones_name_the_same_folder() {
+    let folder = Location::parse(r"C:\Users");
+    for other in [r"C:\Users\", "C:/Users", r"c:\users"] {
+        assert_ne!(Location::parse(other), folder, "{other}");
+    }
+    assert!(Location::parse(r"C:\Users\").same(&folder) && Location::parse(r"c:\USERS").same(&folder));
+    assert!(!Location::parse("C:/Users").same(&folder), "as `same_path` compares");
+    let set: HashSet<Location> = [r"C:\Users", r"C:\Users", r"C:\Users\"].map(Location::parse).into();
+    assert_eq!(set.len(), 2);
+}
+
+#[test]
+fn a_path_that_is_not_valid_unicode_keeps_every_unit() {
+    let path = with_lone(r"C:\a|b\c", &[0xD800]);
+    let location = Location::from_path(path.clone());
+    assert_eq!(location, Location::Disk(path.clone().into()));
+    assert_eq!(location.os_text(), path.as_os_str());
+    assert_eq!(location.text(), "C:\\a\u{FFFD}b\\c");
+    let folder = Location::from_path(with_lone(r"C:\a|b", &[0xD800]));
+    assert_eq!(location.parent(), folder);
+    assert_eq!(folder.parent(), Location::parse(r"C:\"));
+    assert_eq!(folder.base_name(), "a\u{FFFD}b");
+    assert_eq!(
+        location.join(with_lone("d|", &[0xDC00])),
+        Location::from_path(with_lone(r"C:\a|b\c\d|", &[0xD800, 0xDC00]))
+    );
+    let trail = location.crumbs();
+    assert_eq!(names(&trail), [r"C:\", "a\u{FFFD}b", "c"]);
+    assert_eq!(locations(&trail), [&Location::parse(r"C:\"), &folder, &location]);
+}
+
+#[test]
+fn keys_tell_apart_paths_that_differ_in_a_surrogate_but_not_in_case() {
+    let high = Location::from_path(with_lone(r"C:\A|", &[0xD800]));
+    let other = Location::from_path(with_lone(r"C:\A|", &[0xD801]));
+    assert_ne!(high.fold_key(), other.fold_key());
+    assert_ne!(high.lower_key(), other.lower_key());
+    assert!(!high.same(&other));
+    let lower = Location::from_path(with_lone(r"c:\a|\", &[0xD800]));
+    assert!(high.same(&lower));
+    assert_eq!(high.fold_key(), lower.fold_key());
+    assert_eq!(high.lower_key(), path_json::to_key(&with_lone(r"c:\a|", &[0xD800])));
+    assert_ne!(
+        high.lower_key(),
+        lower.lower_key(),
+        "the lower-case key keeps a closing separator"
+    );
+}
+
+#[test]
+fn keys_of_valid_text_are_the_text_itself() {
+    let folder = Location::parse(r"C:\Users\Dö\");
+    assert_eq!(folder.fold_key(), r"c:\users\dö");
+    assert_eq!(folder.lower_key(), r"c:\users\dö\");
+    assert_eq!(Location::parse(paths::RECENT).lower_key(), "shell:recent");
+    assert_eq!(Location::parse(paths::THIS_PC).fold_key(), "");
+}
+
+#[test]
+fn an_archive_whose_name_is_not_valid_unicode_keeps_its_units() {
+    let path = with_lone(r"C:\|.zip\sub", &[0xDC00]);
+    let location = Location::from_path(path.clone());
+    assert_eq!(
+        location,
+        Location::Archive {
+            file: with_lone(r"C:\|.zip", &[0xDC00]).into(),
+            inside: r"\sub".to_string(),
+        }
+    );
+    assert_eq!(location.os_text(), path.as_os_str());
+    // Names inside an archive are text.
+    assert_eq!(
+        Location::from_path(with_lone(r"C:\a.zip\|", &[0xDC00])),
+        Location::Archive {
+            file: PathBuf::from(r"C:\a.zip"),
+            inside: "\\\u{FFFD}".to_string(),
+        }
+    );
+}
+
+#[test]
+fn stand_ins_avoid_the_characters_a_path_holds() {
+    // A path that holds U+E000, the first private-use character, gets the next one as a stand-in.
+    let location = Location::from_path(with_lone("C:\\\u{E000}|\\x", &[0xD800]));
+    assert_eq!(
+        location.parent(),
+        Location::from_path(with_lone("C:\\\u{E000}|", &[0xD800]))
+    );
+    assert_eq!(
+        location.join("\u{E001}"),
+        Location::from_path(with_lone("C:\\\u{E000}|\\x\\\u{E001}", &[0xD800]))
+    );
+}
+
+#[test]
+fn a_shadow_copy_top_keeps_its_name_in_the_trail() {
+    let path = with_lone(&format!(r"{SHADOW_TOP}Users\|"), &[0xD800]);
+    let trail = Location::from_path(path).crumbs_with(|_| "C: on 2 Nov \u{E000}".to_string());
+    assert_eq!(names(&trail), ["C: on 2 Nov \u{E000}", "Users", "\u{FFFD}"]);
+    assert_eq!(trail.first().map(|top| top.location.text()), Some(SHADOW_TOP.into()));
+}
+
+#[test]
+fn text_converts_to_a_location_as_it_parses() {
+    assert_eq!(Location::from(r"D:\Studio"), Location::parse(r"D:\Studio"));
+    assert_eq!(
+        Location::from(paths::GALLERY.to_string()),
+        Location::Place(Place::Gallery)
+    );
+    assert_eq!(
+        Location::from(r"C:\a.zip\b".to_string()),
+        Location::parse(r"C:\a.zip\b")
+    );
+}
+
+#[test]
+fn json_holds_the_text_or_the_units_of_a_path_that_is_not_valid_unicode() {
+    for text in [
+        paths::THIS_PC,
+        paths::RECENT,
+        r"C:\Users\Dö",
+        r"\\nas\photos",
+        r"C:\a\photos.zip\2024",
+    ] {
+        let location = Location::parse(text);
+        let value = serde_json::to_value(&location).unwrap();
+        assert_eq!(value, json!(text));
+        assert_eq!(serde_json::from_value::<Location>(value).unwrap(), location);
+    }
+    let path = with_lone(r"C:\|.zip\b", &[0xD800]);
+    let location = Location::from_path(path.clone());
+    let value = serde_json::to_value(&location).unwrap();
+    assert_eq!(value, json!({ "wide": path.encode_wide().collect::<Vec<u16>>() }));
+    assert_eq!(serde_json::from_value::<Location>(value).unwrap(), location);
+}
+
+#[test]
+fn json_reads_a_place_in_any_case_and_writes_it_as_glint_spells_it() {
+    let location: Location = serde_json::from_str(r#""SHELL:RECYCLEBINFOLDER""#).unwrap();
+    assert_eq!(location, Location::Place(Place::RecycleBin));
+    assert_eq!(serde_json::to_string(&location).unwrap(), r#""shell:RecycleBinFolder""#);
+}
+
+#[test]
+fn a_map_key_is_the_text_or_the_units_in_hex() {
+    let folder = Location::parse(r"C:\Users");
+    assert_eq!(folder.map_key(), r"C:\Users");
+    assert!(matches!(folder.map_key(), Cow::Borrowed(_)));
+    let lone = Location::from_path(with_lone(r"C:\|", &[0xDC00]));
+    assert_eq!(lone.map_key(), "wide:0043003a005cdc00");
+    for location in [folder, lone, Location::parse("wide:0041"), Location::default()] {
+        assert_eq!(Location::from_map_key(&location.map_key()), location);
+    }
+}
