@@ -95,6 +95,7 @@ pub fn run() -> i32 {
         glint_core::startup::mark("theme, language, actions");
         core_bridge::init(cx);
         glint_core::startup::mark("core");
+        components::settings::about::init(cx);
 
         // Closing the last window quits. With the tray keeping Glint running, closing only hides the window
         // (startup.rs), so this doesn't come.

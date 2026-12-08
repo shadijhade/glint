@@ -50,6 +50,11 @@ use std::time::{Duration, Instant};
 /// The section Settings opens at to show About, where an update installs.
 pub const ABOUT: &str = "settings-about";
 
+/// Makes Settings' About panel from the backend and whether this is the Microsoft Store's copy (no slot, no About).
+pub struct AboutSlot(pub fn(Arc<dyn Backend>, bool, &mut App) -> AnyView);
+
+impl Global for AboutSlot {}
+
 /// How long a row search opened stays marked.
 const MARKED_FOR: Duration = Duration::from_millis(2600);
 /// How long a section that was asked for is kept at the top of its page while the page settles.
@@ -111,7 +116,7 @@ pub struct SettingsView {
     pub(crate) instant: Entity<instant::InstantSearch>,
     pub(crate) tools: Entity<tools::Tools>,
     pub(crate) integration: Entity<integration::FileExplorerRows>,
-    pub(crate) about: Entity<about::About>,
+    pub(crate) about: Option<AnyView>,
     pub(crate) editors: Vec<Opener>,
     _subscriptions: Vec<Subscription>,
 }
@@ -165,7 +170,7 @@ impl SettingsView {
         Entity<instant::InstantSearch>,
         Entity<tools::Tools>,
         Entity<integration::FileExplorerRows>,
-        Entity<about::About>,
+        Option<AnyView>,
     ) {
         let instant = {
             let backend = backend.clone();
@@ -179,10 +184,10 @@ impl SettingsView {
             let backend = backend.clone();
             cx.new(|cx| integration::FileExplorerRows::new(backend, window, cx))
         };
-        let about = {
-            let backend = backend.clone();
-            cx.new(|cx| about::About::new(backend, store, cx))
-        };
+        let about = cx
+            .try_global::<AboutSlot>()
+            .map(|slot| slot.0)
+            .map(|make| make(backend.clone(), store, cx));
         (instant, tools, integration, about)
     }
 
@@ -248,7 +253,6 @@ impl SettingsView {
             cx.observe_global::<persistence::Persistence>(|_, cx| cx.notify()),
             cx.observe(&tools, |_, _, cx| cx.notify()),
             cx.observe(&instant, |_, _, cx| cx.notify()),
-            cx.observe(&about, |_, _, cx| cx.notify()),
         ];
         subscriptions.shrink_to_fit();
         widgets::mark(None);

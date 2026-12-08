@@ -229,7 +229,7 @@ impl SettingsView {
             "text-search-skips" => self.text_skips(&s, t, cx),
             "tools" => self.tools.clone().into_any_element(),
             "history" => Self::history(&s, t, cx),
-            "about" => self.about.clone().into_any_element(),
+            "about" => self.about.clone()?.into_any_element(),
             _ => return None,
         })
     }

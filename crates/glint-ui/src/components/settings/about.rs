@@ -6,9 +6,9 @@
 //! automatically (the setting the model follows). It reads the shared model lazily, so a Settings opened before
 //! the model exists (tests) draws the check and waits.
 
-use crate::components::settings::Backend;
 use crate::components::settings::transfer::Transfer;
 use crate::components::settings::widgets::{self, bad, good};
+use crate::components::settings::{AboutSlot, Backend};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{actions, state, t, theme};
@@ -21,6 +21,13 @@ use std::time::SystemTime;
 
 /// Glint's page, for the GitHub button (`REPO_URL`).
 pub const REPO_URL: &str = "https://github.com/shadijhade/glint";
+
+/// Puts this card in Settings, through its [`AboutSlot`].
+pub fn init(cx: &mut App) {
+    cx.set_global(AboutSlot(|backend, store, cx| {
+        cx.new(|cx| About::new(backend, store, cx)).into()
+    }));
+}
 
 /// The About card.
 pub struct About {

@@ -23,6 +23,15 @@ fn label_of(cx: &mut VisualTestContext, id: &str) -> Option<String> {
     })
 }
 
+/// The About card of a Settings opened after `testing::init`, which fills its slot.
+fn about_of(view: &Entity<SettingsView>, cx: &App) -> Entity<about::About> {
+    view.read(cx)
+        .about
+        .clone()
+        .and_then(|about| about.downcast::<about::About>().ok())
+        .expect("Settings has the About card")
+}
+
 #[gpui_kit::test]
 fn instant_search_turns_on_says_so_and_turns_off(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -187,7 +196,7 @@ fn the_settings_file_exports_everything_and_imports_the_parts_ticked(cx: &mut Te
     settle(&mut visual, |cx| label_of(cx, "settings-incoming").is_some());
     assert_eq!(label_of(&mut visual, "settings-incoming").as_deref(), Some("out.json"));
     // Everything in it is ticked except history and the folders Ctrl+K ranks (which it has none of).
-    let transfer = visual.update(|_, cx| view.read(cx).about.read(cx).transfer().clone());
+    let transfer = visual.update(|_, cx| about_of(&view, cx).read(cx).transfer().clone());
     let ticked = visual.update(|_, cx| transfer.read(cx).ticked());
     assert!(ticked.contains(&persistence::Part::Settings) && ticked.contains(&persistence::Part::Pinned));
     // Take only the pinned folders: untick Settings.
@@ -208,7 +217,7 @@ fn the_settings_file_exports_everything_and_imports_the_parts_ticked(cx: &mut Te
     settle(&mut visual, |_| lock(&fake.picks).is_empty());
     visual.run_until_parked();
     // Nothing is offered from a file that isn't one.
-    let offering = visual.update(|_, cx| view.read(cx).about.read(cx).transfer().read(cx).offering());
+    let offering = visual.update(|_, cx| about_of(&view, cx).read(cx).transfer().read(cx).offering());
     assert!(!offering);
     // Importing the whole thing, adding, brings the setting back.
     lock(&fake.picks).push_back(Some(path.display().to_string()));
