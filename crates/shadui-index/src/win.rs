@@ -10,7 +10,8 @@ mod services;
 mod shell;
 
 pub use files::{
-    DRIVE_REMOTE, drive_type, file_attributes, file_information, fixed_drives, local_file_time, volume_information,
+    DRIVE_REMOTE, drive_type, file_attributes, file_information, fixed_drives, local_file_time, open_by_id, open_in,
+    volume_information,
 };
 pub use pipes::wait_for_pipe;
 pub use process::{cancel_synchronous_io, high_qos, open_current_thread};

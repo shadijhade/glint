@@ -1,14 +1,29 @@
 //! Files, folders and drives.
 
 use super::{AlignedBuf, Handle, os_error, wide};
+use crate::num;
+use std::ffi::OsStr;
+use std::fs::File;
 use std::io;
+use std::os::windows::ffi::OsStrExt;
+use std::os::windows::io::FromRawHandle;
 use std::path::Path;
-use windows::Win32::Foundation::{FILETIME, MAX_PATH};
-use windows::Win32::Storage::FileSystem::{
-    FILE_INFO_BY_HANDLE_CLASS, FileTimeToLocalFileTime, GetDriveTypeW, GetFileAttributesW,
-    GetFileInformationByHandleEx, GetLogicalDrives, GetVolumeInformationW, INVALID_FILE_ATTRIBUTES,
+use windows::Wdk::Foundation::OBJECT_ATTRIBUTES;
+use windows::Wdk::Storage::FileSystem::{
+    FILE_OPEN, FILE_OPEN_FOR_BACKUP_INTENT, FILE_OPEN_REPARSE_POINT, FILE_SYNCHRONOUS_IO_NONALERT, NtCreateFile,
 };
-use windows::core::PCWSTR;
+use windows::Win32::Foundation::{
+    FILETIME, HANDLE, MAX_PATH, OBJ_CASE_INSENSITIVE, STATUS_NAME_TOO_LONG, UNICODE_STRING,
+};
+use windows::Win32::Storage::FileSystem::{
+    ExtendedFileIdType, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_FLAGS_AND_ATTRIBUTES,
+    FILE_ID_128, FILE_ID_DESCRIPTOR, FILE_ID_DESCRIPTOR_0, FILE_INFO_BY_HANDLE_CLASS, FILE_READ_ATTRIBUTES,
+    FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FileTimeToLocalFileTime, GetDriveTypeW, GetFileAttributesW,
+    GetFileInformationByHandleEx, GetLogicalDrives, GetVolumeInformationW, INVALID_FILE_ATTRIBUTES, OpenFileById,
+    SYNCHRONIZE,
+};
+use windows::Win32::System::IO::IO_STATUS_BLOCK;
+use windows::core::{PCWSTR, PWSTR};
 
 /// Fills `buf` with the information that `class` names about an open file.
 ///
@@ -29,6 +44,82 @@ pub fn file_information(
             u32::try_from(buf.len()).unwrap_or(u32::MAX),
         )
     }
+}
+
+/// Opens the file with id `id` on the volume of `volume`, an open handle on any file of it, with `access`. A
+/// junction or link is opened as itself. Without `FILE_FLAG_OPEN_REPARSE_POINT` a junction's open fails as if it
+/// were gone. No path is followed, so nothing renamed or replaced since the id was read can lead elsewhere.
+///
+/// # Errors
+///
+/// Any error from `OpenFileById`, such as that the file is gone.
+pub fn open_by_id(volume: &Handle, id: u128, access: u32) -> windows::core::Result<File> {
+    let descriptor = FILE_ID_DESCRIPTOR {
+        dwSize: num::size_u32::<FILE_ID_DESCRIPTOR>(),
+        Type: ExtendedFileIdType,
+        Anonymous: FILE_ID_DESCRIPTOR_0 {
+            ExtendedFileId: FILE_ID_128 {
+                Identifier: id.to_le_bytes(),
+            },
+        },
+    };
+    // SAFETY: `volume` is the caller's open handle, `descriptor` is a local with its size set, and no security
+    // attributes are passed. Only the `File` owns the new handle.
+    unsafe {
+        OpenFileById(
+            volume.0,
+            &raw const descriptor,
+            access,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            None,
+            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
+        )
+        .map(|file| File::from_raw_handle(file.0))
+    }
+}
+
+/// Opens the entry `name` of `folder` to read its attributes, as itself (a link isn't followed).
+///
+/// # Errors
+///
+/// Any error from `NtCreateFile`, such as that the entry is gone, and `STATUS_NAME_TOO_LONG` for a name longer than
+/// a `UNICODE_STRING` holds.
+pub fn open_in(folder: &Handle, name: &OsStr) -> windows::core::Result<Handle> {
+    let mut units: Vec<u16> = name.encode_wide().collect();
+    let bytes = u16::try_from(units.len() * 2).map_err(|_| windows::core::Error::from(STATUS_NAME_TOO_LONG))?;
+    let object = UNICODE_STRING {
+        Length: bytes,
+        MaximumLength: bytes,
+        Buffer: PWSTR(units.as_mut_ptr()),
+    };
+    let attributes = OBJECT_ATTRIBUTES {
+        Length: num::size_u32::<OBJECT_ATTRIBUTES>(),
+        RootDirectory: folder.0,
+        ObjectName: &raw const object,
+        Attributes: OBJ_CASE_INSENSITIVE,
+        ..Default::default()
+    };
+    let mut handle = HANDLE::default();
+    let mut status_block = IO_STATUS_BLOCK::default();
+    // SAFETY: `units`, `object` and `attributes` live through the call, `folder` is an open handle, and the two
+    // outputs are ours.
+    let status = unsafe {
+        NtCreateFile(
+            &raw mut handle,
+            FILE_READ_ATTRIBUTES | SYNCHRONIZE,
+            &raw const attributes,
+            &raw mut status_block,
+            None,
+            FILE_FLAGS_AND_ATTRIBUTES(0),
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            FILE_OPEN,
+            FILE_OPEN_REPARSE_POINT | FILE_OPEN_FOR_BACKUP_INTENT | FILE_SYNCHRONOUS_IO_NONALERT,
+            None,
+            0,
+        )
+    };
+    status.ok()?;
+    Ok(Handle(handle))
 }
 
 /// What `GetDriveTypeW` returns for a fixed drive and for a network drive.
@@ -109,6 +200,30 @@ pub fn local_file_time(utc: i64) -> Option<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows::Win32::Foundation::STATUS_OBJECT_NAME_NOT_FOUND;
+    use windows::Win32::Storage::FileSystem::FILE_LIST_DIRECTORY;
+
+    #[test]
+    fn opens_an_entry_of_a_folder_and_says_why_it_cant() {
+        let dir = std::env::temp_dir().join(format!("glint-open-in-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("a.txt"), "x").unwrap();
+        let folder: Handle = std::fs::OpenOptions::new()
+            .access_mode((FILE_LIST_DIRECTORY | SYNCHRONIZE).0)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0)
+            .open(&dir)
+            .unwrap()
+            .into();
+        let found = open_in(&folder, OsStr::new("a.txt")).map(drop);
+        let missing = open_in(&folder, OsStr::new("b.txt")).map(drop);
+        let too_long = open_in(&folder, OsStr::new(&"n".repeat(40_000))).map(drop);
+        drop(folder);
+        std::fs::remove_dir_all(&dir).unwrap();
+        found.unwrap();
+        assert_eq!(missing.unwrap_err().code(), STATUS_OBJECT_NAME_NOT_FOUND.to_hresult());
+        assert_eq!(too_long.unwrap_err().code(), STATUS_NAME_TOO_LONG.to_hresult());
+    }
 
     #[test]
     fn reads_the_attributes_of_a_folder_and_says_when_nothing_is_there() {

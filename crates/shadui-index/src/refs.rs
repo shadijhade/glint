@@ -15,29 +15,19 @@ use crate::num;
 use crate::tree::{Builder, FIRST_USER_RECORD, ROOT, ROOT_SEQ, RecordState, Tree, make_ref};
 use crate::win::{self, AlignedBuf, Handle, os_error};
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::ffi::OsStr;
 use std::fs;
 use std::io::{self, IntoInnerError, Read, Write};
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
-use std::os::windows::io::FromRawHandle;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, PoisonError, mpsc};
-use windows::Wdk::Foundation::OBJECT_ATTRIBUTES;
-use windows::Wdk::Storage::FileSystem::{
-    FILE_OPEN, FILE_OPEN_FOR_BACKUP_INTENT, FILE_OPEN_REPARSE_POINT, FILE_SYNCHRONOUS_IO_NONALERT, NtCreateFile,
-};
-use windows::Win32::Foundation::{
-    ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES, HANDLE, OBJ_CASE_INSENSITIVE, UNICODE_STRING,
-};
+use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES};
 use windows::Win32::Storage::FileSystem::{
-    ExtendedFileIdType, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_FLAGS_AND_ATTRIBUTES,
-    FILE_ID_128, FILE_ID_DESCRIPTOR, FILE_ID_DESCRIPTOR_0, FILE_ID_INFO, FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES,
-    FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FileIdExtdDirectoryInfo, FileIdExtdDirectoryRestartInfo,
-    FileIdInfo, OpenFileById, SYNCHRONIZE,
+    FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_INFO, FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES,
+    FileIdExtdDirectoryInfo, FileIdExtdDirectoryRestartInfo, FileIdInfo, SYNCHRONIZE,
 };
-use windows::Win32::System::IO::IO_STATUS_BLOCK;
 use windows::Win32::System::Ioctl::{FSCTL_READ_FILE_USN_DATA, READ_FILE_USN_DATA};
-use windows::core::PWSTR;
 
 const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
@@ -175,39 +165,6 @@ fn open_dir(path: &str) -> io::Result<Handle> {
         .map(Handle::from)
 }
 
-/// Opens the file with id `id` on the volume of `volume`, an open handle on any file of it, with `access`. A
-/// junction or link is opened as itself, as the walk lists it. Without `FILE_FLAG_OPEN_REPARSE_POINT` a junction's
-/// open fails as if it were gone. No path is followed, so nothing renamed or replaced since the id was read can
-/// lead elsewhere.
-///
-/// # Errors
-///
-/// Any error from `OpenFileById`, such as that the file is gone.
-fn open_by_id(volume: &Handle, id: u128, access: u32) -> windows::core::Result<fs::File> {
-    let descriptor = FILE_ID_DESCRIPTOR {
-        dwSize: num::size_u32::<FILE_ID_DESCRIPTOR>(),
-        Type: ExtendedFileIdType,
-        Anonymous: FILE_ID_DESCRIPTOR_0 {
-            ExtendedFileId: FILE_ID_128 {
-                Identifier: id.to_le_bytes(),
-            },
-        },
-    };
-    // SAFETY: `volume` is the caller's open handle, `descriptor` is a local with its size set, and no security
-    // attributes are passed. Only the `File` owns the new handle.
-    unsafe {
-        OpenFileById(
-            volume.0,
-            &raw const descriptor,
-            access,
-            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-            None,
-            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
-        )
-        .map(|file| fs::File::from_raw_handle(file.0))
-    }
-}
-
 /// Opens the folder with id `id` for listing, on the volume of `volume`. The walk uses this for every folder
 /// except the root. The id came from the listing of the folder above, so a folder renamed or replaced by a
 /// junction since then is not followed.
@@ -216,7 +173,7 @@ fn open_by_id(volume: &Handle, id: u128, access: u32) -> windows::core::Result<f
 ///
 /// Any error from opening it, such as a folder that is gone.
 fn open_dir_by_id(volume: &Handle, id: u128) -> io::Result<Handle> {
-    open_by_id(volume, id, (FILE_LIST_DIRECTORY | SYNCHRONIZE).0)
+    win::open_by_id(volume, id, (FILE_LIST_DIRECTORY | SYNCHRONIZE).0)
         .map(Handle::from)
         .map_err(os_error)
 }
@@ -555,7 +512,7 @@ fn state_with(
     read_place: fn(&Handle, &mut Ids) -> io::Result<(u32, String)>,
 ) -> io::Result<Option<RecordState>> {
     let Some(id) = ids.id(number) else { return Ok(None) };
-    let opened = open_by_id(volume, id, FILE_READ_ATTRIBUTES.0);
+    let opened = win::open_by_id(volume, id, FILE_READ_ATTRIBUTES.0);
     let file = match opened {
         Ok(file) => file,
         // Deleted or never present, so it leaves the index.
@@ -599,45 +556,7 @@ fn leads_to(volume: &Handle, ids: &Ids, (parent, name): &(u32, String), id: u128
     let Some(folder) = ids.id(*parent).and_then(|folder| open_dir_by_id(volume, folder).ok()) else {
         return false;
     };
-    open_in(&folder, name).is_some_and(|entry| id_of(&entry).is_ok_and(|found| found == id))
-}
-
-/// Opens the entry `name` of `folder` to read its attributes, as itself (a link isn't followed); None when it can't be.
-fn open_in(folder: &Handle, name: &str) -> Option<Handle> {
-    let mut wide: Vec<u16> = name.encode_utf16().collect();
-    let bytes = u16::try_from(wide.len() * 2).ok()?;
-    let object = UNICODE_STRING {
-        Length: bytes,
-        MaximumLength: bytes,
-        Buffer: PWSTR(wide.as_mut_ptr()),
-    };
-    let attributes = OBJECT_ATTRIBUTES {
-        Length: num::size_u32::<OBJECT_ATTRIBUTES>(),
-        RootDirectory: folder.0,
-        ObjectName: &raw const object,
-        Attributes: OBJ_CASE_INSENSITIVE,
-        ..Default::default()
-    };
-    let mut handle = HANDLE::default();
-    let mut status_block = IO_STATUS_BLOCK::default();
-    // SAFETY: `wide`, `object` and `attributes` live through the call, `folder` is an open handle, and the two outputs
-    // are ours.
-    let status = unsafe {
-        NtCreateFile(
-            &raw mut handle,
-            FILE_READ_ATTRIBUTES | SYNCHRONIZE,
-            &raw const attributes,
-            &raw mut status_block,
-            None,
-            FILE_FLAGS_AND_ATTRIBUTES(0),
-            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-            FILE_OPEN,
-            FILE_OPEN_REPARSE_POINT | FILE_OPEN_FOR_BACKUP_INTENT | FILE_SYNCHRONOUS_IO_NONALERT,
-            None,
-            0,
-        )
-    };
-    (status.0 >= 0).then(|| Handle(handle))
+    win::open_in(&folder, OsStr::new(name)).is_ok_and(|entry| id_of(&entry).is_ok_and(|found| found == id))
 }
 
 /// A file's name and folder when the journal didn't say: from the file system's own record of the file
