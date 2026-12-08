@@ -9,7 +9,11 @@ pub use crate::history::Kind;
 use crate::{le, wtf8};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
+#[cfg(windows)]
+use std::ffi::OsString;
 use std::io::{self, Read, Write};
+#[cfg(windows)]
+use std::path::PathBuf;
 
 pub const FRAME_JSON: u8 = 1;
 pub const FRAME_HITS: u8 = 2;
@@ -321,14 +325,18 @@ pub struct GrowthSummary {
     pub drive_now: u64,
 }
 
-/// A disk-usage map as the service sends it.
+/// A disk-usage map as the service sends it, its names text ([`UsageMap`]) or as the disk has them
+/// (`UsageMapOf<OsString>`, from `decode_usage_names`).
 #[derive(Debug, Clone, PartialEq)]
-pub struct UsageMap {
-    pub nodes: Vec<UsageNode>,
+pub struct UsageMapOf<N> {
+    pub nodes: Vec<UsageNodeOf<N>>,
     /// Each node's size at the mark (NEW, WRITTEN), when asked for and known.
     pub previous: Option<Vec<u64>>,
     pub summary: UsageSummary,
 }
+
+/// A disk-usage map whose names are text, with U+FFFD for each unpaired surrogate.
+pub type UsageMap = UsageMapOf<String>;
 
 /// One item of a disk-usage map, its name text ([`UsageNode`]) or the bytes the service sends (WTF-8 for a
 /// request with `wtf8`). The folder mapped comes first; each item's folder comes before it.
@@ -385,10 +393,10 @@ pub const HIT_BY_COMMENT: u8 = 2;
 /// Found by one of its tags (or its label).
 pub const HIT_BY_TAG: u8 = 4;
 
-/// A search result.
+/// A search result, its path text ([`Hit`]) or as the disk has it (`HitOf<PathBuf>`, from `decode_path_hits`).
 #[derive(Debug, Clone, PartialEq)]
-pub struct Hit {
-    pub path: String,
+pub struct HitOf<P> {
+    pub path: P,
     pub dir: bool,
     /// Files: their size. Folders: everything below them.
     pub size: u64,
@@ -398,6 +406,9 @@ pub struct Hit {
     /// 0 for a hit found by its name, else [`HIT_BY_COMMENT`], [`HIT_BY_TAG`] or both (a search with `marks`).
     pub by: u8,
 }
+
+/// A search result whose path is text, with U+FFFD for each unpaired surrogate.
+pub type Hit = HitOf<String>;
 
 /// FILETIME (100 ns since 1601) to Unix milliseconds.
 #[must_use]
@@ -467,33 +478,68 @@ pub enum DecodeError {
     CutShort(&'static str),
     #[error("a name in the {0} isn't UTF-8")]
     NotUtf8(&'static str),
+    #[error("a name in the {0} isn't WTF-8")]
+    NotWtf8(&'static str),
     /// An item before the folder it's in, or in a file.
     #[error("disk-usage map out of order")]
     OutOfOrder,
 }
+
+/// What `DecodeError` names hit frames by.
+const HITS: &str = "search results";
+/// What `DecodeError` names a map's frame by.
+const MAP: &str = "disk-usage map";
 
 /// Reads search results written by `encode_hit` back.
 ///
 /// # Errors
 ///
 /// `CutShort` when `bytes` end inside a hit, and `NotUtf8` when a path isn't UTF-8.
-pub fn decode_hits(mut bytes: &[u8]) -> Result<Vec<Hit>, DecodeError> {
-    const WHAT: &str = "search results";
+pub fn decode_hits(bytes: &[u8]) -> Result<Vec<Hit>, DecodeError> {
+    decode_hits_as(bytes, |path| {
+        String::from_utf8(path.to_vec()).map_err(|_| DecodeError::NotUtf8(HITS))
+    })
+}
+
+/// Reads search results back with each path as the disk has it, from WTF-8 (a request with `wtf8`) or from the
+/// UTF-8 that a service from before sends.
+///
+/// # Errors
+///
+/// `CutShort` when `bytes` end inside a hit, and `NotWtf8` when a path isn't WTF-8.
+#[cfg(windows)]
+pub fn decode_path_hits(bytes: &[u8]) -> Result<Vec<HitOf<PathBuf>>, DecodeError> {
+    decode_hits_as(bytes, |path| {
+        wtf8::to_os_string(path)
+            .map(PathBuf::from)
+            .ok_or(DecodeError::NotWtf8(HITS))
+    })
+}
+
+/// Reads search results back, each path made from its bytes by `path_of`.
+///
+/// # Errors
+///
+/// `CutShort` when `bytes` end inside a hit, and any error from `path_of`.
+fn decode_hits_as<P>(
+    mut bytes: &[u8],
+    path_of: impl Fn(&[u8]) -> Result<P, DecodeError>,
+) -> Result<Vec<HitOf<P>>, DecodeError> {
     let mut hits = Vec::with_capacity(bytes.len() / 64);
-    let bad = || DecodeError::CutShort(WHAT);
+    let bad = || DecodeError::CutShort(HITS);
     while !bytes.is_empty() {
         if bytes.len() < 23 {
             return Err(bad());
         }
         let len = u16::from_le_bytes([bytes[21], bytes[22]]) as usize;
         let path = bytes.get(23..23 + len).ok_or_else(bad)?;
-        hits.push(Hit {
+        hits.push(HitOf {
             dir: bytes[0] & 1 != 0,
             by: bytes[0] & (HIT_BY_COMMENT | HIT_BY_TAG),
             attrs: le::u32_at(bytes, 1).ok_or_else(bad)?,
             size: le::u64_at(bytes, 5).ok_or_else(bad)?,
             modified: le::i64_at(bytes, 13).ok_or_else(bad)?,
-            path: String::from_utf8(path.to_vec()).map_err(|_| DecodeError::NotUtf8(WHAT))?,
+            path: path_of(path)?,
         });
         bytes = &bytes[23 + len..];
     }
@@ -521,23 +567,48 @@ pub fn encode_usage_node<N: AsRef<[u8]>>(out: &mut Vec<u8>, node: &UsageNodeOf<N
 ///
 /// `CutShort` when `bytes` end inside an item, `NotUtf8` when a name isn't UTF-8, and `OutOfOrder` when an item comes
 /// before its folder, or in a file.
-pub fn decode_usage(mut bytes: &[u8]) -> Result<Vec<UsageNode>, DecodeError> {
-    const WHAT: &str = "disk-usage map";
-    let mut nodes: Vec<UsageNode> = Vec::new();
-    let bad = || DecodeError::CutShort(WHAT);
+pub fn decode_usage(bytes: &[u8]) -> Result<Vec<UsageNode>, DecodeError> {
+    decode_usage_as(bytes, |name| {
+        String::from_utf8(name.to_vec()).map_err(|_| DecodeError::NotUtf8(MAP))
+    })
+}
+
+/// Reads a map back as `decode_usage` does, with each name as the disk has it, from WTF-8 (a request with
+/// `wtf8`) or from the UTF-8 that a service from before sends.
+///
+/// # Errors
+///
+/// As `decode_usage`, with `NotWtf8` when a name isn't WTF-8.
+#[cfg(windows)]
+pub fn decode_usage_names(bytes: &[u8]) -> Result<Vec<UsageNodeOf<OsString>>, DecodeError> {
+    decode_usage_as(bytes, |name| wtf8::to_os_string(name).ok_or(DecodeError::NotWtf8(MAP)))
+}
+
+/// Reads a map back as `decode_usage` does, each name made from its bytes by `name_of`.
+///
+/// # Errors
+///
+/// `CutShort` when `bytes` end inside an item, `OutOfOrder` when an item comes before its folder, or in a file, and
+/// any error from `name_of`.
+fn decode_usage_as<N>(
+    mut bytes: &[u8],
+    name_of: impl Fn(&[u8]) -> Result<N, DecodeError>,
+) -> Result<Vec<UsageNodeOf<N>>, DecodeError> {
+    let mut nodes: Vec<UsageNodeOf<N>> = Vec::new();
+    let bad = || DecodeError::CutShort(MAP);
     while !bytes.is_empty() {
         if bytes.len() < 27 {
             return Err(bad());
         }
         let len = u16::from_le_bytes([bytes[25], bytes[26]]) as usize;
         let name = bytes.get(27..27 + len).ok_or_else(bad)?;
-        let node = UsageNode {
+        let node = UsageNodeOf {
             parent: le::u32_at(bytes, 0).ok_or_else(bad)?,
             dir: bytes[4] & 1 != 0,
             attrs: le::u32_at(bytes, 5).ok_or_else(bad)?,
             size: le::u64_at(bytes, 9).ok_or_else(bad)?,
             modified: le::i64_at(bytes, 17).ok_or_else(bad)?,
-            name: String::from_utf8(name.to_vec()).map_err(|_| DecodeError::NotUtf8(WHAT))?,
+            name: name_of(name)?,
         };
         let placed = match nodes.get(node.parent as usize) {
             Some(folder) => folder.dir,

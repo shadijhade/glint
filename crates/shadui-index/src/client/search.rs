@@ -1,19 +1,21 @@
 //! A search that passes its events to the caller as they arrive and can be ended from another thread.
 
 use super::watched::{STALL_LIMIT, Watched};
-use super::{Error, ask, connect, message, unexpected};
-use crate::proto::{self, FRAME_HITS, Hit, MAX_FRAME, Message, Request, SearchRequest};
+use super::{Decode, Error, ask, connect, message, unexpected};
+use crate::proto::{self, FRAME_HITS, Hit, HitOf, MAX_FRAME, Message, Request, SearchRequest};
 use crate::win::{self, Handle};
 use std::io;
+use std::path::PathBuf;
 use std::sync::PoisonError;
 
-pub enum Event {
+/// What a search answers, in order, its hits' paths text ([`Event`]) or as the disk has them ([`PathEvent`]).
+pub enum EventOf<H> {
     /// The roots the index answers for, and those it doesn't, which must be searched another way.
     Plan {
         indexed: Vec<String>,
         skipped: Vec<String>,
     },
-    Hits(Vec<Hit>),
+    Hits(Vec<H>),
     /// `elapsed` is the service's own time, in ms.
     /// `fuzzy` means nothing matched as typed and these are close matches.
     Done {
@@ -23,6 +25,12 @@ pub enum Event {
         fuzzy: bool,
     },
 }
+
+/// A search's events with each path as text, with U+FFFD for each unpaired surrogate.
+pub type Event = EventOf<Hit>;
+
+/// A search's events with each path as the disk has it, unpaired surrogates included.
+pub type PathEvent = EventOf<HitOf<PathBuf>>;
 
 /// Runs a search and passes each event to `on` as it arrives. `on` returns false to stop listening, which
 /// closes the pipe and so stops the service's work too.
@@ -51,6 +59,32 @@ pub fn search_until(request: &SearchRequest, cancel: &Cancel, on: impl FnMut(Eve
         return Ok(());
     }
     search_on_until(connect()?, request, cancel, on)
+}
+
+/// [`search`], with each hit's path as the disk has it, unpaired surrogates included. A service from before sends
+/// each path with U+FFFD for each unpaired surrogate, and it comes as sent.
+///
+/// # Errors
+///
+/// As `search`.
+pub fn search_paths(request: &SearchRequest, on: impl FnMut(PathEvent) -> bool) -> Result<(), Error> {
+    search_paths_on_until(connect()?, request, &Cancel::default(), on)
+}
+
+/// [`search_until`], with each hit's path as `search_paths` gives it.
+///
+/// # Errors
+///
+/// As `search_until`.
+pub fn search_paths_until(
+    request: &SearchRequest,
+    cancel: &Cancel,
+    on: impl FnMut(PathEvent) -> bool,
+) -> Result<(), Error> {
+    if cancel.is_cancelled() {
+        return Ok(());
+    }
+    search_paths_on_until(connect()?, request, cancel, on)
 }
 
 /// Ends a [`search_until`] from another thread.
@@ -124,13 +158,43 @@ pub(crate) fn search_on_until(
     pipe: Handle,
     request: &SearchRequest,
     cancel: &Cancel,
-    mut on: impl FnMut(Event) -> bool,
+    on: impl FnMut(Event) -> bool,
+) -> Result<(), Error> {
+    search_on_until_as(pipe, request, false, proto::decode_hits, cancel, on)
+}
+
+/// `search_paths_until`, on a pipe it takes.
+///
+/// # Errors
+///
+/// As `search_on_until`.
+pub(crate) fn search_paths_on_until(
+    pipe: Handle,
+    request: &SearchRequest,
+    cancel: &Cancel,
+    on: impl FnMut(PathEvent) -> bool,
+) -> Result<(), Error> {
+    search_on_until_as(pipe, request, true, proto::decode_path_hits, cancel, on)
+}
+
+/// `search_on_until`, asking for the paths in WTF-8 with `wtf8` and reading each frame of hits with `decode`.
+///
+/// # Errors
+///
+/// As `search_on_until`.
+fn search_on_until_as<H>(
+    pipe: Handle,
+    request: &SearchRequest,
+    wtf8: bool,
+    decode: Decode<H>,
+    cancel: &Cancel,
+    mut on: impl FnMut(EventOf<H>) -> bool,
 ) -> Result<(), Error> {
     let pipe = ask(
         pipe,
         &Request::Search {
             search: request.clone(),
-            wtf8: false,
+            wtf8,
         },
     )?;
     let Some(_reading) = cancel.reading() else {
@@ -148,16 +212,16 @@ pub(crate) fn search_on_until(
             return Ok(());
         }
         let event = if kind == FRAME_HITS {
-            Event::Hits(proto::decode_hits(&payload)?)
+            EventOf::Hits(decode(&payload)?)
         } else {
             match message(kind, &payload)? {
-                Message::Plan { indexed, skipped } => Event::Plan { indexed, skipped },
+                Message::Plan { indexed, skipped } => EventOf::Plan { indexed, skipped },
                 Message::Done {
                     count,
                     limited,
                     elapsed,
                     fuzzy,
-                } => Event::Done {
+                } => EventOf::Done {
                     count,
                     limited,
                     elapsed,
@@ -166,7 +230,7 @@ pub(crate) fn search_on_until(
                 _ => return Err(unexpected()),
             }
         };
-        let done = matches!(event, Event::Done { .. });
+        let done = matches!(event, EventOf::Done { .. });
         if !on(event) || done {
             return Ok(());
         }

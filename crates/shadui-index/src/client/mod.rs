@@ -9,19 +9,22 @@ mod search;
 mod watched;
 
 use crate::proto::{
-    self, FRAME_GROWTH, FRAME_HITS, FRAME_JSON, FRAME_USAGE, HistoryAnswer, HistoryRequest, Hit, MAX_FRAME, Message,
-    Request, Sizes, Status, UsageMap, UsageRequest,
+    self, DecodeError, FRAME_GROWTH, FRAME_HITS, FRAME_JSON, FRAME_USAGE, HistoryAnswer, HistoryRequest, Hit, HitOf,
+    MAX_FRAME, Message, Request, Sizes, Status, UsageMap, UsageMapOf, UsageNodeOf, UsageRequest,
 };
 use crate::win::{self, Handle};
 pub(crate) use elevated::run_elevated;
 pub use elevated::{ElevatedError, disable, enable, installed};
 use pool::{call_pooled, pool_clear};
-pub use search::{Cancel, Event, search, search_until};
+pub use search::{Cancel, Event, EventOf, PathEvent, search, search_paths, search_paths_until, search_until};
 #[cfg(test)]
-pub(crate) use search::{search_on, search_on_until};
+pub(crate) use search::{search_on, search_on_until, search_paths_on_until};
+use std::ffi::OsString;
 use std::fs::OpenOptions;
 use std::io::{self, Write};
+use std::os::windows::ffi::OsStrExt;
 use std::os::windows::fs::OpenOptionsExt;
+use std::path::{Path, PathBuf};
 use watched::{STALL_LIMIT, UPDATE_STALL_LIMIT, Watched};
 use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_PIPE_BUSY, WIN32_ERROR};
 use windows::Win32::Storage::FileSystem::{FILE_SHARE_NONE, SECURITY_IDENTIFICATION};
@@ -168,6 +171,9 @@ fn unexpected() -> Error {
     ))
 }
 
+/// Reads the items of a binary frame, as `proto::decode_hits` does.
+type Decode<T> = fn(&[u8]) -> Result<Vec<T>, DecodeError>;
+
 /// The service's status.
 ///
 /// # Errors
@@ -249,6 +255,17 @@ pub fn sizes_counted(path: &str) -> Result<Sizes, Error> {
     call_pooled(|pipe| sizes_ref(pipe, path, true))
 }
 
+/// `sizes`, or `sizes_counted` with `count`, of a folder named as the disk has it, so a folder whose name isn't
+/// valid Unicode is found. A service from before goes by the folder's text, with U+FFFD for each unpaired
+/// surrogate. The names in the answer are text.
+///
+/// # Errors
+///
+/// As `sizes`.
+pub fn sizes_of(folder: &Path, count: bool) -> Result<Sizes, Error> {
+    call_pooled(|pipe| sizes_of_ref(pipe, folder, count))
+}
+
 /// `sizes` (or `sizes_counted`), asked on the pipe given.
 ///
 /// # Errors
@@ -256,18 +273,47 @@ pub fn sizes_counted(path: &str) -> Result<Sizes, Error> {
 /// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`), or what it
 /// answers isn't the reply to this request.
 pub(crate) fn sizes_ref(pipe: &Handle, path: &str, count: bool) -> Result<Sizes, Error> {
-    ask_ref(
+    ask_sizes(
         pipe,
         &Request::Sizes {
             path: path.to_string(),
             count,
             wide: None,
         },
-    )?;
+    )
+}
+
+/// `sizes_of`, asked on the pipe given.
+///
+/// # Errors
+///
+/// As `sizes_ref`.
+pub(crate) fn sizes_of_ref(pipe: &Handle, folder: &Path, count: bool) -> Result<Sizes, Error> {
+    let (path, wide) = folder_named(folder);
+    ask_sizes(pipe, &Request::Sizes { path, count, wide })
+}
+
+/// Sends a `Sizes` request and reads its answer.
+///
+/// # Errors
+///
+/// As `sizes_ref`.
+fn ask_sizes(pipe: &Handle, request: &Request) -> Result<Sizes, Error> {
+    ask_ref(pipe, request)?;
     match reply(pipe)? {
         Message::Sizes(sizes) => Ok(sizes),
         _ => Err(unexpected()),
     }
+}
+
+/// A folder as a `Sizes` or `List` request names it: its text, which a service from before goes by, and, for a
+/// path that isn't valid Unicode, its UTF-16 units, which name it as the disk does.
+fn folder_named(folder: &Path) -> (String, Option<Vec<u16>>) {
+    let wide = folder
+        .to_str()
+        .is_none()
+        .then(|| folder.as_os_str().encode_wide().collect());
+    (folder.to_string_lossy().into_owned(), wide)
 }
 
 /// `sizes_ref` on a pipe it takes, which closes after.
@@ -279,6 +325,18 @@ pub(crate) fn sizes_ref(pipe: &Handle, path: &str, count: bool) -> Result<Sizes,
 #[cfg(test)]
 pub(crate) fn sizes_on(pipe: Handle, path: &str, count: bool) -> Result<Sizes, Error> {
     let answer = sizes_ref(&pipe, path, count);
+    drop(pipe);
+    answer
+}
+
+/// `sizes_of_ref` on a pipe it takes, which closes after.
+///
+/// # Errors
+///
+/// As `sizes_ref`.
+#[cfg(test)]
+pub(crate) fn sizes_of_on(pipe: Handle, folder: &Path, count: bool) -> Result<Sizes, Error> {
+    let answer = sizes_of_ref(&pipe, folder, count);
     drop(pipe);
     answer
 }
@@ -296,6 +354,16 @@ pub fn usage(request: &UsageRequest) -> Result<UsageMap, Error> {
     call_pooled(|pipe| usage_ref(pipe, request))
 }
 
+/// `usage`, with each name as the disk has it, unpaired surrogates included. A service from before sends each
+/// name with U+FFFD for each unpaired surrogate, and it comes as sent.
+///
+/// # Errors
+///
+/// As `usage`.
+pub fn usage_names(request: &UsageRequest) -> Result<UsageMapOf<OsString>, Error> {
+    call_pooled(|pipe| usage_names_ref(pipe, request))
+}
+
 /// `usage`, asked on the pipe given.
 ///
 /// # Errors
@@ -303,25 +371,45 @@ pub fn usage(request: &UsageRequest) -> Result<UsageMap, Error> {
 /// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`), or what it
 /// answers isn't the reply to this request.
 pub(crate) fn usage_ref(pipe: &Handle, request: &UsageRequest) -> Result<UsageMap, Error> {
-    ask_ref(
-        pipe,
-        &Request::Usage {
-            usage: request.clone(),
-            wtf8: false,
-        },
-    )?;
+    let request = Request::Usage {
+        usage: request.clone(),
+        wtf8: false,
+    };
+    ask_usage(pipe, &request, proto::decode_usage)
+}
+
+/// `usage_names`, asked on the pipe given.
+///
+/// # Errors
+///
+/// As `usage_ref`.
+pub(crate) fn usage_names_ref(pipe: &Handle, request: &UsageRequest) -> Result<UsageMapOf<OsString>, Error> {
+    let request = Request::Usage {
+        usage: request.clone(),
+        wtf8: true,
+    };
+    ask_usage(pipe, &request, proto::decode_usage_names)
+}
+
+/// Sends a `Usage` request and reads its answer, the map's frame with `decode`.
+///
+/// # Errors
+///
+/// As `usage_ref`.
+fn ask_usage<N>(pipe: &Handle, request: &Request, decode: Decode<UsageNodeOf<N>>) -> Result<UsageMapOf<N>, Error> {
+    ask_ref(pipe, request)?;
     let mut io = Watched::new(pipe, STALL_LIMIT);
     let (mut nodes, mut previous) = (None, None);
     while let Some((kind, payload)) = proto::read_frame(&mut io, MAX_FRAME).map_err(Error::Io)? {
         match kind {
-            FRAME_USAGE => nodes = Some(proto::decode_usage(&payload)?),
+            FRAME_USAGE => nodes = Some(decode(&payload)?),
             FRAME_GROWTH => previous = Some(proto::decode_growth(&payload)?),
             _ => {
                 return match (message(kind, &payload)?, nodes) {
                     (Message::Usage(summary), Some(nodes)) => {
                         // Earlier sizes that don't match the map are unusable.
                         let previous = previous.filter(|p: &Vec<u64>| p.len() == nodes.len());
-                        Ok(UsageMap {
+                        Ok(UsageMapOf {
                             nodes,
                             previous,
                             summary,
@@ -351,6 +439,18 @@ pub(crate) fn usage_on(pipe: Handle, request: &UsageRequest) -> Result<UsageMap,
     answer
 }
 
+/// `usage_names_ref` on a pipe it takes, which closes after.
+///
+/// # Errors
+///
+/// As `usage_ref`.
+#[cfg(test)]
+pub(crate) fn usage_names_on(pipe: Handle, request: &UsageRequest) -> Result<UsageMapOf<OsString>, Error> {
+    let answer = usage_names_ref(&pipe, request);
+    drop(pipe);
+    answer
+}
+
 /// Everything directly inside a folder that Windows keeps this user out of. An older service that doesn't know
 /// the request closes the pipe without an answer, which is an error like any other.
 ///
@@ -363,6 +463,17 @@ pub fn list(path: &str) -> Result<Vec<Hit>, Error> {
     call_pooled(|pipe| list_ref(pipe, path))
 }
 
+/// `list` of a folder named as the disk has it, with each item's path as the disk has it, unpaired surrogates
+/// included. A service from before goes by the folder's text and sends each path with U+FFFD for each unpaired
+/// surrogate.
+///
+/// # Errors
+///
+/// As `list`.
+pub fn list_paths(folder: &Path) -> Result<Vec<HitOf<PathBuf>>, Error> {
+    call_pooled(|pipe| list_paths_ref(pipe, folder))
+}
+
 /// `list`, asked on the pipe given.
 ///
 /// # Errors
@@ -370,19 +481,36 @@ pub fn list(path: &str) -> Result<Vec<Hit>, Error> {
 /// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`), or what it
 /// answers isn't the reply to this request.
 pub(crate) fn list_ref(pipe: &Handle, path: &str) -> Result<Vec<Hit>, Error> {
-    ask_ref(
-        pipe,
-        &Request::List {
-            path: path.to_string(),
-            wide: None,
-            wtf8: false,
-        },
-    )?;
+    let request = Request::List {
+        path: path.to_string(),
+        wide: None,
+        wtf8: false,
+    };
+    ask_list(pipe, &request, proto::decode_hits)
+}
+
+/// `list_paths`, asked on the pipe given.
+///
+/// # Errors
+///
+/// As `list_ref`.
+pub(crate) fn list_paths_ref(pipe: &Handle, folder: &Path) -> Result<Vec<HitOf<PathBuf>>, Error> {
+    let (path, wide) = folder_named(folder);
+    ask_list(pipe, &Request::List { path, wide, wtf8: true }, proto::decode_path_hits)
+}
+
+/// Sends a `List` request and reads its answer, each frame of hits with `decode`.
+///
+/// # Errors
+///
+/// As `list_ref`.
+fn ask_list<H>(pipe: &Handle, request: &Request, decode: Decode<H>) -> Result<Vec<H>, Error> {
+    ask_ref(pipe, request)?;
     let mut io = Watched::new(pipe, STALL_LIMIT);
     let mut hits = Vec::new();
     while let Some((kind, payload)) = proto::read_frame(&mut io, MAX_FRAME).map_err(Error::Io)? {
         if kind == FRAME_HITS {
-            hits.extend(proto::decode_hits(&payload)?);
+            hits.extend(decode(&payload)?);
             continue;
         }
         return match message(kind, &payload)? {
@@ -405,6 +533,18 @@ pub(crate) fn list_ref(pipe: &Handle, path: &str) -> Result<Vec<Hit>, Error> {
 #[cfg(test)]
 pub(crate) fn list_on(pipe: Handle, path: &str) -> Result<Vec<Hit>, Error> {
     let answer = list_ref(&pipe, path);
+    drop(pipe);
+    answer
+}
+
+/// `list_paths_ref` on a pipe it takes, which closes after.
+///
+/// # Errors
+///
+/// As `list_ref`.
+#[cfg(test)]
+pub(crate) fn list_paths_on(pipe: Handle, folder: &Path) -> Result<Vec<HitOf<PathBuf>>, Error> {
+    let answer = list_paths_ref(&pipe, folder);
     drop(pipe);
     answer
 }

@@ -160,6 +160,16 @@ pub fn to_wide(bytes: &[u8]) -> Option<Vec<u16>> {
     Some(units)
 }
 
+/// The name that WTF-8 `bytes` spell, unpaired surrogates included, or `None` when they aren't WTF-8.
+#[cfg(windows)]
+#[must_use]
+pub fn to_os_string(bytes: &[u8]) -> Option<OsString> {
+    match std::str::from_utf8(bytes) {
+        Ok(text) => Some(OsString::from(text)),
+        Err(_) => to_wide(bytes).map(|units| OsString::from_wide(&units)),
+    }
+}
+
 /// Whether `bytes` are WTF-8.
 #[must_use]
 pub fn is_wtf8(bytes: &[u8]) -> bool {
@@ -296,6 +306,12 @@ mod tests {
             assert_eq!(name.to_wide(), units);
             assert_eq!(to_wide(name.as_bytes()), Some(units.clone()), "{name:?}");
             assert!(is_wtf8(name.as_bytes()));
+            #[cfg(windows)]
+            assert_eq!(
+                to_os_string(name.as_bytes()),
+                Some(OsString::from_wide(&units)),
+                "{name:?}"
+            );
         }
     }
 
@@ -326,6 +342,8 @@ mod tests {
         for bytes in refused {
             assert!(!is_wtf8(bytes), "{bytes:x?}");
             assert_eq!(to_wide(bytes), None, "{bytes:x?}");
+            #[cfg(windows)]
+            assert_eq!(to_os_string(bytes), None, "{bytes:x?}");
         }
         assert_eq!(lossy(b"a\xC0\x80b"), "a\u{FFFD}\u{FFFD}b");
         assert!(is_wtf8(b"") && is_wtf8(b"\xED\xA0\x80\xED\xA0\x80"));

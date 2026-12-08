@@ -556,7 +556,11 @@ pub(crate) mod tests {
         }
 
         pub fn file_name(&mut self, parent: u64, namespace: u8, name: &str) -> &mut Self {
-            let units: Vec<u16> = name.encode_utf16().collect();
+            self.file_name_units(parent, namespace, &name.encode_utf16().collect::<Vec<u16>>())
+        }
+
+        /// A name as its UTF-16 units, which may hold an unpaired surrogate.
+        pub fn file_name_units(&mut self, parent: u64, namespace: u8, units: &[u16]) -> &mut Self {
             let mut value = vec![0u8; 0x42 + 2 * units.len()];
             value[0..8].copy_from_slice(&parent.to_le_bytes());
             value[0x40] = u8::try_from(units.len()).unwrap();

@@ -1257,6 +1257,141 @@ mod tests {
         server.stop();
     }
 
+    /// `sample` with T:\Users\me\Fo?lder\Fi?le.txt (each ? another unpaired surrogate) from parsed records, kept
+    /// through a snapshot, and the UTF-16 units of the two names.
+    fn sample_with_odd_names() -> (Tree, Vec<u16>, Vec<u16>) {
+        use crate::record::{self, NAMESPACE_WIN32, tests::RecordBuilder};
+        use crate::snapshot::{self, Meta};
+        const IN_USE: u16 = 1;
+        const DIRECTORY: u16 = 2;
+        let odd = |text: &str, surrogate: u16| {
+            let mut units: Vec<u16> = text.encode_utf16().collect();
+            units.insert(2, surrogate);
+            units
+        };
+        let (folder, file) = (odd("Folder", 0xD800), odd("File.txt", 0xDC00));
+        let parsed = |dir: bool, parent: u32, units: &[u16]| {
+            let mut built = RecordBuilder::new(1024, 1, if dir { IN_USE | DIRECTORY } else { IN_USE }, 0);
+            built.std_info(133_000_000_000_000_000, if dir { 0x10 } else { 0x20 });
+            built.file_name_units(make_ref(parent, 1), NAMESPACE_WIN32, units);
+            if !dir {
+                built.data(b"hello");
+            }
+            let parsed = record::parse(&mut built.build(), true).unwrap();
+            RecordState {
+                seq: parsed.seq,
+                dir: parsed.dir,
+                attrs: parsed.attrs,
+                modified: parsed.modified.unwrap_or(0),
+                size: parsed.size.unwrap_or(0),
+                names: parsed.names.into_iter().map(|n| (n.parent, n.name)).collect(),
+                ..Default::default()
+            }
+        };
+        let mut tree = sample();
+        tree.set_record(24, &parsed(true, 21, &folder));
+        tree.set_record(25, &parsed(false, 24, &file));
+        let saved = std::env::temp_dir().join(format!("shadui-index-pipe-wtf8-{}.idx", std::process::id()));
+        crate::remove_test_files(&saved);
+        let meta = Meta {
+            volume_serial: 1,
+            journal_id: 1,
+            next_usn: 1,
+            saved_at: 1,
+            lossy_names: false,
+        };
+        snapshot::save(&saved, &tree, &meta).unwrap();
+        let (tree, loaded) = snapshot::load(&saved).unwrap();
+        crate::remove_test_files(&saved);
+        assert!(!loaded.lossy_names);
+        (tree, folder, file)
+    }
+
+    /// A `$FILE_NAME` with an unpaired surrogate goes through the record parser, the index, a snapshot, the pipe
+    /// and the client as it is. An app that doesn't ask for WTF-8 gets it with U+FFFD, as before.
+    #[test]
+    fn a_name_that_isnt_valid_unicode_reaches_the_app_as_the_disk_has_it() {
+        use std::ffi::OsString;
+        use std::os::windows::ffi::OsStringExt;
+        use std::path::PathBuf;
+        let (tree, folder, file) = sample_with_odd_names();
+        let name = test_pipe("wtf8");
+        let me = win::current_user_sid().unwrap();
+        let server = serve_on(
+            &name,
+            Engine::with_tree('T', tree),
+            &format!("{}(A;;GA;;;{me})", sddl(&[])),
+            None,
+        )
+        .unwrap();
+        let trust = |_: &str| true;
+        let connect = || client::connect_to(&name, &trust).unwrap();
+        let below_me = |parts: &[&[u16]]| {
+            let mut units: Vec<u16> = r"T:\Users\me".encode_utf16().collect();
+            for part in parts {
+                units.push(u16::from(b'\\'));
+                units.extend_from_slice(part);
+            }
+            PathBuf::from(OsString::from_wide(&units))
+        };
+        let (in_folder, the_file) = (below_me(&[&folder]), below_me(&[&folder, &file]));
+
+        let request = SearchRequest {
+            query: "le.txt".into(),
+            roots: vec![r"T:\".into()],
+            hidden: false,
+            exclude: vec![],
+            max_results: None,
+            matching: SearchMatching::default(),
+            answer: SearchAnswer::default(),
+        };
+        let mut found = Vec::new();
+        client::search_paths_on_until(connect(), &request, &client::Cancel::default(), |event| {
+            if let client::EventOf::Hits(hits) = event {
+                found.extend(hits.into_iter().map(|h| h.path));
+            }
+            true
+        })
+        .unwrap();
+        assert_eq!(found, std::slice::from_ref(&the_file));
+        let mut texts = Vec::new();
+        client::search_on(connect(), &request, |event| {
+            if let Event::Hits(hits) = event {
+                texts.extend(hits.into_iter().map(|h| h.path));
+            }
+            true
+        })
+        .unwrap();
+        assert_eq!(texts, ["T:\\Users\\me\\Fo\u{FFFD}lder\\Fi\u{FFFD}le.txt"]);
+
+        // The folder named as the disk has it: its listing, its sizes, and a map of what is in it.
+        let listed: Vec<PathBuf> = client::list_paths_on(connect(), &in_folder)
+            .unwrap()
+            .into_iter()
+            .map(|h| h.path)
+            .collect();
+        assert_eq!(listed, [the_file]);
+        let sizes = client::sizes_of_on(connect(), &in_folder, true).unwrap();
+        assert_eq!((sizes.total, sizes.files), (5, Some(1)));
+        let usage = UsageRequest {
+            path: r"T:\Users\me".into(),
+            depth: 2,
+            max_items: 100,
+            since: None,
+        };
+        let names: Vec<OsString> = client::usage_names_on(connect(), &usage)
+            .unwrap()
+            .nodes
+            .into_iter()
+            .map(|n| n.name)
+            .collect();
+        assert!(
+            names.contains(&OsString::from_wide(&folder)) && names.contains(&OsString::from_wide(&file)),
+            "{names:?}"
+        );
+        server.stop();
+    }
+
     #[test]
     fn answers_disk_usage_maps_over_a_real_pipe() {
         let (name, server) = serve_sample("usage");
