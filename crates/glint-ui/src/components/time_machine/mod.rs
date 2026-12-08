@@ -42,7 +42,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-pub use source::{MomentsSink, Source};
+pub use source::{MomentsSink, Source, TimeError};
 
 /// How long a drag of the playhead waits, after the last stop it crossed, before reading that stop. Crossing
 /// ten stops in a sweep reads the one the sweep ends on, not ten.
@@ -70,7 +70,7 @@ struct TabState {
     folder: String,
     /// Some source has not answered yet.
     loading: Loading,
-    error: Option<String>,
+    error: Option<Arc<TimeError>>,
     /// Chronological moments ordered oldest -> newest so scrubbing right advances toward today.
     moments: Arc<Vec<Moment>>,
     /// Index into `moments` of the stop shown. Meaningful once `started`.
@@ -165,7 +165,7 @@ fn detent(cx: &App) {
 /// What the streaming read of a folder's moments hands the model.
 enum Feed {
     Batch(Vec<Moment>),
-    Done(Result<(), String>),
+    Done(Result<(), TimeError>),
 }
 
 /// Shared per-tab state for the Time-Machine Scrubber.
@@ -307,7 +307,7 @@ impl TimeMachineModel {
                     if state.moments.is_empty() {
                         state.entries = Arc::default();
                         if let Err(err) = res {
-                            state.error = Some(err);
+                            state.error = Some(Arc::new(err));
                         }
                     } else if !state.started {
                         // The source the filter asked for has no stops here: show them all instead.
@@ -561,7 +561,7 @@ impl TimeMachineModel {
                     }
                     Err(err) => {
                         state.entries = Arc::default();
-                        state.error = Some(err);
+                        state.error = Some(Arc::new(err));
                     }
                 }
                 cx.notify();

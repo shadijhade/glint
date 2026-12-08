@@ -146,9 +146,9 @@ impl TimeMachineView {
             let res = (source.restore)(folder.clone(), entry).await;
             this.update(cx, |_, cx| match res {
                 Ok(path) => cx.emit(TimeMachineEvent::Restored { folder, path }),
-                Err(message) => cx.emit(TimeMachineEvent::Error {
+                Err(error) => cx.emit(TimeMachineEvent::Error {
                     title: t!("Couldn't restore"),
-                    message,
+                    message: error.to_string(),
                 }),
             })
             .ok();
@@ -167,9 +167,9 @@ impl TimeMachineView {
                     current,
                     staged: into_text(staged),
                 }),
-                Err(message) => cx.emit(TimeMachineEvent::Error {
+                Err(error) => cx.emit(TimeMachineEvent::Error {
                     title: t!("Couldn't open historical version"),
-                    message,
+                    message: error.to_string(),
                 }),
             })
             .ok();
@@ -200,9 +200,9 @@ impl TimeMachineView {
             let res = (source.stage)(entry.clone()).await;
             this.update_in(cx, |_, window, cx| match res {
                 Ok(staged) => look::open(&entry, staged, window, cx),
-                Err(message) => cx.emit(TimeMachineEvent::Error {
+                Err(error) => cx.emit(TimeMachineEvent::Error {
                     title: t!("Couldn't open historical version"),
-                    message,
+                    message: error.to_string(),
                 }),
             })
             .ok();

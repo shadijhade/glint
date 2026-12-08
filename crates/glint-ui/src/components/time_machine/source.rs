@@ -1,17 +1,31 @@
 //! What the scrubber asks of the PC: the stops of a folder, what changed at one, restoring and staging an entry.
 
 use super::{App, Arc, Future, Moment, PathBuf, Pin, Result, TimeEntry, core_bridge};
-use glint_core::host::Manager as _;
+use glint_core::host::{self, Manager as _};
+use glint_core::time_machine;
+
+/// Why the stops of a folder weren't read, or an entry wasn't compared, restored or staged.
+#[derive(Debug, thiserror::Error)]
+pub enum TimeError {
+    /// Windows' restore dialog belongs to a window, and Glint had none yet.
+    #[error("{}", crate::t!("Glint's window isn't open"))]
+    NoWindow,
+    #[error(transparent)]
+    Core(#[from] time_machine::Error),
+    /// The call on core's runtime gave no answer.
+    #[error(transparent)]
+    Task(#[from] host::async_runtime::JoinError),
+}
 
 /// Boxed future used by [`Source`].
 pub type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 /// Receives a batch of stops as soon as one source has them (any thread).
 pub type MomentsSink = Arc<dyn Fn(Vec<Moment>) + Send + Sync>;
 /// Asks every source for the stops of a folder, giving each batch to the sink; done when all have answered.
-pub type MomentsFn = Arc<dyn Fn(String, MomentsSink) -> Fut<Result<(), String>> + Send + Sync>;
-pub type InspectFn = Arc<dyn Fn(String, Moment) -> Fut<Result<Vec<TimeEntry>, String>> + Send + Sync>;
-pub type RestoreFn = Arc<dyn Fn(String, TimeEntry) -> Fut<Result<String, String>> + Send + Sync>;
-pub type StageFn = Arc<dyn Fn(TimeEntry) -> Fut<Result<PathBuf, String>> + Send + Sync>;
+pub type MomentsFn = Arc<dyn Fn(String, MomentsSink) -> Fut<Result<(), TimeError>> + Send + Sync>;
+pub type InspectFn = Arc<dyn Fn(String, Moment) -> Fut<Result<Vec<TimeEntry>, TimeError>> + Send + Sync>;
+pub type RestoreFn = Arc<dyn Fn(String, TimeEntry) -> Fut<Result<String, TimeError>> + Send + Sync>;
+pub type StageFn = Arc<dyn Fn(TimeEntry) -> Fut<Result<PathBuf, TimeError>> + Send + Sync>;
 
 /// Backend data source for [`TimeMachineModel`]: `glint-core` in production, a fake in tests.
 #[derive(Clone)]
@@ -36,35 +50,37 @@ impl Source {
         });
         Source {
             moments: Arc::new(|folder, sink| {
-                Box::pin(async move {
-                    core_bridge::run(glint_core::time_machine::stream_moments(folder, sink))
-                        .await
-                        .and_then(|r| r.map_err(|e| e.to_string()))
-                })
+                Box::pin(
+                    async move { Ok(host::async_runtime::spawn(time_machine::stream_moments(folder, sink)).await??) },
+                )
             }),
             inspect: Arc::new(|folder, moment| {
                 Box::pin(async move {
-                    core_bridge::run(glint_core::time_machine::inspect_moment(folder.into(), moment))
-                        .await
-                        .and_then(|r| r.map_err(|e| e.to_string()))
+                    Ok(host::async_runtime::spawn(time_machine::inspect_moment(folder.into(), moment)).await??)
                 })
             }),
             restore: Arc::new(move |folder, item| {
                 let win = win.clone();
                 Box::pin(async move {
-                    let window = win.ok_or_else(|| "Main window handle unavailable".to_string())?;
-                    core_bridge::run(glint_core::time_machine::restore_item(window, folder, item))
-                        .await
-                        .and_then(|r| r.map_err(|e| e.to_string()))
+                    let window = win.ok_or(TimeError::NoWindow)?;
+                    Ok(host::async_runtime::spawn(time_machine::restore_item(window, folder, item)).await??)
                 })
             }),
             stage: Arc::new(|item| {
-                Box::pin(async move {
-                    core_bridge::run(glint_core::time_machine::stage_item(item))
-                        .await
-                        .and_then(|r| r.map_err(|e| e.to_string()))
-                })
+                Box::pin(async move { Ok(host::async_runtime::spawn(time_machine::stage_item(item)).await??) })
             }),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_core_failure_keeps_core_words_and_a_missing_window_says_so() {
+        let gone = TimeError::from(time_machine::Error::NotAFile);
+        assert_eq!(gone.to_string(), time_machine::Error::NotAFile.to_string());
+        assert_eq!(TimeError::NoWindow.to_string(), "Glint's window isn't open");
     }
 }

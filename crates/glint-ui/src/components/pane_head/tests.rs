@@ -304,14 +304,14 @@ fn a_panel_that_is_open_keeps_its_pill_lit(cx: &mut TestAppContext) {
     let tab = visual.update(|_, cx| explorer::explorer(cx).read(cx).active_tab_id());
     // Time Machine over a source that finds nothing: the tests have no core.
     visual.update(|_, cx| {
-        use crate::components::time_machine::{self, Source};
+        use crate::components::time_machine::{self, Source, TimeError};
         time_machine::init_with(
             cx,
             Source {
                 moments: Arc::new(|_, _| Box::pin(async { Ok(()) })),
                 inspect: Arc::new(|_, _| Box::pin(async { Ok(Vec::new()) })),
-                restore: Arc::new(|_, _| Box::pin(async { Err(String::new()) })),
-                stage: Arc::new(|_| Box::pin(async { Err(String::new()) })),
+                restore: Arc::new(|_, _| Box::pin(async { Err(TimeError::NoWindow) })),
+                stage: Arc::new(|_| Box::pin(async { Err(TimeError::NoWindow) })),
             },
         );
         time_machine::set(cx, tab, true);

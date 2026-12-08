@@ -439,7 +439,7 @@ impl TimeMachineView {
                         .child(t!("Reading snapshot…")),
                 )
                 .into_any_element()
-        } else if let Some(err) = state.error.clone() {
+        } else if let Some(err) = state.error.as_ref().map(ToString::to_string) {
             col()
                 .flex_1()
                 .size_full()
