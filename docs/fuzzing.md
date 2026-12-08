@@ -55,7 +55,7 @@ On Windows:
 - The build takes a few gigabytes. `--target-dir D:\somewhere` puts it on another drive.
 - A Rust panic ends a Windows process in a way libFuzzer isn't told about, so the input would not be saved. `fuzz/src/lib.rs` replaces the panic hook with one that ends the process through the C runtime's `abort`, which libFuzzer does see.
 
-The crate's ordinary tests build the entries too and run each over its seeds (`cargo test -p shadui-index fuzzing`), so an entry can't stop compiling unnoticed.
+The crate's ordinary tests build the entries too and run each over its seeds (`cargo test -p shadui-index fuzzing`), and CI builds the library as the targets do (`--cfg fuzzing`, warnings as errors), so an entry can't stop compiling unnoticed.
 
 ## When a target fails
 
