@@ -704,97 +704,22 @@ fn render_fixed_prefix(atoms: &[Atom], input: &str) -> String {
 
 /// Resolves any `SeqSlot` atoms against all examples and appends `ext_atom` if present.
 fn instantiate_candidate(cand: &Candidate, examples: &[Example], ext_atom: Option<&Atom>) -> Option<(Vec<Atom>, u32)> {
-    let ex0 = examples.first()?;
-    let seq_slots: usize = cand
-        .atoms
-        .iter()
-        .filter(|a| matches!(a, DraftAtom::SeqSlot { .. }))
-        .count();
-
-    if seq_slots > 1 {
+    let (first, later) = examples.split_first()?;
+    let mut slots = cand.atoms.iter().enumerate().filter_map(|(at, draft)| match draft {
+        DraftAtom::SeqSlot { val0, pad } => Some(SeqSlot {
+            at,
+            val0: *val0,
+            pad: *pad,
+        }),
+        DraftAtom::Fixed(_) => None,
+    });
+    let mut atoms = match (slots.next(), slots.next()) {
+        (None, _) => fixed_atoms(&cand.atoms),
+        (Some(slot), None) => numbered_atoms(cand, &slot, first, later.first(), ext_atom)?,
         // Keep synthesis simple and predictable: at most one sequence counter per rule.
-        return None;
-    }
-
-    let mut atoms: Vec<Atom> = Vec::with_capacity(cand.atoms.len() + 1);
-    if seq_slots == 0 {
-        for draft in &cand.atoms {
-            if let DraftAtom::Fixed(a) = draft {
-                atoms.push(a.clone());
-            }
-        }
-    } else {
-        let slot_pos = cand.atoms.iter().position(|a| matches!(a, DraftAtom::SeqSlot { .. }))?;
-        let DraftAtom::SeqSlot { val0, pad } = cand.atoms[slot_pos] else {
-            return None;
-        };
-        let (start, step, resolved_pad) = if examples.len() == 1 {
-            (val0 - i64::try_from(ex0.index).ok()?, 1i64, pad)
-        } else {
-            let ex1 = &examples[1];
-            if ex1.index == ex0.index {
-                return None;
-            }
-            let prefix_atoms: Vec<Atom> = cand.atoms[..slot_pos]
-                .iter()
-                .filter_map(|d| match d {
-                    DraftAtom::Fixed(a) => Some(a.clone()),
-                    DraftAtom::SeqSlot { .. } => None,
-                })
-                .collect();
-            let suffix_atoms: Vec<Atom> = cand.atoms[slot_pos + 1..]
-                .iter()
-                .filter_map(|d| match d {
-                    DraftAtom::Fixed(a) => Some(a.clone()),
-                    DraftAtom::SeqSlot { .. } => None,
-                })
-                .collect();
-
-            let prefix1 = render_fixed_prefix(&prefix_atoms, &ex1.from);
-            let mut suffix1 = render_fixed_prefix(&suffix_atoms, &ex1.from);
-            if let Some(ext) = ext_atom {
-                suffix1.push_str(&render_fixed_prefix(std::slice::from_ref(ext), &ex1.from));
-            }
-            let middle = ex1.to.strip_prefix(&prefix1)?.strip_suffix(&suffix1)?;
-            if middle.is_empty() || !middle.bytes().all(|b| b.is_ascii_digit()) {
-                return None;
-            }
-            let val1 = middle.parse::<i64>().ok()?;
-            let idx_diff = i64::try_from(ex1.index).ok()? - i64::try_from(ex0.index).ok()?;
-            let val_diff = val1.checked_sub(val0)?;
-            if val_diff % idx_diff != 0 {
-                return None;
-            }
-            let step = val_diff / idx_diff;
-            let start = val0.checked_sub(i64::try_from(ex0.index).ok()?.checked_mul(step)?)?;
-            let pad1 = if middle.len() > 1 && middle.starts_with('0') {
-                middle.len()
-            } else {
-                1
-            };
-            (start, step, pad.max(pad1))
-        };
-
-        for (i, draft) in cand.atoms.iter().enumerate() {
-            if i == slot_pos {
-                if step == 0 {
-                    atoms.push(Atom::Const(format_seq(i128::from(start), resolved_pad)));
-                } else {
-                    atoms.push(Atom::Seq {
-                        start,
-                        step,
-                        pad: resolved_pad,
-                    });
-                }
-            } else if let DraftAtom::Fixed(a) = draft {
-                atoms.push(a.clone());
-            }
-        }
-    }
-
-    if let Some(ext) = ext_atom {
-        atoms.push(ext.clone());
-    }
+        (Some(_), Some(_)) => return None,
+    };
+    atoms.extend(ext_atom.cloned());
 
     let rule = SynthesizedRule {
         atoms,
@@ -805,6 +730,86 @@ fn instantiate_candidate(cand: &Candidate, examples: &[Example], ext_atom: Optio
     }
 
     Some((rule.atoms, cand.cost))
+}
+
+/// The sequence slot of a candidate: where it stands among the atoms, and the number and padding its example has.
+struct SeqSlot {
+    at: usize,
+    val0: i64,
+    pad: usize,
+}
+
+/// The fixed atoms among `drafts`, in order.
+fn fixed_atoms(drafts: &[DraftAtom]) -> Vec<Atom> {
+    drafts
+        .iter()
+        .filter_map(|draft| match draft {
+            DraftAtom::Fixed(atom) => Some(atom.clone()),
+            DraftAtom::SeqSlot { .. } => None,
+        })
+        .collect()
+}
+
+/// The candidate's atoms with its sequence slot made a counter (or, when the examples all have the same number,
+/// that number); `first` and `second` are the examples that say how it counts.
+fn numbered_atoms(
+    cand: &Candidate,
+    slot: &SeqSlot,
+    first: &Example,
+    second: Option<&Example>,
+    ext_atom: Option<&Atom>,
+) -> Option<Vec<Atom>> {
+    let (start, step, pad) = resolve_counter(cand, slot, first, second, ext_atom)?;
+    let counter = if step == 0 {
+        Atom::Const(format_seq(i128::from(start), pad))
+    } else {
+        Atom::Seq { start, step, pad }
+    };
+    let mut atoms = fixed_atoms(cand.atoms.get(..slot.at)?);
+    atoms.push(counter);
+    atoms.extend(fixed_atoms(cand.atoms.get(slot.at + 1..)?));
+    Some(atoms)
+}
+
+/// The first number, the step and the padding of the counter in `slot`. With one example the rows count up from
+/// that example's number; a second one gives the step, from the number it has where the counter stands.
+fn resolve_counter(
+    cand: &Candidate,
+    slot: &SeqSlot,
+    first: &Example,
+    second: Option<&Example>,
+    ext_atom: Option<&Atom>,
+) -> Option<(i64, i64, usize)> {
+    let first_index = i64::try_from(first.index).ok()?;
+    let Some(second) = second else {
+        return Some((slot.val0 - first_index, 1, slot.pad));
+    };
+    if second.index == first.index {
+        return None;
+    }
+    let before = render_fixed_prefix(&fixed_atoms(cand.atoms.get(..slot.at)?), &second.from);
+    let mut after = render_fixed_prefix(&fixed_atoms(cand.atoms.get(slot.at + 1..)?), &second.from);
+    if let Some(ext) = ext_atom {
+        after.push_str(&render_fixed_prefix(std::slice::from_ref(ext), &second.from));
+    }
+    let middle = second.to.strip_prefix(&before)?.strip_suffix(&after)?;
+    if middle.is_empty() || !middle.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let second_val = middle.parse::<i64>().ok()?;
+    let index_diff = i64::try_from(second.index).ok()? - first_index;
+    let val_diff = second_val.checked_sub(slot.val0)?;
+    if val_diff % index_diff != 0 {
+        return None;
+    }
+    let step = val_diff / index_diff;
+    let start = slot.val0.checked_sub(first_index.checked_mul(step)?)?;
+    let second_pad = if middle.len() > 1 && middle.starts_with('0') {
+        middle.len()
+    } else {
+        1
+    };
+    Some((start, step, slot.pad.max(second_pad)))
 }
 
 fn describe_atoms(atoms: &[Atom]) -> String {
