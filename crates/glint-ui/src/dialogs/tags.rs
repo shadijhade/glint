@@ -88,7 +88,7 @@ pub fn parse_typed(text: &str) -> Vec<String> {
 }
 
 /// Whether `tags` has `tag`, in any case.
-fn has_tag(tags: &[String], tag: &str) -> bool {
+pub fn has_tag(tags: &[String], tag: &str) -> bool {
     let lower = tag.to_lowercase();
     tags.iter().any(|t| t.to_lowercase() == lower)
 }
@@ -291,7 +291,7 @@ impl Tags {
     }
 
     /// Puts `added` at the front of the recent tags (each once, any case), keeping `KEPT_RECENT_TAGS`.
-    fn remember(&mut self, added: &[String]) {
+    pub fn remember(&mut self, added: &[String]) {
         let mut recent: Vec<String> = Vec::new();
         for tag in added.iter().chain(self.recent.iter()) {
             if !has_tag(&recent, tag) {
@@ -417,7 +417,7 @@ fn failure_words(tags: bool, result: &Result<Vec<Outcome>, String>) -> Option<(S
 /// still shows).
 pub fn set_marks(window: &mut Window, cx: &mut App, paths: Vec<String>, change: Change) {
     let tags = hub(cx);
-    let backend = tags.read(cx).backend.clone();
+    let backend = tags.read(cx).backend();
     let call = backend.set_marks(paths.clone(), change.clone());
     window
         .spawn(cx, async move |cx| {

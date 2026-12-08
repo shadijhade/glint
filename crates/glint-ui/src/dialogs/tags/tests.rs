@@ -120,7 +120,7 @@ thread_local! {
 fn open_dialog_for_test(cx: &mut VisualTestContext, paths: Vec<String>) {
     cx.update(|window, cx| {
         let tags = hub(cx);
-        let backend = tags.read(cx).backend.clone();
+        let backend = tags.read(cx).backend();
         let shown = title(&paths);
         let model = cx.new(|cx| TagsEdit::new(paths, &*backend, cx));
         let view = cx.new(|cx| TagsDialog::new(model, tags, window, cx));
@@ -404,7 +404,7 @@ fn known(list: &[(&str, u64)]) -> Known {
 fn open_suggesting(cx: &mut VisualTestContext, paths: Vec<String>, answer: Result<Known, String>, here: &[&str]) {
     cx.update(|window, cx| {
         let tags = hub(cx);
-        let backend = tags.read(cx).backend.clone();
+        let backend = tags.read(cx).backend();
         let shown = title(&paths);
         let source: Source = Box::new(move || {
             let answer = answer.clone();

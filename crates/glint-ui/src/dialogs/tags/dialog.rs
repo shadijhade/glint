@@ -559,7 +559,7 @@ pub fn open(window: &mut Window, cx: &mut App, paths: Vec<String>) {
         return;
     }
     let tags = hub(cx);
-    let backend = tags.read(cx).backend.clone();
+    let backend = tags.read(cx).backend();
     let shown = title(&paths);
     let first = paths.first().cloned().unwrap_or_default();
     let here = tags_here(cx);
