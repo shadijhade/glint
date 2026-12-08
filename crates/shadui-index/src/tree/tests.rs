@@ -1328,42 +1328,11 @@ fn env_var(key: &str) -> Option<String> {
 /// Applies the `QOS` and `MASK` conditions of `plain_search_conditions` to this process.
 #[cfg(windows)]
 fn apply_process_conditions() {
-    use windows::Win32::System::Threading::{
-        GetCurrentProcess, PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
-        PROCESS_POWER_THROTTLING_STATE, ProcessPowerThrottling, SetProcessAffinityMask, SetProcessInformation,
-    };
-    // SAFETY: the call takes nothing and returns this process's pseudo-handle, which needs no closing.
-    let process = unsafe { GetCurrentProcess() };
     if let Some(qos) = env_var("QOS") {
-        let state = PROCESS_POWER_THROTTLING_STATE {
-            Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
-            ControlMask: PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
-            StateMask: if qos == "eco" {
-                PROCESS_POWER_THROTTLING_EXECUTION_SPEED
-            } else {
-                0
-            },
-        };
-        // SAFETY: `process` is this process's pseudo-handle, and `state` a local passed with its own size.
-        unsafe {
-            SetProcessInformation(
-                process,
-                ProcessPowerThrottling,
-                (&raw const state).cast(),
-                u32::try_from(size_of_val(&state)).unwrap(),
-            )
-        }
-        .unwrap();
+        crate::win::set_process_eco(qos == "eco").unwrap();
     }
     if let Some(mask) = env_var("MASK") {
-        // SAFETY: `process` is this process's pseudo-handle; the mask goes by value.
-        unsafe {
-            SetProcessAffinityMask(
-                process,
-                usize::from_str_radix(mask.trim_start_matches("0x"), 16).unwrap(),
-            )
-        }
-        .unwrap();
+        crate::win::set_process_affinity(usize::from_str_radix(mask.trim_start_matches("0x"), 16).unwrap()).unwrap();
     }
 }
 
@@ -1392,12 +1361,8 @@ fn append_report(path: &str, report: &str) {
 #[cfg(windows)]
 fn plain_search_conditions() {
     use std::fmt::Write as _;
-    use windows::Win32::Foundation::FILETIME;
-    use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
     let Ok(file) = std::env::var("NAMES") else { return };
     apply_process_conditions();
-    // SAFETY: the call takes nothing and returns this process's pseudo-handle, which needs no closing.
-    let process = unsafe { GetCurrentProcess() };
     let text = std::fs::read_to_string(file).unwrap();
     let names: Vec<&str> = text.lines().filter(|l| !l.is_empty() && l.len() < 250).collect();
     let mut builder = Builder::new(names.len() + 32);
@@ -1418,16 +1383,7 @@ fn plain_search_conditions() {
     let pool = pool.build().unwrap();
     let runs: usize = env_var("RUNS").and_then(|r| r.parse().ok()).unwrap_or(30);
     let gap = std::time::Duration::from_millis(env_var("GAP_MS").and_then(|g| g.parse().ok()).unwrap_or(0));
-    let cpu_ms = || {
-        let mut times = [FILETIME::default(); 4];
-        let [created, exited, kernel, user] = &mut times;
-        // SAFETY: `process` is this process's pseudo-handle, and the four times are locals the call fills.
-        unsafe { GetProcessTimes(process, created, exited, kernel, user) }.unwrap();
-        let ms = |t: &FILETIME| {
-            crate::num::nearest_f64(u64::from(t.dwHighDateTime) << 32 | u64::from(t.dwLowDateTime)) / 10_000.0
-        };
-        ms(&times[2]) + ms(&times[3])
-    };
+    let cpu_ms = || crate::num::nearest_f64(crate::win::process_cpu_time().unwrap()) / 10_000.0;
     let mut report = format!(
         "{} names; QOS={} THREAD_QOS={} MASK={} THREADS={} GAP_MS={} RUNS={runs}\n",
         names.len(),

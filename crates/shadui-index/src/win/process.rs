@@ -67,6 +67,66 @@ pub fn high_qos() {
     };
 }
 
+/// Sets whether Windows may run the whole process slower to save power, as EcoQoS.
+///
+/// # Errors
+///
+/// Any error from Windows for the setting.
+#[cfg(test)]
+pub fn set_process_eco(eco: bool) -> windows::core::Result<()> {
+    use windows::Win32::System::Threading::{
+        GetCurrentProcess, PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+        PROCESS_POWER_THROTTLING_STATE, ProcessPowerThrottling, SetProcessInformation,
+    };
+    let state = PROCESS_POWER_THROTTLING_STATE {
+        Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+        ControlMask: PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+        StateMask: if eco {
+            PROCESS_POWER_THROTTLING_EXECUTION_SPEED
+        } else {
+            0
+        },
+    };
+    // SAFETY: the process's own pseudo-handle, and `state` a local passed with its own size.
+    unsafe {
+        SetProcessInformation(
+            GetCurrentProcess(),
+            ProcessPowerThrottling,
+            (&raw const state).cast(),
+            num::size_u32::<PROCESS_POWER_THROTTLING_STATE>(),
+        )
+    }
+}
+
+/// Keeps the process to the processors that `mask` has a bit for.
+///
+/// # Errors
+///
+/// Any error from Windows, as for a mask with none of this PC's processors in it.
+#[cfg(test)]
+pub fn set_process_affinity(mask: usize) -> windows::core::Result<()> {
+    use windows::Win32::System::Threading::{GetCurrentProcess, SetProcessAffinityMask};
+    // SAFETY: the process's own pseudo-handle, and the mask goes by value.
+    unsafe { SetProcessAffinityMask(GetCurrentProcess(), mask) }
+}
+
+/// The processor time the process has used so far, in kernel and user mode together, in 100 ns ticks.
+///
+/// # Errors
+///
+/// Any error from Windows for the times.
+#[cfg(test)]
+pub fn process_cpu_time() -> windows::core::Result<u64> {
+    use windows::Win32::Foundation::FILETIME;
+    use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+    let mut times = [FILETIME::default(); 4];
+    let [created, exited, kernel, user] = &mut times;
+    // SAFETY: the process's own pseudo-handle, and the four times are locals the call fills.
+    unsafe { GetProcessTimes(GetCurrentProcess(), created, exited, kernel, user) }?;
+    let ticks = |time: &FILETIME| u64::from(time.dwHighDateTime) << 32 | u64::from(time.dwLowDateTime);
+    Ok(ticks(kernel) + ticks(user))
+}
+
 /// A handle to the calling thread, with the access `cancel_synchronous_io` needs, for another thread to hold.
 ///
 /// # Errors

@@ -23,6 +23,8 @@ pub use files::{
 pub use pipes::TestPipe;
 pub use pipes::{pipe_available, wait_for_pipe};
 pub use process::{cancel_synchronous_io, high_qos, on_console_control, open_current_thread};
+#[cfg(test)]
+pub use process::{process_cpu_time, set_process_affinity, set_process_eco};
 pub use registry::{Key, data_dir, windows_version};
 pub use security::{
     SecurityDescriptor, Sid, current_user_sid, enable_privilege, grant_inherited_access, is_elevated, is_sid, owner_of,
