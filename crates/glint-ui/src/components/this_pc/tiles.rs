@@ -216,17 +216,15 @@ impl ThisPc {
             )
     }
 
-    /// A drive tile: its icon, name, file system, health, used share, capacity bar, free space and quick actions.
-    /// Files dragged over it light it, and a drop copies them into it, unless it is a CD or DVD drive.
-    pub(super) fn render_drive(
+    /// What a drive tile does for the pointer: lights while files are dragged over it and takes a drop, opens on a
+    /// click, opens in a new tab on a middle click, and asks for its menu on a right click.
+    fn drive_events<E: StatefulInteractiveElement>(
         &self,
+        tile_box: E,
         index: usize,
         tile: &DriveTile,
-        card: Pixels,
-        t: &theme::Tokens,
-        window: &Window,
         cx: &Context<Self>,
-    ) -> impl IntoElement {
+    ) -> E {
         let open_path = tile.path.clone();
         let middle_path = tile.path.clone();
         let menu_path = tile.path.clone();
@@ -235,48 +233,8 @@ impl ThisPc {
         let drag_name = tile.title.clone();
         let disc = tile.kind == DriveKind::Cdrom;
         let lit = Rc::clone(&self.drop_over);
-        // The quick actions show when the tile is hovered or has the focus inside it.
-        let group = SharedString::from(format!("this-pc-drive-{index}"));
-        let focus_within = tile.focus.contains_focused(window, cx);
-        let (primary, accent, ring, muted_fg, destructive, foreground) = (
-            t.primary,
-            t.accent,
-            t.ring,
-            t.muted_foreground,
-            t.destructive,
-            t.foreground,
-        );
-        let nearly = model::nearly_full(tile.percent);
-        let tone = if nearly { destructive } else { muted_fg };
-
-        let glyph = Self::drive_glyph(tile, nearly, cx);
-
-        let lift_group = group.clone();
-        let details = Self::drive_details(index, tile, &group, focus_within, tone, t, cx);
-        div()
-            .id(("this-pc-drive", index))
-            .group(group)
-            .role(Role::Button)
-            .aria_label(tile.title.clone())
-            .aria_description(tile.subtitle.clone())
-            .test_support()
-            .track_focus(&tile.focus)
-            .focus(|style| style.border_color(ring))
-            .flex()
-            .items_start()
-            .gap(space(3.))
-            .w(card)
-            .min_w_0()
-            .flex_grow(0.)
-            .flex_shrink(1.)
-            .p(space(3.))
-            .rounded(theme::size::RADIUS_XL)
-            .border_1()
-            .border_color(t.stroke)
-            .bg(t.glass)
-            .cursor_pointer()
-            .hover(|style| style.border_color(primary.opacity(0.4)).bg(accent))
-            .active(|style| style.border_color(primary.opacity(0.65)))
+        let primary = theme::tokens(cx).primary;
+        tile_box
             .drag_over::<ExternalPaths>(move |style, _, _, _| {
                 if lit.get() == Some(index) {
                     style.border_color(primary).bg(primary.opacity(0.15))
@@ -304,6 +262,62 @@ impl ThisPc {
                     });
                 }),
             )
+    }
+
+    /// A drive tile: its icon, name, file system, health, used share, capacity bar, free space and quick actions.
+    /// Files dragged over it light it, and a drop copies them into it, unless it is a CD or DVD drive.
+    pub(super) fn render_drive(
+        &self,
+        index: usize,
+        tile: &DriveTile,
+        card: Pixels,
+        t: &theme::Tokens,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> impl IntoElement {
+        // The quick actions show when the tile is hovered or has the focus inside it.
+        let group = SharedString::from(format!("this-pc-drive-{index}"));
+        let focus_within = tile.focus.contains_focused(window, cx);
+        let (primary, accent, ring, muted_fg, destructive, foreground) = (
+            t.primary,
+            t.accent,
+            t.ring,
+            t.muted_foreground,
+            t.destructive,
+            t.foreground,
+        );
+        let nearly = model::nearly_full(tile.percent);
+        let tone = if nearly { destructive } else { muted_fg };
+
+        let glyph = Self::drive_glyph(tile, nearly, cx);
+
+        let lift_group = group.clone();
+        let details = Self::drive_details(index, tile, &group, focus_within, tone, t, cx);
+        let tile_box = div()
+            .id(("this-pc-drive", index))
+            .group(group)
+            .role(Role::Button)
+            .aria_label(tile.title.clone())
+            .aria_description(tile.subtitle.clone())
+            .test_support()
+            .track_focus(&tile.focus)
+            .focus(|style| style.border_color(ring))
+            .flex()
+            .items_start()
+            .gap(space(3.))
+            .w(card)
+            .min_w_0()
+            .flex_grow(0.)
+            .flex_shrink(1.)
+            .p(space(3.))
+            .rounded(theme::size::RADIUS_XL)
+            .border_1()
+            .border_color(t.stroke)
+            .bg(t.glass)
+            .cursor_pointer()
+            .hover(|style| style.border_color(primary.opacity(0.4)).bg(accent))
+            .active(|style| style.border_color(primary.opacity(0.65)));
+        self.drive_events(tile_box, index, tile, cx)
             .child(
                 div()
                     .id(("this-pc-drive-picture", index))
