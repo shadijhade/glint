@@ -179,7 +179,7 @@ unsafe impl<T> Sync for OnThread<T> {}
 
 /// The Windows id of the calling thread. Unlike `std::thread::current`, it works while a thread's locals are being
 /// torn down, when Windows may release a COM object for the last time.
-fn this_thread() -> u32 {
+pub(crate) fn this_thread() -> u32 {
     // SAFETY: no arguments, nothing to uphold.
     unsafe { GetCurrentThreadId() }
 }

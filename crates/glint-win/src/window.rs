@@ -40,6 +40,11 @@ impl Hwnd {
         HWND(self.0 as *mut c_void)
     }
 
+    /// The handle as a number, as other libraries take handles.
+    pub(crate) fn raw(self) -> isize {
+        self.0
+    }
+
     /// Whether the handle has a window.
     #[must_use]
     pub fn is_window(self) -> bool {

@@ -54,8 +54,6 @@ windows = { workspace = true, features = [
     # The platform modules (launch, tray, dragdrop, window_state), listed here rather than borrowed from glint-core
     # through feature unification.
     "Win32_System_Threading",
-    # The stand-in shell window's IShellView (platform/shell_window.rs).
-    "Win32_UI_Controls",
     "Win32_System_DataExchange",
     "Win32_System_Ole",
     "Win32_System_Memory",

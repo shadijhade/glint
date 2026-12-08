@@ -1,13 +1,14 @@
 //! Messages: hidden windows of this process's own, which get the messages an app defines, posting those to them, and
-//! handling the messages waiting for a thread.
+//! handling a thread's messages.
 
 use crate::error::{CallError, Named};
 use crate::window::{Hwnd, register_class};
 use std::marker::PhantomData;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, MSG, PM_REMOVE, PeekMessageW, PostMessageW,
-    RegisterWindowMessageW, SendMessageW, TranslateMessage, WINDOW_EX_STYLE, WM_APP, WS_POPUP,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, MSG, PM_REMOVE, PeekMessageW,
+    PostMessageW, PostQuitMessage, RegisterWindowMessageW, SendMessageW, TranslateMessage, WINDOW_EX_STYLE, WM_APP,
+    WS_POPUP,
 };
 use windows::core::HSTRING;
 
@@ -176,6 +177,25 @@ pub fn pump() {
     }
 }
 
+/// Handles the calling thread's messages, as its message loop, until [`quit`] is called on the thread.
+pub(crate) fn run() {
+    let mut message = MSG::default();
+    // SAFETY: `message` is a local the calls write and read, for the calling thread's own queue.
+    unsafe {
+        // GetMessageW gives 0 for WM_QUIT, and -1 for an error.
+        while GetMessageW(&raw mut message, None, 0, 0).0 > 0 {
+            let _ = TranslateMessage(&raw const message);
+            DispatchMessageW(&raw const message);
+        }
+    }
+}
+
+/// Makes the calling thread's [`run`] return, once it has handled the messages posted before.
+pub(crate) fn quit() {
+    // SAFETY: a number only.
+    unsafe { PostQuitMessage(0) };
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -247,6 +267,15 @@ mod tests {
             Poster(gone).post(ECHO, 0, 0).is_err(),
             "a destroyed window gets nothing"
         );
+    }
+
+    #[test]
+    fn the_loop_handles_what_was_posted_before_it_quits() {
+        let window = Window::hidden::<Echo>("GlintWinTestEcho", "loop").expect("a hidden window");
+        window.poster().post(ECHO, 3, 4).expect("the message is posted");
+        quit();
+        run();
+        assert!(heard().contains(&(ECHO.id(), 3, 4)));
     }
 
     #[test]
