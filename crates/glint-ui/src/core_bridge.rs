@@ -11,8 +11,8 @@
 //! - Main-thread jobs (`app.run_on_main_thread(job)`) do *not* run inside GPUI's executor, because some
 //!   of them open modal Win32 loops (the shell menu, drag-out) and a modal loop inside a GPUI callback
 //!   re-enters GPUI while it is borrowed. The UI thread owns a hidden message-only window; the hook posts
-//!   each job to it (`PostMessageW`, the boxed job in `LPARAM`) and that window's own `WndProc` runs it, from
-//!   whichever message pump is running. Call [`post_to_ui`] to do the same from UI code.
+//!   each job to it (`Poster::post_job`) and that window's own procedure runs it, from whichever message pump is
+//!   running. Call [`post_to_ui`] to do the same from UI code.
 //! - Windows: each GPUI window registers as a `host::Window` ([`register_window`]) so core's
 //!   `window("main")` and shell dialogs' owner HWND keep working.
 //!
@@ -31,38 +31,33 @@
 
 use glint_core::cancel::Cancellable;
 use glint_core::host::{self, AppHandle, Manager as _};
+use glint_win::message::{self, AppMessage, Poster, Procedure, Window as MessageWindow};
+use glint_win::window::Hwnd;
 use gpui_kit::{App, AppContext as _, AsyncApp, Context, Entity, EventEmitter, Global, Window};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::cell::RefCell;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::PoisonError;
-use std::sync::atomic::{AtomicI32, AtomicIsize, Ordering};
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
-use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::UI::HiDpi::GetDpiForWindow;
-use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, HWND_MESSAGE, IsWindow, PostMessageW, RegisterClassW, WINDOW_EX_STYLE,
-    WINDOW_STYLE, WM_APP, WNDCLASSW,
-};
-use windows::core::w;
+use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::{Mutex, PoisonError};
+use windows::Win32::Foundation::HWND;
 
-/// A closure to run on the UI thread.
-type Job = Box<dyn FnOnce() + Send>;
+/// Message: run the job posted with it.
+const JOB: AppMessage = AppMessage::app(1);
+/// Message: quit the app, with the code in [`EXIT_CODE`].
+const EXIT: AppMessage = AppMessage::app(2);
 
-/// Message: run the boxed [`Job`] in `LPARAM`.
-const WM_JOB: u32 = WM_APP + 1;
-/// Message: quit the app with the exit code in `WPARAM`.
-const WM_EXIT: u32 = WM_APP + 2;
-
-/// The message-only window jobs are posted to (0 before [`init`]).
-static MESSAGE_WINDOW: AtomicIsize = AtomicIsize::new(0);
+/// Where jobs for the UI thread are posted: the message-only window, once [`init`] made it.
+static MESSAGE_WINDOW: Mutex<Option<Poster>> = Mutex::new(None);
 /// The code `host::AppHandle::exit` asked for; applied by [`crate::run`] once the app has quit.
 static EXIT_CODE: AtomicI32 = AtomicI32::new(0);
 
 thread_local! {
-    /// The app, for the message window's WndProc to quit it (the WndProc has no `cx`). UI thread only.
+    /// The app, for the message window's procedure to quit it (the procedure has no `cx`). UI thread only.
     static APP: RefCell<Option<AsyncApp>> = const { RefCell::new(None) };
+    /// The message-only window made on this thread, kept while the thread lives: the jobs posted to it run only while
+    /// it is there.
+    static BRIDGE: RefCell<Option<MessageWindow>> = const { RefCell::new(None) };
 }
 
 /// The exit code core asked for (0 unless `AppHandle::exit(code)` ran).
@@ -98,7 +93,7 @@ pub fn init(cx: &mut App) {
 /// [`init`], with the background housekeeping (crash reports, sweeps of old temp folders…) optional, so tests
 /// get the bridge without touching the PC.
 pub(crate) fn init_with(cx: &mut App, housekeeping: bool) {
-    let message_window = ensure_message_window();
+    let made = ensure_message_window();
     let (events_in, events_out) = async_channel::unbounded::<host::Event>();
     let app = AppHandle::new(
         move |event| {
@@ -108,7 +103,9 @@ pub(crate) fn init_with(cx: &mut App, housekeeping: bool) {
         post_to_ui,
         |code| {
             EXIT_CODE.store(code, Ordering::Relaxed);
-            post_message(WM_EXIT, WPARAM(0), LPARAM(0));
+            if let Some(window) = message_window() {
+                let _ = window.post(EXIT, 0, 0);
+            }
         },
     );
     APP.with(|slot| *slot.borrow_mut() = Some(cx.to_async()));
@@ -142,7 +139,7 @@ pub(crate) fn init_with(cx: &mut App, housekeeping: bool) {
     })
     .detach();
 
-    if message_window.is_none() {
+    if made.is_none() {
         glint_core::crash::note(format_args!(
             "couldn't create the message window; main-thread jobs from core won't run"
         ));
@@ -181,33 +178,29 @@ fn start_housekeeping(app: &AppHandle) {
     });
 }
 
-/// The message-only window's procedure: the jobs core posts to the UI thread run here, and `WM_EXIT` quits the app.
-///
-/// # Safety
-/// For Windows to call, as the window procedure of the bridge's window. A `WM_JOB` must carry in its `LPARAM` the
-/// address of a `Job` that `post_to_ui` leaked for it.
-unsafe extern "system" fn bridge_proc(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    match message {
-        WM_JOB => {
-            // SAFETY: `post_to_ui` leaked a `Box<Job>` and put its address in LPARAM; this message is delivered
-            // once, so the box is reclaimed exactly once.
-            let job = unsafe { Box::from_raw(lparam.0 as *mut Job) };
-            // A panic must not unwind through this `extern "system"` frame.
-            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(job)).is_err() {
+/// The message-only window's procedure: the jobs core posts to the UI thread run here, and [`EXIT`] quits the app.
+struct Bridge;
+
+impl Procedure for Bridge {
+    fn handle(window: Hwnd, message: AppMessage, wparam: usize, _: isize) -> Option<isize> {
+        if message == JOB {
+            // A panic must not unwind into Windows, which called this.
+            if let Some(job) = message::take_job(window, wparam)
+                && std::panic::catch_unwind(std::panic::AssertUnwindSafe(job)).is_err()
+            {
                 glint_core::crash::note(format_args!("a job core posted to the UI thread panicked"));
             }
-            LRESULT(0)
-        }
-        WM_EXIT => {
+            Some(0)
+        } else if message == EXIT {
             APP.with(|app| {
                 if let Some(app) = app.borrow().as_ref() {
                     app.update(|cx| cx.quit());
                 }
             });
-            LRESULT(0)
+            Some(0)
+        } else {
+            None
         }
-        // SAFETY: forwarding an unhandled message to the default procedure with the arguments we were given.
-        _ => unsafe { DefWindowProcW(window, message, wparam, lparam) },
     }
 }
 
@@ -220,12 +213,10 @@ static MESSAGE_WINDOW_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// on the calling (UI) thread. An app starts once, so for the app this makes the window; a test
 /// process starts many (each test's own app, on its own thread), and none of them may take the window away from
 /// the thread that is pumping it.
-pub(crate) fn ensure_message_window() -> Option<HWND> {
+pub(crate) fn ensure_message_window() -> Option<Poster> {
     let _turn = MESSAGE_WINDOW_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
-    let current = MESSAGE_WINDOW.load(Ordering::Acquire);
-    // SAFETY: `IsWindow` takes any handle, a stale one included, and says whether it is a window.
-    if current != 0 && unsafe { IsWindow(Some(HWND(current as *mut _))) }.as_bool() {
-        return Some(HWND(current as *mut _));
+    if let Some(current) = message_window().filter(|current| current.window().is_window()) {
+        return Some(current);
     }
     make_message_window()
 }
@@ -234,63 +225,32 @@ pub(crate) fn ensure_message_window() -> Option<HWND> {
 /// if Windows refuses; jobs are then dropped (and said so). Only the message-window tests replace a live window,
 /// to have one of their own.
 #[cfg(test)]
-pub(crate) fn create_message_window() -> Option<HWND> {
+pub(crate) fn create_message_window() -> Option<Poster> {
     let _turn = MESSAGE_WINDOW_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     make_message_window()
 }
 
-fn make_message_window() -> Option<HWND> {
-    // SAFETY: plain window-class registration and creation on this thread; the class and window names are
-    // static, and the procedure matches the required signature.
-    unsafe {
-        let module = GetModuleHandleW(None).ok()?;
-        let class = w!("GlintCoreBridge");
-        let class_def = WNDCLASSW {
-            lpfnWndProc: Some(bridge_proc),
-            hInstance: module.into(),
-            lpszClassName: class,
-            ..Default::default()
-        };
-        // Zero means it failed; a second call for the same class also fails, harmlessly (the class exists).
-        RegisterClassW(&raw const class_def);
-        let window = CreateWindowExW(
-            WINDOW_EX_STYLE(0),
-            class,
-            w!("Glint core bridge"),
-            WINDOW_STYLE(0),
-            0,
-            0,
-            0,
-            0,
-            Some(HWND_MESSAGE),
-            None,
-            Some(module.into()),
-            None,
-        )
-        .ok()?;
-        MESSAGE_WINDOW.store(window.0 as isize, Ordering::Release);
-        Some(window)
-    }
+fn make_message_window() -> Option<Poster> {
+    let window = MessageWindow::message_only::<Bridge>("GlintCoreBridge", "Glint core bridge").ok()?;
+    let poster = window.poster();
+    *MESSAGE_WINDOW.lock().unwrap_or_else(PoisonError::into_inner) = Some(poster);
+    // One made on this thread before is destroyed here, once nothing posts to it any more.
+    let before = BRIDGE.with(|slot| slot.borrow_mut().replace(window));
+    drop(before);
+    Some(poster)
 }
 
-fn post_message(message: u32, wparam: WPARAM, lparam: LPARAM) -> bool {
-    let window = MESSAGE_WINDOW.load(Ordering::Acquire);
-    if window == 0 {
-        return false;
-    }
-    // SAFETY: `window` was made by `create_message_window`; posting to a window is allowed from any thread.
-    unsafe { PostMessageW(Some(HWND(window as *mut _)), message, wparam, lparam) }.is_ok()
+/// Where jobs for the UI thread go, once there is a message window.
+fn message_window() -> Option<Poster> {
+    *MESSAGE_WINDOW.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Runs `job` on the UI thread, from its message pump and never inside a GPUI callback. Use it to start
 /// anything that pumps messages itself (a shell context menu, drag-out): post a job, and let the job call
 /// `TrackPopupMenuEx` or `SHDoDragDrop`. Callable from any thread.
 pub fn post_to_ui(job: impl FnOnce() + Send + 'static) {
-    let boxed: Box<Job> = Box::new(Box::new(job));
-    let raw = Box::into_raw(boxed);
-    if !post_message(WM_JOB, WPARAM(0), LPARAM(raw as isize)) {
-        // SAFETY: the post failed, so nobody else holds `raw`; reclaim it so the job isn't leaked.
-        drop(unsafe { Box::from_raw(raw) });
+    let posted = message_window().map(|window| window.post_job(JOB, Box::new(job)));
+    if !matches!(posted, Some(Ok(()))) {
         glint_core::crash::note(format_args!("a job for the UI thread was dropped (no message window)"));
     }
 }
@@ -317,15 +277,12 @@ pub fn register_window(cx: &App, label: &str, window: &Window) {
     let (Some(hwnd), Some(core)) = (hwnd_of(window), cx.try_global::<Core>()) else {
         return;
     };
-    let raw = hwnd.0 as isize;
-    // This runs on whichever thread core calls from. The Win32 call takes any thread; the HWND travels as an integer.
-    core.app.register_window(host::Window::new(
-        core.app.clone(),
-        label,
-        raw,
-        // SAFETY: `raw` is a window handle, passed by value; a stale one makes the call answer 0, never misbehave.
-        move || f64::from(unsafe { GetDpiForWindow(HWND(raw as *mut _)) }) / 96.0,
-    ));
+    let window = Hwnd::from(hwnd);
+    // This runs on whichever thread core calls from, and reading a window's DPI works from any thread.
+    core.app
+        .register_window(host::Window::new(core.app.clone(), label, hwnd.0 as isize, move || {
+            f64::from(window.dpi()) / 96.0
+        }));
 }
 
 /// Forgets the window registered as `label`.
@@ -460,18 +417,12 @@ pub fn subscribe<V: 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, MSG, PM_REMOVE, PeekMessageW};
 
     /// Pumps this thread's messages until `done`, like the app's message loop does (and a modal loop would).
     fn pump_until(done: impl Fn() -> bool) -> bool {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         while !done() && std::time::Instant::now() < deadline {
-            let mut message = MSG::default();
-            // SAFETY: standard message pump on the thread that owns the window.
-            while unsafe { PeekMessageW(&raw mut message, None, 0, 0, PM_REMOVE) }.as_bool() {
-                // SAFETY: dispatching a message PeekMessageW just returned.
-                unsafe { DispatchMessageW(&raw const message) };
-            }
+            message::pump();
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
         done()

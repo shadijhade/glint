@@ -1,9 +1,12 @@
 //! Messages: hidden windows of this process's own, which get the messages an app defines and the bytes other programs
-//! copy to them, posting and sending to such windows, and handling a thread's messages.
+//! copy to them, posting messages and jobs to such windows and sending to them, and handling a thread's messages.
 
 use crate::error::{CallError, Named};
 use crate::window::{Hwnd, register_class};
+use std::collections::BTreeMap;
 use std::marker::PhantomData;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
@@ -207,6 +210,10 @@ impl Drop for Window {
     fn drop(&mut self) {
         // SAFETY: a window this made, destroyed once, on the thread that made it (the value isn't `Send`).
         let _ = unsafe { DestroyWindow(self.handle.get()) };
+        // The jobs still waiting for the window can't run now. They are dropped after the lock is let go, as dropping a
+        // job may post another.
+        let waiting: Vec<_> = jobs().extract_if(.., |_, (to, _)| *to == self.handle).collect();
+        drop(waiting);
     }
 }
 
@@ -224,6 +231,56 @@ impl Poster {
         // SAFETY: an app message, which the window's procedure gives to safe code or leaves to Windows. Windows checks
         // the handle.
         unsafe { PostMessageW(Some(self.0.get()), message.0, WPARAM(wparam), LPARAM(lparam)) }.named("PostMessageW")
+    }
+
+    /// Posts `job` to the window as `message`, with the job's number in `wparam`. The window's procedure gets it on the
+    /// window's thread and takes the job with [`take_job`], and a job still waiting when the [`Window`] is dropped is
+    /// dropped with it. The job itself stays in this process, so a message another program posts can't pass for one.
+    ///
+    /// # Errors
+    ///
+    /// When the window has been destroyed, or its queue is full. The job is dropped then, on this thread.
+    pub fn post_job(self, message: AppMessage, job: Job) -> Result<(), CallError> {
+        let number = NEXT_JOB.fetch_add(1, Ordering::Relaxed);
+        jobs().insert(number, (self.0, job));
+        let posted = self.post(message, number, 0);
+        if posted.is_err() {
+            // Dropped after the lock is let go, as dropping a job may post another.
+            let job = jobs().remove(&number);
+            drop(job);
+        }
+        posted
+    }
+
+    /// The window the messages go to.
+    #[must_use]
+    pub fn window(self) -> Hwnd {
+        self.0
+    }
+}
+
+/// A closure to run on a window's thread ([`Poster::post_job`]).
+pub type Job = Box<dyn FnOnce() + Send>;
+
+/// The jobs posted to windows and not taken yet, by number, with the window each went to. Process-wide, as any thread
+/// may post a job to a window of any thread.
+static JOBS: Mutex<BTreeMap<usize, (Hwnd, Job)>> = Mutex::new(BTreeMap::new());
+/// The number of the next job posted.
+static NEXT_JOB: AtomicUsize = AtomicUsize::new(0);
+
+fn jobs() -> MutexGuard<'static, BTreeMap<usize, (Hwnd, Job)>> {
+    JOBS.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The job [`Poster::post_job`] posted to `window` as number `wparam`. `None` for a number no job posted to `window`
+/// has, as in a message another program posted, and for a job taken already.
+#[must_use]
+pub fn take_job(window: Hwnd, wparam: usize) -> Option<Job> {
+    let mut jobs = jobs();
+    if jobs.get(&wparam).is_some_and(|(to, _)| *to == window) {
+        jobs.remove(&wparam).map(|(_, job)| job)
+    } else {
+        None
     }
 }
 
@@ -317,6 +374,8 @@ pub fn quit() {
 mod tests {
     use super::*;
     use std::cell::{Cell, RefCell};
+    use std::sync::Arc;
+    use std::sync::atomic::AtomicBool;
     use windows::Win32::UI::WindowsAndMessaging::{GA_PARENT, GetAncestor, GetDesktopWindow};
 
     const ECHO: AppMessage = AppMessage::app(1);
@@ -440,6 +499,71 @@ mod tests {
             send_copied(gone, KIND, b"take", Duration::from_secs(1)).is_err(),
             "a destroyed window answers nothing"
         );
+    }
+
+    /// Runs the jobs posted to it as `RUN`.
+    struct Runner;
+
+    const RUN: AppMessage = AppMessage::app(3);
+
+    impl Procedure for Runner {
+        fn handle(window: Hwnd, message: AppMessage, wparam: usize, _: isize) -> Option<isize> {
+            if message != RUN {
+                return None;
+            }
+            let job = take_job(window, wparam)?;
+            job();
+            Some(1)
+        }
+    }
+
+    #[test]
+    fn a_posted_job_runs_once_on_the_windows_thread_and_only_for_its_window() {
+        let window = Window::hidden::<Runner>("GlintWinTestRunner", "runner").expect("a hidden window");
+        let other = Window::hidden::<Runner>("GlintWinTestRunner", "other").expect("another window");
+        let ran_on = Arc::new(Mutex::new(Vec::new()));
+        let (poster, ran_in_job) = (window.poster(), ran_on.clone());
+        std::thread::spawn(move || {
+            poster.post_job(
+                RUN,
+                Box::new(move || {
+                    ran_in_job.lock().expect("the list").push(std::thread::current().id());
+                }),
+            )
+        })
+        .join()
+        .expect("the other thread finishes")
+        .expect("the job is posted");
+        let numbers: Vec<usize> = jobs()
+            .iter()
+            .filter(|(_, (to, _))| *to == window.handle())
+            .map(|(number, _)| *number)
+            .collect();
+        assert_eq!(numbers.len(), 1);
+        assert_eq!(other.send(RUN, numbers[0], 0), 0, "another window can't take it");
+        assert_eq!(window.send(RUN, usize::MAX, 0), 0, "a made-up number runs nothing");
+        assert!(
+            ran_on.lock().expect("the list").is_empty(),
+            "the job waits for the window's messages"
+        );
+        pump();
+        assert_eq!(*ran_on.lock().expect("the list"), [std::thread::current().id()]);
+        assert_eq!(window.send(RUN, numbers[0], 0), 0, "a job runs once");
+    }
+
+    #[test]
+    fn a_job_still_waiting_is_dropped_with_its_window() {
+        let window = Window::hidden::<Runner>("GlintWinTestRunner", "dropped").expect("a hidden window");
+        let ran = Arc::new(AtomicBool::new(false));
+        let in_job = ran.clone();
+        window
+            .poster()
+            .post_job(RUN, Box::new(move || in_job.store(true, Ordering::Relaxed)))
+            .expect("the job is posted");
+        assert_eq!(Arc::strong_count(&ran), 2, "the job waits for the window's messages");
+        drop(window);
+        assert_eq!(Arc::strong_count(&ran), 1, "the job is dropped with its window");
+        assert!(!ran.load(Ordering::Relaxed), "without running");
     }
 
     #[test]
