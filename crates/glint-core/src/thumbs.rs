@@ -517,9 +517,9 @@ fn start(shared: &Arc<Shared>) {
         for n in 0..lookups + makers {
             let shared = shared.clone();
             let makes_thumbs = n >= lookups;
-            let _ = std::thread::Builder::new()
-                .name(format!("thumbs-{n}"))
-                .spawn(move || work(&shared, makes_thumbs));
+            crate::spawn_or_note(&format!("thumbs-{n}"), move || {
+                work(&shared, makes_thumbs);
+            });
         }
     });
 }

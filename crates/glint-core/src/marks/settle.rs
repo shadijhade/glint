@@ -28,7 +28,7 @@ pub fn start() {
     if cfg!(debug_assertions) {
         return;
     }
-    let _ = std::thread::Builder::new().name("marks-settle".into()).spawn(|| {
+    crate::spawn_or_note("marks-settle", || {
         let mut waited = std::time::Duration::ZERO;
         while waited < DELAY && !STOP.load(Ordering::Relaxed) {
             std::thread::sleep(std::time::Duration::from_millis(500));

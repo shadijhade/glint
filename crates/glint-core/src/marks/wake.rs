@@ -26,7 +26,7 @@ pub fn listed(folder: &str) {
         // wakes this folder if it has waiting marks. (Listings meanwhile wake nothing; the next one does.)
         None if !OPENING.swap(true, Ordering::Relaxed) => {
             let folder = folder.to_string();
-            let _ = std::thread::Builder::new().name("marks-open".into()).spawn(move || {
+            crate::spawn_or_note("marks-open", move || {
                 let shared = ledger::shared();
                 if ledger::shared_away().load(Ordering::Relaxed) > 0 {
                     wake_in(&folder, shared, caps::has_streams);

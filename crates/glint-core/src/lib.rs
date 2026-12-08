@@ -211,10 +211,26 @@ pub(crate) fn through_temp(
 ///
 /// When Windows can't start a thread, as `std::thread::spawn` does.
 pub fn named_thread<T: Send + 'static>(name: &str, work: impl FnOnce() -> T + Send + 'static) -> thread::JoinHandle<T> {
-    thread::Builder::new()
-        .name(name.into())
-        .spawn(work)
-        .expect("Windows starts a thread")
+    spawn_named(name, work).expect("Windows starts a thread")
+}
+
+/// Starts a thread of background work that Glint can go without: when Windows can't make it, that is logged.
+pub(crate) fn spawn_or_note(name: &str, work: impl FnOnce() + Send + 'static) {
+    if let Err(error) = spawn_named(name, work) {
+        crash::note(format_args!("couldn't start the {name} thread: {error}"));
+    }
+}
+
+/// [`named_thread`] for work that can go without its thread: a failure to start it comes back.
+///
+/// # Errors
+///
+/// When Windows can't start the thread.
+pub fn spawn_named<T: Send + 'static>(
+    name: &str,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> io::Result<thread::JoinHandle<T>> {
+    thread::Builder::new().name(name.into()).spawn(work)
 }
 
 /// What a bug report needs (Settings → About → Copy diagnostics): versions, where the tools come
@@ -353,6 +369,8 @@ pub enum SearchError {
     NoStdout,
     #[error("Failed to open stderr")]
     NoStderr,
+    #[error("Windows couldn't start the search's thread: {0}")]
+    Thread(io::Error),
     #[error(transparent)]
     Fsx(#[from] fsx::Error),
     #[error(transparent)]
@@ -648,7 +666,7 @@ pub fn doc_search(
         Some(n) => n,
     };
     let base = std::path::PathBuf::from(&folder);
-    thread::spawn(move || {
+    spawn_named("glint-documents", move || {
         let emit = |said: TextSaid| {
             window.emit(host::Event::Search(SearchEvent {
                 id: search_id.clone(),
@@ -657,7 +675,8 @@ pub fn doc_search(
         };
         doctext::search(run, &base, &request, &pattern, max, emit);
         emit(TextSaid::Finished);
-    });
+    })
+    .map_err(SearchError::Thread)?;
     Ok(folder)
 }
 
@@ -686,13 +705,18 @@ pub fn stream_search(
     doctext::cancel();
 
     // Drain stderr on its own thread so a chatty search can never block stdout.
-    let stderr_reader = thread::spawn(move || {
+    let stopper = search.clone();
+    let stderr_reader = spawn_named("glint-search-errors", move || {
         let mut text = String::new();
         let _ = stderr.read_to_string(&mut text);
         text
-    });
+    })
+    .map_err(|e| {
+        stopper.kill();
+        SearchError::Thread(e)
+    })?;
 
-    thread::spawn(move || {
+    spawn_named("glint-search", move || {
         let emit = |said: TextSaid| {
             window.emit(host::Event::Search(SearchEvent {
                 id: search_id.clone(),
@@ -744,7 +768,11 @@ pub fn stream_search(
             emit(TextSaid::Error(errors.trim().to_string()));
         }
         emit(TextSaid::Finished);
-    });
+    })
+    .map_err(|e| {
+        stopper.kill();
+        SearchError::Thread(e)
+    })?;
     Ok(())
 }
 

@@ -348,9 +348,7 @@ pub fn shared() -> &'static Mutex<Ledger> {
         ledger.sync();
         // Its own timer: the file is looked at once a second (a `metadata` call), off every thread that lists, and
         // never waits on the lock: a busy second is skipped.
-        let _ = std::thread::Builder::new()
-            .name("marks-ledger".into())
-            .spawn(|| refresh_forever());
+        crate::spawn_or_note("marks-ledger", || refresh_forever());
         Mutex::new(ledger)
     })
 }
