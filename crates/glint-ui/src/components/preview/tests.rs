@@ -220,7 +220,7 @@ impl Fake {
     /// Logs the unblock and tells the previews, as the workspace does after taking the mark off.
     fn unblock(self: &Rc<Self>) -> UnblockFn {
         let fake = self.clone();
-        Rc::new(move |path, _, cx| {
+        Rc::new(move |path, cx| {
             fake.note(format!("unblock {}", path.display()));
             shell::unblocked(&[path.display().to_string()], cx);
         })

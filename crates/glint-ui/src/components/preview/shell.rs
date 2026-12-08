@@ -285,7 +285,7 @@ impl ShellHost {
                 .icon(IconName::LockOpen)
                 .label(t!("Unblock"))
                 .accessibility_label(t!("Unblock"))
-                .on_click(move |_, window, cx| unblock(&path, window, cx))
+                .on_click(move |_, _, cx| unblock(&path, cx))
         });
         row_start()
             .w_full()

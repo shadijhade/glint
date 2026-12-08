@@ -32,7 +32,7 @@ pub type ShowFn = Rc<
 >;
 
 /// Takes Windows' "downloaded from the internet" mark off a file, as the menus' Unblock does.
-pub type UnblockFn = Rc<dyn Fn(&Path, &mut Window, &mut App)>;
+pub type UnblockFn = Rc<dyn Fn(&Path, &mut App)>;
 
 /// Why the start of a file couldn't be read.
 #[derive(Debug, thiserror::Error)]
@@ -262,7 +262,7 @@ impl Sources {
             }),
             ocr: Rc::new(|path| Box::pin(on_core::try_run(glint_core::ocr::ocr_text(path.to_path_buf())))),
             reveal: Rc::new(reveal_in_file_explorer),
-            unblock: Rc::new(|path, _, cx| {
+            unblock: Rc::new(|path, cx| {
                 let paths = vec![into_text(path)];
                 menus::run(MenuEvent::Unblock { paths }, cx);
             }),
