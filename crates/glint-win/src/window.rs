@@ -1,7 +1,6 @@
 //! Windows: a handle to any window, its place, corners and how it shows, the window in front and which processes may
-//! bring windows there, the top-level windows in order, the monitors' work areas, the classes of windows of our own and
-//! the files dropped on them, whether what is inside windows animates, and the window station's clipboard sequence
-//! number.
+//! bring windows there, the top-level windows in order, the monitors' work areas, and the classes of windows of our own
+//! and the files dropped on them.
 
 use crate::abi::size_u32;
 use crate::error::{CallError, Named};
@@ -15,7 +14,6 @@ use windows::Win32::Graphics::Gdi::{
     ClientToScreen, EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO,
     MonitorFromWindow, ScreenToClient,
 };
-use windows::Win32::System::DataExchange::GetClipboardSequenceNumber;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
@@ -23,14 +21,17 @@ use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow, EnumWindows, GetForegroundWindow, GetWindowPlacement, GetWindowRect,
     GetWindowThreadProcessId, IDC_ARROW, IsIconic, IsWindow, IsWindowVisible, LoadCursorW, MONITORINFOF_PRIMARY,
-    RegisterClassW, SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD, SPI_GETCLIENTAREAANIMATION, SW_HIDE, SW_RESTORE, SW_SHOW,
-    SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW,
-    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetForegroundWindow, SetWindowPlacement, SetWindowPos, ShowWindow,
-    SystemParametersInfoW, WINDOWPLACEMENT, WNDCLASSW, WNDPROC, WPF_RESTORETOMAXIMIZED,
+    RegisterClassW, SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED,
+    SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SetForegroundWindow,
+    SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WNDCLASSW, WNDPROC, WPF_RESTORETOMAXIMIZED,
 };
 use windows::core::{BOOL, HSTRING, PCWSTR};
 
 pub mod drop;
+
+// At their old paths too, for callers outside this crate.
+pub use crate::clipboard::clipboard_sequence;
+pub use crate::desktop::animation_effects;
 
 /// A handle to a window of this process or of another.
 ///
@@ -534,34 +535,6 @@ unsafe extern "system" fn visit<F: FnMut(Hwnd) -> ControlFlow<()>>(window: HWND,
     each(window.into()).is_continue().into()
 }
 
-/// The clipboard's sequence number in this window station, which changes whenever what the clipboard holds does. Zero
-/// when the process may not read the clipboard.
-#[must_use]
-pub fn clipboard_sequence() -> u32 {
-    // SAFETY: no arguments.
-    unsafe { GetClipboardSequenceNumber() }
-}
-
-/// Whether Windows' "Animation effects" setting is on, which asks programs to animate what is inside their windows.
-///
-/// # Errors
-///
-/// When Windows can't say.
-pub fn animation_effects() -> Result<bool, CallError> {
-    let mut on = BOOL(1);
-    // SAFETY: SPI_GETCLIENTAREAANIMATION writes one BOOL through the pointer, which points at `on`.
-    unsafe {
-        SystemParametersInfoW(
-            SPI_GETCLIENTAREAANIMATION,
-            0,
-            Some((&raw mut on).cast()),
-            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
-        )
-    }
-    .named("SystemParametersInfoW")?;
-    Ok(on.as_bool())
-}
-
 /// A monitor's rectangle, work area and flags.
 ///
 /// # Errors
@@ -693,7 +666,7 @@ mod tests {
     fn a_window_gets_round_corners_from_windows_11_on() {
         let window = Hidden::new();
         // 22000 is the first build of Windows 11.
-        let windows_11 = crate::process::windows_build().is_ok_and(|build| build >= 22000);
+        let windows_11 = crate::system_information::windows_build().is_ok_and(|build| build >= 22000);
         assert_eq!(window.0.round_corners().is_ok(), windows_11);
     }
 
@@ -748,17 +721,6 @@ mod tests {
         nothing.show(Show::Hidden);
         nothing.focus();
         nothing.bring_to_front();
-    }
-
-    #[test]
-    fn the_clipboard_sequence_only_goes_up() {
-        let first = clipboard_sequence();
-        assert!(clipboard_sequence() >= first);
-    }
-
-    #[test]
-    fn windows_says_whether_animation_effects_are_on() {
-        assert!(animation_effects().is_ok());
     }
 
     #[test]

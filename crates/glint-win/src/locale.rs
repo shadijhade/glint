@@ -1,7 +1,7 @@
-//! Locales: their settings, the dates and times they write, the order they sort text in, and the code pages of text
-//! that isn't Unicode.
+//! Locales: their settings, the dates and times they write, the order they sort text in, the code pages of text that
+//! isn't Unicode, and the user's display languages.
 
-use crate::error::CallError;
+use crate::error::{CallError, Named};
 use std::cmp::Ordering;
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
@@ -9,9 +9,9 @@ use windows::Win32::Foundation::SYSTEMTIME;
 use windows::Win32::Globalization::{
     COMPARE_STRING_FLAGS, CP_OEMCP, CSTR_EQUAL, CSTR_GREATER_THAN, CSTR_LESS_THAN, CompareStringEx, DATE_LONGDATE,
     ENUM_DATE_FORMATS_FLAGS, GetACP, GetDateFormatEx, GetLocaleInfoEx, GetNumberFormatEx, GetOEMCP, GetTimeFormatEx,
-    LINGUISTIC_IGNORECASE, LINGUISTIC_IGNOREDIACRITIC, LOCALE_SGROUPING, LOCALE_SLONGDATE, LOCALE_STHOUSAND,
-    MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar, NUMBERFMTW, SORT_DIGITSASNUMBERS, TIME_FORMAT_FLAGS,
-    TIME_NOSECONDS,
+    GetUserPreferredUILanguages, LINGUISTIC_IGNORECASE, LINGUISTIC_IGNOREDIACRITIC, LOCALE_SGROUPING, LOCALE_SLONGDATE,
+    LOCALE_STHOUSAND, MUI_LANGUAGE_NAME, MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar, NUMBERFMTW,
+    SORT_DIGITSASNUMBERS, TIME_FORMAT_FLAGS, TIME_NOSECONDS,
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
@@ -365,6 +365,42 @@ fn text(buffer: &[u16], written: usize) -> Result<String, LocaleError> {
     String::from_utf16(&buffer[..length]).map_err(|_| LocaleError::NotUtf16)
 }
 
+/// The display languages of the user this process runs as, the preferred first, as "zh-CN" and "en-US".
+///
+/// # Errors
+///
+/// When Windows can't say.
+pub fn user_languages() -> Result<Vec<String>, CallError> {
+    let mut count = 0;
+    let mut length = 0;
+    // SAFETY: with no buffer the call only writes the count and the length the list needs, to locals.
+    unsafe { GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &raw mut count, None, &raw mut length) }
+        .named("GetUserPreferredUILanguages")?;
+    if length == 0 {
+        return Ok(Vec::new());
+    }
+    let mut list = vec![0u16; length as usize];
+    // SAFETY: `list` holds the `length` units the call asked for, writes at most that many, and outlives the call.
+    unsafe {
+        GetUserPreferredUILanguages(
+            MUI_LANGUAGE_NAME,
+            &raw mut count,
+            Some(PWSTR(list.as_mut_ptr())),
+            &raw mut length,
+        )
+    }
+    .named("GetUserPreferredUILanguages")?;
+    Ok(names(&list))
+}
+
+/// The names in a list of names that each end in a zero, the last followed by one more zero.
+fn names(list: &[u16]) -> Vec<String> {
+    list.split(|&unit| unit == 0)
+        .take_while(|name| !name.is_empty())
+        .map(String::from_utf16_lossy)
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -506,5 +542,18 @@ mod tests {
         let key = |text| Locale::default().sort_key(text).unwrap_or_default();
         assert!(key("Track 9") < key("Track 10"));
         assert_eq!(key(""), Vec::<u8>::new());
+    }
+
+    #[test]
+    fn a_list_of_names_ends_at_its_empty_name() {
+        let list: Vec<u16> = "zh-CN\0en-US\0\0".encode_utf16().collect();
+        assert_eq!(names(&list), ["zh-CN", "en-US"]);
+        assert_eq!(names(&[0, 0]), Vec::<String>::new());
+        assert_eq!(names(&[]), Vec::<String>::new());
+    }
+
+    #[test]
+    fn the_user_has_a_display_language() {
+        assert!(user_languages().is_ok_and(|names| !names.is_empty()));
     }
 }

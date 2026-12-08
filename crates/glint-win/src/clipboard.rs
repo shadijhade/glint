@@ -1,4 +1,5 @@
-//! The clipboard: opening it, its formats, the data in them, and files as File Explorer puts them there.
+//! The clipboard: opening it, its formats, the data in them, files as File Explorer puts them there, and its sequence
+//! number.
 //!
 //! What is read from the clipboard is copied before the call returns, so no handle to its data outlives the call
 //! that got it.
@@ -12,8 +13,8 @@ use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::PathBuf;
 use windows::Win32::Foundation::{HANDLE, HGLOBAL, POINT};
 use windows::Win32::System::DataExchange::{
-    CloseClipboard, EmptyClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard,
-    RegisterClipboardFormatW, SetClipboardData,
+    CloseClipboard, EmptyClipboard, GetClipboardData, GetClipboardSequenceNumber, IsClipboardFormatAvailable,
+    OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
 };
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock};
 use windows::Win32::UI::Shell::{DROPFILES, DragQueryFileW, HDROP};
@@ -171,6 +172,14 @@ impl Drop for Clipboard {
     }
 }
 
+/// The clipboard's sequence number in this window station, which changes whenever what the clipboard holds does. Zero
+/// when the process may not read the clipboard.
+#[must_use]
+pub fn clipboard_sequence() -> u32 {
+    // SAFETY: no arguments.
+    unsafe { GetClipboardSequenceNumber() }
+}
+
 /// The UTF-16 text in little-endian `bytes`, up to its first NUL. A last odd byte is left out.
 fn text(bytes: &[u8]) -> String {
     let units: Vec<u16> = bytes
@@ -318,6 +327,12 @@ mod tests {
         assert_eq!(text(&bytes[..3]), "h", "a last odd byte is left out");
         assert_eq!(text(&[0x00, 0xD8, 0x41, 0x00]), "\u{FFFD}A");
         assert_eq!(text(&[]), "");
+    }
+
+    #[test]
+    fn the_clipboard_sequence_only_goes_up() {
+        let first = clipboard_sequence();
+        assert!(clipboard_sequence() >= first);
     }
 
     #[test]
