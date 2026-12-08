@@ -1,3 +1,4 @@
+use super::dialog::*;
 use super::*;
 use crate::testing::{self, Host, has, press, role_of};
 use gpui_kit::test::TestWindowExt as _;
