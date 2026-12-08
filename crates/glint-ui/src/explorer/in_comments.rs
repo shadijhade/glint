@@ -164,7 +164,7 @@ impl Explorer {
         if asked.is_empty() || phrase.is_empty() {
             return;
         }
-        let hub = crate::dialogs::tags::hub(cx);
+        let hub = super::tags::hub(cx);
         let backend = hub.read(cx).backend();
         let paths: Vec<String> = asked.iter().map(|(path, _)| path.clone()).collect();
         cx.spawn(async move |this, cx| {

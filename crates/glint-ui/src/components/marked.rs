@@ -255,8 +255,8 @@ fn sync(cx: &mut App) {
 mod tests {
     use super::*;
     use crate::components::row_facts::{fake, init_with};
-    use crate::dialogs::tags::{self, TagsChanged};
     use crate::explorer::fake::{FakeDisk, file, folder, tab_names};
+    use crate::explorer::tags::{self, TagsChanged};
     use crate::explorer::{ExplorerHandle, NavOptions, ViewMode};
     use crate::testing;
     use glint_model::entries::{MediaFacts, Sort, SortKey};

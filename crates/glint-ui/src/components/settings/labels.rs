@@ -640,7 +640,7 @@ impl MarksRows {
                         // After the marks: the labels the import made go back too, while they are still as it
                         // left them (the same rule as Undo's); said nothing more of either way.
                         if let Some((before, made)) = labels {
-                            crate::dialogs::marks_import::put_labels_back(cx, &before, &made);
+                            crate::explorer::put_labels_back(cx, &before, &made);
                         }
                         let n = paths.len();
                         tags::hub(cx).update(cx, |_, cx| cx.emit(TagsChanged { paths }));

@@ -840,7 +840,7 @@ fn a_slow_search_does_not_offer_instant_search_when_it_is_already_on(cx: &mut Te
 
 mod in_comments {
     use super::*;
-    use crate::dialogs::tags::{Backend, Fut};
+    use crate::explorer::tags::{Backend, Fut};
     use glint_model::groups::GroupBy;
     use glint_model::marks::{Marks, NotMarked};
     use std::collections::HashMap;
@@ -934,7 +934,7 @@ mod in_comments {
         let r = rig(cx);
         let fake = FakeMarks::new(items);
         let backend: Arc<dyn Backend> = fake.clone();
-        cx.update(|cx| crate::dialogs::tags::init_with(cx, backend));
+        cx.update(|cx| crate::explorer::tags::init_with(cx, backend));
         r.disk.folder("C:\\", vec![folder("C:\\", "ops")]);
         r.disk.folder(
             "C:\\ops",
