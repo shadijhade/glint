@@ -130,7 +130,7 @@ pub fn remove_tree(path: &Path) {
             }
         }
     }
-    let _ = fs::remove_dir_all(path);
+    crate::fsx::tidy(fs::remove_dir_all(path));
 }
 
 /// At start, off the UI's way: deletes what earlier runs left (those that aren't running any more),
@@ -253,8 +253,11 @@ pub fn write_entry(
                 "it ends after {written} of its {declared} bytes"
             )));
         }
-        if modified > 0 {
-            let _ = file.set_modified(SystemTime::UNIX_EPOCH + Duration::from_millis(modified.cast_unsigned()));
+        if modified > 0
+            && let Err(error) =
+                file.set_modified(SystemTime::UNIX_EPOCH + Duration::from_millis(modified.cast_unsigned()))
+        {
+            crate::crash::note(format_args!("couldn't set the date of {}: {error}", dest.display()));
         }
         drop(file);
         if read_only {
@@ -265,7 +268,7 @@ pub fn write_entry(
         Ok(())
     })();
     if result.is_err() {
-        let _ = fs::remove_file(dest);
+        crate::fsx::tidy(fs::remove_file(dest));
     }
     result
 }

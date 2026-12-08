@@ -167,7 +167,7 @@ pub async fn clipboard_paste_file(window: Window, folder: String) -> Result<Opti
         };
         let path = fsx::create_numbered(&folder, &name, false)?;
         if let Err(e) = std::fs::write(&path, &bytes) {
-            let _ = std::fs::remove_file(&path);
+            crate::fsx::tidy(std::fs::remove_file(&path));
             return Err(fsx::Error::File(e).into());
         }
         Ok(Some(path))

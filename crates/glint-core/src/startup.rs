@@ -85,10 +85,16 @@ pub fn take(path: &str) -> Option<crate::fsx::Listing> {
 pub fn startup_hint(paths: Vec<String>) {
     let Some(file) = hint_file() else { return };
     let paths: Vec<String> = paths.into_iter().filter(|p| !p.is_empty()).take(MOST).collect();
-    if let Some(dir) = file.parent() {
-        let _ = std::fs::create_dir_all(dir);
+    let saved = file
+        .parent()
+        .map_or(Ok(()), std::fs::create_dir_all)
+        .and_then(|()| std::fs::write(&file, serde_json::to_vec(&paths).unwrap_or_default()));
+    if let Err(error) = saved {
+        crate::crash::note(format_args!(
+            "couldn't save the start-up hint {}: {error}",
+            file.display()
+        ));
     }
-    let _ = std::fs::write(file, serde_json::to_vec(&paths).unwrap_or_default());
 }
 
 /// The page painted its first folder: with `GLINT_BENCH_START` set, the time since Windows made the process is
@@ -104,7 +110,12 @@ pub fn bench_first_folder(app: &crate::host::AppHandle) {
     for (name, at) in marks {
         let _ = writeln!(text, "{at:9.1}  {name}");
     }
-    let _ = std::fs::write(file, text);
+    if let Err(error) = std::fs::write(&file, text) {
+        crate::crash::note(format_args!(
+            "couldn't write the start time to {}: {error}",
+            file.to_string_lossy()
+        ));
+    }
     app.exit(0);
 }
 

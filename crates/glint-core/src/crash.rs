@@ -43,6 +43,7 @@ pub fn note(what: std::fmt::Arguments<'_>) {
 fn append(mark: &str, what: &dyn std::fmt::Display) -> std::io::Result<()> {
     let path = LOG.get().ok_or(std::io::ErrorKind::NotFound)?;
     if std::fs::metadata(path).is_ok_and(|m| m.len() > MAX_LOG) {
+        // A log that can't be moved aside only keeps growing; the entry is still written.
         let _ = std::fs::rename(path, path.with_file_name("panics.old.log"));
     }
     let mut file = std::fs::OpenOptions::new().create(true).append(true).open(path)?;

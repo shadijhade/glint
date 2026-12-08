@@ -40,16 +40,26 @@ pub fn fill(packaged: bool, roaming: &Path, local: &Path) {
     if !packaged {
         return;
     }
-    let _ = copy_shared_into(
-        &roaming.join(super::IDENTIFIER),
-        &roaming.join(super::STORE_IDENTIFIER),
-        &[],
-    );
-    let _ = copy_shared_into(
-        &local.join(super::IDENTIFIER),
-        &local.join(super::STORE_IDENTIFIER),
-        NOT_COPIED,
-    );
+    for (shared, own, skip) in [
+        (
+            roaming.join(super::IDENTIFIER),
+            roaming.join(super::STORE_IDENTIFIER),
+            &[][..],
+        ),
+        (
+            local.join(super::IDENTIFIER),
+            local.join(super::STORE_IDENTIFIER),
+            NOT_COPIED,
+        ),
+    ] {
+        if let Err(error) = copy_shared_into(&shared, &own, skip) {
+            crate::crash::note(format_args!(
+                "couldn't fill {} from {}: {error}",
+                own.display(),
+                shared.display()
+            ));
+        }
+    }
 }
 
 /// Fills `own` from `shared` once: every file `own` doesn't have yet is copied (never over one it has), the entries

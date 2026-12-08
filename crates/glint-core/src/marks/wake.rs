@@ -132,7 +132,7 @@ fn wake_in(folder: &str, ledger: &Mutex<Ledger>, streams: fn(&Path) -> bool) -> 
                 woke += 1;
             }
         }
-        let _ = l.save();
+        l.save_or_note();
     }
     woke
 }

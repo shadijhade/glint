@@ -175,13 +175,13 @@ fn sweep_list(list: &str, parent: &str) {
             .as_deref()
             .is_some_and(|root| is_sync_root_folder(&old.mount_path, root))
         {
-            let _ = fs::remove_dir_all(&old.mount_path);
+            crate::fsx::tidy(fs::remove_dir_all(&old.mount_path));
         }
     }
-    let _ = fs::remove_file(&file);
+    crate::fsx::tidy(fs::remove_file(&file));
     if let Some(root) = root {
         // Only once nothing else is in it.
-        let _ = fs::remove_dir(root);
+        crate::fsx::tidy(fs::remove_dir(root));
     }
 }
 

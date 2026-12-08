@@ -522,7 +522,7 @@ mod imp {
                     return match filled {
                         Ok(()) => Ok(Some(path.to_string_lossy().into_owned())),
                         Err(e) => {
-                            let _ = std::fs::remove_file(&path);
+                            crate::fsx::tidy(std::fs::remove_file(&path));
                             Err(e.into())
                         }
                     };

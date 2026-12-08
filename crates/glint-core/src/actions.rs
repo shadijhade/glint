@@ -189,10 +189,10 @@ pub fn place(made: &Path, folder: &Path, name: &str) -> Result<String, PlaceErro
     // A file of the name, made new (so nothing's overwritten), that the rename then replaces.
     let to = fsx::create_numbered(&folder.to_string_lossy(), name, false)?;
     if let Err(e) = fs::rename(made, &to) {
-        let _ = fs::remove_file(&to);
+        crate::fsx::tidy(fs::remove_file(&to));
         // Another drive than the work folder's (it never is, but a link may say so): copy instead.
         if fs::copy(made, &to).is_ok() {
-            let _ = fs::remove_file(made);
+            crate::fsx::tidy(fs::remove_file(made));
             return Ok(to);
         }
         return Err(fsx::Error::File(e).into());
@@ -272,7 +272,7 @@ where
             .sum();
     }
     for work in jobs.iter().map(|j| work_of(j.first(), tag)).collect::<BTreeSet<_>>() {
-        let _ = fs::remove_dir_all(work);
+        crate::fsx::tidy(fs::remove_dir_all(work));
     }
     report.elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
     Ok(report)

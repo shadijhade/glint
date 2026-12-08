@@ -162,8 +162,13 @@ mod imp {
             // `IPersistFile`.
             let target = unsafe { target_with(&link, &persist, shortcut) };
             // The paths wanted come as text.
-            if target.is_some_and(|t| wanted.contains(&t.to_string_lossy().to_lowercase())) {
-                let _ = std::fs::remove_file(shortcut);
+            if target.is_some_and(|t| wanted.contains(&t.to_string_lossy().to_lowercase()))
+                && let Err(error) = std::fs::remove_file(shortcut)
+            {
+                crate::crash::note(format_args!(
+                    "couldn't remove {} from Recent: {error}",
+                    shortcut.display()
+                ));
             }
         }
     }

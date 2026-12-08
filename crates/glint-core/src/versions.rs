@@ -238,7 +238,9 @@ pub async fn version_copy(path: PathBuf) -> Result<String, Error> {
         if let Ok(meta) = std::fs::metadata(&copy) {
             let mut permissions = meta.permissions();
             permissions.set_readonly(true);
-            let _ = std::fs::set_permissions(&copy, permissions);
+            if let Err(error) = std::fs::set_permissions(&copy, permissions) {
+                crate::crash::note(format_args!("couldn't make {} read-only: {error}", copy.display()));
+            }
         }
         Ok(copy.to_string_lossy().into_owned())
     })

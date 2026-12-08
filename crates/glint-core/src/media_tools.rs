@@ -351,7 +351,7 @@ fn playable(path: &Path, part: &(dyn Fn(f32) + Sync)) -> Result<String, Error> {
     }
     command.args(["-movflags", "+faststart"]).arg(&partial);
     if let Err(e) = run(command, info.duration, part) {
-        let _ = fs::remove_file(&partial);
+        crate::fsx::tidy(fs::remove_file(&partial));
         return Err(e.into());
     }
     fs::rename(&partial, &out)?;

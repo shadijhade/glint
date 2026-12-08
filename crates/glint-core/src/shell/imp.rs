@@ -256,7 +256,7 @@ fn forget_recycled(recycled: &Path) {
         .components()
         .any(|part| part.as_os_str().eq_ignore_ascii_case("$recycle.bin"));
     if let Some(record) = crate::recycle::record_of(recycled).filter(|_| in_bin) {
-        let _ = std::fs::remove_file(record);
+        crate::fsx::tidy(std::fs::remove_file(record));
     }
 }
 

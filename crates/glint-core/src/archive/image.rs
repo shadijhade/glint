@@ -220,8 +220,8 @@ impl ImageSource {
                 }
             }
         }
-        let _ = std::fs::remove_dir_all(&out);
-        let _ = std::fs::remove_file(&list);
+        crate::fsx::tidy(std::fs::remove_dir_all(&out));
+        crate::fsx::tidy(std::fs::remove_file(&list));
         failed
     }
 

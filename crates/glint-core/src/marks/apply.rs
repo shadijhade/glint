@@ -161,9 +161,13 @@ fn load(data: &Path) -> Memory {
 }
 
 fn save(data: &Path, memory: &Memory) {
-    let _ = std::fs::create_dir_all(data);
-    if let Ok(text) = serde_json::to_string(memory) {
-        let _ = crate::write_whole(&data.join("xyplorer.json"), text.as_bytes());
+    let file = data.join("xyplorer.json");
+    let saved = std::fs::create_dir_all(data).and_then(|()| {
+        let text = serde_json::to_string(memory).map_err(std::io::Error::other)?;
+        crate::write_whole(&file, text.as_bytes())
+    });
+    if let Err(error) = saved {
+        crate::crash::note(format_args!("couldn't save {}: {error}", file.display()));
     }
 }
 
@@ -242,34 +246,58 @@ impl Journal {
             return;
         }
         if self.file.is_none() {
-            let Some(dir) = &self.dir else { return };
-            let _ = std::fs::create_dir_all(dir);
+            let Some(dir) = self.dir.clone() else { return };
+            if let Err(error) = std::fs::create_dir_all(&dir) {
+                self.give_up(&dir, &error);
+                return;
+            }
             let mut ms = self.started;
             let created = loop {
                 let path = dir.join(format!("{ms}.jsonl"));
                 match std::fs::File::create_new(&path) {
-                    Ok(f) => break Some((f, path)),
+                    Ok(f) => break Ok((f, path)),
                     Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => ms += 1,
-                    Err(_) => break None,
+                    Err(e) => break Err((path, e)),
                 }
             };
-            let Some((mut f, path)) = created else {
-                self.dir = None;
-                return;
+            let (mut f, path) = match created {
+                Ok(made) => made,
+                Err((path, error)) => {
+                    self.give_up(&path, &error);
+                    return;
+                }
             };
             let header = serde_json::json!({
                 "glint-import": 1, "source": self.source, "at": self.started,
                 "labels": self.labels.0, "made": self.labels.1,
             });
-            let _ = writeln!(f, "{header}");
+            if let Err(error) = writeln!(f, "{header}") {
+                self.give_up(&path, &error);
+                return;
+            }
             self.file = Some((f, path));
         }
-        if let Some((f, _)) = &mut self.file {
-            // The ledger's own text, without its first line (its version).
-            let text = write_ledger(lines);
-            let body = text.split_once('\n').map_or("", |x| x.1);
-            let _ = f.write_all(body.as_bytes()).and_then(|()| f.flush());
+        if self.dir.is_none() {
+            return;
         }
+        // The ledger's own text, without its first line (its version).
+        let text = write_ledger(lines);
+        let body = text.split_once('\n').map_or("", |x| x.1);
+        if let Some((f, path)) = &mut self.file
+            && let Err(error) = f.write_all(body.as_bytes()).and_then(|()| f.flush())
+        {
+            let path = path.clone();
+            self.give_up(&path, &error);
+        }
+    }
+
+    /// Stops journaling after a failed write: what the import changes from here on can't be taken back from the journal.
+    fn give_up(&mut self, at: &Path, error: &std::io::Error) {
+        crate::crash::note(format_args!(
+            "couldn't write the import journal at {}: {error}",
+            at.display()
+        ));
+        self.dir = None;
     }
 
     fn path(&self) -> Option<String> {
@@ -343,7 +371,7 @@ fn clean_journals(data: &Path) {
             .and_then(|t| t.elapsed().ok())
             .is_some_and(|a| a > old);
         if aged && p.extension().is_some_and(|x| x == "jsonl") {
-            let _ = std::fs::remove_file(p);
+            crate::fsx::tidy(std::fs::remove_file(p));
         }
     }
 }

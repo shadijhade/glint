@@ -189,11 +189,17 @@ pub(crate) fn through_temp(
     });
     if written.is_err() {
         if path.exists() {
-            let _ = fs::remove_file(&temp);
+            fsx::tidy(fs::remove_file(&temp));
         } else {
             // ReplaceFileW took the original but couldn't move the copy into its place
             // (ERROR_UNABLE_TO_MOVE_REPLACEMENT): the copy is all there is, so it's kept.
-            let _ = fs::rename(&temp, path);
+            if let Err(error) = fs::rename(&temp, path) {
+                crash::note(format_args!(
+                    "couldn't move {} to {}: {error}",
+                    temp.display(),
+                    path.display()
+                ));
+            }
         }
     }
     written

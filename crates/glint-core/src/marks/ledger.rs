@@ -320,7 +320,7 @@ impl Ledger {
                 }
             } else {
                 if let Some(folder) = path.parent() {
-                    let _ = std::fs::create_dir_all(folder);
+                    std::fs::create_dir_all(folder)?;
                 }
                 crate::write_whole(path, text.as_bytes())?;
             }
@@ -329,6 +329,13 @@ impl Ledger {
         self.touched.clear();
         self.stamp = self.path.as_deref().and_then(stamp_of);
         Ok(())
+    }
+
+    /// [`save`](Ledger::save) for callers that carry on without the marks being written: the failure is logged.
+    pub fn save_or_note(&mut self) {
+        if let Err(error) = self.save() {
+            crate::crash::note(format_args!("couldn't save the marks ledger: {error}"));
+        }
     }
 }
 

@@ -70,8 +70,10 @@ fn load(file: &Path) -> Marker {
 
 /// The marker is only a hint that saves work: a write that fails costs a second look at some files.
 fn save(file: &Path, marker: &Marker) {
-    if let Ok(text) = serde_json::to_string(marker) {
-        let _ = std::fs::write(file, text);
+    if let Ok(text) = serde_json::to_string(marker)
+        && let Err(error) = std::fs::write(file, text)
+    {
+        crate::crash::note(format_args!("couldn't save {}: {error}", file.display()));
     }
 }
 

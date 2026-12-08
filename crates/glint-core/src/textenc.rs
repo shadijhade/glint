@@ -231,10 +231,13 @@ pub async fn text_to_utf8(
                 out.extend_from_slice(text.as_bytes());
                 std::fs::write(&made, out).map_err(fsx::Error::File)?;
                 if let Ok(modified) = std::fs::metadata(path).and_then(|m| m.modified()) {
-                    let _ = std::fs::File::options()
+                    let dated = std::fs::File::options()
                         .write(true)
                         .open(&made)
                         .and_then(|f| f.set_modified(modified));
+                    if let Err(error) = dated {
+                        crate::crash::note(format_args!("couldn't set the date of {}: {error}", made.display()));
+                    }
                 }
                 Ok(vec![made])
             },

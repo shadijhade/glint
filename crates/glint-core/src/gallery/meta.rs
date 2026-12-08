@@ -250,8 +250,8 @@ pub fn import_old(dir: &Path, records: &mut Records) -> bool {
 
 /// Deletes the old JSON files, once the new file is safely written.
 pub fn remove_old(dir: &Path) {
-    let _ = std::fs::remove_file(old_dates_in(dir));
-    let _ = std::fs::remove_file(old_geo_in(dir));
+    crate::fsx::tidy(std::fs::remove_file(old_dates_in(dir)));
+    crate::fsx::tidy(std::fs::remove_file(old_geo_in(dir)));
 }
 
 /// The records in `dir`'s cache file, with the old JSON files' folded in. The second value is true when old files

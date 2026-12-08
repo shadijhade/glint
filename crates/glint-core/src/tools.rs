@@ -6,6 +6,7 @@
 
 use crate::archive;
 use crate::checksums::hex;
+use crate::fsx::tidy;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
 use crate::host::{State, identifier};
@@ -797,10 +798,15 @@ async fn download(tool: &'static Tool, stop: &AtomicBool, progress: &Channel<Pro
         }
     })
     .await;
-    let _ = fs::remove_file(&temp);
+    tidy(fs::remove_file(&temp));
     unpacked??;
     // Which release is there, so its version is known without running it ([`VERSION_FILE`]).
-    let _ = fs::write(folder.join(VERSION_FILE), release.version);
+    if let Err(error) = fs::write(folder.join(VERSION_FILE), release.version) {
+        crate::crash::note(format_args!(
+            "couldn't record which {} release was installed: {error}",
+            tool.name
+        ));
+    }
     Ok(())
 }
 
@@ -832,7 +838,7 @@ pub(crate) async fn fetch(
         Ok(_) => Error::WrongChecksum(name),
         Err(e) => e,
     };
-    let _ = fs::remove_file(&temp);
+    tidy(fs::remove_file(&temp));
     Err(error)
 }
 
@@ -1094,10 +1100,10 @@ fn unpack_tarball(tarball: &Path, files: &[(&str, &str)], into: &Path) -> Result
 /// When the fresh folder can't be made, `fill` fails, or it can't replace `into`.
 fn fresh_folder(into: &Path, fill: impl FnOnce(&Path) -> Result<(), Error>) -> Result<(), Error> {
     let fresh = into.with_extension("new");
-    let _ = fs::remove_dir_all(&fresh);
+    tidy(fs::remove_dir_all(&fresh));
     fs::create_dir_all(&fresh)?;
     if let Err(e) = fill(&fresh) {
-        let _ = fs::remove_dir_all(&fresh);
+        tidy(fs::remove_dir_all(&fresh));
         return Err(e);
     }
     replace(into, &fresh)
@@ -1129,13 +1135,13 @@ fn replace(into: &Path, fresh: &Path) -> Result<(), Error> {
         return Ok(fs::rename(fresh, into)?);
     }
     let aside = aside_of(into);
-    let _ = fs::remove_dir_all(&aside);
+    tidy(fs::remove_dir_all(&aside));
     if fs::rename(into, &aside).is_ok() {
         if let Err(e) = fs::rename(fresh, into) {
-            let _ = fs::rename(&aside, into);
+            put_back(&aside, into);
             return Err(e.into());
         }
-        let _ = fs::remove_dir_all(&aside);
+        tidy(fs::remove_dir_all(&aside));
         return Ok(());
     }
     fs::create_dir_all(&aside)?;
@@ -1155,15 +1161,27 @@ fn replace(into: &Path, fresh: &Path) -> Result<(), Error> {
     if let Err(e) = step() {
         // Back as it was: what came in goes, what went aside comes back.
         for name in &moved {
-            let _ = fs::remove_dir_all(into.join(name)).or_else(|_| fs::remove_file(into.join(name)));
-            let _ = fs::rename(aside.join(name), into.join(name));
+            tidy(fs::remove_dir_all(into.join(name)).or_else(|_| fs::remove_file(into.join(name))));
+            put_back(&aside.join(name), &into.join(name));
         }
-        let _ = fs::remove_dir_all(fresh);
+        tidy(fs::remove_dir_all(fresh));
         return Err(Error::InUse(e));
     }
-    let _ = fs::remove_dir(fresh);
-    let _ = fs::remove_dir_all(&aside);
+    tidy(fs::remove_dir(fresh));
+    tidy(fs::remove_dir_all(&aside));
     Ok(())
+}
+
+/// Moves what [`replace`] put aside back to where it was. When that fails, the tool is gone from its folder until
+/// it is installed again, so the failure is logged.
+fn put_back(from: &Path, to: &Path) {
+    if let Err(error) = fs::rename(from, to) {
+        crate::crash::note(format_args!(
+            "couldn't put {} back at {}: {error}",
+            from.display(),
+            to.display()
+        ));
+    }
 }
 
 /// Where [`replace`] puts a tool's old copy while the new one goes in: `tools\<id>.old`.
@@ -1195,9 +1213,9 @@ fn sweep_in(dir: &Path, settled: Duration) {
                 .is_some_and(|age| age >= settled)
         };
         if has_extension(&name, "old") || (has_extension(&name, "new") && old_enough()) {
-            let _ = fs::remove_dir_all(&path);
+            tidy(fs::remove_dir_all(&path));
         } else if name.starts_with('.') && name.ends_with(".download") && old_enough() {
-            let _ = fs::remove_file(&path);
+            tidy(fs::remove_file(&path));
         }
     }
 }

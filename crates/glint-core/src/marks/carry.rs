@@ -131,7 +131,7 @@ fn carry_in(pairs: &[(String, String)], moved: bool, folders: bool, w: &World<'_
         for (source, dest) in dirs {
             ledger.carry_under(source, dest, moved);
         }
-        let _ = ledger.save();
+        ledger.save_or_note();
     }
     let wrote: HashSet<String> = if puts.is_empty() {
         HashSet::new()
@@ -168,14 +168,19 @@ fn carry_in(pairs: &[(String, String)], moved: bool, folders: bool, w: &World<'_
         ledger_gone.push(source);
     }
     for (folder, changes) in lines.into_values() {
-        let _ = beside::change(&folder, &changes, w.now);
+        if let Err(error) = beside::change(&folder, &changes, w.now) {
+            crate::crash::note(format_args!(
+                "couldn't move the marks beside the items of {}: {error}",
+                folder.display()
+            ));
+        }
     }
     if !ledger_gone.is_empty() && !w.ledger_empty() {
         let mut ledger = w.ledger();
         for source in ledger_gone {
             ledger.take(source);
         }
-        let _ = ledger.save();
+        ledger.save_or_note();
     }
 }
 

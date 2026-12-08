@@ -657,10 +657,13 @@ fn note(server: &str, seen: Noted) {
         serde_json::to_vec_pretty(&*all).ok()
     };
     if let (Some(file), Some(text)) = (noted_file(), text) {
-        if let Some(folder) = file.parent() {
-            let _ = std::fs::create_dir_all(folder);
+        let saved = file
+            .parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .and_then(|()| std::fs::write(&file, text));
+        if let Err(error) = saved {
+            crate::crash::note(format_args!("couldn't save what was seen of {server}: {error}"));
         }
-        let _ = std::fs::write(file, text);
     }
 }
 

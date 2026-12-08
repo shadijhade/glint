@@ -1076,7 +1076,7 @@ fn remove_empty(dir: &Path) {
             }
         }
     }
-    let _ = std::fs::remove_dir(dir);
+    crate::fsx::tidy(std::fs::remove_dir(dir));
 }
 
 /// Where an item goes in `dest`: its own name.
