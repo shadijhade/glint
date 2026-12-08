@@ -57,7 +57,8 @@
 //! | File | Holds |
 //! |---|---|
 //! | `types.rs` | ids, [`LoadState`], [`Drive`], [`ExplorerEvent`], [`Notice`], [`NavOptions`] |
-//! | `source.rs` | [`Source`] (what the model reads from) and [`CoreSource`] (glint-core) |
+//! | `source.rs` | [`Source`] (what the model reads from) |
+//! | `core_source.rs` | [`CoreSource`] (glint-core) |
 //! | `errors.rs` | why a call through the [`Source`] failed, with one type for each kind of call |
 //! | `tab.rs` | [`Tab`] and [`Selection`] |
 //! | `rows.rs` | [`Rows`], [`RowSpec`](rows::RowSpec) and [`build_rows`](rows::build_rows): sorting, hidden items, filter, groups |
@@ -98,6 +99,7 @@ mod archive_types;
 mod basket;
 mod clipboard;
 mod compare;
+mod core_source;
 mod create;
 mod errors;
 mod find;
@@ -162,6 +164,7 @@ mod tests;
 pub use actions_types::*;
 pub use archive_types::*;
 pub use compare::Comparison;
+pub use core_source::CoreSource;
 pub use find_types::{FindEngine, FindNotice, Wider};
 #[cfg(test)]
 pub use find_types::{Found, SearchIndex};
@@ -178,7 +181,7 @@ pub use ops_types::*;
 pub use rows::{HitLine, Line, Rows};
 #[cfg(test)]
 pub use rows::{RowSpec, build_rows};
-pub use source::{CoreSource, Fut, Source};
+pub use source::{Fut, Source};
 pub use tab::{Selection, Tab};
 pub use types::*;
 
