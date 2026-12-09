@@ -13,6 +13,7 @@ use crate::{core_bridge, persistence, state, t, theme};
 use glint_model::entries::FileEntry;
 use glint_model::file_types::kind_of;
 use glint_model::format::format_size;
+use glint_model::location::Location;
 use glint_model::paths::{into_text, parent_path};
 use glint_model::plain::{Plain, plain_query_with};
 use glint_model::rank::Visit;
@@ -271,10 +272,21 @@ impl QuickSearch {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
-        let visits: Vec<(&str, Visit)> = persistence::app(cx)
-            .map(|saved| saved.visits.iter().map(|(path, visit)| (path, *visit)).collect())
+        // A visit is kept under its folder's map key, and the rows name folders as text.
+        let visits: Vec<(String, Visit)> = persistence::app(cx)
+            .map(|saved| {
+                saved
+                    .visits
+                    .iter()
+                    .map(|(key, visit)| (Location::from_map_key(key).text().into_owned(), *visit))
+                    .collect()
+            })
             .unwrap_or_default();
-        let folders = used_folders(visits, USED_FOLDERS, now);
+        let folders = used_folders(
+            visits.iter().map(|(path, visit)| (path.as_str(), *visit)),
+            USED_FOLDERS,
+            now,
+        );
         let recent: Vec<FileEntry> = folders.iter().map(|path| folder_entry(path)).collect();
         if recent != self.recent {
             self.recent = recent;

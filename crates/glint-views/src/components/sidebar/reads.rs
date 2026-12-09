@@ -4,7 +4,6 @@ use super::Sidebar;
 use super::rows::{count_key, reads_files};
 use crate::kit::prelude::*;
 use crate::{core_bridge, persistence, state};
-use glint_model::paths::THIS_PC;
 
 impl Sidebar {
     /// Reads (again) the folders in `path`, on core's runtime (`load`).
@@ -34,10 +33,11 @@ impl Sidebar {
             if reads_files(&search.query) {
                 continue;
             }
-            let roots = if search.folder == THIS_PC {
+            let roots = if search.folder.is_this_pc() {
                 drives.clone()
             } else {
-                vec![search.folder.clone()]
+                // Instant search takes its roots as text.
+                vec![search.folder.text().into_owned()]
             };
             if roots.is_empty() {
                 continue;

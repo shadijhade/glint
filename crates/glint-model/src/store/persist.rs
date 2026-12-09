@@ -57,6 +57,6 @@ pub fn parse_persisted(text: &str) -> Option<AppState> {
     let pinned = &state.pinned;
     state
         .pin_names
-        .retain(|path, name| !name.trim().is_empty() && pinned.iter().any(|p| p == path));
+        .retain(|key, name| !name.trim().is_empty() && pinned.iter().any(|p| p.map_key() == key.as_str()));
     Some(state)
 }

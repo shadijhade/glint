@@ -45,6 +45,7 @@ pub const MAX_VISITS: usize = 300;
 
 use crate::columns::ColumnId;
 use crate::entries::Sort;
+use crate::location::Location;
 use crate::rank::{Visit, frecency};
 
 /// A folder's own view as last set there: its columns, sort, list or grid, and when it was set. The least
@@ -76,14 +77,14 @@ pub struct FolderViewPatch {
     pub view: Option<ViewMode>,
 }
 
-/// A name search kept in the sidebar: what was typed, and the folder it searches (`THIS_PC`: every drive).
+/// A name search kept in the sidebar: what was typed, and the folder it searches (This PC: every drive).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct SavedSearch {
     /// The text of the name search.
     pub query: String,
-    /// The folder the search covers, or `THIS_PC` for every drive.
-    pub folder: String,
+    /// The folder the search covers, or This PC for every drive.
+    pub folder: Location,
 }
 
 /// Everything the app keeps between runs. The fields are in the order they are saved in.
@@ -93,7 +94,7 @@ pub struct AppState {
     /// The text last typed in the search box.
     pub query: String,
     /// The folder that search covered.
-    pub path: String,
+    pub path: Location,
     /// The searches made, newest first, at most `Settings::max_history_items` of them.
     pub history: Vec<HistoryItem>,
     /// The text-search switches last chosen.
@@ -102,26 +103,26 @@ pub struct AppState {
     pub settings: Settings,
     /// Which search the search box last ran.
     pub mode: Mode,
-    /// The folders pinned in the sidebar, as paths in display order.
-    pub pinned: Vec<String>,
-    /// Sidebar names given to pinned places, such as "nShare" for `\\192.168.1.6\share`, keyed by their path as in
-    /// `pinned`. Other places use their own name. Not written while empty.
+    /// The folders pinned in the sidebar, in display order.
+    pub pinned: Vec<Location>,
+    /// Sidebar names given to pinned places, such as "nShare" for `\\192.168.1.6\share`, keyed by the
+    /// [`Location::map_key`] of the place in `pinned`. Other places use their own name. Not written while empty.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub pin_names: BTreeMap<String, String>,
     /// The name searches kept in the sidebar, in display order.
     pub saved_searches: Vec<SavedSearch>,
     /// The saved connections to Windows shares.
     pub remotes: Vec<RemoteConnection>,
-    /// The path of the folder shown when Glint last closed, for `StartFolder::Last`. `None` before one was recorded.
-    pub last_folder: Option<String>,
+    /// The folder shown when Glint last closed, for `StartFolder::Last`. `None` before one was recorded.
+    pub last_folder: Option<Location>,
     /// The tabs open when Glint last closed. `None` when none were recorded.
     pub session: Option<Session>,
     /// Layouts kept under a name, in the order they were first saved. Not written while empty.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub workspaces: Vec<Workspace>,
-    /// Folders opened, for ranking in the command palette.
+    /// Folders opened, for ranking in the command palette, by [`Location::map_key`].
     pub visits: OrderedMap<Visit>,
-    /// Each folder's own view, by its path in lower case.
+    /// Each folder's own view, by [`Location::lower_key`].
     pub folder_views: OrderedMap<FolderView>,
     /// The tags used lately, most recent first. Not written while empty.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -135,7 +136,7 @@ impl Default for AppState {
     fn default() -> Self {
         AppState {
             query: String::new(),
-            path: String::new(),
+            path: Location::default(),
             history: Vec::new(),
             options: SearchOptions::default(),
             settings: Settings::default(),
@@ -190,19 +191,19 @@ impl AppState {
 
     /// Remembers a search at the top, once: an older one with the same text and folder moves up. Kept
     /// only if `settings.save_search_history`; `now` is Unix milliseconds.
-    pub fn add_to_history(&mut self, query: &str, path: &str, now: i64) {
+    pub fn add_to_history(&mut self, query: &str, folder: &Location, now: i64) {
         if !self.settings.text_search.save_search_history {
             return;
         }
         let mut history = vec![HistoryItem {
             query: query.to_string(),
-            path: path.to_string(),
+            path: folder.clone(),
             timestamp: now,
         }];
         history.extend(
             self.history
                 .iter()
-                .filter(|h| h.query != query || h.path != path)
+                .filter(|h| h.query != query || h.path != *folder)
                 .cloned(),
         );
         // A bad value must not wipe history, so at least 10 searches are kept.
@@ -212,8 +213,8 @@ impl AppState {
     }
 
     /// Forgets one search (a recent search's × button, or Delete on it).
-    pub fn remove_from_history(&mut self, query: &str, path: &str) {
-        self.history.retain(|h| h.query != query || h.path != path);
+    pub fn remove_from_history(&mut self, query: &str, folder: &Location) {
+        self.history.retain(|h| h.query != query || h.path != *folder);
     }
 
     /// Sets one of the search switches.
@@ -229,32 +230,32 @@ impl AppState {
     }
 
     /// Pins a folder, or unpins it if pinned, and forgets the sidebar name it was given.
-    pub fn toggle_pin(&mut self, path: &str) {
-        if self.pinned.iter().any(|p| p == path) {
-            self.pinned.retain(|p| p != path);
-            self.pin_names.remove(path);
+    pub fn toggle_pin(&mut self, folder: &Location) {
+        if self.pinned.contains(folder) {
+            self.pinned.retain(|p| p != folder);
+            self.pin_names.remove(&*folder.map_key());
         } else {
-            self.pinned.push(path.to_string());
+            self.pinned.push(folder.clone());
         }
     }
 
     /// The name a pinned place was given in the sidebar, if it was given one.
-    pub fn pin_name(&self, path: &str) -> Option<&str> {
-        self.pin_names.get(path).map(String::as_str)
+    pub fn pin_name(&self, folder: &Location) -> Option<&str> {
+        self.pin_names.get(&*folder.map_key()).map(String::as_str)
     }
 
     /// Gives a pinned place its own sidebar name, with words separated by single spaces and at most
-    /// [`LONGEST_PIN_NAME`] characters. An empty name restores the place's own name. Returns `false` for a path
+    /// [`LONGEST_PIN_NAME`] characters. An empty name restores the place's own name. Returns `false` for a place
     /// that isn't pinned.
-    pub fn name_pin(&mut self, path: &str, name: &str) -> bool {
-        if !self.pinned.iter().any(|p| p == path) {
+    pub fn name_pin(&mut self, folder: &Location, name: &str) -> bool {
+        if !self.pinned.contains(folder) {
             return false;
         }
         let name = clean_pin_name(name);
         if name.is_empty() {
-            self.pin_names.remove(path);
+            self.pin_names.remove(&*folder.map_key());
         } else {
-            self.pin_names.insert(path.to_string(), name);
+            self.pin_names.insert(folder.map_key().into_owned(), name);
         }
         true
     }
@@ -329,10 +330,11 @@ impl AppState {
         self.workspaces.len() != before
     }
 
-    /// Keeps the search in the sidebar, or takes it out if it's there. The folder compares ignoring case.
+    /// Keeps the search in the sidebar, or takes it out if it's there. The folder compares ignoring case, with its
+    /// closing separator ([`Location::lower_key`]).
     pub fn toggle_saved_search(&mut self, search: SavedSearch) {
-        let folder = search.folder.to_lowercase();
-        let same = |s: &SavedSearch| s.query == search.query && s.folder.to_lowercase() == folder;
+        let folder = search.folder.lower_key();
+        let same = |s: &SavedSearch| s.query == search.query && s.folder.lower_key() == folder;
         if self.saved_searches.iter().any(same) {
             self.saved_searches.retain(|s| !same(s));
         } else {
@@ -353,10 +355,17 @@ impl AppState {
         self.remotes.retain(|r| r.id != id);
     }
 
+    /// A folder's own view, as last set there.
+    #[must_use]
+    pub fn folder_view(&self, folder: &Location) -> Option<&FolderView> {
+        self.folder_views.get(&folder.lower_key())
+    }
+
     /// Changes a folder's own view (`None` for none: it's like other folders of its kind again). Past
     /// [`MAX_FOLDER_VIEWS`], the least lately set are forgotten. `now` is Unix milliseconds.
-    pub fn set_folder_view(&mut self, path: &str, view: Option<FolderViewPatch>, now: i64) {
-        let key = path.to_lowercase();
+    pub fn set_folder_view(&mut self, folder: &Location, view: Option<FolderViewPatch>, now: i64) {
+        // A drive's view is under `c:\`, with the closing separator that `Location::fold_key` drops.
+        let key = folder.lower_key();
         match view {
             None => {
                 self.folder_views.remove(&key);
@@ -388,9 +397,10 @@ impl AppState {
 
     /// Counts a visit to a folder. Past [`MAX_VISITS`], the least used are forgotten, as zoxide ages its
     /// database. `now` is Unix milliseconds.
-    pub fn record_visit(&mut self, path: &str, now: i64) {
-        let count = self.visits.get(path).map_or(0, |v| v.count).saturating_add(1);
-        self.visits.insert(path.to_string(), Visit { count, last: now });
+    pub fn record_visit(&mut self, folder: &Location, now: i64) {
+        let key = folder.map_key().into_owned();
+        let count = self.visits.get(&key).map_or(0, |v| v.count).saturating_add(1);
+        self.visits.insert(key, Visit { count, last: now });
         let len = self.visits.len();
         if len > MAX_VISITS {
             let mut ranked: Vec<(String, f64)> = self

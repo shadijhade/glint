@@ -6,7 +6,6 @@ use crate::dialogs::tags;
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::format::{format_size, plural};
-use glint_model::paths::THIS_PC;
 use theme::Tokens;
 
 impl Sidebar {
@@ -643,15 +642,15 @@ impl Sidebar {
         focused: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + ParentElement + use<> {
-        let where_ = if s.folder == THIS_PC {
+        let where_ = if s.folder.is_this_pc() {
             t!("All drives")
         } else {
-            SharedString::from(glint_model::paths::base_name(&s.folder).to_string())
+            SharedString::from(s.folder.base_name().into_owned())
         };
-        let in_ = if s.folder.is_empty() {
+        let in_ = if s.folder.is_this_pc() {
             t!("every drive")
         } else {
-            SharedString::from(s.folder.clone())
+            SharedString::from(s.folder.text().into_owned())
         };
         let query = SharedString::from(s.query.clone());
         let tip = tooltip_of(t!("Search for “{query}” in {place}", query = s.query, place = in_), "");

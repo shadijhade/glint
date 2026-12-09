@@ -105,8 +105,8 @@ pub enum Bar {
 /// folder itself.
 pub fn bar_of_tab(tab: &Tab, saved: &[SavedSearch], max_results: Option<u64>) -> Bar {
     if let Some(find) = &tab.find {
-        // Saved searches keep their folder as text, compared in lower case.
-        let folder = find.scope.text().to_lowercase();
+        // In lower case with closing separators kept, as `toggle_saved_search` compares folders.
+        let folder = find.scope.lower_key();
         return Bar::Search(SearchInfo {
             tab: tab.id,
             query: find.query.clone(),
@@ -120,7 +120,7 @@ pub fn bar_of_tab(tab: &Tab, saved: &[SavedSearch], max_results: Option<u64>) ->
             },
             saved: saved
                 .iter()
-                .any(|s| s.query == find.query && s.folder.to_lowercase() == folder),
+                .any(|s| s.query == find.query && s.folder.lower_key() == folder),
             max_results: max_results.unwrap_or(0),
             inside_offered: find.inside.offered && !find.inside.running,
         });
@@ -283,8 +283,7 @@ impl PaneBars {
     fn save(info: &SearchInfo, cx: &mut Context<Self>) {
         let search = SavedSearch {
             query: info.query.clone(),
-            // Saved searches keep their folder as text.
-            folder: info.scope.text().into_owned(),
+            folder: info.scope.clone(),
         };
         persistence::update_app(cx, |app| app.toggle_saved_search(search));
     }

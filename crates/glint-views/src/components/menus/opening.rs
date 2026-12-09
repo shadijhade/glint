@@ -9,8 +9,14 @@ use crate::kit::prelude::*;
 use crate::{aware, persistence, state, t};
 use glint_model::aware::Kind;
 use glint_model::entries::FileEntry;
+use glint_model::location::Location;
 use glint_model::paths::into_text;
 use std::path::Path;
+
+/// The pinned folders as the menus name them, as text.
+fn pinned_text(pinned: &[Location]) -> Vec<String> {
+    pinned.iter().map(|p| p.text().into_owned()).collect()
+}
 
 impl MenuHost {
     /// Where a menu asked for with no point goes: the middle of the window, a third of the way down.
@@ -485,7 +491,7 @@ impl MenuHost {
         ctx.editor_name = editor_name(&settings.editor_path);
         ctx.data.read_quick(cx);
         if let Some(app) = persistence::app(cx) {
-            ctx.pinned.clone_from(&app.pinned);
+            ctx.pinned = pinned_text(&app.pinned);
         }
         let Some(explorer) = try_explorer(cx) else { return ctx };
         let ex = explorer.read(cx);
@@ -549,7 +555,7 @@ impl MenuHost {
         ctx.data.undo = try_explorer(cx).and_then(|e| e.read(cx).next_undo().map(|(_, label)| label.to_string()));
         ctx.data.read_quick(cx);
         if let Some(app) = persistence::app(cx) {
-            ctx.pinned.clone_from(&app.pinned);
+            ctx.pinned = pinned_text(&app.pinned);
             // The top of a Windows share's connection (its own path) can be edited and removed.
             ctx.remote = app
                 .remotes

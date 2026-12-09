@@ -6,6 +6,7 @@
 
 use super::tree::{Kids, Tree};
 use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, drive_name};
+use glint_model::location::Location;
 use glint_model::marks::{Label as MarkLabel, label_of};
 use glint_model::paths::{
     GALLERY, RECENT, RECYCLE_BIN, THIS_PC, base_name, in_archive_path, into_text, is_gallery, is_network_path,
@@ -85,7 +86,7 @@ pub(super) struct Folder {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Search {
     pub query: String,
-    pub folder: String,
+    pub folder: Location,
     /// Found now, by instant search ("1,000+"); where the index can say.
     pub count: Option<String>,
 }
@@ -131,7 +132,7 @@ pub(super) fn shown_tags(indexed: &[(String, u64)], recent: &[String]) -> Vec<Ta
 pub fn tag_search(name: &str) -> SavedSearch {
     SavedSearch {
         query: format!("tag:\"{name}\""),
-        folder: THIS_PC.to_string(),
+        folder: Location::default(),
     }
 }
 
@@ -180,7 +181,7 @@ pub(super) fn is_label(labels: &[MarkLabel], tag: &str) -> bool {
 pub fn label_search(name: &str) -> SavedSearch {
     SavedSearch {
         query: format!("label:\"{name}\""),
-        folder: THIS_PC.to_string(),
+        folder: Location::default(),
     }
 }
 
@@ -233,7 +234,7 @@ impl Row {
             Row::Place(p) => format!("p:{}", p.path),
             Row::Folder(f) => format!("f:{}", f.path),
             Row::Note { depth, .. } => format!("n:{depth}"),
-            Row::Search(s) => format!("s:{}\n{}", s.folder, s.query),
+            Row::Search(s) => format!("s:{}\n{}", s.folder.map_key(), s.query),
             Row::Label(l) => format!("l:{}", l.name),
             Row::Tag(t) => format!("t:{}", t.name),
             Row::AddConnection => "add".to_string(),
@@ -320,7 +321,7 @@ pub(super) fn pinned_name(path: &str, names: &BTreeMap<String, String>) -> Strin
 
 /// Where a saved search's count is kept.
 pub(super) fn count_key(search: &SavedSearch) -> String {
-    format!("{}\n{}", search.folder, search.query)
+    format!("{}\n{}", search.folder.map_key(), search.query)
 }
 
 /// A place the folder tree can open: a folder on a drive or a share, not in an archive (`opens`).

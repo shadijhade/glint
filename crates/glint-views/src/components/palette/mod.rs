@@ -22,6 +22,7 @@ use crate::kit::DialogView;
 use crate::kit::prelude::*;
 use crate::notices::report;
 use crate::{persistence, state, t, theme};
+use glint_model::location::Location;
 use glint_model::paths::into_text;
 use gpui_kit::{HighlightStyle, ScrollStrategy, StyledText, Task, UniformListScrollHandle};
 use std::future::Future;
@@ -567,7 +568,8 @@ fn apply(change: commands::Change, cx: &mut App) {
         C::SideBySide(path) => {
             explorer(cx).update(cx, |e, cx| e.open_in_other_pane(&path, None, cx).detach());
         }
-        C::TogglePin(path) => persistence::update_app(cx, |app| app.toggle_pin(&path)),
+        // The palette names the folder as text.
+        C::TogglePin(path) => persistence::update_app(cx, |app| app.toggle_pin(&Location::parse(&path))),
         C::Group(by) => {
             state::update(cx, |settings| settings.group_by = by);
         }
@@ -638,16 +640,19 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
             chosen: tab.is_some_and(|t| !t.selection.is_empty()),
             focused: tab.is_some_and(|t| t.selection.focus().is_some()),
         },
-        pinned: app.map(|a| a.pinned.clone()).unwrap_or_default(),
         // The palette's folder entries are text.
+        pinned: app
+            .map(|a| a.pinned.iter().map(|p| p.text().into_owned()).collect())
+            .unwrap_or_default(),
         known: e.known_folders().iter().map(|k| (k.id, into_text(&k.path))).collect(),
         drives: e.drives().to_vec(),
         remotes: app.map(|a| a.remotes.clone()).unwrap_or_default(),
         visits: app
             .map(|a| {
+                // A visit is kept under its folder's map key, which holds the units of a name that isn't valid Unicode.
                 a.visits
                     .iter()
-                    .map(|(path, visit)| (path.to_string(), *visit))
+                    .map(|(key, visit)| (Location::from_map_key(key).text().into_owned(), *visit))
                     .collect()
             })
             .unwrap_or_default(),

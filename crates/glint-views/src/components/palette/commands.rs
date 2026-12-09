@@ -458,10 +458,10 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
         );
     }
     for saved in &inputs.saved_searches {
-        let place = if saved.folder.is_empty() {
+        let place = if saved.folder.is_this_pc() {
             t!("every drive").to_string()
         } else {
-            saved.folder.clone()
+            saved.folder.text().into_owned()
         };
         let mut command = Command::new(
             format!(

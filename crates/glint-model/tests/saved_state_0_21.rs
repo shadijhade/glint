@@ -58,6 +58,10 @@ fn strings(items: &[&str]) -> Vec<String> {
     items.iter().map(|item| (*item).to_string()).collect()
 }
 
+fn locations(items: &[&str]) -> Vec<Location> {
+    items.iter().map(|item| Location::parse(item)).collect()
+}
+
 fn ordered<V>(entries: Vec<(&str, V)>) -> OrderedMap<V> {
     let mut map = OrderedMap::new();
     for (key, value) in entries {
@@ -74,21 +78,21 @@ fn ordered<V>(entries: Vec<(&str, V)>) -> OrderedMap<V> {
 fn expected() -> AppState {
     AppState {
         query: "invoice".to_string(),
-        path: r"D:\Projects".to_string(),
+        path: Location::parse(r"D:\Projects"),
         history: vec![
             HistoryItem {
                 query: "invoice".to_string(),
-                path: r"D:\Projects".to_string(),
+                path: Location::parse(r"D:\Projects"),
                 timestamp: 1_765_100_000_000,
             },
             HistoryItem {
                 query: "*.raw".to_string(),
-                path: r"\\nas\photos\2024".to_string(),
+                path: Location::parse(r"\\nas\photos\2024"),
                 timestamp: 1_765_000_000_000,
             },
             HistoryItem {
                 query: "notes".to_string(),
-                path: String::new(),
+                path: Location::parse(""),
                 timestamp: 1_764_900_000_000,
             },
         ],
@@ -187,7 +191,7 @@ fn expected() -> AppState {
             },
         },
         mode: Mode::Text,
-        pinned: strings(&[
+        pinned: locations(&[
             r"D:\Projects",
             r"\\192.168.1.6\share",
             "shell:Recent",
@@ -200,11 +204,11 @@ fn expected() -> AppState {
         saved_searches: vec![
             SavedSearch {
                 query: "*.pdf".to_string(),
-                folder: r"D:\Projects".to_string(),
+                folder: Location::parse(r"D:\Projects"),
             },
             SavedSearch {
                 query: "invoice".to_string(),
-                folder: String::new(),
+                folder: Location::parse(""),
             },
         ],
         remotes: vec![RemoteConnection {
@@ -213,7 +217,7 @@ fn expected() -> AppState {
             endpoint: r"\\nas\photos".to_string(),
             user: "me".to_string(),
         }],
-        last_folder: Some(r"D:\Projects\glint".to_string()),
+        last_folder: Some(Location::parse(r"D:\Projects\glint")),
         session: Some(Session {
             dual: true,
             active_pane: 1,

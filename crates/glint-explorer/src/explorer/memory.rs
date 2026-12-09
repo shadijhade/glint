@@ -56,8 +56,7 @@ impl Memory {
     /// The folder the app was last in (`lastFolder`): where it opens again with "Last folder" as the start folder.
     #[must_use]
     pub fn last_folder(&self) -> Option<Location> {
-        // The saved state keeps it as text.
-        self.app.last_folder.as_deref().map(Location::parse)
+        self.app.last_folder.clone()
     }
 
     /// The tabs and panes the app closed with (`session`).
@@ -83,16 +82,14 @@ impl Memory {
     /// A folder's own view, as last set there (`folderViews`, keyed by the folder in lower case).
     #[must_use]
     pub fn folder_view(&self, folder: &Location) -> Option<&FolderView> {
-        self.app.folder_views.get(&folder.lower_key())
+        self.app.folder_view(folder)
     }
 
     pub(super) fn set_last_folder(&mut self, folder: &Location) -> bool {
-        // The saved state keeps it as text.
-        let text = folder.text();
-        if self.app.last_folder.as_deref() == Some(text.as_ref()) {
+        if self.app.last_folder.as_ref() == Some(folder) {
             return false;
         }
-        self.app.last_folder = Some(text.into_owned());
+        self.app.last_folder = Some(folder.clone());
         true
     }
 
@@ -105,13 +102,12 @@ impl Memory {
     }
 
     pub(super) fn record_visit(&mut self, folder: &Location, now: i64) {
-        self.app.record_visit(&folder.map_key(), now);
+        self.app.record_visit(folder, now);
         self.visits_version = next_visits_version();
     }
 
     pub(super) fn set_folder_view(&mut self, folder: &Location, view: Option<FolderViewPatch>, now: i64) {
-        // Keyed by the lower-case text with its closing separator, as saved views are: a drive's is under `c:\`.
-        self.app.set_folder_view(&folder.lower_key(), view, now);
+        self.app.set_folder_view(folder, view, now);
     }
 }
 

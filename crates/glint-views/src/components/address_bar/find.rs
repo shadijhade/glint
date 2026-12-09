@@ -9,6 +9,7 @@ use super::search::{FILTERS, Offer, PROP_FILTERS, ready_query, starts_with_drive
 use super::{AddressBar, AddressBarEvent};
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
+use glint_model::location::Location;
 use glint_model::paths::{THIS_PC, is_folder_path};
 use glint_model::plain::plain_query_with;
 use glint_model::store::{SavedSearch, SearchOptionKey, SearchOptions};
@@ -205,7 +206,7 @@ impl AddressBar {
         // Kept among the recent searches the empty box offers (when Settings keep them).
         if !filter.trim().is_empty() {
             // As it was typed: that is how its writer knows it.
-            let (query, folder) = (filter, self.seen.path.clone());
+            let (query, folder) = (filter, self.explorer.read(cx).current_location().clone());
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
@@ -241,7 +242,7 @@ impl AddressBar {
     }
 
     /// One of the recent searches was chosen: its folder opens with its words searched for.
-    fn run_recent(&mut self, query: String, folder: String, cx: &mut Context<Self>) {
+    fn run_recent(&mut self, query: String, folder: Location, cx: &mut Context<Self>) {
         self.explorer.update(cx, |explorer, cx| {
             explorer.run_saved_search(SavedSearch { query, folder }, cx).detach();
         });
@@ -253,7 +254,7 @@ impl AddressBar {
     }
 
     /// The last searches the empty box offers (query and folder), newest first.
-    fn recent_searches(cx: &App) -> Vec<(String, String)> {
+    fn recent_searches(cx: &App) -> Vec<(String, Location)> {
         crate::persistence::app(cx)
             .map(|app| {
                 app.history
@@ -312,7 +313,7 @@ impl AddressBar {
     }
 
     /// Delete on a recent search the arrows are on, or its × button: forgets it (what is saved loses it too).
-    fn forget_recent(&mut self, query: &str, folder: &str, cx: &mut Context<Self>) {
+    fn forget_recent(&mut self, query: &str, folder: &Location, cx: &mut Context<Self>) {
         crate::persistence::update_app(cx, |app| app.remove_from_history(query, folder));
         // The arrows stay near where they were.
         let count = Self::hint_count(cx);
@@ -737,7 +738,7 @@ impl AddressBar {
                         .child(t!("Recent searches")),
                 )
                 .children(recent.into_iter().enumerate().map(|(i, (query, folder))| {
-                    let place = glint_model::paths::base_name(&folder).to_string();
+                    let place = folder.base_name().into_owned();
                     let (run_query, run_folder) = (query.clone(), folder.clone());
                     let (forget_query, forget_folder) = (query.clone(), folder);
                     let forget_label = t!("Remove {query} from the recent searches", query = query);

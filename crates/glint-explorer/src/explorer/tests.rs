@@ -951,7 +951,7 @@ fn opening_a_folder_tells_of_the_memory_once(cx: &mut TestAppContext) {
         .count();
     assert_eq!(told, 1, "the last folder and the visit in one event");
     h.read(cx, |e| {
-        assert_eq!(e.memory().app().last_folder.as_deref(), Some("C:\\b"));
+        assert_eq!(e.memory().app().last_folder, Some(Location::parse("C:\\b")));
     });
 }
 

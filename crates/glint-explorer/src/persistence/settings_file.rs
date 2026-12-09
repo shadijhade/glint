@@ -2,11 +2,12 @@
 
 use super::error::{ExportError, ExportFileError, ReadSettingsError, SettingsFileError};
 use super::file::write_atomic;
+use glint_model::location::Location;
 use glint_model::marks::{Label, MAX_LABELS, label_of};
 use glint_model::num::{saturating_i64, saturating_u64};
 use glint_model::rank::Visit;
 use glint_model::store::{AppState, FolderView, HistoryItem, OrderedMap, RemoteConnection, SavedSearch, Settings};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::path::Path;
 
@@ -67,9 +68,9 @@ pub struct SettingsFileOut<'a> {
     /// The settings as JSON, less their `labels` (the Labels part's).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub settings: Option<Value>,
-    /// The folders pinned in the sidebar, as paths.
+    /// The folders pinned in the sidebar.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub pinned: Option<&'a Vec<String>>,
+    pub pinned: Option<&'a Vec<Location>>,
     /// The names the pinned places were given in the sidebar, with the Pinned part (none while there are none).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pin_names: Option<&'a std::collections::BTreeMap<String, String>>,
@@ -313,6 +314,11 @@ fn is_str(map: &Map<String, Value>, key: &str) -> bool {
     map.get(key).is_some_and(Value::is_string)
 }
 
+/// Whether `key` holds a place in a form the saved state writes: its text, or its units when it isn't valid Unicode.
+fn is_location(map: &Map<String, Value>, key: &str) -> bool {
+    map.get(key).is_some_and(|value| Location::deserialize(value).is_ok())
+}
+
 /// A name (a label's, an old name's, a tag) from a file: trimmed, and none that is empty, long or broken in lines.
 fn clean_name(value: &Value) -> Option<String> {
     let name = value.as_str()?.trim();
@@ -473,53 +479,52 @@ fn import_labels(
 
 /// The Pinned part, with the names the sidebar shows for the pins.
 fn import_pinned(state: &mut AppState, file: &SettingsFile, replace: bool) -> String {
-    let pins: Vec<String> = match file.part_value(Part::Pinned) {
-        Some(Value::Array(items)) => items.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
+    let pins: Vec<Location> = match file.part_value(Part::Pinned) {
+        Some(Value::Array(items)) => items.iter().filter_map(|v| Location::deserialize(v).ok()).collect(),
         _ => Vec::new(),
     };
     let lower: std::collections::HashSet<String> = if replace {
         std::collections::HashSet::new()
     } else {
-        state.pinned.iter().map(|p| p.to_lowercase()).collect()
+        state.pinned.iter().map(Location::lower_key).collect()
     };
     let mut all = if replace { Vec::new() } else { state.pinned.clone() };
-    all.extend(pins.iter().filter(|p| !lower.contains(&p.to_lowercase())).cloned());
+    all.extend(pins.iter().filter(|p| !lower.contains(&p.lower_key())).cloned());
     state.pinned = all;
     // Their names in the sidebar come along: a pin this PC has already keeps the name it has here.
     if replace {
         state.pin_names.clear();
     }
     if let Some(Value::Object(names)) = file.root.get("pinNames") {
-        for (path, name) in names {
+        for (key, name) in names {
             let Some(name) = name.as_str().map(glint_model::store::clean_pin_name) else {
                 continue;
             };
-            let here = state
-                .pinned
-                .iter()
-                .find(|p| p.to_lowercase() == path.to_lowercase())
-                .cloned();
+            let named = Location::from_map_key(key).lower_key();
+            let here = state.pinned.iter().find(|p| p.lower_key() == named);
             if let (Some(here), false) = (here, name.is_empty())
-                && pins.iter().any(|p| p.to_lowercase() == path.to_lowercase())
+                && pins.iter().any(|p| p.lower_key() == named)
             {
-                state.pin_names.entry(here).or_insert(name);
+                state.pin_names.entry(here.map_key().into_owned()).or_insert(name);
             }
         }
     }
     let pinned = &state.pinned;
-    state.pin_names.retain(|path, _| pinned.contains(path));
+    state
+        .pin_names
+        .retain(|key, _| pinned.iter().any(|p| p.map_key() == key.as_str()));
     format!("{} pinned", pins.len())
 }
 
 /// The saved searches part.
 fn import_saved_searches(state: &mut AppState, file: &SettingsFile, replace: bool) -> String {
     let searches: Vec<SavedSearch> = list(file.part_value(Part::SavedSearches), |v| {
-        is_str(v, "query") && is_str(v, "folder")
+        is_str(v, "query") && is_location(v, "folder")
     });
     state.saved_searches = merged(&state.saved_searches, replace, &searches, |kept, n| {
         !kept
             .iter()
-            .any(|o| o.query == n.query && o.folder.to_lowercase() == n.folder.to_lowercase())
+            .any(|o| o.query == n.query && o.folder.lower_key() == n.folder.lower_key())
     });
     format!("{} saved searches", searches.len())
 }
@@ -542,7 +547,7 @@ fn import_remotes(state: &mut AppState, file: &SettingsFile, replace: bool) -> S
 /// The History part: newest first, one entry per query and folder, at most `max_history`.
 fn import_history(state: &mut AppState, file: &SettingsFile, replace: bool, max_history: usize) -> String {
     let history: Vec<HistoryItem> = list(file.part_value(Part::History), |v| {
-        is_str(v, "query") && is_str(v, "path") && v.get("timestamp").is_some_and(Value::is_number)
+        is_str(v, "query") && is_location(v, "path") && v.get("timestamp").is_some_and(Value::is_number)
     });
     let mut all: Vec<HistoryItem> = if replace { Vec::new() } else { state.history.clone() };
     all.extend(history.iter().cloned());
@@ -599,12 +604,12 @@ fn import_folder_views(state: &mut AppState, file: &SettingsFile, replace: bool)
         state.folder_views.clone()
     };
     let before = views.clone();
-    for (path, v) in given {
+    for (key, v) in given {
         let Value::Object(map) = v else { continue };
         if !map.get("at").is_some_and(Value::is_number) {
             continue;
         }
-        let key = path.to_lowercase();
+        let key = Location::from_map_key(key).lower_key();
         if before.contains_key(&key) {
             continue;
         }

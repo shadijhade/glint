@@ -29,6 +29,7 @@ use crate::state::UiState;
 use crate::{persistence, state, t, theme};
 use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::file_types::kind_of;
+use glint_model::location::Location;
 use glint_model::marks::Label as MarkLabel;
 use glint_model::paths::into_text;
 use glint_model::store::{RemoteConnection, SavedSearch};
@@ -103,7 +104,7 @@ struct Seen {
     /// Quick access as tiles, and the sections folded (the settings').
     tiles: bool,
     folded: Vec<String>,
-    pinned: Vec<String>,
+    pinned: Vec<Location>,
     pin_names: BTreeMap<String, String>,
     saved: Vec<SavedSearch>,
     remotes: Vec<RemoteConnection>,
@@ -412,7 +413,7 @@ impl Sidebar {
                     .known
                     .iter()
                     .map(|k| into_text(&k.path))
-                    .chain(now.pinned.iter().cloned())
+                    .chain(now.pinned.iter().map(|p| p.text().into_owned()))
                     .chain(now.drives.iter().map(|d| d.path.clone()))
                     .collect();
                 self.reveal_in_tree(&now.path, &roots, cx);
@@ -436,11 +437,13 @@ impl Sidebar {
         let (now, listing) = self.gather(cx);
         self.follow_changes(&now, listing.as_ref(), cx);
         let (shown, label_rows) = self.tag_and_label_rows(&now.labels, cx);
+        // The rows name places as text.
+        let pinned: Vec<String> = now.pinned.iter().map(|p| p.text().into_owned()).collect();
         let built = build_rows(&Inputs {
             path: &now.path,
             known: &now.known,
             drives: &now.drives,
-            pinned: &now.pinned,
+            pinned: &pinned,
             pin_names: &now.pin_names,
             saved: &now.saved,
             remotes: &now.remotes,

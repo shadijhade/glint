@@ -402,3 +402,11 @@ impl From<&String> for Location {
         Location::parse(text)
     }
 }
+
+/// Whether [`Location::parse`] reads `text` as this location, a transitional comparison for callers that hold a place
+/// as text until they hold a `Location`.
+impl PartialEq<String> for Location {
+    fn eq(&self, text: &String) -> bool {
+        *self == Location::parse(text)
+    }
+}

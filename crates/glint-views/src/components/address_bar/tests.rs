@@ -95,7 +95,7 @@ fn rig_full(cx: &mut TestAppContext, rtl: bool, width: f32, start: &str, history
             // Oldest first, so the newest ends up on top.
             for (at, (query, folder)) in history.iter().rev().enumerate() {
                 crate::persistence::update_app(cx, |app| {
-                    app.add_to_history(query, folder, i64::try_from(at).unwrap() + 1);
+                    app.add_to_history(query, &Location::parse(folder), i64::try_from(at).unwrap() + 1);
                 });
             }
         });

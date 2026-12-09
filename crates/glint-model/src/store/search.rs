@@ -1,5 +1,6 @@
 //! The searches made, how they match, and which search the box runs.
 
+use crate::location::Location;
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// A search made, kept for Home.
@@ -9,7 +10,7 @@ pub struct HistoryItem {
     /// The text searched for.
     pub query: String,
     /// The folder the search covered.
-    pub path: String,
+    pub path: Location,
     /// Unix milliseconds.
     pub timestamp: i64,
 }

@@ -6,6 +6,7 @@ use crate::actions as keys;
 use crate::components::menus::{CompressFormat, MenuEvent};
 use crate::explorer::fake::{file, folder};
 use glint_core::openers::Opener;
+use glint_model::location::Location;
 use glint_model::paths::into_text;
 use glint_model::store::SavedSearch;
 use std::path::PathBuf;
@@ -55,21 +56,21 @@ fn saved_searches_are_places_that_run_the_search_in_their_folder() {
     inputs.saved_searches = vec![
         SavedSearch {
             query: "invoice".into(),
-            folder: "D:\\Docs".into(),
+            folder: Location::parse("D:\\Docs"),
         },
         SavedSearch {
             query: "holiday".into(),
-            folder: String::new(),
+            folder: Location::default(),
         },
     ];
     let commands = all(&inputs);
     let one = find(&commands, "search:D:\\Docs\ninvoice").expect("a saved search is listed");
     assert_eq!(one.label.as_ref(), "invoice");
     assert_eq!(one.detail.as_deref(), Some("Saved search in D:\\Docs"));
-    assert!(matches!(&one.run, Run::Saved(s) if s.query == "invoice" && s.folder == "D:\\Docs"));
+    assert!(matches!(&one.run, Run::Saved(s) if s.query == "invoice" && s.folder == Location::parse("D:\\Docs")));
     let everywhere = find(&commands, "search:every drive\nholiday").expect("one for every drive");
     assert_eq!(everywhere.detail.as_deref(), Some("Saved search in every drive"));
-    assert!(matches!(&everywhere.run, Run::Saved(s) if s.folder.is_empty()));
+    assert!(matches!(&everywhere.run, Run::Saved(s) if s.folder.is_this_pc()));
 }
 
 #[test]

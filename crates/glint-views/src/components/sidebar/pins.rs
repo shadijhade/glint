@@ -8,11 +8,13 @@
 use super::rows;
 use crate::kit::prelude::*;
 use crate::{persistence, t, theme};
+use glint_model::location::Location;
 
 /// "Rename in sidebar…": asks what the pinned place `path` is called in the sidebar. Nothing, or the place's own
 /// name, gives it back its own.
 pub fn ask_name(window: &mut Window, cx: &mut App, path: String) {
-    let given = persistence::app(cx).and_then(|app| app.pin_name(&path).map(str::to_string));
+    // The place's menu names it as text.
+    let given = persistence::app(cx).and_then(|app| app.pin_name(&Location::parse(&path)).map(str::to_string));
     let view = cx.new(|cx| PinName::new(path, given, window, cx));
     let input = view.read(cx).input.clone();
     crate::dialogs::show(window, cx, t!("Rename in sidebar"), px(420.), view);
@@ -59,7 +61,7 @@ impl PinName {
         let path = self.path.clone();
         window.close_dialog(cx);
         persistence::update_app(cx, |app| {
-            app.name_pin(&path, &name);
+            app.name_pin(&Location::parse(&path), &name);
         });
     }
 }

@@ -382,7 +382,7 @@ impl World {
     }
 
     fn pin(&mut self, path: &str) {
-        let path = path.to_string();
+        let path = Location::parse(path);
         self.cx
             .update(|_, cx| persistence::update_app(cx, |app| app.toggle_pin(&path)));
         self.cx.run_until_parked();
@@ -542,7 +542,7 @@ fn a_pinned_share_sits_below_the_recycle_bin_and_takes_a_name_from_the_rename_bo
     assert_eq!(described.as_deref(), Some(share));
     // Kept in the saved state.
     let kept =
-        w.cx.update(|_, cx| persistence::app(cx).and_then(|a| a.pin_name(share).map(str::to_string)));
+        w.cx.update(|_, cx| persistence::app(cx).and_then(|a| a.pin_name(&Location::parse(share)).map(str::to_string)));
     assert_eq!(kept.as_deref(), Some("nShare"));
 
     // One click opens the share.

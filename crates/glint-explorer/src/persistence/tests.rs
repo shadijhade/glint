@@ -2,6 +2,7 @@ use super::error::{SaveError, SettingsFileError, WriteError};
 use super::file::{STATE_FILE, is_saved_state, save_to};
 use super::saver::DEBOUNCE;
 use super::*;
+use glint_model::location::Location;
 use glint_model::marks::{Label, MAX_LABELS};
 use glint_model::rank::Visit;
 use glint_model::store::{HistoryItem, RemoteConnection, SavedSearch, Settings, Theme, load_persisted};
@@ -68,11 +69,11 @@ fn heavy() -> AppState {
     s.history = (0..200)
         .map(|n| HistoryItem {
             query: format!("search {n}"),
-            path: format!(r"C:\Users\someone\Documents\{n}"),
+            path: Location::parse(&format!(r"C:\Users\someone\Documents\{n}")),
             timestamp: n,
         })
         .collect();
-    s.pinned = (0..30).map(|n| format!(r"D:\Pinned\{n}")).collect();
+    s.pinned = (0..30).map(|n| Location::parse(&format!(r"D:\Pinned\{n}"))).collect();
     s
 }
 
@@ -621,10 +622,10 @@ fn import_merges_chosen_parts_and_keeps_what_is_here() {
 
 #[test]
 fn pinned_places_names_go_with_them_to_another_pc() {
-    let share = "\\\\192.168.1.6\\share";
+    let share = &Location::parse("\\\\192.168.1.6\\share");
     let mut here = AppState::default();
     here.toggle_pin(share);
-    here.toggle_pin("D:\\Work");
+    here.toggle_pin(&Location::parse("D:\\Work"));
     here.name_pin(share, "nShare");
     // Exported with the pins, and only with them; no names, no field.
     let text = export_settings(&here, &[Part::Pinned], 0).expect("exports");
@@ -647,11 +648,12 @@ fn pinned_places_names_go_with_them_to_another_pc() {
     assert_eq!(there.pinned, here.pinned);
     assert_eq!(there.pin_name(share), Some("nShare"));
     // A PC that has the share pinned, in other letters, under a name of its own keeps its own.
+    let other_case = &Location::parse("\\\\192.168.1.6\\SHARE");
     let mut named = AppState::default();
-    named.toggle_pin("\\\\192.168.1.6\\SHARE");
-    named.name_pin("\\\\192.168.1.6\\SHARE", "NAS");
+    named.toggle_pin(other_case);
+    named.name_pin(other_case, "NAS");
     import_settings(&mut named, &file, &[Part::Pinned], false);
-    assert_eq!(named.pin_name("\\\\192.168.1.6\\SHARE"), Some("NAS"));
+    assert_eq!(named.pin_name(other_case), Some("NAS"));
     assert_eq!(named.pinned.len(), 2, "the same share isn't pinned twice");
     // Replacing takes the file's names; a name for a path the file doesn't pin, or a blank one, is not taken.
     import_settings(&mut named, &file, &[Part::Pinned], true);
@@ -759,7 +761,10 @@ fn a_secondary_window_reads_the_settings_and_never_writes_anything(cx: &mut gpui
         init_at(cx, &path);
         // The settings were read…
         assert_eq!(crate::state::settings(cx).theme, Theme::Dark);
-        assert_eq!(app(cx).map(|a| a.pinned.clone()), Some(vec!["C:\\Work".to_string()]));
+        assert_eq!(
+            app(cx).map(|a| a.pinned.clone()),
+            Some(vec![Location::parse("C:\\Work")])
+        );
         // …but last time's tabs and folder are the main window's.
         assert!(app(cx).is_some_and(|a| a.session.is_none() && a.last_folder.is_none()));
         // Everything that would write: a setting, the saved state, a flush and the quit's save.
@@ -835,7 +840,7 @@ fn a_secondary_window_takes_the_main_windows_new_state(cx: &mut gpui_kit::TestAp
         assert!(!crate::theme::tokens(cx).dark, "and is drawn");
         assert_eq!(
             app(cx).map(|a| a.pinned.clone()),
-            Some(vec!["C:\\Work".to_string(), "C:\\Newly".to_string()])
+            Some(vec![Location::parse("C:\\Work"), Location::parse("C:\\Newly")])
         );
         assert!(app(cx).is_some_and(|a| a.session.is_none() && a.last_folder.is_none()));
     });

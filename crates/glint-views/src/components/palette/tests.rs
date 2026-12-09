@@ -706,7 +706,7 @@ fn a_change_without_an_action_is_made(cx: &mut TestAppContext) {
     w.press("enter");
     let pinned =
         w.cx.update(|_, cx| persistence::app(cx).map(|a| a.pinned.clone()).unwrap_or_default());
-    assert!(pinned.iter().any(|p| p == HOME), "{pinned:?}");
+    assert!(pinned.contains(&Location::parse(HOME)), "{pinned:?}");
 }
 
 #[gpui_kit::test]

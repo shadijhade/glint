@@ -1,6 +1,7 @@
 //! The taskbar button: Back, Forward and Up under its preview, and its Jump List.
 
 use super::{App, Global, Task, core_bridge, explorer, main_hwnd, persistence, window_state};
+use glint_model::location::Location;
 
 /// Back, Forward and Up under the taskbar button's preview follow the folder on screen, and act on it.
 pub(super) fn keep_thumb_buttons(cx: &mut App) {
@@ -41,7 +42,7 @@ pub(super) fn keep_thumb_buttons(cx: &mut App) {
 /// The Jump List shown last: pinned folders, then the most-used ones.
 struct JumpListShown {
     key: String,
-    pinned: Vec<String>,
+    pinned: Vec<Location>,
     visits_len: usize,
     visits_last: i64,
 }
@@ -91,25 +92,32 @@ fn update_jump_list_now(cx: &mut App) {
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
     let pinned = saved.pinned.clone();
-    let mut ranked: Vec<(&str, f64)> = saved
+    // A visit is kept under its folder's map key.
+    let mut ranked: Vec<(Location, f64)> = saved
         .visits
         .iter()
-        .filter(|(path, _)| !pinned.iter().any(|p| p == path))
-        .map(|(path, visit)| (path, glint_model::rank::frecency(visit, now)))
+        .map(|(key, visit)| (Location::from_map_key(key), glint_model::rank::frecency(visit, now)))
+        .filter(|(folder, _)| !pinned.contains(folder))
         .collect();
     // Highest first; a stable sort keeps ties in the order they were first visited.
     ranked.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
-    let frequent: Vec<String> = ranked.into_iter().take(8).map(|(path, _)| path.to_string()).collect();
-    let key = format!("{}\n{}", pinned.join("|"), frequent.join("|"));
+    // The Jump List takes its folders as text.
+    let pinned_text: Vec<String> = pinned.iter().map(|p| p.text().into_owned()).collect();
+    let frequent: Vec<String> = ranked
+        .into_iter()
+        .take(8)
+        .map(|(folder, _)| folder.text().into_owned())
+        .collect();
+    let key = format!("{}\n{}", pinned_text.join("|"), frequent.join("|"));
     let unchanged = cx.try_global::<JumpListShown>().is_some_and(|shown| shown.key == key);
     cx.set_global(JumpListShown {
         key,
-        pinned: pinned.clone(),
+        pinned,
         visits_len,
         visits_last,
     });
     if unchanged {
         return;
     }
-    window_state::sync_jump_list_in_background(pinned, frequent);
+    window_state::sync_jump_list_in_background(pinned_text, frequent);
 }
