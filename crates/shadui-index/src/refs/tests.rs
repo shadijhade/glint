@@ -54,7 +54,7 @@ fn names_that_arent_valid_unicode_are_kept() {
     let len = page.len();
     translate_page(&mut page, len, &mut ids);
     let file = ids.number(7);
-    assert_eq!(ids.names.get(&file), Some(&(ROOT, name.clone())));
+    assert_eq!(ids.names.get(&file), Some(&(make_ref(ROOT, ROOT_SEQ), name.clone())));
 
     let mut raw = vec![0u8; 256];
     raw[60..64].copy_from_slice(&6u32.to_le_bytes());
@@ -100,7 +100,7 @@ fn a_name_that_isnt_valid_unicode_is_read_from_the_disk_as_it_is() {
     let len = page.len();
     translate_page(&mut page, len, &mut ids);
     // Asked only when the journal's name doesn't open as the file.
-    let fails: fn(&SyncHandle, &mut Ids) -> io::Result<(u32, Wtf8Buf)> = |_, _| Err(io::ErrorKind::Other.into());
+    let fails: fn(&SyncHandle, &mut Ids) -> io::Result<(u64, Wtf8Buf)> = |_, _| Err(io::ErrorKind::Other.into());
     let state = state_with(&folder, &mut ids, file, fails).unwrap().unwrap();
     assert_eq!(state.names, [in_root]);
     drop(folder);
@@ -132,10 +132,10 @@ fn a_file_whose_folder_cant_be_read_fails_rather_than_lose_its_name() {
 
     let mut ids = Ids::with_root(root);
     let file = ids.number(found[0].id);
-    let fails: fn(&SyncHandle, &mut Ids) -> io::Result<(u32, Wtf8Buf)> = |_, _| Err(io::ErrorKind::Other.into());
+    let fails: fn(&SyncHandle, &mut Ids) -> io::Result<(u64, Wtf8Buf)> = |_, _| Err(io::ErrorKind::Other.into());
     let failed = state_with(&folder, &mut ids, file, fails).map(drop);
     assert_eq!(failed.unwrap_err().kind(), io::ErrorKind::Other);
-    ids.names.insert(file, (ROOT, "f.txt".into()));
+    ids.names.insert(file, (make_ref(ROOT, ROOT_SEQ), "f.txt".into()));
     let state = state_with(&folder, &mut ids, file, fails).unwrap().unwrap();
     assert_eq!(state.names, [(make_ref(ROOT, ROOT_SEQ), Wtf8Buf::from("f.txt"))]);
     drop(folder);
@@ -172,7 +172,7 @@ fn a_hard_link_change_keeps_a_name_the_file_has() {
         let len = page.len();
         translate_page(&mut page, len, ids);
     };
-    let fails: fn(&SyncHandle, &mut Ids) -> io::Result<(u32, Wtf8Buf)> = |_, _| Err(io::ErrorKind::Other.into());
+    let fails: fn(&SyncHandle, &mut Ids) -> io::Result<(u64, Wtf8Buf)> = |_, _| Err(io::ErrorKind::Other.into());
     let names = |state: Option<RecordState>| state.unwrap().names;
     let [in_a, in_b, in_c] = [(a, "one.txt"), (b, "twö.txt"), (c, "three.txt")]
         .map(|(parent, name)| (make_ref(parent, 1), Wtf8Buf::from(name)));
@@ -196,17 +196,20 @@ fn a_hard_link_change_keeps_a_name_the_file_has() {
     assert_eq!(names(record_state(&folder, &mut ids, file).unwrap()), [in_a]);
 
     // Only one entry of the folder opened by its id is looked at.
-    assert!(leads_to(&folder, &ids, &(a, "one.txt".into()), file_id));
-    assert!(!leads_to(&folder, &ids, &(b, "twö.txt".into()), file_id), "gone");
+    assert!(leads_to(&folder, &ids, &(make_ref(a, 1), "one.txt".into()), file_id));
     assert!(
-        !leads_to(&folder, &ids, &(ROOT, r"a\one.txt".into()), file_id),
+        !leads_to(&folder, &ids, &(make_ref(b, 1), "twö.txt".into()), file_id),
+        "gone"
+    );
+    assert!(
+        !leads_to(&folder, &ids, &(make_ref(ROOT, ROOT_SEQ), r"a\one.txt".into()), file_id),
         "a path"
     );
     assert!(
-        !leads_to(&folder, &ids, &(a, "one.txt::$DATA".into()), file_id),
+        !leads_to(&folder, &ids, &(make_ref(a, 1), "one.txt::$DATA".into()), file_id),
         "a stream"
     );
-    assert!(!leads_to(&folder, &ids, &(c, "..".into()), file_id));
+    assert!(!leads_to(&folder, &ids, &(make_ref(c, 1), "..".into()), file_id));
     drop(folder);
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -411,28 +414,52 @@ fn a_damaged_journal_record_is_left_out_and_the_rest_of_the_page_is_read() {
     );
 }
 
+/// The snapshot the files of ids that tests write go with.
+pub(crate) const SAVED_WITH: Pair = Pair {
+    next_usn: 777,
+    saved_at: 1_700_000_000_000,
+};
+
+/// A file of ids as `Ids::save` writes it with the snapshot `SAVED_WITH` is of: the root's id, then each record's
+/// id, sequence number and whether its number is free.
+pub(crate) fn ids_file(root: u128, records: &[(u128, u16, bool)]) -> Vec<u8> {
+    let mut bytes = b"GLINTID2".to_vec();
+    bytes.extend(SAVED_WITH.next_usn.to_le_bytes());
+    bytes.extend(SAVED_WITH.saved_at.to_le_bytes());
+    bytes.extend((records.len() as u64).to_le_bytes());
+    bytes.extend(root.to_le_bytes());
+    for &(id, seq, free) in records {
+        bytes.extend(id.to_le_bytes());
+        bytes.extend(seq.to_le_bytes());
+        bytes.extend(u16::from(free).to_le_bytes());
+    }
+    bytes
+}
+
+/// A file of ids in the form before sequence numbers: the root's id, then each record's.
+pub(crate) fn first_form_ids_file(root: u128, ids: &[u128]) -> Vec<u8> {
+    let mut bytes = b"GLINTIDS".to_vec();
+    bytes.extend((ids.len() as u64).to_le_bytes());
+    bytes.extend(root.to_le_bytes());
+    bytes.extend(ids.iter().flat_map(|id| id.to_le_bytes()));
+    bytes
+}
+
 #[test]
 fn a_file_of_ids_whose_count_cannot_be_right_is_refused() {
     let path = std::env::temp_dir().join(format!("glint-ids-test-{}.bin", std::process::id()));
-    let mut bytes = b"GLINTIDS".to_vec();
-    bytes.extend(u64::MAX.to_le_bytes());
-    bytes.extend([0u8; 16]);
+    let mut bytes = ids_file(1, &[]);
+    bytes[24..32].copy_from_slice(&u64::MAX.to_le_bytes());
     fs::write(&path, &bytes).unwrap();
-    let loaded = Ids::load(&path);
+    let loaded = Ids::load(&path, SAVED_WITH);
     crate::remove_test_files(&path);
     assert_eq!(loaded.err().map(|e| e.kind()), Some(io::ErrorKind::InvalidData));
 }
 
 #[test]
 fn a_file_of_ids_that_gives_an_id_twice_is_refused() {
-    let file = |root: u128, ids: &[u128]| {
-        let mut bytes = b"GLINTIDS".to_vec();
-        bytes.extend((ids.len() as u64).to_le_bytes());
-        bytes.extend(root.to_le_bytes());
-        bytes.extend(ids.iter().flat_map(|id| id.to_le_bytes()));
-        bytes
-    };
-    let read = Ids::decode(&file(1, &[7, 8, 9])).expect("a file of ids");
+    let file = |root: u128, ids: &[u128]| ids_file(root, &ids.iter().map(|&id| (id, 1, false)).collect::<Vec<_>>());
+    let (_, read) = Ids::decode(&file(1, &[7, 8, 9])).expect("a file of ids");
     assert_eq!(
         [7, 8, 9].map(|id| read.numbers.get(&id).copied()),
         [16, 17, 18].map(Some)
@@ -443,6 +470,181 @@ fn a_file_of_ids_that_gives_an_id_twice_is_refused() {
         Ids::decode(&file(1, &[7, 1, 9])).is_none(),
         "the root's id among the records'"
     );
+}
+
+#[test]
+fn a_file_of_ids_keeps_the_numbers_given_back_and_refuses_what_save_never_writes() {
+    let (with, read) = Ids::decode(&ids_file(1, &[(7, 3, false), (0, 9, true), (8, 1, false)])).expect("a file of ids");
+    assert_eq!(with, SAVED_WITH);
+    assert_eq!((read.id(16), read.id(17), read.id(18)), (Some(7), None, Some(8)));
+    assert_eq!((read.seq(16), read.seq(17), read.seq(18)), (3, 9, 1));
+    assert_eq!(read.free, [17]);
+    for damaged in [
+        ids_file(1, &[(7, 0, false)]),
+        ids_file(1, &[(7, 1, true)]),
+        ids_file(1, &[(7, 1, false), (0, 1, false), (0, 1, false)]),
+    ] {
+        assert!(Ids::decode(&damaged).is_none());
+    }
+    let mut flagged = ids_file(1, &[(0, 1, true)]);
+    flagged[66..68].copy_from_slice(&2u16.to_le_bytes());
+    assert!(Ids::decode(&flagged).is_none(), "a free flag of 2");
+}
+
+/// The form before is never read as this one (nor this one by a service that knows only that), and ids saved with
+/// another snapshot aren't read with this one: the snapshot beside them isn't used, so the drive is read again. That
+/// also drops the numbers the form before never gave back.
+#[test]
+fn a_file_of_ids_in_the_form_before_or_of_another_snapshot_is_refused_so_the_drive_is_read_again() {
+    let old = first_form_ids_file(1, &[7, 8, 9]);
+    assert!(Ids::decode(&old).is_none());
+    let path = std::env::temp_dir().join(format!("glint-ids-first-form-{}.ids", std::process::id()));
+    let load = |bytes: &[u8], with: Pair| {
+        fs::write(&path, bytes).unwrap();
+        Ids::load(&path, with).map(|_| ()).map_err(|e| e.kind())
+    };
+    let ours = ids_file(1, &[(7, 1, false)]);
+    let results = [
+        load(&old, SAVED_WITH),
+        load(&ours, SAVED_WITH),
+        // Saved after the snapshot was, or before it: a crash came between the two.
+        load(
+            &ours,
+            Pair {
+                saved_at: SAVED_WITH.saved_at + 1,
+                ..SAVED_WITH
+            },
+        ),
+        load(
+            &ours,
+            Pair {
+                next_usn: SAVED_WITH.next_usn - 8,
+                ..SAVED_WITH
+            },
+        ),
+    ];
+    crate::remove_test_files(&path);
+    let invalid = Err(io::ErrorKind::InvalidData);
+    assert_eq!(results, [invalid, Ok(()), invalid, invalid]);
+}
+
+/// What `record_state` would read for record `n` on a disk that holds the files `on_disk`, with the root as a folder
+/// and each file named where the journal last named it.
+fn state_on(ids: &Ids, on_disk: &HashSet<u128>, n: u32) -> Option<RecordState> {
+    if n == ROOT {
+        return Some(RecordState {
+            seq: ROOT_SEQ,
+            dir: true,
+            attrs: FILE_ATTRIBUTE_DIRECTORY,
+            ..Default::default()
+        });
+    }
+    let id = ids.id(n).filter(|id| on_disk.contains(id))?;
+    Some(RecordState {
+        seq: ids.seq(n),
+        attrs: 0x20,
+        size: u64::try_from(id).unwrap_or(0),
+        names: ids.names.get(&n).cloned().into_iter().collect(),
+        ..Default::default()
+    })
+}
+
+/// What the engine does with a page of journal records on ReFS (`Engine::apply`): translates it, reads each record
+/// it touched as `state_on` does, applies that to `tree`, and settles the numbers. The page's records, translated.
+fn apply_page(
+    ids: &mut Ids,
+    tree: &mut Tree,
+    on_disk: &HashSet<u128>,
+    records: &[Vec<u8>],
+) -> Vec<crate::usn::UsnRecord> {
+    let mut page = 1i64.to_le_bytes().to_vec();
+    page.extend(records.concat());
+    let len = page.len();
+    let len = translate_page(&mut page, len, ids);
+    let (_, records) = crate::usn::parse_page(&page[..len]).unwrap();
+    let states: Vec<(u32, Option<RecordState>)> = crate::usn::touched(&records, None)
+        .into_iter()
+        .map(|n| (n, state_on(ids, on_disk, n)))
+        .collect();
+    for (n, state) in &states {
+        match state {
+            Some(state) => tree.set_record(*n, state),
+            None => tree.remove_record(*n),
+        }
+    }
+    ids.settle(&states, tree);
+    records
+}
+
+#[test]
+fn a_drive_where_files_keep_coming_and_going_numbers_them_from_the_same_few() {
+    use crate::usn::{REASON_CLOSE, REASON_FILE_CREATE, REASON_FILE_DELETE};
+    let root = 1;
+    let mut ids = Ids::with_root(root);
+    let mut builder = Builder::new(FIRST_USER_RECORD as usize);
+    builder.record(ROOT, ROOT_SEQ, true, FILE_ATTRIBUTE_DIRECTORY, 0);
+    let mut tree = builder.finish();
+    let mut on_disk = HashSet::new();
+    let mut usn = 0;
+    for build in 0..1000u128 {
+        // A build writes ten files, each with a new id, and the next clean deletes them.
+        let files: Vec<u128> = (0..10).map(|i| 100 + build * 10 + i).collect();
+        let records = |reason: u32, usn: &mut i64| -> Vec<Vec<u8>> {
+            files
+                .iter()
+                .map(|&id| {
+                    *usn += 1;
+                    v3(*usn, id, root, reason, &format!("out{}.o", id % 10))
+                })
+                .collect()
+        };
+        on_disk.extend(&files);
+        let made = apply_page(&mut ids, &mut tree, &on_disk, &records(REASON_FILE_CREATE, &mut usn));
+        // The same ten numbers each time, each time with a higher sequence number: the index sees new files.
+        let seq = u16::try_from(build + 1).unwrap();
+        let refs: Vec<u64> = made.iter().map(|r| r.file).collect();
+        assert!(
+            refs.iter()
+                .all(|&file| (16..26).contains(&split_ref(file).0) && split_ref(file).1 == seq),
+            "{refs:x?}"
+        );
+        assert_eq!(tree.stats().files, 10, "build {build}");
+        on_disk.retain(|id| !files.contains(id));
+        apply_page(
+            &mut ids,
+            &mut tree,
+            &on_disk,
+            &records(REASON_FILE_DELETE | REASON_CLOSE, &mut usn),
+        );
+        assert_eq!(tree.stats().files, 0, "clean {build}");
+    }
+    assert_eq!((ids.by_record.len(), ids.free.len(), ids.numbers.len()), (10, 10, 0));
+    assert!(ids.names.is_empty() && ids.made.is_empty());
+
+    // A journal record of a file deleted long ago, read for history only, gets a number until the next settle.
+    let page = &mut [
+        1i64.to_le_bytes().as_slice(),
+        &v3(usn + 1, 5000, root, REASON_FILE_CREATE, "gone.o"),
+    ]
+    .concat();
+    let len = page.len();
+    translate_page(page, len, &mut ids);
+    let gone = ids.numbers[&5000];
+    ids.settle(&[], &tree);
+    assert_eq!((ids.id(gone), ids.free.len()), (None, 10));
+    // A reference to a number given back no longer leads anywhere, and a stale folder in a name is never used.
+    assert!(!ids.current(make_ref(gone, ids.seq(gone) - 1)));
+    assert!(ids.current(make_ref(ROOT, ROOT_SEQ)));
+
+    // Saved and read back, the sequence numbers and the numbers given back stay.
+    let path = std::env::temp_dir().join(format!("glint-refs-churn-{}.ids", std::process::id()));
+    ids.save(&path, SAVED_WITH).unwrap();
+    let mut back = Ids::load(&path, SAVED_WITH).unwrap();
+    crate::remove_test_files(&path);
+    assert_eq!(back.free.len(), 10);
+    assert_eq!(back.seqs, ids.seqs);
+    let next = back.number(6000);
+    assert!(next < 26 && back.seq(next) == ids.seq(next), "{next}");
 }
 
 #[test]
@@ -492,14 +694,7 @@ fn translates_refs_journal_pages_for_the_index() {
     assert_eq!(next, 777);
     let refs: Vec<_> = records
         .iter()
-        .map(|r| {
-            (
-                crate::tree::split_ref(r.file),
-                crate::tree::split_ref(r.parent),
-                r.name.as_str(),
-                r.usn,
-            )
-        })
+        .map(|r| (split_ref(r.file), split_ref(r.parent), r.name.as_str(), r.usn))
         .collect();
     assert_eq!(
         refs,
@@ -512,13 +707,13 @@ fn translates_refs_journal_pages_for_the_index() {
     );
     assert_eq!(
         ids.names.get(&17),
-        Some(&(16, Wtf8Buf::from("lib.rs"))),
+        Some(&(make_ref(16, 1), Wtf8Buf::from("lib.rs"))),
         "the latest name, not the old one"
     );
     // Saved and read back, the numbers stay.
     let path = std::env::temp_dir().join(format!("glint-refs-ids-{}.ids", std::process::id()));
-    ids.save(&path).unwrap();
-    let mut back = Ids::load(&path).unwrap();
+    ids.save(&path, SAVED_WITH).unwrap();
+    let mut back = Ids::load(&path, SAVED_WITH).unwrap();
     assert_eq!(
         (back.number(folder), back.number(file), back.number(root)),
         (16, 17, ROOT)

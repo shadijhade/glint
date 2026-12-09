@@ -10,6 +10,7 @@ use crate::le;
 use crate::num;
 use crate::record::{self, Geometry, Parsed, Run};
 use crate::refs;
+use crate::snapshot::Meta;
 use crate::tree::{Builder, RecordState, Tree, split_ref};
 use crate::win::{self, AlignedBuf, SyncHandle};
 use rayon::prelude::*;
@@ -133,28 +134,42 @@ impl Volume {
         self.refs.is_some()
     }
 
-    /// A ReFS volume's record numbers, saved next to its snapshot.
+    /// A ReFS volume's record numbers, saved next to its snapshot, which `meta` is saved with.
     ///
     /// # Errors
     ///
     /// Any error from writing the ids file; none for a volume that isn't ReFS.
-    pub(crate) fn save_ids(&self, path: &Path) -> io::Result<()> {
+    pub(crate) fn save_ids(&self, path: &Path, meta: &Meta) -> io::Result<()> {
         match &self.refs {
-            Some(ids) => ids.lock().unwrap_or_else(PoisonError::into_inner).save(path),
+            Some(ids) => ids
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .save(path, meta.into()),
             None => Ok(()),
         }
     }
 
-    /// Reads back a ReFS volume's record numbers with its snapshot; false when they aren't there (the
-    /// snapshot can't be used without them).
-    pub(crate) fn load_ids(&self, path: &Path) -> bool {
-        match (&self.refs, refs::Ids::load(path)) {
-            (Some(ids), Ok(loaded)) => {
-                *ids.lock().unwrap_or_else(PoisonError::into_inner) = loaded;
-                true
-            }
-            (Some(_), Err(_)) => false,
-            (None, _) => true,
+    /// Reads back a ReFS volume's record numbers with its snapshot, which `meta` was read with. The snapshot can't be
+    /// used without them. Nothing to read for a volume that isn't ReFS.
+    ///
+    /// # Errors
+    ///
+    /// Any error from reading the ids file, and `InvalidData` when it isn't one this version writes or was saved with
+    /// another snapshot.
+    pub(crate) fn load_ids(&self, path: &Path, meta: &Meta) -> io::Result<()> {
+        let Some(ids) = &self.refs else {
+            return Ok(());
+        };
+        let loaded = refs::Ids::load(path, meta.into())?;
+        *ids.lock().unwrap_or_else(PoisonError::into_inner) = loaded;
+        Ok(())
+    }
+
+    /// Gives back a ReFS volume's record numbers that `tree` no longer holds once `states` are in it, for new files
+    /// to take ([`refs::Ids::settle`]); nothing on NTFS, whose numbers are the file system's.
+    pub(crate) fn settle_ids(&self, states: &[(u32, Option<RecordState>)], tree: &Tree) {
+        if let Some(ids) = &self.refs {
+            ids.lock().unwrap_or_else(PoisonError::into_inner).settle(states, tree);
         }
     }
 
@@ -777,6 +792,51 @@ mod tests {
         drop(volume);
         std::fs::remove_file(&path).unwrap();
         result
+    }
+
+    /// A ReFS snapshot is used only with the ids saved with it: ids of the form before, or saved with another snapshot,
+    /// are refused, and the engine then reads the drive again.
+    #[test]
+    fn a_refs_volume_reads_back_only_the_ids_saved_with_its_snapshot() {
+        let path = std::env::temp_dir().join(format!("shadui-index-volume-refs-{}", std::process::id()));
+        std::fs::write(&path, [0u8; 4096]).unwrap();
+        let volume = Volume {
+            handle: SyncHandle::open(&path, GENERIC_READ.0, FILE_FLAG_NO_BUFFERING.0).unwrap(),
+            letter: 'T',
+            geometry: Geometry {
+                bytes_per_sector: 0,
+                bytes_per_cluster: 0,
+                record_size: 0,
+                mft_lcn: 0,
+                total_sectors: 0,
+            },
+            serial: 0,
+            mft_valid: 0,
+            refs: Some(std::sync::Mutex::new(refs::Ids::with_root(1))),
+        };
+        let ids = path.with_extension("ids");
+        let meta = Meta {
+            volume_serial: 0,
+            journal_id: 7,
+            next_usn: 150,
+            saved_at: 1_700_000_000_000,
+            lossy_names: false,
+        };
+        volume.save_ids(&ids, &meta).unwrap();
+        let read = |meta: &Meta| volume.load_ids(&ids, meta).map_err(|e| e.kind());
+        let later = Meta {
+            saved_at: meta.saved_at + 1,
+            ..meta
+        };
+        let results = [read(&meta), read(&later), {
+            std::fs::write(&ids, refs::tests::first_form_ids_file(1, &[7])).unwrap();
+            read(&meta)
+        }];
+        drop(volume);
+        crate::remove_test_files(&ids);
+        crate::remove_test_files(&path);
+        let invalid = Err(io::ErrorKind::InvalidData);
+        assert_eq!(results, [Ok(()), invalid, invalid]);
     }
 
     #[test]

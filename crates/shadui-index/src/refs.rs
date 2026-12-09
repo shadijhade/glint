@@ -2,7 +2,8 @@
 //! threads, listing each in one call with what the index keeps: names, sizes, dates, attributes and 128-bit file
 //! ids (`FileIdExtdDirectoryInfo`). After that the change journal keeps the index current, as on NTFS. Its
 //! records (`USN_RECORD_V3`, with 128-bit ids) are translated into the form the index reads. Each id gets a
-//! record number of the index's own, saved next to the snapshot so the two always agree.
+//! record number of the index's own, saved next to the snapshot so the two always agree. The number of a file that
+//! is gone goes to the next new one, as NTFS reuses a record.
 //!
 //! A file read after a change gets its size and date from the file itself, opened by its id. Its name and
 //! folder come from the journal's latest record of it, or from the file system's own record when the journal
@@ -13,7 +14,8 @@
 
 use crate::le;
 use crate::num;
-use crate::tree::{Builder, FIRST_USER_RECORD, ROOT, ROOT_SEQ, RecordState, Tree, make_ref};
+use crate::snapshot::Meta;
+use crate::tree::{Builder, FIRST_USER_RECORD, NONE, ROOT, ROOT_SEQ, Rec, RecordState, Tree, make_ref, split_ref};
 use crate::win::{self, AlignedBuf, Handle, SyncHandle, os_error};
 use crate::wtf8::Wtf8Buf;
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -33,18 +35,66 @@ use windows::Win32::System::Ioctl::READ_FILE_USN_DATA;
 const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
 
-/// A two-way map between 128-bit file ids and record numbers in the index.
+/// The sequence number of a record's file references when its number is first made.
+const FIRST_SEQ: u16 = 1;
+
+/// How the ids file starts. The form before (`GLINTIDS`) kept no sequence numbers and gave no number back: such a
+/// file is refused, and the drive read again, which also drops the numbers that form never gave back.
+const IDS_MAGIC: &[u8; 8] = b"GLINTID2";
+
+/// The bytes of the ids file before its records: how it starts, the snapshot it goes with, how many records it
+/// holds and the root's id.
+const IDS_HEAD: usize = 48;
+
+/// The bytes of one record in the ids file: its id, its sequence number, and whether its number is free.
+const IDS_RECORD: usize = 20;
+
+/// Which snapshot a file of ids goes with: the journal position the snapshot is current to, and when it was saved.
+/// The two files are written one after the other, and a crash between them, or a save of one that fails, leaves a
+/// pair that doesn't go together, whose numbers may have gone to other files since: such ids are refused, and the
+/// drive is read again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Pair {
+    pub(crate) next_usn: i64,
+    pub(crate) saved_at: i64,
+}
+
+impl From<&Meta> for Pair {
+    fn from(meta: &Meta) -> Pair {
+        Pair {
+            next_usn: meta.next_usn,
+            saved_at: meta.saved_at,
+        }
+    }
+}
+
+/// A two-way map between 128-bit file ids and record numbers in the index. The number of a file that is gone is
+/// given back, and the next new id takes it with a higher sequence number, so the index sees a new file there as it
+/// does when NTFS reuses a record. Without that, a drive where files keep coming and going (a build's output) would
+/// take a new number for each, with no end.
 #[derive(Default)]
 pub(crate) struct Ids {
     numbers: HashMap<u128, u32>,
-    /// Ids by record number minus `FIRST_USER_RECORD`. The root's id is kept separately.
+    /// Ids by record number minus `FIRST_USER_RECORD`. A number holds its id while `numbers` gives that id the
+    /// number; one given back keeps its last id until another takes it. The root's id is kept separately.
     by_record: Vec<u128>,
+    /// The sequence number of each record's file references, by number as `by_record`.
+    seqs: Vec<u16>,
+    /// The numbers given back, taken before a new one is made.
+    free: Vec<u32>,
+    /// The numbers made since the last `settle`.
+    made: Vec<u32>,
     root: u128,
-    /// The latest name and folder (record number) the journal gave each record, for rereading it.
-    names: HashMap<u32, (u32, Wtf8Buf)>,
+    /// The latest name and folder (as a file reference) the journal gave each record, for rereading it.
+    names: HashMap<u32, (u64, Wtf8Buf)>,
     /// The records whose latest name came with a hard link change: it names the link given, or the one taken away,
     /// so it is kept only while it still leads to the file.
     linked: HashSet<u32>,
+}
+
+/// Where record `number`'s id and sequence number are in `Ids`; None for the root and the numbers below the user's.
+fn slot(number: u32) -> Option<usize> {
+    number.checked_sub(FIRST_USER_RECORD).map(|at| at as usize)
 }
 
 impl Ids {
@@ -55,7 +105,7 @@ impl Ids {
         }
     }
 
-    /// The record number for `id`, assigned if it has none yet.
+    /// The record number for `id`, assigned if it has none yet: one given back, or else a new one.
     pub(crate) fn number(&mut self, id: u128) -> u32 {
         if id == self.root {
             return ROOT;
@@ -63,19 +113,83 @@ impl Ids {
         if let Some(&n) = self.numbers.get(&id) {
             return n;
         }
-        let n = FIRST_USER_RECORD + num::index_u32(self.by_record.len());
-        self.by_record.push(id);
+        let given_back = self
+            .free
+            .pop()
+            .and_then(|n| Some((n, self.by_record.get_mut(slot(n)?)?)));
+        let n = if let Some((n, held)) = given_back {
+            *held = id;
+            n
+        } else {
+            let n = FIRST_USER_RECORD + num::index_u32(self.by_record.len());
+            self.by_record.push(id);
+            self.seqs.push(FIRST_SEQ);
+            n
+        };
         self.numbers.insert(id, n);
+        self.made.push(n);
         n
     }
 
+    /// The id record `number` holds: the root's, or that of the file it was last given to, unless given back since.
     fn id(&self, number: u32) -> Option<u128> {
         if number == ROOT {
             return Some(self.root);
         }
-        self.by_record
-            .get(number.checked_sub(FIRST_USER_RECORD)? as usize)
+        let id = *self.by_record.get(slot(number)?)?;
+        (self.numbers.get(&id) == Some(&number)).then_some(id)
+    }
+
+    /// The sequence number of record `number`'s file references.
+    fn seq(&self, number: u32) -> u16 {
+        if number == ROOT {
+            return ROOT_SEQ;
+        }
+        slot(number)
+            .and_then(|at| self.seqs.get(at))
             .copied()
+            .unwrap_or(FIRST_SEQ)
+    }
+
+    /// Whether `reference` still leads to the file it was made for: its number wasn't given back since.
+    fn current(&self, reference: u64) -> bool {
+        let (number, seq) = split_ref(reference);
+        u32::try_from(number).is_ok_and(|n| self.id(n).is_some() && self.seq(n) == seq)
+    }
+
+    /// Gives back the numbers the index doesn't hold once `states` (each record's, by number) are in `tree`: those
+    /// of files found gone, and those made since the last time, such as for a journal record of a file deleted
+    /// since. A number the index holds as a record, or as the folder of a name in `states`, is kept.
+    pub(crate) fn settle(&mut self, states: &[(u32, Option<RecordState>)], tree: &Tree) {
+        let named: HashSet<u64> = states
+            .iter()
+            .filter_map(|(_, state)| state.as_ref())
+            .flat_map(|state| state.names.iter().map(|&(folder, _)| split_ref(folder).0))
+            .collect();
+        let gone = states.iter().filter(|(_, state)| state.is_none()).map(|&(n, _)| n);
+        let made = std::mem::take(&mut self.made);
+        for n in gone.chain(made) {
+            if !named.contains(&u64::from(n)) && !tree.rec(n).is_some_and(Rec::used) {
+                self.give_back(n);
+            }
+        }
+    }
+
+    /// Gives number `n` back for the next new id, with a higher sequence number, so that a reference to the file it
+    /// held no longer leads to the file that takes it. Nothing for the root, or a number that holds no id.
+    fn give_back(&mut self, n: u32) {
+        let Some(id) = self.id(n).filter(|_| n != ROOT) else {
+            return;
+        };
+        let Some(seq) = slot(n).and_then(|at| self.seqs.get_mut(at)) else {
+            return;
+        };
+        // 0 would match any record (`Tree::parent_number`), so the count goes on at 1.
+        *seq = seq.checked_add(1).unwrap_or(FIRST_SEQ);
+        self.numbers.remove(&id);
+        self.names.remove(&n);
+        self.linked.remove(&n);
+        self.free.push(n);
     }
 
     /// How a log names record `number`: by its 128-bit file id as `fsutil file queryfileid` prints it, as the record
@@ -87,61 +201,112 @@ impl Ids {
         }
     }
 
+    /// A file reference to `id`'s record, numbered if it has no number yet.
     fn reference(&mut self, id: u128) -> u64 {
         let n = self.number(id);
-        make_ref(n, if n == ROOT { ROOT_SEQ } else { 1 })
+        make_ref(n, self.seq(n))
     }
 
-    /// Saved next to the snapshot: the root's id, then every record's, by number.
+    /// Saved next to the snapshot `with` is of, as [`write_to`](Ids::write_to) writes it.
     ///
     /// # Errors
     ///
     /// Any error from writing the file, or from syncing and renaming it.
-    pub(crate) fn save(&self, path: &Path) -> io::Result<()> {
+    pub(crate) fn save(&self, path: &Path, with: Pair) -> io::Result<()> {
         let tmp = path.with_extension("ids.tmp");
         let mut out = io::BufWriter::new(fs::File::create(&tmp)?);
-        out.write_all(b"GLINTIDS")?;
-        out.write_all(&(self.by_record.len() as u64).to_le_bytes())?;
-        out.write_all(&self.root.to_le_bytes())?;
-        for id in &self.by_record {
-            out.write_all(&id.to_le_bytes())?;
-        }
+        self.write_to(&mut out, with)?;
         out.into_inner().map_err(IntoInnerError::into_error)?.sync_all()?;
         fs::rename(tmp, path)
     }
 
-    /// Reads the ids `save` wrote.
+    /// Writes the snapshot it goes with, the root's id, then each record's id, sequence number and whether its number
+    /// is free (its id then 0), by number.
     ///
     /// # Errors
     ///
-    /// Any error from reading `path`, and `InvalidData` when it isn't a file of record ids.
-    pub(crate) fn load(path: &Path) -> io::Result<Ids> {
-        let mut bytes = Vec::new();
-        fs::File::open(path)?.read_to_end(&mut bytes)?;
-        Ids::decode(&bytes).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "not a file of record ids"))
+    /// Any error from writing to `out`.
+    pub(crate) fn write_to(&self, out: &mut impl Write, with: Pair) -> io::Result<()> {
+        out.write_all(IDS_MAGIC)?;
+        out.write_all(&with.next_usn.to_le_bytes())?;
+        out.write_all(&with.saved_at.to_le_bytes())?;
+        out.write_all(&(self.seqs.len() as u64).to_le_bytes())?;
+        out.write_all(&self.root.to_le_bytes())?;
+        for (n, seq) in (FIRST_USER_RECORD..).zip(&self.seqs) {
+            let id = self.id(n);
+            out.write_all(&id.unwrap_or(0).to_le_bytes())?;
+            out.write_all(&seq.to_le_bytes())?;
+            out.write_all(&u16::from(id.is_none()).to_le_bytes())?;
+        }
+        Ok(())
     }
 
-    /// Decodes what `save` wrote. `None` for anything else, including a count the bytes can't hold and an id
-    /// given twice.
-    pub(crate) fn decode(bytes: &[u8]) -> Option<Ids> {
-        if bytes.get(..8) != Some(b"GLINTIDS") {
+    /// Reads the ids `save` wrote with the snapshot `with` is of.
+    ///
+    /// # Errors
+    ///
+    /// Any error from reading `path`, and `InvalidData` when it isn't a file of record ids or was saved with another
+    /// snapshot.
+    pub(crate) fn load(path: &Path, with: Pair) -> io::Result<Ids> {
+        let mut bytes = Vec::new();
+        fs::File::open(path)?.read_to_end(&mut bytes)?;
+        let (saved_with, ids) = Ids::decode(&bytes)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "not a file of record ids"))?;
+        if saved_with != with {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "the record numbers were saved with another snapshot",
+            ));
+        }
+        Ok(ids)
+    }
+
+    /// Decodes what `save` wrote, and the snapshot it goes with. `None` for anything else, including the form before
+    /// this one, a count the bytes can't hold, more records than the index can number, an id given twice and a
+    /// sequence number of 0.
+    pub(crate) fn decode(bytes: &[u8]) -> Option<(Pair, Ids)> {
+        if bytes.get(..8) != Some(IDS_MAGIC) {
             return None;
         }
-        let count = usize::try_from(le::u64_at(bytes, 8)?).ok()?;
-        if count.checked_mul(16).and_then(|ids| ids.checked_add(32)) != Some(bytes.len()) {
+        let with = Pair {
+            next_usn: le::i64_at(bytes, 8)?,
+            saved_at: le::i64_at(bytes, 16)?,
+        };
+        let count = usize::try_from(le::u64_at(bytes, 24)?).ok()?;
+        if count
+            .checked_mul(IDS_RECORD)
+            .and_then(|records| records.checked_add(IDS_HEAD))
+            != Some(bytes.len())
+            || count > (NONE - FIRST_USER_RECORD) as usize
+        {
             return None;
         }
-        let mut ids = Ids::with_root(le::u128_at(bytes, 16)?);
-        for chunk in bytes.get(32..)?.as_chunks::<16>().0 {
-            let numbered = ids.by_record.len();
-            ids.number(u128::from_le_bytes(*chunk));
-            // Each id is the next record's. One given before, or the root's, would take no number of its own and
-            // give every id after it the number before its own, so names would go to the wrong files.
-            if ids.by_record.len() == numbered {
+        let mut ids = Ids::with_root(le::u128_at(bytes, 32)?);
+        for (n, record) in (FIRST_USER_RECORD..).zip(bytes.get(IDS_HEAD..)?.as_chunks::<IDS_RECORD>().0) {
+            let (id, seq, free) = (
+                le::u128_at(record, 0)?,
+                le::u16_at(record, 16)?,
+                le::u16_at(record, 18)?,
+            );
+            // Each held id is its own record's: one given twice, or the root's, would put another file's names on
+            // that record.
+            let held = match free {
+                0 if id != ids.root && !ids.numbers.contains_key(&id) => true,
+                1 if id == 0 => false,
+                _ => return None,
+            };
+            if seq == 0 {
                 return None;
             }
+            if held {
+                ids.numbers.insert(id, n);
+            } else {
+                ids.free.push(n);
+            }
+            ids.by_record.push(id);
+            ids.seqs.push(seq);
         }
-        Some(ids)
+        Some((with, ids))
     }
 }
 
@@ -395,13 +560,15 @@ fn walk(root_path: &str, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Re
     for f in &all {
         let n = ids.number(f.id);
         let dir = f.attrs & FILE_ATTRIBUTE_DIRECTORY != 0;
-        builder.record(n, 1, dir, f.attrs, f.modified);
+        builder.record(n, ids.seq(n), dir, f.attrs, f.modified);
         if !dir {
             builder.size(n, f.size);
         }
         let parent = ids.reference(f.parent);
         builder.name(n, parent, &f.name);
     }
+    // The index holds every number made here.
+    ids.made.clear();
     Ok((builder.finish(), ids))
 }
 
@@ -451,8 +618,8 @@ pub(crate) fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usiz
             read += rec_len;
             continue;
         };
-        let (n, parent_n) = (ids.number(file), ids.number(parent));
         let (file_ref, parent_ref) = (ids.reference(file), ids.reference(parent));
+        let n = ids.number(file);
         if reason & crate::usn::REASON_FILE_DELETE != 0 {
             ids.names.remove(&n);
             ids.linked.remove(&n);
@@ -463,7 +630,7 @@ pub(crate) fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usiz
                 .iter()
                 .map(|c| u16::from_le_bytes(*c))
                 .collect();
-            ids.names.insert(n, (parent_n, name));
+            ids.names.insert(n, (parent_ref, name));
             if reason & crate::usn::REASON_HARD_LINK_CHANGE != 0 {
                 ids.linked.insert(n);
             } else {
@@ -517,7 +684,7 @@ fn state_with(
     volume: &Handle,
     ids: &mut Ids,
     number: u32,
-    read_place: fn(&SyncHandle, &mut Ids) -> io::Result<(u32, Wtf8Buf)>,
+    read_place: fn(&SyncHandle, &mut Ids) -> io::Result<(u64, Wtf8Buf)>,
 ) -> io::Result<Option<RecordState>> {
     let Some(id) = ids.id(number) else { return Ok(None) };
     let opened = win::open_by_id(volume, id, FILE_READ_ATTRIBUTES.0);
@@ -530,37 +697,41 @@ fn state_with(
     let metadata = file.metadata()?;
     let attrs = metadata.file_attributes();
     let dir = attrs & FILE_ATTRIBUTE_DIRECTORY != 0;
-    let place = match ids.names.get(&number).cloned() {
-        Some(place) if ids.linked.contains(&number) && !leads_to(volume, ids, &place, id) => {
-            Some(read_place(&file, ids)?)
-        }
+    // The journal's, unless its folder's number went to another file since, or it names a hard link that no longer
+    // leads to the file.
+    let journals =
+        ids.names.get(&number).cloned().filter(|place| {
+            ids.current(place.0) && (!ids.linked.contains(&number) || leads_to(volume, ids, place, id))
+        });
+    let place = match journals {
         Some(place) => Some(place),
         // The root is in no folder, and the walk gives it no name either.
         None if number == ROOT => None,
         None => Some(read_place(&file, ids)?),
     };
-    let names = place
-        .map(|(parent, name)| vec![(make_ref(parent, if parent == ROOT { ROOT_SEQ } else { 1 }), name)])
-        .unwrap_or_default();
     Ok(Some(RecordState {
-        seq: if number == ROOT { ROOT_SEQ } else { 1 },
+        seq: ids.seq(number),
         dir,
         attrs,
         modified: i64::try_from(metadata.last_write_time()).unwrap_or(i64::MAX),
         size: if dir { 0 } else { metadata.file_size() },
-        names,
+        names: place.map(|place| vec![place]).unwrap_or_default(),
         ..Default::default()
     }))
 }
 
-/// Whether `name` in the folder with record number `parent` is the file with id `id`: the folder is opened by its id
-/// and the name in it as itself, so only that folder's entry is looked at and no link is followed. False when either
-/// can't be opened, and for a name that isn't one entry's (see [`is_entry_name`]).
-fn leads_to(volume: &Handle, ids: &Ids, (parent, name): &(u32, Wtf8Buf), id: u128) -> bool {
-    if !is_entry_name(name) {
+/// Whether `name` in the folder `parent` refers to is the file with id `id`: the folder is opened by its id and the
+/// name in it as itself, so only that folder's entry is looked at and no link is followed. False when either can't be
+/// opened, when the folder's number went to another file since, and for a name that isn't one entry's (see
+/// [`is_entry_name`]).
+fn leads_to(volume: &Handle, ids: &Ids, (parent, name): &(u64, Wtf8Buf), id: u128) -> bool {
+    if !is_entry_name(name) || !ids.current(*parent) {
         return false;
     }
-    let Some(folder) = ids.id(*parent).and_then(|folder| open_dir_by_id(volume, folder).ok()) else {
+    let folder = u32::try_from(split_ref(*parent).0)
+        .ok()
+        .and_then(|parent| ids.id(parent));
+    let Some(folder) = folder.and_then(|folder| open_dir_by_id(volume, folder).ok()) else {
         return false;
     };
     win::open_in(&folder, &name.to_os_string()).is_ok_and(|entry| id_of(&entry).is_ok_and(|found| found == id))
@@ -579,7 +750,7 @@ fn is_entry_name(name: &Wtf8Buf) -> bool {
 /// # Errors
 ///
 /// Any error from the call, and `InvalidData` when what it gives isn't a version 3 record with its name inside it.
-fn place_of(file: &SyncHandle, ids: &mut Ids) -> io::Result<(u32, Wtf8Buf)> {
+fn place_of(file: &SyncHandle, ids: &mut Ids) -> io::Result<(u64, Wtf8Buf)> {
     // Version 3 only, whose ids are 128-bit as ReFS's are.
     let ask = READ_FILE_USN_DATA {
         MinMajorVersion: 3,
@@ -591,7 +762,7 @@ fn place_of(file: &SyncHandle, ids: &mut Ids) -> io::Result<(u32, Wtf8Buf)> {
         .get(..len)
         .and_then(usn_place)
         .ok_or(io::ErrorKind::InvalidData)?;
-    Ok((ids.number(parent), name))
+    Ok((ids.reference(parent), name))
 }
 
 /// The folder's id and the name in a `USN_RECORD_V3` (its version at 4, the folder's id at 24, the name's length and

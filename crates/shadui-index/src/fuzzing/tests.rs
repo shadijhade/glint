@@ -210,14 +210,14 @@ fn refs_pages() -> Vec<Vec<u8>> {
 
 #[cfg(windows)]
 fn ids_files() -> Vec<Vec<u8>> {
-    let file = |ids: &[u128]| {
-        let mut bytes = b"GLINTIDS".to_vec();
-        bytes.extend((ids.len() as u64).to_le_bytes());
-        bytes.extend(1u128.to_le_bytes());
-        bytes.extend(ids.iter().flat_map(|id| id.to_le_bytes()));
-        bytes
-    };
-    vec![file(&[]), file(&[7, 8 << 64, u128::MAX])]
+    use crate::refs::tests::ids_file;
+    vec![
+        ids_file(1, &[]),
+        ids_file(
+            1,
+            &[(7, 1, false), (8 << 64, 3, false), (0, 2, true), (u128::MAX, 1, false)],
+        ),
+    ]
 }
 
 /// One `FILE_ID_EXTD_DIR_INFO` entry, `next` bytes before the one after it (0 for the last).

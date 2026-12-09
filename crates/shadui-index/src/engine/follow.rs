@@ -515,9 +515,9 @@ impl Engine {
             return (None, if growth_kept { tree.growth } else { Growth::default() });
         }
         // A ReFS snapshot needs the record numbers assigned to its file ids.
-        if !volume.load_ids(&path.with_extension("ids")) {
+        if let Err(e) = volume.load_ids(&path.with_extension("ids"), &meta) {
             self.log
-                .line(&format!("{letter}: the snapshot's record numbers are missing"));
+                .line(&format!("{letter}: the snapshot's record numbers can't be used ({e})"));
             return (None, tree.growth);
         }
         let mut tree = tree;
@@ -567,7 +567,10 @@ impl Engine {
             }
         }
         let started = Instant::now();
-        if let Err(e) = volume.save_ids(&path.with_extension("ids")) {
+        // Numbers made since the last batch of changes, as when the journal was read for history, and that the index
+        // doesn't hold are given back first, so the file doesn't keep them.
+        volume.settle_ids(&[], &slot.tree.read().unwrap_or_else(PoisonError::into_inner));
+        if let Err(e) = volume.save_ids(&path.with_extension("ids"), &meta) {
             self.log
                 .line(&format!("{}: couldn't save the record numbers: {e}", slot.letter));
         }
@@ -739,6 +742,8 @@ impl Engine {
             }
             slot.status.lock().unwrap_or_else(PoisonError::into_inner).updated = now_ms();
         }
+        // On ReFS, the numbers of the files that went, or that the index never took in, go to the next new ones.
+        volume.settle_ids(&states, &slot.tree.read().unwrap_or_else(PoisonError::into_inner));
         *cursor = next;
         Ok(records.len())
     }

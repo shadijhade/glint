@@ -247,10 +247,21 @@ pub fn refs_journal(data: &[u8]) {
     assert_eq!(again, len);
 }
 
-/// The file a ReFS volume's record numbers are kept in, next to its snapshot.
+/// The file a ReFS volume's record numbers are kept in, next to its snapshot; a file that reads is then written
+/// again, and a new id numbered.
+///
+/// # Panics
+///
+/// If a file that reads isn't written back as it was: it read as something `Ids::save` never writes.
 #[cfg(windows)]
 pub fn refs_ids(data: &[u8]) {
-    let _ = crate::refs::Ids::decode(data);
+    let Some((with, mut ids)) = crate::refs::Ids::decode(data) else {
+        return;
+    };
+    let mut again = Vec::new();
+    ids.write_to(&mut again, with).expect("writing to memory works");
+    assert!(again == data, "a file of ids is written back as it was read");
+    ids.number(u128::MAX);
 }
 
 /// One buffer of a ReFS folder's entries, as the first read of a volume lists them.
