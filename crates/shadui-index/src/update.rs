@@ -40,34 +40,55 @@ pub fn update_key() -> Option<String> {
 /// Why the service doesn't take an update.
 #[derive(Debug, thiserror::Error)]
 pub enum UpdateError {
+    /// The key or the signature, as the field names it, isn't base64.
     #[error("{0} isn't base64")]
     NotBase64(&'static str),
+    /// The key or the signature, as the field names it, decodes to bytes that aren't UTF-8.
     #[error("{0} isn't text")]
     NotText(&'static str),
+    /// The key can't be read as a minisign public key.
     #[error("the update key can't be read: {0}")]
     Key(minisign_verify::Error),
+    /// The signature can't be read as a minisign signature.
     #[error("the signature can't be read: {0}")]
     Signature(minisign_verify::Error),
+    /// The signature isn't of the data made with the key.
     #[error("the signature doesn't hold: {0}")]
     DoesNotHold(minisign_verify::Error),
+    /// The signature holds, but the file its trusted comment names, empty when it names none, isn't the service's
+    /// executable.
     #[error("its signature is for \"{0}\", not {service}", service = crate::SERVICE_EXE)]
     OtherFile(String),
+    /// The signature holds and is for the service's executable, but its trusted comment names no version.
     #[error("its signature doesn't say which version it is")]
     NoVersion,
+    /// The signed version isn't a release later than the running service's.
     #[error("it's version {version}, not later than {running}")]
-    NotLater { version: String, running: String },
+    NotLater {
+        /// The version the signature names.
+        version: String,
+        /// The running service's version.
+        running: String,
+    },
+    /// This build of the service has no update key, so it never updates itself.
     #[error("this build of the service has no update key")]
     NoKey,
+    /// This process isn't running as the installed service, so it doesn't update itself.
     #[error("this one doesn't update itself (it isn't running as the installed service)")]
     NotInstalled,
+    /// The executable, of the size the field holds, is larger than [`MAX_SIZE`], so none of it is read.
     #[error("an executable of {0} bytes isn't the service")]
     TooBig(u64),
+    /// Another connection's executable is still being read.
     #[error("another update is arriving")]
     AnotherArriving,
+    /// The executable didn't all arrive, as when the client closed the pipe or took too long.
     #[error("it didn't all arrive: {0}")]
     CutShort(io::Error),
+    /// Another update is being put in place, or already is.
     #[error("an update is already under way")]
     UnderWay,
+    /// Writing the executable, swapping it in or starting `finish-update` failed, and what was there is put back.
     #[error("couldn't put it in place: {0}")]
     NotInPlace(io::Error),
 }
@@ -87,7 +108,9 @@ fn base64_text(value: &str, what: &'static str) -> Result<String, UpdateError> {
 /// What a signature that holds says in its trusted comment: the file it was made for, and the version.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Signed {
+    /// The file the signature was made for, or empty when the trusted comment names none.
     pub file: String,
+    /// The version the trusted comment names, if it names one.
     pub version: Option<String>,
 }
 
@@ -173,6 +196,7 @@ mod installing {
         key: Option<String>,
         dir: PathBuf,
         finisher: fn(&Path) -> io::Result<()>,
+        /// The service's stop signal, which the pipe sets once it has told the client that an update is in place.
         pub stop: Arc<Stop>,
         under_way: AtomicBool,
     }

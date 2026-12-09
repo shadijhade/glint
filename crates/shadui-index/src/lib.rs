@@ -29,7 +29,6 @@ pub mod shadow;
 pub mod snapshot;
 pub mod store;
 pub mod tree;
-#[expect(missing_docs, reason = "the update code is changed only with the user's word")]
 pub mod update;
 pub mod usn;
 pub mod wtf8;
