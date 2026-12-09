@@ -349,10 +349,10 @@ impl<'a> Session<'a> {
     /// # Safety
     /// `gpu` and `target` are this session's, used on this thread.
     unsafe fn read_frame(&self, gpu: &Gpu, target: &Target) -> Option<Frame> {
+        let (width, height) = target.size;
         // SAFETY: `gpu` and `target` are this session's and used on this thread (this function's contract); the mapped
         // surface is read within its own pitch and height and unmapped again.
-        unsafe {
-            let (width, height) = target.size;
+        let bgra = unsafe {
             let area = RECT {
                 left: 0,
                 top: 0,
@@ -367,28 +367,17 @@ impl<'a> Session<'a> {
             gpu.context
                 .Map(&target.staging, 0, D3D11_MAP_READ, 0, Some(&raw mut mapped))
                 .ok()?;
-            let (row, pitch) = (width as usize * 4, mapped.RowPitch as usize);
-            let mut bytes = Vec::with_capacity(row * height as usize);
-            if !mapped.pData.is_null() && pitch >= row {
-                let source = std::slice::from_raw_parts(mapped.pData as *const u8, pitch * height as usize);
-                for line in source.chunks_exact(pitch) {
-                    bytes.extend_from_slice(&line[..row]);
-                }
-            }
+            let pitch = mapped.RowPitch as usize;
+            let bgra = if mapped.pData.is_null() {
+                None
+            } else {
+                let surface = std::slice::from_raw_parts(mapped.pData as *const u8, pitch * height as usize);
+                packed_opaque(surface, pitch, width, height)
+            };
             gpu.context.Unmap(&target.staging, 0);
-            if bytes.len() != row * height as usize {
-                return None;
-            }
-            // The video processor leaves alpha at 0, which premultiplied drawing shows as nothing, so make them opaque.
-            for pixel in bytes.as_chunks_mut::<4>().0 {
-                pixel[3] = 255;
-            }
-            Some(Frame {
-                width,
-                height,
-                bgra: bytes,
-            })
-        }
+            bgra
+        }?;
+        Some(Frame { width, height, bgra })
     }
 }
 
@@ -417,6 +406,24 @@ fn frame_size(native: (u32, u32), area: (u32, u32)) -> (u32, u32) {
     }
     let scale = (area.0 as f32 / w).min(area.1 as f32 / h).min(1.);
     (((w * scale).round() as u32).max(2), ((h * scale).round() as u32).max(2))
+}
+
+/// The pixels of a mapped surface of `height` rows that start `pitch` bytes apart, packed at `width` pixels a row and
+/// made opaque. `None` for an empty size, or a surface smaller than the size says.
+fn packed_opaque(surface: &[u8], pitch: usize, width: u32, height: u32) -> Option<Vec<u8>> {
+    let (row, rows) = (width as usize * 4, height as usize);
+    if row == 0 || rows == 0 || pitch < row || pitch.checked_mul(rows).is_none_or(|size| surface.len() < size) {
+        return None;
+    }
+    let mut bgra = Vec::with_capacity(row * rows);
+    for line in surface.chunks_exact(pitch).take(rows) {
+        bgra.extend_from_slice(&line[..row]);
+    }
+    // The video processor leaves alpha at 0, which premultiplied drawing shows as nothing.
+    for pixel in bgra.as_chunks_mut::<4>().0 {
+        pixel[3] = 255;
+    }
+    Some(bgra)
 }
 
 /// A time the engine gives in seconds, as a duration. `None` unless it is a positive number, and the longest duration
@@ -456,6 +463,19 @@ mod tests {
         assert_eq!(frame_size((0, 0), (500, 500)), (0, 0));
         assert_eq!(frame_size((100, 100), (0, 500)), (0, 0));
         assert_eq!(frame_size((4000, 10), (100, 100)), (100, 2));
+    }
+
+    #[test]
+    fn a_surface_is_packed_row_by_row_without_its_padding_and_made_opaque() {
+        // Two rows of one pixel each, each padded to eight bytes.
+        let surface = [1, 2, 3, 0, 9, 9, 9, 9, 4, 5, 6, 0, 9, 9, 9, 9];
+        assert_eq!(packed_opaque(&surface, 8, 1, 2), Some(vec![1, 2, 3, 255, 4, 5, 6, 255]));
+        let tight = packed_opaque(&surface, 4, 1, 4).expect("four rows of one pixel");
+        assert_eq!(tight, [1, 2, 3, 255, 9, 9, 9, 255, 4, 5, 6, 255, 9, 9, 9, 255]);
+        assert_eq!(packed_opaque(&surface, 2, 1, 2), None, "rows shorter than a pixel");
+        assert_eq!(packed_opaque(&surface, 8, 1, 3), None, "fewer rows than the height");
+        assert_eq!(packed_opaque(&surface, 8, 0, 2), None, "no width");
+        assert_eq!(packed_opaque(&surface, 8, 1, 0), None, "no height");
     }
 
     #[test]
