@@ -196,7 +196,7 @@ mod tests {
         check(&media_tools::Error::Tool(tools::Error::NoDataFolder), false);
         check(&access::Error::Fsx(fsx::Error::NoFolder), false);
         check(&access::Error::Failed(shadui_index::access::Failure::Refused), false);
-        check(&index::DisableError::NoProgram("it's missing".into()), false);
+        check(&index::DisableError::NoProgram(index::BundledError::Missing), false);
         check(
             &index::DisableError::Elevated(std::io::Error::other("it failed").into()),
             false,

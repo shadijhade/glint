@@ -7,6 +7,7 @@ use crate::host::Window;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use shadui_index::client::ElevatedError;
 use shadui_index::proto::HitOf;
+use std::io;
 use std::path::{Path, PathBuf};
 
 /// Where the instant search service stands.
@@ -178,7 +179,7 @@ pub async fn index_history(query: String, since: f64, max: u32) -> Result<Histor
             max,
         }) {
             Ok(answer) => Ok(answer),
-            Err(Error::Io(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => Err(HistoryError::TooOld),
+            Err(Error::Io(e)) if e.kind() == io::ErrorKind::UnexpectedEof => Err(HistoryError::TooOld),
             Err(Error::NotRunning) => Err(HistoryError::Off),
             Err(e) => Err(HistoryError::Service(e)),
         }
@@ -225,6 +226,17 @@ fn listed(hit: HitOf<PathBuf>) -> Entry {
     }
 }
 
+/// Why the service's executable wasn't found next to the app.
+#[derive(Debug, thiserror::Error)]
+pub enum BundledError {
+    /// This program's own path couldn't be read.
+    #[error(transparent)]
+    OwnPath(io::Error),
+    /// The service's executable isn't next to the app.
+    #[error("{exe} is missing next to the app; reinstall the app", exe = shadui_index::SERVICE_EXE)]
+    Missing,
+}
+
 /// The service executable that ships next to the app's own. A dev build (`cargo run -p glint` builds only the
 /// app) also takes one from the other build profile's folder. Whatever this returns is installed as a
 /// LocalSystem service (or run elevated to get into a folder), so release builds never look anywhere else.
@@ -232,8 +244,8 @@ fn listed(hit: HitOf<PathBuf>) -> Entry {
 /// # Errors
 ///
 /// When this program's own path can't be read, or the service's executable isn't next to it.
-pub(crate) fn bundled() -> Result<PathBuf, String> {
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+pub(crate) fn bundled() -> Result<PathBuf, BundledError> {
+    let exe = std::env::current_exe().map_err(BundledError::OwnPath)?;
     let service = exe.with_file_name(shadui_index::SERVICE_EXE);
     if service.exists() {
         return Ok(service);
@@ -246,10 +258,37 @@ pub(crate) fn bundled() -> Result<PathBuf, String> {
     {
         return Ok(other);
     }
-    Err(format!(
-        "{} is missing next to the app; reinstall the app",
-        shadui_index::SERVICE_EXE
-    ))
+    Err(BundledError::Missing)
+}
+
+/// Why a running service couldn't be updated without administrator approval.
+#[cfg(windows)]
+#[derive(Debug, thiserror::Error)]
+enum QuietUpdateError {
+    /// The service couldn't be asked which version it runs.
+    #[error(transparent)]
+    Status(shadui_index::client::Error),
+    /// The service runs this app's version or a newer one.
+    #[error("the service runs {running}, which this app ({app}) doesn't update", app = shadui_index::VERSION)]
+    NotOlder { running: String },
+    /// The service's executable isn't next to the app.
+    #[error(transparent)]
+    Bundled(#[from] BundledError),
+    /// This build has no signature file next to its service's executable.
+    #[error("this build has no signature for its service")]
+    NoSignature(#[source] io::Error),
+    /// The service's executable couldn't be read.
+    #[error(transparent)]
+    ReadExe(io::Error),
+    /// The service couldn't be sent the update, or refused it.
+    #[error(transparent)]
+    Update(shadui_index::client::Error),
+    /// The service didn't come back as the new version within two minutes.
+    #[error(transparent)]
+    Restart(shadui_index::client::Error),
+    /// The service is from before it could update itself.
+    #[error("the service ({running}) is from before it could update itself")]
+    TooOld { running: String },
 }
 
 /// Updates a running service older than the app to the one that ships with it, without administrator
@@ -260,26 +299,23 @@ pub(crate) fn bundled() -> Result<PathBuf, String> {
 /// # Errors
 ///
 /// When the service can't be reached, isn't older than this app, has no signature or executable to send here, refuses
-/// the update, or doesn't come back as the new version within two minutes. The text says which.
+/// the update, or doesn't come back as the new version within two minutes. The variant says which.
 #[cfg(windows)]
-fn update_quietly() -> Result<(), String> {
+fn update_quietly() -> Result<(), QuietUpdateError> {
     use shadui_index::{client, update};
-    let running = client::status().map_err(|e| e.to_string())?.version;
+    let running = client::status().map_err(QuietUpdateError::Status)?.version;
     if !newer(shadui_index::VERSION, &running) {
-        return Err(format!(
-            "the service runs {running}, which this app ({}) doesn't update",
-            shadui_index::VERSION
-        ));
+        return Err(QuietUpdateError::NotOlder { running });
     }
     let exe = bundled()?;
-    let signature = std::fs::read_to_string(exe.with_file_name(update::SIGNATURE_FILE))
-        .map_err(|_| "this build has no signature for its service".to_string())?;
-    let bytes = std::fs::read(&exe).map_err(|e| e.to_string())?;
-    match client::update(&bytes, &signature).map_err(|e| e.to_string())? {
+    let signature =
+        std::fs::read_to_string(exe.with_file_name(update::SIGNATURE_FILE)).map_err(QuietUpdateError::NoSignature)?;
+    let bytes = std::fs::read(&exe).map_err(QuietUpdateError::ReadExe)?;
+    match client::update(&bytes, &signature).map_err(QuietUpdateError::Update)? {
         Some(version) => client::wait_for_version(&version, std::time::Duration::from_secs(120))
             .map(drop)
-            .map_err(|e| e.to_string()),
-        None => Err(format!("the service ({running}) is from before it could update itself")),
+            .map_err(QuietUpdateError::Restart),
+        None => Err(QuietUpdateError::TooOld { running }),
     }
 }
 
@@ -293,7 +329,7 @@ pub async fn index_update() -> Result<IndexInfo, String> {
     #[cfg(windows)]
     {
         blocking(|| {
-            update_quietly()?;
+            update_quietly().map_err(|e| e.to_string())?;
             Ok(info())
         })
         .await
@@ -320,7 +356,8 @@ pub async fn index_enable(window: Window) -> Result<IndexInfo, String> {
             if update_quietly().is_ok() {
                 return Ok(info());
             }
-            shadui_index::client::enable(&bundled()?, owner, crate::store_package()).map_err(|e| e.to_string())?;
+            let service = bundled().map_err(|e| e.to_string())?;
+            shadui_index::client::enable(&service, owner, crate::store_package()).map_err(|e| e.to_string())?;
             Ok(info())
         })
         .await
@@ -336,8 +373,8 @@ pub async fn index_enable(window: Window) -> Result<IndexInfo, String> {
 #[derive(Debug, thiserror::Error)]
 pub enum DisableError {
     /// The service's program wasn't found.
-    #[error("{0}")]
-    NoProgram(String),
+    #[error(transparent)]
+    NoProgram(#[from] BundledError),
     /// The elevated helper failed, or the approval was declined.
     #[error(transparent)]
     Elevated(#[from] ElevatedError),
@@ -355,7 +392,7 @@ pub enum DisableError {
 pub async fn index_disable(window: Window) -> Result<IndexInfo, DisableError> {
     let owner = window.hwnd().ok().map(|h| h.0 as isize);
     spawn_blocking(move || {
-        let service = bundled().map_err(DisableError::NoProgram)?;
+        let service = bundled()?;
         shadui_index::client::disable(&service, owner)?;
         Ok(info())
     })
@@ -396,6 +433,38 @@ pub(crate) fn answered(items: &[(PathBuf, bool)]) -> Vec<HitOf<PathBuf>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_update_errors_say_what_they_said_as_text() {
+        let os = || io::Error::other("Access is denied.");
+        let missing = "shadui-index.exe is missing next to the app; reinstall the app";
+        assert_eq!(BundledError::Missing.to_string(), missing);
+        assert_eq!(BundledError::OwnPath(os()).to_string(), "Access is denied.");
+        assert_eq!(DisableError::NoProgram(BundledError::Missing).to_string(), missing);
+        let running = || "0.20.0".to_string();
+        let said = [
+            (QuietUpdateError::Bundled(BundledError::Missing), missing.to_string()),
+            (
+                QuietUpdateError::NotOlder { running: running() },
+                format!(
+                    "the service runs 0.20.0, which this app ({}) doesn't update",
+                    shadui_index::VERSION
+                ),
+            ),
+            (
+                QuietUpdateError::NoSignature(os()),
+                "this build has no signature for its service".to_string(),
+            ),
+            (QuietUpdateError::ReadExe(os()), "Access is denied.".to_string()),
+            (
+                QuietUpdateError::TooOld { running: running() },
+                "the service (0.20.0) is from before it could update itself".to_string(),
+            ),
+        ];
+        for (error, text) in said {
+            assert_eq!(error.to_string(), text);
+        }
+    }
 
     #[test]
     fn a_hit_whose_name_is_not_unicode_is_an_entry_with_every_unit() {
