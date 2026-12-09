@@ -2,10 +2,12 @@
 //! bundled service executable elevated, so Windows asks for administrator approval each time;
 //! nothing runs elevated unless the user turns it on here.
 
-use crate::fsx::blocking;
+use crate::fsx::{Entry, blocking};
 use crate::host::Window;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use shadui_index::client::ElevatedError;
+use shadui_index::proto::HitOf;
+use std::path::PathBuf;
 
 /// Where the instant search service stands.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -176,6 +178,21 @@ pub async fn index_history(query: String, since: f64, max: u32) -> Result<Histor
     .await?
 }
 
+/// A hit of the index as a search result, named by the last part of its path.
+impl From<HitOf<PathBuf>> for Entry {
+    fn from(hit: HitOf<PathBuf>) -> Entry {
+        let name = hit.path.file_name().unwrap_or(hit.path.as_os_str()).to_os_string();
+        Entry {
+            name,
+            path: Some(hit.path),
+            dir: hit.dir,
+            size: hit.size,
+            modified: hit.modified,
+            attrs: hit.attrs,
+        }
+    }
+}
+
 /// Every entry listed from the index, in a folder Windows keeps closed to this user: read-only, and
 /// it can't be opened (Glint's own bit, which Windows doesn't use; `ATTR.closed` in the UI).
 pub const CLOSED: u32 = 0x8000_0000;
@@ -333,4 +350,53 @@ pub async fn index_disable(window: Window) -> Result<IndexInfo, DisableError> {
         Ok(info())
     })
     .await?
+}
+
+/// `C:\dir\u{DC00}x\a\u{D800}b.txt`, whose folder and file names each hold an unpaired surrogate, which Windows allows
+/// in a name and a `String` can't hold.
+#[cfg(test)]
+pub(crate) fn odd_path() -> PathBuf {
+    use std::os::windows::ffi::OsStringExt;
+    let units = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
+    let wide = [
+        units(r"C:\dir"),
+        vec![0xDC00],
+        units(r"x\a"),
+        vec![0xD800],
+        units("b.txt"),
+    ]
+    .concat();
+    std::ffi::OsString::from_wide(&wide).into()
+}
+
+/// Hits for `items`, each a path and whether it is a folder, as the client reads them from the frame of WTF-8 that
+/// the service sends an app asking for names as the disk has them.
+#[cfg(test)]
+pub(crate) fn answered(items: &[(PathBuf, bool)]) -> Vec<HitOf<PathBuf>> {
+    use shadui_index::{proto, wtf8::Wtf8Buf};
+    use std::os::windows::ffi::OsStrExt;
+    let mut frame = Vec::new();
+    for (path, dir) in items {
+        let name = Wtf8Buf::from_wide(&path.as_os_str().encode_wide().collect::<Vec<u16>>());
+        proto::encode_hit_raw(&mut frame, name.as_bytes(), *dir, 0x20, 1, 2, 0);
+    }
+    proto::decode_path_hits(&frame).expect("a frame written as the service writes one")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_hit_whose_name_is_not_unicode_is_an_entry_with_every_unit() {
+        let path = odd_path();
+        let hits = answered(&[(path.clone(), false)]);
+        let entry = hits.into_iter().map(Entry::from).next().expect("one hit");
+        assert_eq!(entry.name.as_os_str(), path.file_name().expect("a file name"));
+        assert_eq!(entry.path, Some(path));
+        assert_eq!(
+            (entry.dir, entry.attrs, entry.size, entry.modified),
+            (false, 0x20, 1, 2)
+        );
+    }
 }

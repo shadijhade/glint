@@ -3,6 +3,8 @@
 use super::{Engine, FindOptions, IndexCancel, Out};
 use crate::fsx::Entry;
 use glint_query::Filters;
+use shadui_index::proto::HitOf;
+use std::path::PathBuf;
 use std::sync::PoisonError;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -23,16 +25,16 @@ pub(super) fn search_index(
     cancel: &IndexCancel,
     out: &mut Out<'_>,
 ) -> Option<Answered> {
-    use shadui_index::client::{self, Event};
+    use shadui_index::client::{self, PathEvent};
     let request = index_request(roots, query, options, options.index.marks && same_service());
     let mut answered = None;
     // A failure halfway keeps what arrived; one before the plan leaves everything to fd.
-    let _ = client::search_until(&request, cancel, |event| {
+    let _ = client::search_paths_until(&request, cancel, |event| {
         if stop.load(Ordering::SeqCst) {
             return false;
         }
         match event {
-            Event::Plan { indexed, skipped } => {
+            PathEvent::Plan { indexed, skipped } => {
                 if indexed.is_empty() {
                     return false;
                 }
@@ -47,8 +49,8 @@ pub(super) fn search_index(
                     fuzzy: false,
                 });
             }
-            Event::Hits(hits) => add_hits(hits, out),
-            Event::Done { limited, fuzzy, .. } => {
+            PathEvent::Hits(hits) => add_hits(hits, out),
+            PathEvent::Done { limited, fuzzy, .. } => {
                 if let Some(answered) = answered.as_mut() {
                     (answered.limited, answered.fuzzy) = (limited, fuzzy);
                 }
@@ -84,21 +86,10 @@ pub(super) fn index_request(
 }
 
 /// A batch of the index's hits becomes entries; the ones found by a comment or a tag are told as `Marked`.
-pub(super) fn add_hits(hits: Vec<shadui_index::proto::Hit>, out: &mut Out<'_>) {
+pub(super) fn add_hits(hits: Vec<HitOf<PathBuf>>, out: &mut Out<'_>) {
     for hit in hits {
-        let name = hit.path.rsplit('\\').next().unwrap_or(&hit.path).into();
         let by = hit.by;
-        out.push_hit(
-            Entry {
-                name,
-                path: Some(hit.path.into()),
-                dir: hit.dir,
-                size: hit.size,
-                modified: hit.modified,
-                attrs: hit.attrs,
-            },
-            by,
-        );
+        out.push_hit(Entry::from(hit), by);
     }
 }
 

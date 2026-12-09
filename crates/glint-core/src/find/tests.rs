@@ -3,6 +3,8 @@ use super::index::{add_hits, any_service_reads, index_request};
 use super::*;
 use glint_model::marks::{Line, Marks};
 use glint_model::paths::path_key;
+use shadui_index::proto::HitOf;
+use std::path::PathBuf;
 use std::thread;
 
 fn options() -> FindOptions {
@@ -165,7 +167,7 @@ fn listener() -> (Channel<FindEvent>, impl Fn() -> Vec<FindEvent>) {
     })
 }
 
-fn sent(hits: Vec<shadui_index::proto::Hit>) -> Vec<FindEvent> {
+fn sent(hits: Vec<HitOf<PathBuf>>) -> Vec<FindEvent> {
     let (channel, events) = listener();
     let mut out = Out::new(&channel, None);
     add_hits(hits, &mut out);
@@ -347,8 +349,8 @@ fn four_checkers_that_panic_stop_the_search_and_leave_nothing_waiting() {
     assert!(stopped, "and the search is stopped");
 }
 
-fn hit(path: &str, by: u8) -> shadui_index::proto::Hit {
-    shadui_index::proto::Hit {
+fn hit(path: &str, by: u8) -> HitOf<PathBuf> {
+    HitOf {
         path: path.into(),
         dir: false,
         size: 1,
@@ -383,6 +385,17 @@ fn a_batch_with_a_hit_by_comment_says_so_before_it_is_found_and_one_without_only
         matches!(events.as_slice(), [FindEvent::Found(found)] if found.len() == 1),
         "{events:?}"
     );
+}
+
+#[test]
+fn a_hit_whose_name_is_not_unicode_is_found_with_every_unit() {
+    let path = crate::index::odd_path();
+    let events = sent(crate::index::answered(&[(path.clone(), false)]));
+    let [FindEvent::Found(found)] = events.as_slice() else {
+        panic!("{events:?}")
+    };
+    let found: Vec<_> = found.iter().map(|e| (e.name.as_os_str(), e.path.as_deref())).collect();
+    assert_eq!(found, [(path.file_name().unwrap(), Some(path.as_path()))]);
 }
 
 #[test]
