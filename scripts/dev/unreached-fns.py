@@ -4,23 +4,22 @@
 Usage:
     python scripts/dev/unreached-fns.py [--crate NAME ...] [--min-lines N]
 
-For each crate (glint-core, glint-model, glint-kit and glint-ui unless --crate names others; shadui-index can be asked
-for), it reads every .rs file, blanks comments, strings and character literals, and sets test code aside: files named
-tests.rs, *_tests.rs, tests_*.rs, fake*.rs or testing.rs, files under a tests/ folder, modules declared under
-#[cfg(test)], and #[cfg(test)] items. A function is live when its name appears in the code that uses the crate
-(crates/glint/src for glint-ui; glint-ui for glint-kit; glint-kit, glint-ui and glint for glint-core and glint-model;
-glint-core, glint-ui and the service's main.rs for shadui-index), anywhere in the crate outside function bodies
-(statics, macros, use lines), in an attribute that names functions (serde's with, default, serialize_with...), or in
-the body of a live function; every method of a trait impl is live. What is left is printed per file, biggest first,
-with their line and length; "~" marks a function that isn't pub, and "tests" one that tests (or other unreached
-functions) still call.
+For each crate (glint-core, glint-model, glint-kit and glint-ui unless --crate names others), it reads every .rs file,
+blanks comments, strings and character literals, and sets test code aside: files named tests.rs, *_tests.rs, tests_*.rs,
+fake*.rs or testing.rs, files under a tests/ folder, modules declared under #[cfg(test)], and #[cfg(test)] items (or
+under a test-support feature, or the fuzz targets' cfg). A function is live when its name appears in the code of the
+crates that use it (those whose Cargo.toml lists it as a dependency, and the service's main.rs for shadui-index),
+anywhere in the crate outside function bodies (statics, macros, use lines), in an attribute that names functions
+(serde's with, default, serialize_with...), or in the body of a live function; every method of a trait impl is live.
+What is left is printed per file, biggest first, with their line and length; "~" marks a function that isn't pub, and
+"tests" one that tests (or other unreached functions) still call.
 
 It matches by name only, so a dead function whose name is common (start, new, render) looks alive. The second list
 covers free pub functions for that: those never named with their module outside it (content::start,
 use content::{start}, or through `use ... as` aliases) and not used inside it or below it (where a variable shares
 the name, only calls count). Check every hit with rg before deleting anything.
 
-Python 3.10 or newer, standard library only.
+Python 3.11 or newer (tomllib), standard library only.
 """
 
 import argparse
@@ -28,15 +27,32 @@ import collections
 import os
 import re
 import sys
+import tomllib
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-USERS = {
-    "glint-core": ["crates/glint-kit/src", "crates/glint-ui/src", "crates/glint/src"],
-    "glint-model": ["crates/glint-kit/src", "crates/glint-ui/src", "crates/glint/src"],
-    "glint-kit": ["crates/glint-ui/src"],
-    "glint-ui": ["crates/glint/src"],
-    "shadui-index": ["crates/glint-core/src", "crates/glint-ui/src", "crates/shadui-index/src/main.rs"],
-}
+
+
+def workspace_users():
+    """Each workspace crate's users: the src folders of the crates whose Cargo.toml depends on it (target-specific
+    dependencies too, dev-dependencies not), and the service's main.rs for shadui-index."""
+    users = collections.defaultdict(list, {"shadui-index": ["crates/shadui-index/src/main.rs"]})
+    crates = os.path.join(REPO, "crates")
+    for name in sorted(os.listdir(crates)):
+        manifest = os.path.join(crates, name, "Cargo.toml")
+        if not os.path.isfile(manifest):
+            continue
+        with open(manifest, "rb") as f:
+            package = tomllib.load(f)
+        tables = [package.get("dependencies", {})]
+        tables += [target.get("dependencies", {}) for target in package.get("target", {}).values()]
+        for table in tables:
+            for dependency, spec in table.items():
+                if isinstance(spec, dict) and "path" in spec:
+                    users[dependency].append(f"crates/{name}/src")
+    return dict(users)
+
+
+USERS = workspace_users()
 DEFAULT_CRATES = ["glint-core", "glint-model", "glint-kit", "glint-ui"]
 WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 FN = re.compile(r"(?m)^[ \t]*(pub(?:\([^)]*\))?\s+)?(?:(?:const|async|unsafe|extern)\s+)*fn\s+([A-Za-z_][A-Za-z0-9_]*)")
@@ -49,8 +65,8 @@ NAMING_KEY = re.compile(r'\b(?:with|serialize_with|deserialize_with|default|skip
                         r'\s*=\s*"([^"]*)"')
 # Test code: #[test], #[cfg(test)], and #[cfg(any(test, feature = "test-support"))], which a crate's test helpers
 # for the crates above it carry (glint-kit's). The code is searched with its strings blanked, so the feature's name
-# is 14 spaces there.
-TEST_CFG = r'cfg\((?:test|any\(test,\s*feature\s*=\s*(?:"test-support"| {14})\))\)'
+# is 14 spaces there. shadui-index's entry points for the fuzz targets (cfg(any(test, fuzzing))) are test code too.
+TEST_CFG = r'cfg\((?:test|any\(test,\s*(?:fuzzing|feature\s*=\s*(?:"test-support"| {14}))\))\)'
 CFG_TEST = re.compile(rf"#\[(?:{TEST_CFG}|test)\]")
 ITEM = re.compile(r"\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?(?:(?:unsafe|async|const|extern)\s+)*"
                   r"(mod|impl|fn|struct|enum|trait|const|static|type|use|macro_rules!)\b")
