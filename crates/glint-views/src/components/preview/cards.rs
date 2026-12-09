@@ -10,7 +10,6 @@ use crate::{t, theme};
 use glint_model::entries::{FileEntry, attr};
 use glint_model::format::{format_count, format_size};
 use glint_model::location::Location;
-use glint_model::paths::into_text;
 use gpui_kit::{Subscription, Task};
 
 /// A state that is a line or two and an icon, with nothing to load.
@@ -353,11 +352,7 @@ impl LockedCard {
         let encrypted = entry.attrs & attr::ENCRYPTED != 0;
         let sources = sources(cx);
         let waiting = cx.new(|cx| Waiting::new(None, cx));
-        let form = encrypted.then(|| {
-            // Paths inside an archive are text.
-            let path = into_text(entry.path.clone());
-            cx.new(|cx| PasswordForm::new(path, window, cx))
-        });
+        let form = encrypted.then(|| cx.new(|cx| PasswordForm::new(entry.path.clone(), window, cx)));
         let task = (!encrypted).then(|| {
             let running = (sources.why_locked)(&entry.path);
             cx.spawn(async move |this, cx| {

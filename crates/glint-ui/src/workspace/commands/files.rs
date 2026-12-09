@@ -48,11 +48,11 @@ impl Workspace {
     pub(super) fn previous_versions(path: String, window: &mut Window, cx: &mut App) {
         dialogs::versions::open(window, cx, path, |request, window, cx| match request {
             dialogs::versions::Request::OpenFolderInNewTab(folder) => {
-                Self::explorer(cx, |e, cx| e.open_in_new_tab(&folder, cx));
+                Self::explorer(cx, |e, cx| e.open_in_new_tab(folder, cx));
             }
             dialogs::versions::Request::Show { folder, select } => Self::explorer(cx, |e, cx| {
                 let options = explorer::NavOptions {
-                    select: Some(vec![select.into()]),
+                    select: Some(vec![select]),
                     ..Default::default()
                 };
                 e.navigate(folder, options, cx);

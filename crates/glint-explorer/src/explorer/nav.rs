@@ -77,7 +77,7 @@ pub(super) fn failure_notice(
     // One whose list of files is encrypted asks for its password.
     if kind == ListKind::Password {
         return Some(Notice::ArchivePassword {
-            path: target.text().into_owned(),
+            path: target.clone(),
             tab,
             select: select.cloned(),
             message: message.to_string(),
@@ -86,7 +86,7 @@ pub(super) fn failure_notice(
     // A disk image or installer before 7-Zip is installed: install it, then open it.
     if kind == ListKind::NoSevenZip {
         return Some(Notice::NeedsSevenZip {
-            path: target.text().into_owned(),
+            path: target.clone(),
             tab,
             select: select.cloned(),
         });

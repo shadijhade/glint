@@ -11,7 +11,9 @@ use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
 use glint_core::versions::Version;
 use glint_model::format::{format_full_date, format_size};
-use glint_model::paths::{base_name, parent_path, set_shadow_name};
+use glint_model::location::Location;
+use glint_model::paths::{base_name, set_shadow_name};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -268,13 +270,13 @@ fn shadow_name(drive: &str, created: i64, exact: bool) -> String {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Request {
     /// A folder as it was (in a shadow copy, or made from a backup), in a new tab.
-    OpenFolderInNewTab(String),
+    OpenFolderInNewTab(Location),
     /// The folder now beside how it was.
     CompareFolders { now: String, then: String },
     /// What changed in a file since.
     CompareFiles { then: String, now: String },
     /// Show: go to the restored item and select it.
-    Show { folder: String, select: String },
+    Show { folder: Location, select: PathBuf },
 }
 
 type OnRequest = Rc<dyn Fn(Request, &mut Window, &mut App)>;
@@ -321,10 +323,11 @@ impl VersionsDialog {
                             Button::new("versions-show")
                                 .label(t!("Show"))
                                 .on_click(move |_, window, cx| {
+                                    // glint-core names the restored item as text.
                                     request(
                                         Request::Show {
-                                            folder: parent_path(&at),
-                                            select: at.clone(),
+                                            folder: Location::parse(&at).parent(),
+                                            select: PathBuf::from(&at),
                                         },
                                         window,
                                         cx,
@@ -443,7 +446,8 @@ impl VersionsDialog {
         )
         .on_click(cx.listener(move |this, _, window, cx| {
             if dir {
-                request(Request::OpenFolderInNewTab(path.clone()), window, cx);
+                // glint-core names a version as text.
+                request(Request::OpenFolderInNewTab(Location::parse(&path)), window, cx);
             } else {
                 this.versions.update(cx, |m, cx| m.open_file(path.clone(), cx));
             }
@@ -979,7 +983,7 @@ mod tests {
         click(&mut visual, ("versions-open", 1));
         assert_eq!(
             *requests.borrow(),
-            vec![Request::OpenFolderInNewTab(folder.path.clone())]
+            vec![Request::OpenFolderInNewTab(Location::parse(&folder.path))]
         );
 
         // Compare closes the dialog and hands over.

@@ -5,7 +5,7 @@ use crate::dialogs::action_run::{CoreError, Fut};
 use crate::kit::prelude::*;
 use crate::{core_bridge, explorer, t};
 use glint_core::timeline::{LiveFsEvent, TimelineEntry, TimelineReport};
-use glint_model::paths::parent_path;
+use glint_model::location::Location;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -72,16 +72,19 @@ impl Effects {
     #[must_use]
     pub fn app() -> Self {
         Self {
+            // The scan names files and folders as text.
             reveal: Rc::new(|path, cx| {
                 if let Some(explorer) = explorer::try_explorer(cx) {
-                    let options = explorer::NavOptions::default().selecting(path.to_string());
-                    explorer.update(cx, |explorer, cx| explorer.navigate(parent_path(path), options, cx));
+                    let options = explorer::NavOptions::default().selecting(path);
+                    let folder = Location::parse(path).parent();
+                    explorer.update(cx, |explorer, cx| explorer.navigate(folder, options, cx));
                 }
             }),
             navigate: Rc::new(|path, cx| {
                 if let Some(explorer) = explorer::try_explorer(cx) {
+                    let folder = Location::parse(path);
                     explorer.update(cx, |explorer, cx| {
-                        explorer.navigate(path.to_string(), explorer::NavOptions::default(), cx);
+                        explorer.navigate(folder, explorer::NavOptions::default(), cx);
                     });
                 }
             }),

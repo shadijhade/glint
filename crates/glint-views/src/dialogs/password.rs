@@ -22,7 +22,8 @@
 use crate::kit::prelude::*;
 use crate::{core_bridge, explorer, t, theme};
 use glint_core::host::async_runtime::JoinError;
-use glint_model::paths::base_name;
+use glint_model::location::Location;
+use glint_model::paths::{base_name, into_text};
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
@@ -103,7 +104,7 @@ type OnUnlocked = Rc<dyn Fn(&mut Window, &mut App)>;
 /// encrypted), tried as it is given: kept in memory until Glint closes once it opens it. By default the folder
 /// shown is read again after, without the locks (`PasswordForm`).
 pub struct PasswordForm {
-    path: String,
+    path: PathBuf,
     input: Entity<InputState>,
     unlocks: Entity<Unlocks>,
     busy: bool,
@@ -114,13 +115,13 @@ pub struct PasswordForm {
 
 impl PasswordForm {
     /// A form for `path` that reads the folder on screen again once it unlocks.
-    pub fn new(path: impl Into<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(path: impl Into<PathBuf>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self::with_callback(path, reload_active_tab, window, cx)
     }
 
     /// A form for `path` that runs `on_unlocked` once it unlocks.
     pub fn with_callback(
-        path: impl Into<String>,
+        path: impl Into<PathBuf>,
         on_unlocked: impl Fn(&mut Window, &mut App) + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -158,7 +159,8 @@ impl PasswordForm {
         self.busy = true;
         self.error = None;
         cx.notify();
-        let call = self.unlocks.read(cx).backend.unlock(self.path.clone(), password);
+        // glint-core takes the path as text.
+        let call = self.unlocks.read(cx).backend.unlock(into_text(&self.path), password);
         cx.spawn_in(window, async move |this, cx| {
             let result = core_bridge::call(call).await;
             let _ = this.update_in(cx, |this, window, cx| match result {
@@ -276,10 +278,11 @@ impl Render for PasswordDialog {
 pub fn ask_archive_password(
     window: &mut Window,
     cx: &mut App,
-    path: String,
+    path: PathBuf,
     retry: impl Fn(&mut Window, &mut App) + 'static,
 ) {
-    let name = base_name(&path).to_string();
+    // The name is only shown.
+    let name = base_name(&into_text(&path)).to_string();
     let form = cx.new(|cx| {
         PasswordForm::with_callback(
             path,
@@ -301,16 +304,16 @@ pub fn ask_archive_password(
     input.update(cx, |input, cx| input.focus(window, cx));
 }
 
-/// Answers `Notice::ArchivePassword`: asks for the password of `path`, then opens it again in `tab`,
+/// Answers `Notice::ArchivePassword`: asks for the password of `location`, then opens it again in `tab`,
 /// selecting `select` (what `navigate` was doing when it failed).
 pub fn ask_for_notice(
     window: &mut Window,
     cx: &mut App,
-    path: String,
+    location: Location,
     tab: explorer::TabId,
     select: Option<Vec<PathBuf>>,
 ) {
-    let target = path.clone();
+    let path = PathBuf::from(location.os_text().into_owned());
     ask_archive_password(window, cx, path, move |_, cx| {
         if let Some(explorer) = explorer::try_explorer(cx) {
             let options = explorer::NavOptions {
@@ -318,7 +321,7 @@ pub fn ask_for_notice(
                 tab: Some(tab),
                 ..Default::default()
             };
-            explorer.update(cx, |explorer, cx| explorer.navigate(target.clone(), options, cx));
+            explorer.update(cx, |explorer, cx| explorer.navigate(location.clone(), options, cx));
         }
     });
 }

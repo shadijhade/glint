@@ -10,6 +10,7 @@
 use super::action_run::{CoreError, Fut};
 use crate::kit::prelude::*;
 use crate::{core_bridge, explorer, persistence, t, theme};
+use glint_model::location::Location;
 use glint_model::paths::base_name;
 use glint_model::store::RemoteConnection;
 use std::rc::Rc;
@@ -555,7 +556,9 @@ impl RemoteDialog {
         if (new || self.open_after)
             && let Some(tabs) = explorer::try_explorer(cx)
         {
-            tabs.update(cx, |e, cx| e.navigate(path, explorer::NavOptions::default(), cx));
+            // A connection keeps its share's path as text.
+            let share = Location::parse(&path);
+            tabs.update(cx, |e, cx| e.navigate(share, explorer::NavOptions::default(), cx));
         }
     }
 

@@ -8,6 +8,7 @@ use super::{
 };
 use crate::components::settings::Backend as _;
 use crate::explorer::ReadingNote;
+use glint_model::location::Location;
 
 /// Says what the explorer has to say in the main window: a notification, or for an archive whose list of files
 /// is encrypted the password question, then the folder again.
@@ -50,7 +51,7 @@ pub(super) fn notice_for(notice: &explorer::Notice) -> Option<Notification> {
             Notification::info(t!(
                 "7-Zip reads disc and disk images, installers and packages. Glint installs it in a few seconds."
             ))
-            .title(t!("“{name}” opens with 7-Zip", name = name_of(&path)))
+            .title(t!("“{name}” opens with 7-Zip", name = name_of(path.os_text())))
             .id::<SevenZipToast>()
             .action(move |_, _, _| {
                 let (path, select) = (path.clone(), select.clone());
@@ -152,7 +153,7 @@ pub(super) fn installing(fetch: &Fetch) -> Notification {
 fn install_seven_zip(
     window: &mut Window,
     cx: &mut App,
-    path: String,
+    path: Location,
     tab: explorer::TabId,
     select: Option<Vec<PathBuf>>,
 ) {

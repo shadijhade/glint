@@ -344,8 +344,8 @@ pub enum Notice {
     /// An archive whose list of files is encrypted: ask for its password, then navigate to `path`
     /// again, selecting `select`, in `tab`.
     ArchivePassword {
-        /// The archive's path, as text.
-        path: String,
+        /// The archive, or the folder in it, that was being opened.
+        path: Location,
         /// The tab that was opening it.
         tab: TabId,
         /// Paths to select once it is open, as they were asked for.
@@ -355,8 +355,8 @@ pub enum Notice {
     },
     /// `“{name}” opens with 7-Zip`: offers to install it, then to open `path` again.
     NeedsSevenZip {
-        /// The file that needs 7-Zip, as text.
-        path: String,
+        /// The file that needs 7-Zip.
+        path: Location,
         /// The tab that was opening it.
         tab: TabId,
         /// Paths to select once it is open.

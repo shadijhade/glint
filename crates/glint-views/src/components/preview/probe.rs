@@ -102,7 +102,7 @@ impl TextProbe {
         self.state = match probe {
             Err(error) => {
                 let form = (is_archived(&entry) && error.wants_password())
-                    .then(|| cx.new(|cx| PasswordForm::new(path, window, cx)));
+                    .then(|| cx.new(|cx| PasswordForm::new(entry.path.clone(), window, cx)));
                 Probed::Failed(error.to_string().into(), form)
             }
             Ok(Probe { binary: true, .. }) => {

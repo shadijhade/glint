@@ -9,7 +9,7 @@ use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::file_types::is_picture_or_video;
 use glint_model::location::Location;
-use glint_model::paths::{base_name, parent_path};
+use glint_model::paths::base_name;
 use gpui_kit::UniformListScrollHandle;
 use std::collections::HashSet;
 use std::hash::{Hash, Hasher};
@@ -169,7 +169,7 @@ impl CleanupDialog {
                 // The scan gives each item's path as text.
                 explorer.open_requested(
                     &[LaunchTarget {
-                        path: Location::parse(&parent_path(&path)),
+                        path: Location::parse(&path).parent(),
                         select: Some(PathBuf::from(&path)),
                     }],
                     cx,

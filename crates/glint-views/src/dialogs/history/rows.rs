@@ -10,7 +10,9 @@ use crate::{explorer, t, theme};
 use glint_core::index::HistoryKind as Kind;
 use glint_core::index::{HistoryAnswer, HistoryEvent};
 use glint_model::format::format_full_date;
+use glint_model::location::Location;
 use glint_model::paths::parent_path;
+use std::path::PathBuf;
 use std::rc::Rc;
 
 impl HistoryDialog {
@@ -35,7 +37,7 @@ impl HistoryDialog {
     fn jump_button(
         index: usize,
         still_there: bool,
-        jump: Option<(String, Option<String>, SharedString)>,
+        jump: Option<(Location, Option<PathBuf>, SharedString)>,
     ) -> impl IntoElement {
         let icon_name = if still_there {
             IconName::FolderInput
@@ -83,15 +85,16 @@ impl HistoryDialog {
             _ => place.clone(),
         };
         // What the button does: show it where it is now, or open the folder it was in.
-        let jump: Option<(String, Option<String>, SharedString)> = match (still_there, old_folder(e)) {
+        // The index names paths as text.
+        let jump: Option<(Location, Option<PathBuf>, SharedString)> = match (still_there, old_folder(e)) {
             (Some(path), _) => Some((
-                parent_path(path),
-                Some(path.to_string()),
+                Location::parse(path).parent(),
+                Some(PathBuf::from(path)),
                 t!("Show it where it is now: {now}", now = path),
             )),
             (None, Some(folder)) => {
                 let title = t!("Open the folder it was in: {folder}", folder = folder.as_str());
-                Some((folder, None, title))
+                Some((Location::parse(&folder), None, title))
             }
             (None, None) => None,
         };
