@@ -69,7 +69,7 @@ pub fn is_rtl() -> bool {
 
 /// Mirrors the layout (tests that check a view is direction-neutral).
 #[cfg(any(test, feature = "test-support"))]
-pub fn set_mirror(rtl: bool) {
+pub(crate) fn set_mirror(rtl: bool) {
     MIRROR.store(rtl, Ordering::Relaxed);
 }
 
