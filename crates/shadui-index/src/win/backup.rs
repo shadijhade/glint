@@ -34,7 +34,7 @@ impl BackupReader {
         // SAFETY: the file is open as long as `self` is, and synchronous, so Windows writes nothing to `buf` or `got`
         // after the call returns. `buf` goes with its length, `got` is a local, and `context` is null or what an
         // earlier call on this file left in it.
-        unsafe { BackupRead(self.file.0.0, buf, &raw mut got, false, false, &raw mut self.context) }?;
+        unsafe { BackupRead(self.file.raw(), buf, &raw mut got, false, false, &raw mut self.context) }?;
         Ok((got as usize).min(buf.len()))
     }
 
@@ -48,7 +48,7 @@ impl BackupReader {
         // it.
         let _ = unsafe {
             BackupSeek(
-                self.file.0.0,
+                self.file.raw(),
                 u32::try_from(n & 0xFFFF_FFFF).unwrap_or(0),
                 u32::try_from(n >> 32).unwrap_or(0),
                 &raw mut low,
@@ -66,7 +66,16 @@ impl Drop for BackupReader {
             let mut got = 0u32;
             // An abort that fails leaves nothing to undo, as the file is closed next.
             // SAFETY: the abort frees the context the earlier calls made, and nothing is read into the empty buffer.
-            let _ = unsafe { BackupRead(self.file.0.0, &mut [], &raw mut got, true, false, &raw mut self.context) };
+            let _ = unsafe {
+                BackupRead(
+                    self.file.raw(),
+                    &mut [],
+                    &raw mut got,
+                    true,
+                    false,
+                    &raw mut self.context,
+                )
+            };
         }
     }
 }

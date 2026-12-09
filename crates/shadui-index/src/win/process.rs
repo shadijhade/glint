@@ -135,7 +135,8 @@ pub(crate) fn process_cpu_time() -> windows::core::Result<u64> {
 pub(crate) fn open_current_thread() -> io::Result<Handle> {
     // SAFETY: the calls take no pointers: a handle to this thread is asked for.
     unsafe { OpenThread(THREAD_TERMINATE, false, GetCurrentThreadId()) }
-        .map(Handle)
+        // SAFETY: `OpenThread` just returned this handle, which nothing else owns or closes.
+        .map(|thread| unsafe { Handle::from_raw(thread) })
         .map_err(os_error)
 }
 
@@ -143,5 +144,5 @@ pub(crate) fn open_current_thread() -> io::Result<Handle> {
 /// because a thread that isn't in a call has nothing to cancel.
 pub(crate) fn cancel_synchronous_io(thread: &Handle) {
     // SAFETY: `thread` is an open handle for as long as the reference lives.
-    let _ = unsafe { CancelSynchronousIo(thread.0) };
+    let _ = unsafe { CancelSynchronousIo(thread.raw()) };
 }

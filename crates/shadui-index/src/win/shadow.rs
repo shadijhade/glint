@@ -127,7 +127,8 @@ pub(crate) fn object_directory(path: &str) -> windows::core::Result<Vec<String>>
     let mut dir = HANDLE::default();
     // SAFETY: `units`, `name` and `attributes` are locals that outlive the call, and `dir` is a local it writes.
     unsafe { NtOpenDirectoryObject(&raw mut dir, DIRECTORY_QUERY, &raw const attributes) }.ok()?;
-    let dir = Handle(dir);
+    // SAFETY: `NtOpenDirectoryObject` just opened this handle, which nothing else owns or closes.
+    let dir = unsafe { Handle::from_raw(dir) };
     // The entries, an empty one, then their names.
     let mut buffer = AlignedBuf::new(64 << 10);
     let mut names = Vec::new();
@@ -137,7 +138,7 @@ pub(crate) fn object_directory(path: &str) -> windows::core::Result<Vec<String>>
         // SAFETY: `dir` is the open directory, the buffer goes with its length, and `context` is a local.
         let status = unsafe {
             NtQueryDirectoryObject(
-                dir.0,
+                dir.raw(),
                 Some(buffer.as_mut_ptr().cast()),
                 u32::try_from(buffer.len()).unwrap_or(u32::MAX),
                 u8::from(false),

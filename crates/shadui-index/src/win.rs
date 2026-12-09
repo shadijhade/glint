@@ -78,7 +78,7 @@ struct WindowsError(#[source] windows::core::Error);
 /// writes nothing to the caller's buffers after that. Only this module and its children make one, each from a handle
 /// they opened without `FILE_FLAG_OVERLAPPED`.
 #[derive(Debug)]
-pub struct SyncHandle(Handle);
+pub(crate) struct SyncHandle(Handle);
 
 impl SyncHandle {
     /// Opens `path`, a file or a whole volume (`\\.\C:`), with `access` and `flags`, shared with every other program.
@@ -87,7 +87,7 @@ impl SyncHandle {
     /// # Errors
     ///
     /// Any error from opening `path`, such as `PermissionDenied` for a volume when the caller isn't an administrator.
-    pub fn open(path: impl AsRef<Path>, access: u32, flags: u32) -> io::Result<SyncHandle> {
+    pub(crate) fn open(path: impl AsRef<Path>, access: u32, flags: u32) -> io::Result<SyncHandle> {
         OpenOptions::new()
             .access_mode(access)
             .custom_flags(flags & !FILE_FLAG_OVERLAPPED.0)
@@ -100,10 +100,10 @@ impl SyncHandle {
     /// # Errors
     ///
     /// Any error from reading the file's information.
-    pub fn metadata(&self) -> io::Result<Metadata> {
+    pub(crate) fn metadata(&self) -> io::Result<Metadata> {
         // SAFETY: the `File` is made from this value's open handle and is never dropped, so the handle stays this
         // value's to close.
-        let file = ManuallyDrop::new(unsafe { File::from_raw_handle(self.0.0.0) });
+        let file = ManuallyDrop::new(unsafe { File::from_raw_handle(self.raw().0) });
         file.metadata()
     }
 }

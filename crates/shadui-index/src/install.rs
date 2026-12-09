@@ -343,7 +343,8 @@ pub(crate) fn start_after(pid: u32) -> io::Result<()> {
     // SAFETY: the call takes no pointers; a process that is gone makes it fail.
     let process = unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) }
         .ok()
-        .map(win::Handle);
+        // SAFETY: `OpenProcess` just returned this handle, which nothing else owns or closes.
+        .map(|process| unsafe { win::Handle::from_raw(process) });
     // Stopping saves the snapshots, which takes a while on big drives.
     let started = Instant::now();
     while state(&service)? != SERVICE_STOPPED {
@@ -354,7 +355,7 @@ pub(crate) fn start_after(pid: u32) -> io::Result<()> {
     }
     if let Some(process) = process {
         // SAFETY: `process` is the handle opened above, still held.
-        unsafe { WaitForSingleObject(process.0, 30_000) };
+        unsafe { WaitForSingleObject(process.raw(), 30_000) };
     }
     start(&service)
 }

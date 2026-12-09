@@ -116,7 +116,7 @@ fn search_request() -> SearchRequest {
 #[test]
 fn a_service_that_never_answers_is_given_up_on_and_its_connection_dropped() {
     let (app, service) = by_hand("silent");
-    let pooled = app.0;
+    let pooled = app.raw();
     pool_put(app);
     let limit = Duration::from_millis(300);
     let asked = asking(limit, || call_pooled(status_ref));
@@ -126,7 +126,7 @@ fn a_service_that_never_answers_is_given_up_on_and_its_connection_dropped() {
     assert!(took >= limit && took < limit + Duration::from_secs(2), "{took:?}");
     let pool = POOL.lock().unwrap();
     assert!(
-        pool.iter().all(|entry| entry.pipe.0 != pooled),
+        pool.iter().all(|entry| entry.pipe.raw() != pooled),
         "kept for the next call"
     );
 }

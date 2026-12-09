@@ -282,7 +282,7 @@ fn read_outcome(root: &Handle, reference: u64) -> Result<Option<Marked>, Busy> {
 /// [`read_outcome`] with a busy item as `None`, as an item that can't be opened.
 #[must_use]
 #[cfg(test)]
-pub fn read_ref(root: &Handle, reference: u64) -> Option<Marked> {
+pub(crate) fn read_ref(root: &Handle, reference: u64) -> Option<Marked> {
     read_outcome(root, reference).unwrap_or(None)
 }
 

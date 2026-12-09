@@ -71,7 +71,7 @@ pub(crate) fn trusted(owner: &str) -> bool {
 /// `NotRunning` when neither the service's pipe nor its legacy one exists, `NoAccess` when this user may not open it,
 /// `Untrusted` when the system doesn't own it, and `Io` when it can't be opened or its owner read, or when it stays
 /// busy.
-pub fn connect() -> Result<Handle, Error> {
+pub(crate) fn connect() -> Result<Handle, Error> {
     match connect_to(crate::PIPE_NAME, &trusted) {
         // A service from before 0.6, which can then be offered its update.
         Err(Error::NotRunning) => connect_to(crate::LEGACY_PIPE_NAME, &trusted),
@@ -96,7 +96,7 @@ pub(crate) fn connect_to(name: &str, trust: &dyn Fn(&str) -> bool) -> Result<Han
         let error = match opened {
             Ok(pipe) => {
                 let handle = Handle::from(pipe);
-                let owner = win::owner_of(handle.0).map_err(Error::Io)?;
+                let owner = win::owner_of(handle.raw()).map_err(Error::Io)?;
                 if !trust(&owner) {
                     return Err(Error::Untrusted(owner));
                 }

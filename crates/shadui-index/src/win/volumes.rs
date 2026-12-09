@@ -26,7 +26,7 @@ pub(crate) fn read_at(file: &SyncHandle, offset: u64, buf: &mut [u8]) -> io::Res
     let mut read = 0;
     // SAFETY: `file` is synchronous, so the read is over when the call returns: `overlapped` only says where to read.
     // The buffer goes as a slice and `read` is a local.
-    unsafe { ReadFile(file.0.0, Some(buf), Some(&raw mut read), Some(&raw mut overlapped)) }.map_err(os_error)?;
+    unsafe { ReadFile(file.raw(), Some(buf), Some(&raw mut read), Some(&raw mut overlapped)) }.map_err(os_error)?;
     Ok(read as usize)
 }
 
@@ -50,7 +50,7 @@ unsafe fn control<I>(file: &SyncHandle, code: u32, input: Option<&I>, output: &m
     // call is over when it returns.
     unsafe {
         DeviceIoControl(
-            file.0.0,
+            file.raw(),
             code,
             input.map(|input| std::ptr::from_ref::<I>(input).cast()),
             input.map_or(0, |_| num::size_u32::<I>()),
@@ -182,7 +182,7 @@ pub(crate) fn read_file_usn_data(file: &SyncHandle, ask: READ_FILE_USN_DATA, out
 pub(crate) fn cancel_io(file: &Handle) {
     // It fails when no call is waiting, which leaves nothing to cancel.
     // SAFETY: `file` is open as long as the reference lives, and with no `OVERLAPPED` every call on it is cancelled.
-    let _ = unsafe { CancelIoEx(file.0, None) };
+    let _ = unsafe { CancelIoEx(file.raw(), None) };
 }
 
 #[cfg(test)]

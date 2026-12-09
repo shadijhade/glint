@@ -53,13 +53,14 @@ pub(crate) fn run_elevated(exe: &Path, args: &str, owner: Option<isize>) -> Resu
             os_error(e).into()
         });
     }
-    let process = Handle(info.hProcess);
+    // SAFETY: `ShellExecuteExW` gave this handle to the caller to close, as `SEE_MASK_NOCLOSEPROCESS` asks, and nothing
+    // else owns or closes it.
+    let process = unsafe { Handle::from_raw(info.hProcess) };
     let mut code = 0;
-    // SAFETY: `process` owns the handle `ShellExecuteExW` gave (asked for with `SEE_MASK_NOCLOSEPROCESS`) until it
-    // drops, after this; `code` is a local the call writes.
+    // SAFETY: `process` keeps the handle open until it drops, after this; `code` is a local the call writes.
     unsafe {
-        WaitForSingleObject(process.0, INFINITE);
-        GetExitCodeProcess(process.0, &raw mut code).map_err(os_error)?;
+        WaitForSingleObject(process.raw(), INFINITE);
+        GetExitCodeProcess(process.raw(), &raw mut code).map_err(os_error)?;
     }
     Ok(code)
 }

@@ -30,7 +30,8 @@ fn process_token(access: TOKEN_ACCESS_MASK) -> io::Result<Handle> {
     let mut token = HANDLE::default();
     // SAFETY: the process's own pseudo-handle; `token` is a local the call writes.
     unsafe { OpenProcessToken(GetCurrentProcess(), access, &raw mut token) }.map_err(os_error)?;
-    Ok(Handle(token))
+    // SAFETY: `OpenProcessToken` just opened this handle, which nothing else owns or closes.
+    Ok(unsafe { Handle::from_raw(token) })
 }
 
 /// Enables a privilege of this process by name, such as "`SeBackupPrivilege`". It can only enable one the process
@@ -53,7 +54,8 @@ pub(crate) fn enable_privilege(name: &str) -> io::Result<()> {
     unsafe { LookupPrivilegeValueW(PCWSTR::null(), PCWSTR(name.as_ptr()), &raw mut privilege.Luid) }
         .map_err(os_error)?;
     // SAFETY: `token` is open, and `privileges` is a local that holds the one privilege it counts.
-    unsafe { AdjustTokenPrivileges(token.0, false, Some(&raw const privileges), 0, None, None) }.map_err(os_error)?;
+    unsafe { AdjustTokenPrivileges(token.raw(), false, Some(&raw const privileges), 0, None, None) }
+        .map_err(os_error)?;
     // It succeeds without enabling a privilege the token doesn't hold, and says so only in the last error, which
     // nothing has changed since.
     // SAFETY: `GetLastError` only reads this thread's last error.
@@ -74,7 +76,7 @@ pub(crate) fn is_elevated() -> bool {
     // `len` a local.
     let ok = unsafe {
         GetTokenInformation(
-            token.0,
+            token.raw(),
             TokenElevation,
             Some((&raw mut elevation).cast()),
             num::size_u32::<TOKEN_ELEVATION>(),
@@ -124,7 +126,7 @@ pub(crate) fn current_user_sid() -> io::Result<String> {
     // fills, and `len` is a local.
     unsafe {
         GetTokenInformation(
-            token.0,
+            token.raw(),
             TokenUser,
             Some((&raw mut info).cast()),
             num::size_u32::<TokenUserAndSid>(),

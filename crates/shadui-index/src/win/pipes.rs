@@ -25,7 +25,7 @@ pub(crate) fn pipe_available(pipe: &Handle) -> windows::core::Result<u32> {
     let mut available = 0u32;
     // SAFETY: `pipe` is open as long as the reference lives, no bytes are read, and `available` is a local the call
     // writes.
-    unsafe { PeekNamedPipe(pipe.0, None, 0, None, Some(&raw mut available), None) }?;
+    unsafe { PeekNamedPipe(pipe.raw(), None, 0, None, Some(&raw mut available), None) }?;
     Ok(available)
 }
 
@@ -64,7 +64,8 @@ impl TestPipe {
         if handle == INVALID_HANDLE_VALUE {
             return Err(io::Error::last_os_error());
         }
-        Ok(TestPipe(Handle(handle)))
+        // SAFETY: `CreateNamedPipeW` just returned this handle, which nothing else owns or closes.
+        Ok(TestPipe(unsafe { Handle::from_raw(handle) }))
     }
 
     /// Waits until a client has opened the pipe, then gives the instance to read and write.
@@ -77,7 +78,7 @@ impl TestPipe {
         use windows::Win32::System::Pipes::ConnectNamedPipe;
         // SAFETY: the instance is open, and `create` made it without `FILE_FLAG_OVERLAPPED`, so with no `OVERLAPPED`
         // the call returns once a client is there.
-        match unsafe { ConnectNamedPipe(self.0.0, None) } {
+        match unsafe { ConnectNamedPipe(self.0.raw(), None) } {
             Ok(()) => Ok(self.0),
             Err(e) if e.code() == ERROR_PIPE_CONNECTED.to_hresult() => Ok(self.0),
             Err(e) => Err(os_error(e)),

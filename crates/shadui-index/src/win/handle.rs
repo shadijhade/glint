@@ -6,7 +6,23 @@ use windows::Win32::Foundation::{CloseHandle, HANDLE};
 
 /// An owned kernel handle, closed when dropped.
 #[derive(Debug)]
-pub struct Handle(pub HANDLE);
+pub(crate) struct Handle(HANDLE);
+
+impl Handle {
+    /// Takes over `handle`, which the new value closes when it drops.
+    ///
+    /// # Safety
+    ///
+    /// The caller owns `handle`, an open kernel handle or an invalid one, and nothing else closes it.
+    pub(crate) unsafe fn from_raw(handle: HANDLE) -> Handle {
+        Handle(handle)
+    }
+
+    /// The handle itself, for a call made while this value keeps it open.
+    pub(crate) fn raw(&self) -> HANDLE {
+        self.0
+    }
+}
 
 // SAFETY: a kernel handle is a number that is good on every thread of the process; all this value does to it on
 // its own is close it, once, when it drops.

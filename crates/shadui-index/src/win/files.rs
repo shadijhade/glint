@@ -43,7 +43,7 @@ pub(crate) fn file_information(
     // SAFETY: `file` is open, and `buf` is passed with its length. It is aligned for every class.
     unsafe {
         GetFileInformationByHandleEx(
-            file.0,
+            file.raw(),
             class,
             buf.as_mut_ptr().cast(),
             u32::try_from(buf.len()).unwrap_or(u32::MAX),
@@ -70,17 +70,18 @@ pub(crate) fn open_by_id(volume: &Handle, id: u128, access: u32) -> windows::cor
     };
     // SAFETY: `volume` is the caller's open handle, `descriptor` is a local with its size set, and no security
     // attributes are passed. The flags leave out `FILE_FLAG_OVERLAPPED`, so the new handle is synchronous.
-    unsafe {
+    let file = unsafe {
         OpenFileById(
-            volume.0,
+            volume.raw(),
             &raw const descriptor,
             access,
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
             None,
             FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
         )
-    }
-    .map(|file| SyncHandle(Handle(file)))
+    }?;
+    // SAFETY: `OpenFileById` just opened this handle, which nothing else owns or closes.
+    Ok(SyncHandle(unsafe { Handle::from_raw(file) }))
 }
 
 /// Opens the entry `name` of `folder` to read its attributes, as itself (a link isn't followed).
@@ -99,7 +100,7 @@ pub(crate) fn open_in(folder: &Handle, name: &OsStr) -> windows::core::Result<Ha
     };
     let attributes = OBJECT_ATTRIBUTES {
         Length: num::size_u32::<OBJECT_ATTRIBUTES>(),
-        RootDirectory: folder.0,
+        RootDirectory: folder.raw(),
         ObjectName: &raw const object,
         Attributes: OBJ_CASE_INSENSITIVE,
         ..Default::default()
@@ -124,7 +125,8 @@ pub(crate) fn open_in(folder: &Handle, name: &OsStr) -> windows::core::Result<Ha
         )
     };
     status.ok()?;
-    Ok(Handle(handle))
+    // SAFETY: `NtCreateFile` just opened this handle, which nothing else owns or closes.
+    Ok(unsafe { Handle::from_raw(handle) })
 }
 
 /// What `open_by_reference` gives back when the open itself works.
@@ -153,7 +155,7 @@ pub(crate) fn open_by_reference(root: &Handle, reference: u64, access: u32) -> w
     };
     let attributes = OBJECT_ATTRIBUTES {
         Length: num::size_u32::<OBJECT_ATTRIBUTES>(),
-        RootDirectory: root.0,
+        RootDirectory: root.raw(),
         ObjectName: &raw const name,
         Attributes: OBJECT_ATTRIBUTE_FLAGS(0),
         ..Default::default()
@@ -183,7 +185,8 @@ pub(crate) fn open_by_reference(root: &Handle, reference: u64, access: u32) -> w
         )
     };
     status.ok()?;
-    let handle = SyncHandle(Handle(handle));
+    // SAFETY: `NtCreateFile` just opened this handle, which nothing else owns or closes.
+    let handle = SyncHandle(unsafe { Handle::from_raw(handle) });
     if status == STATUS_OPLOCK_BREAK_IN_PROGRESS {
         return Ok(ByReference::OplockBreaking);
     }
@@ -355,11 +358,13 @@ impl Oplock {
             .open(path)
             .ok()?;
         let file = Handle::from(file);
-        // SAFETY: the call takes no pointers, and the event it makes is closed by its `Handle`.
-        let event = Handle(unsafe { CreateEventW(None, true, false, PCWSTR::null()) }.ok()?);
+        // SAFETY: the call takes no pointers.
+        let event = unsafe { CreateEventW(None, true, false, PCWSTR::null()) }.ok()?;
+        // SAFETY: `CreateEventW` just returned this handle, which nothing else owns or closes.
+        let event = unsafe { Handle::from_raw(event) };
         let mut request = Box::new(OplockRequest {
             over: OVERLAPPED {
-                hEvent: event.0,
+                hEvent: event.raw(),
                 ..Default::default()
             },
             input: REQUEST_OPLOCK_INPUT_BUFFER {
@@ -378,7 +383,7 @@ impl Oplock {
         // it. A call that completes at once is done when it returns, and a pending one once the drop sees it complete.
         let sent = unsafe {
             DeviceIoControl(
-                file.0,
+                file.raw(),
                 FSCTL_REQUEST_OPLOCK,
                 Some((&raw const request.input).cast()),
                 num::size_u32::<REQUEST_OPLOCK_INPUT_BUFFER>(),
@@ -406,7 +411,7 @@ impl Drop for Oplock {
         // Closing the handle completes the request.
         self.file = None;
         // SAFETY: the event is open, and nothing is passed by address.
-        let completed = unsafe { WaitForSingleObject(self.event.0, 5000) } == WAIT_OBJECT_0;
+        let completed = unsafe { WaitForSingleObject(self.event.raw(), 5000) } == WAIT_OBJECT_0;
         if !completed {
             // Windows may still write to the request, so it is never freed.
             std::mem::forget(self.request.take());
