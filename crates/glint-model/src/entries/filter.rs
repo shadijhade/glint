@@ -12,8 +12,8 @@ use crate::num::saturating_u64;
 use crate::paths::into_text;
 use chrono::{Local, NaiveDate, TimeDelta, TimeZone};
 use glint_query::{
-    Day, Item, Kind, Prop, Query, Taken, clean_term, fold, is_filter_term, is_marks_term, is_path_term, is_prop_term,
-    parse,
+    Day, Item, Kind, Prop, Query, Taken, TimeUnit, age_secs, clean_term, fold, is_filter_term, is_marks_term,
+    is_path_term, is_prop_term, parse,
 };
 use regex::Regex;
 
@@ -97,7 +97,7 @@ fn holds_in<Tz: TimeZone>(facts: &MediaFacts, prop: &Prop, now: i64, zone: &Tz) 
 fn taken_in<Tz: TimeZone>(taken: Taken, ms: i64, now: i64, zone: &Tz) -> bool {
     match taken {
         // In whole seconds, as the index counts a modified time's age.
-        Taken::Age(range) => range.holds_age(now.saturating_sub(ms) / 1000),
+        Taken::Age(range) => range.holds_age(age_secs(now, ms, TimeUnit::Millis)),
         Taken::Days { from, to } => {
             from.is_none_or(|day| midnight(zone, day).is_some_and(|start| ms >= start))
                 && to.is_none_or(|day| midnight(zone, day).is_some_and(|end| ms < end))
@@ -209,8 +209,7 @@ pub fn matcher_marks<'a, 'f: 'a>(
             folded: Some(e.lower.as_bytes()),
             kind: Kind::of_dir(e.dir),
             size: e.size,
-            // The index counts an age in whole seconds.
-            age_secs: now.saturating_sub(e.modified) / 1000,
+            age_secs: age_secs(now, e.modified, TimeUnit::Millis),
         };
         filters.accepts(item)
             && facts.is_none_or(|of| of(e).is_some_and(|said| filters.props().iter().all(|p| said.holds(p, now))))

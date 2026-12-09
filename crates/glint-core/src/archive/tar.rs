@@ -96,6 +96,12 @@ fn number(field: &[u8]) -> Option<u64> {
     Some(if any { value } else { 0 })
 }
 
+/// A header's time field (seconds since 1970) in milliseconds, 0 when it doesn't read. A base-256 field can hold more
+/// than `i64` does, so the time saturates at the latest there is.
+fn header_time(field: &[u8]) -> i64 {
+    i64::try_from(number(field).unwrap_or(0)).map_or(i64::MAX, |secs| secs.saturating_mul(1000))
+}
+
 /// A NUL-ended text field.
 fn text(field: &[u8]) -> &[u8] {
     &field[..field.iter().position(|&b| b == 0).unwrap_or(field.len())]
@@ -265,7 +271,7 @@ fn entry_of(block: &[u8; 512], kind: u8, size: u64, data_at: u64, pending: &mut 
         .mtime
         .take()
         .or(pending.global_mtime)
-        .unwrap_or_else(|| number(&block[136..148]).unwrap_or(0).cast_signed() * 1000);
+        .unwrap_or_else(|| header_time(&block[136..148]));
     // Only what Windows has: read-only when nobody may write it.
     let mode = number(&block[100..108]).unwrap_or(0o644);
     let attrs = u32::from(mode & 0o222 == 0);
@@ -437,19 +443,19 @@ pub(super) mod testing {
         block[157..157 + link.len()].copy_from_slice(link.as_bytes());
         block[257..263].copy_from_slice(b"ustar\0");
         block[263..265].copy_from_slice(b"00");
+        summed(block)
+    }
+
+    /// `block` with its checksum made right for what it holds.
+    pub(crate) fn summed(mut block: [u8; 512]) -> [u8; 512] {
         block[148..156].copy_from_slice(b"        ");
         let sum: u64 = block.iter().map(|&b| u64::from(b)).sum();
         block[148..155].copy_from_slice(format!("{sum:06o}\0").as_bytes());
         block
     }
-}
 
-#[cfg(test)]
-mod tests {
-    use super::testing::header;
-    use super::*;
-
-    fn tar_of(parts: &[(&[u8; 512], &[u8])]) -> Vec<u8> {
+    /// A tar of these headers, each followed by its data padded to a block, and the two empty blocks that end it.
+    pub(crate) fn tar_of(parts: &[(&[u8; 512], &[u8])]) -> Vec<u8> {
         let mut out = Vec::new();
         for (head, data) in parts {
             out.extend_from_slice(*head);
@@ -459,6 +465,12 @@ mod tests {
         out.extend([0u8; 1024]);
         out
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::testing::{header, summed, tar_of};
+    use super::*;
 
     #[test]
     fn reads_numbers_in_octal_and_base_256() {
@@ -466,6 +478,33 @@ mod tests {
         assert_eq!(number(b"   1750 \0"), Some(1000));
         assert_eq!(number(b"\0\0\0\0"), Some(0));
         assert_eq!(number(&[0x80, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0]), Some(2 << 32));
+    }
+
+    #[test]
+    fn a_time_past_what_a_clock_holds_saturates() {
+        let dated = |name: &str, field: [u8; 12]| {
+            let mut block = header(name, b'0', 0, "");
+            block[136..148].copy_from_slice(&field);
+            summed(block)
+        };
+        let base_256 = |n: u64| {
+            let mut field = [0x80; 12];
+            field[1..4].fill(0);
+            field[4..].copy_from_slice(&n.to_be_bytes());
+            field
+        };
+        // A PAX record counts its own length's digits and the space: 2 + 1 + 13 = 16.
+        let pax = "16 mtime=-1e300\n";
+        let tar = tar_of(&[
+            (&dated("seconds.txt", base_256(1_700_000_000)), b""),
+            (&dated("past-millis.txt", base_256(i64::MAX.cast_unsigned())), b""),
+            (&dated("past-i64.txt", base_256(u64::MAX)), b""),
+            (&header("pax", b'x', pax.len() as u64, ""), pax.as_bytes()),
+            (&header("ancient.txt", b'0', 0, ""), b""),
+        ]);
+        let entries = walk(&mut tar.as_slice(), 100, &mut read_through).unwrap();
+        let times: Vec<i64> = entries.iter().map(|e| e.item.modified).collect();
+        assert_eq!(times, [1_700_000_000_000, i64::MAX, i64::MAX, i64::MIN]);
     }
 
     #[test]

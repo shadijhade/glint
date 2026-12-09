@@ -135,6 +135,18 @@ fn a_time_after_now_is_newer_than_any_age() {
 }
 
 #[test]
+fn an_age_is_counted_in_whole_seconds_of_either_unit_and_saturates_at_the_ends() {
+    assert_eq!(age_secs(1_999, 0, TimeUnit::Millis), 1);
+    assert_eq!(age_secs(0, 10_000_000, TimeUnit::Ticks), -1);
+    assert_eq!(age_secs(5, i64::MIN, TimeUnit::Millis), i64::MAX / 1_000);
+    assert_eq!(age_secs(-5, i64::MAX, TimeUnit::Ticks), i64::MIN / 10_000_000);
+    let (recent, old) = (parse("dm:7d").unwrap().filters, parse("dm:>1y").unwrap().filters);
+    let modified = |at| file(b"x", 1, age_secs(1_765_000_000_000, at, TimeUnit::Millis));
+    assert!(!recent.accepts(modified(i64::MIN)) && old.accepts(modified(i64::MIN)));
+    assert!(recent.accepts(modified(i64::MAX)) && !old.accepts(modified(i64::MAX)));
+}
+
+#[test]
 fn a_size_below_0_bytes_is_refused_rather_than_read_as_empty_files() {
     for bad in ["size:<0", "size:<0b", "size:<0kb"] {
         assert_eq!(parse(bad), Err(QueryError::Size(bad.into())), "{bad}");

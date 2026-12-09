@@ -52,8 +52,35 @@ pub struct Item<'a> {
     pub kind: Kind,
     /// The size in bytes.
     pub size: u64,
-    /// How long ago the item was modified, in whole seconds; negative for a time after now.
+    /// How long ago the item was modified, in whole seconds; negative for a time after now. [`age_secs`] builds it.
     pub age_secs: i64,
+}
+
+/// The unit of the two times that [`age_secs`] takes one from the other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TimeUnit {
+    /// Milliseconds, as the window and archives keep Unix times.
+    Millis,
+    /// 100-nanosecond ticks, as a FILETIME counts them in the index.
+    Ticks,
+}
+
+impl TimeUnit {
+    /// How many of the unit make a second.
+    const fn per_sec(self) -> i64 {
+        match self {
+            TimeUnit::Millis => 1_000,
+            TimeUnit::Ticks => 10_000_000,
+        }
+    }
+}
+
+/// How long before `now` an item was `modified`, both in `unit`, in whole seconds as [`Item::age_secs`] holds it. The
+/// difference saturates, so a time near either end of `i64` (a damaged record or header) is very old or very new
+/// instead of wrapping around.
+#[must_use]
+pub const fn age_secs(now: i64, modified: i64, unit: TimeUnit) -> i64 {
+    now.saturating_sub(modified) / unit.per_sec()
 }
 
 /// A property of a photo, video or song: `width:>1920` and `height:` in pixels, `duration:>5m` (seconds, or

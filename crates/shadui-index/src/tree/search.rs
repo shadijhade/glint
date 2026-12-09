@@ -5,7 +5,7 @@ use crate::growth::RecordHasher;
 use crate::num;
 use crate::proto::{HIT_BY_COMMENT, HIT_BY_TAG};
 use crate::query::is_hidden;
-use glint_query::{Item, Kind, fold};
+use glint_query::{Item, Kind, TimeUnit, age_secs, fold};
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::hash::BuildHasherDefault;
@@ -17,7 +17,7 @@ fn item<'n>(rec: &Rec, name: &'n [u8], folded: Option<&'n [u8]>, now: i64) -> It
         folded,
         kind: Kind::of_dir(rec.dir()),
         size: rec.size(),
-        age_secs: (now - rec.modified) / 10_000_000,
+        age_secs: age_secs(now, rec.modified, TimeUnit::Ticks),
     }
 }
 

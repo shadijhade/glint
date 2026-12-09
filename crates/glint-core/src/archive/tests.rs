@@ -1659,6 +1659,38 @@ fn opens_password_protected_entries_with_their_password() {
 }
 
 #[test]
+fn an_entry_dated_before_any_clock_is_searched_as_the_oldest_there_is() {
+    let dir = scratch("tar-times");
+    // A PAX time of -1e300 seconds, which saturates to the earliest time an i64 holds. Its record counts its own
+    // length's digits and the space: 2 + 1 + 13 = 16.
+    let pax = b"16 mtime=-1e300\n";
+    let path = dir.join("times.tar");
+    fs::write(
+        &path,
+        tar::testing::tar_of(&[
+            (&tar::testing::header("pax", b'x', pax.len() as u64, ""), pax),
+            (&tar::testing::header("ancient.txt", b'0', 0, ""), b""),
+        ]),
+    )
+    .unwrap();
+    for (query, found) in [("dm:7d", 0), ("dm:>1y", 1)] {
+        let mut seen = 0;
+        search(
+            &text(&path),
+            query,
+            false,
+            &[],
+            None,
+            &AtomicBool::new(false),
+            &mut |_| seen += 1,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(seen, found, "{query}");
+    }
+}
+
+#[test]
 fn reads_what_7zip_made() {
     let dir = scratch("real");
     for name in ["real.7z", "real.zip"] {

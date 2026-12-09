@@ -4,7 +4,7 @@ use super::open::{enter, spot};
 use super::tree::ROOT;
 use super::{Failure, guarded};
 use crate::fsx::Entry;
-use glint_query::{Item, Kind, Query, fold, parse};
+use glint_query::{Item, Kind, Query, TimeUnit, age_secs, fold, parse};
 use shadui_index::query::{Excludes, NameMatcher, is_hidden};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -60,7 +60,7 @@ pub fn search(
                     folded,
                     kind: Kind::of_dir(c.dir),
                     size: c.size,
-                    age_secs: (now - c.modified) / 1000,
+                    age_secs: age_secs(now, c.modified, TimeUnit::Millis),
                 }) {
                     if found == max {
                         return Ok((archive.format.label(), true));

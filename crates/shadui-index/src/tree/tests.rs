@@ -720,6 +720,22 @@ fn builder_links_names_once_all_records_are_known() {
 }
 
 #[test]
+fn a_time_at_either_end_of_a_filetime_is_searched_as_very_old_or_very_new() {
+    let mut builder = Builder::new(32);
+    builder.record(ROOT, 5, true, 0, 0);
+    builder.record(20, 1, true, 0, 0);
+    builder.name(20, make_ref(ROOT, 5), &"Folder".into());
+    // Last write times a damaged record or a tool that stamps one can leave in the MFT.
+    builder.record(30, 1, false, 0x20, i64::MIN);
+    builder.name(30, make_ref(20, 1), &"ancient.txt".into());
+    builder.record(31, 1, false, 0x20, i64::MAX);
+    builder.name(31, make_ref(20, 1), &"future.txt".into());
+    let tree = builder.finish();
+    assert_eq!(find(&tree, "txt dm:7d", ROOT, true, &[]), [r"Folder\future.txt"]);
+    assert_eq!(find(&tree, "txt dm:>1y", ROOT, true, &[]), [r"Folder\ancient.txt"]);
+}
+
+#[test]
 fn folder_lists_follow_every_change() {
     let mut seed = 0x9E37_79B9_7F4A_7C15u64;
     let mut next = |n: u64| {
