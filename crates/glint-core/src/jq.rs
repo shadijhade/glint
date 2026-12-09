@@ -327,23 +327,7 @@ fn query(path: PathBuf, format: String, filter: &str) -> Result<Queried, Error> 
     let as_is = filter.is_empty() || filter == ".";
     // Opened here, so a file that can't be read is this query's error rather than an empty input.
     let input = if as_is { None } else { Some(std::fs::File::open(&path)?) };
-    let mut command = if as_is {
-        let mut worker = Command::new(std::env::current_exe()?);
-        worker.arg(WORKER_ARG);
-        worker
-    } else {
-        let mut jaq = crate::tools::command("jaq")?;
-        jaq.args([
-            "--from",
-            &format,
-            "--compact-output",
-            "--monochrome-output",
-            "--",
-            filter,
-        ]);
-        jaq
-    };
-    let mut child = command
+    let mut child = answerer(as_is, &format, filter)?
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -410,6 +394,29 @@ fn query(path: PathBuf, format: String, filter: &str) -> Result<Queried, Error> 
         elapsed: started.elapsed().as_secs_f64() * 1000.0,
         values: printed.values,
     })
+}
+
+/// The process that answers a query: Glint's worker for the file as it is, jaq for a filter.
+///
+/// # Errors
+///
+/// When this exe's path can't be read, or jaq isn't installed.
+fn answerer(as_is: bool, format: &str, filter: &str) -> Result<Command, Error> {
+    if as_is {
+        let mut worker = Command::new(std::env::current_exe()?);
+        worker.arg(WORKER_ARG);
+        return Ok(worker);
+    }
+    let mut jaq = crate::tools::command("jaq")?;
+    jaq.args([
+        "--from",
+        format,
+        "--compact-output",
+        "--monochrome-output",
+        "--",
+        filter,
+    ]);
+    Ok(jaq)
 }
 
 /// A JSON, YAML or TOML file's documents through a jq filter ("." for the file as it is).
