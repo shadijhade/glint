@@ -239,6 +239,44 @@ fn a_shadow_copy_top_keeps_its_name_in_the_trail() {
 }
 
 #[test]
+fn a_trail_runs_from_the_root_down_to_the_folder() {
+    let texts = |text: &str| -> Vec<String> {
+        let trail = Location::parse(text).crumbs();
+        trail.iter().map(|crumb| crumb.location.text().into_owned()).collect()
+    };
+    assert_eq!(texts(r"C:\Users\me"), [r"C:\", r"C:\Users", r"C:\Users\me"]);
+    assert_eq!(texts(r"\\nas\media\tv"), [r"\\nas", r"\\nas\media", r"\\nas\media\tv"]);
+    assert_eq!(texts("/a/b"), ["/", "/a", "/a/b"]);
+    assert_eq!(names(&Location::parse("/a/b").crumbs()), ["/", "a", "b"]);
+    assert_eq!(names(&Location::parse("relative").crumbs()), ["relative"]);
+    // An archive's names are folders like any other.
+    assert_eq!(
+        names(&Location::parse("C:\\D\u{f6}\\photos.zip\\2024\\old.7z\\summer").crumbs()),
+        [r"C:\", "D\u{f6}", "photos.zip", "2024", "old.7z", "summer"]
+    );
+    // Copy 9, because the paths tests teach Glint a name for copy 7 while these run.
+    let shadow = SHADOW_TOP.replace("Copy7", "Copy9");
+    assert_eq!(
+        names(&Location::parse(&format!(r"{shadow}Users\me")).crumbs()),
+        ["Shadow copy 9", "Users", "me"]
+    );
+}
+
+#[test]
+fn a_place_is_its_own_trail_and_this_pc_has_none() {
+    assert_eq!(Location::Place(Place::ThisPc).crumbs(), Vec::<Crumb>::new());
+    for (place, name) in [
+        (Place::RecycleBin, "Recycle Bin"),
+        (Place::Recent, "Recent"),
+        (Place::Gallery, "Gallery"),
+    ] {
+        let trail = Location::Place(place).crumbs();
+        assert_eq!(names(&trail), [name]);
+        assert_eq!(locations(&trail), [&Location::Place(place)]);
+    }
+}
+
+#[test]
 fn json_holds_the_text_or_the_units_of_a_path_that_is_not_valid_unicode() {
     for text in [
         paths::THIS_PC,

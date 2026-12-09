@@ -100,7 +100,7 @@ proptest! {
         prop_assert_eq!(path_key(&path_key(&path)), path_key(&path));
         // These only mustn't panic.
         parent_path(&path);
-        crumbs(&path);
+        crumbs_with(&path, shadow_name);
         let _ = share_root(&path);
         let _ = shadow_root_of(&path);
         linked_path(&path, r"C:\docs", r"C:\");

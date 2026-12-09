@@ -8,13 +8,6 @@ use crate::text::is_line_break;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock, PoisonError};
 
-/// `text` as UTF-16 with a closing NUL, for Win32 calls.
-#[must_use]
-pub fn nul_terminated(text: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
-    use std::os::windows::ffi::OsStrExt;
-    text.as_ref().encode_wide().chain(Some(0)).collect()
-}
-
 /// A name or path as text: unchanged and not copied when it's valid Unicode, and with U+FFFD for each unpaired
 /// surrogate, which Windows allows in a name and a `String` can't hold.
 #[must_use]
@@ -163,7 +156,7 @@ pub fn is_shadow_path(path: &str) -> bool {
 
 /// A shadow copy's top, with its closing backslash ("" for any other path).
 #[must_use]
-pub fn shadow_root_of(path: &str) -> String {
+pub(crate) fn shadow_root_of(path: &str) -> String {
     match shadow_match(path) {
         Some((end, _)) => format!("{}\\", path.get(..end).unwrap_or("")),
         None => String::new(),
@@ -487,13 +480,13 @@ pub fn linked_path(url: &str, folder: &str, root: &str) -> Option<String> {
     Some(format!("{volume}\\{}", parts.join("\\")))
 }
 
-/// One step of the breadcrumb trail: what to show, and where it goes.
+/// One step of the breadcrumb trail as text, which [`crate::location::Crumb`] is made from.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Crumb {
+pub(crate) struct Crumb {
     /// What the breadcrumb shows: a folder's name, or a place's own name (such as "Recycle Bin").
-    pub name: String,
+    pub(crate) name: String,
     /// Where the breadcrumb goes when clicked: the folder's full path, or the place's own path.
-    pub path: String,
+    pub(crate) path: String,
 }
 
 fn crumb(name: &str, path: &str) -> Crumb {
@@ -522,14 +515,9 @@ fn names_in(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// The breadcrumb trail: root first, then each folder down to `path`. The names of shadow copies' tops
-/// come from `set_shadow_name`.
-pub fn crumbs(path: &str) -> Vec<Crumb> {
-    crumbs_with(path, shadow_name)
-}
-
-/// `crumbs`, with the shadow copy naming given by `name_of_shadow` (called with a path in the shadow copy).
-pub fn crumbs_with(path: &str, name_of_shadow: impl Fn(&str) -> String) -> Vec<Crumb> {
+/// The breadcrumb trail: root first, then each folder down to `path`, with a shadow copy's top named by
+/// `name_of_shadow`, which gets a path in the shadow copy.
+pub(crate) fn crumbs_with(path: &str, name_of_shadow: impl Fn(&str) -> String) -> Vec<Crumb> {
     if path == THIS_PC {
         return Vec::new();
     }
@@ -589,7 +577,7 @@ fn split_server(path: &str) -> Option<(&str, &str)> {
 /// Of `paths`, those a drop on `dest` would do something with: not already in it, nor it or a folder
 /// above it.
 #[must_use]
-pub fn droppable(paths: &[String], dest: &str) -> Vec<String> {
+pub(crate) fn droppable(paths: &[String], dest: &str) -> Vec<String> {
     let dest_lower = dest.to_lowercase();
     let below = |p: &str| dest_lower.starts_with(&format!("{}\\", trim_separators(p).to_lowercase()));
     paths
@@ -643,14 +631,6 @@ mod tests {
 
     const SHADOW_TOP: &str = "\\\\?\\GLOBALROOT\\Device\\HarddiskVolumeShadowCopy7\\";
 
-    fn paths_of(trail: &[Crumb]) -> Vec<&str> {
-        trail.iter().map(|c| c.path.as_str()).collect()
-    }
-
-    fn names_of(trail: &[Crumb]) -> Vec<&str> {
-        trail.iter().map(|c| c.name.as_str()).collect()
-    }
-
     fn strings(items: &[&str]) -> Vec<String> {
         items.iter().map(ToString::to_string).collect()
     }
@@ -683,7 +663,7 @@ mod tests {
     }
 
     #[test]
-    fn roots_samepath_and_crumbs() {
+    fn roots_and_same_paths() {
         assert!(
             is_root("D:")
                 && is_root("D:\\")
@@ -692,15 +672,6 @@ mod tests {
                 && !is_root("C:\\Users")
         );
         assert!(same_path("c:\\users\\", "C:\\Users"));
-        assert_eq!(
-            paths_of(&crumbs("C:\\Users\\me")),
-            ["C:\\", "C:\\Users", "C:\\Users\\me"]
-        );
-        assert_eq!(
-            paths_of(&crumbs("\\\\nas\\media\\tv")),
-            ["\\\\nas", "\\\\nas\\media", "\\\\nas\\media\\tv"]
-        );
-        assert_eq!(crumbs(THIS_PC), Vec::<Crumb>::new());
     }
 
     #[test]
@@ -801,24 +772,9 @@ mod tests {
         );
         assert_eq!(parent_path(SHADOW_TOP), THIS_PC);
         assert_eq!(volume_of(&format!("{SHADOW_TOP}Users\\a.txt")), without_slash);
-        assert_eq!(
-            names_of(&crumbs(&format!("{SHADOW_TOP}Users\\me"))),
-            ["Shadow copy 7", "Users", "me"]
-        );
+        assert_eq!(shadow_name(&format!("{SHADOW_TOP}Users\\me")), "Shadow copy 7");
         set_shadow_name(SHADOW_TOP, "C: on 2 Nov");
-        assert_eq!(
-            crumbs(&format!("{SHADOW_TOP}Users")),
-            vec![
-                Crumb {
-                    name: "C: on 2 Nov".into(),
-                    path: SHADOW_TOP.into()
-                },
-                Crumb {
-                    name: "Users".into(),
-                    path: format!("{SHADOW_TOP}Users")
-                },
-            ]
-        );
+        assert_eq!(shadow_name(&format!("{SHADOW_TOP}Users")), "C: on 2 Nov");
         clear_shadow_names();
     }
 
@@ -826,12 +782,6 @@ mod tests {
     fn archive_paths() {
         assert!(in_archive_path("C:\\a\\report.docx\\word") && in_archive_path("C:\\a\\b.7z"));
         assert!(!in_archive_path("C:\\a\\docx\\b") && !in_archive_path("C:\\a\\b.zipper"));
-        // The archive's own top folder, and the crumbs into it: an archive's path is a folder path like any other.
-        let inside = "C:\\D\u{f6}\\photos.zip\\2024\\old.7z\\summer";
-        assert_eq!(
-            names_of(&crumbs(inside)),
-            ["C:\\", "D\u{f6}", "photos.zip", "2024", "old.7z", "summer"]
-        );
         assert_eq!(parent_path("C:\\D\u{f6}\\photos.zip"), "C:\\D\u{f6}");
     }
 
@@ -842,13 +792,6 @@ mod tests {
         assert!(is_root(RECYCLE_BIN) && parent_path(RECYCLE_BIN) == THIS_PC);
         assert!(!is_folder_path(RECYCLE_BIN) && !is_folder_path(THIS_PC));
         assert!(is_folder_path("C:\\") && is_folder_path("C:\\a.zip\\b"));
-        assert_eq!(
-            crumbs(RECYCLE_BIN),
-            vec![Crumb {
-                name: "Recycle Bin".into(),
-                path: RECYCLE_BIN.into()
-            }]
-        );
     }
 
     #[test]
@@ -866,15 +809,11 @@ mod tests {
     #[test]
     fn small_places_and_names() {
         assert!(is_recent("shell:RECENT") && is_gallery("Shell:gallery") && !is_recent(GALLERY));
-        assert_eq!(names_of(&crumbs(RECENT)), ["Recent"]);
-        assert_eq!(names_of(&crumbs(GALLERY)), ["Gallery"]);
         assert_eq!(base_name("C:\\a\\b\\"), "b");
         assert_eq!(base_name("C:\\"), "C:");
         assert_eq!(base_name("\\"), "\\");
         assert_eq!(parent_path("relative"), THIS_PC);
         assert_eq!(parent_path("/a"), "/");
-        assert_eq!(names_of(&crumbs("relative")), ["relative"]);
-        assert_eq!(names_of(&crumbs("/a/b")), ["/", "a", "b"]);
         assert!(same_path("\u{c4}\\", "\u{e4}"));
     }
 

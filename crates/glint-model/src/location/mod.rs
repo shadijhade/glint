@@ -208,7 +208,7 @@ impl Location {
         }
     }
 
-    /// The breadcrumb trail, root first, as [`paths::crumbs`] makes it.
+    /// The breadcrumb trail, root first, with a shadow copy's top named as [`paths::shadow_name`] names it.
     #[must_use]
     pub fn crumbs(&self) -> Vec<Crumb> {
         self.crumbs_with(paths::shadow_name)
@@ -277,8 +277,8 @@ impl Location {
         self.fold_key() == other.fold_key()
     }
 
-    /// Whether a drop of `item` on this folder would do something with it, as [`paths::droppable`] tells, which is when
-    /// `item` isn't in this folder already and is neither this folder nor a folder above it.
+    /// Whether a drop of `item` on this folder would do something with it, which is when `item` isn't in this folder
+    /// already and is neither this folder nor a folder above it.
     #[must_use]
     pub fn droppable(&self, item: &Path) -> bool {
         let folder = self.os_text();
