@@ -55,8 +55,9 @@ fn rig(cx: &mut TestAppContext) -> Rig {
 
 impl Rig {
     fn navigate(&self, cx: &mut TestAppContext) -> Task<bool> {
-        self.explorer
-            .update(cx, |e, cx| e.navigate_task(ARCHIVE, NavOptions::default(), cx))
+        self.explorer.update(cx, |e, cx| {
+            e.navigate_task(Location::from_path(ARCHIVE), NavOptions::default(), cx)
+        })
     }
 
     fn wait(cx: &mut TestAppContext, millis: u64) {

@@ -5,6 +5,7 @@ use crate::explorer::find_types::SearchIndex;
 use crate::explorer::model::Explorer;
 use crate::explorer::ops_types::{OpNotice, UndoId};
 use crate::explorer::types::{ExplorerEvent, FindRun, NavOptions, Notice};
+use glint_model::location::Location;
 use glint_model::paths::into_text;
 use gpui_kit::AppContext as _;
 use gpui_kit::{Entity, TestAppContext};
@@ -101,11 +102,12 @@ pub trait ExplorerRig {
 
 /// A harness that opens a folder and lets everything that starts run, saying whether it opened.
 pub trait GoSettles: ExplorerRig {
-    /// Opens `path` and lets everything that started run. Returns whether it opened.
-    fn go(&self, cx: &mut TestAppContext, path: &str) -> bool {
-        let task = self
-            .explorer()
-            .update(cx, |e, cx| e.navigate_task(path, NavOptions::default(), cx));
+    /// Opens the place `text` names, read by [`Location::parse`], and lets everything that started run. Returns
+    /// whether it opened.
+    fn go(&self, cx: &mut TestAppContext, text: &str) -> bool {
+        let task = self.explorer().update(cx, |e, cx| {
+            e.navigate_task(Location::parse(text), NavOptions::default(), cx)
+        });
         let done = cx.foreground_executor().block_test(task);
         cx.run_until_parked();
         done
@@ -114,11 +116,11 @@ pub trait GoSettles: ExplorerRig {
 
 /// A harness that opens a folder and asserts it opened.
 pub trait GoAsserts: ExplorerRig {
-    /// Opens `path` and asserts that it opened.
-    fn go(&self, cx: &mut TestAppContext, path: &str) {
-        let task = self
-            .explorer()
-            .update(cx, |e, cx| e.navigate_task(path, NavOptions::default(), cx));
+    /// Opens the place `text` names, read by [`Location::parse`], and asserts that it opened.
+    fn go(&self, cx: &mut TestAppContext, text: &str) {
+        let task = self.explorer().update(cx, |e, cx| {
+            e.navigate_task(Location::parse(text), NavOptions::default(), cx)
+        });
         assert!(cx.foreground_executor().block_test(task));
     }
 }

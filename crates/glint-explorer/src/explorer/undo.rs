@@ -193,6 +193,7 @@ mod tests {
     use crate::explorer::types::NavOptions;
     use crate::{state, testing};
     use glint_core::batch_rename;
+    use glint_model::location::Location;
     use glint_model::marks::Label;
     use gpui_kit::{AppContext as _, TestAppContext};
 
@@ -336,7 +337,9 @@ mod tests {
         );
         let explorer = cx.update(|cx| cx.new(|cx| Explorer::new(disk.source(), cx)));
         let runner = cx.update(FakeUndoRunner::install);
-        let task = explorer.update(cx, |e, cx| e.navigate_task("C:\\a", NavOptions::default(), cx));
+        let task = explorer.update(cx, |e, cx| {
+            e.navigate_task(Location::from_path("C:\\a"), NavOptions::default(), cx)
+        });
         cx.foreground_executor().block_test(task);
         cx.run_until_parked();
         (disk, explorer, runner)

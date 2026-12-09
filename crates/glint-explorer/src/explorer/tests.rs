@@ -70,7 +70,9 @@ impl Harness {
     }
 
     fn go_with(&self, cx: &mut TestAppContext, path: &str, options: NavOptions) -> bool {
-        let task = self.explorer.update(cx, |e, cx| e.navigate_task(path, options, cx));
+        let task = self
+            .explorer
+            .update(cx, |e, cx| e.navigate_task(Location::parse(path), options, cx));
         cx.foreground_executor().block_test(task)
     }
 
@@ -260,9 +262,9 @@ fn a_superseded_navigation_is_dropped(cx: &mut TestAppContext) {
     assert!(h.go(cx, "C:\\"));
     // `a` takes its time; the person clicks `b` meanwhile.
     let gate = h.disk.hold("C:\\a");
-    let slow = h
-        .explorer
-        .update(cx, |e, cx| e.navigate_task("C:\\a", NavOptions::default(), cx));
+    let slow = h.explorer.update(cx, |e, cx| {
+        e.navigate_task(Location::from_path("C:\\a"), NavOptions::default(), cx)
+    });
     h.read(cx, |e| assert!(e.active_tab().expect("a tab").loading));
     assert!(h.go(cx, "C:\\b"));
     assert_eq!(h.path(cx), "C:\\b");
@@ -490,9 +492,9 @@ fn a_change_on_disk_does_not_take_the_tab_back_from_a_folder_being_opened(cx: &m
     assert!(h.go(cx, "C:\\"));
     // Enter on a folder: its listing is on its way.
     let gate = h.disk.hold("C:\\a");
-    let opening = h
-        .explorer
-        .update(cx, |e, cx| e.navigate_task("C:\\a", NavOptions::default(), cx));
+    let opening = h.explorer.update(cx, |e, cx| {
+        e.navigate_task(Location::from_path("C:\\a"), NavOptions::default(), cx)
+    });
     cx.run_until_parked();
     // The folder being left changes meanwhile. Reading it again then would be the tab's newer navigation, and
     // the folder asked for would never open.
@@ -518,9 +520,9 @@ fn a_change_on_disk_does_not_take_the_tab_back_from_a_folder_being_opened(cx: &m
 
     // A folder that cannot be opened leaves the tab where it was: what changed there meanwhile is read then.
     let gate = h.disk.hold("C:\\gone");
-    let opening = h
-        .explorer
-        .update(cx, |e, cx| e.navigate_task("C:\\gone", NavOptions::default(), cx));
+    let opening = h.explorer.update(cx, |e, cx| {
+        e.navigate_task(Location::from_path("C:\\gone"), NavOptions::default(), cx)
+    });
     cx.run_until_parked();
     h.disk.folder("C:\\a", vec![file("C:\\a", "new.txt", 7, 7)]);
     cx.update(|cx| crate::core_bridge::emit(cx, crate::core_bridge::CoreEvent::DirChanged("C:\\a".into())));
@@ -683,8 +685,8 @@ fn duplicating_and_opening_in_new_tabs_place_tabs_like_a_browser(cx: &mut TestAp
     });
     // Middle-clicks: background tabs go after each other, and the active tab stays.
     h.run(cx, |e, cx| e.activate_tab(first, cx));
-    h.run(cx, |e, cx| e.open_in_new_tab("C:\\b", cx));
-    h.run(cx, |e, cx| e.open_in_new_tab("C:\\c", cx));
+    h.run(cx, |e, cx| e.open_in_new_tab(Location::from_path("C:\\b"), cx));
+    h.run(cx, |e, cx| e.open_in_new_tab(Location::from_path("C:\\c"), cx));
     assert_eq!(h.tab_paths(cx, 0), ["C:\\a", "C:\\b", "C:\\c", "C:\\a"]);
     assert_eq!(h.read(cx, Explorer::active_tab_id), first);
 }
@@ -771,7 +773,9 @@ fn opening_in_the_other_pane_turns_dual_view_on_and_keeps_the_keyboard_where_it_
     let h = harness(cx);
     standard_disk(&h.disk);
     assert!(h.go(cx, "C:\\a"));
-    let task = h.explorer.update(cx, |e, cx| e.open_in_other_pane("C:\\b", None, cx));
+    let task = h
+        .explorer
+        .update(cx, |e, cx| e.open_in_other_pane(Location::from_path("C:\\b"), None, cx));
     assert!(cx.foreground_executor().block_test(task));
     h.read(cx, |e| {
         assert!(e.is_dual());
@@ -1263,7 +1267,7 @@ fn the_last_folder_start_setting_falls_back_to_home_quietly(cx: &mut TestAppCont
     // "Last folder" with a last folder that is gone falls back to Home, quietly.
     h.explorer.update(cx, |e, cx| {
         let app = glint_model::store::AppState {
-            last_folder: Some("C:\\vanished".into()),
+            last_folder: Some(Location::from_path("C:\\vanished")),
             ..Default::default()
         };
         e.set_memory(Memory::from_app_state(app), cx);
@@ -1338,12 +1342,16 @@ fn start_restores_last_times_tabs_and_panes_and_opens_the_shown_ones(cx: &mut Te
         active_pane: 1,
         panes: vec![
             SessionPane {
-                paths: vec!["C:\\a".into(), "C:\\b".into(), "C:\\gone\\deeper".into()],
+                paths: vec![
+                    Location::from_path("C:\\a"),
+                    Location::from_path("C:\\b"),
+                    Location::from_path("C:\\gone\\deeper"),
+                ],
                 active: 1,
                 views: Some(vec![ViewMode::List, ViewMode::Grid, ViewMode::Columns]),
             },
             SessionPane {
-                paths: vec!["C:\\c".into()],
+                paths: vec![Location::from_path("C:\\c")],
                 active: 7,
                 views: None,
             },
@@ -1404,15 +1412,15 @@ fn start_with_launch_targets_opens_the_first_instead_of_the_start_folder(cx: &mu
     standard_disk(&h.disk);
     let targets = vec![
         LaunchTarget {
-            path: "C:\\a".into(),
+            path: Location::from_path("C:\\a"),
             select: Some("C:\\a\\notes.md".into()),
         },
         LaunchTarget {
-            path: "C:\\b".into(),
+            path: Location::from_path("C:\\b"),
             select: None,
         },
         LaunchTarget {
-            path: "C:\\c".into(),
+            path: Location::from_path("C:\\c"),
             select: None,
         },
     ];
@@ -1437,11 +1445,11 @@ fn an_item_asked_for_after_its_folder_is_selected_in_the_folders_tab(cx: &mut Te
     standard_disk(&h.disk);
     assert!(h.go(cx, "C:\\"));
     let open = |path: &str| LaunchTarget {
-        path: path.into(),
+        path: Location::parse(path),
         select: None,
     };
     let item = |path: &str, item: &str| LaunchTarget {
-        path: path.into(),
+        path: Location::parse(path),
         select: Some(item.into()),
     };
 
@@ -1589,8 +1597,8 @@ fn a_real_temporary_folder_lists_through_glint_core(cx: &mut TestAppContext) {
     let app = cx.update(|cx| cx.global::<Core>().app.clone());
     let source: Rc<dyn Source> = Rc::new(CoreSource::new(app));
     let explorer = cx.update(|cx| cx.new(|cx| Explorer::new(source, cx)));
-    let path = root.to_string_lossy().into_owned();
-    let task = explorer.update(cx, |e, cx| e.navigate_task(path.clone(), NavOptions::default(), cx));
+    let location = Location::from_path(root.clone());
+    let task = explorer.update(cx, |e, cx| e.navigate_task(location, NavOptions::default(), cx));
     let mut listed = false;
     for _ in 0..400 {
         cx.run_until_parked();
@@ -1791,9 +1799,9 @@ fn a_folder_says_it_is_loading_only_when_it_takes_a_moment(cx: &mut TestAppConte
     assert!(h.go(cx, "C:\\"));
     h.events.borrow_mut().clear();
     let gate = h.disk.hold("C:\\a");
-    let opening = h
-        .explorer
-        .update(cx, |e, cx| e.navigate_task("C:\\a", NavOptions::default(), cx));
+    let opening = h.explorer.update(cx, |e, cx| {
+        e.navigate_task(Location::from_path("C:\\a"), NavOptions::default(), cx)
+    });
     cx.run_until_parked();
     // Nothing is said at once: a folder read in a few milliseconds is drawn without a frame that says "loading".
     assert!(h.events.borrow().is_empty(), "{:?}", h.events.borrow());

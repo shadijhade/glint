@@ -5,6 +5,7 @@ use super::fake::*;
 use super::inside::InsideEngine;
 use super::*;
 use crate::testing;
+use glint_model::location::Location;
 use gpui_kit::{AppContext as _, Entity, TestAppContext};
 
 struct Rig {
@@ -273,7 +274,7 @@ fn a_whole_drive_is_searched_inside_only_when_asked(cx: &mut TestAppContext) {
     assert!(run.inside.offered && !run.inside.running);
 
     // "Inside files too".
-    r.find(cx, "needle", &Wider::in_scope("C:\\").inside_too());
+    r.find(cx, "needle", &Wider::in_scope(Location::from_path("C:\\")).inside_too());
     assert_eq!(r.disk.inside_searches().len(), 1);
     let run = r.run_of(cx);
     assert!(run.inside.running && !run.inside.offered);

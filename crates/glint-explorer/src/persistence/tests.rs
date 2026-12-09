@@ -24,10 +24,10 @@ fn temp_dir(name: &str) -> PathBuf {
 fn sample() -> AppState {
     let mut s = AppState::default();
     s.settings.theme = Theme::Dark;
-    s.pinned = vec!["C:\\Work".into()];
+    s.pinned = vec![Location::from_path("C:\\Work")];
     s.saved_searches = vec![SavedSearch {
         query: "*.rs".into(),
-        folder: "C:\\Code".into(),
+        folder: Location::from_path("C:\\Code"),
     }];
     s.remotes = vec![RemoteConnection {
         id: "nas".into(),
@@ -37,7 +37,7 @@ fn sample() -> AppState {
     }];
     s.history = vec![HistoryItem {
         query: "a".into(),
-        path: "C:\\".into(),
+        path: Location::from_path("C:\\"),
         timestamp: 100,
     }];
     s.visits.insert("C:\\Work".into(), Visit { count: 3, last: 50 });
@@ -144,7 +144,7 @@ fn missing_fields_get_their_defaults_and_the_rest_is_kept() {
     )
     .expect("writes");
     let loaded = load_from(&path);
-    assert_eq!(loaded.state.pinned, vec!["D:\\x".to_string()]);
+    assert_eq!(loaded.state.pinned, vec![Location::from_path("D:\\x")]);
     assert_eq!(loaded.state.settings.theme, Theme::Dark);
     assert!(loaded.set_aside.is_none());
     let _ = std::fs::remove_dir_all(&dir);
@@ -204,7 +204,7 @@ fn an_app_that_says_its_state_changed_is_asked_for_it_once_things_settle() {
     // A change after that: asked again.
     saver.changed();
     assert!(asked.recv_blocking().is_ok());
-    state.pinned.push("G:\\".into());
+    state.pinned.push(Location::from_path("G:\\"));
     saver.flush(state.clone());
     assert_eq!(load_from(&path).state, state);
     let _ = std::fs::remove_dir_all(&dir);
@@ -581,7 +581,10 @@ fn import_merges_chosen_parts_and_keeps_what_is_here() {
     // Only the chosen parts change.
     let did = import_settings(&mut state, &file, &[Part::Pinned], false);
     assert_eq!(did, vec!["2 pinned".to_string()]);
-    assert_eq!(state.pinned, vec!["C:\\Work".to_string(), "D:\\new".to_string()]);
+    assert_eq!(
+        state.pinned,
+        vec![Location::from_path("C:\\Work"), Location::from_path("D:\\new")]
+    );
     assert_eq!(state.settings.theme, Theme::Dark);
 
     let all = [
@@ -620,7 +623,10 @@ fn import_merges_chosen_parts_and_keeps_what_is_here() {
 
     // Replacing starts from nothing.
     let did = import_settings(&mut state, &file, &[Part::Pinned, Part::Settings], true);
-    assert_eq!(state.pinned, vec!["c:\\work".to_string(), "D:\\new".to_string()]);
+    assert_eq!(
+        state.pinned,
+        vec![Location::from_path("c:\\work"), Location::from_path("D:\\new")]
+    );
     assert_eq!(did, vec!["settings".to_string(), "2 pinned".to_string()]);
 }
 
@@ -670,7 +676,7 @@ fn pinned_places_names_go_with_them_to_another_pc() {
     .expect("parses");
     let mut fresh = AppState::default();
     import_settings(&mut fresh, &odd, &[Part::Pinned], false);
-    assert_eq!(fresh.pinned, vec!["D:\\a".to_string()]);
+    assert_eq!(fresh.pinned, vec![Location::from_path("D:\\a")]);
     assert!(fresh.pin_names.is_empty());
 }
 
@@ -747,13 +753,13 @@ fn live_settings_changes_reach_the_file_and_a_corrupt_file_is_kept(cx: &mut gpui
         init_at(cx, &path);
         assert!(corrupt_file_set_aside(cx).is_some());
         crate::state::update(cx, |s| s.show_hidden = true);
-        update_app(cx, |a| a.pinned.push("C:\\Pinned".into()));
+        update_app(cx, |a| a.pinned.push(Location::from_path("C:\\Pinned")));
         sync(cx);
         save_now(cx);
     });
     let saved = load_from(&path);
     assert!(saved.state.settings.show_hidden);
-    assert_eq!(saved.state.pinned, vec!["C:\\Pinned".to_string()]);
+    assert_eq!(saved.state.pinned, vec![Location::from_path("C:\\Pinned")]);
     assert!(
         std::fs::read_dir(&dir)
             .expect("lists")
@@ -781,12 +787,12 @@ fn contents(dir: &Path) -> Vec<(String, Vec<u8>)> {
 /// A saved state with a session and a last folder, which a secondary window must not take.
 fn with_session() -> AppState {
     let mut state = sample();
-    state.last_folder = Some("C:\\Last".into());
+    state.last_folder = Some(Location::from_path("C:\\Last"));
     state.session = Some(glint_model::store::Session {
         dual: false,
         active_pane: 0,
         panes: vec![glint_model::store::SessionPane {
-            paths: vec!["C:\\One".into(), "C:\\Two".into()],
+            paths: vec![Location::from_path("C:\\One"), Location::from_path("C:\\Two")],
             active: 1,
             views: None,
         }],
@@ -825,7 +831,7 @@ fn a_secondary_window_reads_the_settings_and_never_writes_anything(cx: &mut gpui
         assert!(app(cx).is_some_and(|a| a.session.is_none() && a.last_folder.is_none()));
         // Everything that would write: a setting, the saved state, a flush and the quit's save.
         crate::state::update(cx, |s| s.show_hidden = true);
-        update_app(cx, |a| a.pinned.push("C:\\Pinned".into()));
+        update_app(cx, |a| a.pinned.push(Location::from_path("C:\\Pinned")));
         sync(cx);
         save_now(cx);
     });
@@ -876,7 +882,7 @@ fn a_secondary_window_takes_the_main_windows_new_state(cx: &mut gpui_kit::TestAp
     // What a changed state in the main window looks like: a light theme, another pinned folder.
     let mut newer = sample();
     newer.settings.theme = Theme::Light;
-    newer.pinned.push("C:\\Newly".into());
+    newer.pinned.push(Location::from_path("C:\\Newly"));
     newer.session = None;
     let heard = std::rc::Rc::new(std::cell::Cell::new(0));
     cx.update(|cx| {

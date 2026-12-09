@@ -4,6 +4,7 @@
 use super::fake::*;
 use super::*;
 use crate::testing;
+use glint_model::location::Location;
 use gpui_kit::{AppContext as _, Entity, TestAppContext};
 use std::cell::RefCell;
 use std::path::Path;
@@ -69,9 +70,9 @@ impl EventRig for Rig {
 
 impl Rig {
     fn go(&self, cx: &mut TestAppContext, path: &str) {
-        let task = self
-            .explorer
-            .update(cx, |e, cx| e.navigate_task(path, NavOptions::default(), cx));
+        let task = self.explorer.update(cx, |e, cx| {
+            e.navigate_task(Location::parse(path), NavOptions::default(), cx)
+        });
         assert!(cx.foreground_executor().block_test(task), "{path} opens");
     }
 
@@ -467,7 +468,7 @@ fn a_saved_search_is_a_place_after_its_folder(cx: &mut TestAppContext) {
         e.run_saved_search(
             glint_model::store::SavedSearch {
                 query: "notes".into(),
-                folder: "C:\\a".into(),
+                folder: Location::from_path("C:\\a"),
             },
             cx,
         )

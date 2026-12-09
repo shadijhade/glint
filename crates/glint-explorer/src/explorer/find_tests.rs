@@ -6,7 +6,7 @@ use super::fake::*;
 use super::find_types::{FindOptions, Matching};
 use super::*;
 use crate::testing;
-use glint_model::location::Location;
+use glint_model::location::{Location, Place};
 use glint_model::store::SavedSearch;
 use gpui_kit::{Entity, TestAppContext};
 use std::cell::RefCell;
@@ -346,7 +346,9 @@ fn searching_the_same_folder_again_keeps_the_old_results_until_the_first_new_one
 
     // Another scope starts empty.
     r.find(cx, "report");
-    let task = r.run(cx, |e, cx| e.run_find("report", &Wider::in_scope("C:\\b"), cx));
+    let task = r.run(cx, |e, cx| {
+        e.run_find("report", &Wider::in_scope(Location::from_path("C:\\b")), cx)
+    });
     cx.foreground_executor().block_test(task);
     assert_eq!(r.names(cx), ["report2.pdf"]);
     assert_eq!(r.run_of(cx).expect("a search").scope, Location::parse("C:\\b"));
@@ -580,7 +582,9 @@ fn settings_decide_the_options_and_a_wider_search_overrides_them_once(cx: &mut T
     assert!(run.caveats.limited, "stopped at the result limit");
     assert_eq!(run.entries.len(), 1);
 
-    let wider = Wider::in_scope("C:\\").without_limit().skipping_nothing();
+    let wider = Wider::in_scope(Location::from_path("C:\\"))
+        .without_limit()
+        .skipping_nothing();
     let task = r.run(cx, |e, cx| e.run_find("report", &wider, cx));
     cx.foreground_executor().block_test(task);
     let call = r.disk.finds().pop().expect("a search was started");
@@ -742,7 +746,7 @@ fn a_saved_search_opens_its_folder_puts_its_query_in_the_box_and_searches(cx: &m
         e.run_saved_search(
             SavedSearch {
                 query: "report".into(),
-                folder: "C:\\b".into(),
+                folder: Location::from_path("C:\\b"),
             },
             cx,
         )
@@ -762,7 +766,7 @@ fn a_saved_search_opens_its_folder_puts_its_query_in_the_box_and_searches(cx: &m
         e.run_saved_search(
             SavedSearch {
                 query: "x".into(),
-                folder: "C:\\gone".into(),
+                folder: Location::from_path("C:\\gone"),
             },
             cx,
         )
@@ -790,7 +794,7 @@ fn a_saved_search_of_every_drive_runs_from_this_pc(cx: &mut TestAppContext) {
         e.run_saved_search(
             SavedSearch {
                 query: "report".into(),
-                folder: glint_model::paths::THIS_PC.into(),
+                folder: Location::Place(Place::ThisPc),
             },
             cx,
         )

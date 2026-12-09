@@ -9,6 +9,7 @@ use crate::explorer::{Drive, Explorer, NavOptions};
 use crate::testing;
 use glint_model::aware::{Algo, Origin, Part, Sums, Verdict, verdict};
 use glint_model::entries::attr;
+use glint_model::location::Location;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::{Cell, RefCell};
 
@@ -104,7 +105,9 @@ fn world(cx: &mut TestAppContext, fake: &Fake, disk: &FakeDisk, open: &str) -> W
     disk.set_drives(the_drives());
     cx.update(|cx| explorer::init_with(cx, disk.source()));
     let explorer = cx.update(|cx| explorer::explorer(cx));
-    let task = explorer.update(cx, |e, cx| e.navigate_task(open, NavOptions::default(), cx));
+    let task = explorer.update(cx, |e, cx| {
+        e.navigate_task(Location::parse(open), NavOptions::default(), cx)
+    });
     cx.foreground_executor().block_test(task);
     let task = explorer.update(cx, Explorer::refresh_drives);
     cx.foreground_executor().block_test(task);
