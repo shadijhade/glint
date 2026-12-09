@@ -3,7 +3,7 @@
 //! Type a few letters of a folder you have been to or of a command and Enter takes you there or does it. Text that
 //! looks like a path gets a "Go to" line first. [`Palette`] is opened with [`open`] / [`toggle`]; `commands` holds the
 //! commands, their ranking and highlights; [`Sources`] finds the editors. It is a dialog of the kit's dialog layer; its keys
-//! are bound here, not in `actions::BINDINGS`. A command that does things to files tells the window a [`MenuEvent`]
+//! are bound here, not in `actions::BINDINGS`. A command that does things to files tells the window a [`MenuEvent`](crate::components::menus::MenuEvent)
 //! through the menus' host ([`crate::components::menus::run`]); one that only changes the explorer or a setting is a
 //! [`commands::Change`].
 

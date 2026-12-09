@@ -1,9 +1,9 @@
 //! Tags and media facts for the rows a view shows, read in batches through core and kept per folder.
 //!
 //! A view asks for the entries it draws (`RowFacts::ask`, once a frame) and draws from what is kept
-//! ([`RowFacts::tags_of`], [`RowFacts::media_of`], [`media_cells`]). Asking again for what is read, or being read,
+//! ([`RowFacts::marks_of`], [`RowFacts::media_of`], [`media_cells`]). Asking again for what is read, or being read,
 //! costs a lookup. Only the rows shown and a few ahead are read, so a folder of 10,000 files scrolls like one of ten;
-//! a sort, group or filter by what rows hold needs every row's, which `explorer::marked` reads whole.
+//! a sort, group or filter by what rows hold needs every row's, which [`super::marked`] reads whole.
 //! A few folders are kept, each up to [`MOST_PER_FOLDER`] reads. A listing or a tag change reads the rows on screen
 //! again while the old dots keep showing, and a failed read says nothing until the folder is listed again.
 //! Core is called through `core_bridge::run`, never on the UI thread. Tests give `init_with` fakes.

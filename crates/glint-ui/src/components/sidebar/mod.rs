@@ -143,7 +143,7 @@ pub struct Sidebar {
     /// The row the keyboard is on, drawn with a ring while the sidebar has focus.
     cursor: Option<usize>,
     tree: Tree,
-    /// Saved searches' counts, by [`count_key`].
+    /// Saved searches' counts, by [`rows::count_key`].
     counts: HashMap<String, String>,
     /// Every tag instant search lists, with its count (empty where it lists none), and how many times it was asked
     /// (an older answer arriving late is dropped).

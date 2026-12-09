@@ -226,7 +226,7 @@ pub struct MenuHost {
 }
 
 /// The folder at `path` as Aware keeps what it finds out about it: like its row in its parent's list, with no size
-/// and the folder's date (`modified`, [`Explorer::folder_date`]), so the row and the folder's own menu share what is
+/// and the folder's date (`modified`, [`crate::explorer::Explorer::folder_date`]), so the row and the folder's own menu share what is
 /// found out. Another date is another folder to Aware: one that changed is asked about again.
 fn folder_entry(path: &str, modified: i64) -> FileEntry {
     let name = base_name(path).to_string();

@@ -196,7 +196,7 @@ impl ColumnsView {
             .into_any_element()
     }
 
-    /// A column's frame: its width, which gives way in a pane too narrow for the three columns ([`CENTER_WIDTH`]), and
+    /// A column's frame: its width, which gives way in a pane too narrow for the three columns ([`super::CENTER_WIDTH`]), and
     /// a border on its end edge (`faces_end`, the parent's `border-e`) or its start edge (the next column's
     /// `border-s`).
     pub(super) fn frame(id: &'static str, label: SharedString, width: f32, faces_end: bool, cx: &App) -> Stateful<Div> {

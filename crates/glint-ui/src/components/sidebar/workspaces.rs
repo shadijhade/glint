@@ -1,8 +1,8 @@
 //! Named workspaces in the window: the whole layout kept under a name and put back with one choice.
 //!
-//! The layout is the session that already remembers the tabs between runs ([`Explorer::workspace_layout`]), kept in the
+//! The layout is the session that already remembers the tabs between runs ([`crate::explorer::Explorer::workspace_layout`]), kept in the
 //! saved state ([`glint_model::store::Workspace`]), so saving and switching are single choices. Switching keeps the tabs
-//! that already show a wanted folder ([`Explorer::apply_workspace`]). The Workspaces button at the top of the sidebar
+//! that already show a wanted folder ([`crate::explorer::Explorer::apply_workspace`]). The Workspaces button at the top of the sidebar
 //! and Ctrl+K call the functions here.
 
 use super::Sidebar;

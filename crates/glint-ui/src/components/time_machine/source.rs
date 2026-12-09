@@ -27,7 +27,7 @@ pub type InspectFn = Arc<dyn Fn(String, Moment) -> Fut<Result<Vec<TimeEntry>, Ti
 pub type RestoreFn = Arc<dyn Fn(String, TimeEntry) -> Fut<Result<String, TimeError>> + Send + Sync>;
 pub type StageFn = Arc<dyn Fn(TimeEntry) -> Fut<Result<PathBuf, TimeError>> + Send + Sync>;
 
-/// Backend data source for [`TimeMachineModel`]: `glint-core` in production, a fake in tests.
+/// Backend data source for [`super::TimeMachineModel`]: `glint-core` in production, a fake in tests.
 #[derive(Clone)]
 pub struct Source {
     /// Streams the historical moments available for a folder, batch by batch.

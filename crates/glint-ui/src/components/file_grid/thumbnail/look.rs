@@ -9,7 +9,7 @@ pub struct Drawn {
     pub width: f32,
     pub height: f32,
     /// How much of the picture shows, 0 to 1: under 1 for the moment after a file's first picture came in, while it
-    /// fades in over its icon ([`Thumbnails::look_arriving`]); always 1 from [`Thumbnails::look`].
+    /// fades in over its icon ([`super::Thumbnails::look_arriving`]); always 1 from [`super::Thumbnails::look`].
     pub shown: f32,
 }
 
