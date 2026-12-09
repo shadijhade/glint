@@ -16,7 +16,10 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop::DropEffect;
 use crate::platform::secondary;
 use crate::{i18n, state, t, theme};
-use glint_model::paths::{THIS_PC, is_gallery, is_recent, is_recycle_bin, is_root, is_shadow_path, same_path};
+use glint_model::location::Location;
+use glint_model::paths::{
+    THIS_PC, into_text, is_gallery, is_recent, is_recycle_bin, is_root, is_shadow_path, same_path,
+};
 use std::borrow::Cow;
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -171,8 +174,10 @@ fn drive_title(drive: &Drive) -> String {
 
 /// What a tab is called: a search's query, the fixed names translated, a drive's name, a folder's name.
 pub(crate) fn name_of(explorer: &Explorer, tab: Option<&Tab>) -> String {
+    let this_pc = Location::default();
+    let location = tab.map_or(&this_pc, |t| &t.location);
     // A tab is named from its location's text.
-    let text = tab.map_or(Cow::Borrowed(THIS_PC), |t| t.location.text());
+    let text = location.text();
     let path = text.as_ref();
     if let Some(find) = tab.and_then(|t| t.find.as_ref()) {
         return find.query.clone();
@@ -191,7 +196,7 @@ pub(crate) fn name_of(explorer: &Explorer, tab: Option<&Tab>) -> String {
             None => path.to_string(),
         }
     } else {
-        explorer.tab_name(path)
+        explorer.tab_name(location)
     }
 }
 
@@ -210,7 +215,11 @@ pub(crate) fn glyph_of(explorer: &Explorer, tab: Option<&Tab>) -> Glyph {
         Glyph::Recent
     } else if is_gallery(path) {
         Glyph::Gallery
-    } else if let Some(known) = explorer.known_folders().iter().find(|k| same_path(&k.path, path)) {
+    } else if let Some(known) = explorer
+        .known_folders()
+        .iter()
+        .find(|k| same_path(&into_text(&k.path), path))
+    {
         Glyph::Known(known.id)
     } else if !is_root(path) {
         Glyph::Folder

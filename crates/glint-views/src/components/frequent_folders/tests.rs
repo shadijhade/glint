@@ -8,7 +8,7 @@ use crate::explorer::{Explorer, Memory};
 use crate::state;
 use crate::testing::{self, role_of};
 use glint_model::location::Location;
-use glint_model::store::{AppState, StartFolder};
+use glint_model::store::{AppState, OrderedMap, StartFolder};
 use gpui_kit::test::{ClickOptions, TestWindowExt};
 use gpui_kit::{Entity, MouseButton, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
@@ -30,6 +30,14 @@ fn visits(list: &[(&str, Visit)]) -> OrderedMap<Visit> {
     map
 }
 
+/// The visits as the explorer's memory keeps them.
+fn remembered(visits: OrderedMap<Visit>) -> Memory {
+    Memory::from_app_state(AppState {
+        visits,
+        ..AppState::default()
+    })
+}
+
 const NOW: i64 = 1_800_000_000_000;
 const DAY: i64 = 86_400_000;
 
@@ -47,21 +55,24 @@ fn the_most_frecent_folders_come_first_and_only_folders_count() {
         ("", visit(99, NOW)),
         ("shell:RecycleBinFolder", visit(99, NOW)),
     ]);
-    assert_eq!(frequent(&map, NOW), ["C:\\hot", "C:\\new", "C:\\old"]);
+    assert_eq!(
+        frequent(remembered(map).visits(), NOW),
+        ["C:\\hot", "C:\\new", "C:\\old"]
+    );
 }
 
 #[test]
 fn only_eight_show_and_ties_keep_the_order_the_visits_are_kept_in() {
     let paths: Vec<String> = (0..12).map(|i| format!("C:\\f{i}")).collect();
     let list: Vec<(&str, Visit)> = paths.iter().map(|p| (p.as_str(), visit(2, NOW))).collect();
-    let shown = frequent(&visits(&list), NOW);
+    let shown = frequent(remembered(visits(&list)).visits(), NOW);
     assert_eq!(shown.len(), MOST);
     assert_eq!(
         shown,
         paths[..MOST],
         "equal ranks stay in their order, like a stable sort"
     );
-    assert_eq!(frequent(&OrderedMap::new(), NOW), Vec::<String>::new());
+    assert_eq!(frequent(Memory::new().visits(), NOW), Vec::<String>::new());
 }
 
 fn setup(

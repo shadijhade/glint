@@ -18,8 +18,8 @@ use crate::explorer::{Explorer, droppable, is_bin};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect};
 use glint_model::file_lego::LegoRecipe;
+use glint_model::location::Location;
 use glint_model::num::saturating_usize;
-use glint_model::paths::into_text;
 use std::path::{Path, PathBuf};
 
 /// Where on the list a drop would land.
@@ -112,8 +112,7 @@ impl FileList {
     /// What a folder is called on the dragged picture: a drive's name, a known folder's, else its own, in the
     /// interface language.
     fn drop_name(&self, path: &Path, cx: &App) -> String {
-        // The name is only shown.
-        self.explorer.read(cx).tab_name(&into_text(path))
+        self.explorer.read(cx).tab_name(&Location::from_path(path))
     }
 
     /// Files are dragged over the list (every pointer move, for every list: only the one under the pointer

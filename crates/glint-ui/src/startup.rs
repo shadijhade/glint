@@ -16,6 +16,7 @@ use crate::notices::name_of;
 use crate::platform::window_state::ProgressState;
 use crate::platform::{launch, preview_host, secondary, tray, window_state};
 use crate::{core_bridge, explorer, persistence, state, t, workspace};
+use glint_model::location::Location;
 use glint_win::window::{Hwnd, Show};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -79,12 +80,13 @@ pub(crate) fn start(cx: &mut App, request: launch::Request) {
     // The first folders (last time's tabs, or what Glint was started with), then later launches: those wait
     // for the first ones, since the restored session would replace tabs placed before it. (A secondary window has
     // no session to restore: its one folder is its one tab.)
+    // A launch names its folders and items as text.
     let targets = request
         .open
         .into_iter()
         .map(|target| explorer::LaunchTarget {
-            path: target.path,
-            select: target.select,
+            path: Location::parse(&target.path),
+            select: target.select.map(PathBuf::from),
         })
         .collect();
     let first = explorer::explorer(cx).update(cx, |explorer, cx| explorer.init_explorer(targets, cx));
@@ -545,11 +547,12 @@ fn hear_later_launches(cx: &mut App) {
     let hub = launch::init(cx);
     cx.subscribe(&hub, |_, event: &launch::LaunchEvent, cx| match event {
         launch::LaunchEvent::Open(targets) => {
+            // A launch names its folders and items as text.
             let targets: Vec<_> = targets
                 .iter()
                 .map(|target| explorer::LaunchTarget {
-                    path: target.path.clone(),
-                    select: target.select.clone(),
+                    path: Location::parse(&target.path),
+                    select: target.select.as_ref().map(PathBuf::from),
                 })
                 .collect();
             explorer::explorer(cx).update(cx, |explorer, cx| explorer.open_requested(&targets, cx));
@@ -561,8 +564,8 @@ fn hear_later_launches(cx: &mut App) {
             let targets = targets
                 .iter()
                 .map(|target| explorer::LaunchTarget {
-                    path: target.path.clone(),
-                    select: target.select.clone(),
+                    path: Location::parse(&target.path),
+                    select: target.select.as_ref().map(PathBuf::from),
                 })
                 .collect();
             explorer::explorer(cx).update(cx, |explorer, cx| explorer.reveal_requested(targets, cx));
@@ -602,15 +605,16 @@ fn start_quick_search(cx: &mut App) {
     let hub = quick_search::init(cx);
     cx.subscribe(&hub, |_, event: &quick_search::QuickSearchEvent, cx| {
         if let quick_search::QuickSearchEvent::Reveal { path, dir } = event {
+            // Quick Search names what it found as text.
             let target = if *dir {
                 explorer::LaunchTarget {
-                    path: path.clone(),
+                    path: Location::parse(path),
                     select: None,
                 }
             } else {
                 explorer::LaunchTarget {
-                    path: glint_model::paths::parent_path(path),
-                    select: Some(path.clone()),
+                    path: Location::parse(&glint_model::paths::parent_path(path)),
+                    select: Some(PathBuf::from(path)),
                 }
             };
             explorer::explorer(cx).update(cx, |explorer, cx| explorer.open_requested(&[target], cx));

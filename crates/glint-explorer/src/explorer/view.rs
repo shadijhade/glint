@@ -81,9 +81,8 @@ impl Explorer {
             .get(&id)
             .filter(|t| prefs.list.per_folder_views && t.find.is_none() && !t.is_this_pc());
         if let Some(tab) = own {
-            let key = tab.location.lower_key();
             self.memory.set_folder_view(
-                &key,
+                &tab.location,
                 Some(FolderViewPatch {
                     columns: Some(columns),
                     ..Default::default()
@@ -99,7 +98,7 @@ impl Explorer {
 
     /// "Like other folders again": clears the columns, sort and view kept for `folder`.
     pub fn reset_folder_view(&mut self, folder: &Location, cx: &mut Context<Self>) {
-        self.memory.set_folder_view(&folder.lower_key(), None, now_ms());
+        self.memory.set_folder_view(folder, None, now_ms());
         cx.emit(ExplorerEvent::MemoryChanged);
         self.refresh_views(cx);
     }

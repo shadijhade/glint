@@ -8,8 +8,8 @@ use super::tree::{Kids, Tree};
 use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, drive_name};
 use glint_model::marks::{Label as MarkLabel, label_of};
 use glint_model::paths::{
-    GALLERY, RECENT, RECYCLE_BIN, THIS_PC, base_name, in_archive_path, is_gallery, is_network_path, is_recent,
-    join_path, same_path, share_root,
+    GALLERY, RECENT, RECYCLE_BIN, THIS_PC, base_name, in_archive_path, into_text, is_gallery, is_network_path,
+    is_recent, join_path, same_path, share_root,
 };
 use glint_model::store::{RemoteConnection, SavedSearch};
 use gpui_kit::SharedString;
@@ -430,13 +430,15 @@ fn push_quick_access(rows: &mut Vec<Row>, i: &Inputs) {
         "Your photos and videos, newest first by when each was taken",
     ));
     for k in i.known {
-        let tree = if i.tiles { None } else { i.tree_of(&k.path) };
+        // The rows name their folders as text.
+        let path = into_text(&k.path);
+        let tree = if i.tiles { None } else { i.tree_of(&path) };
         rows.push(Row::Place(Place {
             glyph: Glyph::Known(k.id),
             label: Label::Fixed(k.name),
-            path: k.path.clone(),
-            active: i.here(&k.path),
-            detail: k.path.clone().into(),
+            path: path.clone(),
+            active: i.here(&path),
+            detail: path.clone().into(),
             tree,
             capacity: None,
             eject: None,
@@ -445,7 +447,7 @@ fn push_quick_access(rows: &mut Vec<Row>, i: &Inputs) {
             tile: i.tiles,
         }));
         if tree.is_some() {
-            push_kids(rows, i, &k.path, 0);
+            push_kids(rows, i, &path, 0);
         }
     }
 }
@@ -761,7 +763,7 @@ mod tests {
         KnownFolder {
             id,
             name: id.name(),
-            path: path.to_string(),
+            path: path.into(),
         }
     }
 

@@ -16,7 +16,6 @@ use glint_model::paths::{THIS_PC, into_text};
 use glint_model::store::{Session, SessionPane, StartFolder};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
-use std::path::Path;
 use std::time::Duration;
 
 /// The folders shown are told to the next start this long after they last changed.
@@ -98,7 +97,7 @@ impl Explorer {
     /// Sets up the tabs the app starts with, and says which folders to open (the first half of `init`).
     fn begin(&mut self, launch: &[LaunchTarget], cx: &mut Context<Self>) -> Start {
         let prefs = Prefs::read(cx);
-        let home = Location::parse(self.home_folder());
+        let home = self.home_folder();
         let session = self.memory.session().cloned();
         let restored = match session {
             Some(session) if prefs.restore_tabs => self.restore_session(&session),
@@ -112,20 +111,13 @@ impl Explorer {
             // The first one instead of the start folder.
             let id = self.active_tab_id();
             let view = self.tabs.get(&id).map_or(ViewMode::List, |t| t.view);
-            self.tabs.insert(
-                id,
-                Tab::blank(
-                    id,
-                    Location::parse(&first.path),
-                    view,
-                    first.select.as_deref().map(Path::new),
-                ),
-            );
+            self.tabs
+                .insert(id, Tab::blank(id, first.path.clone(), view, first.select.as_deref()));
             let last = self.place_outside_tabs(rest, false);
             self.show_on_start(last);
             Start::Tabs(self.visible_tabs())
         } else {
-            let last = self.memory.last_folder().map(Location::parse);
+            let last = self.memory.last_folder();
             let start = match (prefs.start_folder, last) {
                 (StartFolder::ThisPc, _) => Location::Place(Place::ThisPc),
                 (StartFolder::Recent, _) => Location::Place(Place::Recent),
@@ -182,7 +174,7 @@ impl Explorer {
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
     pub(super) fn open_tab(&mut self, id: TabId, cx: &mut Context<Self>) -> Task<()> {
         let location = self.tabs.get(&id).map(|t| t.location.clone()).unwrap_or_default();
-        let home = Location::parse(self.home_folder());
+        let home = self.home_folder();
         let first = (!location.is_this_pc()).then(|| self.begin_walk(id, location.clone(), silently(id), cx));
         cx.spawn(async move |this, cx| open_tab_walk(&this, cx, id, location, home, first).await)
     }

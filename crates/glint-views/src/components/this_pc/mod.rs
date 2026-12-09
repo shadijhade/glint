@@ -19,6 +19,7 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect};
 use crate::{drops, i18n, t, theme};
 use glint_model::format::format_size;
+use glint_model::paths::into_text;
 use model::Step;
 use std::cell::{Cell, RefCell};
 use std::path::Path;
@@ -164,7 +165,8 @@ impl ThisPc {
             .map(|(i, k)| KnownTile {
                 id: k.id,
                 name: known_name(k.id),
-                path: k.path.clone(),
+                // The tiles keep their folders as text.
+                path: into_text(&k.path),
                 focus: old_known
                     .get(i)
                     .cloned()

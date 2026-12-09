@@ -15,7 +15,7 @@ use crate::explorer::{Explorer, KnownId, Listed};
 use crate::kit::prelude::*;
 use crate::{i18n, state, theme};
 use glint_model::entries::{FileEntry, is_hidden};
-use glint_model::paths::same_path;
+use glint_model::paths::{into_text, same_path};
 use std::time::Duration;
 
 /// How long the pointer rests on a tab or a crumb before its card opens.
@@ -94,7 +94,7 @@ fn known(explorer: &Explorer, path: &str, show_hidden: bool) -> (Option<Facts>, 
     let known_id = explorer
         .known_folders()
         .iter()
-        .find(|k| same_path(&k.path, path))
+        .find(|k| same_path(&into_text(&k.path), path))
         .map(|k| k.id);
     let shown = explorer
         .panes()
@@ -103,7 +103,8 @@ fn known(explorer: &Explorer, path: &str, show_hidden: bool) -> (Option<Facts>, 
         .filter_map(|id| explorer.tab(*id))
         .filter(|tab| tab.find.is_none())
         .filter_map(|tab| tab.listing.as_ref())
-        .find(|listed| same_path(&listed.path, path));
+        // The card's target is text.
+        .find(|listed| same_path(&listed.path.text(), path));
     let listed = shown.or_else(|| {
         explorer
             .peeks()

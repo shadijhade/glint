@@ -57,6 +57,7 @@ use crate::kit::prelude::*;
 use crate::{aware, i18n};
 use glint_model::aware::Probed;
 use glint_model::entries::FileEntry;
+use glint_model::location::Location;
 use glint_model::paths::base_name;
 use gpui_kit::{Anchor, anchored, deferred};
 use std::path::PathBuf;
@@ -364,7 +365,11 @@ impl MenuHost {
     /// A folder's name as the tabs say it, in the language shown.
     fn folder_title(folder: &str, cx: &App) -> SharedString {
         try_explorer(cx)
-            .map_or_else(|| base_name(folder).to_string(), |e| e.read(cx).tab_name(folder))
+            // The menu keeps its folder as text.
+            .map_or_else(
+                || base_name(folder).to_string(),
+                |e| e.read(cx).tab_name(&Location::parse(folder)),
+            )
             .into()
     }
 

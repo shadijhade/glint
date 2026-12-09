@@ -30,6 +30,7 @@ use crate::{persistence, state, t, theme};
 use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::file_types::kind_of;
 use glint_model::marks::Label as MarkLabel;
+use glint_model::paths::into_text;
 use glint_model::store::{RemoteConnection, SavedSearch};
 use rows::{Inputs, Label, LabelRow, Line, Row, build_rows, is_label, lines as lay_out, shown_labels, shown_tags};
 use std::cell::Cell;
@@ -332,7 +333,8 @@ impl Sidebar {
     fn gather(&self, cx: &App) -> (Seen, Option<ShownListing>) {
         let (path, known, drives, listing) = {
             let e = self.explorer.read(cx);
-            let listing = tree_listing(e).map(|l| (l.path.clone(), l.entries.clone()));
+            // The tree holds its folders as text.
+            let listing = tree_listing(e).map(|l| (l.path.text().into_owned(), l.entries.clone()));
             (
                 // The rows name folders as text.
                 e.current_location().text().into_owned(),
@@ -405,10 +407,11 @@ impl Sidebar {
             self.last_reveal = Some(reveal);
             self.scroll_to_current = false;
             if folder_tree && tree_follows {
+                // The tree holds its folders as text.
                 let roots: Vec<String> = now
                     .known
                     .iter()
-                    .map(|k| k.path.clone())
+                    .map(|k| into_text(&k.path))
                     .chain(now.pinned.iter().cloned())
                     .chain(now.drives.iter().map(|d| d.path.clone()))
                     .collect();

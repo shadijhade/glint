@@ -510,7 +510,7 @@ impl MenuHost {
                     && tab.archive().is_none()
                     && tab.no_access().is_none()
                 {
-                    ctx.other_folder = Some(ex.tab_name(&tab.location.text()));
+                    ctx.other_folder = Some(ex.tab_name(&tab.location));
                 }
                 // The menu asks only whether exactly one file is chosen there (to compare with): two say "more than
                 // one" as well as all of them do, and a selection of more than a few dozen is never that one file (the

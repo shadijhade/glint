@@ -12,8 +12,9 @@
 //! `Explorer::memory().app()` whenever [`ExplorerEvent::MemoryChanged`](super::ExplorerEvent::MemoryChanged)
 //! is raised (the changes are small, frequent and should be debounced there).
 
+use glint_model::location::Location;
 use glint_model::rank::Visit;
-use glint_model::store::{AppState, FolderView, FolderViewPatch, OrderedMap, Session};
+use glint_model::store::{AppState, FolderView, FolderViewPatch, Session};
 
 /// The saved parts the explorer reads and writes.
 #[derive(Clone, Debug, Default)]
@@ -54,8 +55,9 @@ impl Memory {
 
     /// The folder the app was last in (`lastFolder`): where it opens again with "Last folder" as the start folder.
     #[must_use]
-    pub fn last_folder(&self) -> Option<&str> {
-        self.app.last_folder.as_deref()
+    pub fn last_folder(&self) -> Option<Location> {
+        // The saved state keeps it as text.
+        self.app.last_folder.as_deref().map(Location::parse)
     }
 
     /// The tabs and panes the app closed with (`session`).
@@ -64,10 +66,12 @@ impl Memory {
         self.app.session.as_ref()
     }
 
-    /// Folders opened, for ranking in the command palette (`visits`).
-    #[must_use]
-    pub fn visits(&self) -> &OrderedMap<Visit> {
-        &self.app.visits
+    /// Folders opened, with how often and how lately, for ranking in the command palette (`visits`).
+    pub fn visits(&self) -> impl Iterator<Item = (Location, &Visit)> {
+        self.app
+            .visits
+            .iter()
+            .map(|(key, visit)| (Location::from_map_key(key), visit))
     }
 
     /// Changes whenever [`Memory::visits`] do: what ranks them can tell it has nothing new to rank.
@@ -76,17 +80,19 @@ impl Memory {
         self.visits_version
     }
 
-    /// A folder's own view, as last set there (`folderViews[path.toLowerCase()]`).
+    /// A folder's own view, as last set there (`folderViews`, keyed by the folder in lower case).
     #[must_use]
-    pub fn folder_view(&self, path: &str) -> Option<&FolderView> {
-        self.app.folder_views.get(&path.to_lowercase())
+    pub fn folder_view(&self, folder: &Location) -> Option<&FolderView> {
+        self.app.folder_views.get(&folder.lower_key())
     }
 
-    pub(super) fn set_last_folder(&mut self, path: &str) -> bool {
-        if self.app.last_folder.as_deref() == Some(path) {
+    pub(super) fn set_last_folder(&mut self, folder: &Location) -> bool {
+        // The saved state keeps it as text.
+        let text = folder.text();
+        if self.app.last_folder.as_deref() == Some(text.as_ref()) {
             return false;
         }
-        self.app.last_folder = Some(path.to_string());
+        self.app.last_folder = Some(text.into_owned());
         true
     }
 
@@ -98,13 +104,14 @@ impl Memory {
         true
     }
 
-    pub(super) fn record_visit(&mut self, path: &str, now: i64) {
-        self.app.record_visit(path, now);
+    pub(super) fn record_visit(&mut self, folder: &Location, now: i64) {
+        self.app.record_visit(&folder.map_key(), now);
         self.visits_version = next_visits_version();
     }
 
-    pub(super) fn set_folder_view(&mut self, path: &str, view: Option<FolderViewPatch>, now: i64) {
-        self.app.set_folder_view(path, view, now);
+    pub(super) fn set_folder_view(&mut self, folder: &Location, view: Option<FolderViewPatch>, now: i64) {
+        // Keyed by the lower-case text with its closing separator, as saved views are: a drive's is under `c:\`.
+        self.app.set_folder_view(&folder.lower_key(), view, now);
     }
 }
 
@@ -112,19 +119,28 @@ impl Memory {
 mod tests {
     use super::*;
     use glint_model::entries::{Sort, SortKey};
+    use glint_model::store::ViewMode;
+    use std::ffi::OsString;
+    use std::os::windows::ffi::OsStringExt;
+
+    /// The visit kept for `folder`, if any.
+    fn visit_of(memory: &Memory, folder: &Location) -> Option<Visit> {
+        memory.visits().find(|(at, _)| at == folder).map(|(_, visit)| *visit)
+    }
 
     #[test]
     fn visits_and_folder_views_use_the_models_own_rules() {
         let mut memory = Memory::new();
-        memory.record_visit("C:\\a", 1000);
-        memory.record_visit("C:\\a", 2000);
-        assert_eq!(memory.visits().get("C:\\a"), Some(&Visit { count: 2, last: 2000 }));
+        let a = Location::parse("C:\\a");
+        memory.record_visit(&a, 1000);
+        memory.record_visit(&a, 2000);
+        assert_eq!(visit_of(&memory, &a), Some(Visit { count: 2, last: 2000 }));
         let sort = Sort {
             key: SortKey::Size,
             desc: true,
         };
         memory.set_folder_view(
-            "C:\\Photos",
+            &Location::parse("C:\\Photos"),
             Some(FolderViewPatch {
                 sort: Some(sort),
                 ..Default::default()
@@ -132,19 +148,49 @@ mod tests {
             5,
         );
         // Keyed by the lower-cased path, found by any case.
-        assert_eq!(memory.folder_view("c:\\PHOTOS").and_then(|v| v.sort), Some(sort));
-        memory.set_folder_view("C:\\Photos", None, 6);
-        assert!(memory.folder_view("C:\\Photos").is_none());
+        assert_eq!(
+            memory.folder_view(&Location::parse("c:\\PHOTOS")).and_then(|v| v.sort),
+            Some(sort)
+        );
+        memory.set_folder_view(&Location::parse("C:\\Photos"), None, 6);
+        assert!(memory.folder_view(&Location::parse("C:\\Photos")).is_none());
+    }
+
+    #[test]
+    fn a_folder_whose_name_isnt_valid_unicode_keeps_its_visits_and_view() {
+        let units: Vec<u16> = "C:\\dir"
+            .encode_utf16()
+            .chain([0xDC00])
+            .chain("x".encode_utf16())
+            .collect();
+        let folder = Location::from_path(OsString::from_wide(&units));
+        let mut memory = Memory::new();
+        memory.record_visit(&folder, 1000);
+        assert_eq!(visit_of(&memory, &folder), Some(Visit { count: 1, last: 1000 }));
+        memory.set_folder_view(
+            &folder,
+            Some(FolderViewPatch {
+                view: Some(ViewMode::Grid),
+                ..Default::default()
+            }),
+            5,
+        );
+        assert_eq!(memory.folder_view(&folder).and_then(|v| v.view), Some(ViewMode::Grid));
+        // The folder with U+FFFD in its name is another folder.
+        let shown = Location::parse("C:\\dir\u{FFFD}x");
+        assert_eq!(visit_of(&memory, &shown), None);
+        assert!(memory.folder_view(&shown).is_none());
     }
 
     #[test]
     fn the_visits_version_changes_with_the_visits_and_with_another_memory() {
         let mut memory = Memory::new();
         let first = memory.visits_version();
-        memory.record_visit("C:\\a", 1000);
+        let a = Location::parse("C:\\a");
+        memory.record_visit(&a, 1000);
         let second = memory.visits_version();
         assert_ne!(first, second);
-        assert!(memory.set_last_folder("C:\\a"));
+        assert!(memory.set_last_folder(&a));
         assert_eq!(memory.visits_version(), second, "the last folder isn't a visit");
         assert_ne!(Memory::from_app_state(AppState::default()).visits_version(), second);
     }
@@ -152,9 +198,10 @@ mod tests {
     #[test]
     fn last_folder_and_session_report_whether_they_changed() {
         let mut memory = Memory::new();
-        assert!(memory.set_last_folder("C:\\a"));
-        assert!(!memory.set_last_folder("C:\\a"));
-        assert_eq!(memory.last_folder(), Some("C:\\a"));
+        let a = Location::parse("C:\\a");
+        assert!(memory.set_last_folder(&a));
+        assert!(!memory.set_last_folder(&a));
+        assert_eq!(memory.last_folder(), Some(a));
         let session = Session::default();
         assert!(memory.set_session(session.clone()));
         assert!(!memory.set_session(session));

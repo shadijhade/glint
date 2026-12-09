@@ -25,7 +25,7 @@ impl AddressBar {
             };
         };
         // The folder by the name its tab would have ("Local Disk (C:)", "Documents", "This PC").
-        let name = || self.explorer.read(cx).tab_name(&place.location.text());
+        let name = || self.explorer.read(cx).tab_name(&place.location);
         match (&place.query, back) {
             // No words: the flat view of the folder.
             (Some(query), true) if query.is_empty() => t!("Back to every file in {place} (Alt+Left)", place = name()),

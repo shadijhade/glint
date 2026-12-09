@@ -162,7 +162,7 @@ fn open_in_new_window_asks_for_a_window_on_a_folder_and_a_place_that_is_not_one_
     h.run(cx, |e, cx| {
         e.open_in_new_window(Some(glint_model::paths::RECYCLE_BIN), cx);
     });
-    let home = h.read(cx, |e| e.home_folder().to_string());
+    let home = h.read(cx, |e| e.home_folder().text().into_owned());
     assert_eq!(
         h.requests(),
         [

@@ -6,6 +6,7 @@ use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, Drive, DriveKind, Explorer, KnownFolder, KnownId, NavOptions, Wider};
 use crate::testing;
 use crate::workspace::Workspace;
+use glint_model::location::Location;
 use glint_model::paths::THIS_PC;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{AppContext as _, Bounds, Pixels, Role, TestAppContext, VisualTestContext};
@@ -185,7 +186,7 @@ fn open_workspace_on(
     disk.set_known(vec![KnownFolder {
         id: KnownId::Home,
         name: "Home",
-        path: files.path(),
+        path: PathBuf::from(files.path()),
     }]);
     cx.update(|cx| {
         testing::init(cx);
@@ -197,7 +198,7 @@ fn open_workspace_on(
         explorer::explorer(cx).update(cx, |e, cx| {
             e.init_explorer(
                 vec![explorer::LaunchTarget {
-                    path: dir.clone(),
+                    path: Location::parse(&dir),
                     select: None,
                 }],
                 cx,

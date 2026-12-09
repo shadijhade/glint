@@ -6,7 +6,6 @@ use super::tab::Selection;
 use super::types::{LaunchTarget, NavOptions, TabId};
 use glint_model::location::Location;
 use gpui_kit::Context;
-use std::path::Path;
 
 impl Explorer {
     /// Opens each target in a tab of its own at the end of the active pane, selecting the file a target names,
@@ -34,7 +33,7 @@ impl Explorer {
                 continue;
             };
             any = true;
-            let Some(id) = self.tab_showing(&Location::parse(&target.path)) else {
+            let Some(id) = self.tab_showing(&target.path) else {
                 if let Some(id) = self.place_outside_tabs(std::slice::from_ref(&target), false) {
                     self.activate_tab(id, cx);
                 }
@@ -52,7 +51,7 @@ impl Explorer {
                     .detach();
             } else {
                 // Still opening: what it was opened with is selected once its folder is read, as a tab opened on a file.
-                self.update_tab(id, |tab| tab.selection = Selection::of([Path::new(&item)]));
+                self.update_tab(id, |tab| tab.selection = Selection::of([item.as_path()]));
             }
         }
         any

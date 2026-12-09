@@ -23,11 +23,10 @@ use glint_model::format::now_ms;
 use glint_model::grid::zoom_tiles;
 use glint_model::groups::GroupBy;
 use glint_model::location::{Location, Place};
-use glint_model::paths::{THIS_PC, base_name, same_path};
+use glint_model::paths::{into_text, same_path};
 use glint_model::store::{FolderViewPatch, Settings, StartFolder};
 use gpui_kit::{App, AppContext as _, Context, EventEmitter, Subscription, Task};
 use std::collections::{HashMap, HashSet};
-use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -410,8 +409,8 @@ impl Explorer {
 
     /// The path of a known folder, if this PC has it.
     #[must_use]
-    pub fn known_path(&self, id: KnownId) -> Option<&str> {
-        self.known.iter().find(|k| k.id == id).map(|k| k.path.as_str())
+    pub fn known_path(&self, id: KnownId) -> Option<&Path> {
+        self.known.iter().find(|k| k.id == id).map(|k| k.path.as_path())
     }
 
     /// Which known folder `path` is (Documents itself, not what is in it), for drawing it in its own color.
@@ -420,14 +419,15 @@ impl Explorer {
         let path = path.as_os_str();
         self.known
             .iter()
-            .find(|k| k.path.len() == path.len() && OsStr::new(&k.path).eq_ignore_ascii_case(path))
+            .find(|k| k.path.as_os_str().len() == path.len() && k.path.as_os_str().eq_ignore_ascii_case(path))
             .map(|k| k.id)
     }
 
     /// Home, or This PC when it isn't known.
     #[must_use]
-    pub fn home_folder(&self) -> &str {
-        self.known_path(KnownId::Home).unwrap_or(THIS_PC)
+    pub fn home_folder(&self) -> Location {
+        self.known_path(KnownId::Home)
+            .map_or(Location::Place(Place::ThisPc), Location::from_path)
     }
 
     /// Paths briefly highlighted because they just arrived (`flashed`).
@@ -442,17 +442,18 @@ impl Explorer {
         !self.closed_tabs.is_empty()
     }
 
-    /// What a path is called in a tab or crumb: "This PC", the folder's name, a drive's name…, in the interface's
+    /// What a location is called in a tab or crumb: "This PC", the folder's name, a drive's name…, in the interface's
     /// language. A known folder whose name on disk is Windows' own ("Desktop") takes the name the sidebar gives it, as
     /// File Explorer does ("桌面" in Chinese); Home keeps the user's own name.
     #[must_use]
-    pub fn tab_name(&self, path: &str) -> String {
-        if let Some(id) = self.known_id_of(Path::new(path)).filter(|id| *id != KnownId::Home)
-            && base_name(path).eq_ignore_ascii_case(id.name())
+    pub fn tab_name(&self, location: &Location) -> String {
+        if let Location::Disk(path) = location
+            && let Some(id) = self.known_id_of(path).filter(|id| *id != KnownId::Home)
+            && location.base_name().eq_ignore_ascii_case(id.name())
         {
             return crate::t!(id.name()).to_string();
         }
-        tab_name(path, &self.drives)
+        tab_name(location, &self.drives)
     }
 
     /// What the explorer keeps between runs (see [`Memory`]).
@@ -539,9 +540,8 @@ impl Explorer {
             .get(&id)
             .filter(|t| prefs.list.per_folder_views && t.find.is_none() && !t.location.is_this_pc());
         if let Some(tab) = own {
-            let key = tab.location.lower_key();
             self.memory.set_folder_view(
-                &key,
+                &tab.location,
                 Some(FolderViewPatch {
                     sort: Some(sort),
                     ..Default::default()
@@ -636,11 +636,12 @@ impl Explorer {
     /// Hands glint-core the Gallery's folders when they change: Pictures and Videos, and the ones added in Settings.
     /// The Gallery lists the photos and videos below them.
     pub(super) fn push_gallery_folders(&mut self, cx: &mut Context<Self>) {
+        // glint-core takes the Gallery's folders as text, as Settings keeps the added ones.
         let known: Vec<String> = self
             .known
             .iter()
             .filter(|k| matches!(k.id, KnownId::Pictures | KnownId::Videos))
-            .map(|k| k.path.clone())
+            .map(|k| into_text(&k.path))
             .collect();
         let added = crate::state::settings(cx).gallery_folders.clone();
         let mut folders = known.clone();
@@ -682,7 +683,7 @@ impl Explorer {
         let per_folder = prefs.list.per_folder_views;
         // The folder's own columns and sort (and list or grid), or, until it has its own, its kind's.
         let own = (per_folder && !find && !tab.location.is_this_pc())
-            .then(|| self.memory.folder_view(&tab.location.lower_key()))
+            .then(|| self.memory.folder_view(&tab.location))
             .flatten();
         let bin = tab.location.is_recycle_bin() && !find;
         let columns = if find || bin {
@@ -721,7 +722,7 @@ impl Explorer {
             && self
                 .known
                 .iter()
-                .any(|k| k.id == KnownId::Downloads && same_path(&k.path, &tab.location.text()));
+                .any(|k| k.id == KnownId::Downloads && tab.location.same(&Location::from_path(&k.path)));
         let place = if tab.location.is_recent() && !find {
             Some(FolderPlace::Recent)
         } else if tab.location.is_gallery() && !find {

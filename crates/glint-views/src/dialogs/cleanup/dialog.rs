@@ -8,11 +8,13 @@ use crate::explorer::{self, LaunchTarget};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::file_types::is_picture_or_video;
+use glint_model::location::Location;
 use glint_model::paths::{base_name, parent_path};
 use gpui_kit::UniformListScrollHandle;
 use std::collections::HashSet;
 use std::hash::{Hash, Hasher};
 use std::ops::Range;
+use std::path::PathBuf;
 use std::rc::Rc;
 
 /// A line of the results is this tall (a picture's thumbnail fits).
@@ -164,10 +166,11 @@ impl CleanupDialog {
         window.close_dialog(cx);
         if let Some(explorer) = explorer::try_explorer(cx) {
             explorer.update(cx, |explorer, cx| {
+                // The scan gives each item's path as text.
                 explorer.open_requested(
                     &[LaunchTarget {
-                        path: parent_path(&path),
-                        select: Some(path.clone()),
+                        path: Location::parse(&parent_path(&path)),
+                        select: Some(PathBuf::from(&path)),
                     }],
                     cx,
                 );

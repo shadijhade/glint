@@ -416,10 +416,11 @@ impl Explorer {
         // A place brought back from Back or Forward, as it was left.
         let restore = options.restore.as_deref();
 
-        // The source names the folder it listed, which may not be the one asked for (a link it followed).
+        // The source names the folder it listed, which may not be the one asked for (a link it followed). A refusal
+        // names it as text.
         let location = listing
             .as_ref()
-            .map(|l| Location::parse(&l.path))
+            .map(|l| l.path.clone())
             .or_else(|| denied.map(|d| Location::parse(&d.path)))
             .unwrap_or_default();
         let same = state.ready && super::history::same_location(&location, &state.location);
@@ -574,14 +575,13 @@ impl Explorer {
         // saved state into the app's and wakes everything that shows it.
         let mut remembered = if id == self.active_tab_id() {
             self.editing_address = false;
-            self.memory.set_last_folder(&location.text())
+            self.memory.set_last_folder(location)
         } else {
             false
         };
         self.sync_watches();
         if location.is_folder_path() {
-            self.memory
-                .record_visit(&location.map_key(), glint_model::format::now_ms());
+            self.memory.record_visit(location, glint_model::format::now_ms());
             remembered = true;
         }
         if remembered {
@@ -611,7 +611,7 @@ impl Explorer {
             return;
         };
         let own = (per_folder && tab.find.is_none() && !tab.location.is_this_pc())
-            .then(|| self.memory.folder_view(&tab.location.lower_key()).and_then(|v| v.view))
+            .then(|| self.memory.folder_view(&tab.location).and_then(|v| v.view))
             .flatten();
         let by_place = (per_folder && matches!(kind, FolderKind::Recent | FolderKind::Gallery | FolderKind::Downloads))
             .then(|| kind.def().view)
@@ -626,7 +626,7 @@ impl Explorer {
 
     /// Records the active tab's location in the memory as the last one the app was in.
     pub(super) fn remember_current_folder(&mut self, cx: &mut Context<Self>) {
-        let current = self.current_location().text().into_owned();
+        let current = self.current_location().clone();
         if self.memory.set_last_folder(&current) {
             cx.emit(ExplorerEvent::MemoryChanged);
         }

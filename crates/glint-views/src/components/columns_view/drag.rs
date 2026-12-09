@@ -2,8 +2,8 @@
 
 use super::{
     Answer, App, Bounds, ColumnsView, Context, DRAG_AFTER, DragMoveEvent, DropEffect, DropOver, Explorer,
-    ExternalPaths, MouseButton, MouseMoveEvent, Notification, Path, PathBuf, Pixels, Point, Press, Under, Which,
-    Window, WindowExt, autoscroll, drop_path, droppable, drops, explorer, in_archive_path, into_text, is_archive_file,
+    ExternalPaths, Location, MouseButton, MouseMoveEvent, Notification, Path, PathBuf, Pixels, Point, Press, Under,
+    Which, Window, WindowExt, autoscroll, drop_path, droppable, drops, explorer, in_archive_path, is_archive_file,
     is_archived, is_bin, is_folder_path, is_recycled, saturating_usize, space, start_drag, t,
 };
 
@@ -131,8 +131,7 @@ impl ColumnsView {
 
     /// What a folder is called on the dragged picture, with the words for copying and moving into it.
     pub(super) fn drop_words(dest: &Path, cx: &App) -> Under {
-        // The name is only shown.
-        drops::into_folder(explorer(cx).read(cx).tab_name(&into_text(dest)), is_bin(dest))
+        drops::into_folder(explorer(cx).read(cx).tab_name(&Location::from_path(dest)), is_bin(dest))
     }
 
     /// Files are dragged over the window (every listener hears every move): when the pointer is over this column's

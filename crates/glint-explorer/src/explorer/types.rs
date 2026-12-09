@@ -3,10 +3,8 @@
 //! Nothing here touches GPUI or the disk, so it is all easy to test.
 
 use glint_model::entries::{FileEntry, InArchive};
-use glint_model::location::Location;
-use glint_model::paths::{
-    THIS_PC, base_name, is_gallery, is_recent, is_recycle_bin, is_root, is_shadow_path, same_path, shadow_name,
-};
+use glint_model::location::{Location, Place};
+use glint_model::paths::{is_root, is_shadow_path, same_path, shadow_name};
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -38,10 +36,10 @@ pub struct Pane {
 /// `select` is an item in it to select. Comes from the launch module (`platform::launch`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LaunchTarget {
-    /// The folder to open, as text.
-    pub path: String,
-    /// Path of the item to select once the folder is open, or `None` to select nothing.
-    pub select: Option<String>,
+    /// The folder to open.
+    pub path: Location,
+    /// The item to select once the folder is open, or `None` to select nothing.
+    pub select: Option<PathBuf>,
 }
 
 /// A known folder (Home, Desktop…), with its path (no trailing separator).
@@ -52,7 +50,7 @@ pub struct KnownFolder {
     /// The folder's name in English, the same for every language of the interface.
     pub name: &'static str,
     /// Where it is on disk now, without a trailing separator.
-    pub path: String,
+    pub path: PathBuf,
 }
 
 /// A drive (or WSL distribution) and what kind of volume it is, as core's `list_drives` reports them.
@@ -90,28 +88,25 @@ pub fn drive_name(drive: &Drive) -> String {
 /// "This PC", "Recycle Bin", a drive's name, or the folder's. The fixed names ("This PC", "Recycle Bin", "Recent",
 /// "Gallery") are in the interface's language; a folder's own name is as it is.
 #[must_use]
-pub fn tab_name(path: &str, drives: &[Drive]) -> String {
-    if path == THIS_PC {
-        return crate::t!("This PC").to_string();
+pub fn tab_name(location: &Location, drives: &[Drive]) -> String {
+    match location {
+        Location::Place(Place::ThisPc) => return crate::t!("This PC").to_string(),
+        Location::Place(Place::RecycleBin) => return crate::t!("Recycle Bin").to_string(),
+        Location::Place(Place::Recent) => return crate::t!("Recent").to_string(),
+        Location::Place(Place::Gallery) => return crate::t!("Gallery").to_string(),
+        Location::Disk(_) | Location::Archive { .. } => {}
     }
-    if is_recycle_bin(path) {
-        return crate::t!("Recycle Bin").to_string();
+    // The rules for shadow copies, and the drives' paths, are text.
+    let path = location.text();
+    if is_shadow_path(&path) && is_root(&path) {
+        return shadow_name(&path);
     }
-    if is_recent(path) {
-        return crate::t!("Recent").to_string();
+    if !location.is_root() {
+        return location.base_name().into_owned();
     }
-    if is_gallery(path) {
-        return crate::t!("Gallery").to_string();
-    }
-    if is_shadow_path(path) && is_root(path) {
-        return shadow_name(path);
-    }
-    if !is_root(path) {
-        return base_name(path).to_string();
-    }
-    match drives.iter().find(|d| same_path(&d.path, path)) {
+    match drives.iter().find(|d| same_path(&d.path, &path)) {
         Some(drive) => drive_name(drive),
-        None => path.to_string(),
+        None => path.into_owned(),
     }
 }
 
@@ -122,8 +117,8 @@ pub use glint_core::fsx::{ListError, ListKind};
 /// since views, rows and prefetches all hold them).
 #[derive(Clone, Debug)]
 pub struct Listed {
-    /// The folder that was listed, as text.
-    pub path: String,
+    /// The folder that was listed.
+    pub path: Location,
     /// In the order the engine sent them: folders first, natural name order ("presorted").
     pub entries: Arc<[FileEntry]>,
     /// Milliseconds the engine spent enumerating and sorting (or reading the archive's list).
@@ -142,7 +137,10 @@ impl Listed {
             Engine::Archive(archive.format)
         } else if self.from_index {
             Engine::Index
-        } else if is_recycle_bin(&self.path) || is_recent(&self.path) || is_gallery(&self.path) {
+        } else if matches!(
+            self.path,
+            Location::Place(Place::RecycleBin | Place::Recent | Place::Gallery)
+        ) {
             Engine::Place
         } else {
             Engine::Disk
@@ -532,7 +530,7 @@ pub enum ExplorerEvent {
     /// A folder's sizes were measured, started, stopped or came with an archive's listing
     /// ([`Explorer::size_run`](super::Explorer::size_run)). The list, grid, status bar and preview redraw.
     SizesChanged {
-        /// The folder whose sizes changed, as text.
-        path: String,
+        /// The folder whose sizes changed.
+        path: PathBuf,
     },
 }

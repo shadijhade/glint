@@ -950,7 +950,7 @@ fn a_folders_own_view_beats_its_kinds_which_beats_settings(cx: &mut TestAppConte
     assert!(h.events.borrow().contains(&ExplorerEvent::MemoryChanged));
     h.read(cx, |e| {
         assert_eq!(
-            e.memory().folder_view("C:\\B").and_then(|v| v.sort),
+            e.memory().folder_view(&Location::parse("C:\\B")).and_then(|v| v.sort),
             Some(sort_by(SortKey::Name, false))
         );
     });
@@ -1200,13 +1200,17 @@ fn starting_opens_the_start_folder_and_saves_the_session_only_once_restored(cx: 
     cx.run_until_parked();
     assert_eq!(h.path(cx), "C:\\a", "Home is the default start folder");
     h.read(cx, |e| {
-        assert_eq!(e.known_path(KnownId::Home), Some("C:\\a"));
+        assert_eq!(e.known_path(KnownId::Home), Some(Path::new("C:\\a")));
         assert_eq!(e.drives().len(), 1);
-        assert_eq!(e.tab_name("C:\\"), "Local Disk (C:)");
+        assert_eq!(e.tab_name(&Location::parse("C:\\")), "Local Disk (C:)");
         let session = e.memory().session().expect("saved once restored");
         assert_eq!(session.panes[0].paths, ["C:\\a"]);
-        assert_eq!(e.memory().last_folder(), Some("C:\\a"));
-        assert_eq!(e.memory().visits().get("C:\\a").map(|v| v.count), Some(1));
+        assert_eq!(e.memory().last_folder(), Some(Location::parse("C:\\a")));
+        let visit = e
+            .memory()
+            .visits()
+            .find(|(folder, _)| *folder == Location::parse("C:\\a"));
+        assert_eq!(visit.map(|(_, v)| v.count), Some(1));
     });
     assert!(h.events.borrow().contains(&ExplorerEvent::DrivesChanged));
     assert!(h.events.borrow().contains(&ExplorerEvent::KnownFoldersChanged));
@@ -1613,7 +1617,7 @@ fn how_tabs_are_named() {
             free: 0,
         },
     ];
-    let name = |path: &str| tab_name(path, &drives);
+    let name = |path: &str| tab_name(&Location::parse(path), &drives);
     assert_eq!(name(""), "This PC");
     assert_eq!(name("shell:RecycleBinFolder"), "Recycle Bin");
     assert_eq!(name("shell:recent"), "Recent");

@@ -57,11 +57,11 @@ impl Workspace {
             .known_folders()
             .iter()
             .filter(|known| {
-                let base = known.path.to_lowercase();
+                let base = into_text(&known.path).to_lowercase();
                 let base = base.trim_end_matches('\\');
                 lower == base || lower.strip_prefix(base).is_some_and(|rest| rest.starts_with('\\'))
             })
-            .max_by_key(|known| known.path.len())
+            .max_by_key(|known| known.path.as_os_str().len())
             .map_or(accent, |known| theme::place_tone(theme::Place::Known(known.id), cx))
     }
 

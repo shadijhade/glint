@@ -72,7 +72,7 @@ impl Explorer {
         if !wanted.is_empty() && is_folder_path(&wanted) {
             wanted
         } else {
-            self.home_folder().to_string()
+            self.home_folder().text().into_owned()
         }
     }
 

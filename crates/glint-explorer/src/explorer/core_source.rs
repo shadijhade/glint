@@ -17,6 +17,7 @@ use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::host::ipc::Channel;
 use glint_core::host::{AppHandle, Manager as _, Window};
 use glint_core::links;
+use glint_model::location::Location;
 use glint_model::paths::into_text;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -71,7 +72,8 @@ fn shape(listing: glint_core::fsx::Listing) -> Listed {
             };
             Listed {
                 entries: Arc::from(rows),
-                path,
+                // glint-core names the folder it listed as text.
+                path: Location::parse(&path),
                 elapsed,
                 archive: archive.map(|a| glint_model::entries::InArchive {
                     path: a.path,
@@ -97,7 +99,8 @@ fn shape(listing: glint_core::fsx::Listing) -> Listed {
                 .collect();
             Listed {
                 entries: Arc::from(rows),
-                path: location,
+                // glint-core names the place it listed as text.
+                path: Location::parse(&location),
                 elapsed,
                 archive: None,
                 from_index: false,
@@ -737,11 +740,11 @@ fn known_folders() -> Vec<KnownFolder> {
         .into_iter()
         .filter_map(|(id, folder)| {
             let path = folder.path().ok()?;
-            let path = path.to_str()?.trim_end_matches(['\\', '/']).to_string();
-            (!path.is_empty()).then_some(KnownFolder {
+            let path = path.to_str()?.trim_end_matches(['\\', '/']);
+            (!path.is_empty()).then(|| KnownFolder {
                 id,
                 name: id.name(),
-                path,
+                path: PathBuf::from(path),
             })
         })
         .collect()
@@ -751,6 +754,7 @@ fn known_folders() -> Vec<KnownFolder> {
 mod tests {
     use super::*;
     use glint_core::fsx::{Entry, InArchive, Listing};
+    use glint_model::location::Place;
 
     fn entry(name: &str, dir: bool, size: u64, attrs: u32) -> Entry {
         Entry {
@@ -789,7 +793,7 @@ mod tests {
             entry("no extension", false, 1, 0),
         ];
         let shaped = shape(folder("C:\\Work", entries));
-        assert_eq!(shaped.path, "C:\\Work");
+        assert_eq!(shaped.path, Location::parse("C:\\Work"));
         assert_eq!((shaped.elapsed, shaped.from_index), (2.5, false));
         assert!(shaped.archive.is_none());
         let names: Vec<_> = shaped
@@ -883,7 +887,7 @@ mod tests {
             origins: vec!["C:\\Users\\me\\Désktop".into(), "D:\\Notes".into()],
             elapsed: 0.5,
         });
-        assert_eq!(shaped.path, glint_core::recycle::PLACE);
+        assert_eq!(shaped.path, Location::Place(Place::RecycleBin));
         let rows: Vec<_> = shaped
             .entries
             .iter()

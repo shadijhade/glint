@@ -6,8 +6,8 @@ use crate::explorer::{Explorer, droppable, is_bin};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect, Under};
 use crate::{drops, i18n};
+use glint_model::location::Location;
 use glint_model::num::{nearest_f32, saturating_usize};
-use glint_model::paths::into_text;
 use std::path::{Path, PathBuf};
 
 impl lego::Host for FileGrid {
@@ -78,9 +78,11 @@ impl FileGrid {
 
     /// The words on the drag's picture for a drop into `dest`, and whether it always moves.
     pub(super) fn drop_words(&self, dest: &Path, cx: &App) -> Under {
-        // The name is only shown. The fixed names ("This PC", "Recycle Bin"...) are translated; a folder's name is
-        // as it is.
-        drops::into_folder(self.explorer.read(cx).tab_name(&into_text(dest)), is_bin(dest))
+        // The fixed names ("This PC", "Recycle Bin"...) are translated; a folder's name is as it is.
+        drops::into_folder(
+            self.explorer.read(cx).tab_name(&Location::from_path(dest)),
+            is_bin(dest),
+        )
     }
 
     /// Files dragged over the grid moved (every grid hears every move): answer what a drop at the pointer would

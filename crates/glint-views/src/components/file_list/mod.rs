@@ -775,7 +775,7 @@ impl FileList {
         let own_view = settings.folder.per_folder_views
             && plain
             && !tab.is_this_pc()
-            && explorer.memory().folder_view(&tab.location.lower_key()).is_some();
+            && explorer.memory().folder_view(&tab.location).is_some();
         Some(TabView {
             id: tab.id,
             facts_key: tab.view_key(),

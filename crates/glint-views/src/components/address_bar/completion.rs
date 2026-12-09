@@ -172,13 +172,13 @@ pub(super) fn suggest(ctx: &Ask<'_>) -> Vec<Suggestion> {
             }
         }
         for folder in ctx.known {
-            if folder.name.to_lowercase().contains(prefix.as_str())
-                || folder.path.to_lowercase().contains(prefix.as_str())
-            {
+            // Suggestions name their folders as text.
+            let path = into_text(&folder.path);
+            if folder.name.to_lowercase().contains(prefix.as_str()) || path.to_lowercase().contains(prefix.as_str()) {
                 items.push(Suggestion {
                     name: folder.name.to_string(),
-                    detail: Some(folder.path.clone()),
-                    path: folder.path.clone(),
+                    detail: Some(path.clone()),
+                    path,
                     dir: true,
                     archive: false,
                     look: Look::Known(folder.id),

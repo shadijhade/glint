@@ -182,8 +182,10 @@ impl Seen {
 
     fn of(explorer: &Explorer) -> Seen {
         let tab = explorer.active_tab();
+        let this_pc = Location::default();
+        let location = tab.map_or(&this_pc, |t| &t.location);
         // The bar shows the folder and its crumbs as text.
-        let path = tab.map_or_else(|| THIS_PC.to_string(), |t| t.location.text().into_owned());
+        let path = location.text().into_owned();
         let archive = tab.and_then(|t| t.archive());
         let is_archive = |crumb: &str| archive.is_some_and(|a| same_path(crumb, &a.path) || same_path(crumb, &a.outer));
         let drives = explorer.drives().clone();
@@ -201,7 +203,8 @@ impl Seen {
                 let name = if i != 0 {
                     // A known folder ("Desktop") by the name the sidebar gives it, in the interface's language.
                     if explorer.known_id_of(Path::new(&crumb.path)).is_some() {
-                        explorer.tab_name(&crumb.path)
+                        // The crumbs keep their paths as text.
+                        explorer.tab_name(&Location::parse(&crumb.path))
                     } else {
                         crumb.name.clone()
                     }
@@ -230,7 +233,7 @@ impl Seen {
             editing: explorer.editing_address,
             dual: explorer.is_dual(),
             pane: explorer.active_pane(),
-            folder_name: explorer.tab_name(&path),
+            folder_name: explorer.tab_name(location),
             path,
             drives,
             known: explorer.known_folders().clone(),

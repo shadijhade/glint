@@ -56,7 +56,7 @@ impl Explorer {
     pub(super) fn place_outside_tabs(&mut self, targets: &[LaunchTarget], reuse: bool) -> Option<TabId> {
         let mut last = None;
         for target in targets {
-            let location = Location::parse(&target.path);
+            let location = target.path.clone();
             let shown = (reuse && target.select.is_none())
                 .then(|| {
                     self.shown_panes()
@@ -72,7 +72,7 @@ impl Explorer {
             }
             let pane = self.active_pane;
             let end = self.panes.get(pane).and_then(|p| p.tabs.last().copied());
-            last = Some(self.add_tab(location, pane, end, None, target.select.as_deref().map(Path::new)));
+            last = Some(self.add_tab(location, pane, end, None, target.select.as_deref()));
         }
         last
     }

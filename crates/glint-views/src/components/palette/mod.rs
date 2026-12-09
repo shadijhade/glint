@@ -639,7 +639,8 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
             focused: tab.is_some_and(|t| t.selection.focus().is_some()),
         },
         pinned: app.map(|a| a.pinned.clone()).unwrap_or_default(),
-        known: e.known_folders().iter().map(|k| (k.id, k.path.clone())).collect(),
+        // The palette's folder entries are text.
+        known: e.known_folders().iter().map(|k| (k.id, into_text(&k.path))).collect(),
         drives: e.drives().to_vec(),
         remotes: app.map(|a| a.remotes.clone()).unwrap_or_default(),
         visits: app

@@ -24,6 +24,7 @@ use crate::explorer::types::{Drive, DriveKind, KnownFolder, ListError, ListKind,
 use glint_core::host::async_runtime::JoinError;
 use glint_core::shell::WindowsError;
 use glint_model::entries::FileEntry;
+use glint_model::location::Location;
 use glint_model::paths::{RECYCLE_BIN, into_text, parent_path};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -56,7 +57,8 @@ impl Source for FakeDisk {
                     remote: false,
                 }),
                 Some(folder) => Ok(Listed {
-                    path: path.clone(),
+                    // Named by the text it was asked for, as glint-core names a folder it listed.
+                    path: Location::parse(&path),
                     entries: Arc::from(folder.entries.clone()),
                     elapsed: 1.5,
                     archive: folder.archive.clone(),

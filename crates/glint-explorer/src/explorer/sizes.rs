@@ -26,6 +26,7 @@ use glint_model::groups::GroupBy;
 use glint_model::location::Location;
 use gpui_kit::Context;
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 /// How many folders' sizes are kept.
@@ -289,7 +290,7 @@ impl Explorer {
             };
         }
         cx.emit(ExplorerEvent::SizesChanged {
-            path: location.text().into_owned(),
+            path: PathBuf::from(location.os_text().into_owned()),
         });
         let showing: Vec<TabId> = self
             .tabs

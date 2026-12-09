@@ -12,6 +12,7 @@ use crate::explorer::TabId;
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::format::format_size;
+use glint_model::location::Location;
 use glint_model::num::saturating_u64;
 use glint_model::usage::{UsageEngine, UsageMap, growth_leaders};
 use gpui_kit::{Anchor, Hsla, anchored, canvas, deferred, rems};
@@ -773,7 +774,8 @@ impl Render for DiskUsage {
         let Some(run) = self.usage.read(cx).run(tab).cloned() else {
             return div().id(("disk-usage", self.pane)).size_full().into_any_element();
         };
-        let title = self.explorer.read(cx).tab_name(&run.path);
+        // The map keeps its folder as text.
+        let title = self.explorer.read(cx).tab_name(&Location::parse(&run.path));
 
         // The spotlit legend entries belong to one mode and folder.
         let spot_for = Some((self.mode, run.path.clone()));

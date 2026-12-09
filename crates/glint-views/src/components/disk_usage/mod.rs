@@ -24,8 +24,9 @@ use crate::{drops, i18n, t};
 use colors::{ColorMode, MapColors};
 use glint_model::entries::FileEntry;
 use glint_model::format::{format_duration, format_size};
+use glint_model::location::Location;
 use glint_model::num::saturating_u64;
-use glint_model::paths::{into_text, same_path};
+use glint_model::paths::same_path;
 use glint_model::usage::UsageEngine;
 use model::{Shown, Usage};
 use plan::{LabelCache, Plan, Want};
@@ -580,8 +581,10 @@ impl DiskUsage {
 
     /// The words on the drag's picture for a drop into `dest`.
     fn drop_words(&self, dest: &Path, cx: &App) -> Under {
-        // The name is only shown.
-        drops::into_folder(self.explorer.read(cx).tab_name(&into_text(dest)), is_bin(dest))
+        drops::into_folder(
+            self.explorer.read(cx).tab_name(&Location::from_path(dest)),
+            is_bin(dest),
+        )
     }
 
     /// Files dragged over the window moved (every listener hears every move): when the pointer is over the map,

@@ -131,7 +131,8 @@ impl AddressBar {
         items.extend(self.seen.known.iter().map(|k| Suggestion {
             name: i18n::translate(k.name).to_string(),
             detail: None,
-            path: k.path.clone(),
+            // Suggestions name their folders as text.
+            path: into_text(&k.path),
             dir: true,
             archive: false,
             look: Look::Known(k.id),
@@ -172,7 +173,7 @@ impl AddressBar {
             .map(|visit| {
                 // The bar's suggestions name places as text.
                 let path = visit.location.text().into_owned();
-                let name = explorer.tab_name(&path);
+                let name = explorer.tab_name(&visit.location);
                 match visit.search_query() {
                     // No words: the flat view of the folder.
                     Some("") => Suggestion {
@@ -219,7 +220,7 @@ impl AddressBar {
             Look::Gallery
         } else if let Some(drive) = self.seen.drives.iter().find(|d| same_path(&d.path, path)) {
             Look::Drive(drive.kind)
-        } else if let Some(known) = self.seen.known.iter().find(|k| same_path(&k.path, path)) {
+        } else if let Some(known) = self.seen.known.iter().find(|k| same_path(&into_text(&k.path), path)) {
             Look::Known(known.id)
         } else {
             Look::Folder

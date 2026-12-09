@@ -1822,7 +1822,11 @@ fn columns_are_a_folders_own_with_per_folder_views_and_everyones_without(cx: &mu
     h.run(cx, |e, cx| e.set_columns(columns.clone(), cx));
     h.read(cx, |e| {
         assert_eq!(e.active_tab().expect("tab").columns, columns);
-        assert!(e.memory().folder_view("C:\\a").is_some_and(|v| v.columns.is_some()));
+        assert!(
+            e.memory()
+                .folder_view(&Location::parse("C:\\a"))
+                .is_some_and(|v| v.columns.is_some())
+        );
     });
     assert!(h.events().contains(&ExplorerEvent::MemoryChanged));
     // Another folder keeps the others' columns.
@@ -1832,7 +1836,7 @@ fn columns_are_a_folders_own_with_per_folder_views_and_everyones_without(cx: &mu
     assert!(h.go(cx, "C:\\a"));
     h.run(cx, |e, cx| e.reset_folder_view(&Location::parse("C:\\a"), cx));
     h.read(cx, |e| {
-        assert!(e.memory().folder_view("C:\\a").is_none());
+        assert!(e.memory().folder_view(&Location::parse("C:\\a")).is_none());
         assert_ne!(e.active_tab().expect("tab").columns, columns);
     });
 
@@ -1842,7 +1846,7 @@ fn columns_are_a_folders_own_with_per_folder_views_and_everyones_without(cx: &mu
     assert_eq!(cx.update(|cx| crate::state::settings(cx).list_columns.clone()), columns);
     assert!(h.go(cx, "C:\\b"));
     h.read(cx, |e| assert_eq!(e.active_tab().expect("tab").columns, columns));
-    assert!(h.read(cx, |e| e.memory().folder_view("C:\\b").is_none()));
+    assert!(h.read(cx, |e| e.memory().folder_view(&Location::parse("C:\\b")).is_none()));
 }
 
 #[gpui_kit::test]

@@ -17,9 +17,9 @@ use crate::platform::dragdrop::{Answer, DropEffect};
 use crate::{drops, theme};
 use crate::{i18n, t};
 use glint_model::format::now_ms;
-use glint_model::paths::{base_name, in_archive_path, is_folder_path, parent_path};
+use glint_model::location::Location;
+use glint_model::paths::{base_name, in_archive_path, parent_path};
 use glint_model::rank::{Visit, frecency};
-use glint_model::store::OrderedMap;
 use std::path::{Path, PathBuf};
 
 /// The most folders shown.
@@ -43,11 +43,11 @@ pub fn shown_for(tab: &Tab) -> bool {
 /// The folders opened most, and most lately: the folders among `visits`, best frecency first (ties keep the order the
 /// visits are kept in: the sort is stable), at most [`MOST`]. `now` is Unix milliseconds.
 #[must_use]
-pub fn frequent(visits: &OrderedMap<Visit>, now: i64) -> Vec<String> {
-    let mut ranked: Vec<(&str, f64)> = visits
-        .iter()
-        .filter(|(path, _)| is_folder_path(path))
-        .map(|(path, visit)| (path, frecency(visit, now)))
+pub fn frequent<'a>(visits: impl IntoIterator<Item = (Location, &'a Visit)>, now: i64) -> Vec<String> {
+    let mut ranked: Vec<(Location, f64)> = visits
+        .into_iter()
+        .filter(|(folder, _)| folder.is_folder_path())
+        .map(|(folder, visit)| (folder, frecency(visit, now)))
         .collect();
     // `sort_by` is stable. A NaN can't come out of frecency (a count times a constant), so `Equal` is only a
     // fallback that keeps the sort total.
@@ -55,7 +55,8 @@ pub fn frequent(visits: &OrderedMap<Visit>, now: i64) -> Vec<String> {
     ranked
         .into_iter()
         .take(MOST)
-        .map(|(path, _)| path.to_string())
+        // The tiles keep their folders as text.
+        .map(|(folder, _)| folder.text().into_owned())
         .collect()
 }
 
