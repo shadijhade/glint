@@ -53,6 +53,7 @@ pub struct ParseError {
     pub problem: Problem,
 }
 
+// Written out rather than derived with thiserror: build.rs compiles this file too, without the crate's dependencies.
 impl fmt::Display for ParseError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "line {}: {}", self.line, self.problem)
@@ -64,21 +65,27 @@ impl std::error::Error for ParseError {}
 /// What is wrong with a line of a catalog.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Problem {
+    /// `msgid_plural` comes before the entry's `msgid`.
     PluralBeforeId,
+    /// A second `msgid` comes before the entry's `msgstr`.
     SecondId,
     /// `msgstr[` without its `]`.
     OpenForm,
+    /// `msgstr` comes before the entry's `msgid`.
     StrBeforeId,
     /// A quoted line with no string before it to go on from.
     StrayString,
     /// Another entry starts before this one's `msgstr`.
     NoStr,
+    /// The file ends before the last entry's `msgstr`.
     NoStrAtEnd,
     /// The whole line isn't something a catalog has.
     Unknown(String),
+    /// A value that should be a string in quotes isn't one.
     NotQuoted(String),
     /// A `\` before a character that isn't escaped in a catalog.
     Escape(char),
+    /// A string ends in a `\` that escapes nothing.
     LoneBackslash,
     /// A quote inside this string has no `\` before it.
     BareQuote(String),
