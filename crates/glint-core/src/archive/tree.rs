@@ -38,7 +38,7 @@ pub struct Item {
     pub size: u64,
     /// Milliseconds since the Unix epoch; 0 when unknown.
     pub modified: i64,
-    /// `FILE_ATTRIBUTE`_* bits (only `KEPT_ATTRIBUTES` count), plus `ENCRYPTED` or `UNREADABLE`.
+    /// `FILE_ATTRIBUTE_*` bits (only `KEPT_ATTRIBUTES` count), plus `ENCRYPTED` or `UNREADABLE`.
     pub attrs: u32,
 }
 

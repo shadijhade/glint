@@ -43,7 +43,7 @@ pub struct Entry {
     pub size: u64,
     /// Last write time in milliseconds since the Unix epoch, 0 when unknown.
     pub modified: i64,
-    /// Windows `FILE_ATTRIBUTE`_* bits: hidden, system, read-only, online-only…
+    /// Windows `FILE_ATTRIBUTE_*` bits: hidden, system, read-only, online-only…
     pub attrs: u32,
 }
 
