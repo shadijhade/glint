@@ -38,10 +38,16 @@ pub struct Verdict {
 /// Checks the signature in the file at `path`.
 #[must_use]
 pub fn verify_file(path: &Path) -> Verdict {
+    // Windows opens the path itself only when it is shorter than MAX_PATH, so the file goes as a handle when std,
+    // which opens a longer one, can open it.
+    let opened = std::fs::File::open(path).ok();
     let path = wide(path);
     let mut file = WINTRUST_FILE_INFO {
         cbStruct: size_u32::<WINTRUST_FILE_INFO>(),
         pcwszFilePath: PCWSTR(path.as_ptr()),
+        hFile: opened
+            .as_ref()
+            .map_or_else(HANDLE::default, |opened| HANDLE(opened.as_raw_handle())),
         ..Default::default()
     };
     let data = WINTRUST_DATA {
@@ -49,8 +55,8 @@ pub fn verify_file(path: &Path) -> Verdict {
         Anonymous: WINTRUST_DATA_0 { pFile: &raw mut file },
         ..Default::default()
     };
-    // SAFETY: `data` points to `file`, a local with its size set, and `file` to `path`, a NUL-terminated path: both
-    // outlive the call.
+    // SAFETY: `data` points to `file`, a local with its size set, and `file` to `path`, a NUL-terminated path, and to
+    // `opened`'s handle when it is set: all outlive the call.
     unsafe { check(data) }
 }
 
@@ -245,5 +251,22 @@ mod tests {
         assert_eq!((unsigned.signer, unsigned.signed_at), (None, None));
         assert_eq!(verify_in_catalog(&plain), None);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_file_whose_path_is_past_max_path_is_read() {
+        let top = std::env::temp_dir().join(format!("glint-win-trust-long-{}", std::process::id()));
+        let dir = (0..6).fold(top.clone(), |dir, i| dir.join(format!("{i}{}", "d".repeat(50))));
+        std::fs::create_dir_all(&dir).unwrap();
+        let plain = dir.join("plain.exe");
+        assert!(plain.as_os_str().len() > 260, "{}", plain.display());
+        std::fs::write(&plain, b"MZ not really a program").unwrap();
+        let unsigned = verify_file(&plain);
+        std::fs::remove_dir_all(&top).unwrap();
+        // Read and found unsigned, rather than not found.
+        assert!(
+            [TRUST_E_NOSIGNATURE, TRUST_E_SUBJECT_FORM_UNKNOWN].contains(&unsigned.status),
+            "{unsigned:?}"
+        );
     }
 }
