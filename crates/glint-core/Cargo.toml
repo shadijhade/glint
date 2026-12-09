@@ -120,42 +120,22 @@ windows-version = "0.101"
 # Shell verbs, the New menu's templates, file-type choices, WSL's distributions and XYplorer's install.
 windows-registry.workspace = true
 windows = { version = "0.101", features = [
-    # A PDF's first page as a thumbnail, by Windows' own PDF renderer (thumbs.rs).
+    # A PDF's first page as a thumbnail (thumbs/win.rs) and its page count (aware/file.rs), by Windows' own PDF reader.
     "Data_Pdf",
-    "Foundation_Collections",
     "Graphics_Imaging",
     # Text in pictures, by Windows' own OCR (ocr.rs).
     "Media_Ocr",
     "Storage_Streams",
     "Win32_Foundation",
-    "Win32_Globalization",
     # A video's frames for scrubbing its tile in the grid (scrub.rs).
     "Win32_Media_MediaFoundation",
-    "Win32_Graphics_Gdi",
     "Win32_System_CorrelationVector",
     "Win32_Storage_FileSystem",
     # Whether this copy runs from an MSIX package, the Microsoft Store's (lib.rs).
     "Win32_Storage_Packaging_Appx",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
-    "Win32_System_Diagnostics_Debug",
-    "Win32_System_IO",
-    "Win32_System_Ioctl",
-    # Calls looked up at run time, because some Windows installs lack them (cloud files' states in fsx/win.rs,
-    # I/O rings in ioring.rs, Media Foundation in mfapi.rs).
-    "Win32_System_LibraryLoader",
     "Win32_System_Ole",
     "Win32_System_Registry",
-    # How long ago this process started, for the start's timings (startup.rs).
-    "Win32_System_SystemInformation",
-    # Files dragged onto the window: which keys are held (dragdrop.rs).
-    "Win32_System_SystemServices",
-    "Win32_System_Threading",
-    "Win32_System_Time",
-    "Win32_System_Variant",
     "Win32_UI_Input_KeyboardAndMouse",
-    "Win32_UI_Shell",
-    "Win32_UI_Shell_Common",
-    "Win32_UI_Shell_PropertiesSystem",
-    "Win32_UI_WindowsAndMessaging",
 ] }
