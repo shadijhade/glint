@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 impl FakeDisk {
+    /// A disk with an empty Recycle Bin, a window to watch for, and deletes that go to the bin.
     #[must_use]
     pub fn new() -> Self {
         let disk = FakeDisk::default();
@@ -137,14 +138,17 @@ impl FakeDisk {
         gate
     }
 
+    /// Sets the drives that reading the drives answers.
     pub fn set_drives(&self, drives: Vec<Drive>) {
         self.state.borrow_mut().drives = drives;
     }
 
+    /// Sets the known folders that reading them answers.
     pub fn set_known(&self, known: Vec<KnownFolder>) {
         self.state.borrow_mut().known = known;
     }
 
+    /// Makes resolving the typed `text` answer `path`, a folder when `dir` is true.
     pub fn on_resolve(&self, text: &str, path: &str, dir: bool) {
         self.state.borrow_mut().resolves.insert(
             text.to_string(),
@@ -155,6 +159,8 @@ impl FakeDisk {
         );
     }
 
+    /// Makes opening `path` succeed. `folder` is the folder it turns out to be (a shortcut's target), or `None` when
+    /// an app opens it.
     pub fn on_open(&self, path: impl Into<PathBuf>, folder: Option<&str>) {
         self.state
             .borrow_mut()
@@ -179,11 +185,13 @@ impl FakeDisk {
         self.state.borrow().watched.last().cloned().unwrap_or_default()
     }
 
+    /// How many times a set of folders was watched.
     #[must_use]
     pub fn watch_calls(&self) -> usize {
         self.state.borrow().watched.len()
     }
 
+    /// The effects the model sent, in order.
     #[must_use]
     pub fn effects(&self) -> Vec<Effect> {
         self.state.borrow().effects.clone()

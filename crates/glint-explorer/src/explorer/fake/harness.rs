@@ -29,6 +29,7 @@ pub fn explorer_on_disk(cx: &mut TestAppContext) -> (Entity<Explorer>, FakeDisk,
 
 /// A test harness around one explorer: the methods every harness has, given its `explorer`.
 pub trait ExplorerRig {
+    /// The explorer this harness drives.
     fn explorer(&self) -> &Entity<Explorer>;
 
     /// Runs an action that returns a task, and everything it sets going.
@@ -43,6 +44,7 @@ pub trait ExplorerRig {
         result
     }
 
+    /// Runs `f` on the explorer, then everything it set going.
     fn run<R>(
         &self,
         cx: &mut TestAppContext,
@@ -53,10 +55,12 @@ pub trait ExplorerRig {
         result
     }
 
+    /// Reads from the explorer with `f`.
     fn read<R>(&self, cx: &TestAppContext, f: impl FnOnce(&Explorer) -> R) -> R {
         self.explorer().read_with(cx, |e, _| f(e))
     }
 
+    /// The active tab's folder, as text.
     fn path(&self, cx: &TestAppContext) -> String {
         self.read(cx, |e| e.current_path().to_string())
     }
@@ -84,6 +88,7 @@ pub trait ExplorerRig {
         })
     }
 
+    /// What Ctrl+Z would take back next, with its label.
     fn next_undo(&self, cx: &TestAppContext) -> Option<(UndoId, String)> {
         self.read(cx, |e| e.next_undo().map(|(id, label)| (id, label.to_string())))
     }
@@ -96,6 +101,7 @@ pub trait ExplorerRig {
 
 /// A harness that opens a folder and lets everything that starts run, saying whether it opened.
 pub trait GoSettles: ExplorerRig {
+    /// Opens `path` and lets everything that started run. Returns whether it opened.
     fn go(&self, cx: &mut TestAppContext, path: &str) -> bool {
         let task = self
             .explorer()
@@ -108,6 +114,7 @@ pub trait GoSettles: ExplorerRig {
 
 /// A harness that opens a folder and asserts it opened.
 pub trait GoAsserts: ExplorerRig {
+    /// Opens `path` and asserts that it opened.
     fn go(&self, cx: &mut TestAppContext, path: &str) {
         let task = self
             .explorer()
@@ -118,12 +125,15 @@ pub trait GoAsserts: ExplorerRig {
 
 /// A harness that keeps the events its explorer raised.
 pub trait EventRig: ExplorerRig {
+    /// The log that collects every event the explorer raises.
     fn event_log(&self) -> &Rc<RefCell<Vec<ExplorerEvent>>>;
 
+    /// Every event raised so far, oldest first.
     fn events(&self) -> Vec<ExplorerEvent> {
         self.event_log().borrow().clone()
     }
 
+    /// The file operation notices among the events.
     fn operations(&self) -> Vec<OpNotice> {
         self.events()
             .into_iter()
@@ -134,6 +144,7 @@ pub trait EventRig: ExplorerRig {
             .collect()
     }
 
+    /// The notices among the events.
     fn notices(&self) -> Vec<Notice> {
         self.events()
             .into_iter()

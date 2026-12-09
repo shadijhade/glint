@@ -95,7 +95,7 @@ pub fn file_at(path: &Path, size: u64, modified: i64) -> FileEntry {
     )
 }
 
-/// What the fake knows about one folder.
+/// What the fake holds for one folder.
 struct Folder {
     entries: Vec<FileEntry>,
     stamp: f64,
@@ -180,8 +180,11 @@ struct State {
 /// A measuring the fake was asked for.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SizeCall {
+    /// The folder asked to be measured, as text.
     pub path: String,
+    /// The name the work runs under, which a request to stop it names.
     pub lane: String,
+    /// True when only what the index holds was asked for.
     pub index_only: bool,
 }
 
@@ -245,22 +248,31 @@ struct ArchiveFake {
 /// A staging the fake was asked for.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StageCall {
+    /// Paths of the items to extract.
     pub paths: Vec<String>,
+    /// Why they are extracted.
     pub purpose: StagePurpose,
+    /// The name the work runs under, which a request to stop it names.
     pub lane: String,
 }
 
-/// Where the fake stages what it extracts, where it keeps a file in an archive opened, and a version's copy.
+/// Where the fake stages what it extracts. Each staging gets a folder named with this and a counter.
 pub const STAGE_ROOT: &str = "C:\\Temp\\Glint\\stage";
+/// The folder where the fake puts a copy of a file in an archive that is opened.
 pub const OPEN_ROOT: &str = "C:\\Temp\\Glint\\open";
+/// The folder where the fake puts the copy of a previous version.
 pub const VERSION_ROOT: &str = "C:\\Temp\\Glint\\Previous versions";
 
 /// A search the fake was asked to start.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FindCall {
+    /// The name the search runs under, which a request to cancel it names.
     pub lane: String,
+    /// The folders to search.
     pub roots: Vec<String>,
+    /// The words searched for.
     pub query: String,
+    /// The filters and switches of the search.
     pub options: FindOptions,
 }
 
