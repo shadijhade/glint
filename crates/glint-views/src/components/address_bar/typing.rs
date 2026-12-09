@@ -1,7 +1,8 @@
 //! Typing a path: the box's start, its edits, the folder it lists, the suggestions ranked and their keys.
 
-use super::completion::{self, Ask};
+use super::completion::{self, Ask, Suggestion};
 use super::{AddressBar, AddressBarEvent, RANK_IN_BACKGROUND};
+use crate::explorer::NavOptions;
 use crate::kit::prelude::*;
 use crate::state;
 use glint_model::location::{Location, Place};
@@ -78,13 +79,12 @@ impl AddressBar {
                 cx.notify();
             }
             InputEvent::PressEnter { .. } => {
-                let text = self.edit.read(cx).value().to_string();
-                // A suggestion chosen opens as its path would if it were typed.
-                let target = self
-                    .active
-                    .and_then(|i| self.suggestions.get(i))
-                    .map_or(text, |s| s.text().into_owned());
-                self.go(&target, window, cx);
+                if let Some(item) = self.active.and_then(|i| self.suggestions.get(i)).cloned() {
+                    self.choose(&item, window, cx);
+                } else {
+                    let text = self.edit.read(cx).value().to_string();
+                    self.go(&text, window, cx);
+                }
             }
             InputEvent::Blur => {
                 if self.editing {
@@ -95,9 +95,28 @@ impl AddressBar {
         }
     }
 
-    /// Opens what was typed or chosen; the box closes when a folder opened.
-    pub(super) fn go(&mut self, target: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let opening = self.explorer.update(cx, |explorer, cx| explorer.go_to(target, cx));
+    /// Opens what was typed; the box closes when a folder opened.
+    pub(super) fn go(&mut self, typed: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let opening = self.explorer.update(cx, |explorer, cx| explorer.go_to(typed, cx));
+        Self::close_once_open(opening, window, cx);
+    }
+
+    /// Opens a suggestion: its folder, archive or place, or the folder of its file with the file selected; the box
+    /// closes when it opened.
+    pub(super) fn choose(&mut self, item: &Suggestion, window: &mut Window, cx: &mut Context<Self>) {
+        let options = match &item.file {
+            Some(file) => NavOptions::default().selecting(file.clone()),
+            None => NavOptions::default(),
+        };
+        let location = item.location.clone();
+        let opening = self
+            .explorer
+            .update(cx, |explorer, cx| explorer.navigate_task(location, options, cx));
+        Self::close_once_open(opening, window, cx);
+    }
+
+    /// When `opening` says the place opened, the box closes and the keyboard goes to the files.
+    fn close_once_open(opening: Task<bool>, window: &mut Window, cx: &mut Context<Self>) {
         cx.spawn_in(window, async move |this, cx| {
             if opening.await {
                 this.update_in(cx, |this, window, cx| {

@@ -178,8 +178,7 @@ impl AddressBar {
             .enumerate()
             .map(|(ix, item)| {
                 let active = self.active == Some(ix);
-                // A suggestion chosen opens as its path would if it were typed.
-                let path = item.text().into_owned();
+                let chosen = item.clone();
                 let name = suggestion_name(item);
                 align_row(2.)
                     .id(("address-suggestion", ix))
@@ -203,7 +202,7 @@ impl AddressBar {
                             cx.notify();
                         }
                     }))
-                    .on_click(cx.listener(move |this, _, window, cx| this.go(&path, window, cx)))
+                    .on_click(cx.listener(move |this, _, window, cx| this.choose(&chosen, window, cx)))
                     .child(look_icon(item.look, theme::rem_size(cx), cx))
                     .child(div().truncate().font_weight(FontWeight::MEDIUM).child(isolate(name)))
                     .children(item.detail.as_ref().map(|detail| {

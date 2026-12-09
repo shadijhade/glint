@@ -154,7 +154,7 @@ impl Suggestion {
     }
 
     /// The path Tab puts in the box, which takes text.
-    pub(super) fn text(&self) -> Cow<'_, str> {
+    fn text(&self) -> Cow<'_, str> {
         match &self.file {
             Some(file) => file.to_string_lossy(),
             None => self.location.text(),

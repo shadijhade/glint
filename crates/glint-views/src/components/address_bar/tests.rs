@@ -482,8 +482,6 @@ fn typing_a_path_offers_folders_and_tab_completes_one(cx: &mut TestAppContext) {
 fn the_arrows_pick_a_suggestion_and_enter_opens_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = rig(cx, false, 900., "C:\\Users\\me");
-    rig.disk
-        .on_resolve("C:\\Users\\me\\Downloads", "C:\\Users\\me\\Downloads", true);
     rig.focus_address();
     rig.type_text("C:\\Users\\me\\do");
     // Folders sorted as they came: Documents, Downloads.
@@ -503,7 +501,6 @@ fn the_arrows_pick_a_suggestion_and_enter_opens_it(cx: &mut TestAppContext) {
 fn a_click_on_a_suggestion_opens_it_without_the_box_giving_up_first(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = rig(cx, false, 900., "C:\\Users\\me");
-    rig.disk.on_resolve("C:\\Users\\other", "C:\\Users\\other", true);
     rig.focus_address();
     rig.type_text("C:\\Users\\ot");
     rig.click(("address-suggestion", 0usize));
@@ -546,6 +543,21 @@ fn a_folder_whose_name_is_not_valid_unicode_opens_from_a_crumbs_menu(cx: &mut Te
     assert_eq!(rig.roles(Role::MenuItem), ["a\u{FFFD}", "me", "other"]);
     rig.click(("address-flyout-item", 0usize));
     assert!(shows(&mut rig, &odd), "the menu opened the folder itself");
+}
+
+#[gpui_kit::test]
+fn a_folder_whose_name_is_not_valid_unicode_opens_from_a_suggestion(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users\\me");
+    let odd = with_odd_folder(&rig);
+    rig.focus_address();
+    rig.type_text("C:\\Users\\a");
+    assert_eq!(
+        rig.roles(Role::ListBoxOption).first().map(String::as_str),
+        Some("a\u{FFFD}")
+    );
+    rig.click(("address-suggestion", 0usize));
+    assert!(shows(&mut rig, &odd), "the suggestion opened the folder itself");
 }
 
 #[gpui_kit::test]
