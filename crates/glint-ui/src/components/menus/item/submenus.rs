@@ -1,6 +1,13 @@
 //! The smaller menus of an item: the Recycle Bin's, Open in, the label swatches and the marks.
 
-use super::*;
+use crate::components::menus::spec::{Command, Entry, Node, Task, separator};
+use crate::components::menus::{MenuData, MenuEvent};
+use crate::kit::prelude::*;
+use crate::t;
+use glint_model::entries::FileEntry;
+use glint_model::marks::shown;
+use glint_model::paths::into_text;
+use std::path::Path;
 
 /// In the Recycle Bin: back where it was deleted from, a look at it, or gone for good.
 pub(super) fn recycled_menu(targets: &[FileEntry]) -> Vec<Option<Node>> {

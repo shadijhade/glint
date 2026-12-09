@@ -1,6 +1,15 @@
 //! Drawing the field: the crumbs at its start, where a path is typed with its suggestions, and the search at its end.
 
-use super::*;
+use super::{
+    AddressBar, AddressBarEvent, CrumbView, DRAG_THRESHOLD, Look, Suggestion, crumb_takes_files, flyout, keys,
+    look_icon, suggestion_name, tip,
+};
+use super::{ListCancel, ListComplete, ListDown, ListUp};
+use crate::components::peek_card::{self, PeekHost};
+use crate::explorer::{Explorer, NavOptions};
+use crate::kit::prelude::*;
+use crate::{i18n, t, theme};
+use glint_model::paths::{THIS_PC, is_recycle_bin};
 
 impl AddressBar {
     /// One field for where you are and what you look for: the crumbs at its start, the search at its end.

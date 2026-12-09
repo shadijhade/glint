@@ -5,15 +5,20 @@
 
 use super::tests::*;
 use super::*;
+use crate::explorer::NavOptions;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{Drive, DriveKind, Explorer};
+use crate::persistence;
 use crate::testing;
 use glint_core::aware::{Answer, Ask, Lane};
+use glint_model::aware::Kind;
 use glint_model::aware::{Clip, Origin, Part, Want};
 use glint_model::entries::attr;
+use glint_model::paths::into_text;
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestQueryExt as _;
 use std::cell::RefCell;
+use std::path::Path;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;

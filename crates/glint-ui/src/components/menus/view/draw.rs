@@ -1,7 +1,14 @@
 //! Drawing a menu: its rows and their icons, a head with its badges and facts, the strips, the filter, and a column or
 //! flyout as a whole.
 
-use super::*;
+use super::{
+    Arrival, BADGE_LINE_ROOM, Column, FILTER_ROOM, FRAME_ROOM, HEAD_ROOM, LEVEL_STEP, MOST_BADGES, MenuRow, MenuView,
+    MenuViewEvent, OVERLAP, STRIP_ROOM, SWATCH_ROOM, Spot, Stop, Strip, TIP_AFTER, forward_chevron,
+};
+use crate::components::menus::spec::{Badge, Entry, Head, HeadPicture, Node, Run, Tone};
+use crate::kit::prelude::*;
+use crate::kit::rtl_line;
+use crate::{art, i18n, t, theme};
 
 impl MenuView {
     fn icon_of(entry: &Entry, tint: Option<Hsla>) -> Option<AnyElement> {

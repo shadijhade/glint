@@ -1,6 +1,15 @@
 //! The rows of an item's menu above More: the quick strip, Open, the kind's own rows, Organize and Compress.
 
-use super::*;
+use super::{Cloud, Facts, TEXT_PICTURES, entry_node, is_program, path_text};
+use crate::components::menus::kinds::{can_rotate, can_wallpaper, is_picture_file, on_disk};
+use crate::components::menus::spec::{Command, Entry, Node, Task, separator, when};
+use crate::components::menus::{CloudPin, CompressFormat, MenuEvent, quick, send_to};
+use crate::explorer::is_disk_image;
+use crate::kit::prelude::*;
+use crate::t;
+use glint_model::entries::{FileEntry, is_archive_file, is_online_only, is_recycled};
+use glint_model::paths::{is_gallery, is_recent, is_recycle_bin};
+use std::path::PathBuf;
 
 impl Facts<'_> {
     /// The quick-action strip: Cut, Copy, Rename, Copy path, Share, Pin and Delete.

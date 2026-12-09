@@ -51,17 +51,15 @@ pub use running::show_properties;
 pub use spec::{Command, Entry, Head, Node, Run, Task, Tone, key_text, visible_items};
 pub use view::{MenuView, MenuViewEvent};
 
-use crate::core_bridge::{self, main_window};
-use crate::explorer::{Explorer, NavOptions, same_item, try_explorer};
+use crate::core_bridge;
+use crate::explorer::try_explorer;
 use crate::kit::prelude::*;
-use crate::notices::report;
-use crate::{aware, i18n, persistence, state, t};
-use glint_model::aware::{Kind, Probed};
+use crate::{aware, i18n};
+use glint_model::aware::Probed;
 use glint_model::entries::FileEntry;
-use glint_model::paths::{base_name, into_text, is_folder_path};
+use glint_model::paths::base_name;
 use gpui_kit::{Anchor, anchored, deferred};
-use open::give_back;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// How long the lists read from glint-core are reused: a menu opened sooner doesn't read them again.

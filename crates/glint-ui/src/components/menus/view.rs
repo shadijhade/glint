@@ -10,11 +10,10 @@
 mod draw;
 
 use super::filter::{self, Found};
-use super::spec::{Badge, Entry, Head, HeadPicture, Node, Run, Tone};
+use super::spec::{Entry, Head, Node, Run};
+use crate::kit::menu_max_height;
 use crate::kit::prelude::*;
-use crate::kit::{menu_max_height, rtl_line};
-use crate::{art, i18n, t, theme};
-use gpui_kit::{Anchor, anchored, deferred, rems};
+use crate::{i18n, theme};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;

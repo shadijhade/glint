@@ -9,6 +9,7 @@ use crate::dialogs::cleanup;
 use crate::explorer::fake::{file, folder};
 use glint_model::aware::{Algo, Inside, Media, Origin, Probed, Signer, Text, Verdict};
 use glint_model::entries::attr;
+use glint_model::paths::into_text;
 
 fn plain_item(label: &str, run: Run) -> Node {
     Node::Item(Entry::new(label.to_string().into(), IconName::File, run))

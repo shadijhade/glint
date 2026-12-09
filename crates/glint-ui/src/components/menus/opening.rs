@@ -1,6 +1,16 @@
 //! How the host opens each kind of menu: for the items, a folder's background, a folder and the windows.
 
-use super::*;
+use super::folder;
+use super::{Awaited, FolderHead, LOOK_FIRST, MenuHost, Shown, Waiting, editor_name, folder_entry, kinds};
+use super::{Command, Connection, FolderCtx, FolderView, ItemCtx, folder_menu, shell_menu_fits};
+use crate::core_bridge::{self, main_window};
+use crate::explorer::{same_item, try_explorer};
+use crate::kit::prelude::*;
+use crate::{aware, persistence, state, t};
+use glint_model::aware::Kind;
+use glint_model::entries::FileEntry;
+use glint_model::paths::{into_text, is_folder_path};
+use std::path::Path;
 
 impl MenuHost {
     /// Where a menu asked for with no point goes: the middle of the window, a third of the way down.

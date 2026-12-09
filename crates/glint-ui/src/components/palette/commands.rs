@@ -7,27 +7,22 @@ mod files;
 mod groups;
 
 use crate::actions::{self, Binding};
-use crate::components::menus::kinds::is_marks_file;
-use crate::components::menus::{CompressFormat, MenuEvent};
+use crate::components::menus::MenuEvent;
 use crate::explorer::{Drive, KnownId, TabId};
 use crate::kit::prelude::*;
 use crate::{i18n, t};
-use files::{inspect_and_clean, marks, marks_files, share_and_files, to_the_other_pane, tools};
 use glint_core::openers::Opener;
-use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed};
-use glint_model::file_types::PreviewKind;
-use glint_model::grid::{TILE_SIZES, TileSize, zoom_tiles};
-use glint_model::groups::{GROUP_BYS, GroupBy};
+use glint_model::entries::FileEntry;
+use glint_model::grid::TileSize;
+use glint_model::groups::GroupBy;
 use glint_model::i18n::Language;
-use glint_model::paths::{
-    GALLERY, RECENT, RECYCLE_BIN, THIS_PC, base_name, into_text, is_folder_path, is_gallery, is_recent, is_recycle_bin,
-};
+use glint_model::paths::{base_name, is_folder_path, is_recycle_bin};
 use glint_model::rank::{Visit, frecency, fuzzy_indices, fuzzy_score};
 use glint_model::store::{RemoteConnection, SavedSearch, Theme};
 use glint_model::text::trim;
 use groups::{
-    Place, Shape, app_commands, basket_and_properties, edit_commands, file_commands, find_and_view, menu,
-    pane_commands, places_and_windows, tab_commands, tile_commands, toggles_and_navigation,
+    Place, Shape, app_commands, basket_and_properties, edit_commands, file_commands, find_and_view, pane_commands,
+    places_and_windows, tab_commands, tile_commands, toggles_and_navigation,
 };
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;

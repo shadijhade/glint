@@ -4,12 +4,15 @@
 use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, NavOptions, NoAccess};
+use crate::t;
 use crate::{actions, testing};
 use glint_model::entries::{RawEntry, attr, with_details};
 use glint_model::marks::{Marks, default_labels};
+use glint_model::paths::into_text;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{Modifiers, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
+use std::path::Path;
 use std::rc::Rc;
 
 /// A menu as one line per node: items by label, submenus as `label>`, the strip as `[a|b]`, the labels' dots as

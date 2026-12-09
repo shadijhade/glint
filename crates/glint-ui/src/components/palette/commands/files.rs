@@ -1,6 +1,15 @@
 //! The commands that do things to files, and the tools: what the palette offers for the selection and the folder shown.
 
-use super::*;
+use super::groups::{Place, menu};
+use super::{ActionMaker, Command, Inputs, Kind, Run, describe_keys, shortcut_of};
+use crate::actions;
+use crate::components::menus::kinds::is_marks_file;
+use crate::components::menus::{CompressFormat, MenuEvent};
+use crate::kit::prelude::*;
+use crate::t;
+use glint_model::entries::{FileEntry, is_archive_file, is_archived};
+use glint_model::file_types::PreviewKind;
+use glint_model::paths::into_text;
 
 /// Whether "Convert the selected text files to UTF-8" is offered: a selection of text files, none a folder or inside an
 /// archive.

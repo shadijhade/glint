@@ -15,22 +15,20 @@ use submenus::{marks_menu, recycled_menu, swatches};
 
 use super::data::MenuData;
 
-use super::event::{CloudPin, CompressFormat, MenuEvent};
-use super::kinds::{can_rotate, can_wallpaper, is_picture_file, on_a_drive, on_disk};
+use super::event::MenuEvent;
+use super::kinds::{can_rotate, on_a_drive, on_disk};
 use super::quick;
-use super::send_to;
-use super::spec::{Command, Entry, Node, Task, separator, visible_items, when};
+use super::spec::{Command, Entry, Node, Task, separator, visible_items};
 use crate::explorer::is_disk_image;
 use crate::explorer::same_item;
 use crate::kit::prelude::*;
 use crate::t;
 use glint_model::entries::{
     CloudState, FileEntry, InArchive, attr, cloud_state, is_archive_file, is_archived, is_browsable, is_closed,
-    is_cloud_file, is_online_only, is_recycled,
+    is_cloud_file, is_recycled,
 };
-use glint_model::marks::shown;
-use glint_model::paths::{into_text, is_gallery, is_recent, is_recycle_bin, same_path};
-use std::path::{Path, PathBuf};
+use glint_model::paths::{into_text, same_path};
+use std::path::PathBuf;
 
 /// The pictures Windows' text recognition reads.
 const TEXT_PICTURES: &[&str] = &["png", "jpg", "jpeg", "jpe", "bmp", "gif", "tif", "tiff", "webp"];

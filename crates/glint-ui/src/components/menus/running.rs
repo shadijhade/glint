@@ -1,6 +1,13 @@
 //! How the host shows a menu, and carries out what a menu's row chose.
 
-use super::*;
+use super::open::give_back;
+use super::{MenuEvent, MenuHost, MenuView, MenuViewEvent, Open, Run, Shown, Task, apps_changed};
+use crate::core_bridge::{self, main_window};
+use crate::explorer::{Explorer, NavOptions, try_explorer};
+use crate::kit::prelude::*;
+use crate::notices::report;
+use crate::{aware, persistence, state, t};
+use std::path::PathBuf;
 
 impl MenuHost {
     /// Shows `nodes` at `at`, taking the keyboard.
