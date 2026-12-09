@@ -2380,6 +2380,7 @@ thread_local! {
 
 // SAFETY: every call goes straight to the system allocator, which upholds the contract; the counter is a plain
 // thread-local cell that never allocates.
+#[expect(unsafe_code, reason = "a global allocator implements GlobalAlloc, an unsafe trait")]
 unsafe impl std::alloc::GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: std::alloc::Layout) -> *mut u8 {
         let _ = ALLOCATIONS.try_with(|n| n.set(n.get() + 1));
