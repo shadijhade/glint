@@ -616,6 +616,14 @@ msgstr "Die nächste Änderung"
 msgid "Find text in both"
 msgstr "Text in beiden suchen"
 
+#: crates/glint-kit/src/i18n.rs
+msgid "{list}, {item}"
+msgstr "{list}, {item}"
+
+#: crates/glint-kit/src/i18n.rs crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "{list} and {last}"
+msgstr "{list} und {last}"
+
 #: crates/glint-kit/src/kit.rs
 msgid "{free} free of {total}"
 msgstr "{free} frei von {total}"
@@ -1000,7 +1008,7 @@ msgstr "Fügen Sie sie in Ihren Fehlerbericht ein."
 msgid "Couldn't copy diagnostics"
 msgstr "Diagnose konnte nicht kopiert werden"
 
-#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 msgid "Version {version} is available"
 msgstr "Version {version} ist verfügbar"
 
@@ -1024,7 +1032,7 @@ msgstr "Glint wird über Scoop aktualisiert und startet dann neu"
 msgid "Updating…"
 msgstr "Wird aktualisiert…"
 
-#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 #: crates/glint-views/src/components/settings/instant.rs
 #: crates/glint-views/src/notices.rs
 msgid "Update"
@@ -1043,7 +1051,7 @@ msgstr ""
 msgid "Restart Glint to install it"
 msgstr "Starten Sie Glint neu, um sie zu installieren"
 
-#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 msgid "Restart now"
 msgstr "Jetzt neu starten"
 
@@ -1063,7 +1071,7 @@ msgstr "Wird geprüft…"
 msgid "Installing…"
 msgstr "Wird installiert…"
 
-#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 #: crates/glint-views/src/components/settings/tools.rs
 msgid "Install"
 msgstr "Installieren"
@@ -1072,7 +1080,7 @@ msgstr "Installieren"
 msgid "Download the installer from GitHub"
 msgstr "Installer von GitHub herunterladen"
 
-#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 msgid "Download"
 msgstr "Herunterladen"
 
@@ -1108,7 +1116,7 @@ msgstr "In einem Debug-Build sind Updates deaktiviert"
 msgid "Couldn't install: {reason}"
 msgstr "Installation fehlgeschlagen: {reason}"
 
-#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 msgid "What's new"
 msgstr "Neuigkeiten"
 
@@ -1411,85 +1419,85 @@ msgstr "Trotzdem schließen"
 msgid "Installing once the file operation finishes…"
 msgstr "Wird installiert, sobald der Dateivorgang beendet ist…"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Glint {version} is ready"
 msgstr "Glint {version} ist bereit"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "It installs when you quit Glint. Open Glint to restart now."
 msgstr ""
 "Es wird installiert, wenn Sie Glint beenden. Öffnen Sie Glint, um jetzt neu "
 "zu starten."
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Glint {version} is available"
 msgstr "Glint {version} ist verfügbar"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Open Glint to install it."
 msgstr "Öffnen Sie Glint, um es zu installieren."
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Open Glint to update it through Scoop."
 msgstr "Öffnen Sie Glint, um es über Scoop zu aktualisieren."
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Open Glint to download it."
 msgstr "Öffnen Sie Glint, um es herunterzuladen."
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "See what's new in this version."
 msgstr "Sehen Sie, was in dieser Version neu ist."
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Updated to Glint {version}"
 msgstr "Auf Glint {version} aktualisiert"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Downloading version {version}… {percent}%"
 msgstr "Version {version} wird heruntergeladen… {percent} %"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Downloading version {version}…"
 msgstr "Version {version} wird heruntergeladen…"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Installing version {version}…"
 msgstr "Version {version} wird installiert…"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Version {version} is ready. Installing it restarts the app."
 msgstr ""
 "Version {version} ist bereit. Beim Installieren wird die App neu gestartet."
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Version {version} is out. Scoop updates Glint, then it starts again."
 msgstr ""
 "Version {version} ist erschienen. Scoop aktualisiert Glint, danach startet "
 "es erneut."
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Version {version} is out."
 msgstr "Version {version} ist erschienen."
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Update available"
 msgstr "Update verfügbar"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "It installs when you quit Glint, or restart now."
 msgstr ""
 "Es wird installiert, wenn Sie Glint beenden, oder Sie starten jetzt neu."
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Couldn't install the update"
 msgstr "Das Update konnte nicht installiert werden"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Restart to update"
 msgstr "Zum Aktualisieren neu starten"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Version {version} is ready: Glint restarts into it"
 msgstr "Version {version} ist bereit: Glint startet damit neu"
 
@@ -8976,10 +8984,6 @@ msgstr "Nur, was sich seit einer Woche nicht geändert hat"
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Only files that haven't changed in a year"
 msgstr "Nur Dateien, die sich seit einem Jahr nicht geändert haben"
-
-#: crates/glint-views/src/dialogs/cleanup/rules.rs
-msgid "{list} and {last}"
-msgstr "{list} und {last}"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "found by {engine} in {time}"

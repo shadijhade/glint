@@ -626,6 +626,14 @@ msgstr "التغيير التالي"
 msgid "Find text in both"
 msgstr "البحث عن نص في كليهما"
 
+#: crates/glint-kit/src/i18n.rs
+msgid "{list}, {item}"
+msgstr "{list}، {item}"
+
+#: crates/glint-kit/src/i18n.rs crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "{list} and {last}"
+msgstr "{list} و{last}"
+
 #: crates/glint-kit/src/kit.rs
 msgid "{free} free of {total}"
 msgstr "{free} متاحة من {total}"
@@ -1010,7 +1018,7 @@ msgstr "الصقها في تقرير الخطأ."
 msgid "Couldn't copy diagnostics"
 msgstr "تعذّر نسخ معلومات التشخيص"
 
-#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 msgid "Version {version} is available"
 msgstr "الإصدار {version} متوفر"
 
@@ -1034,7 +1042,7 @@ msgstr "يُحدَّث Glint عبر Scoop، ثم يُعاد تشغيله"
 msgid "Updating…"
 msgstr "جارٍ التحديث…"
 
-#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 #: crates/glint-views/src/components/settings/instant.rs
 #: crates/glint-views/src/notices.rs
 msgid "Update"
@@ -1052,7 +1060,7 @@ msgstr "يُثبَّت عند الخروج من Glint، أو أعد التشغي
 msgid "Restart Glint to install it"
 msgstr "أعد تشغيل Glint لتثبيته"
 
-#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 msgid "Restart now"
 msgstr "إعادة التشغيل الآن"
 
@@ -1072,7 +1080,7 @@ msgstr "جارٍ التحقق…"
 msgid "Installing…"
 msgstr "جارٍ التثبيت…"
 
-#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 #: crates/glint-views/src/components/settings/tools.rs
 msgid "Install"
 msgstr "تثبيت"
@@ -1081,7 +1089,7 @@ msgstr "تثبيت"
 msgid "Download the installer from GitHub"
 msgstr "تنزيل برنامج التثبيت من GitHub"
 
-#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 msgid "Download"
 msgstr "تنزيل"
 
@@ -1117,7 +1125,7 @@ msgstr "التحديثات متوقفة في إصدار تصحيح الأخطا�
 msgid "Couldn't install: {reason}"
 msgstr "تعذّر التثبيت: {reason}"
 
-#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 msgid "What's new"
 msgstr "ما الجديد"
 
@@ -1429,79 +1437,79 @@ msgstr "الإغلاق على أي حال"
 msgid "Installing once the file operation finishes…"
 msgstr "سيتم التثبيت بمجرد انتهاء عملية الملفات…"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Glint {version} is ready"
 msgstr "Glint {version} جاهز"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "It installs when you quit Glint. Open Glint to restart now."
 msgstr "يُثبَّت عند الخروج من Glint. افتح Glint لإعادة التشغيل الآن."
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Glint {version} is available"
 msgstr "Glint {version} متاح"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Open Glint to install it."
 msgstr "افتح Glint لتثبيته."
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Open Glint to update it through Scoop."
 msgstr "افتح Glint لتحديثه عبر Scoop."
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Open Glint to download it."
 msgstr "افتح Glint لتنزيله."
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "See what's new in this version."
 msgstr "اطلع على الجديد في هذا الإصدار."
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Updated to Glint {version}"
 msgstr "تم التحديث إلى Glint {version}"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Downloading version {version}… {percent}%"
 msgstr "جارٍ تنزيل الإصدار {version}… {percent}%"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Downloading version {version}…"
 msgstr "جارٍ تنزيل الإصدار {version}…"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Installing version {version}…"
 msgstr "جارٍ تثبيت الإصدار {version}…"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Version {version} is ready. Installing it restarts the app."
 msgstr "الإصدار {version} جاهز. تثبيته يعيد تشغيل التطبيق."
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Version {version} is out. Scoop updates Glint, then it starts again."
 msgstr "صدر الإصدار {version}. يحدّث Scoop برنامج Glint، ثم يبدأ من جديد."
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Version {version} is out."
 msgstr "صدر الإصدار {version}."
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Update available"
 msgstr "يتوفر تحديث"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "It installs when you quit Glint, or restart now."
 msgstr "يُثبَّت عند الخروج من Glint، أو أعد التشغيل الآن."
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Couldn't install the update"
 msgstr "تعذر تثبيت التحديث"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Restart to update"
 msgstr "إعادة التشغيل للتحديث"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Version {version} is ready: Glint restarts into it"
 msgstr "الإصدار {version} جاهز: يُعاد تشغيل Glint عليه"
 
@@ -9003,10 +9011,6 @@ msgstr "ما لم يتغير منذ أسبوع فقط"
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Only files that haven't changed in a year"
 msgstr "الملفات التي لم تتغير منذ عام فقط"
-
-#: crates/glint-views/src/dialogs/cleanup/rules.rs
-msgid "{list} and {last}"
-msgstr "{list} و{last}"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "found by {engine} in {time}"

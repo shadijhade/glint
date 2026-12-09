@@ -99,9 +99,40 @@ macro_rules! t {
     };
 }
 
+/// `items` as one phrase in the interface's language: "a", "a and b", "a, b and c". The catalog words both joins,
+/// "{list}, {item}" between the first items and "{list} and {last}" before the last one, so each language uses its
+/// own comma (Chinese "、", Arabic "،") and its own "and".
+#[must_use]
+pub fn list<S: AsRef<str>>(items: &[S]) -> String {
+    let Some((last, rest)) = items.split_last() else {
+        return String::new();
+    };
+    let Some((first, middle)) = rest.split_first() else {
+        return last.as_ref().to_owned();
+    };
+    let joined = middle.iter().fold(first.as_ref().to_owned(), |list, item| {
+        t!("{list}, {item}", list = list, item = item.as_ref()).to_string()
+    });
+    t!("{list} and {last}", list = joined, last = last.as_ref()).to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_list_is_joined_with_the_catalogs_comma_and_and() {
+        let _guard = crate::testing::lock();
+        assert_eq!(list::<&str>(&[]), "");
+        assert_eq!(list(&["a"]), "a");
+        assert_eq!(list(&["a", "b"]), "a and b");
+        assert_eq!(list(&["a", "b", "c", "d"]), "a, b, c and d");
+        assert_eq!(list(&[String::from("x"), String::from("y")]), "x and y");
+        let in_ = |language, items: &[&str]| model::speaking(language, || list(items));
+        assert_eq!(in_(Language::De, &["a", "b", "c"]), "a, b und c");
+        assert_eq!(in_(Language::ZhHans, &["a", "b", "c"]), "a、b 和 c");
+        assert_eq!(in_(Language::Ar, &["a", "b", "c"]), "a، b وc");
+    }
 
     #[test]
     fn t_fills_placeholders_and_keeps_the_text_as_written() {

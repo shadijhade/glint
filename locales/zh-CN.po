@@ -595,6 +595,14 @@ msgstr "下一处更改"
 msgid "Find text in both"
 msgstr "在两个文件中查找文本"
 
+#: crates/glint-kit/src/i18n.rs
+msgid "{list}, {item}"
+msgstr "{list}、{item}"
+
+#: crates/glint-kit/src/i18n.rs crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "{list} and {last}"
+msgstr "{list} 和 {last}"
+
 #: crates/glint-kit/src/kit.rs
 msgid "{free} free of {total}"
 msgstr "{total} 中剩余 {free}"
@@ -979,7 +987,7 @@ msgstr "将它们粘贴到你的错误报告中。"
 msgid "Couldn't copy diagnostics"
 msgstr "无法复制诊断信息"
 
-#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 msgid "Version {version} is available"
 msgstr "版本 {version} 可用"
 
@@ -1003,7 +1011,7 @@ msgstr "Glint 通过 Scoop 更新，然后重新启动"
 msgid "Updating…"
 msgstr "正在更新…"
 
-#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 #: crates/glint-views/src/components/settings/instant.rs
 #: crates/glint-views/src/notices.rs
 msgid "Update"
@@ -1021,7 +1029,7 @@ msgstr "它会在你退出 Glint 时安装，或现在重启"
 msgid "Restart Glint to install it"
 msgstr "重启 Glint 以安装"
 
-#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 msgid "Restart now"
 msgstr "立即重启"
 
@@ -1041,7 +1049,7 @@ msgstr "正在检查…"
 msgid "Installing…"
 msgstr "正在安装…"
 
-#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 #: crates/glint-views/src/components/settings/tools.rs
 msgid "Install"
 msgstr "安装"
@@ -1050,7 +1058,7 @@ msgstr "安装"
 msgid "Download the installer from GitHub"
 msgstr "从 GitHub 下载安装程序"
 
-#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 msgid "Download"
 msgstr "下载"
 
@@ -1086,7 +1094,7 @@ msgstr "调试构建中关闭了更新"
 msgid "Couldn't install: {reason}"
 msgstr "无法安装：{reason}"
 
-#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 msgid "What's new"
 msgstr "新增功能"
 
@@ -1367,79 +1375,79 @@ msgstr "仍要关闭"
 msgid "Installing once the file operation finishes…"
 msgstr "文件操作完成后安装…"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Glint {version} is ready"
 msgstr "Glint {version} 已就绪"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "It installs when you quit Glint. Open Glint to restart now."
 msgstr "它会在你退出 Glint 时安装。打开 Glint 立即重启。"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Glint {version} is available"
 msgstr "Glint {version} 可用"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Open Glint to install it."
 msgstr "打开 Glint 安装它。"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Open Glint to update it through Scoop."
 msgstr "打开 Glint 通过 Scoop 更新它。"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Open Glint to download it."
 msgstr "打开 Glint 下载它。"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "See what's new in this version."
 msgstr "查看此版本的新功能。"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Updated to Glint {version}"
 msgstr "已更新到 Glint {version}"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Downloading version {version}… {percent}%"
 msgstr "正在下载版本 {version}… {percent}%"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Downloading version {version}…"
 msgstr "正在下载版本 {version}…"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Installing version {version}…"
 msgstr "正在安装版本 {version}…"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Version {version} is ready. Installing it restarts the app."
 msgstr "版本 {version} 已就绪。安装它会重启应用。"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Version {version} is out. Scoop updates Glint, then it starts again."
 msgstr "版本 {version} 已发布。Scoop 更新 Glint，然后重新启动。"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Version {version} is out."
 msgstr "版本 {version} 已发布。"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Update available"
 msgstr "有可用更新"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "It installs when you quit Glint, or restart now."
 msgstr "它会在你退出 Glint 时安装，或现在重启。"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Couldn't install the update"
 msgstr "无法安装更新"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Restart to update"
 msgstr "重启以更新"
 
-#: crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater/view.rs
 msgid "Version {version} is ready: Glint restarts into it"
 msgstr "版本 {version} 已就绪：Glint 将重启进入它"
 
@@ -8608,10 +8616,6 @@ msgstr "仅选择一周内未改动的内容"
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Only files that haven't changed in a year"
 msgstr "仅选择一年内未改动的文件"
-
-#: crates/glint-views/src/dialogs/cleanup/rules.rs
-msgid "{list} and {last}"
-msgstr "{list} 和 {last}"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "found by {engine} in {time}"
