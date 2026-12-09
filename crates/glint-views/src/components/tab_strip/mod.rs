@@ -2,7 +2,7 @@
 //!
 //! [`TabStrip`] is one entity drawing a list for each shown pane. It keeps no copy of what the explorer holds: it
 //! acts through the explorer's methods and redraws when the explorer changes. A list grows with its tabs up to
-//! [`MOST_SHOWN`] rows, then scrolls. Dragging uses GPUI's `on_drag` with [`DraggedTab`], and [`PaneDropZone`] is
+//! `MOST_SHOWN` rows, then scrolls. Dragging uses GPUI's `on_drag` with [`DraggedTab`], and [`PaneDropZone`] is
 //! the drop zone over a pane's files.
 //!
 //! A tab dropped on nothing that took it, beyond the window's edge or well away (90 px) from where the drag began,

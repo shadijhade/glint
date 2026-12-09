@@ -121,7 +121,7 @@ impl Layout {
         (self.widest * self.zoom + 2. * PAD).max(viewport)
     }
 
-    /// The zoom at which the widest page fills a box `viewport` wide (never bigger than [`MAX_FIT`]).
+    /// The zoom at which the widest page fills a box `viewport` wide (never bigger than `MAX_FIT`).
     #[must_use]
     pub fn fit_zoom(&self, viewport: f32) -> f32 {
         if self.widest <= 0. || viewport <= 2. * PAD {

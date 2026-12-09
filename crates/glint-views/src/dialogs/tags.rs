@@ -4,7 +4,7 @@
 //! - [`tag_dots`]: an element for the file list to put in a row.
 //! - [`Tags::recent`]: the tags used lately (see the note on [`Tags`]).
 //! - [`set_tags`]: tags the items, words a failure, tells [`TagsChanged`].
-//! - [`open`] and [`dialog::TagsDialog`]: "Edit tags…".
+//! - [`open`] and `dialog::TagsDialog`: "Edit tags…".
 //!
 //! Where core is called: [`Backend`] has the calls (`tags_read`, `tags_set`, and for marks `marks_read`, `marks_set`)
 //! so tests inject a fake.

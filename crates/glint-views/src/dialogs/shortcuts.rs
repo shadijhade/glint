@@ -1,6 +1,6 @@
 //! The keyboard shortcuts sheet.
 //!
-//! [`sheet`] is built from [`crate::actions::BINDINGS`], the table the keys are bound from, and from [`DOCUMENTED`],
+//! [`sheet`] is built from [`crate::actions::BINDINGS`], the table the keys are bound from, and from `DOCUMENTED`,
 //! the rows no binding carries yet. [`open`] shows it for the `ShowShortcuts` action.
 //!
 //! Each binding is one row. Bindings that do the same thing share a row, such as Space and Esc in Quick Look and the

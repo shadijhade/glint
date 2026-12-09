@@ -275,7 +275,7 @@ fn undo_action(made: Vec<PathBuf>, replaced: Vec<explorer::MoveItem>) -> explore
 /// The Undo offer of an action's notification.
 struct ActionUndoToast;
 
-/// Keeps how to take back what `report` made, for Ctrl+Z ([`record_undo`]), and shows the notification that offers
+/// Keeps how to take back what `report` made, for Ctrl+Z (`record_undo`), and shows the notification that offers
 /// Undo for 8 s: its button takes the step back.
 pub fn offer_undo(report: &Report, what: &str, window: &mut Window, cx: &mut App) {
     let Some(UndoSteps { explorer, step }) = record_undo(report, what, cx) else {

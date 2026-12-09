@@ -1,7 +1,7 @@
 //! Markdown rendered with the kit's `TextView`.
 //!
 //! - The kit's `TextView` parses CommonMark and GitHub's extensions itself (no HTML is made, so nothing can run).
-//! - [`image_source`]: pictures beside the file, on its drive, or written in it; the web's are not fetched.
+//! - `image_source`: pictures beside the file, on its drive, or written in it; the web's are not fetched.
 
 use super::hex::HexPreview;
 use super::on_core;

@@ -30,7 +30,7 @@ const GRACE: Duration = Duration::from_millis(90);
 pub struct Target {
     /// Which card this is: two elements with one key (a crumb and its arrow) share the card.
     pub key: SharedString,
-    /// The element the pointer is on (told apart from the other elements of the card, for [`PeekHost::leave`]).
+    /// The element the pointer is on (told apart from the other elements of the card, for `PeekHost::leave`).
     pub element: SharedString,
     /// The folder.
     pub path: String,

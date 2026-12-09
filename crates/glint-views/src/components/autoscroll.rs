@@ -29,7 +29,7 @@ const FASTEST: f32 = 8000.;
 const MARK: f32 = 28.;
 
 /// How fast the view scrolls, pixels a second (down above zero), with the pointer `dy` pixels below the mark (above
-/// it below zero): at rest within [`REST`] of it, then faster the farther it goes, slowly at first so a short way
+/// it below zero): at rest within `REST` of it, then faster the farther it goes, slowly at first so a short way
 /// past the mark can be read as it passes.
 #[must_use]
 pub fn speed(dy: f32) -> f32 {

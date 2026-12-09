@@ -47,7 +47,7 @@ pub enum PageError {
     Size,
 }
 
-/// An open PDF. It lives, and is used, only on the thread that opened it ([`work`]).
+/// An open PDF. It lives, and is used, only on the thread that opened it (`work`).
 pub trait Document {
     /// How many pages it has.
     fn page_count(&self) -> usize;

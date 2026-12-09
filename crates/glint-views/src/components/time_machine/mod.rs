@@ -3,7 +3,7 @@
 //! State is per tab in [`TimeMachineModel`], made lazily, with no background work while hidden; closing the view
 //! clears the cached moments and diff entries. The sources are asked at once and each one's stops arrive as found,
 //! so the rail grows without reshuffling and the selected stop stays. A tab keeps the last stops it read
-//! ([`cache::ScrubCache`]) and reads the ones either side ahead of time. The rail ([`rail`]) is the timeline: ticks
+//! (`cache::ScrubCache`) and reads the ones either side ahead of time. The rail (`rail`) is the timeline: ticks
 //! by source, a sparkline of how crowded the history is, and a playhead that snaps to stops.
 
 mod cache;

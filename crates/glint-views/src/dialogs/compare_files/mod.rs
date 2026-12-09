@@ -16,10 +16,10 @@
 //!
 //! The rows are a `uniform_list`, so a file of 100,000 lines draws the dozen rows on screen. A row's
 //! text is shaped only when drawn (and GPUI keeps the shaping from frame to frame), a line longer than
-//! [`MAX_SHOWN_CHARS`] shows its first part and an ellipsis (shaping a minified line of a megabyte every frame would
+//! `MAX_SHOWN_CHARS` shows its first part and an ellipsis (shaping a minified line of a megabyte every frame would
 //! not do), and the comparing, the change blocks and the find all run in the background. Over 8 MB glint-core says "too
 //! big" and the dialog offers the bytes instead; the bytes are read 64 KB at a time as rows are drawn, in pages of
-//! [`PAGE_ROWS`] rows (GPUI places rows with 32-bit pixels, exact only up to 16 million).
+//! `PAGE_ROWS` rows (GPUI places rows with 32-bit pixels, exact only up to 16 million).
 //!
 //! The two files are the *left* and the *right* one, in a way that has nothing to do with the
 //! reading direction, so, like code and bytes, the panes keep their order in the Arabic interface: the left file
@@ -39,7 +39,7 @@
 //!   would otherwise create a tooltip per row.
 //! - Not exercised by a test: the Difftastic install button and the AST switch (they read the Settings tools
 //!   model, whose fake is private to that module).
-//! - A line longer than [`MAX_SHOWN_CHARS`] characters is cut when drawn.
+//! - A line longer than `MAX_SHOWN_CHARS` characters is cut when drawn.
 
 mod analysis;
 mod backend;

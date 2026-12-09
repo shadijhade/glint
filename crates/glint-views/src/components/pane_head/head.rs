@@ -102,7 +102,7 @@ pub fn facts(tab: &Tab, kinds: &[Category]) -> SharedString {
 }
 
 /// What a folder of `entries` items holds, in words: "6 folders · 15 files · 12.6 MB", "Empty", or how many items
-/// when it is too large to count by kind (`kinds` is the breakdown of its first [`SAMPLE`] entries).
+/// when it is too large to count by kind (`kinds` is the breakdown of its first `SAMPLE` entries).
 #[must_use]
 pub fn holds(entries: usize, kinds: &[Category]) -> SharedString {
     if entries == 0 {

@@ -1,6 +1,6 @@
 //! Places and the folder tree.
 //!
-//! [`Sidebar`] draws [`rows::Line`]s built by [`rows::build_rows`], a pure function tested without a window, with
+//! [`Sidebar`] draws `rows::Line`s built by `rows::build_rows`, a pure function tested without a window, with
 //! GPUI's `list`. The rows are rebuilt only when something they are made from changed. The view keeps its own state:
 //! the keyboard's row, the open folders ([`tree::Tree`]), cloud space and saved-search counts. The folder shown, the
 //! drives and the known folders are the explorer's; the pinned folders, saved searches and connections are the

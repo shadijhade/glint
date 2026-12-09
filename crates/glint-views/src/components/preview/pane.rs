@@ -7,7 +7,7 @@
 //! a folder of a million files with everything selected doesn't stop the UI.
 //!
 //! Between two items the old preview stays up until the new one is ready (its picture decoded, its text read,
-//! its details in), at most [`HOLD`]. The pane never shows the empty frame of a preview still being read.
+//! its details in), at most `HOLD`. The pane never shows the empty frame of a preview still being read.
 
 use super::cards::items;
 use super::choose::Body;

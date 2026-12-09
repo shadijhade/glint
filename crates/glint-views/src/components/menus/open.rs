@@ -49,7 +49,7 @@ impl OpenMenu {
         drop(self);
     }
 
-    /// The menu said `event` and is gone: the keyboard goes back as [`give_back`] says.
+    /// The menu said `event` and is gone: the keyboard goes back as `give_back` says.
     pub fn ended(&self, event: &MenuViewEvent, window: &mut Window, cx: &mut App) {
         preview::uncover(cx);
         give_back(&self.view, self.focus.as_ref(), event, window, cx);

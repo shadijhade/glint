@@ -1,6 +1,6 @@
 //! What the selection weighs and holds, said in the dock's words.
 //!
-//! The counts the bar says today ([`counts`]) gain what was found out about the selection: a folder's inside
+//! The counts the bar says today (`counts`) gain what was found out about the selection: a folder's inside
 //! ("3.2 GB · 1,204 files inside"), and what fits the files ("1,230 lines", "12 min 31 s", "1920 × 1080",
 //! "48 pages"). Nothing is said that isn't known: an unknown part is left out, never a placeholder.
 //! Nothing here touches GPUI's windows, so the words are tested on their own.
@@ -264,7 +264,7 @@ pub fn words(pieces: &[Piece]) -> SharedString {
         .into()
 }
 
-/// The dock's start words: [`counts`], with what `deep` knows.
+/// The dock's start words: `counts`, with what `deep` knows.
 #[must_use]
 pub fn counts_deep(s: &Summary, deep: &Deep) -> SharedString {
     if *deep == Deep::default() {

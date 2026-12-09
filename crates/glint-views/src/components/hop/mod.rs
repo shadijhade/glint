@@ -5,7 +5,7 @@
 //! - Views fill a registry ([`mark`]) while they are drawn, one call per target. It does nothing (an atomic read)
 //!   unless hop mode is on. A mark says what the target is called and what a click on it does.
 //! - Turning the mode on draws once with the registry open, then freezes the targets and gives them hints
-//!   ([`hints`]); tabs, breadcrumbs and places come first and get the shortest.
+//!   (`hints`); tabs, breadcrumbs and places come first and get the shortest.
 //! - [`HopOverlay`] holds the keyboard while the mode is on and hands it back before the target's action runs.
 //!   Escape, a click, Alt+J again or any other key cancels.
 

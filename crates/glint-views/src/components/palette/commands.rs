@@ -582,7 +582,7 @@ pub fn looks_like_path(text: &str) -> bool {
 ///
 /// Nothing typed: the folders used most, then every command. Otherwise a match in the label counts more than
 /// one only in a folder's path, where the letters typed must be close together (in a long path they'd turn up
-/// anywhere). A match in the English name counts as one in the label, a little less ([`name_score`]): each
+/// anywhere). A match in the English name counts as one in the label, a little less (`name_score`): each
 /// command is listed once, for the better of its two names.
 #[must_use]
 pub fn rank(commands: &[Command], query: &str) -> Vec<Command> {

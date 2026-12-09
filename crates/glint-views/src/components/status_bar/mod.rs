@@ -1,7 +1,7 @@
 //! The status bar under the file list: counts, the selection, how the folder was read and shown, the folder's
 //! breakdown by kind, the search run, and instant search's state.
 //!
-//! The bar follows the active tab and keeps no copy of the explorer's state: [`summary::Summary`] is worked out
+//! The bar follows the active tab and keeps no copy of the explorer's state: `summary::Summary` is worked out
 //! when the explorer changes. Instant search is read through [`index`], which asks glint-core in the background.
 //!
 //! The bar is the dock at the foot of the sheet: counts at the start edge, the work line at the end, and the

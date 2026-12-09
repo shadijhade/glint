@@ -58,7 +58,7 @@ pub struct Source {
     pub details: Arc<DetailsFn>,
 }
 
-/// glint-core's `batch_rename` and `media_details_many`, as a [`Source`].
+/// glint-core's `batch_rename` and `media_details_many`, as a `Source`.
 #[must_use]
 pub fn core_source() -> Source {
     Source {

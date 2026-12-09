@@ -47,7 +47,7 @@ pub fn folder_name(template: &str, folder: &str, now: i64) -> Option<String> {
 }
 
 /// Renames `items` by `pattern` at `now` in one go: the names the menu showed, all of them or none, with Undo after
-/// ([`renamed`]). A name that needs the person's eye (one that's taken, or that two items would share) opens the batch
+/// (`renamed`). A name that needs the person's eye (one that's taken, or that two items would share) opens the batch
 /// rename dialog with the pattern in it instead, rows marked. An item a program holds open stops the batch with
 /// nothing renamed, and core's error says which program.
 ///

@@ -86,7 +86,7 @@ impl Sources {
     }
 
     /// What has a tag, from glint-core's search (`find_files`, as the address bar's): `tag:"name"` on every fixed and
-    /// removable drive, at most [`MOST_TAGGED`] paths. An error where the search fails.
+    /// removable drive, at most `MOST_TAGGED` paths. An error where the search fails.
     #[must_use]
     pub fn core_tagged(app: glint_core::host::AppHandle) -> TaggedSource {
         use glint_core::find::{FindEvent, FindOptions, IndexOptions, find_files};

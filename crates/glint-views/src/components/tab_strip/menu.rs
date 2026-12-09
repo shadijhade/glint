@@ -2,12 +2,12 @@
 //! menu in the window.
 //!
 //! These menus run closures of their own (they act on a tab or a workspace), while a `MenuView` hands back
-//! plain data (a [`Run`]). So each row carries a [`pick`]: a tag and an argument wrapped as a `Run`, and whoever
+//! plain data (a [`Run`]). So each row carries a `pick`: a tag and an argument wrapped as a `Run`, and whoever
 //! opened the menu reads it back with [`Chose::tag`] and does the work. Nothing outside the chrome ever sees such a
 //! run, because the menu's events come to the chrome alone (never to the window's menu host).
 //!
 //! The same module keeps count of the menus it has open, so that the rows the menus open over (a tab, a place, a
-//! breadcrumb) show no tooltip while one is up: [`tip`] is the tooltip builder those rows use.
+//! breadcrumb) show no tooltip while one is up: `tip` is the tooltip builder those rows use.
 
 use crate::components::menus::{Entry, MenuView, MenuViewEvent, Node, Run, Task, tooltip_under};
 use crate::kit::prelude::*;

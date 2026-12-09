@@ -1,7 +1,7 @@
 //! This PC: the known folders, then every drive with its space and quick actions.
 //!
 //! [`ThisPc`] is shown while the pane's tab is This PC. The drives and known folders are the explorer model's; tiles
-//! are [`KnownTile`] and [`DriveTile`] (titles in [`drive_title`]). Every tile is a tab stop; the arrows move by tile
+//! are `KnownTile` and `DriveTile` (titles in [`drive_title`]). Every tile is a tab stop; the arrows move by tile
 //! and row (reversed in Arabic) and Enter opens one. A click opens it in this pane, a middle click in a new tab, a
 //! right click emits [`ThisPcEvent::ContextMenu`]. Files dragged over a tile light it and a drop copies them in, or
 //! moves with Shift. The instant search card reads the service's state from `IndexModel`. The disk-usage map, recent
