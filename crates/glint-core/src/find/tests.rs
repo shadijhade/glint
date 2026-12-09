@@ -77,7 +77,7 @@ fn builds_fixed_string_and_glob_queries() {
 #[test]
 fn an_older_service_is_asked_only_for_names() {
     let reads = |query: &str| {
-        let (terms, filters) = parse(query).unwrap();
+        let Query { names: terms, filters } = parse(query).unwrap();
         any_service_reads(&terms, &filters)
     };
     assert!(reads("budget 2026") && reads("*.pdf -draft"));

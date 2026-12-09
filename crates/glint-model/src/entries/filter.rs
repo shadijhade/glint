@@ -11,7 +11,8 @@ use crate::num::saturating_u64;
 use crate::paths::into_text;
 use chrono::{Local, NaiveDate, TimeDelta, TimeZone};
 use glint_query::{
-    Day, MarksFilter, Prop, Taken, clean_term, fold, is_filter_term, is_marks_term, is_path_term, is_prop_term, parse,
+    Day, MarksFilter, Prop, Query, Taken, clean_term, fold, is_filter_term, is_marks_term, is_path_term, is_prop_term,
+    parse,
 };
 use regex::Regex;
 
@@ -96,8 +97,8 @@ fn taken_in(taken: Taken, ms: i64, now: i64) -> bool {
 }
 
 /// The local midnight that starts `day`, in ms since the epoch.
-fn midnight((year, month, day): Day) -> Option<i64> {
-    let naive = NaiveDate::from_ymd_opt(year, month, day)?.and_hms_opt(0, 0, 0)?;
+fn midnight(day: Day) -> Option<i64> {
+    let naive = NaiveDate::from_ymd_opt(day.year(), day.month(), day.day())?.and_hms_opt(0, 0, 0)?;
     // A midnight that doesn't exist (a clock jumping over it) is the first whole hour after the jump.
     (0..4)
         .find_map(|h| {
@@ -193,7 +194,7 @@ pub fn matcher_marks<'a, 'f: 'a>(
     marks: Option<&'a MarksOf<'f>>,
     now: i64,
 ) -> Option<EntryTest<'a>> {
-    let Ok((names, filters)) = parse(query) else {
+    let Ok(Query { names, filters }) = parse(query) else {
         return Some(Box::new(|_| false));
     };
     if names.is_empty() && filters.is_empty() {

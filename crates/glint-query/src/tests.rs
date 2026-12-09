@@ -3,7 +3,7 @@ use crate::*;
 
 #[test]
 fn reads_filters_and_applies_them() {
-    let (names, f) = parse("report ext:PDF;.docx size:>10mb dm:7d").unwrap();
+    let Query { names, filters: f } = parse("report ext:PDF;.docx size:>10mb dm:7d").unwrap();
     assert_eq!(names, ["report"]);
     assert_eq!(f.exts, ["pdf", "docx"]);
     assert_eq!(
@@ -18,7 +18,7 @@ fn reads_filters_and_applies_them() {
     assert!(!f.accepts(b"Q3.pdf", None, false, 11 << 20, 8 * 86_400), "too old");
     assert!(!f.accepts(b"Q3.pdf", None, true, 11 << 20, 3600), "a size means files");
     assert!(!f.accepts(b"Q3.pdfx", None, false, 11 << 20, 3600));
-    let (names, f) = parse("folder: dm:>1y size:<=1.5gb").unwrap();
+    let Query { names, filters: f } = parse("folder: dm:>1y size:<=1.5gb").unwrap();
     assert_eq!(names, Vec::<String>::new());
     assert_eq!(
         (f.kind, f.older_than, f.max_size),
@@ -26,10 +26,14 @@ fn reads_filters_and_applies_them() {
     );
     // A size makes it files only, so folder: and size: together match nothing.
     assert!(!f.accepts(b"old", None, true, 0, 400 * 86_400));
-    assert_eq!(parse("C:x \"a:b\"").unwrap().0, ["C:x", "a:b"], "not filters: names");
+    assert_eq!(
+        parse("C:x \"a:b\"").unwrap().names,
+        ["C:x", "a:b"],
+        "not filters: names"
+    );
     assert!(parse("size:big").is_err() && parse("dm:7").is_err() && parse("size:").is_err());
     assert_eq!(
-        parse("ext: file:").unwrap().1,
+        parse("ext: file:").unwrap().filters,
         Filters {
             kind: Some(Kind::Files),
             ..Default::default()
@@ -42,7 +46,7 @@ fn a_size_below_0_bytes_is_refused_rather_than_read_as_empty_files() {
     for bad in ["size:<0", "size:<0b", "size:<0kb"] {
         assert_eq!(parse(bad), Err(QueryError::Size(bad.into())), "{bad}");
     }
-    assert_eq!(parse("size:<1").unwrap().1.max_size, Some(0));
+    assert_eq!(parse("size:<1").unwrap().filters.max_size, Some(0));
 }
 
 #[test]
@@ -56,13 +60,13 @@ fn only_the_first_part_of_a_length_has_more_than_two_digits() {
             max: Some(n),
         })
     };
-    assert_eq!(parse("duration:120:00").unwrap().1.props, [exactly(7200)]);
-    assert_eq!(parse("duration:0:59").unwrap().1.props, [exactly(59)]);
+    assert_eq!(parse("duration:120:00").unwrap().filters.props, [exactly(7200)]);
+    assert_eq!(parse("duration:0:59").unwrap().filters.props, [exactly(59)]);
 }
 
 #[test]
 fn reads_what_photos_videos_and_songs_say() {
-    let props = |query: &str| parse(query).unwrap().1.props;
+    let props = |query: &str| parse(query).unwrap().filters.props;
     let range = |min, max| Range { min, max };
     assert_eq!(
         props("width:>1920 height:<=1080"),
@@ -82,24 +86,27 @@ fn reads_what_photos_videos_and_songs_say() {
         ]
     );
     let days = |from, to| Prop::Taken(Taken::Days { from, to });
-    assert_eq!(props("taken:2024"), [days(Some((2024, 1, 1)), Some((2025, 1, 1)))]);
-    assert_eq!(props("taken:2024-12"), [days(Some((2024, 12, 1)), Some((2025, 1, 1)))]);
+    assert_eq!(props("taken:2024"), [days(Day::new(2024, 1, 1), Day::new(2025, 1, 1))]);
+    assert_eq!(
+        props("taken:2024-12"),
+        [days(Day::new(2024, 12, 1), Day::new(2025, 1, 1))]
+    );
     assert_eq!(
         props("taken:2024-02-29"),
-        [days(Some((2024, 2, 29)), Some((2024, 3, 1)))],
+        [days(Day::new(2024, 2, 29), Day::new(2024, 3, 1))],
         "a leap day"
     );
     assert_eq!(
         props("taken:2023-12-31"),
-        [days(Some((2023, 12, 31)), Some((2024, 1, 1)))]
+        [days(Day::new(2023, 12, 31), Day::new(2024, 1, 1))]
     );
     assert_eq!(
         props("taken:>2023-06 taken:<=2024"),
-        [days(Some((2023, 7, 1)), None), days(None, Some((2025, 1, 1)))]
+        [days(Day::new(2023, 7, 1), None), days(None, Day::new(2025, 1, 1))]
     );
     assert_eq!(
         props("taken:>=2024-06-15 taken:<2020"),
-        [days(Some((2024, 6, 15)), None), days(None, Some((2020, 1, 1)))]
+        [days(Day::new(2024, 6, 15), None), days(None, Day::new(2020, 1, 1))]
     );
     assert_eq!(
         props("taken:7d taken:>1y"),
@@ -130,7 +137,7 @@ fn reads_what_photos_videos_and_songs_say() {
     ] {
         assert!(parse(bad).is_err(), "{bad}");
     }
-    let (names, filters) = parse("holiday width:>1000 ext:jpg").unwrap();
+    let Query { names, filters } = parse("holiday width:>1000 ext:jpg").unwrap();
     assert_eq!(
         (names, filters.exts.clone(), filters.files_only()),
         (vec!["holiday".to_string()], vec!["jpg".to_string()], true)
@@ -142,13 +149,26 @@ fn reads_what_photos_videos_and_songs_say() {
     assert_eq!(without_props("artist:x"), "");
 }
 
+#[test]
+fn a_day_is_one_the_calendar_has() {
+    let day = Day::new(2024, 2, 29).unwrap();
+    assert_eq!((day.year(), day.month(), day.day()), (2024, 2, 29));
+    for (year, month, day) in [(2023, 2, 29), (2024, 13, 1), (2024, 0, 1), (2024, 4, 31), (2024, 1, 0)] {
+        assert_eq!(Day::new(year, month, day), None, "{year}-{month}-{day}");
+    }
+    assert_eq!(day.next(), Day::new(2024, 3, 1));
+    assert_eq!(Day::new(1999, 12, 31).unwrap().next(), Day::new(2000, 1, 1));
+    assert_eq!(Day::new(i32::MAX, 12, 31).unwrap().next(), None);
+    assert!(Day::new(2024, 1, 31) < Day::new(2024, 2, 1));
+}
+
 const MARKS_FIXTURE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../tests/fixtures/marks-filter.txt"
 ));
 
 fn marks(query: &str) -> MarksFilter {
-    let (names, filters) = parse(query).unwrap();
+    let Query { names, filters } = parse(query).unwrap();
     assert!(names.is_empty(), "{query}");
     filters.marks
 }
@@ -163,7 +183,7 @@ fn the_marks_fixture_cases_all_hold() {
         }
         let f: Vec<&str> = line.split('|').map(str::trim).collect();
         assert_eq!(f.len(), 5, "line {}", n + 1);
-        let (names, filters) = parse(f[0]).unwrap_or_else(|e| panic!("line {}: {e}", n + 1));
+        let Query { names, filters } = parse(f[0]).unwrap_or_else(|e| panic!("line {}: {e}", n + 1));
         assert!(names.is_empty(), "line {}", n + 1);
         let (tags, comment) = (f[2].replace(',', "\n"), f[3].replace("\\n", "\n"));
         assert_eq!(
@@ -179,7 +199,7 @@ fn the_marks_fixture_cases_all_hold() {
 
 #[test]
 fn parse_reads_marks_keys_and_leaves_other_bangs_alone() {
-    let (names, filters) = parse("!ext:pdf").unwrap();
+    let Query { names, filters } = parse("!ext:pdf").unwrap();
     assert_eq!(names, vec!["!ext:pdf".to_string()]);
     assert!(filters.is_empty());
     assert_eq!(marks("LABEL:Red"), marks("label:red"));
@@ -188,7 +208,7 @@ fn parse_reads_marks_keys_and_leaves_other_bangs_alone() {
         let e = parse(bad).unwrap_err().to_string();
         assert!(e.contains(bad.trim_start_matches('!')), "{e}");
     }
-    assert!(!parse("has:comment").unwrap().1.is_empty());
+    assert!(!parse("has:comment").unwrap().filters.is_empty());
 }
 
 #[test]
@@ -302,7 +322,7 @@ fn path_terms_are_cleaned_and_a_path_filter_is_kept() {
     assert_eq!(clean_term("path:C://Users//me/"), r"C:\Users\me");
     assert_eq!(clean_term(r"\\?\C:\"), r"C:\", "a root keeps its backslash");
     assert_eq!(clean_term("report"), "report", "names are left alone");
-    assert_eq!(parse("path:src main").unwrap().0, ["path:src", "main"]);
+    assert_eq!(parse("path:src main").unwrap().names, ["path:src", "main"]);
     assert!(parse("path:").is_err());
 }
 
@@ -328,7 +348,7 @@ fn the_term_tests_agree_with_parse_and_the_without_functions() {
         "camera:eos r5" album:"#;
     for t in terms(query) {
         let alone = format!("\"{t}\"");
-        let read_as_filter = parse(&alone).unwrap().0.is_empty();
+        let read_as_filter = parse(&alone).unwrap().names.is_empty();
         assert_eq!(
             read_as_filter,
             is_filter_term(&t) || is_prop_term(&t) || is_marks_term(&t),
@@ -350,7 +370,7 @@ fn a_property_reads_alone_as_it_reads_in_a_query() {
         "artist: The Beatles ",
     ] {
         let (key, value) = query.split_once(':').unwrap();
-        let in_query = parse(&format!("\"{query}\"")).unwrap().1.props;
+        let in_query = parse(&format!("\"{query}\"")).unwrap().filters.props;
         assert_eq!(Prop::read(key, value), Some(Ok(in_query[0].clone())), "{query}");
     }
     assert_eq!(

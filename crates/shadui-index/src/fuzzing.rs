@@ -362,7 +362,7 @@ const NOW: i64 = 134_116_992_000_000_000;
 pub fn query(data: &[u8]) {
     let text = String::from_utf8_lossy(data);
     let mut lines = text.lines();
-    let Ok((names, filters)) = glint_query::parse(lines.next().unwrap_or_default()) else {
+    let Ok(glint_query::Query { names, filters }) = glint_query::parse(lines.next().unwrap_or_default()) else {
         return;
     };
     let excludes = Excludes::new(&lines.map(str::to_owned).collect::<Vec<_>>());

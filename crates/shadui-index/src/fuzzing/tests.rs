@@ -367,7 +367,7 @@ fn queries() -> Vec<Vec<u8>> {
 /// The names [`query`]'s index gives for `query`, sorted.
 fn found(query: &str, hidden: bool) -> Vec<String> {
     let tree = files_tree();
-    let (names, filters) = glint_query::parse(query).unwrap();
+    let glint_query::Query { names, filters } = glint_query::parse(query).unwrap();
     let matcher = NameMatcher::from_terms(names);
     let (excludes, mut cache) = (Excludes::default(), HashMap::new());
     let search = Search {

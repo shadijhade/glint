@@ -40,6 +40,15 @@ pub enum QueryError {
     Date(String),
 }
 
+/// A query as `parse` reads it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Query {
+    /// The terms a name or path must match, as typed. A `path:` term is `path:` and its trimmed value.
+    pub names: Vec<String>,
+    /// What an item must be besides its name.
+    pub filters: Filters,
+}
+
 /// A query's name terms and filters. A `word:` term that isn't a filter stays a name term, which can't match
 /// because names can't contain a colon. A malformed filter is an error that states the expected syntax.
 ///
@@ -47,7 +56,7 @@ pub enum QueryError {
 ///
 /// A `QueryError` for a malformed filter: a `size:`, `dm:`, `has:` or property term that can't be understood,
 /// or an empty `label:`, `tag:`, `comment:` or `path:`.
-pub fn parse(query: &str) -> Result<(Vec<String>, Filters), QueryError> {
+pub fn parse(query: &str) -> Result<Query, QueryError> {
     let mut names = Vec::new();
     let mut filters = Filters::default();
     for term in terms(query) {
@@ -98,7 +107,7 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), QueryError> {
             Key::Prop(key) => filters.props.push(prop(key, value, &term)?),
         }
     }
-    Ok((names, filters))
+    Ok(Query { names, filters })
 }
 
 /// What the key of a `key:value` term names, the marks keys aside. `parse` reads a filter for each but `Path`,

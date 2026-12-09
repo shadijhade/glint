@@ -1,7 +1,7 @@
 //! The filter reads a query as `glint_query` does, in each case where the window once read it its own way.
 
 use super::*;
-use glint_query::{Kind, Prop, QueryError, Taken, parse};
+use glint_query::{Day, Kind, Prop, QueryError, Taken, parse};
 
 const DAY: i64 = 86_400_000;
 
@@ -34,7 +34,7 @@ fn a_path_term_with_nothing_after_it_is_refused_and_keeps_nothing() {
 
 #[test]
 fn spaces_around_a_path_value_are_trimmed() {
-    assert_eq!(parse("\"path: x\\b \"").unwrap().0, ["path:x\\b"]);
+    assert_eq!(parse("\"path: x\\b \"").unwrap().names, ["path:x\\b"]);
     assert_eq!(kept(&the_listing(), "\"path: x\\b \""), "b,B.txt");
 }
 
@@ -63,7 +63,7 @@ fn next_line_separates_terms_and_a_byte_order_mark_does_not() {
 
 #[test]
 fn a_line_break_in_a_filter_value_is_read_as_glint_query_reads_it() {
-    assert_eq!(parse("\"ext:md\n\"").unwrap().1.exts, ["md"]);
+    assert_eq!(parse("\"ext:md\n\"").unwrap().filters.exts, ["md"]);
     assert_eq!(kept(&the_listing(), "\"ext:md\n\""), "c.md");
     assert!(has_prop_filter("\"camera:eos\n\""));
     assert!(parse("\"size:10\n\"").is_err());
@@ -72,13 +72,13 @@ fn a_line_break_in_a_filter_value_is_read_as_glint_query_reads_it() {
 
 #[test]
 fn every_ext_term_adds_extensions() {
-    assert_eq!(parse("ext:txt ext:md").unwrap().1.exts, ["txt", "md"]);
+    assert_eq!(parse("ext:txt ext:md").unwrap().filters.exts, ["txt", "md"]);
     assert_eq!(kept(&the_listing(), "ext:txt ext:md"), "a.txt,c.md,B.txt");
 }
 
 #[test]
 fn a_later_filter_of_the_same_bound_replaces_the_earlier_one() {
-    let filters = |q: &str| parse(q).unwrap().1;
+    let filters = |q: &str| parse(q).unwrap().filters;
     let sizes = filters("size:10 size:<25");
     assert_eq!((sizes.min_size, sizes.max_size), (Some(10), Some(24)));
     let listing = the_listing();
@@ -105,7 +105,7 @@ fn keys_and_units_ignore_ascii_case_only() {
 
 #[test]
 fn ages_are_counted_in_whole_seconds() {
-    let older = parse("dm:>7d").unwrap().1;
+    let older = parse("dm:>7d").unwrap().filters;
     assert!(!older.accepts(b"x", None, false, 1, 7 * 86_400));
     assert!(older.accepts(b"x", None, false, 1, 7 * 86_400 + 1));
     let now = 100 * DAY;
@@ -119,7 +119,7 @@ fn ages_are_counted_in_whole_seconds() {
 
 #[test]
 fn a_property_filter_keeps_files_only_before_facts_are_read() {
-    assert!(parse("width:>1920").unwrap().1.files_only());
+    assert!(parse("width:>1920").unwrap().filters.files_only());
     assert_eq!(kept(&the_listing(), "width:>1920"), "a.txt,c.md,B.txt");
 }
 
@@ -169,10 +169,13 @@ fn years_below_100_are_those_years() {
     let in_24 = prop_test("taken", "0024", 0).unwrap();
     assert!(in_24(&taken(midnight(24, 3, 1))) && !in_24(&taken(midnight(1924, 7, 1))));
     let leap_day = Taken::Days {
-        from: Some((0, 2, 29)),
-        to: Some((0, 3, 1)),
+        from: Day::new(0, 2, 29),
+        to: Day::new(0, 3, 1),
     };
-    assert_eq!(parse("taken:0000-02-29").unwrap().1.props, [Prop::Taken(leap_day)]);
+    assert_eq!(
+        parse("taken:0000-02-29").unwrap().filters.props,
+        [Prop::Taken(leap_day)]
+    );
     assert!(prop_test("taken", "0000-02-29", 0).unwrap()(&taken(
         midnight(0, 2, 29) + 1
     )));
@@ -180,7 +183,7 @@ fn years_below_100_are_those_years() {
 
 #[test]
 fn file_and_folder_with_a_value_are_name_terms() {
-    assert_eq!(parse("files:x").unwrap().0, ["files:x"]);
+    assert_eq!(parse("files:x").unwrap().names, ["files:x"]);
     assert!(!has_filter_or_path("files:x") && !has_filter_or_path("folder:x"));
 }
 

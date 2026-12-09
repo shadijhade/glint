@@ -185,7 +185,7 @@ fn a_folder_is_found_by_its_name_as_the_disk_has_it() {
 }
 
 fn find(tree: &Tree, query: &str, scope: u32, hidden: bool, excludes: &[&str]) -> Vec<String> {
-    let (names, filters) = glint_query::parse(query).unwrap();
+    let glint_query::Query { names, filters } = glint_query::parse(query).unwrap();
     let matcher = NameMatcher::from_terms(names);
     // 2026-01-01 as a FILETIME, for dm:.
     let now = 134_116_992_000_000_000;

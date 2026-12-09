@@ -162,7 +162,7 @@ fn counting_below_a_folder_costs_little() {
         }
     }
     let tree = builder.finish();
-    let (names, filters) = glint_query::parse("file:").unwrap();
+    let glint_query::Query { names, filters } = glint_query::parse("file:").unwrap();
     let matcher = NameMatcher::from_terms(names);
     let best = |f: &dyn Fn() -> u64| {
         let mut ms = f64::MAX;

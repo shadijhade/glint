@@ -1,6 +1,6 @@
 //! Parsing of filter values: numbers with units, ranges, durations and dates.
 
-use crate::filters::{Day, Range, Taken};
+use crate::filters::{Day, Range, Taken, days_in};
 use glint_num::{nearest_f64, saturating_u64};
 
 /// `>1920`, `<=1080` or `1080` (exactly), each number read by `number`.
@@ -62,15 +62,6 @@ pub(crate) fn seconds(text: &str) -> Option<u64> {
     Some(saturating_u64((number * unit).round()))
 }
 
-fn days_in(year: i32, month: u32) -> u32 {
-    match month {
-        2 if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) => 29,
-        2 => 28,
-        4 | 6 | 9 | 11 => 30,
-        _ => 31,
-    }
-}
-
 /// `2024`, `2024-06` or `2024-06-15`, as the first day of that year, month or day and the first day after it.
 fn period(text: &str) -> Option<(Day, Day)> {
     let parts: Vec<&str> = text.split('-').collect();
@@ -80,33 +71,19 @@ fn period(text: &str) -> Option<(Day, Day)> {
             .flatten()
     };
     let year = i32::try_from(number(parts.first()?, 4)?).ok()?;
-    Some(match parts[1..] {
-        [] => ((year, 1, 1), (year + 1, 1, 1)),
+    let (first, last) = match parts[1..] {
+        [] => (Day::new(year, 1, 1)?, Day::new(year, 12, 31)?),
         [month] => {
-            let month = number(month, 2).filter(|m| (1..=12).contains(m))?;
-            (
-                (year, month, 1),
-                if month == 12 {
-                    (year + 1, 1, 1)
-                } else {
-                    (year, month + 1, 1)
-                },
-            )
+            let month = number(month, 2)?;
+            (Day::new(year, month, 1)?, Day::new(year, month, days_in(year, month))?)
         }
         [month, day] => {
-            let month = number(month, 2).filter(|m| (1..=12).contains(m))?;
-            let day = number(day, 2).filter(|d| (1..=days_in(year, month)).contains(d))?;
-            let next = if day < days_in(year, month) {
-                (year, month, day + 1)
-            } else if month < 12 {
-                (year, month + 1, 1)
-            } else {
-                (year + 1, 1, 1)
-            };
-            ((year, month, day), next)
+            let day = Day::new(year, number(month, 2)?, number(day, 2)?)?;
+            (day, day)
         }
         _ => return None,
-    })
+    };
+    Some((first, last.next()?))
 }
 
 /// The value of `taken:`. A period matches inside it, `>` after it, `>=` from its start, `<` before it and

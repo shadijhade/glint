@@ -16,7 +16,7 @@ use crate::proc::{self, Slot};
 use fd::fd_side;
 use glint_model::marks::Wanted;
 use glint_model::paths::into_text;
-use glint_query::{Filters, MarksFilter, Prop, QueryError, parse, without_props};
+use glint_query::{Filters, MarksFilter, Prop, Query, QueryError, parse, without_props};
 pub(crate) use index::same_service;
 use index::service_reads;
 use marks::MarkedBy;
@@ -321,7 +321,7 @@ fn narrow_to_props(query: String, filters: Filters, props: &[Prop]) -> Result<(S
     if filters.exts.is_empty() {
         narrowed = format!("{narrowed} ext:{}", exts.join(";")).trim().to_string();
     }
-    let filters = parse(&narrowed)?.1;
+    let filters = parse(&narrowed)?.filters;
     Ok((narrowed, filters))
 }
 
@@ -359,7 +359,7 @@ impl Search {
     ///
     /// When the query is empty or can't be parsed, or no file can say what its property filters ask.
     fn new(roots: Vec<String>, query: String, options: FindOptions) -> Result<Self, Error> {
-        let (terms, filters) = parse(&query)?;
+        let Query { names: terms, filters } = parse(&query)?;
         if terms.is_empty() && filters.is_empty() {
             return Err(Error::NoQuery);
         }

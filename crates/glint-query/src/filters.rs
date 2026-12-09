@@ -73,8 +73,65 @@ impl Range {
     }
 }
 
-/// A day (year, month, day), at midnight in the app's local time zone.
-pub type Day = (i32, u32, u32);
+/// A day of the proleptic Gregorian calendar, which `taken:` compares from its local midnight.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Day {
+    year: i32,
+    month: u32,
+    /// The day of the month, from 1.
+    date: u32,
+}
+
+impl Day {
+    /// Day `day` of `month` (1 to 12) in `year`, or `None` when that month has no such day.
+    #[must_use]
+    pub fn new(year: i32, month: u32, day: u32) -> Option<Day> {
+        ((1..=12).contains(&month) && (1..=days_in(year, month)).contains(&day)).then_some(Day {
+            year,
+            month,
+            date: day,
+        })
+    }
+
+    /// The year, where 0 is 1 BC.
+    #[must_use]
+    pub fn year(self) -> i32 {
+        self.year
+    }
+
+    /// The month, from 1 to 12.
+    #[must_use]
+    pub fn month(self) -> u32 {
+        self.month
+    }
+
+    /// The day of the month, from 1.
+    #[must_use]
+    pub fn day(self) -> u32 {
+        self.date
+    }
+
+    /// The day after this one, or `None` past the last year an `i32` holds.
+    pub(crate) fn next(self) -> Option<Day> {
+        if self.date < days_in(self.year, self.month) {
+            Day::new(self.year, self.month, self.date + 1)
+        } else if self.month < 12 {
+            Day::new(self.year, self.month + 1, 1)
+        } else {
+            Day::new(self.year.checked_add(1)?, 1, 1)
+        }
+    }
+}
+
+/// How many days `month` (1 to 12) has in `year`.
+pub(crate) fn days_in(year: i32, month: u32) -> u32 {
+    match month {
+        2 if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    }
+}
 
 /// When something was taken: from one day (included) to another (excluded), or more or less than so many
 /// seconds ago.

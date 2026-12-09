@@ -24,6 +24,6 @@ mod values;
 
 pub use filters::{Day, Filters, Kind, Prop, Range, Taken};
 pub use marks::{Has, MARK_KEYS, MarkTerms, MarksFilter, is_marks_term};
-pub use parse::{QueryError, is_filter_term, is_prop_term, parse, without_marks, without_props};
+pub use parse::{Query, QueryError, is_filter_term, is_prop_term, parse, without_marks, without_props};
 pub use terms::{clean_term, fold, is_path_term, split_drive_term, terms};
 pub use typos::{MAX_NEAR, edits};

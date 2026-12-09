@@ -15,7 +15,7 @@ use crate::proto::{
 use crate::query::{Excludes, NameMatcher};
 use crate::tree::{self, Marked, NONE, ROOT, Rank, Rec, Search, Tree};
 use crate::wtf8;
-use glint_query::Filters;
+use glint_query::{Filters, Query};
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::hash::BuildHasherDefault;
@@ -153,7 +153,7 @@ impl Engine {
     ) -> io::Result<()> {
         let _req = self.begin_request();
         let started = Instant::now();
-        let (names, filters) = match glint_query::parse(&request.query) {
+        let Query { names, filters } = match glint_query::parse(&request.query) {
             Ok(parsed) => parsed,
             Err(why) => return proto::write_message(out, &Message::error(&why)),
         };

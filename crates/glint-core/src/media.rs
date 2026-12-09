@@ -621,9 +621,9 @@ fn facts(path: &Path, size: u64, modified: i64) -> Option<Arc<Facts>> {
 }
 
 /// Midnight of a day, here, in ms.
-fn midnight((year, month, day): glint_query::Day) -> Option<f64> {
+fn midnight(day: glint_query::Day) -> Option<f64> {
     Local
-        .with_ymd_and_hms(year, month, day, 0, 0, 0)
+        .with_ymd_and_hms(day.year(), day.month(), day.day(), 0, 0, 0)
         .earliest()
         .map(|t| nearest_f64(t.timestamp_millis()))
 }
@@ -765,11 +765,11 @@ mod tests {
 
     #[test]
     fn property_filters_hold_as_they_read() {
-        let props = |query: &str| glint_query::parse(query).unwrap().1.props;
+        let props = |query: &str| glint_query::parse(query).unwrap().filters.props;
         let photo = Facts {
             width: Some(4032),
             height: Some(3024),
-            taken: midnight((2024, 6, 15)).map(|m| m + 3_600_000.0),
+            taken: midnight(glint_query::Day::new(2024, 6, 15).unwrap()).map(|m| m + 3_600_000.0),
             camera: Some("canon eos r5".into()),
             ..Default::default()
         };
@@ -779,7 +779,7 @@ mod tests {
             album: Some("abbey road".into()),
             ..Default::default()
         };
-        let now = midnight((2026, 10, 23)).unwrap();
+        let now = midnight(glint_query::Day::new(2026, 10, 23).unwrap()).unwrap();
         let all = |facts: &Facts, query: &str| props(query).iter().all(|p| holds(p, facts, now));
         assert!(all(&photo, "width:>4000 height:>=3024 camera:eos"));
         assert!(!all(&photo, "width:>4032"));
@@ -825,7 +825,7 @@ mod tests {
             &png,
             33,
             1,
-            &glint_query::parse("width:3 height:<3").unwrap().1.props
+            &glint_query::parse("width:3 height:<3").unwrap().filters.props
         ));
         let _ = std::fs::remove_dir_all(&dir);
     }

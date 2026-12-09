@@ -137,7 +137,7 @@ fn found_by_marks(
     hidden: bool,
     excl: &[&str],
 ) -> Vec<(String, u8)> {
-    let (names, filters) = glint_query::parse(query).unwrap();
+    let glint_query::Query { names, filters } = glint_query::parse(query).unwrap();
     let matcher = NameMatcher::from_terms(names);
     let excludes = Excludes::new(&excl.iter().map(ToString::to_string).collect::<Vec<_>>());
     let words: Vec<String> = words.iter().map(|w| fold(w)).collect();

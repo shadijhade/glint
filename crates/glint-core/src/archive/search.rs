@@ -4,7 +4,7 @@ use super::open::{enter, spot};
 use super::tree::ROOT;
 use super::{Failure, guarded};
 use crate::fsx::Entry;
-use glint_query::{fold, parse};
+use glint_query::{Query, fold, parse};
 use shadui_index::query::{Excludes, NameMatcher, is_hidden};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -28,7 +28,7 @@ pub fn search(
             (guarded(|| enter(&spot.archive, spot.node))?.0, ROOT)
         };
         // find_files has checked the query: it reads, and asks for something.
-        let (names, filters) = parse(query).map_err(|e| Failure::Unsupported(e.to_string()))?;
+        let Query { names, filters } = parse(query).map_err(|e| Failure::Unsupported(e.to_string()))?;
         let matcher = NameMatcher::from_terms(names);
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

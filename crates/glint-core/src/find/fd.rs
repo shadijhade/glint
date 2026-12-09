@@ -4,7 +4,7 @@ use super::{Error, FindOptions, Out};
 use crate::fsx::entry_for_path;
 use crate::proc::{self, Slot};
 use glint_model::marks::Wanted;
-use glint_query::{Kind, parse, without_marks};
+use glint_query::{Kind, Query, parse, without_marks};
 use std::io::{BufRead, BufReader, Read};
 use std::path::Path;
 use std::process::Stdio;
@@ -16,7 +16,7 @@ use std::process::Stdio;
 ///
 /// When the query is empty ([`Error::NoQuery`]) or can't be parsed.
 pub(crate) fn fd_args(query: &str, roots: &[String], options: &FindOptions) -> Result<Vec<String>, Error> {
-    let (terms, filters) = parse(query)?;
+    let Query { names: terms, filters } = parse(query)?;
     if terms.is_empty() && filters.is_empty() {
         return Err(Error::NoQuery);
     }
