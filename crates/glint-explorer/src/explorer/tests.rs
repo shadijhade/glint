@@ -172,6 +172,38 @@ fn back_forward_and_up_walk_the_history(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_folder_whose_name_is_not_valid_unicode_keeps_every_unit_through_back_and_forward(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    let odd = path_with_unit("C:\\a\\dir", 0xDC00, "x");
+    let kept = odd.join("kept.txt");
+    // The fake files a folder under its text, where U+FFFD stands for the unpaired surrogate.
+    h.disk.folder("C:\\a\\dir\u{FFFD}x", vec![file_at(&kept, 1, 1)]);
+    let inside = Location::from_path(&odd);
+    let shown = |h: &Harness, cx: &TestAppContext| {
+        h.read(cx, |e| {
+            let tab = e.active_tab().expect("a tab");
+            let files: Vec<PathBuf> = tab.entries().iter().map(|entry| entry.path.clone()).collect();
+            (tab.location.clone(), files)
+        })
+    };
+
+    assert!(h.go(cx, "C:\\a"));
+    assert!(h.task(cx, |e, cx| e.navigate_task(inside.clone(), NavOptions::default(), cx)));
+    assert_eq!(shown(&h, cx), (inside.clone(), vec![kept.clone()]));
+
+    assert!(h.task(cx, Explorer::go_back));
+    assert_eq!(h.path(cx), "C:\\a");
+    assert!(h.task(cx, Explorer::go_forward));
+    assert_eq!(
+        shown(&h, cx),
+        (inside, vec![kept]),
+        "Forward goes into the folder by its exact path again"
+    );
+}
+
+#[gpui_kit::test]
 fn going_up_selects_the_folder_we_came_from_and_stops_at_this_pc(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
