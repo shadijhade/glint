@@ -241,8 +241,9 @@ impl Explorer {
         self.search_index().is_some_and(|index| index.indexed(path))
     }
 
-    /// [`Explorer::indexed`] for a location.
-    pub(super) fn indexed_location(&self, location: &Location) -> bool {
+    /// Whether the index has the drive `location` is on, ready to answer.
+    #[must_use]
+    pub fn indexed_location(&self, location: &Location) -> bool {
         // The index is told by the drive letter, which the text keeps.
         self.indexed(&location.text())
     }

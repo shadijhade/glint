@@ -12,7 +12,6 @@ use crate::explorer::TabId;
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::format::format_size;
-use glint_model::location::Location;
 use glint_model::num::saturating_u64;
 use glint_model::usage::{UsageEngine, UsageMap, growth_leaders};
 use gpui_kit::{Anchor, Hsla, anchored, canvas, deferred, rems};
@@ -417,7 +416,7 @@ impl DiskUsage {
     /// What grew in the last 1, 7 or 30 days: the choice is kept, and the map is made again for it.
     fn day_buttons(&self, run: &Run, days: u32, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let usage = self.usage.clone();
-        let (tab, path) = (self.tab(cx), run.path.clone());
+        let (tab, folder) = (self.tab(cx), run.folder.clone());
         row_start()
             .id("disk-usage-growth-days")
             .role(Role::RadioGroup)
@@ -431,7 +430,7 @@ impl DiskUsage {
             .children([1u32, 7, 30].into_iter().map(|d| {
                 let chosen = days == d;
                 let label = if d == 1 { t!("1 day") } else { t!("{n} days", n = d) };
-                let (usage, path) = (usage.clone(), path.clone());
+                let (usage, folder) = (usage.clone(), folder.clone());
                 Button::new(("disk-usage-days", d as usize))
                     .custom(
                         ButtonCustomVariant::new(cx)
@@ -447,7 +446,7 @@ impl DiskUsage {
                     .xsmall()
                     .on_click(move |_, _, cx| {
                         state::update(cx, |settings| settings.growth_days = d);
-                        usage.update(cx, |usage, cx| usage.map_path(tab, &path, false, cx));
+                        usage.update(cx, |usage, cx| usage.map_folder(tab, &folder, false, cx));
                     })
             }))
     }
@@ -462,7 +461,7 @@ impl DiskUsage {
             return Some(self.working_body(run, title, t, cx));
         }
         if current.is_none() && !run.error.is_empty() {
-            let path = run.path.clone();
+            let folder = run.folder.clone();
             return Some(
                 centered(t, "disk-usage-failed")
                     .role(Role::Alert)
@@ -482,14 +481,14 @@ impl DiskUsage {
                             .small()
                             .label(t!("Try again"))
                             .on_click(move |_, _, cx| {
-                                usage.update(cx, |usage, cx| usage.map_path(tab, &path, false, cx));
+                                usage.update(cx, |usage, cx| usage.map_folder(tab, &folder, false, cx));
                             }),
                     )
                     .into_any_element(),
             );
         }
         if current.is_none() && !run.running {
-            let path = run.path.clone();
+            let folder = run.folder.clone();
             return Some(
                 centered(t, "disk-usage-stopped")
                     .role(Role::Status)
@@ -502,7 +501,7 @@ impl DiskUsage {
                             .small()
                             .label(t!("Measure again"))
                             .on_click(move |_, _, cx| {
-                                usage.update(cx, |usage, cx| usage.map_path(tab, &path, false, cx));
+                                usage.update(cx, |usage, cx| usage.map_folder(tab, &folder, false, cx));
                             }),
                     )
                     .into_any_element(),
@@ -570,7 +569,8 @@ impl DiskUsage {
             )
             .child(self.mode_picker(t, cx));
         if current.is_some_and(|s| matches!(s.map.engine, UsageEngine::Index | UsageEngine::Pdu)) {
-            let folder = run.path.clone();
+            // Clean up takes its folder as text.
+            let folder = run.folder.text().into_owned();
             bar = bar.child(
                 Button::new("disk-usage-free-up")
                     .custom(
@@ -774,11 +774,10 @@ impl Render for DiskUsage {
         let Some(run) = self.usage.read(cx).run(tab).cloned() else {
             return div().id(("disk-usage", self.pane)).size_full().into_any_element();
         };
-        // The map keeps its folder as text.
-        let title = self.explorer.read(cx).tab_name(&Location::parse(&run.path));
+        let title = self.explorer.read(cx).tab_name(&run.folder);
 
         // The spotlit legend entries belong to one mode and folder.
-        let spot_for = Some((self.mode, run.path.clone()));
+        let spot_for = Some((self.mode, run.folder.clone()));
         if self.spot_for != spot_for {
             self.spot_for = spot_for;
             self.pinned_spot = None;
@@ -788,7 +787,7 @@ impl Render for DiskUsage {
         if self
             .drawn
             .as_ref()
-            .is_some_and(|d| run.shown.is_none() && d.shown.map.path != run.path)
+            .is_some_and(|d| run.shown.is_none() && d.shown.folder != run.folder)
         {
             self.drawn = None;
         }

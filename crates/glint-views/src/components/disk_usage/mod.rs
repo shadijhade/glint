@@ -26,7 +26,6 @@ use glint_model::entries::FileEntry;
 use glint_model::format::{format_duration, format_size};
 use glint_model::location::Location;
 use glint_model::num::saturating_u64;
-use glint_model::paths::same_path;
 use glint_model::usage::UsageEngine;
 use model::{Shown, Usage};
 use plan::{LabelCache, Plan, Want};
@@ -195,7 +194,7 @@ pub struct DiskUsage {
     pinned_spot: Option<SharedString>,
     hover_spot: Option<SharedString>,
     /// The mode and folder the spots belong to: they reset when either changes.
-    spot_for: Option<(ColorMode, String)>,
+    spot_for: Option<(ColorMode, Location)>,
     drawn: Option<Drawn>,
     /// What a background job is making a plan for.
     building: Option<Want>,
@@ -299,7 +298,7 @@ impl DiskUsage {
         let drawn = self.drawn.as_ref()?;
         let usage = self.usage.read(cx);
         let run = usage.run(self.tab(cx))?;
-        same_path(&drawn.shown.map.path, &run.path).then_some(drawn)
+        drawn.shown.folder.same(&run.folder).then_some(drawn)
     }
 
     /// What is under `position` (window pixels), if the map on screen is live.
@@ -458,10 +457,8 @@ impl DiskUsage {
                 position,
             });
         } else {
-            // The map names its folder by its text.
-            let folder = Location::parse(&drawn.shown.map.path);
             cx.emit(DiskUsageEvent::FolderMenu {
-                folder,
+                folder: drawn.shown.folder.clone(),
                 position: body.origin,
             });
         }
@@ -523,8 +520,7 @@ impl DiskUsage {
         self.take_pane(cx);
         if hover.node == 0 {
             cx.emit(DiskUsageEvent::FolderMenu {
-                // The map names its folder by its text.
-                folder: Location::parse(&shown.map.path),
+                folder: shown.folder.clone(),
                 position,
             });
             return;
@@ -570,7 +566,7 @@ impl DiskUsage {
         }
     }
 
-    /// What a drop of `dragged` on the map would go into: the folder mapped (`data-drop={run.path}`). `None`
+    /// What a drop of `dragged` on the map would go into: the folder mapped. `None`
     /// where nothing can be dropped (an archive is read-only, a folder Windows keeps closed takes nothing) or
     /// where it would do nothing (they are in it already).
     fn drop_target(&self, dragged: &[PathBuf], cx: &App) -> Option<PathBuf> {

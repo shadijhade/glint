@@ -2,7 +2,7 @@
 //!
 //! [`Usage`] is one model entity in a global ([`shared`]), with a [`Run`] per tab. It decides whether a tab shows its
 //! map ([`Usage::shows`], [`Usage::set`], [`Usage::toggle`]) and maps, re-maps and stops a folder
-//! ([`Usage::map_path`], [`Usage::refresh`], [`Usage::stop`]). Its subscription in [`Usage::new`] follows the
+//! ([`Usage::map_folder`], [`Usage::refresh`], [`Usage::stop`]). Its subscription in [`Usage::new`] follows the
 //! explorer's events.
 //!
 //! Nothing here waits on the UI thread. The core call runs on core's runtime behind a [`Source`]; turning its buffer
@@ -14,7 +14,6 @@ use crate::state;
 use glint_model::entries::FileEntry;
 use glint_model::format::now_ms;
 use glint_model::location::Location;
-use glint_model::paths::{is_folder_path, same_path};
 use glint_model::usage::{
     UsageEngine, UsageGrowth, UsageItem, UsageMap, WAS_NOT_THERE, WRITTEN_SINCE, prune_usage, sub_usage, usage_entries,
 };
@@ -46,7 +45,7 @@ pub type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ask {
     /// The folder to map.
-    pub path: String,
+    pub folder: Location,
     pub depth: u32,
     pub items: u32,
     /// The tab's lane: each tab maps on its own, so one pane's pdu run doesn't stop the other's.
@@ -126,11 +125,13 @@ impl Source for CoreUsage {
     fn measure(&self, ask: Ask) -> Fut<Result<UsageMap, CallError>> {
         use glint_core::host::Manager as _;
         let app = self.app.clone();
+        // Core measures a folder named by its text.
+        let path = ask.folder.text().into_owned();
         core_bridge::call(async move {
             let state = app
                 .try_state::<glint_core::AppState>()
                 .ok_or_else(|| CallError::Failed("Glint's measuring isn't ready yet".to_string()))?;
-            let measured = glint_core::usage::disk_usage(state, ask.path, ask.depth, ask.items, ask.lane, ask.since)
+            let measured = glint_core::usage::disk_usage(state, path, ask.depth, ask.items, ask.lane, ask.since)
                 .await
                 .map_err(CallError::new)?;
             map_of(measured)
@@ -183,19 +184,22 @@ static NEXT_SHOWN: AtomicU64 = AtomicU64::new(1);
 pub struct Shown {
     /// Tells one map from another (the paint plan is made again when it changes).
     pub id: u64,
+    /// The folder mapped, as it was asked for. The map names it and its items by text.
+    pub folder: Location,
     pub map: UsageMap,
     pub entries: Vec<FileEntry>,
     by_path: HashMap<String, usize>,
 }
 
 impl Shown {
-    /// Makes the entries and the path index for `map`. Meant for a background thread: a big map has twenty
-    /// thousand nodes.
-    pub fn new(map: UsageMap) -> Self {
+    /// Makes the entries and the path index for `map`, the map of `folder`. Meant for a background thread: a big
+    /// map has twenty thousand nodes.
+    pub fn new(folder: Location, map: UsageMap) -> Self {
         let entries = usage_entries(&map);
         let by_path = map.paths.iter().enumerate().map(|(i, p)| (p.clone(), i)).collect();
         Self {
             id: NEXT_SHOWN.fetch_add(1, Ordering::Relaxed),
+            folder,
             map,
             entries,
             by_path,
@@ -220,7 +224,7 @@ pub struct Run {
     /// Which request this is: an answer for an older one is dropped.
     pub id: u64,
     /// The folder being mapped.
-    pub path: String,
+    pub folder: Location,
     /// The latest map: this folder's once it arrives, until then the one shown before, if any.
     pub shown: Option<Arc<Shown>>,
     pub running: bool,
@@ -240,7 +244,7 @@ impl Run {
     /// The map when it's this run's folder's own (not an earlier one shown meanwhile).
     #[must_use]
     pub fn current(&self) -> Option<&Arc<Shown>> {
-        self.shown.as_ref().filter(|s| same_path(&s.map.path, &self.path))
+        self.shown.as_ref().filter(|s| s.folder.same(&self.folder))
     }
 }
 
@@ -334,8 +338,7 @@ impl Usage {
             return;
         }
         let explorer = explorer(cx);
-        // Disk usage maps a folder by its text.
-        let Some(path) = explorer.read(cx).tab(tab).map(|t| t.location.text().into_owned()) else {
+        let Some(folder) = explorer.read(cx).tab(tab).map(|t| t.location.clone()) else {
             return;
         };
         // A name being edited is the list's.
@@ -346,7 +349,7 @@ impl Usage {
             tab,
             Run {
                 id: 0,
-                path: path.clone(),
+                folder: folder.clone(),
                 shown: None,
                 running: false,
                 engine: UsageEngine::Pdu,
@@ -358,8 +361,8 @@ impl Usage {
         );
         cx.emit(UsageEvent::Toggled { tab, on: true });
         cx.notify();
-        if is_folder_path(&path) {
-            self.map_path(tab, &path, false, cx);
+        if folder.is_folder_path() {
+            self.map_folder(tab, &folder, false, cx);
         }
     }
 
@@ -401,23 +404,23 @@ impl Usage {
         }
     }
 
-    /// Maps `path` in a tab that shows its map: from the index when it has the folder, else with
+    /// Maps `folder` in a tab that shows its map: from the index when it has the folder, else with
     /// pdu. `again` measures a folder pdu measured before instead of showing that map.
-    pub fn map_path(&mut self, tab: TabId, path: &str, again: bool, cx: &mut Context<Self>) {
+    pub fn map_folder(&mut self, tab: TabId, folder: &Location, again: bool, cx: &mut Context<Self>) {
         self.timers.remove(&tab);
         let Some(before) = self.runs.get(&tab).cloned() else {
             return;
         };
-        if !is_folder_path(path) {
+        if !folder.is_folder_path() {
             return;
         }
         self.seq += 1;
         let id = self.seq;
         // A folder in an archive is mapped from the archive's own list of entries, at once.
-        let engine = self.expected_engine(tab, path, cx);
+        let engine = self.expected_engine(tab, folder, cx);
         let mut run = Run {
             id,
-            path: path.to_string(),
+            folder: folder.clone(),
             shown: before.shown.clone(),
             running: true,
             engine,
@@ -427,7 +430,7 @@ impl Usage {
             preview: false,
         };
         if engine == UsageEngine::Pdu {
-            let known = (!again).then(|| self.known_map(path)).flatten();
+            let known = (!again).then(|| self.known_map(folder)).flatten();
             if let Some(known) = known {
                 run.shown = Some(known);
                 run.running = false;
@@ -435,7 +438,7 @@ impl Usage {
                 cx.notify();
                 return;
             }
-            self.show_part_of_known_map(tab, id, path, before.shown, cx);
+            self.show_part_of_known_map(tab, id, folder, before.shown, cx);
         }
         self.runs.insert(tab, run);
         cx.notify();
@@ -443,17 +446,21 @@ impl Usage {
         // The index tells what grew too, for the Growth colors (it costs it a millisecond or two).
         let growth_days = f64::from(state::settings(cx).growth_days);
         let ask = Ask {
-            path: path.to_string(),
+            folder: folder.clone(),
             depth: DEPTH,
             items: ITEMS,
             lane: tab.to_string(),
             since: Some(glint_model::num::nearest_f64(now_ms()) - growth_days * 86_400_000.0),
         };
         let measuring = self.source.measure(ask);
+        let folder = folder.clone();
         cx.spawn(async move |this, cx| {
             let answer = measuring.await;
             let built = match answer {
-                Ok(map) => Ok(cx.background_executor().spawn(async move { Shown::new(map) }).await),
+                Ok(map) => Ok(cx
+                    .background_executor()
+                    .spawn(async move { Shown::new(folder, map) })
+                    .await),
                 Err(reason) => Err(reason),
             };
             this.update(cx, |this, cx| this.arrived(tab, id, built, cx)).ok();
@@ -461,14 +468,14 @@ impl Usage {
         .detach();
     }
 
-    /// Who is expected to answer for a map of `path` in `tab`.
-    fn expected_engine(&self, tab: TabId, path: &str, cx: &App) -> UsageEngine {
+    /// Who is expected to answer for a map of `folder` in `tab`.
+    fn expected_engine(&self, tab: TabId, folder: &Location, cx: &App) -> UsageEngine {
         let explorer = explorer(cx);
         let explorer = explorer.read(cx);
         if let Some(archive) = explorer.tab(tab).and_then(|t| t.archive()) {
             return UsageEngine::Archive(archive.format);
         }
-        let indexed = explorer.search_index().is_some_and(|index| index.indexed(path));
+        let indexed = explorer.indexed_location(folder);
         if indexed && !self.service_too_old {
             UsageEngine::Index
         } else {
@@ -476,22 +483,18 @@ impl Usage {
         }
     }
 
-    /// The pdu map kept for `path`, if there is one.
-    fn known_map(&self, path: &str) -> Option<Arc<Shown>> {
-        self.measured
-            .iter()
-            .rev()
-            .find(|s| same_path(&s.map.path, path))
-            .cloned()
+    /// The pdu map kept for `folder`, if there is one.
+    fn known_map(&self, folder: &Location) -> Option<Arc<Shown>> {
+        self.measured.iter().rev().find(|s| s.folder.same(folder)).cloned()
     }
 
-    /// Shows `path`'s part of a map on hand while pdu measures it: the map shown, or one of the last measured. The
-    /// cutting happens on a background thread.
+    /// Shows `folder`'s part of a map on hand while pdu measures it: the map shown, or one of the last measured.
+    /// The cutting happens on a background thread.
     fn show_part_of_known_map(
         &self,
         tab: TabId,
         id: u64,
-        path: &str,
+        folder: &Location,
         current: Option<Arc<Shown>>,
         cx: &mut Context<Self>,
     ) {
@@ -499,7 +502,9 @@ impl Usage {
         if candidates.is_empty() {
             return;
         }
-        let wanted = path.to_lowercase();
+        // A map names its items by text, so the folder is looked for by its text.
+        let wanted = folder.text().to_lowercase();
+        let folder = folder.clone();
         cx.spawn(async move |this, cx| {
             let part = cx
                 .background_executor()
@@ -510,7 +515,7 @@ impl Usage {
                         if node == 0 || map.end.get(node) <= map.first.get(node) {
                             return None;
                         }
-                        sub_usage(map, node).map(Shown::new)
+                        sub_usage(map, node).map(|part| Shown::new(folder.clone(), part))
                     })
                 })
                 .await;
@@ -564,7 +569,7 @@ impl Usage {
 
     /// Keeps a pdu map to show again (`remember`): the eight most recent, one per folder.
     pub(super) fn remember(&mut self, shown: Arc<Shown>) {
-        self.measured.retain(|s| !same_path(&s.map.path, &shown.map.path));
+        self.measured.retain(|s| !s.folder.same(&shown.folder));
         self.measured.push(shown);
         if self.measured.len() > KEEP_MEASURED {
             self.measured.remove(0);
@@ -578,10 +583,9 @@ impl Usage {
         cx.spawn(async move |this, cx| {
             reload.await;
             this.update(cx, |this, cx| {
-                // Disk usage maps a folder by its text.
-                let path = explorer.read(cx).tab(tab).map(|t| t.location.text().into_owned());
-                if let Some(path) = path.filter(|p| is_folder_path(p)) {
-                    this.map_path(tab, &path, true, cx);
+                let folder = explorer.read(cx).tab(tab).map(|t| t.location.clone());
+                if let Some(folder) = folder.filter(Location::is_folder_path) {
+                    this.map_folder(tab, &folder, true, cx);
                 }
             })
             .ok();
@@ -613,11 +617,10 @@ impl Usage {
         let _span = crate::perf::span("usage listing");
         let Some(run) = self.runs.get(&tab) else { return };
         let explorer = explorer(cx);
-        // Disk usage maps a folder by its text.
-        let Some((path, has_listing)) = explorer
+        let Some((folder, has_listing)) = explorer
             .read(cx)
             .tab(tab)
-            .map(|t| (t.location.text().into_owned(), t.listing.is_some()))
+            .map(|t| (t.location.clone(), t.listing.is_some()))
         else {
             return;
         };
@@ -625,8 +628,8 @@ impl Usage {
             self.stop(tab, cx);
             return;
         }
-        if !same_path(&path, &run.path) || (run.shown.is_none() && !run.running) {
-            self.map_path(tab, &path, false, cx);
+        if !folder.same(&run.folder) || (run.shown.is_none() && !run.running) {
+            self.map_folder(tab, &folder, false, cx);
         } else {
             self.drop_gone(tab, cx);
             self.remap_soon(tab, cx);
@@ -642,11 +645,10 @@ impl Usage {
             this.update(cx, |this, cx| {
                 this.timers.remove(&tab);
                 let Some(run) = this.runs.get(&tab) else { return };
-                // Disk usage maps a folder by its text.
-                let path = explorer(cx).read(cx).tab(tab).map(|t| t.location.text().into_owned());
+                let folder = explorer(cx).read(cx).tab(tab).map(|t| t.location.clone());
                 let from_index = run.shown.as_ref().is_some_and(|s| s.map.engine != UsageEngine::Pdu);
-                if let Some(path) = path.filter(|p| !run.running && from_index && same_path(&run.path, p)) {
-                    this.map_path(tab, &path, false, cx);
+                if let Some(folder) = folder.filter(|f| !run.running && from_index && run.folder.same(f)) {
+                    this.map_folder(tab, &folder, false, cx);
                 }
             })
             .ok();
@@ -700,7 +702,7 @@ impl Usage {
                 .spawn(async move {
                     let cut = |known: &Arc<Shown>| match prune_usage(&known.map, &gone) {
                         std::borrow::Cow::Borrowed(_) => known.clone(),
-                        std::borrow::Cow::Owned(map) => Arc::new(Shown::new(map)),
+                        std::borrow::Cow::Owned(map) => Arc::new(Shown::new(known.folder.clone(), map)),
                     };
                     (cut(&shown), measured.iter().map(cut).collect::<Vec<_>>())
                 })
@@ -725,8 +727,7 @@ impl Usage {
             return;
         };
         let folder = Location::from_path(renaming.as_path()).parent();
-        // Disk usage keeps the folder it maps as text.
-        let same_folder = folder.same(&Location::parse(&run.path));
+        let same_folder = folder.same(&run.folder);
         self.set(tab, false, cx);
         if same_folder {
             return;

@@ -159,8 +159,9 @@ impl Fake {
         self.inner.lock().unwrap().asked.clone()
     }
 
+    /// The folders asked for, as text.
     fn asked_paths(&self) -> Vec<String> {
-        self.asked().into_iter().map(|a| a.path).collect()
+        self.asked().into_iter().map(|a| a.folder.text().into_owned()).collect()
     }
 
     fn cancelled(&self) -> Vec<String> {
@@ -176,7 +177,7 @@ impl Source for Fake {
     fn measure(&self, ask: Ask) -> Fut<Result<UsageMap, CallError>> {
         let mut state = self.inner.lock().unwrap();
         state.asked.push(ask.clone());
-        let wanted = key(&ask.path);
+        let wanted = key(&ask.folder.text());
         let held = state.held.contains(&wanted);
         let (sender, receiver) = async_channel::unbounded::<bool>();
         state.gates.insert(ask.lane.clone(), (wanted.clone(), sender));
@@ -186,7 +187,7 @@ impl Source for Fake {
                 .maps
                 .get(&wanted)
                 .cloned()
-                .ok_or_else(|| CallError::Failed(format!("no map for {}", ask.path))),
+                .ok_or_else(|| CallError::Failed(format!("no map for {}", ask.folder.text()))),
         };
         Box::pin(async move {
             if held && !matches!(receiver.recv().await, Ok(true)) {
@@ -582,7 +583,7 @@ fn clicking_a_file_in_a_folder_goes_to_that_folder_and_up_comes_back_without_mea
     env.click_node("C:\\data\\photos\\a.png", 1);
     env.settle_until("photos is mapped", |env| {
         env.run()
-            .is_some_and(|r| r.path == "C:\\data\\photos" && r.current().is_some() && !r.running)
+            .is_some_and(|r| r.folder == Location::parse("C:\\data\\photos") && r.current().is_some() && !r.running)
     });
     assert_eq!(env.path(), "C:\\data\\photos");
     assert_eq!(env.selection(), ["C:\\data\\photos\\a.png"]);
@@ -598,7 +599,8 @@ fn clicking_a_file_in_a_folder_goes_to_that_folder_and_up_comes_back_without_mea
     });
     env.press("backspace");
     env.settle_until("back in data", |env| {
-        env.run().is_some_and(|r| r.path == "C:\\data" && r.current().is_some())
+        env.run()
+            .is_some_and(|r| r.folder == Location::parse("C:\\data") && r.current().is_some())
     });
     assert_eq!(env.path(), "C:\\data");
     assert_eq!(
@@ -794,7 +796,7 @@ fn f5_reads_the_folder_again_and_measures_it_again(cx: &mut TestAppContext) {
     env.press("f5");
     env.settle_until("measured again", |env| env.fake.asked().len() == 2);
     assert!(env.disk.listed().len() > listed, "the folder is read again too");
-    assert_eq!(env.fake.asked()[1].path, "C:\\data");
+    assert_eq!(env.fake.asked()[1].folder, Location::parse("C:\\data"));
 }
 
 #[gpui_kit::test]
@@ -1340,11 +1342,10 @@ fn the_pdu_maps_kept_to_show_again_are_the_last_four_one_per_folder(cx: &mut Tes
     let _guard = testing::lock();
     let mut env = setup(cx, false, Fake::default());
     let map_of = |folder: &str| {
-        Arc::new(Shown::new(build_map(
-            folder,
-            UsageEngine::Pdu,
-            &[("f", true, 1., NO_PARENT, 0.)],
-        )))
+        Arc::new(Shown::new(
+            Location::parse(folder),
+            build_map(folder, UsageEngine::Pdu, &[("f", true, 1., NO_PARENT, 0.)]),
+        ))
     };
     env.usage.update(&mut env.visual, |usage, _| {
         for n in 0..6 {
@@ -1384,7 +1385,7 @@ fn the_explorer_s_events_reach_the_model_once_a_listing_changes_folder(cx: &mut 
     });
     env.settle_until("photos is mapped", |env| {
         env.run()
-            .is_some_and(|r| r.path == "C:\\data\\photos" && r.current().is_some())
+            .is_some_and(|r| r.folder == Location::parse("C:\\data\\photos") && r.current().is_some())
     });
     assert!(!seen.borrow().is_empty());
 }
