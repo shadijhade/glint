@@ -1,7 +1,7 @@
 //! The filter reads a query as `glint_query` does, in each case where the window once read it its own way.
 
 use super::*;
-use glint_query::{Day, Kind, Prop, QueryError, Taken, parse};
+use glint_query::{Day, Item, Kind, Prop, QueryError, Taken, parse};
 
 const DAY: i64 = 86_400_000;
 
@@ -84,7 +84,7 @@ fn a_later_filter_of_the_same_bound_replaces_the_earlier_one() {
     let listing = the_listing();
     assert_eq!(kept(&listing, "size:10 size:<25"), "c.md,B.txt");
     assert_eq!(kept(&listing, "size:30 size:20"), "B.txt");
-    assert_eq!(filters("file: folder:").kind, Some(Kind::Folders));
+    assert_eq!(filters("file: folder:").kind, Some(Kind::Folder));
     assert_eq!(kept(&listing, "file: folder:"), "b");
     assert_eq!(kept(&listing, "folder: file:"), "a.txt,c.md,B.txt");
     let now = 100 * DAY;
@@ -106,8 +106,15 @@ fn keys_and_units_ignore_ascii_case_only() {
 #[test]
 fn ages_are_counted_in_whole_seconds() {
     let older = parse("dm:>7d").unwrap().filters;
-    assert!(!older.accepts(b"x", None, false, 1, 7 * 86_400));
-    assert!(older.accepts(b"x", None, false, 1, 7 * 86_400 + 1));
+    let modified = |age_secs| Item {
+        name: b"x",
+        folded: None,
+        kind: Kind::File,
+        size: 1,
+        age_secs,
+    };
+    assert!(!older.accepts(modified(7 * 86_400)));
+    assert!(older.accepts(modified(7 * 86_400 + 1)));
     let now = 100 * DAY;
     let list = [
         entry_with("7 days and half a second", 1, now - 7 * DAY - 500),

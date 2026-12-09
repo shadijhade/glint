@@ -131,8 +131,8 @@ impl Key {
             "ext" => Key::Ext,
             "size" => Key::Size,
             "dm" => Key::Modified,
-            "file" | "files" if value.is_empty() => Key::Kind(Kind::Files),
-            "folder" | "folders" if value.is_empty() => Key::Kind(Kind::Folders),
+            "file" | "files" if value.is_empty() => Key::Kind(Kind::File),
+            "folder" | "folders" if value.is_empty() => Key::Kind(Kind::Folder),
             "path" => Key::Path,
             key => Key::Prop(PropKey::of(key)?),
         };

@@ -11,8 +11,8 @@ use crate::num::saturating_u64;
 use crate::paths::into_text;
 use chrono::{Local, NaiveDate, TimeDelta, TimeZone};
 use glint_query::{
-    Day, MarksFilter, Prop, Query, Taken, clean_term, fold, is_filter_term, is_marks_term, is_path_term, is_prop_term,
-    parse,
+    Day, Item, Kind, MarksFilter, Prop, Query, Taken, clean_term, fold, is_filter_term, is_marks_term, is_path_term,
+    is_prop_term, parse,
 };
 use regex::Regex;
 
@@ -205,9 +205,15 @@ pub fn matcher_marks<'a, 'f: 'a>(
     let marks = marks.filter(|_| !filters.marks.is_empty());
     let unmarked = Marks::default();
     Some(Box::new(move |e| {
-        // The index counts an age in whole seconds.
-        let age = now.saturating_sub(e.modified) / 1000;
-        filters.accepts(e.name.as_bytes(), Some(e.lower.as_bytes()), e.dir, e.size, age)
+        let item = Item {
+            name: e.name.as_bytes(),
+            folded: Some(e.lower.as_bytes()),
+            kind: Kind::of_dir(e.dir),
+            size: e.size,
+            // The index counts an age in whole seconds.
+            age_secs: now.saturating_sub(e.modified) / 1000,
+        };
+        filters.accepts(item)
             && facts.is_none_or(|of| of(e).is_some_and(|said| filters.props.iter().all(|p| holds(p, said, now))))
             && marks.is_none_or(|of| marked(&filters.marks, of(e).unwrap_or(&unmarked)))
             && names.iter().all(|n| n.matches(e))

@@ -26,13 +26,36 @@ pub struct Filters {
     pub marks: MarksFilter,
 }
 
-/// The items `file:` and `folder:` keep.
+/// Whether an item is a file or a folder. `file:` keeps files only, and `folder:` folders only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    /// Files only (`file:`).
-    Files,
-    /// Folders only (`folder:`).
-    Folders,
+    /// A file.
+    File,
+    /// A folder.
+    Folder,
+}
+
+impl Kind {
+    /// `Folder` for a folder (`dir`), else `File`.
+    #[must_use]
+    pub const fn of_dir(dir: bool) -> Kind {
+        if dir { Kind::Folder } else { Kind::File }
+    }
+}
+
+/// An item as `Filters::accepts` tests it.
+#[derive(Debug, Clone, Copy)]
+pub struct Item<'a> {
+    /// The name, in UTF-8 or the index's WTF-8.
+    pub name: &'a [u8],
+    /// The name in lower case, when the caller keeps one. `ext:` reads it instead of `name`.
+    pub folded: Option<&'a [u8]>,
+    /// A file or a folder.
+    pub kind: Kind,
+    /// The size in bytes.
+    pub size: u64,
+    /// How long ago the item was modified, in whole seconds; negative for a time after now.
+    pub age_secs: i64,
 }
 
 /// A property of a photo, video or song: `width:>1920` and `height:` in pixels, `duration:>5m` (seconds, or
@@ -195,30 +218,34 @@ impl Filters {
     /// `file:`, a size or a `Prop`, all of which only files have.
     #[must_use]
     pub fn files_only(&self) -> bool {
-        self.kind == Some(Kind::Files) || self.min_size.is_some() || self.max_size.is_some() || !self.props.is_empty()
+        self.kind == Some(Kind::File) || self.min_size.is_some() || self.max_size.is_some() || !self.props.is_empty()
     }
 
-    /// Whether an item passes by name, size and date. Marks are tested separately with `marks`.
-    /// `folded` is the lowercase name when it isn't ASCII, and `age` is how many seconds ago it was modified.
+    /// Whether `item` passes by its name's extension, its kind, size and age. Marks and properties are tested
+    /// apart, with `marks` and `props`.
     #[must_use]
-    pub fn accepts(&self, name: &[u8], folded: Option<&[u8]>, dir: bool, size: u64, age: i64) -> bool {
-        if (dir && self.files_only()) || (!dir && self.kind == Some(Kind::Folders)) {
+    pub fn accepts(&self, item: Item<'_>) -> bool {
+        let kept = match item.kind {
+            Kind::File => self.kind != Some(Kind::Folder),
+            Kind::Folder => !self.files_only(),
+        };
+        if !kept {
             return false;
         }
-        let name = folded.unwrap_or(name);
+        let name = item.folded.unwrap_or(item.name);
         let ext = |ext: &String| {
             name.len() > ext.len()
                 && name[name.len() - ext.len() - 1] == b'.'
                 && name[name.len() - ext.len()..].eq_ignore_ascii_case(ext.as_bytes())
         };
         (self.exts.is_empty() || self.exts.iter().any(ext))
-            && self.min_size.is_none_or(|min| size >= min)
-            && self.max_size.is_none_or(|max| size <= max)
+            && self.min_size.is_none_or(|min| item.size >= min)
+            && self.max_size.is_none_or(|max| item.size <= max)
             && self
                 .newer_than
-                .is_none_or(|secs| age < i64::try_from(secs).unwrap_or(i64::MAX))
+                .is_none_or(|secs| item.age_secs < i64::try_from(secs).unwrap_or(i64::MAX))
             && self
                 .older_than
-                .is_none_or(|secs| age > i64::try_from(secs).unwrap_or(i64::MAX))
+                .is_none_or(|secs| item.age_secs > i64::try_from(secs).unwrap_or(i64::MAX))
     }
 }

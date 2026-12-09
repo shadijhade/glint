@@ -1,14 +1,25 @@
 //! Searching a tree by name or mark, in parallel, and ranking what was found.
 
-use super::{FIRST_USER_RECORD, LINK_USED, Link, MAX_DEPTH, NONE, REACHED_KEPT, ROOT, Rank, Search, Tree};
+use super::{FIRST_USER_RECORD, LINK_USED, Link, MAX_DEPTH, NONE, REACHED_KEPT, ROOT, Rank, Rec, Search, Tree};
 use crate::growth::RecordHasher;
 use crate::num;
 use crate::proto::{HIT_BY_COMMENT, HIT_BY_TAG};
 use crate::query::is_hidden;
-use glint_query::fold;
+use glint_query::{Item, Kind, fold};
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::hash::BuildHasherDefault;
+
+/// A record under one of its names, as the filters test it. `now` is a FILETIME (100 ns ticks).
+fn item<'n>(rec: &Rec, name: &'n [u8], folded: Option<&'n [u8]>, now: i64) -> Item<'n> {
+    Item {
+        name,
+        folded,
+        kind: Kind::of_dir(rec.dir()),
+        size: rec.size(),
+        age_secs: (now - rec.modified) / 10_000_000,
+    }
+}
 
 /// Whether the folders a match is in (from the drive down, case ignored) are Windows' own folders or caches,
 /// which a search for the user's files rarely wants.
@@ -214,15 +225,7 @@ impl Tree {
                 let Some(edits) = search.matcher.distance(name, folded) else {
                     continue;
                 };
-                if has_filters
-                    && !search.filters.accepts(
-                        name,
-                        folded,
-                        rec.dir(),
-                        rec.size(),
-                        (search.now - rec.modified) / 10_000_000,
-                    )
-                {
+                if has_filters && !search.filters.accepts(item(rec, name, folded, search.now)) {
                     continue;
                 }
                 if !search.hidden && is_hidden(rec.attrs(), name) {
@@ -278,13 +281,7 @@ impl Tree {
             };
             if has_filters {
                 let rec = &self.recs[link.rec as usize];
-                if !search.filters.accepts(
-                    name,
-                    folded,
-                    rec.dir(),
-                    rec.size(),
-                    (search.now - rec.modified) / 10_000_000,
-                ) {
+                if !search.filters.accepts(item(rec, name, folded, search.now)) {
                     continue;
                 }
                 if has_marks
@@ -357,13 +354,8 @@ impl Tree {
                 }
                 if has_filters {
                     let rec = &self.recs[link.rec as usize];
-                    if !search.filters.accepts(
-                        name,
-                        folded,
-                        rec.dir(),
-                        rec.size(),
-                        (search.now - rec.modified) / 10_000_000,
-                    ) || !marks.accepts(&marked.label, &marked.tags, &marked.comment)
+                    if !search.filters.accepts(item(rec, name, folded, search.now))
+                        || !marks.accepts(&marked.label, &marked.tags, &marked.comment)
                     {
                         continue;
                     }

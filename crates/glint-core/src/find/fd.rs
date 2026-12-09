@@ -62,7 +62,7 @@ pub(crate) fn fd_args(query: &str, roots: &[String], options: &FindOptions) -> R
     args.extend(filters.older_than.map(|secs| format!("--changed-before={secs}s")));
     if filters.files_only() {
         args.push("--type=file".into());
-    } else if filters.kind == Some(Kind::Folders) {
+    } else if filters.kind == Some(Kind::Folder) {
         args.push("--type=directory".into());
     }
     let first = patterns.next().unwrap_or_else(|| "*".into());

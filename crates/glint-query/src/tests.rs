@@ -1,6 +1,25 @@
 use crate::values::{range, seconds, whole};
 use crate::*;
 
+/// A file named `name` of `size` bytes, modified `age_secs` seconds ago.
+fn file(name: &[u8], size: u64, age_secs: i64) -> Item<'_> {
+    Item {
+        name,
+        folded: None,
+        kind: Kind::File,
+        size,
+        age_secs,
+    }
+}
+
+/// A folder named `name`, modified `age_secs` seconds ago.
+fn folder(name: &[u8], age_secs: i64) -> Item<'_> {
+    Item {
+        kind: Kind::Folder,
+        ..file(name, 0, age_secs)
+    }
+}
+
 #[test]
 fn reads_filters_and_applies_them() {
     let Query { names, filters: f } = parse("report ext:PDF;.docx size:>10mb dm:7d").unwrap();
@@ -10,22 +29,25 @@ fn reads_filters_and_applies_them() {
         (f.min_size, f.max_size, f.newer_than),
         (Some((10 << 20) + 1), None, Some(7 * 86_400))
     );
-    assert!(f.accepts(b"Q3.PDF", None, false, 11 << 20, 3600));
+    assert!(f.accepts(file(b"Q3.PDF", 11 << 20, 3600)));
+    assert!(!f.accepts(file(b"Q3.pdf", 10 << 20, 3600)), "not bigger than 10 MB");
+    assert!(!f.accepts(file(b"Q3.pdf", 11 << 20, 8 * 86_400)), "too old");
     assert!(
-        !f.accepts(b"Q3.pdf", None, false, 10 << 20, 3600),
-        "not bigger than 10 MB"
+        !f.accepts(Item {
+            kind: Kind::Folder,
+            ..file(b"Q3.pdf", 11 << 20, 3600)
+        }),
+        "a size means files"
     );
-    assert!(!f.accepts(b"Q3.pdf", None, false, 11 << 20, 8 * 86_400), "too old");
-    assert!(!f.accepts(b"Q3.pdf", None, true, 11 << 20, 3600), "a size means files");
-    assert!(!f.accepts(b"Q3.pdfx", None, false, 11 << 20, 3600));
+    assert!(!f.accepts(file(b"Q3.pdfx", 11 << 20, 3600)));
     let Query { names, filters: f } = parse("folder: dm:>1y size:<=1.5gb").unwrap();
     assert_eq!(names, Vec::<String>::new());
     assert_eq!(
         (f.kind, f.older_than, f.max_size),
-        (Some(Kind::Folders), Some(365 * 86_400), Some(3 << 29))
+        (Some(Kind::Folder), Some(365 * 86_400), Some(3 << 29))
     );
     // A size makes it files only, so folder: and size: together match nothing.
-    assert!(!f.accepts(b"old", None, true, 0, 400 * 86_400));
+    assert!(!f.accepts(folder(b"old", 400 * 86_400)));
     assert_eq!(
         parse("C:x \"a:b\"").unwrap().names,
         ["C:x", "a:b"],
@@ -35,7 +57,7 @@ fn reads_filters_and_applies_them() {
     assert_eq!(
         parse("ext: file:").unwrap().filters,
         Filters {
-            kind: Some(Kind::Files),
+            kind: Some(Kind::File),
             ..Default::default()
         }
     );
