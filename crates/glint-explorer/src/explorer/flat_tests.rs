@@ -6,6 +6,7 @@ use super::fake::*;
 use super::*;
 use crate::testing;
 use glint_model::entries::{Sort, SortKey};
+use glint_model::location::Location;
 use glint_model::paths::{RECYCLE_BIN, THIS_PC};
 use glint_model::store::ViewMode;
 use gpui_kit::{AppContext as _, Entity, TestAppContext};
@@ -84,7 +85,7 @@ fn the_flat_view_lists_every_file_below_the_folder_and_no_folder(cx: &mut TestAp
     assert_eq!(names, ["huge.bin", "mid.txt", "small.txt", "top.txt", "تقرير.pdf"]);
     let run = r.run_of(cx).expect("the flat view is a run");
     assert!(run.flat && run.query.is_empty() && !run.running && run.error.is_empty());
-    assert_eq!(run.scope, "C:\\");
+    assert_eq!(run.scope, Location::parse("C:\\"));
     // What the engine was asked: every file, from the folder, with nothing to rank or to mistype.
     let call = r.disk.finds().pop().expect("a listing was asked for");
     assert_eq!(call.query, "files:");
@@ -129,7 +130,7 @@ fn opening_another_folder_ends_the_flat_view(cx: &mut TestAppContext) {
     // And the key works again where it is now.
     r.toggle(cx);
     assert_eq!(r.names(cx).len(), 2);
-    assert_eq!(r.run_of(cx).map(|run| run.scope), Some("C:\\b".to_string()));
+    assert_eq!(r.run_of(cx).map(|run| run.scope), Some(Location::parse("C:\\b")));
 }
 
 #[gpui_kit::test]

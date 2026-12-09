@@ -29,7 +29,7 @@ use super::find_types::Wider;
 use super::model::{Explorer, Prefs};
 use super::types::{ExplorerEvent, FindRun, Hit, Hits, Inside, TabId};
 use glint_model::entries::{FileEntry, matcher, terms};
-use glint_model::paths::{THIS_PC, in_archive_path, is_folder_path, is_recycle_bin, is_root};
+use glint_model::location::Location;
 use glint_model::store::SearchOptions;
 use glint_model::text::{self, RgMatch, Submatch};
 use gpui_kit::{Context, Task};
@@ -135,14 +135,14 @@ pub(super) fn inside_filters(query: &str) -> String {
 
 /// Whether what is inside the files of `scope` can be searched: a folder on disk (not This PC, an archive or the
 /// Recycle Bin).
-pub(super) fn can_search_inside(scope: &str) -> bool {
-    scope != THIS_PC && is_folder_path(scope) && !is_recycle_bin(scope) && !in_archive_path(scope)
+pub(super) fn can_search_inside(scope: &Location) -> bool {
+    matches!(scope, Location::Disk(_))
 }
 
 /// Whether a search from `scope` looks inside the files without being asked: any folder but a drive's top, whose
 /// every file would be read.
-pub(super) fn inside_unasked(scope: &str) -> bool {
-    can_search_inside(scope) && !is_root(scope)
+pub(super) fn inside_unasked(scope: &Location) -> bool {
+    can_search_inside(scope) && !scope.is_root()
 }
 
 /// What core's search inside files said, and the search it belongs to.
@@ -229,7 +229,8 @@ impl Explorer {
         let request = InsideRequest {
             id: id.clone(),
             query: words.clone(),
-            path: scope,
+            // glint-core searches inside the files of a folder it is given as text.
+            path: scope.text().into_owned(),
             options,
             exclusions: if wider.skip_nothing {
                 Vec::new()
@@ -572,6 +573,7 @@ pub(super) fn drop_inside_files(find: &mut FindRun) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glint_model::paths::THIS_PC;
 
     #[test]
     fn a_marks_term_is_never_text_to_look_for_inside_files() {
@@ -617,11 +619,14 @@ mod tests {
 
     #[test]
     fn contents_are_searched_in_folders_on_disk_and_unasked_below_a_drives_top() {
-        assert!(can_search_inside("C:\\Users\\me"));
-        assert!(can_search_inside("D:\\"));
-        assert!(!can_search_inside(THIS_PC));
-        assert!(inside_unasked("C:\\Users\\me"));
-        assert!(!inside_unasked("D:\\"), "a whole drive waits to be asked");
+        assert!(can_search_inside(&Location::parse("C:\\Users\\me")));
+        assert!(can_search_inside(&Location::parse("D:\\")));
+        assert!(!can_search_inside(&Location::parse(THIS_PC)));
+        assert!(inside_unasked(&Location::parse("C:\\Users\\me")));
+        assert!(
+            !inside_unasked(&Location::parse("D:\\")),
+            "a whole drive waits to be asked"
+        );
     }
 
     #[test]

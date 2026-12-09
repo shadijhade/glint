@@ -43,7 +43,6 @@ use super::types::{Caveats, Drive, DriveKind, ExplorerEvent, FindRun, Inside, Na
 use glint_model::cut::after_prefix;
 use glint_model::entries::{FileEntry, terms};
 use glint_model::location::Location;
-use glint_model::paths::{THIS_PC, is_recycle_bin};
 use glint_model::store::SavedSearch;
 use gpui_kit::{App, AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
@@ -120,23 +119,24 @@ fn starts_with_drive(text: &str) -> bool {
     )
 }
 
-/// Where a search from the folder `path` looks: there, unless an absolute drive path typed outside it names another.
-pub(super) fn find_scope(query: &str, path: &str) -> String {
-    if path == THIS_PC {
-        return path.to_string();
+/// Where a search from `location` looks: there, unless an absolute drive path typed outside it names another.
+pub(super) fn find_scope(query: &str, location: &Location) -> Location {
+    if location.is_this_pc() {
+        return location.clone();
     }
     let all = terms(query);
     let Some(term) = all.iter().map(|w| bare_term(w)).find(|w| starts_with_drive(w)) else {
-        return path.to_string();
+        return location.clone();
     };
     let typed = term.replace('/', "\\").to_lowercase();
-    let here = path.trim_end_matches(['\\', '/']).to_lowercase();
+    // The typed path is text, so the folder is compared with it as text.
+    let here = location.text().trim_end_matches(['\\', '/']).to_lowercase();
     if typed.starts_with(&here) {
-        return path.to_string();
+        return location.clone();
     }
     // The drive letter was checked above, so the first character is a letter.
     let letter = typed.chars().next().map_or('C', |c| c.to_ascii_uppercase());
-    format!("{letter}:\\")
+    Location::parse(&format!("{letter}:\\"))
 }
 
 /// What the engine is asked for a search: every file for a flat view, typos and ranking for words.
@@ -168,7 +168,7 @@ fn find_options(prefs: &Prefs, wider: &Wider, query: &str) -> FindOptions {
 
 /// What is inside the files: searched too when the search has words for it, unasked below a drive's top. Also
 /// whether that search starts with this one.
-fn inside_plan(query: &str, scope: &str, wider: &Wider) -> (Inside, bool) {
+fn inside_plan(query: &str, scope: &Location, wider: &Wider) -> (Inside, bool) {
     let words = super::inside::inside_words(query);
     let can_inside = !words.is_empty() && super::inside::can_search_inside(scope);
     let inside_now = can_inside
@@ -239,12 +239,12 @@ impl Explorer {
         self.indexed(&location.text())
     }
 
-    /// Whether a search for `query` from `path` is the index's alone, answered in milliseconds, so it can run as it's
+    /// Whether a search for `query` from `location` is the index's alone, answered in milliseconds, so it can run as it's
     /// typed. fd's walks, .gitignore rules and what photos, videos and songs say (read from each file) wait for Enter,
     /// while typing filters what's shown; so do filters and paths while the service is older than the app, as fd
     /// answers them until it's updated. Until where instant search stands is known (see
     /// [`Explorer::refresh_search_index`]) nothing is the index's alone.
-    pub fn finds_as_typed(&self, query: &str, path: &str, cx: &App) -> bool {
+    pub fn finds_as_typed(&self, query: &str, location: &Location, cx: &App) -> bool {
         if Prefs::one(cx, |s| s.find_respect_ignore) || glint_model::entries::has_prop_filter(query) {
             return false;
         }
@@ -252,11 +252,11 @@ impl Explorer {
         if outdated && glint_model::entries::has_filter_or_path(query) {
             return false;
         }
-        let scope = find_scope(query, path);
-        if scope == THIS_PC {
+        let scope = find_scope(query, location);
+        if scope.is_this_pc() {
             self.searched_drives().all(|d| self.indexed(&d.path))
         } else {
-            self.indexed(&scope)
+            self.indexed_location(&scope)
         }
     }
 
@@ -268,13 +268,12 @@ impl Explorer {
         let Some(location) = self.tabs.get(&tab).map(|t| t.location.clone()) else {
             return Task::ready(());
         };
-        let path = location.text().into_owned();
         let known = self.searching.index.as_ref().map(|(_, at)| at.elapsed() < INDEX_FRESH);
         if known == Some(false) {
             self.refresh_search_index(cx).detach();
         }
         if known.is_some() {
-            return if self.finds_as_typed(query, &path, cx) {
+            return if self.finds_as_typed(query, &location, cx) {
                 self.run_find_in(tab, query, &Wider::default().names_only(), cx)
             } else {
                 Task::ready(())
@@ -291,7 +290,7 @@ impl Explorer {
                         .tabs
                         .get(&tab)
                         .is_some_and(|t| t.location == location && t.filter == query);
-                    (same && this.finds_as_typed(&query, &path, cx))
+                    (same && this.finds_as_typed(&query, &location, cx))
                         .then(|| this.run_find_in(tab, &query, &Wider::default().names_only(), cx))
                 })
                 .ok()
@@ -326,7 +325,7 @@ impl Explorer {
         &mut self,
         tab: TabId,
         query: &str,
-        scope: String,
+        scope: Location,
         cx: &mut Context<Self>,
     ) -> Task<()> {
         // Only a flat view has no words.
@@ -356,27 +355,25 @@ impl Explorer {
             return Task::ready(());
         };
         let prefs = Prefs::read(cx);
-        let scope = wider
-            .scope
-            .clone()
-            .unwrap_or_else(|| find_scope(query, &t.location.text()));
+        let scope = wider.scope.clone().unwrap_or_else(|| find_scope(query, &t.location));
         // Every file of every drive isn't a view anyone can use: a flat view is one folder's.
-        if flat && scope == THIS_PC {
+        if flat && scope.is_this_pc() {
             return Task::ready(());
         }
         // A flat view asks the engine for every file; the run itself has no words.
         let (asked, query) = if flat { (FLAT_QUERY, "") } else { (query, query) };
         // What's in the Recycle Bin isn't in folders to search: the box filters it as it's typed.
-        if is_recycle_bin(&scope) {
+        if scope.is_recycle_bin() {
             cx.emit(ExplorerEvent::Find(FindNotice::NothingBelowRecycleBin));
             return Task::ready(());
         }
         self.searching.seq += 1;
         let id = self.searching.seq;
-        let roots: Vec<String> = if scope == THIS_PC {
+        let roots: Vec<String> = if scope.is_this_pc() {
             self.searched_drives().map(|d| d.path.clone()).collect()
         } else {
-            vec![scope.clone()]
+            // The engine takes the folders it searches as text.
+            vec![scope.text().into_owned()]
         };
         let options = find_options(&prefs, wider, query);
         let mut skipped = options.exclude.clone();
@@ -519,10 +516,10 @@ impl Explorer {
         if !self.can_flatten(tab) {
             return Task::ready(());
         }
-        let Some(path) = self.tabs.get(&tab).map(|t| t.location.text().into_owned()) else {
+        let Some(location) = self.tabs.get(&tab).map(|t| t.location.clone()) else {
             return Task::ready(());
         };
-        self.run_find_with(tab, "", &Wider::flat_in(path), true, cx)
+        self.run_find_with(tab, "", &Wider::flat_in(location), true, cx)
     }
 
     /// A saved search from the sidebar: its folder opens in this tab, with its query in the box, searched. Does nothing
@@ -870,6 +867,12 @@ fn drop_kept(run: &mut FindRun) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glint_model::paths::THIS_PC;
+
+    /// [`super::find_scope`] from the folder `path`, as text.
+    fn find_scope(query: &str, path: &str) -> String {
+        super::find_scope(query, &Location::parse(path)).text().into_owned()
+    }
 
     #[test]
     fn a_search_looks_where_the_tab_is_unless_a_drive_path_typed_names_another_place() {

@@ -19,7 +19,7 @@ use crate::state::UiState;
 use crate::theme::Tone;
 use crate::{i18n, t, theme};
 use glint_model::format::format_count;
-use glint_model::paths::{THIS_PC, base_name};
+use glint_model::location::Location;
 use glint_model::store::SavedSearch;
 use gpui_kit::{HighlightStyle, StyledText};
 use std::ops::Range;
@@ -41,8 +41,8 @@ pub struct SearchInfo {
     /// The tab the search is in (the buttons act on it, whichever pane has the keyboard).
     pub tab: TabId,
     pub query: String,
-    /// The folder searched (with its subfolders); This PC (empty) searches every drive.
-    pub scope: String,
+    /// The folder searched (with its subfolders); This PC searches every drive.
+    pub scope: Location,
     /// How the search is going.
     pub outcome: Outcome,
     /// The search is in the sidebar already.
@@ -71,10 +71,10 @@ impl SearchInfo {
     /// What the folder is called in the bar: its name, or "all drives" for This PC.
     #[must_use]
     pub fn scope_name(&self) -> String {
-        if self.scope == THIS_PC {
+        if self.scope.is_this_pc() {
             t!("all drives").to_string()
         } else {
-            base_name(&self.scope).to_string()
+            self.scope.base_name().into_owned()
         }
     }
 }
@@ -105,7 +105,8 @@ pub enum Bar {
 /// folder itself.
 pub fn bar_of_tab(tab: &Tab, saved: &[SavedSearch], max_results: Option<u64>) -> Bar {
     if let Some(find) = &tab.find {
-        let folder = find.scope.to_lowercase();
+        // Saved searches keep their folder as text, compared in lower case.
+        let folder = find.scope.text().to_lowercase();
         return Bar::Search(SearchInfo {
             tab: tab.id,
             query: find.query.clone(),
@@ -169,7 +170,7 @@ pub fn search_words(info: &SearchInfo, display: bool) -> (String, Range<usize>) 
     let quoted = format!("“{}”", info.query);
     let scope = info.scope_name();
     let scope = if display { isolate(scope).to_string() } else { scope };
-    let all = info.scope == THIS_PC;
+    let all = info.scope.is_this_pc();
     let template = match (info.outcome.fuzzy, all) {
         (false, true) => t!("Results for {query} in {scope}", query = MARK, scope = scope),
         (false, false) => t!(
@@ -282,7 +283,8 @@ impl PaneBars {
     fn save(info: &SearchInfo, cx: &mut Context<Self>) {
         let search = SavedSearch {
             query: info.query.clone(),
-            folder: info.scope.clone(),
+            // Saved searches keep their folder as text.
+            folder: info.scope.text().into_owned(),
         };
         persistence::update_app(cx, |app| app.toggle_saved_search(search));
     }

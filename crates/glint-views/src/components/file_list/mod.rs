@@ -43,6 +43,7 @@ use crate::{state, t};
 use glint_model::columns::{ColumnId, FolderKind, GridTrack};
 use glint_model::entries::{FileEntry, Sort};
 use glint_model::groups::GroupBy;
+use glint_model::location::Location;
 use glint_model::num::{nearest_f32, saturating_usize};
 use glint_model::paths::same_path;
 use glint_model::store::Column;
@@ -166,7 +167,7 @@ pub(crate) struct FindInfo {
     pub query: String,
     /// The flat view: every file below the folder, with no words.
     pub flat: bool,
-    pub scope: String,
+    pub scope: Location,
     /// The names or the files' contents are still being searched.
     pub running: bool,
     pub error: String,
@@ -763,7 +764,8 @@ impl FileList {
         // The list names the folder searched as text.
         let scope = find
             .as_ref()
-            .map_or_else(|| tab.location.text().into_owned(), |run| run.scope.clone());
+            .map_or_else(|| tab.location.text(), |run| run.scope.text())
+            .into_owned();
         let renaming = tab.renaming.clone();
         #[cfg(test)]
         let renaming = renaming.or_else(|| self.pretend_renaming.clone());

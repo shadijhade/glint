@@ -108,8 +108,8 @@ fn a_search_looks_below_the_folder_and_shows_what_it_finds(cx: &mut TestAppConte
     let run = r.run_of(cx).expect("a search is shown");
     assert!(!run.running && run.error.is_empty() && !run.caveats.limited && !run.caveats.fuzzy);
     assert_eq!(
-        (run.query.as_str(), run.scope.as_str(), run.engine),
-        ("report", "C:\\", Some(FindEngine::Fd))
+        (run.query.as_str(), &run.scope, run.engine),
+        ("report", &Location::parse("C:\\"), Some(FindEngine::Fd))
     );
     assert_eq!(run.entries.len(), 2);
     assert!(
@@ -349,7 +349,7 @@ fn searching_the_same_folder_again_keeps_the_old_results_until_the_first_new_one
     let task = r.run(cx, |e, cx| e.run_find("report", &Wider::in_scope("C:\\b"), cx));
     cx.foreground_executor().block_test(task);
     assert_eq!(r.names(cx), ["report2.pdf"]);
-    assert_eq!(r.run_of(cx).expect("a search").scope, "C:\\b");
+    assert_eq!(r.run_of(cx).expect("a search").scope, Location::parse("C:\\b"));
 }
 
 #[gpui_kit::test]
@@ -533,7 +533,7 @@ fn a_search_from_this_pc_looks_through_the_fixed_and_removable_drives(cx: &mut T
     r.find(cx, "report");
     let call = r.disk.finds().pop().expect("a search was started");
     assert_eq!(call.roots, ["C:\\", "D:\\"]);
-    assert_eq!(r.run_of(cx).expect("a search").scope, "");
+    assert_eq!(r.run_of(cx).expect("a search").scope, Location::parse(""));
     assert_eq!(r.names(cx), ["report.pdf", "report2.pdf"]);
 }
 
@@ -616,7 +616,7 @@ fn a_drive_path_typed_outside_the_folder_searches_that_drive(cx: &mut TestAppCon
     r.find(cx, "report D:\\");
     let call = r.disk.finds().pop().expect("a search was started");
     assert_eq!(call.roots, ["D:\\"]);
-    assert_eq!(r.run_of(cx).expect("a search").scope, "D:\\");
+    assert_eq!(r.run_of(cx).expect("a search").scope, Location::parse("D:\\"));
 }
 
 #[gpui_kit::test]
@@ -626,7 +626,8 @@ fn a_search_runs_as_typed_only_where_the_index_alone_answers_in_milliseconds(cx:
     reports(&r.disk);
     r.go(cx, "C:\\a");
     let can = |r: &Rig, cx: &mut TestAppContext, query: &str, path: &str| {
-        r.explorer.read_with(cx, |e, cx| e.finds_as_typed(query, path, cx))
+        r.explorer
+            .read_with(cx, |e, cx| e.finds_as_typed(query, &Location::parse(path), cx))
     };
     // Not known yet: nothing is the index's alone.
     assert!(!can(&r, cx, "report", "C:\\a"));
@@ -680,7 +681,10 @@ fn this_pc_is_searched_as_typed_when_every_searched_drive_is_indexed(cx: &mut Te
         drive("Z:\\", DriveKind::Network),
     ]);
     r.run(cx, |e, cx| e.refresh_drives(cx).detach());
-    let can = |r: &Rig, cx: &mut TestAppContext| r.explorer.read_with(cx, |e, cx| e.finds_as_typed("report", "", cx));
+    let can = |r: &Rig, cx: &mut TestAppContext| {
+        r.explorer
+            .read_with(cx, |e, cx| e.finds_as_typed("report", &Location::parse(""), cx))
+    };
     r.run(cx, |e, cx| e.set_search_index(Some(indexed(&["C:"])), cx));
     assert!(!can(&r, cx), "D: isn't read yet");
     r.run(cx, |e, cx| e.set_search_index(Some(indexed(&["C:", "D:"])), cx));
@@ -749,7 +753,7 @@ fn a_saved_search_opens_its_folder_puts_its_query_in_the_box_and_searches(cx: &m
         assert_eq!(tab.location, Location::parse("C:\\b"));
         assert_eq!(tab.filter, "report");
     });
-    assert_eq!(r.run_of(cx).expect("a search").scope, "C:\\b");
+    assert_eq!(r.run_of(cx).expect("a search").scope, Location::parse("C:\\b"));
     assert_eq!(r.names(cx), ["report2.pdf"]);
 
     // A folder that can't be opened: nothing is searched.

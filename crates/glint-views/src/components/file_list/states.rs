@@ -147,7 +147,7 @@ impl FileList {
                                 this.search_again(tab, &query, &wider, cx);
                             }))
                     }))
-                    .children((scope != THIS_PC && !flat).then(|| {
+                    .children((!scope.is_this_pc() && !flat).then(|| {
                         let query = query.clone();
                         Button::new("file-list-search-every-drive")
                             .outline()

@@ -4,6 +4,7 @@
 //! `find.rs`. Nothing here touches GPUI or the disk.
 
 use glint_model::entries::FileEntry;
+use glint_model::location::Location;
 
 /// What a search is told besides its words: the settings it follows.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -79,7 +80,7 @@ pub enum InsideFiles {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Wider {
     /// Search here instead of where the tab is.
-    pub scope: Option<String>,
+    pub scope: Option<Location>,
     /// Keep every result, not only the first `findMaxResults`.
     pub unlimited: bool,
     /// Look in the folders Settings skip, and in what .gitignore files list.
@@ -95,7 +96,7 @@ pub(super) const FLAT_QUERY: &str = "files:";
 
 impl Wider {
     /// The same search again where it was run (F5, "Search again").
-    pub fn in_scope(scope: impl Into<String>) -> Wider {
+    pub fn in_scope(scope: impl Into<Location>) -> Wider {
         Wider {
             scope: Some(scope.into()),
             ..Default::default()
@@ -103,7 +104,7 @@ impl Wider {
     }
 
     /// The flat view of `scope`: every file below it.
-    pub fn flat_in(scope: impl Into<String>) -> Wider {
+    pub fn flat_in(scope: impl Into<Location>) -> Wider {
         Wider {
             scope: Some(scope.into()),
             flat: true,

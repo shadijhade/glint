@@ -458,7 +458,11 @@ impl AddressBar {
         let refreshing = self.explorer.update(cx, Explorer::refresh);
         match refreshing {
             Refresh::Folder(task) => task.detach(),
-            Refresh::Search { query, scope } => cx.emit(AddressBarEvent::RerunFind { query, scope }),
+            // The bar's events name the folder as text.
+            Refresh::Search { query, scope } => cx.emit(AddressBarEvent::RerunFind {
+                query,
+                scope: scope.text().into_owned(),
+            }),
         }
     }
 

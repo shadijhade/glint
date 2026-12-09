@@ -9,6 +9,7 @@ use crate::components::file_list::calm;
 use crate::explorer::{Explorer, TabId, Wider};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
+use glint_model::location::Location;
 use glint_model::paths::THIS_PC;
 
 /// A special place the tab shows, which has a message of its own when it has nothing in it.
@@ -23,7 +24,7 @@ pub(super) enum Place {
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Search {
     pub query: String,
-    pub scope: String,
+    pub scope: Location,
     pub running: bool,
     pub error: String,
     pub skipped: Vec<String>,
@@ -35,7 +36,7 @@ pub(super) enum Empty {
     /// The search failed: the engine's own words, and a button to try again.
     SearchFailed {
         query: String,
-        scope: String,
+        scope: Location,
         error: String,
     },
     /// A search is under way and has found nothing yet.
@@ -43,7 +44,7 @@ pub(super) enum Empty {
     /// The search found nothing: what it left out, and a button for each way to look wider.
     NothingFound {
         query: String,
-        scope: String,
+        scope: Location,
         skipped: Vec<String>,
         show_hidden: bool,
     },
@@ -198,7 +199,7 @@ type Centered = Stateful<Div>;
 /// What a search that found nothing says it did.
 struct Found<'a> {
     query: &'a str,
-    scope: &'a str,
+    scope: &'a Location,
     skipped: &'a [String],
     show_hidden: bool,
 }
@@ -222,7 +223,7 @@ fn search_failed(
     t: &theme::Tokens,
     tab: TabId,
     query: &str,
-    scope: &str,
+    scope: &Location,
     error: &str,
 ) -> AnyElement {
     let heading = t!("The search failed");
@@ -295,7 +296,7 @@ fn nothing_found(centered: Centered, t: &theme::Tokens, tab: TabId, found: &Foun
                 search_again(tab, &query, Wider::in_scope(scope.clone()).skipping_nothing(), cx);
             })
     });
-    let every_drive = (scope != THIS_PC && !flat).then(|| {
+    let every_drive = (!scope.is_this_pc() && !flat).then(|| {
         let query = query.to_owned();
         Button::new("file-grid-search-every-drive")
             .outline()

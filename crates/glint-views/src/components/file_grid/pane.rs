@@ -66,7 +66,12 @@ impl FileGrid {
             sort: tab.sort,
             lane: tab.id.to_string(),
             scope,
-            searched: tab.find.as_ref().map(|find| find.scope.clone()).unwrap_or_default(),
+            // The tiles say where each result is from the folder's text.
+            searched: tab
+                .find
+                .as_ref()
+                .map(|find| find.scope.text().into_owned())
+                .unwrap_or_default(),
             inactive: explorer.is_dual() && explorer.active_pane() != self.pane,
             flashed: explorer.flashed().clone(),
             cut: explorer.cut_paths().clone(),

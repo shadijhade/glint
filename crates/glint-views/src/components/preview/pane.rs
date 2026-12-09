@@ -81,7 +81,8 @@ impl Summary {
                 .find
                 .as_ref()
                 // The summary names the folder as text.
-                .map_or_else(|| tab.location.text().into_owned(), |find| find.scope.clone()),
+                .map_or_else(|| tab.location.text(), |find| find.scope.text())
+                .into_owned(),
             items: tab.rows.len(),
             total: scan.total.or(sized),
             no_access: tab.is_closed() && !find,
@@ -216,7 +217,8 @@ impl Fingerprint {
             summary_path: tab
                 .find
                 .as_ref()
-                .map_or_else(|| tab.location.text().into_owned(), |f| f.scope.clone()),
+                .map_or_else(|| tab.location.text(), |f| f.scope.text())
+                .into_owned(),
             closed: tab.is_closed(),
             sized,
         }

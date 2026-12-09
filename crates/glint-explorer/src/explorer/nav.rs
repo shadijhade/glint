@@ -106,7 +106,7 @@ pub enum Refresh {
         /// The words of the search.
         query: String,
         /// The folder it covers, or This PC for every drive.
-        scope: String,
+        scope: Location,
     },
 }
 
@@ -130,7 +130,7 @@ struct Arrival {
     selection: super::tab::Selection,
     selected: Vec<PathBuf>,
     restored_run: Option<FindRun>,
-    rerun: Option<(String, String)>,
+    rerun: Option<(String, Location)>,
     asleep: bool,
     /// A search of the folder left was ended, and whether it was still running.
     dropped_find: Option<bool>,

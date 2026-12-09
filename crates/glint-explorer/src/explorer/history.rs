@@ -28,7 +28,6 @@ use super::tab::{ScrollMemo, Selection, Tab};
 use super::types::{ExplorerEvent, FindRun, NavOptions, Notice, TabId};
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
-use glint_model::paths::{THIS_PC, same_path};
 use gpui_kit::{Context, Task};
 use std::collections::HashSet;
 use std::ffi::OsStr;
@@ -79,7 +78,7 @@ pub struct Visit {
 pub struct SearchVisit {
     pub query: String,
     /// The folder searched, with its subfolders (This PC searches every drive).
-    pub scope: String,
+    pub scope: Location,
     /// The results as they were left, brought back at once; `None` once the search is too far back to keep them
     /// (it is searched for again).
     pub(super) run: Option<FindRun>,
@@ -97,7 +96,7 @@ impl Visit {
         same_location(&self.location, &tab.location)
             && match (&self.search, &tab.find) {
                 (None, None) => true,
-                (Some(search), Some(find)) => search.query == find.query && same_place_path(&search.scope, &find.scope),
+                (Some(search), Some(find)) => search.query == find.query && same_location(&search.scope, &find.scope),
                 _ => false,
             }
     }
@@ -107,7 +106,7 @@ impl Visit {
         same_location(&self.location, &other.location)
             && match (&self.search, &other.search) {
                 (None, None) => true,
-                (Some(a), Some(b)) => a.query == b.query && same_place_path(&a.scope, &b.scope),
+                (Some(a), Some(b)) => a.query == b.query && same_location(&a.scope, &b.scope),
                 _ => false,
             }
     }
@@ -119,15 +118,6 @@ pub(super) fn same_location(a: &Location, b: &Location) -> bool {
         a == b
     } else {
         a.same(b)
-    }
-}
-
-/// Two folders given as text are the same place: the same path in any case, This PC only as itself.
-pub(super) fn same_place_path(a: &str, b: &str) -> bool {
-    if a == THIS_PC || b == THIS_PC {
-        a == b
-    } else {
-        same_path(a, b)
     }
 }
 
@@ -508,7 +498,7 @@ impl Explorer {
 
     /// The results a visit brings back (settled: nothing streams them now), and the search to run again instead
     /// (its words and the folder searched) when they weren't kept or were still coming in when it was left.
-    pub(super) fn restored_run(visit: &Visit) -> (Option<FindRun>, Option<(String, String)>) {
+    pub(super) fn restored_run(visit: &Visit) -> (Option<FindRun>, Option<(String, Location)>) {
         let Some(search) = &visit.search else {
             return (None, None);
         };
@@ -522,7 +512,7 @@ impl Explorer {
     pub(super) fn after_restore(
         &mut self,
         id: TabId,
-        rerun: Option<(String, String)>,
+        rerun: Option<(String, Location)>,
         check: bool,
         cx: &mut Context<Self>,
     ) {
@@ -605,6 +595,7 @@ mod tests {
     use super::super::types::ViewMode;
     use super::*;
     use glint_model::entries::{RawEntry, with_details};
+    use glint_model::paths::THIS_PC;
 
     fn folder(path: &str) -> Visit {
         Visit {
@@ -629,10 +620,10 @@ mod tests {
         Visit {
             search: Some(SearchVisit {
                 query: query.to_string(),
-                scope: path.to_string(),
+                scope: Location::parse(path),
                 run: Some(FindRun {
                     query: query.to_string(),
-                    scope: path.to_string(),
+                    scope: Location::parse(path),
                     entries: entries.into(),
                     ..Default::default()
                 }),
@@ -766,7 +757,7 @@ mod tests {
         let mut tab = Tab::blank(TabId(1), Location::parse("C:\\a"), ViewMode::List, None);
         tab.find = Some(FindRun {
             query: "report".into(),
-            scope: "C:\\a".into(),
+            scope: Location::parse("C:\\a"),
             ..Default::default()
         });
         assert_eq!(tab.visit().filter, "report");
@@ -784,13 +775,13 @@ mod tests {
         }
         let (run, rerun) = Explorer::restored_run(&visit);
         assert!(run.is_some_and(|run| !run.running), "shown meanwhile, not running");
-        assert_eq!(rerun, Some(("x".to_string(), "C:\\a".to_string())));
+        assert_eq!(rerun, Some(("x".to_string(), Location::parse("C:\\a"))));
         if let Some(search) = visit.search.as_mut() {
             search.run = None;
         }
         assert_eq!(
             Explorer::restored_run(&visit).1,
-            Some(("x".to_string(), "C:\\a".to_string()))
+            Some(("x".to_string(), Location::parse("C:\\a")))
         );
     }
 }

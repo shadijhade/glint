@@ -82,7 +82,8 @@ impl Ui {
 
     fn scope(&mut self) -> Option<String> {
         self.explorer.read_with(&self.visual, |e, _| {
-            e.active_tab().and_then(|t| t.find.as_ref().map(|f| f.scope.clone()))
+            e.active_tab()
+                .and_then(|t| t.find.as_ref().map(|f| f.scope.text().into_owned()))
         })
     }
 }

@@ -685,7 +685,7 @@ fn the_sentence_marks_the_query_in_bold_and_knows_every_wording() {
     assert_eq!(text.cut(bold), "“report”");
 
     let this_pc = SearchInfo {
-        scope: String::new(),
+        scope: Location::default(),
         ..info()
     };
     assert_eq!(search_words(&this_pc, false).0, "Results for “report” in all drives");

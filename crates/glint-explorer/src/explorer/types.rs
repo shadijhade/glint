@@ -3,6 +3,7 @@
 //! Nothing here touches GPUI or the disk, so it is all easy to test.
 
 use glint_model::entries::{FileEntry, InArchive};
+use glint_model::location::Location;
 use glint_model::paths::{
     THIS_PC, base_name, is_gallery, is_recent, is_recycle_bin, is_root, is_shadow_path, same_path, shadow_name,
 };
@@ -228,7 +229,7 @@ pub struct FindRun {
     /// Who answers; None until known.
     pub engine: Option<super::find_types::FindEngine>,
     /// Folder searched (with its subfolders); This PC searches every drive.
-    pub scope: String,
+    pub scope: Location,
     /// The matches found so far, in the order they arrived.
     pub entries: Arc<[FileEntry]>,
     /// True until the last answer has arrived or the search was stopped.
