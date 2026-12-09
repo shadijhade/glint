@@ -6,6 +6,7 @@ use super::{
     preview, state, t,
 };
 use crate::components::menus;
+use crate::workspace::commands::Deleting;
 
 /// The notice that an archived item has no Properties.
 struct ArchivePropertiesToast;
@@ -31,10 +32,10 @@ impl Workspace {
         root
             // The mouse's side buttons anywhere outside a pane (the panes answer for themselves).
             .on_mouse_up(MouseButton::Navigate(NavigationDirection::Back), |_, _, cx| {
-                Self::side_button(None, true, cx);
+                Self::side_button(None, NavigationDirection::Back, cx);
             })
             .on_mouse_up(MouseButton::Navigate(NavigationDirection::Forward), |_, _, cx| {
-                Self::side_button(None, false, cx);
+                Self::side_button(None, NavigationDirection::Forward, cx);
             })
             // Tabs and panes.
             .on_action(cx.listener(|_, _: &actions::NewTab, _, cx| Self::explorer(cx, |e, cx| e.new_tab(None, cx))))
@@ -133,8 +134,10 @@ impl Workspace {
                 Self::explorer(cx, |e, cx| e.add_to_basket(paths, cx));
             }))
             .on_action(cx.listener(|_, _: &actions::CopyPath, window, cx| Self::copy_paths(window, cx)))
-            .on_action(cx.listener(|_, _: &actions::Delete, _, cx| Self::delete_selection(false, cx)))
-            .on_action(cx.listener(|_, _: &actions::DeletePermanently, _, cx| Self::delete_selection(true, cx)))
+            .on_action(cx.listener(|_, _: &actions::Delete, _, cx| Self::delete_selection(Deleting::ToRecycleBin, cx)))
+            .on_action(cx.listener(|_, _: &actions::DeletePermanently, _, cx| {
+                Self::delete_selection(Deleting::ForGood, cx);
+            }))
             .on_action(
                 cx.listener(|_, _: &actions::Rename, _, cx| Self::explorer(cx, |e, cx| e.begin_rename(None, cx))),
             )

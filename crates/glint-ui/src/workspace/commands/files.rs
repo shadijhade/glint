@@ -12,6 +12,15 @@ use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::path::PathBuf;
 
+/// Where Delete sends the selection.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::workspace) enum Deleting {
+    /// To the Recycle Bin (Delete).
+    ToRecycleBin,
+    /// Gone for good (Shift+Delete).
+    ForGood,
+}
+
 impl Workspace {
     pub(in crate::workspace) fn on_queue_event(
         &mut self,
@@ -95,7 +104,7 @@ impl Workspace {
     }
 
     /// Delete (or Shift+Delete): to the Recycle Bin, or for good; in the Recycle Bin itself, for good after asking.
-    pub(in crate::workspace) fn delete_selection(permanent: bool, cx: &mut App) {
+    pub(in crate::workspace) fn delete_selection(how: Deleting, cx: &mut App) {
         let paths = Self::selection(cx);
         if paths.is_empty() {
             return;
@@ -117,7 +126,7 @@ impl Workspace {
                     .unwrap_or_default();
                 e.purge_recycled(&entries, next.as_deref(), cx);
             } else {
-                e.delete_paths(paths, permanent, next, cx).detach();
+                e.delete_paths(paths, how == Deleting::ForGood, next, cx).detach();
             }
         });
     }

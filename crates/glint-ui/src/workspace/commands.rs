@@ -4,6 +4,8 @@ mod events;
 mod files;
 mod menu;
 
+pub(super) use files::Deleting;
+
 use super::{MAIN, Workspace};
 use crate::components::disk_usage;
 use crate::components::file_grid::FileGrid;

@@ -83,11 +83,11 @@ impl Workspace {
             .min_w_0()
             .on_mouse_up(MouseButton::Navigate(NavigationDirection::Back), move |_, _, cx| {
                 cx.stop_propagation();
-                Self::side_button(Some(pane), true, cx);
+                Self::side_button(Some(pane), NavigationDirection::Back, cx);
             })
             .on_mouse_up(MouseButton::Navigate(NavigationDirection::Forward), move |_, _, cx| {
                 cx.stop_propagation();
-                Self::side_button(Some(pane), false, cx);
+                Self::side_button(Some(pane), NavigationDirection::Forward, cx);
             })
             .child(view)
             .when(active_rail, |pane_el| {

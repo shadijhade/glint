@@ -670,15 +670,14 @@ impl Workspace {
 
     /// The mouse's side buttons (Mouse 4 Back, Mouse 5 Forward) walk the folder history of the pane under the
     /// pointer, or the active pane's when the pointer is elsewhere.
-    fn side_button(pane: Option<usize>, back: bool, cx: &mut App) {
+    fn side_button(pane: Option<usize>, direction: NavigationDirection, cx: &mut App) {
         Self::explorer(cx, |e, cx| {
             if let Some(pane) = pane {
                 e.focus_pane(pane, cx);
             }
-            if back {
-                e.go_back(cx).detach();
-            } else {
-                e.go_forward(cx).detach();
+            match direction {
+                NavigationDirection::Back => e.go_back(cx).detach(),
+                NavigationDirection::Forward => e.go_forward(cx).detach(),
             }
         });
     }

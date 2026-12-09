@@ -752,6 +752,37 @@ fn deleting_a_row_named_with_an_unpaired_surrogate_reaches_the_disk_by_its_exact
 }
 
 #[gpui_kit::test]
+fn delete_sends_the_selection_to_the_recycle_bin_and_shift_delete_deletes_it_for_good(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut kept = None;
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| kept = Some(disk.clone()));
+    let disk = kept.expect("the disk is prepared");
+    for (name, keys) in [("notes.txt", "delete"), ("todo.txt", "shift-delete")] {
+        let path = PathBuf::from(format!("C:\\Work\\{name}"));
+        visual.update(|window, cx| {
+            explorer::explorer(cx).update(cx, |e, cx| e.select_only(Some(&path), cx));
+            workspace.update(cx, |workspace, cx| workspace.focus_files(window, cx));
+            window.render_frame(cx);
+            window.press(keys, cx);
+        });
+        settle(&mut visual);
+    }
+    let permanent: Vec<bool> = disk
+        .ops()
+        .iter()
+        .filter_map(|op| match op {
+            explorer::FileOp::Delete { permanent, .. } => Some(*permanent),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        permanent,
+        [false, true],
+        "Delete went to the Recycle Bin and Shift+Delete for good"
+    );
+}
+
+#[gpui_kit::test]
 fn unblock_takes_the_mark_off_and_has_the_previews_asked_for_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, workspace) = open_workspace(cx, false);
