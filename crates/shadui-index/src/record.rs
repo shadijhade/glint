@@ -401,7 +401,7 @@ pub struct Parsed {
     pub base: u64,
     /// From $`STANDARD_INFORMATION`: last write time and attributes (base records only).
     pub modified: Option<i64>,
-    /// `FILE_ATTRIBUTE`_* bits from `$STANDARD_INFORMATION`, without the ones Windows never reports.
+    /// `FILE_ATTRIBUTE_*` bits from `$STANDARD_INFORMATION`, without the ones Windows never reports.
     pub attrs: u32,
     /// Names, DOS 8.3 aliases left out.
     pub names: Vec<FileName>,

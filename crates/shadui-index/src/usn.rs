@@ -41,9 +41,9 @@ pub struct UsnRecord {
     pub parent: u64,
     /// When the change was recorded (FILETIME).
     pub time: i64,
-    /// `USN_REASON_`* bits, which accumulate until the file is closed.
+    /// `USN_REASON_*` bits, which accumulate until the file is closed.
     pub reason: u32,
-    /// `FILE_ATTRIBUTE`_* bits then (`FILE_ATTRIBUTE_DIRECTORY` tells folders).
+    /// `FILE_ATTRIBUTE_*` bits then (`FILE_ATTRIBUTE_DIRECTORY` tells folders).
     pub attrs: u32,
     /// The file's name at the time, without its folder.
     pub name: String,

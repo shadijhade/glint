@@ -23,7 +23,7 @@ pub use sort::{
     natural_compare, sort_entries,
 };
 
-/// Windows `FILE_ATTRIBUTE`_* bits the explorer cares about, and some of Glint's own (Windows doesn't use them).
+/// Windows `FILE_ATTRIBUTE_*` bits the explorer cares about, and some of Glint's own (Windows doesn't use them).
 pub mod attr {
     pub const READONLY: u32 = 0x1;
     pub const HIDDEN: u32 = 0x2;

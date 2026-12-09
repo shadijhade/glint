@@ -50,7 +50,7 @@ pub const REC_DIR: u16 = 2;
 /// The largest size a record holds, 256 TiB. A file size or folder total above it is clamped to it.
 pub const MAX_SIZE: u64 = (1 << 48) - 1;
 
-/// The `FILE_ATTRIBUTE`_* bits a record keeps. The two bits above them, unused by Windows, hold the record's
+/// The `FILE_ATTRIBUTE_*` bits a record keeps. The two bits above them, unused by Windows, hold the record's
 /// flags.
 const ATTRS: u32 = (1 << 30) - 1;
 
@@ -72,7 +72,7 @@ pub struct Rec {
     size_seq: u64,
     /// Last write time as a FILETIME (100 ns ticks since 1601).
     pub modified: i64,
-    /// `FILE_ATTRIBUTE`_* bits, and the flags in the top two.
+    /// `FILE_ATTRIBUTE_*` bits, and the flags in the top two.
     attrs_flags: u32,
     /// The record's first name, NONE when it has none.
     pub first_link: u32,
@@ -133,7 +133,7 @@ impl Rec {
     pub fn set_seq(&mut self, seq: u16) {
         self.size_seq = (self.size_seq & MAX_SIZE) | (u64::from(seq) << 48);
     }
-    /// `FILE_ATTRIBUTE`_* bits; folders always carry `FILE_ATTRIBUTE_DIRECTORY`.
+    /// `FILE_ATTRIBUTE_*` bits; folders always carry `FILE_ATTRIBUTE_DIRECTORY`.
     #[must_use]
     pub fn attrs(&self) -> u32 {
         self.attrs_flags & ATTRS
@@ -179,7 +179,7 @@ pub struct RecordState {
     pub seq: u16,
     /// Whether it is a folder.
     pub dir: bool,
-    /// `FILE_ATTRIBUTE`_* bits.
+    /// `FILE_ATTRIBUTE_*` bits.
     pub attrs: u32,
     /// Last write time as a FILETIME.
     pub modified: i64,

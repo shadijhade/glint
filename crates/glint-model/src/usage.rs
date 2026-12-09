@@ -50,7 +50,7 @@ pub struct UsageItem {
     pub size: u64,
     /// Last write time, Unix ms (0 when unknown).
     pub modified: i64,
-    /// `FILE_ATTRIBUTE`_* bits; folders have the directory bit.
+    /// `FILE_ATTRIBUTE_*` bits; folders have the directory bit.
     pub attrs: u32,
 }
 
@@ -74,7 +74,7 @@ pub struct UsageMap {
     pub count: usize,
     pub size: Vec<f64>,
     pub modified: Vec<f64>,
-    /// `FILE_ATTRIBUTE`_* bits; folders have the directory bit.
+    /// `FILE_ATTRIBUTE_*` bits; folders have the directory bit.
     pub attrs: Vec<u32>,
     pub parent: Vec<u32>,
     pub names: Vec<String>,
