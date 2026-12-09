@@ -5,6 +5,7 @@
 //! functions of it (`menus.rs`). [`Folding`] only decides what folds away, from widths the view measured.
 
 use crate::components::menus::on_disk;
+use crate::components::seen_listing::SeenListing;
 use crate::explorer::{Explorer, TabId, same_item};
 use glint_model::entries::FileEntry;
 use glint_model::grid::TileSize;
@@ -202,9 +203,10 @@ impl Facts {
 }
 
 thread_local! {
-    /// The listing last asked whether it holds a folder, and its answer (Weak: `let_go` frees listings). It is a
-    /// per-thread memo, not state of a bar: `Facts::read` is called from the preview and the palette too, with no owner to hold it.
-    static HAS_FOLDERS: std::cell::RefCell<Option<(std::sync::Weak<[FileEntry]>, bool)>> = const { std::cell::RefCell::new(None) };
+    /// The listing last asked whether it holds a folder, and its answer (held weakly: `let_go` frees listings). It is
+    /// a per-thread memo, not state of a bar: `Facts::read` is called from the preview and the palette too, with no
+    /// owner to hold it.
+    static HAS_FOLDERS: std::cell::RefCell<Option<(SeenListing, bool)>> = const { std::cell::RefCell::new(None) };
 }
 
 /// Whether the tab's listing holds a folder, worked out once for a listing: the facts are read at every change of
@@ -217,13 +219,12 @@ fn has_folders(tab: &crate::explorer::Tab) -> bool {
     HAS_FOLDERS.with(|kept| {
         let mut kept = kept.borrow_mut();
         if let Some((seen, has)) = kept.as_ref()
-            && seen.strong_count() > 0
-            && std::ptr::addr_eq(std::sync::Weak::as_ptr(seen), std::sync::Arc::as_ptr(entries))
+            && seen.is(entries)
         {
             return *has;
         }
         let has = entries.iter().any(|e| e.dir);
-        *kept = Some((std::sync::Arc::downgrade(entries), has));
+        *kept = Some((SeenListing::of(entries), has));
         has
     })
 }

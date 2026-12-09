@@ -19,6 +19,7 @@ mod tag_dialogs;
 mod tree;
 pub mod workspaces;
 
+use crate::components::seen_listing::SeenListing;
 use crate::components::tab_strip::menu as tab_menu;
 use crate::core_bridge;
 use crate::explorer::tags;
@@ -99,7 +100,7 @@ struct Seen {
     location: Location,
     known: Arc<[crate::explorer::KnownFolder]>,
     drives: Arc<[crate::explorer::Drive]>,
-    listing: Option<std::sync::Weak<[FileEntry]>>,
+    listing: Option<SeenListing>,
     switches: Switches,
     /// Quick access as tiles, and the sections folded (the settings').
     tiles: bool,
@@ -157,7 +158,7 @@ pub struct Sidebar {
     // What the last refresh saw, to do each thing once per change.
     last_hidden: bool,
     last_reveal: Option<(bool, bool, Location)>,
-    last_listing: Option<std::sync::Weak<[FileEntry]>>,
+    last_listing: Option<SeenListing>,
     last_saved: Vec<SavedSearch>,
     last_drives: Option<Arc<[crate::explorer::Drive]>>,
     /// What the last frame saw.
@@ -315,14 +316,11 @@ impl Sidebar {
     /// What the folder shown holds keeps its place in the tree up to date.
     fn tell_tree_the_listing(&mut self, folder_tree: bool, show_hidden: bool, listing: Option<&ShownListing>) {
         if folder_tree {
-            if let Some((listed, entries)) = listing {
-                let new = self.last_listing.as_ref().is_none_or(|seen| {
-                    seen.strong_count() == 0 || !std::ptr::addr_eq(std::sync::Weak::as_ptr(seen), Arc::as_ptr(entries))
-                });
-                if new {
-                    self.last_listing = Some(Arc::downgrade(entries));
-                    self.tree.saw(listed, entries, show_hidden);
-                }
+            if let Some((listed, entries)) = listing
+                && self.last_listing.as_ref().is_none_or(|seen| !seen.is(entries))
+            {
+                self.last_listing = Some(SeenListing::of(entries));
+                self.tree.saw(listed, entries, show_hidden);
             }
         } else {
             self.last_listing = None;
@@ -369,7 +367,7 @@ impl Sidebar {
         let seen = Seen {
             known,
             drives,
-            listing: listing.as_ref().map(|(_, entries)| Arc::downgrade(entries)),
+            listing: listing.as_ref().map(|(_, entries)| SeenListing::of(entries)),
             location,
             switches,
             tiles,
@@ -483,9 +481,7 @@ impl Sidebar {
             None => seen.pinned.is_empty() && seen.saved.is_empty() && seen.remotes.is_empty(),
         };
         let same_listing = match (&seen.listing, tree_listing(e)) {
-            (Some(seen), Some(now)) => {
-                seen.strong_count() > 0 && std::ptr::addr_eq(std::sync::Weak::as_ptr(seen), Arc::as_ptr(&now.entries))
-            }
+            (Some(seen), Some(now)) => seen.is(&now.entries),
             (None, None) => true,
             _ => false,
         };
