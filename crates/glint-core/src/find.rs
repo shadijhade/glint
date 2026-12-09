@@ -16,7 +16,7 @@ use crate::proc::{self, Slot};
 use fd::fd_side;
 use glint_model::marks::Wanted;
 use glint_model::paths::into_text;
-use glint_query::{Filters, MarksFilter, Prop, Query, QueryError, parse, without_props};
+use glint_query::{Filters, Prop, Query, QueryError, parse, without_props};
 pub(crate) use index::same_service;
 use index::service_reads;
 use marks::MarkedBy;
@@ -318,7 +318,7 @@ fn narrow_to_props(query: String, filters: Filters, props: &[Prop]) -> Result<(S
         return Err(Error::NoSuchFiles);
     }
     let mut narrowed = without_props(&query);
-    if filters.exts.is_empty() {
+    if filters.exts().is_empty() {
         narrowed = format!("{narrowed} ext:{}", exts.join(";")).trim().to_string();
     }
     let filters = parse(&narrowed)?.filters;
@@ -365,13 +365,9 @@ impl Search {
         }
         // What photos, videos and songs say of themselves (width:, taken:, artist:…) is read here: the
         // index and fd get the query without it, narrowed to the files that can say it.
-        let props = filters.props.clone();
+        let props = filters.props().to_vec();
         // Whether the marks (and the names) are all a query asks: only then can what only this PC knows of be judged.
-        let marks_only = Filters {
-            marks: MarksFilter::default(),
-            props: Vec::new(),
-            ..filters.clone()
-        } == Filters::default();
+        let marks_only = !filters.has_filter_terms();
         let (query, filters) = narrow_to_props(query, filters, &props)?;
         // What the marks terms ask is read here for what fd finds (and for what only this PC knows of): the index
         // reads them itself, fd is given the query without them.

@@ -184,14 +184,11 @@ impl Engine {
         // No match as typed. A tag or label nothing has is replaced by the nearest one that something has.
         let nearer = if count == 0
             && request.matching.fuzzy
-            && !filters.marks.is_empty()
+            && !filters.marks().is_empty()
             && let Some(marks) = nearest_marks(&targets, &filters)
         {
             run.check()?;
-            let swapped = Filters {
-                marks,
-                ..filters.clone()
-            };
+            let swapped = filters.clone().with_marks(marks);
             (count, limited) = run.send(&matcher, &swapped, words.as_deref(), out)?;
             Some(swapped)
         } else {
@@ -506,7 +503,7 @@ fn nearest_marks(targets: &[(Arc<Slot>, u32)], filters: &Filters) -> Option<glin
         labels.iter().map(String::as_str).collect(),
         tags.iter().map(String::as_str).collect(),
     );
-    filters.marks.nearest(&labels, &tags)
+    filters.marks().nearest(&labels, &tags)
 }
 
 /// State shared by the passes of one name search.

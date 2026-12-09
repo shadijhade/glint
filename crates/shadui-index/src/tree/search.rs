@@ -182,7 +182,7 @@ impl Tree {
     pub fn search_until_edits(&self, search: &Search, gone: &(dyn Fn() -> bool + Sync)) -> Vec<(u32, u32)> {
         const CHUNK: usize = 1 << 14;
         // Fast path. When a marks filter rejects unmarked records, only records in `self.marks` can match.
-        let marks = &search.filters.marks;
+        let marks = search.filters.marks();
         if !marks.is_empty() && !marks.accepts("", "", "") {
             return self.search_marked_edits(search, gone);
         }
@@ -204,7 +204,7 @@ impl Tree {
     /// [`Tree::search_until_edits`] over the marked records only.
     fn search_marked_edits(&self, search: &Search, gone: &(dyn Fn() -> bool + Sync)) -> Vec<(u32, u32)> {
         let has_filters = !search.filters.is_empty();
-        let marks = &search.filters.marks;
+        let marks = search.filters.marks();
         let mut found = Vec::new();
         let mut scan = FolderScan::new(search.matcher.has_paths());
         for (seen, (&n, marked)) in self.marks.iter().enumerate() {
@@ -266,7 +266,7 @@ impl Tree {
         let has_filters = !search.filters.is_empty();
         // label:, tag:, comment: and has: test each record's own marks. Most records have none, and the filter's
         // verdict for those is the same for all of them, so it is computed once.
-        let marks = &search.filters.marks;
+        let marks = search.filters.marks();
         let has_marks = !marks.is_empty();
         let unmarked = marks.accepts("", "", "");
         let mut scan = FolderScan::new(search.matcher.has_paths());
@@ -320,7 +320,7 @@ impl Tree {
         if words.is_empty() {
             return found;
         }
-        let marks = &search.filters.marks;
+        let marks = search.filters.marks();
         let has_filters = !search.filters.is_empty();
         for (seen, (&n, marked)) in self.marks.iter().enumerate() {
             if seen % 1024 == 0 && gone() {

@@ -731,7 +731,7 @@ mod tests {
 
     #[test]
     fn property_filters_read_the_details_as_the_window_reads_them() {
-        let props = |query: &str| glint_query::parse(query).unwrap().filters.props;
+        let props = |query: &str| glint_query::parse(query).unwrap().filters.props().to_vec();
         let photo = MediaFacts::from(&MediaDetails {
             width: Some(4032),
             taken: Some(f64::NAN),
@@ -776,7 +776,7 @@ mod tests {
             &png,
             33,
             1,
-            &glint_query::parse("width:3 height:<3").unwrap().filters.props
+            glint_query::parse("width:3 height:<3").unwrap().filters.props()
         ));
         let _ = std::fs::remove_dir_all(&dir);
     }

@@ -79,12 +79,12 @@ pub fn parse(query: &str) -> Result<Query, QueryError> {
                 let bad = || QueryError::Size(term.clone());
                 let bytes = size(amount).ok_or_else(bad)?;
                 match op {
-                    ">" => filters.min_size = Some(bytes.saturating_add(1)),
-                    ">=" => filters.min_size = Some(bytes),
+                    ">" => filters.size.min = Some(bytes.saturating_add(1)),
+                    ">=" => filters.size.min = Some(bytes),
                     // Nothing is smaller than 0 bytes.
-                    "<" => filters.max_size = Some(bytes.checked_sub(1).ok_or_else(bad)?),
-                    "<=" => filters.max_size = Some(bytes),
-                    _ => (filters.min_size, filters.max_size) = (Some(bytes), Some(bytes)),
+                    "<" => filters.size.max = Some(bytes.checked_sub(1).ok_or_else(bad)?),
+                    "<=" => filters.size.max = Some(bytes),
+                    _ => (filters.size.min, filters.size.max) = (Some(bytes), Some(bytes)),
                 }
             }
             Key::Modified => {

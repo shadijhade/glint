@@ -200,8 +200,8 @@ pub fn matcher_marks<'a, 'f: 'a>(
         return None;
     }
     let names: Vec<NameTerm> = names.iter().map(|t| NameTerm::new(t)).collect();
-    let facts = facts.filter(|_| !filters.props.is_empty());
-    let marks = marks.filter(|_| !filters.marks.is_empty());
+    let facts = facts.filter(|_| !filters.props().is_empty());
+    let marks = marks.filter(|_| !filters.marks().is_empty());
     let unmarked = Marks::default();
     Some(Box::new(move |e| {
         let item = Item {
@@ -213,8 +213,8 @@ pub fn matcher_marks<'a, 'f: 'a>(
             age_secs: now.saturating_sub(e.modified) / 1000,
         };
         filters.accepts(item)
-            && facts.is_none_or(|of| of(e).is_some_and(|said| filters.props.iter().all(|p| said.holds(p, now))))
-            && marks.is_none_or(|of| passes(&filters.marks, of(e).unwrap_or(&unmarked)))
+            && facts.is_none_or(|of| of(e).is_some_and(|said| filters.props().iter().all(|p| said.holds(p, now))))
+            && marks.is_none_or(|of| passes(filters.marks(), of(e).unwrap_or(&unmarked)))
             && names.iter().all(|n| n.matches(e))
     }))
 }

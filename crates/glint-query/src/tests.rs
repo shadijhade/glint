@@ -40,11 +40,8 @@ fn above(n: u64) -> Range {
 fn reads_filters_and_applies_them() {
     let Query { names, filters: f } = parse("report ext:PDF;.docx size:>10mb dm:7d").unwrap();
     assert_eq!(names, ["report"]);
-    assert_eq!(f.exts, ["pdf", "docx"]);
-    assert_eq!(
-        (f.min_size, f.max_size, f.age),
-        (Some((10 << 20) + 1), None, below(7 * 86_400))
-    );
+    assert_eq!(f.exts(), ["pdf", "docx"]);
+    assert_eq!((f.size(), f.age()), (above(10 << 20), below(7 * 86_400)));
     assert!(f.accepts(file(b"Q3.PDF", 11 << 20, 3600)));
     assert!(!f.accepts(file(b"Q3.pdf", 10 << 20, 3600)), "not bigger than 10 MB");
     assert!(!f.accepts(file(b"Q3.pdf", 11 << 20, 8 * 86_400)), "too old");
@@ -59,8 +56,15 @@ fn reads_filters_and_applies_them() {
     let Query { names, filters: f } = parse("folder: dm:>1y size:<=1.5gb").unwrap();
     assert_eq!(names, Vec::<String>::new());
     assert_eq!(
-        (f.kind, f.age, f.max_size),
-        (Some(Kind::Folder), above(365 * 86_400), Some(3 << 29))
+        (f.keeps(Kind::File), f.age(), f.size()),
+        (
+            false,
+            above(365 * 86_400),
+            Range {
+                min: None,
+                max: Some(3 << 29)
+            }
+        )
     );
     // A size makes it files only, so folder: and size: together match nothing.
     assert!(!f.accepts(folder(b"old", 400 * 86_400)));
@@ -81,7 +85,7 @@ fn reads_filters_and_applies_them() {
 
 #[test]
 fn an_age_reads_its_operator_as_written() {
-    let age = |query: &str| parse(query).map(|q| q.filters.age);
+    let age = |query: &str| parse(query).map(|q| q.filters.age());
     let week = 7 * 86_400;
     assert_eq!(age("dm:7d"), Ok(below(week)));
     assert_eq!(age("dm:<7d"), Ok(below(week)));
@@ -106,7 +110,7 @@ fn an_age_reads_its_operator_as_written() {
     ] {
         assert_eq!(parse(bad), Err(QueryError::Modified(bad.into())), "{bad}");
     }
-    let taken = |query: &str| parse(query).map(|q| q.filters.props);
+    let taken = |query: &str| parse(query).map(|q| q.filters.props().to_vec());
     assert_eq!(
         taken("taken:>=7d"),
         Ok(vec![Prop::Taken(Taken::Age(Range {
@@ -122,9 +126,9 @@ fn an_age_reads_its_operator_as_written() {
 #[test]
 fn a_taken_age_reads_as_a_modified_one() {
     for value in ["7d", "<7d", "<=7d", ">1y", ">=1y", "12h"] {
-        let modified = parse(&format!("dm:{value}")).unwrap().filters.age;
-        let taken = parse(&format!("taken:{value}")).unwrap().filters.props;
-        assert_eq!(taken, [Prop::Taken(Taken::Age(modified))], "{value}");
+        let modified = parse(&format!("dm:{value}")).unwrap().filters.age();
+        let taken = parse(&format!("taken:{value}")).unwrap().filters;
+        assert_eq!(taken.props(), [Prop::Taken(Taken::Age(modified))], "{value}");
     }
 }
 
@@ -141,7 +145,36 @@ fn a_size_below_0_bytes_is_refused_rather_than_read_as_empty_files() {
     for bad in ["size:<0", "size:<0b", "size:<0kb"] {
         assert_eq!(parse(bad), Err(QueryError::Size(bad.into())), "{bad}");
     }
-    assert_eq!(parse("size:<1").unwrap().filters.max_size, Some(0));
+    assert_eq!(parse("size:<1").unwrap().filters.size().max, Some(0));
+}
+
+#[test]
+fn the_filters_say_which_kinds_of_item_can_pass() {
+    let keeps = |query: &str| {
+        let f = parse(query).unwrap().filters;
+        (f.keeps(Kind::File), f.keeps(Kind::Folder))
+    };
+    assert_eq!(keeps("ext:pdf dm:7d label:red"), (true, true));
+    assert_eq!(keeps("file:"), (true, false));
+    assert_eq!(keeps("size:>1kb"), (true, false), "only files have a size");
+    assert_eq!(keeps("width:>1"), (true, false), "or a width");
+    assert_eq!(keeps("folder:"), (false, true));
+    assert_eq!(keeps("folder: size:>1kb"), (false, false));
+}
+
+#[test]
+fn ext_size_dm_file_and_folder_are_the_filter_terms() {
+    for query in ["ext:pdf", "size:>1", "dm:7d", "file:", "folder:"] {
+        let filters = parse(query).unwrap().filters;
+        assert!(filters.has_filter_terms() && !filters.is_empty(), "{query}");
+    }
+    for query in ["width:>1", "label:red", "has:tag"] {
+        let filters = parse(query).unwrap().filters;
+        assert!(!filters.has_filter_terms() && !filters.is_empty(), "{query}");
+    }
+    let filters = parse("ext:pdf label:red").unwrap().filters;
+    let without = filters.clone().with_marks(MarksFilter::default());
+    assert_eq!((without.exts(), without.marks().is_empty()), (filters.exts(), true));
 }
 
 #[test]
@@ -155,13 +188,13 @@ fn only_the_first_part_of_a_length_has_more_than_two_digits() {
             max: Some(n),
         })
     };
-    assert_eq!(parse("duration:120:00").unwrap().filters.props, [exactly(7200)]);
-    assert_eq!(parse("duration:0:59").unwrap().filters.props, [exactly(59)]);
+    assert_eq!(parse("duration:120:00").unwrap().filters.props(), [exactly(7200)]);
+    assert_eq!(parse("duration:0:59").unwrap().filters.props(), [exactly(59)]);
 }
 
 #[test]
 fn reads_what_photos_videos_and_songs_say() {
-    let props = |query: &str| parse(query).unwrap().filters.props;
+    let props = |query: &str| parse(query).unwrap().filters.props().to_vec();
     let range = |min, max| Range { min, max };
     assert_eq!(
         props("width:>1920 height:<=1080"),
@@ -234,8 +267,8 @@ fn reads_what_photos_videos_and_songs_say() {
     }
     let Query { names, filters } = parse("holiday width:>1000 ext:jpg").unwrap();
     assert_eq!(
-        (names, filters.exts.clone(), filters.files_only()),
-        (vec!["holiday".to_string()], vec!["jpg".to_string()], true)
+        (names, filters.exts().to_vec(), filters.keeps(Kind::Folder)),
+        (vec!["holiday".to_string()], vec!["jpg".to_string()], false)
     );
     assert_eq!(
         without_props(r#"holiday "q3 final" width:>1000 ext:jpg Taken:2024 "camera:eos r5""#),
@@ -265,7 +298,7 @@ const MARKS_FIXTURE: &str = include_str!(concat!(
 fn marks(query: &str) -> MarksFilter {
     let Query { names, filters } = parse(query).unwrap();
     assert!(names.is_empty(), "{query}");
-    filters.marks
+    filters.marks().clone()
 }
 
 #[test]
@@ -282,7 +315,7 @@ fn the_marks_fixture_cases_all_hold() {
         assert!(names.is_empty(), "line {}", n + 1);
         let (tags, comment) = (f[2].replace(',', "\n"), f[3].replace("\\n", "\n"));
         assert_eq!(
-            filters.marks.accepts(f[1], &tags, &comment),
+            filters.marks().accepts(f[1], &tags, &comment),
             f[4] == "yes",
             "line {}: {line}",
             n + 1
@@ -466,7 +499,7 @@ fn a_property_reads_alone_as_it_reads_in_a_query() {
         "artist: The Beatles ",
     ] {
         let (key, value) = query.split_once(':').unwrap();
-        let in_query = parse(&format!("\"{query}\"")).unwrap().filters.props;
+        let in_query = parse(&format!("\"{query}\"")).unwrap().filters.props().to_vec();
         assert_eq!(Prop::read(key, value), Some(Ok(in_query[0].clone())), "{query}");
     }
     assert_eq!(

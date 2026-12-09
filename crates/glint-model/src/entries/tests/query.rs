@@ -63,7 +63,7 @@ fn next_line_separates_terms_and_a_byte_order_mark_does_not() {
 
 #[test]
 fn a_line_break_in_a_filter_value_is_read_as_glint_query_reads_it() {
-    assert_eq!(parse("\"ext:md\n\"").unwrap().filters.exts, ["md"]);
+    assert_eq!(parse("\"ext:md\n\"").unwrap().filters.exts(), ["md"]);
     assert_eq!(kept(&the_listing(), "\"ext:md\n\""), "c.md");
     assert!(has_prop_filter("\"camera:eos\n\""));
     assert!(parse("\"size:10\n\"").is_err());
@@ -72,23 +72,24 @@ fn a_line_break_in_a_filter_value_is_read_as_glint_query_reads_it() {
 
 #[test]
 fn every_ext_term_adds_extensions() {
-    assert_eq!(parse("ext:txt ext:md").unwrap().filters.exts, ["txt", "md"]);
+    assert_eq!(parse("ext:txt ext:md").unwrap().filters.exts(), ["txt", "md"]);
     assert_eq!(kept(&the_listing(), "ext:txt ext:md"), "a.txt,c.md,B.txt");
 }
 
 #[test]
 fn a_later_filter_of_the_same_bound_replaces_the_earlier_one() {
     let filters = |q: &str| parse(q).unwrap().filters;
-    let sizes = filters("size:10 size:<25");
-    assert_eq!((sizes.min_size, sizes.max_size), (Some(10), Some(24)));
+    let sizes = filters("size:10 size:<25").size();
+    assert_eq!((sizes.min, sizes.max), (Some(10), Some(24)));
     let listing = the_listing();
     assert_eq!(kept(&listing, "size:10 size:<25"), "c.md,B.txt");
     assert_eq!(kept(&listing, "size:30 size:20"), "B.txt");
-    assert_eq!(filters("file: folder:").kind, Some(Kind::Folder));
+    let kinds = filters("file: folder:");
+    assert_eq!((kinds.keeps(Kind::File), kinds.keeps(Kind::Folder)), (false, true));
     assert_eq!(kept(&listing, "file: folder:"), "b");
     assert_eq!(kept(&listing, "folder: file:"), "a.txt,c.md,B.txt");
     let now = 100 * DAY;
-    assert_eq!(filters("dm:1d dm:2w").age.max, Some(14 * 86_400 - 1));
+    assert_eq!(filters("dm:1d dm:2w").age().max, Some(14 * 86_400 - 1));
     assert_eq!(kept_at(&[entry_with("x", 1, now - 3 * DAY)], "dm:1d dm:2w", now), "x");
 }
 
@@ -138,7 +139,7 @@ fn a_taken_age_leaves_its_edge_out_as_a_modified_one_does() {
 
 #[test]
 fn a_property_filter_keeps_files_only_before_facts_are_read() {
-    assert!(parse("width:>1920").unwrap().filters.files_only());
+    assert!(!parse("width:>1920").unwrap().filters.keeps(Kind::Folder));
     assert_eq!(kept(&the_listing(), "width:>1920"), "a.txt,c.md,B.txt");
 }
 
@@ -192,7 +193,7 @@ fn years_below_100_are_those_years() {
         to: Day::new(0, 3, 1),
     };
     assert_eq!(
-        parse("taken:0000-02-29").unwrap().filters.props,
+        parse("taken:0000-02-29").unwrap().filters.props(),
         [Prop::Taken(leap_day)]
     );
     assert!(prop_test("taken", "0000-02-29", 0).unwrap()(&taken(

@@ -55,25 +55,22 @@ pub(crate) fn fd_args(query: &str, roots: &[String], options: &FindOptions) -> R
         args.push(format!("--max-results={max}"));
     }
     // The index's filters as fd's flags: its --size counts files only, as the index does.
-    args.extend(filters.exts.iter().map(|ext| format!("--extension={ext}")));
-    args.extend(filters.min_size.map(|min| format!("--size=+{min}b")));
-    args.extend(filters.max_size.map(|max| format!("--size=-{max}b")));
+    args.extend(filters.exts().iter().map(|ext| format!("--extension={ext}")));
+    let (size, age) = (filters.size(), filters.age());
+    args.extend(size.min.map(|min| format!("--size=+{min}b")));
+    args.extend(size.max.map(|max| format!("--size=-{max}b")));
     // fd's bounds leave their edge out and count to the nanosecond; an age here is whole seconds, edges in.
     args.extend(
-        filters
-            .age
-            .max
+        age.max
             .map(|max| format!("--changed-within={}s", max.saturating_add(1))),
     );
     args.extend(
-        filters
-            .age
-            .min
+        age.min
             .map(|min| format!("--changed-before={}s", min.saturating_sub(1))),
     );
-    if filters.files_only() {
+    if !filters.keeps(Kind::Folder) {
         args.push("--type=file".into());
-    } else if filters.kind == Some(Kind::Folder) {
+    } else if !filters.keeps(Kind::File) {
         args.push("--type=directory".into());
     }
     let first = patterns.next().unwrap_or_else(|| "*".into());

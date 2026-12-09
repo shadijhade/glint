@@ -4,24 +4,20 @@ use crate::marks::MarksFilter;
 
 /// What a query asks of items besides their names: `ext:pdf` (or `ext:jpg;png`), `size:>10mb`
 /// (`>`, `>=`, `<`, `<=` or exactly; b, kb, mb, gb, tb in 1024s, as Explorer counts), `dm:7d` (modified
-/// in the last 7 days; h, d, w, y) or `dm:>1y` (before that), and `file:` or `folder:`.
+/// in the last 7 days; h, d, w, y) or `dm:>1y` (before that), `file:` or `folder:`, the properties of photos,
+/// videos and songs, and the marks. `parse` reads them from a query, and `Filters::default()` keeps everything.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Filters {
-    /// Lowercase extensions without the dot; a name needs one of them.
-    pub exts: Vec<String>,
-    /// Files only, of at least this many bytes.
-    pub min_size: Option<u64>,
-    /// Files only, of at most this many bytes.
-    pub max_size: Option<u64>,
-    /// How long ago an item was modified, in whole seconds.
-    pub age: Range,
-    /// Files only or folders only.
-    pub kind: Option<Kind>,
-    /// Properties of photos, videos and songs (`Prop`), which only the app reads. The index and fd receive the
-    /// query `without_props`.
-    pub props: Vec<Prop>,
-    /// `label:`, `tag:`, `comment:` and `has:`, and their `!` forms, tested against the record's marks.
-    pub marks: MarksFilter,
+    /// Lowercase, without the dot.
+    pub(crate) exts: Vec<String>,
+    /// In bytes.
+    pub(crate) size: Range,
+    /// In whole seconds.
+    pub(crate) age: Range,
+    /// `file:` or `folder:`.
+    pub(crate) kind: Option<Kind>,
+    pub(crate) props: Vec<Prop>,
+    pub(crate) marks: MarksFilter,
 }
 
 /// Whether an item is a file or a folder. `file:` keeps files only, and `folder:` folders only.
@@ -204,33 +200,70 @@ impl PropKey {
 }
 
 impl Filters {
+    /// The extensions `ext:` asks for, lowercase and without the dot. A name needs one of them, if there are any.
+    #[must_use]
+    pub fn exts(&self) -> &[String] {
+        &self.exts
+    }
+
+    /// The sizes `size:` keeps, in bytes.
+    #[must_use]
+    pub fn size(&self) -> Range {
+        self.size
+    }
+
+    /// How long ago `dm:` asks that an item was modified, in whole seconds.
+    #[must_use]
+    pub fn age(&self) -> Range {
+        self.age
+    }
+
+    /// Whether an item of `kind` can pass. `file:` keeps no folder and `folder:` no file, and a size or a
+    /// property keeps no folder either, as only files have them.
+    #[must_use]
+    pub fn keeps(&self, kind: Kind) -> bool {
+        match kind {
+            Kind::File => self.kind != Some(Kind::Folder),
+            Kind::Folder => self.kind != Some(Kind::File) && self.size == Range::default() && self.props.is_empty(),
+        }
+    }
+
+    /// The properties of photos, videos and songs (`width:`, `taken:`…), which only the app reads. The index and
+    /// fd are given the query `without_props`.
+    #[must_use]
+    pub fn props(&self) -> &[Prop] {
+        &self.props
+    }
+
+    /// `label:`, `tag:`, `comment:` and `has:`, and their `!` forms, which an item's marks must pass.
+    #[must_use]
+    pub fn marks(&self) -> &MarksFilter {
+        &self.marks
+    }
+
+    /// These filters with `marks` in place of their own marks filter.
+    #[must_use]
+    pub fn with_marks(self, marks: MarksFilter) -> Filters {
+        Filters { marks, ..self }
+    }
+
+    /// Whether a filter that `is_filter_term` names is set: `ext:`, `size:`, `dm:`, `file:` or `folder:`.
+    #[must_use]
+    pub fn has_filter_terms(&self) -> bool {
+        !self.exts.is_empty() || self.size != Range::default() || self.age != Range::default() || self.kind.is_some()
+    }
+
     /// Whether the query has no filter.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.exts.is_empty()
-            && self.min_size.is_none()
-            && self.max_size.is_none()
-            && self.age == Range::default()
-            && self.kind.is_none()
-            && self.props.is_empty()
-            && self.marks.is_empty()
-    }
-
-    /// `file:`, a size or a `Prop`, all of which only files have.
-    #[must_use]
-    pub fn files_only(&self) -> bool {
-        self.kind == Some(Kind::File) || self.min_size.is_some() || self.max_size.is_some() || !self.props.is_empty()
+        !self.has_filter_terms() && self.props.is_empty() && self.marks.is_empty()
     }
 
     /// Whether `item` passes by its name's extension, its kind, size and age. Marks and properties are tested
     /// apart, with `marks` and `props`.
     #[must_use]
     pub fn accepts(&self, item: Item<'_>) -> bool {
-        let kept = match item.kind {
-            Kind::File => self.kind != Some(Kind::Folder),
-            Kind::Folder => !self.files_only(),
-        };
-        if !kept {
+        if !self.keeps(item.kind) {
             return false;
         }
         let name = item.folded.unwrap_or(item.name);
@@ -240,8 +273,7 @@ impl Filters {
                 && name[name.len() - ext.len()..].eq_ignore_ascii_case(ext.as_bytes())
         };
         (self.exts.is_empty() || self.exts.iter().any(ext))
-            && self.min_size.is_none_or(|min| item.size >= min)
-            && self.max_size.is_none_or(|max| item.size <= max)
+            && self.size.holds(item.size)
             && self.age.holds_age(item.age_secs)
     }
 }
