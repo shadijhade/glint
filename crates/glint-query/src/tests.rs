@@ -38,6 +38,14 @@ fn reads_filters_and_applies_them() {
 }
 
 #[test]
+fn a_size_below_0_bytes_is_refused_rather_than_read_as_empty_files() {
+    for bad in ["size:<0", "size:<0b", "size:<0kb"] {
+        assert_eq!(parse(bad), Err(QueryError::Size(bad.into())), "{bad}");
+    }
+    assert_eq!(parse("size:<1").unwrap().1.max_size, Some(0));
+}
+
+#[test]
 fn reads_what_photos_videos_and_songs_say() {
     let props = |query: &str| parse(query).unwrap().1.props;
     let range = |min, max| Range { min, max };

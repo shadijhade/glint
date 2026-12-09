@@ -67,11 +67,13 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), QueryError> {
             ),
             "size" => {
                 let (op, amount) = split_op(value);
-                let bytes = size(amount).ok_or_else(|| QueryError::Size(term.clone()))?;
+                let bad = || QueryError::Size(term.clone());
+                let bytes = size(amount).ok_or_else(bad)?;
                 match op {
                     ">" => filters.min_size = Some(bytes.saturating_add(1)),
                     ">=" => filters.min_size = Some(bytes),
-                    "<" => filters.max_size = Some(bytes.saturating_sub(1)),
+                    // Nothing is smaller than 0 bytes.
+                    "<" => filters.max_size = Some(bytes.checked_sub(1).ok_or_else(bad)?),
                     "<=" => filters.max_size = Some(bytes),
                     _ => (filters.min_size, filters.max_size) = (Some(bytes), Some(bytes)),
                 }
