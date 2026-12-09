@@ -240,7 +240,7 @@ fn end(text: &str) -> Option<u64> {
 }
 
 #[test]
-fn the_filter_syntax_fixture_is_answered_as_the_app_answers_it() {
+fn the_filter_syntax_fixture_cases_all_hold() {
     let text = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../tests/fixtures/filter-syntax.txt"
@@ -365,6 +365,12 @@ fn a_property_reads_alone_as_it_reads_in_a_query() {
 fn splits_terms_with_quotes() {
     assert_eq!(terms(r#"  report "q3 final"  pdf "#), ["report", "q3 final", "pdf"]);
     assert_eq!(terms("   "), Vec::<String>::new());
+}
+
+#[test]
+fn terms_split_on_white_space_as_rust_defines_it() {
+    assert_eq!(terms("a\u{85}b\u{a0}c\u{3000}d"), ["a", "b", "c", "d"]);
+    assert_eq!(terms("a\u{feff}b"), ["a\u{feff}b"]);
 }
 
 #[test]

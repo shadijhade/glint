@@ -1,6 +1,5 @@
-# The filter syntax pieces' cases: splitting a query into terms and the number ranges (`>5m`, `<=1080`) with their bounds.
-# Run by glint-model's tests (entries::filter: terms, range, Range::contains) and glint-query's (terms, range,
-# Range::holds), so the two copies of these pieces cannot drift.
+# Cases of two pieces of the search syntax: splitting a query into terms, and the number ranges (`>5m`, `<=1080`)
+# with their bounds. glint-query's tests run them through `terms`, `range` and `Range::holds`.
 #
 # One case a line, in one of three forms (fields are separated by | and trimmed):
 #   terms | query | terms separated by ` ; ` (a space, a semicolon, a space)
@@ -12,14 +11,7 @@
 # - result: `min..max`, each a whole number or - for an open end, or `none` when the value is not a range.
 #   `>` and `<` leave the number out (`>5` is 6..-); `<0` is `none`, there is nothing below 0.
 # - holds: whether n is in the range min..max, both included; - is an open end.
-# Lines starting with # and empty lines are not cases. Numbers stay at or below 4294967295 so both copies' number
-# types agree.
-#
-# Left out because the copies disagree today:
-# - terms: U+0085 splits a term in glint-query and not in glint-model; U+FEFF the other way round.
-# - seconds: a first part and then 3 digits after a zero ("0:234") reads in glint-query and not in glint-model.
-# - whole and seconds: a + before a number ("+5", "1:+5", "+1:30") reads in glint-query (Rust's number parsing
-#   takes it) and not in glint-model.
+# Lines starting with # and empty lines are not cases.
 
 # terms: spaces and quotes
 terms | report | report
@@ -67,6 +59,8 @@ range | whole | >abc | none
 range | whole | 5x | none
 range | whole | -5 | none
 range | whole | > 5 | none
+range | whole | +5 | 5..5
+range | whole | 18446744073709551616 | none
 # range: seconds
 range | seconds | 90 | 90..90
 range | seconds | 90s | 90..90
@@ -83,6 +77,10 @@ range | seconds | <0s | none
 range | seconds | 10x | none
 range | seconds | >5d | none
 range | seconds | 1:234 | none
+range | seconds | 0:234 | none
+range | seconds | 1:+5 | 65..65
+range | seconds | +1:30 | 90..90
+range | seconds | +5 | none
 range | seconds | :30 | none
 range | seconds | 1: | none
 range | seconds | >> | none
