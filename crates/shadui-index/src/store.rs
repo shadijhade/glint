@@ -51,8 +51,9 @@ pub fn installed_in(apps: &Path, family: &str) -> io::Result<bool> {
     );
     for entry in fs::read_dir(apps)? {
         let entry = entry?;
-        let folder = entry.file_name().to_string_lossy().to_ascii_lowercase();
-        if folder.starts_with(&start) && folder.ends_with(&end) && entry.file_type()?.is_dir() {
+        // Compared as bytes, because only the ASCII start and end matter and the rest may not be valid Unicode.
+        let folder = entry.file_name().as_encoded_bytes().to_ascii_lowercase();
+        if folder.starts_with(start.as_bytes()) && folder.ends_with(end.as_bytes()) && entry.file_type()?.is_dir() {
             return Ok(true);
         }
     }
@@ -151,6 +152,27 @@ mod tests {
         // Nothing to read, or nothing it can read: never taken for gone.
         assert!(installed_in(&apps, "not a family").unwrap());
         assert!(installed_in(&apps.join("missing"), family).is_err());
+        fs::remove_dir_all(&apps).unwrap();
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn a_folder_name_that_is_not_valid_unicode_is_compared_by_its_ends() {
+        use std::ffi::OsString;
+        use std::os::windows::ffi::OsStringExt;
+        let apps = std::env::temp_dir().join(format!("shadui-index-store-wide-{}", std::process::id()));
+        crate::remove_test_files(&apps);
+        let with_surrogate = |head: &str, tail: &str| {
+            let units: Vec<u16> = head.encode_utf16().chain([0xD800]).chain(tail.encode_utf16()).collect();
+            apps.join(OsString::from_wide(&units))
+        };
+        let family = "Glint.Test_4cqh9yg7jc6m4";
+        // An unpaired surrogate at the end of the publisher, so the name doesn't end with it.
+        fs::create_dir_all(with_surrogate("Glint.Test_0.8.0.0_x64__4cqh9yg7jc6m4", "")).unwrap();
+        assert!(!installed_in(&apps, family).unwrap());
+        // One in the version, between the name and the publisher.
+        fs::create_dir_all(with_surrogate("glint.test_", "_x64__4CQH9YG7JC6M4")).unwrap();
+        assert!(installed_in(&apps, family).unwrap());
         fs::remove_dir_all(&apps).unwrap();
     }
 

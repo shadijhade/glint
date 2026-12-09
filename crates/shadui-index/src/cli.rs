@@ -8,7 +8,9 @@ use crate::tree::{ROOT, Rec, Search, Tree};
 use crate::volume::Volume;
 use crate::{access, install, proto, service, snapshot, update, win};
 use glint_query::Filters;
+use std::ffi::OsString;
 use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -60,11 +62,12 @@ fn ms(since: Instant) -> f64 {
 
 /// Runs the command line; returns the process exit code.
 pub fn main() -> i32 {
-    let args: Vec<String> = std::env::args_os()
-        .skip(1)
-        .map(|arg| arg.to_string_lossy().into_owned())
-        .collect();
+    let raw: Vec<OsString> = std::env::args_os().skip(1).collect();
+    // Commands and flags are matched as text. The update commands open their files by the paths in `raw`, which
+    // keep names that aren't valid Unicode whole.
+    let args: Vec<String> = raw.iter().map(|arg| arg.to_string_lossy().into_owned()).collect();
     let rest = args.get(1..).unwrap_or_default();
+    let raw_rest = raw.get(1..).unwrap_or_default();
     match args.first().map(String::as_str) {
         Some("service") => match service::dispatch() {
             Ok(()) => 0,
@@ -142,8 +145,8 @@ pub fn main() -> i32 {
         Some("usage") if rest.first().is_some_and(|p| !p.starts_with("--")) => usage(rest),
         Some("history") => history(rest),
         Some("bench") => bench(rest),
-        Some("verify-update") if !rest.is_empty() => verify_update(rest),
-        Some("update") if !rest.is_empty() => send_update(rest),
+        Some("verify-update") if !rest.is_empty() => verify_update(raw_rest),
+        Some("update") if !rest.is_empty() => send_update(raw_rest),
         Some("finish-update") if rest.len() == 1 => match rest[0].parse() {
             Ok(pid) => update::finish(pid),
             Err(_) => 1,
@@ -155,14 +158,35 @@ pub fn main() -> i32 {
     }
 }
 
+/// Reads FILE and its signature for the arguments `FILE [SIG]`. Without SIG, the signature is FILE's path with
+/// `.sig` added.
+///
+/// # Errors
+///
+/// The message to print when either can't be read, naming the one that can't.
+fn read_signed(args: &[OsString]) -> Result<(Vec<u8>, String), String> {
+    let file = Path::new(&args[0]);
+    let signature_path = args.get(1).map_or_else(
+        || {
+            let mut path = args[0].clone();
+            path.push(".sig");
+            PathBuf::from(path)
+        },
+        PathBuf::from,
+    );
+    match (std::fs::read(file), std::fs::read_to_string(&signature_path)) {
+        (Ok(exe), Ok(signature)) => Ok((exe, signature)),
+        (Err(e), _) => Err(format!("{}: {e}", file.display())),
+        (_, Err(e)) => Err(format!("{}: {e}", signature_path.display())),
+    }
+}
+
 /// For a release (scripts/sign-service.mjs): FILE must be this very version of the service, signed with
 /// the update key this build trusts, as an installed service would check it before taking it.
-fn verify_update(args: &[String]) -> i32 {
-    let signature_path = args.get(1).cloned().unwrap_or_else(|| format!("{}.sig", args[0]));
-    let (exe, signature) = match (std::fs::read(&args[0]), std::fs::read_to_string(&signature_path)) {
-        (Ok(exe), Ok(signature)) => (exe, signature),
-        (Err(e), _) => return fail(&format!("{}: {e}", args[0])),
-        (_, Err(e)) => return fail(&format!("{signature_path}: {e}")),
+fn verify_update(args: &[OsString]) -> i32 {
+    let (exe, signature) = match read_signed(args) {
+        Ok(read) => read,
+        Err(message) => return fail(&message),
     };
     let Some(key) = update::update_key() else {
         return fail("This build has no update key (update-pubkey.txt)");
@@ -189,12 +213,10 @@ fn verify_update(args: &[String]) -> i32 {
 
 /// Hands the running service FILE and its signature, as the app does once it has updated, and waits for
 /// the service to come back as the version the signature names.
-fn send_update(args: &[String]) -> i32 {
-    let signature_path = args.get(1).cloned().unwrap_or_else(|| format!("{}.sig", args[0]));
-    let (exe, signature) = match (std::fs::read(&args[0]), std::fs::read_to_string(&signature_path)) {
-        (Ok(exe), Ok(signature)) => (exe, signature),
-        (Err(e), _) => return fail(&format!("{}: {e}", args[0])),
-        (_, Err(e)) => return fail(&format!("{signature_path}: {e}")),
+fn send_update(args: &[OsString]) -> i32 {
+    let (exe, signature) = match read_signed(args) {
+        Ok(read) => read,
+        Err(message) => return fail(&message),
     };
     let started = Instant::now();
     match client::update(&exe, &signature) {
@@ -643,5 +665,35 @@ fn bench_queries(letter: char, tree: &Tree, excludes: &Excludes) {
         }
         let (median, p95) = median_p95(times);
         println!("    {query:<66} {found:>9} {median:>7.1}ms {p95:>6.1}ms");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::windows::ffi::OsStringExt;
+
+    #[test]
+    fn the_update_commands_read_files_whose_names_are_not_valid_unicode() {
+        let dir = std::env::temp_dir().join(format!("shadui-index-cli-{}", std::process::id()));
+        crate::remove_test_files(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // "a\u{D800}.exe", with an unpaired surrogate.
+        let file = dir.join(OsString::from_wide(&[0x61, 0xD800, 0x2E, 0x65, 0x78, 0x65]));
+        let mut signature = file.clone().into_os_string();
+        signature.push(".sig");
+        std::fs::write(&file, b"MZ").unwrap();
+        std::fs::write(&signature, "signed").unwrap();
+        let read = (b"MZ".to_vec(), "signed".to_string());
+        assert_eq!(read_signed(&[file.clone().into_os_string()]), Ok(read.clone()));
+        assert_eq!(read_signed(&[file.into_os_string(), signature]), Ok(read));
+        // A file that isn't there is named as before, with U+FFFD for the surrogate.
+        let missing = dir.join(OsString::from_wide(&[0x62, 0xD800]));
+        let message = read_signed(&[missing.clone().into_os_string()]).unwrap_err();
+        assert!(
+            message.starts_with(&format!("{}: ", missing.to_string_lossy())),
+            "{message}"
+        );
+        crate::remove_test_files(&dir);
     }
 }
