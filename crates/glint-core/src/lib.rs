@@ -80,15 +80,15 @@ pub(crate) use fsx::through_temp;
 pub use fsx::{replace_contents, write_whole};
 pub use report::diagnostics;
 pub use text_search::{
-    SearchError, SearchEvent, TEXT_SEARCH, TextMatch, TextSaid, TextSearch, cancel_search, doc_search, rg_args,
-    run_doc_search, run_ripgrep_batched, stream_search, text_current, text_folder,
+    SearchError, SearchEvent, TextMatch, TextSaid, TextSearch, cancel_search, doc_search, rg_args, run_doc_search,
+    run_ripgrep_batched, stream_search, text_current, text_folder,
 };
 pub(crate) use threads::spawn_or_note;
 pub use threads::{named_thread, spawn_named};
 
 use crate::host::State;
 use proc::{Lanes, Slot};
-use std::sync::atomic::Ordering;
+use text_search::text_ticket;
 
 /// The work in flight: the ripgrep text search, and each tab's file search (fd and the index) and
 /// sizing worker (pdu's engine, sizes.rs) measuring folder sizes or a disk-usage map.
@@ -122,7 +122,7 @@ impl std::fmt::Debug for AppState {
 ///
 /// When waiting for the tools to end fails; the message says why.
 pub async fn stop_tools(state: State<'_, AppState>) -> Result<(), String> {
-    TEXT_SEARCH.fetch_add(1, Ordering::SeqCst);
+    text_ticket();
     state.search.kill();
     doctext::cancel();
     state.finds.stop_all();

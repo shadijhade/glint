@@ -55,8 +55,15 @@ pub struct SearchEvent {
 }
 
 /// Text searches in the order they were asked for: one that took longer to start (its folder on a share
-/// slow to answer) mustn't replace a newer one, or start after Stop.
-pub static TEXT_SEARCH: AtomicU64 = AtomicU64::new(0);
+/// slow to answer) mustn't replace a newer one, or start after Stop. Process-wide, as the app runs one text search
+/// at a time.
+static TEXT_SEARCH: AtomicU64 = AtomicU64::new(0);
+
+/// A ticket for a text search that starts now, which makes every older ticket stale. Stop takes one that no search
+/// holds.
+pub(crate) fn text_ticket() -> u64 {
+    TEXT_SEARCH.fetch_add(1, Ordering::SeqCst) + 1
+}
 
 /// Whether text search `ticket` is still the one wanted: no newer search, and no Stop, since.
 pub fn text_current(ticket: u64) -> bool {
@@ -115,7 +122,7 @@ pub fn text_folder(path: &str) -> Result<String, SearchError> {
 /// Stops the text search and any Documents search. A search that is still starting finds [`text_current`] false and
 /// doesn't run.
 pub fn cancel_search(state: &State<'_, AppState>) {
-    TEXT_SEARCH.fetch_add(1, Ordering::SeqCst);
+    text_ticket();
     state.search.kill();
     doctext::cancel();
 }
@@ -196,7 +203,7 @@ pub async fn run_ripgrep_batched(
     max_results: Option<usize>,
     state: State<'_, AppState>,
 ) -> Result<String, SearchError> {
-    let ticket = TEXT_SEARCH.fetch_add(1, Ordering::SeqCst) + 1;
+    let ticket = text_ticket();
     let search = state.search.clone();
     spawn_blocking(move || {
         let folder = text_folder(&request.path)?;
@@ -338,7 +345,7 @@ pub async fn run_doc_search(
     max_results: Option<usize>,
     state: State<'_, AppState>,
 ) -> Result<String, SearchError> {
-    let ticket = TEXT_SEARCH.fetch_add(1, Ordering::SeqCst) + 1;
+    let ticket = text_ticket();
     let search = state.search.clone();
     spawn_blocking(move || doc_search(window, request, search_id, max_results, &search, ticket)).await?
 }
@@ -499,6 +506,15 @@ mod tests {
             Some(TextSaid::Matches(mut found)) if found.len() == 1 => found.remove(0),
             other => panic!("one match: {other:?}"),
         }
+    }
+
+    #[test]
+    fn a_newer_ticket_makes_an_older_one_stale() {
+        // Other tests may take tickets meanwhile, so only what a newer ticket guarantees is checked.
+        let older = text_ticket();
+        let newer = text_ticket();
+        assert!(newer > older);
+        assert!(!text_current(older));
     }
 
     #[test]
