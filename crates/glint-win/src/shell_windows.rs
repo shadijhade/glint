@@ -15,10 +15,9 @@ use crate::com::{OnThread, Sta, this_thread};
 use crate::error::{CallError, Named};
 use crate::message;
 use crate::shell::IdList;
-use crate::window::{Hwnd, register_class};
+use crate::window::{Hwnd, OwnedWindow, register_class};
 use stand::{Kept, Stand};
 use std::cell::{Cell, RefCell};
-use std::marker::PhantomData;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
@@ -31,8 +30,8 @@ use windows::Win32::UI::Shell::{
     SWC_BROWSER, ShellWindows,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, SetTimer, WA_INACTIVE, WINDOW_STYLE, WM_ACTIVATE, WM_CLOSE,
-    WM_TIMER, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    CreateWindowExW, DefWindowProcW, SetTimer, WA_INACTIVE, WINDOW_STYLE, WM_ACTIVATE, WM_CLOSE, WM_TIMER,
+    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
 };
 use windows::core::{BOOL, ComObject, HSTRING, w};
 
@@ -123,7 +122,7 @@ fn stand(path: &Path, name: &str, hold: Duration) -> Result<(), CallError> {
     let mut failed = Ok(());
     for id_list in id_lists {
         // The first one's window keeps the thread's timers.
-        let timers = standing.first().map(|first| first.window.handle);
+        let timers = standing.first().map(|first| first.window.handle());
         match Standing::new(&windows, name, id_list, timers) {
             Ok(one) => standing.push(one),
             Err(error) => failed = Err(error),
@@ -133,7 +132,7 @@ fn stand(path: &Path, name: &str, hold: Duration) -> Result<(), CallError> {
     let Some(first) = standing.first() else {
         return failed;
     };
-    set_timer(first.window.handle, HOLD_TIMER, hold)?;
+    set_timer(first.window.handle(), HOLD_TIMER, hold)?;
     message::run();
     Ok(())
 }
@@ -175,14 +174,14 @@ impl<'a> Standing<'a> {
         let location = Location::of(&id_list)?;
         let window = StandWindow::new()?;
         // Handles fit in 32 bits (HandleToLong), as Register takes them.
-        let handle = i32::try_from(window.handle.raw())
+        let handle = i32::try_from(window.handle().raw())
             .map_err(|_| windows::core::Error::from(E_INVALIDARG))
             .named("IShellWindows::Register")?;
         let stand = ComObject::new(Stand {
             name: name.to_owned(),
             kept: OnThread::new(Kept {
-                window: window.handle,
-                timers: timers.unwrap_or(window.handle),
+                window: window.handle(),
+                timers: timers.unwrap_or(window.handle()),
                 id_list,
                 told: Cell::new(false),
             }),
@@ -230,8 +229,7 @@ impl Drop for Standing<'_> {
 /// The stand-in's hidden window: never shown, and cloaked should a caller show it. It is destroyed when dropped, and
 /// stays on the thread that made it, as only that thread can destroy it.
 struct StandWindow {
-    handle: Hwnd,
-    _thread: PhantomData<*const ()>,
+    window: OwnedWindow,
 }
 
 impl StandWindow {
@@ -265,17 +263,14 @@ impl StandWindow {
         let cloak = BOOL::from(true);
         // SAFETY: the window was just made; the attribute's value is a BOOL that outlives the call, its size given.
         let _ = unsafe { DwmSetWindowAttribute(handle, DWMWA_CLOAK, (&raw const cloak).cast(), size_u32::<BOOL>()) };
-        Ok(Self {
-            handle: handle.into(),
-            _thread: PhantomData,
-        })
+        // SAFETY: this thread just made the window, and only the stand-in's window destroys it.
+        let window = unsafe { OwnedWindow::new(handle) };
+        Ok(Self { window })
     }
-}
 
-impl Drop for StandWindow {
-    fn drop(&mut self) {
-        // SAFETY: a window this made, destroyed once, on the thread that made it (the value isn't `Send`).
-        let _ = unsafe { DestroyWindow(self.handle.get()) };
+    /// The window's handle.
+    fn handle(&self) -> Hwnd {
+        self.window.handle()
     }
 }
 

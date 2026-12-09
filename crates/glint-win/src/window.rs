@@ -28,8 +28,8 @@ use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWi
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::WindowsAndMessaging::{
-    AllowSetForegroundWindow, EVENT_SYSTEM_FOREGROUND, EnumChildWindows, EnumWindows, FindWindowExW, GA_PARENT,
-    GetAncestor, GetClassNameW, GetDlgItem, GetForegroundWindow, GetWindowPlacement, GetWindowRect,
+    AllowSetForegroundWindow, DestroyWindow, EVENT_SYSTEM_FOREGROUND, EnumChildWindows, EnumWindows, FindWindowExW,
+    GA_PARENT, GetAncestor, GetClassNameW, GetDlgItem, GetForegroundWindow, GetWindowPlacement, GetWindowRect,
     GetWindowThreadProcessId, IDC_ARROW, IsIconic, IsWindow, IsWindowVisible, LoadCursorW, MONITORINFOF_PRIMARY,
     OBJID_WINDOW, RegisterClassW, SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD, SMTO_ABORTIFHUNG, SW_HIDE, SW_RESTORE,
     SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
@@ -733,6 +733,41 @@ unsafe extern "system" fn front_changed(
     // Called once the list is let go, as `changed` may make or drop a hook.
     if let Some(changed) = changed {
         changed(window.into());
+    }
+}
+
+/// A window the calling thread made, destroyed when dropped. Only the thread that made a window can destroy it, so this
+/// stays on that thread: it isn't `Send`.
+#[derive(Debug)]
+pub(crate) struct OwnedWindow {
+    handle: Hwnd,
+    _thread: PhantomData<*const ()>,
+}
+
+impl OwnedWindow {
+    /// Owns `handle`, a window the calling thread made.
+    ///
+    /// # Safety
+    ///
+    /// The calling thread made the window at `handle`, and nothing else destroys it.
+    pub(crate) unsafe fn new(handle: HWND) -> Self {
+        Self {
+            handle: handle.into(),
+            _thread: PhantomData,
+        }
+    }
+
+    /// The window's handle.
+    pub(crate) fn handle(&self) -> Hwnd {
+        self.handle
+    }
+}
+
+impl Drop for OwnedWindow {
+    fn drop(&mut self) {
+        // SAFETY: a window the calling thread made and only this destroys (as `new` requires), destroyed on that thread,
+        // as the value isn't `Send`. A window whose owner was destroyed first is gone already, and then the call fails.
+        let _ = unsafe { DestroyWindow(self.handle.get()) };
     }
 }
 

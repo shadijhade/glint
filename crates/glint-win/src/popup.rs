@@ -1,14 +1,12 @@
 //! Pop-ups: windows of our own that float over another window, such as GPUI's, and never take the activation.
 
 use crate::error::{CallError, Named};
-use crate::window::{Hwnd, Rect, register_class};
-use std::marker::PhantomData;
+use crate::window::{Hwnd, OwnedWindow, Rect, register_class};
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{CreateSolidBrush, FillRect, HDC};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetClientRect, GetWindowLongPtrW, MA_NOACTIVATE,
-    SetWindowLongPtrW, WM_ERASEBKGND, WM_MOUSEACTIVATE, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_EX_NOACTIVATE,
-    WS_EX_TOOLWINDOW, WS_POPUP,
+    CreateWindowExW, DefWindowProcW, GWLP_USERDATA, GetClientRect, GetWindowLongPtrW, MA_NOACTIVATE, SetWindowLongPtrW,
+    WM_ERASEBKGND, WM_MOUSEACTIVATE, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 use windows::core::{HSTRING, Owned, PCWSTR};
 
@@ -21,8 +19,7 @@ const CLASS: &str = "GlintPopup";
 /// the thread that made it, as only that thread can destroy it.
 #[derive(Debug)]
 pub struct Popup {
-    handle: Hwnd,
-    _thread: PhantomData<*const ()>,
+    window: OwnedWindow,
 }
 
 impl Popup {
@@ -58,24 +55,15 @@ impl Popup {
         .named("CreateWindowExW")?;
         // SAFETY: a window this thread just made. Its procedure reads the color back as a number.
         unsafe { SetWindowLongPtrW(handle, GWLP_USERDATA, isize::try_from(background).unwrap_or_default()) };
-        Ok(Self {
-            handle: handle.into(),
-            _thread: PhantomData,
-        })
+        // SAFETY: this thread just made the window, and only the pop-up destroys it.
+        let window = unsafe { OwnedWindow::new(handle) };
+        Ok(Self { window })
     }
 
     /// The pop-up's handle.
     #[must_use]
     pub fn handle(&self) -> Hwnd {
-        self.handle
-    }
-}
-
-impl Drop for Popup {
-    fn drop(&mut self) {
-        // SAFETY: a window this made, destroyed once, on the thread that made it (the value isn't `Send`). A pop-up whose
-        // owner was destroyed first is gone already, and then the call fails.
-        let _ = unsafe { DestroyWindow(self.handle.get()) };
+        self.window.handle()
     }
 }
 
