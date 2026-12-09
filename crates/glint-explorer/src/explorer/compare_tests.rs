@@ -79,7 +79,7 @@ fn two_seconds_of_clock_rounding_is_the_same_and_a_file_is_not_a_folder() {
         compare_listings(&own, &later, false, None, None).diffs["a.txt"],
         DiffStatus::Older
     );
-    // A date the folder doesn't know (0) doesn't decide; the sizes do.
+    // A date the folder lacks (0) doesn't decide; the sizes do.
     let unknown = vec![file(L, "u", 1, 0)];
     let unknown_other = vec![file(R, "u", 2, 500_000)];
     assert_eq!(
@@ -591,7 +591,7 @@ fn the_rows_and_sync_come_from_the_deeper_answer(cx: &mut TestAppContext) {
     fake.answer(0, Ok(answer_for_two_folders()));
     cx.run_until_parked();
 
-    // What core knows is as it says; the rest is compared by names, dates and sizes.
+    // What core covers takes its status; the rest is compared by names, dates and sizes.
     let left = answer(&h, cx, 0).expect("left");
     assert_eq!(left.diffs["same.txt"], DiffStatus::Differ);
     assert_eq!(left.diffs["newer.txt"], DiffStatus::Newer, "not in core's answer");

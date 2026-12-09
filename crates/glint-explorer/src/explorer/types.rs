@@ -27,7 +27,9 @@ impl fmt::Display for TabId {
 /// One side of the window: its tabs in order, and the one on screen.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pane {
+    /// The pane's tabs, left to right.
     pub tabs: Vec<TabId>,
+    /// The tab on screen, one of `tabs`.
     pub active: TabId,
 }
 
@@ -35,15 +37,20 @@ pub struct Pane {
 /// `select` is an item in it to select. Comes from the launch module (`platform::launch`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LaunchTarget {
+    /// The folder to open, as text.
     pub path: String,
+    /// Path of the item to select once the folder is open, or `None` to select nothing.
     pub select: Option<String>,
 }
 
-/// A folder Windows knows by name (Home, Desktop…), with its path (no trailing separator).
+/// A known folder (Home, Desktop…), with its path (no trailing separator).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KnownFolder {
+    /// Which known folder this is.
     pub id: KnownId,
+    /// The folder's name in English, the same for every language of the interface.
     pub name: &'static str,
+    /// Where it is on disk now, without a trailing separator.
     pub path: String,
 }
 
@@ -114,6 +121,7 @@ pub use glint_core::fsx::{ListError, ListKind};
 /// since views, rows and prefetches all hold them).
 #[derive(Clone, Debug)]
 pub struct Listed {
+    /// The folder that was listed, as text.
     pub path: String,
     /// In the order the engine sent them: folders first, natural name order ("presorted").
     pub entries: Arc<[FileEntry]>,
@@ -192,6 +200,7 @@ pub enum LoadState {
 pub struct Loaded {
     /// Milliseconds the engine spent reading the folder (`Listing.elapsed`).
     pub read_ms: f64,
+    /// Which engine read the folder.
     pub engine: Engine,
 }
 
@@ -209,6 +218,7 @@ pub struct Caveats {
 /// ([`Explorer::run_find`](super::Explorer::run_find) and the rest).
 #[derive(Clone, Debug, Default)]
 pub struct FindRun {
+    /// Tells this run from the run it replaced, so that a late answer for the old one is ignored.
     pub id: u64,
     /// The words searched for; empty for a flat view, which lists every file below the folder instead.
     pub query: String,
@@ -219,10 +229,15 @@ pub struct FindRun {
     pub engine: Option<super::find_types::FindEngine>,
     /// Folder searched (with its subfolders); This PC searches every drive.
     pub scope: String,
+    /// The matches found so far, in the order they arrived.
     pub entries: Arc<[FileEntry]>,
+    /// True until the last answer has arrived or the search was stopped.
     pub running: bool,
+    /// Milliseconds since the search started, kept once it has ended.
     pub elapsed: f64,
+    /// How far the answer falls short of what was typed.
     pub caveats: Caveats,
+    /// Why the search failed, or empty when it didn't.
     pub error: String,
     /// What it didn't look in.
     pub skipped: Vec<String>,
@@ -253,16 +268,20 @@ pub struct Inside {
     pub words: String,
     /// The files found by what is in them and not by their names.
     pub only: Arc<std::collections::HashSet<String>>,
+    /// The matching lines of each file, by the file's path.
     pub hits: Arc<Hits>,
     /// The files whose every matching line is listed under their row, not only the first few
     /// ([`Explorer::expand_hits`](super::Explorer::expand_hits)).
     pub expanded: Arc<std::collections::HashSet<String>>,
     /// How many lines matched in all.
     pub matches: usize,
+    /// True while the contents are still being searched.
     pub running: bool,
     /// It stopped at the result limit.
     pub limited: bool,
+    /// Why the search inside files failed, or empty when it didn't.
     pub error: String,
+    /// Milliseconds the search inside files took.
     pub elapsed: f64,
     /// The contents weren't searched because the place is big (a whole drive): the results' bar offers to.
     pub offered: bool,
@@ -312,33 +331,52 @@ impl NavOptions {
     }
 }
 
-/// Things a view should say to the person. The model never touches the interface: it raises one of these, and the
-/// workspace (or whichever view cares) turns it into a notification with `t!` (the comments give the words).
+/// Things a view says to the person. The model never touches the interface. It raises one of these, and the
+/// workspace turns it into a notification with `t!` (the comments give the words).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Notice {
     /// `Can't open “{name}”` with the message as description. A navigation failed.
-    CannotOpen { path: String, message: String },
+    CannotOpen {
+        /// The folder that couldn't be opened.
+        path: String,
+        /// Why it couldn't be opened, as the description.
+        message: String,
+    },
     /// An archive whose list of files is encrypted: ask for its password, then navigate to `path`
     /// again, selecting `select`, in `tab`.
     ArchivePassword {
+        /// The archive's path, as text.
         path: String,
+        /// The tab that was opening it.
         tab: TabId,
+        /// Paths to select once it is open, as they were asked for.
         select: Option<Vec<PathBuf>>,
+        /// Why the list couldn't be read.
         message: String,
     },
     /// `“{name}” opens with 7-Zip`: offers to install it, then to open `path` again.
     NeedsSevenZip {
+        /// The file that needs 7-Zip, as text.
         path: String,
+        /// The tab that was opening it.
         tab: TabId,
+        /// Paths to select once it is open.
         select: Option<Vec<PathBuf>>,
     },
     /// `“{name}” is no longer available`: a refresh found the folder gone; the tab went to its parent.
-    NoLongerAvailable { path: String },
+    NoLongerAvailable {
+        /// The folder that is gone.
+        path: String,
+    },
     /// `Windows keeps “{name}” closed`, with Get access where it helps.
     Closed {
+        /// The folder Windows keeps closed.
         path: String,
+        /// The tab that shows it.
         tab: TabId,
+        /// True when the tab lists the folder from instant search's index.
         from_index: bool,
+        /// True when Get access can be offered for this folder.
         can_get_access: bool,
     },
     /// `In the Recycle Bin`: restore an item to use it again.
@@ -346,9 +384,19 @@ pub enum Notice {
     /// `Archives are read-only`.
     ReadOnly,
     /// `Couldn't open “{name}”` for a file that wouldn't open.
-    CouldNotOpenFile { path: String, message: String },
+    CouldNotOpenFile {
+        /// The file that wouldn't open.
+        path: String,
+        /// Why, as the description.
+        message: String,
+    },
     /// `Couldn't get access to “{name}”` (not shown when it was cancelled).
-    CouldNotGetAccess { path: String, message: String },
+    CouldNotGetAccess {
+        /// The folder access was asked for.
+        path: String,
+        /// Why it failed, as the description.
+        message: String,
+    },
     /// A path typed in the address bar didn't resolve: the message is shown as it is.
     Message(String),
 }
@@ -358,13 +406,22 @@ pub enum Notice {
 pub enum ReadingNote {
     /// The first read of `archive` (what `target` is in) has come this far: `done` of `total` compressed bytes.
     Progress {
+        /// The folder being opened inside the archive, as text.
         target: String,
+        /// The archive file that holds it.
         archive: String,
+        /// Compressed bytes read so far.
         done: u64,
+        /// Compressed bytes in the archive.
         total: u64,
     },
     /// The folder opened, failed or was stopped: the notice goes, and the taskbar button with it if it was shown.
-    Ended { target: String, shown: bool },
+    Ended {
+        /// The folder that was being opened.
+        target: String,
+        /// True when the notice was shown, so the taskbar button is to be reset.
+        shown: bool,
+    },
 }
 
 /// Work this part hands to the parts that own it (archives, disk images, previous versions). The view that
@@ -395,7 +452,12 @@ pub enum ExplorerEvent {
     /// timing doesn't trigger a full second window redraw or session save.
     ShownTimed(TabId),
     /// A tab's folder was listed (or listed again): `same` when it is the same folder re-read in place.
-    ListingChanged { tab: TabId, same: bool },
+    ListingChanged {
+        /// The tab that was listed.
+        tab: TabId,
+        /// True when the same folder was read again in place.
+        same: bool,
+    },
     /// A tab's rows (sorted, filtered, grouped) were rebuilt: a new listing, a new sort, a setting.
     RowsChanged(TabId),
     /// A tab's selection, focus or anchor changed.
@@ -414,9 +476,19 @@ pub enum ExplorerEvent {
     FlashChanged,
     /// A tab closed. Its running search was stopped (`find_running`); the sizes part stops what it was measuring for
     /// the tab.
-    TabClosed { tab: TabId, find_running: bool },
+    TabClosed {
+        /// The tab that closed.
+        tab: TabId,
+        /// True when the tab's search was still running.
+        find_running: bool,
+    },
     /// A tab's search was dropped because the tab moved to another folder (stopped too if it was running).
-    FindDropped { tab: TabId, was_running: bool },
+    FindDropped {
+        /// The tab that moved.
+        tab: TabId,
+        /// True when the search was still running.
+        was_running: bool,
+    },
     /// The person should be told something.
     Notice(Notice),
     /// How far the first read of an archive being opened has come, or that it ended (see [`ReadingNote`]).
@@ -458,5 +530,8 @@ pub enum ExplorerEvent {
     Request(super::Request),
     /// A folder's sizes were measured, started, stopped or came with an archive's listing
     /// ([`Explorer::size_run`](super::Explorer::size_run)). The list, grid, status bar and preview redraw.
-    SizesChanged { path: String },
+    SizesChanged {
+        /// The folder whose sizes changed, as text.
+        path: String,
+    },
 }

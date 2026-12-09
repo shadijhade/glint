@@ -38,7 +38,10 @@ pub use glint_core::find::Engine as FindEngine;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Found {
     /// Who answers.
-    Started { engine: FindEngine },
+    Started {
+        /// The engine that answers.
+        engine: FindEngine,
+    },
     /// A batch of results, each with its size, date and attributes. Batches add to each other.
     Entries(Vec<FileEntry>),
     /// The paths of the batch that comes next (or came) that were found by a comment or a tag, each with the bits
@@ -49,9 +52,13 @@ pub enum Found {
     /// The search ended. `count` is all it found; `limited` says it stopped at the result limit; `fuzzy` says
     /// nothing matched as typed and these are the index's close matches.
     Finished {
+        /// How many results the search found.
         count: usize,
+        /// Milliseconds the search took.
         elapsed: f64,
+        /// True when the search stopped at the result limit.
         limited: bool,
+        /// True when nothing matched as typed and the results are the index's close matches.
         fuzzy: bool,
     },
 }
@@ -133,7 +140,7 @@ impl Wider {
     }
 }
 
-/// Where instant search stands, as far as searching cares.
+/// The state of instant search, as a search reads it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SearchIndex {
     /// The service runs and answers.

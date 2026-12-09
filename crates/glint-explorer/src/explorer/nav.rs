@@ -102,7 +102,12 @@ pub enum Refresh {
     /// The folder is being read again.
     Folder(Task<()>),
     /// The tab shows a search: the find part runs it again with this query and scope.
-    Search { query: String, scope: String },
+    Search {
+        /// The words of the search.
+        query: String,
+        /// The folder it covers, or This PC for every drive.
+        scope: String,
+    },
 }
 
 /// The navigation whose listing has come back.

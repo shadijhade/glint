@@ -28,8 +28,8 @@
 //! With Subfolders or Contents on in the compare bar's options, the left pane asks glint-core to compare the
 //! two folders all the way down ([`glint_core::compare::compare_folders`]), on core's threads. Its answer
 //! ([`DeepAnswer`]) says how each top-level item compares (a folder is "different" when anything inside differs) and
-//! what Sync copies each way, into the folder each goes in. The rows' statuses then come from it (an item it knows is
-//! as it says; any other is compared as usual), and Sync uses its copies ([`Explorer::sync_pane`]).
+//! what Sync copies each way, into the folder each goes in. The rows' statuses then come from it (an item it covers
+//! takes its status; any other is compared as usual), and Sync uses its copies ([`Explorer::sync_pane`]).
 //!
 //! - It is asked only while the panes are compared, the left pane shows a folder on disk and the right one a folder
 //!   it can write to, and one of the two options is on. Whatever the left pane's listing, the right pane's listing,
@@ -66,9 +66,13 @@ pub struct Comparison {
     pub diffs: HashMap<String, DiffStatus>,
     /// Items the other pane doesn't have (or has as another kind).
     pub unique: usize,
+    /// Items modified later than their match in the other pane.
     pub newer: usize,
+    /// Items with the same date as their match but another size.
     pub differ: usize,
+    /// Items modified earlier than their match in the other pane.
     pub older: usize,
+    /// Items that match the other pane's in date and size.
     pub same: usize,
     /// The paths of every item that is not the same, in the pane's listing order.
     pub diff_paths: Vec<PathBuf>,
@@ -77,7 +81,7 @@ pub struct Comparison {
 }
 
 impl Comparison {
-    /// How `entry` differs from its namesake in the other pane; `None` for a name the comparison doesn't know
+    /// How `entry` differs from its namesake in the other pane; `None` for a name the comparison has no entry for
     /// (a hidden item that isn't shown).
     #[must_use]
     pub fn status(&self, entry: &FileEntry) -> Option<DiffStatus> {
@@ -107,7 +111,7 @@ pub fn compare_listings(
 /// Compares the items of `own` with the namesakes in `other` (`comparison`): `own_sizes` and `other_sizes` are the
 /// folders' sizes "Folder sizes" measured, by name, which decide whether two folders of the same name differ.
 /// Hidden items are left out of both unless `show_hidden`. `deep` has the deeper comparison's statuses for this pane
-/// (by lowercase name): an item they know is as they say; any other is compared by name, kind, date and size.
+/// (by lowercase name): an item it covers takes its status; any other is compared by name, kind, date and size.
 pub fn compare_listings_deep(
     own: &[FileEntry],
     other: &[FileEntry],
@@ -778,9 +782,9 @@ impl Explorer {
         })
     }
 
-    /// What the left pane asks of core, when it asks: the panes are compared (the caller knows), one of Subfolders and
-    /// Contents is on, the left pane shows a folder on disk and the right one a folder it can copy into, and they
-    /// aren't the same folder.
+    /// What the left pane asks of core, when it asks: the panes are compared (the caller checks that), one of
+    /// Subfolders and Contents is on, the left pane shows a folder on disk and the right one a folder it can copy
+    /// into, and they aren't the same folder.
     fn deep_request(sides: &[Side], prefs: &Prefs) -> Option<DeepRequest> {
         if !(prefs.compare.subfolders || prefs.compare.contents) {
             return None;

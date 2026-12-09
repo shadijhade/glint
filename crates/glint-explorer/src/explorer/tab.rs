@@ -109,16 +109,19 @@ impl Selection {
         }
     }
 
+    /// How many paths are selected.
     #[must_use]
     pub fn len(&self) -> usize {
         self.paths.len()
     }
 
+    /// Whether nothing is selected.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.paths.is_empty()
     }
 
+    /// Whether `path` is selected.
     #[must_use]
     pub fn contains(&self, path: &Path) -> bool {
         self.paths.contains(path)
@@ -189,9 +192,11 @@ pub(super) struct NavState {
 
 /// One tab: a folder (or This PC, or search results) with its own history, selection and search.
 pub struct Tab {
+    /// The tab's identity, never reused in one explorer.
     pub id: TabId,
     /// False until its first folder has opened (that one doesn't go into Back history).
     pub ready: bool,
+    /// The tab's place as text, which is a folder, This PC, the Recycle Bin, Recent or the Gallery.
     pub path: String,
     /// The folder's contents, as the engine sent them. `None` for This PC and before the first folder opens.
     pub listing: Option<Listed>,
@@ -207,7 +212,9 @@ pub struct Tab {
     pub forward: Vec<Visit>,
     /// Text in the search box: filters what's shown; Enter searches subfolders by name (the find part).
     pub filter: String,
+    /// The name search being shown instead of the folder's listing, or `None` when there is none.
     pub find: Option<FindRun>,
+    /// The selected items.
     pub selection: Selection,
     /// The item being renamed (the rename part sets it; navigating to another folder clears it).
     pub renaming: Option<PathBuf>,

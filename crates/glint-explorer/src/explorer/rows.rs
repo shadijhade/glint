@@ -49,7 +49,9 @@ impl PartialEq for RowSizes {
 /// compare walks nothing.
 #[derive(Clone, Debug)]
 pub struct RowFileMarks {
+    /// Each item's marks, by the path the listing gave it.
     pub marks: Arc<std::collections::HashMap<PathBuf, glint_model::marks::Marks>>,
+    /// The labels this PC has defined.
     pub labels: Arc<[glint_model::marks::Label]>,
 }
 
@@ -128,6 +130,7 @@ impl PartialEq for RowInside {
 /// Everything that decides which rows a listing makes, and in what order. Two equal specs make equal rows.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RowSpec {
+    /// The sort key and its direction.
     pub sort: Sort,
     /// Settings → Files → Folders first.
     pub folders_first: bool,
@@ -339,6 +342,7 @@ impl Rows {
         self.order.as_ref().map_or(self.entries.len(), |o| o.len())
     }
 
+    /// Whether there are no rows.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
