@@ -8,6 +8,8 @@
 // A test panics when it fails. clippy.toml's check-private-items, there so that private unsafe functions document
 // their safety, also makes missing_panics_doc ask every test function for a section saying so.
 #![cfg_attr(test, expect(clippy::missing_panics_doc, reason = "tests panic when they fail"))]
+// Windows calls belong in glint-win. The one exception, the COM object windows-rs' macro builds, names its reason.
+#![deny(unsafe_code)]
 
 pub mod aware;
 pub mod core_bridge;

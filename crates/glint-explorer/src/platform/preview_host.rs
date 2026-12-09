@@ -420,6 +420,10 @@ fn handler_for(path: &str) -> Option<Previewer> {
     clippy::inline_always,
     reason = "windows-rs' #[implement] adds #[inline(always)] helpers, spanned to the interface named here"
 )]
+#[expect(
+    unsafe_code,
+    reason = "windows-rs' #[implement] expands to the unsafe vtable code of a COM object"
+)]
 mod frame {
     use windows::Win32::UI::Shell::IPreviewHandlerFrame;
     use windows::core::implement;
