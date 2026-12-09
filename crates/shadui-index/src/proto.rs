@@ -4,6 +4,7 @@
 //! frame).
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 pub use crate::history::Kind;
 use crate::{le, wtf8};
@@ -15,8 +16,11 @@ use std::io::{self, Read, Write};
 #[cfg(windows)]
 use std::path::PathBuf;
 
+/// Frame kind of a JSON `Message`.
 pub const FRAME_JSON: u8 = 1;
+/// Frame kind of search results, in the binary form of `encode_hit_raw`.
 pub const FRAME_HITS: u8 = 2;
+/// Frame kind of a disk-usage map's items, in the binary form of `encode_usage_node`.
 pub const FRAME_USAGE: u8 = 3;
 /// After a map asked with `since`: each item's size at the mark, as u64s in the map's order.
 pub const FRAME_GROWTH: u8 = 4;
@@ -26,17 +30,22 @@ pub const NEW: u64 = u64::MAX;
 pub const WRITTEN: u64 = u64::MAX - 1;
 /// Larger requests are refused before they are read.
 pub const MAX_REQUEST: usize = 1 << 20;
+/// The longest frame a reader accepts, in bytes.
 pub const MAX_FRAME: usize = 64 << 20;
 
+/// A request, which is the one JSON object a connection carries.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(tag = "op", rename_all = "camelCase")]
 pub enum Request {
+    /// The service's version and the state of each volume.
     Status,
     /// A name search. With `wtf8`, the hits' paths come in WTF-8, unpaired surrogates included. Without it, or
     /// from an older service, which ignores it, they come in UTF-8 with U+FFFD for each.
     Search {
+        /// What to search for and where.
         #[serde(flatten)]
         search: SearchRequest,
+        /// Whether hit paths are sent in WTF-8.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         wtf8: bool,
     },
@@ -45,26 +54,34 @@ pub enum Request {
     /// units, which names a folder whose name isn't valid Unicode as it is. An older service ignores it and goes by
     /// `path`.
     Sizes {
+        /// The folder's path as text.
         path: String,
+        /// Whether to count the files and folders below it too.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         count: bool,
+        /// The folder's path in UTF-16 units. `None` goes by `path`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         wide: Option<Vec<u16>>,
     },
     /// A disk-usage map: the biggest files and folders below a folder, a few levels deep. With `wtf8`, the names
     /// come in WTF-8, as for `Search`.
     Usage {
+        /// What to map.
         #[serde(flatten)]
         usage: UsageRequest,
+        /// Whether names are sent in WTF-8.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         wtf8: bool,
     },
     /// Everything directly inside a folder that Windows keeps the user out of. Answered with hit frames, as for
     /// a search, then Done. `wide` names the folder as for `Sizes`, and `wtf8` asks for WTF-8 as for `Search`.
     List {
+        /// The folder's path as text.
         path: String,
+        /// The folder's path in UTF-16 units. `None` goes by `path`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         wide: Option<Vec<u16>>,
+        /// Whether names are sent in WTF-8.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         wtf8: bool,
     },
@@ -78,7 +95,9 @@ pub enum Request {
     /// and is followed by `size` bytes of the executable. Answered with Updating, then the service restarts
     /// into it. An older service closes the pipe.
     Update {
+        /// The text of the executable's .sig file.
         signature: String,
+        /// How many bytes of the executable follow the request.
         size: u64,
     },
     /// Every tag on the indexed drives with its item count (Tags). An older service closes the pipe.
@@ -92,10 +111,12 @@ pub enum Request {
     /// The marked items directly inside a folder, with their names and marks but never a comment's text
     /// (`MarksIn`). An older service closes the pipe.
     MarksIn {
+        /// The folder's path as text.
         path: String,
     },
 }
 
+/// What to list from the history of renames, moves and deletions.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct HistoryRequest {
@@ -107,9 +128,11 @@ pub struct HistoryRequest {
     pub max: u32,
 }
 
+/// The answer to a history request.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct HistoryAnswer {
+    /// The matching events, newest first.
     pub events: Vec<HistoryEvent>,
     /// More matched than were sent.
     pub limited: bool,
@@ -119,12 +142,15 @@ pub struct HistoryAnswer {
     pub elapsed: f64,
 }
 
+/// One rename, move or deletion, or a burst of deletions, as the service reports it.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct HistoryEvent {
     /// Unix ms.
     pub time: i64,
+    /// What happened.
     pub kind: Kind,
+    /// Whether it is a folder.
     pub dir: bool,
     /// Where it was (for something in the Recycle Bin, its place there).
     pub path: String,
@@ -137,12 +163,15 @@ pub struct HistoryEvent {
     /// A folder deleted with what was in it: how many items went with it. A burst: how many more
     /// were deleted in the folder `path`.
     pub items: u32,
+    /// Whether this stands for many deletions in the folder `path`.
     pub burst: bool,
 }
 
+/// A name search.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchRequest {
+    /// The terms to match against names, as `NameMatcher` reads them.
     pub query: String,
     /// Folders to search below (each with its subfolders), e.g. `C:\Users\me` or `D:\`.
     pub roots: Vec<String>,
@@ -150,9 +179,12 @@ pub struct SearchRequest {
     pub hidden: bool,
     /// Names or globs to skip, with everything inside them (fd's --exclude).
     pub exclude: Vec<String>,
+    /// The most hits to send. `None` or 0 asks for the service's own limit.
     pub max_results: Option<usize>,
+    /// How the matches are found and ordered.
     #[serde(flatten)]
     pub matching: SearchMatching,
+    /// What the answer holds.
     #[serde(flatten)]
     pub answer: SearchAnswer,
 }
@@ -188,6 +220,7 @@ pub struct SearchAnswer {
     pub count_only: bool,
 }
 
+/// A disk-usage map of one folder.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct UsageRequest {
@@ -204,59 +237,79 @@ pub struct UsageRequest {
     pub since: Option<i64>,
 }
 
+/// One JSON payload of an answer.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Message {
+    /// The service's status.
     Status(Status),
     /// Sent first for a search. Lists the roots the index answers for and those it can't, such as non-NTFS
     /// or not yet indexed drives and folders behind a junction. The app searches those another way.
     Plan {
+        /// The roots the index answers for.
         indexed: Vec<String>,
+        /// The roots it doesn't answer for.
         skipped: Vec<String>,
     },
     /// The search is complete. `elapsed` is the service's time in milliseconds. `fuzzy` is set when nothing
     /// matched as typed and the results are close matches, which the search must have requested.
     Done {
+        /// How many matches were found, up to the request's `max_results`.
         count: u64,
+        /// Whether more matched than `max_results`.
         limited: bool,
+        /// The service's time, in ms.
         elapsed: f64,
+        /// Whether the matches are close matches rather than the terms as typed.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         fuzzy: bool,
     },
+    /// A folder's size and the sizes of the folders in it.
     Sizes(Sizes),
     /// Follows a disk-usage map's frame.
     Usage(UsageSummary),
+    /// The answer to a history request.
     History(HistoryAnswer),
     /// An update was taken: the service stops, and comes back as this version.
     Updating {
+        /// The version the service restarts as.
         version: String,
     },
     /// Every tag, most used first, with how many items have it.
     Tags {
+        /// Each tag and the number of items that have it.
         tags: Vec<(String, u64)>,
     },
     /// Windows' shadow copies, newest first.
     Snapshots {
+        /// The shadow copies, newest first.
         snapshots: Vec<crate::shadow::Snapshot>,
     },
     /// Every label and every tag, most used first, with how many items have it, and how many have a comment.
     Marks(MarkCounts),
     /// A folder's marked children.
     MarksIn {
+        /// The marked items directly inside the folder.
         items: Vec<MarkedChild>,
     },
+    /// The request failed.
     Error {
+        /// What went wrong, as text.
         message: String,
     },
 }
 
+/// The service's version and the state of each volume.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
+    /// The service's version.
     pub version: String,
+    /// The state of each indexed volume.
     pub volumes: Vec<VolumeStatus>,
 }
 
+/// The index state of one volume.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct VolumeStatus {
@@ -264,41 +317,52 @@ pub struct VolumeStatus {
     pub volume: String,
     /// "scanning", "ready" or "error".
     pub state: String,
+    /// How many files the index holds.
     pub files: u64,
+    /// How many folders the index holds.
     pub folders: u64,
     /// Bytes the index of this volume takes in memory.
     pub memory: u64,
     /// How the index was built: "scan" (the MFT) or "snapshot"; and how long that took, in ms.
     pub source: String,
+    /// How long building the index took, in ms.
     pub build_ms: f64,
     /// Records read so far while scanning, of `progress_total`.
     pub progress: u64,
+    /// What `progress` counts up to.
     pub progress_total: u64,
     /// When the last change from the journal was applied (Unix ms), 0 if none yet.
     pub updated: i64,
+    /// What failed, when `state` is "error".
     pub error: Option<String>,
 }
 
+/// A folder's total size and the size of each folder directly inside it.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Sizes {
+    /// The folder's path as text.
     pub path: String,
     /// Everything below the folder, in bytes.
     pub total: u64,
     /// Folder name → bytes, for each folder right inside it.
     pub sizes: Vec<(String, u64)>,
+    /// The service's time, in ms.
     pub elapsed: f64,
     /// The files and the folders below it, all the way down (`Tree::count_below`), when asked with
     /// `count`; a service from before leaves them out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub files: Option<u64>,
+    /// The folders below it, all the way down, when asked with `count`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folders: Option<u64>,
 }
 
+/// The totals that follow a disk-usage map's frame.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct UsageSummary {
+    /// The mapped folder's path as text.
     pub path: String,
     /// Everything below the folder, in bytes.
     pub total: u64,
@@ -313,6 +377,7 @@ pub struct UsageSummary {
     pub growth: Option<GrowthSummary>,
 }
 
+/// The mark that a disk-usage map's earlier sizes are from.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct GrowthSummary {
@@ -320,8 +385,9 @@ pub struct GrowthSummary {
     pub since: i64,
     /// The oldest mark folders can be compared with: how far back growth goes.
     pub oldest: i64,
-    /// The whole drive's total at the mark, and now.
+    /// The whole drive's total at the mark.
     pub drive_then: u64,
+    /// The whole drive's total now.
     pub drive_now: u64,
 }
 
@@ -329,9 +395,11 @@ pub struct GrowthSummary {
 /// (`UsageMapOf<OsString>`, from `decode_usage_names`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct UsageMapOf<N> {
+    /// The items, the mapped folder first.
     pub nodes: Vec<UsageNodeOf<N>>,
     /// Each node's size at the mark (NEW, WRITTEN), when asked for and known.
     pub previous: Option<Vec<u64>>,
+    /// The totals that follow the items.
     pub summary: UsageSummary,
 }
 
@@ -344,18 +412,22 @@ pub type UsageMap = UsageMapOf<String>;
 pub struct UsageNodeOf<N> {
     /// Where the folder it's in is in the map; `NO_PARENT` for the folder mapped.
     pub parent: u32,
+    /// The item's name.
     pub name: N,
+    /// Whether it is a folder.
     pub dir: bool,
     /// Files: their size. Folders: everything below them.
     pub size: u64,
     /// Last write time, Unix milliseconds (0 when unknown).
     pub modified: i64,
+    /// `FILE_ATTRIBUTE_*` bits.
     pub attrs: u32,
 }
 
 /// An item of a disk-usage map whose name is text, with U+FFFD for each unpaired surrogate.
 pub type UsageNode = UsageNodeOf<String>;
 
+/// The `parent` of the mapped folder, which has no folder above it in the map.
 pub const NO_PARENT: u32 = u32::MAX;
 
 /// The answer to Marks. Sent as `{"type":"marks","labels":…,"tags":…,"comments":…}`.
@@ -376,10 +448,12 @@ pub struct MarkCounts {
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct MarkedChild {
+    /// The item's name, without its folder.
     pub name: String,
     /// The label's name ("" for none).
     #[serde(default)]
     pub label: String,
+    /// The item's tags.
     #[serde(default)]
     pub tags: Vec<String>,
     /// It has a comment.
@@ -396,12 +470,15 @@ pub const HIT_BY_TAG: u8 = 4;
 /// A search result, its path text ([`Hit`]) or as the disk has it (`HitOf<PathBuf>`, from `decode_path_hits`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct HitOf<P> {
+    /// The hit's path.
     pub path: P,
+    /// Whether it is a folder.
     pub dir: bool,
     /// Files: their size. Folders: everything below them.
     pub size: u64,
     /// Last write time, Unix milliseconds (0 when unknown).
     pub modified: i64,
+    /// `FILE_ATTRIBUTE_*` bits.
     pub attrs: u32,
     /// 0 for a hit found by its name, else [`HIT_BY_COMMENT`], [`HIT_BY_TAG`] or both (a search with `marks`).
     pub by: u8,
@@ -474,10 +551,13 @@ impl Message {
 /// Why a frame's payload doesn't decode. The text names the payload, such as "search results" or "disk-usage map".
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum DecodeError {
+    /// The payload ends inside an item.
     #[error("{0} cut short")]
     CutShort(&'static str),
+    /// A name that should be UTF-8 isn't.
     #[error("a name in the {0} isn't UTF-8")]
     NotUtf8(&'static str),
+    /// A name that should be WTF-8 isn't.
     #[error("a name in the {0} isn't WTF-8")]
     NotWtf8(&'static str),
     /// An item before the folder it's in, or in a file.
@@ -623,6 +703,7 @@ fn decode_usage_as<N>(
     Ok(nodes)
 }
 
+/// The sizes in the order of the map's items, as little-endian u64s, for a `FRAME_GROWTH` frame.
 #[must_use]
 pub fn encode_growth(previous: &[u64]) -> Vec<u8> {
     previous.iter().flat_map(|v| v.to_le_bytes()).collect()
