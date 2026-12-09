@@ -24,6 +24,7 @@ pub use locate::{Located, is_archive_name, is_inside, is_read_only, locate, mayb
 mod msi;
 mod open;
 pub use open::{ReadProgress, archive_progress, cancel_archive_read};
+mod pack;
 pub(crate) mod rar;
 mod read;
 mod search;
