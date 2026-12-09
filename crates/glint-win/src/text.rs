@@ -8,6 +8,10 @@ use std::path::Path;
 /// folder's path may have without it.
 const LONG_PATH: usize = 248;
 
+const BACKSLASH: u16 = b'\\' as u16;
+const SLASH: u16 = b'/' as u16;
+const DOT: u16 = b'.' as u16;
+
 /// `text` as UTF-16 ending in a zero, every unit kept: a name may hold an unpaired surrogate, which a `String` can't.
 #[must_use]
 pub fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
@@ -15,8 +19,9 @@ pub fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
 }
 
 /// `path` as [`wide`] gives it, with the `\\?\` prefix (`\\?\UNC\` for a share) when it is long. This process isn't
-/// long-path aware, so Windows' calls take a path past `MAX_PATH` only with the prefix. A device path (`\\.\`) keeps
-/// its own.
+/// long-path aware, so Windows' calls take a path past `MAX_PATH` only with the prefix. A long path is cleaned up first
+/// (separators, `.` and `..`), as Windows cleans up a short one, but its names keep the dots and spaces at their end. A
+/// device path (`\\.\`) keeps its own prefix.
 #[must_use]
 pub fn wide_path(path: &Path) -> Vec<u16> {
     let units: Vec<u16> = path.as_os_str().encode_wide().collect();
@@ -37,10 +42,15 @@ fn prefixed(units: Vec<u16>) -> Vec<u16> {
     let has_prefix = starts_with(&units, r"\\?\") || starts_with(&units, r"\\.\");
     let mut wide: Vec<u16> = if units.len() < LONG_PATH || has_prefix {
         units
-    } else if starts_with(&units, r"\\") {
-        r"\\?\UNC".encode_utf16().chain(units.into_iter().skip(1)).collect()
     } else {
-        r"\\?\".encode_utf16().chain(units).collect()
+        // Windows doesn't clean up a path with the prefix. `GetFullPathNameW` would, but it drops the dots and spaces
+        // that end a name, which the prefix is there to keep.
+        let units = cleaned(&units);
+        if starts_with(&units, r"\\") {
+            r"\\?\UNC".encode_utf16().chain(units.into_iter().skip(1)).collect()
+        } else {
+            r"\\?\".encode_utf16().chain(units).collect()
+        }
     };
     wide.push(0);
     wide
@@ -65,6 +75,56 @@ pub fn from_wide(units: &[u16]) -> OsString {
 /// The units of `buffer` before its first zero, or all of them when it has none.
 pub(crate) fn until_zero(buffer: &[u16]) -> &[u16] {
     buffer.split(|&unit| unit == 0).next().unwrap_or_default()
+}
+
+/// A path's `units` with `/` as `\`, no `.` component, and each `..` taking off the component before it, never past
+/// the drive or the share, as Windows cleans up a path without the `\\?\` prefix. Every other component stays as
+/// written, with the dots and spaces at its end, which Windows' own clean-up drops.
+fn cleaned(units: &[u16]) -> Vec<u16> {
+    let (root, rest) = units.split_at(root_length(units));
+    let mut names: Vec<&[u16]> = Vec::new();
+    for name in rest.split(|&unit| is_separator(unit)) {
+        match name {
+            [] | [DOT] => {}
+            [DOT, DOT] => {
+                names.pop();
+            }
+            name => names.push(name),
+        }
+    }
+    let mut out: Vec<u16> = root
+        .iter()
+        .map(|&unit| if unit == SLASH { BACKSLASH } else { unit })
+        .collect();
+    out.extend(names.join(&BACKSLASH));
+    if !names.is_empty() && rest.last().is_some_and(|&unit| is_separator(unit)) {
+        out.push(BACKSLASH);
+    }
+    out
+}
+
+/// How many of an absolute path's `units` are its root, which `..` doesn't go past: a share's `\\server\share\`, or a
+/// drive's `C:\`.
+fn root_length(units: &[u16]) -> usize {
+    if let [first, second, ..] = units
+        && is_separator(*first)
+        && is_separator(*second)
+    {
+        // Through the separator after the share, or the whole path when nothing follows the share.
+        return units
+            .iter()
+            .enumerate()
+            .skip(2)
+            .filter(|&(_, &unit)| is_separator(unit))
+            .nth(1)
+            .map_or(units.len(), |(at, _)| at + 1);
+    }
+    units.len().min(3)
+}
+
+/// Whether `unit` separates a path's components, as `\` and `/` both do in a path without the `\\?\` prefix.
+fn is_separator(unit: u16) -> bool {
+    unit == BACKSLASH || unit == SLASH
 }
 
 /// Whether `units` start with the UTF-16 of `prefix`.
@@ -207,6 +267,59 @@ mod tests {
             wide(&short),
             "a short one is left as it is"
         );
+    }
+
+    #[test]
+    fn a_long_path_is_cleaned_up_before_it_gets_the_prefix() {
+        let long = "a".repeat(LONG_PATH);
+        let path = format!("C:/{long}/./b/../c");
+        assert_eq!(wide_path(Path::new(&path)), wide(format!(r"\\?\C:\{long}\c")));
+    }
+
+    #[test]
+    fn a_long_path_keeps_the_dot_that_ends_its_last_name() {
+        let path = format!(r"C:\{}\foo.", "a".repeat(LONG_PATH));
+        assert_eq!(wide_path(Path::new(&path)), wide(format!(r"\\?\{path}")));
+    }
+
+    #[test]
+    fn a_long_path_reaches_its_file_through_dots_slashes_and_a_dot_at_the_end() {
+        let top = std::env::temp_dir().join(format!("glint-win-text-long-{}", std::process::id()));
+        let folder = top.join("d".repeat(LONG_PATH));
+        std::fs::create_dir_all(folder.join("sub")).expect("a long folder");
+        std::fs::write(folder.join("file.txt"), b"four").expect("a file in it");
+        // Made with the prefix, which keeps the dot.
+        std::fs::write(format!(r"\\?\{}\dotted.", folder.display()), b"x").expect("a name ending in a dot");
+        let messy = format!("{}/./sub/../file.txt", folder.display());
+        let found = crate::files::metadata(Path::new(&messy)).map(|found| found.size);
+        let dotted = crate::files::metadata(&folder.join("dotted."));
+        let undotted = crate::files::metadata(&folder.join("dotted"));
+        let _ = std::fs::remove_dir_all(&top);
+        assert_eq!(found.ok(), Some(4));
+        assert!(dotted.is_ok(), "{dotted:?}");
+        assert!(undotted.is_err(), "the dot isn't dropped");
+    }
+
+    #[test]
+    fn a_path_is_cleaned_up_by_its_text_alone() {
+        let clean = |path: &str| String::from_utf16_lossy(&cleaned(&units(path)));
+        assert_eq!(clean("C:/a/./b/../c"), r"C:\a\c");
+        assert_eq!(clean(r"C:\a\..\..\b"), r"C:\b", "never past the drive");
+        assert_eq!(
+            clean(r"\\server\share\..\..\b"),
+            r"\\server\share\b",
+            "nor past the share"
+        );
+        assert_eq!(clean("//server/share/a/"), r"\\server\share\a\");
+        assert_eq!(clean(r"\\server\share"), r"\\server\share");
+        assert_eq!(clean(r"C:\a\\b\."), r"C:\a\b");
+        assert_eq!(
+            clean(r"C:\name. \more  \...\*"),
+            r"C:\name. \more  \...\*",
+            "names as written"
+        );
+        let lone = [0x0043, 0x003A, 0x005C, 0xD800, 0x002F, 0x002E];
+        assert_eq!(cleaned(&lone), [0x0043, 0x003A, 0x005C, 0xD800]);
     }
 
     #[test]
