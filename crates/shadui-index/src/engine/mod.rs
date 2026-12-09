@@ -186,7 +186,7 @@ struct RequestGuard<'a>(&'a std::sync::atomic::AtomicUsize);
 
 impl Drop for RequestGuard<'_> {
     fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::Release);
+        self.0.fetch_sub(1, Ordering::Relaxed);
     }
 }
 
@@ -198,14 +198,14 @@ pub(crate) struct Engine {
     stop: Stop,
     workers: Mutex<Vec<JoinHandle<()>>>,
     /// Interactive requests now running. The hourly recount and compaction wait until it is zero, because they
-    /// hold the tree's write lock.
+    /// hold the tree's write lock. The count is only advisory, so `Relaxed` is enough.
     active_requests: std::sync::atomic::AtomicUsize,
     pub log: Log,
 }
 
 impl Engine {
     fn begin_request(&self) -> RequestGuard<'_> {
-        self.active_requests.fetch_add(1, Ordering::Acquire);
+        self.active_requests.fetch_add(1, Ordering::Relaxed);
         RequestGuard(&self.active_requests)
     }
 

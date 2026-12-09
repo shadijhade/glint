@@ -469,7 +469,7 @@ impl Engine {
     /// Recounts folder totals and compacts the tree if needed. Skipped while requests are being served,
     /// unless the recount has already waited [`MAX_RECOUNT_DEFER`].
     fn recount_if_idle(&self, slot: &Slot, up: &mut Upkeep) {
-        let busy = self.active_requests.load(Ordering::Acquire) > 0;
+        let busy = self.active_requests.load(Ordering::Relaxed) > 0;
         if busy && up.counted_at.elapsed() <= RECOUNT_EVERY + MAX_RECOUNT_DEFER {
             return;
         }
@@ -479,7 +479,7 @@ impl Engine {
             tree.needs_compact()
         };
         if needs_compact && !self.stop.is_set() {
-            if self.active_requests.load(Ordering::Acquire) > 0 {
+            if self.active_requests.load(Ordering::Relaxed) > 0 {
                 let _ = self.stop.sleep(Duration::from_millis(50));
             }
             if !self.stop.is_set() {
