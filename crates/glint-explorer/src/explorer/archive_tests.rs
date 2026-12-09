@@ -1,4 +1,4 @@
-//! Headless tests of the archives part: Compress to, Extract here, copying out of archives (the other pane, the
+//! Headless tests of the archive actions: Compress to, Extract here, copying out of archives (the other pane, the
 //! clipboard, a drag), opening a file from an archive, mounting an image and opening a previous version. They run
 //! on the fake disk behind the same `Source` the app uses for glint-core, with Arabic names where a name is shown.
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
@@ -115,7 +115,7 @@ impl Harness {
             .collect()
     }
 
-    /// The newest job a view asked the archives part for, as the workspace receives it.
+    /// The newest archive job raised for the window, as the workspace receives it.
     fn archive_job(&self) -> Option<ArchiveJob> {
         self.events().into_iter().rev().find_map(|e| match e {
             ExplorerEvent::FromArchive(job) => Some(job),

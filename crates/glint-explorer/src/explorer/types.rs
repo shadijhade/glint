@@ -430,8 +430,9 @@ pub enum ReadingNote {
     },
 }
 
-/// Work this part hands to the parts that own it (archives, disk images, previous versions). The view that
-/// owns the matching feature listens for [`ExplorerEvent::Handoff`] and does it.
+/// Opening that needs a file copied out, mounted or extracted first (a previous version, a disk image, a file in an
+/// archive). The explorer raises it as [`ExplorerEvent::Handoff`], and the window hands it back to
+/// [`Explorer::handoff`](super::Explorer::handoff), which does it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Handoff {
     /// A previous version of a file (a shadow copy): opens as a read-only copy.
@@ -480,8 +481,8 @@ pub enum ExplorerEvent {
     KnownFoldersChanged,
     /// The set of briefly highlighted paths changed.
     FlashChanged,
-    /// A tab closed. Its running search was stopped (`find_running`); the sizes part stops what it was measuring for
-    /// the tab.
+    /// A tab closed. Its running search was stopped (`find_running`); the views that work or keep things for a tab
+    /// (disk usage, thumbnails, Time Machine) let go of them.
     TabClosed {
         /// The tab that closed.
         tab: TabId,
@@ -501,7 +502,7 @@ pub enum ExplorerEvent {
     Reading(ReadingNote),
     /// Searching has something to say that is not about one file (see [`FindNotice`](super::FindNotice)).
     Find(super::FindNotice),
-    /// Work for another part (see [`Handoff`]).
+    /// Opening that needs work first: hand it to [`Explorer::handoff`](super::Explorer::handoff) (see [`Handoff`]).
     Handoff(Handoff),
     /// Something the app keeps between runs changed: the last folder, the session, the visits or a folder's
     /// own view. The persistence module saves [`Explorer::memory`](super::Explorer::memory).
@@ -513,13 +514,13 @@ pub enum ExplorerEvent {
     Busy(super::BusyEvent),
     /// A question to ask before acting; the answer calls a method (see [`Ask`](super::Ask)).
     Ask(super::Ask),
-    /// Work on files in an archive or on a remote connection, for the archive part: hand it to
+    /// Work on files in an archive or on a remote connection: hand it to
     /// [`Explorer::run_archive_job`](super::Explorer::run_archive_job).
     FromArchive(super::ArchiveJob),
     /// What archive work tells the person: progress and Stop while it runs, what it made or couldn't do (see
     /// [`ArchiveNotice`](super::ArchiveNotice)).
     Archive(super::ArchiveNotice),
-    /// F2 on several items: the batch rename dialog opens with these paths (batch rename part).
+    /// F2 on several items: the batch rename dialog opens with these paths.
     BatchRename(Vec<String>),
     /// The items cut to the clipboard changed (they show dimmed until pasted): [`Explorer::cut_paths`](super::Explorer::cut_paths).
     CutChanged,

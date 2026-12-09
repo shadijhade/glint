@@ -101,7 +101,7 @@ pub(super) fn failure_notice(
 pub enum Refresh {
     /// The folder is being read again.
     Folder(Task<()>),
-    /// The tab shows a search: the find part runs it again with this query and scope.
+    /// The tab shows a search: it is run again with this query and scope ([`Explorer::rerun_find`]).
     Search {
         /// The words of the search.
         query: String,

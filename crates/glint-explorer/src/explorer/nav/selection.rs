@@ -112,7 +112,7 @@ pub fn same_item(a: &Path, b: &Path) -> bool {
     }
 }
 
-/// A name's or a path's length in UTF-16 units, how JavaScript counts it. Most paths are ASCII, one unit a byte:
+/// A name's or a path's length in UTF-16 units, as Windows counts a name. Most paths are ASCII, one unit a byte:
 /// told at once.
 pub(super) fn utf16_len(text: &OsStr) -> usize {
     let bytes = text.as_encoded_bytes();

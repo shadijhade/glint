@@ -1,5 +1,5 @@
-//! The plain types of the archives part: what staging, compressing and extracting ask of glint-core and answer, and
-//! what the part tells the person while it works.
+//! The plain types of the archive actions (`archive.rs`): what staging, compressing and extracting ask of glint-core
+//! and answer, and what they tell the person while they work.
 //!
 //! Nothing here touches GPUI or the disk. The wording each [`ArchiveNotice`] has is given in its doc (English, `{x}`
 //! marking what goes in): the workspace says it with `t!`. `{what}` is a [`Subject`]: `“{name}”` for one item, else
@@ -174,10 +174,8 @@ pub enum ArchiveFailure {
     Mount(String),
 }
 
-/// What the archives part tells the person. Carried by [`ExplorerEvent::Archive`](super::ExplorerEvent): the
-/// workspace turns each into a notification with `t!`, the wording in the docs. (They are not variants of
-/// [`OpNotice`](super::OpNotice) or [`Working`](super::Working) so that the matches over those in notices.rs
-/// keep compiling; fold them in when wiring if you like.) Paths are carried whole; the notice shows their
+/// What archive work tells the person. Carried by [`ExplorerEvent::Archive`](super::ExplorerEvent): the workspace
+/// turns each into a notification with `t!`, the wording in the docs. Paths are carried whole; the notice shows their
 /// `base_name`. Failures to open a file say `Notice::CouldNotOpenFile` (already worded), a read-only archive
 /// `Notice::ReadOnly`, a closed folder `Notice::Closed`.
 #[derive(Clone, Debug, PartialEq, Eq)]

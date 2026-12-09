@@ -283,8 +283,7 @@ impl Explorer {
     }
 
     /// Dual-pane view: copies (or moves) items (the selection by default) to the folder open in the other pane, through
-    /// Windows' file engine. From an archive the archive part extracts them first
-    /// ([`ArchiveJob::CopyTo`]).
+    /// Windows' file engine. Items in an archive are extracted first ([`ArchiveJob::CopyTo`]).
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn copy_to_other_pane(&mut self, move_: bool, paths: Option<Vec<PathBuf>>, cx: &mut Context<Self>) -> Task<()> {
         let tab_id = self.active_tab_id();
@@ -351,7 +350,7 @@ impl Explorer {
     }
 
     /// Copies files already extracted from an archive into `target` (the other pane's folder), and shows them there:
-    /// the second half of [`ArchiveJob::CopyTo`]. The archive part removes its staged copies afterwards.
+    /// the second half of [`ArchiveJob::CopyTo`]. [`Explorer::run_archive_job`] removes the staged copies afterwards.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn copy_staged(
         &mut self,

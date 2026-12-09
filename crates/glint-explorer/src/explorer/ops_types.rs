@@ -622,8 +622,9 @@ pub struct PurgeAsk {
     pub next: Option<PathBuf>,
 }
 
-/// Work on files in an archive or on a remote connection, which the archive part does: they have to be
-/// extracted (staged) first, then the step named here is done on the staged copies.
+/// Work on files in an archive or on a remote connection, which
+/// [`Explorer::run_archive_job`](super::Explorer::run_archive_job) does: they have to be extracted (staged) first, then
+/// the step named here is done on the staged copies.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ArchiveJob {
     /// Copy to the other pane's folder: extract `paths`, then `Explorer::copy_staged(staged,

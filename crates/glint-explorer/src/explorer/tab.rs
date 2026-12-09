@@ -210,13 +210,13 @@ pub struct Tab {
     pub back: Vec<Visit>,
     /// The places Back came from, the nearest first.
     pub forward: Vec<Visit>,
-    /// Text in the search box: filters what's shown; Enter searches subfolders by name (the find part).
+    /// Text in the search box: filters what's shown; Enter searches subfolders by name (`find.rs`).
     pub filter: String,
     /// The name search being shown instead of the folder's listing, or `None` when there is none.
     pub find: Option<FindRun>,
     /// The selected items.
     pub selection: Selection,
-    /// The item being renamed (the rename part sets it; navigating to another folder clears it).
+    /// The item being renamed (`rename.rs` sets it; navigating to another folder clears it).
     pub renaming: Option<PathBuf>,
     /// A rename started with Tab is being done (the box stays open until it is known whether it worked).
     pub rename_busy: bool,

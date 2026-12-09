@@ -143,9 +143,9 @@ impl Prefs {
 pub struct DualView {
     /// Two panes are on screen (the right one keeps its tabs while hidden).
     pub shown: bool,
-    /// Highlights unique, newer, older and size-different items across the two dual panes (compare part).
+    /// Highlights unique, newer, older and size-different items across the two dual panes (`compare.rs`).
     pub compare: bool,
-    /// When comparing panes, hides identical items (compare part).
+    /// When comparing panes, hides identical items (`compare.rs`).
     pub diff_only: bool,
 }
 

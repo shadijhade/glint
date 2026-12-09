@@ -41,16 +41,14 @@
 //! thread never waits. The tab keeps its old folder on screen, flagged [`Tab::loading`], until the new one
 //! arrives. Each tab numbers its navigations; a result that arrives for an older number is dropped. The
 //! listing arrives presorted (folders first, natural order); [`Tab::rows`] is that, narrowed by the hidden
-//! items setting and the filter and re-sorted for any other sort (`rows`). A listing of more than 20,000
-//! entries that needs real sorting is sorted on a background thread.
+//! items setting and the filter and re-sorted for any other sort (`rows`). A listing of more than
+//! `ROWS_IN_BACKGROUND` (5,000, in `model.rs`) entries that needs real sorting is sorted on a background thread.
 //!
-//! # Where the rest goes
+//! # Adding to it
 //!
-//! This is part A. Later parts add `impl Explorer { … }` blocks in files of their own (file operations,
-//! undo, clipboard, rename, new items; find; sizes; the index; compare; archive actions) and own the
-//! fields the model reserves for them ([`Tab::find`], [`Tab::renaming`], `compare_panes`, `diff_only`,
-//! `quick_look`, `editing_address`). Add a file next to these, `mod` it here, and use the helpers marked
-//! `pub(super)`: `update_tab`, `tab_changed`, `changed`, `rebuild_rows`.
+//! Each of the explorer's areas is an `impl Explorer { … }` block in a file of its own (the table below). A new one
+//! goes in a file next to these, `mod`ded here, and changes a tab through the helpers marked `pub(super)`:
+//! `update_tab`, `tab_changed`, `changed` and `rebuild_rows`.
 //!
 //! # Files
 //!

@@ -9,7 +9,7 @@
 //! leave out, and a failure with its reason.
 //!
 //! The password for Compress is asked by the caller (the password dialog) and passed in.
-//! Starting the drag of the extracted copies ([`platform::dragdrop::drag_out`](crate::platform::dragdrop)) and
+//! Starting the drag of the extracted copies ([`start_drag_out`](crate::platform::dragdrop::start_drag_out)) and
 //! the notices' wording are the caller's; the doc of each method says what to do with its result.
 
 use super::archive_types::{
@@ -45,7 +45,7 @@ struct Run {
     _progress: Task<()>,
 }
 
-/// What the archives part keeps in the [`Explorer`]: the jobs running and the drag that is ready.
+/// What the archive actions keep in the [`Explorer`]: the jobs running and the drag that is ready.
 #[derive(Default)]
 pub(super) struct ArchiveState {
     runs: HashMap<u64, Run>,
@@ -511,13 +511,15 @@ impl Explorer {
         })
     }
 
-    /// Dragging items out of an archive: they are extracted first (Windows' drag
-    /// carries files), and the copies' paths come back. The caller then drags them as copies, as
-    /// `platform::dragdrop::drag_out(cx, core_bridge::MAIN, copies, true)`; if that answers `"released"` (the button
-    /// came up while they were being made), call [`Explorer::drag_released`], and if it fails
-    /// [`Explorer::drag_failed`]. A big selection can take longer to extract than the button is held: then the next
-    /// drag of the same items finds them ready and resolves at once (unless they are gone meanwhile, when they are
-    /// extracted again). `Err` is the reason (already told, except a cancel).
+    /// Dragging items out of an archive: they are extracted first (Windows' drag carries files), and the copies' paths
+    /// come back. The caller then drags them as copies, with
+    /// [`start_drag_out`](crate::platform::dragdrop::start_drag_out) and
+    /// [`Offer::CopyOnly`](crate::platform::dragdrop::Offer::CopyOnly). If that drag ends
+    /// [`DragEnd::Released`](crate::platform::dragdrop::DragEnd::Released) (the button came up while they were being
+    /// made), call [`Explorer::drag_released`], and if it fails [`Explorer::drag_failed`]. A big selection can take
+    /// longer to extract than the button is held: then the next drag of the same items finds them ready and resolves at
+    /// once (unless they are gone meanwhile, when they are extracted again). `Err` is the reason (already told, except
+    /// a cancel).
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn drag_from_archive(
         &mut self,
