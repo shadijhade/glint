@@ -6,8 +6,9 @@
 
 use super::errors::{AccessError, ResolveError};
 use super::model::Explorer;
-use super::source::{Access, Resolved};
+use super::source::Resolved;
 use super::types::{ExplorerEvent, Handoff, LoadState, NavOptions, Notice, TabId};
+use glint_core::access::Access;
 use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_recycled};
 use glint_model::location::{Location, Place};
 use glint_model::paths::{into_text, is_gallery, is_recent, is_recycle_bin, is_shadow_path};

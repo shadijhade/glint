@@ -10,9 +10,10 @@ use super::errors::{
 use super::find_types::{FindOptions, Found, SearchIndex};
 use super::inside::{InsideEngine, InsideRequest};
 use super::ops_types::{ClipboardFiles, FileOp, ItemResult, JobKind, MoveItem, NewKind, Performed};
-use super::source::{Access, CompressRequest, Effect, Fut, Resolved, Source};
+use super::source::{CompressRequest, Effect, Fut, Resolved, Source};
 use super::types::{Drive, KnownFolder, KnownId, ListError, Listed};
 use crate::core_bridge;
+use glint_core::access::Access;
 use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::host::ipc::Channel;
 use glint_core::host::{AppHandle, Manager as _, Window};
@@ -171,13 +172,7 @@ impl Source for CoreSource {
         };
         // glint-core asks for a folder named as text.
         let running = async_runtime::spawn(glint_core::access::grant_access(window, into_text(folder)));
-        Box::pin(async move {
-            Ok(match running.await?? {
-                "granted" => Access::Granted,
-                "refused" => Access::Refused,
-                _ => Access::StillDenied,
-            })
-        })
+        Box::pin(async move { Ok(running.await??) })
     }
 
     fn watch(&self, folders: Vec<PathBuf>) -> bool {

@@ -16,6 +16,7 @@ use super::find_types::{FindOptions, Found, SearchIndex};
 use super::inside::{InsideEngine, InsideRequest};
 use super::ops_types::{ClipboardFiles, FileOp, JobKind, NewKind, Performed};
 use super::types::{Drive, KnownFolder, ListError, Listed};
+use glint_core::access::Access;
 use glint_core::host::async_runtime::JoinError;
 use glint_core::links;
 use glint_model::location::Location;
@@ -33,17 +34,6 @@ pub enum Resolved {
     Folder(Location),
     /// A file, whose folder opens with it selected.
     File(PathBuf),
-}
-
-/// What Get access came to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Access {
-    /// The folder opens now.
-    Granted,
-    /// Even administrators may not change who opens it.
-    Refused,
-    /// The account may open it now, yet a rule in its permissions denies it.
-    StillDenied,
 }
 
 /// Things the model does that nobody waits for.

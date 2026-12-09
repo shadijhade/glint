@@ -19,8 +19,9 @@ use crate::explorer::errors::{
 use crate::explorer::find_types::{FindOptions, Found, SearchIndex};
 use crate::explorer::nav::same_item;
 use crate::explorer::ops_types::{ClipboardFiles, FileOp, JobKind, NewKind, Performed};
-use crate::explorer::source::{Access, CompressRequest, Effect, Fut, Resolved, Source};
+use crate::explorer::source::{CompressRequest, Effect, Fut, Resolved, Source};
 use crate::explorer::types::{Drive, DriveKind, KnownFolder, ListError, ListKind, Listed};
+use glint_core::access::Access;
 use glint_core::host::async_runtime::JoinError;
 use glint_core::shell::WindowsError;
 use glint_model::entries::FileEntry;

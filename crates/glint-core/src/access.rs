@@ -23,29 +23,38 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
-/// "granted": the folder opens now. "refused": even administrators may not change who opens it
-/// (System Volume Information, `WindowsApps`). "stillDenied": the account may open it now, yet a rule in
-/// its permissions denies it. Fails with [`Failure::Cancelled`] when the approval was declined.
+/// What Get access came to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Access {
+    /// The folder opens now.
+    Granted,
+    /// Even administrators may not change who opens it (System Volume Information, `WindowsApps`).
+    Refused,
+    /// The account may open it now, yet a rule in its permissions denies it.
+    StillDenied,
+}
+
+/// Gives this account read access to the folder at `path`, and says what came of it.
 ///
 /// # Errors
 ///
 /// When `path` can't be resolved, the helper that grants access can't be found or started, or the approval is
 /// declined ([`Failure::Cancelled`]).
-pub async fn grant_access(window: Window, path: String) -> Result<&'static str, Error> {
+pub async fn grant_access(window: Window, path: String) -> Result<Access, Error> {
     let owner = window.hwnd().ok().map(|h| h.0 as isize);
     spawn_blocking(move || {
         let path = fsx::normalize(&path)?;
         let bundled = || crate::index::bundled().map_err(std::io::Error::other);
         match access::request(bundled, Path::new(&path), owner) {
             Ok(()) => Ok(if fsx::probe(Path::new(&path)).is_ok() {
-                "granted"
+                Access::Granted
             } else {
-                "stillDenied"
+                Access::StillDenied
             }),
-            Err(Failure::Refused) => Ok("refused"),
+            Err(Failure::Refused) => Ok(Access::Refused),
             Err(Failure::Cancelled) => Err(Failure::Cancelled.into()),
             // Something inside couldn't be changed: the folder opens, and that item says so when opened.
-            Err(_) if fsx::probe(Path::new(&path)).is_ok() => Ok("granted"),
+            Err(_) if fsx::probe(Path::new(&path)).is_ok() => Ok(Access::Granted),
             Err(failure) => Err(failure.into()),
         }
     })
