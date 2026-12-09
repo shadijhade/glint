@@ -5,7 +5,7 @@
 use super::commands::{self, Command, Inputs, Kind, Run};
 use super::*;
 use crate::actions;
-use crate::explorer::fake::{FakeDisk, file, folder};
+use crate::explorer::fake::{FakeDisk, file, folder, path_with_unit};
 use crate::explorer::{Drive, DriveKind, Explorer, KnownFolder, KnownId, init_with};
 use crate::testing;
 use glint_model::rank::Visit;
@@ -80,6 +80,21 @@ fn nothing_typed_lists_the_folders_used_most_then_every_command() {
     assert!(shown.iter().all(|c| !c.search_only));
     assert!(!ids(&shown).iter().any(|id| id.starts_with("tiles-")));
     assert!(ids(&shown).contains(&"new-tab"));
+}
+
+#[test]
+fn a_known_folder_opens_at_its_own_path_when_the_path_is_not_valid_unicode() {
+    let _guard = testing::lock();
+    let odd = path_with_unit("C:\\Users\\me\\Docs", 0xD800, "");
+    let inputs = Inputs {
+        known: vec![(KnownId::Documents, odd.clone())],
+        ..inputs()
+    };
+    let documents = commands::folders(&inputs)
+        .into_iter()
+        .find(|c| c.label.as_ref() == "Documents")
+        .expect("the known folder is offered");
+    assert!(matches!(&documents.run, Run::Navigate(place) if *place == Location::from_path(&odd)));
 }
 
 #[test]

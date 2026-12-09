@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::drops::dispatch;
-use crate::explorer::fake::{FakeDisk, file};
+use crate::explorer::fake::{FakeDisk, file, path_with_unit};
 use crate::explorer::{Explorer, FileOp, KnownFolder, KnownId};
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEvent};
 use crate::state;
@@ -15,6 +15,7 @@ use glint_model::store::StartFolder;
 use gpui_kit::test::{ClickOptions, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{ElementId, Entity, MouseButton, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
+use std::path::PathBuf;
 
 const HOME: &str = "C:\\Users\\me";
 const DOWNLOADS: &str = "C:\\Users\\me\\Downloads";
@@ -396,7 +397,7 @@ fn tile_middle(visual: &mut VisualTestContext, view: &Entity<ThisPc>, index: usi
 /// A drag of `paths` over the point (x, y), dropped there with `effect` if the tile takes it. Returns the answer
 /// the tile gave while the drag was over the point.
 fn drop_at(visual: &mut VisualTestContext, paths: &[&str], (x, y): (f32, f32), effect: DropEffect) -> Answer {
-    let files: Vec<std::path::PathBuf> = paths.iter().map(std::path::PathBuf::from).collect();
+    let files: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
     let answers = DropAnswers::default();
     visual.update(|window, cx| {
         window.render_frame(cx);
@@ -521,7 +522,7 @@ fn the_tile_under_the_files_lights_up_and_lets_go_when_they_leave(cx: &mut TestA
     let (mut visual, view, _explorer, _disk) = setup(cx, standard_drives(), false);
     let (x, y) = tile_middle(&mut visual, &view, 1);
     let answers = DropAnswers::default();
-    let files = vec![std::path::PathBuf::from("C:\\Users\\me\\Desktop\\a.txt")];
+    let files = vec![PathBuf::from("C:\\Users\\me\\Desktop\\a.txt")];
     visual.update(|window, cx| {
         window.render_frame(cx);
         dispatch(
@@ -768,4 +769,31 @@ fn the_card_is_not_drawn_without_an_index_source(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, _view, _explorer, _disk) = setup(cx, standard_drives(), false);
     assert!(!has(&mut visual, OFFER));
+}
+
+#[gpui_kit::test]
+fn a_tile_whose_path_is_not_valid_unicode_is_found_by_that_path(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    cx.update(testing::init);
+    cx.update(|cx| state::update(cx, |settings| settings.start_folder = StartFolder::ThisPc));
+    let odd = path_with_unit("C:\\Users\\me\\Odd", 0xD800, "");
+    let disk = FakeDisk::new();
+    disk.folder("C:\\", vec![]);
+    disk.set_known(vec![KnownFolder {
+        id: KnownId::Documents,
+        name: "Documents",
+        path: odd.clone(),
+    }]);
+    disk.set_drives(standard_drives());
+    cx.update(|cx| crate::explorer::init_with(cx, disk.source()));
+    let explorer = cx.update(|cx| crate::explorer::explorer(cx));
+    let (mut visual, view) = testing::open_window(cx, |window, cx| cx.new(|cx| ThisPc::new(0, window, cx)));
+    visual.update(|_, cx| explorer.update(cx, |e, cx| e.init_explorer(Vec::new(), cx).detach()));
+    settle(&mut visual);
+    frame(&mut visual);
+    let spot = |visual: &mut VisualTestContext, path: &Path| visual.update(|_, cx| view.read(cx).spot_of(path));
+    assert!(spot(&mut visual, &odd).is_some(), "the tile is found by its own path");
+    // The same path with U+FFFD for the unpaired surrogate is another folder.
+    let lossy = PathBuf::from(odd.to_string_lossy().into_owned());
+    assert_eq!(spot(&mut visual, &lossy), None);
 }
