@@ -7,8 +7,8 @@
 #   holds | min | max | n | yes or no
 # - terms: what `terms(query)` gives; empty for none. A term holds its `!` and its key (`label:`) as typed.
 # - number: how `range` reads the amount. `whole` is the width and height reader; `seconds` is the duration reader
-#   ("90", "5m", "1h", "1:30"); `age` is the reader of `dm:` (h, d, w, y), where an amount alone means `<` and `=`
-#   is refused.
+#   ("90", "5m", "1h", "1:30"); `size` is the reader of `size:` (b, kb, mb, gb, tb in 1024s); `age` is the reader
+#   of `dm:` (h, d, w, y), where an amount alone means `<` and `=` is refused.
 # - result: `min..max`, each a whole number or - for an open end, or `none` when the value is not a range.
 #   `>` and `<` leave the number out (`>5` is 6..-); `<0` is `none`, there is nothing below 0.
 # - holds: whether n is in the range min..max, both included; - is an open end.
@@ -85,6 +85,23 @@ range | seconds | +5 | none
 range | seconds | :30 | none
 range | seconds | 1: | none
 range | seconds | >> | none
+# range: size, in bytes
+range | size | 10 | 10..10
+range | size | =10b | 10..10
+range | size | >1kb | 1025..-
+range | size | >=1kb | 1024..-
+range | size | <1kb | -..1023
+range | size | <=1.5kb | -..1536
+range | size | 2MB | 2097152..2097152
+range | size | 1tb | 1099511627776..1099511627776
+range | size | <0 | none
+range | size | <0kb | none
+range | size | =>5 | none
+range | size | <>5 | none
+range | size | ==5 | none
+range | size | >>5 | none
+range | size | 5x | none
+range | size | | none
 # range: age, in whole seconds
 range | age | 7d | -..604799
 range | age | <7d | -..604799

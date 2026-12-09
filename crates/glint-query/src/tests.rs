@@ -1,4 +1,4 @@
-use crate::values::{age, range, seconds, whole};
+use crate::values::{age, range, seconds, size, whole};
 use crate::*;
 
 /// A file named `name` of `size` bytes, modified `age_secs` seconds ago.
@@ -146,6 +146,15 @@ fn a_size_below_0_bytes_is_refused_rather_than_read_as_empty_files() {
         assert_eq!(parse(bad), Err(QueryError::Size(bad.into())), "{bad}");
     }
     assert_eq!(parse("size:<1").unwrap().filters.size().max, Some(0));
+}
+
+#[test]
+fn a_size_takes_only_the_operators_it_names() {
+    for bad in ["size:=>5", "size:<>5", "size:==5", "size:>>5", "size:=<5", "size:><5"] {
+        assert_eq!(parse(bad), Err(QueryError::Size(bad.into())), "{bad}");
+    }
+    let size = |query: &str| parse(query).unwrap().filters.size();
+    assert_eq!(size("size:=5kb"), size("size:5kb"));
 }
 
 #[test]
@@ -416,6 +425,7 @@ fn the_filter_syntax_fixture_cases_all_hold() {
                 let got = match f[1] {
                     "whole" => range(f[2], whole),
                     "seconds" => range(f[2], seconds),
+                    "size" => range(f[2], size),
                     "age" => age(f[2]),
                     other => panic!("{at}: number {other}"),
                 };

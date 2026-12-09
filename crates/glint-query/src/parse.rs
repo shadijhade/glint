@@ -3,7 +3,7 @@
 use crate::filters::{Filters, Kind, Prop, PropKey};
 use crate::marks::is_marks_term;
 use crate::terms::terms;
-use crate::values::{age, range, seconds, size, split_op, taken, whole};
+use crate::values::{age, range, seconds, size, taken, whole};
 
 /// A malformed filter. Its text is shown to the user and gives the term and the expected syntax.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -75,17 +75,10 @@ pub fn parse(query: &str) -> Result<Query, QueryError> {
                     .filter(|e| !e.is_empty()),
             ),
             Key::Size => {
-                let (op, amount) = split_op(value);
-                let bad = || QueryError::Size(term.clone());
-                let bytes = size(amount).ok_or_else(bad)?;
-                match op {
-                    ">" => filters.size.min = Some(bytes.saturating_add(1)),
-                    ">=" => filters.size.min = Some(bytes),
-                    // Nothing is smaller than 0 bytes.
-                    "<" => filters.size.max = Some(bytes.checked_sub(1).ok_or_else(bad)?),
-                    "<=" => filters.size.max = Some(bytes),
-                    _ => (filters.size.min, filters.size.max) = (Some(bytes), Some(bytes)),
-                }
+                // A later bound replaces an earlier one on the same side.
+                let range = range(value, size).ok_or_else(|| QueryError::Size(term.clone()))?;
+                filters.size.min = range.min.or(filters.size.min);
+                filters.size.max = range.max.or(filters.size.max);
             }
             Key::Modified => {
                 // A later bound replaces an earlier one on the same side.
