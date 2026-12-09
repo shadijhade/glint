@@ -5,6 +5,7 @@
 //! same program, keeping nothing of its own. `glint_ui::run` reads the command line first
 //! (`platform::launch::begin`, `platform::secondary`); a worker's command line never starts with `--window`.
 
+#![forbid(unsafe_code)]
 // No console window in release builds on Windows (the debug build keeps one for its logs).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
