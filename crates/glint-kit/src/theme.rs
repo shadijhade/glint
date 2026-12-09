@@ -50,7 +50,9 @@ fn from_rgb([r, g, b]: [u8; 3]) -> Hsla {
 pub struct Tokens {
     /// Whether these are the dark set.
     pub dark: bool,
+    /// The opaque fill of the content, for what must hide what is under it.
     pub background: Hsla,
+    /// Text and icons on `background`, `chrome` and `sheet`.
     pub foreground: Hsla,
     /// Windows 11's gray chrome (title bar, toolbars) over the white content.
     pub chrome: Hsla,
@@ -65,13 +67,19 @@ pub struct Tokens {
     /// Where you are, in the rail: the fill of the tab shown and of its place. Gray and see-through, a step
     /// past the hover's, and all that marks them: no bar at the edge, no outline.
     pub current: Hsla,
+    /// The fill of a panel set apart in a page, such as a preview's frame or the readme.
     pub card: Hsla,
+    /// The fill of menus, flyouts and other floating panels.
     pub popover: Hsla,
+    /// Text on `popover`.
     pub popover_foreground: Hsla,
     /// The accent: Glint's pink, or Windows' accent color.
     pub primary: Hsla,
+    /// Text and icons on `primary`, white or near-black as the accent's lightness needs.
     pub primary_foreground: Hsla,
+    /// A quiet fill for tracks, bars and badges.
     pub muted: Hsla,
+    /// Secondary text: captions, details and hints.
     pub muted_foreground: Hsla,
     /// Hover and highlight fill. See-through in both modes (white at 7% in the dark, near-black at 5.5% in the
     /// light), as Windows 11's are, so it shows on every surface.
@@ -90,25 +98,37 @@ pub struct Tokens {
     /// The glint: the logo's sparkle as a two-color sweep (pink to fuchsia, or Windows' accent and its darker
     /// shade), for what is loading and nothing else. What is selected or current is one even fill.
     pub glint_from: Hsla,
+    /// The color the glint's sweep ends on.
     pub glint_to: Hsla,
+    /// The color of errors and of actions that delete or can't be undone.
     pub destructive: Hsla,
+    /// Text on `destructive`.
     pub destructive_foreground: Hsla,
+    /// A fixed gray for dividers and the outlines of things that don't float.
     pub border: Hsla,
+    /// The outline of text fields.
     pub input: Hsla,
+    /// The focus ring round what the keyboard is on, in the accent.
     pub ring: Hsla,
-    /// Text fields: their fill, and the fill while typing.
+    /// A text field's fill.
     pub field: Hsla,
+    /// A text field's fill while it has the keyboard.
     pub field_focus: Hsla,
     /// Good news (emerald-600 / emerald-400 in dark): "Healthy".
     pub success: Hsla,
     /// Attention (amber-600 / amber-400 in dark): "Needs a look".
     pub warning: Hsla,
-    /// Preview syntax colors (GitHub's light and dark).
+    /// Keywords, in a preview's syntax colors (GitHub's light and dark).
     pub tk_keyword: Hsla,
+    /// String literals.
     pub tk_string: Hsla,
+    /// Number literals.
     pub tk_number: Hsla,
+    /// Function and method names.
     pub tk_function: Hsla,
+    /// Markup tag names.
     pub tk_tag: Hsla,
+    /// Markup attribute names.
     pub tk_attr: Hsla,
 }
 
@@ -237,8 +257,11 @@ fn text_on([r, g, b]: [u8; 3]) -> Hsla {
 /// Windows' accent color and its shades, as sRGB: the base, then lighter (1–3) and darker (1–3).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WindowsAccent {
+    /// The accent color itself.
     pub accent: [u8; 3],
+    /// Its lighter shades, from the nearest (Windows' `AccentLight1`) to the lightest.
     pub light: [[u8; 3]; 3],
+    /// Its darker shades, from the nearest (Windows' `AccentDark1`) to the darkest.
     pub dark: [[u8; 3]; 3],
 }
 
@@ -319,9 +342,13 @@ fn watch_windows_accent(changed: async_channel::Sender<WindowsAccent>) {
 /// The settings the theme reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Looks {
+    /// Which palette to use: light, dark, or Windows' app mode.
     pub theme: ThemeSetting,
+    /// Where the accent comes from: Glint's pink or Windows' accent color.
     pub accent: Accent,
+    /// What is behind the content: Mica or an opaque fill.
     pub backdrop: Backdrop,
+    /// How large text is drawn.
     pub font_size: FontSize,
 }
 
@@ -451,8 +478,11 @@ pub fn label_wash(color: u32, _cx: &App) -> Hsla {
 /// The colors of the compare marks, and (amber) of the bars over a closed folder and a search that stopped early.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tone {
+    /// Items that differ between the panes, and the bars over a closed folder and a search that stopped early.
     Amber,
+    /// Items in only one pane.
     Emerald,
+    /// Items newer in one pane.
     Sky,
 }
 
@@ -544,6 +574,7 @@ struct Applied(usize);
 #[cfg(any(test, feature = "test-support"))]
 impl Global for Applied {}
 
+/// How many times [`apply`] has run in this app.
 #[cfg(any(test, feature = "test-support"))]
 pub fn times_applied(cx: &App) -> usize {
     cx.try_global::<Applied>().map_or(0, |applied| applied.0)
@@ -757,7 +788,9 @@ fn map_colors(theme: &mut Theme, t: &Tokens, chrome: Hsla) {
 /// A kind of file's icon colors: the stroke, and the fill some get (the folder's).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct KindTone {
+    /// The icon's stroke.
     pub color: Hsla,
+    /// The fill inside its outline, which only some kinds have.
     pub fill: Option<Hsla>,
 }
 
@@ -872,16 +905,22 @@ pub fn kind_tone(kind: &glint_model::file_types::Kind, cx: &App) -> KindTone {
     tone
 }
 
-/// A place Glint knows by more than its path: each has a color of its own, the same wherever it is drawn (its
+/// A place that is more than its path: each has a color of its own, the same wherever it is drawn (its
 /// chip in the rail, its card on This PC, its folder in a list) and in the light behind the window while you
 /// are in it, so where you are can be told from the corner of the eye.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Place {
+    /// The Recent page, of files opened lately.
     Recent,
+    /// The Gallery, of the photos and videos in its folders.
     Gallery,
+    /// A known folder such as Documents or Downloads.
     Known(glint_model::paths::KnownId),
+    /// A drive's root.
     Drive,
+    /// A Linux distribution's files, under `\\wsl$`.
     Wsl,
+    /// The Recycle Bin.
     RecycleBin,
 }
 

@@ -7,91 +7,101 @@
 //! the tooltips read the same table, so what they show is what is bound. The views handle the actions, and an action
 //! nothing handles does nothing.
 
-use gpui_kit::{Action, App, KeyBinding, KeyBindingContextPredicate, actions};
+use gpui_kit::{Action, App, KeyBinding, KeyBindingContextPredicate};
 use std::rc::Rc;
 
-actions!(
-    glint,
-    [
-        // Tabs and panes
-        NewTab,
-        CloseTab,
-        ReopenClosedTab,
-        NextTab,
-        PreviousTab,
-        OpenInNewTab,
-        NewWindow,
-        DualPane,
-        CompareFiles,
-        ComparePanes,
-        OtherPane,
-        SwapPanes,
-        // Navigation and search
-        CommandPalette,
-        // Alt+J: badges of letters on everything in sight, typed to jump there.
-        HopMode,
-        SearchHere,
-        FocusAddress,
-        Back,
-        // Backspace: Back, or Up with nothing to go back to.
-        BackOrUp,
-        Forward,
-        Up,
-        Refresh,
-        // View
-        ToggleHidden,
-        TogglePreview,
-        GridView,
-        ListView,
-        FlatView,
-        AddToBasket,
-        ToggleBasket,
-        ColumnsView,
-        GridLarger,
-        GridSmaller,
-        GridReset,
-        DiskUsage,
-        ToggleTimeMachine,
-        FreezeOrder,
-        // The file list
-        OpenItem,
-        QuickLook,
-        Rename,
-        BatchRename,
-        Delete,
-        DeletePermanently,
-        Undo,
-        SelectAll,
-        Copy,
-        Cut,
-        Paste,
-        CopyPath,
-        NewFolder,
-        ShowItemMenu,
-        Properties,
-        // Marks: Alt+0 takes the label off, Alt+T and Alt+N edit the tags and the comment
-        ClearLabel,
-        EditTags,
-        EditComment,
-        // Windows and dialogs
-        OpenSettings,
-        ShowShortcuts,
-        // The search box: how the words are matched inside files
-        TextMatchCase,
-        TextWholeWord,
-        TextRegex,
-        // Quick Look
-        CloseQuickLook,
-        QuickLookNext,
-        QuickLookPrevious,
-        QuickLookScrollUp,
-        QuickLookScrollDown,
-        // Compare two files
-        ComparePreviousChange,
-        CompareNextChange,
-        CompareFind,
-    ]
-);
+// One unit struct per command, made by `actions!`.
+#[expect(
+    missing_docs,
+    reason = "each command is named for what it does, as the module's header says"
+)]
+mod commands {
+    use gpui_kit::actions;
+
+    actions!(
+        glint,
+        [
+            // Tabs and panes
+            NewTab,
+            CloseTab,
+            ReopenClosedTab,
+            NextTab,
+            PreviousTab,
+            OpenInNewTab,
+            NewWindow,
+            DualPane,
+            CompareFiles,
+            ComparePanes,
+            OtherPane,
+            SwapPanes,
+            // Navigation and search
+            CommandPalette,
+            // Alt+J: badges of letters on everything in sight, typed to jump there.
+            HopMode,
+            SearchHere,
+            FocusAddress,
+            Back,
+            // Backspace: Back, or Up with nothing to go back to.
+            BackOrUp,
+            Forward,
+            Up,
+            Refresh,
+            // View
+            ToggleHidden,
+            TogglePreview,
+            GridView,
+            ListView,
+            FlatView,
+            AddToBasket,
+            ToggleBasket,
+            ColumnsView,
+            GridLarger,
+            GridSmaller,
+            GridReset,
+            DiskUsage,
+            ToggleTimeMachine,
+            FreezeOrder,
+            // The file list
+            OpenItem,
+            QuickLook,
+            Rename,
+            BatchRename,
+            Delete,
+            DeletePermanently,
+            Undo,
+            SelectAll,
+            Copy,
+            Cut,
+            Paste,
+            CopyPath,
+            NewFolder,
+            ShowItemMenu,
+            Properties,
+            // Marks: Alt+0 takes the label off, Alt+T and Alt+N edit the tags and the comment
+            ClearLabel,
+            EditTags,
+            EditComment,
+            // Windows and dialogs
+            OpenSettings,
+            ShowShortcuts,
+            // The search box: how the words are matched inside files
+            TextMatchCase,
+            TextWholeWord,
+            TextRegex,
+            // Quick Look
+            CloseQuickLook,
+            QuickLookNext,
+            QuickLookPrevious,
+            QuickLookScrollUp,
+            QuickLookScrollDown,
+            // Compare two files
+            ComparePreviousChange,
+            CompareNextChange,
+            CompareFind,
+        ]
+    );
+}
+pub use commands::*;
 
 /// Go to the tab at `index` (0-based; Ctrl+1…9). Not a unit action, so not in the macro above.
 #[derive(Clone, PartialEq, Eq, Debug, Action)]

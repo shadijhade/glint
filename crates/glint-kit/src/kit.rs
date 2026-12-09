@@ -43,11 +43,17 @@ pub fn tooltip(text: SharedString, window: &mut Window, cx: &mut App) -> gpui_ki
     gpui_kit::component::tooltip::Tooltip::new(text).build(window, cx)
 }
 
-/// Overlay stacking order (`deferred(..).with_priority(..)`), below tooltips (`200`).
+/// Overlay priorities (`deferred(..).with_priority(..)`) rise from this one and stay below tooltips (200). This
+/// one is for panels that hang off a field (the address's suggestions, the find box's options) and the autoscroll
+/// marker.
 pub const Z_HINTS: usize = 10;
+/// The peek card shown for the item under the pointer.
 pub const Z_PEEK: usize = 15;
+/// The address bar's folder flyouts.
 pub const Z_FLYOUT: usize = 20;
+/// Menus and pop-ups, at gpui-kit's own priority for them.
 pub const Z_POPUP: usize = gpui_kit::base::POPUP_PRIORITY;
+/// Hop mode's letter badges, over every menu.
 pub const Z_HOP: usize = Z_POPUP + 20;
 
 /// The tallest a menu, dropdown or popover may be, so no menu takes the whole window (what doesn't fit scrolls
