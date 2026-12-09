@@ -435,7 +435,7 @@ trait Service {
 
     /// How many files are below `folder`, all the way down. None when the index doesn't have the folder or its
     /// drive.
-    fn files_below(&self, folder: &str) -> Option<u64>;
+    fn files_below(&self, folder: &Path) -> Option<u64>;
 
     /// Runs `request`, handing each event to `on` until it returns false.
     ///
@@ -453,8 +453,8 @@ impl Service for Installed<'_> {
         crate::find::same_service()
     }
 
-    fn files_below(&self, folder: &str) -> Option<u64> {
-        client::sizes_counted(folder).ok()?.files
+    fn files_below(&self, folder: &Path) -> Option<u64> {
+        client::sizes_of(folder, true).ok()?.files
     }
 
     fn search(&self, request: &SearchRequest, on: &mut dyn FnMut(Event) -> bool) -> Result<(), client::Error> {
@@ -493,7 +493,7 @@ fn from_index(
     if !service.current() {
         return Ok(None);
     }
-    let Some(files) = service.files_below(&first) else {
+    let Some(files) = service.files_below(&first_path(root)) else {
         return Ok(None);
     };
     if is_linked_folder(&first, linked) {
@@ -978,12 +978,13 @@ mod tests {
     type Reply = Box<dyn Fn() -> (Vec<Event>, Option<client::Error>)>;
 
     /// A stand-in for the service, set up with whether it's this app's version, how many files it counts below the
-    /// folder, and its answer to a search (its events, then an error part way or none). It keeps the requests it
-    /// was sent.
+    /// folder, and its answer to a search (its events, then an error part way or none). It keeps the folders it
+    /// counted in and the requests it was sent.
     struct Fake {
         current: bool,
         files: Option<u64>,
         reply: Reply,
+        counted: RefCell<Vec<PathBuf>>,
         asked: RefCell<Vec<SearchRequest>>,
     }
 
@@ -992,7 +993,8 @@ mod tests {
             self.current
         }
 
-        fn files_below(&self, _: &str) -> Option<u64> {
+        fn files_below(&self, folder: &Path) -> Option<u64> {
+            self.counted.borrow_mut().push(folder.to_path_buf());
             self.files
         }
 
@@ -1013,6 +1015,7 @@ mod tests {
             current: true,
             files: Some(1234),
             reply: Box::new(reply),
+            counted: RefCell::default(),
             asked: RefCell::default(),
         }
     }
@@ -1074,6 +1077,16 @@ mod tests {
             ..fake(one_file)
         };
         assert_eq!(ask(r"X:\Work", &behind).unwrap().files_scanned, 1);
+    }
+
+    #[test]
+    fn the_files_below_a_folder_are_counted_by_every_unit_of_its_name() {
+        let file = crate::index::odd_path();
+        let folder = file.parent().unwrap();
+        let service = fake(one_file);
+        let answer = from_index(folder, HOUR, &AtomicBool::new(false), &service, &mut none_linked);
+        assert!(answer.unwrap().is_some_and(|report| report.from_index));
+        assert_eq!(*service.counted.borrow(), [folder]);
     }
 
     #[test]

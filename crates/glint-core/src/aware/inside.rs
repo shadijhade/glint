@@ -41,7 +41,7 @@ pub fn inside(path: &Path, lane: Lane, stop: &AtomicBool, on: &mut (dyn FnMut(In
 /// The index's answer for `path`, when it covers it: the sizes, with the files and folders below counted in
 /// the service (one pass over its names, nothing sent but the counts).
 fn from_index(path: &Path) -> Option<Inside> {
-    let sizes = shadui_index::client::sizes_counted(&path.to_string_lossy()).ok()?;
+    let sizes = shadui_index::client::sizes_of(path, true).ok()?;
     let junk = sizes
         .sizes
         .iter()
