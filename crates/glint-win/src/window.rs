@@ -13,6 +13,7 @@ use std::marker::PhantomData;
 use std::ops::ControlFlow;
 use std::os::windows::ffi::OsStringExt;
 use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
 use windows::Win32::Foundation::{HMODULE, HWND, LPARAM, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{
     DWM_WINDOW_CORNER_PREFERENCE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
@@ -27,13 +28,14 @@ use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWi
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::WindowsAndMessaging::{
-    AllowSetForegroundWindow, EVENT_SYSTEM_FOREGROUND, EnumChildWindows, EnumWindows, GA_PARENT, GetAncestor,
-    GetClassNameW, GetForegroundWindow, GetWindowPlacement, GetWindowRect, GetWindowThreadProcessId, IDC_ARROW,
-    IsIconic, IsWindow, IsWindowVisible, LoadCursorW, MONITORINFOF_PRIMARY, OBJID_WINDOW, RegisterClassW,
-    SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED,
-    SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SendMessageW, SetForegroundWindow,
-    SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WM_GETTEXT, WM_GETTEXTLENGTH,
-    WM_SETTEXT, WNDCLASSW, WNDPROC, WPF_RESTORETOMAXIMIZED,
+    AllowSetForegroundWindow, EVENT_SYSTEM_FOREGROUND, EnumChildWindows, EnumWindows, FindWindowExW, GA_PARENT,
+    GetAncestor, GetClassNameW, GetDlgItem, GetForegroundWindow, GetWindowPlacement, GetWindowRect,
+    GetWindowThreadProcessId, IDC_ARROW, IsIconic, IsWindow, IsWindowVisible, LoadCursorW, MONITORINFOF_PRIMARY,
+    OBJID_WINDOW, RegisterClassW, SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD, SMTO_ABORTIFHUNG, SW_HIDE, SW_RESTORE,
+    SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
+    SWP_SHOWWINDOW, SendMessageTimeoutW, SendMessageW, SetForegroundWindow, SetWindowPlacement, SetWindowPos,
+    ShowWindow, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WM_GETTEXT, WM_GETTEXTLENGTH, WM_SETTEXT, WNDCLASSW, WNDPROC,
+    WPF_RESTORETOMAXIMIZED,
 };
 use windows::core::{BOOL, HSTRING, PCWSTR};
 
@@ -412,6 +414,105 @@ impl Hwnd {
         // SAFETY: Windows checks the handle, and `text` ends in a zero and lives until the call returns. Windows copies
         // it across for a window of another process.
         unsafe { SendMessageW(self.get(), WM_SETTEXT, None, Some(LPARAM(text.as_ptr() as isize))) };
+    }
+
+    /// The window's text, up to `longest` units of it and never more than [`LONGEST_TEXT`], waiting up to `timeout`
+    /// for the window to answer, and not at all once its thread is hung.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window, or the window's thread is hung or doesn't answer in time.
+    pub fn text_within(self, longest: usize, timeout: Duration) -> Result<OsString, CallError> {
+        let longest = longest.min(LONGEST_TEXT);
+        let mut text = vec![0u16; longest + 1];
+        let pointer = LPARAM(text.as_mut_ptr() as isize);
+        // SAFETY: `text` has the units the message says, and is kept below while the window may still write to it.
+        match unsafe { self.send_within(WM_GETTEXT, WPARAM(text.len()), pointer, timeout) } {
+            Ok(copied) => {
+                text.truncate(copied.min(longest));
+                Ok(OsString::from_wide(&text))
+            }
+            Err(error) => {
+                // A window of this process that answers late still writes to the buffer, so then it is never freed.
+                if self.process_id() == std::process::id() {
+                    std::mem::forget(text);
+                }
+                Err(error)
+            }
+        }
+    }
+
+    /// Sets the window's text, as [`set_text`](Self::set_text) does, waiting up to `timeout` for the window to take
+    /// it, and not at all once its thread is hung.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window, or the window's thread is hung or doesn't answer in time.
+    pub fn set_text_within(self, text: &OsStr, timeout: Duration) -> Result<(), CallError> {
+        let text = wide(text);
+        let pointer = LPARAM(text.as_ptr() as isize);
+        // SAFETY: `text` ends in a zero, and is kept below while the window may still read it.
+        if let Err(error) = unsafe { self.send_within(WM_SETTEXT, WPARAM(0), pointer, timeout) } {
+            // A window of this process that answers late still reads the text, so then it is never freed.
+            if self.process_id() == std::process::id() {
+                std::mem::forget(text);
+            }
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    /// Sends the window `message`, waiting up to `timeout` for its answer, and not at all once its thread is hung.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window, or the window's thread is hung or doesn't answer in time.
+    ///
+    /// # Safety
+    ///
+    /// What `lparam` points to must be what the message takes, and must stay alive while the window may use it. A
+    /// window of this process still handles the message after a timeout, so for one of those that is for good. Windows
+    /// copies the data across for a window of another process, which can't use it once the call has returned.
+    unsafe fn send_within(
+        self,
+        message: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+        timeout: Duration,
+    ) -> Result<usize, CallError> {
+        let milliseconds = u32::try_from(timeout.as_millis()).unwrap_or(u32::MAX);
+        let mut answer = 0;
+        // SAFETY: Windows checks the handle, and `answer` is a local the call writes. The caller vouches for `lparam`.
+        let sent = unsafe {
+            SendMessageTimeoutW(
+                self.get(),
+                message,
+                wparam,
+                lparam,
+                SMTO_ABORTIFHUNG,
+                milliseconds,
+                Some(&raw mut answer),
+            )
+        };
+        if sent.0 == 0 {
+            return Err(CallError::last("SendMessageTimeoutW"));
+        }
+        Ok(answer)
+    }
+
+    /// The window's first child of the class `class`, such as `#32770` for the page of a wizard.
+    #[must_use]
+    pub fn first_child_of_class(self, class: &str) -> Option<Hwnd> {
+        // SAFETY: Windows checks the handle, and the class is an `HSTRING` that lives until the call returns.
+        let child = unsafe { FindWindowExW(Some(self.get()), None, &HSTRING::from(class), PCWSTR::null()) };
+        child.ok().map(Hwnd::from)
+    }
+
+    /// The control with the id `id` in the dialog box this handle is to.
+    #[must_use]
+    pub fn dialog_item(self, id: i32) -> Option<Hwnd> {
+        // SAFETY: Windows checks the handle, and the id is a number.
+        unsafe { GetDlgItem(Some(self.get()), id) }.ok().map(Hwnd::from)
     }
 }
 
@@ -958,6 +1059,30 @@ mod tests {
             ControlFlow::Break(())
         });
         assert_eq!(seen, 1, "the walk stops where it breaks");
+    }
+
+    #[test]
+    fn a_window_text_is_read_and_set_within_a_time() {
+        let window = Hidden::new();
+        let child = Hidden::child_of(window.0);
+        let second = Duration::from_secs(1);
+        window
+            .0
+            .set_text_within(OsStr::new("held"), second)
+            .expect("the text is set");
+        assert_eq!(window.0.text_within(100, second).expect("the text"), "held");
+        assert_eq!(window.0.text_within(2, second).expect("the text's start"), "he");
+        assert_eq!(window.0.first_child_of_class("Static"), Some(child.0));
+        assert_eq!(
+            window.0.dialog_item(0),
+            Some(child.0),
+            "a child made without an id has 0"
+        );
+        let nothing = Hwnd::from_raw(0x7FFF_0000);
+        assert!(nothing.text_within(100, second).is_err());
+        assert!(nothing.set_text_within(OsStr::new("nothing"), second).is_err());
+        assert_eq!(nothing.first_child_of_class("Static"), None);
+        assert_eq!(nothing.dialog_item(0), None);
     }
 
     thread_local! {

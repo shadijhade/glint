@@ -8,6 +8,8 @@ use crate::host::identifier;
 use crate::host::ipc::Channel;
 use crate::proc;
 use glint_model::num::nearest_f64;
+use glint_win::window::Hwnd;
+use std::ffi::OsStr;
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -160,64 +162,39 @@ fn say(line: &str) {
 /// there (Installing Difftastic (2 of 5)).
 #[derive(Clone)]
 struct StatusLine {
-    text: isize,
+    text: Hwnd,
     prefix: String,
 }
 
+/// How long the installer gets to answer each message to its status line.
+const INSTALLER_ANSWERS_WITHIN: Duration = Duration::from_secs(1);
+
 impl StatusLine {
     fn find(installer: isize) -> Option<Self> {
-        use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-        use windows::Win32::UI::WindowsAndMessaging::{
-            FindWindowExW, GetDlgItem, IsWindow, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_GETTEXT,
-        };
-        use windows::core::{PCWSTR, w};
         // A silent install has no window: 0, which mustn't find some other program's.
         if installer == 0 {
             return None;
         }
-        // SAFETY: window handles go by value, and one whose window is gone fails its call; `buffer` is 512 units long
-        // and the message says so; `length` is a local the call writes.
-        unsafe {
-            let window = HWND(installer as _);
-            if !IsWindow(Some(window)).as_bool() {
-                return None;
-            }
-            let page = FindWindowExW(Some(window), None, w!("#32770"), PCWSTR::null()).ok()?;
-            let text = GetDlgItem(Some(page), 1006).ok()?;
-            let mut buffer = [0u16; 512];
-            let mut length = 0usize;
-            SendMessageTimeoutW(
-                text,
-                WM_GETTEXT,
-                WPARAM(buffer.len()),
-                LPARAM(buffer.as_mut_ptr() as isize),
-                SMTO_ABORTIFHUNG,
-                1000,
-                Some(&raw mut length),
-            );
-            let prefix = String::from_utf16_lossy(&buffer[..length.min(buffer.len())]);
-            Some(StatusLine {
-                text: text.0 as isize,
-                prefix: prefix.trim_end_matches(['…', '.', ' ']).to_string(),
-            })
+        let window = Hwnd::from_raw(installer);
+        if !window.is_window() {
+            return None;
         }
+        let text = window.first_child_of_class("#32770")?.dialog_item(1006)?;
+        // What the installer put there, or nothing when it doesn't answer.
+        let prefix = text
+            .text_within(511, INSTALLER_ANSWERS_WITHIN)
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
+        Some(StatusLine {
+            text,
+            prefix: prefix.trim_end_matches(['…', '.', ' ']).to_string(),
+        })
     }
 
     fn show(&self, what: &str) {
-        use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-        use windows::Win32::UI::WindowsAndMessaging::{SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_SETTEXT};
-        let line: Vec<u16> = glint_win::text::wide(format!("{}: {what}", self.prefix));
-        // SAFETY: `line` ends in a NUL and outlives the call; the window handle goes by value.
-        unsafe {
-            SendMessageTimeoutW(
-                HWND(self.text as _),
-                WM_SETTEXT,
-                WPARAM(0),
-                LPARAM(line.as_ptr() as isize),
-                SMTO_ABORTIFHUNG,
-                1000,
-                None,
-            )
-        };
+        // A line the installer doesn't take leaves the install going.
+        let line = format!("{}: {what}", self.prefix);
+        let _ = self.text.set_text_within(OsStr::new(&line), INSTALLER_ANSWERS_WITHIN);
     }
 }
