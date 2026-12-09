@@ -5,11 +5,12 @@ use super::file::write_atomic;
 use glint_model::location::Location;
 use glint_model::marks::{Label, MAX_LABELS, label_of};
 use glint_model::num::{saturating_i64, saturating_u64};
+use glint_model::path_json;
 use glint_model::rank::Visit;
 use glint_model::store::{AppState, FolderView, HistoryItem, OrderedMap, RemoteConnection, SavedSearch, Settings};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The biggest settings file Import takes.
 const MAX_SETTINGS_FILE: u64 = 4 << 20;
@@ -288,6 +289,8 @@ fn known_settings(given: Option<&Value>) -> Map<String, Value> {
                 value.is_array()
             } else {
                 js_typeof(value) == js_typeof(fallback)
+                    // A path that isn't valid Unicode is saved as its UTF-16 units, not as text.
+                    || (key == "editorPath" && is_path(value))
             };
         if fits {
             known.insert(key.clone(), value.clone());
@@ -312,6 +315,11 @@ fn list<T: serde::de::DeserializeOwned>(value: Option<&Value>, keep: impl Fn(&Ma
 
 fn is_str(map: &Map<String, Value>, key: &str) -> bool {
     map.get(key).is_some_and(Value::is_string)
+}
+
+/// Whether `value` is a path in a form the settings write: its text, or its units when it isn't valid Unicode.
+fn is_path(value: &Value) -> bool {
+    path_json::deserialize::<_, PathBuf>(value).is_ok()
 }
 
 /// Whether `key` holds a place in a form the saved state writes: its text, or its units when it isn't valid Unicode.
