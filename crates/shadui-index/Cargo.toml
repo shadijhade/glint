@@ -18,10 +18,10 @@ name = "shadui-index"
 path = "src/main.rs"
 
 [dependencies]
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-memchr = "2"
-rayon = "1"
+serde.workspace = true
+serde_json.workspace = true
+memchr.workspace = true
+rayon.workspace = true
 thiserror.workspace = true
 # The search syntax, read once for the service and the app (query.rs re-exports it).
 glint-query = { path = "../glint-query" }
@@ -33,7 +33,7 @@ semver.workspace = true
 [target.'cfg(windows)'.dependencies]
 # Where the profiles are, and which Windows this is.
 windows-registry.workspace = true
-windows = { version = "0.101", features = [
+windows = { workspace = true, features = [
     # Whether the Microsoft Store package that installed the service is still installed (service.rs).
     "ApplicationModel",
     "Management_Deployment",

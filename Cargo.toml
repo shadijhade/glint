@@ -74,6 +74,8 @@ windows-registry = "0.101"
 proptest = { version = "1", default-features = false, features = ["std"] }
 semver = "1"
 thiserror = "2"
+memchr = "2"
+rayon = "1.12"
 
 # GPUI with the right-to-left fix (docs/gpui/rtl-fix.patch), vendored from crates.io and patched.
 [patch.crates-io]
