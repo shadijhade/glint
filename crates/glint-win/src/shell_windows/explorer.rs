@@ -5,10 +5,8 @@
 use crate::error::{CallError, Named};
 use crate::shell::IdList;
 use std::path::{Path, PathBuf};
-use windows::Win32::System::Com::IBindCtx;
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
-use windows::Win32::UI::Shell::{ILFindLastID, SHOpenFolderAndSelectItems, SHParseDisplayName};
-use windows::core::HSTRING;
+use windows::Win32::UI::Shell::{ILFindLastID, SHOpenFolderAndSelectItems};
 
 /// Why File Explorer didn't show a folder.
 #[derive(Debug, thiserror::Error)]
@@ -29,8 +27,8 @@ pub enum SelectError {
 /// [`SelectError::UnknownFolder`] when the shell can't parse `folder`, and [`SelectError::Call`] when File Explorer
 /// can't open it.
 pub fn open_and_select(folder: &Path, items: &[PathBuf]) -> Result<(), SelectError> {
-    let folder = parsed(folder).ok_or(SelectError::UnknownFolder)?;
-    let items: Vec<IdList> = items.iter().filter_map(|item| parsed(item)).collect();
+    let folder = IdList::parse(folder).map_err(|_| SelectError::UnknownFolder)?;
+    let items: Vec<IdList> = items.iter().filter_map(|item| IdList::parse(item).ok()).collect();
     if items.is_empty() {
         // SAFETY: the folder's ID list lives until the call returns.
         unsafe { SHOpenFolderAndSelectItems(folder.as_ptr(), None, 0) }.named("SHOpenFolderAndSelectItems")?;
@@ -44,25 +42,6 @@ pub fn open_and_select(folder: &Path, items: &[PathBuf]) -> Result<(), SelectErr
     // SAFETY: the folder's ID list lives until the call returns, and so does `items`, which the children point into.
     unsafe { SHOpenFolderAndSelectItems(folder.as_ptr(), Some(&children), 0) }.named("SHOpenFolderAndSelectItems")?;
     Ok(())
-}
-
-/// The ID list of `path` as `SHParseDisplayName` gives it, under the known folder it is in. `None` when the shell can't
-/// parse it.
-fn parsed(path: &Path) -> Option<IdList> {
-    let mut pidl = std::ptr::null_mut();
-    // SAFETY: the name is a NUL-terminated string that outlives the call, and `pidl` is a local the call fills.
-    unsafe {
-        SHParseDisplayName(
-            &HSTRING::from(path.as_os_str()),
-            None::<&IBindCtx>,
-            &raw mut pidl,
-            0,
-            None,
-        )
-    }
-    .ok()?;
-    // SAFETY: SHParseDisplayName allocated the ID list with CoTaskMemAlloc, and nothing else frees it.
-    unsafe { IdList::from_raw(pidl) }
 }
 
 #[cfg(test)]

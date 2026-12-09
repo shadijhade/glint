@@ -61,7 +61,7 @@ impl IdList {
     /// # Errors
     ///
     /// When the shell can't parse `path`.
-    fn parse(path: &Path) -> Result<IdList, CallError> {
+    pub(crate) fn parse(path: &Path) -> Result<IdList, CallError> {
         let name = HSTRING::from(path.as_os_str());
         let mut pidl = std::ptr::null_mut();
         // SAFETY: the name is a NUL-terminated string that outlives the call; `pidl` is a local the call fills with
