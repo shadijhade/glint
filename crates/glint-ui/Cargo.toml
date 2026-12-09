@@ -1,6 +1,6 @@
 [package]
 name = "glint-ui"
-description = "Glint's interface on GPUI"
+description = "The top of Glint's window on GPUI: the start-up, the workspace that places the views, About and the updater"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

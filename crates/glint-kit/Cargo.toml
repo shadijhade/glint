@@ -1,6 +1,6 @@
 [package]
 name = "glint-kit"
-description = "Glint's controls, theme, pictures, text and keys, the layer under every view of crates/glint-ui"
+description = "Glint's controls, theme, pictures, text and keys, the layer under every view of crates/glint-views"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
