@@ -393,7 +393,14 @@ fn write_zip<R: Read + Seek>(
     let mut kept = Vec::with_capacity(original.len());
     for i in (0..original.len()).filter(|i| !dropped.contains(i)) {
         kept.push(Kept::of(&original.by_index_data(i).map_err(CompressError::from)?));
-        let entry = original.by_index_raw(i).map_err(|e| tally.cancelled_or(e))?;
+        // Only the original is read here, so an error is a failure to read it.
+        let entry = original.by_index_raw(i).map_err(|e| {
+            if tally.stopped() {
+                CompressError::Cancelled.into()
+            } else {
+                WriteError::Source(zip_failure(e))
+            }
+        })?;
         zip.raw_copy_file(entry).map_err(|e| tally.cancelled_or(e))?;
     }
     // Closed before the swap, which replaces it.
@@ -807,6 +814,30 @@ mod tests {
         let result = add(&[&new], &zip);
         assert!(matches!(result, Err(ArchiveError::Add(Error::SameNames))), "{result:?}");
         assert_eq!(fs::read(&zip).unwrap(), twins);
+    }
+
+    #[test]
+    fn a_damaged_header_of_a_zip_entry_without_data_is_refused_as_damage() {
+        let dir = Scratch::new("add-zip-damaged-header");
+        let new = dir.join("new.txt");
+        fs::write(&new, "new").unwrap();
+        let zip = dir.join("bundle.zip");
+        write_zip(&zip, &[("a.txt", b"alpha"), ("empty/", b"")]);
+        let mut damaged = fs::read(&zip).unwrap();
+        // The folder's local header, which no check before the copy reads, as the folder has no data.
+        let headers: Vec<usize> = (0..damaged.len() - 4)
+            .filter(|&at| &damaged[at..at + 4] == b"PK\x03\x04")
+            .collect();
+        assert_eq!(headers.len(), 2);
+        damaged[headers[1] + 3] = 0;
+        fs::write(&zip, &damaged).unwrap();
+        let result = add(&[&new], &zip);
+        assert!(
+            matches!(result, Err(ArchiveError::Failure(Failure::Damaged(_)))),
+            "{result:?}"
+        );
+        assert_eq!(fs::read(&zip).unwrap(), damaged);
+        assert_eq!(fs::read_dir(&*dir).unwrap().count(), 2, "no temp file is left");
     }
 
     #[test]
