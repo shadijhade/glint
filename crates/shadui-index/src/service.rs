@@ -19,19 +19,19 @@ use windows::Win32::UI::Shell::FOLDERID_ProgramFiles;
 use windows::core::{PCWSTR, PWSTR};
 
 /// The registry key under which the installer records the users allowed to use the index.
-pub fn parameters_key() -> String {
+pub(crate) fn parameters_key() -> String {
     format!(r"SYSTEM\CurrentControlSet\Services\{}\Parameters", crate::SERVICE_NAME)
 }
 
 /// The users (SIDs) the installer allowed.
-pub fn allowed_users() -> Vec<String> {
+pub(crate) fn allowed_users() -> Vec<String> {
     win::Key::create(&parameters_key(), false)
         .and_then(|key| key.strings("AllowedUsers"))
         .unwrap_or_default()
 }
 
 /// The Microsoft Store package that installed the service, if the Store's Glint did (store.rs).
-pub fn store_package() -> Option<String> {
+pub(crate) fn store_package() -> Option<String> {
     win::Key::create(&parameters_key(), false)
         .and_then(|key| key.string(store::VALUE))
         .ok()
@@ -44,7 +44,7 @@ pub fn store_package() -> Option<String> {
 /// # Errors
 ///
 /// When the service's registry key can't be opened for writing, or its value can't be deleted.
-pub fn claim() -> io::Result<bool> {
+pub(crate) fn claim() -> io::Result<bool> {
     win::Key::create(&parameters_key(), true)?.delete(store::VALUE)
 }
 
@@ -94,7 +94,7 @@ fn updater(stop: &Arc<Stop>) -> Option<Arc<Updater>> {
 /// # Errors
 ///
 /// When the data folder can't be found, or the pipe can't be served (`pipe::serve`).
-pub fn run(
+pub(crate) fn run(
     stop: &Arc<Stop>,
     allowed: &[String],
     only: Option<Vec<char>>,
@@ -176,7 +176,7 @@ fn report(status: SERVICE_STATUS_HANDLE, state: SERVICE_STATUS_CURRENT_STATE, ex
 /// # Errors
 ///
 /// When the service manager refuses the dispatch, as when this isn't started as a service.
-pub fn dispatch() -> io::Result<()> {
+pub(crate) fn dispatch() -> io::Result<()> {
     let mut name = wide(crate::SERVICE_NAME);
     let table = [
         SERVICE_TABLE_ENTRYW {

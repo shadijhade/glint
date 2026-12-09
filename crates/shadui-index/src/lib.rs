@@ -45,14 +45,12 @@ mod engine;
 #[cfg(windows)]
 pub mod far;
 #[cfg(windows)]
-#[expect(unreachable_pub, reason = "the update code is changed only with the user's word")]
 mod install;
 #[cfg(windows)]
 mod pipe;
 #[cfg(windows)]
 mod refs;
 #[cfg(windows)]
-#[expect(unreachable_pub, reason = "the update code is changed only with the user's word")]
 mod service;
 #[cfg(windows)]
 mod volume;

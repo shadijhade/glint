@@ -85,7 +85,7 @@ fn base64_text(value: &str, what: &'static str) -> Result<String, UpdateError> {
 }
 
 /// What a signature that holds says in its trusted comment: the file it was made for, and the version.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Signed {
     pub file: String,
     pub version: Option<String>,
@@ -168,6 +168,7 @@ mod installing {
 
     /// What the installed service needs to update itself: the key it trusts, its folder, how it starts
     /// `finish-update`, and how it stops.
+    #[derive(Debug)]
     pub struct Updater {
         key: Option<String>,
         dir: PathBuf,

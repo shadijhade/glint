@@ -31,7 +31,7 @@ const DESCRIPTION: &str = "Keeps the names and sizes of the files on your NTFS d
                            and size folders instantly. Turn it off in Glint's settings.";
 
 /// The step that failed, reported to the app in the process exit code (step << 16 | Windows error).
-#[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum Step {
     #[error("Administrator rights are needed")]
     NotElevated = 2,
@@ -178,7 +178,7 @@ fn stop(service: &Sc) -> io::Result<()> {
 /// # Errors
 ///
 /// When Windows can't say where Program Files is.
-pub fn install_dir() -> io::Result<PathBuf> {
+pub(crate) fn install_dir() -> io::Result<PathBuf> {
     Ok(known_folder(&FOLDERID_ProgramFiles)?.join("ShadUI Ripgrep"))
 }
 
@@ -216,7 +216,7 @@ fn copy(from: &Path, to: &Path) -> io::Result<()> {
 /// `NotElevated` when this isn't run as an administrator, `Copy` when stopping the old service or putting the
 /// executable in Program Files fails, `Register` when registering or configuring the service or recording its users
 /// fails, and `Start` when it isn't running within a minute.
-pub fn install(allow: &[String], package: Option<&str>) -> Result<(), StepError> {
+pub(crate) fn install(allow: &[String], package: Option<&str>) -> Result<(), StepError> {
     let fail = |step| move |e: io::Error| StepError::new(step, e);
     if !win::is_elevated() {
         return Err(StepError::new(Step::NotElevated, io::Error::from_raw_os_error(5)));
@@ -463,7 +463,7 @@ fn configure(service: &Sc) -> io::Result<()> {
 ///
 /// `NotElevated` when this isn't run as an administrator, and `Remove` when finding Program Files, opening, stopping or
 /// deleting the service, or deleting the installed executable (after about five seconds of retries) fails.
-pub fn uninstall() -> Result<(), StepError> {
+pub(crate) fn uninstall() -> Result<(), StepError> {
     let fail = |e: io::Error| StepError::new(Step::Remove, e);
     if !win::is_elevated() {
         return Err(StepError::new(Step::NotElevated, io::Error::from_raw_os_error(5)));
@@ -536,7 +536,7 @@ fn remove_if_empty(dir: &Path) -> io::Result<()> {
 ///
 /// When the service manager can't be opened, the service can't be marked for deletion, or the executable can't be moved
 /// aside or its deletion scheduled.
-pub fn remove_self() -> io::Result<()> {
+pub(crate) fn remove_self() -> io::Result<()> {
     let manager = open_manager()?;
     if let Some(service) = open_service(&manager)? {
         // SAFETY: `service` is open.
