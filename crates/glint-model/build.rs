@@ -1,15 +1,11 @@
-//! Compiles the interface's catalogs, the gettext files in the repository's `locales/` folder, into tables
-//! sorted by their English: `zh-CN.po` becomes `ZH_CN` in `$OUT_DIR/catalogs.rs` (and `de.po` `DE`, `ar.po`
-//! `AR`), which src/i18n.rs includes. Nothing is read or parsed when Glint starts, and a lookup is a binary
-//! search over static text. A count's other forms (Arabic's "few"…) are in the same table, keyed
-//! "few\u{4}{n} files".
+//! Compiles the gettext catalogs in `locales/` into tables sorted by their English (`zh-CN.po` becomes `ZH_CN` in
+//! `$OUT_DIR/catalogs.rs`), which src/i18n.rs includes, so nothing is parsed at start and a lookup is a binary
+//! search. A count's other forms are keyed in the same table ("few\u{4}{n} files").
 //!
-//! What goes in is src/po.rs's `usable`: an entry no one has translated yet, or marked `fuzzy`, is left out and
-//! its English shows. So is an entry that can't stand in for its English (placeholders that differ, a context
-//! that isn't a count's form, gettext's plural forms, the same English twice): those go in `REJECTED` too,
-//! which a test requires to be empty, and the build prints them as warnings. A translator's slip never breaks
-//! the build, and never reaches the window either. A catalog that can't be read at all (a quote left open)
-//! stops the build, with the file and line.
+//! Only src/po.rs's `usable` entries go in: an untranslated or `fuzzy` entry is left out and its English shows. An
+//! entry that can't stand in for its English (different placeholders, a context that isn't a count's form, gettext's
+//! plural forms, the same English twice) also goes in `REJECTED`, which a test requires to be empty, and the build
+//! warns about it. A catalog that can't be read at all stops the build with its file and line.
 
 // The crate's own module, compiled into this script too: the script calls only its reader.
 #[path = "src/po.rs"]

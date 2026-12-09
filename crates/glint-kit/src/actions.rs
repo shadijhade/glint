@@ -1,30 +1,11 @@
 //! Commands as GPUI actions, and the keys that run them.
 //!
-//! One action per command, named for what it does (`NewTab`, `FocusAddress`). The keys are in [`BINDINGS`], the
-//! list the shortcuts sheet shows, each in the key context where it applies:
-//!
-//! - `"Workspace"`: the main window, anywhere in it (tabs, panes, search, settings…).
-//! - `"FileList"`: the file list or grid has focus (Enter, F2, Delete, Ctrl+C…). A text field inside the
-//!   window has its own, deeper context, so typing Ctrl+A or Backspace there edits text and never reaches
-//!   these.
-//! - `"AddressFind"`: the search box. `"QuickLook"`, `"Compare"`: those panes, when they exist.
-//!
-//! Pattern for a view that handles an action. The view puts its context on its root element and
-//! registers a listener; the workspace does this for the commands it owns:
-//!
-//! ```ignore
-//! div()
-//!     .key_context("FileList")                       // makes FileList's bindings active under this element
-//!     .track_focus(&self.focus_handle)
-//!     .on_action(cx.listener(|this, _: &actions::Rename, window, cx| this.rename(window, cx)))
-//! ```
-//!
-//! An action nobody handles does nothing. Handlers belong to the views; every action is
-//! defined and every key bound here, so the shortcut sheet, the command palette and the menus can list
-//! them.
-//!
-//! [`BINDINGS`] is data on purpose: the keyboard-shortcuts dialog, tooltips and the palette read the same
-//! table, so what is shown is what is bound.
+//! Each command is one action, named for what it does (`NewTab`, `FocusAddress`). [`BINDINGS`] binds the keys, each
+//! in the key context where it applies: `"Workspace"` anywhere in the main window, `"FileList"` while the list or
+//! grid has focus (a text field's own, deeper context keeps Ctrl+A and Backspace for its text), `"AddressFind"` in
+//! the search box, and `"QuickLook"` and `"Compare"` in those panes. The shortcuts sheet, the palette, the menus and
+//! the tooltips read the same table, so what they show is what is bound. The views handle the actions, and an action
+//! nothing handles does nothing.
 
 use gpui_kit::{Action, App, KeyBinding, KeyBindingContextPredicate, actions};
 use std::rc::Rc;
