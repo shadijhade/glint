@@ -740,6 +740,7 @@ pub async fn import_apply(plan: ImportPlan, progress: Channel<Progress>) -> Resu
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
     use crate::marks::testing::{fixture, put};

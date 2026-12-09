@@ -11,6 +11,10 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 /// A name or path as text: unchanged and not copied when it's valid Unicode, and with U+FFFD for each unpaired
 /// surrogate, which Windows allows in a name and a `String` can't hold.
 #[must_use]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the one way a path becomes text, for the screen and for text APIs"
+)]
 pub fn into_text(os: impl Into<std::ffi::OsString>) -> String {
     os.into()
         .into_string()

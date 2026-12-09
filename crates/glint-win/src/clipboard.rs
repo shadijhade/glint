@@ -181,6 +181,10 @@ pub fn clipboard_sequence() -> u32 {
 }
 
 /// The UTF-16 text in little-endian `bytes`, up to its first NUL. A last odd byte is left out.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "an app copied this as text, and files come whole from `files`"
+)]
 fn text(bytes: &[u8]) -> String {
     let units: Vec<u16> = bytes
         .as_chunks::<2>()
@@ -189,7 +193,6 @@ fn text(bytes: &[u8]) -> String {
         .map(|&pair| u16::from_le_bytes(pair))
         .take_while(|&unit| unit != 0)
         .collect();
-    // What an app copied as text. Files come whole from `files`.
     String::from_utf16_lossy(&units)
 }
 

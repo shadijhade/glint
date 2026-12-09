@@ -700,6 +700,7 @@ impl Source for FakeDisk {
         })
     }
 
+    #[expect(clippy::disallowed_methods, reason = "the fake disk keys its folders by text")]
     fn folder_sizes(&self, path: &str, lane: &str, index_only: bool) -> Fut<Result<Measured, SizesError>> {
         let state = self.state.clone();
         let (path, lane) = (path.to_string(), lane.to_string());

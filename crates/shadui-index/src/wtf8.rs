@@ -246,6 +246,7 @@ fn first_point(bytes: &[u8]) -> Option<(Point, usize)> {
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
 

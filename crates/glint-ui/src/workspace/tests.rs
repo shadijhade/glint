@@ -1,4 +1,5 @@
 //! Tests of the main window.
+#![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 
 use super::chrome::{KnownPlace, MarkItem, dragged_preview_width};
 use super::commands::unblock_failure;

@@ -1,5 +1,6 @@
 //! Time Machine's tests: the model (streaming, selection, the scrubbing cache, the source filter) and the view
 //! (the rail, its keys and its playhead, the chips, Quick Look on a row), headless on GPUI's test platform.
+#![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 
 use super::*;
 use crate::explorer;

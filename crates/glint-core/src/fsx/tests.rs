@@ -1,3 +1,4 @@
+#![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::drives::ask_each;
 use super::listing::{link_target, read_listing};
 use super::lossy::resolve;

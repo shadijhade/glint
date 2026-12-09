@@ -110,7 +110,10 @@ impl<'a> Session<'a> {
                 MF_FILEFLAGS_NONE,
                 path,
             )?;
-            // The stream is what is read, so the address that goes with it can be text.
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "the stream is what is read, so the address that goes with it only names it"
+            )]
             extended
                 .SetSourceFromByteStream(&stream, &BSTR::from(file_url(&path.to_string_lossy())))
                 .named("IMFMediaEngineEx::SetSourceFromByteStream")?;

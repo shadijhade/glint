@@ -94,8 +94,11 @@ impl Key {
     /// # Errors
     ///
     /// As `units`.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "for values that are names or versions, as a path is read whole by `path`"
+    )]
     pub(crate) fn string(&self, name: &str) -> io::Result<String> {
-        // For values that are names or versions. A path is read whole by `path`.
         self.units(name).map(|units| String::from_utf16_lossy(&units))
     }
 
@@ -113,9 +116,12 @@ impl Key {
     /// # Errors
     ///
     /// As `string`.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "for values that list names, such as accounts' SIDs"
+    )]
     pub(crate) fn strings(&self, name: &str) -> io::Result<Vec<String>> {
         let buf = self.get(name, RRF_RT_REG_MULTI_SZ)?;
-        // For values that list names, such as accounts' SIDs.
         Ok(buf
             .split(|&u| u == 0)
             .filter(|s| !s.is_empty())
@@ -195,6 +201,7 @@ pub(crate) fn windows_version() -> String {
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
     use std::os::windows::ffi::OsStrExt;

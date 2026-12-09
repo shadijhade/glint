@@ -1,3 +1,4 @@
+#![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::*;
 use crate::updater::scoop;
 use crate::updater::tests::temp_dir;

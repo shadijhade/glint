@@ -1,6 +1,7 @@
 //! Headless tests of the archives part: Compress to, Extract here, copying out of archives (the other pane, the
 //! clipboard, a drag), opening a file from an archive, mounting an image and opening a previous version. They run
 //! on the fake disk behind the same `Source` the app uses for glint-core, with Arabic names where a name is shown.
+#![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 
 use super::errors::ArchiveError;
 use super::fake::*;

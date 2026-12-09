@@ -406,6 +406,7 @@ fn rename_staged(staged: &[(PathBuf, PathBuf, PathBuf)]) -> Result<usize, Error>
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
     use std::fs;

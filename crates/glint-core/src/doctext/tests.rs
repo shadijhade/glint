@@ -1,3 +1,4 @@
+#![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::formats::unescape_url;
 use super::search::text_match;
 use super::walk::{glob, is_document, walk};

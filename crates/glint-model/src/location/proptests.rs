@@ -1,5 +1,6 @@
 //! Property tests that a [`Location`] keeps what it was read from, comes back from JSON and from a map key, and
 //! answers as the functions of [`crate::paths`] answer for its text.
+#![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 
 use super::{Crumb, Location};
 use crate::{path_json, paths};

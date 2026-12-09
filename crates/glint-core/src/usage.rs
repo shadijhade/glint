@@ -315,6 +315,7 @@ fn fill_in(nodes: &mut [(UsageNode, String)]) -> Vec<u64> {
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
 

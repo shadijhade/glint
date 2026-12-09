@@ -187,6 +187,10 @@ fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Goes {
     if is_shell_location(arg) {
         return Goes::ToExplorer(arg.to_string());
     }
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a launch request is still text, so a working folder whose name isn't valid Unicode is lost here"
+    )]
     let text = if Path::new(arg).is_absolute() || arg.starts_with(['~', '%']) {
         arg.to_string()
     } else {
@@ -845,6 +849,7 @@ fn deliver(request: Request, cx: &mut Context<LaunchEvents>) {
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
     use crate::explorer::fake::path_with_unit;

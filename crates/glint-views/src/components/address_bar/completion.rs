@@ -154,6 +154,7 @@ impl Suggestion {
     }
 
     /// The path Tab puts in the box, which takes text.
+    #[expect(clippy::disallowed_methods, reason = "the address bar's box holds text")]
     fn text(&self) -> Cow<'_, str> {
         match &self.file {
             Some(file) => file.to_string_lossy(),

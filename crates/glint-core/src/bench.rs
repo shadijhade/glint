@@ -420,6 +420,7 @@ fn copy_file(from: &Path, to: &Path) -> bool {
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
 

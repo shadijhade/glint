@@ -200,6 +200,10 @@ fn notify_corrupt_settings(cx: &mut App) {
         );
     }
     if let Some(aside) = persistence::corrupt_file_set_aside(cx) {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the set-aside file's name is shown in a notification"
+        )]
         let name = aside
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())

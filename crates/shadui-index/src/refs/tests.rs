@@ -1,3 +1,4 @@
+#![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::*;
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;

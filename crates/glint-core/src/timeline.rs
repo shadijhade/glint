@@ -717,6 +717,7 @@ fn cutoff(window_ms: i64) -> i64 {
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
     use std::cell::RefCell;

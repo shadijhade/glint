@@ -572,6 +572,7 @@ mod testing {
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::testing::{marked, world};
     use super::*;

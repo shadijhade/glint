@@ -310,6 +310,10 @@ fn ask_sizes(pipe: &Handle, request: &Request) -> Result<Sizes, Error> {
 
 /// A folder as a `Sizes` or `List` request names it: its text, which a service from before goes by, and, for a
 /// path that isn't valid Unicode, its UTF-16 units, which name it as the disk does.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a service from before reads the folder's text, and the units beside it name it whole"
+)]
 fn folder_named(folder: &Path) -> (String, Option<Vec<u16>>) {
     let wide = folder
         .to_str()

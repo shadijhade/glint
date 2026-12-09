@@ -187,6 +187,7 @@ fn carry_in(pairs: &[(String, String)], moved: bool, folders: bool, w: &World<'_
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
     use crate::marks::ledger::Ledger;

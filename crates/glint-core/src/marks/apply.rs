@@ -795,6 +795,7 @@ fn follow_plan(plan: &ImportPlan, data: &Path, w: &World<'_>) -> Option<Followed
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::super::ledger::Ledger;
     use super::super::{caps, streams};

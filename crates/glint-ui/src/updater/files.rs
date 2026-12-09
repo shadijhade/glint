@@ -244,6 +244,10 @@ pub(super) fn keep_or_clear(dir: &Path, current: &Version, key: &str) -> Option<
     };
     for entry in entries.flatten() {
         let path = entry.path();
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the name is only compared with the updater's ASCII names"
+        )]
         let name = entry.file_name().to_string_lossy().into_owned();
         let fresh = entry
             .metadata()
@@ -264,6 +268,10 @@ pub(super) fn keep_or_clear(dir: &Path, current: &Version, key: &str) -> Option<
 
 /// Removes the folders of earlier downloads in `%TEMP%` (versions before 0.14 put them there) that are older than
 /// `older_than`. Only folders the updater made, by their name.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the name is only compared with the updater's ASCII prefix"
+)]
 pub(super) fn sweep(work_dir: &Path, older_than: Duration) {
     let Ok(entries) = std::fs::read_dir(work_dir) else {
         return;

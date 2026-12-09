@@ -116,6 +116,10 @@ impl Location {
 
     /// The location's text, with U+FFFD for each unpaired surrogate. [`Location`] says how it matches what was read.
     #[must_use]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the location's text, with U+FFFD as its doc says"
+    )]
     pub fn text(&self) -> Cow<'_, str> {
         match self {
             Location::Disk(path) => path.to_string_lossy(),
@@ -223,6 +227,10 @@ impl Location {
     /// [`Location::crumbs`], with a shadow copy's top named by `name_of_shadow`, which gets a path in the shadow copy.
     fn crumbs_with(&self, name_of_shadow: impl Fn(&str) -> String) -> Vec<Crumb> {
         let path = self.os_text();
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a shadow copy's top is ASCII, found and named by its text"
+        )]
         let shown = path.to_string_lossy();
         let shadow = if paths::is_shadow_path(&shown) {
             name_of_shadow(&shown)
@@ -296,6 +304,10 @@ impl Location {
 
 /// The place or the archive location that `path` names, or `None` for a disk path.
 fn place_or_archive(path: &Path) -> Option<Location> {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "places and archives are found by their names' text, and the archive's units come from the path"
+    )]
     let shown = path.to_string_lossy();
     if let Some(place) = Place::named(&shown) {
         return Some(Location::Place(place));

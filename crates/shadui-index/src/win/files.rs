@@ -220,6 +220,7 @@ pub(crate) fn fixed_drives() -> impl Iterator<Item = char> {
 /// # Errors
 ///
 /// Any error from Windows for the volume `root`.
+#[expect(clippy::disallowed_methods, reason = "a volume's label is text to show")]
 pub(crate) fn volume_information(root: &str) -> io::Result<(u32, String)> {
     let root = wide(root);
     let mut serial = 0;
@@ -237,11 +238,14 @@ pub(crate) fn volume_information(root: &str) -> io::Result<(u32, String)> {
     }
     .map_err(os_error)?;
     let name = name.split(|&unit| unit == 0).next().unwrap_or_default();
-    // A volume's label is text to show.
     Ok((serial, String::from_utf16_lossy(name)))
 }
 
 /// Every volume's name (\\?\Volume{…}\).
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a volume's name is a GUID path, which is ASCII"
+)]
 pub(crate) fn volume_names() -> Vec<String> {
     let mut out = Vec::new();
     let mut name = [0u16; 80];
@@ -250,7 +254,6 @@ pub(crate) fn volume_names() -> Vec<String> {
         return out;
     };
     loop {
-        // A volume's name is `\\?\Volume{…}\`, which is text.
         out.push(String::from_utf16_lossy(
             &name[..name.iter().position(|&c| c == 0).unwrap_or(name.len())],
         ));
@@ -278,13 +281,17 @@ impl Drop for VolumeSearch {
 /// # Errors
 ///
 /// Any error from Windows for the volume, such as `ERROR_MORE_DATA` when its paths take more than 1024 characters.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "only a drive's path such as `C:` is looked for among them, and it is ASCII"
+)]
 pub(crate) fn volume_mount_paths(volume: &str) -> windows::core::Result<Vec<String>> {
     let mut paths = [0u16; 1024];
     let mut len = 0u32;
     let name = wide(volume);
     // SAFETY: `name` ends in a NUL and outlives the call; the buffer goes as a slice and `len` is a local.
     unsafe { GetVolumePathNamesForVolumeNameW(PCWSTR(name.as_ptr()), Some(&mut paths), &raw mut len) }?;
-    // Zero-ended paths, then an empty one. Only a drive's, such as `C:\`, is looked for among them, and it is text.
+    // Zero-ended paths, then an empty one.
     Ok(paths
         .split(|&c| c == 0)
         .filter(|path| !path.is_empty())

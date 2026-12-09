@@ -1,3 +1,4 @@
+#![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::error::{SaveError, SettingsFileError, WriteError};
 use super::file::{STATE_FILE, is_saved_state, save_to, scratch_name};
 use super::saver::DEBOUNCE;

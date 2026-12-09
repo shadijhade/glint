@@ -52,7 +52,9 @@ fn main() {
     let mut out = String::from("// Made by build.rs from locales/*.po: don't edit.\n\n");
     let mut rejected: Vec<(String, po::Rejected)> = Vec::new();
     for path in &files {
+        #[expect(clippy::disallowed_methods, reason = "the name is for messages and doc comments")]
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        #[expect(clippy::disallowed_methods, reason = "a known catalog's code is ASCII")]
         let code = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
         if !KNOWN.contains(&code.as_str()) {
             continue;

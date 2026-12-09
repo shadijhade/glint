@@ -197,6 +197,7 @@ fn index_list(drive: &str, names: &[String]) -> Option<Vec<String>> {
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::super::{Marks, World, caps, ledger::Ledger, read_all, work_with};
     use super::*;

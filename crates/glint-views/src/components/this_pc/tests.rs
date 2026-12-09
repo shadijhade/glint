@@ -1,5 +1,6 @@
 //! Headless tests of This PC: what it draws, what a click and a key do to the explorer, and the Arabic layout.
 //! They run on a fake disk behind the explorer's `Source`, so nothing touches the real drives.
+#![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 
 use super::*;
 use crate::drops::dispatch;

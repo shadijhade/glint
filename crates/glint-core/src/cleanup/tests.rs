@@ -1,3 +1,4 @@
+#![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::big::find_big;
 use super::empty::{below, find_empty};
 use super::junk::{Candidate, keep_junk, last_changed, names};

@@ -195,6 +195,7 @@ fn win32_result(status: WIN32_ERROR) -> io::Result<()> {
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
     use windows::Win32::Foundation::ERROR_NOT_CONNECTED;

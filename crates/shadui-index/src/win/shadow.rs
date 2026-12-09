@@ -165,6 +165,10 @@ const ENTRY: usize = 2 * size_of::<UNICODE_STRING>();
 /// The names in `buffer`, which `NtQueryDirectoryObject` filled at the address `base`. It holds the entries, ended
 /// by an empty one, and then the names, which the entries point to by address. An entry whose name isn't inside
 /// the buffer ends the list as the empty one does.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "only shadow copies' devices are kept from these, and their names are ASCII"
+)]
 fn directory_names(buffer: &[u8], base: usize) -> Vec<String> {
     let mut names = Vec::new();
     for entry in buffer.as_chunks::<ENTRY>().0 {
@@ -180,7 +184,6 @@ fn directory_names(buffer: &[u8], base: usize) -> Vec<String> {
             break;
         };
         let units: Vec<u16> = name.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
-        // An object's name, such as `HarddiskVolumeShadowCopy3`, is text.
         names.push(String::from_utf16_lossy(&units));
     }
     names

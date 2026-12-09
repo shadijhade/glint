@@ -336,6 +336,7 @@ pub fn cancel_folder_sizes(state: &State<'_, AppState>, lane: &str) {
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
 

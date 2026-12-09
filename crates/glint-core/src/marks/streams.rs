@@ -243,6 +243,7 @@ fn names_stream(raw: &[u8], stream: &str) -> bool {
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
     use crate::marks::caps;

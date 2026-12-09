@@ -3,6 +3,9 @@ allow-indexing-slicing-in-tests = true
 check-private-items = true
 disallowed-methods = [
     { path = "std::env::args", reason = "it panics on arguments that aren't valid Unicode, which Windows paths can be; use args_os" },
+    { path = "std::path::Path::to_string_lossy", reason = "it puts U+FFFD for what isn't valid Unicode, so the text can name another path; keep the path, or #[expect] it where text is meant" },
+    { path = "std::ffi::OsStr::to_string_lossy", reason = "it puts U+FFFD for what isn't valid Unicode, so the text can name another file; keep the OsStr, or #[expect] it where text is meant" },
+    { path = "std::string::String::from_utf16_lossy", reason = "Windows' UTF-16 names needn't be valid Unicode, and it puts U+FFFD for what isn't; read them with OsString::from_wide, or #[expect] it where text is meant" },
 ]
 # Names of products and formats that docs write as names, not code ("..": clippy's own list too).
 doc-valid-idents = [

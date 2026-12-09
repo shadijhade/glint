@@ -83,6 +83,7 @@ impl FakeDisk {
 }
 
 /// The bytes of every file under a folder of the fake disk.
+#[expect(clippy::disallowed_methods, reason = "the fake disk keys its folders by text")]
 pub(super) fn tree_size(state: &State, folder: &str) -> u64 {
     let Some(found) = state.folders.get(&key(folder)) else {
         return 0;

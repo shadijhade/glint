@@ -1,3 +1,4 @@
+#![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::fd::fd_args;
 use super::index::{add_hits, any_service_reads, index_request};
 use super::*;

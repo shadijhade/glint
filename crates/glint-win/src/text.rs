@@ -154,6 +154,7 @@ pub(crate) fn fill(buffer: &mut [u16], text: &str) {
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
     use std::time::Instant;

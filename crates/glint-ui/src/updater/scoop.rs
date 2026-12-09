@@ -78,6 +78,10 @@ impl Copy {
 /// version `current` leads to (not an older one kept until `scoop cleanup`), with Scoop's record of the install
 /// beside it, in a root where Scoop itself lives. Apps installed for all users (`--global`) live in a root without
 /// Scoop and need an administrator to update, so they aren't one.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "Scoop names its apps by text, so a folder whose name isn't valid Unicode is no Scoop app's"
+)]
 pub(super) fn this_copy(exe: &Path) -> Option<Copy> {
     let version_dir = exe.parent()?;
     let app_dir = version_dir.parent()?;
@@ -282,6 +286,7 @@ pub(super) fn take_outcome(dir: &Path) -> Option<Outcome> {
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
     use std::os::windows::ffi::OsStringExt;

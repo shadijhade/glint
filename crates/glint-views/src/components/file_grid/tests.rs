@@ -1,5 +1,6 @@
 //! Headless tests of the grid: what it draws on a fake disk (labels and roles), that clicks, keys and the wheel change
 //! the explorer, thumbnails asked for and cancelled, an Arabic name, and the Arabic interface mirroring.
+#![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 
 use super::thumbnail::Origin;
 use super::thumbnail::tests::{Fake, answer};

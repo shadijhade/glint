@@ -141,6 +141,10 @@ pub fn get_expanded(root: &Key, path: &str, name: &str) -> Option<Value> {
 
 /// The value `name` of the key `path` as text, up to its first NUL.
 #[must_use]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a text value, as `set_string` writes it, and a value that may be a path is read whole with `get`"
+)]
 pub fn get_string(path: &str, name: &str) -> Option<String> {
     let value = get(path, name)?;
     let units: Vec<u16> = value
@@ -151,7 +155,6 @@ pub fn get_string(path: &str, name: &str) -> Option<String> {
         .map(|b| u16::from_le_bytes(*b))
         .collect();
     let end = units.iter().position(|&u| u == 0).unwrap_or(units.len());
-    // Text, as `set_string` writes it. A value that may be a path is read whole with `get`.
     Some(String::from_utf16_lossy(&units[..end]))
 }
 

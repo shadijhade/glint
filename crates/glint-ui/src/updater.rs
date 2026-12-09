@@ -113,6 +113,10 @@ pub(crate) fn dry_run() -> Option<String> {
 struct DryRun;
 
 impl Launcher for DryRun {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the dry run prints the parameters it would pass"
+    )]
     fn launch(&self, installer: &Path, parameters: &[u16]) -> Result<(), LaunchError> {
         eprintln!(
             "glint: dry run: would run {} {}",

@@ -1,3 +1,4 @@
+#![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::*;
 use crate::testing::{self, Host, has, read_of};
 use gpui_kit::test::TestWindowExt as _;

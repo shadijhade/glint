@@ -1,4 +1,5 @@
 //! Tests of Compare files.
+#![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 
 use super::MAX_SHOWN_CHARS;
 use super::analysis::{

@@ -894,6 +894,7 @@ fn folder_named(path: String, wide: Option<Vec<u16>>) -> Wtf8Buf {
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
     use crate::client::{self, Error, Event};

@@ -178,6 +178,7 @@ fn size_under(folder: &Path, limit: u64) -> Option<u64> {
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
     use std::path::PathBuf;

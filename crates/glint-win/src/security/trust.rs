@@ -196,6 +196,7 @@ fn ticks(time: FILETIME) -> i64 {
 /// # Safety
 ///
 /// `cert` must be null or a certificate context that is valid for the call.
+#[expect(clippy::disallowed_methods, reason = "a signer's name is text to show")]
 unsafe fn name(cert: *const CERT_CONTEXT, flags: u32) -> Option<String> {
     if cert.is_null() {
         return None;
@@ -211,7 +212,6 @@ unsafe fn name(cert: *const CERT_CONTEXT, flags: u32) -> Option<String> {
     unsafe { CertGetNameStringW(cert, CERT_NAME_SIMPLE_DISPLAY_TYPE, flags, None, Some(&mut text)) };
     // The length counts the closing zero.
     text.truncate(len - 1);
-    // A signer's name is text to show.
     Some(String::from_utf16_lossy(&text))
 }
 

@@ -148,6 +148,10 @@ impl ContextMenu {
     /// The chosen item's verb in lower case, the same in every language ("rename", "delete", "properties"…), when it
     /// has one.
     #[must_use]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a verb is a name such as `open`, which is text"
+    )]
     pub fn verb(&self, chosen: &Chosen) -> Option<String> {
         let mut name = [0u16; 128];
         // SAFETY: `name` is 128 UTF-16 units long and the call is told so (`GCS_VERBW` counts in those); the `PSTR`
@@ -163,7 +167,6 @@ impl ContextMenu {
         }
         .ok()?;
         let len = name.iter().position(|&c| c == 0)?;
-        // A verb is a name such as `open`, which is text.
         (len > 0).then(|| String::from_utf16_lossy(&name[..len]).to_ascii_lowercase())
     }
 

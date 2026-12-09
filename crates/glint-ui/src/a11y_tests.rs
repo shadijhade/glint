@@ -1,5 +1,6 @@
 //! Accessibility and right-to-left sweep over the main views: every control a person can reach
 //! has a role and a name, and the bars mirror in an Arabic window.
+#![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 
 use crate::actions;
 use crate::explorer::fake::{FakeDisk, file, folder};

@@ -339,6 +339,7 @@ fn fly_explorer_step(step: &str, cx: &mut App) {
 
 /// The folder's file names, sorted (the log's evidence).
 fn names(folder: &Path) -> Vec<String> {
+    #[expect(clippy::disallowed_methods, reason = "the selftest logs these names")]
     let mut names: Vec<String> = std::fs::read_dir(folder)
         .map(|dir| {
             dir.filter_map(Result::ok)
@@ -397,6 +398,10 @@ async fn ops(folder: &Path, cx: &mut AsyncApp) -> Vec<String> {
 
 /// Step 1: the folder is open in the active tab.
 async fn ops_open(folder: &Path, cx: &mut AsyncApp, log: &mut Vec<String>) -> bool {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the debug-build selftest matches its own scratch folder with the tab's text"
+    )]
     let dir = folder.to_string_lossy().into_owned();
     let target = Location::from_path(folder);
     cx.update(|cx| explorer::explorer(cx).update(cx, |e, cx| e.navigate(target, NavOptions::default(), cx)));

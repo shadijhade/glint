@@ -425,6 +425,7 @@ fn tar_zst(items: &[Item], mut skipped: Vec<Skipped>, dest: &Path, tally: &Tally
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 pub(super) mod testing {
     use glint_model::marks::Marks;
     use glint_model::marks::lines::read_beside;
@@ -469,6 +470,7 @@ pub(super) mod testing {
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::testing::{lines_of, mark, zip_names, zip_text};
     use super::*;

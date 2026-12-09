@@ -49,6 +49,10 @@ pub struct UsnRecord {
 }
 
 /// One `USN_RECORD_V2`, or a V3 (128-bit file IDs, of which NTFS uses the low 64 bits).
+#[expect(
+    clippy::disallowed_methods,
+    reason = "only the history reads the name, and it answers with paths as text"
+)]
 fn parse_record(r: &[u8]) -> Option<UsnRecord> {
     let (file, parent, rest) = match u16_at(r, 4)? {
         2 => (u64_at(r, 8)?, u64_at(r, 16)?, 24),
@@ -70,8 +74,7 @@ fn parse_record(r: &[u8]) -> Option<UsnRecord> {
         attrs: u32_at(r, rest + 28)?,
         file,
         parent,
-        // Only the history reads the name, and it answers with paths as text. The index reads each changed file's
-        // name whole from its record.
+        // The index reads each changed file's name whole from its record.
         name: String::from_utf16_lossy(&units),
     })
 }

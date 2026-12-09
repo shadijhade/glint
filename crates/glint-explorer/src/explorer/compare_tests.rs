@@ -1,5 +1,6 @@
 //! Tests of compare panes: the pure comparison, then the explorer with two panes on a fake disk: the answer for
 //! each pane, "diff only", and everything that makes them go away. Arabic names where a name is shown.
+#![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 
 use super::actions_tests::{Harness, harness};
 use super::compare::{DeepAnswer, DeepCore, DeepRequest, compare_listings};

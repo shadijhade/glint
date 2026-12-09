@@ -95,6 +95,10 @@ pub struct XyFile {
 /// The text of a file: by its byte-order mark, else UTF-16LE when the second byte is 0, else UTF-8. What isn't a
 /// valid unit becomes U+FFFD; an odd last byte is ignored.
 fn decode(bytes: &[u8]) -> String {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "XYplorer's tag list is a text file, and the marks it imports are named by text"
+    )]
     let utf16 = |b: &[u8], le: bool| {
         let units: Vec<u16> = b
             .as_chunks::<2>()

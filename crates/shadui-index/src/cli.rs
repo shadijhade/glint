@@ -69,8 +69,9 @@ pub fn main() -> i32 {
             arg.display()
         ));
     }
-    // Commands and flags are matched as text. After `refused_argument`, every argument is valid Unicode except the
-    // paths that `grant` and the update commands take from `raw`.
+    // After `refused_argument`, every argument is valid Unicode except the paths that `grant` and the update commands
+    // take from `raw`.
+    #[expect(clippy::disallowed_methods, reason = "commands and flags are matched as text")]
     let args: Vec<String> = raw.iter().map(|arg| arg.to_string_lossy().into_owned()).collect();
     let rest = args.get(1..).unwrap_or_default();
     let raw_rest = raw.get(1..).unwrap_or_default();
@@ -700,6 +701,7 @@ fn bench_queries(letter: char, tree: &Tree, excludes: &Excludes) {
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
     use std::os::windows::ffi::OsStringExt;

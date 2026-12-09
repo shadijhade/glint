@@ -1,3 +1,4 @@
+#![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::add::protected;
 use super::copy::copy_file;
 use super::plan::{clones_blocks, plan};

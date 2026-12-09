@@ -1,3 +1,4 @@
+#![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::worker::{Bitmap, PageError, pages_of};
 use super::*;
 use crate::explorer::fake::file;

@@ -11,12 +11,12 @@ use windows::core::HSTRING;
 /// # Errors
 ///
 /// When the resource `source` names can't be read.
+#[expect(clippy::disallowed_methods, reason = "a resource string is text to show")]
 pub fn indirect_string(source: &str) -> Result<String, CallError> {
     let mut out = [0u16; 512];
     // SAFETY: the source is a NUL-terminated `HSTRING` that lives until the call returns; the output goes as a slice,
     // with its length.
     unsafe { SHLoadIndirectString(&HSTRING::from(source), &mut out, None) }.named("SHLoadIndirectString")?;
-    // A resource string is text to show.
     Ok(String::from_utf16_lossy(until_zero(&out)))
 }
 

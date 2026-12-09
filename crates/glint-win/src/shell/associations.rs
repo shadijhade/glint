@@ -40,6 +40,7 @@ pub fn shell_extension(assoc: &OsStr, interface: &str) -> Option<String> {
 }
 
 /// [`query`]'s answer as text, for the strings that are names: a `ProgID`, an app's or a type's name, or a CLSID.
+#[expect(clippy::disallowed_methods, reason = "these answers are names, which are text")]
 fn text(what: ASSOCSTR, assoc: &OsStr, extra: Option<&str>, units: usize) -> Option<String> {
     query(what, assoc, extra, units).map(|units| String::from_utf16_lossy(&units))
 }

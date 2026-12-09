@@ -206,7 +206,7 @@ impl SettingsView {
                     .placeholder(placeholder)
             })
         };
-        // The box shows the editor's path as text.
+        #[expect(clippy::disallowed_methods, reason = "the box shows the editor's path as text")]
         let editor_path = input(
             window,
             cx,
@@ -312,6 +312,7 @@ impl SettingsView {
 
     /// Puts the settings' text back in the boxes when the settings changed from elsewhere.
     fn sync_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        #[expect(clippy::disallowed_methods, reason = "the box shows the editor's path as text")]
         let now = state::settings(cx).editor_path.to_string_lossy().into_owned();
         if self.editor_path.read(cx).value().as_ref() != now.as_str() {
             self.editor_path

@@ -585,7 +585,7 @@ impl SettingsView {
         let amber = theme::tailwind("amber-500").unwrap_or(t.primary);
         for (i, path) in s.gallery_folders.iter().enumerate() {
             let removed = path.clone();
-            // The row names the folder as text.
+            #[expect(clippy::disallowed_methods, reason = "the row names the folder on screen")]
             let folder = path.to_string_lossy().into_owned();
             rows.push(
                 row_start()
@@ -767,10 +767,13 @@ impl SettingsView {
     }
 
     fn search_text(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "glint-core names the editors it finds by text, and this only picks the one shown as chosen"
+        )]
         let chosen = self
             .editors
             .iter()
-            // glint-core gives the paths of the editors it finds as text.
             .find(|e| e.path.to_lowercase() == s.editor_path.to_string_lossy().trim().to_lowercase())
             .map(|e| e.id);
         let editor_picker: Vec<AnyElement> = if self.editors.is_empty() {

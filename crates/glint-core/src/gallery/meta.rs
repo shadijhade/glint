@@ -556,6 +556,7 @@ pub fn scan(jobs: &[Job], flush: &(dyn Fn(Vec<(usize, Meta)>) + Sync)) {
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 pub(crate) mod tests {
     use super::*;
     use glint_model::num::saturating_u32;

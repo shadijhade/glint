@@ -2,6 +2,7 @@
 //! Windows' previewers is asked, Quick Look opening, moving and closing, and the same with the Arabic interface.
 //! A fake disk stands behind the explorer and fakes behind the sources; the pictures are real files in a temp
 //! folder.
+#![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 
 use super::choose::{Body, View};
 use super::frame::{EntryView, chosen};

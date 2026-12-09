@@ -294,6 +294,7 @@ pub fn attach_disc_image(path: &Path) -> Result<(), CallError> {
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
     use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;

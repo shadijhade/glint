@@ -426,6 +426,7 @@ fn put_words(data: &IDataObject, words: &Description) {
 }
 
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
     use crate::clipboard::{copy_of, files_block};

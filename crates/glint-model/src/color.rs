@@ -27,6 +27,10 @@ pub fn text_on(hex: &str) -> &'static str {
 }
 
 /// One channel as a fraction of 255, from its two hex digits.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a colour is text, and U+FFFD ends its hex digits as any other character does"
+)]
 fn channel(units: &[u16], start: usize) -> f64 {
     let end = start.saturating_add(2).min(units.len());
     // An empty or reversed range (start past the end) reads as an empty pair, which parses to NaN.
