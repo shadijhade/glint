@@ -125,6 +125,18 @@ fn ages_are_counted_in_whole_seconds() {
 }
 
 #[test]
+fn a_taken_age_leaves_its_edge_out_as_a_modified_one_does() {
+    let now = 100 * DAY;
+    let photo = |ms| MediaFacts {
+        taken: Some(ms),
+        ..MediaFacts::default()
+    };
+    let this_week = prop_test("taken", "7d", now).unwrap();
+    assert!(!this_week(&photo(now - 7 * DAY)) && this_week(&photo(now - 7 * DAY + 1)));
+    assert_eq!(kept_at(&[entry_with("x", 1, now - 7 * DAY)], "dm:7d", now), "");
+}
+
+#[test]
 fn a_property_filter_keeps_files_only_before_facts_are_read() {
     assert!(parse("width:>1920").unwrap().filters.files_only());
     assert_eq!(kept(&the_listing(), "width:>1920"), "a.txt,c.md,B.txt");

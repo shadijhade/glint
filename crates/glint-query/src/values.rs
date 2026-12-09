@@ -109,11 +109,10 @@ fn period(text: &str) -> Option<(Day, Day)> {
 }
 
 /// The value of `taken:`. A period matches inside it, `>` after it, `>=` from its start, `<` before it and
-/// `<=` to its end. An age reads as for `dm:`, except that `7d` and `<7d` include the edge.
+/// `<=` to its end. An age reads as for `dm:`.
 pub(crate) fn taken(value: &str) -> Option<Taken> {
     let (op, amount) = split_op(value);
     if let Some(secs) = duration(amount) {
-        let op = if matches!(op, "" | "<") { "<=" } else { op };
         return age_bound(op, secs).map(Taken::Age);
     }
     let (start, end) = period(amount)?;

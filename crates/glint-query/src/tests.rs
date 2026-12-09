@@ -114,8 +114,17 @@ fn an_age_reads_its_operator_as_written() {
             max: None
         }))])
     );
-    for bad in ["taken:=7d", "taken:>>7d", "taken:<>7d"] {
+    for bad in ["taken:=7d", "taken:>>7d", "taken:<>7d", "taken:0d"] {
         assert_eq!(parse(bad), Err(QueryError::Date(bad.into())), "{bad}");
+    }
+}
+
+#[test]
+fn a_taken_age_reads_as_a_modified_one() {
+    for value in ["7d", "<7d", "<=7d", ">1y", ">=1y", "12h"] {
+        let modified = parse(&format!("dm:{value}")).unwrap().filters.age;
+        let taken = parse(&format!("taken:{value}")).unwrap().filters.props;
+        assert_eq!(taken, [Prop::Taken(Taken::Age(modified))], "{value}");
     }
 }
 
@@ -197,10 +206,7 @@ fn reads_what_photos_videos_and_songs_say() {
     assert_eq!(
         props("taken:7d taken:>1y"),
         [
-            Prop::Taken(Taken::Age(Range {
-                min: None,
-                max: Some(7 * 86_400)
-            })),
+            Prop::Taken(Taken::Age(below(7 * 86_400))),
             Prop::Taken(Taken::Age(above(365 * 86_400)))
         ]
     );
