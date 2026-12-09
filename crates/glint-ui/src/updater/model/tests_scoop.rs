@@ -5,8 +5,6 @@ use crate::updater::tests::{
     turn_clock,
 };
 
-// ---- Scoop
-
 fn job_of(rig: &Rig, name: &str) -> serde_json::Value {
     let text = std::fs::read_to_string(rig.dir.join("work").join(name)).expect("the helper's job");
     serde_json::from_str(&text).expect("json")

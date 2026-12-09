@@ -6,8 +6,6 @@ use crate::updater::tests::{
     turn_clock,
 };
 
-// ---- By itself
-
 #[gpui_kit::test]
 fn an_update_comes_in_by_itself_says_it_is_ready_and_restarts_on_a_click(cx: &mut TestAppContext) {
     let _guard = testing::lock();

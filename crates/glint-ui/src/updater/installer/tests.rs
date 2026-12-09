@@ -3,8 +3,6 @@ use crate::updater::scoop;
 use crate::updater::tests::temp_dir;
 use std::time::Duration;
 
-// ---- The installer's command line
-
 fn parameters(relaunch: Relaunch) -> String {
     String::from_utf16(&installer_parameters(relaunch)).expect("utf-16")
 }

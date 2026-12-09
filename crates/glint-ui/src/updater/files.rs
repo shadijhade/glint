@@ -24,8 +24,6 @@ const PART_KEPT: Duration = Duration::from_hours(72);
 /// The record of the checked setup program waiting in the updates folder.
 pub(super) const READY_FILE: &str = "ready.json";
 
-// ---- Files ------------------------------------------------------------------------------------------------
-
 /// Why a piece of the download couldn't go into its part file ([`Target::take`]).
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum PartError {

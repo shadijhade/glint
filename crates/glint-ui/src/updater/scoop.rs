@@ -1,16 +1,12 @@
-//! Updating a copy Scoop installed, through Scoop: `scoop update glint`, run the way the person would run it, so
-//! Scoop's own record of the version (what `scoop status`, `scoop list` and UniGetUI read) stays right. Glint never
-//! replaces files in Scoop's folder itself.
+//! Updating a copy that Scoop installed with `scoop update glint`, so that Scoop's record of the version, which
+//! `scoop status`, `scoop list` and UniGetUI read, stays right. Glint never replaces files in Scoop's folder itself.
 //!
-//! Scoop refuses to update an app while it runs from its folder, so the update happens once Glint has quit: a
-//! PowerShell helper ([`SCRIPT`], written with a job file into Glint's updates folder) waits for this process, has
-//! Scoop read its buckets again when the bucket on this PC doesn't know the version yet, runs `scoop update glint`,
-//! writes how it went to a result file and starts Glint again when the job says so. The next start reads the result
-//! ([`take_outcome`]).
-//!
-//! A Scoop copy beside the setup program's copy (both installed on one PC) is brought along the same way after the
-//! setup's copy updated itself, without waiting for anything or starting anything again ([`SIBLING_JOB`]): otherwise
-//! Scoop keeps listing the old version as one to update.
+//! Scoop refuses to update an app while it runs from its folder. A PowerShell helper ([`SCRIPT`]) therefore waits for
+//! Glint to quit, runs `scoop update` first when the bucket on this PC doesn't list the version yet, then runs
+//! `scoop update glint`, writes the outcome to a result file and starts Glint again when the job names a program.
+//! The next start reads the outcome ([`take_outcome`]). A Scoop copy beside the setup program's copy is updated the
+//! same way after the setup program's copy updated itself ([`SIBLING_JOB`]), because Scoop would otherwise keep
+//! listing the old version as one to update.
 
 use super::Launcher;
 use serde::{Deserialize, Serialize};

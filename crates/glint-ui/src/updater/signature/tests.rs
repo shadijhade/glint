@@ -4,8 +4,6 @@ use crate::updater::tests::{
     INSTALLER, OTHER_PUBKEY, PUBKEY, SIG_GOOD, SIG_LEGACY, SIG_NO_VERSION, SIG_OLD_VERSION, SIG_OTHER_KEY, temp_dir,
 };
 
-// ---- Signatures
-
 #[test]
 fn the_key_built_in_is_a_key_the_signer_can_use_and_is_the_services() {
     let text = minisign_text(PUBLIC_KEY).expect("base64 of text");

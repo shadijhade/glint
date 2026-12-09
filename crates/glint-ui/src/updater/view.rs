@@ -4,8 +4,6 @@ use super::try_shared;
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
 
-// ---- What the person sees ---------------------------------------------------------------------------------
-
 /// The "Update available" or "Update ready" notice (one at a time: a later one takes its place).
 struct OfferToast;
 /// The download's progress notice (`toast.loading` with an id).

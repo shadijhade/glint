@@ -10,8 +10,6 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-// ---- Where the answers come from --------------------------------------------------------------------------
-
 /// A question to the network, answered later.
 pub(crate) type Fut<T, E> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
 
@@ -75,7 +73,7 @@ pub(crate) enum CheckError {
 }
 
 impl CheckError {
-    /// Whether the check failed as it does offline (no connection, a timeout, or a network that wants a sign-in
+    /// Whether the check failed as it does offline (no connection, a timeout, or a network that requires signing in
     /// first), which About says plainly instead of in the library's words.
     #[must_use]
     pub(crate) fn looks_offline(&self) -> bool {
@@ -311,7 +309,7 @@ fn metered_connection() -> bool {
     .unwrap_or(false)
 }
 
-/// The real source, ready for [`init`].
+/// The real source, for [`init`](super::init).
 pub(crate) fn http_source(install_tls: fn()) -> Arc<dyn Source> {
     Arc::new(HttpSource::new(install_tls))
 }

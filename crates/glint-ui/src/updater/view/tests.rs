@@ -8,8 +8,6 @@ use gpui_kit::test::TestWindowExt as _;
 use std::sync::Arc;
 use std::time::Duration;
 
-// ---- What the person sees
-
 /// A bar that draws the header's Update button, as the toolbar does.
 struct Bar;
 

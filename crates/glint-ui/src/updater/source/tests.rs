@@ -55,8 +55,6 @@ fn a_failing_status_is_said_with_its_number_and_reason() {
     assert_eq!(said("GitHub", 599), "GitHub answered 599");
 }
 
-// ---- Finding an update
-
 #[test]
 fn a_newer_version_in_the_manifest_is_offered_with_its_installer() {
     let fake = Fake::new();
@@ -156,8 +154,6 @@ fn when_both_fail_the_check_fails_with_githubs_reason() {
     );
     assert_eq!(error.to_string(), "GitHub answered 500 Internal Server Error");
 }
-
-// ---- Windows, for real
 
 #[test]
 fn windows_answers_whether_the_connection_is_metered_without_falling_over() {

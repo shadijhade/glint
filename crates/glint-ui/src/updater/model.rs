@@ -23,8 +23,6 @@ const SETTLE: Duration = Duration::from_secs(20);
 /// release by minutes, and Scoop skips an app that is running).
 const SIBLING_AGAIN: Duration = Duration::from_hours(6);
 
-// ---- The model --------------------------------------------------------------------------------------------
-
 /// Whether and how this copy updates.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Policy {
@@ -140,7 +138,7 @@ pub(crate) enum Offer {
     Download,
 }
 
-/// What the model tells the app. [`show`] words them.
+/// The model's events, which [`show`](super::show) turns into notices.
 #[derive(Clone, Debug)]
 pub(crate) enum UpdaterEvent {
     /// A check nobody asked for found a version it hasn't told about yet, which isn't coming in by itself: "Update

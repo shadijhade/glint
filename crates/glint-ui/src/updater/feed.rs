@@ -3,11 +3,8 @@ use semver::{BuildMetadata, Version};
 use serde::Deserialize;
 use std::collections::HashMap;
 
-/// The updater targets latest.json may list, most specific first (the plugin's `{os}-{arch}-{bundle}` then
-/// `{os}-{arch}`).
+/// The targets latest.json may list for this PC, most specific first (`{os}-{arch}-{bundle}`, then `{os}-{arch}`).
 const TARGETS: [&str; 2] = ["windows-x86_64-nsis", "windows-x86_64"];
-
-// ---- Versions ---------------------------------------------------------------------------------------------
 
 /// A version as a release or its tag writes it: semver's, with or without a `v` in front. Its build part (`+…`)
 /// goes, as it doesn't say which of two versions is newer.
@@ -17,8 +14,6 @@ pub(super) fn parse_version(text: &str) -> Option<Version> {
     version.build = BuildMetadata::EMPTY;
     Some(version)
 }
-
-// ---- What the feed says -----------------------------------------------------------------------------------
 
 /// A newer version: what the Update button, Settings → About and the notices speak of.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -49,8 +44,7 @@ pub(crate) struct InstallerRef {
     pub(super) signature: String,
 }
 
-/// latest.json (`scripts/release.mjs` writes it): the static format with `platforms`, or the dynamic one with
-/// `url` and `signature` at the top, as the plugin reads both.
+/// latest.json, in the static format with `platforms` or the dynamic one with `url` and `signature` at the top.
 #[derive(Deserialize)]
 struct Manifest {
     version: String,
@@ -90,7 +84,7 @@ pub(super) struct Release {
     pub(super) installer: Option<InstallerRef>,
 }
 
-/// Reads latest.json. Errors say what is wrong with it; [`find`] treats any of them as "ask GitHub instead".
+/// Reads latest.json.
 ///
 /// # Errors
 ///

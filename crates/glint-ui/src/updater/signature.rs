@@ -3,8 +3,6 @@ use minisign_verify::{Error as MinisignError, PublicKey, Signature};
 use std::io::Read;
 use std::path::Path;
 
-// ---- Checking the signature -------------------------------------------------------------------------------
-
 /// Why a downloaded setup program was refused. None of these runs anything.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Refusal {
@@ -116,13 +114,11 @@ fn refusal(error: MinisignError) -> Refusal {
     }
 }
 
-/// Checks that `data` is what `signature` (base64, as latest.json holds it) was made for with `public_key`
-/// (base64, [`PUBLIC_KEY`]'s form), and for version `announced`.
+/// Checks `data` as [`verify_file`] checks a file, without the `MZ` test.
 ///
 /// # Errors
 ///
-/// With the [`Refusal`] that says why: the key or signature can't be read, the signature isn't the releases' key's or
-/// doesn't belong to `data`, or it was made for another version.
+/// As [`verify_file`].
 #[cfg(test)]
 fn verify_bytes(data: &[u8], signature: &str, public_key: &str, announced: &str) -> Result<(), Refusal> {
     let (key, signature) = decode_pair(public_key, signature)?;
@@ -145,12 +141,17 @@ fn decode_pair(public_key: &str, signature: &str) -> Result<(PublicKey, Signatur
     Ok((key, signature))
 }
 
-/// [`verify_bytes`] for a file on disk, read in pieces (a setup program is tens of megabytes). A signature made
-/// the old, un-hashed way can't be streamed, so such a file is read whole.
+/// Checks that the file at `path` is what `signature` was made for with `public_key`, for version `announced`, and
+/// that it is a Windows program.
+///
+/// `signature` is base64 as latest.json holds it, and `public_key` is base64 in the form of
+/// [`PUBLIC_KEY`](super::PUBLIC_KEY). The file is read in pieces because a setup program is tens of megabytes, except
+/// when the signature was made the old, unhashed way, which can't be streamed.
 ///
 /// # Errors
 ///
-/// As [`verify_bytes`], and with [`Refusal::Unreadable`] when the file can't be read or doesn't start with `MZ`.
+/// When the key or the signature can't be read, the signature was made with another key, for other bytes or for
+/// another version, or the file can't be read or doesn't start with `MZ`. The [`Refusal`] says which.
 pub(super) fn verify_file(path: &Path, signature: &str, public_key: &str, announced: &str) -> Result<(), Refusal> {
     let unreadable = |e: std::io::Error| Refusal::Unreadable(format!("Couldn't read the download: {e}"));
     let (key, signature) = decode_pair(public_key, signature)?;
@@ -175,7 +176,7 @@ pub(super) fn verify_file(path: &Path, signature: &str, public_key: &str, announ
         Err(other) => return Err(refusal(other)),
     }
     check_signed_version(signature.trusted_comment(), announced)?;
-    // A Windows program starts with "MZ" (the plugin's `infer::app::is_exe`): nothing else is ever run.
+    // Every Windows program starts with "MZ", so nothing else is ever run.
     let mut head = [0u8; 2];
     let mut file = std::fs::File::open(path).map_err(unreadable)?;
     match file.read_exact(&mut head) {

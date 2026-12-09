@@ -2,10 +2,8 @@ use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 
-// ---- Running the installer --------------------------------------------------------------------------------
-
-/// NSIS reads `/x` as its own switch, so an argument with a slash, space or tab is quoted; the rest is the
-/// C runtime's quoting (the plugin's `escape_nsis_current_exe_arg`, from the standard library's).
+/// NSIS reads `/x` as its own switch, so an argument with a slash, space or tab is quoted, and the rest follows the
+/// C runtime's quoting rules.
 fn escape_nsis_arg(arg: &[u16]) -> Vec<u16> {
     let quote = arg.is_empty()
         || arg
@@ -50,7 +48,7 @@ pub(super) enum Relaunch {
 
 /// The setup program's command line for `relaunch`: passive (`/P`, a progress bar) or silent (`/S`), as an update
 /// (`/UPDATE`, which hooks.nsh and the installer template treat as "keep everything"), then `/R /ARGS …` when Glint
-/// starts again. The spelling and order are the Tauri plugin's, which the installer template reads.
+/// starts again. The installer template reads this spelling and order.
 #[must_use]
 pub(super) fn installer_parameters(relaunch: Relaunch) -> Vec<u16> {
     match relaunch {
@@ -115,7 +113,6 @@ pub(super) trait Launcher: Send + Sync + 'static {
 pub(super) struct Windows;
 
 impl Launcher for Windows {
-    /// Starts the setup program with `ShellExecuteW`, as the plugin did.
     fn launch(&self, installer: &Path, parameters: &[u16]) -> Result<(), LaunchError> {
         use std::os::windows::ffi::OsStrExt;
         use windows::Win32::UI::Shell::ShellExecuteW;

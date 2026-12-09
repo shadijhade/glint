@@ -48,7 +48,7 @@ pub(super) fn manifest_for(version: &str, signature: &str) -> String {
 /// How a fake request fails.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Failure {
-    /// As offline: the request reaches no server ([`offline_error`]).
+    /// The request reaches no server, as offline ([`offline_error`]).
     Offline,
     /// The server answers with this status.
     Status(StatusCode),
@@ -242,8 +242,6 @@ pub(super) fn temp_dir(name: &str) -> PathBuf {
 pub(super) fn version(text: &str) -> Version {
     parse_version(text).expect("a version")
 }
-
-// ---- The model
 
 /// A model over fakes, with what it was asked kept for the tests to read.
 pub(crate) struct Rig {

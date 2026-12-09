@@ -1,8 +1,6 @@
 use super::*;
 use crate::updater::tests::{manifest_for, version};
 
-// ---- Versions and the feed
-
 #[test]
 fn versions_compare_as_semver_says() {
     assert!(version("0.10.0") > version("0.9.5"));
