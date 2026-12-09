@@ -30,8 +30,7 @@ use glint_model::cut::after_prefix;
 use glint_model::paths::percent_decode;
 use glint_win::com::Sta;
 use glint_win::message::{self, AppMessage, Poster, Procedure, Window as MessageWindow};
-use glint_win::shell;
-use glint_win::shell_windows::{self, KnownFolder};
+use glint_win::shell::{self, KnownFolder};
 use glint_win::window::{Hwnd, Show, allow_to_front};
 use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Global, Window};
 use serde::{Deserialize, Serialize};
@@ -301,11 +300,7 @@ fn resolve_virtual_location(arg: &str) -> Option<Target> {
         _ => return None,
     };
     // A path that isn't valid Unicode is left to File Explorer.
-    let text = shell_windows::known_folder(known)
-        .ok()?
-        .into_os_string()
-        .into_string()
-        .ok()?;
+    let text = known.path().ok()?.into_os_string().into_string().ok()?;
     let folder = fsx::normalize(&text).ok()?;
     Some(Target {
         path: folder,
