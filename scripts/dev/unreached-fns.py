@@ -4,15 +4,15 @@
 Usage:
     python scripts/dev/unreached-fns.py [--crate NAME ...] [--min-lines N]
 
-For each crate (glint-core, glint-model, glint-kit, glint-explorer and glint-ui unless --crate names others), it reads
-every .rs file, blanks comments, strings and character literals, and sets test code aside: files named tests.rs,
-*_tests.rs, tests_*.rs, fake*.rs or testing.rs, files under a tests/ folder, modules declared under #[cfg(test)], and
-#[cfg(test)] items (or under a test-support feature, or the fuzz targets' cfg). A function is live when its name appears
-in the code of the crates that use it (those whose Cargo.toml lists it as a dependency, and the service's main.rs for
-shadui-index), anywhere in the crate outside function bodies (statics, macros, use lines), in an attribute that names
-functions (serde's with, default, serialize_with...), or in the body of a live function; every method of a trait impl is
-live. What is left is printed per file, biggest first, with their line and length; "~" marks a function that isn't pub,
-and "tests" one that tests (or other unreached functions) still call.
+For each crate (glint-core, glint-model, glint-kit, glint-explorer, glint-views and glint-ui unless --crate names
+others), it reads every .rs file, blanks comments, strings and character literals, and sets test code aside: files named
+tests.rs, *_tests.rs, tests_*.rs, fake*.rs or testing.rs, files under a tests/ folder, modules declared under
+#[cfg(test)], and #[cfg(test)] items (or under a test-support feature, or the fuzz targets' cfg). A function is live
+when its name appears in the code of the crates that use it (those whose Cargo.toml lists it as a dependency, and the
+service's main.rs for shadui-index), anywhere in the crate outside function bodies (statics, macros, use lines), in an
+attribute that names functions (serde's with, default, serialize_with...), or in the body of a live function; every
+method of a trait impl is live. What is left is printed per file, biggest first, with their line and length; "~" marks a
+function that isn't pub, and "tests" one that tests (or other unreached functions) still call.
 
 It matches by name only, so a dead function whose name is common (start, new, render) looks alive. The second list
 covers free pub functions for that: those never named with their module outside it (content::start,
@@ -53,7 +53,7 @@ def workspace_users():
 
 
 USERS = workspace_users()
-DEFAULT_CRATES = ["glint-core", "glint-model", "glint-kit", "glint-explorer", "glint-ui"]
+DEFAULT_CRATES = ["glint-core", "glint-model", "glint-kit", "glint-explorer", "glint-views", "glint-ui"]
 WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 FN = re.compile(r"(?m)^[ \t]*(pub(?:\([^)]*\))?\s+)?(?:(?:const|async|unsafe|extern)\s+)*fn\s+([A-Za-z_][A-Za-z0-9_]*)")
 BLOCK = re.compile(r"(?m)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?(?:unsafe\s+)?(impl|trait|mod)\b(?:\s+([A-Za-z_]\w*))?")
