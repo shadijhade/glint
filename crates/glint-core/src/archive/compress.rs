@@ -191,8 +191,8 @@ pub(super) fn zip_items<W: Write + Seek>(
     Ok(written)
 }
 
-/// Writes each `.glint-marks` entry, as (its name, its bytes), into `zip`: hidden, dated now, and encrypted with AES-256
-/// when there's a password.
+/// Writes each `.glint-marks` entry, given as (name, bytes), into `zip` as a hidden file dated now, encrypted with
+/// AES-256 when there's a password.
 ///
 /// # Errors
 ///

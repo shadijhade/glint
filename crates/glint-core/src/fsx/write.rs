@@ -38,7 +38,7 @@ pub fn write_whole(path: &Path, content: &[u8]) -> io::Result<()> {
     through_temp(path, content, |temp| fs::rename(temp, path))
 }
 
-/// What [`through_temp`] writes into the temp file: bytes, or a function that writes them.
+/// What [`through_temp`] writes into the temp file, which is bytes or a function that writes them.
 pub(crate) trait Contents {
     /// What a write fails with.
     type Error: From<io::Error>;
@@ -84,8 +84,9 @@ where
     }
 }
 
-/// What the two share, a sidecar's write (`marks::beside`), which hides the temp file before it is renamed, and adding
-/// to an archive: the temp file next to `path`, and five tries of `swap`, which is given that file.
+/// Writes `content` into a temp file next to `path`, then makes five tries of `swap`, which is given that file.
+/// [`replace_contents`] and [`write_whole`] share it, as do a sidecar's write (`marks::beside`), which hides the temp
+/// file before it is renamed, and adding to an archive.
 ///
 /// # Errors
 ///

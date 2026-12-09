@@ -1,6 +1,6 @@
-//! What goes into an archive Glint writes, whatever its format: the files and folders gathered from the disk under
-//! their names in the archive, the `.glint-marks` made from their marks, a zip's dates, and files read through with
-//! progress and Cancel.
+//! Helpers shared by every archive format that Glint writes. They gather files and folders from the disk under their
+//! names in the archive, make the `.glint-marks` from their marks, date zip entries, and read files with progress and
+//! Cancel.
 
 use super::compress::Error;
 use super::{Skipped, stream};
@@ -90,8 +90,9 @@ pub(super) fn zip_time(modified: SystemTime) -> Option<zip::DateTime> {
     .ok()
 }
 
-/// The marks of `items` as `.glint-marks` lines, by the folder of the archive each line goes in ("" for its top): lines
-/// by name, a folder's own marks in its parent's. Items with no marks have no line.
+/// The marks of `items` as `.glint-marks` lines, keyed by the folder of the archive that each line goes in ("" for its
+/// top). A line names its item within that folder, so a folder's own marks go in its parent's lines. Items with no
+/// marks have no line.
 pub(super) fn marks_lines(items: &[Item]) -> BTreeMap<&str, Vec<Line>> {
     let mut folders: BTreeMap<&str, Vec<Line>> = BTreeMap::new();
     #[cfg(test)]
@@ -177,8 +178,8 @@ pub(super) fn check_read(written: usize, items: &[Item], skipped: &[Skipped]) ->
     Err(skipped.first().cloned().map_or(Error::NothingRead, Error::NoneRead))
 }
 
-/// How far the writing of an archive has come: bytes done of the total, reported at most every 100 ms, and the tab's
-/// Cancel.
+/// The progress of writing an archive in bytes done of the total, reported at most every 100 ms, with the Cancel of
+/// the tab.
 pub(super) struct Tally<'a> {
     done: Cell<u64>,
     total: u64,
@@ -213,7 +214,7 @@ impl<'a> Tally<'a> {
         self.cancel.load(Ordering::Relaxed)
     }
 
-    /// `e`, or [`Error::Cancelled`] once the tab has cancelled: a read that Cancel stopped fails like any other.
+    /// `e`, or [`Error::Cancelled`] once the tab has cancelled, as a read that Cancel stopped fails like any other.
     pub(super) fn cancelled_or(&self, e: impl Into<Error>) -> Error {
         if self.stopped() { Error::Cancelled } else { e.into() }
     }

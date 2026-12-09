@@ -170,8 +170,8 @@ fn format_of(archive: &Path) -> Result<Format, super::Error> {
     Format::detect(&head).ok_or(super::Error::NotAnArchive)
 }
 
-/// Each of `paths` with everything under it, gathered as Compress gathers them: one list per path, the path's own item
-/// first, and an empty list for a path left out, a link to a folder, or a `.glint-marks`.
+/// Gathers each of `paths` with everything under it as Compress gathers them, in one list per path with the path's own
+/// item first. A path left out, a link to a folder or a `.glint-marks` gets an empty list.
 fn gather(paths: &[PathBuf]) -> (Vec<Vec<Item>>, Vec<Skipped>) {
     let mut skipped = Vec::new();
     let tops = paths
@@ -281,8 +281,9 @@ fn rewrite(archive: &Path, write: impl FnOnce(&mut File) -> Result<(), WriteErro
     Ok(())
 }
 
-/// The zip `archive` with `tops` added: its entries copied as they are stored but for a top `.glint-marks` that
-/// changes, then the new items and their marks. Returns what was left out.
+/// Writes the zip `archive` again with its entries copied as they are stored, then `tops` and the marks of both
+/// merged. A top `.glint-marks` that the merged one replaces isn't copied. Returns the files left out because they
+/// couldn't be read.
 ///
 /// # Errors
 ///
@@ -371,8 +372,8 @@ impl Kept {
     }
 }
 
-/// Writes the new zip into `file`: `original`'s entries as they are stored but those `dropped`, then `items` and
-/// `marks`. Then reads it back.
+/// Writes the new zip into `file` with the entries of `original` as they are stored, except those `dropped`, then
+/// `items` and `marks`, and reads it back.
 ///
 /// # Errors
 ///
@@ -520,7 +521,7 @@ mod tests {
         zip.finish().unwrap();
     }
 
-    /// Each entry of the zip in the order it lists them: its name, its bytes as stored, and its date.
+    /// The name, stored bytes and date of each entry of the zip, in the order it lists them.
     fn stored(zip: &Path) -> Vec<(String, Vec<u8>, Option<DateTime>)> {
         let mut zip = ZipArchive::new(File::open(zip).unwrap()).unwrap();
         (0..zip.len())
