@@ -11,7 +11,9 @@ use super::{
 use crate::fsx;
 use crate::host::async_runtime::spawn_blocking;
 use crate::host::ipc::Channel;
+use glint_model::paths::into_text;
 use std::collections::HashMap;
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -181,8 +183,12 @@ pub(crate) fn extract_beside(
     cancel: &AtomicBool,
     on_progress: &Channel<StageProgress>,
 ) -> Result<Staged, Error> {
+    // Made from text, so each part is text too.
     let archive = Path::new(path);
-    let (Some(parent), Some(stem)) = (archive.parent(), archive.file_stem()) else {
+    let (Some(parent), Some(stem)) = (
+        archive.parent().and_then(Path::to_str),
+        archive.file_stem().and_then(OsStr::to_str),
+    ) else {
         return Err(Failure::NotFound.into());
     };
     let spot = spot(path).ok_or(Failure::NotFound)??;
@@ -193,16 +199,16 @@ pub(crate) fn extract_beside(
         .iter()
         .map(|&c| (format!("{path}\\{}", tree.node(c).name), &*tree.node(c).name))
         .collect();
-    let parent = parent.to_string_lossy();
     if let (Format::Single(_), [(top, name)]) = (spot.archive.format, tops.as_slice()) {
-        let file = fsx::create_numbered(&parent, name, false)?;
+        let file = fsx::create_numbered(parent, name, false)?;
         let named = Path::new(&file)
             .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
+            .and_then(OsStr::to_str)
+            .map(str::to_owned)
             .unwrap_or_default();
         return match guarded(|| {
             stage_into(
-                Path::new(&*parent),
+                Path::new(parent),
                 std::slice::from_ref(top),
                 Some(&named),
                 cancel,
@@ -227,7 +233,7 @@ pub(crate) fn extract_beside(
         };
     }
     let tops: Vec<String> = tops.into_iter().map(|(top, _)| top).collect();
-    let folder = fsx::create_numbered(&parent, without_tar(&stem.to_string_lossy()), true)?;
+    let folder = fsx::create_numbered(parent, without_tar(stem), true)?;
     match guarded(|| stage_into(Path::new(&folder), &tops, None, cancel, on_progress)) {
         Ok(staged) if !staged.paths.is_empty() => Ok(Staged { folder, ..staged }),
         other => {
@@ -329,7 +335,8 @@ fn plan_jobs(folder: &Path, paths: &[String], named: Option<&str>) -> Result<(Ve
                 path: shown,
             });
         }
-        staged.push(dest_top.to_string_lossy().into_owned());
+        // The window takes the copies as text.
+        staged.push(into_text(dest_top));
     }
     Ok((jobs, staged))
 }
@@ -477,7 +484,8 @@ fn stage_into(
     // An item asked for whose files all failed isn't there to copy.
     staged.retain(|p| Path::new(p).exists());
     Ok(Staged {
-        folder: folder.to_string_lossy().into_owned(),
+        // The window takes the folder as text.
+        folder: into_text(folder),
         paths: staged,
         skipped,
         bytes,

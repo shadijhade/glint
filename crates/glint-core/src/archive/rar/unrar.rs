@@ -4,8 +4,10 @@
 //! writes a file or makes a link itself.
 
 use super::worker::{Ask, Header, Say, Trouble, What, data, say};
-use std::ffi::c_void;
+use glint_model::paths::into_text;
+use std::ffi::{OsStr, OsString, c_void};
 use std::io::{self, Write};
+use std::os::windows::ffi::OsStringExt;
 use std::path::Path;
 // unrar_sys builds UnRAR and links it; its constants are right, but its structs aren't (see `ffi`).
 use unrar_sys as codes;
@@ -175,8 +177,11 @@ fn read(archive: &mut Opened<'_>, headers: &[usize], solid: bool) -> io::Result<
     Ok(None)
 }
 
+/// UTF-16 up to its NUL, as text: an archive's tree names its entries as text, and a missing volume is named in a
+/// message.
 fn text(units: &[u16]) -> String {
-    String::from_utf16_lossy(&units[..units.iter().position(|&u| u == 0).unwrap_or(units.len())])
+    let end = units.iter().position(|&u| u == 0).unwrap_or(units.len());
+    into_text(OsString::from_wide(&units[..end]))
 }
 
 /// What UnRAR's callback works with.
@@ -219,7 +224,8 @@ extern "system" fn callback(msg: u32, user: isize, p1: isize, p2: isize) -> i32 
             feed.missing = Some(
                 Path::new(&name)
                     .file_name()
-                    .map_or_else(|| name.clone(), |n| n.to_string_lossy().into_owned()),
+                    .and_then(OsStr::to_str)
+                    .map_or_else(|| name.clone(), str::to_owned),
             );
             -1
         }

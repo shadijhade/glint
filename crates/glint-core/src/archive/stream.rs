@@ -11,6 +11,7 @@ use super::codec::Codec;
 use super::tar::{self, Data};
 use super::tree::Item;
 use super::{Failure, MAX_RATIO, RATIO_FLOOR};
+use glint_model::paths::into_text;
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
@@ -490,12 +491,10 @@ impl io::Write for Progress<'_> {
 }
 
 /// What a single compressed file is called inside: its name without the codec's extension
-/// ("notes.txt" for notes.txt.gz), or the name with "~" when it doesn't end in one.
+/// ("notes.txt" for notes.txt.gz), or the name with "~" when it doesn't end in one. Text, as an archive's tree names
+/// its entries.
 fn single_name(path: &Path, codec: Codec) -> String {
-    let name = path
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    let name = into_text(path.file_name().unwrap_or_default());
     let ext = codec.ext();
     match name.rsplit_once('.') {
         Some((stem, e)) if e.eq_ignore_ascii_case(ext) && !stem.is_empty() => stem.to_string(),

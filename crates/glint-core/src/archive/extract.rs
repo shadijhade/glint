@@ -142,10 +142,10 @@ pub(crate) fn sweep(on_clipboard: &[String]) {
     let ours = SESSION.get().and_then(|s| s.as_ref().ok()).map(|s| s.path.as_path());
     for entry in entries.flatten() {
         let path = entry.path();
-        let name = entry.file_name().to_string_lossy().into_owned();
+        let name = entry.file_name();
         if name == "out" {
             sweep_out(on_clipboard, Duration::ZERO);
-        } else if name.starts_with('s') && Some(path.as_path()) != ours {
+        } else if name.as_encoded_bytes().starts_with(b"s") && Some(path.as_path()) != ours {
             // The lock only goes when its run has ended.
             if fs::remove_file(path.join("lock")).is_ok() || !path.join("lock").exists() {
                 remove_tree(&path);

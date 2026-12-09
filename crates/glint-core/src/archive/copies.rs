@@ -11,6 +11,7 @@ use super::{
 };
 use crate::host::async_runtime::spawn_blocking;
 use glint_model::format::format_size;
+use glint_model::paths::into_text;
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::PathBuf;
@@ -281,10 +282,11 @@ pub fn thumbnail_source(path: &str) -> Option<Result<String, Failure>> {
         return None;
     }
     let found = spot(path)?;
+    // The thumbnail queue takes a path as text.
     Some(
         found
             .and_then(|spot| guarded(|| copy_of(&spot.archive, spot.node, Purpose::Thumbnail)))
-            .map(|p| p.to_string_lossy().into_owned()),
+            .map(into_text),
     )
 }
 
@@ -303,7 +305,8 @@ pub async fn archive_extract(path: String, purpose: String) -> Result<String, Er
     spawn_blocking(move || {
         let spot = spot(&path).ok_or(Error::NotInArchive)??;
         let copy = guarded(|| copy_of(&spot.archive, spot.node, purpose))?;
-        Ok(copy.to_string_lossy().into_owned())
+        // The window takes the copy as text.
+        Ok(into_text(copy))
     })
     .await?
 }

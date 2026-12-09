@@ -6,6 +6,7 @@
 use super::{Skipped, stream};
 use glint_model::marks::BESIDE_NAME;
 use glint_model::marks::lines::{Beside, Line, write_beside};
+use glint_model::paths::into_text;
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{BufWriter, IntoInnerError, Read, Write};
@@ -74,12 +75,7 @@ struct Item {
 fn gather(path: &Path, name: String, out: &mut Vec<Item>, skipped: &mut Vec<Skipped>) {
     let meta = match fs::symlink_metadata(path) {
         Ok(meta) => meta,
-        Err(e) => {
-            return skipped.push(Skipped {
-                path: path.to_string_lossy().into_owned(),
-                reason: e.to_string(),
-            });
-        }
+        Err(e) => return skipped.push(left_out(path, &e)),
     };
     let link = std::os::windows::fs::MetadataExt::file_attributes(&meta) & 0x400 != 0; // FILE_ATTRIBUTE_REPARSE_POINT
     if meta.is_dir() || (link && path.is_dir()) {
@@ -95,18 +91,11 @@ fn gather(path: &Path, name: String, out: &mut Vec<Item>, skipped: &mut Vec<Skip
         match fs::read_dir(path) {
             Ok(entries) => {
                 for entry in entries.flatten() {
-                    gather(
-                        &entry.path(),
-                        format!("{name}/{}", entry.file_name().to_string_lossy()),
-                        out,
-                        skipped,
-                    );
+                    let inside = format!("{name}/{}", into_text(entry.file_name()));
+                    gather(&entry.path(), inside, out, skipped);
                 }
             }
-            Err(e) => skipped.push(Skipped {
-                path: path.to_string_lossy().into_owned(),
-                reason: e.to_string(),
-            }),
+            Err(e) => skipped.push(left_out(path, &e)),
         }
     } else {
         let size = fs::metadata(path).map_or(0, |m| m.len());
@@ -116,6 +105,14 @@ fn gather(path: &Path, name: String, out: &mut Vec<Item>, skipped: &mut Vec<Skip
             dir: false,
             size,
         });
+    }
+}
+
+/// What was left out of the archive and why. The path is text, as the window shows it.
+fn left_out(path: &Path, error: &std::io::Error) -> Skipped {
+    Skipped {
+        path: into_text(path),
+        reason: error.to_string(),
     }
 }
 
@@ -141,7 +138,8 @@ fn marks_entries(items: &[Item]) -> Vec<(String, Vec<u8>)> {
     if tests::SKIP_MARKS.load(Ordering::Relaxed) {
         return Vec::new();
     }
-    let paths: Vec<String> = items.iter().map(|i| i.path.to_string_lossy().into_owned()).collect();
+    // Marks take paths as text.
+    let paths: Vec<String> = items.iter().map(|i| into_text(&i.path)).collect();
     let mut folders: BTreeMap<&str, Vec<Line>> = BTreeMap::new();
     for (item, marks) in items.iter().zip(crate::marks::read_many(&paths)) {
         if !marks.is_empty() {
@@ -219,15 +217,13 @@ pub(super) fn compress_as(
     }
 }
 
-/// What goes into the archive: each of `paths` with everything under it, and what was left out of it.
+/// What goes into the archive: each of `paths` with everything under it, and what was left out of it. An item's name
+/// in the archive is text, as the zip and tar formats keep names in UTF-8 and the 7z writer takes a `String`.
 fn items_of(paths: &[PathBuf]) -> (Vec<Item>, Vec<Skipped>) {
     let mut items = Vec::new();
     let mut skipped = Vec::new();
     for path in paths {
-        let name = path.file_name().map_or_else(
-            || path.to_string_lossy().into_owned(),
-            |n| n.to_string_lossy().into_owned(),
-        );
+        let name = into_text(path.file_name().unwrap_or(path.as_os_str()));
         gather(path, name, &mut items, &mut skipped);
     }
     // A .glint-marks on disk is not copied: the archive's own is made from the items that are there.
@@ -281,10 +277,7 @@ fn zip(
         let mut file = match File::open(&item.path) {
             Ok(file) => file,
             Err(e) => {
-                skipped.push(Skipped {
-                    path: item.path.to_string_lossy().into_owned(),
-                    reason: e.to_string(),
-                });
+                skipped.push(left_out(&item.path, &e));
                 continue;
             }
         };
@@ -416,10 +409,7 @@ fn seven_z(
         let file = match File::open(&item.path) {
             Ok(file) => file,
             Err(e) => {
-                skipped.push(Skipped {
-                    path: item.path.to_string_lossy().into_owned(),
-                    reason: e.to_string(),
-                });
+                skipped.push(left_out(&item.path, &e));
                 continue;
             }
         };
@@ -530,10 +520,7 @@ fn tar_zst(
                 let file = match File::open(&item.path) {
                     Ok(file) => file,
                     Err(e) => {
-                        skipped.push(Skipped {
-                            path: item.path.to_string_lossy().into_owned(),
-                            reason: e.to_string(),
-                        });
+                        skipped.push(left_out(&item.path, &e));
                         continue;
                     }
                 };

@@ -8,10 +8,11 @@ mod worker;
 
 use super::Failure;
 use super::tree::{ENCRYPTED, Item, UNREADABLE};
-use glint_model::cut::Cut;
+use glint_model::paths::into_text;
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::io::{self, Read};
-use std::os::windows::ffi::OsStrExt;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use unrar_sys as codes;
 pub(crate) use worker::worker;
@@ -82,26 +83,30 @@ fn failure(why: &Trouble) -> Failure {
 /// The first volume of the set `path` is in: "name.part1.rar" (with as many digits) for a later
 /// part of a set with new-style names, "name.rar" for an old-style ".r00". `path` itself otherwise.
 fn first_volume(path: &Path) -> PathBuf {
-    let name = path
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    // ASCII lower case only, which keeps every byte where it was: places found in `lower` are cut from `name`
-    // (`to_lowercase` changes some characters' lengths: İ, ẞ, the Kelvin sign).
-    let lower = name.to_ascii_lowercase();
+    let name = path.file_name().unwrap_or_default();
+    // The text is only searched for the volume's ending, which is ASCII and so as long in units as in bytes: the rest
+    // of the name is kept unit for unit. ASCII lower case only, as `to_lowercase` changes some characters' lengths (İ,
+    // ẞ, the Kelvin sign).
+    let lower = into_text(name).to_ascii_lowercase();
     let number = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
-    let first = if let Some(stem) = lower.strip_suffix(".rar") {
+    // How many units at the end are the volume's, and what the first volume has there instead.
+    let ending = if let Some(stem) = lower.strip_suffix(".rar") {
         stem.rsplit_once(".part")
             .filter(|(_, part)| number(part))
-            .map(|(_, part)| format!("{}{:0>2$}.rar", name.cut(..stem.len() - part.len()), 1, part.len()))
+            .map(|(_, part)| (part.len() + ".rar".len(), format!("{:0>1$}.rar", 1, part.len())))
     } else {
         lower
             .rsplit_once(".r")
             .filter(|(stem, part)| !stem.is_empty() && part.len() == 2 && number(part))
-            .map(|(stem, _)| format!("{}.rar", name.cut(..stem.len())))
+            .map(|_| (".r00".len(), ".rar".to_string()))
     };
-    first
-        .map(|first| path.with_file_name(first))
+    ending
+        .map(|(cut, first)| {
+            let units: Vec<u16> = name.encode_wide().collect();
+            let mut name = OsString::from_wide(&units[..units.len().saturating_sub(cut)]);
+            name.push(first);
+            path.with_file_name(name)
+        })
         .filter(|first| first.is_file())
         .unwrap_or_else(|| path.to_path_buf())
 }
@@ -493,6 +498,19 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[test]
+    fn finds_the_first_volume_of_a_set_whose_name_holds_an_unpaired_surrogate() {
+        let dir = std::env::temp_dir().join(format!("glint-rar-surrogate-volumes-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let named = |ending: &str| dir.join(crate::testing::name_with("set", 0xD800, ending));
+        for ending in [".part01.rar", ".part02.rar", ".rar", ".r00"] {
+            std::fs::write(named(ending), b"").unwrap();
+        }
+        assert_eq!(first_volume(&named(".part02.rar")), named(".part01.rar"));
+        assert_eq!(first_volume(&named(".r00")), named(".rar"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// An archive's entries (path, size and when it was changed), and what's in each file that can be read.
     type Everything = (Vec<(String, u64, i64)>, Vec<(usize, Vec<u8>)>);
 
@@ -523,7 +541,7 @@ mod tests {
         ] {
             // A name that isn't valid Unicode (half a surrogate pair) reaches the worker as it is.
             let path = dir
-                .join(std::ffi::OsString::from_wide(&[0xD800, u16::from(b'-')]))
+                .join(OsString::from_wide(&[0xD800, u16::from(b'-')]))
                 .with_extension(name);
             std::fs::write(&path, bytes).unwrap();
             worker::tests::IN_A_PROCESS.set(false);
