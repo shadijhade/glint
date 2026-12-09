@@ -111,8 +111,8 @@ jobs:
         with:
           workspaces: ". -> target/ui"
 
-      - name: Tests (glint-ui)
-        run: cargo test -p glint-ui --locked --no-fail-fast
+      - name: Tests (glint-kit, glint-ui)
+        run: cargo test -p glint-kit -p glint-ui --locked --no-fail-fast
 
   imports:
     name: Windows 10 imports
