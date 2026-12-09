@@ -182,8 +182,8 @@ const steps = {
         run("node", ["scripts/lib/minisign-compare.test.mjs"]);
         done("the update signature is what the app verifies");
         if (flag("--full")) {
-            say("glint-kit's and glint-ui's tests (a few minutes)…");
-            run("cargo", ["test", "-p", "glint-kit", "-p", "glint-ui", "--lib"], { stdio: "inherit" });
+            say("glint-kit's, glint-explorer's and glint-ui's tests (a few minutes)…");
+            run("cargo", ["test", "-p", "glint-kit", "-p", "glint-explorer", "-p", "glint-ui", "--lib"], { stdio: "inherit" });
             say("The end-to-end checks: leave the mouse and keyboard alone…");
             run("cargo", ["build", "-p", "glint"], { stdio: "inherit" });
             run("powershell", ["-STA", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "tests\\e2e\\run.ps1"], { stdio: "inherit" });
