@@ -9,11 +9,12 @@
 //! icon is Glint.exe's resource 1, or a stock icon in a build without it.
 
 use crate::t;
+use glint_win::CallError;
 use glint_win::hotkey::{Hotkey, Stopper};
 use glint_win::icon::SharedIcon;
 use glint_win::menu::PopupMenu;
 use glint_win::message::{AppMessage, Poster, Procedure, Window};
-use glint_win::tray::{Click, TrayIcon};
+use glint_win::tray::{Click, Refused, TrayIcon};
 use glint_win::window::{Hwnd, Point};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -34,6 +35,69 @@ pub struct Callbacks {
     pub quick_search: Arc<dyn Fn() + Send + Sync>,
     /// Quit Glint for real (the menu's Quit Glint).
     pub quit: Arc<dyn Fn() + Send + Sync>,
+}
+
+/// Why the tray icon couldn't be shown.
+#[derive(Debug, thiserror::Error)]
+pub enum TrayError {
+    /// The hidden window that holds the icon wasn't made.
+    #[error("{}", t!("The tray isn't ready"))]
+    NotReady,
+    /// Explorer wouldn't show the icon.
+    #[error("{}", t!("Windows wouldn't add Glint's icon to the tray"))]
+    Refused(#[from] Refused),
+}
+
+/// Why the quick search shortcut couldn't be set. Each reads as what to tell the person.
+#[derive(Debug, thiserror::Error)]
+pub enum HotkeyError {
+    /// The text isn't a shortcut [`parse`] knows.
+    #[error("{}", t!("“{shortcut}” isn't a shortcut Glint knows", shortcut = shortcut))]
+    Unknown { shortcut: String },
+    /// Windows wouldn't register the shortcut, so another app has it. No source when the listener thread ended
+    /// without answering.
+    #[error(
+        "{}",
+        t!(
+            "{shortcut} is already used by another app: choose another one in Settings → Quick search",
+            shortcut = shortcut
+        )
+    )]
+    Taken {
+        shortcut: String,
+        #[source]
+        source: Option<CallError>,
+    },
+}
+
+/// Why [`configure`] couldn't set everything.
+#[cfg(test)]
+#[derive(Debug, thiserror::Error)]
+pub enum ConfigureError {
+    #[error(transparent)]
+    Tray(#[from] TrayError),
+    #[error(transparent)]
+    Hotkey(#[from] HotkeyError),
+}
+
+/// Why Start with Windows couldn't be changed.
+#[derive(Debug, thiserror::Error)]
+pub enum StartupError {
+    /// Glint isn't installed and this program's own path is unknown.
+    #[error("{}", t!("Couldn't tell where Glint is"))]
+    NoExe(#[source] std::io::Error),
+    /// The Run key couldn't be written, or its value deleted. It reads as the system words the error.
+    #[error(transparent)]
+    Registry(std::io::Error),
+    /// The Store's startup task couldn't be found, enabled or disabled. It reads as Windows' description.
+    #[error("{}", .0.message())]
+    Task(#[source] windows::core::Error),
+    /// The person turned Glint off in Windows' Startup apps, which alone can turn it on again.
+    #[error("{}", t!("Glint is turned off in Windows' Startup apps (Settings → Apps → Startup)"))]
+    TurnedOff,
+    /// Windows won't let Glint start for another reason, such as a policy.
+    #[error("{}", t!("Windows doesn't let Glint start when you sign in"))]
+    Refused,
 }
 
 /// The wired callbacks, once [`init`] has run.
@@ -149,7 +213,8 @@ impl Procedure for TrayProcedure {
             if TRAY_WANTED.load(Ordering::SeqCst) {
                 READDED.fetch_add(1, Ordering::SeqCst);
                 if let Some(tray) = tray() {
-                    add_icon(&tray);
+                    // Explorer gives no reason, and there is no one to tell: the setting stays on for next time.
+                    let _ = add_icon(&tray);
                 }
             }
         } else if message == WM_TRAY {
@@ -168,14 +233,14 @@ impl Procedure for TrayProcedure {
 }
 
 /// Puts the icon in the tray. Used on turning it on and on `TaskbarCreated`.
-fn add_icon(tray: &Tray) -> bool {
-    match tray.icon.show(&t!("Glint")) {
-        Ok(version4) => {
-            VERSION4.store(version4, Ordering::SeqCst);
-            true
-        }
-        Err(_) => false,
-    }
+///
+/// # Errors
+///
+/// When Explorer won't show the icon.
+fn add_icon(tray: &Tray) -> Result<(), Refused> {
+    let version4 = tray.icon.show(&t!("Glint"))?;
+    VERSION4.store(version4, Ordering::SeqCst);
+    Ok(())
 }
 
 /// The menu at `at`, or at the pointer: Open Glint, Quick search, Quit Glint. Its modal loop runs here, in the
@@ -208,7 +273,7 @@ fn show_menu(at: Option<Point>) {
 /// # Errors
 ///
 /// When the tray's window or its icon can't be made.
-pub fn set_tray(on: bool) -> Result<(), String> {
+pub fn set_tray(on: bool) -> Result<(), TrayError> {
     if crate::platform::secondary::is_secondary() {
         return Ok(());
     }
@@ -220,12 +285,9 @@ pub fn set_tray(on: bool) -> Result<(), String> {
         }
         return Ok(());
     }
-    let tray = tray.ok_or_else(|| t!("The tray isn't ready").to_string())?;
-    if add_icon(&tray) {
-        Ok(())
-    } else {
-        Err(t!("Windows wouldn't add Glint's icon to the tray").to_string())
-    }
+    let tray = tray.ok_or(TrayError::NotReady)?;
+    add_icon(&tray)?;
+    Ok(())
 }
 
 /// Whether closing the main window hides it in the tray (set by `configure`).
@@ -273,24 +335,31 @@ pub fn parse(shortcut: &str) -> Option<(u32, u32)> {
     Some((modifiers, key?)).filter(|&(modifiers, _)| modifiers != 0)
 }
 
-/// Listens for the shortcut on a thread of its own (Windows sends it to the thread that registered it). That
-/// thread, or None when another app has the shortcut. A press posts [`WM_SHORTCUT`] to the hidden window, so the
-/// callback runs on the UI thread.
-fn listen(modifiers: u32, key: u32) -> Option<Listener> {
+/// Listens for the shortcut on a thread of its own (Windows sends it to the thread that registered it). A press
+/// posts [`WM_SHORTCUT`] to the hidden window, so the callback runs on the UI thread.
+///
+/// # Errors
+///
+/// Why Windows wouldn't register the shortcut, or `None` when the thread ended without answering.
+fn listen(modifiers: u32, key: u32) -> Result<Listener, Option<CallError>> {
     let (tx, rx) = std::sync::mpsc::channel();
     let thread = glint_core::named_thread("glint-shortcut", move || {
-        let Ok(hotkey) = Hotkey::register(modifiers, key) else {
-            let _ = tx.send(None);
-            return;
+        let hotkey = match Hotkey::register(modifiers, key) {
+            Ok(hotkey) => hotkey,
+            Err(error) => {
+                let _ = tx.send(Err(error));
+                return;
+            }
         };
-        let _ = tx.send(Some(hotkey.stopper()));
+        let _ = tx.send(Ok(hotkey.stopper()));
         hotkey.listen(|| {
             if let Some(poster) = poster() {
                 let _ = poster.post(WM_SHORTCUT, 0, 0);
             }
         });
     });
-    rx.recv().ok().flatten().map(|stopper| (stopper, thread))
+    let stopper = rx.recv().map_err(|_| None)?.map_err(Some)?;
+    Ok((stopper, thread))
 }
 
 /// Stops the listener and waits until it has let the shortcut go, so it can be taken again at once.
@@ -307,8 +376,8 @@ fn stop((stopper, thread): Listener) {
 ///
 /// # Errors
 ///
-/// Words to tell the person: the shortcut is unknown, or another app has it.
-pub fn set_hotkey(shortcut: Option<&str>) -> Result<(), String> {
+/// When the shortcut is unknown, or another app has it.
+pub fn set_hotkey(shortcut: Option<&str>) -> Result<(), HotkeyError> {
     if crate::platform::secondary::is_secondary() {
         return Ok(());
     }
@@ -320,14 +389,12 @@ pub fn set_hotkey(shortcut: Option<&str>) -> Result<(), String> {
     let Some(shortcut) = shortcut.map(str::trim).filter(|s| !s.is_empty()) else {
         return Ok(());
     };
-    let (modifiers, key) = parse(shortcut)
-        .ok_or_else(|| t!("“{shortcut}” isn't a shortcut Glint knows", shortcut = shortcut).to_string())?;
-    let started = listen(modifiers, key).ok_or_else(|| {
-        t!(
-            "{shortcut} is already used by another app: choose another one in Settings → Quick search",
-            shortcut = shortcut
-        )
-        .to_string()
+    let (modifiers, key) = parse(shortcut).ok_or_else(|| HotkeyError::Unknown {
+        shortcut: shortcut.to_owned(),
+    })?;
+    let started = listen(modifiers, key).map_err(|source| HotkeyError::Taken {
+        shortcut: shortcut.to_owned(),
+        source,
     })?;
     *listener = Some(started);
     Ok(())
@@ -340,13 +407,14 @@ pub fn set_hotkey(shortcut: Option<&str>) -> Result<(), String> {
 ///
 /// Any error from [`set_tray`] or [`set_hotkey`].
 #[cfg(test)]
-pub fn configure(shortcut: Option<&str>, tray_icon: bool) -> Result<(), String> {
+pub fn configure(shortcut: Option<&str>, tray_icon: bool) -> Result<(), ConfigureError> {
     if crate::platform::secondary::is_secondary() {
         return Ok(());
     }
     KEEP_RUNNING.store(tray_icon, Ordering::SeqCst);
     set_tray(tray_icon)?;
-    set_hotkey(shortcut)
+    set_hotkey(shortcut)?;
+    Ok(())
 }
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -362,8 +430,8 @@ const STARTUP_TASK: &str = "GlintTray";
 ///
 /// # Errors
 ///
-/// When the Run key or the Store's startup task can't be changed; the message is Windows'.
-pub fn set_start_with_windows(enabled: bool) -> Result<(), String> {
+/// When the Run key or the Store's startup task can't be changed.
+pub fn set_start_with_windows(enabled: bool) -> Result<(), StartupError> {
     // What starts with Windows is the main process's to decide.
     if crate::platform::secondary::is_secondary() {
         return Ok(());
@@ -375,14 +443,16 @@ pub fn set_start_with_windows(enabled: bool) -> Result<(), String> {
     if glint_core::packaged() {
         return startup_task(enabled);
     }
-    if enabled {
-        let exe = installed_exe()
-            .or_else(|| std::env::current_exe().ok())
-            .ok_or_else(|| t!("Couldn't tell where Glint is").to_string())?;
+    let changed = if enabled {
+        let exe = match installed_exe() {
+            Some(exe) => exe,
+            None => std::env::current_exe().map_err(StartupError::NoExe)?,
+        };
         write_run(RUN_KEY, RUN_NAME, &run_command(&exe))
     } else {
         delete_run(RUN_KEY, RUN_NAME)
-    }
+    };
+    changed.map_err(|error| StartupError::Registry(error.into()))
 }
 
 /// The Run value: the exe, quoted, and `--tray` so it starts hidden.
@@ -394,24 +464,18 @@ fn run_command(exe: &std::path::Path) -> String {
 /// link. A portable copy or a dev build has none.
 use glint_core::verbs::installed_exe;
 
-/// A registry error as the system words it.
-fn registry_error(error: windows::core::Error) -> String {
-    std::io::Error::from(error).to_string()
-}
-
 /// Writes a string value under `key` in `HKEY_CURRENT_USER` (making the key if needed).
 ///
 /// # Errors
 ///
 /// When the registry refuses the write.
-fn write_run(key: &str, name: &str, command: &str) -> Result<(), String> {
+fn write_run(key: &str, name: &str, command: &str) -> windows::core::Result<()> {
     CURRENT_USER
         .options()
         .access(KEY_SET_VALUE.0)
         .create()
         .open(key)
         .and_then(|key| key.set_string(name, command))
-        .map_err(registry_error)
 }
 
 /// Deletes a value; one that isn't there (or a missing key) counts as done.
@@ -419,7 +483,7 @@ fn write_run(key: &str, name: &str, command: &str) -> Result<(), String> {
 /// # Errors
 ///
 /// When the registry refuses to delete the value.
-fn delete_run(key: &str, name: &str) -> Result<(), String> {
+fn delete_run(key: &str, name: &str) -> windows::core::Result<()> {
     match CURRENT_USER
         .options()
         .access(KEY_SET_VALUE.0)
@@ -433,7 +497,7 @@ fn delete_run(key: &str, name: &str) -> Result<(), String> {
         {
             Ok(())
         }
-        result => result.map_err(registry_error),
+        result => result,
     }
 }
 
@@ -455,25 +519,23 @@ fn read_run(key: &str, name: &str) -> Option<String> {
 ///
 /// # Errors
 ///
-/// When the startup task can't be found, enabled or disabled; the message is Windows'.
-fn startup_task(enabled: bool) -> Result<(), String> {
+/// When the startup task can't be found, enabled or disabled, or Windows won't let it start Glint.
+fn startup_task(enabled: bool) -> Result<(), StartupError> {
     use windows::ApplicationModel::{StartupTask, StartupTaskState};
     let task = StartupTask::GetAsync(&STARTUP_TASK.into())
         .and_then(|task| task.join())
-        .map_err(|e| e.message())?;
+        .map_err(StartupError::Task)?;
     if !enabled {
-        return task.Disable().map_err(|e| e.message());
+        return task.Disable().map_err(StartupError::Task);
     }
     match task
         .RequestEnableAsync()
         .and_then(|state| state.join())
-        .map_err(|e| e.message())?
+        .map_err(StartupError::Task)?
     {
         StartupTaskState::Enabled | StartupTaskState::EnabledByPolicy => Ok(()),
-        StartupTaskState::DisabledByUser => {
-            Err(t!("Glint is turned off in Windows' Startup apps (Settings → Apps → Startup)").to_string())
-        }
-        _ => Err(t!("Windows doesn't let Glint start when you sign in").to_string()),
+        StartupTaskState::DisabledByUser => Err(StartupError::TurnedOff),
+        _ => Err(StartupError::Refused),
     }
 }
 
@@ -504,9 +566,45 @@ mod tests {
 
     #[test]
     fn a_blank_shortcut_turns_the_hotkey_off_without_error() {
-        assert_eq!(set_hotkey(None), Ok(()));
-        assert_eq!(set_hotkey(Some("   ")), Ok(()));
-        assert!(set_hotkey(Some("Ctrl+Nope")).is_err());
+        set_hotkey(None).expect("no shortcut is off");
+        set_hotkey(Some("   ")).expect("a blank shortcut is off");
+        let unknown = set_hotkey(Some("Ctrl+Nope"));
+        assert!(
+            matches!(&unknown, Err(HotkeyError::Unknown { shortcut }) if shortcut == "Ctrl+Nope"),
+            "{unknown:?}"
+        );
+    }
+
+    #[test]
+    fn each_error_reads_as_what_to_tell_the_person() {
+        let unknown = HotkeyError::Unknown {
+            shortcut: "Ctrl+Nope".into(),
+        };
+        assert_eq!(unknown.to_string(), "“Ctrl+Nope” isn't a shortcut Glint knows");
+        let taken = HotkeyError::Taken {
+            shortcut: "Ctrl+Alt+Space".into(),
+            source: None,
+        };
+        assert_eq!(
+            taken.to_string(),
+            "Ctrl+Alt+Space is already used by another app: choose another one in Settings → Quick search"
+        );
+        assert_eq!(TrayError::NotReady.to_string(), "The tray isn't ready");
+        assert_eq!(
+            TrayError::Refused(Refused).to_string(),
+            "Windows wouldn't add Glint's icon to the tray"
+        );
+        assert_eq!(
+            StartupError::TurnedOff.to_string(),
+            "Glint is turned off in Windows' Startup apps (Settings → Apps → Startup)"
+        );
+        assert_eq!(
+            StartupError::Refused.to_string(),
+            "Windows doesn't let Glint start when you sign in"
+        );
+        let denied = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+        let text = denied.to_string();
+        assert_eq!(StartupError::Registry(denied).to_string(), text, "the system's words");
     }
 
     #[test]
@@ -520,12 +618,12 @@ mod tests {
         assert!(!init(callbacks), "no hidden window, so nothing to hear the tray");
         assert!(tray().is_none());
         // Turning the tray, the shortcut, Start with Windows and "keep running" on does nothing.
-        assert_eq!(set_tray(true), Ok(()));
+        set_tray(true).expect("no tray to fail");
         assert!(!TRAY_WANTED.load(Ordering::SeqCst));
-        assert_eq!(set_hotkey(Some("Ctrl+Alt+Space")), Ok(()));
+        set_hotkey(Some("Ctrl+Alt+Space")).expect("no shortcut to fail");
         assert!(lock(&LISTENER).is_none(), "no listener thread for the shortcut");
-        assert_eq!(configure(Some("Ctrl+Alt+Space"), true), Ok(()));
-        assert_eq!(set_start_with_windows(true), Ok(()));
+        configure(Some("Ctrl+Alt+Space"), true).expect("nothing to configure");
+        set_start_with_windows(true).expect("nothing starts with Windows");
         set_keep_running(true);
         assert!(!keep_running(), "closing the window closes it");
     }

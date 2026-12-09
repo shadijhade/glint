@@ -89,7 +89,7 @@ fn configure_tray(cx: &mut App, in_tray: bool) {
                     crate::components::settings::tell_quick_taken(wanted, cx);
                     notify(
                         cx,
-                        Notification::error(error).title(t!("Couldn't set the quick search shortcut")),
+                        Notification::error(error.to_string()).title(t!("Couldn't set the quick search shortcut")),
                     );
                 }),
             }
