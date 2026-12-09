@@ -2,7 +2,7 @@
 
 use super::gpu::{Gpu, Target};
 use super::notify::Notify;
-use super::{Command, EngineError, Event, Facts, Frame, Kind, Listener, MediaError, Msg, coalesce};
+use super::{Command, EngineError, Event, Facts, Frame, Kind, Listener, Msg, coalesce};
 use crate::error::{CallError, Named};
 use crate::media;
 use std::fmt::Write as _;
@@ -176,7 +176,7 @@ impl<'a> Session<'a> {
     fn handle(&mut self, msg: Msg) {
         match msg {
             Msg::Close => self.closing = true,
-            Msg::Notify(event, param1) => self.notified(event, param1),
+            Msg::Notify { event, param1, param2 } => self.notified(event, param1, param2),
             Msg::Command(command) => self.command(&command),
         }
     }
@@ -215,7 +215,7 @@ impl<'a> Session<'a> {
         }
     }
 
-    fn notified(&mut self, event: u32, param1: usize) {
+    fn notified(&mut self, event: u32, param1: usize, param2: u32) {
         match MF_MEDIA_ENGINE_EVENT(event.cast_signed()) {
             MF_MEDIA_ENGINE_EVENT_LOADEDMETADATA
             | MF_MEDIA_ENGINE_EVENT_DURATIONCHANGE
@@ -249,10 +249,7 @@ impl<'a> Session<'a> {
                 self.listener.heard(Event::Ended);
             }
             MF_MEDIA_ENGINE_EVENT_WAITING | MF_MEDIA_ENGINE_EVENT_STALLED => self.listener.heard(Event::Waiting(true)),
-            MF_MEDIA_ENGINE_EVENT_ERROR => {
-                let stopped = EngineError::Stopped(MediaError::from_code(param1));
-                self.listener.heard(Event::Failed(stopped));
-            }
+            MF_MEDIA_ENGINE_EVENT_ERROR => self.listener.heard(Event::Failed(EngineError::stopped(param1, param2))),
             MF_MEDIA_ENGINE_EVENT_RESOURCELOST => self.listener.heard(Event::Failed(EngineError::ResourceLost)),
             _ => {}
         }

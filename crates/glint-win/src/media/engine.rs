@@ -132,8 +132,12 @@ pub trait Listener {
 /// What the engine's thread is sent: a command from the remote, or a callback from Media Foundation.
 enum Msg {
     Command(Command),
-    /// `IMFMediaEngineNotify::EventNotify`: the event, and its first parameter (the error code of an error).
-    Notify(u32, usize),
+    /// `IMFMediaEngineNotify::EventNotify`: the event and its two parameters (an error's code and `HRESULT`).
+    Notify {
+        event: u32,
+        param1: usize,
+        param2: u32,
+    },
     Close,
 }
 
@@ -257,7 +261,12 @@ mod tests {
 
     #[test]
     fn notifications_and_closing_are_never_dropped() {
-        let batch = vec![Msg::Notify(1, 0), Msg::Notify(1, 0), Msg::Close];
+        let notify = || Msg::Notify {
+            event: 1,
+            param1: 0,
+            param2: 0,
+        };
+        let batch = vec![notify(), notify(), Msg::Close];
         assert_eq!(coalesce(batch).len(), 3);
     }
 

@@ -18,9 +18,9 @@ pub(super) struct Notify {
 }
 
 impl IMFMediaEngineNotify_Impl for Notify_Impl {
-    fn EventNotify(&self, event: u32, param1: usize, _param2: u32) -> windows::core::Result<()> {
+    fn EventNotify(&self, event: u32, param1: usize, param2: u32) -> windows::core::Result<()> {
         if let Ok(inbox) = self.inbox.lock() {
-            let _ = inbox.send(Msg::Notify(event, param1));
+            let _ = inbox.send(Msg::Notify { event, param1, param2 });
         }
         Ok(())
     }

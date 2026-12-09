@@ -12,6 +12,7 @@ use glint_win::media::engine::{EngineError, MediaError};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext, point, px};
 use std::path::PathBuf;
+use windows::Win32::Media::MediaFoundation::MF_E_UNSUPPORTED_BYTESTREAM_TYPE;
 
 struct Env {
     view: Entity<PlayerView>,
@@ -609,11 +610,22 @@ fn a_failure_is_noted_with_each_of_its_sources() {
         WithSources(&thread).to_string(),
         "the player's thread couldn't be started: no threads left"
     );
-    let stopped = PlayError::Engine(EngineError::Stopped(MediaError::Decode));
+    let stopped = PlayError::Engine(EngineError::Stopped {
+        error: MediaError::Decode,
+        code: None,
+    });
     assert_eq!(
         WithSources(&stopped).to_string(),
         "the media engine stopped: the file couldn't be decoded"
     );
+    // Windows' description of the code follows, in the language of this PC.
+    let coded = PlayError::Engine(EngineError::Stopped {
+        error: MediaError::NotSupported,
+        code: Some(windows::core::Error::from_hresult(MF_E_UNSUPPORTED_BYTESTREAM_TYPE)),
+    });
+    let note = WithSources(&coded).to_string();
+    let words = note.strip_prefix("the media engine stopped: Windows has no codec or reader for the file: ");
+    assert!(words.is_some_and(|words| !words.is_empty()), "{note}");
     let lost = PlayError::Engine(EngineError::ResourceLost);
     assert_eq!(
         WithSources(&lost).to_string(),

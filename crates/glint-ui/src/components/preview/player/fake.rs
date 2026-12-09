@@ -124,7 +124,7 @@ pub fn film(duration: f64, width: u32, height: u32) -> Facts {
 
 /// The engine stopping with `error`, as Windows' does on a file it can't play.
 pub fn stopped(error: MediaError) -> Event {
-    Event::Failed(PlayError::Engine(EngineError::Stopped(error)))
+    Event::Failed(PlayError::Engine(EngineError::Stopped { error, code: None }))
 }
 
 /// What the fake sources answer.
