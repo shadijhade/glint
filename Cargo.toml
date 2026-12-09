@@ -65,7 +65,8 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 regex = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
-# Checked conversions between floats and integers (glint-model's and the index's num modules).
+# Checked conversions between floats and integers (glint-query's num module, which glint-model and the index
+# re-export).
 num-traits = "0.2"
 windows = { version = "0.101", features = ["Win32_Foundation", "Win32_Globalization"] }
 # The registry through a safe API, from the same project as `windows`.

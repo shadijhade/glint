@@ -2708,7 +2708,6 @@ dependencies = [
  "chrono",
  "glint-query",
  "glint-win",
- "num-traits",
  "proptest",
  "regex",
  "serde",
