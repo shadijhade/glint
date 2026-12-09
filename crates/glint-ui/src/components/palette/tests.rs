@@ -490,7 +490,7 @@ impl World {
 
     fn palette(&mut self) -> Entity<Palette> {
         self.cx
-            .update(|_, cx| cx.global::<Current>().0.upgrade())
+            .update(|_, cx| crate::kit::DialogView::<Palette>::get(cx))
             .expect("the palette is open")
     }
 

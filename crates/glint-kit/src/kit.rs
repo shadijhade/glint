@@ -511,6 +511,29 @@ pub fn page_view<V: 'static>(
     moved
 }
 
+/// The one dialog view of type `T` that is open (the palette, Quick Look), kept as a global so actions reach it.
+pub struct DialogView<T: 'static>(gpui_kit::WeakEntity<T>);
+
+impl<T: 'static> gpui_kit::Global for DialogView<T> {}
+
+impl<T: 'static> DialogView<T> {
+    /// Records `view` as the open dialog of its type.
+    pub fn set(view: &gpui_kit::Entity<T>, cx: &mut App) {
+        cx.set_global(Self(view.downgrade()));
+    }
+
+    /// The view recorded, while it lives.
+    #[must_use]
+    pub fn get(cx: &App) -> Option<gpui_kit::Entity<T>> {
+        cx.try_global::<Self>().and_then(|open| open.0.upgrade())
+    }
+
+    /// Whether the view recorded lives and `window` has a dialog open.
+    pub fn is_showing(window: &mut Window, cx: &mut App) -> bool {
+        Self::get(cx).is_some() && window.has_active_dialog(cx)
+    }
+}
+
 /// After this frame (the focus isn't changed mid-render), gives the keyboard to `view` when nothing has it, or when
 /// what has it is `input`, a box that has gone. Focus the person moved anywhere else stays there.
 pub fn take_focus_back(view: &gpui_kit::FocusHandle, input: gpui_kit::FocusHandle, window: &mut Window, cx: &mut App) {

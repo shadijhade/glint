@@ -2,7 +2,7 @@
 //! cleared, for what is selected.
 
 use super::super::commands::{self, Command, Inputs, Listing, Run, Selection};
-use super::super::{Current, Palette, Sources};
+use super::super::{Palette, Sources};
 use super::{World, world};
 use crate::components::menus::MenuEvent;
 use crate::explorer::fake::file;
@@ -183,7 +183,7 @@ fn open_over(w: &mut World, inputs: Inputs, labels: &[String]) {
     w.cx.update(|window, cx| {
         super::super::keys::ensure_bound(cx);
         let view = cx.new(|cx| Palette::new(inputs, sources, window, cx));
-        cx.set_global(Current(view.downgrade()));
+        crate::kit::DialogView::set(&view, cx);
         window.open_dialog(cx, move |dialog, _window, _cx| dialog.p_0().child(view.clone()));
     });
     w.cx.run_until_parked();

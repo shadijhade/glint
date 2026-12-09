@@ -18,11 +18,12 @@ use self::keys::{PaletteAccept, PaletteCancel, PaletteDown, PaletteKeep, Palette
 use crate::components::command_bar::Facts;
 use crate::explorer::{Explorer, NavOptions, explorer};
 use crate::keep::Keep;
+use crate::kit::DialogView;
 use crate::kit::prelude::*;
 use crate::notices::report;
 use crate::{core_bridge, persistence, state, t, theme};
 use glint_model::paths::into_text;
-use gpui_kit::{HighlightStyle, ScrollStrategy, StyledText, Task, UniformListScrollHandle, WeakEntity};
+use gpui_kit::{HighlightStyle, ScrollStrategy, StyledText, Task, UniformListScrollHandle};
 use std::future::Future;
 use std::ops::Range;
 use std::pin::Pin;
@@ -690,16 +691,9 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
     }
 }
 
-/// The palette that is open, if one is.
-struct Current(WeakEntity<Palette>);
-
-impl Global for Current {}
-
 /// Whether the palette is showing in `window`.
 pub fn is_open(window: &mut Window, cx: &mut App) -> bool {
-    cx.try_global::<Current>()
-        .is_some_and(|current| current.0.upgrade().is_some())
-        && window.has_active_dialog(cx)
+    DialogView::<Palette>::is_showing(window, cx)
 }
 
 /// Opens the palette over `window` (Ctrl+K), listing what applies to the active tab. Does nothing if it's
@@ -711,7 +705,7 @@ pub fn open(window: &mut Window, cx: &mut App) {
 /// Types `text` into the open palette's box, as a person would (the accessibility sweep).
 #[cfg(test)]
 pub(crate) fn type_query(text: &str, window: &mut Window, cx: &mut App) {
-    let Some(palette) = cx.try_global::<Current>().and_then(|current| current.0.upgrade()) else {
+    let Some(palette) = DialogView::<Palette>::get(cx) else {
         return;
     };
     let input = palette.read(cx).input.clone();
@@ -736,7 +730,7 @@ pub fn open_with(window: &mut Window, cx: &mut App, sources: Sources) {
     keys::ensure_bound(cx);
     let inputs = read_inputs(cx);
     let view = cx.new(|cx| Palette::new(inputs, sources, window, cx));
-    cx.set_global(Current(view.downgrade()));
+    DialogView::set(&view, cx);
     let top = window.viewport_size().height * TOP;
     window.open_dialog(cx, move |dialog, _window, _cx| {
         dialog

@@ -10,6 +10,7 @@
 
 use super::frame::{EntryEvent, EntryView, Place};
 use crate::explorer::{self, Explorer};
+use crate::kit::DialogView;
 use crate::kit::prelude::*;
 use crate::{actions, t, theme};
 use glint_model::entries::FileEntry;
@@ -28,11 +29,6 @@ const MAX_HEIGHT: f32 = 896.;
 const MARGIN: f32 = 32.;
 /// Maximized (`p-2.5`).
 const MAXIMIZED_MARGIN: f32 = 10.;
-
-/// The Quick Look that is open, if one is.
-struct Current(WeakEntity<QuickLook>);
-
-impl Global for Current {}
 
 /// Quick Look's dialog content.
 pub struct QuickLook {
@@ -236,15 +232,13 @@ impl Render for QuickLook {
 
 /// Whether Quick Look is showing.
 pub fn is_open(window: &mut Window, cx: &mut App) -> bool {
-    cx.try_global::<Current>()
-        .is_some_and(|current| current.0.upgrade().is_some())
-        && window.has_active_dialog(cx)
+    DialogView::<QuickLook>::is_showing(window, cx)
 }
 
 /// The open Quick Look, if one is.
 #[cfg(test)]
 pub fn current(cx: &App) -> Option<Entity<QuickLook>> {
-    cx.try_global::<Current>().and_then(|current| current.0.upgrade())
+    DialogView::get(cx)
 }
 
 /// Opens Quick Look on the item the keyboard is on in the active tab; nothing happens without one, or when
@@ -259,7 +253,7 @@ pub fn open(window: &mut Window, cx: &mut App) {
     };
     explorer.update(cx, |explorer, _| explorer.quick_look = true);
     let view = cx.new(|cx| QuickLook::new(entry, window, cx));
-    cx.set_global(Current(view.downgrade()));
+    DialogView::set(&view, cx);
     let maximized = view.read(cx).maximized.clone();
     let focus = view.read(cx).focus.clone();
     window.open_dialog(cx, move |dialog, window, cx| {
