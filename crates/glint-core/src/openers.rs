@@ -3,6 +3,8 @@
 //! PATH; and opening a folder or a file in one, the way it takes one.
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use glint_model::paths::into_text;
+use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -140,11 +142,12 @@ pub async fn openers() -> Result<Vec<Opener>, JoinError> {
         let found: Vec<Opener> = KNOWN
             .iter()
             .filter_map(|&(id, name, terminal, places, exe)| {
+                // The menus hold an opener's path as text.
                 find_in(places, exe, &path_dirs).map(|p| Opener {
                     id,
                     name,
                     terminal,
-                    path: p.to_string_lossy().into_owned(),
+                    path: into_text(p),
                 })
             })
             .collect();
@@ -156,30 +159,17 @@ pub async fn openers() -> Result<Vec<Opener>, JoinError> {
 
 /// How `opener` (at `exe`) opens `path` (a folder when `dir`): the program and its arguments. A
 /// terminal opens a file's folder; yazi runs in Windows Terminal when there is one.
-fn command_for(id: &str, exe: &Path, path: &Path, dir: bool, terminal_at: Option<&Path>) -> (PathBuf, Vec<String>) {
-    let text = path.to_string_lossy();
-    let folder = if dir {
-        text.to_string()
-    } else {
-        path.parent()
-            .map_or_else(|| text.to_string(), |p| p.to_string_lossy().into_owned())
-    };
+fn command_for(id: &str, exe: &Path, path: &Path, dir: bool, terminal_at: Option<&Path>) -> (PathBuf, Vec<OsString>) {
+    let folder = if dir { path } else { path.parent().unwrap_or(path) };
+    let (path, folder) = (path.as_os_str().to_owned(), folder.as_os_str().to_owned());
     match id {
         "wt" => (exe.into(), vec!["-d".into(), folder]),
         "wezterm" => (exe.into(), vec!["start".into(), "--cwd".into(), folder]),
         "yazi" => match terminal_at {
-            Some(wt) => (
-                wt.into(),
-                vec![
-                    "-d".into(),
-                    folder,
-                    exe.to_string_lossy().into_owned(),
-                    text.to_string(),
-                ],
-            ),
-            None => (exe.into(), vec![text.to_string()]),
+            Some(wt) => (wt.into(), vec!["-d".into(), folder, exe.as_os_str().to_owned(), path]),
+            None => (exe.into(), vec![path]),
         },
-        _ => (exe.into(), vec![text.to_string()]),
+        _ => (exe.into(), vec![path]),
     }
 }
 
@@ -272,18 +262,36 @@ mod tests {
             command_for("yazi", yazi, Path::new(r"C:\Projects\a.txt"), false, Some(wt)),
             (
                 PathBuf::from(r"C:\wt.exe"),
-                vec![
-                    "-d".to_string(),
-                    r"C:\Projects".into(),
-                    r"C:\yazi.exe".into(),
-                    r"C:\Projects\a.txt".into()
-                ]
+                ["-d", r"C:\Projects", r"C:\yazi.exe", r"C:\Projects\a.txt"]
+                    .map(OsString::from)
+                    .to_vec()
             )
         );
         assert_eq!(
             command_for("yazi", yazi, Path::new(r"C:\Projects"), true, None).0,
             PathBuf::from(r"C:\yazi.exe")
         );
+    }
+
+    #[test]
+    fn a_program_opens_a_name_with_an_unpaired_surrogate_whole() {
+        let dir = std::env::temp_dir().join(format!("glint-openers-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (file, folder) = crate::testing::surrogate_names(&dir);
+        let inner = dir.join(&folder).join("main.rs");
+        std::fs::write(&inner, "fn main() {}").unwrap();
+        let (wt, code) = (Path::new(r"C:\wt.exe"), Path::new(r"C:\Code.exe"));
+        let args = |id: &str, exe: &Path, path: &Path| command_for(id, exe, path, path.is_dir(), None).1;
+        assert_eq!(
+            args("vscode", code, &dir.join(&file)),
+            [dir.join(&file).into_os_string()]
+        );
+        assert_eq!(
+            args("wt", wt, &inner),
+            [OsString::from("-d"), dir.join(&folder).into_os_string()]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

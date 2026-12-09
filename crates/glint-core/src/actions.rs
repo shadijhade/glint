@@ -12,6 +12,7 @@ use crate::fsx;
 use glint_model::paths::into_text;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
+use std::ffi::{OsStr, OsString};
 use std::fmt::Display;
 use std::fs;
 use std::io::{self, BufRead, BufReader, Read};
@@ -200,22 +201,13 @@ pub fn check(output: &Output) -> Result<(), Error> {
 }
 
 /// The folder and name a file made as `made` goes to (made free with " (2)" and so on when placed).
-pub fn destination(first: &Path, made: &Path, output: &Output) -> (PathBuf, String) {
+pub fn destination(first: &Path, made: &Path, output: &Output) -> (PathBuf, OsString) {
     let folder = first.parent().map(Path::to_path_buf).unwrap_or_default();
-    let name = made
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    let name = made.file_name().unwrap_or_default();
     match output {
-        Output::Beside { suffix } if !suffix.is_empty() => {
-            let (stem, ext) = match name.rsplit_once('.') {
-                Some((stem, ext)) if !stem.is_empty() => (stem.to_string(), format!(".{ext}")),
-                _ => (name.clone(), String::new()),
-            };
-            (folder, format!("{stem}{suffix}{ext}"))
-        }
-        Output::Beside { .. } | Output::Replace => (folder, name),
-        Output::Folder { name: sub } => (folder.join(sub), name),
+        Output::Beside { suffix } if !suffix.is_empty() => (folder, fsx::before_extension(name, suffix, false)),
+        Output::Beside { .. } | Output::Replace => (folder, name.to_os_string()),
+        Output::Folder { name: sub } => (folder.join(sub), name.to_os_string()),
     }
 }
 
@@ -224,13 +216,13 @@ pub fn destination(first: &Path, made: &Path, output: &Output) -> (PathBuf, Stri
 /// # Errors
 ///
 /// When `folder` can't be created, no free name can be made in it, or `made` can be neither renamed nor copied there.
-pub fn place(made: &Path, folder: &Path, name: &str) -> Result<String, PlaceError> {
+pub fn place(made: &Path, folder: &Path, name: &OsStr) -> Result<PathBuf, PlaceError> {
     fs::create_dir_all(folder).map_err(|error| PlaceError::Folder {
         folder: folder.to_path_buf(),
         error,
     })?;
     // A file of the name, made new (so nothing's overwritten), that the rename then replaces.
-    let to = fsx::create_numbered(&folder.to_string_lossy(), name, false)?;
+    let to = fsx::create_numbered_in(folder, name, false)?;
     if let Err(e) = fs::rename(made, &to) {
         fsx::tidy(fs::remove_file(&to));
         // Another drive than the work folder's (it never is, but a link may say so): copy instead.
@@ -351,11 +343,8 @@ where
                         hide(&work);
                     }
                     let own = work.join(i.to_string());
-                    let current = job
-                        .first()
-                        .file_name()
-                        .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_default();
+                    // Shown in the window's progress.
+                    let current = into_text(job.first().file_name().unwrap_or_default());
                     let part = |p: f32| {
                         progress(Progress {
                             done: done.load(Ordering::SeqCst),
@@ -412,19 +401,15 @@ fn recycle_originals<E>(
     }
     for (i, made) in results {
         if let (true, [only]) = (made.is_ok(), jobs[*i].inputs.as_slice()) {
-            let marks = crate::marks::carry::taken(&only.to_string_lossy());
+            // Marks take a path as text.
+            let marks = crate::marks::carry::taken(&into_text(only));
             if !marks.is_empty() {
                 kept.push((*i, marks));
             }
         }
     }
     // The window's previews and its report know a path as text.
-    crate::host::previews::release(
-        &originals
-            .iter()
-            .map(|p| p.to_string_lossy().into_owned())
-            .collect::<Vec<_>>(),
-    );
+    crate::host::previews::release(&originals.iter().map(into_text).collect::<Vec<_>>());
     if let Ok(performed) = crate::shell::recycle(owner, originals) {
         report.recycled = performed
             .items
@@ -450,7 +435,8 @@ fn place_results<E: Display>(
 ) {
     for (i, made) in results {
         let job = &jobs[i];
-        let first = job.first().to_string_lossy().into_owned();
+        // The report is the window's, and its paths are text.
+        let first = into_text(job.first());
         match made {
             Ok(files) => {
                 let mut placed = Vec::new();
@@ -469,7 +455,7 @@ fn place_results<E: Display>(
                 if let ([only], Some((_, marks))) = (placed.as_slice(), kept.iter().find(|(k, _)| *k == i))
                     && report.recycled.iter().any(|r| r.path.eq_ignore_ascii_case(&first))
                 {
-                    crate::marks::carry::given(only, marks);
+                    crate::marks::carry::given(&into_text(only), marks);
                 }
                 report.after += placed
                     .iter()
@@ -480,7 +466,7 @@ fn place_results<E: Display>(
                     .iter()
                     .map(|p| fs::metadata(p).map_or(0, |m| m.len()))
                     .sum::<u64>();
-                report.made.extend(placed);
+                report.made.extend(placed.into_iter().map(into_text));
                 if let Some(why) = failure {
                     report.failed.push((first, why.to_string()));
                 }
@@ -646,6 +632,24 @@ mod tests {
                 && check(&Output::Folder { name: " ".into() }).is_err()
                 && check(&Output::Replace).is_ok()
         );
+    }
+
+    #[test]
+    fn places_a_made_file_with_every_unit_of_its_folder_and_name() {
+        let dir = std::env::temp_dir().join(format!("glint-actions-surrogate-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let (file, folder) = crate::testing::surrogate_names(&dir);
+        let first = dir.join(&folder).join("first.txt");
+        let small = Output::Beside {
+            suffix: " (small)".into(),
+        };
+        let (to_folder, name) = destination(&first, &dir.join(&file), &small);
+        let to = place(&dir.join(&file), &to_folder, &name).unwrap();
+        let wanted = crate::testing::name_with("a", 0xD800, "b (small).txt");
+        assert_eq!(to, dir.join(&folder).join(wanted));
+        assert_eq!(fs::read_to_string(&to).unwrap(), "kept");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

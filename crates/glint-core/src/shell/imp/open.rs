@@ -4,6 +4,7 @@
 use super::super::Error;
 use super::{context_verb, in_sta};
 use glint_model::cut::after_prefix;
+use glint_model::paths::into_text;
 use glint_win::shell::{Shortcut, open};
 use glint_win::window::Hwnd;
 use std::os::windows::process::CommandExt;
@@ -111,34 +112,17 @@ fn shortcut_folder(path: &Path) -> Option<PathBuf> {
     (!target.as_os_str().is_empty() && crate::fsx::stat(&target).is_some_and(|e| e.dir)).then_some(target)
 }
 
+/// The process creation flag that gives a program a console of its own.
+const CREATE_NEW_CONSOLE: u32 = 0x10;
+
 /// Opens Windows Terminal in `path`, or a Command Prompt where it isn't installed.
 ///
 /// # Errors
 ///
 /// When neither can be started.
 pub(crate) fn open_terminal(path: &Path) -> Result<(), Error> {
-    const CREATE_NEW_CONSOLE: u32 = 0x10;
-    let text: &str = &path.to_string_lossy();
-    // WSL2 path (`\\wsl.localhost\Ubuntu\...`): launch the Linux distribution directly at that folder.
-    if let Some(rest) = after_prefix(text, r"\\wsl.localhost\").or_else(|| after_prefix(text, r"\\wsl$\")) {
-        let distro = rest.split('\\').next().unwrap_or_default();
-        if !distro.is_empty() {
-            if Command::new("wt.exe")
-                .args(["-d", text, "wsl.exe", "-d", distro])
-                .spawn()
-                .is_ok()
-            {
-                return Ok(());
-            }
-            if Command::new("wsl.exe")
-                .args(["-d", distro, "--cd", text])
-                .creation_flags(CREATE_NEW_CONSOLE)
-                .spawn()
-                .is_ok()
-            {
-                return Ok(());
-            }
-        }
+    if in_wsl(path).iter_mut().any(|command| command.spawn().is_ok()) {
+        return Ok(());
     }
     if Command::new("wt.exe").arg("-d").arg(path).spawn().is_ok() {
         return Ok(());
@@ -151,6 +135,26 @@ pub(crate) fn open_terminal(path: &Path) -> Result<(), Error> {
         .map_err(Error::Terminal)
 }
 
+/// The commands that open a terminal at a WSL2 path (`\\wsl.localhost\Ubuntu\...`) in its Linux distribution, in the
+/// order they are tried; none for any other path.
+fn in_wsl(path: &Path) -> Vec<Command> {
+    // The prefix and the distribution's name are read from the text. The path itself goes to the commands.
+    let text = into_text(path);
+    let rest = after_prefix(&text, r"\\wsl.localhost\").or_else(|| after_prefix(&text, r"\\wsl$\"));
+    let distro = rest.and_then(|rest| rest.split('\\').next()).unwrap_or_default();
+    if distro.is_empty() {
+        return Vec::new();
+    }
+    let mut terminal = Command::new("wt.exe");
+    terminal.arg("-d").arg(path).args(["wsl.exe", "-d", distro]);
+    let mut console = Command::new("wsl.exe");
+    console
+        .args(["-d", distro, "--cd"])
+        .arg(path)
+        .creation_flags(CREATE_NEW_CONSOLE);
+    vec![terminal, console]
+}
+
 /// Shows the Windows Share flyout for `paths`.
 ///
 /// # Errors
@@ -159,4 +163,22 @@ pub(crate) fn open_terminal(path: &Path) -> Result<(), Error> {
 pub(crate) fn windows_share(owner: isize, paths: &[PathBuf]) -> Result<(), Error> {
     // Share is asked for from the UI thread, a single-threaded apartment, as its window needs.
     context_verb(owner, paths, c"Windows.ModernShare", false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::in_wsl;
+    use std::ffi::OsStr;
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn a_wsl_folder_reaches_its_terminal_with_every_unit_of_its_path() {
+        let path = PathBuf::from(r"\\wsl.localhost\Ubuntu\home").join(crate::testing::name_with("a", 0xD800, "b"));
+        let commands = in_wsl(&path);
+        let args: Vec<Vec<&OsStr>> = commands.iter().map(|c| c.get_args().collect()).collect();
+        let [d, cd, wsl, ubuntu] = ["-d", "--cd", "wsl.exe", "Ubuntu"].map(OsStr::new);
+        let p = path.as_os_str();
+        assert_eq!(args, [vec![d, p, wsl, d, ubuntu], vec![d, ubuntu, cd, p]]);
+        assert!(in_wsl(Path::new(r"C:\Users")).is_empty());
+    }
 }

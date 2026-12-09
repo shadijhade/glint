@@ -3,7 +3,7 @@
 use super::{Error, Window, imp, owner};
 use crate::host::async_runtime::spawn_blocking;
 use crate::{archive, fsx};
-use std::borrow::Cow;
+use glint_model::paths::into_text;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
@@ -87,8 +87,8 @@ pub struct Done {
 
 /// A path as the checks before an operation read it: a share, an archive or a shadow copy is told by where it is in
 /// the path, which never needs what a String can't hold.
-fn text(path: &Path) -> Cow<'_, str> {
-    path.to_string_lossy()
+fn text(path: &Path) -> String {
+    into_text(path)
 }
 
 /// What a file operation did.
@@ -112,7 +112,7 @@ pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, Error> {
     let owner = owner(&window);
     spawn_blocking(move || {
         // A Windows share Glint has a connection for is signed in to first (remote/smb.rs).
-        let touched: Vec<Cow<'_, str>> = match &op {
+        let touched: Vec<String> = match &op {
             FileOp::Copy { sources, dest } | FileOp::Move { sources, dest } => {
                 sources.iter().chain([dest]).map(|path| text(path)).collect()
             }
@@ -173,7 +173,7 @@ pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, Error> {
             FileOp::Copy { .. } | FileOp::Restore { .. } | FileOp::CopyInto { .. } => Vec::new(),
         };
         if !leaving.is_empty() {
-            let leaving: Vec<String> = leaving.into_iter().map(|path| text(path).into_owned()).collect();
+            let leaving: Vec<String> = leaving.into_iter().map(|path| text(path)).collect();
             crate::host::previews::release(&leaving);
         }
         imp::file_op(owner, op)
@@ -201,6 +201,7 @@ pub(crate) fn recycle(owner: isize, paths: Vec<PathBuf>) -> Result<Performed, Er
 /// file's streams along and never a folder's, so the marks of the folders inside are read and given here.
 pub(super) mod inner {
     use glint_model::marks::Marks;
+    use glint_model::paths::into_text;
     use std::path::{Path, PathBuf};
 
     /// A source's folders that hold marks of their own, by path under the source.
@@ -214,9 +215,10 @@ pub(super) mod inner {
     /// Another computer's path (`\\\\server\\share`, `\\\\?\\UNC\\...`): a walk there is a slow round trip a folder,
     /// so it is not started.
     fn is_remote(path: &Path) -> bool {
-        let s = path.to_string_lossy();
-        let local_prefix = s.starts_with("\\\\?\\") && !s.to_ascii_uppercase().starts_with("\\\\?\\UNC\\");
-        s.starts_with("\\\\") && !local_prefix && !s.starts_with("\\\\.\\")
+        let s = path.as_os_str().as_encoded_bytes();
+        let unc = s.get(..8).is_some_and(|start| start.eq_ignore_ascii_case(br"\\?\UNC\"));
+        let local_prefix = s.starts_with(br"\\?\") && !unc;
+        s.starts_with(br"\\") && !local_prefix && !s.starts_with(br"\\.\")
     }
 
     /// Whether the entry is a real folder: never a symlink, a junction or any other reparse point.
@@ -253,7 +255,8 @@ pub(super) mod inner {
                     return found;
                 }
                 let rel = under.join(entry.file_name());
-                let marks = read(&root.join(&rel).to_string_lossy());
+                // Marks take a path as text.
+                let marks = read(&into_text(root.join(&rel)));
                 if !marks.is_empty() {
                     found.push((rel.clone(), marks));
                 }
@@ -263,12 +266,13 @@ pub(super) mod inner {
         found
     }
 
-    /// The marks of the folders inside each of `roots` that is a folder (the roots' own are carried elsewhere).
+    /// The marks of the folders inside each of `roots` that is a folder (the roots' own are carried elsewhere). A root
+    /// is text, as it is matched with the pairs that marks take.
     pub(crate) fn read_inside(roots: &[&Path], read: &dyn Fn(&str) -> Marks) -> Inside {
         roots
             .iter()
             .filter(|r| r.is_dir())
-            .map(|r| (r.to_string_lossy().into_owned(), walk(r, read)))
+            .map(|r| (into_text(r), walk(r, read)))
             .filter(|(_, folders)| !folders.is_empty())
             .collect()
     }
@@ -304,7 +308,7 @@ pub(super) mod inner {
             for (rel, marks) in folders {
                 let target = Path::new(to).join(rel);
                 if target.is_dir() {
-                    let target = target.to_string_lossy();
+                    let target = into_text(target);
                     if read(&target).is_empty() {
                         give(&target, marks);
                     }

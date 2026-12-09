@@ -20,10 +20,10 @@ pub(crate) fn set_cloud_pin(paths: &[PathBuf], state: &str) -> Result<(), Error>
     };
     for path in paths {
         let Ok(cur) = files::attributes(path) else {
-            return Err(Error::CloudFileNotFound(path.to_string_lossy().into_owned()));
+            return Err(Error::CloudFileNotFound(path.display().to_string()));
         };
         files::set_attributes(path, (cur | set) & !clear).map_err(|e| Error::CloudPin {
-            path: path.to_string_lossy().into_owned(),
+            path: path.display().to_string(),
             error: WindowsError::from(windows::core::Error::from(e)),
         })?;
     }

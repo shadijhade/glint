@@ -17,7 +17,7 @@ mod write;
 use crate::archive;
 use crate::host::async_runtime::JoinError;
 use crate::remote::smb::Refusal;
-pub(crate) use create::numbered;
+pub(crate) use create::{before_extension, create_numbered_in, numbered};
 pub use create::{create_entry, create_numbered};
 pub use drives::{Drive, DriveKind, list_drives};
 pub use folders::{DirCounts, Subfolder, count_dir, folder_modified, folder_stamp, list_subfolders};

@@ -12,7 +12,9 @@
 use crate::fsx;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::shell::{self, WindowsError};
+use glint_model::paths::into_text;
 use glint_win::shell::Shortcut;
+use std::ffi::OsStr;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -66,7 +68,7 @@ impl Error {
     /// Says which item an error is about.
     fn item(path: &Path) -> impl FnOnce(io::Error) -> Error {
         move |error| Error::Item {
-            path: path.to_string_lossy().into_owned(),
+            path: path.display().to_string(),
             error,
         }
     }
@@ -130,23 +132,24 @@ pub fn make_links(sources: &[PathBuf], dest: &Path) -> Report {
     for source in sources {
         match make_link(source, dest) {
             Ok(made) => report.made.push(made),
-            Err(why) => report
-                .failed
-                .push((source.to_string_lossy().into_owned(), why.to_string())),
+            // The report is the window's, and its paths are text.
+            Err(why) => report.failed.push((into_text(source), why.to_string())),
         }
     }
     report
 }
 
-/// Whether `path` is on a local drive (a letter and a colon), where a junction or hardlink can point.
-fn local(path: &str) -> bool {
-    let bytes = path.as_bytes();
-    bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
+/// The letter of the local drive `path` is on (a letter and a colon), where a junction or hardlink can point.
+fn local(path: &Path) -> Option<u8> {
+    match path.as_os_str().as_encoded_bytes() {
+        [letter, b':', ..] if letter.is_ascii_alphabetic() => Some(letter.to_ascii_uppercase()),
+        _ => None,
+    }
 }
 
 /// Whether both paths are on the same local drive letter.
-fn same_drive(a: &str, b: &str) -> bool {
-    local(a) && local(b) && a.as_bytes()[0].eq_ignore_ascii_case(&b.as_bytes()[0])
+fn same_drive(a: &Path, b: &Path) -> bool {
+    local(a).is_some_and(|letter| local(b) == Some(letter))
 }
 
 /// The first name in `dest` for `name` that nothing (not even a broken link) has.
@@ -154,7 +157,7 @@ fn same_drive(a: &str, b: &str) -> bool {
 /// # Errors
 ///
 /// When the folder can't be read or no free name is left.
-fn free_in(dest: &Path, name: &str, dir: bool) -> Result<PathBuf, fsx::Error> {
+fn free_in(dest: &Path, name: &OsStr, dir: bool) -> Result<PathBuf, fsx::Error> {
     (1..10_000)
         .map(|n| dest.join(fsx::numbered(name, dir, n)))
         .find(|candidate| std::fs::symlink_metadata(candidate).is_err())
@@ -168,30 +171,28 @@ fn free_in(dest: &Path, name: &str, dir: bool) -> Result<PathBuf, fsx::Error> {
 /// When `source` can't be read, is a drive, no free name is left, or the shortcut or junction can't be made.
 fn make_link(source: &Path, dest: &Path) -> Result<Made, Error> {
     let meta = std::fs::metadata(source).map_err(Error::item(source))?;
-    let name = source
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .ok_or(Error::Drive)?;
-    let source_text = source.to_string_lossy();
-    let dest_text = dest.to_string_lossy();
+    let name = source.file_name().ok_or(Error::Drive)?;
+    let mut shortcut_name = name.to_os_string();
+    shortcut_name.push(".lnk");
+    // The report is the window's, and its paths are text.
     let made = |link: &Path, kind| Made {
-        path: link.to_string_lossy().into_owned(),
-        target: source_text.to_string(),
+        path: into_text(link),
+        target: into_text(source),
         kind,
     };
     if meta.is_dir() {
         // A junction points at a local folder; a folder on a share can only be reached by a shortcut.
-        if !local(&source_text) {
-            let link = free_in(dest, &format!("{name}.lnk"), false)?;
+        if local(source).is_none() {
+            let link = free_in(dest, &shortcut_name, false)?;
             shortcut(source, &link)?;
             return Ok(made(&link, Kind::Shortcut));
         }
-        let link = free_in(dest, &name, true)?;
+        let link = free_in(dest, name, true)?;
         junction(source, &link)?;
         return Ok(made(&link, Kind::Junction));
     }
-    if same_drive(&source_text, &dest_text) {
-        let link = free_in(dest, &name, false)?;
+    if same_drive(source, dest) {
+        let link = free_in(dest, name, false)?;
         match std::fs::hard_link(source, &link) {
             Ok(()) => return Ok(made(&link, Kind::Hardlink)),
             // A drive that keeps no hardlinks clones the file where it can, else takes a shortcut (FAT, exFAT);
@@ -205,7 +206,7 @@ fn make_link(source: &Path, dest: &Path) -> Result<Made, Error> {
             Err(e) => return Err(Error::item(source)(e)),
         }
     }
-    let link = free_in(dest, &format!("{name}.lnk"), false)?;
+    let link = free_in(dest, &shortcut_name, false)?;
     shortcut(source, &link)?;
     Ok(made(&link, Kind::Shortcut))
 }
@@ -260,7 +261,7 @@ fn shortcut(target: &Path, link: &Path) -> Result<(), Error> {
     shell::in_sta(move || {
         let shortcut = Shortcut::new().map_err(|e| Error::NoShortcut(e.into()))?;
         shortcut.set_target(&target).map_err(|e| Error::Shortcut {
-            path: target.to_string_lossy().into_owned(),
+            path: target.display().to_string(),
             error: e.into(),
         })?;
         if let Some(folder) = target.parent().filter(|_| target.is_file()) {
@@ -392,6 +393,22 @@ mod tests {
         remove_links(&[PathBuf::from(&first.made[0].path)]).unwrap();
         assert_eq!(std::fs::read_to_string(&source).unwrap(), "changed");
         assert!(std::fs::symlink_metadata(&first.made[0].path).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_link_keeps_every_unit_of_its_source_name() {
+        let dir = scratch("names");
+        let (file, folder) = crate::testing::surrogate_names(&dir);
+        let dest = dir.join("dest");
+        std::fs::create_dir(&dest).unwrap();
+        let report = make_links(&[dir.join(&file), dir.join(&folder)], &dest);
+        let kinds: Vec<Kind> = report.made.iter().map(|m| m.kind).collect();
+        assert_eq!(kinds, [Kind::Hardlink, Kind::Junction]);
+        assert_eq!(std::fs::read_to_string(dest.join(&file)).unwrap(), "kept");
+        assert!(dest.join(&folder).is_dir());
+        assert_eq!(std::fs::read_dir(&dest).unwrap().count(), 2);
+        remove_links(&[dest.join(&folder)]).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
     }
 

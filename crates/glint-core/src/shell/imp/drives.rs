@@ -16,12 +16,11 @@ use std::time::Duration;
 ///
 /// When the drive can't be ejected: Windows says why (a file on it is open, say).
 pub(crate) fn eject_drive(owner: isize, path: &Path) -> Result<(), Error> {
-    let path = path.to_string_lossy();
+    let path = path.as_os_str().as_encoded_bytes();
     let letter = path
-        .as_bytes()
         .first()
         .copied()
-        .filter(|l| l.is_ascii_alphabetic() && path.as_bytes().get(1) == Some(&b':'));
+        .filter(|l| l.is_ascii_alphabetic() && path.get(1) == Some(&b':'));
     let letter = letter.ok_or(Error::NotADrive)?.to_ascii_uppercase();
     let root = format!("{}:\\", letter as char);
     let item = PathBuf::from(root.clone());
@@ -60,11 +59,10 @@ pub(crate) fn mounts_by_default(path: &Path) -> bool {
 /// When the image can't be attached or Windows can't mount it.
 pub(crate) fn mount_disk_image(owner: isize, path: &Path) -> Result<Option<String>, Error> {
     let before = DriveLetters::now();
-    let ext = path
+    let disc = path
         .extension()
-        .map(|e| e.to_string_lossy().to_ascii_lowercase())
-        .unwrap_or_default();
-    if ext == "iso" || ext == "img" {
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("iso") || ext.eq_ignore_ascii_case("img"));
+    if disc {
         volumes::attach_disc_image(path)?;
     } else {
         let item = path.to_path_buf();

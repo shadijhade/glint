@@ -3,6 +3,7 @@
 
 use super::super::{Done, Error, FileOp, Performed, inner};
 use super::in_sta;
+use glint_model::paths::into_text;
 use glint_win::shell::ShellItem;
 use glint_win::shell::copy_engine::{self, CopyEngine, Flags};
 use glint_win::window::{self, Hwnd};
@@ -139,8 +140,7 @@ pub(crate) fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
     };
     // A folder's own marks are in its own streams, and a move to another drive leaves those behind (Windows
     // makes the folder anew there): read before it goes, given to it where it went.
-    // Marks know a path as text.
-    let text = |path: &Path| path.to_string_lossy().into_owned();
+    // Marks take a path as text.
     let leaving: Vec<&Path> = match &op {
         FileOp::Move { sources, .. } => sources.iter().map(PathBuf::as_path).collect(),
         FileOp::MoveBack { items } => items.iter().map(|back| back.path.as_path()).collect(),
@@ -150,7 +150,7 @@ pub(crate) fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
         .into_iter()
         .filter(|path| path.is_dir())
         .map(|path| {
-            let path = text(path);
+            let path = into_text(path);
             let marks = crate::marks::carry::taken(&path);
             (path, marks)
         })
@@ -172,7 +172,7 @@ pub(crate) fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
         let pairs: Vec<(String, String)> = performed
             .items
             .iter()
-            .filter_map(|done| Some((text(&done.from), text(done.to.as_deref()?))))
+            .filter_map(|done| Some((into_text(&done.from), into_text(done.to.as_deref()?))))
             .collect();
         crate::marks::carry::carry(&pairs, moved);
         for (from, marks) in &own {

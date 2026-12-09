@@ -4,8 +4,9 @@
 
 use crate::fsx;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use glint_model::paths::into_text;
 use std::collections::HashMap;
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::fs::File;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -139,15 +140,17 @@ pub fn compare(left: &Path, right: &Path, options: &Options<'_>) -> Result<Folde
     let mut diff = FolderDiff::default();
     let mut top = Top::default();
     compare_dirs(left, right, options, &mut diff, Some(&mut top))?;
-    (diff.left, diff.right) = (top.left, top.right);
+    // The window matches its rows by name as text.
+    let text = |words: HashMap<OsString, &'static str>| words.into_iter().map(|(k, w)| (into_text(k), w)).collect();
+    (diff.left, diff.right) = (text(top.left), text(top.right));
     diff.elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
     Ok(diff)
 }
 
 #[derive(Default)]
 struct Top {
-    left: HashMap<String, &'static str>,
-    right: HashMap<String, &'static str>,
+    left: HashMap<OsString, &'static str>,
+    right: HashMap<OsString, &'static str>,
 }
 
 /// Compares two folders' items; true when they hold the same things. At the top (`top`), it says how
@@ -163,7 +166,8 @@ fn compare_dirs(
     diff: &mut FolderDiff,
     mut top: Option<&mut Top>,
 ) -> Result<bool, Error> {
-    let list = |dir: &Path| -> Result<HashMap<String, fsx::Entry>, Error> {
+    // Keyed by name in lower case, with every unpaired surrogate kept: two names that differ only in one are two items.
+    let list = |dir: &Path| -> Result<HashMap<OsString, fsx::Entry>, Error> {
         let entries = fsx::read_dir(dir).map_err(|error| Error::Folder {
             folder: dir.to_path_buf(),
             error,
@@ -171,14 +175,15 @@ fn compare_dirs(
         Ok(entries
             .into_iter()
             .filter(|e| options.hidden || e.attrs & HIDDEN == 0)
-            .map(|e| (e.name.to_string_lossy().to_lowercase(), e))
-            .filter(|(key, _)| !options.exclude.contains(key))
+            .map(|e| (fsx::lowercase(&e.name), e))
+            .filter(|(key, _)| !options.exclude.iter().any(|name| key == name.as_str()))
             .collect())
     };
     let (ours, theirs) = (list(left)?, list(right)?);
+    // Sync's copies go to the window, which takes paths as text.
     let copy = |name: &OsStr, from: &Path, to: &Path| Copy {
-        path: from.join(name).to_string_lossy().into_owned(),
-        folder: to.to_string_lossy().into_owned(),
+        path: into_text(from.join(name)),
+        folder: into_text(to),
     };
     let mut same = true;
     for (key, a) in &ours {
@@ -302,6 +307,34 @@ fn read_full(file: &mut File, buf: &mut [u8]) -> io::Result<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_that_differ_only_in_an_unpaired_surrogate_are_compared_apart() {
+        let root = std::env::temp_dir().join(format!("glint-compare-surrogates-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (l, r) = (root.join("left"), root.join("right"));
+        std::fs::create_dir_all(&l).unwrap();
+        std::fs::create_dir_all(&r).unwrap();
+        let (first, second) = (
+            crate::testing::name_with("a", 0xD800, "b.txt"),
+            crate::testing::name_with("a", 0xDBFF, "b.txt"),
+        );
+        std::fs::write(l.join(&first), "1").unwrap();
+        std::fs::write(l.join(&second), "2").unwrap();
+        std::fs::copy(l.join(&first), r.join(&first)).unwrap();
+        let options = Options {
+            subfolders: true,
+            contents: true,
+            hidden: true,
+            exclude: Vec::new(),
+            stop: &|| false,
+        };
+        let diff = compare(&l, &r, &options).unwrap();
+        let copied: Vec<&str> = diff.to_right.iter().map(|c| c.path.as_str()).collect();
+        assert_eq!(copied, [into_text(l.join(&second))]);
+        assert_eq!(diff.to_left, []);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn compares_down_through_subfolders_and_by_contents() {
