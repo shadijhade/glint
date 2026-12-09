@@ -67,7 +67,7 @@ pub fn recent_kept() -> bool {
 /// multithreaded apartment, which Windows' shortcut object takes), so a selection of shortcuts starts no thread and
 /// no apartment for each.
 #[must_use]
-pub fn link_target(shortcut: &std::path::Path) -> Option<PathBuf> {
+pub fn link_target(shortcut: &Path) -> Option<PathBuf> {
     if crate::aware::pool::in_mta() {
         return imp::target(shortcut);
     }
@@ -230,7 +230,7 @@ mod tests {
     #[test]
     #[ignore = "reads this account's Recent Items"]
     fn lists_this_accounts_recent_items() {
-        let items = crate::shell::in_sta(|| imp::items(&shortcuts())).unwrap();
+        let items = shell::in_sta(|| imp::items(&shortcuts())).unwrap();
         for item in items.iter().take(10) {
             println!("{} {} {:?}", item.modified, item.dir, item.path);
         }

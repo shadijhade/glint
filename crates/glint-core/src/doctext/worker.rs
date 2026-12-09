@@ -31,8 +31,8 @@ pub fn worker() -> Option<i32> {
     if std::env::args_os().nth(1).as_deref() != Some(OsStr::new(WORKER_ARG)) {
         return None;
     }
-    let stdin = std::io::stdin();
-    let mut out = std::io::stdout().lock();
+    let stdin = io::stdin();
+    let mut out = io::stdout().lock();
     for path in stdin.lock().lines().map_while(Result::ok) {
         let answer = match read(Path::new(path.trim())) {
             Ok(lines) => Answer { lines, error: None },

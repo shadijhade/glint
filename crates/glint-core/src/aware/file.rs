@@ -323,7 +323,7 @@ mod tests {
     static COUNTER: AtomicU32 = AtomicU32::new(0);
 
     /// A folder of the test's own, removed when it goes out of scope.
-    struct Scratch(std::path::PathBuf);
+    struct Scratch(PathBuf);
 
     impl Scratch {
         fn new() -> Scratch {

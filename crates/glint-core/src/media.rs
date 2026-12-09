@@ -352,7 +352,7 @@ fn picture_details<R: std::io::Read + std::io::Seek>(
     }
     let rational = |tag| {
         get(tag)
-            .and_then(nom_exif::EntryValue::as_urational)
+            .and_then(EntryValue::as_urational)
             .and_then(|r| r.to_f64())
             .filter(|f| *f > 0.0)
     };
@@ -364,14 +364,14 @@ fn picture_details<R: std::io::Read + std::io::Seek>(
         settings.push(format!("f/{}", (f * 10.0).round() / 10.0));
     }
     if let Some(iso) = get(ExifTag::ISOSpeedRatings)
-        .and_then(nom_exif::EntryValue::try_as_integer)
+        .and_then(EntryValue::try_as_integer)
         .filter(|i| *i > 0)
     {
         settings.push(format!("ISO {iso}"));
     }
     if let Some(mm) = rational(ExifTag::FocalLength) {
         let full = get(ExifTag::FocalLengthIn35mmFilm)
-            .and_then(nom_exif::EntryValue::try_as_integer)
+            .and_then(EntryValue::try_as_integer)
             .filter(|i| *i > 0 && (nearest_f64(*i) - mm).abs() > 1.0);
         settings.push(match full {
             Some(full) => format!("{} mm ({full} mm full-frame)", mm.round()),
@@ -390,12 +390,12 @@ fn picture_details<R: std::io::Read + std::io::Seek>(
     }
     // Its size as its EXIF says it (the header's is preferred, in `details`), turned as it shows.
     out.turned = get(ExifTag::Orientation)
-        .and_then(nom_exif::EntryValue::try_as_integer)
+        .and_then(EntryValue::try_as_integer)
         .is_some_and(|o| (5..=8).contains(&o));
     let pixels = |tags: [ExifTag; 2]| {
         tags.into_iter().find_map(|t| {
             get(t)
-                .and_then(nom_exif::EntryValue::try_as_integer)
+                .and_then(EntryValue::try_as_integer)
                 .and_then(|n| u32::try_from(n).ok())
                 .filter(|n| *n > 0)
         })
@@ -431,7 +431,7 @@ fn video_details<R: std::io::Read + std::io::Seek>(
     }
     if let Some(ms) = track
         .get(TrackInfoTag::DurationMs)
-        .and_then(nom_exif::EntryValue::try_as_integer)
+        .and_then(EntryValue::try_as_integer)
         .filter(|ms| *ms > 0)
     {
         out.duration = Some(nearest_f64(ms) / 1000.0);
@@ -441,7 +441,7 @@ fn video_details<R: std::io::Read + std::io::Seek>(
     let pixels = |tag| {
         track
             .get(tag)
-            .and_then(nom_exif::EntryValue::try_as_integer)
+            .and_then(EntryValue::try_as_integer)
             .and_then(|n| u32::try_from(n).ok())
             .filter(|n| *n > 0)
     };

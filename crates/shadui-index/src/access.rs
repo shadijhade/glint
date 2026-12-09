@@ -174,7 +174,7 @@ mod tests {
         assert_eq!(quote(r#"a\"b"#), r#""a\\\"b""#);
     }
 
-    fn icacls(path: &std::path::Path, args: &[&str]) -> String {
+    fn icacls(path: &Path, args: &[&str]) -> String {
         let out = Command::new("icacls").arg(path).args(args).output().unwrap();
         assert!(
             out.status.success(),

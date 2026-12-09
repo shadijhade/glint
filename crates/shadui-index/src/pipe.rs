@@ -1628,7 +1628,7 @@ mod tests {
         assert_eq!(hits.len(), 2);
 
         let marks = client::marks_in_ref(&pipe, r"T:\Users\me").unwrap();
-        assert_eq!(marks, Vec::<crate::proto::MarkedChild>::new());
+        assert_eq!(marks, Vec::<proto::MarkedChild>::new());
 
         let again = client::status_ref(&pipe).unwrap();
         assert_eq!(again.volumes[0].files, 2);

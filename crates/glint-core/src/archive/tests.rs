@@ -29,7 +29,7 @@ fn write_tar(files: &[(&str, &[u8])]) -> Vec<u8> {
         if name.ends_with('/') {
             header.set_entry_type(::tar::EntryType::Directory);
             header.set_size(0);
-            builder.append_data(&mut header, name, std::io::empty()).unwrap();
+            builder.append_data(&mut header, name, io::empty()).unwrap();
         } else {
             header.set_size(data.len() as u64);
             builder.append_data(&mut header, name, *data).unwrap();
@@ -104,8 +104,8 @@ struct Decoded {
     items: Vec<(String, bool, u64, u32)>,
 }
 
-fn decode(listing: &crate::fsx::Listing) -> Decoded {
-    let crate::fsx::Listing::Folder {
+fn decode(listing: &fsx::Listing) -> Decoded {
+    let fsx::Listing::Folder {
         path,
         entries,
         archive: Some(archive),
@@ -228,7 +228,7 @@ fn opens_zips_by_other_names_on_request_and_by_their_bytes() {
     // A zip in a zip under another name opens by its bytes too.
     let mut inner = Vec::new();
     {
-        let mut z = zip::ZipWriter::new(std::io::Cursor::new(&mut inner));
+        let mut z = zip::ZipWriter::new(io::Cursor::new(&mut inner));
         z.start_file("deep.txt", SimpleFileOptions::default()).unwrap();
         z.write_all(b"deep").unwrap();
         z.finish().unwrap();
@@ -1795,7 +1795,7 @@ fn sample_archives(dir: &Path) -> Vec<Vec<u8>> {
     }
     let mut zip_bytes = Vec::new();
     {
-        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(&mut zip_bytes));
+        let mut zip = zip::ZipWriter::new(io::Cursor::new(&mut zip_bytes));
         zip.start_file("x.txt", SimpleFileOptions::default()).unwrap();
         zip.write_all(&[b'x'; 2000]).unwrap();
         zip.finish().unwrap();
@@ -1975,7 +1975,7 @@ fn lists_50000_entries_in_milliseconds() {
     let dir = scratch("big");
     let zip = dir.join("big.zip");
     {
-        let mut writer = zip::ZipWriter::new(std::io::BufWriter::new(fs::File::create(&zip).unwrap()));
+        let mut writer = zip::ZipWriter::new(io::BufWriter::new(fs::File::create(&zip).unwrap()));
         let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
         // Folder by folder, as zip tools write them.
         let mut names: Vec<String> = (0..50_000)

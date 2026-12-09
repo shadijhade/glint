@@ -330,7 +330,7 @@ pub fn copy_into(items: &[shell::Back]) -> Result<shell::Performed, shell::Error
 /// # Errors
 ///
 /// When something can't be read, made or copied.
-fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
     if std::fs::metadata(from)?.is_dir() {
         std::fs::create_dir_all(to)?;
         for item in std::fs::read_dir(from)? {

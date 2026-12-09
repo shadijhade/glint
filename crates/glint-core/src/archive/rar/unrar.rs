@@ -78,7 +78,7 @@ mod ffi {
     }
 
     // As dll.hpp lays them out.
-    const _: () = assert!(std::mem::size_of::<OpenData>() == 176 && std::mem::size_of::<Header>() == 10244);
+    const _: () = assert!(size_of::<OpenData>() == 176 && size_of::<Header>() == 10244);
 
     unsafe extern "system" {
         #[link_name = "RAROpenArchiveEx"]

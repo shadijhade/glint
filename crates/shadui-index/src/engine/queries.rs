@@ -51,14 +51,14 @@ impl Engine {
 
     /// Every label and tag on the ready drives with how many items have it, most used first, and how many items
     /// have a comment.
-    pub fn marks(&self) -> crate::proto::MarkCounts {
+    pub fn marks(&self) -> proto::MarkCounts {
         let _req = self.begin_request();
         let slots = self.ready_slots();
         let trees: Vec<_> = slots
             .iter()
             .map(|s| s.tree.read().unwrap_or_else(PoisonError::into_inner))
             .collect();
-        crate::proto::MarkCounts {
+        proto::MarkCounts {
             labels: merged(trees.iter().flat_map(|t| t.label_counts())),
             tags: merged(trees.iter().flat_map(|t| t.tag_counts())),
             comments: trees.iter().map(|t| t.comments()).sum(),
@@ -72,7 +72,7 @@ impl Engine {
     /// `NotLocal` when `path` isn't on a drive letter, `DriveNotIndexed` when its drive isn't ready, `NotThere` when
     /// it doesn't exist, `NotAFolder` when it isn't a folder, and `MarksPending` when some marks are still being
     /// read.
-    pub fn marks_in(&self, path: &str) -> Result<Vec<crate::proto::MarkedChild>, FolderError> {
+    pub fn marks_in(&self, path: &str) -> Result<Vec<proto::MarkedChild>, FolderError> {
         let _req = self.begin_request();
         let (letter, rest) = split_drive(path.as_bytes()).ok_or(FolderError::NotLocal)?;
         let slot = self.ready_slot(letter).ok_or(FolderError::DriveNotIndexed)?;
@@ -101,7 +101,7 @@ impl Engine {
         children.sort_unstable_by_key(|&(id, _)| id);
         Ok(children
             .into_iter()
-            .map(|(id, marked)| crate::proto::MarkedChild {
+            .map(|(id, marked)| proto::MarkedChild {
                 name: tree.name(id).into_owned(),
                 label: marked.label.to_string(),
                 tags: marked.tags.lines().map(str::to_string).collect(),

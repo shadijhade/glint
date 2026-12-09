@@ -444,7 +444,7 @@ mod tests {
         // Opening a shortcut to a folder opens nothing: it gives the folder, for a tab to open.
         let app = crate::host::AppHandle::new(|_| {}, |task| task(), |_| {});
         let window = crate::host::Window::new(app, "test", 0, || 1.0);
-        let opened = crate::host::async_runtime::block_on(crate::shell::open_item(window, to_folder)).unwrap();
+        let opened = crate::host::async_runtime::block_on(shell::open_item(window, to_folder)).unwrap();
         assert!(
             opened.as_deref().is_some_and(|opened| same(opened, &folder)),
             "{opened:?}"

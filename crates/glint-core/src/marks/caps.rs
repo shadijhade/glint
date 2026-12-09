@@ -44,10 +44,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         assert!(!has_streams(Path::new("")));
         assert!(!has_streams(Path::new("notes\\a.txt")));
-        if let Some(letter) = ('D'..='Z')
-            .rev()
-            .find(|l| !std::path::Path::new(&format!("{l}:\\")).exists())
-        {
+        if let Some(letter) = ('D'..='Z').rev().find(|l| !Path::new(&format!("{l}:\\")).exists()) {
             assert!(!has_streams(Path::new(&format!("{letter}:\\"))));
         }
     }

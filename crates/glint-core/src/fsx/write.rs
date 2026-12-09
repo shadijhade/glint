@@ -2,6 +2,8 @@
 
 use crate::{crash, fsx};
 use std::fs;
+use std::io;
+use std::path::Path;
 use std::thread;
 use std::time::Duration;
 
@@ -14,7 +16,7 @@ use std::time::Duration;
 ///
 /// When the temp file can't be made, or swapped in after five tries, or `path` isn't a file; a folder that refuses a
 /// new file gets a plain write, whose error is returned.
-pub fn replace_contents(path: &std::path::Path, content: &[u8]) -> std::io::Result<()> {
+pub fn replace_contents(path: &Path, content: &[u8]) -> io::Result<()> {
     through_temp(path, content, |temp| {
         // A new file: there's nothing to replace (ReplaceFileW would fail), so the copy takes its name.
         if !path.exists() {
@@ -31,7 +33,7 @@ pub fn replace_contents(path: &std::path::Path, content: &[u8]) -> std::io::Resu
 /// # Errors
 ///
 /// As [`replace_contents`].
-pub fn write_whole(path: &std::path::Path, content: &[u8]) -> std::io::Result<()> {
+pub fn write_whole(path: &Path, content: &[u8]) -> io::Result<()> {
     through_temp(path, content, |temp| fs::rename(temp, path))
 }
 
@@ -41,15 +43,11 @@ pub fn write_whole(path: &std::path::Path, content: &[u8]) -> std::io::Result<()
 /// # Errors
 ///
 /// As [`replace_contents`].
-pub(crate) fn through_temp(
-    path: &std::path::Path,
-    content: &[u8],
-    swap: impl Fn(&std::path::Path) -> std::io::Result<()>,
-) -> std::io::Result<()> {
+pub(crate) fn through_temp(path: &Path, content: &[u8], swap: impl Fn(&Path) -> io::Result<()>) -> io::Result<()> {
     use std::io::Write;
     let name = path
         .file_name()
-        .ok_or_else(|| std::io::Error::other("not a file"))?
+        .ok_or_else(|| io::Error::other("not a file"))?
         .to_string_lossy();
     // The first name that is free: one left by a run that ended mid-write, or held by another write of this file,
     // is passed over.
@@ -58,8 +56,8 @@ pub(crate) fn through_temp(
         let temp = path.with_file_name(format!(".{name}.{}.{taken}.glint-tmp", std::process::id()));
         match fs::File::create_new(&temp) {
             Ok(file) => break (temp, file),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && taken < 99 => taken += 1,
-            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => return fs::write(path, content),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists && taken < 99 => taken += 1,
+            Err(e) if e.kind() == io::ErrorKind::PermissionDenied => return fs::write(path, content),
             Err(e) => return Err(e),
         }
     };
@@ -104,36 +102,36 @@ mod tests {
     fn a_file_past_max_path_is_replaced_like_any_other() {
         let top = std::env::temp_dir().join(format!("glint-replace-{}", std::process::id()));
         let dir = top.join("d".repeat(120)).join("e".repeat(120));
-        std::fs::create_dir_all(&dir).unwrap();
+        fs::create_dir_all(&dir).unwrap();
         let file = dir.join("f".repeat(40));
         assert!(file.as_os_str().len() > 260);
         replace_contents(&file, b"one").unwrap();
         // The second write finds a file to replace.
         replace_contents(&file, b"two").unwrap();
-        assert_eq!(std::fs::read(&file).unwrap(), b"two");
-        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "no temp file is left");
-        let _ = std::fs::remove_dir_all(&top);
+        assert_eq!(fs::read(&file).unwrap(), b"two");
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1, "no temp file is left");
+        let _ = fs::remove_dir_all(&top);
     }
 
     #[test]
     fn a_temp_file_left_by_an_earlier_run_is_passed_over() {
         let top = std::env::temp_dir().join(format!("glint-replace-left-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&top);
-        std::fs::create_dir_all(&top).unwrap();
+        let _ = fs::remove_dir_all(&top);
+        fs::create_dir_all(&top).unwrap();
         let file = top.join("f.txt");
         // What a run that ended mid-write leaves, when a later run gets its process id.
         let left = top.join(format!(".f.txt.{}.0.glint-tmp", std::process::id()));
-        std::fs::write(&left, b"half").unwrap();
+        fs::write(&left, b"half").unwrap();
         replace_contents(&file, b"one").unwrap();
         replace_contents(&file, b"two").unwrap();
-        assert_eq!(std::fs::read(&file).unwrap(), b"two");
+        assert_eq!(fs::read(&file).unwrap(), b"two");
         assert_eq!(
-            std::fs::read(&left).unwrap(),
+            fs::read(&left).unwrap(),
             b"half",
             "it may be another write's: left alone"
         );
-        assert_eq!(std::fs::read_dir(&top).unwrap().count(), 2);
-        let _ = std::fs::remove_dir_all(&top);
+        assert_eq!(fs::read_dir(&top).unwrap().count(), 2);
+        let _ = fs::remove_dir_all(&top);
     }
 
     #[test]
@@ -141,13 +139,13 @@ mod tests {
         use std::os::windows::fs::OpenOptionsExt;
         use windows::Win32::Storage::FileSystem::FILE_SHARE_READ;
         let top = std::env::temp_dir().join(format!("glint-replace-held-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&top);
-        std::fs::create_dir_all(&top).unwrap();
+        let _ = fs::remove_dir_all(&top);
+        fs::create_dir_all(&top).unwrap();
         let file = top.join("f.txt");
-        std::fs::write(&file, b"old").unwrap();
+        fs::write(&file, b"old").unwrap();
         // As a virus scanner or an indexer opens it: others may read it, none may replace it.
         let scanner = || {
-            std::fs::OpenOptions::new()
+            fs::OpenOptions::new()
                 .read(true)
                 .share_mode(FILE_SHARE_READ.0)
                 .open(&file)
@@ -160,23 +158,23 @@ mod tests {
         });
         replace_contents(&file, b"new").unwrap();
         holder.join().unwrap();
-        assert_eq!(std::fs::read(&file).unwrap(), b"new");
+        assert_eq!(fs::read(&file).unwrap(), b"new");
 
         // Held for good: it gives up, and the file is as it was.
         let held = scanner();
         assert!(replace_contents(&file, b"newer").is_err());
         drop(held);
-        assert_eq!(std::fs::read(&file).unwrap(), b"new");
-        assert_eq!(std::fs::read_dir(&top).unwrap().count(), 1, "no temp file is left");
-        let _ = std::fs::remove_dir_all(&top);
+        assert_eq!(fs::read(&file).unwrap(), b"new");
+        assert_eq!(fs::read_dir(&top).unwrap().count(), 1, "no temp file is left");
+        let _ = fs::remove_dir_all(&top);
     }
 
     #[test]
     fn a_file_written_whole_is_there_for_every_reader_while_two_write_it() {
         use std::sync::atomic::{AtomicBool, Ordering};
         let top = std::env::temp_dir().join(format!("glint-whole-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&top);
-        std::fs::create_dir_all(&top).unwrap();
+        let _ = fs::remove_dir_all(&top);
+        fs::create_dir_all(&top).unwrap();
         let file = &top.join("f.txt");
         let (one, two) = (vec![b'1'; 4096], vec![b'2'; 8192]);
         write_whole(file, &one).unwrap();
@@ -188,8 +186,8 @@ mod tests {
             let watcher = s.spawn(|| {
                 let mut looks = 0;
                 while !done.load(Ordering::Relaxed) {
-                    let got = match std::fs::read(file) {
-                        Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => continue,
+                    let got = match fs::read(file) {
+                        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => continue,
                         read => read.unwrap(),
                     };
                     assert!(
@@ -208,7 +206,7 @@ mod tests {
                 w.unwrap();
             }
         });
-        assert_eq!(std::fs::read_dir(&top).unwrap().count(), 1, "no temp file is left");
-        let _ = std::fs::remove_dir_all(&top);
+        assert_eq!(fs::read_dir(&top).unwrap().count(), 1, "no temp file is left");
+        let _ = fs::remove_dir_all(&top);
     }
 }

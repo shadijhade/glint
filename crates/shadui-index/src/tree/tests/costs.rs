@@ -304,7 +304,7 @@ fn real_names_close_matches() {
         // The same answer for every name, with and without the bits.
         let (mut kept, mut differ, mut past) = (0usize, 0usize, 0usize);
         for name in &names {
-            let folded = glint_query::fold(name);
+            let folded = fold(name);
             let folded = (!name.is_ascii()).then_some(folded.as_bytes());
             let (with, without) = (
                 near.distance(name.as_bytes(), folded),
@@ -385,7 +385,7 @@ fn plain_search_conditions() {
     let pool = pool.build().unwrap();
     let runs: usize = env_var("RUNS").and_then(|r| r.parse().ok()).unwrap_or(30);
     let gap = std::time::Duration::from_millis(env_var("GAP_MS").and_then(|g| g.parse().ok()).unwrap_or(0));
-    let cpu_ms = || crate::num::nearest_f64(crate::win::process_cpu_time().unwrap()) / 10_000.0;
+    let cpu_ms = || num::nearest_f64(crate::win::process_cpu_time().unwrap()) / 10_000.0;
     let mut report = format!(
         "{} names; QOS={} THREAD_QOS={} MASK={} THREADS={} GAP_MS={} RUNS={runs}\n",
         names.len(),
@@ -426,7 +426,7 @@ fn plain_search_conditions() {
             });
             times.push(started.elapsed().as_secs_f64() * 1000.0);
         }
-        let cpu = (cpu_ms() - before) / crate::num::nearest_f64(runs);
+        let cpu = (cpu_ms() - before) / num::nearest_f64(runs);
         times.sort_by(f64::total_cmp);
         let pass = if near { "close" } else { "plain" };
         writeln!(

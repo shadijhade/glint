@@ -32,7 +32,7 @@ fn wanted(lane: Lane) -> usize {
 
 thread_local! {
     /// Set on a lane's own threads once they are in COM's multithreaded apartment.
-    static IN_MTA: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static IN_MTA: Cell<bool> = const { Cell::new(false) };
 }
 
 /// Whether the calling thread is one of the lanes' own, already in COM's multithreaded apartment: where

@@ -204,7 +204,7 @@ fn share_of_connection(connection: &Connection) -> Option<String> {
 /// the share of that name on another name of its server (an address it has, or the name it has): a tab left there
 /// after Windows was signed in to the server as someone else, or the address typed for a share added by name.
 fn connection_for(share: &str) -> Option<Connection> {
-    let connections: Vec<Connection> = self::connections().clone();
+    let connections: Vec<Connection> = connections().clone();
     if let Some(found) = connections
         .iter()
         .find(|c| share_of_connection(c).is_some_and(|s| s.eq_ignore_ascii_case(share)))

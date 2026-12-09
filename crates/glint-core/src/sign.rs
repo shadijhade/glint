@@ -133,7 +133,7 @@ mod tests {
         // after it was signed: the signature no longer holds.
         let x86 = std::env::var("ProgramFiles(x86)").unwrap_or_else(|_| r"C:\Program Files (x86)".into());
         let signed = format!(r"{x86}\Microsoft\Edge\Application\msedge.exe");
-        if std::path::Path::new(&signed).exists() {
+        if Path::new(&signed).exists() {
             let original = verify(Path::new(&signed));
             assert!(
                 original.state == State::Valid && !original.catalog && original.signed_at.is_some(),

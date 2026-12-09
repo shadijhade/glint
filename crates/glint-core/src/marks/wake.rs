@@ -164,7 +164,7 @@ mod tests {
         }
     }
 
-    fn leaked(dir: &std::path::Path) -> (&'static Mutex<Ledger>, &'static AtomicUsize) {
+    fn leaked(dir: &Path) -> (&'static Mutex<Ledger>, &'static AtomicUsize) {
         let count: &'static AtomicUsize = Box::leak(Box::new(AtomicUsize::new(0)));
         let mut l = Ledger::open(Some(dir.join("marks.jsonl")));
         l.away_flag = Some(count);

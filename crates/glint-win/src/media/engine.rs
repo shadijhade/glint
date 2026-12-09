@@ -271,7 +271,7 @@ mod tests {
     }
 
     /// Hands what the engine says to the test's thread.
-    struct Heard(mpsc::Sender<Event>);
+    struct Heard(Sender<Event>);
 
     impl Listener for Heard {
         fn heard(&self, event: Event) {

@@ -396,7 +396,7 @@ pub fn stream_search(
     search_id: String,
     mut child: std::process::Child,
     max_results: Option<usize>,
-    search: proc::Slot,
+    search: Slot,
     ticket: u64,
 ) -> Result<(), SearchError> {
     let stdout = child.stdout.take().ok_or(SearchError::NoStdout)?;

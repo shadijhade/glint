@@ -52,8 +52,8 @@ pub enum Error {
     Io(#[from] io::Error),
 }
 
-impl From<proto::DecodeError> for Error {
-    fn from(e: proto::DecodeError) -> Self {
+impl From<DecodeError> for Error {
+    fn from(e: DecodeError) -> Self {
         Error::Io(io::Error::new(io::ErrorKind::InvalidData, e))
     }
 }

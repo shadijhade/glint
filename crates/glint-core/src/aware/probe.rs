@@ -134,7 +134,7 @@ fn locked_by(paths: &[String], lane: Lane, stop: &Arc<AtomicBool>, out: &Channel
 
 /// Whether the file's extension is a picture's.
 fn is_picture(path: &str) -> bool {
-    std::path::Path::new(path)
+    Path::new(path)
         .extension()
         .map(|e| e.to_string_lossy().to_lowercase())
         .is_some_and(|e| PICTURES.contains(&e.as_str()))
@@ -255,14 +255,14 @@ mod tests {
         seen.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
-    fn scratch(name: &str) -> std::path::PathBuf {
+    fn scratch(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("glint-aware-probe-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let _ = std::fs::create_dir_all(&dir);
         dir
     }
 
-    fn ask(path: &std::path::Path, want: Want) -> Ask {
+    fn ask(path: &Path, want: Want) -> Ask {
         Ask {
             path: path.to_string_lossy().into_owned(),
             dir: false,

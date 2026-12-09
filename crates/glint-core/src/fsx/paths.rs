@@ -45,7 +45,7 @@ pub async fn resolve_path(path: String) -> Result<Resolved, Error> {
                 error,
             },
         };
-        if let Some(found) = crate::archive::resolve(&path) {
+        if let Some(found) = archive::resolve(&path) {
             return found.map_err(archive_error);
         }
         match std::fs::metadata(&path) {
@@ -53,7 +53,7 @@ pub async fn resolve_path(path: String) -> Result<Resolved, Error> {
                 dir: meta.is_dir(),
                 path,
             }),
-            Err(_) if crate::archive::sniff(&path) => crate::archive::resolve(&path)
+            Err(_) if archive::sniff(&path) => archive::resolve(&path)
                 .unwrap_or_else(|| Err(archive::Failure::Io(format!("Can't find “{path}”."))))
                 .map_err(archive_error),
             Err(e) => match stat(Path::new(&path)) {

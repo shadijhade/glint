@@ -136,7 +136,7 @@ fn hash_of(marks: &Marks) -> String {
 }
 
 /// A file's modified time in Unix ms.
-fn stamp(meta: &std::fs::Metadata) -> i64 {
+fn stamp(meta: &Metadata) -> i64 {
     meta.modified()
         .ok()
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())

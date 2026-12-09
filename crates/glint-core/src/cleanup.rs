@@ -180,7 +180,7 @@ fn off_limits(path: &str) -> bool {
             .any(|part| OFF_LIMITS.iter().any(|o| part.eq_ignore_ascii_case(o)))
 }
 
-fn ms_of(meta: &std::fs::Metadata) -> i64 {
+fn ms_of(meta: &Metadata) -> i64 {
     meta.modified()
         .ok()
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())

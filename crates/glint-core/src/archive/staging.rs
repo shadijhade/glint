@@ -142,7 +142,7 @@ pub async fn archive_compress(
                 bytes,
             }),
             Err(e) => {
-                crate::fsx::tidy(std::fs::remove_file(&zip));
+                fsx::tidy(std::fs::remove_file(&zip));
                 Err(e.into())
             }
         }
@@ -213,7 +213,7 @@ pub(crate) fn extract_beside(
                 Ok(Staged { folder: file, ..staged })
             }
             other => {
-                crate::fsx::tidy(std::fs::remove_file(&file));
+                fsx::tidy(std::fs::remove_file(&file));
                 Err(match other {
                     Ok(staged) => staged
                         .skipped
@@ -231,7 +231,7 @@ pub(crate) fn extract_beside(
     match guarded(|| stage_into(Path::new(&folder), &tops, None, cancel, on_progress)) {
         Ok(staged) if !staged.paths.is_empty() => Ok(Staged { folder, ..staged }),
         other => {
-            crate::fsx::tidy(std::fs::remove_dir_all(&folder));
+            fsx::tidy(std::fs::remove_dir_all(&folder));
             Err(match other {
                 Ok(staged) => staged
                     .skipped

@@ -33,7 +33,7 @@ pub struct Line {
     /// The ledger's: why the marks are kept on this PC.
     pub why: Option<Why>,
     /// Keys this version doesn't know (a later version's), written back as they were.
-    pub rest: serde_json::Map<String, serde_json::Value>,
+    pub rest: serde_json::Map<String, Value>,
 }
 
 /// Why the ledger keeps an item's marks.

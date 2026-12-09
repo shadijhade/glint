@@ -297,7 +297,7 @@ fn listing_details_cost_little() {
     }
     println!(
         "100,000 entries: old way {old_allocs} allocations, {old_best:.1} ms; ext as an offset {new_allocs} allocations, {new_best:.1} ms (FileEntry is {} bytes)",
-        std::mem::size_of::<FileEntry>()
+        size_of::<FileEntry>()
     );
     assert!(new_allocs < old_allocs);
 }

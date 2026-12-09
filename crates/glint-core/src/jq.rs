@@ -113,12 +113,12 @@ pub fn worker() -> Option<i32> {
         return None;
     }
     let mut line = String::new();
-    let ask = std::io::stdin()
+    let ask = io::stdin()
         .lock()
         .read_line(&mut line)
         .map_err(Error::Io)
         .and_then(|_| serde_json::from_str::<Ask>(&line).map_err(Error::Json));
-    let mut out = std::io::BufWriter::new(std::io::stdout().lock());
+    let mut out = io::BufWriter::new(io::stdout().lock());
     let read = ask.and_then(|ask| read_values(&ask, &mut out));
     unreported(out.flush(), Unreported::NowhereToReport);
     Some(match read {
@@ -291,10 +291,7 @@ fn text_of(mut pipe: impl Read + Send + 'static, cap: usize) -> mpsc::Receiver<S
             (&mut pipe).take(cap as u64).read_to_end(&mut kept),
             Unreported::ChildMessages,
         );
-        unreported(
-            std::io::copy(&mut pipe, &mut std::io::sink()),
-            Unreported::ChildMessages,
-        );
+        unreported(io::copy(&mut pipe, &mut io::sink()), Unreported::ChildMessages);
         let _ = tx.send(String::from_utf8_lossy(&kept).trim().to_string());
     });
     rx
@@ -352,12 +349,12 @@ fn query(path: PathBuf, format: String, filter: &str) -> Result<Queried, Error> 
         // which reports it.
         let written = match input {
             None => serde_json::to_vec(&Ask { path, format })
-                .map_err(std::io::Error::other)
+                .map_err(io::Error::other)
                 .and_then(|mut line| {
                     line.push(b'\n');
                     stdin.write_all(&line)
                 }),
-            Some(file) => std::io::copy(&mut file.take(MAX_INPUT), &mut stdin).map(|_| ()),
+            Some(file) => io::copy(&mut file.take(MAX_INPUT), &mut stdin).map(|_| ()),
         };
         unreported(written, Unreported::NextStepReports);
     });

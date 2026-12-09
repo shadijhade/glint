@@ -47,7 +47,7 @@ pub(crate) fn unpack(zip: &Path, files: &[(&str, &str)], into: &Path) -> Result<
 /// # Errors
 ///
 /// When the zip can't be read, lacks the folder, or a file can't be written.
-fn unpack_folder<R: Read + std::io::Seek>(
+fn unpack_folder<R: Read + io::Seek>(
     archive: &mut zip::ZipArchive<R>,
     folder: &str,
     fresh: &Path,
@@ -109,7 +109,7 @@ pub(super) fn unpack_sfx(exe: &Path, files: &[(&str, &str)], into: &Path) -> Res
         .filter(|(_, w)| *w == b"7z\xBC\xAF\x27\x1C")
         .find_map(|(start, _)| {
             sevenz_rust2::ArchiveReader::new(
-                std::io::Cursor::new(bytes[start..].to_vec()),
+                io::Cursor::new(bytes[start..].to_vec()),
                 sevenz_rust2::Password::empty(),
             )
             .ok()

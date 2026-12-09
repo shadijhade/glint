@@ -107,12 +107,12 @@ pub fn worker() -> Option<i32> {
         return Some(2);
     };
     let tree = measure_tree(paths, max_depth, min_ratio);
-    let mut out = std::io::BufWriter::new(std::io::stdout().lock());
+    let mut out = io::BufWriter::new(io::stdout().lock());
     let output = Output {
         unit: "bytes".into(),
         tree,
     };
-    let written = serde_json::to_writer(&mut out, &output).is_ok() && std::io::Write::flush(&mut out).is_ok();
+    let written = serde_json::to_writer(&mut out, &output).is_ok() && io::Write::flush(&mut out).is_ok();
     Some(i32::from(!written))
 }
 

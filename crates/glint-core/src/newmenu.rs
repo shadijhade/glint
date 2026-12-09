@@ -326,7 +326,7 @@ mod imp {
                     return match filled {
                         Ok(()) => Ok(Some(path.to_string_lossy().into_owned())),
                         Err(e) => {
-                            crate::fsx::tidy(std::fs::remove_file(&path));
+                            fsx::tidy(std::fs::remove_file(&path));
                             Err(e.into())
                         }
                     };
@@ -374,7 +374,7 @@ mod tests {
     #[test]
     #[ignore = "reads this PC's registry"]
     fn lists_this_pcs_kinds() {
-        let kinds = crate::shell::in_sta(imp::kinds).unwrap();
+        let kinds = shell::in_sta(imp::kinds).unwrap();
         for kind in &kinds {
             println!(
                 "{} {} {} icon {}",

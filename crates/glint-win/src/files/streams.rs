@@ -130,7 +130,7 @@ fn is_more_data(error: &io::Error) -> bool {
 /// `buffer` as its bytes.
 fn bytes_of(buffer: &[u64]) -> &[u8] {
     // SAFETY: the same memory, as long as `buffer` is borrowed: a `u64` has no padding, and a `u8` needs no alignment.
-    unsafe { std::slice::from_raw_parts(buffer.as_ptr().cast::<u8>(), std::mem::size_of_val(buffer)) }
+    unsafe { std::slice::from_raw_parts(buffer.as_ptr().cast::<u8>(), size_of_val(buffer)) }
 }
 
 /// Calls `each` with the name in each `FILE_STREAM_INFO` entry of `listing`: the next entry's offset (u32), the name's

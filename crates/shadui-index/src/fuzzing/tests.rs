@@ -197,7 +197,7 @@ fn refs_pages() -> Vec<Vec<u8>> {
     ));
     // An NTFS record among them is moved as it is.
     let mut mixed = 5i64.to_le_bytes().to_vec();
-    mixed.extend(crate::usn::tests::record(
+    mixed.extend(usn::tests::record(
         1,
         0x28 | (1 << 48),
         ROOT_REF,

@@ -438,7 +438,7 @@ fn wildcards_and_paths_look_at_names_only_and_max_results_limits_marks_too() {
         by(&ask(&engine, &search(r"src\net", true)).0),
         [("net.cfg".to_string(), 0)]
     );
-    assert_eq!(ask(&engine, &search("netpl*", true)).0, Vec::<proto::Hit>::new());
+    assert_eq!(ask(&engine, &search("netpl*", true)).0, Vec::<Hit>::new());
     let mut one = search("lacp", true);
     one.max_results = Some(1);
     let (hits, done) = ask(&engine, &one);
@@ -586,7 +586,7 @@ fn a_ranked_search_over_several_roots_returns_the_global_best_max_in_rank_order(
     let (best, count, limited) = paths(5);
     assert_eq!((count, limited), (5, true));
     assert_eq!(best, all[..5], "the global best five, from every root");
-    let folders: std::collections::HashSet<_> = best.iter().filter_map(|p| p.split('\\').nth(1)).collect();
+    let folders: HashSet<_> = best.iter().filter_map(|p| p.split('\\').nth(1)).collect();
     assert_eq!(folders.len(), 3);
 }
 

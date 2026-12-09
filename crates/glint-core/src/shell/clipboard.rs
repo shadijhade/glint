@@ -45,9 +45,9 @@ pub(super) fn clipboard_pause(
 pub(super) async fn patiently<T, A, AF, P, PF>(mut attempt: A, mut pause: P) -> Result<T, Error>
 where
     A: FnMut() -> AF,
-    AF: std::future::Future<Output = Result<T, Error>>,
+    AF: Future<Output = Result<T, Error>>,
     P: FnMut(std::time::Duration) -> PF,
-    PF: std::future::Future<Output = ()>,
+    PF: Future<Output = ()>,
 {
     let (mut waited, mut last) = (std::time::Duration::ZERO, None);
     loop {
@@ -171,7 +171,7 @@ pub async fn clipboard_paste_file(window: Window, folder: String) -> Result<Opti
         };
         let path = fsx::create_numbered(&folder, &name, false)?;
         if let Err(e) = std::fs::write(&path, &bytes) {
-            crate::fsx::tidy(std::fs::remove_file(&path));
+            fsx::tidy(std::fs::remove_file(&path));
             return Err(fsx::Error::File(e).into());
         }
         Ok(Some(path))

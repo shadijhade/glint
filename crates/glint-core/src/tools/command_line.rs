@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 /// <folder>` is Glint's local data folder, whose tools folder the downloads go in (the installer names
 /// its own; else the one Glint uses). The exit code is 0 once every one is installed, else 1.
 pub fn cli() -> Option<i32> {
-    let mut args = crate::proc::args();
+    let mut args = proc::args();
     if args.next().as_deref() != Some("tools") {
         return None;
     }

@@ -144,7 +144,7 @@ pub(super) fn read_listing(path: &str) -> Result<Listing, ListError> {
         return Ok(crate::gallery::listing(started));
     }
     let path = normalize(path).map_err(|e| ListError::other(path, e.to_string()))?;
-    if let Some(listing) = crate::archive::list(&path, started) {
+    if let Some(listing) = archive::list(&path, started) {
         return listing.map_err(|e| ListError::of_archive(&path, &e));
     }
     // A server noted before that doesn't answer now is said to be asleep at once, not after Windows' half-minute try.
@@ -204,10 +204,7 @@ pub(super) fn read_listing(path: &str) -> Result<Listing, ListError> {
         }
         // A path into (or to) an archive not named like one: a renamed zip, or one opened with
         // "Open as archive". Its first bytes say so, and it's remembered from then on.
-        Err(e) => match crate::archive::sniff(&path)
-            .then(|| crate::archive::list(&path, started))
-            .flatten()
-        {
+        Err(e) => match archive::sniff(&path).then(|| archive::list(&path, started)).flatten() {
             Some(listing) => return listing.map_err(|e| ListError::of_archive(&path, &e)),
             // A share Windows wouldn't open: why, in words the folder view can act on (a sign-in, a guest-only
             // server, one that's asleep…).

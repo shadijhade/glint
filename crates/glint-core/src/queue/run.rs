@@ -513,7 +513,7 @@ const TELL_EVERY_MS: u64 = 75;
 const SMALL_WORKERS: usize = 8;
 /// Tests: how many workers the small files get (0: as usual). A static, as a test can't hand it to the run.
 #[cfg(test)]
-pub(super) static FORCE_WORKERS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+pub(super) static FORCE_WORKERS: AtomicUsize = AtomicUsize::new(0);
 
 /// How many threads copy `count` small files: one for a few files, else up to `SMALL_WORKERS`.
 fn small_workers(count: usize) -> usize {

@@ -414,13 +414,13 @@ pub fn parse_header(bytes: Vec<u8>, whole: bool) -> Option<Parsed> {
         out.place = Some([lat, lon]);
     }
     let turned = get(ExifTag::Orientation)
-        .and_then(nom_exif::EntryValue::try_as_integer)
+        .and_then(EntryValue::try_as_integer)
         .is_some_and(|o| (5..=8).contains(&o));
     // The frame header's size when the bytes reach it, else what the EXIF says.
     let pixels = |tags: [ExifTag; 2]| {
         tags.into_iter().find_map(|t| {
             get(t)
-                .and_then(nom_exif::EntryValue::try_as_integer)
+                .and_then(EntryValue::try_as_integer)
                 .and_then(|n| u32::try_from(n).ok())
                 .filter(|n| *n > 0)
         })

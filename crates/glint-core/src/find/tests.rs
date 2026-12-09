@@ -420,7 +420,7 @@ fn two_hundred_items_of_one_folder_read_its_sidecar_once() {
     let paths: Vec<String> = (0..200)
         .map(|i| dir.join(format!("f{i}.txt")).to_string_lossy().into_owned())
         .collect();
-    std::thread::scope(|scope| {
+    thread::scope(|scope| {
         for chunk in paths.chunks(50) {
             let marked = &marked;
             scope.spawn(move || {
