@@ -54,6 +54,9 @@ pub struct Beside {
     pub lines: Vec<Line>,
     /// Lines left out: not JSON, cut off, past the caps, or a name with `\`, `/` or `..`.
     pub refused: usize,
+    /// Whether the file goes past `BESIDE_MAX_BYTES` or `BESIDE_MAX_LINES`. Written back, it would lose what is past
+    /// them.
+    pub past_caps: bool,
 }
 
 /// A Glint export as read or to be written.
@@ -164,20 +167,11 @@ fn version_in(line: &str, key: &str) -> Option<u32> {
     Some(u32::try_from(n).unwrap_or(u32::MAX))
 }
 
-/// Item lines read, the later of two for the same item standing; lines past `max_lines` are refused.
-fn read_items<'a>(
-    lines: impl Iterator<Item = &'a str>,
-    kind: Kind,
-    max_lines: usize,
-    refused: &mut usize,
-) -> Vec<Line> {
+/// Item lines read, the later of two for the same item standing.
+fn read_items<'a>(lines: impl Iterator<Item = &'a str>, kind: Kind, refused: &mut usize) -> Vec<Line> {
     let mut slots: Vec<Option<Line>> = Vec::new();
     let mut at: HashMap<String, usize> = HashMap::new();
-    for (n, l) in lines.enumerate() {
-        if n >= max_lines {
-            *refused += 1;
-            continue;
-        }
+    for l in lines {
         match parse_line(l, kind) {
             Err(()) => *refused += 1,
             Ok((k, line)) => {
@@ -197,16 +191,19 @@ fn read_items<'a>(
 #[must_use]
 pub fn read_beside(text: &str) -> Beside {
     let (text, mut refused) = capped(text, BESIDE_MAX_BYTES);
+    let past_bytes = refused > 0;
     let mut it = nonempty(text).peekable();
     let version = it.peek().and_then(|l| version_in(l, "glint-marks"));
     if version.is_some() {
         it.next();
     }
-    let lines = read_items(it, Kind::Beside, BESIDE_MAX_LINES, &mut refused);
+    let lines = read_items(it.by_ref().take(BESIDE_MAX_LINES), Kind::Beside, &mut refused);
+    let past_lines = it.count();
     Beside {
         version: version.unwrap_or(0),
         lines,
-        refused,
+        refused: refused + past_lines,
+        past_caps: past_bytes || past_lines > 0,
     }
 }
 
@@ -278,7 +275,7 @@ pub fn read_ledger(text: &str) -> Vec<Line> {
     if it.peek().is_some_and(|l| version_in(l, "glint-ledger").is_some()) {
         it.next();
     }
-    read_items(it, Kind::Ledger, usize::MAX, &mut refused)
+    read_items(it, Kind::Ledger, &mut refused)
 }
 
 /// The ledger's text: one line per item, by path.
@@ -320,7 +317,7 @@ pub fn read_export(text: &str) -> Result<Export, NotAnExport> {
             .collect(),
         _ => Vec::new(),
     };
-    let lines = read_items(it, Kind::Export, usize::MAX, &mut refused);
+    let lines = read_items(it, Kind::Export, &mut refused);
     Ok(Export { labels, lines })
 }
 
@@ -345,7 +342,7 @@ pub fn clip_text(name: &str, marks: &Marks) -> String {
             marks: marks.clone(),
             ..Default::default()
         }],
-        refused: 0,
+        ..Beside::default()
     };
     write_beside(&one).lines().nth(1).unwrap_or_default().to_string()
 }
@@ -437,7 +434,7 @@ mod tests {
         let b = Beside {
             version: 1,
             lines: vec![line("a.txt", "Blue"), l1],
-            refused: 0,
+            ..Beside::default()
         };
         assert_eq!(read_beside(&write_beside(&b)), b);
     }
@@ -447,7 +444,7 @@ mod tests {
         let b = Beside {
             version: 0,
             lines: vec![line("b.txt", "x"), line("C.txt", "x"), line("a.txt", "x")],
-            refused: 0,
+            ..Beside::default()
         };
         assert_eq!(
             names(&read_beside(&write_beside(&b)).lines),
@@ -457,7 +454,7 @@ mod tests {
         let empty = Beside {
             version: 1,
             lines: vec![line("e.txt", "x")],
-            refused: 0,
+            ..Beside::default()
         };
         let mut empty = empty;
         empty.lines[0].marks = Marks::default();
@@ -493,17 +490,25 @@ mod tests {
     }
 
     #[test]
-    fn the_caps_hold() {
+    fn the_caps_hold_and_say_so() {
         let text = (0..100_001).fold(String::new(), |mut text, i| {
             let _ = writeln!(text, "{{\"name\":\"{i}\",\"label\":\"x\"}}");
             text
         });
         assert!(text.len() < BESIDE_MAX_BYTES);
         let b = read_beside(&text);
-        assert_eq!((b.lines.len(), b.refused), (100_000, 1));
+        assert_eq!((b.lines.len(), b.refused, b.past_caps), (100_000, 1, true));
+        let with_version = format!("{{\"glint-marks\":1}}\n{text}");
+        let b = read_beside(&with_version);
+        assert_eq!((b.lines.len(), b.refused, b.past_caps), (100_000, 1, true));
+        let at_the_cap = text.split_inclusive('\n').skip(1).collect::<String>();
+        let b = read_beside(&at_the_cap);
+        assert_eq!((b.lines.len(), b.refused, b.past_caps), (100_000, 0, false));
         let big = format!("{{\"name\":\"{}\"}}", "x".repeat(5 << 20));
         let b = read_beside(&big);
-        assert_eq!((b.lines.len(), b.refused), (0, 1));
+        assert_eq!((b.lines.len(), b.refused, b.past_caps), (0, 1, true));
+        let damaged = read_beside("{\"name\":\"a.txt\",\"label\":\"x\"}\n{\"name\":");
+        assert_eq!((damaged.lines.len(), damaged.refused, damaged.past_caps), (1, 1, false));
     }
 
     #[test]

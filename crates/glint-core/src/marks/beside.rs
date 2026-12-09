@@ -18,6 +18,9 @@ pub enum Error {
     /// The path isn't a folder.
     #[error("This folder can't keep marks beside its items")]
     NotAFolder,
+    /// The marks file goes past the caps of what is read, so writing it back would lose the rest.
+    #[error("This folder's marks file is too big to change")]
+    TooBig,
     /// The marks file couldn't be read or written.
     #[error(transparent)]
     Io(#[from] io::Error),
@@ -72,13 +75,44 @@ pub fn read_indexed(folder: &Path) -> Option<IndexedBeside> {
     read(folder).map(IndexedBeside::from_beside)
 }
 
-/// The folder's `.glint-marks` as it reads; None when there is none (or it can't be opened).
+/// The folder's `.glint-marks` as it reads; None when there is none (or it can't be read).
 #[must_use]
 pub fn read(folder: &Path) -> Option<Beside> {
-    let mut bytes = Vec::new();
-    let file = std::fs::File::open(folder.join(BESIDE_NAME)).ok()?;
-    file.take(BESIDE_MAX_BYTES as u64 + 1).read_to_end(&mut bytes).ok()?;
+    let bytes = bytes_in(folder).ok().flatten()?;
     Some(read_beside(&String::from_utf8_lossy(&bytes)))
+}
+
+/// The folder's `.glint-marks` read to be changed and written back; None when there is none.
+///
+/// # Errors
+///
+/// When it is there but can't be read, since a file written without its lines would lose them, or
+/// [`Error::TooBig`] when it goes past the caps.
+fn read_whole(folder: &Path) -> Result<Option<Beside>, Error> {
+    let Some(bytes) = bytes_in(folder)? else {
+        return Ok(None);
+    };
+    let beside = read_beside(&String::from_utf8_lossy(&bytes));
+    if beside.past_caps {
+        return Err(Error::TooBig);
+    }
+    Ok(Some(beside))
+}
+
+/// The bytes of the folder's `.glint-marks`, at most one past the cap; None when there is none.
+///
+/// # Errors
+///
+/// When it is there but can't be opened or read.
+fn bytes_in(folder: &Path) -> io::Result<Option<Vec<u8>>> {
+    let file = match std::fs::File::open(folder.join(BESIDE_NAME)) {
+        Ok(file) => file,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    let mut bytes = Vec::new();
+    file.take(BESIDE_MAX_BYTES as u64 + 1).read_to_end(&mut bytes)?;
+    Ok(Some(bytes))
 }
 
 fn same_name(a: &str, b: &str) -> bool {
@@ -99,13 +133,14 @@ pub fn line<'a>(beside: &'a Beside, name: &str) -> Option<&'a Line> {
 ///
 /// # Errors
 ///
-/// `Error::NotAFolder` when `folder` isn't a folder, or the error from reading or writing its `.glint-marks`.
+/// `Error::NotAFolder` when `folder` isn't a folder, `Error::TooBig` when its `.glint-marks` goes past the caps, or
+/// the error from reading or writing that file. A file that is there but can't be read is left as it is.
 pub fn change(folder: &Path, changes: &[(String, Marks)], at: i64) -> Result<(), Error> {
     if !folder.is_dir() {
         return Err(Error::NotAFolder);
     }
     let _held = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
-    let was = read(folder).unwrap_or_default();
+    let was = read_whole(folder)?.unwrap_or_default();
     let mut now = was.clone();
     if changes.len().saturating_mul(now.lines.len()) > 256 {
         let mut by_name: HashMap<String, usize> = HashMap::with_capacity(now.lines.len() + changes.len());
@@ -224,17 +259,16 @@ fn move_over(temp: &Path, path: &Path) -> io::Result<()> {
 /// the pane's head offers to move into the files. 0 where there is no such file or the drive keeps none.
 #[must_use]
 pub fn waiting_in(folder: &Path) -> u64 {
-    waiting(folder).len() as u64
+    if !super::caps::has_streams(folder) {
+        return 0;
+    }
+    read(folder).map_or(0, |side| waiting(folder, side).len() as u64)
 }
 
-/// The lines of `folder`'s `.glint-marks` that wait to move: an item that is there, holds marks, and whose own
-/// streams hold none (a stream wins over a line: that line is stale, not waiting). Empty where the drive keeps no
-/// streams. Names were refused by `read` when they leave the folder; the path is only `folder` and a name.
-fn waiting(folder: &Path) -> Vec<(String, Marks)> {
-    if !super::caps::has_streams(folder) {
-        return Vec::new();
-    }
-    let Some(side) = read(folder) else { return Vec::new() };
+/// The lines of `folder`'s `.glint-marks`, `side`, that wait to move: an item that is there, holds marks, and whose
+/// own streams hold none (a stream wins over a line: that line is stale, not waiting). Names were refused by
+/// `read_beside` when they leave the folder; the path is only `folder` and a name.
+fn waiting(folder: &Path, side: Beside) -> Vec<(String, Marks)> {
     side.lines
         .into_iter()
         .filter(|l| !l.marks.is_empty())
@@ -253,10 +287,16 @@ fn waiting(folder: &Path) -> Vec<(String, Marks)> {
 ///
 /// # Errors
 ///
-/// When the `.glint-marks` can't be written once the marks have moved.
+/// When the `.glint-marks` can't be read whole, before any mark moves, or can't be written once the marks have moved.
 pub fn move_in(folder: &Path) -> Result<u64, Error> {
+    if !super::caps::has_streams(folder) {
+        return Ok(0);
+    }
+    let Some(side) = read_whole(folder)? else {
+        return Ok(0);
+    };
     let mut moved: Vec<(String, Marks)> = Vec::new();
-    for (name, marks) in waiting(folder) {
+    for (name, marks) in waiting(folder, side) {
         if super::streams::write(&folder.join(&name), &marks).is_ok() {
             moved.push((name, Marks::default()));
         }
@@ -273,6 +313,8 @@ pub fn move_in(folder: &Path) -> Result<u64, Error> {
 mod tests {
     use super::*;
     use crate::marks::{caps, streams};
+    use crate::testing::icacls;
+    use glint_model::marks::lines::BESIDE_MAX_LINES;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     fn folder() -> std::path::PathBuf {
@@ -468,6 +510,79 @@ mod tests {
         change(&dir, &[("b.txt".into(), marks("Red"))], 1).unwrap();
         assert_eq!(names(&dir), ["a.txt", "b.txt"]);
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 3, "no temp file is left");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn labels(dir: &Path) -> Vec<(String, Option<String>)> {
+        read(dir)
+            .map(|b| b.lines.into_iter().map(|l| (l.name, l.marks.label)).collect())
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn a_sidecar_that_cannot_be_read_is_left_as_it_was() {
+        let dir = folder();
+        for name in ["a.txt", "b.txt"] {
+            std::fs::write(dir.join(name), b"x").unwrap();
+        }
+        change(
+            &dir,
+            &[("a.txt".into(), marks("Red")), ("b.txt".into(), marks("Blue"))],
+            1,
+        )
+        .unwrap();
+        let sidecar = dir.join(BESIDE_NAME);
+        let was = std::fs::read(&sidecar).unwrap();
+        // Everyone (S-1-1-0) may delete it but not read it, as on a share where another account wrote it.
+        icacls(&sidecar, &["/deny", "*S-1-1-0:(RD)"]);
+        let changed = change(&dir, &[("b.txt".into(), marks("Green"))], 2);
+        icacls(&sidecar, &["/remove:d", "*S-1-1-0"]);
+        assert!(
+            matches!(&changed, Err(Error::Io(e)) if e.kind() == io::ErrorKind::PermissionDenied),
+            "{changed:?}"
+        );
+        assert_eq!(std::fs::read(&sidecar).unwrap(), was);
+        assert_eq!(
+            labels(&dir),
+            [
+                ("a.txt".to_string(), Some("Red".to_string())),
+                ("b.txt".to_string(), Some("Blue".to_string()))
+            ]
+        );
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 3, "no temp file is left");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_sidecar_past_the_caps_is_never_written_back_short() {
+        let dir = folder();
+        std::fs::write(dir.join("a.txt"), b"x").unwrap();
+        let line = |name: &str| format!("{{\"name\":\"{name}\",\"label\":\"Red\"}}\n");
+        // One line past BESIDE_MAX_LINES, and one past BESIDE_MAX_BYTES.
+        let many: String = std::iter::once(line("a.txt"))
+            .chain((0..BESIDE_MAX_LINES).map(|i| line(&format!("{i}.txt"))))
+            .collect();
+        let long = format!(
+            "{}{{\"name\":\"b.txt\",\"comment\":\"{}\"}}\n",
+            line("a.txt"),
+            "x".repeat(BESIDE_MAX_BYTES)
+        );
+        for text in [many, long] {
+            let sidecar = dir.join(BESIDE_NAME);
+            std::fs::write(&sidecar, &text).unwrap();
+            let changed = change(&dir, &[("a.txt".into(), marks("Blue"))], 2);
+            assert!(matches!(changed, Err(Error::TooBig)), "{changed:?}");
+            if caps::has_streams(&dir) {
+                let moved = move_in(&dir);
+                assert!(matches!(moved, Err(Error::TooBig)), "{moved:?}");
+                assert_eq!(streams::read(&path(&dir, "a.txt")), None, "nothing moves");
+            }
+            assert!(
+                std::fs::read(&sidecar).unwrap() == text.as_bytes(),
+                "the sidecar is as it was"
+            );
+        }
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2, "no temp file is left");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

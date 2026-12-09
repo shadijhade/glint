@@ -955,6 +955,27 @@ mod tests {
     }
 
     #[test]
+    fn a_sidecar_that_cannot_be_read_keeps_its_lines_and_the_change_goes_to_the_ledger() {
+        let dir = folder();
+        let l = ledger_in(&dir);
+        let w = world(&l, &none);
+        let (a, b) = (file(&dir, "a.txt"), file(&dir, "b.txt"));
+        set(&[&a], &label("Red"), &w);
+        set(&[&b], &label("Blue"), &w);
+        let sidecar = dir.join(".glint-marks");
+        let was = std::fs::read(&sidecar).unwrap();
+        // Everyone (S-1-1-0) may delete it but not read it, as on a share where another account wrote it.
+        crate::testing::icacls(&sidecar, &["/deny", "*S-1-1-0:(RD)"]);
+        let out = set(&[&b], &label("Green"), &w);
+        let seen = read_all(&[a.clone(), b.clone()], &w);
+        crate::testing::icacls(&sidecar, &["/remove:d", "*S-1-1-0"]);
+        assert_eq!(out[0].after, Ok((marked("Green"), Home::Ledger)));
+        assert_eq!(seen, [Marks::default(), marked("Green")]);
+        assert_eq!(std::fs::read(&sidecar).unwrap(), was);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn a_missing_items_marks_wait_on_this_pc_and_make_no_file_where_streams_work() {
         let dir = folder();
         if !caps::has_streams(&dir) {
