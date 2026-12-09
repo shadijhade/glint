@@ -347,4 +347,51 @@ mod tests {
         );
         assert_eq!(out, [0, 0, 255, 255, 255, 0, 0, 255], "bottom up: red first");
     }
+
+    #[test]
+    #[ignore = "needs FFmpeg on the PATH to make a test video"]
+    fn a_real_video_gives_evenly_spaced_frames_of_the_width_asked_for() {
+        let dir = std::env::temp_dir().join(format!("glint-scrub-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("a temp folder");
+        let video = dir.join("test clip.mp4");
+        let made = std::process::Command::new("ffmpeg")
+            .args([
+                "-y",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc=duration=2:size=320x240:rate=30",
+            ])
+            // Every frame a key frame, as a seek reads from the key frame before its point.
+            .args(["-g", "1", "-pix_fmt", "yuv420p", "-c:v", "libx264"])
+            .arg(&video)
+            .status();
+        if !made.is_ok_and(|status| status.success()) {
+            eprintln!("no FFmpeg to make a test video: skipped");
+            let _ = std::fs::remove_dir_all(&dir);
+            return;
+        }
+        let read = frames(&video, 4, 64);
+        let _ = std::fs::remove_dir_all(&dir);
+        let read = read.expect("the video's frames");
+        assert_eq!((read.width, read.height), (64, 48));
+        assert!((read.seconds - 2.0).abs() < 0.1, "{} seconds", read.seconds);
+        assert_eq!(read.frames.len(), 4);
+        assert!(read.frames.iter().all(|frame| frame.len() == 64 * 48 * 4));
+        assert!(
+            read.frames
+                .iter()
+                .flatten()
+                .skip(3)
+                .step_by(4)
+                .all(|&alpha| alpha == 255),
+            "opaque"
+        );
+        assert_ne!(
+            read.frames[0], read.frames[3],
+            "frames from different points of the video"
+        );
+    }
 }
