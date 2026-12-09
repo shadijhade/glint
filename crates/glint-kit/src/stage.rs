@@ -24,6 +24,7 @@ const NUDGE: f32 = 1.035;
 /// How many times as long flights take: one, unless a debug build is asked to slow them for a look
 /// (`GLINT_SLOW_MOTION=8`).
 fn slowed() -> f32 {
+    // Read once: the environment is set when the process starts.
     static BY: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
     *BY.get_or_init(|| {
         std::env::var("GLINT_SLOW_MOTION")
@@ -114,7 +115,7 @@ impl Flight {
 /// Where the row or tile of something in a view is drawn, asked once the view has been laid out.
 pub type Spot = Rc<dyn Fn(&Window, &App) -> Option<Bounds<Pixels>>>;
 
-/// What a pane's view is giving way to, as the workspace knows it.
+/// What a pane's view is giving way to.
 #[derive(Clone)]
 pub enum Plan {
     /// Into a folder (or an archive, or a drive): its row or tile was drawn here in the view that leaves. None
@@ -128,9 +129,19 @@ pub enum Plan {
     /// new one's items fly to their places from where the old one drew them (the view flies them: [`Morph`]).
     Morph,
     /// The same things `ratio` times larger (smaller, under one), about the pointer if it is over them.
-    Resize { ratio: f32, pivot: Option<Point<Pixels>> },
+    Resize {
+        /// How many times larger the things become.
+        ratio: f32,
+        /// The pointer's position, when it is over them: the point that stays where it is.
+        pivot: Option<Point<Pixels>>,
+    },
     /// Nowhere to go: the view gives a little (`inward`: toward the eye, as if to go in) and comes back.
-    Bump { inward: bool, pivot: Option<Point<Pixels>> },
+    Bump {
+        /// Whether the view gives toward the eye rather than away from it.
+        inward: bool,
+        /// The pointer's position, when it is over the view: the point the view gives about.
+        pivot: Option<Point<Pixels>>,
+    },
 }
 
 impl Plan {
@@ -285,7 +296,7 @@ pub struct Stage {
 }
 
 /// `child` (which fills the stage) on a stage that flies the cues it is given. `hand` is the stage's own, kept by
-/// whoever draws it: it holds what the stage remembers between frames.
+/// whoever draws it: it holds the stage's state between frames.
 pub fn stage(hand: &Stagehand, cue: Option<Cue>, child: impl IntoElement) -> Stage {
     Stage {
         hand: hand.clone(),

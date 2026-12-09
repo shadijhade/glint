@@ -7,6 +7,7 @@ use std::time::Instant;
 
 /// Whether the log is on (read once).
 pub(crate) fn on() -> bool {
+    // Read once: the environment is set when the process starts.
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| std::env::var_os("GLINT_FRAME_LOG").is_some())
 }

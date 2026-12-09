@@ -8,7 +8,7 @@
 use gpui_kit::App;
 use std::time::Duration;
 
-/// Hover fills fading in: almost at once, so the pointer never feels behind.
+/// Hover fills fading in: almost at once, so the fill never lags the pointer.
 pub const HOVER_IN: Duration = Duration::from_millis(70);
 /// Hover fills fading out: a short trail behind the pointer.
 pub const HOVER_OUT: Duration = Duration::from_millis(160);
