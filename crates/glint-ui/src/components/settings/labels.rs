@@ -6,11 +6,12 @@
 //! for each Settings window: [panels]), because a name box needs a window to be made and a section is built
 //! without one. What the PC knows about the last import comes through a [Source], which tests replace.
 
-use super::backend::{Fut, TaskError};
+use super::backend::Fut;
 use super::widgets;
 use crate::explorer::tags::{self, TagsChanged};
 use crate::kit::prelude::*;
 use crate::{core_bridge, i18n, state, t, theme};
+use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::marks::LastImport;
 use glint_core::marks::apply::TakeBackError;
 use glint_model::format::{format_count, format_date};
@@ -187,7 +188,7 @@ pub fn remove(labels: &[Label], at: usize) -> Vec<Label> {
 /// the section a fake (the real one is [`CoreSource`]).
 pub trait Source: Send + Sync {
     /// The last import whose journal is still kept.
-    fn last_import(&self) -> Fut<Option<LastImport>, TaskError>;
+    fn last_import(&self) -> Fut<Option<LastImport>, JoinError>;
     /// Puts back what the import with this journal changed; answers the paths whose marks changed.
     fn take_back(&self, journal: String) -> Fut<Vec<String>, TakeBackFailed>;
 }
@@ -207,8 +208,8 @@ pub enum TakeBackFailed {
 struct CoreSource;
 
 impl Source for CoreSource {
-    fn last_import(&self) -> Fut<Option<LastImport>, TaskError> {
-        Box::pin(async { Ok(core_bridge::run(async { glint_core::marks::last_import() }).await?) })
+    fn last_import(&self) -> Fut<Option<LastImport>, JoinError> {
+        Box::pin(async { async_runtime::spawn(async { glint_core::marks::last_import() }).await })
     }
 
     fn take_back(&self, journal: String) -> Fut<Vec<String>, TakeBackFailed> {

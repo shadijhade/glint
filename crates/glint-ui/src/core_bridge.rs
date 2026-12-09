@@ -16,12 +16,12 @@
 //! - Windows: each GPUI window registers as a `host::Window` ([`register_window`]) so core's
 //!   `window("main")` and shell dialogs' owner HWND keep working.
 //!
-//! Core's `async fn`s are driven on core's own runtime and awaited from a GPUI
-//! task, so the UI thread never waits ([`run`]):
+//! Core's `async fn`s are driven on core's own runtime (`async_runtime::spawn`, or [`call`] for one that can fail)
+//! and awaited from a GPUI task, so the UI thread never waits:
 //!
 //! ```ignore
 //! cx.spawn(async move |this, cx| {
-//!     let result = core_bridge::run(glint_core::timeline::scan_timeline(root, window_ms)).await;
+//!     let result = async_runtime::spawn(glint_core::timeline::scan_timeline(root, window_ms)).await;
 //!     this.update(cx, |this, cx| { this.load = Load::from(result); cx.notify(); }).ok();
 //! }).detach();
 //! ```
@@ -30,6 +30,7 @@
 //! end in a GPUI task, updating the view at most once per frame.
 
 use glint_core::cancel::Cancellable;
+use glint_core::host::async_runtime::JoinError;
 use glint_core::host::{self, AppHandle, Manager as _};
 use glint_win::message::{self, AppMessage, Poster, Procedure, Window as MessageWindow};
 use glint_win::window::Hwnd;
@@ -297,9 +298,8 @@ pub fn unregister_window(cx: &App, label: &str) {
     }
 }
 
-/// Runs a core future on core's runtime and gives back its answer, awaitable from a GPUI task. The UI thread
-/// is never held: core's runtime does the work (its blocking parts on blocking threads), and the GPUI task
-/// just waits to be woken. A core task that panicked comes back as an `Err` with the reason, not a crash.
+/// Runs a core future on core's runtime as `async_runtime::spawn` does, with the reason a task gave no answer as
+/// text. [`call`] and `async_runtime::spawn` keep the [`JoinError`] instead.
 ///
 /// # Errors
 ///
@@ -312,14 +312,14 @@ pub fn run<T: Send + 'static>(
 }
 
 /// A core call under way: its answer, or why it failed.
-pub type Call<T, E = String> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
+pub type Call<T, E> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
 
-/// Runs a core call with [`run`]. A call that panicked fails as one that returned an error does.
-pub fn call<T: Send + 'static, E: From<String> + Send + 'static>(
+/// Runs a core call on core's runtime. A call that panicked fails with its [`JoinError`], as `E`.
+pub fn call<T: Send + 'static, E: From<JoinError> + Send + 'static>(
     future: impl Future<Output = Result<T, E>> + Send + 'static,
 ) -> Call<T, E> {
-    let joined = run(future);
-    Box::pin(async move { joined.await.map_err(E::from).and_then(|inner| inner) })
+    let joined = host::async_runtime::spawn(future);
+    Box::pin(async move { joined.await? })
 }
 
 /// Why a call into glint-core failed.
@@ -343,10 +343,10 @@ impl CallError {
     }
 }
 
-/// A call that couldn't be made, or that panicked.
-impl From<String> for CallError {
-    fn from(message: String) -> Self {
-        Self::Failed(message)
+/// A call that panicked or was stopped, with the reason as [`CallError::Failed`] says it.
+impl From<JoinError> for CallError {
+    fn from(error: JoinError) -> Self {
+        Self::Failed(error.to_string())
     }
 }
 
@@ -571,14 +571,35 @@ mod tests {
     }
 
     #[test]
-    fn a_text_is_always_a_failure() {
-        assert_eq!(
-            CallError::from("it broke".to_string()),
-            CallError::Failed("it broke".into())
-        );
-        assert_eq!(
-            CallError::from("cancelled".to_string()),
-            CallError::Failed("cancelled".into())
-        );
+    fn a_task_that_panicked_is_a_failure_with_its_reason() {
+        let joined: Result<u8, JoinError> =
+            host::async_runtime::block_on(host::async_runtime::spawn(async { panic!("it broke") }));
+        let error = joined.expect_err("the task panicked");
+        let reason = error.to_string();
+        assert!(reason.contains("it broke"), "{reason}");
+        assert_eq!(CallError::from(error), CallError::Failed(reason));
+    }
+
+    #[test]
+    fn a_call_fails_with_its_own_error_or_with_the_join_error_of_a_panic() {
+        #[derive(Debug)]
+        enum Failure {
+            Said,
+            Task(JoinError),
+        }
+        impl From<JoinError> for Failure {
+            fn from(error: JoinError) -> Self {
+                Self::Task(error)
+            }
+        }
+        let said: Result<u8, Failure> = host::async_runtime::block_on(call(async { Err(Failure::Said) }));
+        assert!(matches!(said, Err(Failure::Said)));
+        let panicked: Result<u8, Failure> = host::async_runtime::block_on(call(async { panic!("boom") }));
+        let Err(Failure::Task(error)) = panicked else {
+            panic!("a call that panicked fails with its join error, not {panicked:?}");
+        };
+        assert!(error.to_string().contains("boom"), "{error}");
+        let answered: Result<u8, Failure> = host::async_runtime::block_on(call(async { Ok(7) }));
+        assert!(matches!(answered, Ok(7)));
     }
 }

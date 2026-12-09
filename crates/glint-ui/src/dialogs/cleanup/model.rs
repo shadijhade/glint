@@ -145,10 +145,7 @@ impl Cleanup {
         cx.notify();
         let asked = (self.source.scan)(self.root.clone(), request_for(kind, options), LANE.to_string());
         cx.spawn(async move |this, cx| {
-            let answer = core_bridge::run(asked)
-                .await
-                .map_err(CallError::from)
-                .and_then(|inner| inner);
+            let answer = core_bridge::call(asked).await;
             let _ = this.update(cx, |this, cx| {
                 if run != this.run {
                     return;

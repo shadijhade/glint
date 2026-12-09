@@ -6,6 +6,7 @@
 
 use crate::core_bridge;
 use crate::t;
+use glint_core::host::async_runtime::JoinError;
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, Task};
 use std::future::Future;
 use std::pin::Pin;
@@ -135,10 +136,10 @@ impl IndexError {
     }
 }
 
-/// A call that couldn't be made, or that panicked.
-impl From<String> for IndexError {
-    fn from(message: String) -> Self {
-        Self::Task(message)
+/// A task that asked the service and panicked or was stopped, with the reason as [`IndexError::Task`] says it.
+impl From<JoinError> for IndexError {
+    fn from(error: JoinError) -> Self {
+        Self::Task(error.to_string())
     }
 }
 

@@ -53,7 +53,7 @@ impl ThumbSource for CoreThumbs {
     fn thumbnail(&self, ask: Ask) -> Fut<Result<Thumbnail, CallError>> {
         use glint_core::host::Manager as _;
         let app = self.app.clone();
-        let running = crate::core_bridge::run(async move {
+        let running = glint_core::host::async_runtime::spawn(async move {
             let state = app.state::<glint_core::thumbs::Thumbs>();
             let ahead = ask.ahead;
             let ask = glint_core::thumbs::Ask {

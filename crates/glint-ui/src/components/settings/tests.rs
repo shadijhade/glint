@@ -3,12 +3,13 @@
 //!
 //! Public to the crate so the accessibility sweep (`a11y_tests`) can open Settings over the same fake backend.
 
-use super::backend::{Backend, Fut, IndexInfo, IndexState, Origin, RemoveToolError, TaskError, ToolInfo, Volume};
+use super::backend::{Backend, Fut, IndexInfo, IndexState, Origin, RemoveToolError, ToolInfo, Volume};
 use super::*;
 use crate::components::status_bar::index::IndexError;
 use crate::core_bridge::CallError;
 pub(super) use crate::testing::type_into;
 use crate::testing::{self, Host};
+use glint_core::host::async_runtime::JoinError;
 use glint_core::{openers, verbs};
 use glint_model::store::{Backdrop, Theme};
 use gpui_kit::test::{ElementSnapshot, TestQueryExt as _, TestWindowExt};
@@ -132,7 +133,7 @@ impl Backend for Fake {
         ready(Ok(index.clone()))
     }
 
-    fn tools_status(&self) -> Fut<Vec<ToolInfo>, TaskError> {
+    fn tools_status(&self) -> Fut<Vec<ToolInfo>, JoinError> {
         ready(Ok(lock(&self.tools).clone()))
     }
 
@@ -159,7 +160,7 @@ impl Backend for Fake {
         self.said(format!("cancel_install {id}"));
     }
 
-    fn openers(&self) -> Fut<Vec<openers::Opener>, TaskError> {
+    fn openers(&self) -> Fut<Vec<openers::Opener>, JoinError> {
         ready(Ok(vec![
             openers::Opener {
                 id: "vscode",
@@ -176,7 +177,7 @@ impl Backend for Fake {
         ]))
     }
 
-    fn explorer_integration(&self) -> Fut<verbs::Integration, TaskError> {
+    fn explorer_integration(&self) -> Fut<verbs::Integration, JoinError> {
         ready(Ok(verbs::Integration {
             available: self.integration_available,
             ..Default::default()
@@ -188,7 +189,7 @@ impl Backend for Fake {
         menu: bool,
         by_default: bool,
         win_e: Option<bool>,
-    ) -> Fut<verbs::Integration, TaskError> {
+    ) -> Fut<verbs::Integration, verbs::Error> {
         self.said(format!("set_explorer_integration {menu} {by_default} {win_e:?}"));
         ready(Ok(verbs::Integration {
             available: true,
@@ -201,7 +202,7 @@ impl Backend for Fake {
         }))
     }
 
-    fn diagnostics(&self) -> Fut<String, TaskError> {
+    fn diagnostics(&self) -> Fut<String, JoinError> {
         ready(Ok("Glint 0.10.0\nrg 14".into()))
     }
 

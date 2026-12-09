@@ -47,7 +47,7 @@ use super::ops_types::{Failing, FileOp, MoveItem, Working};
 use super::source::Fut;
 use super::tab::{PathSet, Selection};
 use super::types::TabId;
-use crate::core_bridge::{self, CallError};
+use crate::core_bridge::CallError;
 use glint_model::entries::{DiffStatus, FileEntry, compare_entries, is_hidden};
 use glint_model::paths::{base_name, is_folder_path, same_path};
 use gpui_kit::{AppContext as _, Context, Task};
@@ -639,7 +639,7 @@ fn core_compare(request: DeepRequest) -> Fut<Result<DeepAnswer, CallError>> {
             hidden,
             exclude,
         } = request;
-        core_bridge::run(glint_core::compare::compare_folders(
+        glint_core::host::async_runtime::spawn(glint_core::compare::compare_folders(
             left.into(),
             right.into(),
             subfolders,

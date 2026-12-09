@@ -11,6 +11,7 @@ use crate::kit::prelude::*;
 use crate::{core_bridge, explorer, t, theme};
 use glint_core::actions::Report;
 use glint_core::host::Manager as _;
+use glint_core::host::async_runtime::JoinError;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -44,10 +45,10 @@ impl CoreError {
     }
 }
 
-/// What [`crate::core_bridge::call`] makes of a task that never answered.
-impl From<String> for CoreError {
-    fn from(reason: String) -> Self {
-        Self::Lost(reason)
+/// What [`crate::core_bridge::call`] makes of a task that never answered: its reason, as [`CoreError::Lost`] says it.
+impl From<JoinError> for CoreError {
+    fn from(error: JoinError) -> Self {
+        Self::Lost(error.to_string())
     }
 }
 
@@ -454,17 +455,17 @@ mod error_tests {
     #[test]
     fn a_failure_reads_as_the_reason_it_was_given() {
         assert_eq!(CoreError::failed("access denied").to_string(), "access denied");
-        assert_eq!(
-            CoreError::from("the task panicked".to_string()).to_string(),
-            "the task panicked"
-        );
         assert_eq!(CoreError::NotRunning.to_string(), "Glint's core isn't running");
         assert_eq!(CoreError::NoWindow.to_string(), "Glint's window isn't open");
     }
 
     #[test]
     fn a_task_that_never_answered_is_lost_not_failed() {
-        assert_eq!(CoreError::from("gone".to_string()), CoreError::Lost("gone".to_string()));
+        use glint_core::host::async_runtime::{block_on, spawn};
+        let joined: Result<u8, JoinError> = block_on(spawn(async { panic!("gone") }));
+        let error = joined.expect_err("the task panicked");
+        let reason = error.to_string();
+        assert_eq!(CoreError::from(error), CoreError::Lost(reason));
         assert_ne!(CoreError::failed("gone"), CoreError::Lost("gone".to_string()));
     }
 

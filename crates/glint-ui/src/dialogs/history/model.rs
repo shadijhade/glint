@@ -5,6 +5,7 @@ use crate::dialogs::action_run::{CoreError, Fut, main_window};
 use crate::kit::prelude::*;
 use crate::{core_bridge, t};
 use glint_core::host::AppHandle;
+use glint_core::host::async_runtime::JoinError;
 use glint_core::index::HistoryKind as Kind;
 use glint_core::index::{HistoryAnswer, HistoryError};
 use glint_model::format::now_ms;
@@ -108,10 +109,10 @@ impl From<HistoryError> for Problem {
     }
 }
 
-/// A call that couldn't be made, or that panicked.
-impl From<String> for Problem {
-    fn from(reason: String) -> Self {
-        Self::Other(reason.into())
+/// A call that panicked or was stopped, shown with its reason.
+impl From<JoinError> for Problem {
+    fn from(error: JoinError) -> Self {
+        Self::Other(error.to_string().into())
     }
 }
 

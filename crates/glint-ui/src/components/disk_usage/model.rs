@@ -124,7 +124,7 @@ impl Source for CoreUsage {
     fn measure(&self, ask: Ask) -> Fut<Result<UsageMap, CallError>> {
         use glint_core::host::Manager as _;
         let app = self.app.clone();
-        let running = core_bridge::run(async move {
+        core_bridge::call(async move {
             let state = app
                 .try_state::<glint_core::AppState>()
                 .ok_or_else(|| CallError::Failed("Glint's measuring isn't ready yet".to_string()))?;
@@ -132,9 +132,7 @@ impl Source for CoreUsage {
                 .await
                 .map_err(CallError::new)?;
             map_of(measured)
-        });
-        // Two layers: the core task may panic (outer Err), the map may not come (inner Err).
-        Box::pin(async move { running.await.map_err(CallError::from).and_then(|answer| answer) })
+        })
     }
 
     fn cancel(&self, lane: &str) {

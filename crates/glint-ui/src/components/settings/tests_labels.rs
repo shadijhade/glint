@@ -1,12 +1,12 @@
 //! Tests of Settings → Files → Labels and Marks: the section's rows, the edits through
 //! the page, the switch, taking back the last import through a fake source, search, the keyboard and Arabic.
 
-use super::backend::TaskError;
 use super::labels::{self, PALETTE, Source, TakeBackFailed};
 use super::tests::*;
 use super::*;
 use crate::explorer::tags::{self, TagsChanged};
 use crate::testing;
+use glint_core::host::async_runtime::JoinError;
 use glint_core::marks::LastImport;
 use glint_model::marks::{Label, MAX_LABELS, default_labels};
 use gpui_kit::test::TestWindowExt as _;
@@ -33,7 +33,7 @@ impl FakeSource {
 }
 
 impl Source for FakeSource {
-    fn last_import(&self) -> backend::Fut<Option<LastImport>, TaskError> {
+    fn last_import(&self) -> backend::Fut<Option<LastImport>, JoinError> {
         *lock(&self.asked) += 1;
         ready(Ok(lock(&self.last).clone()))
     }
