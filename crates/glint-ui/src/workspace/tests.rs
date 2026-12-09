@@ -4,6 +4,7 @@ use super::chrome::dragged_preview_width;
 use super::commands::unblock_failure;
 use super::{SIDEBAR, SIDEBAR_START, Shown, Workspace};
 use crate::components::disk_usage;
+use crate::components::file_grid::{FileGrid, FileGridEvent};
 use crate::components::hop;
 use crate::components::menus::{MenuEvent, Node};
 use crate::components::palette;
@@ -12,6 +13,7 @@ use crate::components::sidebar::SidebarEvent;
 use crate::components::time_machine;
 use crate::explorer::{self, Explorer, ExplorerEvent};
 use crate::kit::prelude::*;
+use crate::platform::dragdrop::{DragEnd, DropEffect};
 use crate::platform::secondary;
 use crate::{actions, state, t, theme};
 use glint_model::location::Location;
@@ -581,6 +583,65 @@ fn opening_many_files_asks_first_and_opens_them_on_yes(cx: &mut TestAppContext) 
         *opened.borrow(),
         paths.iter().map(|p| p.to_str().unwrap()).collect::<Vec<_>>()
     );
+}
+
+/// The grid of the first pane, with the folder shown as tiles.
+fn grid_of(visual: &mut VisualTestContext, workspace: &Entity<Workspace>) -> Entity<FileGrid> {
+    visual.dispatch_action(actions::GridView);
+    visual.run_until_parked();
+    workspace
+        .read_with(visual, |workspace, _| {
+            workspace.panes[0].as_ref().map(|views| views.grid.clone())
+        })
+        .expect("the first pane has its views")
+}
+
+#[gpui_kit::test]
+fn a_drag_out_of_the_grid_that_fails_says_so(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    let grid = grid_of(&mut visual, &workspace);
+    let notices = |visual: &mut VisualTestContext| visual.update(|window, cx| window.notifications(cx).len());
+    assert_eq!(notices(&mut visual), 0);
+    // A test window has no HWND, so core knows no window to drag from and the drag fails before it starts.
+    visual.update(|_, cx| {
+        grid.update(cx, |_, cx| {
+            cx.emit(FileGridEvent::DragStart {
+                paths: vec![PathBuf::from("C:\\Work\\notes.txt")],
+                from_archive: false,
+            });
+        });
+    });
+    testing::settle(&mut visual, "the failure is told", |visual| notices(visual) == 1);
+}
+
+#[gpui_kit::test]
+fn a_drag_out_of_the_grid_reads_its_own_tab_again_once_the_tiles_may_have_moved(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut kept = None;
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| kept = Some(disk.clone()));
+    let disk = kept.expect("the disk is prepared");
+    let grid = grid_of(&mut visual, &workspace);
+    let dragged_from = visual.update(|_, cx| explorer::explorer(cx).read(cx).active_tab_id());
+    // Hovering another tab during the drag brings it to the front.
+    visual.dispatch_action(actions::NewTab);
+    visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| {
+            e.navigate("C:\\Work\\src", explorer::NavOptions::default(), cx);
+        });
+    });
+    visual.run_until_parked();
+    let mut read_after = |ended| {
+        let before = disk.listed().len();
+        visual.update(|window, cx| Workspace::grid_drag_ended(&grid, dragged_from, Ok(ended), window, cx));
+        visual.run_until_parked();
+        disk.listed().split_off(before)
+    };
+    // A move into a folder on the same drive comes back as no effect.
+    assert_eq!(read_after(DragEnd::Dropped(DropEffect::None)), ["C:\\Work"]);
+    assert_eq!(read_after(DragEnd::Dropped(DropEffect::Move)), ["C:\\Work"]);
+    assert_eq!(read_after(DragEnd::Dropped(DropEffect::Copy)), Vec::<String>::new());
+    assert_eq!(read_after(DragEnd::Released), Vec::<String>::new());
 }
 
 #[gpui_kit::test]

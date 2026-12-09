@@ -11,10 +11,11 @@ use crate::components::sidebar::{Sidebar, SidebarEvent, SidebarRequest};
 use crate::components::status_bar::{Insight, StatusBar, StatusBarEvent};
 use crate::components::this_pc::ThisPcEvent;
 use crate::components::time_machine::TimeMachineEvent;
-use crate::explorer::Explorer;
+use crate::explorer::{Explorer, TabId};
 use crate::kit::prelude::*;
+use crate::platform::dragdrop::{self, DragEnd, DragError, Offer};
 use crate::platform::haptics::HapticCue;
-use crate::platform::{dragdrop, haptics, secondary};
+use crate::platform::{haptics, secondary};
 use crate::workspace::{MAIN, Workspace};
 use crate::{actions, core_bridge, dialogs, explorer, notices, state, t};
 use glint_model::paths::{base_name, into_text};
@@ -243,19 +244,13 @@ impl Workspace {
                     // They're extracted first, then dragged as copies. Paths inside an archive are text.
                     Self::drag_from_archive(paths.iter().map(into_text).collect(), Some(grid), cx);
                 } else {
-                    let drag = dragdrop::drag_out(cx, MAIN, paths.clone(), false);
-                    cx.spawn(async move |_, cx| {
-                        let effect = drag.await;
-                        if let Err(error) = &effect {
-                            glint_core::crash::note(format_args!("couldn't drag the items: {error}"));
-                        }
-                        cx.update(|cx| {
-                            // The dragged tiles stop looking lifted; a move took them away, so the folder is read again.
-                            grid.update(cx, FileGrid::end_drag);
-                            if matches!(effect.as_deref(), Ok("move")) {
-                                Self::explorer(cx, |e, cx| e.reload(None, cx).detach());
-                            }
-                        });
+                    // The tab the tiles are in: hovering another tab during the drag opens it.
+                    let tab = explorer::explorer(cx).read(cx).pane_tab_id(pane);
+                    let drag = dragdrop::start_drag_out(cx, MAIN, paths.clone(), Offer::Any);
+                    cx.spawn_in(window, async move |_, cx| {
+                        let ended = drag.await;
+                        cx.update(|window, cx| Self::grid_drag_ended(&grid, tab, ended, window, cx))
+                            .ok();
                     })
                     .detach();
                 }
@@ -265,6 +260,21 @@ impl Workspace {
             FileGridEvent::Limit { inward } => self.bump(pane, *inward, window, cx),
             FileGridEvent::FileLego(recipe) => Self::run_file_lego(recipe.clone(), window, cx),
         }
+    }
+
+    /// A drag out of the grid of tab `tab` ended. Its tiles stop looking lifted, and the tab is read again when they
+    /// may have moved away.
+    pub(in crate::workspace) fn grid_drag_ended(
+        grid: &Entity<FileGrid>,
+        tab: TabId,
+        ended: Result<DragEnd, DragError>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        grid.update(cx, FileGrid::end_drag);
+        dragdrop::finish_drag(ended, window, cx, |cx| {
+            Self::explorer(cx, |e, cx| e.reload(Some(tab), cx).detach());
+        });
     }
 
     /// Executes a contextual file-on-file drop recipe ("File Lego").
