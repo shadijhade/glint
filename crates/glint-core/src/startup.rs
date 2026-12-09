@@ -5,7 +5,6 @@
 //! `npm run bench -- --start` measures it: with `GLINT_BENCH_START` naming a file, the window reports its first
 //! folder painted, and Glint writes the time since it started there and quits.
 
-use glint_model::num::nearest_f64;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -152,31 +151,7 @@ fn ms_between(from: Instant, to: Instant) -> f64 {
 
 /// Milliseconds since Windows made this process (its creation time against the clock now).
 fn process_age_ms() -> Option<f64> {
-    use windows::Win32::Foundation::FILETIME;
-    use windows::Win32::System::SystemInformation::GetSystemTimePreciseAsFileTime;
-    use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
-    let ticks = |t: FILETIME| (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime);
-    let (mut made, mut exited, mut kernel, mut user) = (
-        FILETIME::default(),
-        FILETIME::default(),
-        FILETIME::default(),
-        FILETIME::default(),
-    );
-    // SAFETY: the out-parameters live through the call; the pseudo-handle needs no closing.
-    unsafe {
-        GetProcessTimes(
-            GetCurrentProcess(),
-            &raw mut made,
-            &raw mut exited,
-            &raw mut kernel,
-            &raw mut user,
-        )
-    }
-    .ok()?;
-    // SAFETY: the call takes nothing and returns the time by value.
-    let now = unsafe { GetSystemTimePreciseAsFileTime() };
-    // FILETIME counts 100 ns.
-    Some(nearest_f64(ticks(now).saturating_sub(ticks(made))) / 10_000.0)
+    Some(glint_win::process::age()?.as_secs_f64() * 1000.0)
 }
 
 #[cfg(test)]

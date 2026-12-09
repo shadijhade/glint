@@ -1,5 +1,5 @@
-//! Processes: whether this one runs as administrator, the program another runs, starting one in a folder, and waiting
-//! for one to end.
+//! Processes: whether this one runs as administrator and how long ago Windows made it, the program another runs,
+//! starting one in a folder, and waiting for one to end.
 
 use crate::abi::size_u32;
 use crate::error::{CallError, Named};
@@ -10,10 +10,12 @@ use std::os::windows::ffi::OsStringExt;
 use std::os::windows::io::{AsHandle, AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use windows::Win32::Foundation::{ERROR_INVALID_PARAMETER, HANDLE};
+use windows::Win32::Foundation::{ERROR_INVALID_PARAMETER, FILETIME, HANDLE};
+use windows::Win32::System::SystemInformation::GetSystemTimePreciseAsFileTime;
 use windows::Win32::System::Threading::{
-    CREATE_UNICODE_ENVIRONMENT, CreateProcessW, OpenProcess, PROCESS_INFORMATION, PROCESS_NAME_WIN32,
-    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, QueryFullProcessImageNameW, STARTUPINFOW,
+    CREATE_UNICODE_ENVIRONMENT, CreateProcessW, GetCurrentProcess, GetProcessTimes, OpenProcess, PROCESS_INFORMATION,
+    PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, QueryFullProcessImageNameW,
+    STARTUPINFOW,
 };
 use windows::Win32::UI::Shell::IsUserAnAdmin;
 use windows::core::{HSTRING, PCWSTR, PWSTR};
@@ -51,6 +53,35 @@ pub fn image_path(pid: u32) -> Option<PathBuf> {
     .ok()?;
     let path = path.get(..size as usize)?;
     (!path.is_empty()).then(|| PathBuf::from(OsString::from_wide(path)))
+}
+
+/// How long ago Windows made this process. `None` when Windows won't say.
+#[must_use]
+pub fn age() -> Option<Duration> {
+    let (mut made, mut exited, mut kernel, mut user) = (
+        FILETIME::default(),
+        FILETIME::default(),
+        FILETIME::default(),
+        FILETIME::default(),
+    );
+    // SAFETY: the out-parameters are locals the call writes, and the pseudo-handle needs no closing.
+    unsafe {
+        GetProcessTimes(
+            GetCurrentProcess(),
+            &raw mut made,
+            &raw mut exited,
+            &raw mut kernel,
+            &raw mut user,
+        )
+    }
+    .ok()?;
+    // SAFETY: no arguments. The time comes back by value.
+    let now = unsafe { GetSystemTimePreciseAsFileTime() };
+    let ticks = |time: FILETIME| (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime);
+    // A FILETIME counts 100 ns.
+    Some(Duration::from_nanos(
+        ticks(now).saturating_sub(ticks(made)).saturating_mul(100),
+    ))
 }
 
 /// Starts the command line `command` in the folder `folder`, as File Explorer starts an app's command, and returns
@@ -168,6 +199,17 @@ mod tests {
         assert_eq!(found.file_name(), program.file_name());
         // Process ids are multiples of 4, so this one is never in use.
         assert_eq!(image_path(0x7FFF_FFFE), None);
+    }
+
+    #[test]
+    fn this_process_is_older_than_a_moment_ago() {
+        let first = age().expect("this process's age");
+        std::thread::sleep(Duration::from_millis(20));
+        let then = age().expect("this process's age");
+        assert!(
+            first > Duration::ZERO && then >= first + Duration::from_millis(15),
+            "{first:?} then {then:?}"
+        );
     }
 
     #[test]
