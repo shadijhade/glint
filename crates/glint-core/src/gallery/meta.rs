@@ -10,6 +10,8 @@
 use glint_model::num::{saturating_i32, saturating_i64};
 use nom_exif::{EntryValue, ExifDateTime, ExifTag, MediaParser, MediaSource};
 use std::collections::HashMap;
+use std::ffi::OsString;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{LazyLock, Mutex, PoisonError};
@@ -96,9 +98,32 @@ impl Meta {
 }
 
 /// Every record, by the file's path in lower case.
-pub type Records = HashMap<String, Meta>;
+pub type Records = HashMap<PathBuf, Meta>;
 
-/// The file's bytes: the header, then each record (path length, path, then its numbers), all little-endian.
+/// What a file's record is kept under: its path in lower case, with every unit of it, so that two names that
+/// differ only in an unpaired surrogate keep two records.
+#[must_use]
+pub fn key(path: &Path) -> PathBuf {
+    if let Some(text) = path.to_str() {
+        return text.to_lowercase().into();
+    }
+    let mut units = Vec::new();
+    for c in char::decode_utf16(path.as_os_str().encode_wide()) {
+        match c {
+            Ok(c) => {
+                for lower in c.to_lowercase() {
+                    units.extend_from_slice(lower.encode_utf16(&mut [0; 2]));
+                }
+            }
+            Err(unpaired) => units.push(unpaired.unpaired_surrogate()),
+        }
+    }
+    OsString::from_wide(&units).into()
+}
+
+/// The file's bytes: the header, then each record (path length, path in WTF-8, then its numbers), all
+/// little-endian. A path that is valid Unicode is the same in WTF-8 as in UTF-8, which version 1 files held
+/// before, so those read the same.
 #[must_use]
 pub fn encode(records: &Records) -> Vec<u8> {
     let mut out = Vec::with_capacity(HEADER_LEN + records.len() * 80);
@@ -106,12 +131,15 @@ pub fn encode(records: &Records) -> Vec<u8> {
     out.extend_from_slice(&VERSION.to_le_bytes());
     out.extend_from_slice(&[0; 4]);
     let mut written = 0u32;
+    let mut name = Vec::new();
     for (path, m) in records {
-        let Ok(len) = u16::try_from(path.len()) else {
+        name.clear();
+        shadui_index::wtf8::push_wide(&mut name, path.as_os_str().encode_wide());
+        let Ok(len) = u16::try_from(name.len()) else {
             continue;
         };
         out.extend_from_slice(&len.to_le_bytes());
-        out.extend_from_slice(path.as_bytes());
+        out.extend_from_slice(&name);
         out.extend_from_slice(&m.size.to_le_bytes());
         out.extend_from_slice(&m.modified.to_le_bytes());
         out.extend_from_slice(&m.taken.to_le_bytes());
@@ -164,7 +192,7 @@ pub fn decode(bytes: &[u8]) -> Option<Records> {
     for _ in 0..count {
         let Some(record) = (|| {
             let len = usize::from(u16::from_le_bytes(r.array()?));
-            let path = std::str::from_utf8(r.take(len)?).ok()?;
+            let path = shadui_index::wtf8::to_os_string(r.take(len)?)?;
             let m = Meta {
                 size: u64::from_le_bytes(r.array()?),
                 modified: i64::from_le_bytes(r.array()?),
@@ -175,7 +203,7 @@ pub fn decode(bytes: &[u8]) -> Option<Records> {
                 height: u32::from_le_bytes(r.array()?),
                 flags: r.array::<1>()?[0],
             };
-            Some((path.to_string(), m))
+            Some((PathBuf::from(path), m))
         })() else {
             break;
         };
@@ -219,7 +247,9 @@ pub fn import_old(dir: &Path, records: &mut Records) -> bool {
     if let Ok(bytes) = std::fs::read(old_dates_in(dir)) {
         found = true;
         for (path, size, modified, taken) in serde_json::from_slice::<OldDates>(&bytes).unwrap_or_default() {
-            let m = records.entry(path).or_insert_with(|| Meta::new(size, modified));
+            let m = records
+                .entry(key(Path::new(&path)))
+                .or_insert_with(|| Meta::new(size, modified));
             if m.is_of(size, modified) && m.flags & F_DATE == 0 {
                 m.taken = taken;
                 m.flags |= F_DATE;
@@ -229,7 +259,9 @@ pub fn import_old(dir: &Path, records: &mut Records) -> bool {
     if let Ok(bytes) = std::fs::read(old_geo_in(dir)) {
         found = true;
         for (path, size, modified, taken, place) in serde_json::from_slice::<OldGeo>(&bytes).unwrap_or_default() {
-            let m = records.entry(path).or_insert_with(|| Meta::new(size, modified));
+            let m = records
+                .entry(key(Path::new(&path)))
+                .or_insert_with(|| Meta::new(size, modified));
             if !m.is_of(size, modified) {
                 continue;
             }
@@ -396,9 +428,8 @@ pub fn parse_header(bytes: Vec<u8>, whole: bool) -> Option<Parsed> {
     Some(out)
 }
 
-fn is_jpeg(path: &str) -> bool {
-    Path::new(path)
-        .extension()
+fn is_jpeg(path: &Path) -> bool {
+    path.extension()
         .and_then(|e| e.to_str())
         .is_some_and(|e| ["jpg", "jpeg", "jpe", "jfif"].iter().any(|k| e.eq_ignore_ascii_case(k)))
 }
@@ -406,7 +437,7 @@ fn is_jpeg(path: &str) -> bool {
 /// A file to read.
 #[derive(Debug)]
 pub struct Job {
-    pub path: String,
+    pub path: PathBuf,
     pub size: u64,
     pub modified: i64,
 }
@@ -422,7 +453,7 @@ fn read_one(job: &Job, header: Option<Vec<u8>>) -> Meta {
     });
     let parsed = match from_header {
         Some(p) => Some(p),
-        None => crate::media::details_now(Path::new(&job.path)).map(|d| Parsed {
+        None => crate::media::details_now(&job.path).map(|d| Parsed {
             taken: d.taken.map(saturating_i64),
             place: d.place,
             width: d.width,
@@ -472,7 +503,7 @@ pub fn scan(jobs: &[Job], flush: &(dyn Fn(Vec<(usize, Meta)>) + Sync)) {
                         let asks: Vec<glint_win::files::ring::Ask<'_>> = jpegs
                             .iter()
                             .map(|&k| glint_win::files::ring::Ask {
-                                path: Path::new(&chunk[k].path),
+                                path: &chunk[k].path,
                                 slices: vec![(0, HEADER)],
                             })
                             .collect();
@@ -609,9 +640,34 @@ pub(crate) mod tests {
         let records = sample();
         let back = decode(&encode(&records)).expect("a file of this layout");
         assert_eq!(back, records);
-        let [lat, lon] = back[r"c:\pics\kyoto.jpg"].place().expect("a place");
+        let [lat, lon] = back[Path::new(r"c:\pics\kyoto.jpg")].place().expect("a place");
         assert!((lat - 35.0116).abs() < 1e-6 && (lon - 135.7681).abs() < 1e-6);
-        assert_eq!(back[r"c:\صور\رحلة.jpg"].place(), None);
+        assert_eq!(back[Path::new(r"c:\صور\رحلة.jpg")].place(), None);
+    }
+
+    #[test]
+    fn names_that_differ_in_an_unpaired_surrogate_keep_two_records() {
+        let named = |unit: u16| {
+            let units: Vec<u16> = r"C:\Pics\"
+                .encode_utf16()
+                .chain([unit])
+                .chain(".JPG".encode_utf16())
+                .collect();
+            PathBuf::from(OsString::from_wide(&units))
+        };
+        let (lead, trail) = (key(&named(0xD800)), key(&named(0xDC00)));
+        assert_ne!(lead, trail);
+        assert_eq!(key(&named(0xD800)), lead);
+        assert_eq!(lead.to_string_lossy(), "c:\\pics\\\u{FFFD}.jpg");
+        assert_eq!(
+            key(Path::new(r"C:\Pics\Kyoto.JPG")),
+            PathBuf::from(r"c:\pics\kyoto.jpg")
+        );
+        let mut records = Records::new();
+        records.insert(lead.clone(), Meta::new(1, 2));
+        records.insert(trail.clone(), Meta::new(3, 4));
+        let back = decode(&encode(&records)).unwrap();
+        assert_eq!(back, records);
     }
 
     #[test]
@@ -650,16 +706,16 @@ pub(crate) mod tests {
 
         let (records, imported) = load(&dir);
         assert!(imported);
-        let a = records[r"c:\a.jpg"];
+        let a = records[Path::new(r"c:\a.jpg")];
         assert_eq!(
             (a.taken, a.place(), a.flags & (F_DATE | F_GEO)),
             (555, Some([1.5, 2.5]), F_DATE | F_GEO)
         );
         // Dated, but no place read yet.
-        assert_eq!(records[r"c:\b.jpg"].flags & (F_DATE | F_GEO), F_DATE);
+        assert_eq!(records[Path::new(r"c:\b.jpg")].flags & (F_DATE | F_GEO), F_DATE);
         // Its date taken is the modified date: that is read again.
-        assert_eq!(records[r"c:\c.jpg"].flags & (F_DATE | F_GEO), F_GEO);
-        assert_eq!(records[r"c:\d.jpg"].taken, 123);
+        assert_eq!(records[Path::new(r"c:\c.jpg")].flags & (F_DATE | F_GEO), F_GEO);
+        assert_eq!(records[Path::new(r"c:\d.jpg")].taken, 123);
 
         save_to(&file_in(&dir), &records).unwrap();
         remove_old(&dir);
@@ -716,18 +772,18 @@ pub(crate) mod tests {
             let path = dir.join(format!("p{i}.jpg"));
             std::fs::write(&path, bytes).unwrap();
             jobs.push(Job {
-                path: path.to_string_lossy().into_owned(),
+                path,
                 size: 0,
                 modified: i64::from(i),
             });
         }
         jobs.push(Job {
-            path: dir.join("missing.jpg").to_string_lossy().into_owned(),
+            path: dir.join("missing.jpg"),
             size: 0,
             modified: 0,
         });
         jobs.push(Job {
-            path: dir.join("notes.txt").to_string_lossy().into_owned(),
+            path: dir.join("notes.txt"),
             size: 0,
             modified: 0,
         });
@@ -781,7 +837,7 @@ pub(crate) mod tests {
             }
             (m.width, m.height) = (4000, 3000);
             m.flags = F_DATE | F_GEO | F_DIMS;
-            records.insert(path, m);
+            records.insert(path.into(), m);
         }
         let dir = std::env::temp_dir().join(format!("glint-meta-cost-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -790,11 +846,11 @@ pub(crate) mod tests {
         // Before: two JSON files, each written whole.
         let dates: OldDates = records
             .iter()
-            .map(|(p, m)| (p.clone(), m.size, m.modified, m.taken))
+            .map(|(p, m)| (p.to_string_lossy().into_owned(), m.size, m.modified, m.taken))
             .collect();
         let geo: OldGeo = records
             .iter()
-            .map(|(p, m)| (p.clone(), m.size, m.modified, m.taken, m.place()))
+            .map(|(p, m)| (p.to_string_lossy().into_owned(), m.size, m.modified, m.taken, m.place()))
             .collect();
         let t = Instant::now();
         std::fs::write(old_dates_in(&dir), serde_json::to_vec(&dates).unwrap()).unwrap();
@@ -843,7 +899,7 @@ pub(crate) mod tests {
             let path = dir.join(format!("IMG_{i:05}.jpg"));
             std::fs::write(&path, bytes).unwrap();
             jobs.push(Job {
-                path: path.to_string_lossy().into_owned(),
+                path,
                 size: 200_000,
                 modified: i64::from(i),
             });

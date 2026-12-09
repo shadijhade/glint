@@ -79,10 +79,6 @@ fn save_soon() {
     meta::schedule_save(crate::tools::data_dir(), || state().records.clone());
 }
 
-fn lower(path: &str) -> String {
-    path.to_lowercase()
-}
-
 /// The gallery's folders, as the app has them (Pictures, Videos and the ones added in Settings).
 pub fn gallery_set_folders(app: AppHandle, folders: Vec<String>) {
     let mut state = state();
@@ -95,11 +91,7 @@ fn files(folders: &[String]) -> Vec<Entry> {
     let mut found = from_index(folders).unwrap_or_else(|| walk(folders));
     // A folder inside another one is listed once.
     let mut seen = std::collections::HashSet::new();
-    found.retain(|e| {
-        e.path
-            .as_ref()
-            .is_some_and(|p| seen.insert(p.to_string_lossy().to_lowercase()))
-    });
+    found.retain(|e| e.path.as_ref().is_some_and(|p| seen.insert(meta::key(p))));
     found.truncate(MOST);
     found
 }
@@ -174,15 +166,17 @@ pub fn listing(started: Instant) -> fsx::Listing {
     let mut unread = Vec::new();
     with_records(|records| {
         for e in &mut entries {
-            let path = e.path.as_ref().map(|path| path.to_string_lossy()).unwrap_or_default();
-            match records.get(&lower(&path)) {
+            let Some(path) = &e.path else {
+                continue;
+            };
+            match records.get(&meta::key(path)) {
                 Some(m) if m.is_of(e.size, e.modified) && m.flags & F_DATE != 0 => {
                     if m.taken > 0 {
                         e.modified = m.taken;
                     }
                 }
                 _ => unread.push(Job {
-                    path: path.to_string(),
+                    path: path.clone(),
                     size: e.size,
                     modified: e.modified,
                 }),
@@ -206,7 +200,7 @@ fn keep(jobs: &[Job], rows: &[(usize, Meta)]) {
     with_records(|records| {
         for &(i, meta) in rows {
             if let Some(job) = jobs.get(i) {
-                records.insert(lower(&job.path), meta);
+                records.insert(meta::key(&job.path), meta);
             }
         }
     });
