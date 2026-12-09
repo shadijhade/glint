@@ -33,7 +33,7 @@ pub struct SearchOptions {
     pub ocr: bool,
 }
 
-/// One of [`SearchOptions`]' switches, for [`AppState::set_option`].
+/// Names one of [`SearchOptions`]' switches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SearchOptionKey {
     CaseSensitive,
