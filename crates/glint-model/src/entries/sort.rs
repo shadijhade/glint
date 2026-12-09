@@ -200,22 +200,22 @@ type MarkKey = (Option<usize>, Option<Vec<u8>>);
 /// comparison asked Windows about two texts, and made the tags' line or copied the comment's again to ask.) A row is
 /// known by where its entry's path is in memory: a sort moves its entries, but never the buffers of their paths, and
 /// looking a whole path up twice a comparison was most of what was left.
-struct PerRow<K>(RefCell<HashMap<(usize, usize), Rc<K>>>);
+struct PerRow<K: ?Sized>(RefCell<HashMap<(usize, usize), Rc<K>>>);
 
-impl<K> PerRow<K> {
+impl<K: ?Sized> PerRow<K> {
     fn new() -> Self {
         PerRow(RefCell::new(HashMap::new()))
     }
 
     /// What is kept for `e`, made by `make` the first time it is asked for.
-    fn get(&self, e: &FileEntry, make: impl FnOnce() -> K) -> Rc<K> {
+    fn get(&self, e: &FileEntry, make: impl FnOnce() -> Rc<K>) -> Rc<K> {
         // (Empty paths share an address: there are none, and they would only share a key.)
         let bytes = e.path.as_os_str().as_encoded_bytes();
         let at = (bytes.as_ptr() as usize, bytes.len());
         if let Some(found) = self.0.borrow().get(&at) {
             return found.clone();
         }
-        let new = Rc::new(make());
+        let new = make();
         self.0.borrow_mut().insert(at, new.clone());
         new
     }
@@ -252,7 +252,7 @@ impl<'a, 'f> MarkOrder<'a, 'f> {
                     .filter(|l| !l.is_empty())
                     .map(String::from),
             };
-            (shown.place, text.map(|text| sort_key(&text)))
+            Rc::new((shown.place, text.map(|text| sort_key(&text))))
         }))
     }
 
@@ -276,7 +276,7 @@ impl<'a, 'f> MarkOrder<'a, 'f> {
 struct FactOrder<'a, 'f> {
     facts_of: Option<&'a FactsOf<'f>>,
     key: SortKey,
-    text_keys: PerRow<Vec<u8>>,
+    text_keys: PerRow<[u8]>,
 }
 
 impl<'a, 'f> FactOrder<'a, 'f> {
@@ -298,13 +298,13 @@ impl<'a, 'f> FactOrder<'a, 'f> {
     }
 
     /// The artist's or the album's sort key; a file that names none sorts as empty text, before every other.
-    fn text_key(&self, e: &FileEntry) -> Rc<Vec<u8>> {
+    fn text_key(&self, e: &FileEntry) -> Rc<[u8]> {
         self.text_keys.get(e, || {
             let said = self.facts(e).and_then(|f| match self.key {
                 SortKey::Artist => f.artist.as_deref(),
                 _ => f.album.as_deref(),
             });
-            said.map(sort_key).unwrap_or_default()
+            Rc::from(said.map(sort_key).unwrap_or_default())
         })
     }
 
