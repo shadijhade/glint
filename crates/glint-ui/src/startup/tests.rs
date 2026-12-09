@@ -64,7 +64,9 @@ impl World {
 
     fn go(&mut self, path: &str) {
         let task = self.cx.update(|cx| {
-            explorer::explorer(cx).update(cx, |e, cx| e.navigate_task(path, explorer::NavOptions::default(), cx))
+            explorer::explorer(cx).update(cx, |e, cx| {
+                e.navigate_task(Location::parse(path), explorer::NavOptions::default(), cx)
+            })
         });
         self.window.foreground_executor().block_test(task);
     }
@@ -171,7 +173,7 @@ fn a_disc_image_before_7zip_offers_to_install_it_and_opens_again_once_it_is_ther
     w.go("C:\\");
     let tab = w.tab();
     let offer = || Notice::NeedsSevenZip {
-        path: "C:\\images".into(),
+        path: Location::from_path("C:\\images"),
         tab,
         select: Some(vec!["C:\\images\\a.iso".into()]),
     };
@@ -212,7 +214,7 @@ fn an_archive_with_a_password_is_asked_for_in_a_dialog_not_told_in_a_notice(cx: 
     let mut w = world(cx);
     let tab = w.tab();
     let notice = Notice::ArchivePassword {
-        path: "C:\\secret.7z".into(),
+        path: Location::from_path("C:\\secret.7z"),
         tab,
         select: None,
         message: "needs a password".into(),
@@ -282,7 +284,7 @@ fn an_update_waits_for_a_file_operation_to_end_and_says_so(cx: &mut TestAppConte
     window.foreground_executor().block_test(opened);
     let went = cx.update(|cx| {
         explorer::explorer(cx).update(cx, |e, cx| {
-            e.navigate_task("C:\\b", explorer::NavOptions::default(), cx)
+            e.navigate_task(Location::from_path("C:\\b"), explorer::NavOptions::default(), cx)
         })
     });
     window.foreground_executor().block_test(went);

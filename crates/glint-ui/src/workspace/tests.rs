@@ -16,7 +16,7 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop::{DragEnd, DropEffect};
 use crate::platform::secondary;
 use crate::{actions, state, t, theme};
-use glint_model::location::Location;
+use glint_model::location::{Location, Place};
 use glint_model::store::{SavedSearch, ViewMode};
 
 use crate::explorer::fake::{FakeDisk, file, file_at, folder, path_with_unit};
@@ -77,7 +77,7 @@ fn open_workspace_on(
         explorer::explorer(cx).update(cx, |e, cx| {
             e.init_explorer(
                 vec![explorer::LaunchTarget {
-                    path: "C:\\Work".into(),
+                    path: Location::from_path("C:\\Work"),
                     select: None,
                 }],
                 cx,
@@ -189,7 +189,9 @@ fn a_long_path_gives_way_to_the_window_and_never_pushes_its_buttons_out(cx: &mut
         let (mut visual, _) = open_workspace(cx, rtl);
         let deep = format!("C:\\Work\\src\\{DEEP}\\{DEEP}");
         visual.update(|_, cx| {
-            explorer::explorer(cx).update(cx, |e, cx| e.navigate(deep, explorer::NavOptions::default(), cx));
+            explorer::explorer(cx).update(cx, |e, cx| {
+                e.navigate(Location::from_path(deep), explorer::NavOptions::default(), cx);
+            });
         });
         visual.simulate_resize(size(px(900.), px(640.)));
         for _ in 0..6 {
@@ -229,9 +231,9 @@ fn the_windows_light_is_the_color_of_the_place_shown_and_turns_when_the_place_ch
         }]);
     });
     let go = |visual: &mut VisualTestContext, path: &str| {
-        let path = path.to_string();
+        let location = Location::parse(path);
         visual.update(|_, cx| {
-            explorer::explorer(cx).update(cx, |e, cx| e.navigate(path, explorer::NavOptions::default(), cx));
+            explorer::explorer(cx).update(cx, |e, cx| e.navigate(location, explorer::NavOptions::default(), cx));
         });
         for _ in 0..3 {
             visual.update(TestWindowExt::render_frame);
@@ -278,11 +280,7 @@ fn the_sheet_is_headed_by_the_folder_and_not_by_this_pc(cx: &mut TestAppContext)
     assert!(head.top() - sheet.top() < px(40.), "{head:?} in {sheet:?}");
     visual.update(|_, cx| {
         explorer::explorer(cx).update(cx, |e, cx| {
-            e.navigate(
-                glint_model::paths::THIS_PC.to_string(),
-                explorer::NavOptions::default(),
-                cx,
-            );
+            e.navigate(Location::Place(Place::ThisPc), explorer::NavOptions::default(), cx);
         });
     });
     visual.run_until_parked();
@@ -391,7 +389,6 @@ impl PhotoSearches {
 #[gpui_kit::test]
 fn a_tag_label_or_saved_search_of_every_drive_shows_its_results_and_not_the_this_pc_page(cx: &mut TestAppContext) {
     use crate::components::sidebar::{label_search, tag_search};
-    use glint_model::paths::THIS_PC;
     let _guard = testing::lock();
     let mut rig = PhotoSearches::open(cx);
 
@@ -434,7 +431,7 @@ fn a_tag_label_or_saved_search_of_every_drive_shows_its_results_and_not_the_this
     // So does a saved search of every drive, and a search typed at This PC.
     rig.press(SavedSearch {
         query: "todo".into(),
-        folder: THIS_PC.into(),
+        folder: Location::Place(Place::ThisPc),
     });
     rig.draw();
     assert_eq!(rig.on_this_pc_searching(), (true, Some("todo".into())));
@@ -473,8 +470,9 @@ fn a_pane_is_cued_into_a_folder_out_of_it_and_over_to_somewhere_else(cx: &mut Te
         })
     };
     let go = |visual: &mut VisualTestContext, path: &str| {
-        let path = path.to_string();
-        visual.update(|_, cx| Workspace::explorer(cx, |e, cx| e.navigate(path, explorer::NavOptions::default(), cx)));
+        let location = Location::parse(path);
+        visual
+            .update(|_, cx| Workspace::explorer(cx, |e, cx| e.navigate(location, explorer::NavOptions::default(), cx)));
     };
     let (start, _) = cue(&mut visual);
     // Into a folder whose row the list drew: from the row.
@@ -662,7 +660,11 @@ fn a_drag_out_of_the_grid_reads_its_own_tab_again_once_the_tiles_may_have_moved(
     visual.dispatch_action(actions::NewTab);
     visual.update(|_, cx| {
         explorer::explorer(cx).update(cx, |e, cx| {
-            e.navigate("C:\\Work\\src", explorer::NavOptions::default(), cx);
+            e.navigate(
+                Location::from_path("C:\\Work\\src"),
+                explorer::NavOptions::default(),
+                cx,
+            );
         });
     });
     visual.run_until_parked();
@@ -1012,7 +1014,11 @@ fn the_mouses_side_buttons_walk_the_history(cx: &mut TestAppContext) {
     };
     visual.update(|_, cx| {
         explorer::explorer(cx).update(cx, |e, cx| {
-            e.navigate("C:\\Work\\src", explorer::NavOptions::default(), cx);
+            e.navigate(
+                Location::from_path("C:\\Work\\src"),
+                explorer::NavOptions::default(),
+                cx,
+            );
         });
     });
     settle(&mut visual);
@@ -1054,7 +1060,11 @@ fn backspace_and_the_side_buttons_bring_back_the_search_a_folder_was_opened_from
     assert_eq!(shown(&mut visual), ("C:\\Work".into(), Some("src".into())));
     visual.update(|_, cx| {
         explorer::explorer(cx).update(cx, |e, cx| {
-            e.navigate("C:\\Work\\src", explorer::NavOptions::default(), cx);
+            e.navigate(
+                Location::from_path("C:\\Work\\src"),
+                explorer::NavOptions::default(),
+                cx,
+            );
         });
     });
     settle(&mut visual);
@@ -1126,7 +1136,11 @@ fn properties_open_windows_dialog_on_disk_and_point_at_the_preview_pane_inside_a
     // Inside an archive: File Explorer has none, the preview pane has the details.
     visual.update(|_, cx| {
         explorer::explorer(cx).update(cx, |e, cx| {
-            e.navigate("C:\\Work\\pack.zip", explorer::NavOptions::default(), cx);
+            e.navigate(
+                Location::from_path("C:\\Work\\pack.zip"),
+                explorer::NavOptions::default(),
+                cx,
+            );
         });
     });
     settle(&mut visual);
@@ -1391,7 +1405,11 @@ fn hop_mode_jumps_to_a_row_of_the_second_pane_a_place_and_a_tab_with_their_hints
         explorer::explorer(cx).update(cx, |e, cx| {
             e.toggle_dual(cx);
             e.focus_pane(1, cx);
-            e.navigate("C:\\Work\\src", explorer::NavOptions::default(), cx);
+            e.navigate(
+                Location::from_path("C:\\Work\\src"),
+                explorer::NavOptions::default(),
+                cx,
+            );
         });
     });
     settle(&mut visual);

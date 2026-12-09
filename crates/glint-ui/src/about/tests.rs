@@ -8,6 +8,7 @@ use crate::components::settings::tests::{
 use crate::kit::prelude::*;
 use crate::testing;
 use crate::{persistence, state};
+use glint_model::location::Location;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{ClipboardItem, TestAppContext, VisualTestContext};
 use std::sync::Arc;
@@ -36,7 +37,7 @@ fn the_settings_file_exports_everything_and_imports_the_parts_ticked(cx: &mut Te
     let _ = std::fs::remove_file(&path);
     visual.update(|_, cx| {
         state::update(cx, |s| s.show_hidden = true);
-        persistence::update_app(cx, |app| app.pinned.push("C:\\Projects".into()));
+        persistence::update_app(cx, |app| app.pinned.push(Location::from_path("C:\\Projects")));
     });
     go_to(&mut visual, "about");
     reveal(&mut visual, &view, "settings-button-transfer-export");
@@ -64,7 +65,7 @@ fn the_settings_file_exports_everything_and_imports_the_parts_ticked(cx: &mut Te
     // Change things, then import: the pinned folder part only, replacing.
     visual.update(|_, cx| {
         state::update(cx, |s| s.show_hidden = false);
-        persistence::update_app(cx, |app| app.pinned = vec!["D:\\Else".into()]);
+        persistence::update_app(cx, |app| app.pinned = vec![Location::from_path("D:\\Else")]);
     });
     lock(&fake.picks).push_back(Some(path.display().to_string()));
     reveal(&mut visual, &view, "settings-button-transfer-import");
@@ -81,7 +82,7 @@ fn the_settings_file_exports_everything_and_imports_the_parts_ticked(cx: &mut Te
     reveal(&mut visual, &view, "settings-button-transfer-replace");
     click(&mut visual, "settings-button-transfer-replace");
     settle(&mut visual, |cx| {
-        cx.update(|_, cx| persistence::app(cx).is_some_and(|a| a.pinned == vec!["C:\\Projects".to_string()]))
+        cx.update(|_, cx| persistence::app(cx).is_some_and(|a| a.pinned == vec![Location::from_path("C:\\Projects")]))
     });
     assert!(!settings(&mut visual).show_hidden, "the Settings part wasn't ticked");
     // And a file that isn't one says so.

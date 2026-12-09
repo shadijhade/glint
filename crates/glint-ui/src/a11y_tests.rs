@@ -241,8 +241,8 @@ fn select(cx: &mut VisualTestContext, files: &Files, names: &[&str]) {
 }
 
 fn go(cx: &mut VisualTestContext, path: &str) {
-    let path = path.to_string();
-    cx.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.navigate(path, NavOptions::default(), cx)));
+    let location = Location::parse(path);
+    cx.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.navigate(location, NavOptions::default(), cx)));
     settle(cx);
 }
 
