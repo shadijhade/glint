@@ -86,7 +86,7 @@ pub fn file_at(path: &Path, size: u64, modified: i64) -> FileEntry {
             modified,
             ..Default::default()
         },
-        path.parent().unwrap_or(Path::new("")),
+        path.parent().unwrap_or_else(|| Path::new("")),
     )
 }
 

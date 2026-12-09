@@ -18,7 +18,7 @@ pub(super) fn recycled_menu(targets: &[FileEntry]) -> Vec<Option<Node>> {
     // The original paths are copied as text.
     let originals: Vec<String> = targets
         .iter()
-        .map(|e| into_text(e.origin.as_deref().unwrap_or(Path::new("")).join(&e.name)))
+        .map(|e| into_text(e.origin.as_deref().unwrap_or_else(|| Path::new("")).join(&e.name)))
         .collect();
     vec![
         Some(

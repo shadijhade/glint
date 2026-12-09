@@ -152,20 +152,21 @@ fn arrival_selection(
         Some(old) if same && selected.iter().any(|p| p.as_os_str() == old.as_os_str()) => Some(old.to_path_buf()),
         _ => selected.last().cloned(),
     };
-    let mut selection = super::tab::Selection {
-        paths: std::sync::Arc::new(selected.iter().map(PathBuf::as_path).collect()),
-        anchor: focus.clone(),
-        focus,
-    };
-    if let Some(visit) = options.restore.as_deref().filter(|v| !v.selection.is_empty()) {
+    let selection = if let Some(visit) = options.restore.as_deref().filter(|v| !v.selection.is_empty()) {
         let empty: &[glint_model::entries::FileEntry] = &[];
         let shown = match (restored_run, listing) {
             (Some(run), _) => &run.entries[..],
             (None, Some(listing)) => &listing.entries[..],
             (None, None) => empty,
         };
-        selection = super::history::restored_selection(&visit.selection, shown);
-    }
+        super::history::restored_selection(&visit.selection, shown)
+    } else {
+        super::tab::Selection {
+            paths: std::sync::Arc::new(selected.iter().map(PathBuf::as_path).collect()),
+            anchor: focus.clone(),
+            focus,
+        }
+    };
     (selected, selection)
 }
 
