@@ -65,7 +65,7 @@ pub const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
 /// A file record. There is one per MFT record, used or not, which is millions on a system drive, so it is
 /// packed into 24 bytes. The sequence number shares a word with the size, and the flags use the attributes'
 /// top bits.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rec {
     /// The size in the low 48 bits, the sequence number in the high 16.
     size_seq: u64,
@@ -154,7 +154,7 @@ impl Rec {
 
 /// One name of a record, a hard link from the record to its folder. Few records have more than one name, so
 /// the successor of each name that isn't last is kept in a side table (`Tree::next_name`).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Link {
     /// The record the name belongs to.
     pub rec: u32,
@@ -172,7 +172,7 @@ pub struct Link {
 pub(crate) type IdMap = HashMap<u32, u32, BuildHasherDefault<RecordHasher>>;
 
 /// The state of a file record, read from the MFT or re-read after the journal reports a change.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RecordState {
     /// The record's sequence number.
     pub seq: u16,
@@ -302,7 +302,7 @@ pub struct Search<'a> {
 }
 
 /// One item of a disk-usage map (see `Tree::usage`).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct UsageItem {
     /// The item's name; NONE for the folder the map is of.
     pub link: u32,

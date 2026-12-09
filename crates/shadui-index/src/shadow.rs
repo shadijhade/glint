@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 pub const DEVICES: &str = r"\\?\GLOBALROOT\Device\";
 
 /// A shadow copy of one volume.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
     /// Its top: \\?\GLOBALROOT\Device\HarddiskVolumeShadowCopyN\.

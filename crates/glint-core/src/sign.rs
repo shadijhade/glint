@@ -27,7 +27,7 @@ pub enum State {
 }
 
 /// What Windows says about a file's signature.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Signature {
     /// Whether it holds, and if not why.
     pub state: State,

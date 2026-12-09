@@ -45,7 +45,7 @@ const MARK: usize = 24;
 const NOTE: usize = 16;
 
 /// What a snapshot records about the volume and the moment it was saved.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Meta {
     /// The volume's serial number, to tell a snapshot of another volume.
     pub volume_serial: u64,

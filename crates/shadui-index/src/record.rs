@@ -47,7 +47,7 @@ const INTERNAL_ATTRIBUTES: u32 = 0x0004_0000 | 0x1000_0000 | 0x2000_0000;
 const FIXUP_STRIDE: usize = 512;
 
 /// A volume's layout, as `FSCTL_GET_NTFS_VOLUME_DATA` gives it (volume.rs).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Geometry {
     /// Bytes per sector.
     pub bytes_per_sector: u32,
@@ -62,7 +62,7 @@ pub struct Geometry {
 }
 
 /// A run of clusters: `lcn` is None for a sparse run (no clusters on disk).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Run {
     /// The run's first cluster, as a logical cluster number.
     pub lcn: Option<u64>,
@@ -260,7 +260,7 @@ pub enum Body<'a> {
 }
 
 /// The fixed part of a file record.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Header {
     /// The record's sequence number, which NTFS bumps when it reuses the record.
     pub seq: u16,
@@ -338,7 +338,7 @@ pub fn attributes<'a>(record: &'a [u8], header: &Header) -> impl Iterator<Item =
 }
 
 /// One $`FILE_NAME`: a name of the file in folder `parent` (a file reference).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FileName {
     /// File reference of the folder the name is in.
     pub parent: u64,

@@ -27,7 +27,7 @@ pub struct Filters {
 }
 
 /// The items `file:` and `folder:` keep.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     /// Files only (`file:`).
     Files,
@@ -57,7 +57,7 @@ pub enum Prop {
 }
 
 /// At least and at most, both included.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Range {
     /// The smallest value in the range, if it has one.
     pub min: Option<u64>,
@@ -78,7 +78,7 @@ pub type Day = (i32, u32, u32);
 
 /// When something was taken: from one day (included) to another (excluded), or more or less than so many
 /// seconds ago.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Taken {
     /// Between two days. A side that is `None` is open.
     Days {

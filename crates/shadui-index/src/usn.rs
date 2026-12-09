@@ -30,7 +30,7 @@ const NAME_CHANGES: u32 =
     REASON_FILE_CREATE | REASON_FILE_DELETE | REASON_RENAME_OLD_NAME | REASON_RENAME_NEW_NAME | REASON_HARD_LINK_CHANGE;
 
 /// One change journal record, from a `USN_RECORD_V2` or `USN_RECORD_V3`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UsnRecord {
     /// The record's update sequence number, its position in the journal.
     pub usn: i64,

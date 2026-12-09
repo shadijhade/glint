@@ -116,7 +116,7 @@ pub enum Request {
 }
 
 /// What to list from the history of renames, moves and deletions.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct HistoryRequest {
     /// Only what has this in a path (any case); empty for everything.
@@ -142,7 +142,7 @@ pub struct HistoryAnswer {
 }
 
 /// One rename, move or deletion, or a burst of deletions, as the service reports it.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct HistoryEvent {
     /// Unix ms.
@@ -167,7 +167,7 @@ pub struct HistoryEvent {
 }
 
 /// A name search.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchRequest {
     /// The terms to match against names, as `NameMatcher` reads them.
@@ -220,7 +220,7 @@ pub struct SearchAnswer {
 }
 
 /// A disk-usage map of one folder.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct UsageRequest {
     /// The folder to map.
@@ -377,7 +377,7 @@ pub struct UsageSummary {
 }
 
 /// The mark that a disk-usage map's earlier sizes are from.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct GrowthSummary {
     /// When the mark was taken (Unix ms).
@@ -407,7 +407,7 @@ pub type UsageMap = UsageMapOf<String>;
 
 /// One item of a disk-usage map, its name text ([`UsageNode`]) or the bytes the service sends (WTF-8 for a
 /// request with `wtf8`). The folder mapped comes first; each item's folder comes before it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UsageNodeOf<N> {
     /// Where the folder it's in is in the map; `NO_PARENT` for the folder mapped.
     pub parent: u32,
@@ -444,7 +444,7 @@ pub struct MarkCounts {
 /// One marked item directly inside a folder (`MarksIn`). It carries the label and tags, but for a comment only
 /// whether one exists. The service never sends comment text. The app reads it from the file with the user's
 /// rights.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct MarkedChild {
     /// The item's name, without its folder.
@@ -467,7 +467,7 @@ pub const HIT_BY_COMMENT: u8 = 2;
 pub const HIT_BY_TAG: u8 = 4;
 
 /// A search result, its path text ([`Hit`]) or as the disk has it (`HitOf<PathBuf>`, from `decode_path_hits`).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HitOf<P> {
     /// The hit's path.
     pub path: P,
