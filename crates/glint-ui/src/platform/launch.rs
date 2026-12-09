@@ -1,28 +1,11 @@
-//! Single instance and launch requests.
+//! Single instance and launch requests: folders handed to the app on its command line (File Explorer's "Open in
+//! Glint", a double-click on a folder once folders open here, a terminal) and by later launches, which give theirs to
+//! the copy already running instead of opening a second window. What the app can't open (This PC's shell siblings, a
+//! share that keeps the user out, a drive with no disc) goes to File Explorer, so it opens as it always did.
 //!
-//! Folders handed to the app from outside: on its command line (File Explorer's "Open in Glint", a
-//! double-click on a folder once folders open here by default, a terminal), and from later launches,
-//! which give theirs to the copy that's already running instead of opening a second window.
-//! Whatever the app can't open (This PC's shell siblings, a share that keeps the user out, a drive
-//! with no disc) goes to File Explorer instead, so it opens as it always did.
-//!
-//! How one copy runs at a time:
-//! - A named mutex in the session's `Local\` namespace decides who is first.
-//! - The first copy owns a hidden message-only window on a thread of its own. A later launch finds it by
-//!   its title and sends its parsed [`Request`] as `WM_COPYDATA`, then exits. The window's thread only
-//!   decodes the message and puts it in a channel, so a sender never waits for GPUI.
-//! - [`init`] drains that channel into a GPUI entity ([`LaunchEvents`]), so requests that arrived while
-//!   the window was still opening are delivered, in order, as soon as the workspace listens.
-//!
-//! `Glint.exe --window <folder> [--at <x>,<y>] [--size <w>x<h>] [--main <pid>]` (see
-//! [`crate::platform::secondary`]) is a secondary window: [`begin`] doesn't take the single-instance name for it
-//! and sends nothing to File Explorer, so File Explorer's opens still go to the main instance. A secondary
-//! window asks the main instance to open Settings with a [`Request`] whose `settings` is set
-//! ([`ask_main_for_settings`]); the main instance answers with [`LaunchEvent::Settings`].
-//!
-//! Start-up calls [`begin`] first in `run()` (before GPUI), gives
-//! [`Startup::Run`]'s request to the workspace (its `open` targets are the first tabs), calls
-//! [`set_main_window`] once the main window exists and [`init`] with the app.
+//! The first copy holds a mutex in the session's `Local\` namespace and a hidden message-only window on a thread of its
+//! own. A later launch finds the window by its title, sends its [`Request`] as `WM_COPYDATA` and exits. The window's
+//! thread only decodes and queues each request, so a sender never waits for GPUI.
 
 use crate::platform::shell_window;
 use glint_core::{archive, fsx};
@@ -393,8 +376,9 @@ const FORWARD_PATIENCE: Duration = Duration::from_secs(3);
 /// and decides who is first: the first copy returns [`Startup::Run`] (and starts listening for later
 /// launches), a later one hands its folders over and returns [`Startup::Exit`].
 ///
-/// Debug builds use a name of their own, so a build run from a target folder neither takes over from nor hands its
-/// folders to an installed Glint.
+/// A secondary window's command line (`--window`, [`crate::platform::secondary`]) takes no name and hands nothing to
+/// File Explorer, so File Explorer's opens still go to the main instance. Debug builds use a name of their own, so a
+/// build run from a target folder neither takes over from nor hands its folders to an installed Glint.
 pub fn begin() -> Startup {
     // A second window of Glint (`--window <folder>`): its own process, no single instance, nothing handed on.
     match secondary_startup(glint_core::proc::args().collect()) {
