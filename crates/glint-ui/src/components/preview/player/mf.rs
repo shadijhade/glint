@@ -7,7 +7,7 @@
 //!
 //! Nothing here is called from a GPUI callback with a GPUI window in hand.
 
-use super::engine::{Command, Engine, Event, Facts, Frame, Kind, Opened};
+use super::engine::{Command, Engine, Event, Facts, Frame, Kind, Opened, PlayError};
 use glint_win::media::engine::{self as media_engine, Listener, Remote};
 use gpui_kit::RenderImage;
 use std::path::Path;
@@ -50,8 +50,8 @@ pub fn open(path: &Path, kind: Kind) -> Opened {
     let started = std::thread::Builder::new()
         .name("glint-player".into())
         .spawn(move || inbox.play(&path, kind, &link));
-    if started.is_err() {
-        let _ = events.try_send(Event::Failed("Glint couldn't start the player".into()));
+    if let Err(error) = started {
+        let _ = events.try_send(Event::Failed(PlayError::Thread(error)));
     }
     Opened {
         engine: Box::new(MfEngine { remote, slot }),
@@ -96,7 +96,7 @@ impl Listener for Link {
                     self.show(Frame { image, width, height });
                 }
             }
-            media_engine::Event::Failed(why) => self.emit(Event::Failed(why)),
+            media_engine::Event::Failed(error) => self.emit(Event::Failed(error.into())),
         }
     }
 

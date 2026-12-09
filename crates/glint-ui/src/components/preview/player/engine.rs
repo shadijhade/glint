@@ -4,6 +4,7 @@
 //! Both are an [`Engine`]: the view sends it [`Command`]s (never waiting for an answer) and reads the
 //! [`Event`]s it sends back on a channel, and takes the newest picture with [`Engine::take_frame`].
 
+use glint_win::media::engine::EngineError;
 use gpui_kit::RenderImage;
 use std::sync::Arc;
 
@@ -57,7 +58,7 @@ pub struct Facts {
 }
 
 /// What the engine tells the view, in order.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Debug)]
 pub enum Event {
     /// The file is open: its length and shape (`loadedmetadata`, `durationchange`).
     Loaded(Facts),
@@ -72,9 +73,19 @@ pub enum Event {
     Waiting(bool),
     /// A new picture is ready: [`Engine::take_frame`] has it.
     Frame,
-    /// It can't be played: the reason in the engine's words (`error`). Windows lacks the codec, or the file is
-    /// damaged.
-    Failed(String),
+    /// It can't be played (`error`), or the engine couldn't be set up for it.
+    Failed(PlayError),
+}
+
+/// Why a file can't be played.
+#[derive(Debug, thiserror::Error)]
+pub enum PlayError {
+    /// The thread the engine plays on couldn't be started.
+    #[error("the player's thread couldn't be started")]
+    Thread(#[source] std::io::Error),
+    /// Windows' media engine couldn't open or play the file.
+    #[error(transparent)]
+    Engine(#[from] EngineError),
 }
 
 /// A picture of the video, already scaled to the size it is drawn at, in the BGRA GPUI draws.

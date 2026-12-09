@@ -1,11 +1,12 @@
 //! A fake engine and fake sources for the player's tests: what was asked of the engine is recorded, and the test
 //! says what the engine answers.
 
-use super::engine::{Command, Engine, Event, Facts, Frame, Kind, Opened};
+use super::engine::{Command, Engine, Event, Facts, Frame, Kind, Opened, PlayError};
 use super::scrub::Frames;
 use super::sources::PlayerSources;
 use crate::components::preview::sources::{ArchiveError, Fut};
 use glint_core::archive::Failure;
+use glint_win::media::engine::{EngineError, MediaError};
 use gpui_kit::RenderImage;
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -119,6 +120,11 @@ pub fn film(duration: f64, width: u32, height: u32) -> Facts {
         has_video: true,
         has_audio: true,
     }
+}
+
+/// The engine stopping with `error`, as Windows' does on a file it can't play.
+pub fn stopped(error: MediaError) -> Event {
+    Event::Failed(PlayError::Engine(EngineError::Stopped(error)))
 }
 
 /// What the fake sources answer.

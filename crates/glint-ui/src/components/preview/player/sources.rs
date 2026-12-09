@@ -57,6 +57,22 @@ fn noted<T>(work: &str, error: &dyn std::fmt::Display) -> Option<T> {
     None
 }
 
+/// An error and each of its sources, as `error: source: source`, so a note keeps the call that failed and Windows'
+/// description of why.
+pub(super) struct WithSources<'a>(pub(super) &'a (dyn std::error::Error + 'static));
+
+impl std::fmt::Display for WithSources<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0)?;
+        let mut source = self.0.source();
+        while let Some(error) = source {
+            write!(f, ": {error}")?;
+            source = error.source();
+        }
+        Ok(())
+    }
+}
+
 impl PlayerSources {
     /// Media Foundation, glint-core, and `preview::sources`' extraction.
     pub fn core(cx: &mut App) -> Self {

@@ -18,7 +18,7 @@ pub mod sources;
 mod tests;
 pub mod wave;
 
-pub use engine::{Command, Engine, Event, Facts, Frame, Kind, Opened};
+pub use engine::{Command, Engine, Event, Facts, Frame, Kind, Opened, PlayError};
 pub use scrub::Scrub;
 pub use sources::{PlayerSources, player_sources};
 
@@ -32,6 +32,7 @@ use engine::{across, next_speed};
 use glint_model::entries::{FileEntry, is_archived};
 use glint_model::paths::into_text;
 use gpui_kit::{KeyBinding, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, RenderImage, Size, Task, actions};
+use sources::WithSources;
 use std::cell::Cell;
 use std::path::Path;
 use std::rc::Rc;
@@ -419,14 +420,14 @@ impl PlayerView {
                     retire(old.image);
                 }
             }
-            Event::Failed(why) => self.failed(&why, window, cx),
+            Event::Failed(error) => self.failed(&error, window, cx),
         }
     }
 
     /// Windows can't play it: a local video gets the card that makes a copy that it can (once); anything else
     /// says so.
-    fn failed(&mut self, why: &str, window: &mut Window, cx: &mut Context<Self>) {
-        glint_core::crash::note(format_args!("Windows couldn't play a file: {why}"));
+    fn failed(&mut self, error: &PlayError, window: &mut Window, cx: &mut Context<Self>) {
+        glint_core::crash::note(format_args!("Windows couldn't play a file: {}", WithSources(error)));
         self.engine = None;
         self.pause_state();
         self.retire_frame();

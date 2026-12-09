@@ -6,9 +6,12 @@
 //! calls [`Inbox::play`], and the [`Remote`] from [`channel`] sends that thread commands from any other. Dropping the
 //! remote stops the engine, which pauses and shuts down first, so a closed preview never goes on playing.
 
+mod error;
 mod gpu;
 mod notify;
 mod session;
+
+pub use error::{EngineError, MediaError};
 
 use crate::media::{self, Startup};
 use session::Session;
@@ -94,7 +97,7 @@ impl Frame {
 }
 
 /// What the engine says, in order.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Debug)]
 pub enum Event {
     /// The file is open: its length and shape (`loadedmetadata`, `durationchange`).
     Loaded(Facts),
@@ -109,9 +112,8 @@ pub enum Event {
     Waiting(bool),
     /// A new picture.
     Frame(Frame),
-    /// It can't be played: the reason in the engine's words (`error`). Windows lacks the codec, or the file is
-    /// damaged.
-    Failed(String),
+    /// It can't be played (`error`), or the engine couldn't be set up for it.
+    Failed(EngineError),
 }
 
 /// What hears the engine, on the thread that plays.
@@ -177,17 +179,12 @@ impl Inbox {
                 // made in between is dropped (the session's `Drop` shuts the engine down) before that.
                 match unsafe { Session::open(path, kind, callbacks, listener) } {
                     Ok(mut session) => session.run(&messages),
-                    Err(why) => listener.heard(Event::Failed(why)),
+                    Err(error) => listener.heard(Event::Failed(error.into())),
                 }
             }
-            Err(e) => listener.heard(Event::Failed(format!("Media Foundation didn't start: {}", e.message()))),
+            Err(error) => listener.heard(Event::Failed(error.into())),
         }
     }
-}
-
-/// A failed step's message, which names the step and then gives Windows' description of the error.
-fn failed<E: Into<windows::core::Error>>(what: &'static str) -> impl Fn(E) -> String {
-    move |e| format!("{what}: {}", e.into().message())
 }
 
 /// A batch of messages with what a later message makes pointless dropped: of several seeks only the last matters
@@ -219,6 +216,7 @@ mod tests {
     use std::collections::HashSet;
     use std::thread::JoinHandle;
     use std::time::Instant;
+    use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;
 
     fn commands(batch: Vec<Msg>) -> Vec<Command> {
         coalesce(batch)
@@ -302,6 +300,22 @@ mod tests {
         thread.is_finished()
     }
 
+    /// A file that isn't there fails as Media Foundation opens it, with Windows' error, and the thread ends.
+    #[test]
+    fn a_missing_file_fails_naming_the_call_that_failed() {
+        let missing = std::env::temp_dir().join("glint-engine-test-no-such-file.mp3");
+        let (_remote, events, thread) = play(&missing, Kind::Audio);
+        let heard = events
+            .recv_timeout(Duration::from_secs(10))
+            .expect("the engine says why");
+        let Event::Failed(EngineError::Call(error)) = heard else {
+            panic!("expected a failed call, heard {heard:?}");
+        };
+        assert_eq!(error.call(), "MFCreateFile");
+        assert_eq!(error.code(), ERROR_FILE_NOT_FOUND.to_hresult());
+        assert!(ended(&thread), "the engine's thread ends");
+    }
+
     /// Windows' own sample sound plays for a second through the real engine, and its time moves.
     #[test]
     #[ignore = "plays a sound through the real media engine (muted); needs Windows' Media folder"]
@@ -316,7 +330,7 @@ mod tests {
         let (remote, events, thread) = play(&path, Kind::Audio);
         let facts = wait_for(&events, 10, |e| match e {
             Event::Loaded(facts) if facts.duration.is_some() => Some(*facts),
-            Event::Failed(why) => panic!("the engine failed: {why}"),
+            Event::Failed(why) => panic!("the engine failed: {why:?}"),
             _ => None,
         })
         .expect("the sound loads");
@@ -385,7 +399,7 @@ mod tests {
         let (remote, events, thread) = play(&video, Kind::Video);
         let facts = wait_for(&events, 10, |e| match e {
             Event::Loaded(facts) if facts.has_video => Some(*facts),
-            Event::Failed(why) => panic!("the engine failed: {why}"),
+            Event::Failed(why) => panic!("the engine failed: {why:?}"),
             _ => None,
         })
         .expect("the video loads");

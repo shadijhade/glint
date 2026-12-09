@@ -2,7 +2,8 @@
 
 use super::gpu::{Gpu, Target};
 use super::notify::Notify;
-use super::{Command, Event, Facts, Frame, Kind, Listener, Msg, coalesce, failed};
+use super::{Command, EngineError, Event, Facts, Frame, Kind, Listener, MediaError, Msg, coalesce};
+use crate::error::{CallError, Named};
 use crate::media;
 use std::fmt::Write as _;
 use std::path::Path;
@@ -52,7 +53,7 @@ impl<'a> Session<'a> {
     ///
     /// # Errors
     ///
-    /// When the engine, its attributes or its source can't be set up (the message names the step).
+    /// When the engine, its attributes or its source can't be set up.
     ///
     /// # Safety
     /// Media Foundation is started on this thread.
@@ -61,53 +62,53 @@ impl<'a> Session<'a> {
         kind: Kind,
         callbacks: Sender<Msg>,
         listener: &'a dyn Listener,
-    ) -> Result<Session<'a>, String> {
+    ) -> Result<Session<'a>, CallError> {
         // SAFETY: Media Foundation is started on this thread (this function's contract); every interface is made here
         // and used on this thread.
         unsafe {
             let video = kind == Kind::Video;
+            // Without a device the file plays as sound alone, and `loaded` says it has no video.
             let gpu = if video { Gpu::new().ok() } else { None };
             let notify: IMFMediaEngineNotify = Notify {
                 inbox: Mutex::new(callbacks),
             }
             .into();
-            let attributes = media::create_attributes(3).map_err(failed("Media Foundation"))?;
+            let attributes = media::create_attributes(3)?;
             attributes
                 .SetUnknown(&MF_MEDIA_ENGINE_CALLBACK, &notify)
-                .map_err(failed("Media Foundation"))?;
+                .named("IMFAttributes::SetUnknown")?;
             if let Some(gpu) = &gpu {
                 attributes
                     .SetUnknown(&MF_MEDIA_ENGINE_DXGI_MANAGER, &gpu.manager)
-                    .map_err(failed("Media Foundation"))?;
+                    .named("IMFAttributes::SetUnknown")?;
                 attributes
                     .SetUINT32(
                         &MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT,
                         DXGI_FORMAT_B8G8R8A8_UNORM.0 as u32,
                     )
-                    .map_err(failed("Media Foundation"))?;
+                    .named("IMFAttributes::SetUINT32")?;
             }
             let factory: IMFMediaEngineClassFactory =
-                create_instance(&CLSID_MFMediaEngineClassFactory).map_err(failed("Windows has no media engine"))?;
+                create_instance(&CLSID_MFMediaEngineClassFactory).named("CoCreateInstance")?;
             let flags = if video { 0 } else { MF_MEDIA_ENGINE_AUDIOONLY.0 as u32 };
             let engine = factory
                 .CreateInstance(flags, &attributes)
-                .map_err(failed("Windows' media engine didn't start"))?;
-            let extended: IMFMediaEngineEx = engine.cast().map_err(failed("Windows' media engine"))?;
+                .named("IMFMediaEngineClassFactory::CreateInstance")?;
+            let extended: IMFMediaEngineEx = engine.cast().named("IUnknown::QueryInterface")?;
             engine
                 .SetPreload(MF_MEDIA_ENGINE_PRELOAD_AUTOMATIC)
-                .map_err(failed("Windows' media engine"))?;
+                .named("IMFMediaEngine::SetPreload")?;
             // A byte stream rather than an address: any path opens, whatever it holds (spaces, Arabic, a share).
             let stream = media::create_file(
                 MF_ACCESSMODE_READ,
                 MF_OPENMODE_FAIL_IF_NOT_EXIST,
                 MF_FILEFLAGS_NONE,
                 path,
-            )
-            .map_err(failed("The file couldn't be opened"))?;
+            )?;
             // The stream is what is read, so the address that goes with it can be text.
             extended
                 .SetSourceFromByteStream(&stream, &BSTR::from(file_url(&path.to_string_lossy())))
-                .map_err(failed("Windows couldn't read the file"))?;
+                .named("IMFMediaEngineEx::SetSourceFromByteStream")?;
             Ok(Session {
                 engine,
                 listener,
@@ -239,8 +240,11 @@ impl<'a> Session<'a> {
                 self.listener.heard(Event::Ended);
             }
             MF_MEDIA_ENGINE_EVENT_WAITING | MF_MEDIA_ENGINE_EVENT_STALLED => self.listener.heard(Event::Waiting(true)),
-            MF_MEDIA_ENGINE_EVENT_ERROR => self.listener.heard(Event::Failed(error_text(param1).to_string())),
-            MF_MEDIA_ENGINE_EVENT_RESOURCELOST => self.listener.heard(Event::Failed(error_text(0).to_string())),
+            MF_MEDIA_ENGINE_EVENT_ERROR => {
+                let stopped = EngineError::Stopped(MediaError::from_code(param1));
+                self.listener.heard(Event::Failed(stopped));
+            }
+            MF_MEDIA_ENGINE_EVENT_RESOURCELOST => self.listener.heard(Event::Failed(EngineError::ResourceLost)),
             _ => {}
         }
     }
@@ -421,18 +425,6 @@ fn as_duration(seconds: f64) -> Option<Duration> {
     (seconds.is_finite() && seconds > 0.).then(|| Duration::try_from_secs_f64(seconds).unwrap_or(Duration::MAX))
 }
 
-/// What Media Foundation's error code means (`MF_MEDIA_ENGINE_ERR`), in words.
-fn error_text(code: usize) -> &'static str {
-    match code {
-        1 => "The playback was stopped",
-        2 => "The file couldn't be read",
-        3 => "Windows couldn't decode it",
-        4 => "Windows has no codec for it",
-        5 => "It is protected",
-        _ => "Windows couldn't play it",
-    }
-}
-
 /// A file's path as a `file:` address for the engine to tell its type by (spaces and non-ASCII are escaped).
 fn file_url(path: &str) -> String {
     let mut url = String::from("file:///");
@@ -487,11 +479,5 @@ mod tests {
             file_url("C:\\موسيقى\\a.mp3"),
             "file:///C:/%D9%85%D9%88%D8%B3%D9%8A%D9%82%D9%89/a.mp3"
         );
-    }
-
-    #[test]
-    fn media_foundation_errors_have_words() {
-        assert_eq!(error_text(4), "Windows has no codec for it");
-        assert_eq!(error_text(99), "Windows couldn't play it");
     }
 }

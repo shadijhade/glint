@@ -1,8 +1,8 @@
 //! The Direct3D 11 device the engine decodes on, and the textures a frame is scaled into and read back from.
 
-use super::failed;
+use crate::error::{CallError, Named};
 use crate::media;
-use windows::Win32::Foundation::HMODULE;
+use windows::Win32::Foundation::{E_POINTER, HMODULE};
 use windows::Win32::Graphics::Direct3D::{D3D_DRIVER_TYPE, D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP};
 use windows::Win32::Graphics::Direct3D11::{
     D3D11_BIND_RENDER_TARGET, D3D11_CPU_ACCESS_READ, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
@@ -36,33 +36,31 @@ impl Gpu {
     ///
     /// # Errors
     ///
-    /// When neither a hardware nor a software device can be made, or the device manager can't be set up (the message
-    /// names the step).
+    /// When neither a hardware nor a software device can be made (the software one's error), or the device manager
+    /// can't be set up.
     ///
     /// # Safety
     /// Media Foundation is started on this thread.
-    pub(super) unsafe fn new() -> Result<Gpu, String> {
+    pub(super) unsafe fn new() -> Result<Gpu, CallError> {
         // SAFETY: Media Foundation is started on this thread (this function's contract); the device and its manager
         // are made and used here.
         unsafe {
             let (mut device, mut context) = (None, None);
             let flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT;
-            let mut made = Err("no device".to_string());
-            for driver in [D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP] {
-                made = make_device(driver, flags, &mut device, &mut context);
-                if made.is_ok() {
-                    break;
-                }
-            }
-            made?;
-            let (device, context) = device.zip(context).ok_or("Direct3D gave no device")?;
+            make_device(D3D_DRIVER_TYPE_HARDWARE, flags, &mut device, &mut context)
+                .or_else(|_| make_device(D3D_DRIVER_TYPE_WARP, flags, &mut device, &mut context))?;
+            // A device made without both out parameters set is a null pointer where one was due.
+            let (device, context) = device
+                .zip(context)
+                .ok_or_else(|| windows::core::Error::from(E_POINTER))
+                .named("D3D11CreateDevice")?;
             // The engine uses the device from its own threads while this one reads frames back.
-            let multithread: ID3D11Multithread = device.cast().map_err(failed("Direct3D"))?;
+            let multithread: ID3D11Multithread = device.cast().named("IUnknown::QueryInterface")?;
             let _ = multithread.SetMultithreadProtected(true);
-            let (token, manager) = media::create_dxgi_device_manager().map_err(failed("Media Foundation"))?;
+            let (token, manager) = media::create_dxgi_device_manager()?;
             manager
                 .ResetDevice(&device, token)
-                .map_err(failed("Media Foundation"))?;
+                .named("IMFDXGIDeviceManager::ResetDevice")?;
             Ok(Gpu {
                 device,
                 context,
@@ -129,7 +127,7 @@ impl Gpu {
 ///
 /// # Errors
 ///
-/// When Windows can't make a device for `driver` (its error message).
+/// When Windows can't make a device for `driver`.
 ///
 /// # Safety
 /// Plain FFI; the out parameters are the callers'.
@@ -138,7 +136,7 @@ unsafe fn make_device(
     flags: windows::Win32::Graphics::Direct3D11::D3D11_CREATE_DEVICE_FLAG,
     device: &mut Option<ID3D11Device>,
     context: &mut Option<ID3D11DeviceContext>,
-) -> Result<(), String> {
+) -> Result<(), CallError> {
     // SAFETY: plain FFI with out parameters the caller owns.
     unsafe {
         D3D11CreateDevice(
@@ -152,6 +150,6 @@ unsafe fn make_device(
             None,
             Some(context),
         )
-        .map_err(|e| e.message())
+        .named("D3D11CreateDevice")
     }
 }

@@ -8,6 +8,7 @@ use super::*;
 use crate::explorer::fake::file;
 use crate::testing;
 use glint_model::entries::attr;
+use glint_win::media::engine::{EngineError, MediaError};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext, point, px};
 use std::path::PathBuf;
@@ -439,7 +440,7 @@ fn a_video_windows_cannot_play_offers_a_copy_that_plays(cx: &mut TestAppContext)
     testing::set_rtl(false);
     // Big enough that the copy waits for a click, so nothing runs behind the test.
     let mut env = open_entry(cx, entry("old.avi", 600 << 20), Kind::Video, |_| {});
-    env.say([Event::Failed("Windows has no codec for it".into())]);
+    env.say([fake::stopped(MediaError::NotSupported)]);
     assert!(env.opening.is_dropped(), "the engine is let go of");
     let card = env.read(|v| v.cant_play().cloned()).expect("the can't-play card");
     assert!(env.has("This video doesn't play here as it is"));
@@ -453,7 +454,7 @@ fn a_video_windows_cannot_play_offers_a_copy_that_plays(cx: &mut TestAppContext)
     assert_eq!(opened[1], (PathBuf::from("C:\\copies\\old.mp4"), Kind::Video));
     assert!(env.read(|v| v.cant_play().is_none()));
     // The copy failing too is the end of it.
-    env.say([Event::Failed("still no".into())]);
+    env.say([fake::stopped(MediaError::NotSupported)]);
     assert_eq!(
         env.read(|v| v.failure().map(str::to_string)).as_deref(),
         Some("This video can't be played here")
@@ -466,7 +467,7 @@ fn a_recording_that_cannot_be_played_says_so(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
     let mut env = open(cx, "odd.mp3", Kind::Audio);
-    env.say([Event::Failed("Windows couldn't decode it".into())]);
+    env.say([fake::stopped(MediaError::Decode)]);
     assert!(env.read(|v| v.cant_play().is_none()));
     assert_eq!(
         env.read(|v| v.failure().map(str::to_string)).as_deref(),
@@ -599,4 +600,23 @@ fn every_control_has_a_name_and_none_is_named_twice(cx: &mut TestAppContext) {
         });
         assert_eq!(count, 1, "{label}");
     }
+}
+
+#[test]
+fn a_failure_is_noted_with_each_of_its_sources() {
+    let thread = PlayError::Thread(std::io::Error::other("no threads left"));
+    assert_eq!(
+        WithSources(&thread).to_string(),
+        "the player's thread couldn't be started: no threads left"
+    );
+    let stopped = PlayError::Engine(EngineError::Stopped(MediaError::Decode));
+    assert_eq!(
+        WithSources(&stopped).to_string(),
+        "the media engine stopped: the file couldn't be decoded"
+    );
+    let lost = PlayError::Engine(EngineError::ResourceLost);
+    assert_eq!(
+        WithSources(&lost).to_string(),
+        "the media engine lost a resource it plays with"
+    );
 }
