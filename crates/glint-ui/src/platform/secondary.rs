@@ -265,7 +265,7 @@ pub struct Spawn {
 }
 
 /// How a process is started: [`spawn_process`] in the app, a recorder in tests. Called off the UI thread.
-pub type Spawner = Arc<dyn Fn(&Spawn) -> Result<(), String> + Send + Sync>;
+pub type Spawner = Arc<dyn Fn(&Spawn) -> std::io::Result<()> + Send + Sync>;
 
 struct Spawners(Spawner);
 
@@ -282,12 +282,11 @@ pub fn use_spawner(cx: &mut App, spawner: Spawner) {
 /// # Errors
 ///
 /// When the process can't be started.
-pub fn spawn_process(spawn: &Spawn) -> Result<(), String> {
+pub fn spawn_process(spawn: &Spawn) -> std::io::Result<()> {
     std::process::Command::new(&spawn.exe)
         .args(&spawn.args)
         .spawn()
         .map(|_child| ())
-        .map_err(|e| e.to_string())
 }
 
 fn spawner(cx: &App) -> Spawner {
@@ -362,7 +361,7 @@ pub fn open_window(
     let args = command_line(&window_for(window, folder, drop));
     let spawner = spawner(cx);
     let started = cx.background_spawn(async move {
-        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let exe = std::env::current_exe()?;
         spawner(&Spawn { exe, args })
     });
     window
@@ -372,7 +371,10 @@ pub fn open_window(
             }
             Err(reason) => {
                 let _ = cx.update(|window, cx| {
-                    window.push_notification(Notification::error(reason).title(t!("Couldn't open a new window")), cx);
+                    window.push_notification(
+                        Notification::error(reason.to_string()).title(t!("Couldn't open a new window")),
+                        cx,
+                    );
                 });
             }
         })
@@ -609,7 +611,10 @@ mod tests {
     }
 
     /// An app whose spawner records what it was asked to start (and answers `answer`), and a window.
-    fn rig(cx: &mut TestAppContext, answer: Result<(), String>) -> (VisualTestContext, Arc<Mutex<Vec<Spawn>>>) {
+    fn rig(
+        cx: &mut TestAppContext,
+        answer: Result<(), std::io::ErrorKind>,
+    ) -> (VisualTestContext, Arc<Mutex<Vec<Spawn>>>) {
         cx.update(testing::init);
         let spawned = Arc::new(Mutex::new(Vec::new()));
         let seen = spawned.clone();
@@ -618,7 +623,7 @@ mod tests {
                 cx,
                 Arc::new(move |spawn: &Spawn| {
                     lock(&seen).push(spawn.clone());
-                    answer.clone()
+                    answer.map_err(std::io::Error::from)
                 }),
             );
         });
@@ -692,7 +697,7 @@ mod tests {
     #[gpui_kit::test]
     fn a_window_that_cannot_start_says_so_and_leaves_what_follows_undone(cx: &mut TestAppContext) {
         let _guard = testing::lock();
-        let (mut window, spawned) = rig(cx, Err("Windows said no".into()));
+        let (mut window, spawned) = rig(cx, Err(std::io::ErrorKind::PermissionDenied));
         let started = Rc::new(Cell::new(false));
         let flag = started.clone();
         window.update(|window, cx| open_window(window, cx, "C:\\Work", None, move |_, _| flag.set(true)));

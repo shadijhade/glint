@@ -499,7 +499,7 @@ use crate::platform::secondary::{self, Spawn};
 use std::sync::{Arc, Mutex, PoisonError};
 
 /// Windows started by the test's spawner (answering `answer`), in order.
-fn record_windows(cx: &mut VisualTestContext, answer: Result<(), String>) -> Arc<Mutex<Vec<Spawn>>> {
+fn record_windows(cx: &mut VisualTestContext, answer: Result<(), std::io::ErrorKind>) -> Arc<Mutex<Vec<Spawn>>> {
     let spawned = Arc::new(Mutex::new(Vec::new()));
     let seen = spawned.clone();
     cx.update(|_, cx| {
@@ -507,7 +507,7 @@ fn record_windows(cx: &mut VisualTestContext, answer: Result<(), String>) -> Arc
             cx,
             Arc::new(move |spawn: &Spawn| {
                 seen.lock().unwrap_or_else(PoisonError::into_inner).push(spawn.clone());
-                answer.clone()
+                answer.map_err(std::io::Error::from)
             }),
         );
     });
@@ -584,7 +584,7 @@ fn the_last_tab_is_torn_off_but_stays_and_a_window_that_cannot_start_keeps_its_t
 
     // A second tab, and a window that Windows will not start: the tab stays too, and the person is told.
     act(&mut cx, |e, cx| e.new_tab(Some("C:\\b"), cx));
-    let failing = record_windows(&mut cx, Err("Windows said no".into()));
+    let failing = record_windows(&mut cx, Err(std::io::ErrorKind::PermissionDenied));
     let from = bounds(&mut cx, "tab-3").center();
     cx.update(|window, cx| window.drag(from, point(px(-80.), px(300.)), cx));
     settle(&mut cx);
