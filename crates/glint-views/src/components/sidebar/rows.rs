@@ -279,7 +279,7 @@ pub(super) struct Inputs<'a> {
     pub known: &'a [KnownFolder],
     pub drives: &'a [Drive],
     pub pinned: &'a [Location],
-    /// The names pinned places were given in the sidebar, by path (`AppState::pin_names`).
+    /// The names pinned places were given in the sidebar, by their map keys (`AppState::pin_names`).
     pub pin_names: &'a BTreeMap<String, String>,
     pub saved: &'a [SavedSearch],
     pub remotes: &'a [RemoteConnection],
@@ -308,10 +308,11 @@ pub(super) fn own_name(place: &Location) -> String {
     }
 }
 
-/// What a pinned place is called in the sidebar: the name it was given there, else its own ([`own_name`]).
+/// What a pinned place is called in the sidebar: the name it was given there, which `names` keeps under the place's
+/// [`Location::map_key`], else its own ([`own_name`]).
 pub(super) fn pinned_name(place: &Location, names: &BTreeMap<String, String>) -> String {
     names
-        .get(&*place.text())
+        .get(&*place.map_key())
         .filter(|name| !name.trim().is_empty())
         .cloned()
         .unwrap_or_else(|| own_name(place))
@@ -1022,6 +1023,15 @@ mod tests {
         assert_eq!(pinned_name(&work, &names), "Work");
         names.insert("D:\\Work".to_string(), "Job".to_string());
         assert_eq!(pinned_name(&work, &names), "Job");
+    }
+
+    #[test]
+    fn a_pinned_folder_whose_path_is_not_valid_unicode_goes_by_the_name_it_was_given() {
+        let odd = Location::from_path(crate::explorer::fake::path_with_unit("D:\\Work\\a", 0xD800, ""));
+        let mut app = glint_model::store::AppState::default();
+        app.toggle_pin(&odd);
+        assert!(app.name_pin(&odd, "Odd"));
+        assert_eq!(pinned_name(&odd, &app.pin_names), "Odd");
     }
 
     #[test]
