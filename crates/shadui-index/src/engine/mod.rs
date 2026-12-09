@@ -7,7 +7,7 @@ use crate::filetime;
 use crate::history::History;
 #[cfg(test)]
 use crate::history::Paths;
-use crate::proto::{UsageSummary, VolumeStatus};
+use crate::proto::{UsageSummary, VolumeState, VolumeStatus};
 use crate::tree::Tree;
 use crate::volume;
 use crate::win;
@@ -278,7 +278,7 @@ impl Engine {
     pub(crate) fn with_tree(letter: char, tree: Tree) -> Arc<Engine> {
         let status = VolumeStatus {
             volume: format!("{letter}:"),
-            state: "ready".into(),
+            state: VolumeState::Ready,
             ..Default::default()
         };
         let slot = Arc::new(Slot::new(letter, tree, true, status));
@@ -334,7 +334,7 @@ impl Engine {
             }
             let status = VolumeStatus {
                 volume: format!("{letter}:"),
-                state: "scanning".into(),
+                state: VolumeState::Scanning,
                 ..Default::default()
             };
             let slot = Arc::new(Slot::new(letter, Tree::default(), false, status));

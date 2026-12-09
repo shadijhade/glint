@@ -163,7 +163,7 @@ fn index_drives() -> Option<Vec<String>> {
         status
             .volumes
             .into_iter()
-            .filter(|v| v.state == "ready")
+            .filter(|v| v.state == shadui_index::proto::VolumeState::Ready)
             .map(|v| v.volume)
             .collect(),
     )

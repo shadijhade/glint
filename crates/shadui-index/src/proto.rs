@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 #[cfg(windows)]
 use std::ffi::OsString;
+use std::fmt;
 use std::io::{self, Read, Write};
 #[cfg(windows)]
 use std::path::PathBuf;
@@ -311,22 +312,93 @@ pub struct Status {
     pub volumes: Vec<VolumeStatus>,
 }
 
+/// How far one volume's index has come.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum VolumeState {
+    /// The drive is being read, `progress` of `progress_total` records so far.
+    #[default]
+    Scanning,
+    /// The index answers.
+    Ready,
+    /// Reading the drive failed, and `error` says why.
+    Error,
+    /// A state that a later service reports and this build doesn't know.
+    #[serde(other)]
+    Unknown,
+}
+
+impl VolumeState {
+    /// The state as the protocol names it.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Scanning => "scanning",
+            Self::Ready => "ready",
+            Self::Error => "error",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
+impl fmt::Display for VolumeState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// Where one volume's index came from.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum VolumeSource {
+    /// Nowhere yet, while the drive is being read. The protocol sends it as "".
+    #[default]
+    #[serde(rename = "")]
+    NotYet,
+    /// The drive itself: its MFT, or its folders on ReFS.
+    Scan,
+    /// The snapshot saved when the service last stopped.
+    Snapshot,
+    /// A source that a later service reports and this build doesn't know.
+    #[serde(other)]
+    Unknown,
+}
+
+impl VolumeSource {
+    /// The source as the protocol names it.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::NotYet => "",
+            Self::Scan => "scan",
+            Self::Snapshot => "snapshot",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
+impl fmt::Display for VolumeSource {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 /// The index state of one volume.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct VolumeStatus {
     /// Drive, e.g. "C:".
     pub volume: String,
-    /// "scanning", "ready" or "error".
-    pub state: String,
+    /// How far the index has come.
+    pub state: VolumeState,
     /// How many files the index holds.
     pub files: u64,
     /// How many folders the index holds.
     pub folders: u64,
     /// Bytes the index of this volume takes in memory.
     pub memory: u64,
-    /// How the index was built: "scan" (the MFT) or "snapshot"; and how long that took, in ms.
-    pub source: String,
+    /// Where the index came from, once it is ready.
+    pub source: VolumeSource,
     /// How long building the index took, in ms.
     pub build_ms: f64,
     /// Records read so far while scanning, of `progress_total`.
@@ -335,7 +407,7 @@ pub struct VolumeStatus {
     pub progress_total: u64,
     /// When the last change from the journal was applied (Unix ms), 0 if none yet.
     pub updated: i64,
-    /// What failed, when `state` is "error".
+    /// What failed, when `state` is [`VolumeState::Error`].
     pub error: Option<String>,
 }
 

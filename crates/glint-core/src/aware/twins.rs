@@ -108,14 +108,15 @@ fn roots_cached(
 /// still being scanned (a "no copy" would be a guess) or none is ready.
 fn ready_roots() -> Option<Vec<String>> {
     use shadui_index::client;
+    use shadui_index::proto::VolumeState;
     let status = client::status().ok()?;
-    if status.volumes.iter().any(|v| v.state == "scanning") {
+    if status.volumes.iter().any(|v| v.state == VolumeState::Scanning) {
         return None;
     }
     let roots: Vec<String> = status
         .volumes
         .iter()
-        .filter(|v| v.state == "ready")
+        .filter(|v| v.state == VolumeState::Ready)
         .map(|v| format!("{}\\", v.volume.trim_end_matches(['\\', '/'])))
         .collect();
     (!roots.is_empty()).then_some(roots)

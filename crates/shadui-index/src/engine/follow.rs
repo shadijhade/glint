@@ -7,7 +7,7 @@ use super::{Engine, RETRY_AFTER_PANIC, Slot, UNREADABLE_EVERY, local_day, ms, no
 use crate::filetime;
 use crate::growth::Growth;
 use crate::history::{self, Paths};
-use crate::proto::VolumeStatus;
+use crate::proto::{VolumeSource, VolumeState, VolumeStatus};
 use crate::snapshot::{self, Meta};
 use crate::tree::{self, Marked, ROOT, Rec, Tree};
 use crate::usn;
@@ -72,7 +72,7 @@ struct Start {
     cursor: i64,
     /// Only changes since this FILETIME are reread, because the index was just read from the disk.
     since: Option<i64>,
-    source: &'static str,
+    source: VolumeSource,
 }
 
 /// State `Engine::keep_current` carries between rounds.
@@ -164,7 +164,7 @@ impl Engine {
             *slot.tree.write().unwrap_or_else(PoisonError::into_inner) = Tree::default();
             {
                 let mut status = slot.status.lock().unwrap_or_else(PoisonError::into_inner);
-                status.state = "error".into();
+                status.state = VolumeState::Error;
                 status.error = Some(why);
             }
             if self.stop.sleep(wait) {
@@ -196,7 +196,11 @@ impl Engine {
 
         let mut page = vec![0u8; 1 << 20];
         // The index is current to the snapshot's cursor, or, after a disk read, to the journal's end.
-        let stands_at = if source == "snapshot" { cursor } else { journal.next_usn };
+        let stands_at = if source == VolumeSource::Snapshot {
+            cursor
+        } else {
+            journal.next_usn
+        };
         self.catch_up_history(&volume, slot, &journal, stands_at, &mut page);
         let Some(replayed) = self.replay_journal(slot, &volume, &journal, &mut cursor, since, &mut page)? else {
             return Ok(());
@@ -204,14 +208,14 @@ impl Engine {
         self.mark_ready(slot, source, ms(started));
 
         let marked = Self::mark_day(slot);
-        if source == "scan" {
+        if source == VolumeSource::Scan {
             self.save(slot, &volume, &path, Self::meta(&volume, &journal, cursor));
         }
         // A snapshot that needed journal catch-up is saved again soon.
         let upkeep = Upkeep {
             cursor,
-            dirty: source == "snapshot" && (replayed > 0 || marked),
-            recount_needed: source == "snapshot" && replayed > 0,
+            dirty: source == VolumeSource::Snapshot && (replayed > 0 || marked),
+            recount_needed: source == VolumeSource::Snapshot && replayed > 0,
             saved_at: Instant::now(),
             counted_at: Instant::now(),
             today: local_day(now_ms()),
@@ -295,12 +299,12 @@ impl Engine {
             return Ok(Some(Start {
                 cursor: meta.next_usn,
                 since: None,
-                source: "snapshot",
+                source: VolumeSource::Snapshot,
             }));
         }
         *slot.status.lock().unwrap_or_else(PoisonError::into_inner) = VolumeStatus {
             volume: format!("{}:", slot.letter),
-            state: "scanning".into(),
+            state: VolumeState::Scanning,
             ..Default::default()
         };
         let since = filetime::from_unix_ms(now_ms() - i64::try_from(SCAN_REPLAY.as_millis()).unwrap_or(i64::MAX));
@@ -327,7 +331,7 @@ impl Engine {
         Ok(Some(Start {
             cursor: journal.first_usn,
             since: Some(since),
-            source: "scan",
+            source: VolumeSource::Scan,
         }))
     }
 
@@ -373,11 +377,11 @@ impl Engine {
     }
 
     /// Marks the drive ready and logs what the index holds.
-    fn mark_ready(&self, slot: &Slot, source: &str, build_ms: f64) {
+    fn mark_ready(&self, slot: &Slot, source: VolumeSource, build_ms: f64) {
         {
             let mut status = slot.status.lock().unwrap_or_else(PoisonError::into_inner);
-            status.state = "ready".into();
-            status.source = source.into();
+            status.state = VolumeState::Ready;
+            status.source = source;
             status.build_ms = build_ms;
             status.error = None;
             status.progress = status.progress_total;

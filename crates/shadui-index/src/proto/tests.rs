@@ -723,3 +723,61 @@ fn converts_filetimes() {
     assert_eq!((unix_ms(0), unix_ms(-1), unix_ms(i64::MIN)), (0, 0, 0));
     assert_eq!(unix_ms(1), -11_644_473_600_000);
 }
+
+/// The status a service from 0.20 sends, which this build must read, and which a 0.20 app must read from this build.
+const STATUS_0_20: &str = concat!(
+    r#"{"volume":"C:","state":"ready","files":9,"folders":1,"memory":4096,"source":"snapshot","buildMs":12.5,"#,
+    r#""progress":0,"progressTotal":0,"updated":0,"error":null}"#
+);
+
+#[test]
+fn volume_status_keeps_the_names_0_20_sends() {
+    let status: VolumeStatus = serde_json::from_str(STATUS_0_20).unwrap();
+    assert_eq!(
+        (status.state, status.source),
+        (VolumeState::Ready, VolumeSource::Snapshot)
+    );
+    assert_eq!(serde_json::to_string(&status).unwrap(), STATUS_0_20);
+
+    for (state, name) in [
+        (VolumeState::Scanning, "scanning"),
+        (VolumeState::Ready, "ready"),
+        (VolumeState::Error, "error"),
+    ] {
+        assert_eq!(serde_json::to_string(&state).unwrap(), format!("\"{name}\""));
+        assert_eq!(
+            serde_json::from_str::<VolumeState>(&format!("\"{name}\"")).unwrap(),
+            state
+        );
+        assert_eq!(state.to_string(), name);
+    }
+    for (source, name) in [
+        (VolumeSource::NotYet, ""),
+        (VolumeSource::Scan, "scan"),
+        (VolumeSource::Snapshot, "snapshot"),
+    ] {
+        assert_eq!(serde_json::to_string(&source).unwrap(), format!("\"{name}\""));
+        assert_eq!(
+            serde_json::from_str::<VolumeSource>(&format!("\"{name}\"")).unwrap(),
+            source
+        );
+        assert_eq!(source.as_str(), name);
+    }
+}
+
+#[test]
+fn a_state_or_source_from_a_later_service_reads_as_unknown() {
+    assert_eq!(
+        serde_json::from_str::<VolumeState>(r#""paused""#).unwrap(),
+        VolumeState::Unknown
+    );
+    assert_eq!(
+        serde_json::from_str::<VolumeSource>(r#""cloud""#).unwrap(),
+        VolumeSource::Unknown
+    );
+    let later = STATUS_0_20.replace(r#""ready""#, r#""paused""#);
+    assert_eq!(
+        serde_json::from_str::<VolumeStatus>(&later).unwrap().state,
+        VolumeState::Unknown
+    );
+}

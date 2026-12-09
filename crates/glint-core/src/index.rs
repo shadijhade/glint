@@ -7,6 +7,7 @@ use crate::host::Window;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use shadui_index::client::ElevatedError;
 use shadui_index::proto::HitOf;
+pub use shadui_index::proto::{VolumeSource, VolumeState, VolumeStatus};
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -36,7 +37,7 @@ pub struct IndexInfo {
     /// This app's version.
     pub app_version: &'static str,
     /// The drives the service indexes, with how far each has come.
-    pub volumes: Vec<shadui_index::proto::VolumeStatus>,
+    pub volumes: Vec<VolumeStatus>,
     /// Why the service can't be asked, when it can't.
     pub error: Option<String>,
 }

@@ -7,6 +7,7 @@
 use crate::core_bridge;
 use crate::t;
 use glint_core::host::async_runtime::JoinError;
+use glint_core::index::VolumeState;
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, Task};
 use std::future::Future;
 use std::pin::Pin;
@@ -98,8 +99,8 @@ impl From<&glint_core::index::IndexInfo> for Index {
                 .iter()
                 .map(|v| Volume {
                     drive: v.volume.clone(),
-                    scanning: v.state == "scanning",
-                    error: v.state == "error",
+                    scanning: v.state == VolumeState::Scanning,
+                    error: v.state == VolumeState::Error,
                     progress: v.progress,
                     progress_total: v.progress_total,
                 })

@@ -18,6 +18,7 @@ use crate::state;
 pub(super) use crate::testing::type_into;
 use crate::testing::{self, Host};
 use glint_core::host::async_runtime::JoinError;
+use glint_core::index::{VolumeSource, VolumeState};
 use glint_core::{openers, verbs};
 use glint_model::store::Backdrop;
 #[cfg(test)]
@@ -124,11 +125,11 @@ impl Backend for Fake {
         index.version = Some(index.app_version.clone());
         index.volumes = vec![Volume {
             drive: "C:".into(),
-            state: "ready".into(),
+            state: VolumeState::Ready,
             files: 900,
             folders: 100,
             memory: 5 << 20,
-            source: "scan".into(),
+            source: VolumeSource::Scan,
             build_ms: 1234.0,
             ..Default::default()
         }];

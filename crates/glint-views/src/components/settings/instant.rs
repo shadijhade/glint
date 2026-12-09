@@ -10,6 +10,7 @@ use crate::components::status_bar::index::IndexError;
 use crate::core_bridge::CallError;
 use crate::kit::prelude::*;
 use crate::{t, theme};
+use glint_core::index::{VolumeSource, VolumeState};
 use glint_model::format::{format_count, format_duration, format_size};
 use std::sync::Arc;
 use std::time::Duration;
@@ -174,9 +175,9 @@ impl InstantSearch {
 fn next_poll(info: &IndexInfo) -> Option<Duration> {
     if info.state != IndexState::On {
         None
-    } else if info.volumes.is_empty() || info.volumes.iter().any(|v| v.state == "scanning") {
+    } else if info.volumes.is_empty() || info.volumes.iter().any(|v| v.state == VolumeState::Scanning) {
         Some(SCANNING_POLL)
-    } else if info.volumes.iter().any(|v| v.state == "error") {
+    } else if info.volumes.iter().any(|v| v.state == VolumeState::Error) {
         Some(ERROR_POLL)
     } else {
         None
@@ -186,18 +187,18 @@ fn next_poll(info: &IndexInfo) -> Option<Duration> {
 /// One drive in a few words.
 #[must_use]
 pub fn describe_volume(v: &Volume) -> SharedString {
-    match v.state.as_str() {
-        "scanning" if v.progress_total != 0 => {
+    match v.state {
+        VolumeState::Scanning if v.progress_total != 0 => {
             // Done in 128 bits: the product of two 64-bit counts doesn't fit in 64.
             let percent = u128::from(v.progress) * 100 / u128::from(v.progress_total);
             t!("{volume} reading {percent}%…", volume = v.drive, percent = percent)
         }
-        "scanning" => t!("{volume} reading…", volume = v.drive),
-        "error" => match &v.error {
+        VolumeState::Scanning => t!("{volume} reading…", volume = v.drive),
+        VolumeState::Error => match &v.error {
             Some(error) => t!("{volume} unavailable ({error})", volume = v.drive, error = error),
             None => t!("{volume} unavailable", volume = v.drive),
         },
-        _ => t!(
+        VolumeState::Ready | VolumeState::Unknown => t!(
             "{volume} {count} items",
             volume = v.drive,
             count = format_count(usize::try_from(v.files.saturating_add(v.folders)).unwrap_or(usize::MAX))
@@ -210,8 +211,8 @@ fn details(volumes: &[Volume]) -> String {
     volumes
         .iter()
         .map(|v| {
-            if v.state == "ready" {
-                let source = if v.source == "scan" {
+            if v.state == VolumeState::Ready {
+                let source = if v.source == VolumeSource::Scan {
                     t!("the MFT")
                 } else {
                     t!("its snapshot")
@@ -225,7 +226,7 @@ fn details(volumes: &[Volume]) -> String {
                 )
                 .to_string()
             } else {
-                format!("{} {}", v.drive, v.error.clone().unwrap_or_else(|| v.state.clone()))
+                format!("{} {}", v.drive, v.error.clone().unwrap_or_else(|| v.state.to_string()))
             }
         })
         .collect::<Vec<_>>()

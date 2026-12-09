@@ -2,6 +2,7 @@
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::{crash, index, installed_by_setup, packaged, proc, tools};
+use shadui_index::proto::VolumeState;
 
 /// What a bug report needs (Settings → About → Copy diagnostics): versions, where the tools come
 /// from, and instant search's state. No file names, beyond what an error may quote.
@@ -48,8 +49,8 @@ pub async fn diagnostics(app: crate::host::AppHandle) -> Result<String, JoinErro
         out.push('\n');
         for v in &index.volumes {
             let _ = write!(out, "  {} {}", v.volume, v.state);
-            match v.state.as_str() {
-                "ready" => {
+            match v.state {
+                VolumeState::Ready => {
                     let _ = write!(
                         out,
                         ", {} items from the {} in {:.0} ms, {} MB",
@@ -59,10 +60,10 @@ pub async fn diagnostics(app: crate::host::AppHandle) -> Result<String, JoinErro
                         v.memory >> 20
                     );
                 }
-                "scanning" => {
+                VolumeState::Scanning => {
                     let _ = write!(out, " {} of {} records", v.progress, v.progress_total);
                 }
-                _ => {}
+                VolumeState::Error | VolumeState::Unknown => {}
             }
             if let Some(error) = &v.error {
                 let _ = write!(out, ": {error}");

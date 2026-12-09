@@ -13,6 +13,7 @@ use crate::core_bridge::{self, CallError};
 use crate::platform::pickers::{self, Filter, Options, PickerError};
 use glint_core::host::async_runtime::JoinError;
 use glint_core::host::{self, Manager as _};
+use glint_core::index::{VolumeSource, VolumeState};
 pub(super) use glint_core::proc::Origin;
 use glint_core::{openers, verbs};
 use std::future::Future;
@@ -48,13 +49,13 @@ pub(super) use glint_core::index::IndexState;
 pub struct Volume {
     /// "C:".
     pub drive: String,
-    /// "scanning", "ready" or "error".
-    pub state: String,
+    /// How far its index has come.
+    pub state: VolumeState,
     pub files: u64,
     pub folders: u64,
     pub memory: u64,
-    /// "scan" (the MFT) or "snapshot".
-    pub source: String,
+    /// Where its index came from.
+    pub source: VolumeSource,
     pub build_ms: f64,
     pub progress: u64,
     pub progress_total: u64,

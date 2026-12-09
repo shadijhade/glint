@@ -586,7 +586,7 @@ impl Source for CoreSource {
                 ready: info
                     .volumes
                     .iter()
-                    .filter(|v| v.state == "ready")
+                    .filter(|v| v.state == glint_core::index::VolumeState::Ready)
                     .map(|v| v.volume.to_uppercase())
                     .collect(),
             })
