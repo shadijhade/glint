@@ -33,7 +33,7 @@ pub struct TableColumn {
 pub struct TablePreview {
     /** "CSV", "TSV", "DSV", or "JSONL". */
     pub format: String,
-    /// The delimiter: "TAB", the character, or `
+    /// The delimiter, which is "TAB", the character, or `
     /// ` for JSON lines.
     pub delimiter: String,
     /// The columns, in order.

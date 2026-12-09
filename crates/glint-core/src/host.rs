@@ -25,7 +25,7 @@ mod store_data;
 /// reads a data folder before it has what the copy had under the shared name.
 pub fn identifier() -> &'static str {
     if crate::packaged() {
-        // Process-wide: the folders are filled once, by whichever call comes first, and later calls skip it.
+        // Process-wide so that the folders are filled once, by whichever call comes first.
         static FILLED: std::sync::Once = std::sync::Once::new();
         FILLED.call_once(|| {
             if let (Some(roaming), Some(local)) = (std::env::var_os("APPDATA"), std::env::var_os("LOCALAPPDATA")) {

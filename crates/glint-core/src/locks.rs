@@ -9,7 +9,7 @@ use std::path::PathBuf;
 pub struct LockingProcess {
     /// The process id.
     pub pid: u32,
-    /// The name for a menu: the program's own name, or its exe's file name when it has none.
+    /// The name for a menu. It is the program's own name, or its exe's file name when it has none.
     pub name: String,
     /** "app", "service", "explorer", "console", or "critical". */
     pub kind: String,

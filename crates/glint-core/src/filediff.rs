@@ -78,7 +78,7 @@ pub struct TextCompare {
 /// Which whitespace differences a comparison ignores.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum IgnoreWhitespace {
-    /// None: every difference counts.
+    /// None, so every difference counts.
     #[default]
     None,
     /// Whitespace at the end of a line.

@@ -44,7 +44,7 @@ pub struct DirCounts {
 }
 
 impl DirCounts {
-    /// Counts one item: a folder adds to `folders`, and a file adds to `files` and its `size` to `bytes`.
+    /// Counts one item. A folder adds to `folders`, and a file adds to `files` and its `size` to `bytes`.
     pub fn add(&mut self, dir: bool, size: u64) {
         if dir {
             self.folders += 1;

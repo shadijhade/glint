@@ -19,7 +19,7 @@ use std::time::Instant;
 /// Numbers each batch, so that batches running at once in this process never pick the same temporary names.
 static BATCH_COUNTER: AtomicU64 = AtomicU64::new(1);
 
-/// One rename: an item's path, and the path it takes.
+/// One rename, from an item's path to the path it takes.
 #[derive(Clone, Debug)]
 pub struct RenamePair {
     /// The item's path now.
@@ -96,7 +96,7 @@ pub enum Error {
         /// The items of the batch that couldn't be put back.
         left: Left,
     },
-    /// The second phase failed: an item couldn't take its new name.
+    /// The second phase failed because an item couldn't take its new name.
     #[error("Couldn't rename to “{}”: {error}{left}", path.display())]
     Rename {
         /// The new path that Windows refused.

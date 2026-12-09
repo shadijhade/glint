@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 /// the queue asks it of two paths for every file it copies, and a folder's files are all on one volume
 /// (`has_streams` alone costs a Windows call each).
 fn streams_here(path: &Path) -> bool {
-    // Process-wide: every copy job on every tab asks about the same volumes, and the answers expire after 10 s.
+    // Process-wide because every copy job on every tab asks about the same volumes, and the answers expire after 10 s.
     static KNOWN: Mutex<Option<HashMap<String, (bool, Instant)>>> = Mutex::new(None);
     let Some(folder) = path.parent().filter(|f| !f.as_os_str().is_empty()) else {
         return caps::has_streams(path);

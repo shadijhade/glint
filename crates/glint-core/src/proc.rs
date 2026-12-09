@@ -1,5 +1,5 @@
-//! The bundled command-line tools (`rg`, `fd`) and the processes they run as: finding them, starting them in a job that
-//! ends them with Glint, and stopping them.
+//! The bundled command-line tools (`rg`, `fd`) and the processes they run as. It finds them, starts them in a job that
+//! ends them with Glint, and stops them.
 
 use glint_win::job_objects::Job;
 use std::collections::HashMap;
@@ -148,7 +148,7 @@ pub fn spawn_tool(command: &mut Command) -> std::io::Result<Child> {
 
 /// The job [`spawn_tool`] puts rg and fd in: held until Glint ends, when Windows ends what's in it.
 fn helpers() -> Option<&'static Job> {
-    // Process-wide: one job holds every tool, and it ends the tools when the process ends.
+    // Process-wide because one job holds every tool, and it ends them when the process ends.
     static HELPERS: std::sync::LazyLock<Option<Job>> = std::sync::LazyLock::new(|| Job::ending().ok());
     HELPERS.as_ref()
 }

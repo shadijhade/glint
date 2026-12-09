@@ -262,7 +262,7 @@ impl ImageSource {
 /// A number that no other call in this process returns, for temporary names that also hold the process ID.
 fn unique() -> u64 {
     use std::sync::atomic::{AtomicU64, Ordering};
-    // Process-wide: the counter must not repeat for any thread, or two extractions could share a folder name.
+    // Process-wide so that no thread repeats a number, which would make two extractions share a folder name.
     static NEXT: AtomicU64 = AtomicU64::new(0);
     NEXT.fetch_add(1, Ordering::Relaxed)
 }

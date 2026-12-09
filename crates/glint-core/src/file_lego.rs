@@ -13,7 +13,7 @@ use std::sync::atomic::AtomicBool;
 pub struct SingleCheckResult {
     /// Whether the file's checksum is the one listed.
     pub matched: bool,
-    /// A sentence for the window: the file's name and whether it matches, with the algorithm.
+    /// A sentence for the window, giving the file's name and whether it matches, with the algorithm.
     pub message: String,
 }
 

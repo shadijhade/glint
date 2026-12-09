@@ -23,7 +23,7 @@ pub struct DocSearch {
     pub matching: MatchOptions,
     /// Globs of files and folders to leave out. Ignored when `everything` is set.
     pub exclusions: Vec<String>,
-    /// Searching again, skipping nothing: hidden files, what .gitignore files list and the exclusions too.
+    /// Searching again without skipping anything, so hidden files, what .gitignore files list and the exclusions count too.
     pub everything: bool,
     /// Pictures too: their text, read by Windows' OCR (ocr.rs).
     pub ocr: bool,

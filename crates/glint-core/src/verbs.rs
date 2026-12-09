@@ -12,7 +12,7 @@ use crate::host::AppHandle;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use std::io;
 
-/// How File Explorer's entries stand: whether this copy may change them, and which are on.
+/// How File Explorer's entries stand, as whether this copy may change them and which are on.
 #[derive(Default, Debug, PartialEq, Eq)]
 pub struct Integration {
     /// Whether this copy can turn them on: the setup program or Scoop installed it.
