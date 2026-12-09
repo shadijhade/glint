@@ -399,7 +399,8 @@ pub fn folder_links(
         }
         let title = Path::new(folder)
             .file_name()
-            .map_or_else(|| folder.clone(), |n| n.to_string_lossy().into_owned());
+            .and_then(std::ffi::OsStr::to_str)
+            .map_or_else(|| folder.clone(), str::to_owned);
         added.push(LinkSpec {
             args,
             title,

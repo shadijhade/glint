@@ -212,7 +212,8 @@ fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Goes {
     // A file (or `/select,folder`): its parent folder, with the item selected.
     let folder = Path::new(&path)
         .parent()
-        .map(|p| p.to_string_lossy().into_owned())
+        .and_then(Path::to_str)
+        .map(str::to_owned)
         .unwrap_or_default();
     if !folder.is_empty() && opens_here(&folder) {
         Goes::Here(Target {

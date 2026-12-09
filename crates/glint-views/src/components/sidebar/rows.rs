@@ -328,11 +328,10 @@ pub(super) fn opens(place: &Location) -> bool {
     let Location::Disk(path) = place else {
         return false;
     };
-    // The rule reads only ASCII, so U+FFFD can stand for an unpaired surrogate.
-    let path = path.to_string_lossy();
-    let b = path.as_bytes();
+    // The rule reads only ASCII, which a path's encoded bytes hold as they are.
+    let b = path.as_os_str().as_encoded_bytes();
     let drive = b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'\\';
-    drive || path.starts_with("\\\\")
+    drive || b.starts_with(b"\\\\")
 }
 
 /// Whether a search's filters read the files, which the index can't count. `tag:` and `label:` are not among them: the

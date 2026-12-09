@@ -417,7 +417,7 @@ fn broken<T>(result: &Result<T, CallError>) -> bool {
 
 /// The preview handler for files like `path`, unless the type is one Glint keeps away from.
 fn handler_for(path: &str) -> Option<Previewer> {
-    let ext = Path::new(path).extension()?.to_string_lossy().to_lowercase();
+    let ext = Path::new(path).extension()?.to_str()?.to_lowercase();
     if SKIPPED.contains(&ext.as_str()) {
         return None;
     }

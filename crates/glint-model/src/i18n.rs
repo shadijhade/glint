@@ -251,11 +251,9 @@ pub enum CatalogError {
 /// When the file's name isn't a language Glint has besides English, when the file can't be read, or when it isn't a
 /// valid catalog.
 pub fn use_catalog_file(path: &Path) -> Result<CatalogFile, CatalogError> {
-    let stem = path
-        .file_stem()
-        .map(|stem| stem.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let language = Language::from_code(&stem)
+    // A language's code is ASCII, so a name that isn't valid Unicode is no language's.
+    let stem = path.file_stem().and_then(std::ffi::OsStr::to_str).unwrap_or_default();
+    let language = Language::from_code(stem)
         .filter(|language| !matches!(language, Language::En | Language::Pseudo))
         .ok_or_else(|| CatalogError::Name(path.into()))?;
     let text = std::fs::read_to_string(path).map_err(|e| CatalogError::Read(path.into(), e))?;

@@ -151,7 +151,8 @@ impl ExportDialog {
                     // The paths are written from where the file is (core says the same): in the folder or above it.
                     let base = std::path::Path::new(&path)
                         .parent()
-                        .map(|p| p.to_string_lossy().into_owned());
+                        .and_then(std::path::Path::to_str)
+                        .map(str::to_owned);
                     this.refused = base
                         .and_then(|base| glint_core::marks::export::rest_under(&base, &this.folder))
                         .is_none();
