@@ -11,8 +11,10 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// The folders being woken right now, in lower case: one thread a folder.
+/// Shared by every listing in the app, so that a folder gets one thread however many list it.
 static BUSY: Mutex<Vec<String>> = Mutex::new(Vec::new());
 /// Set when the first listing asked the shared ledger to be opened (on a thread that isn't the listing's).
+/// Process-wide, as the ledger is.
 static OPENING: AtomicBool = AtomicBool::new(false);
 
 /// Told of every real folder Glint lists, on the thread that listed it: it must cost nothing while no mark

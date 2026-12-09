@@ -50,6 +50,7 @@ struct State {
 /// One Gallery for the whole app, shared by every tab that shows it.
 static STATE: LazyLock<Mutex<State>> = LazyLock::new(Default::default);
 /// Files being read for when they were taken, in the background.
+/// One pass at a time for the app, as there is one Gallery.
 static DATING: AtomicBool = AtomicBool::new(false);
 
 fn state() -> MutexGuard<'static, State> {

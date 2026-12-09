@@ -18,7 +18,7 @@ pub struct Connection {
     pub user: String,
 }
 
-/// The connections the app has.
+/// The connections the app has. Process-wide, as every tab and every remote call reads the same ones.
 static CONNECTIONS: LazyLock<Mutex<Vec<Connection>>> = LazyLock::new(Default::default);
 
 fn connections() -> MutexGuard<'static, Vec<Connection>> {
@@ -102,6 +102,7 @@ pub async fn remote_test(connection: Connection, secret: Option<String>) -> Resu
 }
 
 /// The app's name, for its secrets' names in Credential Manager (a test copy's stay apart).
+/// Set once at start ([`init`]).
 static APP: OnceLock<String> = OnceLock::new();
 
 pub fn init(app: &str) {

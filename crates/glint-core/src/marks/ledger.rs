@@ -39,6 +39,8 @@ static SHARED_EMPTY: AtomicBool = AtomicBool::new(false);
 /// How many lines of the shared ledger wait for their item (`Why::Away`): a listing reads it to know whether any
 /// folder it lists could wake marks.
 static SHARED_AWAY: AtomicUsize = AtomicUsize::new(0);
+/// The ledger [`shared`] gives. Process-wide, as this PC has one ledger file, which every listing and write reads
+/// through.
 static SHARED: OnceLock<Mutex<Ledger>> = OnceLock::new();
 
 /// The marks kept on this PC, by path.

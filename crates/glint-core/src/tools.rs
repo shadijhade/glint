@@ -248,6 +248,7 @@ pub fn by_exe(exe: &str) -> Option<&'static Tool> {
 }
 
 /// Glint's own tools folder: `tools` in the app's local data folder, per user. Set at start.
+/// Process-wide, as every tool's path is read from it.
 static DIR: OnceLock<PathBuf> = OnceLock::new();
 
 pub fn set_dir(dir: PathBuf) {

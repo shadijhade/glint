@@ -511,7 +511,7 @@ pub(super) const SMALL_FILE: u64 = 1 << 20;
 const TELL_EVERY_MS: u64 = 75;
 /// The most small files copied at once.
 const SMALL_WORKERS: usize = 8;
-/// Tests: how many workers the small files get (0: as usual).
+/// Tests: how many workers the small files get (0: as usual). A static, as a test can't hand it to the run.
 #[cfg(test)]
 pub(super) static FORCE_WORKERS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 

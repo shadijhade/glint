@@ -147,6 +147,7 @@ fn report(mut items: Vec<Found>, by_path: bool, engines: &Engines, held: usize, 
 const OFF_LIMITS: &[&str] = &["$Recycle.Bin", "System Volume Information"];
 
 /// Windows' own folder, lowercase: `c:\windows`.
+/// Read once, as it doesn't move while the app runs.
 static WINDOWS: LazyLock<String> = LazyLock::new(|| {
     std::env::var("SystemRoot")
         .unwrap_or_else(|_| r"C:\Windows".into())

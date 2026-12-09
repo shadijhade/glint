@@ -121,6 +121,7 @@ fn ready_roots() -> Option<Vec<String>> {
 fn same_size(path: &Path, size: u64) -> Option<Vec<String>> {
     use shadui_index::client::{self, Event};
     use shadui_index::proto::SearchRequest;
+    // Shared by every probe in the app, so that the service is asked once in `ROOTS_FRESH`, not once a file.
     static KNOWN: KnownRoots = std::sync::Mutex::new(None);
     let text = path.to_string_lossy();
     let roots = roots_cached(&KNOWN, std::time::Instant::now(), ready_roots)?;

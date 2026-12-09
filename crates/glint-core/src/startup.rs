@@ -11,8 +11,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, OnceLock, PoisonError};
 use std::time::Instant;
 
+/// When Glint started ([`begin`]). Process-wide, as the start happens once.
 static STARTED: OnceLock<Instant> = OnceLock::new();
 /// Listings read at start, by folder (lowercase), with the folder's last-write time when they were read.
+/// Process-wide, as the first tabs to open take them, whichever they are.
 static WARM: LazyLock<Mutex<HashMap<String, Warm>>> = LazyLock::new(Default::default);
 /// A listing read ahead, and its folder's stamp then.
 type Warm = (crate::fsx::Listing, std::time::SystemTime);
@@ -119,6 +121,7 @@ pub fn bench_first_folder(app: &crate::host::AppHandle) {
 }
 
 /// The steps of the start so far, each with the moment it was reached.
+/// Process-wide, as each part of the start marks its step wherever it runs.
 static MARKS: Mutex<Vec<(&'static str, Instant)>> = Mutex::new(Vec::new());
 
 /// Notes that the start has reached `name`: where a slow start spends its time is read from these

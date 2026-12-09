@@ -578,6 +578,7 @@ mod tests {
     use glint_model::marks::lines::read_beside;
 
     /// Set only by the ignored measurement, to time a zip without the marks' step.
+    /// A static, as the measurement can't hand it to the zip's steps.
     pub(super) static SKIP_MARKS: AtomicBool = AtomicBool::new(false);
 
     fn scratch(name: &str) -> PathBuf {

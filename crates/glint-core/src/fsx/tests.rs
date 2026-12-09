@@ -494,6 +494,7 @@ fn a_drive_whose_lookup_is_still_out_is_not_asked_again() {
     use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
     use std::sync::{Arc, Mutex, mpsc};
     use std::time::Duration;
+    // Static, as `ask_each` wants a count that outlives the drives' threads.
     static ASKED: AtomicU32 = AtomicU32::new(0);
 
     let asks = Arc::new(AtomicUsize::new(0));

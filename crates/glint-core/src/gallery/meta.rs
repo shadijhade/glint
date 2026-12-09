@@ -276,6 +276,7 @@ static SAVER_RUNNING: AtomicBool = AtomicBool::new(false);
 /// What the saver takes its records from.
 type Snapshot = Box<dyn Fn() -> Option<Records> + Send>;
 
+/// What the saver thread reads, set by [`schedule_save`]. Process-wide, as one saver writes for the whole app.
 static SNAPSHOT: LazyLock<Mutex<Option<Snapshot>>> = LazyLock::new(|| Mutex::new(None));
 
 /// Asks for the cache to be written soon: `snapshot` gives the records then (the lock they live under is held

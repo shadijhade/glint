@@ -365,6 +365,8 @@ pub mod previews {
     use std::sync::OnceLock;
 
     type Release = dyn Fn(&[String]) + Send + Sync;
+    /// How the UI releases the files its previews hold. Process-wide, as the UI sets it once and any file operation may
+    /// need it.
     static RELEASE: OnceLock<Box<Release>> = OnceLock::new();
 
     /// Set once by the UI at start.
@@ -424,6 +426,7 @@ pub mod async_runtime {
     use std::sync::LazyLock;
     use std::task::{Context, Poll};
 
+    /// The one runtime. Process-wide, as its threads run every task the core starts.
     static RUNTIME: LazyLock<tokio::runtime::Runtime> = LazyLock::new(|| {
         tokio::runtime::Builder::new_multi_thread()
             .worker_threads(4)

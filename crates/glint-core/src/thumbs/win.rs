@@ -210,7 +210,7 @@ pub fn own_thumbnail(path: &Path) -> bool {
 }
 
 /// How many pixels Windows' PDF renderer draws for each unit of the size it is asked for (an `f32`'s bits; 1.0
-/// until a page says otherwise).
+/// until a page says otherwise). Process-wide, as one page's ratio saves every later thumbnail a second drawing.
 static PDF_PIXELS_PER_UNIT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3F80_0000);
 
 /// A PDF's first page, `size` pixels on its long side: drawn by Windows' own PDF renderer (Windows.Data.Pdf,

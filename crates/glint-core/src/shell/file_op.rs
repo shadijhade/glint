@@ -321,6 +321,7 @@ pub(super) mod inner {
         use std::sync::atomic::{AtomicUsize, Ordering};
 
         fn folder() -> PathBuf {
+            // Process-wide, as tests run at once on threads of this process.
             static N: AtomicUsize = AtomicUsize::new(0);
             let d = std::env::temp_dir().join(format!(
                 "glint-inner-{}-{}",

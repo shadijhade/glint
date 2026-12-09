@@ -18,6 +18,8 @@ const VERSION: u32 = 1;
 /// How long after start-up it waits, so starting is not slowed.
 const DELAY: std::time::Duration = std::time::Duration::from_secs(30);
 
+/// Set when Glint closes ([`stop`]), which the settling thread checks between batches. Process-wide, as that thread is
+/// started once and given no handle.
 static STOP: AtomicBool = AtomicBool::new(false);
 
 /// Starts it on a thread of its own, after the delay, on the quiet lane. Called once at start. Never in a debug

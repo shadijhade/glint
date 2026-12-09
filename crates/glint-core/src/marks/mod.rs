@@ -576,6 +576,7 @@ mod tests {
 
     /// A folder of the test's own, empty.
     fn folder() -> PathBuf {
+        // Process-wide, as tests run at once on threads of this process.
         static N: AtomicUsize = AtomicUsize::new(0);
         let d = std::env::temp_dir().join(format!(
             "glint-marks-{}-{}",

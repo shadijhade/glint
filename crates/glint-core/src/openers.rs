@@ -15,6 +15,7 @@ const CACHE_FOR: Duration = Duration::from_secs(60);
 /// The editors and terminals found last, and when.
 type Found = Option<(Instant, Vec<Opener>)>;
 
+/// Process-wide, as every menu and the palette ask for the same list.
 static CACHED: LazyLock<Mutex<Found>> = LazyLock::new(|| Mutex::new(None));
 
 #[derive(Clone, Debug, PartialEq, Eq)]

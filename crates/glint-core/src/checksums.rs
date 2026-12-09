@@ -317,6 +317,7 @@ mod tests {
     use super::*;
     use std::sync::atomic::AtomicU32;
 
+    /// Numbers the test folders. Process-wide, as tests run at once on threads of this process.
     static COUNTER: AtomicU32 = AtomicU32::new(0);
 
     /// A folder of the test's own, removed when it goes out of scope.

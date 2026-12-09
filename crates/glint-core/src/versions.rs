@@ -339,6 +339,7 @@ mod tests {
     /// A list that takes longer than the wait is given up on at the wait, not when it ends; one that fails gives none.
     #[test]
     fn a_list_that_takes_too_long_is_given_up_on() {
+        // Statics, as `within` takes a flag that its thread can hold past the wait.
         static SLOW: AtomicBool = AtomicBool::new(false);
         static QUICK: AtomicBool = AtomicBool::new(false);
         let started = Instant::now();
@@ -369,6 +370,7 @@ mod tests {
     /// given up on at once. One asked after it ends is started, also after a list that panicked.
     #[test]
     fn a_list_under_way_isnt_joined_by_another() {
+        // Static, as `within` takes a flag that its thread can hold past the wait.
         static BUSY: AtomicBool = AtomicBool::new(false);
         let ended = || {
             let until = Instant::now() + Duration::from_secs(30);

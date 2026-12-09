@@ -141,6 +141,7 @@ fn folder() -> Option<String> {
 
 /// This program's file name (`Glint.exe`), which tells another Glint's windows from other GPUI apps'.
 fn program() -> &'static str {
+    // Read once, as the program's name doesn't change while it runs.
     static NAME: OnceLock<String> = OnceLock::new();
     NAME.get_or_init(|| {
         std::env::current_exe()

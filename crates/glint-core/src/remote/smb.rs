@@ -33,6 +33,7 @@ struct Signed {
 }
 
 /// The shares Glint signed in to this session, by the share asked for (lower case).
+/// Process-wide, as Windows keeps a sign-in for the whole logon session, whichever tab made it.
 static SIGNED_IN: LazyLock<Mutex<HashMap<String, Signed>>> = LazyLock::new(Default::default);
 
 /// What Windows said to a connection's user name and password: the connection's id, which user name and password
@@ -586,12 +587,14 @@ struct Noted {
 }
 
 /// The servers noted, by name in lower case (read from Glint's data folder when first asked).
+/// Process-wide, as the file they come from is one for the app.
 static NOTED: LazyLock<Mutex<Option<HashMap<String, Noted>>>> = LazyLock::new(Default::default);
 
 /// When servers last answered this session, by name in lower case.
+/// Shared by every tab, as a server answers the same for each.
 static ANSWERED: LazyLock<Mutex<HashMap<String, Instant>>> = LazyLock::new(Default::default);
 
-/// The servers looked at to be noted this session.
+/// The servers looked at to be noted this session. Shared by every tab, so that each server is looked at once.
 static LEARNED: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Default::default);
 
 /// A server that answered this recently isn't knocked on again before Glint opens a share there.

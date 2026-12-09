@@ -149,6 +149,7 @@ pub enum Error {
 /// Shared by every Recent changes scan, since [`cancel_timeline`] is given no handle to the one it stops.
 static CANCEL: AtomicBool = AtomicBool::new(false);
 /// Cancels the index search under way at once. That closes its pipe, so the service stops the search too.
+/// Process-wide, as [`cancel_timeline`] is given no handle to the search either.
 static INDEX_CANCEL: Mutex<Option<Arc<Cancel>>> = Mutex::new(None);
 
 /// Closing Recent changes stops its scan.

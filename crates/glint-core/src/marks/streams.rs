@@ -245,6 +245,7 @@ mod tests {
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
+    /// Numbers the test folders. Process-wide, as tests run at once on threads of this process.
     static COUNTER: AtomicUsize = AtomicUsize::new(0);
 
     /// A folder of the test's own, removed when it drops (a test that makes a file in it read-only
