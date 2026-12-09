@@ -17,6 +17,7 @@ pub enum ElevatedError {
     /// The UAC prompt was declined.
     #[error("cancelled")]
     Cancelled,
+    /// The executable couldn't be started, or waiting for it failed.
     #[error(transparent)]
     Io(#[from] io::Error),
     /// The executable ran and this step failed.

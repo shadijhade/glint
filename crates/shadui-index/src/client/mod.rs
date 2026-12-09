@@ -32,6 +32,7 @@ use windows::Win32::Storage::FileSystem::{FILE_SHARE_NONE, SECURITY_IDENTIFICATI
 const SYSTEM: &str = "S-1-5-18";
 const ADMINISTRATORS: &str = "S-1-5-32-544";
 
+/// Why a request to the service failed.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// The service isn't running or isn't installed.
@@ -46,6 +47,7 @@ pub enum Error {
     /// The service answered with an error.
     #[error("{0}")]
     Service(String),
+    /// The pipe failed, timed out, or carried an answer that isn't the protocol's.
     #[error(transparent)]
     Io(#[from] io::Error),
 }

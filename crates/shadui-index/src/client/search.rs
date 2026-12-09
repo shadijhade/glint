@@ -12,16 +12,22 @@ use std::sync::PoisonError;
 pub enum EventOf<H> {
     /// The roots the index answers for, and those it doesn't, which must be searched another way.
     Plan {
+        /// The roots the index answers for.
         indexed: Vec<String>,
+        /// The roots it doesn't answer for.
         skipped: Vec<String>,
     },
+    /// The next hits, in the order the service sent them.
     Hits(Vec<H>),
-    /// `elapsed` is the service's own time, in ms.
-    /// `fuzzy` means nothing matched as typed and these are close matches.
+    /// The search is complete.
     Done {
+        /// How many matches were found, up to the request's `max_results`.
         count: u64,
+        /// Whether more matched than `max_results`.
         limited: bool,
+        /// The service's own time, in ms.
         elapsed: f64,
+        /// Whether nothing matched as typed and the hits are close matches.
         fuzzy: bool,
     },
 }
@@ -110,6 +116,8 @@ impl Cancel {
         }
     }
 
+    /// Whether [`cancel`](Self::cancel) was called.
+    #[must_use]
     pub fn is_cancelled(&self) -> bool {
         self.0.lock().unwrap_or_else(PoisonError::into_inner).cancelled
     }
