@@ -38,7 +38,7 @@ Windows loads every DLL a program imports, and every function it takes from them
 
 -   **Windows 11's DLLs**, like the I/O ring's: glint-win's `files/ring.rs` looks its functions up at run time (`GetProcAddress`) and reads files the usual way where there's none.
 -   **The Visual C++ runtime** (`VCRUNTIME140.dll`, `MSVCP140.dll`), which Windows doesn't come with: [`.cargo/config.toml`](../.cargo/config.toml) builds the C runtime into both programs (`+crt-static`).
--   **Media Foundation** (`mfplat.dll`, `mfreadwrite.dll`), which Windows' N editions don't have until the Media Feature Pack is added: glint-core's `mfapi.rs` looks it up at run time, so there the player, video frames and waveforms say Windows can't play the file. Call any Media Foundation function through it.
+-   **Media Foundation** (`mfplat.dll`, `mfreadwrite.dll`), which Windows' N editions don't have until the Media Feature Pack is added: glint-win's `media.rs` looks it up at run time, so there the player, video frames and waveforms say Windows can't play the file. Call any Media Foundation function through it.
 
 Any other import that isn't listed fails until someone has checked it on its Microsoft Learn page (Requirements, Minimum supported client). One newer than Windows 10 1809 is looked up at run time instead; one that's there goes in with `npm run check-imports -- --update`. `npm run check-imports` checks a build of your own the same way (`-- <program.exe>` names others). The bundled rg and fd are their projects' official builds, so what they lack is a warning, not a stop. (pdu's official build needed `VCRUNTIME140.dll`, one reason its engine is now built into `Glint.exe` instead.)
 

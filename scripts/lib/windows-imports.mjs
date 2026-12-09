@@ -7,7 +7,7 @@
 // known troublemaker is named with what to do instead; anything else not listed yet fails until someone has
 // checked it (its Microsoft Learn page's "Minimum supported client") and added it with
 // `npm run check-imports -- --update`. A Windows 11 function then gets looked up at run time instead
-// (GetProcAddress), as glint-win's files/ring.rs and glint-core's mfapi.rs do.
+// (GetProcAddress), as glint-win's files/ring.rs and media.rs do.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -29,7 +29,7 @@ const MISSING_SOMEWHERE = [
     },
     {
         test: (dll) => /^(mfplat|mfreadwrite|mf|mfcore|evr|wmvcore|mfsensorgroup|mfsrcsnk|msmpeg2vdec)\.dll$/.test(dll),
-        why: "Media Foundation, which Windows' N editions don't have until the Media Feature Pack is added: Windows refuses to start the program there. Call it through glint-core's mfapi.rs, which looks the functions up at run time.",
+        why: "Media Foundation, which Windows' N editions don't have until the Media Feature Pack is added: Windows refuses to start the program there. Call it through glint-win's media.rs, which looks the functions up at run time.",
     },
 ];
 
