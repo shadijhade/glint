@@ -48,9 +48,11 @@ impl IndexedBeside {
             for (dst, &src) in buf.iter_mut().zip(name.as_bytes()) {
                 *dst = src.to_ascii_lowercase();
             }
-            // SAFETY: ASCII bytes lowercased remain valid UTF-8.
-            let lower = unsafe { std::str::from_utf8_unchecked(&buf[..name.len()]) };
-            self.index.get(lower).copied()
+            // ASCII bytes lowercased stay ASCII, so the check always passes.
+            match std::str::from_utf8(&buf[..name.len()]) {
+                Ok(lower) => self.index.get(lower).copied(),
+                Err(_) => self.index.get(&name.to_lowercase()).copied(),
+            }
         } else {
             self.index.get(&name.to_lowercase()).copied()
         };
