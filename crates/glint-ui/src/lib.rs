@@ -21,30 +21,25 @@
 #![cfg_attr(test, expect(clippy::missing_panics_doc, reason = "tests panic when they fail"))]
 
 mod about;
-mod actions;
-mod art;
 mod aware;
 mod components;
 mod core_bridge;
 mod dialogs;
 mod drops;
 mod explorer;
-mod i18n;
-mod keep;
-mod kit;
 mod marking;
 mod marks_follow;
 mod notices;
-mod perf;
 mod persistence;
 mod platform;
 mod selftest;
-mod stage;
 mod startup;
 mod state;
-mod theme;
 pub mod updater;
 mod workspace;
+
+// The kit's modules keep their paths here (`crate::kit`, `crate::theme`, `crate::t!`).
+pub(crate) use glint_kit::{actions, art, i18n, keep, kit, perf, stage, t, theme};
 
 #[cfg(test)]
 mod a11y_tests;

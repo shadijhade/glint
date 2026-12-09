@@ -56,6 +56,7 @@ fn os_languages() -> Vec<String> {
 }
 
 /// The language in use.
+#[must_use]
 pub fn language() -> Language {
     model::current()
 }
@@ -67,18 +68,20 @@ pub fn is_rtl() -> bool {
 }
 
 /// Mirrors the layout (tests that check a view is direction-neutral).
-#[cfg(test)]
-pub(crate) fn set_mirror(rtl: bool) {
+#[cfg(any(test, feature = "test-support"))]
+pub fn set_mirror(rtl: bool) {
     MIRROR.store(rtl, Ordering::Relaxed);
 }
 
 /// `text` in the current language. The result borrows static data (the English, or the catalog's text) and
 /// costs no allocation.
+#[must_use]
 pub fn translate(text: &'static str) -> SharedString {
     SharedString::new_static(model::translate(language(), text))
 }
 
 /// [`translate`] with `{name}` placeholders filled in.
+#[must_use]
 pub fn translate_with(text: &'static str, vars: &[(&str, String)]) -> SharedString {
     let vars: Vec<(&str, &str)> = vars.iter().map(|(name, value)| (*name, value.as_str())).collect();
     model::t(language(), text, &vars).into_owned().into()

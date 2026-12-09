@@ -102,6 +102,7 @@ thread_local! {
 }
 
 /// Returns evicted `RenderImage`s so the window can release their GPU atlas tiles via `window.drop_image`.
+#[must_use]
 pub fn take_evicted() -> Vec<Arc<RenderImage>> {
     EVICTED.with(|evicted| std::mem::take(&mut *evicted.borrow_mut()))
 }
@@ -305,6 +306,7 @@ pub fn chip(across: Pixels, color: Hsla, mark: IconName, cx: &App) -> Div {
 }
 
 /// What a kind of file carries on its page: the kind's own sign, without the page the icon set draws round it.
+#[must_use]
 pub fn kind_mark(icon: KindIcon) -> Option<IconName> {
     Some(match icon {
         KindIcon::AppWindow => IconName::AppWindow,
@@ -372,6 +374,7 @@ fn lit(x: f32, y: f32) -> f32 {
 
 /// The light behind the window for a place whose color has `hue` (0..1): a wash of that one color from the top of
 /// the window, fullest over the rail, see-through everywhere else. `rtl` mirrors it, so it stays over the rail.
+#[must_use]
 pub fn aurora(hue: f32, dark: bool, rtl: bool) -> Arc<RenderImage> {
     // Hues a few degrees apart share a picture.
     let step = saturating_u16((hue.rem_euclid(1.) * 120.).round()) % 120;

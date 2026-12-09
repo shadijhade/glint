@@ -21,6 +21,7 @@ glint-model = { path = "../glint-model" }
 rayon = "1.12"
 glint-core = { path = "../glint-core" }
 glint-win = { path = "../glint-win" }
+glint-kit = { path = "../glint-kit" }
 async-channel = "2"
 # The `implement` macro (dragdrop.rs) names this crate.
 windows-core = "0.101"
@@ -45,7 +46,6 @@ windows = { workspace = true, features = [
     "Win32_UI_Shell",
     "Win32_System_Com",
     "UI",
-    "UI_ViewManagement",
     "Foundation",
     "Win32_UI_HiDpi",
     "Win32_Globalization",
@@ -94,3 +94,5 @@ windows = { workspace = true, features = [
 # only: the app itself is built without it.
 [dev-dependencies]
 gpui-kit = { version = "=0.9.1", features = ["test-support"] }
+# The kit's test helpers (`glint_kit::testing`) and its test-only items, for the same tests.
+glint-kit = { path = "../glint-kit", features = ["test-support"] }

@@ -24,6 +24,7 @@ const MONO: &str = "Cascadia Mono";
 const MONO_FALLBACK: &str = "Consolas";
 
 /// `hsl(h s% l%)`: hue in degrees, saturation and lightness in percent.
+#[must_use]
 pub fn hsl(h: f32, s: f32, l: f32) -> Hsla {
     hsla(h / 360., s / 100., l / 100., 1.)
 }
@@ -113,6 +114,7 @@ pub struct Tokens {
 
 impl Tokens {
     /// The light set.
+    #[must_use]
     pub fn light() -> Self {
         let primary = hsl(333., 71., 51.);
         Self {
@@ -158,6 +160,7 @@ impl Tokens {
     }
 
     /// The dark set.
+    #[must_use]
     pub fn dark() -> Self {
         let primary = hsl(330., 81., 60.);
         Self {
@@ -204,6 +207,7 @@ impl Tokens {
     }
 
     /// The set for a mode, with Windows' accent color in place of Glint's pink when one is given.
+    #[must_use]
     pub fn new(dark: bool, accent: Option<&WindowsAccent>) -> Self {
         let mut tokens = if dark { Self::dark() } else { Self::light() };
         if let Some(accent) = accent {
@@ -429,6 +433,7 @@ pub fn selected_fill(cx: &App, hovered: bool) -> gpui_kit::Background {
 }
 
 /// A label's own color (`0xRRGGBB`, the same in both themes), for its dot and its name's pill.
+#[must_use]
 pub fn label_tone(color: u32) -> Hsla {
     gpui_kit::rgb(color).into()
 }
@@ -462,18 +467,21 @@ impl Tone {
     }
 
     /// A tinted fill of it (`bg-amber-500/15`).
+    #[must_use]
     pub fn tint(self, alpha: f32) -> Hsla {
         let [_, _, fill, _] = self.shades();
         Hsla::from(rgb(fill)).opacity(alpha)
     }
 
     /// Text on a tint, in a badge (`text-amber-700 dark:text-amber-300`).
+    #[must_use]
     pub fn badge_text(self, dark: bool) -> Hsla {
         let [light, _, _, deep] = self.shades();
         rgb(if dark { light } else { deep }).into()
     }
 
     /// Text in a bar over the files (`text-amber-700 dark:text-amber-400`).
+    #[must_use]
     pub fn bar_text(self, dark: bool) -> Hsla {
         let [_, light, _, deep] = self.shades();
         rgb(if dark { light } else { deep }).into()
@@ -530,13 +538,13 @@ fn families(cx: &mut App) -> (SharedString, SharedString) {
 }
 
 /// How many times [`apply`] has run in this app (tests check that a change the theme doesn't read leaves it).
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 struct Applied(usize);
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 impl Global for Applied {}
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub fn times_applied(cx: &App) -> usize {
     cx.try_global::<Applied>().map_or(0, |applied| applied.0)
 }
@@ -589,7 +597,7 @@ pub fn on_appearance_changed(cx: &mut App) {
 /// follows. Tests keep the kit's default.
 pub fn sync_scrollbars_with_windows(cx: &mut App) {
     use gpui_kit::base::ScrollbarMode;
-    if cfg!(test) {
+    if cfg!(any(test, feature = "test-support")) {
         return;
     }
     let mode = if cx.should_auto_hide_scrollbars() {
@@ -605,7 +613,7 @@ pub fn sync_scrollbars_with_windows(cx: &mut App) {
 /// Recomputes the tokens from the looks [`set_looks`] stored and Windows' state, and maps them onto
 /// gpui-component's theme. Call after anything the theme depends on changed.
 pub fn apply(cx: &mut App) {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     cx.set_global(Applied(times_applied(cx) + 1));
     let (looks, windows_accent) = {
         let theme = cx.global::<GlintTheme>();
@@ -755,6 +763,7 @@ pub struct KindTone {
 
 /// Tailwind's colors by name ("sky-500"), the ones used outside the tokens (the kinds' tones, cloud marks): sRGB, v3's
 /// values, which v4's OKLCH ones match closely on an sRGB screen. None for a name not here.
+#[must_use]
 pub fn tailwind(name: &str) -> Option<Hsla> {
     let hex: u32 = match name {
         "sky-400" => 0x0038_bdf8,

@@ -40,11 +40,13 @@ pub const POP: f32 = 0.97;
 pub const DEPTH_SPRING: gpui_kit::SpringConfig = gpui_kit::SpringConfig::new(420., 38., 1.);
 
 /// The curve things arrive on: fast out of the gate, a long soft landing (`cubic-bezier(0.16, 1, 0.3, 1)`).
+#[must_use]
 pub fn enter(t: f32) -> f32 {
     bezier(0.16, 1.0, 0.3, 1.0, t)
 }
 
 /// The curve things move between two places on (`cubic-bezier(0.2, 0, 0, 1)`).
+#[must_use]
 pub fn glide(t: f32) -> f32 {
     bezier(0.2, 0.0, 0.0, 1.0, t)
 }
@@ -74,6 +76,7 @@ fn bezier(x1: f32, y1: f32, x2: f32, y2: f32, t: f32) -> f32 {
 
 /// Whether Windows' "Animation effects" setting (Settings → Accessibility → Visual effects) is on. On when
 /// Windows can't say.
+#[must_use]
 pub fn windows_animations_on() -> bool {
     glint_win::window::animation_effects().unwrap_or(true)
 }
@@ -82,7 +85,7 @@ pub fn windows_animations_on() -> bool {
 /// motion: fades, glides and transitions all land at once). Run at start and whenever Windows' appearance
 /// changes. Tests keep motion off themselves, so they are left alone.
 pub fn sync_with_windows(cx: &mut App) {
-    if cfg!(test) {
+    if cfg!(any(test, feature = "test-support")) {
         return;
     }
     cx.set_reduce_motion(!windows_animations_on());

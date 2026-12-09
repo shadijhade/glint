@@ -1,0 +1,34 @@
+[package]
+name = "glint-kit"
+description = "Glint's controls, theme, pictures, text and keys, the layer under every view of crates/glint-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# syntect: syntax highlighting for the text and code previews (pure Rust: fancy-regex, two-face's grammars).
+gpui-kit = { version = "=0.9.1", features = ["syntect"] }
+glint-model = { path = "../glint-model" }
+glint-core = { path = "../glint-core" }
+glint-win = { path = "../glint-win" }
+async-channel = "2"
+# Already in the build (GPUI, glint-core, usvg): pixels straight into a RenderImage (the light behind the window).
+image = { version = "0.25", default-features = false }
+# Windows' accent color and the notice that it changed (theme.rs). glint-ui built these before, so the build's
+# features don't change.
+windows = { workspace = true, features = ["UI", "UI_ViewManagement", "Foundation"] }
+
+[features]
+# The test helpers (`testing`) and the test-only items, for the tests of the crates above. The app is built
+# without it.
+test-support = ["gpui-kit/test-support"]
+
+# Headless window tests (gpui-kit's test module) need gpui-kit's test-support feature. It is a dev-dependency
+# only: the app itself is built without it.
+[dev-dependencies]
+gpui-kit = { version = "=0.9.1", features = ["test-support"] }

@@ -85,6 +85,7 @@ fn smooth(t: f32) -> f32 {
 
 impl Flight {
     /// The flight at `t`, the part of its time gone (0 to 1; later is its end).
+    #[must_use]
     pub fn at(&self, t: f32) -> Moment {
         let t = t.clamp(0., 1.);
         if self.bump {
@@ -146,6 +147,7 @@ pub enum Plan {
 
 impl Plan {
     /// The plan's name, for the frame log.
+    #[must_use]
     pub fn name(&self) -> &'static str {
         match self {
             Plan::Dive(Some(_)) => "dive",
@@ -476,6 +478,7 @@ impl Morph {
     }
 
     /// How far along it is at `now` (0 to 1, eased), or None once it is over.
+    #[must_use]
     pub fn progress(&self, now: Instant) -> Option<f32> {
         let gone = now.saturating_duration_since(self.began).as_secs_f32();
         let t = gone / (theme::motion::MORPH.as_secs_f32() * slowed()).max(0.001);
@@ -645,6 +648,7 @@ pub struct Turn {
 
 impl Notches {
     /// A wheel event's turning, in the count's measure: a notch (three lines) is one [`NOTCH`].
+    #[must_use]
     pub fn of_wheel(delta: &ScrollDelta) -> f32 {
         match delta {
             // Multiplied before dividing so that a whole notch is exactly one step.
@@ -654,6 +658,7 @@ impl Notches {
     }
 
     /// A pinch event's spreading (`delta`: 0.1 is a tenth further apart) in the count's measure.
+    #[must_use]
     pub fn of_pinch(delta: f32) -> f32 {
         if !delta.is_finite() || delta <= -0.95 {
             return 0.;
@@ -687,6 +692,7 @@ impl Notches {
 
 /// The step from `above` toward `below`: the folder in `above` that `below` is, or is in. None unless `below`
 /// is under `above` (This PC is above every drive and share).
+#[must_use]
 pub fn step_toward(above: &str, below: &str) -> Option<String> {
     use glint_model::paths::{THIS_PC, parent_path, same_path};
     if below == THIS_PC || same_path(above, below) {

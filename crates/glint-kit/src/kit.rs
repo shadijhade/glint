@@ -30,8 +30,8 @@ pub mod prelude {
     pub use gpui_kit::*;
     // With gpui-kit's test-support, `gpui_kit::*` brings GPUI's own `test` macro, which would shadow Rust's
     // `#[test]` in every module that imports this prelude (and make `#[gpui_kit::test]` expand into itself
-    // until the compiler gives up). An explicit re-export wins over the glob and keeps `#[test]` Rust's.
-    #[cfg(test)]
+    // until the compiler gives up). An explicit re-export wins over the glob and keeps `#[test]` Rust's. It is
+    // in every build because the crates above compile this one without `cfg(test)` for their tests.
     pub use core::prelude::v1::test;
 }
 
@@ -55,11 +55,13 @@ pub const Z_HOP: usize = Z_POPUP + 20;
 /// at most 480 px. A file's menu (head, strip, twelve rows) is about 550 px, so it shows whole in a window 740 px
 /// tall or more. A very short window still gets 160 px. Every menu uses this one rule: the right-click menus, the
 /// dock's menus, the kit's popup menus (`vendor/gpui-component-0.9.1/src/menu/popup_menu.rs` has a copy), flyouts.
+#[must_use]
 pub fn menu_max_height(window: &Window) -> Pixels {
     menu_height_cap(window.viewport_size().height)
 }
 
 /// [`menu_max_height`] for a window `height` tall.
+#[must_use]
 pub fn menu_height_cap(height: Pixels) -> Pixels {
     (height * 0.75)
         .max((height * 0.8).min(px(480.)))
@@ -68,6 +70,7 @@ pub fn menu_height_cap(height: Pixels) -> Pixels {
 }
 
 /// A known folder's icon, as the sidebar, This PC and the address bar draw it.
+#[must_use]
 pub fn known_icon(id: glint_model::paths::KnownId) -> IconName {
     use glint_model::paths::KnownId as K;
     match id {
@@ -82,6 +85,7 @@ pub fn known_icon(id: glint_model::paths::KnownId) -> IconName {
 }
 
 /// A drive's icon by its kind, as the sidebar, This PC and the address bar draw it.
+#[must_use]
 pub fn drive_icon(kind: glint_core::fsx::DriveKind) -> IconName {
     use glint_core::fsx::DriveKind as K;
     match kind {
@@ -167,6 +171,7 @@ pub fn loading_sweep(id: impl Into<gpui_kit::ElementId>, cx: &App) -> gpui_kit::
 }
 
 /// "12 GB free of 476 GB", or nothing when the total isn't known.
+#[must_use]
 pub fn free_of(total: u64, free: u64) -> SharedString {
     if total == 0 {
         return SharedString::default();
@@ -180,6 +185,7 @@ pub fn free_of(total: u64, free: u64) -> SharedString {
 
 /// The icon a kind of file gets (`glint_model::file_types::kind_of(entry).icon`). Its colors come from
 /// `theme::kind_tone`.
+#[must_use]
 pub fn kind_icon(icon: glint_model::file_types::Icon) -> IconName {
     use glint_model::file_types::Icon as K;
     match icon {
@@ -217,7 +223,7 @@ pub use gpui_kit::component::dialog::DialogFooter;
 pub use gpui_kit::component::input::{Editor, EditorState, Textarea, TextareaState};
 pub use gpui_kit::component::input::{Input, InputEvent, InputState};
 pub use gpui_kit::component::kbd::Kbd;
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 pub use gpui_kit::component::notification::Notification;
 /// A scrolling element's scrollbar: `.overflow_y_scrollbar()` makes an element scroll with one, and
@@ -283,11 +289,13 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, IntoElement, Pixels, Rems, SharedString, Window, div, px, rems};
 
 /// A horizontal flex row, children centred vertically (`flex items-center`).
+#[must_use]
 pub fn row() -> Div {
     h_flex()
 }
 
 /// A vertical flex column (`flex flex-col`).
+#[must_use]
 pub fn col() -> Div {
     v_flex()
 }
@@ -295,28 +303,33 @@ pub fn col() -> Div {
 /// A row that starts at the reading direction's start edge: left to right in English, right to left in
 /// Arabic. Use it wherever a row's order carries meaning (an icon then its label, back/forward/up, a
 /// toolbar). Children are written in logical order; the row reverses itself.
+#[must_use]
 pub fn row_start() -> Div {
     let row = h_flex();
     if i18n::is_rtl() { row.flex_row_reverse() } else { row }
 }
 
 /// A row with its children at the start edge, spread as `gap` apart, in logical order.
+#[must_use]
 pub fn align_row(gap: f32) -> Div {
     row_start().gap(space(gap))
 }
 
 /// `n` × 0.25 rem: Tailwind's spacing unit, so `space(3.)` is `gap-3`: 12 px at the usual 16 px rem, and it scales with
 /// the text-size setting.
+#[must_use]
 pub fn space(n: f32) -> Rems {
     rems(n * 0.25)
 }
 
 /// A Lucide icon at the surrounding text size, in the surrounding text color.
+#[must_use]
 pub fn icon(name: IconName) -> Icon {
     Icon::from(name)
 }
 
 /// The "back" arrow: points left in English, right in Arabic.
+#[must_use]
 pub fn back_icon() -> IconName {
     if i18n::is_rtl() {
         IconName::ArrowRight
@@ -326,6 +339,7 @@ pub fn back_icon() -> IconName {
 }
 
 /// The "forward" arrow: points right in English, left in Arabic.
+#[must_use]
 pub fn forward_icon() -> IconName {
     if i18n::is_rtl() {
         IconName::ArrowLeft
@@ -338,6 +352,7 @@ pub fn forward_icon() -> IconName {
 /// `col().align_start().ps(3.)` reads the same in both directions.
 pub trait Logical: Styled + Sized {
     /// Children of a column sit at the start edge (left in English, right in Arabic).
+    #[must_use]
     fn align_start(self) -> Self {
         if i18n::is_rtl() {
             self.items_end()
@@ -347,6 +362,7 @@ pub trait Logical: Styled + Sized {
     }
 
     /// Text starts at the start edge.
+    #[must_use]
     fn text_start(self) -> Self {
         if i18n::is_rtl() {
             self.text_right()
@@ -356,6 +372,7 @@ pub trait Logical: Styled + Sized {
     }
 
     /// Text ends at the end edge (numbers in a column, for one).
+    #[must_use]
     fn text_end(self) -> Self {
         if i18n::is_rtl() {
             self.text_left()
@@ -365,6 +382,7 @@ pub trait Logical: Styled + Sized {
     }
 
     /// Padding at the start edge, in 4 px units (Tailwind's `ps-*`).
+    #[must_use]
     fn ps(self, n: f32) -> Self {
         if i18n::is_rtl() {
             self.pr(space(n))
@@ -374,6 +392,7 @@ pub trait Logical: Styled + Sized {
     }
 
     /// Padding at the end edge (`pe-*`).
+    #[must_use]
     fn pe(self, n: f32) -> Self {
         if i18n::is_rtl() {
             self.pl(space(n))
@@ -383,6 +402,7 @@ pub trait Logical: Styled + Sized {
     }
 
     /// Margin at the start edge (`ms-*`).
+    #[must_use]
     fn ms(self, n: f32) -> Self {
         if i18n::is_rtl() {
             self.mr(space(n))
@@ -392,6 +412,7 @@ pub trait Logical: Styled + Sized {
     }
 
     /// Margin at the end edge (`me-*`).
+    #[must_use]
     fn me(self, n: f32) -> Self {
         if i18n::is_rtl() {
             self.ml(space(n))

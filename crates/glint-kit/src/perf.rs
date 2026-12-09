@@ -12,25 +12,27 @@ pub(crate) fn on() -> bool {
 }
 
 /// Prints the line `line` makes, when the log is on.
-pub(crate) fn say(line: impl FnOnce() -> String) {
+pub fn say(line: impl FnOnce() -> String) {
     if on() {
         eprintln!("{}", line());
     }
 }
 
 /// Milliseconds since `from`.
-pub(crate) fn ms(from: Instant) -> f64 {
+#[must_use]
+pub fn ms(from: Instant) -> f64 {
     from.elapsed().as_secs_f64() * 1000.0
 }
 
 /// Times a step from here to the end of the scope it is kept in, and says so if it took a quarter of a
 /// millisecond or more (`span name=… ms=…`). Nothing, not even a clock read, when the log is off.
-pub(crate) fn span(name: &'static str) -> Span {
+#[must_use]
+pub fn span(name: &'static str) -> Span {
     Span(on().then(|| (name, Instant::now())))
 }
 
 /// See [`span`].
-pub(crate) struct Span(Option<(&'static str, Instant)>);
+pub struct Span(Option<(&'static str, Instant)>);
 
 impl Drop for Span {
     fn drop(&mut self) {

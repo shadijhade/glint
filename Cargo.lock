@@ -2668,6 +2668,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "glint-kit"
+version = "0.21.0"
+dependencies = [
+ "async-channel",
+ "glint-core",
+ "glint-model",
+ "glint-win",
+ "gpui-kit",
+ "image",
+ "windows 0.101.0",
+]
+
+[[package]]
 name = "glint-model"
 version = "0.21.0"
 dependencies = [
@@ -2695,6 +2708,7 @@ version = "0.21.0"
 dependencies = [
  "async-channel",
  "glint-core",
+ "glint-kit",
  "glint-model",
  "glint-win",
  "gpui-kit",
