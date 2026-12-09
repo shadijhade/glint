@@ -9,7 +9,7 @@
 //! are exact only up to 16 million of them, so a page can't be a million rows.
 
 use super::on_core::{self, TaskError};
-use super::text::{big_icon, is_archived_path, note_centered, page_list, redraw_after_delay, waiting};
+use super::text::{big_icon, is_archived_path, note_centered, redraw_after_delay, waiting};
 use crate::kit::prelude::*;
 use crate::{actions, t, theme};
 use glint_model::format::{format_count, format_size};
@@ -249,11 +249,7 @@ impl HexPreview {
 
     /// Scrolls the rows a page (Page Down and Page Up in Quick Look). Returns whether it moved.
     pub fn page(&mut self, down: bool, cx: &mut Context<Self>) -> bool {
-        let moved = page_list(&self.scroll, down);
-        if moved {
-            cx.notify();
-        }
-        moved
+        crate::kit::page_view(&self.scroll, down, cx)
     }
 
     /// The selected byte's offset.

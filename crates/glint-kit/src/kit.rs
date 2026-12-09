@@ -479,6 +479,38 @@ pub fn ltr_unit(text: impl Into<SharedString>) -> SharedString {
     }
 }
 
+/// Scrolls a `uniform_list` a page (0.85 of what shows), as Page Down and Page Up do. Returns whether it moved.
+#[must_use]
+pub fn page_list(handle: &gpui_kit::UniformListScrollHandle, down: bool) -> bool {
+    let base = handle.0.borrow().base_handle.clone();
+    let max = base.max_offset().y;
+    let viewport = base.bounds().size.height;
+    if max <= gpui_kit::px(0.) {
+        return false;
+    }
+    let offset = base.offset();
+    let step = viewport * 0.85;
+    let top = if down { offset.y - step } else { offset.y + step }.clamp(-max, gpui_kit::px(0.));
+    if top == offset.y {
+        return false;
+    }
+    base.set_offset(gpui_kit::point(offset.x, top));
+    true
+}
+
+/// [`page_list`], then redraws the view `cx` is for when the list moved. Returns whether it moved.
+pub fn page_view<V: 'static>(
+    handle: &gpui_kit::UniformListScrollHandle,
+    down: bool,
+    cx: &mut gpui_kit::Context<V>,
+) -> bool {
+    let moved = page_list(handle, down);
+    if moved {
+        cx.notify();
+    }
+    moved
+}
+
 /// After this frame (the focus isn't changed mid-render), gives the keyboard to `view` when nothing has it, or when
 /// what has it is `input`, a box that has gone. Focus the person moved anywhere else stays there.
 pub fn take_focus_back(view: &gpui_kit::FocusHandle, input: gpui_kit::FocusHandle, window: &mut Window, cx: &mut App) {

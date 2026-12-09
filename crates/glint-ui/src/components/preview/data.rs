@@ -10,7 +10,7 @@ mod source;
 mod table_viewer;
 
 use super::on_core;
-use super::text::{big_icon, entry_of, is_archived_path, page_list, redraw_after_delay};
+use super::text::{big_icon, entry_of, is_archived_path, redraw_after_delay};
 use crate::components::settings::tools::Tools;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
@@ -228,11 +228,7 @@ impl DataTree {
 
     /// Scrolls the rows a page (Page Down and Page Up in Quick Look). Returns whether it moved.
     pub fn page(&mut self, down: bool, cx: &mut Context<Self>) -> bool {
-        let moved = page_list(&self.scroll, down);
-        if moved {
-            cx.notify();
-        }
-        moved
+        crate::kit::page_view(&self.scroll, down, cx)
     }
 
     /// Stops the query running.

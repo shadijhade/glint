@@ -5,7 +5,7 @@ use crate::components::settings::tools::Tools;
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use gpui_kit::base::actions::Cancel;
-use gpui_kit::{Bounds, ScrollStrategy, UniformListScrollHandle, point};
+use gpui_kit::{Bounds, ScrollStrategy, UniformListScrollHandle};
 use std::cell::Cell;
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -18,7 +18,7 @@ mod helpers;
 mod model;
 mod toolbar;
 
-pub(super) use helpers::{page_list, pill, side_tone};
+pub(super) use helpers::{pill, side_tone};
 pub use model::{State, TextEvent, TextModel};
 
 /// What the text pane asks of the dialog around it.

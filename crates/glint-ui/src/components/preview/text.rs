@@ -14,7 +14,7 @@ use crate::kit::{Editor, EditorState};
 use crate::{actions, core_bridge, i18n, state, t, theme};
 use glint_core::actions::{Output, Report};
 use glint_core::fsx::TextPreview as TextRead;
-use gpui_kit::{ClipboardItem, ScrollHandle, Task, UniformListScrollHandle};
+use gpui_kit::{ClipboardItem, Task};
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
@@ -395,30 +395,6 @@ fn converted(outcome: Result<Report, ConvertError>, window: &mut Window, cx: &mu
         window.push_notification(Notification::error(reason.clone()).title(title), cx);
     }
     made > 0
-}
-
-/// Scrolls a scroll handle's content a page (0.85 of what shows), as Page Down and Page Up do in Quick Look.
-/// Returns whether it moved.
-pub(super) fn page_scroll(handle: &ScrollHandle, down: bool) -> bool {
-    let max = handle.max_offset().y;
-    let viewport = handle.bounds().size.height;
-    if max <= px(0.) {
-        return false;
-    }
-    let offset = handle.offset();
-    let step = viewport * 0.85;
-    let top = if down { offset.y - step } else { offset.y + step }.clamp(-max, px(0.));
-    if top == offset.y {
-        return false;
-    }
-    handle.set_offset(point(offset.x, top));
-    true
-}
-
-/// [`page_scroll`] for a `uniform_list`'s handle.
-pub(super) fn page_list(handle: &UniformListScrollHandle, down: bool) -> bool {
-    let base = handle.0.borrow().base_handle.clone();
-    page_scroll(&base, down)
 }
 
 /// `px` from the reading direction's end edge, for something placed over a corner of its parent.

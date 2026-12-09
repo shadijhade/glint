@@ -2,8 +2,9 @@
 
 use super::analysis::{ByteRow, byte_row, differing};
 use super::backend::{Backend, BytesWindow, Side, run};
-use super::text::{TextPane, page_list, side_tone};
+use super::text::{TextPane, side_tone};
 use super::{BYTES_ROW, KEPT_WINDOWS, LINE, PAGE_ROWS, WINDOW};
+use crate::kit::page_list;
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::format::{format_count, format_size};

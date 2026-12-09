@@ -3,9 +3,10 @@
 use super::backend::{Backend, CoreBackend, Side, is_picture};
 use super::bytes::BytesPane;
 use super::pictures::PicturesPane;
-use super::text::{PaneEvent, TextModel, TextPane, page_list, pill, side_tone};
+use super::text::{PaneEvent, TextModel, TextPane, pill, side_tone};
 use crate::actions;
 use crate::components::settings::tools::Tools;
+use crate::kit::page_list;
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::paths::parent_path;
