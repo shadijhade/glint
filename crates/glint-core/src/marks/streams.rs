@@ -4,6 +4,7 @@
 //! file's dates kept. `glint.tags` keeps 0.16's name and format.
 
 use glint_model::marks::Marks;
+use glint_model::paths::into_text;
 use std::path::{Path, PathBuf};
 
 /// Why marks couldn't be written into a file's streams.
@@ -45,8 +46,7 @@ impl From<Error> for glint_model::marks::NotMarked {
 #[must_use]
 pub fn read(path: &Path) -> Option<Marks> {
     use glint_model::marks::{COMMENT_CAP, LABEL_CAP};
-    let text = path.to_string_lossy();
-    if is_root(&text) {
+    if is_root(path) {
         return None;
     }
     let found = listing(path)?;
@@ -94,7 +94,7 @@ pub fn write(path: &Path, marks: &Marks) -> Result<(), Error> {
     if marks.comment.as_ref().is_some_and(|c| c.len() > COMMENT_CAP) {
         return Err(Error::LongComment);
     }
-    if is_root(&path.to_string_lossy()) {
+    if is_root(path) {
         return Err(Error::Drive);
     }
     // What is written always reads back: a label is one line, a comment has plain line ends.
@@ -157,17 +157,18 @@ pub fn write(path: &Path, marks: &Marks) -> Result<(), Error> {
 
 use glint_model::marks::{STREAM_COMMENT, STREAM_LABEL, STREAM_TAGS};
 
-/// The path of one of the item's streams: `C:\notes.txt:glint.tags`.
+/// The path of one of the item's streams: `C:\notes.txt:glint.tags`. Every unit of the item's path is kept.
 pub(crate) fn stream_of(path: &Path, stream: &str) -> PathBuf {
-    PathBuf::from(format!(
-        "{}:{stream}",
-        path.to_string_lossy().trim_end_matches(['\\', '/'])
-    ))
+    let mut target = crate::fsx::trim_end_separators(path.as_os_str());
+    target.push(format!(":{stream}"));
+    target.into()
 }
 
-/// A drive's root (`C:\`, `\\server\share\`): it takes no marks.
-fn is_root(path: &str) -> bool {
-    let p = path.trim_end_matches(['\\', '/']);
+/// A drive's root (`C:\`, `\\server\share\`): it takes no marks. The text is enough, as an unpaired surrogate never
+/// stands for a separator.
+fn is_root(path: &Path) -> bool {
+    let text = into_text(path);
+    let p = text.trim_end_matches(['\\', '/']);
     if let Some(unc) = p.strip_prefix(r"\\") {
         return !unc.starts_with(['?', '.']) && unc.split(['\\', '/']).filter(|s| !s.is_empty()).count() <= 2;
     }
@@ -295,6 +296,17 @@ mod tests {
     /// When the stream isn't there or can't be read.
     fn stream(path: &str, name: &str) -> std::io::Result<String> {
         fs::read_to_string(format!("{path}:{name}"))
+    }
+
+    #[test]
+    fn marks_of_a_name_with_an_unpaired_surrogate_go_in_its_own_streams() {
+        let Some(s) = scratch() else { return };
+        let (file, _) = crate::testing::surrogate_names(&s.0);
+        let path = s.0.join(&file);
+        write(&path, &all()).unwrap();
+        assert_eq!(read(&path), Some(all()));
+        // Not a file of its own named with U+FFFD, which the stream's path made before.
+        assert_eq!(fs::read_dir(&s.0).unwrap().count(), 2);
     }
 
     #[test]

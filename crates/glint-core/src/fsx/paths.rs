@@ -124,6 +124,41 @@ pub(super) fn normalize_path(path: &Path) -> io::Result<PathBuf> {
     Ok(OsString::from_wide(&units).into())
 }
 
+/// `path` in lower case as `str::to_lowercase` makes text, with every unpaired surrogate kept: a key under which two
+/// names that differ only in one stay apart, as they are on the disk.
+pub(crate) fn lowercase(path: &OsStr) -> OsString {
+    if let Some(text) = path.to_str() {
+        return text.to_lowercase().into();
+    }
+    // Each run of text between unpaired surrogates is lowered as a whole, as `to_lowercase` lowers a final sigma.
+    let mut lowered: Vec<u16> = Vec::with_capacity(path.len());
+    let mut run = String::new();
+    for decoded in char::decode_utf16(path.encode_wide()) {
+        match decoded {
+            Ok(character) => run.push(character),
+            Err(unpaired) => {
+                lowered.extend(run.to_lowercase().encode_utf16());
+                run.clear();
+                lowered.push(unpaired.unpaired_surrogate());
+            }
+        }
+    }
+    lowered.extend(run.to_lowercase().encode_utf16());
+    OsString::from_wide(&lowered)
+}
+
+/// `path` without the separators at its end, with every unit kept.
+pub(crate) fn trim_end_separators(path: &OsStr) -> OsString {
+    let mut units: Vec<u16> = path.encode_wide().collect();
+    while units
+        .last()
+        .is_some_and(|&unit| unit == u16::from(b'\\') || unit == u16::from(b'/'))
+    {
+        units.pop();
+    }
+    OsString::from_wide(&units)
+}
+
 /// Expands Windows-style %NAME% variables; unknown names are left as typed.
 pub(crate) fn expand_vars(text: &str) -> String {
     let mut out = String::new();

@@ -1,8 +1,12 @@
 //! XYplorer's program folder, and reading its `tag.dat`. XYplorer's files are never written, moved or locked: they are
 //! opened with sharing that lets XYplorer write, read whole and closed.
 
+use glint_model::paths::into_text;
+use std::ffi::{OsStr, OsString};
 use std::io::Read;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
+use windows_registry::{CURRENT_USER, Key, LOCAL_MACHINE};
 
 /// XYplorer's own folder for storage modes 1 and 2: two folders above a portable copy's `Data\tag.dat`
 /// when `XYplorer.exe` is there; else the one Windows knows it by; else None.
@@ -45,12 +49,17 @@ pub(crate) fn modified_ms(path: &Path) -> i64 {
 /// The folders where Windows says an `XYplorer.exe` is (App Paths and the uninstall entries), each with the
 /// program in it. Registry reads only.
 fn programs() -> Vec<PathBuf> {
+    programs_in(&[CURRENT_USER, LOCAL_MACHINE])
+}
+
+/// `programs` from the keys under each of `roots`.
+fn programs_in(roots: &[&Key]) -> Vec<PathBuf> {
     use glint_win::registry;
     use windows::Win32::System::Registry::{REG_EXPAND_SZ, REG_SZ};
-    use windows_registry::{CURRENT_USER, Key, LOCAL_MACHINE};
 
     /// A string value (environment variables filled in) of `key` under `root`; the key's own when `name` is empty.
-    fn string(root: &Key, key: &str, name: &str) -> Option<String> {
+    /// Every unit is kept, as the value may be a path.
+    fn string(root: &Key, key: &str, name: &str) -> Option<OsString> {
         let value =
             registry::get_expanded(root, key, name).filter(|value| [REG_SZ, REG_EXPAND_SZ].contains(&value.kind))?;
         let units: Vec<u16> = value
@@ -60,8 +69,19 @@ fn programs() -> Vec<PathBuf> {
             .iter()
             .map(|b| u16::from_le_bytes(*b))
             .collect();
-        let text = String::from_utf16_lossy(&units[..units.iter().position(|&u| u == 0).unwrap_or(units.len())]);
-        Some(text).filter(|t| !t.trim().is_empty())
+        let units = units.split(|&unit| unit == 0).next().unwrap_or_default();
+        (!trim(units).is_empty()).then(|| OsString::from_wide(units))
+    }
+
+    /// `units` without the white space at either end.
+    fn trim(units: &[u16]) -> &[u16] {
+        let space = |unit: &u16| char::from_u32(u32::from(*unit)).is_some_and(char::is_whitespace);
+        let start = units.iter().position(|unit| !space(unit)).unwrap_or(units.len());
+        let end = units
+            .iter()
+            .rposition(|unit| !space(unit))
+            .map_or(start, |last| last + 1);
+        units.get(start..end).unwrap_or_default()
     }
 
     /// The names of `key`'s subkeys (at most 2,000).
@@ -72,13 +92,16 @@ fn programs() -> Vec<PathBuf> {
     }
 
     /// A program path as a registry holds it: quoted, with arguments or an icon number after it.
-    fn exe_folder(value: &str) -> Option<PathBuf> {
-        let v = value.trim();
-        let v = match v.strip_prefix('"') {
-            Some(rest) => rest.split('"').next().unwrap_or(""),
-            None => v.split(',').next().unwrap_or(""),
+    fn exe_folder(value: &OsStr) -> Option<PathBuf> {
+        let (quote, comma) = (u16::from(b'"'), u16::from(b','));
+        let units: Vec<u16> = value.encode_wide().collect();
+        let units = trim(&units);
+        let program = match units.split_first() {
+            Some((&first, rest)) if first == quote => rest.split(|&unit| unit == quote).next(),
+            _ => units.split(|&unit| unit == comma).next(),
         };
-        Path::new(v.trim()).parent().map(Path::to_path_buf)
+        let program = OsString::from_wide(trim(program.unwrap_or_default()));
+        Path::new(&program).parent().map(Path::to_path_buf)
     }
 
     let mut found: Vec<PathBuf> = Vec::new();
@@ -86,14 +109,15 @@ fn programs() -> Vec<PathBuf> {
     let paths32 = r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\App Paths\XYplorer.exe";
     let uninstall = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
     let uninstall32 = r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall";
-    for root in [CURRENT_USER, LOCAL_MACHINE] {
+    for &root in roots {
         for key in [paths, paths32] {
             found.extend(string(root, key, "").and_then(|v| exe_folder(&v)));
         }
         for base in [uninstall, uninstall32] {
             for sub in subkeys(root, base) {
                 let key = format!(r"{base}\{sub}");
-                let named = string(root, &key, "DisplayName").is_some_and(|n| n.to_lowercase().starts_with("xyplorer"));
+                let named = string(root, &key, "DisplayName")
+                    .is_some_and(|n| into_text(n).to_lowercase().starts_with("xyplorer"));
                 if !named {
                     continue;
                 }
@@ -102,9 +126,9 @@ fn programs() -> Vec<PathBuf> {
             }
         }
     }
-    let mut seen: Vec<String> = Vec::new();
+    let mut seen: Vec<OsString> = Vec::new();
     found.retain(|p| {
-        let key = p.to_string_lossy().to_lowercase();
+        let key = crate::fsx::lowercase(p.as_os_str());
         let new = !seen.contains(&key) && p.join("XYplorer.exe").is_file();
         seen.push(key);
         new
@@ -153,6 +177,29 @@ mod tests {
         assert_eq!(read_shared(&big, 5000).unwrap().len(), 5000);
         assert!(read_shared(&dir.join("missing"), 10).is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_program_folder_named_with_an_unpaired_surrogate_is_found_whole() {
+        use glint_win::registry::{self, Value};
+        use windows::Win32::System::Registry::REG_SZ;
+        let dir = folder();
+        let program = dir.join(crate::testing::name_with("XY", 0xD800, "plorer"));
+        put(&program, "XYplorer.exe", b"MZ");
+        let base = format!(r"Software\GlintXyFindTest-{}", std::process::id());
+        let key = format!(r"{base}\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\XYplorer");
+        registry::set_string(&key, "DisplayName", "XYplorer 27.10").unwrap();
+        let data = program
+            .as_os_str()
+            .encode_wide()
+            .chain([0])
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        registry::set(&key, "InstallLocation", &Value { kind: REG_SZ, data }).unwrap();
+        let found = CURRENT_USER.open(&base).map(|root| programs_in(&[&root]));
+        registry::delete_tree(&base).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(found.unwrap(), vec![program]);
     }
 
     #[test]

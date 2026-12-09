@@ -9,8 +9,10 @@ use crate::host::ipc::Channel;
 use glint_model::marks::lines::{NotAnExport, read_export};
 use glint_model::marks::xyplorer::{self, XY_MAX_BYTES, XyError};
 use glint_model::marks::{Label, MAX_LABELS, Marks, Meet, XyExtra, default_labels, label_of, tidy};
+use glint_model::paths::into_text;
 use glint_win::volumes::{DriveLetters, DriveType, NoDiskDialogs, drive_type, volume_serial};
 use std::collections::{HashMap, HashSet};
+use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError, mpsc};
 use std::time::{Duration, Instant};
@@ -296,7 +298,8 @@ fn is_absolute(raw: &str) -> bool {
     (b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':') || raw.starts_with("\\\\")
 }
 
-/// `rel` below `base`, with each `..` going up one folder (and stopping at the root). Nothing is read.
+/// `rel` below `base`, with each `..` going up one folder (and stopping at the root). Nothing is read. The answer is
+/// text, as marks keep paths.
 fn join_up(base: &Path, rel: &str) -> String {
     let mut out = base.to_path_buf();
     for part in rel.split(['\\', '/']) {
@@ -308,7 +311,7 @@ fn join_up(base: &Path, rel: &str) -> String {
             p => out.push(p),
         }
     }
-    out.to_string_lossy().into_owned()
+    into_text(out)
 }
 
 /// What the storage line makes of an item's path.
@@ -334,7 +337,7 @@ struct Ctx<'a> {
     env: &'a Env<'a>,
 }
 
-/// An item's path made whole. Reads only to tell which drive a `?:` path is on.
+/// An item's path made whole, as text, which marks keep. Reads only to tell which drive a `?:` path is on.
 fn whole(raw: &str, c: &Ctx) -> Made {
     if raw.is_empty() || raw.len() > 32_000 || raw.contains('\0') {
         return Made::Missing(raw.to_string());
@@ -342,9 +345,7 @@ fn whole(raw: &str, c: &Ctx) -> Made {
     let strip = |s: &str| s.trim_start_matches(['\\', '/']).to_string();
     match c.storage {
         3 => match &c.folder {
-            Some(folder) if stays_inside(raw) => {
-                Made::Path(folder.join(raw.replace('/', "\\")).to_string_lossy().into_owned())
-            }
+            Some(folder) if stays_inside(raw) => Made::Path(into_text(folder.join(raw.replace('/', "\\")))),
             _ => Made::Missing(raw.to_string()),
         },
         4 => match raw.split_once(':') {
@@ -367,8 +368,10 @@ fn whole(raw: &str, c: &Ctx) -> Made {
                 let drive = c
                     .base
                     .as_ref()
-                    .and_then(|b| b.to_string_lossy().chars().next())
-                    .filter(char::is_ascii_alphabetic);
+                    .and_then(|b| b.as_os_str().encode_wide().next())
+                    .and_then(|unit| u8::try_from(unit).ok())
+                    .filter(u8::is_ascii_alphabetic)
+                    .map(char::from);
                 if let Some(d) = drive {
                     return Made::Path(format!("{d}:\\{rest}"));
                 }
@@ -627,7 +630,8 @@ fn plan(source: &Path, options: ImportOptions, env: &Env) -> Result<ImportPlan, 
         return Err(PlanError::TooBig);
     }
     let mut plan = ImportPlan {
-        source: source.to_string_lossy().into_owned(),
+        // The window holds the plan, and its fields are text.
+        source: into_text(source),
         changed: xy_find::modified_ms(source),
         ..ImportPlan::default()
     };

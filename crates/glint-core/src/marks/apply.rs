@@ -16,7 +16,7 @@ use glint_model::format::now_ms;
 use glint_model::marks::{
     Change, Label, Line, MAX_LABELS, Marks, Meet, Outcome, Why, label_of, meet, read_ledger, tidy, write_ledger,
 };
-use glint_model::paths::path_key;
+use glint_model::paths::{into_text, path_key};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 use std::fs::Metadata;
@@ -281,7 +281,8 @@ impl Journal {
     }
 
     fn path(&self) -> Option<String> {
-        self.file.as_ref().map(|(_, p)| p.to_string_lossy().into_owned())
+        // The report's journal is text, as Take back is handed it.
+        self.file.as_ref().map(|(_, p)| into_text(p))
     }
 }
 
@@ -628,7 +629,7 @@ fn last_import_in(data: &Path) -> Option<LastImport> {
     };
     let (labels, made) = (labels_of("labels"), labels_of("made"));
     Some(LastImport {
-        journal: newest.1.to_string_lossy().into_owned(),
+        journal: into_text(newest.1),
         source,
         at,
         items: lines.count() as u64,

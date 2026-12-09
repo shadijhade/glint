@@ -4,6 +4,7 @@
 use crate::host::async_runtime::JoinError;
 use glint_model::marks::lines::BESIDE_MAX_BYTES;
 use glint_model::marks::{BESIDE_NAME, Beside, Line, Marks, read_beside, write_beside};
+use glint_model::paths::into_text;
 use std::collections::{HashMap, HashSet};
 use std::io::{self, Read};
 use std::path::Path;
@@ -164,10 +165,8 @@ pub fn change(folder: &Path, changes: &[(String, Marks)], at: i64) -> Result<(),
     }
     if now.lines.len() > 32 {
         if let Ok(entries) = crate::fsx::read_dir(folder) {
-            let present: HashSet<String> = entries
-                .into_iter()
-                .map(|e| e.name.to_string_lossy().to_lowercase())
-                .collect();
+            // A sidecar names its items as text, so a listed name is matched by its text.
+            let present: HashSet<String> = entries.into_iter().map(|e| into_text(e.name).to_lowercase()).collect();
             now.lines.retain(|l| present.contains(&l.name.to_lowercase()));
         } else {
             now.lines

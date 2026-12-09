@@ -106,6 +106,19 @@ fn variables_in_a_path_are_expanded_and_every_unit_kept() {
     assert_eq!(expand_vars_os(OsStr::new("100% done %%")), "100% done %%");
 }
 
+#[test]
+fn a_lowered_key_keeps_every_unpaired_surrogate() {
+    assert_eq!(lowercase(OsStr::new("\u{C9}T\u{C9}.TXT")), "\u{E9}t\u{E9}.txt");
+    // A sigma at a word's end lowers to the final form, as str::to_lowercase lowers it.
+    assert_eq!(
+        lowercase(OsStr::new("\u{39F}\u{394}\u{39F}\u{3A3}")),
+        "\u{3BF}\u{3B4}\u{3BF}\u{3C2}"
+    );
+    let upper = name_with("A\u{3A3}", 0xD800, "\u{3A3}B");
+    assert_eq!(lowercase(&upper), name_with("a\u{3C2}", 0xD800, "\u{3C3}b"));
+    assert_ne!(lowercase(&upper), lowercase(&name_with("A\u{3A3}", 0xDBFF, "\u{3A3}B")));
+}
+
 /// An empty folder for one test of [`real_paths`], with `surrogate_names`' two items in it.
 fn lossy_scratch(test: &str) -> (PathBuf, OsString, OsString) {
     let dir = std::env::temp_dir().join(format!("glint-lossy-{test}-{}", std::process::id()));

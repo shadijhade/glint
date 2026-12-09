@@ -10,6 +10,7 @@
 
 use super::{Change, Marks, Sidecars, World, beside, caps, find, ledger, sidecar, split, streams, work};
 use std::collections::{HashMap, HashSet};
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -19,11 +20,11 @@ use std::time::{Duration, Instant};
 /// (`has_streams` alone costs a Windows call each).
 fn streams_here(path: &Path) -> bool {
     // Process-wide because every copy job on every tab asks about the same volumes, and the answers expire after 10 s.
-    static KNOWN: Mutex<Option<HashMap<String, (bool, Instant)>>> = Mutex::new(None);
+    static KNOWN: Mutex<Option<HashMap<OsString, (bool, Instant)>>> = Mutex::new(None);
     let Some(folder) = path.parent().filter(|f| !f.as_os_str().is_empty()) else {
         return caps::has_streams(path);
     };
-    let key = folder.to_string_lossy().to_lowercase();
+    let key = crate::fsx::lowercase(folder.as_os_str());
     if let Some(&(answer, at)) = KNOWN
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -145,7 +146,7 @@ fn carry_in(pairs: &[(String, String)], moved: bool, folders: bool, w: &World<'_
     };
 
     // A move: the source's line goes from its folder's sidecar (one write a folder) and from the ledger.
-    let mut lines: HashMap<String, (PathBuf, Vec<(String, Marks)>)> = HashMap::new();
+    let mut lines: HashMap<OsString, (PathBuf, Vec<(String, Marks)>)> = HashMap::new();
     let mut ledger_gone: Vec<&str> = Vec::new();
     for (dest, source) in &after {
         if !dest.is_empty() && !wrote.contains(dest) {
@@ -160,7 +161,7 @@ fn carry_in(pairs: &[(String, String)], moved: bool, folders: bool, w: &World<'_
                 .is_some()
             {
                 lines
-                    .entry(folder.to_string_lossy().to_lowercase())
+                    .entry(crate::fsx::lowercase(folder.as_os_str()))
                     .or_insert_with(|| (folder, Vec::new()))
                     .1
                     .push((name, Marks::default()));

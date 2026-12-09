@@ -26,7 +26,7 @@ pub use listing::{InArchive, ListError, ListKind, Listing, list_folder};
 pub use lossy::real_paths;
 pub use network::on_other_computer;
 pub use paths::{Resolved, normalize, resolve_path};
-pub(crate) use paths::{expand_vars, expand_vars_os};
+pub(crate) use paths::{expand_vars, expand_vars_os, lowercase, trim_end_separators};
 pub use sort::sort_entries;
 use std::ffi::OsString;
 use std::io;

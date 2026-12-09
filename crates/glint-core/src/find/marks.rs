@@ -5,6 +5,7 @@ use glint_model::marks::{Beside, Line, Marks, Wanted, tidy};
 use glint_model::paths::path_key;
 use shadui_index::query::NameMatcher;
 use std::collections::{HashMap, HashSet};
+use std::ffi::{OsStr, OsString};
 use std::path::Path;
 #[cfg(test)]
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -14,7 +15,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 /// the whole search (four threads share them), and the ledger as it was when the search began.
 pub(super) struct MarkedBy {
     wanted: Wanted,
-    folders: Mutex<HashMap<String, Arc<OnceLock<Option<Beside>>>>>,
+    folders: Mutex<HashMap<OsString, Arc<OnceLock<Option<Beside>>>>>,
     /// By path as `path_key` makes it.
     ledger: HashMap<String, Line>,
     #[cfg(test)]
@@ -45,7 +46,7 @@ impl MarkedBy {
 
     /// The folder's sidecar: read by whichever thread asks first, while the others asking for it wait.
     fn sidecar(&self, folder: &Path) -> Arc<OnceLock<Option<Beside>>> {
-        let key = folder.to_string_lossy().to_lowercase();
+        let key = crate::fsx::lowercase(folder.as_os_str());
         let cell = self
             .folders
             .lock()
@@ -67,13 +68,13 @@ impl MarkedBy {
             return tidy(&marks);
         }
         let item = Path::new(path.trim_end_matches(['\\', '/']));
-        if let (Some(folder), Some(name)) = (item.parent().filter(|f| !f.as_os_str().is_empty()), item.file_name()) {
+        let folder = item.parent().filter(|f| !f.as_os_str().is_empty());
+        if let (Some(folder), Some(name)) = (folder, item.file_name().and_then(OsStr::to_str)) {
             let side = self.sidecar(folder);
-            let name = name.to_string_lossy();
             if let Some(line) = side
                 .get()
                 .and_then(Option::as_ref)
-                .and_then(|b| crate::marks::beside::line(b, &name))
+                .and_then(|b| crate::marks::beside::line(b, name))
                 .filter(|l| !l.marks.is_empty())
             {
                 return tidy(&line.marks);
@@ -106,9 +107,7 @@ impl MarkedBy {
                 continue;
             }
             let path = line.name.trim_end_matches(['\\', '/']);
-            let name = Path::new(path)
-                .file_name()
-                .map_or_else(|| path.to_string(), |n| n.to_string_lossy().into_owned());
+            let name = Path::new(path).file_name().and_then(OsStr::to_str).unwrap_or(path);
             let lower = name.to_lowercase();
             let folded = (!name.is_ascii()).then_some(lower.as_bytes());
             if matcher.matches_in(name.as_bytes(), folded, key.as_bytes()) {

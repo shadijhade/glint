@@ -30,6 +30,7 @@ use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::marks::{COMMENT_CAP, Label, Line, NotMarked, TAGS_CAP, Why, default_labels, settled, tidy};
 use ledger::Ledger;
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
@@ -105,10 +106,10 @@ fn real<R>(f: impl FnOnce(&World<'_>) -> R) -> R {
 
 /// The sidecars read in one batch, by folder in lower case: each is looked for once, and `OnceLock` coalesces
 /// concurrent Rayon threads so a folder's `.glint-marks` is only opened and parsed once.
-type Sidecars = Mutex<HashMap<String, Arc<std::sync::OnceLock<Option<beside::IndexedBeside>>>>>;
+type Sidecars = Mutex<HashMap<OsString, Arc<std::sync::OnceLock<Option<beside::IndexedBeside>>>>>;
 
 fn sidecar(cache: &Sidecars, folder: &Path) -> Arc<std::sync::OnceLock<Option<beside::IndexedBeside>>> {
-    let key = folder.to_string_lossy().to_lowercase();
+    let key = crate::fsx::lowercase(folder.as_os_str());
     let cell = {
         let mut guard = cache.lock().unwrap_or_else(PoisonError::into_inner);
         guard
@@ -123,7 +124,7 @@ fn sidecar(cache: &Sidecars, folder: &Path) -> Arc<std::sync::OnceLock<Option<be
 /// The folder an item is in and its name; None for a drive's root, a relative name or anything with no name.
 fn split(path: &str) -> Option<(PathBuf, String)> {
     let p = Path::new(path.trim_end_matches(['\\', '/']));
-    let name = p.file_name()?.to_string_lossy().into_owned();
+    let name = p.file_name()?.to_str()?.to_owned();
     let folder = p.parent()?;
     (!folder.as_os_str().is_empty()).then(|| (folder.to_path_buf(), name))
 }
@@ -249,7 +250,7 @@ fn work_with(items: Vec<(String, Change)>, w: &World<'_>, labels: &[Label]) -> V
     let sidecars = Sidecars::default();
     let mut out: Vec<Outcome> = Vec::with_capacity(items.len());
     let mut groups: Vec<Group> = Vec::new();
-    let mut by_folder: HashMap<String, usize> = HashMap::new();
+    let mut by_folder: HashMap<OsString, usize> = HashMap::new();
     let mut ledger_take: Vec<String> = Vec::new();
     let mut ledger_put: Vec<usize> = Vec::new();
 
@@ -262,7 +263,7 @@ fn work_with(items: Vec<(String, Change)>, w: &World<'_>, labels: &[Label]) -> V
         let after = settled(labels, &change.apply(&base));
         let i = out.len();
         let mut group_of = |folder: &Path, groups: &mut Vec<Group>| {
-            let key = folder.to_string_lossy().to_lowercase();
+            let key = crate::fsx::lowercase(folder.as_os_str());
             *by_folder.entry(key).or_insert_with(|| {
                 groups.push(Group {
                     folder: folder.to_path_buf(),
@@ -477,7 +478,7 @@ fn kept_elsewhere(folder: &str, items: &mut Vec<MarkedIn>, w: &World<'_>) {
         let bare = |p: &str| p.trim_end_matches(['\\', '/']).to_lowercase();
         let here = bare(folder);
         for line in w.ledger().lines() {
-            if let Some((_, name)) = split(&line.name).filter(|(p, _)| bare(&p.to_string_lossy()) == here) {
+            if let Some((_, name)) = split(&line.name).filter(|(p, _)| p.to_str().is_some_and(|p| bare(p) == here)) {
                 add(&name, &line.marks);
             }
         }

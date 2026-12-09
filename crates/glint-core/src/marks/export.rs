@@ -2,10 +2,12 @@
 //! `XYplorerTag.dat` that XYplorer's `tagload` merges.
 
 use super::{Sidecars, World, find, real};
+use crate::fsx::{lowercase, trim_end_separators};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::marks::lines::{Export, Line, write_export};
 use glint_model::marks::xyplorer::{self, XyItem};
 use glint_model::marks::{BESIDE_NAME, Label, MAX_LABELS, Marks, label_of};
+use glint_model::paths::into_text;
 use rayon::prelude::*;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -66,18 +68,20 @@ pub async fn marks_export_with(
 /// any case; None when `path` isn't `folder` or below it. Reads nothing.
 #[must_use]
 pub fn rest_under(folder: &str, path: &str) -> Option<String> {
-    let mut rest = Path::new(path).components();
-    for part in Path::new(folder).components() {
+    rest_below(Path::new(folder), Path::new(path))
+}
+
+/// `rest_under` for paths, with names that differ only in an unpaired surrogate kept apart. The rest is text, as a
+/// marks file holds it.
+fn rest_below(folder: &Path, path: &Path) -> Option<String> {
+    let mut rest = path.components();
+    for part in folder.components() {
         let next = rest.next()?;
-        if next.as_os_str().to_string_lossy().to_lowercase() != part.as_os_str().to_string_lossy().to_lowercase() {
+        if lowercase(next.as_os_str()) != lowercase(part.as_os_str()) {
             return None;
         }
     }
-    Some(
-        rest.map(|c| c.as_os_str().to_string_lossy().into_owned())
-            .collect::<Vec<_>>()
-            .join("\\"),
-    )
+    Some(rest.map(|c| into_text(c.as_os_str())).collect::<Vec<_>>().join("\\"))
 }
 
 /// `rest` written from a folder `lead` above the one exported.
@@ -110,7 +114,7 @@ fn walk(root: &Path, stop: &AtomicBool) -> Result<Vec<PathBuf>, Error> {
         // A folder that can't be read is skipped.
         let Ok(entries) = std::fs::read_dir(&dir) else { continue };
         for entry in entries.flatten() {
-            if entry.file_name().to_string_lossy().eq_ignore_ascii_case(BESIDE_NAME) {
+            if entry.file_name().eq_ignore_ascii_case(BESIDE_NAME) {
                 continue;
             }
             let path = entry.path();
@@ -187,35 +191,32 @@ fn export_in(
     stop: &AtomicBool,
     w: &World<'_>,
 ) -> Result<u64, Error> {
-    let name = to.file_name().map(|n| n.to_string_lossy().to_lowercase());
-    if name.as_deref() == Some("tag.dat") {
+    if to.file_name().is_some_and(|name| name.eq_ignore_ascii_case("tag.dat")) {
         return Err(Error::TagDat);
     }
     // A drive's root keeps its separator: `C:` alone is the drive's current folder.
-    let root = root.to_string_lossy();
-    let trimmed = root.trim_end_matches(['\\', '/']);
-    let root = if trimmed.ends_with(':') {
-        format!("{trimmed}\\")
-    } else {
-        trimmed.to_string()
-    };
+    let mut root = trim_end_separators(root.as_os_str());
+    if root.as_encoded_bytes().ends_with(b":") {
+        root.push("\\");
+    }
+    let root = PathBuf::from(root);
     // The paths are written from the folder the file is in (as XYplorer's storage 3 is, and as Import marks… reads
     // them back): the file goes in the folder exported, or in one above it.
     let lead = to
         .parent()
         .filter(|base| !base.as_os_str().is_empty())
-        .and_then(|base| rest_under(&base.to_string_lossy(), &root));
+        .and_then(|base| rest_below(base, &root));
     let Some(lead) = lead else {
-        let name = Path::new(&root)
+        let name = root
             .file_name()
-            .map_or_else(|| root.clone(), |n| n.to_string_lossy().into_owned());
+            .map_or_else(|| root.display().to_string(), |n| n.display().to_string());
         return Err(Error::Outside(name));
     };
     let stopped = || stop.load(Ordering::Relaxed);
     if stopped() {
         return Err(Error::Stopped);
     }
-    let items = walk(Path::new(&root), stop)?;
+    let items = walk(&root, stop)?;
 
     // The marks of each item, from the first home that has any; a folder's sidecar is read once.
     let sidecars = Sidecars::default();
@@ -225,13 +226,15 @@ fn export_in(
             if stopped() {
                 return None;
             }
+            // A marks file holds text.
             let rel = p
                 .strip_prefix(&root)
                 .ok()?
                 .components()
-                .map(|c| c.as_os_str().to_string_lossy())
+                .map(|c| into_text(c.as_os_str()))
                 .collect::<Vec<_>>();
-            let marks = find(&p.to_string_lossy(), w, &sidecars).0;
+            // Marks take a path as text.
+            let marks = find(&into_text(p), w, &sidecars).0;
             (!marks.is_empty()).then(|| (with_lead(&lead, &rel.join("\\")), marks))
         })
         .collect();
@@ -243,7 +246,7 @@ fn export_in(
     if !w.ledger_empty() {
         for line in w.ledger().lines() {
             let path = line.name.replace('/', "\\");
-            let Some(rest) = rest_under(&root, &path).filter(|rest| !rest.is_empty()) else {
+            let Some(rest) = rest_below(&root, Path::new(&path)).filter(|rest| !rest.is_empty()) else {
                 continue;
             };
             if !line.marks.is_empty() && std::fs::symlink_metadata(&path).is_err() {
@@ -271,6 +274,7 @@ mod tests {
     use super::*;
     use crate::marks::ledger::Ledger;
     use crate::marks::{caps, streams, work};
+    use crate::testing::name_with;
     use glint_model::marks::lines::read_export;
     use glint_model::marks::{Change, Why, default_labels};
     use std::sync::Mutex;
@@ -483,6 +487,25 @@ mod tests {
         assert!(!to.exists() && !temp_in(&root));
         assert_eq!(std::fs::read_dir(&out).unwrap().flatten().count(), 0);
         let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&out);
+    }
+
+    #[test]
+    fn a_file_in_a_folder_that_differs_only_in_an_unpaired_surrogate_is_outside_and_not_written() {
+        let (dir, out) = (folder(), folder());
+        let l = ledger_in(&out);
+        let w = world(&l);
+        let (root, twin) = (
+            dir.join(name_with("a", 0xD800, "b")),
+            dir.join(name_with("a", 0xDBFF, "b")),
+        );
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(&twin).unwrap();
+        let to = twin.join("e.jsonl");
+        let got = export_in(&root, &to, Format::Glint, &[], &AtomicBool::new(false), &w);
+        assert!(matches!(got, Err(Error::Outside(_))), "{got:?}");
+        assert!(!to.exists());
+        let _ = std::fs::remove_dir_all(&dir);
         let _ = std::fs::remove_dir_all(&out);
     }
 
