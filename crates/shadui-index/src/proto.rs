@@ -5,6 +5,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::filetime::to_unix_ms;
 pub use crate::history::Kind;
 use crate::{le, wtf8};
 use serde::{Deserialize, Serialize};
@@ -488,14 +489,10 @@ pub struct HitOf<P> {
 /// A search result whose path is text, with U+FFFD for each unpaired surrogate.
 pub type Hit = HitOf<String>;
 
-/// FILETIME (100 ns since 1601) to Unix milliseconds.
+/// FILETIME (100 ns since 1601) to Unix milliseconds, with 0 for a FILETIME of 0 or less, which holds no time.
 #[must_use]
 pub fn unix_ms(filetime: i64) -> i64 {
-    if filetime <= 0 {
-        0
-    } else {
-        (filetime - 116_444_736_000_000_000) / 10_000
-    }
+    to_unix_ms(filetime).unwrap_or(0)
 }
 
 /// Appends one hit: flags, attributes, size, modified, then the path as length-prefixed UTF-8.

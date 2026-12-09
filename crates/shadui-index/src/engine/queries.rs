@@ -4,6 +4,7 @@ use super::{
     BATCH, ERROR_BROKEN_PIPE, Engine, FolderError, MAX_HISTORY, MAX_HITS, MAX_TARGETS, MAX_USAGE_DEPTH,
     MAX_USAGE_ITEMS, MapAnswer, Slot, merged, ms, now_ms,
 };
+use crate::filetime;
 use crate::growth::RecordHasher;
 use crate::history;
 use crate::proto::{
@@ -172,7 +173,7 @@ impl Engine {
         let run = SearchRun {
             targets: &targets,
             request,
-            now: now_ms() * 10_000 + 116_444_736_000_000_000,
+            now: filetime::from_unix_ms(now_ms()),
             excludes: &excludes,
             word: word.as_bytes(),
             max: request.max_results.filter(|&m| m > 0).unwrap_or(MAX_HITS).min(MAX_HITS),

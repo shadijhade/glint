@@ -4,6 +4,7 @@
 use super::marks::{encode_marks, load_marks, load_tags, remove_stale_tags, write_marks};
 use super::watch::{Idle, Watch};
 use super::{Engine, RETRY_AFTER_PANIC, Slot, UNREADABLE_EVERY, local_day, ms, now_ms};
+use crate::filetime;
 use crate::growth::Growth;
 use crate::history::{self, Paths};
 use crate::proto::VolumeStatus;
@@ -302,8 +303,7 @@ impl Engine {
             state: "scanning".into(),
             ..Default::default()
         };
-        let since =
-            (now_ms() - i64::try_from(SCAN_REPLAY.as_millis()).unwrap_or(i64::MAX)) * 10_000 + 116_444_736_000_000_000;
+        let since = filetime::from_unix_ms(now_ms() - i64::try_from(SCAN_REPLAY.as_millis()).unwrap_or(i64::MAX));
         let progress = |done: u64, total: u64| {
             let mut status = slot.status.lock().unwrap_or_else(PoisonError::into_inner);
             (status.progress, status.progress_total) = (done, total);

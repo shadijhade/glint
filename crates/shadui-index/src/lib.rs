@@ -14,6 +14,7 @@
 #![cfg_attr(test, expect(clippy::missing_panics_doc, reason = "tests panic when they fail"))]
 #![warn(missing_docs)]
 
+mod filetime;
 /// The entry points the fuzz targets in `fuzz/` run (docs/fuzzing.md).
 #[cfg(any(test, fuzzing))]
 pub mod fuzzing;

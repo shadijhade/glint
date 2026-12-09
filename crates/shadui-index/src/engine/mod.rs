@@ -3,6 +3,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::filetime;
 use crate::history::History;
 #[cfg(test)]
 use crate::history::Paths;
@@ -71,7 +72,7 @@ pub(crate) fn now_ms() -> i64 {
 /// The day `ms` (Unix ms) falls on in the local time zone, counted from 1601.
 /// Growth marks are taken one per local day.
 fn local_day(ms: i64) -> i64 {
-    let utc = ms * 10_000 + 116_444_736_000_000_000;
+    let utc = filetime::from_unix_ms(ms);
     win::local_file_time(utc).unwrap_or(utc) / 864_000_000_000
 }
 
