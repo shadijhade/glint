@@ -20,8 +20,11 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once, PoisonError};
 /// Where a thumbnail came from: Glint's memory of it, Windows' cache, or made from the file just now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ThumbFrom {
+    /// Kept in Glint's own memory.
     Memory,
+    /// Read from Windows' thumbnail cache.
     Cache,
+    /// Made from the file by the shell's handler.
     Made,
 }
 
@@ -32,6 +35,7 @@ pub struct Thumbnail {
     pub pixels: Option<Arc<Pixels>>,
     /// For none: the file has none for good, rather than none yet (an online-only file, a handler that timed out).
     pub lasting: bool,
+    /// Where it came from.
     pub from: ThumbFrom,
     /// Milliseconds the shell spent on it.
     pub ms: f32,
@@ -43,6 +47,7 @@ pub enum Error {
     /// The request was dropped.
     #[error("cancelled")]
     Cancelled,
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }
@@ -582,12 +587,19 @@ pub async fn thumbnail_ahead(state: State<'_, Thumbs>, ask: Ask) -> Result<Thumb
 /// What a tab asks for: a thumbnail of a file as it is (`modified`, `bytes`), at `size`.
 #[derive(Debug)]
 pub struct Ask {
+    /// The file's path.
     pub path: String,
+    /// The size to make, in pixels.
     pub size: u32,
+    /// The file's last write time, in milliseconds since 1970. A changed value asks for a new thumbnail.
     pub modified: f64,
+    /// The file's size in bytes. A changed value asks for a new thumbnail.
     pub bytes: f64,
+    /// Answer from the caches only, without running a handler.
     pub cached_only: bool,
+    /// The tab that asks. Its requests are queued and dropped together.
     pub lane: String,
+    /// The request's number within `lane`.
     pub seq: u32,
 }
 
@@ -683,8 +695,11 @@ pub fn cancel_prefetches(state: &State<'_, Thumbs>, lane: &str) {
 /// A thumbnail's pixels: top-down rows of straight-alpha BGRA, as the window draws them.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Pixels {
+    /// The width in pixels.
     pub width: u32,
+    /// The height in pixels.
     pub height: u32,
+    /// `width * height * 4` bytes, the first row at the top.
     pub bgra: Vec<u8>,
 }
 

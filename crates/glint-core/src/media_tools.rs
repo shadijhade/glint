@@ -25,21 +25,28 @@ const PLAYS_AUDIO: &[&str] = &["aac", "mp3", "opus", "vorbis", "flac", "pcm_s16l
 /// Why a video or recording couldn't be read, or a copy that plays couldn't be made.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// ffprobe found no video or audio stream.
     #[error("FFmpeg finds no video or sound in it")]
     NothingToPlay,
+    /// `ffprobe.exe` was found but Windows couldn't start it.
     #[error("Couldn't start ffprobe: {0}")]
     StartFfprobe(io::Error),
+    /// `ffmpeg.exe` was found but Windows couldn't start it.
     #[error("Couldn't start FFmpeg: {0}")]
     StartFfmpeg(io::Error),
     /// The last line ffprobe printed.
     #[error("{0}")]
     Ffprobe(String),
+    /// FFmpeg isn't installed or can't be found.
     #[error(transparent)]
     Tool(#[from] tools::Error),
+    /// ffmpeg ran and failed, or was stopped.
     #[error(transparent)]
     Run(#[from] ToolError),
+    /// A file couldn't be read or written.
     #[error(transparent)]
     Io(#[from] io::Error),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }
@@ -47,6 +54,7 @@ pub enum Error {
 /// Shared by every copy being made, since [`media_cancel`] is given no handle to the one it stops.
 static STOP: AtomicBool = AtomicBool::new(false);
 
+/// Stops the copies that are being made.
 pub fn media_cancel() {
     STOP.store(true, Ordering::SeqCst);
 }
@@ -82,8 +90,11 @@ pub(crate) fn ffprobe() -> Result<Command, tools::Error> {
 pub struct Probe {
     /// Seconds.
     pub duration: f64,
+    /// The first video stream's width in pixels. 0 for a sound.
     pub width: u32,
+    /// The first video stream's height in pixels. 0 for a sound.
     pub height: u32,
+    /// The first video stream's frame rate, in frames per second. 0 for a sound.
     pub fps: f64,
     /// The first video stream's codec (h264, hevc…), "" for a sound.
     pub video: String,

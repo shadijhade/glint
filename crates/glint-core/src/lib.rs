@@ -321,8 +321,10 @@ pub enum TextSaid {
     /// Lines found.
     Matches(Vec<TextMatch>),
     /// The end-of-search summary: how long it took, in milliseconds.
-    /// How long ripgrep ran, in milliseconds. None when its summary gave no time.
-    Summary { elapsed_ms: Option<f64> },
+    Summary {
+        /// How long ripgrep ran, in milliseconds. None when its summary gave no time.
+        elapsed_ms: Option<f64>,
+    },
     /// The search failed, with the tool's words.
     Error(String),
     /// The search is over.

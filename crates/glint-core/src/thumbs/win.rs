@@ -167,6 +167,7 @@ pub fn made_here(path: &Path, size: u32) -> Result<Pixels, Failed> {
 /// associations, and by the app the person chose to open it with, which could bring a handler of
 /// its own.
 pub fn photo_provider(path: &Path) -> bool {
+    // Process-wide: one answer for each extension in `BUILT_IN`, for the whole run.
     static KNOWN: [OnceLock<bool>; BUILT_IN.len()] = [const { OnceLock::new() }; BUILT_IN.len()];
     let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
         return false;
@@ -193,6 +194,7 @@ const OWN: [&str; 1] = [".pdf"];
 /// handler, for its extension or for the app chosen to open it (Acrobat's, say, wins). Asked once
 /// per extension.
 pub fn own_thumbnail(path: &Path) -> bool {
+    // Process-wide: one answer for each extension in `OWN`, for the whole run.
     static KNOWN: [OnceLock<bool>; OWN.len()] = [const { OnceLock::new() }; OWN.len()];
     let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
         return false;

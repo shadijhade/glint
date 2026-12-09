@@ -26,34 +26,47 @@ const MAX_WHOLE: u64 = 64 << 20;
 /// Why a spreadsheet couldn't be read.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The file's extension is none that Glint reads as a spreadsheet. Holds the extension.
     #[error("Not a spreadsheet: .{0}")]
     NotASpreadsheet(String),
+    /// The workbook is over the size limit.
     #[error("This workbook is over {} MB, too big to preview: open it to read it.", MAX_WHOLE >> 20)]
     TooBig,
+    /// Every sheet is hidden or there are none.
     #[error("This workbook has no sheet to show.")]
     NoSheet,
+    /// The `.xlsx` reader failed.
     #[error("This workbook can't be read: {0}")]
     Xlsx(XlsxError),
+    /// The `.xlsb` reader failed.
     #[error("This workbook can't be read: {0}")]
     Xlsb(XlsbError),
+    /// The `.xls` reader failed.
     #[error("This workbook can't be read: {0}")]
     Xls(XlsError),
+    /// The `.ods` reader failed.
     #[error("This workbook can't be read: {0}")]
     Ods(OdsError),
+    /// The file couldn't be read.
     #[error(transparent)]
     Io(#[from] io::Error),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }
 
+/// A sheet of a workbook, as a table.
 #[derive(Debug)]
 pub struct SheetPreview {
+    /// The sheet's cells, up to the preview's limits.
     pub table: TablePreview,
     /// A workbook's sheets that aren't hidden, in order, and the one shown.
     pub sheets: Vec<String>,
+    /// The index in `sheets` of the sheet shown.
     pub sheet: usize,
     /// Rows and columns in all: the sheet's used range.
     pub total_rows: u64,
+    /// The number of columns in the sheet's used range.
     pub total_cols: u64,
 }
 

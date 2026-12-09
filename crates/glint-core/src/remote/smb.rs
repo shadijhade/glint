@@ -49,7 +49,9 @@ static REFUSED: LazyLock<Mutex<HashMap<String, Tried>>> = LazyLock::new(Default:
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
 pub struct Refusal {
+    /// What kind of trouble it is. None when the folder view can't do anything about it.
     pub trouble: Option<Trouble>,
+    /// The refusal in words for the person.
     pub message: String,
 }
 
@@ -62,13 +64,16 @@ impl Refusal {
 /// Why a connection that was tried doesn't work ([`test()`]).
 #[derive(Debug, thiserror::Error)]
 pub enum TestError {
+    /// The connection names no share.
     #[error("Which share? Its address goes in the connection, as \\\\server\\share")]
     NoShare,
+    /// The share refused the sign-in.
     #[error(transparent)]
     Refused(#[from] Refusal),
     /// Windows signed in, but the folder couldn't be read.
     #[error("{}", crate::fsx::describe(.0))]
     Folder(#[source] io::Error),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }
@@ -84,7 +89,9 @@ pub enum Trouble {
     NotAllowed,
     /// The account is locked out (too many wrong passwords), turned off, or its password expired.
     Locked,
+    /// The account is turned off at the server.
     Disabled,
+    /// The account's password has expired.
     Expired,
     /// Windows is signed in to the server as someone else, and no other name of it was found.
     OtherAccount,
@@ -94,6 +101,7 @@ pub enum Trouble {
     Unsigned,
     /// The server doesn't answer: asleep, off, or on another network. `wakeable`: Glint knows its network card.
     Asleep {
+        /// Glint has seen the server's network card, so Wake-on-LAN can be tried.
         wakeable: bool,
     },
 }
@@ -780,12 +788,16 @@ pub fn answers(server: &str) -> bool {
 /// Why a wake-up couldn't be sent ([`wake`]).
 #[derive(Debug, thiserror::Error)]
 pub enum WakeError {
+    /// The server's network card hasn't been seen, so there is no address to wake. Holds the server.
     #[error("Glint hasn't seen {0}'s network card yet")]
     NoCard(String),
+    /// The server's IP address hasn't been seen. Holds the server.
     #[error("Glint hasn't seen {0}'s address yet")]
     NoAddress(String),
+    /// A UDP socket couldn't be made or set up.
     #[error("Glint couldn't send the wake-up: {0}")]
     Socket(io::Error),
+    /// The packet left on no network.
     #[error("Glint couldn't send the wake-up on this network")]
     NotSent,
 }

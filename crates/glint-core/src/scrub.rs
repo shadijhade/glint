@@ -38,7 +38,6 @@ impl std::fmt::Debug for VideoFrames {
 /// Why a video's frames couldn't be read.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    /// `what` says what failed.
     /// A Media Foundation call failed.
     #[error("{what}: {error}")]
     Windows {

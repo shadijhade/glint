@@ -8,30 +8,45 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
+/// The answer to whether a file matches its sums file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SingleCheckResult {
+    /// Whether the file's checksum is the one listed.
     pub matched: bool,
+    /// A sentence for the window: the file's name and whether it matches, with the algorithm.
     pub message: String,
 }
 
 /// Why a file couldn't be checked against a checksum file.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The path isn't a file.
     #[error("Target item is not a file")]
     NotAFile,
+    /// The sums file's name doesn't say which algorithm it uses.
     #[error("Unsupported checksum file format")]
     UnknownKind,
+    /// The sums file couldn't be read.
     #[error("Couldn't read checksum file: {0}")]
     ReadSums(io::Error),
+    /// The sums file has no usable line.
     #[error("No valid checksum entries found in this file")]
     NoEntries,
+    /// The sums file doesn't list the file.
     #[error("“{name}” is not listed in this {algo} file")]
-    NotListed { name: String, algo: &'static str },
+    NotListed {
+        /// The file's name.
+        name: String,
+        /// The sums file's algorithm.
+        algo: &'static str,
+    },
+    /// The file couldn't be read to compute its checksum.
     #[error("Couldn't read the file to compute its checksum")]
     ReadFile,
     /// The checksum's kind.
     #[error("Couldn't compute {0}")]
     NoDigest(&'static str),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }

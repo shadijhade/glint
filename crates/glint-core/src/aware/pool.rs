@@ -14,6 +14,7 @@ use std::sync::OnceLock;
 
 // One pool for each lane in the whole app, so that probes from every tab share the lane's threads.
 static QUIET: OnceLock<Option<rayon::ThreadPool>> = OnceLock::new();
+// The same for the Now lane.
 static NOW: OnceLock<Option<rayon::ThreadPool>> = OnceLock::new();
 
 /// The machine's cores, 4 when it can't say.

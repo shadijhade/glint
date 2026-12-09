@@ -212,6 +212,7 @@ fn hash_file(path: &Path, size: u64, stop: &AtomicBool) -> Hashed {
     use std::cell::RefCell;
     const BUF_LEN: usize = 1024 * 1024;
     thread_local! {
+        // One buffer for each hashing thread, so that a file's pieces are read without allocating each time.
         static BUF: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     }
     let Ok(mut file) = std::fs::File::open(path) else {

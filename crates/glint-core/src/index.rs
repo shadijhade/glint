@@ -25,13 +25,18 @@ pub enum IndexState {
     Untrusted,
 }
 
+/// What the window shows about instant search.
 #[derive(Default)]
 pub struct IndexInfo {
+    /// Whether the service runs.
     pub state: IndexState,
     /// The running service's version and this app's, to offer an update when they differ.
     pub version: Option<String>,
+    /// This app's version.
     pub app_version: &'static str,
+    /// The drives the service indexes, with how far each has come.
     pub volumes: Vec<shadui_index::proto::VolumeStatus>,
+    /// Why the service can't be asked, when it can't.
     pub error: Option<String>,
 }
 
@@ -145,10 +150,13 @@ pub enum HistoryError {
     /// The service is from before it kept history, and closes the connection.
     #[error("The instant search service is too old to keep history")]
     TooOld,
+    /// The service isn't running.
     #[error("Instant search isn't running")]
     Off,
+    /// The service couldn't be asked.
     #[error(transparent)]
     Service(shadui_index::client::Error),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }
@@ -330,8 +338,10 @@ pub enum DisableError {
     /// The service's program wasn't found.
     #[error("{0}")]
     NoProgram(String),
+    /// The elevated helper failed, or the approval was declined.
     #[error(transparent)]
     Elevated(#[from] ElevatedError),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }

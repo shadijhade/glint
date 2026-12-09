@@ -42,23 +42,36 @@ pub type Lines = Vec<(String, String)>;
 /// Why a document couldn't be read.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The file is over the size limit.
     #[error("over {} MB", MAX_FILE >> 20)]
     TooBig,
+    /// The extension is none of the document types Glint reads. Holds the extension.
     #[error("not a document Glint reads: .{0}")]
     NotADocument(String),
+    /// The EPUB names no package file.
     #[error("no package file named in META-INF/container.xml")]
     NoPackage,
     /// A file inside a zip-based document couldn't be found or opened.
     #[error("{member}: {error}")]
-    Part { member: String, error: ZipError },
+    Part {
+        /// The file's path inside the zip.
+        member: String,
+        /// Why it couldn't be read.
+        error: ZipError,
+    },
+    /// The zip couldn't be read.
     #[error(transparent)]
     Zip(#[from] ZipError),
+    /// The PDF couldn't be read.
     #[error(transparent)]
     Pdf(#[from] pdf_extract::OutputError),
+    /// The spreadsheet couldn't be read.
     #[error(transparent)]
     Sheet(#[from] crate::sheet::Error),
+    /// Windows' OCR couldn't read the picture.
     #[error(transparent)]
     Ocr(#[from] crate::ocr::Error),
+    /// The file couldn't be read.
     #[error(transparent)]
     Io(#[from] io::Error),
 }

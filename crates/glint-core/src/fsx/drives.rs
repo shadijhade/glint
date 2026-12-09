@@ -11,12 +11,19 @@ use std::time::Instant;
 /// What kind of volume a [`Drive`] is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DriveKind {
+    /// A fixed disk.
     Fixed,
+    /// A removable drive, such as a USB stick or a card.
     Removable,
+    /// A mapped network drive.
     Network,
+    /// An optical drive.
     Cdrom,
+    /// A RAM disk.
     Ram,
+    /// A WSL distribution.
     Wsl,
+    /// Anything else, or a drive Windows didn't answer for.
     Unknown,
 }
 
@@ -25,10 +32,15 @@ pub enum DriveKind {
 pub struct Drive {
     /// Root path, e.g. "C:\" or "\\wsl.localhost\Ubuntu".
     pub path: String,
+    /// The volume label. For a mapped drive without one, its share. Empty when unknown.
     pub label: String,
+    /// What kind of volume it is.
     pub kind: DriveKind,
+    /// The file system's name, such as "NTFS". Empty when unknown.
     pub fs: String,
+    /// The volume's size in bytes. 0 when unknown.
     pub total: u64,
+    /// The bytes available to this account. 0 when unknown.
     pub free: u64,
 }
 

@@ -18,12 +18,16 @@ type Found = Option<(Instant, Vec<Opener>)>;
 /// Process-wide, as every menu and the palette ask for the same list.
 static CACHED: LazyLock<Mutex<Found>> = LazyLock::new(|| Mutex::new(None));
 
+/// An editor or terminal found on this PC.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Opener {
+    /// The program's identifier, such as "vscode".
     pub id: &'static str,
+    /// The program's name as the menu shows it.
     pub name: &'static str,
     /// A terminal (or a program that runs in one): it opens folders, a file's folder for a file.
     pub terminal: bool,
+    /// The path of the program's exe.
     pub path: String,
 }
 
@@ -182,12 +186,21 @@ fn command_for(id: &str, exe: &Path, path: &Path, dir: bool, terminal_at: Option
 /// Why something couldn't be opened in an editor or terminal.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The id names none of the programs Glint looks for.
     #[error("No such program")]
     Unknown,
+    /// The program is no longer where it was found. Holds its name.
     #[error("{0} isn't installed anymore")]
     NotInstalled(&'static str),
+    /// The program couldn't be started.
     #[error("Couldn't start {name}: {error}")]
-    Start { name: &'static str, error: io::Error },
+    Start {
+        /// The program's name.
+        name: &'static str,
+        /// Why Windows couldn't start it.
+        error: io::Error,
+    },
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }

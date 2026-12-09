@@ -23,24 +23,41 @@ const REPARSE_POINT: u32 = 0x400;
 /// Why an item couldn't be linked to, or a link couldn't be removed.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The item is a drive's root, which has no name to link by.
     #[error("A drive can't be linked to")]
     Drive,
+    /// The item couldn't be read.
     #[error("{path}: {}", fsx::file_error(error))]
-    Item { path: String, error: io::Error },
+    Item {
+        /// The item's path.
+        path: String,
+        /// What Windows answered.
+        error: io::Error,
+    },
     /// There's no free name for the link.
     #[error(transparent)]
     Name(#[from] fsx::Error),
+    /// `mklink` couldn't be started.
     #[error("Couldn't start mklink: {0}")]
     StartMklink(io::Error),
     /// Has what mklink printed.
     #[error("This drive can't hold a junction (only NTFS and ReFS can), or Windows refused it: {0}")]
     Junction(String),
+    /// The shell's shortcut object couldn't be made.
     #[error("Windows can't make a shortcut: {0}")]
     NoShortcut(WindowsError),
+    /// The shortcut couldn't be filled in or saved.
     #[error("{path}: {error}")]
-    Shortcut { path: String, error: WindowsError },
+    Shortcut {
+        /// The shortcut's path.
+        path: String,
+        /// What Windows answered.
+        error: WindowsError,
+    },
+    /// A shell call failed.
     #[error(transparent)]
     Shell(#[from] shell::Error),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }

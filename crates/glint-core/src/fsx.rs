@@ -33,13 +33,16 @@ pub use text_preview::{TextPreview, read_text_preview};
 pub use unreported::{Unreported, unreported};
 pub use win::{has_subfolder, probe, read_dir, stat, stat_sized};
 
+/// A file or folder in a listing or a search result.
 #[derive(Clone, Debug)]
 pub struct Entry {
     /// The name as Windows has it. It may hold an unpaired surrogate, which a `String` can't.
     pub name: OsString,
     /// Full path. Only search results carry it; a listing's entries all live in its folder.
     pub path: Option<PathBuf>,
+    /// Whether it is a folder.
     pub dir: bool,
+    /// The size in bytes. 0 for a folder.
     pub size: u64,
     /// Last write time in milliseconds since the Unix epoch, 0 when unknown.
     pub modified: i64,
@@ -50,22 +53,33 @@ pub struct Entry {
 /// Why an operation in this module failed. The window shows the text.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// No folder was given.
     #[error("No folder given")]
     NoFolder,
+    /// There is nothing at the path. Holds the path as resolved.
     #[error("Can't find “{0}”. Check the spelling and try again.")]
     NotFound(String),
     /// Someone stopped reading an archive, so there is nothing to show.
     #[error("cancelled")]
     Cancelled,
+    /// An archive couldn't be opened.
     #[error("Can't open “{path}”. {error}")]
-    Archive { path: String, error: archive::Failure },
+    Archive {
+        /// The archive's path.
+        path: String,
+        /// Why it can't be opened.
+        error: archive::Failure,
+    },
     /// A file in an archive couldn't be read.
     #[error(transparent)]
     InArchive(#[from] archive::Failure),
+    /// The archive is opened read-only, so nothing can be written into it.
     #[error("{}", READ_ONLY)]
     ReadOnlyArchive,
+    /// The name has a character Windows doesn't allow, or is empty.
     #[error("That name isn't allowed")]
     BadName,
+    /// Every name that was tried was taken.
     #[error("Couldn't find a free name")]
     NoFreeName,
     /// A folder couldn't be read.
@@ -74,8 +88,10 @@ pub enum Error {
     /// A file couldn't be read or written.
     #[error("{}", file_error(.0))]
     File(#[source] io::Error),
+    /// An I/O error, in Windows' words.
     #[error(transparent)]
     Io(#[from] io::Error),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
     /// Windows couldn't sign in to a share.
@@ -99,6 +115,7 @@ where
         .map_err(|e| e.to_string())?
 }
 
+/// The milliseconds since `start`.
 #[must_use]
 pub fn ms_since(start: Instant) -> f64 {
     start.elapsed().as_secs_f64() * 1000.0

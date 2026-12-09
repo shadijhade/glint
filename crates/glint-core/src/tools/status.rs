@@ -126,6 +126,7 @@ pub(super) fn version_args(exe: &str) -> &'static [&'static str] {
 /// runs nothing.
 pub fn version_of(path: &Path) -> Option<String> {
     type Seen = HashMap<PathBuf, (u64, Option<std::time::SystemTime>, String)>;
+    // Process-wide: Settings asks again whenever it opens, and any tab may open it.
     static SEEN: std::sync::LazyLock<Mutex<Seen>> = std::sync::LazyLock::new(Mutex::default);
     let meta = fs::metadata(path).ok()?;
     let stamp = (meta.len(), meta.modified().ok());

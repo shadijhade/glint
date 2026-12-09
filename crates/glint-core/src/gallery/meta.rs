@@ -44,13 +44,17 @@ pub const FLUSH_EVERY: Duration = Duration::from_millis(100);
 pub struct Meta {
     /// The file's size and last-write time (ms) when it was read: a record is trusted only while they hold.
     pub size: u64,
+    /// The file's last write time when it was read, in ms since 1970.
     pub modified: i64,
     /// Ms since 1970, as the file says (the camera's clock read as this PC's); 0 when it doesn't say.
     pub taken: i64,
     /// Latitude and longitude in millionths of a degree (`NO_COORD` when it has no place).
     pub lat: i32,
+    /// Longitude in millionths of a degree.
     pub lon: i32,
+    /// The width in pixels.
     pub width: u32,
+    /// The height in pixels.
     pub height: u32,
     /// Which of the above were read: [`F_DATE`], [`F_GEO`], [`F_DIMS`].
     pub flags: u8,
@@ -355,9 +359,13 @@ pub fn schedule_save(dir: Option<PathBuf>, snapshot: impl Fn() -> Option<Records
 /// What a file's header said.
 #[derive(Debug, Default, PartialEq)]
 pub struct Parsed {
+    /// When it was taken, in ms since 1970. None when the header doesn't say.
     pub taken: Option<i64>,
+    /// Latitude and longitude in degrees.
     pub place: Option<[f64; 2]>,
+    /// The width in pixels.
     pub width: Option<u32>,
+    /// The height in pixels.
     pub height: Option<u32>,
 }
 
@@ -437,8 +445,11 @@ fn is_jpeg(path: &Path) -> bool {
 /// A file to read.
 #[derive(Debug)]
 pub struct Job {
+    /// The file's path.
     pub path: PathBuf,
+    /// The file's size in bytes, when it was listed.
     pub size: u64,
+    /// The file's last write time when it was listed, in ms since 1970.
     pub modified: i64,
 }
 

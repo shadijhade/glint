@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::Duration;
 
+/// One copy of an item in a Volume Shadow Copy.
 #[derive(Clone, Debug)]
 pub struct Version {
     /// The item's path in the copy.
@@ -24,8 +25,11 @@ pub struct Version {
     pub created: i64,
     /// `created` is VSS's own time, not the copy's newest entry.
     pub exact: bool,
+    /// Whether the item is a folder.
     pub dir: bool,
+    /// The item's size in bytes, in the copy.
     pub size: u64,
+    /// The item's last write time in the copy, in ms since 1970.
     pub modified: i64,
     /// The item is gone now.
     pub gone: bool,
@@ -34,23 +38,31 @@ pub struct Version {
 /// Why previous versions couldn't be listed, or one couldn't be restored or copied to open.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The path isn't on a drive of this PC.
     #[error("Previous versions are for what's on this PC's drives")]
     NotOnADrive,
+    /// The path isn't inside a shadow copy.
     #[error("That isn't a previous version")]
     NotAVersion,
+    /// The path has no file name.
     #[error("No file named")]
     NoName,
+    /// The old file couldn't be put back.
     #[error("Couldn't restore it: {0}")]
     Restore(io::Error),
+    /// The old file couldn't be copied out of the shadow copy.
     #[error("Couldn't copy it out: {0}")]
     CopyOut(io::Error),
+    /// A path couldn't be resolved or used.
     #[error(transparent)]
     Fsx(#[from] crate::fsx::Error),
     /// The item to replace couldn't go to the Recycle Bin.
     #[error(transparent)]
     Recycle(#[from] shell::Error),
+    /// A file couldn't be read or written.
     #[error(transparent)]
     Io(#[from] io::Error),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }

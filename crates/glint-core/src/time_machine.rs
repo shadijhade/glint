@@ -17,24 +17,34 @@ use std::sync::Arc;
 /// Why a folder couldn't be looked at as it was, or an item couldn't be restored or opened.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The moment names no shadow copy to read from.
     #[error("Missing shadow copy path")]
     NoShadowPath,
+    /// The file couldn't be read in the shadow copy.
     #[error("Couldn't read shadow copy: {0}")]
     ReadShadow(io::Error),
+    /// The item isn't where it was moved or recycled to, and no shadow copy has it. Holds its name.
     #[error("“{0}” is no longer at its moved or recycled path (no shadow copy held it)")]
     Gone(String),
+    /// The item is a folder that was moved, which this restore does not copy.
     #[error("Copy moved folders directly from their current location")]
     MovedFolder,
+    /// The item couldn't be copied back.
     #[error("Couldn't restore it: {0}")]
     Copy(io::Error),
+    /// Only files can be staged.
     #[error("Only files can be staged for preview or comparison")]
     NotAFile,
+    /// The file's content is no longer where the USN journal says it went.
     #[error("File content is no longer on disk in the USN journal")]
     NotOnDisk,
+    /// A previous version couldn't be restored or copied out.
     #[error(transparent)]
     Version(#[from] crate::versions::Error),
+    /// The index service couldn't be asked.
     #[error(transparent)]
     Index(#[from] shadui_index::client::Error),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }

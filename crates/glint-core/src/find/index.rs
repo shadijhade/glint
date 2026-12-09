@@ -97,6 +97,7 @@ pub(super) fn add_hits(hits: Vec<HitOf<PathBuf>>, out: &mut Out<'_>) {
 /// every search with a filter or a path (as each key is typed), and the service counts every record to answer,
 /// so the answer is kept a minute; a service that didn't answer is asked again next time.
 pub(crate) fn same_service() -> bool {
+    // Process-wide: one service answers for every search, and the answer is kept `KNOWN_FOR`.
     static KNOWN: std::sync::Mutex<Option<(bool, std::time::Instant)>> = std::sync::Mutex::new(None);
     const KNOWN_FOR: std::time::Duration = std::time::Duration::from_secs(60);
     if let Some((same, at)) = *KNOWN.lock().unwrap_or_else(PoisonError::into_inner)

@@ -57,8 +57,10 @@ pub enum At {
     /// Where the source says.
     Here,
     /// Not there, but the index's history says where it went (`now`).
-    /// The item's new path.
-    Moved { now: String },
+    Moved {
+        /// The item's path now.
+        now: String,
+    },
     /// On a drive that isn't connected: it waits in the ledger.
     Away,
     /// Not found: it waits, or is left out.

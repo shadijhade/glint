@@ -38,14 +38,19 @@ pub enum Error {
     /// Stop, or a newer scan in the same tab.
     #[error("cancelled")]
     Cancelled,
+    /// `fd.exe` isn't next to the app.
     #[error(transparent)]
     FdMissing(#[from] Missing),
+    /// `fd.exe` was found but Windows couldn't start it.
     #[error("Failed to start fd: {0}")]
     StartFd(io::Error),
+    /// fd started without a stdout pipe to read.
     #[error("Failed to open fd's output")]
     FdOutput,
+    /// Sizing what was found failed.
     #[error(transparent)]
     Sizes(#[from] crate::sizes::Error),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }
@@ -60,12 +65,17 @@ pub enum Mode {
     /// What programs leave behind: `LEFTOVERS`.
     Temporary,
     /// Files of `at_least` bytes or more.
-    Big { at_least: u64 },
+    Big {
+        /// The smallest size in bytes that counts as big.
+        at_least: u64,
+    },
 }
 
+/// One item that Clean up found.
 #[derive(Serialize, Debug, Clone, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Found {
+    /// The item's path.
     pub path: String,
     /// In bytes; a folder's is everything in it.
     pub size: u64,
@@ -87,13 +97,17 @@ impl Found {
     }
 }
 
+/// What a scan of a folder found.
 #[derive(Serialize, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Report {
+    /// The items found, the biggest first, or by path for empty folders. At most `MAX_LISTED`.
     pub items: Vec<Found>,
+    /// The size in bytes of the listed items.
     pub total: u64,
     /// Who found (and sized) them: "index", "fd + pdu", "index + fd"…
     pub engine: String,
+    /// How long the scan took, in milliseconds.
     pub elapsed: f64,
     /// How many more were found than `MAX_LISTED` (the biggest are listed).
     pub more: usize,
@@ -218,6 +232,7 @@ fn start(lane: &str) -> Run {
     run
 }
 
+/// Stops the scan in `lane`, if one is running.
 pub fn cancel_cleanup(lane: &str) {
     let run = RUNS.lock().unwrap_or_else(PoisonError::into_inner).remove(lane);
     if let Some(run) = run {
