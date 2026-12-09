@@ -5,6 +5,7 @@
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::shell::WindowsError;
 use glint_model::num::{nearest_f64, saturating_i64};
+use glint_win::media::{self, Startup};
 use std::path::{Path, PathBuf};
 use windows::Win32::Media::MediaFoundation::{
     IMFMediaType, IMFSample, IMFSourceReader, MF_SOURCE_READER_FIRST_VIDEO_STREAM, MF_SOURCE_READER_MEDIASOURCE,
@@ -38,9 +39,6 @@ pub enum Error {
     /// `what` says what failed.
     #[error("{what}: {error}")]
     Windows { what: &'static str, error: WindowsError },
-    /// Windows gave no attributes, and no error.
-    #[error("Media Foundation")]
-    NoAttributes,
     #[error("The video has no picture")]
     NoPicture,
     #[error(transparent)]
@@ -62,22 +60,15 @@ pub async fn video_frames(path: PathBuf, count: u32, width: u32) -> Result<Video
 ///
 /// When Media Foundation isn't there or can't start, or the video can't be read, decoded or has no picture.
 fn frames(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error> {
-    use crate::mfapi::{mf_shutdown, mf_startup};
-    use windows::Win32::Media::MediaFoundation::{MF_VERSION, MFSTARTUP_LITE};
-
     glint_win::com::mta();
-    // SAFETY: Media Foundation is started here and stopped below on every way out, on this one thread, where
-    // `read_video` makes and uses every interface.
-    unsafe {
-        crate::mfapi::keep_started();
-        mf_startup(MF_VERSION, MFSTARTUP_LITE).map_err(failed("Media Foundation didn't start"))?;
-        let result = read_video(path, count, width);
-        let _ = mf_shutdown();
-        result
-    }
+    media::keep_started();
+    let _running = media::start(Startup::Lite).map_err(failed("Media Foundation didn't start"))?;
+    // SAFETY: Media Foundation is started on this thread until `_running` is dropped, after `read_video` returns, and
+    // `read_video` makes and uses every interface on this thread.
+    unsafe { read_video(path, count, width) }
 }
 
-fn failed(what: &'static str) -> impl Fn(windows::core::Error) -> Error {
+fn failed<E: Into<WindowsError>>(what: &'static str) -> impl Fn(E) -> Error {
     move |e| Error::Windows { what, error: e.into() }
 }
 
@@ -171,23 +162,17 @@ unsafe fn open_reader(path: &Path) -> Result<(IMFSourceReader, IMFMediaType), Er
         MF_MT_MAJOR_TYPE, MF_MT_SUBTYPE, MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, MFMediaType_Video,
         MFVideoFormat_RGB32,
     };
-    use windows::core::PCWSTR;
-    // Looked up, not linked (mfapi.rs): Windows' N editions have no Media Foundation.
-    use crate::mfapi::{mf_create_attributes, mf_create_media_type, mf_create_source_reader_from_url};
 
-    // SAFETY: the caller started Media Foundation. The path ends in a NUL and outlives the reader's creation.
+    // SAFETY: the caller started Media Foundation, and each call is given live interfaces and constants.
     unsafe {
-        let mut attributes = None;
-        mf_create_attributes(&raw mut attributes, 1).map_err(failed("Media Foundation"))?;
-        let attributes = attributes.ok_or(Error::NoAttributes)?;
+        let attributes = media::create_attributes(1).map_err(failed("Media Foundation"))?;
         attributes
             .SetUINT32(&MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, 1)
             .map_err(failed("Media Foundation"))?;
-        let wide: Vec<u16> = glint_win::text::wide(path);
-        let reader = mf_create_source_reader_from_url(PCWSTR(wide.as_ptr()), &attributes)
+        let reader = media::create_source_reader_from_url(path, Some(&attributes))
             .map_err(failed("Windows can't read this video"))?;
         let stream = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0.cast_unsigned();
-        let wanted = mf_create_media_type().map_err(failed("Media Foundation"))?;
+        let wanted = media::create_media_type().map_err(failed("Media Foundation"))?;
         wanted
             .SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)
             .map_err(failed("Media Foundation"))?;

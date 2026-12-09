@@ -23,6 +23,7 @@ pub mod input;
 pub mod job_objects;
 pub mod jump_list;
 pub mod locale;
+pub mod media;
 pub mod menu;
 pub mod message;
 pub mod network;

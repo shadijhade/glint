@@ -35,11 +35,11 @@ use windows::Win32::Media::MediaFoundation::{
     MF_MEDIA_ENGINE_EVENT_LOADEDMETADATA, MF_MEDIA_ENGINE_EVENT_PAUSE, MF_MEDIA_ENGINE_EVENT_PLAYING,
     MF_MEDIA_ENGINE_EVENT_RESOURCELOST, MF_MEDIA_ENGINE_EVENT_SEEKED, MF_MEDIA_ENGINE_EVENT_STALLED,
     MF_MEDIA_ENGINE_EVENT_WAITING, MF_MEDIA_ENGINE_PRELOAD_AUTOMATIC, MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT,
-    MF_OPENMODE_FAIL_IF_NOT_EXIST, MF_VERSION, MFSTARTUP_FULL,
+    MF_OPENMODE_FAIL_IF_NOT_EXIST,
 };
-use windows::core::{BOOL, BSTR, Interface, PCWSTR, create_instance};
-// Looked up, not linked (glint-core's mfapi.rs): Windows' N editions have no Media Foundation.
-use glint_core::mfapi::{mf_create_attributes, mf_create_dxgi_device_manager, mf_create_file, mf_shutdown, mf_startup};
+use windows::core::{BOOL, BSTR, Interface, create_instance};
+// Looked up, not linked (glint-win's media.rs): Windows' N editions have no Media Foundation.
+use glint_win::media::{self, Startup};
 
 /// How often the time is told to the view while playing.
 const TIME_EVERY: Duration = Duration::from_millis(50);
@@ -131,20 +131,22 @@ impl Link {
 /// The thread: apartment, Media Foundation, the session, and all of it taken down again.
 fn run(path: &Path, kind: Kind, inbox: &Receiver<Msg>, callbacks: Sender<Msg>, link: &Link) {
     glint_win::com::mta();
-    // SAFETY: Media Foundation is started and stopped on this thread alone, and every object made in between is
-    // dropped (the session's `Drop` shuts the engine down) before it is stopped.
-    unsafe {
-        match mf_startup(MF_VERSION, MFSTARTUP_FULL) {
-            Ok(()) => {
-                match Session::open(path, kind, callbacks, link) {
-                    Ok(mut session) => session.run(inbox),
-                    Err(why) => link.emit(Event::Failed(why)),
-                }
-                let _ = mf_shutdown();
+    match media::start(Startup::Full) {
+        Ok(_running) => {
+            // SAFETY: Media Foundation is started on this thread alone until `_running` is dropped, and every object
+            // made in between is dropped (the session's `Drop` shuts the engine down) before that.
+            match unsafe { Session::open(path, kind, callbacks, link) } {
+                Ok(mut session) => session.run(inbox),
+                Err(why) => link.emit(Event::Failed(why)),
             }
-            Err(e) => link.emit(Event::Failed(format!("Media Foundation didn't start: {}", e.message()))),
         }
+        Err(e) => link.emit(Event::Failed(format!("Media Foundation didn't start: {}", e.message()))),
     }
+}
+
+/// A failed step's message, which names the step and then gives Windows' description of the error.
+fn failed<E: Into<windows::core::Error>>(what: &'static str) -> impl Fn(E) -> String {
+    move |e| format!("{what}: {}", e.into().message())
 }
 
 /// `ID3D10Multithread`, which the media engine needs the device to have switched on (it uses the device from its
@@ -189,7 +191,6 @@ impl Gpu {
         // SAFETY: Media Foundation is started on this thread (this function's contract); the device and its manager
         // are made and used here.
         unsafe {
-            let failed = |what: &'static str| move |e: windows::core::Error| format!("{what}: {}", e.message());
             let (mut device, mut context) = (None, None);
             let flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT;
             let mut made = Err("no device".to_string());
@@ -204,9 +205,7 @@ impl Gpu {
             // The engine uses the device from its own threads.
             let multithread: ID3D10Multithread = device.cast().map_err(failed("Direct3D"))?;
             let _ = multithread.set_multithread_protected(BOOL(1));
-            let (mut token, mut manager) = (0u32, None);
-            mf_create_dxgi_device_manager(&raw mut token, &raw mut manager).map_err(failed("Media Foundation"))?;
-            let manager = manager.ok_or("Media Foundation gave no device manager")?;
+            let (token, manager) = media::create_dxgi_device_manager().map_err(failed("Media Foundation"))?;
             manager
                 .ResetDevice(&device, token)
                 .map_err(failed("Media Foundation"))?;
@@ -361,16 +360,13 @@ impl<'a> Session<'a> {
         // SAFETY: Media Foundation is started on this thread (this function's contract); every interface is made here
         // and used on this thread.
         unsafe {
-            let failed = |what: &'static str| move |e: windows::core::Error| format!("{what}: {}", e.message());
             let video = kind == Kind::Video;
             let gpu = if video { Gpu::new().ok() } else { None };
             let notify: IMFMediaEngineNotify = Notify {
                 inbox: Mutex::new(callbacks),
             }
             .into();
-            let mut attributes = None;
-            mf_create_attributes(&raw mut attributes, 3).map_err(failed("Media Foundation"))?;
-            let attributes = attributes.ok_or("Media Foundation gave no attributes")?;
+            let attributes = media::create_attributes(3).map_err(failed("Media Foundation"))?;
             attributes
                 .SetUnknown(&MF_MEDIA_ENGINE_CALLBACK, &notify)
                 .map_err(failed("Media Foundation"))?;
@@ -396,12 +392,11 @@ impl<'a> Session<'a> {
                 .SetPreload(MF_MEDIA_ENGINE_PRELOAD_AUTOMATIC)
                 .map_err(failed("Windows' media engine"))?;
             // A byte stream rather than an address: any path opens, whatever it holds (spaces, Arabic, a share).
-            let wide = glint_model::paths::nul_terminated(path);
-            let stream = mf_create_file(
+            let stream = media::create_file(
                 MF_ACCESSMODE_READ,
                 MF_OPENMODE_FAIL_IF_NOT_EXIST,
                 MF_FILEFLAGS_NONE,
-                PCWSTR(wide.as_ptr()),
+                path,
             )
             .map_err(failed("The file couldn't be opened"))?;
             // The stream is what is read, so the address that goes with it can be text.

@@ -34,7 +34,6 @@ pub mod locks;
 pub mod marks;
 pub mod media;
 pub mod media_tools;
-pub mod mfapi;
 pub mod newmenu;
 pub mod ocr;
 pub mod openers;

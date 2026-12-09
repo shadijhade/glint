@@ -10,12 +10,10 @@ use std::sync::Arc;
 use windows::Win32::Media::MediaFoundation::{
     IMFMediaType, MF_MT_AUDIO_BITS_PER_SAMPLE, MF_MT_AUDIO_NUM_CHANNELS, MF_MT_AUDIO_SAMPLES_PER_SECOND,
     MF_MT_MAJOR_TYPE, MF_MT_SUBTYPE, MF_SOURCE_READER_ALL_STREAMS, MF_SOURCE_READER_FIRST_AUDIO_STREAM,
-    MF_SOURCE_READERF_ENDOFSTREAM, MF_SOURCE_READERF_ERROR, MF_VERSION, MFAudioFormat_PCM, MFMediaType_Audio,
-    MFSTARTUP_LITE,
+    MF_SOURCE_READERF_ENDOFSTREAM, MF_SOURCE_READERF_ERROR, MFAudioFormat_PCM, MFMediaType_Audio,
 };
-use windows::core::PCWSTR;
-// Looked up, not linked (glint-core's mfapi.rs): Windows' N editions have no Media Foundation.
-use glint_core::mfapi::{mf_create_media_type, mf_create_source_reader_from_url, mf_shutdown, mf_startup};
+// Looked up, not linked (glint-win's media.rs): Windows' N editions have no Media Foundation.
+use glint_win::media::{self, Startup};
 
 /// Recordings up to this size are decoded for their waveform (`MAX_BYTES`).
 pub const MAX_BYTES: u64 = 80 * 1024 * 1024;
@@ -106,18 +104,10 @@ fn level(bytes: &[u8], bits: usize) -> f32 {
 /// When Media Foundation can't start, or `decode` fails.
 pub fn peaks_of(path: &Path) -> Result<Vec<f32>, String> {
     glint_win::com::mta();
-    // SAFETY: Media Foundation is started and stopped here, on this thread, and every object made in between is
-    // dropped before it stops.
-    unsafe {
-        match mf_startup(MF_VERSION, MFSTARTUP_LITE) {
-            Ok(()) => {
-                let result = decode(path);
-                let _ = mf_shutdown();
-                result
-            }
-            Err(e) => Err(e.message()),
-        }
-    }
+    let _running = media::start(Startup::Lite).map_err(|e| e.message())?;
+    // SAFETY: Media Foundation is started on this thread until `_running` is dropped, which is after `decode` has
+    // dropped every object it made.
+    unsafe { decode(path) }
 }
 
 /// Reads the sound through a source reader into [`Peaks`].
@@ -129,13 +119,13 @@ pub fn peaks_of(path: &Path) -> Result<Vec<f32>, String> {
 /// # Safety
 /// Media Foundation is started on this thread.
 unsafe fn decode(path: &Path) -> Result<Vec<f32>, String> {
-    // SAFETY: Media Foundation is started on this thread (this function's contract); `wide` is NUL-terminated and
-    // outlives the call, and each locked buffer is read up to the length the lock gives.
+    // SAFETY: Media Foundation is started on this thread (this function's contract), and each locked buffer is read up
+    // to the length the lock gives.
     unsafe {
         let failed = |what: &'static str| move |e: windows::core::Error| format!("{what}: {}", e.message());
-        let wide = glint_model::paths::nul_terminated(path);
-        let reader =
-            mf_create_source_reader_from_url(PCWSTR(wide.as_ptr()), None).map_err(failed("Windows can't read this"))?;
+        let reader = media::create_source_reader_from_url(path, None)
+            .map_err(windows::core::Error::from)
+            .map_err(failed("Windows can't read this"))?;
         let stream = MF_SOURCE_READER_FIRST_AUDIO_STREAM.0.cast_unsigned();
         reader
             .SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0.cast_unsigned(), false)
@@ -145,7 +135,7 @@ unsafe fn decode(path: &Path) -> Result<Vec<f32>, String> {
             .map_err(failed("This has no sound"))?;
         // 16-bit stereo at 22,050 Hz if the converter can; else whatever PCM the decoder gives.
         let wanted = |small: bool| -> Result<IMFMediaType, windows::core::Error> {
-            let kind = mf_create_media_type()?;
+            let kind = media::create_media_type()?;
             kind.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio)?;
             kind.SetGUID(&MF_MT_SUBTYPE, &MFAudioFormat_PCM)?;
             if small {
