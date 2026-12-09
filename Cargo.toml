@@ -38,16 +38,23 @@ string_slice = "deny"
 undocumented_unsafe_blocks = "deny"
 missing_safety_doc = "deny"
 # Lints from the restriction and nursery groups that the code passes, on so it stays that way.
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
 as_ptr_cast_mut = "warn"
+branches_sharing_code = "warn"
 doc_link_code = "warn"
 equatable_if_let = "warn"
+if_then_some_else_none = "warn"
 imprecise_flops = "warn"
+infinite_loop = "warn"
 lossy_float_literal = "warn"
 needless_raw_strings = "warn"
+precedence_bits = "warn"
 string_add = "warn"
 tuple_array_conversions = "warn"
 unnecessary_safety_comment = "warn"
 unnecessary_self_imports = "warn"
+useless_let_if_seq = "warn"
 
 [workspace.dependencies]
 serde = { version = "1.0", features = ["derive"] }
