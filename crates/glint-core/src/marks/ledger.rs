@@ -11,27 +11,48 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
-use std::time::SystemTime;
+use std::time::{Duration, Instant, SystemTime};
 
 /// What the file looked like when it was read or written last: its modified time and size.
 type Stamp = (SystemTime, u64);
 
 fn stamp_of(path: &Path) -> Option<Stamp> {
-    let m = std::fs::metadata(path).ok()?;
+    stamp(&std::fs::metadata(path).ok()?)
+}
+
+fn stamp(m: &std::fs::Metadata) -> Option<Stamp> {
     Some((m.modified().ok()?, m.len()))
 }
 
-/// The lines of the file (at most `LEDGER_MAX_BYTES`, `read_ledger`: a line cut short is left out). A file that isn't
-/// there holds none; one that can't be read is None.
-fn read_file(path: &Path) -> Option<Vec<Line>> {
-    let f = match std::fs::File::open(path) {
-        Ok(f) => f,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(Vec::new()),
-        Err(_) => return None,
+/// How long a ledger that was there is looked for again when it isn't, before it counts as gone. Another process
+/// swaps its new ledger in with a rename (`crate::write_whole`), and while it does, the name can point at no file
+/// for a moment. Read then, the ledger would hold no line, and a save before the next read would write the file
+/// without the other process's lines.
+const SWAP_GAP: Duration = Duration::from_millis(200);
+
+/// The file's lines (at most `LEDGER_MAX_BYTES`, `read_ledger`: a line cut short is left out) and the stamp of the file
+/// they come from. A file that isn't there holds none, after up to [`SWAP_GAP`] of looking again when it `was_there`
+/// at the last read; one that can't be read is None.
+fn read_file(path: &Path, was_there: bool) -> Option<(Option<Stamp>, Vec<Line>)> {
+    let give_up = Instant::now() + if was_there { SWAP_GAP } else { Duration::ZERO };
+    let f = loop {
+        match std::fs::File::open(path) {
+            Ok(f) => break f,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                if Instant::now() >= give_up {
+                    return Some((None, Vec::new()));
+                }
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            Err(_) => return None,
+        }
     };
+    // The open file's, not the path's: a write that lands after the open gives the path another stamp, so the next
+    // check reads again.
+    let stamp = f.metadata().ok().as_ref().and_then(stamp);
     let mut bytes = Vec::new();
     f.take(LEDGER_MAX_BYTES as u64 + 1).read_to_end(&mut bytes).ok()?;
-    Some(read_ledger(&String::from_utf8_lossy(&bytes)))
+    Some((stamp, read_ledger(&String::from_utf8_lossy(&bytes))))
 }
 
 /// True while the shared ledger holds no line: readers then don't lock it at all.
@@ -104,10 +125,10 @@ impl Ledger {
     /// leaves the lines as they are.
     fn reload(&mut self) {
         let Some(path) = self.path.clone() else { return };
-        // Taken before the read: a write that lands in between makes the next check read again, never miss it.
-        let stamp = stamp_of(&path);
         self.reads += 1;
-        let Some(read) = read_file(&path) else { return };
+        let Some((stamp, read)) = read_file(&path, self.stamp.is_some()) else {
+            return;
+        };
         self.stamp = stamp;
         self.lines = read.into_iter().map(|l| (path_key(&l.name), l)).collect();
         for (k, line) in &self.touched {
@@ -360,7 +381,7 @@ pub fn shared() -> &'static Mutex<Ledger> {
 /// Looks at the shared ledger's file once a second, for as long as the program runs.
 fn refresh_forever() -> ! {
     loop {
-        std::thread::sleep(std::time::Duration::from_secs(1));
+        std::thread::sleep(Duration::from_secs(1));
         if let Some(Ok(mut l)) = SHARED.get().map(|m| m.try_lock()) {
             l.refresh();
         }
@@ -477,6 +498,34 @@ mod tests {
         assert_eq!(names(&a), ["C:\\one"]);
         assert!(a.refresh());
         assert_eq!(names(&a), ["C:\\one", "C:\\two"]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_ledger_another_process_swaps_in_is_read_whole_not_as_none() {
+        let d = dir("swap");
+        let file = d.join("marks.jsonl");
+        let mut writer = Ledger::open(Some(file.clone()));
+        put_and_save(&file, &mut writer, "C:\\one");
+        let mut reader = Ledger::open(Some(file.clone()));
+        assert_eq!(names(&reader), ["C:\\one"]);
+        // The other process's swap: for a moment the name points at no file, then at its new ledger, renamed in
+        // whole.
+        put_and_save(&file, &mut writer, "C:\\two");
+        let new = std::fs::read(&file).unwrap();
+        std::fs::remove_file(&file).unwrap();
+        let swap = std::thread::spawn({
+            let (file, staged) = (file.clone(), d.join("marks.jsonl.new"));
+            move || {
+                std::thread::sleep(Duration::from_millis(5));
+                std::fs::write(&staged, new).unwrap();
+                std::fs::rename(&staged, &file).unwrap();
+            }
+        });
+        assert!(reader.refresh());
+        swap.join().unwrap();
+        assert_eq!(names(&reader), ["C:\\one", "C:\\two"]);
+        assert!(!reader.refresh(), "its stamp is the swapped-in file's");
         let _ = std::fs::remove_dir_all(&d);
     }
 
