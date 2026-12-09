@@ -1,6 +1,6 @@
 //! Reading a whole query into name terms and filters.
 
-use crate::filters::{Filters, Kind, PROPS, Prop};
+use crate::filters::{Filters, Kind, Prop, PropKey};
 use crate::marks::MARK_KEYS;
 use crate::terms::terms;
 use crate::values::{duration, range, seconds, size, split_op, taken, whole};
@@ -94,41 +94,38 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), QueryError> {
                 }
                 names.push(format!("path:{v}"));
             }
-            key if PROPS.contains(&key) => filters
-                .props
-                .push(prop(key, value).ok_or_else(|| prop_error(key, term.clone()))?),
-            _ => names.push(term),
+            key => match PropKey::of(key) {
+                Some(key) => filters.props.push(prop(key, value, &term)?),
+                None => names.push(term),
+            },
         }
     }
     Ok((names, filters))
 }
 
-/// A malformed property filter.
-fn prop_error(key: &str, term: String) -> QueryError {
-    match key {
-        "width" | "height" => QueryError::Pixels(term),
-        "duration" => QueryError::Duration(term),
-        _ => QueryError::Date(term),
-    }
-}
-
-fn prop(key: &str, value: &str) -> Option<Prop> {
+/// The filter that `value` sets for `key`.
+///
+/// # Errors
+///
+/// The error for `key`'s syntax, holding the whole `term`, when `value` doesn't fit it.
+fn prop(key: PropKey, value: &str, term: &str) -> Result<Prop, QueryError> {
+    let bad = |error: fn(String) -> QueryError| error(term.to_owned());
     let text = || value.trim().to_lowercase();
-    Some(match key {
-        "width" => Prop::Width(range(value, whole)?),
-        "height" => Prop::Height(range(value, whole)?),
-        "duration" => Prop::Duration(range(value, seconds)?),
-        "taken" => Prop::Taken(taken(value)?),
-        "camera" => Prop::Camera(text()),
-        "artist" => Prop::Artist(text()),
-        _ => Prop::Album(text()),
+    Ok(match key {
+        PropKey::Width => Prop::Width(range(value, whole).ok_or_else(|| bad(QueryError::Pixels))?),
+        PropKey::Height => Prop::Height(range(value, whole).ok_or_else(|| bad(QueryError::Pixels))?),
+        PropKey::Duration => Prop::Duration(range(value, seconds).ok_or_else(|| bad(QueryError::Duration))?),
+        PropKey::Taken => Prop::Taken(taken(value).ok_or_else(|| bad(QueryError::Date))?),
+        PropKey::Camera => Prop::Camera(text()),
+        PropKey::Artist => Prop::Artist(text()),
+        PropKey::Album => Prop::Album(text()),
     })
 }
 
 /// The query without its `Prop` filters, for the index and fd, which can't evaluate them.
 #[must_use]
 pub fn without_props(query: &str) -> String {
-    without(query, |key| PROPS.contains(&key.to_ascii_lowercase().as_str()))
+    without(query, |key| PropKey::of(&key.to_ascii_lowercase()).is_some())
 }
 
 /// The query without its marks terms (`label:`, `tag:`, `comment:`, `has:`, with or without `!`), for fd,

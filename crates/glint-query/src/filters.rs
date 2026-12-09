@@ -94,7 +94,32 @@ pub enum Taken {
 }
 
 /// The keys of `Prop`s.
-pub(crate) const PROPS: &[&str] = &["width", "height", "duration", "taken", "camera", "artist", "album"];
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum PropKey {
+    Width,
+    Height,
+    Duration,
+    Taken,
+    Camera,
+    Artist,
+    Album,
+}
+
+impl PropKey {
+    /// The property that `key`, in lower case, names, or `None` when it names none.
+    pub(crate) fn of(key: &str) -> Option<PropKey> {
+        Some(match key {
+            "width" => PropKey::Width,
+            "height" => PropKey::Height,
+            "duration" => PropKey::Duration,
+            "taken" => PropKey::Taken,
+            "camera" => PropKey::Camera,
+            "artist" => PropKey::Artist,
+            "album" => PropKey::Album,
+            _ => return None,
+        })
+    }
+}
 
 impl Filters {
     /// Whether the query has no filter.
