@@ -17,33 +17,74 @@ pub enum Has {
     Mark,
 }
 
-/// One side of a marks filter: every term of it must hold.
+/// One side of a marks filter: every term of it must hold. Its names, words and phrases are folded
+/// ([`fold`]), so it is read through its getters and made only by [`MarksFilter::add_term`].
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MarkTerms {
     /// `label:`: groups of names. Any one matches.
-    pub labels: Vec<Vec<String>>,
+    pub(crate) labels: Vec<Vec<String>>,
     /// `tag:`: groups of names, as for `label:`. A label matches too.
-    pub tags: Vec<Vec<String>>,
+    pub(crate) tags: Vec<Vec<String>>,
     /// `comment:`: words or phrases that must all appear in the comment.
-    pub words: Vec<String>,
+    pub(crate) words: Vec<String>,
     /// `has:`: the kinds of mark an item must have.
-    pub has: Vec<Has>,
+    pub(crate) has: Vec<Has>,
 }
 
 impl MarkTerms {
     fn is_empty(&self) -> bool {
         self.labels.is_empty() && self.tags.is_empty() && self.words.is_empty() && self.has.is_empty()
     }
+
+    /// `label:`: groups of folded names. Any one of a group matches.
+    #[must_use]
+    pub fn labels(&self) -> &[Vec<String>] {
+        &self.labels
+    }
+
+    /// `tag:`: groups of folded names, as for `label:`. A label matches too.
+    #[must_use]
+    pub fn tags(&self) -> &[Vec<String>] {
+        &self.tags
+    }
+
+    /// `comment:`: folded words or phrases that must all appear in the comment.
+    #[must_use]
+    pub fn words(&self) -> &[String] {
+        &self.words
+    }
+
+    /// `has:`: the kinds of mark an item must have.
+    #[must_use]
+    pub fn has(&self) -> &[Has] {
+        &self.has
+    }
 }
 
 /// The `label:`, `tag:`, `comment:` and `has:` terms (`yes`), and the same after `!` (`no`). Names, words and
-/// phrases are stored folded, so `accepts` folds only the item's side.
+/// phrases are stored folded, so `accepts` folds only the item's side; the filter is made only by `add_term`, which
+/// folds them.
+///
+/// ```
+/// let mut filter = glint_query::MarksFilter::default();
+/// filter.add_term("label:Red")?;
+/// assert_eq!(filter.yes().labels(), [["red"]]);
+/// assert!(filter.accepts("RED", "", ""));
+/// # Ok::<(), glint_query::QueryError>(())
+/// ```
+///
+/// A name put in another way, which might not be folded, is refused:
+///
+/// ```compile_fail
+/// let mut filter = glint_query::MarksFilter::default();
+/// filter.yes.labels.push(vec!["Red".to_string()]);
+/// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MarksFilter {
     /// The terms without `!`, which an item must match.
-    pub yes: MarkTerms,
+    pub(crate) yes: MarkTerms,
     /// The terms after `!`. An item that matches any of them fails.
-    pub no: MarkTerms,
+    pub(crate) no: MarkTerms,
 }
 
 impl MarksFilter {
@@ -51,6 +92,18 @@ impl MarksFilter {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.yes.is_empty() && self.no.is_empty()
+    }
+
+    /// The terms without `!`, which an item must match.
+    #[must_use]
+    pub fn yes(&self) -> &MarkTerms {
+        &self.yes
+    }
+
+    /// The terms after `!`. An item that matches any of them fails.
+    #[must_use]
+    pub fn no(&self) -> &MarkTerms {
+        &self.no
     }
 
     /// Whether an item with these marks passes. `label` and `comment` are "" when absent, and `tags` has one tag

@@ -86,9 +86,9 @@ mod tests {
     fn parse_leaves_the_terms_that_are_not_about_marks_untouched() {
         let (w, rest) = parse("!ext:pdf report !label:red");
         assert_eq!(rest, ["!ext:pdf", "report"]);
-        assert_eq!(w.filter.no.labels, [["red"]]);
+        assert_eq!(w.filter.no().labels(), [["red"]]);
         let (w, _) = parse("LABEL:Red");
-        assert_eq!(w.filter.yes.labels, [["red"]]);
+        assert_eq!(w.filter.yes().labels(), [["red"]]);
         let (a, _) = parse("lbl:x tags:y cmt:z");
         let (b, _) = parse("label:x tag:y comment:z");
         assert_eq!(a, b);
@@ -117,7 +117,7 @@ mod tests {
     #[test]
     fn a_quoted_label_and_another_are_one_group_of_two() {
         let (w, _) = parse("label:\"in review\";red");
-        assert_eq!(w.filter.yes.labels, [["in review", "red"]]);
+        assert_eq!(w.filter.yes().labels(), [["in review", "red"]]);
     }
 
     #[test]
