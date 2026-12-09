@@ -4,6 +4,7 @@
 //! with its own tests. Only `collate` and `format` call Windows, through glint-win.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 // A test panics when it fails. clippy.toml's check-private-items, there so that private unsafe functions document
 // their safety, also makes missing_panics_doc ask every test function for a section saying so.
 #![cfg_attr(test, allow(clippy::missing_panics_doc, reason = "a test panics when it fails"))]
