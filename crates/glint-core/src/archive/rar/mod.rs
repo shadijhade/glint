@@ -2,6 +2,7 @@
 //! (worker.rs; unrar.rs is UnRAR's side of it). Each list of entries and each pass through an archive is one
 //! worker's, and what it says of them is made sense of here.
 
+#[expect(unsafe_code, reason = "UnRAR's C interface, which only the worker process calls")]
 mod unrar;
 mod worker;
 

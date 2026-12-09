@@ -761,6 +761,7 @@ impl ZipSource {
             Ok(f) => BufReader::with_capacity(256 << 10, f),
             Err(e) => return items.iter().map(|&i| (i, Failure::from_io(&e))).collect(),
         };
+        #[expect(unsafe_code, reason = "zip's constructor that reuses metadata read before")]
         // SAFETY: the metadata was read from this same file, which hasn't changed since as far as its size and date
         // tell: an archive read before is used again only while they are the same (`open::opened`), and a temp copy is
         // never written to again.

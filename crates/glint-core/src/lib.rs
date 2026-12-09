@@ -4,6 +4,8 @@
 // A test panics when it fails. clippy.toml's check-private-items, there so that private unsafe functions document
 // their safety, also makes missing_panics_doc ask every test function for a section saying so.
 #![cfg_attr(test, allow(clippy::missing_panics_doc, reason = "test helpers may panic freely"))]
+// Windows calls belong in glint-win. Each exception here names its reason in an `expect`.
+#![deny(unsafe_code)]
 
 pub mod access;
 pub mod actions;
@@ -771,6 +773,7 @@ pub fn installed_by_setup() -> bool {
 /// package: the Microsoft Store's, which Windows keeps up to date. Windows keeps such a copy's writes
 /// to the current user's registry to itself, so File Explorer's entries and the Run key can't be set
 /// from it.
+#[expect(unsafe_code, reason = "GetCurrentPackageFamilyName has no wrapper in glint-win yet")]
 pub fn package_family() -> Option<&'static str> {
     use windows::Win32::{Foundation::ERROR_SUCCESS, Storage::Packaging::Appx::GetCurrentPackageFamilyName};
     static FAMILY: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
