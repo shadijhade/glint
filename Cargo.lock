@@ -2668,6 +2668,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "glint-explorer"
+version = "0.21.0"
+dependencies = [
+ "async-channel",
+ "glint-core",
+ "glint-kit",
+ "glint-model",
+ "glint-win",
+ "gpui-kit",
+ "image",
+ "raw-window-handle",
+ "rayon",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "windows 0.101.0",
+ "windows-core 0.101.0",
+ "windows-registry 0.101.0",
+]
+
+[[package]]
 name = "glint-kit"
 version = "0.21.0"
 dependencies = [
@@ -2709,14 +2730,13 @@ version = "0.21.0"
 dependencies = [
  "async-channel",
  "glint-core",
+ "glint-explorer",
  "glint-kit",
  "glint-model",
  "glint-win",
  "gpui-kit",
  "image",
  "minisign-verify",
- "raw-window-handle",
- "rayon",
  "reqwest",
  "semver",
  "serde",
@@ -2724,7 +2744,6 @@ dependencies = [
  "thiserror 2.0.21",
  "windows 0.101.0",
  "windows-core 0.101.0",
- "windows-registry 0.101.0",
 ]
 
 [[package]]

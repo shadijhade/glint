@@ -1,0 +1,646 @@
+//! Navigation: opening folders, re-reading, prefetching and the drives. Back and Forward are `history.rs`'s: a
+//! navigation hands it the place the tab leaves, and lands a place it brings back ([`NavOptions::restore`]). A big
+//! archive read whole says how far along it is, with Stop.
+//!
+//! Every tab counts its navigations. A listing that comes back for an older number than
+//! the tab's newest was superseded (the person clicked elsewhere meanwhile, or the tab closed) and is
+//! dropped: it changes nothing, and its `Task` resolves `false`.
+
+use super::model::Explorer;
+use super::types::{
+    Engine, ExplorerEvent, FindRun, ListError, ListKind, Listed, LoadState, Loaded, NavOptions, NoAccess, Notice, TabId,
+};
+use glint_model::columns::FolderKind;
+use glint_model::paths::{THIS_PC, is_folder_path, parent_path, same_path};
+use gpui_kit::{Context, Task};
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+mod archive_reading;
+mod prefetch;
+mod reload;
+mod selection;
+mod walk;
+
+#[cfg(test)]
+use archive_reading::{ArchiveProbe, ArchiveRead, ReadingStops};
+pub(in crate::explorer) use prefetch::PrefetchEntry;
+use prefetch::read_folder;
+pub(in crate::explorer) use selection::match_selection;
+pub use selection::same_item;
+pub(in crate::explorer) use walk::{Walk, Walking, navigate_in};
+
+/// A folder that takes this long to list may be an archive being read whole: the notice looks then.
+const READING_FIRST: Duration = Duration::from_millis(400);
+/// And asks again this often while the folder is still being listed.
+const READING_EVERY: Duration = Duration::from_millis(250);
+
+/// A prefetched listing is good for this long (and only while the folder's own date is unchanged).
+const PREFETCH_FRESH: Duration = Duration::from_millis(2000);
+/// The most folders read ahead at once: they're for the next click.
+const PREFETCH_MOST: usize = 8;
+/// The pointer rests on a folder this long before it's read ahead: its row says what is in it once it has been read, so
+/// this is most of what is waited for. Long enough that a pointer crossing the list reads nothing on its way.
+const HOVER_FOR: Duration = Duration::from_millis(60);
+/// A folder that takes this long to open says it is loading. One read in a few milliseconds is on screen before
+/// a frame could have said so, and drawing that frame would only have kept its rows waiting for the next one.
+const LOADING_SAID_AFTER: Duration = Duration::from_millis(40);
+/// A folder re-read in less than this, while it changes, is read again as soon as the watcher says (every
+/// 200 ms at most); one that takes longer waits ten times as long as its read took, up to `REREAD_PAUSE_MAX`.
+/// A folder of 100,000 files that takes 47 ms to read (2026-11-11) is read about twice a second, not five times.
+pub(super) const REREAD_SLOW: Duration = Duration::from_millis(20);
+const REREAD_PAUSE_MAX: Duration = Duration::from_secs(2);
+
+/// How a navigation ended ([`Explorer::navigate_task`] says only whether the folder opened).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Landed {
+    /// The folder opened.
+    Opened,
+    /// It couldn't be listed: the message says why.
+    Failed(ListKind, String),
+    /// A newer navigation in the tab won, or the tab was closed meanwhile.
+    Superseded,
+}
+
+/// What happens next to a failed navigation, decided by its kind and message (see `navigate`).
+pub(super) fn failure_notice(
+    kind: ListKind,
+    message: &str,
+    target: &str,
+    tab: TabId,
+    select: Option<&Vec<PathBuf>>,
+) -> Option<Notice> {
+    if kind == ListKind::Cancelled {
+        // Stopped reading an archive: nothing to report.
+        return None;
+    }
+    // One whose list of files is encrypted asks for its password.
+    if kind == ListKind::Password {
+        return Some(Notice::ArchivePassword {
+            path: target.to_string(),
+            tab,
+            select: select.cloned(),
+            message: message.to_string(),
+        });
+    }
+    // A disk image or installer before 7-Zip is installed: install it, then open it.
+    if kind == ListKind::NoSevenZip {
+        return Some(Notice::NeedsSevenZip {
+            path: target.to_string(),
+            tab,
+            select: select.cloned(),
+        });
+    }
+    Some(Notice::CannotOpen {
+        path: target.to_string(),
+        message: message.to_string(),
+    })
+}
+
+/// What a refresh (F5) does.
+pub enum Refresh {
+    /// The folder is being read again.
+    Folder(Task<()>),
+    /// The tab shows a search: the find part runs it again with this query and scope.
+    Search { query: String, scope: String },
+}
+
+/// The navigation whose listing has come back.
+#[derive(Clone, Copy)]
+struct Navigation<'a> {
+    id: TabId,
+    /// The tab's navigation number when it began ([`NavState::seq`](super::tab::NavState::seq)).
+    seq: u64,
+    started: Instant,
+    target: &'a str,
+    options: &'a NavOptions,
+}
+
+/// What a navigation works out before the tab shows it.
+struct Arrival {
+    path: String,
+    same: bool,
+    listing: Option<Listed>,
+    load: LoadState,
+    selection: super::tab::Selection,
+    selected: Vec<PathBuf>,
+    restored_run: Option<FindRun>,
+    rerun: Option<(String, String)>,
+    asleep: bool,
+    /// A search of the folder left was ended, and whether it was still running.
+    dropped_find: Option<bool>,
+    left: Option<super::history::Visit>,
+    visible: bool,
+}
+
+/// What the tab selects on arrival, as paths and as the selection (anchor and focus included): what was asked for, or
+/// what it had selected, or where it came from, as far as the new listing has it; a place brought back has its own.
+fn arrival_selection(
+    state: &super::tab::Tab,
+    options: &NavOptions,
+    same: bool,
+    path: &str,
+    listing: Option<&Listed>,
+    restored_run: Option<&FindRun>,
+) -> (Vec<PathBuf>, super::tab::Selection) {
+    let wanted = wanted_selection(state, options.select.as_ref(), same, path);
+    let selected: Vec<PathBuf> = match listing {
+        Some(listing) if !wanted.is_empty() => match_selection(&listing.entries, &wanted),
+        _ => Vec::new(),
+    };
+    let focus = match state.selection.focus() {
+        Some(old) if same && selected.iter().any(|p| p.as_os_str() == old.as_os_str()) => Some(old.to_path_buf()),
+        _ => selected.last().cloned(),
+    };
+    let selection = if let Some(visit) = options.restore.as_deref().filter(|v| !v.selection.is_empty()) {
+        let empty: &[glint_model::entries::FileEntry] = &[];
+        let shown = match (restored_run, listing) {
+            (Some(run), _) => &run.entries[..],
+            (None, Some(listing)) => &listing.entries[..],
+            (None, None) => empty,
+        };
+        super::history::restored_selection(&visit.selection, shown)
+    } else {
+        super::tab::Selection {
+            paths: std::sync::Arc::new(selected.iter().map(PathBuf::as_path).collect()),
+            anchor: focus.clone(),
+            focus,
+        }
+    };
+    (selected, selection)
+}
+
+/// How the tab's load stands on arrival: refused, or read from `listing` (or This PC, which has none).
+fn arrival_load(no_access: Option<NoAccess>, listing: Option<&Listed>) -> LoadState {
+    match (no_access, listing) {
+        (Some(no_access), _) => LoadState::NoAccess(no_access),
+        (None, Some(listing)) => LoadState::Ready(Loaded {
+            read_ms: listing.elapsed,
+            engine: listing.engine(),
+        }),
+        (None, None) => LoadState::Ready(Loaded {
+            read_ms: 0.0,
+            engine: Engine::ThisPc,
+        }),
+    }
+}
+
+/// Listed from the index or not at all, the folder is one Windows keeps closed; a refresh keeps what Get access
+/// found out.
+fn closed_off(denied: Option<&ListError>, listing: Option<&Listed>) -> Option<NoAccess> {
+    match (denied, listing) {
+        (Some(d), _) => Some(NoAccess {
+            remote: d.remote,
+            share: match d.kind {
+                ListKind::Share(trouble) => Some(trouble),
+                _ => None,
+            },
+            ..Default::default()
+        }),
+        (None, Some(l)) if l.from_index => Some(NoAccess::default()),
+        _ => None,
+    }
+}
+
+/// What to select once the folder at `path` is open: what was asked for; on a refresh the selection kept; a new
+/// tab selects what it was opened with; going up selects where we came from.
+fn wanted_selection(state: &super::tab::Tab, select: Option<&Vec<PathBuf>>, same: bool, path: &str) -> Vec<PathBuf> {
+    if let Some(select) = select {
+        select.clone()
+    } else if same || (!state.ready && !state.selection.is_empty()) {
+        state.selection.to_vec()
+    } else if state.path != THIS_PC && same_path(&parent_path(&state.path), path) {
+        vec![PathBuf::from(&state.path)]
+    } else {
+        Vec::new()
+    }
+}
+
+impl Explorer {
+    /// Opens a folder (or This PC) in a tab; the task resolves `false` if it couldn't, or a newer navigation
+    /// won (`navigate`).
+    ///
+    /// The listing is read on core's runtime and decoded off the UI thread; the tab shows its old folder with
+    /// [`Tab::loading`](super::Tab::loading) set until the new one is in. A path that is an archive, a remote
+    /// folder, the Recycle Bin, Recent or the Gallery lists like any other. A folder Windows keeps this
+    /// account out of opens all the same: its tab says why ([`LoadState::NoAccess`]).
+    ///
+    /// Failures are not shown here: unless `silent`, a [`Notice`] event says what to tell the person.
+    #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
+    pub fn navigate_task(
+        &mut self,
+        target: impl Into<String>,
+        options: NavOptions,
+        cx: &mut Context<Self>,
+    ) -> Task<bool> {
+        let landing = self.navigate_landing(target, options, cx);
+        cx.spawn(async move |_, _| landing.await == Landed::Opened)
+    }
+
+    /// [`Explorer::navigate_task`], saying how the navigation ended: opened, failed (and why), or overtaken.
+    #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
+    pub(super) fn navigate_landing(
+        &mut self,
+        target: impl Into<String>,
+        options: NavOptions,
+        cx: &mut Context<Self>,
+    ) -> Task<Landed> {
+        let target: String = target.into();
+        let id = options.tab.unwrap_or_else(|| self.active_tab_id());
+        let Some(tab) = self.tabs.get_mut(&id) else {
+            return Task::ready(Landed::Superseded);
+        };
+        tab.nav.seq += 1;
+        let seq = tab.nav.seq;
+        let started = Instant::now();
+        if !options.quiet {
+            tab.loading = true;
+            if !tab.ready {
+                tab.load = LoadState::Loading;
+            }
+            // Said after a moment, if the folder is still being read then (see `LOADING_SAID_AFTER`).
+            cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(LOADING_SAID_AFTER).await;
+                this.update(cx, |this, cx| {
+                    if this.tabs.get(&id).is_some_and(|tab| tab.nav.seq == seq && tab.loading) {
+                        cx.emit(ExplorerEvent::TabChanged(id));
+                        cx.notify();
+                    }
+                })
+                .ok();
+            })
+            .detach();
+        }
+        let claim = (target != THIS_PC).then(|| self.claim_prefetch(&target)).flatten();
+        let source = self.source.clone();
+        // Listing a big .tar.gz reads it whole: while it does, a notice says how far along that is, with Stop.
+        let watch = (target != THIS_PC).then(|| Self::watch_archive_reading(&target, cx));
+        cx.spawn(async move |this, cx| {
+            let outcome = if target == THIS_PC {
+                None
+            } else {
+                Some(read_folder(&*source, &target, claim).await)
+            };
+            if let Some(watch) = watch {
+                watch.finish(cx);
+            }
+            crate::perf::say(|| {
+                let (items, core) = match &outcome {
+                    Some(Ok(listing)) => (listing.entries.len(), listing.elapsed),
+                    _ => (0, 0.0),
+                };
+                format!(
+                    "nav read at={:.2} core={core:.2} items={items} path={target}",
+                    crate::perf::ms(started)
+                )
+            });
+            let landed = this
+                .update(cx, |this, cx| {
+                    let applying = Instant::now();
+                    let nav = Navigation {
+                        id,
+                        seq,
+                        started,
+                        target: &target,
+                        options: &options,
+                    };
+                    let landed = this.finish_navigation(&nav, outcome, cx);
+                    crate::perf::say(|| {
+                        format!(
+                            "nav applied at={:.2} took={:.2}",
+                            crate::perf::ms(started),
+                            crate::perf::ms(applying)
+                        )
+                    });
+                    landed
+                })
+                .unwrap_or(Landed::Superseded);
+            // Everyone who follows the explorer has heard by now.
+            crate::perf::say(|| format!("nav told at={:.2}", crate::perf::ms(started)));
+            landed
+        })
+    }
+
+    /// [`Explorer::navigate_task`], detached: opens the folder and doesn't wait.
+    pub fn navigate(&mut self, target: impl Into<String>, options: NavOptions, cx: &mut Context<Self>) {
+        self.navigate_task(target, options, cx).detach();
+    }
+
+    /// The listing is in (or failed): applies it to the tab, if this is still the newest navigation.
+    fn finish_navigation(
+        &mut self,
+        nav: &Navigation<'_>,
+        outcome: Option<Result<Listed, ListError>>,
+        cx: &mut Context<Self>,
+    ) -> Landed {
+        let Navigation {
+            id,
+            seq,
+            started,
+            target,
+            options,
+        } = *nav;
+        let (listing, denied) = match outcome {
+            None => (None, None),
+            Some(Ok(listing)) => (Some(listing), None),
+            // A folder Windows keeps this account out of opens all the same, and so does a share Windows won't open
+            // for a reason the folder view can help with.
+            Some(Err(failure)) if matches!(failure.kind, ListKind::Denied | ListKind::Share(_)) => {
+                (None, Some(failure))
+            }
+            Some(Err(failure)) => return self.navigation_failed(id, seq, target, options, failure, cx),
+        };
+        let Some(arrival) = self.plan_arrival(id, seq, options, listing, denied.as_ref(), cx) else {
+            return Landed::Superseded;
+        };
+        self.apply_arrival(id, started, options, arrival, cx);
+        Landed::Opened
+    }
+
+    /// The folder couldn't be read: the tab stays where it was, unless a newer navigation took it over.
+    fn navigation_failed(
+        &mut self,
+        id: TabId,
+        seq: u64,
+        target: &str,
+        options: &NavOptions,
+        failure: ListError,
+        cx: &mut Context<Self>,
+    ) -> Landed {
+        if self.tabs.get(&id).is_none_or(|t| t.nav.seq != seq) {
+            return Landed::Superseded;
+        }
+        self.update_tab(id, |t| {
+            t.loading = false;
+            t.nav.walking = None;
+            if !t.ready {
+                t.load = LoadState::Failed(failure.message.clone());
+            }
+        });
+        if !options.silent
+            && let Some(notice) = failure_notice(failure.kind, &failure.message, target, id, options.select.as_ref())
+        {
+            cx.emit(ExplorerEvent::Notice(notice));
+        }
+        self.tab_changed(id, cx);
+        // The tab stays where it was: what changed there meanwhile is read now.
+        self.reload_if_waiting(id, true, cx);
+        Landed::Failed(failure.kind, failure.message)
+    }
+
+    /// Works out what the tab shows once `listing` (or the refusal `denied`) is in, and lets go of the folder it
+    /// leaves. Nothing if a newer navigation in this tab won, or the tab was closed meanwhile.
+    fn plan_arrival(
+        &mut self,
+        id: TabId,
+        seq: u64,
+        options: &NavOptions,
+        listing: Option<Listed>,
+        denied: Option<&ListError>,
+        cx: &mut Context<Self>,
+    ) -> Option<Arrival> {
+        let state = self.tabs.get(&id).filter(|t| t.nav.seq == seq)?;
+        // A place brought back from Back or Forward, as it was left.
+        let restore = options.restore.as_deref();
+
+        let path = listing
+            .as_ref()
+            .map(|l| l.path.clone())
+            .or_else(|| denied.map(|d| d.path.clone()))
+            .unwrap_or_else(|| THIS_PC.to_string());
+        let same = state.ready
+            && if path == THIS_PC {
+                state.path == THIS_PC
+            } else {
+                state.path != THIS_PC && same_path(&path, &state.path)
+            };
+        let closed = closed_off(denied, listing.as_ref());
+        // A frozen tab keeps its order through a re-read of the folder; going to another folder ends the freeze.
+        let listing = if self.freezes.is_empty() {
+            listing
+        } else if same {
+            let held = listing.map(|fresh| self.freezes.hold(id, state.entries(), fresh));
+            self.freezes.refresh_dim(&self.ops.cut);
+            held
+        } else {
+            self.freezes.release(id, &self.ops.cut);
+            listing
+        };
+        // A share's trouble is as it's said now (asleep a moment ago, refusing a password now).
+        let no_access = closed.map(|closed| match state.no_access() {
+            Some(known) if same && closed.share.is_none() && known.share.is_none() => *known,
+            _ => closed,
+        });
+        let asleep =
+            no_access.is_some_and(|n| matches!(n.share, Some(glint_core::remote::smb::Trouble::Asleep { .. })));
+        // A place brought back shows its search's results, if they were kept (else the search runs again once it is
+        // back), and what was selected there, as far as it is still there.
+        let (restored_run, rerun) = restore.map(Self::restored_run).unwrap_or_default();
+        let (selected, selection) =
+            arrival_selection(state, options, same, &path, listing.as_ref(), restored_run.as_ref());
+        // Going to another folder ends the search shown; so does a place brought back, which shows its own.
+        let leaving_find = !same || restore.is_some();
+        let was_running = leaving_find && state.find.as_ref().is_some_and(|f| f.running);
+        let dropped_find = (leaving_find && state.find.is_some()).then_some(was_running);
+        let was_ready = state.ready;
+
+        let load = arrival_load(no_access, listing.as_ref());
+        let keep_history = !options.no_history && was_ready && !same;
+        // The place the tab leaves, as it is now: Back brings it back.
+        let left = (was_ready && (keep_history || restore.is_some())).then(|| state.visit());
+        // The folder left: a big one's entries are freed away from this thread.
+        super::model::let_go(state.shared_entries(), cx);
+        Some(Arrival {
+            path,
+            same,
+            listing,
+            load,
+            selection,
+            selected,
+            restored_run,
+            rerun,
+            asleep,
+            dropped_find,
+            left,
+            // Timed from the click to the list on screen; a tab out of sight is timed when it's shown.
+            visible: self.visible_tabs().contains(&id),
+        })
+    }
+
+    /// Puts the planned arrival on the tab and tells everyone who follows the explorer.
+    fn apply_arrival(
+        &mut self,
+        id: TabId,
+        started: Instant,
+        options: &NavOptions,
+        arrival: Arrival,
+        cx: &mut Context<Self>,
+    ) {
+        let Arrival {
+            path,
+            same,
+            listing,
+            load,
+            selection,
+            selected,
+            restored_run,
+            rerun,
+            asleep,
+            dropped_find,
+            left,
+            visible,
+        } = arrival;
+        let check_restored = restored_run.is_some() && rerun.is_none();
+        let restore = options.restore.as_deref();
+        self.update_tab(id, |tab| {
+            tab.ready = true;
+            tab.path = path.clone();
+            tab.listing = listing;
+            tab.load = load;
+            tab.loading = false;
+            tab.nav.walking = None;
+            tab.selection = selection;
+            if !same {
+                tab.filter.clear();
+                tab.find = None;
+                tab.renaming = None;
+            }
+            match (restore, left) {
+                (Some(visit), left) => {
+                    tab.filter = visit.filter.clone();
+                    tab.find = restored_run;
+                    if visit.scroll.is_some() {
+                        tab.scroll = visit.scroll.clone();
+                    }
+                    if let Some(left) = left {
+                        tab.arrive(left, visit.id);
+                    }
+                }
+                (None, Some(left)) => tab.leave_for_new(left),
+                (None, None) => {}
+            }
+            tab.nav.started = visible.then_some(started);
+        });
+        if let Some(was_running) = dropped_find {
+            // Going to another folder ends the search.
+            self.stop_find_job(id, was_running);
+            cx.emit(ExplorerEvent::FindDropped { tab: id, was_running });
+        }
+        if asleep {
+            Self::watch_server(id, path.clone(), cx);
+        }
+        if options.select.is_some() && !selected.is_empty() {
+            self.flash_paths(selected, cx);
+        }
+        if !same {
+            self.remember_arrival(id, &path, cx);
+        }
+        // The kind of folder decides its default columns, and a folder whose own view is a grid or a list
+        // opens as it (the Gallery as a grid, until it has its own): only as the folder opens, since
+        // choosing the other one there changes what it keeps.
+        let kind = self.kind_of(id);
+        self.update_tab(id, |t| t.kind = kind);
+        self.resolve_view(id, cx);
+        if !same {
+            self.apply_wanted_view(id, kind, cx);
+        }
+        self.rebuild_rows(id, cx);
+        cx.emit(ExplorerEvent::ListingChanged { tab: id, same });
+        cx.emit(ExplorerEvent::SelectionChanged(id));
+        self.tab_changed(id, cx);
+        // In an archive every folder's size comes with the listing; with the index, every folder shows its
+        // subfolders' sizes as it opens (and after each refresh).
+        self.sizes_for_listing(id, cx);
+        // A read of this same folder that waited for the navigation is done now (the listing may be from before
+        // the change); one of the folder left behind is forgotten.
+        self.reload_if_waiting(id, same, cx);
+        if restore.is_some() {
+            self.after_restore(id, rerun, check_restored, cx);
+        }
+    }
+
+    /// A new folder is shown in `id`: remembered as the last folder and a visit, and the watches follow it.
+    fn remember_arrival(&mut self, id: TabId, path: &str, cx: &mut Context<Self>) {
+        // The last folder and the visit are told together: each MemoryChanged copies the explorer's part of the
+        // saved state into the app's and wakes everything that shows it.
+        let mut remembered = if id == self.active_tab_id() {
+            self.editing_address = false;
+            self.memory.set_last_folder(path)
+        } else {
+            false
+        };
+        self.sync_watches();
+        if is_folder_path(path) {
+            self.memory.record_visit(path, glint_model::format::now_ms());
+            remembered = true;
+        }
+        if remembered {
+            cx.emit(ExplorerEvent::MemoryChanged);
+        }
+        if path == THIS_PC {
+            self.refresh_drives(cx).detach();
+        }
+    }
+
+    /// A navigation has landed: the read that waited for it ([`Explorer::reload`]) is done now if the tab still
+    /// shows the folder it was for (`still`), and forgotten otherwise.
+    fn reload_if_waiting(&mut self, id: TabId, still: bool, cx: &mut Context<Self>) {
+        let waiting = self
+            .tabs
+            .get_mut(&id)
+            .is_some_and(|tab| std::mem::take(&mut tab.nav.reload_waiting));
+        if waiting && still {
+            self.reload(Some(id), cx).detach();
+        }
+    }
+
+    /// A folder whose own view is a grid or a list opens as it.
+    fn apply_wanted_view(&mut self, id: TabId, kind: FolderKind, cx: &mut gpui_kit::Context<Self>) {
+        let per_folder = super::model::Prefs::one(cx, |s| s.folder.per_folder_views);
+        let Some(tab) = self.tabs.get(&id) else {
+            return;
+        };
+        let own = (per_folder && tab.find.is_none() && tab.path != THIS_PC)
+            .then(|| self.memory.folder_view(&tab.path).and_then(|v| v.view))
+            .flatten();
+        let by_place = (per_folder && matches!(kind, FolderKind::Recent | FolderKind::Gallery | FolderKind::Downloads))
+            .then(|| kind.def().view)
+            .flatten();
+        if let Some(wanted) = own.or(by_place)
+            && wanted != tab.view
+        {
+            self.update_tab(id, |t| t.view = wanted);
+            cx.emit(ExplorerEvent::ViewChanged(id));
+        }
+    }
+
+    /// Records the folder in the memory as the last one the app was in.
+    pub(super) fn remember_last_folder(&mut self, path: &str, cx: &mut Context<Self>) {
+        if self.memory.set_last_folder(path) {
+            cx.emit(ExplorerEvent::MemoryChanged);
+        }
+    }
+
+    /// Up (Alt+Up; Backspace with nothing to go back to): the parent folder. `false` on This PC. From a search's
+    /// results, up is the folder they were found in: the search is left for it, as Escape leaves it.
+    #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
+    pub fn go_up(&mut self, cx: &mut Context<Self>) -> Task<bool> {
+        if self.active_tab().is_some_and(|tab| tab.find.is_some()) {
+            self.clear_find(cx);
+            return Task::ready(true);
+        }
+        let path = self.current_path().to_string();
+        if path == THIS_PC {
+            return Task::ready(false);
+        }
+        self.navigate_task(parent_path(&path), NavOptions::default(), cx)
+    }
+}
+
+#[cfg(test)]
+mod tests;
+
+/// The notice for an archive read whole: shown after a moment, kept up to date, stoppable, and gone when the
+/// folder is.
+#[cfg(test)]
+mod reading_tests;

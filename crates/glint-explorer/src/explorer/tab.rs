@@ -1,0 +1,451 @@
+//! One tab's state and its selection.
+//!
+//! A tab is a folder (or This PC, or search results) with its own history, listing, selection and view.
+//! Views read it through [`Explorer::tab`](super::Explorer::tab) and never change it: every change goes
+//! through an `Explorer` method, which keeps the rows, the watches and the events right.
+
+use super::history::Visit;
+use super::rows::{RowFileMarks, RowFileMedia, RowSpec, Rows};
+use super::types::{FindRun, Listed, LoadState, NoAccess, TabId, ViewMode};
+use glint_model::columns::{ColumnId, FolderKind};
+use glint_model::entries::{FileEntry, Sort, SortKey};
+use glint_model::groups::GroupBy;
+use glint_model::paths::{THIS_PC, is_folder_path};
+use std::collections::HashSet;
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Instant;
+
+/// The selected paths in the order they were selected, with fast lookup (a row asks "am I selected?" every frame).
+/// Opening several files uses the order. Paths match by their exact units, as the listing spells them, so two
+/// names that differ only in case or in an unpaired surrogate are two items.
+#[derive(Clone, Debug, Default)]
+pub struct PathSet {
+    order: Vec<Arc<OsStr>>,
+    set: HashSet<Arc<OsStr>>,
+}
+
+impl PathSet {
+    pub fn len(&self) -> usize {
+        self.order.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.order.is_empty()
+    }
+
+    pub fn contains(&self, path: &Path) -> bool {
+        self.set.contains(path.as_os_str())
+    }
+
+    /// In the order they were selected.
+    pub fn iter(&self) -> impl Iterator<Item = &Path> + '_ {
+        self.order.iter().map(Path::new)
+    }
+
+    /// Adds a path (nothing if it's there already). Returns whether it was new.
+    pub fn insert(&mut self, path: &Path) -> bool {
+        if self.contains(path) {
+            return false;
+        }
+        let path: Arc<OsStr> = Arc::from(path.as_os_str());
+        self.order.push(path.clone());
+        self.set.insert(path);
+        true
+    }
+
+    /// Removes a path. Returns whether it was there.
+    pub fn remove(&mut self, path: &Path) -> bool {
+        let Some(gone) = self.set.take(path.as_os_str()) else {
+            return false;
+        };
+        // Both hold the same allocation: found by its address, from the end (what is taken off is mostly what was
+        // just put on), with no path compared.
+        if let Some(at) = self.order.iter().rposition(|p| Arc::ptr_eq(p, &gone)) {
+            self.order.remove(at);
+        }
+        true
+    }
+
+    /// The last path added.
+    #[cfg(test)]
+    pub fn last(&self) -> Option<&Path> {
+        self.order.last().map(Path::new)
+    }
+}
+
+impl<'a> FromIterator<&'a Path> for PathSet {
+    fn from_iter<I: IntoIterator<Item = &'a Path>>(paths: I) -> Self {
+        let paths = paths.into_iter();
+        let mut set = PathSet::default();
+        // Room for all of them at once: Select all of a big folder grew both a dozen times over.
+        let (least, _) = paths.size_hint();
+        set.order.reserve(least);
+        set.set.reserve(least);
+        for path in paths {
+            set.insert(path);
+        }
+        set
+    }
+}
+
+/// What a tab has selected: the paths, the item a Shift-selection grows from (`anchor`) and the one the
+/// keyboard is on (`focus`). Clone-on-write: a view holding an earlier `Selection` never sees it change.
+#[derive(Clone, Debug, Default)]
+pub struct Selection {
+    pub(super) paths: Arc<PathSet>,
+    pub(super) anchor: Option<PathBuf>,
+    pub(super) focus: Option<PathBuf>,
+}
+
+impl Selection {
+    /// A selection of these paths, with no anchor or focus.
+    pub fn of<'a>(paths: impl IntoIterator<Item = &'a Path>) -> Self {
+        Selection {
+            paths: Arc::new(paths.into_iter().collect()),
+            anchor: None,
+            focus: None,
+        }
+    }
+
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.paths.len()
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.paths.is_empty()
+    }
+
+    #[must_use]
+    pub fn contains(&self, path: &Path) -> bool {
+        self.paths.contains(path)
+    }
+
+    /// Whether `other` selects these very paths (the same set, shared, not compared).
+    #[must_use]
+    pub fn same_paths(&self, other: &Selection) -> bool {
+        Arc::ptr_eq(&self.paths, &other.paths)
+    }
+
+    /// The selected paths, in the order they were selected.
+    pub fn iter(&self) -> impl Iterator<Item = &Path> + '_ {
+        self.paths.iter()
+    }
+
+    /// The selected paths, owned (what an operation on the selection takes).
+    pub fn to_vec(&self) -> Vec<PathBuf> {
+        self.iter().map(Path::to_path_buf).collect()
+    }
+
+    /// The item Shift-selection grows from.
+    #[must_use]
+    pub fn anchor(&self) -> Option<&Path> {
+        self.anchor.as_deref()
+    }
+
+    /// The item the keyboard is on.
+    #[must_use]
+    pub fn focus(&self) -> Option<&Path> {
+        self.focus.as_deref()
+    }
+}
+
+/// Where a tab's list was scrolled, for the folder or search shown then.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct ScrollMemo {
+    pub key: String,
+    pub top: f32,
+}
+
+/// Whether a tab is reading its folder again for a change on disk (`Explorer::reread`).
+#[derive(Default)]
+pub(super) enum Rereading {
+    /// No such read is under way.
+    #[default]
+    Idle,
+    /// One is, and nothing has changed since it began.
+    Reading,
+    /// One is, and this folder changed once more meanwhile.
+    Changed(String),
+}
+
+/// What a tab keeps of its newest navigation.
+#[derive(Default)]
+pub(super) struct NavState {
+    /// The newest navigation's number: a result that comes back with an older one is stale and dropped.
+    pub seq: u64,
+    /// When the navigation that is showing began, until `mark_shown` times it.
+    pub started: Option<Instant>,
+    /// The folder was to be read again while a navigation was under way: it is, once that has landed, if
+    /// the tab still shows it (see `Explorer::reload`).
+    pub reload_waiting: bool,
+    /// The place in the history a walk is opening (Back if `true`, and the visit's number), until it lands: Back
+    /// pressed again meanwhile (a held Backspace) goes on from there.
+    pub walking: Option<(bool, u64)>,
+}
+
+/// One tab: a folder (or This PC, or search results) with its own history, selection and search.
+pub struct Tab {
+    pub id: TabId,
+    /// False until its first folder has opened (that one doesn't go into Back history).
+    pub ready: bool,
+    pub path: String,
+    /// The folder's contents, as the engine sent them. `None` for This PC and before the first folder opens.
+    pub listing: Option<Listed>,
+    /// How much of the folder is there to show.
+    pub load: LoadState,
+    /// A navigation is under way (a quiet re-read doesn't set this).
+    pub loading: bool,
+    /// From the click to the new list on screen, ms ([`Explorer::mark_shown`](super::Explorer::mark_shown)).
+    pub shown_in: f64,
+    /// The places before this one, the nearest last ([`Visit`]: a folder or a search, as it was left).
+    pub back: Vec<Visit>,
+    /// The places Back came from, the nearest first.
+    pub forward: Vec<Visit>,
+    /// Text in the search box: filters what's shown; Enter searches subfolders by name (the find part).
+    pub filter: String,
+    pub find: Option<FindRun>,
+    pub selection: Selection,
+    /// The item being renamed (the rename part sets it; navigating to another folder clears it).
+    pub renaming: Option<PathBuf>,
+    /// A rename started with Tab is being done (the box stays open until it is known whether it worked).
+    pub rename_busy: bool,
+    /// A list with columns, or a grid of thumbnails.
+    pub view: ViewMode,
+    /// The sort in force here: the folder's own, else its kind's, else Settings' (resolved, not stored).
+    pub sort: Sort,
+    /// Group by in force (the list only; Settings → Files).
+    pub group: GroupBy,
+    /// The columns the list shows, in order (resolved like [`Tab::sort`]).
+    pub columns: Vec<ColumnId>,
+    /// What kind of folder this looks like (pictures, music, Downloads…), which decides its default columns.
+    pub kind: FolderKind,
+    /// The listing sorted, narrowed and grouped: what the file list draws.
+    pub rows: Rows,
+
+    /// The marks of the entries, handed in while the filter, sort or grouping reads them.
+    pub(super) marked: Option<RowFileMarks>,
+    /// What the entries say of themselves, handed in while the sort reads it.
+    pub(super) media: Option<RowFileMedia>,
+    pub(super) rows_spec: Option<RowSpec>,
+    /// The entries `rows` were built from, to tell a new listing from a new sort.
+    pub(super) rows_for: Option<Arc<[FileEntry]>>,
+    /// Counts the builds of `rows`: the newest wins, and a build on a background thread reads it to stop when it
+    /// is no longer the newest.
+    pub(super) rows_seq: Arc<std::sync::atomic::AtomicU64>,
+    pub(super) scroll: Option<ScrollMemo>,
+    /// Where the newest navigation stands.
+    pub(super) nav: NavState,
+    /// Re-reading for a change on disk.
+    pub(super) rereading: Rereading,
+}
+
+impl Tab {
+    /// Whether it shows a real folder: not This PC, the Recycle Bin, Recent, a remote, or a search's results.
+    pub fn shows_a_folder(&self) -> bool {
+        self.find.is_none() && is_folder_path(&self.path)
+    }
+
+    /// A tab that opens `path` when it's first shown, as `view`, with `select` selected.
+    #[must_use]
+    pub fn blank(id: TabId, path: &str, view: ViewMode, select: Option<&Path>) -> Tab {
+        Tab {
+            id,
+            ready: false,
+            path: path.to_string(),
+            listing: None,
+            load: LoadState::Idle,
+            loading: false,
+            shown_in: 0.0,
+            back: Vec::new(),
+            forward: Vec::new(),
+            filter: String::new(),
+            find: None,
+            selection: Selection {
+                paths: Arc::new(select.into_iter().collect()),
+                anchor: None,
+                focus: None,
+            },
+            renaming: None,
+            rename_busy: false,
+            view,
+            sort: Sort {
+                key: SortKey::Name,
+                desc: false,
+            },
+            group: GroupBy::None,
+            columns: Vec::new(),
+            kind: FolderKind::General,
+            rows: Rows::empty(),
+            marked: None,
+            media: None,
+            rows_spec: None,
+            rows_for: None,
+            rows_seq: Arc::default(),
+            scroll: None,
+            nav: NavState::default(),
+            rereading: Rereading::Idle,
+        }
+    }
+
+    /// Whether `rows` were built from exactly these entries.
+    pub(super) fn rows_source_is(&self, entries: &Arc<[FileEntry]>) -> bool {
+        self.rows_for.as_ref().is_some_and(|r| Arc::ptr_eq(r, entries))
+    }
+
+    pub(super) fn set_rows_source(&mut self, entries: &Arc<[FileEntry]>) {
+        self.rows_for = Some(entries.clone());
+    }
+
+    /// The entries of the folder shown (empty for This PC and before the first folder opens).
+    pub fn entries(&self) -> &[FileEntry] {
+        self.listing.as_ref().map_or(&[], |l| &l.entries[..])
+    }
+
+    /// The selected rows' paths, in row order: what Copy paths copies, Batch rename renames, Zip packs.
+    pub fn selected_paths(&self) -> Vec<PathBuf> {
+        self.rows
+            .chosen(&self.selection)
+            .into_iter()
+            .map(|e| e.path.clone())
+            .collect()
+    }
+
+    /// The listing's entries, shared.
+    pub fn shared_entries(&self) -> Option<Arc<[FileEntry]>> {
+        self.listing.as_ref().map(|l| l.entries.clone())
+    }
+
+    /// The marks handed in for the rows ([`Explorer::set_row_marks`](super::Explorer::set_row_marks)).
+    pub fn row_marks(&self) -> Option<&RowFileMarks> {
+        self.marked.as_ref()
+    }
+
+    /// What the files say of themselves, handed in for the rows
+    /// ([`Explorer::set_row_media`](super::Explorer::set_row_media)).
+    pub fn row_media(&self) -> Option<&RowFileMedia> {
+        self.media.as_ref()
+    }
+
+    /// What `rows` were last built from.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn rows_spec(&self) -> Option<&RowSpec> {
+        self.rows_spec.as_ref()
+    }
+
+    /// The archive the folder is in, from its listing; `None` for a folder on disk.
+    pub fn archive(&self) -> Option<&glint_model::entries::InArchive> {
+        self.listing.as_ref().and_then(|l| l.archive.as_ref())
+    }
+
+    /// Whether Windows keeps the folder closed to this account.
+    pub fn is_closed(&self) -> bool {
+        matches!(self.load, LoadState::NoAccess(_))
+    }
+
+    /// Why the folder is closed, if it is.
+    pub fn no_access(&self) -> Option<&NoAccess> {
+        match &self.load {
+            LoadState::NoAccess(no_access) => Some(no_access),
+            _ => None,
+        }
+    }
+
+    /// Whether the tab shows the Recycle Bin.
+    pub fn is_recycle_bin(&self) -> bool {
+        glint_model::paths::is_recycle_bin(&self.path)
+    }
+
+    /// Whether the tab is on This PC.
+    pub fn is_this_pc(&self) -> bool {
+        self.path == THIS_PC
+    }
+
+    /// Whether the tab shows the This PC page (its folders and drives): on This PC, with no search. A search of
+    /// every drive (a tag's, a label's, one typed at This PC) keeps This PC as the tab's path and shows its results.
+    pub fn shows_this_pc(&self) -> bool {
+        self.is_this_pc() && self.find.is_none()
+    }
+
+    /// What a tab shows: a folder, or a search's results. Scroll positions and thumbnail timings are kept by it
+    /// for each view.
+    pub fn view_key(&self) -> String {
+        match &self.find {
+            Some(find) => format!("find:{}", find.id),
+            None => format!("dir:{}", self.path),
+        }
+    }
+
+    /// The folder on disk to watch for this tab: its own, or the one its archive is in.
+    pub fn watched_folder(&self) -> String {
+        match self.archive() {
+            Some(archive) => glint_model::paths::parent_path(&archive.outer),
+            None => self.path.clone(),
+        }
+    }
+
+    /// Where the list was scrolled the last time this folder or search was shown here; 0 for any other. `key` is
+    /// [`Tab::view_key`].
+    pub fn saved_scroll(&self, key: &str) -> f32 {
+        match &self.scroll {
+            Some(memo) if memo.key == key => memo.top,
+            _ => 0.0,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_path_set_keeps_the_order_selected_and_looks_up_fast() {
+        let (a, b) = (Path::new("C:\\a"), Path::new("C:\\b"));
+        let mut set = PathSet::default();
+        assert!(set.insert(b));
+        assert!(set.insert(a));
+        assert!(!set.insert(b), "already there");
+        assert_eq!(set.iter().collect::<Vec<_>>(), [b, a]);
+        assert!(set.contains(a));
+        assert!(set.remove(b));
+        assert!(!set.remove(b));
+        assert_eq!(set.last(), Some(a));
+        assert_eq!(set.len(), 1);
+    }
+
+    #[test]
+    fn names_that_look_the_same_are_two_items() {
+        use std::os::windows::ffi::OsStringExt;
+        let lone: Vec<u16> = "C:\\x\\a"
+            .encode_utf16()
+            .chain([0xD800])
+            .chain("b.txt".encode_utf16())
+            .collect();
+        let lone = PathBuf::from(std::ffi::OsString::from_wide(&lone));
+        let shown = PathBuf::from(glint_model::paths::into_text(lone.clone()));
+        let other_case = Path::new("C:\\x\\A\u{FFFD}b.txt");
+        let set: PathSet = [lone.as_path(), shown.as_path(), other_case].into_iter().collect();
+        assert_eq!(set.len(), 3);
+        assert!(set.contains(&lone) && set.contains(&shown) && set.contains(other_case));
+        let mut set = set;
+        assert!(set.remove(&shown));
+        assert!(
+            set.contains(&lone),
+            "{lone:?} stays when the one shown the same way goes"
+        );
+    }
+
+    #[test]
+    fn a_blank_tab_opens_with_the_asked_for_item_selected_and_no_history() {
+        let tab = Tab::blank(TabId(3), "C:\\x", ViewMode::List, Some(Path::new("C:\\x\\a.txt")));
+        assert_eq!(tab.id.to_string(), "tab3");
+        assert!(!tab.ready);
+        assert!(tab.selection.contains(Path::new("C:\\x\\a.txt")));
+        assert!(tab.back.is_empty() && tab.forward.is_empty());
+        assert_eq!(tab.view_key(), "dir:C:\\x");
+        assert_eq!(tab.saved_scroll("dir:C:\\x"), 0.0);
+    }
+}

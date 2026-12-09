@@ -1,0 +1,938 @@
+//! [`CoreSource`] is the [`Source`] the app uses, which runs each call through glint-core on core's runtime.
+
+use super::actions_types::{Measured, PinState};
+use super::archive_types::{CompressFormat, OpenHow, ProgressSink, StageProgress, StagePurpose, Staged};
+use super::errors::{
+    AccessError, ArchiveError, ClipboardError, CreateError, EjectError, FileOpError, FindError, InsideError,
+    MountError, NewMenuError, OpenError, OpenWithError, QueueError, ResolveError, RevealError, ShellError, SizesError,
+    VersionError,
+};
+use super::find_types::{FindOptions, Found, SearchIndex};
+use super::inside::{InsideEngine, InsideRequest};
+use super::ops_types::{ClipboardFiles, FileOp, ItemResult, JobKind, MoveItem, NewKind, Performed};
+use super::source::{Access, CompressRequest, Effect, Fut, Resolved, Source};
+use super::types::{Drive, KnownFolder, KnownId, ListError, Listed};
+use crate::core_bridge;
+use glint_core::host::async_runtime::{self, JoinError};
+use glint_core::host::ipc::Channel;
+use glint_core::host::{AppHandle, Manager as _, Window};
+use glint_core::links;
+use glint_model::paths::into_text;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
+
+/// [`Source`] backed by glint-core.
+pub struct CoreSource {
+    app: AppHandle,
+    /// Searches being ended on a blocking thread: a search started after waits for them, so a late Stop can't
+    /// end the new search in the same lane.
+    cancels: Arc<Mutex<Vec<async_channel::Receiver<()>>>>,
+}
+
+impl CoreSource {
+    /// A source for the app handle `core_bridge::init` made (`cx.global::<Core>().app.clone()`).
+    #[must_use]
+    pub fn new(app: AppHandle) -> Self {
+        CoreSource {
+            app,
+            cancels: Arc::default(),
+        }
+    }
+
+    /// The window shell dialogs and watchers belong to: the main window, else any.
+    fn window(&self) -> Option<Window> {
+        core_bridge::main_window_of(&self.app)
+    }
+}
+
+/// A folder with this many items or more has its rows made on several threads.
+const ROWS_ON_THREADS: usize = 4096;
+
+/// core's answer for a folder, as the explorer keeps it: the entries core read become rows directly (each name is
+/// moved, not copied; its path, lowercase name and extension are made beside it), a big folder's on several
+/// threads. Runs on the thread that read the folder.
+fn shape(listing: glint_core::fsx::Listing) -> Listed {
+    use glint_core::fsx::Listing;
+    use rayon::prelude::*;
+    match listing {
+        Listing::Folder {
+            path,
+            entries,
+            elapsed,
+            from_index,
+            archive,
+        } => {
+            let row = |entry| core_bridge::file_entry(entry, &path, None);
+            let rows: Vec<glint_model::entries::FileEntry> = if entries.len() >= ROWS_ON_THREADS {
+                entries.into_par_iter().map(row).collect()
+            } else {
+                entries.into_iter().map(row).collect()
+            };
+            Listed {
+                entries: Arc::from(rows),
+                path,
+                elapsed,
+                archive: archive.map(|a| glint_model::entries::InArchive {
+                    path: a.path,
+                    outer: a.outer,
+                    format: a.format,
+                    entries: a.entries,
+                    cached: a.cached,
+                    read_ms: a.read_ms,
+                }),
+                from_index,
+            }
+        }
+        Listing::Items {
+            location,
+            entries,
+            origins,
+            elapsed,
+        } => {
+            let mut origins = origins.into_iter();
+            let rows: Vec<glint_model::entries::FileEntry> = entries
+                .into_iter()
+                .map(|entry| core_bridge::file_entry(entry, "", origins.next()))
+                .collect();
+            Listed {
+                entries: Arc::from(rows),
+                path: location,
+                elapsed,
+                archive: None,
+                from_index: false,
+            }
+        }
+    }
+}
+
+impl Source for CoreSource {
+    fn list(&self, path: &str) -> Fut<Result<Listed, ListError>> {
+        let path = path.to_string();
+        let job = async move {
+            // Read and made into rows on one blocking thread: one trip there and back.
+            glint_core::fsx::list_folder(path, shape).await
+        };
+        let running = core_bridge::run(job);
+        Box::pin(async move {
+            // Two layers: the core task may panic (outer Err), the folder may not list (inner Err).
+            running.await.unwrap_or_else(|e| Err(ListError::other("", e)))
+        })
+    }
+
+    fn stamp(&self, path: &str) -> Fut<Option<f64>> {
+        let path = path.to_string();
+        let running = core_bridge::run(async move { glint_core::fsx::folder_stamp(&path).ok() });
+        Box::pin(async move { running.await.ok().flatten() })
+    }
+
+    fn drives(&self) -> Fut<Result<Vec<Drive>, JoinError>> {
+        let running = async_runtime::spawn(glint_core::fsx::list_drives());
+        Box::pin(async move { running.await? })
+    }
+
+    fn known_folders(&self) -> Fut<Vec<KnownFolder>> {
+        let running = core_bridge::run(async { glint_core::fsx::blocking(|| Ok(known_folders())).await });
+        Box::pin(async move { running.await.ok().and_then(Result::ok).unwrap_or_default() })
+    }
+
+    fn resolve(&self, text: &str) -> Fut<Result<Resolved, ResolveError>> {
+        let running = async_runtime::spawn(glint_core::fsx::resolve_path(text.to_string()));
+        Box::pin(async move {
+            let found = running.await??;
+            Ok(Resolved {
+                path: found.path,
+                dir: found.dir,
+            })
+        })
+    }
+
+    fn open_item(&self, path: &Path) -> Fut<Result<Option<PathBuf>, OpenError>> {
+        let Some(window) = self.window() else {
+            return Box::pin(async { Err(OpenError::NoWindow) });
+        };
+        let running = async_runtime::spawn(glint_core::shell::open_item(window, path.to_path_buf()));
+        Box::pin(async move { Ok(running.await??) })
+    }
+
+    fn grant_access(&self, path: &str) -> Fut<Result<Access, AccessError>> {
+        let Some(window) = self.window() else {
+            return Box::pin(async { Err(AccessError::NoWindow) });
+        };
+        let running = async_runtime::spawn(glint_core::access::grant_access(window, path.to_string()));
+        Box::pin(async move {
+            Ok(match running.await?? {
+                "granted" => Access::Granted,
+                "refused" => Access::Refused,
+                _ => Access::StillDenied,
+            })
+        })
+    }
+
+    fn watch(&self, folders: Vec<String>) -> bool {
+        let Some(window) = self.window() else {
+            return false;
+        };
+        let app = self.app.clone();
+        // Fire and forget: the watchers are core's; a failure to watch one folder only means no live refresh.
+        glint_core::host::async_runtime::spawn(async move {
+            if let Some(state) = app.try_state::<glint_core::watch::FolderWatcher>() {
+                let _ = glint_core::watch::watch_dirs(window, state, folders).await;
+            }
+        });
+        true
+    }
+
+    fn file_op(&self, op: FileOp) -> Fut<Result<Performed, FileOpError>> {
+        let Some(window) = self.window() else {
+            return Box::pin(async { Err(FileOpError::NoWindow) });
+        };
+        let running = async_runtime::spawn(glint_core::shell::file_op(window, core_op(op)));
+        Box::pin(async move {
+            let done = running.await??;
+            Ok(Performed {
+                completed: done.completed,
+                items: done
+                    .items
+                    .into_iter()
+                    .map(|item| ItemResult {
+                        from: item.from,
+                        to: item.to,
+                    })
+                    .collect(),
+            })
+        })
+    }
+
+    fn queue_add(
+        &self,
+        kind: JobKind,
+        sources: Vec<PathBuf>,
+        dest: PathBuf,
+        verify: bool,
+    ) -> Fut<Result<u64, QueueError>> {
+        // The copy queue takes its paths as text.
+        let running = async_runtime::spawn(glint_core::queue::queue_add(
+            self.app.clone(),
+            kind,
+            sources.into_iter().map(into_text).collect(),
+            into_text(dest),
+            verify,
+        ));
+        Box::pin(async move { Ok(running.await??) })
+    }
+
+    fn clipboard_set_files(&self, paths: Vec<PathBuf>, cut: bool) -> Fut<Result<(), ClipboardError>> {
+        let Some(window) = self.window() else {
+            return Box::pin(async { Err(ClipboardError::NoWindow) });
+        };
+        let running = async_runtime::spawn(glint_core::shell::clipboard_set_files(window, paths, cut));
+        Box::pin(async move { Ok(running.await??) })
+    }
+
+    fn clipboard_get_files(&self) -> Fut<Result<Option<ClipboardFiles>, ClipboardError>> {
+        let Some(window) = self.window() else {
+            return Box::pin(async { Err(ClipboardError::NoWindow) });
+        };
+        let running = async_runtime::spawn(glint_core::shell::clipboard_get_files(window));
+        Box::pin(async move {
+            let files = running.await??;
+            Ok(files.map(|files| ClipboardFiles {
+                paths: files.paths,
+                cut: files.cut,
+            }))
+        })
+    }
+
+    fn clipboard_clear(&self) -> Fut<Result<(), ClipboardError>> {
+        let Some(window) = self.window() else {
+            return Box::pin(async { Err(ClipboardError::NoWindow) });
+        };
+        let running = async_runtime::spawn(glint_core::shell::clipboard_clear(window));
+        Box::pin(async move { Ok(running.await??) })
+    }
+
+    fn clipboard_paste_file(&self, folder: &Path) -> Fut<Result<Option<PathBuf>, ClipboardError>> {
+        let Some(window) = self.window() else {
+            return Box::pin(async { Err(ClipboardError::NoWindow) });
+        };
+        // glint-core makes the pasted file in a folder given as text, and names it as text.
+        let running = async_runtime::spawn(glint_core::shell::clipboard_paste_file(window, into_text(folder)));
+        Box::pin(async move { Ok(running.await??.map(PathBuf::from)) })
+    }
+
+    fn paste_as_links(&self, sources: Vec<PathBuf>, dest: PathBuf) -> Fut<Result<links::Report, JoinError>> {
+        let running = async_runtime::spawn(links::paste_as_links(sources, dest));
+        Box::pin(async move { running.await? })
+    }
+
+    fn recycle_empty(&self) -> Fut<Result<bool, FileOpError>> {
+        let Some(window) = self.window() else {
+            return Box::pin(async { Err(FileOpError::NoWindow) });
+        };
+        let running = async_runtime::spawn(glint_core::recycle::recycle_empty(window));
+        Box::pin(async move { Ok(running.await??) })
+    }
+
+    fn create_entry(&self, parent: &Path, name: &str, dir: bool) -> Fut<Result<PathBuf, CreateError>> {
+        // glint-core makes the item in a folder given as text.
+        let running = async_runtime::spawn(glint_core::fsx::create_entry(into_text(parent), name.to_string(), dir));
+        Box::pin(async move { Ok(PathBuf::from(running.await??)) })
+    }
+
+    fn new_kinds(&self) -> Fut<Result<Vec<NewKind>, NewMenuError>> {
+        let running = async_runtime::spawn(glint_core::newmenu::new_kinds());
+        Box::pin(async move { Ok(running.await??) })
+    }
+
+    fn new_file(&self, folder: &Path, ext: &str) -> Fut<Result<Option<PathBuf>, NewMenuError>> {
+        // The New menu's files are made in a folder given as text.
+        let running = async_runtime::spawn(glint_core::newmenu::new_file(into_text(folder), ext.to_string()));
+        Box::pin(async move { Ok(running.await??.map(PathBuf::from)) })
+    }
+
+    fn eject(&self, path: &str) -> Fut<Result<(), EjectError>> {
+        let Some(window) = self.window() else {
+            return Box::pin(async { Err(EjectError::NoWindow) });
+        };
+        let running = async_runtime::spawn(glint_core::shell::eject_drive(window, path.into()));
+        Box::pin(async move { Ok(running.await??) })
+    }
+
+    fn stage(
+        &self,
+        paths: Vec<String>,
+        purpose: StagePurpose,
+        lane: &str,
+        progress: ProgressSink,
+    ) -> Fut<Result<Staged, ArchiveError>> {
+        let running = async_runtime::spawn(glint_core::archive::archive_stage(
+            paths,
+            purpose.as_str().to_string(),
+            lane.to_string(),
+            progress_channel(progress),
+        ));
+        Box::pin(async move { Ok(running.await??) })
+    }
+
+    fn compress(
+        &self,
+        request: CompressRequest,
+        lane: &str,
+        progress: ProgressSink,
+    ) -> Fut<Result<Staged, ArchiveError>> {
+        let format = match request.format {
+            CompressFormat::Zip => glint_core::archive::CompressFormat::Zip,
+            CompressFormat::SevenZ => glint_core::archive::CompressFormat::SevenZ,
+            CompressFormat::TarZst => glint_core::archive::CompressFormat::TarZst,
+        };
+        let running = async_runtime::spawn(glint_core::archive::archive_compress(
+            request.paths,
+            request.folder,
+            request.name,
+            lane.to_string(),
+            Some(format),
+            request.password,
+            progress_channel(progress),
+        ));
+        Box::pin(async move { Ok(running.await??) })
+    }
+
+    fn extract_here(&self, path: &Path, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, ArchiveError>> {
+        // Core's archive calls take paths as text.
+        let path = into_text(path);
+        let running = async_runtime::spawn(glint_core::archive::archive_extract_here(
+            path,
+            lane.to_string(),
+            progress_channel(progress),
+        ));
+        Box::pin(async move { Ok(running.await??) })
+    }
+
+    fn cancel_stage(&self, lane: &str) {
+        glint_core::archive::cancel_archive_stage(lane);
+    }
+
+    fn unstage(&self, folder: &Path) -> Fut<Result<(), ArchiveError>> {
+        let running = async_runtime::spawn(glint_core::archive::archive_unstage(folder.to_path_buf()));
+        Box::pin(async move { Ok(running.await??) })
+    }
+
+    fn extract_file(&self, path: &str) -> Fut<Result<PathBuf, ArchiveError>> {
+        let running = async_runtime::spawn(glint_core::archive::archive_extract(
+            path.to_string(),
+            "open".to_string(),
+        ));
+        Box::pin(async move { Ok(PathBuf::from(running.await??)) })
+    }
+
+    fn mount_image(&self, path: &Path) -> Fut<Result<Option<String>, MountError>> {
+        let Some(window) = self.window() else {
+            return Box::pin(async { Err(MountError::NoWindow) });
+        };
+        let running = async_runtime::spawn(glint_core::shell::mount_disk_image(window, path.to_path_buf()));
+        Box::pin(async move { Ok(running.await??) })
+    }
+
+    fn mounts_by_default(&self, path: &Path) -> Fut<bool> {
+        let running = core_bridge::run(glint_core::shell::mounts_by_default(path.to_path_buf()));
+        Box::pin(async move { running.await.ok().and_then(Result::ok).unwrap_or(false) })
+    }
+
+    fn version_copy(&self, path: &Path) -> Fut<Result<PathBuf, VersionError>> {
+        let running = async_runtime::spawn(glint_core::versions::version_copy(path.to_path_buf()));
+        Box::pin(async move { Ok(PathBuf::from(running.await??)) })
+    }
+
+    fn all_exist(&self, paths: Vec<PathBuf>) -> Fut<bool> {
+        let running = core_bridge::run(async move {
+            glint_core::fsx::blocking(move || Ok(paths.iter().all(|path| path.exists()))).await
+        });
+        Box::pin(async move { running.await.ok().and_then(Result::ok).unwrap_or(false) })
+    }
+
+    fn missing(&self, paths: Vec<PathBuf>) -> Fut<Vec<PathBuf>> {
+        let running = core_bridge::run(async move {
+            glint_core::fsx::blocking(move || {
+                let gone = |path: &PathBuf| {
+                    matches!(std::fs::symlink_metadata(path), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
+                };
+                Ok(paths.into_iter().filter(|path| gone(path)).collect::<Vec<_>>())
+            })
+            .await
+        });
+        Box::pin(async move { running.await.ok().and_then(Result::ok).unwrap_or_default() })
+    }
+
+    fn open_with(&self, path: &Path, how: &OpenHow) -> Fut<Result<(), OpenWithError>> {
+        match how {
+            OpenHow::Default => {
+                let opening = self.open_item(path);
+                Box::pin(async move { opening.await.map(drop).map_err(OpenWithError::Open) })
+            }
+            OpenHow::Picker => {
+                let Some(window) = self.window() else {
+                    return Box::pin(async { Err(OpenWithError::NoWindow) });
+                };
+                let running = async_runtime::spawn(glint_core::shell::open_with(window, path.to_path_buf()));
+                Box::pin(async move { Ok(running.await??) })
+            }
+            // The program starts on a blocking thread; it isn't waited for.
+            OpenHow::Editor(editor) | OpenHow::EditorAt { editor, .. } => {
+                let editor = editor.clone();
+                let args: Vec<OsString> = match (how, path.to_str()) {
+                    // The arguments for a line are made as text, so a name that text can't hold opens at its top.
+                    (OpenHow::EditorAt { line, .. }, Some(text)) => {
+                        glint_model::editor::editor_args(&editor, text, *line)
+                            .into_iter()
+                            .map(OsString::from)
+                            .collect()
+                    }
+                    _ => vec![path.as_os_str().to_owned()],
+                };
+                let running = async_runtime::spawn_blocking(move || {
+                    std::process::Command::new(&editor).args(&args).spawn().map(drop)
+                });
+                Box::pin(async move { running.await?.map_err(OpenWithError::Editor) })
+            }
+        }
+    }
+
+    fn find(
+        &self,
+        lane: &str,
+        roots: Vec<String>,
+        query: String,
+        options: FindOptions,
+    ) -> Fut<Result<async_channel::Receiver<Found>, FindError>> {
+        let (sender, receiver) = async_channel::unbounded::<Found>();
+        // Runs on core's search thread, so rows are made there, never on the UI thread.
+        let channel = Channel::new(move |event| {
+            sender
+                .try_send(found_from(event))
+                .map_err(|_| glint_core::host::Error::from("the search was left"))
+        });
+        let waits = std::mem::take(&mut *self.cancels.lock().unwrap_or_else(PoisonError::into_inner));
+        let (app, lane) = (self.app.clone(), lane.to_string());
+        let running = async_runtime::spawn(async move {
+            for wait in waits {
+                // Closed when that search's end is done.
+                let _ = wait.recv().await;
+            }
+            let state = app.try_state::<glint_core::AppState>().ok_or(FindError::NotReady)?;
+            let options = glint_core::find::FindOptions {
+                hidden: options.hidden,
+                respect_ignore: options.respect_ignore,
+                exclude: options.exclude,
+                max_results: options.max_results,
+                index: glint_core::find::IndexOptions {
+                    fuzzy: options.matching.fuzzy,
+                    rank: options.matching.rank,
+                    marks: options.matching.marks,
+                },
+            };
+            glint_core::find::find_files(&state, roots, query, options, channel, lane).map_err(FindError::from)
+        });
+        Box::pin(async move {
+            running.await??;
+            Ok(receiver)
+        })
+    }
+
+    fn cancel_find(&self, lane: &str) {
+        let (done, wait) = async_channel::bounded::<()>(1);
+        {
+            let mut cancels = self.cancels.lock().unwrap_or_else(PoisonError::into_inner);
+            cancels.retain(|w| !w.is_closed());
+            cancels.push(wait);
+        }
+        let (app, lane) = (self.app.clone(), lane.to_string());
+        // Ending a search kills fd's process: not on the UI thread.
+        glint_core::host::async_runtime::spawn_blocking(move || {
+            if let Some(state) = app.try_state::<glint_core::AppState>() {
+                glint_core::find::cancel_find(&state, &lane);
+            }
+            drop(done);
+        });
+    }
+
+    fn inside_start(&self, engine: InsideEngine, request: InsideRequest) -> Fut<Result<(), InsideError>> {
+        let (app, window) = (self.app.clone(), self.window());
+        let running = async_runtime::spawn(async move {
+            let window = window.ok_or(InsideError::NoWindow)?;
+            let state = app.try_state::<glint_core::AppState>().ok_or(InsideError::NotReady)?;
+            match engine {
+                InsideEngine::Ripgrep => {
+                    let text = glint_core::TextSearch {
+                        query: request.query,
+                        path: request.path,
+                        matching: request.options.matching,
+                        exclusions: request.exclusions,
+                        everything: request.everything,
+                    };
+                    glint_core::run_ripgrep_batched(window, text, request.id, request.max_results, state).await
+                }
+                InsideEngine::Documents => {
+                    let docs = glint_core::doctext::DocSearch {
+                        query: request.query,
+                        path: request.path,
+                        matching: request.options.matching,
+                        exclusions: request.exclusions,
+                        everything: request.everything,
+                        ocr: request.options.ocr,
+                    };
+                    glint_core::run_doc_search(window, docs, request.id, request.max_results, state).await
+                }
+            }
+            .map(drop)
+            .map_err(InsideError::from)
+        });
+        Box::pin(async move { running.await? })
+    }
+
+    fn inside_cancel(&self) {
+        let app = self.app.clone();
+        // Ending a search kills its process: not on the UI thread.
+        glint_core::host::async_runtime::spawn_blocking(move || {
+            if let Some(state) = app.try_state::<glint_core::AppState>() {
+                glint_core::cancel_search(&state);
+            }
+        });
+    }
+
+    fn entries_of(&self, paths: Vec<PathBuf>) -> Fut<Vec<glint_model::entries::FileEntry>> {
+        let running = core_bridge::run(async move {
+            glint_core::fsx::blocking(move || {
+                Ok(paths
+                    .iter()
+                    .map(|path| {
+                        let entry = glint_core::fsx::entry_for_path(path, false);
+                        glint_model::entries::with_details(
+                            glint_model::entries::RawEntry {
+                                name: entry.name,
+                                path: entry.path,
+                                dir: entry.dir,
+                                size: entry.size,
+                                modified: entry.modified,
+                                attrs: entry.attrs,
+                                origin: None,
+                            },
+                            "",
+                        )
+                    })
+                    .collect::<Vec<_>>())
+            })
+            .await
+        });
+        Box::pin(async move { running.await.ok().and_then(Result::ok).unwrap_or_default() })
+    }
+
+    fn search_index(&self) -> Fut<Option<SearchIndex>> {
+        let running = core_bridge::run(glint_core::index::index_status());
+        Box::pin(async move {
+            let info = running.await.ok()?.ok()?;
+            let on = info.state == glint_core::index::IndexState::On;
+            Some(SearchIndex {
+                on,
+                can_turn_on: matches!(
+                    info.state,
+                    glint_core::index::IndexState::Off | glint_core::index::IndexState::Stopped
+                ),
+                outdated: SearchIndex::outdated_by(on, info.version.as_deref(), info.app_version),
+                ready: info
+                    .volumes
+                    .iter()
+                    .filter(|v| v.state == "ready")
+                    .map(|v| v.volume.to_uppercase())
+                    .collect(),
+            })
+        })
+    }
+
+    fn reveal(&self, paths: Vec<PathBuf>) -> Fut<Result<(), RevealError>> {
+        let running = async_runtime::spawn_blocking(move || super::shell_win::reveal(&paths));
+        Box::pin(async move { running.await? })
+    }
+
+    fn forget_recent(&self, paths: Vec<String>) -> Fut<Result<(), ShellError>> {
+        let running = async_runtime::spawn(glint_core::recent::recent_forget(paths));
+        Box::pin(async move { Ok(running.await??) })
+    }
+
+    fn set_wallpaper(&self, path: &Path) -> Fut<Result<(), ShellError>> {
+        let running = async_runtime::spawn(glint_core::shell::set_desktop_wallpaper(path.to_path_buf()));
+        Box::pin(async move { Ok(running.await??) })
+    }
+
+    fn rotate_image(&self, path: &Path, clockwise: bool) -> Fut<Result<(), ShellError>> {
+        let running = async_runtime::spawn(glint_core::shell::rotate_image(path.to_path_buf(), clockwise));
+        Box::pin(async move { Ok(running.await??) })
+    }
+
+    fn set_cloud_pin(&self, paths: Vec<PathBuf>, state: PinState) -> Fut<Result<(), ShellError>> {
+        let running = async_runtime::spawn(glint_core::shell::set_cloud_pin(paths, state.as_str().to_string()));
+        Box::pin(async move { Ok(running.await??) })
+    }
+
+    fn folder_sizes(&self, path: &str, lane: &str, index_only: bool) -> Fut<Result<Measured, SizesError>> {
+        let (app, path, lane) = (self.app.clone(), path.to_string(), lane.to_string());
+        let running = async_runtime::spawn(async move {
+            let state = app.try_state::<glint_core::AppState>().ok_or(SizesError::NotReady)?;
+            glint_core::sizes::folder_sizes(state, path, Some(index_only), lane)
+                .await
+                .map_err(SizesError::from)
+        });
+        Box::pin(async move {
+            let found = running.await??;
+            Ok(Measured {
+                total: found.total,
+                sizes: found.sizes,
+                elapsed: found.elapsed,
+                engine: found.engine.to_string(),
+            })
+        })
+    }
+
+    fn cancel_folder_sizes(&self, lane: &str) {
+        let (app, lane) = (self.app.clone(), lane.to_string());
+        // Ending the sizing worker's process is not for the UI thread.
+        glint_core::host::async_runtime::spawn_blocking(move || {
+            if let Some(state) = app.try_state::<glint_core::AppState>() {
+                glint_core::sizes::cancel_folder_sizes(&state, &lane);
+            }
+        });
+    }
+
+    fn effect(&self, effect: Effect) {
+        match effect {
+            Effect::ReportFolder(path) => glint_core::dialogs::report_folder(path),
+            // Writes a small file: not on the UI thread.
+            Effect::StartupHint(paths) => {
+                glint_core::host::async_runtime::spawn_blocking(move || glint_core::startup::startup_hint(paths));
+            }
+            Effect::BenchFirstFolder => glint_core::startup::bench_first_folder(&self.app),
+        }
+    }
+}
+
+/// A channel core's staging work reports to: only a changed percent is passed on (core reports often).
+fn progress_channel(sink: ProgressSink) -> Channel<glint_core::archive::StageProgress> {
+    let last = std::sync::atomic::AtomicI64::new(-1);
+    Channel::new(move |progress: StageProgress| {
+        let percent = i64::from(progress.percent());
+        if last.swap(percent, std::sync::atomic::Ordering::Relaxed) != percent {
+            // A closed sink means the work was left; core keeps going and finishes on its own.
+            let _ = sink.try_send(progress);
+        }
+        Ok(())
+    })
+}
+
+/// What core's search said, as a [`Found`].
+fn found_from(event: glint_core::find::FindEvent) -> Found {
+    use glint_core::find::FindEvent;
+    match event {
+        FindEvent::Started { engine } => Found::Started { engine },
+        FindEvent::Found(entries) => Found::Entries(
+            entries
+                .into_iter()
+                .map(|entry| core_bridge::file_entry(entry, "", None))
+                .collect(),
+        ),
+        FindEvent::Marked(marked) => Found::Marked(marked),
+        FindEvent::Error { message } => Found::Error(message),
+        FindEvent::Finished {
+            count,
+            elapsed,
+            limited,
+            fuzzy,
+        } => Found::Finished {
+            count,
+            elapsed,
+            limited,
+            fuzzy,
+        },
+    }
+}
+
+/// A file operation as glint-core takes it.
+fn core_op(op: FileOp) -> glint_core::shell::FileOp {
+    use glint_core::shell::{Back, FileOp as Core};
+    let back = |items: Vec<MoveItem>| -> Vec<Back> {
+        items
+            .into_iter()
+            .map(|item| Back {
+                path: item.path,
+                folder: item.folder,
+                name: item.name,
+            })
+            .collect()
+    };
+    match op {
+        FileOp::Copy { sources, dest } => Core::Copy { sources, dest },
+        FileOp::Move { sources, dest } => Core::Move { sources, dest },
+        FileOp::Delete {
+            paths,
+            permanent,
+            confirm,
+        } => Core::Delete {
+            paths,
+            permanent,
+            confirm,
+        },
+        FileOp::Rename { path, name } => Core::Rename { path, name },
+        FileOp::MoveBack { items } => Core::MoveBack { items: back(items) },
+        FileOp::Restore { items } => Core::Restore { items: back(items) },
+        FileOp::Purge { paths } => Core::Purge { paths },
+        FileOp::CopyInto { items } => Core::CopyInto { items: back(items) },
+    }
+}
+
+/// Home, Desktop, Documents, Downloads, Pictures, Music and Videos as Windows has them for this account, those that
+/// exist, without a trailing separator.
+fn known_folders() -> Vec<KnownFolder> {
+    use glint_win::shell::KnownFolder as Windows;
+    let wanted = [
+        (KnownId::Home, Windows::Profile),
+        (KnownId::Desktop, Windows::Desktop),
+        (KnownId::Documents, Windows::Documents),
+        (KnownId::Downloads, Windows::Downloads),
+        (KnownId::Pictures, Windows::Pictures),
+        (KnownId::Music, Windows::Music),
+        (KnownId::Videos, Windows::Videos),
+    ];
+    wanted
+        .into_iter()
+        .filter_map(|(id, folder)| {
+            let path = folder.path().ok()?;
+            let path = path.to_str()?.trim_end_matches(['\\', '/']).to_string();
+            (!path.is_empty()).then_some(KnownFolder {
+                id,
+                name: id.name(),
+                path,
+            })
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glint_core::fsx::{Entry, InArchive, Listing};
+
+    fn entry(name: &str, dir: bool, size: u64, attrs: u32) -> Entry {
+        Entry {
+            name: name.into(),
+            path: None,
+            dir,
+            size,
+            modified: 1_700_000_000_000,
+            attrs,
+        }
+    }
+
+    fn folder(path: &str, entries: Vec<Entry>) -> Listing {
+        in_place(path, entries, None)
+    }
+
+    fn in_place(path: &str, entries: Vec<Entry>, archive: Option<InArchive>) -> Listing {
+        Listing::Folder {
+            path: path.to_string(),
+            entries,
+            elapsed: 2.5,
+            from_index: false,
+            archive,
+        }
+    }
+
+    /// Core's entries become rows as they are: paths joined to the folder, lowercase names, extensions and the
+    /// directory bit made beside them, whatever the names hold.
+    #[test]
+    fn a_folders_entries_become_rows() {
+        let entries = vec![
+            entry("Sub Folder", true, 0, 0),
+            entry("Report.PDF", false, 5_000, 0x20),
+            entry(".gitignore", false, 12, 0x2),
+            entry("تقرير \u{1F600}.TXT", false, 7, 0),
+            entry("no extension", false, 1, 0),
+        ];
+        let shaped = shape(folder("C:\\Work", entries));
+        assert_eq!(shaped.path, "C:\\Work");
+        assert_eq!((shaped.elapsed, shaped.from_index), (2.5, false));
+        assert!(shaped.archive.is_none());
+        let names: Vec<_> = shaped
+            .entries
+            .iter()
+            .map(|e| (e.path.to_str(), e.lower.as_str(), e.ext()))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                (Some("C:\\Work\\Sub Folder"), "sub folder", ""),
+                (Some("C:\\Work\\Report.PDF"), "report.pdf", "pdf"),
+                (Some("C:\\Work\\.gitignore"), ".gitignore", ""),
+                (Some("C:\\Work\\تقرير \u{1F600}.TXT"), "تقرير \u{1F600}.txt", "txt"),
+                (Some("C:\\Work\\no extension"), "no extension", ""),
+            ]
+        );
+        // What the interface reads of them.
+        assert!(shaped.entries[0].dir && shaped.entries[0].attrs & glint_model::entries::attr::DIRECTORY != 0);
+        assert_eq!(
+            (
+                shaped.entries[1].size,
+                shaped.entries[1].attrs,
+                shaped.entries[1].modified
+            ),
+            (5_000, 0x20, 1_700_000_000_000)
+        );
+        assert_eq!(shaped.entries[2].attrs, 0x2);
+    }
+
+    #[test]
+    fn a_big_folders_rows_are_made_on_several_threads_and_stay_in_order() {
+        let count = ROWS_ON_THREADS + 500;
+        let entries: Vec<Entry> = (0..count)
+            .map(|i| entry(&format!("file{i:05}.txt"), false, i as u64, 0))
+            .collect();
+        let shaped = shape(Listing::Folder {
+            path: "C:\\Big".to_string(),
+            entries,
+            elapsed: 0.0,
+            from_index: true,
+            archive: None,
+        });
+        assert_eq!(shaped.entries.len(), count);
+        assert!(shaped.from_index);
+        assert!(
+            shaped
+                .entries
+                .iter()
+                .enumerate()
+                .all(|(i, row)| row.size == i as u64 && row.name == format!("file{i:05}.txt"))
+        );
+    }
+
+    #[test]
+    fn a_folder_in_an_archive_says_so() {
+        let archive = InArchive {
+            path: "C:\\a.zip".into(),
+            outer: "C:\\a.zip".into(),
+            format: "zip",
+            entries: 7,
+            cached: true,
+            read_ms: 0.0,
+        };
+        let shaped = shape(in_place(
+            "C:\\a.zip\\docs",
+            vec![entry("inside.txt", false, 3, 0)],
+            Some(archive),
+        ));
+        assert_eq!(shaped.entries[0].path.as_os_str(), "C:\\a.zip\\docs\\inside.txt");
+        let archive = shaped.archive.expect("in an archive");
+        assert_eq!(
+            (archive.path.as_str(), archive.format, archive.entries, archive.cached),
+            ("C:\\a.zip", "zip", 7, true)
+        );
+    }
+
+    /// The Recycle Bin's items keep their own paths, and each says where it was deleted from.
+    #[test]
+    fn items_keep_their_own_paths_and_where_they_came_from() {
+        let item = |name: &str, path: &str| Entry {
+            path: Some(path.into()),
+            ..entry(name, false, 1, 0)
+        };
+        let shaped = shape(Listing::Items {
+            location: glint_core::recycle::PLACE.to_string(),
+            entries: vec![
+                item("budget.xlsx", "C:\\$Recycle.Bin\\S-1\\$RQ2.xlsx"),
+                item("ملاحظات.txt", "D:\\$Recycle.Bin\\S-1\\$R7A.txt"),
+            ],
+            origins: vec!["C:\\Users\\me\\Désktop".into(), "D:\\Notes".into()],
+            elapsed: 0.5,
+        });
+        assert_eq!(shaped.path, glint_core::recycle::PLACE);
+        let rows: Vec<_> = shaped
+            .entries
+            .iter()
+            .map(|e| {
+                (
+                    e.name.as_str(),
+                    e.path.to_str(),
+                    e.origin.as_deref().and_then(|origin| origin.to_str()),
+                )
+            })
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                (
+                    "budget.xlsx",
+                    Some("C:\\$Recycle.Bin\\S-1\\$RQ2.xlsx"),
+                    Some("C:\\Users\\me\\Désktop")
+                ),
+                ("ملاحظات.txt", Some("D:\\$Recycle.Bin\\S-1\\$R7A.txt"), Some("D:\\Notes")),
+            ]
+        );
+        assert_eq!(shaped.entries[1].ext(), "txt");
+    }
+
+    #[test]
+    fn a_search_sends_rows_with_their_own_paths() {
+        use glint_core::find::FindEvent;
+        let found = found_from(FindEvent::Found(vec![Entry {
+            path: Some("C:\\z\\Note.MD".into()),
+            ..entry("Note.MD", false, 9, 0)
+        }]));
+        let Found::Entries(rows) = found else { panic!("rows") };
+        assert_eq!((rows[0].path.to_str(), rows[0].ext()), (Some("C:\\z\\Note.MD"), "md"));
+        assert!(matches!(
+            found_from(FindEvent::Started {
+                engine: glint_core::find::Engine::Index
+            }),
+            Found::Started {
+                engine: glint_core::find::Engine::Index
+            }
+        ));
+    }
+}

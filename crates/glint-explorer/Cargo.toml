@@ -1,0 +1,56 @@
+[package]
+name = "glint-explorer"
+description = "Glint's window model and the services under it (tabs, listings, settings, saved state, the Windows glue), the layer between crates/glint-kit and the views of crates/glint-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+gpui-kit = "=0.9.1"
+glint-model = { path = "../glint-model" }
+# A big folder's rows are made on several threads (already in the build: glint-core sorts with it).
+rayon = "1.12"
+glint-core = { path = "../glint-core" }
+glint-win = { path = "../glint-win" }
+glint-kit = { path = "../glint-kit" }
+async-channel = "2"
+# The `implement` macro (preview_host.rs) names this crate.
+windows-core = "0.101"
+# Starting with Windows, and the taskbar's and theme's settings.
+windows-registry = { workspace = true }
+raw-window-handle = "0.6"
+serde = { workspace = true }
+serde_json = { workspace = true }
+# Already in the build (GPUI, glint-core, usvg): pixels straight into a RenderImage (core's thumbnails).
+image = { version = "0.25", default-features = false }
+thiserror = { workspace = true }
+# glint-ui built these before, so the build's features don't change.
+windows = { workspace = true, features = [
+    # The preview handler's frame (preview_host.rs), and the window messages the platform modules read.
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Shell",
+    # Starting with Windows (tray.rs), and the taskbar's and theme's settings (window_state.rs).
+    "Win32_System_Registry",
+    # The Store copy's startup task (tray.rs).
+    "ApplicationModel",
+    # The touchpad's haptic cues (haptics.rs).
+    "Devices_Haptics",
+    "Devices_Enumeration",
+] }
+
+[features]
+# The test helpers (`testing`), the fake disk (`explorer::fake`) and the test-only items, for the tests of the
+# crates above. The app is built without it.
+test-support = ["gpui-kit/test-support", "glint-kit/test-support"]
+
+# Headless window tests (gpui-kit's test module) need gpui-kit's test-support feature. It is a dev-dependency
+# only: the app itself is built without it.
+[dev-dependencies]
+gpui-kit = { version = "=0.9.1", features = ["test-support"] }
+# The kit's test helpers (`glint_kit::testing`) and its test-only items, for the same tests.
+glint-kit = { path = "../glint-kit", features = ["test-support"] }

@@ -17,17 +17,13 @@ name = "glint_ui"
 # syntect: syntax highlighting for the text and code previews (pure Rust: fancy-regex, two-face's grammars).
 gpui-kit = { version = "=0.9.1", features = ["syntect"] }
 glint-model = { path = "../glint-model" }
-# A big folder's rows are made on several threads (already in the build: glint-core sorts with it).
-rayon = "1.12"
 glint-core = { path = "../glint-core" }
 glint-win = { path = "../glint-win" }
 glint-kit = { path = "../glint-kit" }
+glint-explorer = { path = "../glint-explorer" }
 async-channel = "2"
 # The `implement` macro (dragdrop.rs) names this crate.
 windows-core = "0.101"
-# Starting with Windows, and the taskbar's and theme's settings.
-windows-registry = { workspace = true }
-raw-window-handle = "0.6"
 serde = { workspace = true }
 serde_json = { workspace = true }
 # Already in the build (GPUI, glint-core, usvg): pixels straight into a RenderImage (PDF pages).
@@ -58,12 +54,10 @@ windows = { workspace = true, features = [
     "Win32_System_Ole",
     "Win32_System_Memory",
     "Win32_System_SystemServices",
-    "Win32_System_Registry",
     "Win32_System_Com_StructuredStorage",
     "Win32_UI_Shell_Common",
     "Win32_UI_Shell_PropertiesSystem",
     "Win32_UI_Input_KeyboardAndMouse",
-    "ApplicationModel",
     "Storage_Streams",
     "Foundation_Collections",
     # The batch rename dialog's local dates.
@@ -86,8 +80,6 @@ windows = { workspace = true, features = [
     # The updater: other Glint processes on the way out (a process snapshot), and whether the connection is metered.
     "Win32_System_Diagnostics_ToolHelp",
     "Networking_Connectivity",
-    "Devices_Haptics",
-    "Devices_Enumeration",
 ] }
 
 # Headless window tests (gpui-kit's test module) need gpui-kit's test-support feature. It is a dev-dependency
@@ -96,3 +88,5 @@ windows = { workspace = true, features = [
 gpui-kit = { version = "=0.9.1", features = ["test-support"] }
 # The kit's test helpers (`glint_kit::testing`) and its test-only items, for the same tests.
 glint-kit = { path = "../glint-kit", features = ["test-support"] }
+# The explorer's test helpers (`glint_explorer::testing`), its fake disk and its test-only items, likewise.
+glint-explorer = { path = "../glint-explorer", features = ["test-support"] }

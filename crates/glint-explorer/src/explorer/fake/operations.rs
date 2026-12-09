@@ -1,0 +1,441 @@
+//! What a test sets up and reads back for file operations, and the fake disk those operations change.
+
+use super::{BIN_STORE, FakeDisk, State, empty_folder, key, sorted};
+use crate::explorer::nav::same_item;
+use crate::explorer::ops_types::{ClipboardFiles, FileOp, ItemResult, JobKind, MoveItem, NewKind, Performed};
+use glint_model::cut::Cut;
+use glint_model::entries::{FileEntry, RawEntry, attr, with_details};
+use glint_model::paths::RECYCLE_BIN;
+use std::ffi::{OsStr, OsString};
+use std::path::{Path, PathBuf};
+
+impl FakeDisk {
+    /// Puts files on the clipboard, as another app would.
+    pub fn set_clipboard(&self, paths: &[impl AsRef<Path>], cut: bool) {
+        self.state.borrow_mut().clipboard = Some(ClipboardFiles {
+            paths: paths.iter().map(|path| path.as_ref().to_path_buf()).collect(),
+            cut,
+        });
+    }
+
+    /// The files on the clipboard.
+    #[must_use]
+    pub fn clipboard(&self) -> Option<ClipboardFiles> {
+        self.state.borrow().clipboard.clone()
+    }
+
+    /// What Paste as link was asked for: the sources and the folder, each time.
+    #[must_use]
+    pub fn linked(&self) -> Vec<(Vec<PathBuf>, PathBuf)> {
+        self.state.borrow().linked.clone()
+    }
+
+    /// Makes Paste as link make this kind of link of every file from now on.
+    pub fn set_link_kind(&self, kind: glint_core::links::Kind) {
+        self.state.borrow_mut().link_kind = Some(kind);
+    }
+
+    /// A picture or text is on the clipboard: pasting with no files makes a file with this name.
+    pub fn set_paste_file(&self, name: Option<&str>) {
+        self.state.borrow_mut().paste_file = name.map(str::to_string);
+    }
+
+    /// What Windows' "Empty the Recycle Bin" question is answered (default yes).
+    pub fn set_recycle_answer(&self, yes: bool) {
+        self.state.borrow_mut().answers.recycle = yes;
+    }
+
+    /// The kinds the New menu has.
+    pub fn set_new_kinds(&self, kinds: Vec<NewKind>) {
+        self.state.borrow_mut().new_kinds = kinds;
+    }
+
+    /// The next New menu file isn't made within the few seconds the app is given.
+    pub fn set_new_pending(&self, pending: bool) {
+        self.state.borrow_mut().answers.new_pending = pending;
+    }
+
+    /// The next use of the clipboard fails with this message (another program holds it).
+    pub fn fail_clipboard(&self, message: &str) {
+        self.state.borrow_mut().clipboard_fail = Some(message.to_string());
+    }
+
+    /// The next file operation fails with this message.
+    pub fn fail_next(&self, message: &str) {
+        self.state.borrow_mut().fail = Some(message.to_string());
+    }
+
+    /// The next file operation is cancelled by the person in one of Windows' dialogs: nothing is done and it
+    /// says it did not complete.
+    pub fn cancel_next(&self) {
+        self.state.borrow_mut().answers.cancel = true;
+    }
+
+    /// Holds file operations back until the returned sender sends (or is dropped): slow work.
+    #[must_use]
+    pub fn hold_ops(&self) -> async_channel::Sender<()> {
+        let (gate, wait) = async_channel::bounded(1);
+        self.state.borrow_mut().op_gate = Some(wait);
+        gate
+    }
+
+    /// The copy queue refuses the next job with `error`.
+    pub fn fail_queue(&self, error: glint_core::queue::Error) {
+        self.state.borrow_mut().queue_error = Some(error);
+    }
+
+    /// Every file operation asked for, in order.
+    #[must_use]
+    pub fn ops(&self) -> Vec<FileOp> {
+        self.state.borrow().ops.clone()
+    }
+
+    /// Every job added to the copy queue: kind, sources, destination, verify.
+    #[must_use]
+    pub fn queued(&self) -> Vec<(JobKind, Vec<PathBuf>, PathBuf, bool)> {
+        self.state.borrow().queued.clone()
+    }
+
+    /// The names in a folder as listed (sorted as the engine sorts them, hidden ones included).
+    #[must_use]
+    pub fn names(&self, path: &str) -> Vec<String> {
+        self.state
+            .borrow()
+            .folders
+            .get(&key(path))
+            .map(|f| f.entries.iter().map(|e| e.name.clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Whether something is at `path`.
+    #[must_use]
+    pub fn exists(&self, path: &str) -> bool {
+        entry_of(&self.state.borrow(), path).is_some()
+    }
+
+    /// The names in the Recycle Bin.
+    #[must_use]
+    pub fn bin_names(&self) -> Vec<String> {
+        self.names(RECYCLE_BIN)
+    }
+}
+
+pub(super) fn entry_of(state: &State, path: impl AsRef<Path>) -> Option<FileEntry> {
+    let path = path.as_ref();
+    state
+        .folders
+        .get(&key(path.parent()?))?
+        .entries
+        .iter()
+        .find(|e| same_item(&e.path, path))
+        .cloned()
+}
+
+/// The last part of the entry's path: its name with every unit (a recycled item's path is its `$R` copy).
+pub(super) fn own_name(entry: &FileEntry) -> &OsStr {
+    entry.path.file_name().unwrap_or_default()
+}
+
+pub(super) fn taken(state: &State, folder: &Path, name: &OsStr) -> bool {
+    state
+        .folders
+        .get(&key(folder))
+        .is_some_and(|f| f.entries.iter().any(|e| own_name(e).eq_ignore_ascii_case(name)))
+}
+
+/// Puts a copy of `source` (and everything below it, for a folder) into `folder` under `name`.
+pub(super) fn copy_tree(state: &mut State, source: &FileEntry, folder: &Path, name: &OsStr) -> PathBuf {
+    let made = with_details(
+        RawEntry {
+            name: name.to_os_string(),
+            dir: source.dir,
+            size: source.size,
+            modified: source.modified,
+            attrs: source.attrs & !(attr::RECYCLED | attr::IN_ARCHIVE),
+            ..Default::default()
+        },
+        folder,
+    );
+    let path = made.path.clone();
+    let target = state.folders.entry(key(folder)).or_insert_with(empty_folder);
+    target.entries.push(made);
+    target.entries = sorted(std::mem::take(&mut target.entries));
+    target.stamp += 1.0;
+    if source.dir {
+        let children = state
+            .folders
+            .get(&key(&source.path))
+            .map(|f| f.entries.clone())
+            .unwrap_or_default();
+        state.folders.insert(key(&path), empty_folder());
+        for child in children {
+            copy_tree(state, &child, &path, own_name(&child));
+        }
+    }
+    path
+}
+
+/// Takes the item at `path` off the disk, and everything below it.
+pub(super) fn remove_tree(state: &mut State, path: &Path) {
+    if let Some(folder) = path.parent().and_then(|parent| state.folders.get_mut(&key(parent))) {
+        folder.entries.retain(|e| !same_item(&e.path, path));
+        folder.stamp += 1.0;
+    }
+    let own = key(path);
+    let below = format!("{own}\\");
+    state.folders.retain(|k, _| *k != own && !k.starts_with(&below));
+}
+
+/// "name (2).ext", the way Explorer numbers a name that is taken ("New folder (2)" for a folder).
+pub(super) fn numbered(name: &str, dir: bool, n: u32) -> String {
+    if n == 1 {
+        return name.to_string();
+    }
+    match name.rfind('.') {
+        Some(dot) if !dir && dot > 0 => format!("{} ({n}){}", name.cut(..dot), name.cut(dot..)),
+        _ => format!("{name} ({n})"),
+    }
+}
+
+/// Makes a file or folder in `folder` under the first free numbered name.
+///
+/// # Errors
+///
+/// When `folder` isn't on the fake disk, or no free name is found.
+pub(super) fn make_numbered(
+    state: &mut State,
+    folder: impl AsRef<Path>,
+    name: &str,
+    dir: bool,
+) -> Result<PathBuf, DiskError> {
+    let folder = folder.as_ref();
+    if !state.folders.contains_key(&key(folder)) {
+        return Err(DiskError::NoFolder);
+    }
+    let free = (1..10_000)
+        .map(|n| numbered(name, dir, n))
+        .find(|candidate| !taken(state, folder, OsStr::new(candidate)))
+        .ok_or(DiskError::NoFreeName)?;
+    let made = with_details(
+        RawEntry {
+            name: free.into(),
+            dir,
+            attrs: if dir { attr::DIRECTORY } else { 0 },
+            modified: 100,
+            ..Default::default()
+        },
+        folder,
+    );
+    let path = made.path.clone();
+    let target = state.folders.entry(key(folder)).or_insert_with(empty_folder);
+    target.entries.push(made);
+    target.entries = sorted(std::mem::take(&mut target.entries));
+    target.stamp += 1.0;
+    if dir {
+        state.folders.insert(key(&path), empty_folder());
+    }
+    Ok(path)
+}
+
+/// Does what Windows' file engine would, on the fake disk. A name that's taken is skipped (Windows would ask).
+///
+/// # Errors
+///
+/// The message a test set to fail the next operation, or when an item to copy, move, delete or rename isn't on the fake disk, or a rename's name is taken.
+pub(super) fn apply(state: &mut State, op: &FileOp) -> Result<Performed, DiskError> {
+    if let Some(message) = state.fail.take() {
+        return Err(DiskError::Told(message));
+    }
+    if std::mem::take(&mut state.answers.cancel) {
+        return Ok(Performed {
+            completed: false,
+            items: Vec::new(),
+        });
+    }
+    let items = match op {
+        FileOp::Copy { sources, dest } => transfer(state, sources, dest, false)?,
+        FileOp::Move { sources, dest } => transfer(state, sources, dest, true)?,
+        FileOp::Delete { paths, permanent, .. } => delete(state, paths, *permanent)?,
+        FileOp::Rename { path, name } => rename(state, path, name)?,
+        FileOp::MoveBack { items } => place_back(state, items, Placing::Move)?,
+        FileOp::Restore { items } => place_back(state, items, Placing::Restore)?,
+        FileOp::CopyInto { items } => place_back(state, items, Placing::Copy)?,
+        FileOp::Purge { paths } => purge(state, paths),
+    };
+    Ok(Performed { completed: true, items })
+}
+
+/// Why an operation on the fake disk failed.
+#[derive(Debug, thiserror::Error)]
+pub(super) enum DiskError {
+    /// What a test asked the next operation to say.
+    #[error("{0}")]
+    Told(String),
+    #[error("Can't find “{}”", .0.display())]
+    Missing(PathBuf),
+    #[error("The system cannot find the path specified")]
+    NoFolder,
+    #[error("Couldn't find a free name")]
+    NoFreeName,
+    #[error("A file with that name already exists")]
+    NameTaken,
+}
+
+/// Copies or moves `sources` into `dest`; one whose name is taken there is skipped.
+///
+/// # Errors
+///
+/// When a source isn't on the fake disk.
+pub(super) fn transfer(
+    state: &mut State,
+    sources: &[PathBuf],
+    dest: &Path,
+    moving: bool,
+) -> Result<Vec<ItemResult>, DiskError> {
+    let mut items = Vec::new();
+    for from in sources {
+        let entry = entry_of(state, from).ok_or_else(|| DiskError::Missing(from.clone()))?;
+        if taken(state, dest, own_name(&entry)) {
+            items.push(ItemResult {
+                from: from.clone(),
+                to: None,
+            });
+            continue;
+        }
+        let to = copy_tree(state, &entry, dest, own_name(&entry));
+        if moving {
+            remove_tree(state, from);
+        }
+        items.push(ItemResult {
+            from: from.clone(),
+            to: Some(to),
+        });
+    }
+    Ok(items)
+}
+
+/// Deletes `paths` for good, or moves them to the fake Recycle Bin.
+///
+/// # Errors
+///
+/// When a path isn't on the fake disk.
+pub(super) fn delete(state: &mut State, paths: &[PathBuf], permanent: bool) -> Result<Vec<ItemResult>, DiskError> {
+    let mut items = Vec::new();
+    for from in paths {
+        let entry = entry_of(state, from).ok_or_else(|| DiskError::Missing(from.clone()))?;
+        if permanent {
+            remove_tree(state, from);
+            items.push(ItemResult {
+                from: from.clone(),
+                to: None,
+            });
+            continue;
+        }
+        state.bin_seq += 1;
+        let name = own_name(&entry).to_os_string();
+        let mut staged = OsString::from(format!("$R{}", state.bin_seq));
+        staged.push(&name);
+        let stored = copy_tree(state, &entry, Path::new(BIN_STORE), &staged);
+        remove_tree(state, from);
+        let listed = with_details(
+            RawEntry {
+                name,
+                path: Some(stored.clone()),
+                dir: entry.dir,
+                size: entry.size,
+                modified: 500,
+                attrs: attr::RECYCLED | if entry.dir { attr::DIRECTORY } else { 0 },
+                origin: from.parent().map(Path::to_path_buf),
+            },
+            BIN_STORE,
+        );
+        let bin = state.folders.entry(key(RECYCLE_BIN)).or_insert_with(empty_folder);
+        bin.entries.push(listed);
+        bin.entries = sorted(std::mem::take(&mut bin.entries));
+        bin.stamp += 1.0;
+        items.push(ItemResult {
+            from: from.clone(),
+            to: Some(stored),
+        });
+    }
+    Ok(items)
+}
+
+/// Gives `path` the name `name`, in the same folder.
+///
+/// # Errors
+///
+/// When `path` isn't on the fake disk, or its folder already has an item named `name`.
+pub(super) fn rename(state: &mut State, path: &Path, name: &OsStr) -> Result<Vec<ItemResult>, DiskError> {
+    let entry = entry_of(state, path).ok_or_else(|| DiskError::Missing(path.to_path_buf()))?;
+    let folder = path.parent().ok_or_else(|| DiskError::Missing(path.to_path_buf()))?;
+    if taken(state, folder, name) {
+        return Err(DiskError::NameTaken);
+    }
+    let to = copy_tree(state, &entry, folder, name);
+    remove_tree(state, path);
+    Ok(vec![ItemResult {
+        from: path.to_path_buf(),
+        to: Some(to),
+    }])
+}
+
+/// What happens to the files an operation puts back where they were.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Placing {
+    /// Moved back by undo.
+    Move,
+    /// Taken out of the Recycle Bin.
+    Restore,
+    /// Copied back by undo, leaving the originals.
+    Copy,
+}
+
+/// Puts `back` into the folders the items name; one whose name is taken there is skipped.
+///
+/// # Errors
+///
+/// When an item isn't on the fake disk.
+pub(super) fn place_back(state: &mut State, back: &[MoveItem], placing: Placing) -> Result<Vec<ItemResult>, DiskError> {
+    let mut items = Vec::new();
+    for item in back {
+        let entry = entry_of(state, &item.path).ok_or_else(|| DiskError::Missing(item.path.clone()))?;
+        if taken(state, &item.folder, &item.name) {
+            items.push(ItemResult {
+                from: item.path.clone(),
+                to: None,
+            });
+            continue;
+        }
+        let to = copy_tree(state, &entry, &item.folder, &item.name);
+        if placing == Placing::Restore {
+            remove_tree(state, &item.path);
+            let bin = state.folders.entry(key(RECYCLE_BIN)).or_insert_with(empty_folder);
+            bin.entries.retain(|e| !same_item(&e.path, &item.path));
+            bin.stamp += 1.0;
+        } else if placing == Placing::Move {
+            remove_tree(state, &item.path);
+        }
+        items.push(ItemResult {
+            from: item.path.clone(),
+            to: Some(to),
+        });
+    }
+    Ok(items)
+}
+
+/// Removes `paths` from the fake Recycle Bin for good.
+pub(super) fn purge(state: &mut State, paths: &[PathBuf]) -> Vec<ItemResult> {
+    let mut items = Vec::new();
+    for from in paths {
+        remove_tree(state, from);
+        let bin = state.folders.entry(key(RECYCLE_BIN)).or_insert_with(empty_folder);
+        bin.entries.retain(|e| !same_item(&e.path, from));
+        bin.stamp += 1.0;
+        items.push(ItemResult {
+            from: from.clone(),
+            to: None,
+        });
+    }
+    items
+}
