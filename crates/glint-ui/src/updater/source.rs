@@ -85,10 +85,11 @@ impl CheckError {
             StatusCode::NETWORK_AUTHENTICATION_REQUIRED,
         ];
         match self {
-            CheckError::Fetch(FetchError::NoTls) => true,
             CheckError::Fetch(FetchError::Http(error)) => error.is_request(),
             CheckError::Fetch(FetchError::Status { status, .. }) => OFFLINE.contains(status),
-            CheckError::Fetch(FetchError::Empty) | CheckError::Release(_) | CheckError::Task(_) => false,
+            CheckError::Fetch(FetchError::NoTls | FetchError::Empty) | CheckError::Release(_) | CheckError::Task(_) => {
+                false
+            }
         }
     }
 }

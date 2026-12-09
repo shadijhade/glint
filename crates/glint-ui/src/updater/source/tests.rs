@@ -34,6 +34,11 @@ fn offline_failures_are_recognised_by_their_kind() {
 }
 
 #[test]
+fn a_build_without_secure_connections_is_not_taken_for_offline() {
+    assert!(!CheckError::Fetch(FetchError::NoTls).looks_offline());
+}
+
+#[test]
 fn a_failing_status_is_said_with_its_number_and_reason() {
     let said = |what, code| {
         FetchError::Status {
