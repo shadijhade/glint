@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
+use crate::fsx::{Unreported, unreported};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_win::job_objects::Job;
 
@@ -119,7 +120,7 @@ pub fn worker() -> Option<i32> {
         .and_then(|_| serde_json::from_str::<Ask>(&line).map_err(Error::Json));
     let mut out = std::io::BufWriter::new(std::io::stdout().lock());
     let read = ask.and_then(|ask| read_values(&ask, &mut out));
-    let _ = out.flush();
+    unreported(out.flush(), Unreported::NowhereToReport);
     Some(match read {
         Ok(()) => 0,
         Err(e) => {
@@ -286,8 +287,14 @@ fn text_of(mut pipe: impl Read + Send + 'static, cap: usize) -> mpsc::Receiver<S
     let (tx, rx) = mpsc::channel();
     crate::named_thread("jq-text", move || {
         let mut kept = Vec::new();
-        let _ = (&mut pipe).take(cap as u64).read_to_end(&mut kept);
-        let _ = std::io::copy(&mut pipe, &mut std::io::sink());
+        unreported(
+            (&mut pipe).take(cap as u64).read_to_end(&mut kept),
+            Unreported::ChildMessages,
+        );
+        unreported(
+            std::io::copy(&mut pipe, &mut std::io::sink()),
+            Unreported::ChildMessages,
+        );
         let _ = tx.send(String::from_utf8_lossy(&kept).trim().to_string());
     });
     rx
@@ -318,6 +325,8 @@ fn query(path: PathBuf, format: String, filter: &str) -> Result<Queried, Error> 
     // standard input, so neither starts on anything before it's in its job.
     let filter = filter.trim();
     let as_is = filter.is_empty() || filter == ".";
+    // Opened here, so a file that can't be read is this query's error rather than an empty input.
+    let input = if as_is { None } else { Some(std::fs::File::open(&path)?) };
     let mut command = if as_is {
         let mut worker = Command::new(std::env::current_exe()?);
         worker.arg(WORKER_ARG);
@@ -355,17 +364,18 @@ fn query(path: PathBuf, format: String, filter: &str) -> Result<Queried, Error> 
     let message = text_of(child.stderr.take().expect("stderr is a pipe"), 16 << 10);
     let mut stdin = child.stdin.take().expect("stdin is a pipe");
     crate::named_thread("jq-stdin", move || {
-        // Either way the pipe closes after, so the run sees the end of its input.
-        let _ = if as_is {
-            serde_json::to_vec(&Ask { path, format })
+        // Either way the pipe closes after, so the run sees the end of its input. Input cut short fails the run,
+        // which reports it.
+        let written = match input {
+            None => serde_json::to_vec(&Ask { path, format })
                 .map_err(std::io::Error::other)
                 .and_then(|mut line| {
                     line.push(b'\n');
                     stdin.write_all(&line)
-                })
-        } else {
-            std::fs::File::open(&path).and_then(|file| std::io::copy(&mut file.take(MAX_INPUT), &mut stdin).map(|_| ()))
+                }),
+            Some(file) => std::io::copy(&mut file.take(MAX_INPUT), &mut stdin).map(|_| ()),
         };
+        unreported(written, Unreported::NextStepReports);
     });
     let printed = values.recv_timeout(DEADLINE.saturating_sub(started.elapsed()));
     let stopped = {
