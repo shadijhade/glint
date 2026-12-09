@@ -1,33 +1,10 @@
-//! glint-core inside the UI: one `host::AppHandle`, its events, its main-thread jobs and its windows.
+//! glint-core inside the UI: the one `host::AppHandle`, kept in the [`Core`] global, with its events, its main-thread
+//! jobs and its windows.
 //!
-//! glint-core talks to "the app" through `glint_core::host::AppHandle`. This module makes the one handle at start,
-//! keeps it in the [`Core`] global, and connects its three hooks to GPUI:
-//!
-//! - Events (`app.emit(Event::DirChanged(path))` from any thread) go into an `async_channel`; a
-//!   foreground task drains it in batches into the [`CoreEvents`] entity, which emits each as a GPUI
-//!   event. A view subscribes with [`subscribe`] and matches the [`CoreEvent`] it cares about. Events arrive
-//!   far faster than frames, so a handler only records what it needs and calls `cx.notify()`; GPUI coalesces
-//!   the redraw to one per frame.
-//! - Main-thread jobs (`app.run_on_main_thread(job)`) do *not* run inside GPUI's executor, because some
-//!   of them open modal Win32 loops (the shell menu, drag-out) and a modal loop inside a GPUI callback
-//!   re-enters GPUI while it is borrowed. The UI thread owns a hidden message-only window; the hook posts
-//!   each job to it (`Poster::post_job`) and that window's own procedure runs it, from whichever message pump is
-//!   running. Call [`post_to_ui`] to do the same from UI code.
-//! - Windows: each GPUI window registers as a `host::Window` ([`register_window`]) so core's
-//!   `window("main")` and shell dialogs' owner HWND keep working.
-//!
-//! Core's `async fn`s are driven on core's own runtime (`async_runtime::spawn`, or [`call`] for one that can fail)
-//! and awaited from a GPUI task, so the UI thread never waits:
-//!
-//! ```ignore
-//! cx.spawn(async move |this, cx| {
-//!     let result = async_runtime::spawn(glint_core::timeline::scan_timeline(root, window_ms)).await;
-//!     this.update(cx, |this, cx| { this.load = Load::from(result); cx.notify(); }).ok();
-//! }).detach();
-//! ```
-//!
-//! Long jobs that report progress take a `host::ipc::Channel`; make one with [`stream`] and read the other
-//! end in a GPUI task, updating the view at most once per frame.
+//! Core's events become GPUI events ([`subscribe`]), its main-thread jobs run from the UI thread's message pump
+//! ([`post_to_ui`]), and each GPUI window registers as a `host::Window` ([`register_window`]). Core's `async fn`s run on
+//! core's own runtime (`async_runtime::spawn`, or [`call`] for one that can fail) and are awaited from a GPUI task, so
+//! the UI thread never waits.
 
 use glint_core::cancel::Cancellable;
 use glint_core::host::async_runtime::JoinError;
@@ -251,7 +228,8 @@ fn message_window() -> Option<Poster> {
 
 /// Runs `job` on the UI thread, from its message pump and never inside a GPUI callback. Use it to start
 /// anything that pumps messages itself (a shell context menu, drag-out): post a job, and let the job call
-/// `TrackPopupMenuEx` or `SHDoDragDrop`. Callable from any thread.
+/// `TrackPopupMenuEx` or `SHDoDragDrop`. A modal loop inside a GPUI callback would re-enter GPUI while it is borrowed.
+/// Callable from any thread.
 pub fn post_to_ui(job: impl FnOnce() + Send + 'static) {
     let posted = message_window().map(|window| window.post_job(JOB, Box::new(job)));
     if !matches!(posted, Some(Ok(()))) {
@@ -373,7 +351,8 @@ pub fn pixels_of(image: &gpui_kit::RenderImage) -> (u32, u32) {
 }
 
 /// A channel for core jobs that stream (progress, results as they come): hand the `Channel` to the core
-/// function, read the receiver in a GPUI task. The channel never blocks the sending core thread.
+/// function, and read the receiver in a GPUI task that updates the view at most once per frame. The channel never
+/// blocks the sending core thread.
 pub fn stream<T: Send + 'static>() -> (host::ipc::Channel<T>, async_channel::Receiver<T>) {
     let (sender, receiver) = async_channel::unbounded();
     let channel = host::ipc::Channel::new(move |message| {
@@ -423,7 +402,8 @@ pub fn emit(cx: &App, event: CoreEvent) {
 }
 
 /// Subscribes `view` to core's events: `on_event` runs for each, on the UI thread, in order. Keep the
-/// returned subscription in the view (dropping it unsubscribes).
+/// returned subscription in the view (dropping it unsubscribes). Events come far faster than frames, so a handler
+/// records what it needs and calls `cx.notify()`, and GPUI redraws once per frame.
 pub fn subscribe<V: 'static>(
     cx: &mut Context<V>,
     mut on_event: impl FnMut(&mut V, &CoreEvent, &mut Context<V>) + 'static,
