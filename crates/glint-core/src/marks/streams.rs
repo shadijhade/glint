@@ -203,62 +203,25 @@ fn read_stream(path: &Path, stream: &str, cap: usize) -> Option<Vec<u8>> {
 /// Which of [tags, label, comment] the item has a stream for: one query of its stream listing.
 fn listing(path: &Path) -> Option<[bool; 3]> {
     use std::os::windows::fs::OpenOptionsExt;
-    use std::os::windows::io::AsRawHandle;
-    use windows::Win32::Foundation::{ERROR_MORE_DATA, HANDLE};
-    use windows::Win32::Storage::FileSystem::{
-        FILE_FLAG_BACKUP_SEMANTICS, FileStreamInfo, GetFileInformationByHandleEx,
-    };
+    use windows::Win32::Storage::FileSystem::FILE_FLAG_BACKUP_SEMANTICS;
     const FILE_READ_ATTRIBUTES: u32 = 0x80;
     let file = std::fs::OpenOptions::new()
         .access_mode(FILE_READ_ATTRIBUTES)
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0)
         .open(path)
         .ok()?;
-    // 4 KB stack buffer (8-byte aligned as FileStreamInfo requires) handles 99.9%+ of files without heap allocation.
-    let mut stack = [0u64; 512];
-    // SAFETY: `file` is open; the buffer is the `stack.len() * 8` bytes the call is told, aligned to 8 as an array of
-    // `u64`.
-    let got = unsafe {
-        GetFileInformationByHandleEx(
-            HANDLE(file.as_raw_handle()),
-            FileStreamInfo,
-            stack.as_mut_ptr().cast(),
-            u32::try_from(stack.len() * 8).unwrap_or(u32::MAX),
-        )
-    };
-    match got {
-        Ok(()) => {
-            // SAFETY: the same buffer seen as bytes: a `u64` has no padding and a `u8` no alignment.
-            let bytes = unsafe { std::slice::from_raw_parts(stack.as_ptr().cast::<u8>(), stack.len() * 8) };
-            return Some(walk(bytes));
-        }
-        Err(e) if e.code() == ERROR_MORE_DATA.to_hresult() => {}
-        Err(_) => return None, // no streams at all answers ERROR_HANDLE_EOF
-    }
-    let mut size = 16 * 1024usize;
-    while size <= 256 * 1024 {
-        // A Vec<u64> keeps the buffer aligned to 8 bytes, as the API wants.
-        let mut buf = vec![0u64; size / 8];
-        // SAFETY: the buffer is `size` bytes long and the handle is open for the call.
-        let got = unsafe {
-            GetFileInformationByHandleEx(
-                HANDLE(file.as_raw_handle()),
-                FileStreamInfo,
-                buf.as_mut_ptr().cast(),
-                u32::try_from(size).unwrap_or(u32::MAX),
-            )
-        };
-        match got {
-            Ok(()) => {
-                // SAFETY: the same buffer seen as bytes: u64 has no padding and u8 no alignment.
-                let bytes = unsafe { std::slice::from_raw_parts(buf.as_ptr().cast::<u8>(), size) };
-                return Some(walk(bytes));
+    let mut found = [false; 3];
+    // Compared as the UTF-16 it is: every file has its unnamed `::$DATA`, and rows are read by the screenful. An item
+    // with no streams at all fails with ERROR_HANDLE_EOF, which reads as None.
+    glint_win::files::each_stream_name(&file, |raw| {
+        for (i, stream) in [STREAM_TAGS, STREAM_LABEL, STREAM_COMMENT].into_iter().enumerate() {
+            if names_stream(raw, stream) {
+                found[i] = true;
             }
-            Err(e) if e.code() == ERROR_MORE_DATA.to_hresult() => size *= 4,
-            Err(_) => return None, // no streams at all answers ERROR_HANDLE_EOF
         }
-    }
-    None
+    })
+    .ok()?;
+    Some(found)
 }
 
 /// Whether `raw` (a stream's name as `FILE_STREAM_INFO` gives it: UTF-16LE) is `:{stream}:$DATA`, in any case.
@@ -271,36 +234,6 @@ fn names_stream(raw: &[u8], stream: &str) -> bool {
             .iter()
             .zip(wanted)
             .all(|(unit, b)| u16::from_le_bytes(*unit) < 0x80 && unit[0].eq_ignore_ascii_case(&b))
-}
-
-/// Walks `FILE_STREAM_INFO` entries: next offset (u32), name length in bytes (u32), two sizes (i64 each), the name.
-fn walk(bytes: &[u8]) -> [bool; 3] {
-    let u32_at = |at: usize| {
-        bytes
-            .get(at..at.checked_add(4)?)
-            .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize)
-    };
-    let mut found = [false; 3];
-    let mut off = 0usize;
-    while let (Some(next), Some(len)) = (u32_at(off), u32_at(off + 4)) {
-        let Some(raw) = off.checked_add(24).and_then(|s| bytes.get(s..s.checked_add(len)?)) else {
-            break;
-        };
-        // Compared as the UTF-16 it is: every file has its unnamed `::$DATA`, and rows are read by the screenful.
-        for (i, stream) in [STREAM_TAGS, STREAM_LABEL, STREAM_COMMENT].into_iter().enumerate() {
-            if names_stream(raw, stream) {
-                found[i] = true;
-            }
-        }
-        if next == 0 {
-            break;
-        }
-        off = match off.checked_add(next) {
-            Some(n) => n,
-            None => break,
-        };
-    }
-    found
 }
 
 #[cfg(test)]

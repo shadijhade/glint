@@ -15,7 +15,7 @@ pub use attributes::{Identity, Metadata, attributes, identity, metadata, set_att
 pub use copy::{copy, copy_reporting, move_no_replace, replace};
 pub use placeholders::{ExposedPlaceholders, PlaceholderState, placeholder_state, unregister_sync_root};
 pub use scan::{Found, Scan, Wanted};
-pub use streams::{Stream, streams};
+pub use streams::{Stream, each_stream_name, streams};
 
 use crate::error::{CallError, Named};
 use crate::sync::wait;
