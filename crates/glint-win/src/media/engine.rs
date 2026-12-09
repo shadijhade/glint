@@ -14,6 +14,7 @@ use crate::media::{self, Startup};
 use session::Session;
 use std::path::Path;
 use std::sync::mpsc::{self, Receiver, Sender};
+use std::time::Duration;
 
 /// Video, or sound alone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,8 +32,8 @@ pub enum Command {
     Play,
     /// `pause()`.
     Pause,
-    /// Go to `seconds`.
-    Seek(f64),
+    /// Go to a time from the start.
+    Seek(Duration),
     /// `volume`, 0 to 1.
     Volume(f64),
     /// `muted`.
@@ -50,11 +51,11 @@ pub enum Command {
 }
 
 /// What the engine learned about the file once it could read its start (`loadedmetadata`).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Facts {
-    /// Seconds; 0 when it isn't known (a stream).
-    pub duration: f64,
-    /// The video's size in pixels, 0 for sound.
+    /// How long it plays; `None` when it isn't known (a stream).
+    pub duration: Option<Duration>,
+    /// The video's width in pixels, 0 for sound.
     pub width: u32,
     /// The video's height in pixels.
     pub height: u32,
@@ -97,9 +98,9 @@ impl Frame {
 pub enum Event {
     /// The file is open: its length and shape (`loadedmetadata`, `durationchange`).
     Loaded(Facts),
-    /// Where it is, in seconds (`timeupdate`; sent about twenty times a second while it plays, and at once after
-    /// a seek).
-    Time(f64),
+    /// Where it is, from the start (`timeupdate`; sent about twenty times a second while it plays, and at once
+    /// after a seek).
+    Time(Duration),
     /// It plays, or it stopped (`playing`, `pause`).
     Playing(bool),
     /// It reached the end (`ended`).
@@ -217,7 +218,7 @@ mod tests {
     use super::*;
     use std::collections::HashSet;
     use std::thread::JoinHandle;
-    use std::time::{Duration, Instant};
+    use std::time::Instant;
 
     fn commands(batch: Vec<Msg>) -> Vec<Command> {
         coalesce(batch)
@@ -231,18 +232,24 @@ mod tests {
 
     #[test]
     fn a_drag_of_seeks_is_one_seek_and_the_order_of_the_rest_is_kept() {
+        let second = Duration::from_secs;
         let batch = vec![
-            Msg::Command(Command::Seek(1.)),
+            Msg::Command(Command::Seek(second(1))),
             Msg::Command(Command::Play),
-            Msg::Command(Command::Seek(2.)),
+            Msg::Command(Command::Seek(second(2))),
             Msg::Command(Command::Volume(0.5)),
-            Msg::Command(Command::Seek(3.)),
+            Msg::Command(Command::Seek(second(3))),
             Msg::Command(Command::Volume(0.2)),
             Msg::Command(Command::Pause),
         ];
         assert_eq!(
             commands(batch),
-            [Command::Play, Command::Seek(3.), Command::Volume(0.2), Command::Pause]
+            [
+                Command::Play,
+                Command::Seek(second(3)),
+                Command::Volume(0.2),
+                Command::Pause
+            ]
         );
     }
 
@@ -308,7 +315,7 @@ mod tests {
         };
         let (remote, events, thread) = play(&path, Kind::Audio);
         let facts = wait_for(&events, 10, |e| match e {
-            Event::Loaded(facts) if facts.duration > 0. => Some(*facts),
+            Event::Loaded(facts) if facts.duration.is_some() => Some(*facts),
             Event::Failed(why) => panic!("the engine failed: {why}"),
             _ => None,
         })
@@ -319,18 +326,18 @@ mod tests {
         remote.send(Command::Play);
         assert!(wait_for(&events, 5, |e| matches!(e, Event::Playing(true)).then_some(())).is_some());
         std::thread::sleep(Duration::from_millis(1000));
-        let mut last = 0.;
+        let mut last = Duration::ZERO;
         while let Ok(event) = events.try_recv() {
             if let Event::Time(at) = event {
                 last = at;
             }
         }
-        assert!(last > 0.3, "the time moved to {last}");
+        assert!(last > Duration::from_millis(300), "the time moved to {last:?}");
         // A seek is told as the time it went to.
         remote.send(Command::Pause);
-        remote.send(Command::Seek(0.));
+        remote.send(Command::Seek(Duration::ZERO));
         let back = wait_for(&events, 5, |e| match e {
-            Event::Time(at) if *at < 0.2 => Some(*at),
+            Event::Time(at) if *at < Duration::from_millis(200) => Some(*at),
             _ => None,
         });
         assert!(back.is_some(), "the seek came back");
@@ -383,7 +390,7 @@ mod tests {
         })
         .expect("the video loads");
         assert_eq!((facts.width, facts.height), (320, 240), "{facts:?}");
-        assert!(facts.duration > 1.5);
+        assert!(facts.duration > Some(Duration::from_millis(1500)), "{facts:?}");
         remote.send(Command::Muted(true));
         remote.send(Command::Frame {
             width: 160,

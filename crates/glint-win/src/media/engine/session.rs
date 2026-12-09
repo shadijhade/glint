@@ -181,8 +181,8 @@ impl<'a> Session<'a> {
                 Command::Pause => {
                     let _ = self.engine.Pause();
                 }
-                Command::Seek(seconds) => {
-                    let _ = self.engine.SetCurrentTime(seconds.max(0.));
+                Command::Seek(at) => {
+                    let _ = self.engine.SetCurrentTime(at.as_secs_f64());
                     self.settle();
                 }
                 Command::Volume(volume) => {
@@ -260,11 +260,7 @@ impl<'a> Session<'a> {
             }
             Facts {
                 // A stream says infinity, and it says nothing before it has read the start.
-                duration: if duration.is_finite() && duration > 0. {
-                    duration
-                } else {
-                    0.
-                },
+                duration: as_duration(duration),
                 width,
                 height,
                 has_video,
@@ -282,8 +278,7 @@ impl<'a> Session<'a> {
         // SAFETY: the engine is alive and used on this thread alone.
         let now = unsafe { self.engine.GetCurrentTime() };
         self.last_time = Instant::now();
-        self.listener
-            .heard(Event::Time(if now.is_finite() { now.max(0.) } else { 0. }));
+        self.listener.heard(Event::Time(as_duration(now).unwrap_or_default()));
     }
 
     /// Once a poll: the time, the next picture.
@@ -420,6 +415,12 @@ fn frame_size(native: (u32, u32), area: (u32, u32)) -> (u32, u32) {
     (((w * scale).round() as u32).max(2), ((h * scale).round() as u32).max(2))
 }
 
+/// A time the engine gives in seconds, as a duration. `None` unless it is a positive number, and the longest duration
+/// for a time past it.
+fn as_duration(seconds: f64) -> Option<Duration> {
+    (seconds.is_finite() && seconds > 0.).then(|| Duration::try_from_secs_f64(seconds).unwrap_or(Duration::MAX))
+}
+
 /// What Media Foundation's error code means (`MF_MEDIA_ENGINE_ERR`), in words.
 fn error_text(code: usize) -> &'static str {
     match code {
@@ -463,6 +464,16 @@ mod tests {
         assert_eq!(frame_size((0, 0), (500, 500)), (0, 0));
         assert_eq!(frame_size((100, 100), (0, 500)), (0, 0));
         assert_eq!(frame_size((4000, 10), (100, 100)), (100, 2));
+    }
+
+    #[test]
+    fn a_time_is_a_duration_when_it_is_a_positive_number() {
+        assert_eq!(as_duration(2.5), Some(Duration::from_millis(2500)));
+        assert_eq!(as_duration(0.), None);
+        assert_eq!(as_duration(-1.), None);
+        assert_eq!(as_duration(f64::INFINITY), None);
+        assert_eq!(as_duration(f64::NAN), None);
+        assert_eq!(as_duration(1e30), Some(Duration::MAX));
     }
 
     #[test]

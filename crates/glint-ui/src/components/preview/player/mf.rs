@@ -12,6 +12,7 @@ use glint_win::media::engine::{self as media_engine, Listener, Remote};
 use gpui_kit::RenderImage;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 /// The newest picture, and whether the view has been told about it.
 #[derive(Default)]
@@ -85,7 +86,7 @@ impl Listener for Link {
     fn heard(&self, event: media_engine::Event) {
         match event {
             media_engine::Event::Loaded(facts) => self.emit(Event::Loaded(facts_of(&facts))),
-            media_engine::Event::Time(at) => self.emit(Event::Time(at)),
+            media_engine::Event::Time(at) => self.emit(Event::Time(at.as_secs_f64())),
             media_engine::Event::Playing(playing) => self.emit(Event::Playing(playing)),
             media_engine::Event::Ended => self.emit(Event::Ended),
             media_engine::Event::Waiting(waiting) => self.emit(Event::Waiting(waiting)),
@@ -117,7 +118,7 @@ fn engine_command(command: &Command) -> media_engine::Command {
     match *command {
         Command::Play => media_engine::Command::Play,
         Command::Pause => media_engine::Command::Pause,
-        Command::Seek(seconds) => media_engine::Command::Seek(seconds),
+        Command::Seek(seconds) => media_engine::Command::Seek(time_at(seconds)),
         Command::Volume(volume) => media_engine::Command::Volume(volume),
         Command::Muted(muted) => media_engine::Command::Muted(muted),
         Command::Rate(rate) => media_engine::Command::Rate(rate),
@@ -125,10 +126,16 @@ fn engine_command(command: &Command) -> media_engine::Command {
     }
 }
 
+/// A time in seconds from the start as a duration: negative and not-a-number times are the start, and a time too
+/// long for a duration is the longest one.
+fn time_at(seconds: f64) -> Duration {
+    Duration::try_from_secs_f64(seconds.max(0.)).unwrap_or(Duration::MAX)
+}
+
 /// What the engine learned about the file, as the view reads it.
 fn facts_of(facts: &media_engine::Facts) -> Facts {
     Facts {
-        duration: facts.duration,
+        duration: facts.duration.map_or(0., |length| length.as_secs_f64()),
         width: facts.width,
         height: facts.height,
         has_video: facts.has_video,
@@ -153,5 +160,24 @@ mod tests {
         assert_eq!(image.size(0).width.0, 2);
         assert_eq!(image.as_bytes(0).map(<[u8]>::len), Some(8));
         assert!(bgra_image(2, 2, vec![0; 4]).is_none(), "too few pixels");
+    }
+
+    #[test]
+    fn a_seek_goes_to_a_time_from_the_start() {
+        assert_eq!(time_at(1.5), Duration::from_millis(1500));
+        assert_eq!(time_at(-4.), Duration::ZERO);
+        assert_eq!(time_at(f64::NAN), Duration::ZERO);
+        assert_eq!(time_at(f64::INFINITY), Duration::MAX);
+    }
+
+    #[test]
+    fn a_length_reads_in_seconds_and_an_unknown_one_as_0() {
+        let stream = media_engine::Facts::default();
+        assert_eq!(facts_of(&stream).duration, 0.);
+        let song = media_engine::Facts {
+            duration: Some(Duration::from_millis(2500)),
+            ..stream
+        };
+        assert_eq!(facts_of(&song).duration, 2.5);
     }
 }
