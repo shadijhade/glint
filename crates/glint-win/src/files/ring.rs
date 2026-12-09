@@ -8,7 +8,7 @@
 //! at all (issue #6). The installer and MSIX scripts refuse to pack a Glint.exe that imports anything
 //! Windows 10 lacks (scripts/lib/windows-imports.mjs), so the next function like these is caught before it ships.
 
-use crate::text::wide;
+use crate::text::wide_path;
 use std::cell::RefCell;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::Path;
@@ -133,7 +133,7 @@ fn open_all(batch: &[Ask<'_>]) -> Vec<Option<OwnedHandle>> {
     batch
         .iter()
         .map(|ask| {
-            let wide: Vec<u16> = wide(ask.path);
+            let wide: Vec<u16> = wide_path(ask.path);
             // SAFETY: `wide` ends in a NUL and outlives the call; no security attributes and no template are
             // passed.
             unsafe {
@@ -292,6 +292,32 @@ fn ring_api() -> Option<&'static RingApi> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_a_file_whose_path_is_past_max_path() {
+        let top = std::env::temp_dir().join(format!("glint-win-ring-long-{}", std::process::id()));
+        let dir = (0..6).fold(top.clone(), |dir, i| dir.join(format!("{i}{}", "d".repeat(50))));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("long.bin");
+        assert!(path.as_os_str().len() > 260, "{}", path.display());
+        std::fs::write(&path, b"far down").unwrap();
+        let ask = Ask {
+            path: &path,
+            slices: vec![(0, 8)],
+        };
+        let got = read_many(&[ask]);
+        std::fs::remove_dir_all(&top).unwrap();
+        // Windows 11 (build 22000) brought I/O rings: before it there is nothing to read with.
+        let Some(got) = got else {
+            assert!(
+                windows_build() < 22_000,
+                "Windows build {} has I/O rings",
+                windows_build()
+            );
+            return;
+        };
+        assert_eq!(got[0].as_ref().expect("opened").slices[0], b"far down");
+    }
 
     #[test]
     fn reads_many_files_slices_at_once() {
