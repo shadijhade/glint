@@ -6,6 +6,7 @@ use crate::explorer::Tab;
 use crate::kit::prelude::*;
 use crate::workspace::Workspace;
 use crate::{dialogs, explorer, t};
+use glint_model::format::plural;
 use glint_model::paths::into_text;
 use std::collections::HashSet;
 use std::ffi::OsStr;
@@ -140,12 +141,16 @@ impl Workspace {
         }
         let count = paths.len();
         cx.write_to_clipboard(ClipboardItem::new_string(paths.join("\r\n")));
-        let message = if count == 1 {
+        window.push_notification(Notification::success(Self::paths_copied(count)), cx);
+    }
+
+    /// What the notice says once `count` paths are on the clipboard.
+    pub(in crate::workspace) fn paths_copied(count: usize) -> SharedString {
+        if count == 1 {
             t!("Copied the path")
         } else {
-            t!("Copied {n} paths", n = count)
-        };
-        window.push_notification(Notification::success(message), cx);
+            t!("Copied {what}", what = plural(count, "path"))
+        }
     }
 
     /// Settings, at its top.
@@ -162,16 +167,15 @@ impl Workspace {
         settings::open_at(window, cx, section);
     }
 
-    /// Opening more than ten files at once asks first: "Open N files?" with Open N and Cancel. The lists emit this only
-    /// above ten, so it always asks.
+    /// Opening more than ten files at once asks first. The lists emit this only above ten, so it always asks.
     pub(in crate::workspace) fn open_many(paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
-        let count = paths.len();
+        let files = plural(paths.len(), "file");
         dialogs::confirm(
             window,
             cx,
             t!("Open files"),
-            t!("Open {count} files?", count = count),
-            t!("Open {count}", count = count),
+            t!("Open {what}?", what = files),
+            t!("Open {what}", what = files),
             false,
             move |_, cx| {
                 Self::explorer(cx, |e, cx| {

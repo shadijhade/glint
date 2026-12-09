@@ -570,7 +570,7 @@ fn opening_many_files_asks_first_and_opens_them_on_yes(cx: &mut TestAppContext) 
     visual.update(|window, cx| {
         window.render_frame(cx);
         assert!(window.has_active_dialog(cx));
-        assert!(window.try_find_by_label("Open 12").is_some());
+        assert!(window.try_find_by_label("Open 12 files").is_some());
         assert!(window.try_find_by_label("Open files").is_some());
     });
     assert!(opened.borrow().is_empty());
@@ -668,6 +668,22 @@ fn a_file_checked_against_its_sums_file_is_said_in_the_interfaces_language() {
             "setup.exe doesn't match its SHA-256 checksum"
         ]
     );
+}
+
+#[test]
+fn copied_paths_are_counted_in_the_interfaces_language() {
+    use glint_model::i18n::{Language, speaking};
+    assert_eq!(
+        speaking(Language::En, || [
+            Workspace::paths_copied(1),
+            Workspace::paths_copied(3)
+        ]),
+        ["Copied the path", "Copied 3 paths"]
+    );
+    // The pseudo-language brackets every text it translates, so a count worded by the catalog's count texts has
+    // brackets of its own inside the sentence.
+    let pseudo = speaking(Language::Pseudo, || Workspace::paths_copied(3));
+    assert!(pseudo.contains("[3 "), "{pseudo}");
 }
 
 #[gpui_kit::test]
