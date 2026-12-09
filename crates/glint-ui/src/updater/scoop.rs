@@ -10,7 +10,7 @@
 
 use super::Launcher;
 use serde::{Deserialize, Serialize};
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -37,7 +37,7 @@ pub(super) struct Copy {
     /// The bucket it came from, as Scoop's record of the install says.
     pub(super) bucket: Option<String>,
     /// The program's file name ("Glint.exe").
-    pub(super) exe: String,
+    pub(super) exe: OsString,
 }
 
 impl Copy {
@@ -97,12 +97,12 @@ pub(super) fn this_copy(exe: &Path) -> Option<Copy> {
     read(
         apps.parent()?,
         &app_dir.file_name()?.to_string_lossy(),
-        &exe.file_name()?.to_string_lossy(),
+        exe.file_name()?,
     )
 }
 
 /// Glint installed with Scoop for this user, wherever this copy came from: in `%SCOOP%`, else `%USERPROFILE%\scoop`.
-pub(super) fn installed(name: &str, exe: &str) -> Option<Copy> {
+pub(super) fn installed(name: &str, exe: &OsStr) -> Option<Copy> {
     let root = std::env::var_os("SCOOP")
         .map(PathBuf::from)
         .filter(|root| root.is_dir())
@@ -111,14 +111,14 @@ pub(super) fn installed(name: &str, exe: &str) -> Option<Copy> {
 }
 
 /// [`installed`] in a given root.
-fn installed_in(root: &Path, name: &str, exe: &str) -> Option<Copy> {
+fn installed_in(root: &Path, name: &str, exe: &OsStr) -> Option<Copy> {
     if !root.join("apps").join(name).join("current").join(exe).is_file() {
         return None;
     }
     read(root, name, exe)
 }
 
-fn read(root: &Path, name: &str, exe: &str) -> Option<Copy> {
+fn read(root: &Path, name: &str, exe: &OsStr) -> Option<Copy> {
     // Scoop lives in this root (a user's), and Scoop recorded the install.
     if !root.join("apps").join("scoop").join("current").is_dir() {
         return None;
@@ -139,7 +139,7 @@ fn read(root: &Path, name: &str, exe: &str) -> Option<Copy> {
         root: root.to_path_buf(),
         version,
         bucket: field(&record, "bucket"),
-        exe: exe.to_string(),
+        exe: exe.to_owned(),
     })
 }
 
@@ -284,6 +284,7 @@ pub(super) fn take_outcome(dir: &Path) -> Option<Outcome> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::windows::ffi::OsStringExt;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     struct Root(PathBuf);
@@ -351,12 +352,12 @@ mod tests {
     #[test]
     fn a_copy_beside_this_one_is_found_in_a_root_and_needs_scoops_record() {
         let root = root("beside", "0.12.0", "0.12.0");
-        let copy = installed_in(&root.0, "glint", "Glint.exe").expect("Scoop's copy");
+        let copy = installed_in(&root.0, "glint", OsStr::new("Glint.exe")).expect("Scoop's copy");
         assert_eq!(copy.version.as_deref(), Some("0.12.0"));
-        assert_eq!(installed_in(&root.0, "other", "Glint.exe"), None);
+        assert_eq!(installed_in(&root.0, "other", OsStr::new("Glint.exe")), None);
         std::fs::remove_file(root.0.join(r"apps\glint\current\scoop-install.json")).unwrap();
         assert_eq!(
-            installed_in(&root.0, "glint", "Glint.exe"),
+            installed_in(&root.0, "glint", OsStr::new("Glint.exe")),
             None,
             "no record: not Scoop's install"
         );
@@ -367,11 +368,32 @@ mod tests {
             root.0.join(r"apps\glint\current\manifest.json"),
         )
         .unwrap();
-        let copy = installed_in(&root.0, "glint", "Glint.exe").expect("an older Scoop's copy");
+        let copy = installed_in(&root.0, "glint", OsStr::new("Glint.exe")).expect("an older Scoop's copy");
         assert_eq!(
             (copy.version.as_deref(), copy.bucket.as_deref()),
             (Some("0.12.0"), Some("old"))
         );
+    }
+
+    #[test]
+    fn a_copy_keeps_the_whole_name_of_its_program() {
+        let root = root("whole-name", "1.0.0", "1.0.0");
+        // Windows allows an unpaired surrogate in a name, which text can't hold.
+        let units: Vec<u16> = "Glint"
+            .encode_utf16()
+            .chain([0xD800])
+            .chain(".exe".encode_utf16())
+            .collect();
+        let name = OsString::from_wide(&units);
+        let program = root.0.join(r"apps\glint\current").join(&name);
+        std::fs::write(&program, b"MZ").unwrap();
+        // The Scoop helper starts this copy again from that path.
+        let copy = this_copy(&program).expect("a Scoop copy");
+        assert_eq!(copy.current_exe(), program);
+        let copy = installed_in(&root.0, "glint", &name).expect("the copy, by its program's name");
+        assert_eq!(copy.current_exe(), program);
+        // As text, the name holds U+FFFD in place of its surrogate, and no program has that name.
+        assert_eq!(installed_in(&root.0, "glint", OsStr::new("Glint\u{FFFD}.exe")), None);
     }
 
     #[test]
@@ -381,7 +403,7 @@ mod tests {
             "Windows PowerShell would read other characters in the ANSI code page"
         );
         let root = root("job", "1.0.0", "1.0.0");
-        let copy = installed_in(&root.0, "glint", "Glint.exe").unwrap();
+        let copy = installed_in(&root.0, "glint", OsStr::new("Glint.exe")).unwrap();
         let job = Job::new(&copy, "2.0.0", root.0.join("result.json"));
         let json = serde_json::to_value(&job).unwrap();
         for key in [
@@ -451,7 +473,7 @@ exit 0
         // The bucket on this PC doesn't know 2.0.0 yet: `scoop update` first, then `scoop update glint`.
         let root = root("helper", "1.0.0", "1.0.0");
         fake_scoop(&root, "2.0.0");
-        let copy = installed_in(&root.0, "glint", "Glint.exe").unwrap();
+        let copy = installed_in(&root.0, "glint", OsStr::new("Glint.exe")).unwrap();
         let job = Job::new(&copy, "2.0.0", root.0.join(RESULT));
         let outcome = run_helper(&root.0, &job, JOB);
         assert!(outcome.ok, "{outcome:?}");
@@ -470,7 +492,7 @@ exit 0
     fn the_helper_skips_reading_buckets_that_know_the_version_and_reports_a_refusal() {
         let root = root("refused", "1.0.0", "2.0.0");
         fake_scoop(&root, "");
-        let copy = installed_in(&root.0, "glint", "Glint.exe").unwrap();
+        let copy = installed_in(&root.0, "glint", OsStr::new("Glint.exe")).unwrap();
         let job = Job::new(&copy, "2.0.0", root.0.join(RESULT));
         let outcome = run_helper(&root.0, &job, JOB);
         assert!(!outcome.ok);
@@ -483,7 +505,7 @@ exit 0
     fn the_helper_does_nothing_for_a_copy_already_there() {
         let root = root("there", "2.0.0", "2.0.0");
         fake_scoop(&root, "9.9.9");
-        let copy = installed_in(&root.0, "glint", "Glint.exe").unwrap();
+        let copy = installed_in(&root.0, "glint", OsStr::new("Glint.exe")).unwrap();
         let job = Job::new(&copy, "2.0.0", root.0.join(SIBLING_RESULT));
         let outcome = run_helper(&root.0, &job, SIBLING_JOB);
         assert!(outcome.ok);

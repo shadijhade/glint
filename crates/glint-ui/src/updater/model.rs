@@ -11,6 +11,7 @@ use crate::kit::prelude::*;
 use crate::{core_bridge, persistence};
 use semver::Version;
 use serde::{Deserialize, Serialize};
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -248,7 +249,7 @@ impl Config {
         let exe_name = exe
             .as_deref()
             .and_then(Path::file_name)
-            .map_or_else(|| "Glint.exe".into(), |name| name.to_string_lossy().into_owned());
+            .unwrap_or_else(|| OsStr::new("Glint.exe"));
         Config {
             current: env!("CARGO_PKG_VERSION").to_string(),
             policy,
@@ -268,7 +269,7 @@ impl Config {
                 .then(|| exe.as_deref().and_then(scoop::this_copy))
                 .flatten(),
             sibling: (policy == Policy::SelfUpdating)
-                .then(|| scoop::installed("glint", &exe_name))
+                .then(|| scoop::installed("glint", exe_name))
                 .flatten(),
             pid: std::process::id(),
             clock: SystemTime::now,
