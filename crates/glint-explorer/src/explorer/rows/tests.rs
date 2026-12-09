@@ -579,7 +579,7 @@ fn rows_no_longer_wanted_are_not_finished_and_wanted_ones_are_the_same_rows() {
 }
 
 /// Sorts and filters of a 10,000-row folder by names and sizes, then by label with every row marked. By hand:
-/// `cargo test --release -p glint-ui --lib explorer::rows::tests::building_ten_thousand_rows -- --ignored --nocapture`
+/// `cargo test --release -p glint-explorer --lib building_ten_thousand_rows -- --ignored --nocapture`
 #[test]
 #[ignore = "timing: run in release"]
 fn building_ten_thousand_rows_costs_the_same_without_marks_and_this_much_by_label() {
@@ -735,7 +735,7 @@ fn rows_sorted_with_name_keys_are_in_the_order_comparing_names_gives() {
 }
 
 /// Sorting 20,000 rows by name, by the old way (comparing names) and by name keys. Run in release:
-/// `cargo test --release -p glint-ui --lib explorer::rows::tests::sorting_twenty_thousand_rows -- --ignored --nocapture`
+/// `cargo test --release -p glint-explorer --lib sorting_twenty_thousand_rows -- --ignored --nocapture`
 #[test]
 #[ignore = "timing: run in release"]
 fn sorting_twenty_thousand_rows_costs_less_with_name_keys() {

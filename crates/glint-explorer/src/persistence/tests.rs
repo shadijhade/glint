@@ -93,7 +93,7 @@ fn a_heavy_state_loads_in_one_parse_and_what_is_not_a_saved_state_is_refused() {
     }
 }
 
-/// Run with `cargo test -p glint-ui --release --lib persistence::tests::loading_a_heavy_state -- --ignored --nocapture`.
+/// Run with `cargo test -p glint-explorer --release --lib loading_a_heavy_state -- --ignored --nocapture`.
 #[test]
 #[ignore = "a speed measurement, not a check"]
 fn loading_a_heavy_state_costs_one_parse() {

@@ -252,7 +252,7 @@ fn default_extension(filters: &[Filter]) -> Option<&str> {
         .filter(|e| *e != "*")
 }
 
-/// What views' tests use instead of Windows' dialog: [`answer_with`] queues the answers the next pickers get (in
+/// What tests use instead of Windows' dialog: [`answer_with`] queues the answers the next pickers get (in
 /// order, on this thread), [`asked`] says what they were asked. A picker with no queued answer is the real one,
 /// which a headless test must not reach.
 #[cfg(test)]

@@ -75,7 +75,7 @@ pub struct SizeRun {
 }
 
 impl SizeRun {
-    /// A finished run with these sizes, as the `version`th (tests elsewhere in the crate).
+    /// A finished run with these sizes, as the `version`th.
     #[cfg(any(test, feature = "test-support"))]
     #[must_use]
     pub fn measured(sizes: HashMap<String, u64>, version: u64) -> SizeRun {

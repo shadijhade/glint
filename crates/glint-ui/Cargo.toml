@@ -22,7 +22,7 @@ glint-win = { path = "../glint-win" }
 glint-kit = { path = "../glint-kit" }
 glint-explorer = { path = "../glint-explorer" }
 async-channel = "2"
-# The `implement` macro (dragdrop.rs) names this crate.
+# The `implement` macro (mf.rs) names this crate.
 windows-core = "0.101"
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -47,8 +47,6 @@ windows = { workspace = true, features = [
     "Win32_Globalization",
     "Wdk_System_SystemServices",
     "Win32_System_SystemInformation",
-    # The platform modules (launch, tray, dragdrop, window_state), listed here rather than borrowed from glint-core
-    # through feature unification.
     "Win32_System_Threading",
     "Win32_System_DataExchange",
     "Win32_System_Ole",

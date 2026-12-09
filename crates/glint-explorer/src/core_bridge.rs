@@ -30,7 +30,7 @@ pub const MAIN: &str = "main";
 
 /// Where jobs for the UI thread are posted: the message-only window, once [`init`] made it.
 static MESSAGE_WINDOW: Mutex<Option<Poster>> = Mutex::new(None);
-/// The code `host::AppHandle::exit` asked for; applied by [`crate::run`] once the app has quit.
+/// The code `host::AppHandle::exit` asked for; applied by glint-ui's `run` once the app has quit.
 static EXIT_CODE: AtomicI32 = AtomicI32::new(0);
 
 thread_local! {
@@ -140,7 +140,7 @@ fn register_states(app: &AppHandle) {
 /// What start-up sets up that is not a window: crash reports, the tools folder, secrets' app name, the thumbnail
 /// workers and the sweeps of what earlier runs left behind.
 fn start_housekeeping(app: &AppHandle) {
-    // `glint_core::startup::begin` ran already, before GPUI (lib.rs's `run`).
+    // `glint_core::startup::begin` ran already, before GPUI (glint-ui's `run`).
     if let Ok(data) = app.path().app_local_data_dir() {
         glint_core::crash::install(&data);
         glint_core::tools::set_dir(data.join("tools"));

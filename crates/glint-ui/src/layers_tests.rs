@@ -1,7 +1,8 @@
 //! The layering rule, checked on the source until each layer is a crate of its own and the compiler checks it.
 //! glint-ui's top-level modules sit in four layers, lowest first: the kit, the explorer, the views and the top.
-//! The kit's modules are glint-kit's, re-exported at the crate's root, so only the three layers above it have files
-//! here. Shipped code may name a module of its own layer or one below it, never one above. Test code may name any.
+//! The kit's modules are glint-kit's and the explorer's are glint-explorer's, re-exported at the crate's root, so
+//! only the two layers above them have files here. Shipped code may name a module of its own layer or one below it,
+//! never one above. Test code may name any.
 //!
 //! The check reads `crate::` paths, `crate::{…}` groups included. It doesn't follow `super::` chains up to the
 //! crate's root, and a `use` of a lower module's re-export of a higher one passes.
@@ -12,7 +13,8 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 /// The top-level modules of each layer, lowest first. The kit's are the modules and the `t!` macro that the crate's
-/// root re-exports from glint-kit, and `run` is the crate's entry point.
+/// root re-exports from glint-kit, the explorer's are the modules it re-exports from glint-explorer, and `run` is the
+/// crate's entry point.
 const LAYERS: [(&str, &[&str]); 4] = [
     (
         "the kit",

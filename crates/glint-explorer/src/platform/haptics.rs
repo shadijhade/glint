@@ -2,7 +2,7 @@
 //!
 //! Runs lazily on one bounded background thread (`sync_channel(4)`, non-blocking `try_send`) with a
 //! 25 ms rate limit so rapid zooming or scrolling never blocks the UI thread or floods the touchpad.
-//! Silently no-ops on non-haptic hardware and in unit tests (`cfg!(test)`).
+//! Silently no-ops on non-haptic hardware and in unit tests.
 
 use std::sync::{Mutex, OnceLock, PoisonError, mpsc};
 use std::time::{Duration, Instant};
