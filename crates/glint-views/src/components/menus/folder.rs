@@ -299,6 +299,11 @@ fn recycle_bin_menu(place: &Location, current: bool, c: &FolderCtx, view: Option
 }
 
 impl Facts<'_> {
+    /// The folder's path, every unit of it, for what acts on the folder itself.
+    fn folder_path(&self) -> PathBuf {
+        PathBuf::from(self.place.os_text().into_owned())
+    }
+
     /// The strip: Paste, Undo, Copy path, Pin and Refresh.
     fn strip_entries(&self) -> Vec<Entry> {
         let Facts {
@@ -319,7 +324,7 @@ impl Facts<'_> {
                     t!("Paste into folder"),
                     IconName::ClipboardPaste,
                     MenuEvent::PasteInto {
-                        folder: PathBuf::from(folder),
+                        folder: self.folder_path(),
                     },
                 )
             }
@@ -440,7 +445,6 @@ impl Facts<'_> {
     fn more_rows(&self) -> Vec<Option<Node>> {
         let Facts {
             place,
-            folder,
             current,
             c,
             find,
@@ -479,7 +483,7 @@ impl Facts<'_> {
                     t!("Paste with the copy queue"),
                     IconName::ClipboardPaste,
                     MenuEvent::PasteQueued {
-                        folder: PathBuf::from(folder),
+                        folder: self.folder_path(),
                     },
                 )
                 .disabled_because(find || in_archive || shut, why_not(in_archive, shut, find).as_ref()),
@@ -491,7 +495,7 @@ impl Facts<'_> {
                     t!("Paste as link"),
                     IconName::Link,
                     MenuEvent::PasteAsLink {
-                        folder: PathBuf::from(folder),
+                        folder: self.folder_path(),
                     },
                 )
                 .disabled_because(
@@ -566,7 +570,6 @@ impl Facts<'_> {
     /// The end of the menu: Properties and the notes on why things are greyed out.
     fn end_rows(&self, m: &mut Vec<Option<Node>>) {
         let Facts {
-            folder,
             current,
             view,
             ref archive,
@@ -584,7 +587,7 @@ impl Facts<'_> {
                 let entry = Entry::task(
                     t!("Properties"),
                     IconName::Info,
-                    Task::ShowProperties(PathBuf::from(folder)),
+                    Task::ShowProperties(self.folder_path()),
                 );
                 if current {
                     entry.hint_of(Command::Properties)

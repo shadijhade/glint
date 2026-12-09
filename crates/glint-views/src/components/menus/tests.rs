@@ -917,6 +917,36 @@ fn a_folder_whose_path_is_not_valid_unicode_goes_to_the_terminal_and_file_explor
 }
 
 #[test]
+fn a_folder_whose_path_is_not_valid_unicode_is_pasted_into_and_shown_at_that_path() {
+    let _guard = english();
+    let path = path_with_unit("C:\\x\\a", 0xD800, "");
+    let odd = Location::from_path(path.clone());
+    let run = |menu: &[Node], label: &str| find(menu, label).map(|e| e.run.clone());
+    let clipboard = FolderCtx {
+        files_on_clipboard: true,
+        ..FolderCtx::default()
+    };
+    let other = folder_menu(&odd, false, &clipboard);
+    assert_eq!(
+        run(&other, "Paste into folder"),
+        Some(Run::Ask(MenuEvent::PasteInto { folder: path.clone() }))
+    );
+    assert_eq!(
+        run(&other, "Paste as link"),
+        Some(Run::Ask(MenuEvent::PasteAsLink { folder: path.clone() }))
+    );
+    assert_eq!(
+        run(&other, "Properties"),
+        Some(Run::Do(Task::ShowProperties(path.clone())))
+    );
+    let shown = folder_menu(&odd, true, &shown_folder());
+    assert_eq!(
+        run(&shown, "Paste with the copy queue"),
+        Some(Run::Ask(MenuEvent::PasteQueued { folder: path }))
+    );
+}
+
+#[test]
 fn a_folder_windows_keeps_closed_leads_with_get_access_and_greys_out_changes() {
     let _guard = english();
     let mut c = shown_folder();
