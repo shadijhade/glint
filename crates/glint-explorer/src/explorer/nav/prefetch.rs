@@ -125,7 +125,7 @@ impl Explorer {
     }
 
     /// The folders read ahead and what each holds, newest read first: a folder's row says what is in it while the
-    /// pointer or the keyboard is on it, before it is opened. A few at most ([`PREFETCH_MOST`]), each as it was
+    /// pointer or the keyboard is on it, before it is opened. A few at most (`PREFETCH_MOST`), each as it was
     /// when the pointer last came to it.
     #[must_use]
     pub fn peeks(&self) -> Vec<(&str, &Listed)> {

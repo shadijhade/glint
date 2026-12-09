@@ -3,7 +3,7 @@
 //! The state is JSON in `<app data dir>/state.json`. Loading happens once at start. A file that is not a saved
 //! state is renamed aside (`state.corrupt-<time>.json`), never deleted. Saving is debounced, atomic and done by a
 //! worker thread ([`Saver`]). A secondary window (`platform::secondary`) never writes the file and follows the
-//! main window's changes ([`follow_main`], [`apply_reloaded`]).
+//! main window's changes (`follow_main`, [`apply_reloaded`]).
 //!
 //! The live settings are held by [`crate::state`], whose `update` calls [`sync`]. The rest of the saved state lives
 //! in [`Persistence`].

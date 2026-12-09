@@ -41,7 +41,7 @@
 //! thread never waits. The tab keeps its old folder on screen, flagged [`Tab::loading`], until the new one
 //! arrives. Each tab numbers its navigations; a result that arrives for an older number is dropped. The
 //! listing arrives presorted (folders first, natural order); [`Tab::rows`] is that, narrowed by the hidden
-//! items setting and the filter and re-sorted for any other sort ([`rows`]). A listing of more than 20,000
+//! items setting and the filter and re-sorted for any other sort (`rows`). A listing of more than 20,000
 //! entries that needs real sorting is sorted on a background thread.
 //!
 //! # Where the rest goes
@@ -61,7 +61,7 @@
 //! | `core_source.rs` | [`CoreSource`] (glint-core) |
 //! | `errors.rs` | why a call through the [`Source`] failed, with one type for each kind of call |
 //! | `tab.rs` | [`Tab`] and [`Selection`] |
-//! | `rows.rs` | [`Rows`], [`RowSpec`](rows::RowSpec) and [`build_rows`](rows::build_rows): sorting, hidden items, filter, groups |
+//! | `rows.rs` | [`Rows`], `RowSpec` and `build_rows`: sorting, hidden items, filter, groups |
 //! | `memory.rs` | [`Memory`]: last folder, session, visits, folders' own views |
 //! | `model.rs` | the [`Explorer`] struct, getters, settings and rows plumbing |
 //! | `nav.rs` | navigate, reload, prefetch, drives |
@@ -83,7 +83,7 @@
 //! | `rename.rs` | rename (F2) |
 //! | `create.rs` | New folder, New file and the New menu's kinds |
 //! | `view.rs` | focus, marquee selection, columns, the address bar's editing flag, eject |
-//! | `find_types.rs` | searching's types: [`FindOptions`](find_types::FindOptions), [`Found`](find_types::Found), [`Wider`], [`SearchIndex`](find_types::SearchIndex), [`FindNotice`] |
+//! | `find_types.rs` | searching's types: `FindOptions`, `Found`, [`Wider`], `SearchIndex`, [`FindNotice`] |
 //! | `find.rs` | searching by name: run, as typed, stop, leave, clear, saved searches |
 //! | `inside.rs` | searching inside files as part of the same search: the engines, core's events, the files and their matching lines |
 //! | `actions_types.rs` | the menu actions' types: [`SizeRun`], [`ActionNotice`], [`Request`]… |

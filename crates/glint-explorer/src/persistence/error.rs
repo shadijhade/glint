@@ -19,7 +19,7 @@ pub enum WriteError {
     Replace { path: PathBuf, source: std::io::Error },
 }
 
-/// Why the saved state couldn't be written ([`save_to`](super::file::save_to)).
+/// Why the saved state couldn't be written (`save_to`).
 #[derive(Debug, thiserror::Error)]
 pub enum SaveError {
     /// The state couldn't be turned into JSON.

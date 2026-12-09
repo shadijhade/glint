@@ -432,7 +432,7 @@ fn instance_name() -> &'static str {
 }
 
 /// From a secondary window: asks the main instance to open Settings (at `section` when given) and come to the
-/// front. Blocks up to [`FORWARD_PATIENCE`]: call it off the UI thread. True once the main instance took it.
+/// front. Blocks up to `FORWARD_PATIENCE`: call it off the UI thread. True once the main instance took it.
 #[must_use]
 pub fn ask_main_for_settings(section: Option<&str>) -> bool {
     ask_main_for_settings_with(instance_name(), section, FORWARD_PATIENCE)
