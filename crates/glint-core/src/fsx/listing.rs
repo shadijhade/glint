@@ -182,7 +182,7 @@ pub(super) fn read_listing(path: &str) -> Result<Listing, ListError> {
                 link_target(Path::new(&path)).and_then(|target| Some((read_dir(&target).ok()?, target)))
             {
                 (glint_model::paths::into_text(target), entries)
-            } else if let Some(entries) = (!remote).then(|| crate::index::listing(&path)).flatten() {
+            } else if let Some(entries) = (!remote).then(|| crate::index::listing(Path::new(&path))).flatten() {
                 from_index = true;
                 (path, entries)
             } else if let Some(refused) = refused_share(&path, &e) {

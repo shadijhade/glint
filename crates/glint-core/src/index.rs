@@ -7,7 +7,7 @@ use crate::host::Window;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use shadui_index::client::ElevatedError;
 use shadui_index::proto::HitOf;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Where the instant search service stands.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -200,21 +200,21 @@ pub const CLOSED: u32 = 0x8000_0000;
 /// What's right inside a folder Windows keeps this user out of, from the index (which the service
 /// reads as the system): None when instant search is off, hasn't got the drive, or is from before it
 /// could list folders.
-pub(crate) fn listing(path: &str) -> Option<Vec<crate::fsx::Entry>> {
-    let hits = shadui_index::client::list(path).ok()?;
-    let entries = hits.into_iter().map(|hit| {
-        let name = hit.path.rsplit('\\').next().unwrap_or_default().into();
-        // As a folder's own listing has them: a folder's size is measured apart.
-        crate::fsx::Entry {
-            name,
-            path: None,
-            dir: hit.dir,
-            size: if hit.dir { 0 } else { hit.size },
-            modified: hit.modified,
-            attrs: hit.attrs | CLOSED,
-        }
-    });
-    Some(entries.collect())
+pub(crate) fn listing(folder: &Path) -> Option<Vec<Entry>> {
+    let hits = shadui_index::client::list_paths(folder).ok()?;
+    Some(hits.into_iter().map(listed).collect())
+}
+
+/// An item of a closed folder as the folder's own listing has it, with no path of its own and no size for a folder,
+/// which is measured apart.
+fn listed(hit: HitOf<PathBuf>) -> Entry {
+    let entry = Entry::from(hit);
+    Entry {
+        path: None,
+        size: if entry.dir { 0 } else { entry.size },
+        attrs: entry.attrs | CLOSED,
+        ..entry
+    }
 }
 
 /// The service executable that ships next to the app's own. A dev build (`cargo run -p glint` builds only the
@@ -398,5 +398,20 @@ mod tests {
             (entry.dir, entry.attrs, entry.size, entry.modified),
             (false, 0x20, 1, 2)
         );
+    }
+
+    #[test]
+    fn a_closed_folder_lists_names_that_are_not_unicode_with_every_unit() {
+        let file = odd_path();
+        let folder = file.parent().expect("a folder").to_path_buf();
+        let listed: Vec<Entry> = answered(&[(folder.clone(), true), (file.clone(), false)])
+            .into_iter()
+            .map(listed)
+            .collect();
+        let names: Vec<_> = listed.iter().map(|e| e.name.as_os_str()).collect();
+        assert_eq!(names, [folder.file_name().unwrap(), file.file_name().unwrap()]);
+        // Each comes without a path and closed, and a folder without its size.
+        let rest: Vec<_> = listed.iter().map(|e| (e.path.is_none(), e.attrs, e.size)).collect();
+        assert_eq!(rest, [(true, 0x20 | CLOSED, 0), (true, 0x20 | CLOSED, 1)]);
     }
 }
