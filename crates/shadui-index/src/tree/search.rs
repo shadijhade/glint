@@ -314,7 +314,7 @@ impl Tree {
         found
     }
 
-    /// The names of marked records whose **marks** hold every one of `words` (folded, plain: no wildcard, no path),
+    /// The names of marked records whose marks hold every one of `words` (folded, plain: no wildcard, no path),
     /// and which `search` would let through but for their names: each with how it was found (`HIT_BY_COMMENT`,
     /// `HIT_BY_TAG`, or both). A name `search.matcher` itself matches is left out: `search_until` found it.
     /// In index order (by link id). `gone` is asked now and then; what is found then is incomplete.

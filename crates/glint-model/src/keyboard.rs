@@ -7,8 +7,6 @@
 //!
 //! [`label_names`] is the other half: `label:红色` finds the label named Red, and `label:red` the one an import from
 //! a Chinese XYplorer named 红色.
-//!
-//! Both answer the text as it was, without copying it, when there is nothing to change.
 
 use std::borrow::Cow;
 

@@ -3,9 +3,6 @@
 //! remembered item by item (`xyplorer.json`), which is what running an import twice and following XYplorer
 //! compare with.
 //!
-//! Everything that touches Glint's data folder takes the folder as an argument in a private function, so a test
-//! uses a folder of its own; the public functions pass `tools::data_dir()`.
-//!
 //! `xyplorer.json`: `{"sources":{"<source path, lower case>":{"path","modified"(ms),"size","at"(ms applied),"xy",
 //! "options":{meet,extras,labels,base,have},"items":{"<item path, lower case>":{"hash","at"}}}}}`.
 //! A journal: `{"glint-import":1,"source":…,"at":…}`, then one ledger-format line an item that changed, holding its
