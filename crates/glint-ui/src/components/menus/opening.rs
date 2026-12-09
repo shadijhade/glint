@@ -414,14 +414,13 @@ impl MenuHost {
         let (x, y) = (f64::from(f32::from(at.x)), f64::from(f32::from(at.y)));
         let many = paths.len() > 1;
         cx.spawn_in(window, async move |_, cx| {
-            let verb = core_bridge::run(glint_core::shellmenu::shell_menu(
+            let verb = core_bridge::call(glint_core::shellmenu::shell_menu(
                 main,
                 paths.into_iter().map(std::path::PathBuf::from).collect(),
                 x,
                 y,
             ))
-            .await
-            .and_then(|inner| inner.map_err(|e| e.to_string()));
+            .await;
             let _ = cx.update(|window, cx| match verb {
                 // Rename and Delete are Glint's own, with Undo.
                 Ok(verb) if verb == "rename" || verb == "delete" => {
@@ -437,7 +436,10 @@ impl MenuHost {
                 }
                 Ok(_) => {}
                 Err(reason) => {
-                    window.push_notification(Notification::error(reason).title(t!("Couldn't show Windows' menu")), cx);
+                    window.push_notification(
+                        Notification::error(reason.to_string()).title(t!("Couldn't show Windows' menu")),
+                        cx,
+                    );
                 }
             });
         })

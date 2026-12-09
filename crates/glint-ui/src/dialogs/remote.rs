@@ -85,9 +85,9 @@ pub fn push_to_core(cx: &App) {
         .map(|app| app.remotes.iter().map(to_core).collect())
         .unwrap_or_default();
     // The call is made as it is spawned; the answer (there is none) isn't waited for.
-    drop(core_bridge::run(
-        async move { glint_core::remote::remote_configure(all) },
-    ));
+    drop(glint_core::host::async_runtime::spawn(async move {
+        glint_core::remote::remote_configure(all);
+    }));
 }
 
 /// What `remote_test` says (core's English), in the interface language.

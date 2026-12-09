@@ -471,7 +471,7 @@ pub mod async_runtime {
     }
 
     /// Why a task gave no answer: it panicked (tokio's words, with what the panic said) or was stopped.
-    #[derive(Debug, thiserror::Error)]
+    #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
     #[error("{0}")]
     pub struct JoinError(String);
 

@@ -10,6 +10,7 @@
 use super::search::{ASKED, Collector, LANE};
 use crate::core_bridge;
 use glint_core::host::Manager as _;
+use glint_core::host::async_runtime::JoinError;
 use glint_core::host::ipc::Channel;
 use glint_model::entries::FileEntry;
 use std::future::Future;
@@ -29,9 +30,9 @@ pub enum SourceError {
     /// The window core hands dialogs to isn't there.
     #[error("Quick Search has no window to open it from")]
     NoWindow,
-    /// The task that made the call panicked or was dropped, with the reason.
-    #[error("{0}")]
-    Lost(String),
+    /// The task that made the call panicked or was dropped.
+    #[error(transparent)]
+    Lost(#[from] JoinError),
     /// Core refused, with its reason (a bad filter, a file that won't open).
     #[error("{0}")]
     Refused(String),
@@ -142,7 +143,7 @@ impl CoreSource {
 
 impl Source for CoreSource {
     fn drives(&self) -> Fut<Vec<String>> {
-        let running = core_bridge::run(glint_core::fsx::list_drives());
+        let running = glint_core::host::async_runtime::spawn(glint_core::fsx::list_drives());
         Box::pin(async move {
             let drives = running.await.ok().and_then(Result::ok).unwrap_or_default();
             drives
@@ -173,7 +174,7 @@ impl Source for CoreSource {
                 .map_err(|_| glint_core::host::Error::from("Quick Search has moved on"))
         });
         let app = self.app.clone();
-        let running = core_bridge::run(async move {
+        let running = glint_core::host::async_runtime::spawn(async move {
             let state = app.try_state::<glint_core::AppState>().ok_or(SourceError::NotReady)?;
             let options = glint_core::find::FindOptions {
                 hidden: options.hidden,
@@ -190,7 +191,7 @@ impl Source for CoreSource {
                 .map_err(|e| SourceError::Refused(e.to_string()))
         });
         Box::pin(async move {
-            running.await.map_err(SourceError::Lost)??;
+            running.await??;
             Ok(receiver)
         })
     }
@@ -209,12 +210,9 @@ impl Source for CoreSource {
         let Some(window) = self.app.window(super::window::LABEL) else {
             return Box::pin(async { Err(SourceError::NoWindow) });
         };
-        let running = core_bridge::run(glint_core::shell::open_item(window, path.into()));
+        let running = glint_core::host::async_runtime::spawn(glint_core::shell::open_item(window, path.into()));
         Box::pin(async move {
-            let folder = running
-                .await
-                .map_err(SourceError::Lost)?
-                .map_err(|e| SourceError::Refused(e.to_string()))?;
+            let folder = running.await?.map_err(|e| SourceError::Refused(e.to_string()))?;
             Ok(folder.map(glint_model::paths::into_text))
         })
     }

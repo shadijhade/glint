@@ -35,10 +35,10 @@ pub fn open(window: &mut Window, cx: &mut App, path: String) {
             .autohide(false),
         cx,
     );
-    let checking = core_bridge::run(glint_core::checksums::check_sums(path.into()));
+    let checking = core_bridge::call(glint_core::checksums::check_sums(path.into()));
     let handle = window.window_handle();
     cx.spawn(async move |cx| {
-        let result = checking.await.and_then(|inner| inner.map_err(|e| e.to_string()));
+        let result = checking.await;
         let _ = handle.update(cx, |_, window, cx| {
             window.remove_notification::<CheckingToast>(cx);
             let note = match result {
@@ -51,7 +51,7 @@ pub fn open(window: &mut Window, cx: &mut App, path: String) {
                     };
                     note.title(said.title)
                 }
-                Err(reason) => Notification::error(reason).title(t!("Couldn't check the files")),
+                Err(reason) => Notification::error(reason.to_string()).title(t!("Couldn't check the files")),
             };
             window.push_notification(note, cx);
         });

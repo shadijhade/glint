@@ -21,7 +21,7 @@ use crate::keep::Keep;
 use crate::kit::DialogView;
 use crate::kit::prelude::*;
 use crate::notices::report;
-use crate::{core_bridge, persistence, state, t, theme};
+use crate::{persistence, state, t, theme};
 use glint_model::paths::into_text;
 use gpui_kit::{HighlightStyle, ScrollStrategy, StyledText, Task, UniformListScrollHandle};
 use std::future::Future;
@@ -145,7 +145,7 @@ impl Palette {
     fn ask_tools(&self, cx: &mut Context<Self>) -> Task<()> {
         let asking = (self.sources.tools)(self.inputs.path.clone());
         cx.spawn(async move |this, cx| {
-            let Ok(tools) = core_bridge::run(asking).await else {
+            let Ok(tools) = glint_core::host::async_runtime::spawn(asking).await else {
                 return;
             };
             this.update(cx, |this, cx| {

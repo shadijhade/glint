@@ -197,14 +197,12 @@ impl MenuHost {
     fn pick_app(main: glint_core::host::Window, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let work = glint_core::shell::open_with(main, path);
         cx.spawn_in(window, async move |_, cx| {
-            let picked = core_bridge::run(work)
-                .await
-                .and_then(|inner| inner.map_err(|e| e.to_string()));
+            let picked = core_bridge::call(work).await;
             let _ = cx.update(|window, cx| {
                 apps_changed(cx);
                 if let Err(reason) = picked {
                     window.push_notification(
-                        Notification::error(reason).title(t!("Couldn't open the app picker")),
+                        Notification::error(reason.to_string()).title(t!("Couldn't open the app picker")),
                         cx,
                     );
                 }

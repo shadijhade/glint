@@ -113,16 +113,18 @@ impl Source for CoreSource {
             // Read and made into rows on one blocking thread: one trip there and back.
             glint_core::fsx::list_folder(path, shape).await
         };
-        let running = core_bridge::run(job);
+        let running = async_runtime::spawn(job);
         Box::pin(async move {
             // Two layers: the core task may panic (outer Err), the folder may not list (inner Err).
-            running.await.unwrap_or_else(|e| Err(ListError::other("", e)))
+            running
+                .await
+                .unwrap_or_else(|e| Err(ListError::other("", e.to_string())))
         })
     }
 
     fn stamp(&self, path: &str) -> Fut<Option<f64>> {
         let path = path.to_string();
-        let running = core_bridge::run(async move { glint_core::fsx::folder_stamp(&path).ok() });
+        let running = async_runtime::spawn(async move { glint_core::fsx::folder_stamp(&path).ok() });
         Box::pin(async move { running.await.ok().flatten() })
     }
 
@@ -132,8 +134,8 @@ impl Source for CoreSource {
     }
 
     fn known_folders(&self) -> Fut<Vec<KnownFolder>> {
-        let running = core_bridge::run(async { glint_core::fsx::blocking(|| Ok(known_folders())).await });
-        Box::pin(async move { running.await.ok().and_then(Result::ok).unwrap_or_default() })
+        let running = async_runtime::spawn_blocking(known_folders);
+        Box::pin(async move { running.await.unwrap_or_default() })
     }
 
     fn resolve(&self, text: &str) -> Fut<Result<Resolved, ResolveError>> {
@@ -375,8 +377,8 @@ impl Source for CoreSource {
     }
 
     fn mounts_by_default(&self, path: &Path) -> Fut<bool> {
-        let running = core_bridge::run(glint_core::shell::mounts_by_default(path.to_path_buf()));
-        Box::pin(async move { running.await.ok().and_then(Result::ok).unwrap_or(false) })
+        let running = core_bridge::call(glint_core::shell::mounts_by_default(path.to_path_buf()));
+        Box::pin(async move { running.await.unwrap_or(false) })
     }
 
     fn version_copy(&self, path: &Path) -> Fut<Result<PathBuf, VersionError>> {
@@ -385,23 +387,16 @@ impl Source for CoreSource {
     }
 
     fn all_exist(&self, paths: Vec<PathBuf>) -> Fut<bool> {
-        let running = core_bridge::run(async move {
-            glint_core::fsx::blocking(move || Ok(paths.iter().all(|path| path.exists()))).await
-        });
-        Box::pin(async move { running.await.ok().and_then(Result::ok).unwrap_or(false) })
+        let running = async_runtime::spawn_blocking(move || paths.iter().all(|path| path.exists()));
+        Box::pin(async move { running.await.unwrap_or(false) })
     }
 
     fn missing(&self, paths: Vec<PathBuf>) -> Fut<Vec<PathBuf>> {
-        let running = core_bridge::run(async move {
-            glint_core::fsx::blocking(move || {
-                let gone = |path: &PathBuf| {
-                    matches!(std::fs::symlink_metadata(path), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
-                };
-                Ok(paths.into_iter().filter(|path| gone(path)).collect::<Vec<_>>())
-            })
-            .await
+        let running = async_runtime::spawn_blocking(move || {
+            let gone = |path: &PathBuf| matches!(std::fs::symlink_metadata(path), Err(e) if e.kind() == std::io::ErrorKind::NotFound);
+            paths.into_iter().filter(|path| gone(path)).collect::<Vec<_>>()
         });
-        Box::pin(async move { running.await.ok().and_then(Result::ok).unwrap_or_default() })
+        Box::pin(async move { running.await.unwrap_or_default() })
     }
 
     fn open_with(&self, path: &Path, how: &OpenHow) -> Fut<Result<(), OpenWithError>> {
@@ -541,36 +536,33 @@ impl Source for CoreSource {
     }
 
     fn entries_of(&self, paths: Vec<PathBuf>) -> Fut<Vec<glint_model::entries::FileEntry>> {
-        let running = core_bridge::run(async move {
-            glint_core::fsx::blocking(move || {
-                Ok(paths
-                    .iter()
-                    .map(|path| {
-                        let entry = glint_core::fsx::entry_for_path(path, false);
-                        glint_model::entries::with_details(
-                            glint_model::entries::RawEntry {
-                                name: entry.name,
-                                path: entry.path,
-                                dir: entry.dir,
-                                size: entry.size,
-                                modified: entry.modified,
-                                attrs: entry.attrs,
-                                origin: None,
-                            },
-                            "",
-                        )
-                    })
-                    .collect::<Vec<_>>())
-            })
-            .await
+        let running = async_runtime::spawn_blocking(move || {
+            paths
+                .iter()
+                .map(|path| {
+                    let entry = glint_core::fsx::entry_for_path(path, false);
+                    glint_model::entries::with_details(
+                        glint_model::entries::RawEntry {
+                            name: entry.name,
+                            path: entry.path,
+                            dir: entry.dir,
+                            size: entry.size,
+                            modified: entry.modified,
+                            attrs: entry.attrs,
+                            origin: None,
+                        },
+                        "",
+                    )
+                })
+                .collect::<Vec<_>>()
         });
-        Box::pin(async move { running.await.ok().and_then(Result::ok).unwrap_or_default() })
+        Box::pin(async move { running.await.unwrap_or_default() })
     }
 
     fn search_index(&self) -> Fut<Option<SearchIndex>> {
-        let running = core_bridge::run(glint_core::index::index_status());
+        let running = core_bridge::call(glint_core::index::index_status());
         Box::pin(async move {
-            let info = running.await.ok()?.ok()?;
+            let info = running.await.ok()?;
             let on = info.state == glint_core::index::IndexState::On;
             Some(SearchIndex {
                 on,

@@ -435,7 +435,7 @@ const STARTUP_TASK: &str = "GlintTray";
 /// Starts Glint in the tray when this user signs in, or stops doing so. The Microsoft Store copy uses its
 /// package's startup task; every other copy the Run key, under the app's name, running the exe File Explorer's
 /// entries run, as the uninstallers expect. Blocking (the Store's task waits on Windows): call it off the UI
-/// thread, e.g. `core_bridge::run(async { tray::set_start_with_windows(on) })`'s blocking variant.
+/// thread, as with `async_runtime::spawn_blocking(move || tray::set_start_with_windows(on))`.
 ///
 /// # Errors
 ///

@@ -312,13 +312,10 @@ pub fn find(notice: &FindNotice, window: &mut Window, cx: &mut App) {
 /// offer's button and the disk usage map's "Turn on instant search".
 pub fn turn_on_instant_search(window: &mut Window, cx: &mut App) {
     let source = crate::components::status_bar::index::shared_source(cx);
-    let turning_on = crate::core_bridge::run((source.enable)());
+    let turning_on = crate::core_bridge::call((source.enable)());
     let handle = window.window_handle();
     cx.spawn(async move |cx| {
-        let result = turning_on
-            .await
-            .map_err(IndexError::Task)
-            .and_then(|inner| inner.map(|_| ()));
+        let result = turning_on.await.map(|_| ());
         let _ = handle.update(cx, |_, window, cx| {
             let note = match result {
                 Ok(()) => Notification::success(t!("Instant search is on")),
@@ -769,10 +766,12 @@ pub fn report<E: ToString + Send + 'static>(
 ) {
     window
         .spawn(cx, async move |cx| {
-            let result = crate::core_bridge::run(work)
-                .await
-                .and_then(|inner| inner.map_err(|e| e.to_string()));
-            if let Err(reason) = result {
+            let reason = match glint_core::host::async_runtime::spawn(work).await {
+                Ok(Ok(())) => return,
+                Ok(Err(e)) => e.to_string(),
+                Err(e) => e.to_string(),
+            };
+            {
                 let _ = cx.update(|window, cx| {
                     window.push_notification(Notification::error(reason).title(what), cx);
                 });

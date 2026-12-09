@@ -278,7 +278,8 @@ pub fn unregister_window(cx: &App, label: &str) {
 }
 
 /// Runs a core future on core's runtime as `async_runtime::spawn` does, with the reason a task gave no answer as
-/// text. [`call`] and `async_runtime::spawn` keep the [`JoinError`] instead.
+/// text, for the updater, whose errors are text. Other code uses [`call`] or `async_runtime::spawn`, which keep the
+/// [`JoinError`].
 ///
 /// # Errors
 ///

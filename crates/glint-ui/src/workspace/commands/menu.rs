@@ -219,11 +219,8 @@ impl Workspace {
             let mut failed = Vec::new();
             for path in &paths {
                 let work = glint_core::xray::remove_ntfs_stream(path.into(), "Zone.Identifier".to_string());
-                if let Err(reason) = core_bridge::run(work)
-                    .await
-                    .and_then(|inner| inner.map_err(|e| e.to_string()))
-                {
-                    failed.push((path.as_str(), reason));
+                if let Err(reason) = core_bridge::call(work).await {
+                    failed.push((path.as_str(), reason.to_string()));
                 }
             }
             let _ = cx.update(|window, cx| {
@@ -247,12 +244,12 @@ impl Workspace {
         cx.spawn_in(window, async move |_, cx| {
             let shared = match owner {
                 // glint-core runs the flyout on the UI thread's message pump, not in a GPUI callback.
-                Some(owner) => core_bridge::run(glint_core::shell::windows_share(
+                Some(owner) => core_bridge::call(glint_core::shell::windows_share(
                     owner,
                     paths.into_iter().map(std::path::PathBuf::from).collect(),
                 ))
                 .await
-                .and_then(|r| r.map_err(|e| e.to_string())),
+                .map_err(|e| e.to_string()),
                 None => Err(t!("Windows didn't answer").to_string()),
             };
             if let Err(reason) = shared {
@@ -270,9 +267,7 @@ impl Workspace {
     /// "Copy the text in it": what Windows reads in the picture, on the clipboard.
     fn copy_text_in(path: String, window: &mut Window, cx: &mut Context<Self>) {
         cx.spawn_in(window, async move |_, cx| {
-            let lines = core_bridge::run(glint_core::ocr::ocr_text(path.into()))
-                .await
-                .and_then(|inner| inner.map_err(|e| e.to_string()));
+            let lines = core_bridge::call(glint_core::ocr::ocr_text(path.into())).await;
             let _ = cx.update(|window, cx| {
                 let notice = match lines {
                     Ok(lines) if lines.iter().any(|line| !line.trim().is_empty()) => {
@@ -280,7 +275,7 @@ impl Workspace {
                         Notification::success(t!("Copied the text in the picture"))
                     }
                     Ok(_) => Notification::info(t!("Windows found no text in the picture")),
-                    Err(reason) => Notification::error(reason).title(t!("Couldn't read the picture")),
+                    Err(reason) => Notification::error(reason.to_string()).title(t!("Couldn't read the picture")),
                 };
                 window.push_notification(notice, cx);
             });

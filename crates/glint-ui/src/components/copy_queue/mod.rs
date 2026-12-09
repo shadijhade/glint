@@ -143,7 +143,7 @@ impl CopyQueue {
         });
         let read = service.jobs();
         cx.spawn(async move |this, cx| {
-            if let Ok(jobs) = core_bridge::run(read).await {
+            if let Ok(jobs) = glint_core::host::async_runtime::spawn(read).await {
                 // An event that came while this was reading is newer: only an empty list takes the answer.
                 let _ = this.update(cx, |this, cx| {
                     if this.jobs.is_empty() {
@@ -237,14 +237,10 @@ impl CopyQueue {
         .detach();
     }
 
-    /// Sends a button's command. Core answers with an event, so nothing is awaited; a job that has gone from the queue
-    /// meanwhile is not worth a word.
-    fn send(&mut self, command: Command, cx: &mut Context<Self>) {
-        let work = self.service.send(command);
-        cx.spawn(async move |_, _| {
-            let _ = core_bridge::run(work).await;
-        })
-        .detach();
+    /// Sends a button's command. Core answers with an event, so the call runs on unwatched: a job that has gone from
+    /// the queue meanwhile is not worth a word.
+    fn send(&self, command: Command) {
+        drop(glint_core::host::async_runtime::spawn(self.service.send(command)));
     }
 }
 
@@ -333,7 +329,7 @@ impl CopyQueue {
                 .icon(IconName::Play)
                 .accessibility_label(t!("Resume"))
                 .tooltip(t!("Resume"))
-                .on_click(cx.listener(move |this, _, _, cx| this.send(Command::Resume(id), cx)))
+                .on_click(cx.listener(move |this, _, _, _| this.send(Command::Resume(id))))
         } else {
             Button::new(("copy-queue-pause", key))
                 .ghost()
@@ -342,7 +338,7 @@ impl CopyQueue {
                 .accessibility_label(t!("Pause"))
                 .tooltip(t!("Pause: a file half-copied waits where it is"))
                 .disabled(asking)
-                .on_click(cx.listener(move |this, _, _, cx| this.send(Command::Pause(id), cx)))
+                .on_click(cx.listener(move |this, _, _, _| this.send(Command::Pause(id))))
         };
         let cancel = Button::new(("copy-queue-cancel", key))
             .ghost()
@@ -350,7 +346,7 @@ impl CopyQueue {
             .icon(IconName::X)
             .accessibility_label(t!("Cancel"))
             .tooltip(t!("Cancel: what's copied stays, a file half-copied goes"))
-            .on_click(cx.listener(move |this, _, _, cx| this.send(Command::Cancel(id), cx)));
+            .on_click(cx.listener(move |this, _, _, _| this.send(Command::Cancel(id))));
         row_start().flex_none().gap(space(0.5)).child(toggle).child(cancel)
     }
 
@@ -460,7 +456,7 @@ impl CopyQueue {
                     IconName::BrushCleaning,
                     t!("Clear finished"),
                     t!("Clear finished: take the ended jobs off the list"),
-                    cx.listener(|this, _, _, cx| this.send(Command::Clear, cx)),
+                    cx.listener(|this, _, _, _| this.send(Command::Clear)),
                 )
                 .into_any_element(),
             );
@@ -629,9 +625,9 @@ impl CopyQueue {
                         ]
                         .map(|(button, answer, label)| {
                             let button = Button::new((button, key)).small().label(label).on_click(cx.listener(
-                                move |this, _, _, cx| {
+                                move |this, _, _, _| {
                                     let all = this.all.contains(&id);
-                                    this.send(Command::Answer { id, answer, all }, cx);
+                                    this.send(Command::Answer { id, answer, all });
                                 },
                             ));
                             // Replace is the one the question leans to: the filled button.

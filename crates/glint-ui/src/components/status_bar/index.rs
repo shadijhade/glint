@@ -118,8 +118,8 @@ pub enum IndexError {
     #[error("{}", t!("Instant search isn't available here"))]
     Unavailable,
     /// The task that asks the service panicked or was cancelled.
-    #[error("{0}")]
-    Task(String),
+    #[error(transparent)]
+    Task(#[from] JoinError),
     /// The service or its installer failed, and this says why.
     #[error("{0}")]
     Failed(String),
@@ -133,13 +133,6 @@ impl IndexError {
         } else {
             Self::Failed(message)
         }
-    }
-}
-
-/// A task that asked the service and panicked or was stopped, with the reason as [`IndexError::Task`] says it.
-impl From<JoinError> for IndexError {
-    fn from(error: JoinError) -> Self {
-        Self::Task(error.to_string())
     }
 }
 
@@ -167,7 +160,7 @@ impl Source {
                     glint_core::index::index_status()
                         .await
                         .map(|info| Index::from(&info))
-                        .map_err(|e| IndexError::Task(e.to_string()))
+                        .map_err(|e| IndexError::Failed(e.to_string()))
                 })
             }),
             enable: Arc::new(move || {
@@ -270,10 +263,7 @@ impl IndexModel {
         let question = (self.source.status)();
         cx.spawn(async move |this, cx| {
             // Two layers, as core's runs go: the task may panic (outer Err), the service may not answer (inner Err).
-            let answer = core_bridge::run(question)
-                .await
-                .map_err(IndexError::Task)
-                .and_then(|inner| inner);
+            let answer = core_bridge::call(question).await;
             this.update(cx, |this, cx| {
                 this.reading = false;
                 // A failed question keeps the last answer, and stops asking.
@@ -298,10 +288,7 @@ impl IndexModel {
     pub fn enable(&mut self, cx: &mut Context<Self>) -> Task<Result<(), IndexError>> {
         let question = (self.source.enable)();
         cx.spawn(async move |this, cx| {
-            let answer = core_bridge::run(question)
-                .await
-                .map_err(IndexError::Task)
-                .and_then(|inner| inner)?;
+            let answer = core_bridge::call(question).await?;
             this.update(cx, |this, cx| {
                 let next = answer.next_poll();
                 this.info = Some(answer);

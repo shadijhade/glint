@@ -287,12 +287,11 @@ impl Workspace {
             LegoAction::VerifyChecksum { file, sums_file } => {
                 window
                     .spawn(cx, async move |cx| {
-                        let res = core_bridge::run(glint_core::file_lego::verify_single_against_sums(
+                        let res = core_bridge::call(glint_core::file_lego::verify_single_against_sums(
                             file.into(),
                             sums_file.into(),
                         ))
-                        .await
-                        .and_then(|r| r.map_err(|e| e.to_string()));
+                        .await;
                         let _ = cx.update(|window, cx| match res {
                             Ok(check) => {
                                 if check.matched {
@@ -310,7 +309,7 @@ impl Workspace {
                             }
                             Err(err) => {
                                 window.push_notification(
-                                    Notification::error(err).title(t!("Couldn't verify checksum")),
+                                    Notification::error(err.to_string()).title(t!("Couldn't verify checksum")),
                                     cx,
                                 );
                             }
