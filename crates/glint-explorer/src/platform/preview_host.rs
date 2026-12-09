@@ -50,7 +50,10 @@ pub enum Event {
     /// The preview is on screen (or will be as soon as it's placed).
     Ready,
     /// No preview, and why (empty when the type simply has no previewer).
-    Unavailable { reason: String },
+    Unavailable {
+        /// Why there is none, or empty when the type has no previewer.
+        reason: String,
+    },
     /// No preview because Windows marked the file as downloaded from the internet. Once the mark is taken off,
     /// a new [`show`] previews it.
     Downloaded,
@@ -79,6 +82,7 @@ impl std::error::Error for PreviewError {}
 /// registers core's release hook so a file a handler holds is let go before core renames, moves or
 /// recycles it. Safe to call again.
 pub fn init() {
+    // Process-wide: core's release hook is registered once, however often `init` runs.
     static HOOK: Once = Once::new();
     ui_ready();
     HOOK.call_once(|| glint_core::host::previews::set_release_hook(release));
@@ -305,6 +309,8 @@ struct Host {
 }
 
 thread_local! {
+    /// The preview on screen and what is wanted next. Per thread, because its handlers are COM objects that live on
+    /// the UI thread.
     static HOST: RefCell<Host> = const { RefCell::new(Host {
         wanted: Wanted { claimant: 0, rect: None, covered: false },
         shown: None,
@@ -313,14 +319,16 @@ thread_local! {
     }) };
     /// Jobs that arrived while another was inside a handler call (which pumps messages).
     static QUEUE: RefCell<VecDeque<Box<dyn FnOnce()>>> = const { RefCell::new(VecDeque::new()) };
+    /// Whether a job is running, so that [`serialized`] queues the next one. Per thread, like the jobs.
     static RUNNING: Cell<bool> = const { Cell::new(false) };
+    /// Whether a placement job is already posted, so that a burst of moves posts one. Per thread, like the jobs.
     static APPLY_QUEUED: Cell<bool> = const { Cell::new(false) };
     /// Set by [`ui_ready`] on the UI thread.
     static ON_UI_THREAD: Cell<bool> = const { Cell::new(false) };
 }
 
 /// Bumped by every show and unload, so a show that has been overtaken is not made at all (arrowing through
-/// files asks for many previews and wants the last).
+/// files asks for many previews and only the last matters).
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 /// When a call into a handler started (ms since the epoch), 0 when none is running.
 static BUSY: AtomicU64 = AtomicU64::new(0);
@@ -357,6 +365,7 @@ fn serialized(job: impl FnOnce() + 'static) {
 
 /// Makes this thread ready to talk to handlers: COM, call cancellation, the watchdog.
 fn ui_ready() {
+    // Process-wide: the first thread made ready starts the one watchdog thread.
     static WATCHDOG: Once = Once::new();
     if ON_UI_THREAD.with(|on| on.replace(true)) {
         return;

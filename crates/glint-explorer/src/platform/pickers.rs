@@ -36,6 +36,7 @@ pub enum PickerError {
 pub struct Filter {
     /// What the list says (translate it with `t!`).
     pub name: String,
+    /// Extensions without a dot. An empty list matches every file.
     pub extensions: Vec<String>,
 }
 
@@ -90,29 +91,34 @@ pub struct Options {
 }
 
 impl Options {
+    /// Options with no title, start folder, filter or owner.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Sets the picker's title.
     #[must_use]
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = Some(title.into());
         self
     }
 
+    /// Sets the folder the picker opens in.
     #[must_use]
     pub fn start(mut self, folder: impl Into<String>) -> Self {
         self.start = Some(folder.into());
         self
     }
 
+    /// Adds a kind of file to offer, after those already added.
     #[must_use]
     pub fn filter(mut self, filter: Filter) -> Self {
         self.filters.push(filter);
         self
     }
 
+    /// Sets the window that owns the picker, as [`owner_of`] gives it.
     #[must_use]
     pub fn owner(mut self, owner: isize) -> Self {
         self.owner = owner;
@@ -130,15 +136,29 @@ pub fn owner_of(window: &gpui_kit::Window) -> isize {
 /// What kind of choice.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Kind {
-    OpenFiles { multiple: bool },
-    Folders { multiple: bool },
-    Save { file_name: String },
+    /// Existing files to open.
+    OpenFiles {
+        /// True when the person may choose several.
+        multiple: bool,
+    },
+    /// Existing folders to open.
+    Folders {
+        /// True when the person may choose several.
+        multiple: bool,
+    },
+    /// A place to write a file.
+    Save {
+        /// The name suggested for the file.
+        file_name: String,
+    },
 }
 
 /// A picker as asked: what [`pick`] shows. (Public so a test can see what a view asked for.)
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Request {
+    /// What is chosen.
     pub kind: Kind,
+    /// The title, start folder, filters and owner.
     pub options: Options,
 }
 
@@ -262,7 +282,9 @@ pub mod fake {
     use std::collections::VecDeque;
 
     thread_local! {
+        /// The answers the next pickers get. Per thread, so that tests running in parallel keep their own.
         static ANSWERS: RefCell<VecDeque<Result<Vec<String>, PickerError>>> = const { RefCell::new(VecDeque::new()) };
+        /// The requests answered since `answer_with`. Per thread, for the same reason as `ANSWERS`.
         static ASKED: RefCell<Vec<Request>> = const { RefCell::new(Vec::new()) };
     }
 

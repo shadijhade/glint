@@ -12,9 +12,13 @@ const MIN_INTERVAL: Duration = Duration::from_millis(25);
 /// Tactile feedback cue families triggered by explorer interactions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HapticCue {
+    /// A zoom step, or a detent in the Time Machine, was crossed.
     ZoomDetent,
+    /// A zoom had nowhere further to go.
     BumpLimit,
+    /// Items were put in the basket, or a File Lego recipe ran.
     BasketSnap,
+    /// A checksum comparison matched.
     ChecksumMatch,
 }
 
@@ -45,7 +49,10 @@ pub(crate) fn should_fire(last: Option<Instant>, now: Instant) -> bool {
     }
 }
 
+/// When a cue last fired. Process-wide, because the rate limit spans every caller and the touchpad is one device.
 static LAST_FIRED: Mutex<Option<Instant>> = Mutex::new(None);
+/// The channel to the one worker thread, started by the first cue. Process-wide, because that worker serves every
+/// caller.
 static SENDER: OnceLock<mpsc::SyncSender<HapticCue>> = OnceLock::new();
 
 /// Fires a non-blocking subtle haptic cue if `enabled` and hardware supports it.

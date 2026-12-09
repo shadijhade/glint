@@ -16,12 +16,19 @@ const MAX_SETTINGS_FILE: u64 = 4 << 20;
 /// The parts of a settings file, in the order the dialog lists them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Part {
+    /// Every option except the labels.
     Settings,
+    /// The folders pinned in the sidebar, and the names given to them.
     Pinned,
+    /// The name searches kept in the sidebar.
     SavedSearches,
+    /// The saved connections to Windows shares, without passwords.
     Remotes,
+    /// The searches made, newest first.
     History,
+    /// The folders opened, which rank the command palette.
     Visits,
+    /// Each folder's own view, by its path.
     FolderViews,
     /// The labels, with the tags used lately.
     Labels,
@@ -39,7 +46,7 @@ pub const ALL_PARTS: [Part; 8] = [
     Part::Labels,
 ];
 
-/// How many tags used lately a PC keeps (the tags dialog remembers as many).
+/// How many recently used tags are kept (the tags dialog keeps as many).
 pub(crate) const KEPT_RECENT_TAGS: usize = 20;
 /// The longest a label's name or a tag can be in a file taken.
 const LONGEST_NAME: usize = 64;
@@ -49,7 +56,9 @@ const LONGEST_NAME: usize = 64;
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsFileOut<'a> {
+    /// Always `settings`, which marks the file as Glint's.
     pub glint: &'static str,
+    /// The file format's version. Import refuses a file with a newer one.
     pub version: u32,
     /// When, as an ISO date.
     pub exported: String,
@@ -58,21 +67,28 @@ pub struct SettingsFileOut<'a> {
     /// The settings as JSON, less their `labels` (the Labels part's).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub settings: Option<Value>,
+    /// The folders pinned in the sidebar, as paths.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pinned: Option<&'a Vec<String>>,
     /// The names the pinned places were given in the sidebar, with the Pinned part (none while there are none).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pin_names: Option<&'a std::collections::BTreeMap<String, String>>,
+    /// The name searches kept in the sidebar.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub saved_searches: Option<&'a Vec<SavedSearch>>,
+    /// The saved connections to Windows shares.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub remotes: Option<&'a Vec<RemoteConnection>>,
+    /// The searches made, newest first.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub history: Option<&'a Vec<HistoryItem>>,
+    /// The folders opened, for ranking in the command palette.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub visits: Option<&'a OrderedMap<Visit>>,
+    /// Each folder's own view, by its path.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub folder_views: Option<&'a OrderedMap<FolderView>>,
+    /// The Labels part.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub labels: Option<LabelsOut<'a>>,
 }
@@ -81,7 +97,9 @@ pub struct SettingsFileOut<'a> {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LabelsOut<'a> {
+    /// The label definitions.
     pub labels: &'a [Label],
+    /// The tags used lately, most recent first.
     pub recent_tags: &'a [String],
 }
 
@@ -203,7 +221,7 @@ impl SettingsFile {
         self.root.get(key)
     }
 
-    /// How many of a part the file holds (settings: how many options Glint knows).
+    /// How many of a part the file holds (for Settings, how many of its options are Glint settings).
     pub fn count_of(&self, part: Part) -> usize {
         if part == Part::Settings {
             return known_settings(self.part_value(part)).len();
@@ -252,7 +270,7 @@ fn js_typeof(value: &Value) -> &'static str {
     }
 }
 
-/// The options a file sets that Glint knows, each of the type its default has.
+/// The options in the file that are Glint settings, each of the type its default has.
 fn known_settings(given: Option<&Value>) -> Map<String, Value> {
     let mut known = Map::new();
     let Some(Value::Object(given)) = given else {

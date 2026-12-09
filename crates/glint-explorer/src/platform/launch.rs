@@ -28,7 +28,9 @@ use std::time::{Duration, Instant};
 /// A folder to open in a new tab, and the file to select in it when a file was given.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Target {
+    /// The folder to open, as text.
     pub path: String,
+    /// The item to select in it, or `None` when a folder was given.
     pub select: Option<String>,
 }
 
@@ -37,7 +39,9 @@ pub struct Target {
 #[derive(Serialize, Deserialize, Debug, Default, PartialEq, Eq, Clone)]
 #[serde(default)]
 pub struct Request {
+    /// Folders to open here, each in a new tab.
     pub open: Vec<Target>,
+    /// Places Glint can't open, as given, which go to File Explorer.
     pub explorer: Vec<String>,
     /// `--tray`: start hidden in the tray (a first launch only; a later launch just brings the window forward).
     pub tray: bool,
@@ -334,7 +338,7 @@ pub fn asks_for_quick_search<S: AsRef<str>>(mut args: impl Iterator<Item = S>) -
 /// The main window's HWND (0 until [`set_main_window`]).
 static MAIN_WINDOW: AtomicIsize = AtomicIsize::new(0);
 
-/// Remembers the main window, so a later launch can bring it forward. Call once it exists.
+/// Stores the main window, so a later launch can bring it forward. Call once it exists.
 pub fn set_main_window(window: &Window) {
     if let Some(hwnd) = crate::core_bridge::hwnd_of(window) {
         MAIN_WINDOW.store(hwnd.0 as isize, Ordering::Release);
@@ -711,7 +715,7 @@ impl Procedure for Listener {
 }
 
 /// Decodes what a later launch copied to the listener window into this thread's channel. False when it isn't ours or
-/// doesn't parse, so the sender knows.
+/// doesn't parse, which is the answer the sender gets.
 fn accept(kind: usize, data: &[u8]) -> bool {
     if kind != COPYDATA_ID || data.len() > MAX_MESSAGE {
         return false;
@@ -771,7 +775,10 @@ pub enum LaunchEvent {
     QuickSearch,
     /// A secondary window asked for Settings (`open-settings`): open them here, at the section when one is named.
     /// The window has already been brought forward.
-    Settings { section: Option<String> },
+    Settings {
+        /// The section to scroll to, or `None` for the top.
+        section: Option<String>,
+    },
     /// Select each target's item in the tab showing its folder, which a launch opened just before: what an app's "Show
     /// in folder" asked for (`shell_window`). The window has already been brought forward.
     Reveal(Vec<Target>),

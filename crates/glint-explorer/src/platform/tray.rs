@@ -51,9 +51,12 @@ pub enum TrayError {
 /// Why the quick search shortcut couldn't be set. Each reads as what to tell the person.
 #[derive(Debug, thiserror::Error)]
 pub enum HotkeyError {
-    /// The text isn't a shortcut [`parse`] knows.
+    /// The text isn't a shortcut [`parse`] accepts.
     #[error("{}", t!("“{shortcut}” isn't a shortcut Glint knows", shortcut = shortcut))]
-    Unknown { shortcut: String },
+    Unknown {
+        /// The text that was given.
+        shortcut: String,
+    },
     /// Windows wouldn't register the shortcut, so another app has it. No source when the listener thread ended
     /// without answering.
     #[error(
@@ -64,7 +67,9 @@ pub enum HotkeyError {
         )
     )]
     Taken {
+        /// The shortcut that is taken, as it was given.
         shortcut: String,
+        /// Windows' error from registering it, or `None` when the listener thread ended without answering.
         #[source]
         source: Option<CallError>,
     },
@@ -74,8 +79,10 @@ pub enum HotkeyError {
 #[cfg(test)]
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigureError {
+    /// The tray icon failed.
     #[error(transparent)]
     Tray(#[from] TrayError),
+    /// The shortcut failed.
     #[error(transparent)]
     Hotkey(#[from] HotkeyError),
 }
@@ -305,6 +312,8 @@ pub fn set_keep_running(on: bool) {
 
 /// The thread listening for the shortcut, and what stops it.
 type Listener = (Stopper, std::thread::JoinHandle<()>);
+/// The process's one shortcut listener. `configure` replaces it and `shutdown` ends it, from any thread, so it sits
+/// behind a lock.
 static LISTENER: Mutex<Option<Listener>> = Mutex::new(None);
 
 /// "Ctrl+Alt+Space" as `RegisterHotKey`'s modifiers and virtual key. A key alone is refused (it would be swallowed

@@ -465,6 +465,7 @@ pub fn thumb_button_events() -> async_channel::Receiver<ThumbButton> {
 }
 
 fn thumb_channel() -> &'static (async_channel::Sender<ThumbButton>, async_channel::Receiver<ThumbButton>) {
+    // Process-wide: the one channel is written where the window's messages arrive and read by one GPUI task.
     static CHANNEL: OnceLock<(async_channel::Sender<ThumbButton>, async_channel::Receiver<ThumbButton>)> =
         OnceLock::new();
     CHANNEL.get_or_init(async_channel::unbounded)
@@ -610,7 +611,7 @@ mod imp {
         }
     }
 
-    // The Jump List's COM objects want a single-threaded apartment of their own.
+    // The Jump List's COM objects need a single-threaded apartment of their own.
     use glint_core::shell::in_sta;
 
     /// Builds the Jump List on a fresh COM apartment and saves it.
@@ -692,6 +693,7 @@ mod imp {
     }
 
     thread_local! {
+        /// The buttons' state. Per thread, because only the window's own (UI) thread touches it.
         static THUMBS: std::cell::RefCell<Thumbs> = std::cell::RefCell::new(Thumbs::default());
     }
 

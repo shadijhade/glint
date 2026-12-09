@@ -1,4 +1,4 @@
-//! What the explorer remembers between runs: the last folder, the session (tabs and panes), the visits that rank
+//! What the explorer keeps between runs: the last folder, the session (tabs and panes), the visits that rank
 //! folders in Ctrl+K, and each folder's own view.
 //!
 //! `crate::state` holds only the live `Settings`, so until the persistence module owns the whole saved state, the
@@ -25,6 +25,7 @@ pub struct Memory {
 
 /// The next [`Memory::visits_version`].
 fn next_visits_version() -> u64 {
+    // One counter for the process, so that no two memories hand out the same version.
     static LAST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     LAST.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1
 }

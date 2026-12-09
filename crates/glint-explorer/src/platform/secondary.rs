@@ -50,7 +50,12 @@ pub enum ArgError {
     /// An option with no value after it.
     MissingValue(&'static str),
     /// An option whose value isn't one.
-    BadValue { option: &'static str, value: String },
+    BadValue {
+        /// The option, with its dashes.
+        option: &'static str,
+        /// The value it was given.
+        value: String,
+    },
     /// An option given twice.
     Twice(&'static str),
     /// `--at`, `--size` or `--main` without `--window`.
@@ -263,7 +268,9 @@ impl Drop for SecondaryGuard {
 /// A process to start: Glint.exe and the arguments of a secondary window.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Spawn {
+    /// The program to start.
     pub exe: PathBuf,
+    /// Its arguments, one per element.
     pub args: Vec<String>,
 }
 

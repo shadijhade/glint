@@ -5,7 +5,7 @@
 //! moves, Alt or Ctrl+Shift makes a shortcut, the Recycle Bin always moves), shows the words on the dragged picture
 //! ("Move to Documents") as File Explorer does, and tells the UI.
 //!
-//! OLE calls the target on the UI thread and expects an answer at once, so the
+//! OLE calls the target on the UI thread and needs an answer at once, so the
 //! target never waits for GPUI:
 //!
 //! - It sends typed [`DropEvent`]s (paths, the effect, the pointer in the window's *logical* pixels) down an
@@ -109,22 +109,37 @@ impl DropAnswers {
 pub enum DropEvent {
     /// Files came over the window. Answer with [`DropAnswers::set`] as the pointer moves.
     Enter {
+        /// The dragged items' paths.
         paths: Vec<PathBuf>,
+        /// The pointer's distance from the window's left edge, in logical pixels.
         x: f32,
+        /// The pointer's distance from the window's top edge, in logical pixels.
         y: f32,
+        /// What a drop would do, from the keys held and what the source allows.
         effect: DropEffect,
     },
     /// The pointer moved with the drag over the window.
-    Over { x: f32, y: f32, effect: DropEffect },
+    Over {
+        /// The pointer's distance from the window's left edge, in logical pixels.
+        x: f32,
+        /// The pointer's distance from the window's top edge, in logical pixels.
+        y: f32,
+        /// What a drop would do, from the keys held and what the source allows.
+        effect: DropEffect,
+    },
     /// The drag left the window (or was cancelled).
     Leave,
     /// The files were dropped. `effect` is what the drop does (`Move` with Shift, into the Recycle Bin…).
     /// `effect` [`DropEffect::None`] means the place under the pointer refused it (its last answer was
     /// [`Answer::Refuse`]): do nothing with the files.
     Drop {
+        /// The dropped items' paths.
         paths: Vec<PathBuf>,
+        /// The pointer's distance from the window's left edge, in logical pixels.
         x: f32,
+        /// The pointer's distance from the window's top edge, in logical pixels.
         y: f32,
+        /// What the drop does.
         effect: DropEffect,
     },
 }
