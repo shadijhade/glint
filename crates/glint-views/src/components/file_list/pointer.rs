@@ -252,7 +252,7 @@ impl FileList {
     /// or of nothing to open, or on the empty part: the list scrolls with it.
     pub(super) fn middle_down(
         &mut self,
-        opens: Option<String>,
+        opens: Option<PathBuf>,
         at: Point<Pixels>,
         window: &mut Window,
         cx: &mut Context<Self>,

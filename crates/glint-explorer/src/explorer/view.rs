@@ -7,7 +7,7 @@ use super::tab::{PathSet, Selection};
 use super::types::ExplorerEvent;
 use glint_model::columns::ColumnId;
 use glint_model::format::now_ms;
-use glint_model::paths::THIS_PC;
+use glint_model::location::Location;
 use glint_model::store::FolderViewPatch;
 use gpui_kit::{Context, Task};
 use std::path::Path;
@@ -79,11 +79,11 @@ impl Explorer {
         let own = self
             .tabs
             .get(&id)
-            .filter(|t| prefs.list.per_folder_views && t.find.is_none() && t.path != THIS_PC);
+            .filter(|t| prefs.list.per_folder_views && t.find.is_none() && !t.is_this_pc());
         if let Some(tab) = own {
-            let path = tab.path.clone();
+            let key = tab.location.lower_key();
             self.memory.set_folder_view(
-                &path,
+                &key,
                 Some(FolderViewPatch {
                     columns: Some(columns),
                     ..Default::default()
@@ -97,9 +97,9 @@ impl Explorer {
         self.refresh_views(cx);
     }
 
-    /// "Like other folders again": clears the columns, sort and view kept for `path`.
-    pub fn reset_folder_view(&mut self, path: &str, cx: &mut Context<Self>) {
-        self.memory.set_folder_view(path, None, now_ms());
+    /// "Like other folders again": clears the columns, sort and view kept for `folder`.
+    pub fn reset_folder_view(&mut self, folder: &Location, cx: &mut Context<Self>) {
+        self.memory.set_folder_view(&folder.lower_key(), None, now_ms());
         cx.emit(ExplorerEvent::MemoryChanged);
         self.refresh_views(cx);
     }

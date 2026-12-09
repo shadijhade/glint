@@ -2,6 +2,7 @@
 
 use crate::explorer::model::Explorer;
 use crate::explorer::types::{NavOptions, TabId};
+use glint_model::location::Location;
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 
 /// How a navigation inside an async task ended.
@@ -45,7 +46,7 @@ impl Explorer {
     pub(in crate::explorer) fn begin_walk(
         &mut self,
         id: TabId,
-        target: String,
+        target: Location,
         options: NavOptions,
         cx: &mut Context<Self>,
     ) -> Walking {
@@ -66,7 +67,7 @@ impl Explorer {
 pub(in crate::explorer) async fn navigate_in(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
-    target: String,
+    target: Location,
     options: NavOptions,
 ) -> Walk {
     let started = this.update(cx, |this, cx| {

@@ -10,7 +10,8 @@
 use super::model::Explorer;
 use super::tab::{ScrollMemo, Tab};
 use super::types::{ExplorerEvent, Pane, TabId, ViewMode};
-use glint_model::paths::{THIS_PC, same_path};
+use glint_model::location::Location;
+use glint_model::paths::THIS_PC;
 use glint_model::store::{Session, SessionPane, TabScroll, Workspace};
 use gpui_kit::Context;
 use std::collections::HashSet;
@@ -27,10 +28,15 @@ impl Explorer {
                 .panes
                 .iter()
                 .map(|pane| SessionPane {
+                    // A workspace keeps its tabs' places as text.
                     paths: pane
                         .tabs
                         .iter()
-                        .map(|id| self.tabs.get(id).map_or(THIS_PC, |t| t.path.as_str()).to_string())
+                        .map(|id| {
+                            self.tabs
+                                .get(id)
+                                .map_or_else(|| THIS_PC.to_string(), |t| t.location.text().into_owned())
+                        })
                         .collect(),
                     active: pane.tabs.iter().position(|&t| t == pane.active).unwrap_or(0),
                     views: Some(
@@ -83,6 +89,7 @@ impl Explorer {
         for (index, pane) in wanted {
             let mut ids = Vec::new();
             for (i, path) in pane.paths.iter().enumerate() {
+                let location = Location::parse(path);
                 let view = match pane.views.as_ref().and_then(|v| v.get(i)) {
                     Some(&ViewMode::Grid) => ViewMode::Grid,
                     Some(&ViewMode::Columns) => ViewMode::Columns,
@@ -100,7 +107,7 @@ impl Explorer {
                 let kept = order
                     .iter()
                     .copied()
-                    .find(|id| old.get(id).is_some_and(|t| reusable(t, path)));
+                    .find(|id| old.get(id).is_some_and(|t| reusable(t, &location)));
                 let id = if let Some(mut tab) = kept.and_then(|id| old.remove(&id)) {
                     if tab.view != view {
                         tab.view = view;
@@ -114,7 +121,7 @@ impl Explorer {
                     id
                 } else {
                     let id = self.new_tab_id();
-                    let mut tab = Tab::blank(id, path, view, None);
+                    let mut tab = Tab::blank(id, location, view, None);
                     tab.scroll = scroll;
                     tabs.insert(id, tab);
                     id
@@ -153,16 +160,15 @@ impl Explorer {
             }
         }
         self.sync_watches();
-        let path = self.current_path().to_string();
-        self.remember_last_folder(&path, cx);
+        self.remember_current_folder(cx);
         cx.emit(ExplorerEvent::TabsChanged);
         self.changed(cx);
         true
     }
 }
 
-/// Whether `tab` can stand in for a tab of the new layout on `path`: it is on that folder already, with the
+/// Whether `tab` can stand in for a tab of the new layout on `location`: it is on that folder already, with the
 /// listing read, and is not showing the results of a search.
-fn reusable(tab: &Tab, path: &str) -> bool {
-    tab.ready && tab.find.is_none() && tab.listing.is_some() && same_path(&tab.path, path)
+fn reusable(tab: &Tab, location: &Location) -> bool {
+    tab.ready && tab.find.is_none() && tab.listing.is_some() && tab.location.same(location)
 }

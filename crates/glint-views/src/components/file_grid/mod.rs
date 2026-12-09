@@ -40,7 +40,6 @@ use glint_model::grid::{
     tile_layout, top_of, zoom_tiles,
 };
 use glint_model::num::{nearest_f32, saturating_usize};
-use glint_model::paths::{into_text, is_gallery, is_recent};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};

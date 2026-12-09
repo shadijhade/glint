@@ -6,7 +6,7 @@
 use super::model::{ClosedTab, Explorer};
 use super::tab::Tab;
 use super::types::{ExplorerEvent, LaunchTarget, NavOptions, Pane, TabId, ViewMode};
-use glint_model::paths::{THIS_PC, same_path};
+use glint_model::location::Location;
 use gpui_kit::{Context, Task};
 use std::path::Path;
 use std::time::Instant;
@@ -21,11 +21,11 @@ fn neighbour(tabs: &[TabId], at: usize) -> Option<TabId> {
 }
 
 impl Explorer {
-    /// Adds a tab for `path` to `pane`, after `after` (default: the pane's active tab), shown as `view`
+    /// Adds a tab for `location` to `pane`, after `after` (default: the pane's active tab), shown as `view`
     /// (default: the active tab's), with `select` selected once it opens. Does not show it.
     pub(super) fn add_tab(
         &mut self,
-        path: &str,
+        location: Location,
         pane: usize,
         after: Option<TabId>,
         view: Option<ViewMode>,
@@ -46,7 +46,7 @@ impl Explorer {
                 .map_or(p.tabs.len(), |i| i + 1);
             p.tabs.insert(at, id);
         }
-        self.tabs.insert(id, Tab::blank(id, path, view, select));
+        self.tabs.insert(id, Tab::blank(id, location, view, select));
         id
     }
 
@@ -56,15 +56,13 @@ impl Explorer {
     pub(super) fn place_outside_tabs(&mut self, targets: &[LaunchTarget], reuse: bool) -> Option<TabId> {
         let mut last = None;
         for target in targets {
+            let location = Location::parse(&target.path);
             let shown = (reuse && target.select.is_none())
                 .then(|| {
                     self.shown_panes()
                         .iter()
                         .flat_map(|p| p.tabs.iter())
-                        .find(|&&id| {
-                            let path = self.tabs.get(&id).map_or(THIS_PC, |t| t.path.as_str());
-                            same_path(path, &target.path)
-                        })
+                        .find(|&&id| self.tabs.get(&id).is_some_and(|t| t.location.same(&location)))
                         .copied()
                 })
                 .flatten();
@@ -74,7 +72,7 @@ impl Explorer {
             }
             let pane = self.active_pane;
             let end = self.panes.get(pane).and_then(|p| p.tabs.last().copied());
-            last = Some(self.add_tab(&target.path, pane, end, None, target.select.as_deref().map(Path::new)));
+            last = Some(self.add_tab(location, pane, end, None, target.select.as_deref().map(Path::new)));
         }
         last
     }
@@ -131,23 +129,22 @@ impl Explorer {
         }
         self.sync_watches();
         if changed {
-            let path = self.current_path().to_string();
-            self.remember_last_folder(&path, cx);
+            self.remember_current_folder(cx);
         }
         cx.emit(ExplorerEvent::TabsChanged);
         self.changed(cx);
     }
 
-    /// Ctrl+T: a new tab on the open folder (or `path`), shown at once.
-    pub fn new_tab(&mut self, path: Option<&str>, cx: &mut Context<Self>) {
-        let path = path.map_or_else(|| self.current_path().to_string(), str::to_string);
-        let id = self.add_tab(&path, self.active_pane, None, None, None);
+    /// Ctrl+T: a new tab on the open folder (or `location`), shown at once.
+    pub fn new_tab(&mut self, location: Option<Location>, cx: &mut Context<Self>) {
+        let location = location.unwrap_or_else(|| self.current_location().clone());
+        let id = self.add_tab(location, self.active_pane, None, None, None);
         self.activate_tab(id, cx);
     }
 
     /// Middle-click on a folder: a new tab for it next to the current one, staying where you are.
     /// Several in a row go after each other, as in a browser.
-    pub fn open_in_new_tab(&mut self, path: &str, cx: &mut Context<Self>) {
+    pub fn open_in_new_tab(&mut self, location: impl Into<Location>, cx: &mut Context<Self>) {
         let pane = self.active_pane;
         let Some(from) = self.panes.get(pane).map(|p| p.active) else {
             return;
@@ -158,7 +155,7 @@ impl Explorer {
             }
             _ => from,
         };
-        let added = self.add_tab(path, pane, Some(after), None, None);
+        let added = self.add_tab(location.into(), pane, Some(after), None, None);
         self.opened_from = Some((from, added));
         cx.emit(ExplorerEvent::TabsChanged);
         self.changed(cx);
@@ -169,8 +166,8 @@ impl Explorer {
         let (Some(tab), Some(pane)) = (self.tabs.get(&id), self.pane_of(id)) else {
             return;
         };
-        let (path, view) = (tab.path.clone(), tab.view);
-        let added = self.add_tab(&path, pane, Some(id), Some(view), None);
+        let (location, view) = (tab.location.clone(), tab.view);
+        let added = self.add_tab(location, pane, Some(id), Some(view), None);
         self.activate_tab(added, cx);
     }
 
@@ -225,7 +222,7 @@ impl Explorer {
             return;
         };
         self.closed_tabs.push(ClosedTab {
-            path: tab.path.clone(),
+            location: tab.location.clone(),
             view: tab.view,
             pane,
             index,
@@ -310,8 +307,7 @@ impl Explorer {
             }
         }
         self.sync_watches();
-        let path = self.current_path().to_string();
-        self.remember_last_folder(&path, cx);
+        self.remember_current_folder(cx);
         cx.emit(ExplorerEvent::TabsChanged);
         self.changed(cx);
     }
@@ -351,7 +347,7 @@ impl Explorer {
         } else {
             return;
         }
-        self.tabs.insert(id, Tab::blank(id, &last.path, last.view, None));
+        self.tabs.insert(id, Tab::blank(id, last.location, last.view, None));
         self.activate_tab(id, cx);
     }
 
@@ -450,8 +446,7 @@ impl Explorer {
         self.active_pane = pane;
         self.quick_look = false;
         self.editing_address = false;
-        let path = self.current_path().to_string();
-        self.remember_last_folder(&path, cx);
+        self.remember_current_folder(cx);
         cx.emit(ExplorerEvent::PaneFocused);
         self.changed(cx);
     }
@@ -476,10 +471,15 @@ impl Explorer {
         self.changed(cx);
     }
 
-    /// Folder `path` in the pane beside pane `from` (the active one), in the tab showing there (dual-pane view
-    /// is turned on for it first); the keyboard stays where it was.
+    /// `location` in the pane beside pane `from` (the active one), in the tab showing there (dual-pane view is turned
+    /// on for it first); the keyboard stays where it was.
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
-    pub fn open_in_other_pane(&mut self, path: &str, from: Option<usize>, cx: &mut Context<Self>) -> Task<bool> {
+    pub fn open_in_other_pane(
+        &mut self,
+        location: impl Into<Location>,
+        from: Option<usize>,
+        cx: &mut Context<Self>,
+    ) -> Task<bool> {
         let was = if self.dual_view.shown { self.active_pane } else { 0 };
         let here = if self.dual_view.shown {
             from.unwrap_or(self.active_pane)
@@ -498,7 +498,7 @@ impl Explorer {
             return Task::ready(false);
         };
         self.focus_pane(was, cx);
-        self.navigate_task(path, NavOptions::in_tab(tab), cx)
+        self.navigate_task(location, NavOptions::in_tab(tab), cx)
     }
 
     /// A tab dragged onto the far half of the only pane: two panes, the tab in the second. A pane's only tab
@@ -510,14 +510,14 @@ impl Explorer {
         if self.dual_view.shown || self.pane_of(id) != Some(0) {
             return;
         }
-        let (path, view) = (tab.path.clone(), tab.view);
+        let (location, view) = (tab.location.clone(), tab.view);
         let Some(left) = self.panes.first().cloned() else {
             return;
         };
         let right = self.panes.get(1).cloned();
         if left.tabs.len() < 2 {
             let copy = self.new_tab_id();
-            self.tabs.insert(copy, Tab::blank(copy, &path, view, None));
+            self.tabs.insert(copy, Tab::blank(copy, location, view, None));
             let second = match right {
                 Some(right) => Pane {
                     tabs: right.tabs.iter().copied().chain([copy]).collect(),
@@ -566,8 +566,7 @@ impl Explorer {
             self.activate_tab(id, cx);
         }
         self.sync_watches();
-        let path = self.current_path().to_string();
-        self.remember_last_folder(&path, cx);
+        self.remember_current_folder(cx);
         cx.emit(ExplorerEvent::TabsChanged);
         self.changed(cx);
     }
@@ -603,9 +602,9 @@ impl Explorer {
         } else if self.panes.len() < 2 {
             // A new right pane starts on the folder you're in.
             let id = self.new_tab_id();
-            let path = self.current_path().to_string();
+            let location = self.current_location().clone();
             let view = self.active_tab().map_or(ViewMode::List, |t| t.view);
-            self.tabs.insert(id, Tab::blank(id, &path, view, None));
+            self.tabs.insert(id, Tab::blank(id, location, view, None));
             self.panes.push(Pane {
                 tabs: vec![id],
                 active: id,
@@ -625,8 +624,7 @@ impl Explorer {
             }
         }
         self.sync_watches();
-        let path = self.current_path().to_string();
-        self.remember_last_folder(&path, cx);
+        self.remember_current_folder(cx);
         cx.emit(ExplorerEvent::TabsChanged);
         cx.emit(ExplorerEvent::PaneFocused);
         self.changed(cx);

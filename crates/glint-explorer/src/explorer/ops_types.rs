@@ -634,7 +634,7 @@ pub enum ArchiveJob {
         /// The tab whose folder receives the copies.
         target_tab: TabId,
         /// The folder the copies go into.
-        target: String,
+        target: PathBuf,
     },
     /// Copy to the clipboard: extract `paths`, then `Explorer::copied_staged(staged)`.
     ToClipboard {

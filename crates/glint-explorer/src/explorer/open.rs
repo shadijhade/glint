@@ -9,10 +9,8 @@ use super::model::Explorer;
 use super::source::Access;
 use super::types::{ExplorerEvent, Handoff, LoadState, NavOptions, Notice, TabId};
 use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_recycled};
-use glint_model::paths::{
-    GALLERY, RECENT, RECYCLE_BIN, THIS_PC, into_text, is_gallery, is_recent, is_recycle_bin, is_shadow_path,
-    parent_path, same_path,
-};
+use glint_model::location::{Location, Place};
+use glint_model::paths::{into_text, is_gallery, is_recent, is_recycle_bin, is_shadow_path, parent_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::fmt::Display;
 use std::path::Path;
@@ -33,7 +31,7 @@ impl Explorer {
         };
         let can_get_access = t.no_access().is_some_and(|n| !n.remote && !n.refused);
         cx.emit(ExplorerEvent::Notice(Notice::Closed {
-            path: t.path.clone(),
+            path: t.location.text().into_owned(),
             tab: id,
             from_index: t.listing.as_ref().is_some_and(|l| l.from_index),
             can_get_access,
@@ -65,8 +63,7 @@ impl Explorer {
         let opening = self.source.open_item(&path);
         cx.spawn(async move |this, cx| match opening.await {
             Ok(Some(folder)) => {
-                // A tab's folder is text.
-                let folder = into_text(folder);
+                let folder = Location::from_path(folder);
                 match this.update(cx, |this, cx| this.navigate_task(folder, NavOptions::in_tab(id), cx)) {
                     Ok(navigation) => navigation.await,
                     Err(_) => false,
@@ -106,8 +103,7 @@ impl Explorer {
         }
         // An archive opens like a folder.
         if entry.dir || is_archive_file(entry) {
-            // A tab's folder is text.
-            return self.navigate_task(into_text(entry.path.clone()), NavOptions::default(), cx);
+            return self.navigate_task(Location::from_path(entry.path.clone()), NavOptions::default(), cx);
         }
         // A previous version opens as a read-only copy: apps can't open it where it is. A shadow copy is told
         // by the path's text.
@@ -132,16 +128,16 @@ impl Explorer {
     pub fn go_to(&mut self, text: &str, cx: &mut Context<Self>) -> Task<bool> {
         let value = text.trim();
         if value.is_empty() || value.eq_ignore_ascii_case("this pc") {
-            return self.navigate_task(THIS_PC, NavOptions::default(), cx);
+            return self.navigate_task(Location::Place(Place::ThisPc), NavOptions::default(), cx);
         }
         if value.eq_ignore_ascii_case("recycle bin") || is_recycle_bin(value) {
-            return self.navigate_task(RECYCLE_BIN, NavOptions::default(), cx);
+            return self.navigate_task(Location::Place(Place::RecycleBin), NavOptions::default(), cx);
         }
         if value.eq_ignore_ascii_case("recent") || is_recent(value) {
-            return self.navigate_task(RECENT, NavOptions::default(), cx);
+            return self.navigate_task(Location::Place(Place::Recent), NavOptions::default(), cx);
         }
         if value.eq_ignore_ascii_case("gallery") || is_gallery(value) {
-            return self.navigate_task(GALLERY, NavOptions::default(), cx);
+            return self.navigate_task(Location::Place(Place::Gallery), NavOptions::default(), cx);
         }
         let id = self.active_tab_id();
         let resolving = self.source.resolve(value);
@@ -180,8 +176,8 @@ impl Explorer {
         let Some(t) = self.tabs.get(&id).filter(|t| t.no_access().is_some()) else {
             return Task::ready(());
         };
-        let path = t.path.clone();
-        let asking = self.source.grant_access(&path);
+        let location = t.location.clone();
+        let asking = self.source.grant_access(&location.text());
         cx.spawn(async move |this, cx| {
             let result = asking.await;
             // The tab may have closed or moved on while Windows asked.
@@ -189,7 +185,7 @@ impl Explorer {
                 .update(cx, |this, _| {
                     this.tabs
                         .get(&id)
-                        .is_some_and(|t| t.no_access().is_some() && same_path(&t.path, &path))
+                        .is_some_and(|t| t.no_access().is_some() && t.location.same(&location))
                 })
                 .unwrap_or(false);
             if !still_here {
@@ -202,7 +198,7 @@ impl Explorer {
                         quiet: true,
                         ..NavOptions::in_tab(id)
                     };
-                    if let Ok(navigation) = this.update(cx, |this, cx| this.navigate_task(path, options, cx)) {
+                    if let Ok(navigation) = this.update(cx, |this, cx| this.navigate_task(location, options, cx)) {
                         navigation.await;
                     }
                 }
@@ -222,7 +218,10 @@ impl Explorer {
                 Err(error) => {
                     let message = error.to_string();
                     this.update(cx, |_, cx| {
-                        cx.emit(ExplorerEvent::Notice(Notice::CouldNotGetAccess { path, message }));
+                        cx.emit(ExplorerEvent::Notice(Notice::CouldNotGetAccess {
+                            path: location.text().into_owned(),
+                            message,
+                        }));
                     })
                     .ok();
                 }

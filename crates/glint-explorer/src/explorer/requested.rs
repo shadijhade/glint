@@ -4,7 +4,7 @@
 use super::model::Explorer;
 use super::tab::Selection;
 use super::types::{LaunchTarget, NavOptions, TabId};
-use glint_model::paths::same_path;
+use glint_model::location::Location;
 use gpui_kit::Context;
 use std::path::Path;
 
@@ -34,7 +34,7 @@ impl Explorer {
                 continue;
             };
             any = true;
-            let Some(id) = self.tab_showing(&target.path) else {
+            let Some(id) = self.tab_showing(&Location::parse(&target.path)) else {
                 if let Some(id) = self.place_outside_tabs(std::slice::from_ref(&target), false) {
                     self.activate_tab(id, cx);
                 }
@@ -42,8 +42,13 @@ impl Explorer {
             };
             self.activate_tab(id, cx);
             // Read again where the tab is (its own spelling of the folder), with the item selected.
-            if let Some(path) = self.tabs.get(&id).filter(|tab| tab.ready).map(|tab| tab.path.clone()) {
-                self.navigate_task(path, NavOptions::in_tab(id).selecting(item), cx)
+            if let Some(location) = self
+                .tabs
+                .get(&id)
+                .filter(|tab| tab.ready)
+                .map(|tab| tab.location.clone())
+            {
+                self.navigate_task(location, NavOptions::in_tab(id).selecting(item), cx)
                     .detach();
             } else {
                 // Still opening: what it was opened with is selected once its folder is read, as a tab opened on a file.
@@ -54,8 +59,8 @@ impl Explorer {
     }
 
     /// The tab showing `folder`: the active one if it does, else the newest that does.
-    fn tab_showing(&self, folder: &str) -> Option<TabId> {
-        let shows = |id: &TabId| self.tabs.get(id).is_some_and(|tab| same_path(&tab.path, folder));
+    fn tab_showing(&self, folder: &Location) -> Option<TabId> {
+        let shows = |id: &TabId| self.tabs.get(id).is_some_and(|tab| tab.location.same(folder));
         let active = self.active_tab_id();
         if shows(&active) {
             return Some(active);

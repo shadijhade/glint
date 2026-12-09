@@ -24,6 +24,7 @@ use super::ops_types::{ArchiveJob, UndoAction};
 use super::source::{CompressRequest, Fut, Source};
 use super::types::{ExplorerEvent, Handoff, NavOptions, TabId};
 use glint_model::entries::{FileEntry, is_archived, is_closed};
+use glint_model::location::Location;
 use glint_model::paths::{base_name, into_text, parent_path, same_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
@@ -352,12 +353,14 @@ impl Explorer {
                         UndoAction::Recycle(vec![PathBuf::from(&zip)]),
                         cx,
                     );
+                    // The folder is the first item's, named as text like the items.
+                    let made_in = Location::parse(&folder);
                     let shown = this
                         .tabs
                         .get(&tab)
-                        .is_some_and(|t| t.find.is_none() && same_path(&t.path, &folder));
+                        .is_some_and(|t| t.find.is_none() && t.location.same(&made_in));
                     if shown {
-                        Some(this.show_in(tab, &folder, Some(vec![zip.clone().into()]), cx))
+                        Some(this.show_in(tab, made_in, Some(vec![zip.clone().into()]), cx))
                     } else {
                         cx.emit(ExplorerEvent::Archive(ArchiveNotice::Compressed {
                             what: subject,
@@ -418,11 +421,11 @@ impl Explorer {
                             t.find.is_none()
                                 && path
                                     .parent()
-                                    .is_some_and(|folder| same_item(Path::new(&t.path), folder))
+                                    .is_some_and(|folder| same_item(Path::new(&t.location.os_text()), folder))
                         })
-                        .map(|t| t.path.clone());
+                        .map(|t| t.location.clone());
                     if let Some(folder) = here {
-                        Some(this.show_in(tab, &folder, Some(vec![staged.folder.clone().into()]), cx))
+                        Some(this.show_in(tab, folder, Some(vec![staged.folder.clone().into()]), cx))
                     } else {
                         cx.emit(ExplorerEvent::Archive(ArchiveNotice::Extracted {
                             // The archive is only named.

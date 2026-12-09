@@ -7,7 +7,7 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect, Under};
 use crate::{drops, i18n};
 use glint_model::num::{nearest_f32, saturating_usize};
-use glint_model::paths::{into_text, is_gallery, is_recent};
+use glint_model::paths::into_text;
 use std::path::{Path, PathBuf};
 
 impl lego::Host for FileGrid {
@@ -64,10 +64,10 @@ impl FileGrid {
                 && tab.find.is_none()
                 && tab.archive().is_none()
                 && !tab.is_closed()
-                && !is_gallery(&tab.path)
-                && !is_recent(&tab.path) =>
+                && !tab.location.is_gallery()
+                && !tab.location.is_recent() =>
             {
-                (PathBuf::from(&tab.path), DropOver::Pane)
+                (PathBuf::from(tab.location.os_text().into_owned()), DropOver::Pane)
             }
             None => return None,
         };

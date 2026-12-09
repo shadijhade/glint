@@ -13,7 +13,6 @@
 use super::model::Explorer;
 use super::types::{ExplorerEvent, Listed, TabId};
 use glint_model::entries::FileEntry;
-use glint_model::paths::THIS_PC;
 use gpui_kit::Context;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
@@ -162,11 +161,11 @@ impl Explorer {
                 && !tab.loading
                 && tab.listing.is_some()
                 && tab.find.is_none()
-                && tab.path != THIS_PC
+                && !tab.is_this_pc()
                 && tab.archive().is_none()
                 && !tab.is_recycle_bin()
-                && !glint_model::paths::is_recent(&tab.path)
-                && !glint_model::paths::is_gallery(&tab.path)
+                && !tab.location.is_recent()
+                && !tab.location.is_gallery()
         })
     }
 

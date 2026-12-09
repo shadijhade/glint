@@ -6,6 +6,7 @@ use super::fake::*;
 use super::find_types::{FindOptions, Matching};
 use super::*;
 use crate::testing;
+use glint_model::location::Location;
 use glint_model::store::SavedSearch;
 use gpui_kit::{Entity, TestAppContext};
 use std::cell::RefCell;
@@ -455,7 +456,7 @@ fn leaving_the_folder_closing_the_tab_and_making_something_new_cancel_a_running_
     }));
 
     // Closing the tab: its lane, not another's.
-    r.run(cx, |e, cx| e.new_tab(Some("C:\\a"), cx));
+    r.run(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
     cx.run_until_parked();
     let second = r.read(cx, Explorer::active_tab_id);
     assert_ne!(second, TabId(1));
@@ -745,7 +746,7 @@ fn a_saved_search_opens_its_folder_puts_its_query_in_the_box_and_searches(cx: &m
     cx.foreground_executor().block_test(task);
     r.read(cx, |e| {
         let tab = e.active_tab().expect("a tab");
-        assert_eq!(tab.path, "C:\\b");
+        assert_eq!(tab.location, Location::parse("C:\\b"));
         assert_eq!(tab.filter, "report");
     });
     assert_eq!(r.run_of(cx).expect("a search").scope, "C:\\b");

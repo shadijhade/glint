@@ -10,7 +10,7 @@ use super::types::{FindRun, Listed, LoadState, NoAccess, TabId, ViewMode};
 use glint_model::columns::{ColumnId, FolderKind};
 use glint_model::entries::{FileEntry, Sort, SortKey};
 use glint_model::groups::GroupBy;
-use glint_model::paths::{THIS_PC, is_folder_path};
+use glint_model::location::Location;
 use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -196,8 +196,8 @@ pub struct Tab {
     pub id: TabId,
     /// False until its first folder has opened (that one doesn't go into Back history).
     pub ready: bool,
-    /// The tab's place as text, which is a folder, This PC, the Recycle Bin, Recent or the Gallery.
-    pub path: String,
+    /// Where the tab is: a folder, This PC, the Recycle Bin, Recent or the Gallery.
+    pub location: Location,
     /// The folder's contents, as the engine sent them. `None` for This PC and before the first folder opens.
     pub listing: Option<Listed>,
     /// How much of the folder is there to show.
@@ -253,16 +253,16 @@ pub struct Tab {
 impl Tab {
     /// Whether it shows a real folder: not This PC, the Recycle Bin, Recent, a remote, or a search's results.
     pub fn shows_a_folder(&self) -> bool {
-        self.find.is_none() && is_folder_path(&self.path)
+        self.find.is_none() && self.location.is_folder_path()
     }
 
-    /// A tab that opens `path` when it's first shown, as `view`, with `select` selected.
+    /// A tab that opens `location` when it's first shown, as `view`, with `select` selected.
     #[must_use]
-    pub fn blank(id: TabId, path: &str, view: ViewMode, select: Option<&Path>) -> Tab {
+    pub fn blank(id: TabId, location: Location, view: ViewMode, select: Option<&Path>) -> Tab {
         Tab {
             id,
             ready: false,
-            path: path.to_string(),
+            location,
             listing: None,
             load: LoadState::Idle,
             loading: false,
@@ -363,12 +363,12 @@ impl Tab {
 
     /// Whether the tab shows the Recycle Bin.
     pub fn is_recycle_bin(&self) -> bool {
-        glint_model::paths::is_recycle_bin(&self.path)
+        self.location.is_recycle_bin()
     }
 
     /// Whether the tab is on This PC.
     pub fn is_this_pc(&self) -> bool {
-        self.path == THIS_PC
+        self.location.is_this_pc()
     }
 
     /// Whether the tab shows the This PC page (its folders and drives): on This PC, with no search. A search of
@@ -382,15 +382,26 @@ impl Tab {
     pub fn view_key(&self) -> String {
         match &self.find {
             Some(find) => format!("find:{}", find.id),
-            None => format!("dir:{}", self.path),
+            None => self.folder_key(),
         }
     }
 
-    /// The folder on disk to watch for this tab: its own, or the one its archive is in.
-    pub fn watched_folder(&self) -> String {
-        match self.archive() {
-            Some(archive) => glint_model::paths::parent_path(&archive.outer),
-            None => self.path.clone(),
+    /// [`Tab::view_key`] of the folder, whether a search is shown or not. It holds the location as a map key, which
+    /// keeps every unit of its path.
+    pub(super) fn folder_key(&self) -> String {
+        format!("dir:{}", self.location.map_key())
+    }
+
+    /// The folder on disk to watch for this tab: its own, or the one its archive is in. `None` for a place.
+    pub fn watched_folder(&self) -> Option<&Path> {
+        // The listing names the archive file even when the location doesn't, as for a renamed zip.
+        if let Some(archive) = self.archive() {
+            return Path::new(&archive.outer).parent();
+        }
+        match &self.location {
+            Location::Disk(path) => Some(path),
+            Location::Archive { file, .. } => file.parent(),
+            Location::Place(_) => None,
         }
     }
 
@@ -447,7 +458,12 @@ mod tests {
 
     #[test]
     fn a_blank_tab_opens_with_the_asked_for_item_selected_and_no_history() {
-        let tab = Tab::blank(TabId(3), "C:\\x", ViewMode::List, Some(Path::new("C:\\x\\a.txt")));
+        let tab = Tab::blank(
+            TabId(3),
+            Location::parse("C:\\x"),
+            ViewMode::List,
+            Some(Path::new("C:\\x\\a.txt")),
+        );
         assert_eq!(tab.id.to_string(), "tab3");
         assert!(!tab.ready);
         assert!(tab.selection.contains(Path::new("C:\\x\\a.txt")));

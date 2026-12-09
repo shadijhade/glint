@@ -42,7 +42,8 @@ use super::tab::Selection;
 use super::types::{Caveats, Drive, DriveKind, ExplorerEvent, FindRun, Inside, NavOptions, TabId};
 use glint_model::cut::after_prefix;
 use glint_model::entries::{FileEntry, terms};
-use glint_model::paths::{THIS_PC, is_folder_path, is_recycle_bin};
+use glint_model::location::Location;
+use glint_model::paths::{THIS_PC, is_recycle_bin};
 use glint_model::store::SavedSearch;
 use gpui_kit::{App, AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
@@ -232,6 +233,12 @@ impl Explorer {
         self.search_index().is_some_and(|index| index.indexed(path))
     }
 
+    /// [`Explorer::indexed`] for a location.
+    pub(super) fn indexed_location(&self, location: &Location) -> bool {
+        // The index is told by the drive letter, which the text keeps.
+        self.indexed(&location.text())
+    }
+
     /// Whether a search for `query` from `path` is the index's alone, answered in milliseconds, so it can run as it's
     /// typed. fd's walks, .gitignore rules and what photos, videos and songs say (read from each file) wait for Enter,
     /// while typing filters what's shown; so do filters and paths while the service is older than the app, as fd
@@ -258,9 +265,10 @@ impl Explorer {
     #[must_use = "dropping the task stops waiting for the search; `.detach()` it to let it run"]
     pub fn find_as_typed(&mut self, query: &str, cx: &mut Context<Self>) -> Task<()> {
         let tab = self.active_tab_id();
-        let Some(path) = self.tabs.get(&tab).map(|t| t.path.clone()) else {
+        let Some(location) = self.tabs.get(&tab).map(|t| t.location.clone()) else {
             return Task::ready(());
         };
+        let path = location.text().into_owned();
         let known = self.searching.index.as_ref().map(|(_, at)| at.elapsed() < INDEX_FRESH);
         if known == Some(false) {
             self.refresh_search_index(cx).detach();
@@ -279,7 +287,10 @@ impl Explorer {
             // Still the same box, in the same folder: the person hasn't moved on while the service answered.
             let running = this
                 .update(cx, |this, cx| {
-                    let same = this.tabs.get(&tab).is_some_and(|t| t.path == path && t.filter == query);
+                    let same = this
+                        .tabs
+                        .get(&tab)
+                        .is_some_and(|t| t.location == location && t.filter == query);
                     (same && this.finds_as_typed(&query, &path, cx))
                         .then(|| this.run_find_in(tab, &query, &Wider::default().names_only(), cx))
                 })
@@ -345,7 +356,10 @@ impl Explorer {
             return Task::ready(());
         };
         let prefs = Prefs::read(cx);
-        let scope = wider.scope.clone().unwrap_or_else(|| find_scope(query, &t.path));
+        let scope = wider
+            .scope
+            .clone()
+            .unwrap_or_else(|| find_scope(query, &t.location.text()));
         // Every file of every drive isn't a view anyone can use: a flat view is one folder's.
         if flat && scope == THIS_PC {
             return Task::ready(());
@@ -481,7 +495,7 @@ impl Explorer {
     pub fn can_flatten(&self, tab: TabId) -> bool {
         self.tabs
             .get(&tab)
-            .is_some_and(|t| t.ready && is_folder_path(&t.path) && t.archive().is_none())
+            .is_some_and(|t| t.ready && t.location.is_folder_path() && t.archive().is_none())
     }
 
     /// Ctrl+B, in the active tab: every file of the folder and its subfolders as one list, or, when that is
@@ -505,7 +519,7 @@ impl Explorer {
         if !self.can_flatten(tab) {
             return Task::ready(());
         }
-        let Some(path) = self.tabs.get(&tab).map(|t| t.path.clone()) else {
+        let Some(path) = self.tabs.get(&tab).map(|t| t.location.text().into_owned()) else {
             return Task::ready(());
         };
         self.run_find_with(tab, "", &Wider::flat_in(path), true, cx)

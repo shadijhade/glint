@@ -80,7 +80,8 @@ impl Summary {
             path: tab
                 .find
                 .as_ref()
-                .map_or_else(|| tab.path.clone(), |find| find.scope.clone()),
+                // The summary names the folder as text.
+                .map_or_else(|| tab.location.text().into_owned(), |find| find.scope.clone()),
             items: tab.rows.len(),
             total: scan.total.or(sized),
             no_access: tab.is_closed() && !find,
@@ -211,7 +212,11 @@ impl Fingerprint {
             first: tab.selection.iter().next().map(Path::to_path_buf),
             focus: tab.selection.focus().map(Path::to_path_buf),
             anchor: tab.selection.anchor().map(Path::to_path_buf),
-            summary_path: tab.find.as_ref().map_or_else(|| tab.path.clone(), |f| f.scope.clone()),
+            // The summary names the folder as text.
+            summary_path: tab
+                .find
+                .as_ref()
+                .map_or_else(|| tab.location.text().into_owned(), |f| f.scope.clone()),
             closed: tab.is_closed(),
             sized,
         }
@@ -317,7 +322,7 @@ impl PreviewPane {
             // What the folder came to once its sizes were measured (not for a search, which has no sizes).
             let sized = if tab.find.is_none() {
                 explorer
-                    .size_run(&tab.path)
+                    .size_run(&tab.location)
                     .and_then(|run| run.sized().map(|line| line.total))
             } else {
                 None
@@ -853,7 +858,7 @@ pub fn should_show(cx: &App) -> bool {
         explorer
             .read(cx)
             .active_tab()
-            .is_none_or(|tab| tab.path != THIS_PC || tab.find.is_some())
+            .is_none_or(|tab| !tab.is_this_pc() || tab.find.is_some())
     })
 }
 

@@ -10,18 +10,19 @@ use crate::platform::haptics::HapticCue;
 use crate::platform::{haptics, pickers};
 use crate::workspace::Workspace;
 use crate::{core_bridge, dialogs, explorer, state, t};
-use glint_model::paths::same_path;
+use glint_model::location::Location;
 use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 impl Workspace {
     /// Opens the Time Machine on `folder` in the active tab.
-    fn open_time_machine(target: String, cx: &mut Context<Self>) {
+    fn open_time_machine(target: &str, cx: &mut Context<Self>) {
+        let target = Location::parse(target);
         let current_tab = explorer::explorer(cx)
             .read(cx)
             .active_tab()
-            .map(|t| (t.id, same_path(&t.path, &target)));
+            .map(|t| (t.id, t.location.same(&target)));
         if let Some((tab, here)) = current_tab {
             disk_usage::set(cx, tab, false);
             if !here {
@@ -186,7 +187,7 @@ impl Workspace {
             MenuEvent::SearchText { folder } => Self::search_in(folder, window, cx),
             // Looking into files and folders: their history, what they hold, their checksums, two side by side.
             MenuEvent::Timeline { folder } => dialogs::timeline::open(window, cx, folder.clone()),
-            MenuEvent::OpenTimeMachine { folder } => Self::open_time_machine(folder.clone(), cx),
+            MenuEvent::OpenTimeMachine { folder } => Self::open_time_machine(folder, cx),
             MenuEvent::History { folder } => dialogs::history::open(window, cx, folder),
             MenuEvent::PreviousVersions { path } => Self::previous_versions(path.clone(), window, cx),
             MenuEvent::Cleanup { folder } => dialogs::cleanup::open(window, cx, folder),

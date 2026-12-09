@@ -8,6 +8,7 @@ use super::*;
 use crate::testing;
 use glint_model::entries::{Sort, SortKey};
 use glint_model::groups::GroupBy;
+use glint_model::location::Location;
 use gpui_kit::TestAppContext;
 use std::time::Duration;
 
@@ -25,7 +26,8 @@ fn folder_sizes_measures_each_subfolder_and_the_total(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
-    assert!(h.read(cx, |e| e.size_run("C:\\a").is_none() && !e.is_sizing()));
+    assert!(h.read(cx, |e| e.size_run(&Location::parse("C:\\a")).is_none()
+        && !e.is_sizing()));
     h.run(cx, Explorer::calc_sizes);
 
     assert_eq!(
@@ -38,16 +40,16 @@ fn folder_sizes_measures_each_subfolder_and_the_total(cx: &mut TestAppContext) {
     );
     h.read(cx, |e| {
         let run = e
-            .size_run("c:\\A\\")
+            .size_run(&Location::parse("c:\\A\\"))
             .expect("sized, whatever the case or the separator");
         assert!(!run.running);
         assert_eq!(run.engine, "pdu");
         assert_eq!(run.total, 150 + 5000 + 7 + 10 + 20 + 30 + 40);
         assert_eq!(run.size_of("sub"), Some(150), "a folder's folders are counted");
-        assert_eq!(e.folder_size("C:\\a", "big"), Some(5000));
-        assert_eq!(e.folder_size("C:\\a", "تقارير"), Some(7));
+        assert_eq!(e.folder_size(&Location::parse("C:\\a"), "big"), Some(5000));
+        assert_eq!(e.folder_size(&Location::parse("C:\\a"), "تقارير"), Some(7));
         assert_eq!(
-            e.folder_size("C:\\a", "one.txt"),
+            e.folder_size(&Location::parse("C:\\a"), "one.txt"),
             None,
             "only folders have a measured size"
         );
@@ -68,7 +70,9 @@ fn a_slow_measuring_shows_as_running_and_stop_ends_it_leaving_nothing_said(cx: &
     h.run(cx, Explorer::calc_sizes);
     h.read(cx, |e| {
         assert!(e.is_sizing(), "the command bar says Stop");
-        let run = e.size_run("C:\\a").expect("a run is on file while it runs");
+        let run = e
+            .size_run(&Location::parse("C:\\a"))
+            .expect("a run is on file while it runs");
         assert!(run.running && run.sizes.is_empty() && run.sized().is_none());
     });
 
@@ -77,7 +81,10 @@ fn a_slow_measuring_shows_as_running_and_stop_ends_it_leaving_nothing_said(cx: &
     gate.close();
     cx.run_until_parked();
     h.read(cx, |e| {
-        assert!(e.size_run("C:\\a").is_none(), "nothing was there before, so nothing is");
+        assert!(
+            e.size_run(&Location::parse("C:\\a")).is_none(),
+            "nothing was there before, so nothing is"
+        );
         assert!(!e.is_sizing());
     });
     assert!(h.said().is_empty(), "stopping is not a failure");
@@ -89,12 +96,12 @@ fn a_stopped_remeasuring_keeps_the_sizes_it_had_and_a_failure_says_why(cx: &mut 
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
     h.run(cx, Explorer::calc_sizes);
-    let version = h.read(cx, |e| e.size_run("C:\\a").map(|r| r.version));
+    let version = h.read(cx, |e| e.size_run(&Location::parse("C:\\a")).map(|r| r.version));
 
     h.disk.fail_action("sizes", "pdu isn't there");
     h.run(cx, Explorer::calc_sizes);
     h.read(cx, |e| {
-        let run = e.size_run("C:\\a").expect("the earlier sizes stay");
+        let run = e.size_run(&Location::parse("C:\\a")).expect("the earlier sizes stay");
         assert!(!run.running);
         assert_eq!(run.size_of("big"), Some(5000));
         assert_eq!(Some(run.version), version, "the sizes are the same ones");
@@ -148,7 +155,7 @@ fn a_folder_the_index_has_shows_its_sizes_as_it_opens_and_after_each_refresh(cx:
         }]
     );
     h.read(cx, |e| {
-        let run = e.size_run("C:\\a").expect("sized");
+        let run = e.size_run(&Location::parse("C:\\a")).expect("sized");
         assert_eq!((run.engine.as_str(), run.running), ("index", false));
     });
 
@@ -178,7 +185,7 @@ fn an_index_that_cannot_answer_is_not_a_failure_and_shows_nothing(cx: &mut TestA
     // The drive is ready but the index has no such folder (not marked on the fake).
     assert!(h.go(cx, "C:\\a"));
     assert_eq!(h.disk.size_calls().len(), 1);
-    assert!(h.read(cx, |e| e.size_run("C:\\a").is_none()));
+    assert!(h.read(cx, |e| e.size_run(&Location::parse("C:\\a")).is_none()));
     assert_eq!(h.said(), []);
 }
 
@@ -193,12 +200,12 @@ fn a_folder_in_an_archive_has_its_sizes_from_the_listing(cx: &mut TestAppContext
         .archive_folder(outer, outer, vec![docs, file(outer, "inner.txt", 100, 1)]);
     assert!(h.go(cx, outer));
     h.read(cx, |e| {
-        let run = e.size_run(outer).expect("made from the listing");
+        let run = e.size_run(&Location::parse(outer)).expect("made from the listing");
         assert_eq!(
             (run.engine.as_str(), run.total, run.running, run.elapsed),
             ("zip", 1000, false, 0.0)
         );
-        assert_eq!(e.folder_size(outer, "docs"), Some(900));
+        assert_eq!(e.folder_size(&Location::parse(outer), "docs"), Some(900));
     });
     assert!(h.disk.size_calls().is_empty(), "nothing is measured for it");
 }
@@ -281,7 +288,7 @@ fn closing_a_tab_stops_what_it_was_measuring(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.new_tab(Some("C:\\b"), cx));
+    h.run(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
     let second = h.read(cx, Explorer::active_tab_id);
     assert!(h.go(cx, "C:\\a"));
     let _gate = h.disk.hold_sizes();

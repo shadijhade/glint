@@ -17,7 +17,8 @@ impl Workspace {
         Some(Showing {
             tab: tab.id,
             key: tab.view_key(),
-            path: tab.path.clone(),
+            // The stage steps between folders by their text.
+            path: tab.location.text().into_owned(),
             find: tab.find.is_some(),
             shown: Some(shown),
             ready: tab.ready,

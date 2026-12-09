@@ -573,7 +573,7 @@ impl DiskUsage {
         if tab.is_this_pc() || tab.find.is_some() || tab.archive().is_some() || tab.is_closed() {
             return None;
         }
-        let dest = PathBuf::from(&tab.path);
+        let dest = PathBuf::from(tab.location.os_text().into_owned());
         let nothing = !dragged.is_empty() && !is_bin(&dest) && !dragged.iter().any(|path| droppable(path, &dest));
         (!nothing).then_some(dest)
     }

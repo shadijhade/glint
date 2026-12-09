@@ -342,11 +342,13 @@ fn comparing_with_a_previous_version_puts_it_on_the_right_and_compares(cx: &mut 
         assert_eq!(e.active_pane(), 1);
     });
     assert_eq!(
-        h.read(cx, |e| e.pane_tab(0).map(|t| t.path.clone())).as_deref(),
+        h.read(cx, |e| e.pane_tab(0).map(|t| t.location.text().into_owned()))
+            .as_deref(),
         Some(L)
     );
     assert_eq!(
-        h.read(cx, |e| e.pane_tab(1).map(|t| t.path.clone())).as_deref(),
+        h.read(cx, |e| e.pane_tab(1).map(|t| t.location.text().into_owned()))
+            .as_deref(),
         Some(R)
     );
     assert!(answer(&h, cx, 1).is_some());

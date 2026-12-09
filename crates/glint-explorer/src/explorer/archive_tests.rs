@@ -7,6 +7,7 @@ use super::fake::*;
 use super::*;
 use crate::testing;
 use glint_model::entries::{RawEntry, attr, with_details};
+use glint_model::location::Location;
 use gpui_kit::{Entity, TestAppContext};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -499,9 +500,9 @@ fn extracting_where_the_archive_is_not_shown_offers_to_open_the_result(cx: &mut 
 
     // Open opens the folder; Show shows the one file, selected, in its folder.
     h.task(cx, |e, cx| e.show_extracted("C:\\a\\أرشيف", false, cx));
-    assert_eq!(h.read(cx, |e| e.current_path().to_string()), "C:\\a\\أرشيف");
+    assert_eq!(h.read(cx, |e| e.current_location().text().into_owned()), "C:\\a\\أرشيف");
     h.task(cx, |e, cx| e.show_extracted("C:\\a\\notes.txt", true, cx));
-    assert_eq!(h.read(cx, |e| e.current_path().to_string()), "C:\\a");
+    assert_eq!(h.read(cx, |e| e.current_location().text().into_owned()), "C:\\a");
     assert_eq!(h.selected(cx), ["C:\\a\\notes.txt"]);
 }
 
@@ -878,7 +879,7 @@ fn mounting_an_image_reads_the_drives_says_so_and_opens_the_new_drive(cx: &mut T
     assert_eq!(h.disk.mounted(), [PathBuf::from("C:\\a\\disc.iso")]);
     // The drives were read again, and the new drive is open in the tab.
     h.read(cx, |e| assert!(e.drives().iter().any(|d| d.path == "F:\\")));
-    assert_eq!(h.read(cx, |e| e.current_path().to_string()), "F:\\");
+    assert_eq!(h.read(cx, |e| e.current_location().text().into_owned()), "F:\\");
     assert_eq!(h.names(cx), ["setup.exe"]);
     assert!(h.said().contains(&ArchiveNotice::Mounted {
         name: "disc.iso".into(),
@@ -896,7 +897,7 @@ fn mounting_with_no_new_drive_just_says_it_mounted_and_a_failure_says_why(cx: &m
         name: "disc.iso".into(),
         drive: None
     }));
-    assert_eq!(h.read(cx, |e| e.current_path().to_string()), "C:\\a");
+    assert_eq!(h.read(cx, |e| e.current_location().text().into_owned()), "C:\\a");
 
     h.disk.fail_archive_next("The image is corrupt");
     h.task(cx, |e, cx| e.mount_image(Path::new("C:\\a\\disc.iso"), None, cx));
@@ -916,8 +917,11 @@ fn the_new_drive_opens_in_the_tab_asked_for(cx: &mut TestAppContext) {
     let right = h.read(cx, |e| e.pane_tab_id(1));
     h.task(cx, |e, cx| e.mount_image(Path::new("C:\\a\\disc.iso"), Some(right), cx));
     h.read(cx, |e| {
-        assert_eq!(e.tab(right).map(|t| t.path.clone()), Some("G:\\".to_string()));
-        assert_eq!(e.active_tab().map(|t| t.path.clone()), Some("C:\\a".to_string()));
+        assert_eq!(e.tab(right).map(|t| t.location.clone()), Some(Location::parse("G:\\")));
+        assert_eq!(
+            e.active_tab().map(|t| t.location.clone()),
+            Some(Location::parse("C:\\a"))
+        );
     });
 }
 

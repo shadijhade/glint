@@ -33,35 +33,59 @@ fn failures_are_told_by_their_kind_and_message() {
     let select = None;
     let other = ListKind::Other;
     assert_eq!(
-        failure_notice(ListKind::Cancelled, "cancelled", "C:\\a.zip", TabId(1), select.as_ref()),
+        failure_notice(
+            ListKind::Cancelled,
+            "cancelled",
+            &Location::parse("C:\\a.zip"),
+            TabId(1),
+            select.as_ref()
+        ),
         None
     );
     let locked = "It is password-protected";
     assert!(matches!(
-        failure_notice(ListKind::Password, locked, "C:\\a.zip", TabId(1), select.as_ref()),
+        failure_notice(
+            ListKind::Password,
+            locked,
+            &Location::parse("C:\\a.zip"),
+            TabId(1),
+            select.as_ref()
+        ),
         Some(Notice::ArchivePassword { .. })
     ));
     // The kind decides, not the words.
     assert!(matches!(
-        failure_notice(other, locked, "C:\\a.zip", TabId(1), select.as_ref()),
+        failure_notice(other, locked, &Location::parse("C:\\a.zip"), TabId(1), select.as_ref()),
         Some(Notice::CannotOpen { .. })
     ));
     assert!(matches!(
         failure_notice(
             ListKind::NoSevenZip,
             "7-Zip isn't installed",
-            "C:\\a.iso",
+            &Location::parse("C:\\a.iso"),
             TabId(1),
             select.as_ref()
         ),
         Some(Notice::NeedsSevenZip { .. })
     ));
     assert!(matches!(
-        failure_notice(other, "7-Zip isn't installed", "C:\\a.iso", TabId(1), select.as_ref()),
+        failure_notice(
+            other,
+            "7-Zip isn't installed",
+            &Location::parse("C:\\a.iso"),
+            TabId(1),
+            select.as_ref()
+        ),
         Some(Notice::CannotOpen { .. })
     ));
     assert!(matches!(
-        failure_notice(other, "Access is denied", "C:\\x", TabId(1), select.as_ref()),
+        failure_notice(
+            other,
+            "Access is denied",
+            &Location::parse("C:\\x"),
+            TabId(1),
+            select.as_ref()
+        ),
         Some(Notice::CannotOpen { .. })
     ));
 }

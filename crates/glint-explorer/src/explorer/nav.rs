@@ -11,7 +11,7 @@ use super::types::{
     Engine, ExplorerEvent, FindRun, ListError, ListKind, Listed, LoadState, Loaded, NavOptions, NoAccess, Notice, TabId,
 };
 use glint_model::columns::FolderKind;
-use glint_model::paths::{THIS_PC, is_folder_path, parent_path, same_path};
+use glint_model::location::Location;
 use gpui_kit::{Context, Task};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -66,7 +66,7 @@ pub(super) enum Landed {
 pub(super) fn failure_notice(
     kind: ListKind,
     message: &str,
-    target: &str,
+    target: &Location,
     tab: TabId,
     select: Option<&Vec<PathBuf>>,
 ) -> Option<Notice> {
@@ -77,7 +77,7 @@ pub(super) fn failure_notice(
     // One whose list of files is encrypted asks for its password.
     if kind == ListKind::Password {
         return Some(Notice::ArchivePassword {
-            path: target.to_string(),
+            path: target.text().into_owned(),
             tab,
             select: select.cloned(),
             message: message.to_string(),
@@ -86,13 +86,13 @@ pub(super) fn failure_notice(
     // A disk image or installer before 7-Zip is installed: install it, then open it.
     if kind == ListKind::NoSevenZip {
         return Some(Notice::NeedsSevenZip {
-            path: target.to_string(),
+            path: target.text().into_owned(),
             tab,
             select: select.cloned(),
         });
     }
     Some(Notice::CannotOpen {
-        path: target.to_string(),
+        path: target.text().into_owned(),
         message: message.to_string(),
     })
 }
@@ -117,13 +117,13 @@ struct Navigation<'a> {
     /// The tab's navigation number when it began ([`NavState::seq`](super::tab::NavState::seq)).
     seq: u64,
     started: Instant,
-    target: &'a str,
+    target: &'a Location,
     options: &'a NavOptions,
 }
 
 /// What a navigation works out before the tab shows it.
 struct Arrival {
-    path: String,
+    location: Location,
     same: bool,
     listing: Option<Listed>,
     load: LoadState,
@@ -144,11 +144,11 @@ fn arrival_selection(
     state: &super::tab::Tab,
     options: &NavOptions,
     same: bool,
-    path: &str,
+    location: &Location,
     listing: Option<&Listed>,
     restored_run: Option<&FindRun>,
 ) -> (Vec<PathBuf>, super::tab::Selection) {
-    let wanted = wanted_selection(state, options.select.as_ref(), same, path);
+    let wanted = wanted_selection(state, options.select.as_ref(), same, location);
     let selected: Vec<PathBuf> = match listing {
         Some(listing) if !wanted.is_empty() => match_selection(&listing.entries, &wanted),
         _ => Vec::new(),
@@ -207,15 +207,21 @@ fn closed_off(denied: Option<&ListError>, listing: Option<&Listed>) -> Option<No
     }
 }
 
-/// What to select once the folder at `path` is open: what was asked for; on a refresh the selection kept; a new
+/// What to select once the folder at `location` is open: what was asked for; on a refresh the selection kept; a new
 /// tab selects what it was opened with; going up selects where we came from.
-fn wanted_selection(state: &super::tab::Tab, select: Option<&Vec<PathBuf>>, same: bool, path: &str) -> Vec<PathBuf> {
+fn wanted_selection(
+    state: &super::tab::Tab,
+    select: Option<&Vec<PathBuf>>,
+    same: bool,
+    location: &Location,
+) -> Vec<PathBuf> {
     if let Some(select) = select {
         select.clone()
     } else if same || (!state.ready && !state.selection.is_empty()) {
         state.selection.to_vec()
-    } else if state.path != THIS_PC && same_path(&parent_path(&state.path), path) {
-        vec![PathBuf::from(&state.path)]
+    } else if !state.location.is_this_pc() && state.location.parent().same(location) {
+        // The folder left is an item of its parent's listing, named by its path.
+        vec![PathBuf::from(state.location.os_text().into_owned())]
     } else {
         Vec::new()
     }
@@ -234,7 +240,7 @@ impl Explorer {
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
     pub fn navigate_task(
         &mut self,
-        target: impl Into<String>,
+        target: impl Into<Location>,
         options: NavOptions,
         cx: &mut Context<Self>,
     ) -> Task<bool> {
@@ -246,11 +252,11 @@ impl Explorer {
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
     pub(super) fn navigate_landing(
         &mut self,
-        target: impl Into<String>,
+        target: impl Into<Location>,
         options: NavOptions,
         cx: &mut Context<Self>,
     ) -> Task<Landed> {
-        let target: String = target.into();
+        let target: Location = target.into();
         let id = options.tab.unwrap_or_else(|| self.active_tab_id());
         let Some(tab) = self.tabs.get_mut(&id) else {
             return Task::ready(Landed::Superseded);
@@ -276,12 +282,13 @@ impl Explorer {
             })
             .detach();
         }
-        let claim = (target != THIS_PC).then(|| self.claim_prefetch(&target)).flatten();
+        let claim = (!target.is_this_pc()).then(|| self.claim_prefetch(&target)).flatten();
         let source = self.source.clone();
-        // Listing a big .tar.gz reads it whole: while it does, a notice says how far along that is, with Stop.
-        let watch = (target != THIS_PC).then(|| Self::watch_archive_reading(&target, cx));
+        // Listing a big .tar.gz reads it whole: while it does, a notice says how far along that is, with Stop. glint-core
+        // finds the read by the folder's text, and the notice names it so.
+        let watch = (!target.is_this_pc()).then(|| Self::watch_archive_reading(&target.text(), cx));
         cx.spawn(async move |this, cx| {
-            let outcome = if target == THIS_PC {
+            let outcome = if target.is_this_pc() {
                 None
             } else {
                 Some(read_folder(&*source, &target, claim).await)
@@ -295,8 +302,9 @@ impl Explorer {
                     _ => (0, 0.0),
                 };
                 format!(
-                    "nav read at={:.2} core={core:.2} items={items} path={target}",
-                    crate::perf::ms(started)
+                    "nav read at={:.2} core={core:.2} items={items} path={}",
+                    crate::perf::ms(started),
+                    target.text()
                 )
             });
             let landed = this
@@ -327,7 +335,7 @@ impl Explorer {
     }
 
     /// [`Explorer::navigate_task`], detached: opens the folder and doesn't wait.
-    pub fn navigate(&mut self, target: impl Into<String>, options: NavOptions, cx: &mut Context<Self>) {
+    pub fn navigate(&mut self, target: impl Into<Location>, options: NavOptions, cx: &mut Context<Self>) {
         self.navigate_task(target, options, cx).detach();
     }
 
@@ -367,7 +375,7 @@ impl Explorer {
         &mut self,
         id: TabId,
         seq: u64,
-        target: &str,
+        target: &Location,
         options: &NavOptions,
         failure: ListError,
         cx: &mut Context<Self>,
@@ -408,17 +416,13 @@ impl Explorer {
         // A place brought back from Back or Forward, as it was left.
         let restore = options.restore.as_deref();
 
-        let path = listing
+        // The source names the folder it listed, which may not be the one asked for (a link it followed).
+        let location = listing
             .as_ref()
-            .map(|l| l.path.clone())
-            .or_else(|| denied.map(|d| d.path.clone()))
-            .unwrap_or_else(|| THIS_PC.to_string());
-        let same = state.ready
-            && if path == THIS_PC {
-                state.path == THIS_PC
-            } else {
-                state.path != THIS_PC && same_path(&path, &state.path)
-            };
+            .map(|l| Location::parse(&l.path))
+            .or_else(|| denied.map(|d| Location::parse(&d.path)))
+            .unwrap_or_default();
+        let same = state.ready && super::history::same_location(&location, &state.location);
         let closed = closed_off(denied, listing.as_ref());
         // A frozen tab keeps its order through a re-read of the folder; going to another folder ends the freeze.
         let listing = if self.freezes.is_empty() {
@@ -442,7 +446,7 @@ impl Explorer {
         // back), and what was selected there, as far as it is still there.
         let (restored_run, rerun) = restore.map(Self::restored_run).unwrap_or_default();
         let (selected, selection) =
-            arrival_selection(state, options, same, &path, listing.as_ref(), restored_run.as_ref());
+            arrival_selection(state, options, same, &location, listing.as_ref(), restored_run.as_ref());
         // Going to another folder ends the search shown; so does a place brought back, which shows its own.
         let leaving_find = !same || restore.is_some();
         let was_running = leaving_find && state.find.as_ref().is_some_and(|f| f.running);
@@ -456,7 +460,7 @@ impl Explorer {
         // The folder left: a big one's entries are freed away from this thread.
         super::model::let_go(state.shared_entries(), cx);
         Some(Arrival {
-            path,
+            location,
             same,
             listing,
             load,
@@ -482,7 +486,7 @@ impl Explorer {
         cx: &mut Context<Self>,
     ) {
         let Arrival {
-            path,
+            location,
             same,
             listing,
             load,
@@ -499,7 +503,7 @@ impl Explorer {
         let restore = options.restore.as_deref();
         self.update_tab(id, |tab| {
             tab.ready = true;
-            tab.path = path.clone();
+            tab.location = location.clone();
             tab.listing = listing;
             tab.load = load;
             tab.loading = false;
@@ -532,13 +536,13 @@ impl Explorer {
             cx.emit(ExplorerEvent::FindDropped { tab: id, was_running });
         }
         if asleep {
-            Self::watch_server(id, path.clone(), cx);
+            Self::watch_server(id, location.clone(), cx);
         }
         if options.select.is_some() && !selected.is_empty() {
             self.flash_paths(selected, cx);
         }
         if !same {
-            self.remember_arrival(id, &path, cx);
+            self.remember_arrival(id, &location, cx);
         }
         // The kind of folder decides its default columns, and a folder whose own view is a grid or a list
         // opens as it (the Gallery as a grid, until it has its own): only as the folder opens, since
@@ -565,24 +569,25 @@ impl Explorer {
     }
 
     /// A new folder is shown in `id`: remembered as the last folder and a visit, and the watches follow it.
-    fn remember_arrival(&mut self, id: TabId, path: &str, cx: &mut Context<Self>) {
+    fn remember_arrival(&mut self, id: TabId, location: &Location, cx: &mut Context<Self>) {
         // The last folder and the visit are told together: each MemoryChanged copies the explorer's part of the
         // saved state into the app's and wakes everything that shows it.
         let mut remembered = if id == self.active_tab_id() {
             self.editing_address = false;
-            self.memory.set_last_folder(path)
+            self.memory.set_last_folder(&location.text())
         } else {
             false
         };
         self.sync_watches();
-        if is_folder_path(path) {
-            self.memory.record_visit(path, glint_model::format::now_ms());
+        if location.is_folder_path() {
+            self.memory
+                .record_visit(&location.map_key(), glint_model::format::now_ms());
             remembered = true;
         }
         if remembered {
             cx.emit(ExplorerEvent::MemoryChanged);
         }
-        if path == THIS_PC {
+        if location.is_this_pc() {
             self.refresh_drives(cx).detach();
         }
     }
@@ -605,8 +610,8 @@ impl Explorer {
         let Some(tab) = self.tabs.get(&id) else {
             return;
         };
-        let own = (per_folder && tab.find.is_none() && tab.path != THIS_PC)
-            .then(|| self.memory.folder_view(&tab.path).and_then(|v| v.view))
+        let own = (per_folder && tab.find.is_none() && !tab.location.is_this_pc())
+            .then(|| self.memory.folder_view(&tab.location.lower_key()).and_then(|v| v.view))
             .flatten();
         let by_place = (per_folder && matches!(kind, FolderKind::Recent | FolderKind::Gallery | FolderKind::Downloads))
             .then(|| kind.def().view)
@@ -619,9 +624,10 @@ impl Explorer {
         }
     }
 
-    /// Records the folder in the memory as the last one the app was in.
-    pub(super) fn remember_last_folder(&mut self, path: &str, cx: &mut Context<Self>) {
-        if self.memory.set_last_folder(path) {
+    /// Records the active tab's location in the memory as the last one the app was in.
+    pub(super) fn remember_current_folder(&mut self, cx: &mut Context<Self>) {
+        let current = self.current_location().text().into_owned();
+        if self.memory.set_last_folder(&current) {
             cx.emit(ExplorerEvent::MemoryChanged);
         }
     }
@@ -634,11 +640,12 @@ impl Explorer {
             self.clear_find(cx);
             return Task::ready(true);
         }
-        let path = self.current_path().to_string();
-        if path == THIS_PC {
+        let location = self.current_location();
+        if location.is_this_pc() {
             return Task::ready(false);
         }
-        self.navigate_task(parent_path(&path), NavOptions::default(), cx)
+        let parent = location.parent();
+        self.navigate_task(parent, NavOptions::default(), cx)
     }
 }
 

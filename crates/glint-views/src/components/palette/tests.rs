@@ -473,7 +473,9 @@ impl World {
 
     fn path(&mut self) -> String {
         self.explorer.read_with(&self.cx, |e, _| {
-            e.active_tab().map(|t| t.path.clone()).unwrap_or_default()
+            e.active_tab()
+                .map(|t| t.location.text().into_owned())
+                .unwrap_or_default()
         })
     }
 

@@ -9,6 +9,7 @@ use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, NavOptions, init_with};
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
 use crate::testing;
+use glint_model::location::Location;
 use glint_model::paths::THIS_PC;
 use glint_model::store::RemoteConnection;
 use gpui_kit::test::{ClickOptions, ElementSnapshot, TestQueryExt as _, TestWindowExt};
@@ -280,7 +281,8 @@ impl World {
     }
 
     fn path(&mut self) -> String {
-        self.explorer.read_with(&self.cx, |e, _| e.current_path().to_string())
+        self.explorer
+            .read_with(&self.cx, |e, _| e.current_location().text().into_owned())
     }
 
     fn tab_loading(&mut self) -> bool {
@@ -1602,7 +1604,7 @@ mod workspace_tests {
                 .map(|p| {
                     p.tabs
                         .iter()
-                        .filter_map(|id| e.tab(*id).map(|t| (t.path.clone(), t.view)))
+                        .filter_map(|id| e.tab(*id).map(|t| (t.location.text().into_owned(), t.view)))
                         .collect()
                 })
                 .collect()
@@ -1626,7 +1628,7 @@ mod workspace_tests {
         let mut w = world(cx, "ws-switch");
         // "Work": Home and Documents (as tiles) on the left, This drive on the right, split at 30 %, the right
         // list scrolled a little.
-        act(&mut w, |e, cx| e.new_tab(Some(DOCS), cx));
+        act(&mut w, |e, cx| e.new_tab(Some(Location::parse(DOCS)), cx));
         w.settle(|w| w.path() == DOCS && !w.tab_loading());
         act(&mut w, |e, cx| e.set_view(ViewMode::Grid, None, cx));
         act(&mut w, Explorer::toggle_dual);
@@ -1692,7 +1694,7 @@ mod workspace_tests {
         let _guard = testing::lock();
         let mut w = world(cx, "ws-rename");
         let work = w.cx.update(|_, cx| workspaces::save_as("Work", cx)).unwrap();
-        act(&mut w, |e, cx| e.new_tab(Some(DOCS), cx));
+        act(&mut w, |e, cx| e.new_tab(Some(Location::parse(DOCS)), cx));
         let photos = w.cx.update(|_, cx| workspaces::save_as("تقارير", cx)).unwrap();
         assert_ne!(work, photos);
         // The same name (in any case) keeps the workspace and takes the new layout.

@@ -44,7 +44,7 @@ use glint_model::columns::{ColumnId, FolderKind, GridTrack};
 use glint_model::entries::{FileEntry, Sort};
 use glint_model::groups::GroupBy;
 use glint_model::num::{nearest_f32, saturating_usize};
-use glint_model::paths::{THIS_PC, is_gallery, is_recent, same_path};
+use glint_model::paths::same_path;
 use glint_model::store::Column;
 use incoming::DropAt;
 use pointer::{Marquee, layout_rows};
@@ -753,30 +753,34 @@ impl FileList {
             Source::Search
         } else if tab.is_recycle_bin() {
             Source::RecycleBin
-        } else if is_gallery(&tab.path) {
+        } else if tab.location.is_gallery() {
             Source::Gallery
-        } else if is_recent(&tab.path) {
+        } else if tab.location.is_recent() {
             Source::Recent
         } else {
             Source::Folder
         };
-        let scope = find.as_ref().map_or_else(|| tab.path.clone(), |run| run.scope.clone());
+        // The list names the folder searched as text.
+        let scope = find
+            .as_ref()
+            .map_or_else(|| tab.location.text().into_owned(), |run| run.scope.clone());
         let renaming = tab.renaming.clone();
         #[cfg(test)]
         let renaming = renaming.or_else(|| self.pretend_renaming.clone());
         let settings = state::settings(cx);
         // The sizes "Folder sizes" measured for this folder; a search's results come from many.
-        let sizes = explorer.size_run(&tab.path).filter(|_| plain);
+        let sizes = explorer.size_run(&tab.location).filter(|_| plain);
         let own_view = settings.folder.per_folder_views
             && plain
-            && tab.path != THIS_PC
-            && explorer.memory().folder_view(&tab.path).is_some();
+            && !tab.is_this_pc()
+            && explorer.memory().folder_view(&tab.location.lower_key()).is_some();
         Some(TabView {
             id: tab.id,
             facts_key: tab.view_key(),
             // The grid keeps its own place in the same folder, so the key says which view it is for.
             place: format!("{}:list", tab.view_key()),
-            path: tab.path.clone(),
+            // The list's states name the folder as text.
+            path: tab.location.text().into_owned(),
             rows: tab.rows.clone(),
             selection: tab.selection.clone(),
             columns: tab.columns.clone(),
@@ -794,7 +798,8 @@ impl FileList {
             entries: tab.entries().len(),
             archive: match tab.archive() {
                 None => Archive::No,
-                Some(archive) if same_path(&archive.path, &tab.path) => Archive::Root,
+                // The listing names the archive's folders as text.
+                Some(archive) if same_path(&archive.path, &tab.location.text()) => Archive::Root,
                 Some(_) => Archive::Inside,
             },
             no_access: tab.no_access().copied(),

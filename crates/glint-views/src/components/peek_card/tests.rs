@@ -279,7 +279,9 @@ fn an_arabic_folder_has_a_card_too_and_the_card_never_takes_the_keyboard(cx: &mu
     let focused_after = rig.visual.update(|window, cx| window.focused(cx));
     assert!(focused_before == focused_after, "the card took the keyboard");
     // The explorer is where it was: looking at a folder doesn't go there.
-    let path = rig.explorer.read_with(&rig.visual, |e, _| e.current_path().to_string());
+    let path = rig
+        .explorer
+        .read_with(&rig.visual, |e, _| e.current_location().text().into_owned());
     assert_eq!(path, "C:\\b");
 }
 

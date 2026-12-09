@@ -158,7 +158,7 @@ impl Rig {
 
     fn path(&mut self) -> String {
         self.explorer
-            .read_with(&self.visual, |e, _| e.current_path().to_string())
+            .read_with(&self.visual, |e, _| e.current_location().text().into_owned())
     }
 
     fn element(&mut self, label: &str) -> Option<test::ElementSnapshot> {
@@ -373,7 +373,10 @@ fn back_and_forward_say_where_they_go_and_right_click_lists_the_places(cx: &mut 
             .map(|t| {
                 t.forward
                     .iter()
-                    .map(|v| v.search_query().unwrap_or(&v.path).to_string())
+                    .map(|v| {
+                        v.search_query()
+                            .map_or_else(|| v.location.text().into_owned(), str::to_owned)
+                    })
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default()

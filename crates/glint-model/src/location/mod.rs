@@ -395,3 +395,10 @@ impl From<String> for Location {
         Location::from_path(text)
     }
 }
+
+/// [`Location::parse`], a transitional conversion for callers that pass a place as text until they pass a `Location`.
+impl From<&String> for Location {
+    fn from(text: &String) -> Self {
+        Location::parse(text)
+    }
+}

@@ -19,7 +19,7 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect};
 use glint_model::file_lego::LegoRecipe;
 use glint_model::num::saturating_usize;
-use glint_model::paths::{THIS_PC, into_text, is_gallery, is_recent};
+use glint_model::paths::into_text;
 use std::path::{Path, PathBuf};
 
 /// Where on the list a drop would land.
@@ -91,16 +91,16 @@ impl FileList {
             (DropAt::Row(folder.to_path_buf()), folder.to_path_buf())
         } else {
             // The folder shown: not This PC, a search, an archive (read-only), a folder Windows keeps closed.
-            let plain = tab.path != THIS_PC
+            let plain = !tab.is_this_pc()
                 && tab.find.is_none()
                 && tab.archive().is_none()
                 && tab.no_access().is_none()
-                && !is_gallery(&tab.path)
-                && !is_recent(&tab.path);
+                && !tab.location.is_gallery()
+                && !tab.location.is_recent();
             if !plain {
                 return None;
             }
-            (DropAt::Folder, PathBuf::from(&tab.path))
+            (DropAt::Folder, PathBuf::from(tab.location.os_text().into_owned()))
         };
         // Where they all are already, or into one of them: nothing to do there.
         if !is_bin(&dest) && !dragged.iter().any(|path| droppable(path, &dest)) {

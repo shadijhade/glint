@@ -23,7 +23,7 @@ use super::tab::Tab;
 use super::types::{ExplorerEvent, TabId, ViewMode};
 use glint_model::entries::SortKey;
 use glint_model::groups::GroupBy;
-use glint_model::paths::{is_folder_path, path_key, same_path};
+use glint_model::location::Location;
 use gpui_kit::Context;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -34,7 +34,7 @@ const KEPT_MOST: usize = 256;
 /// What a run began with, for its end.
 struct Began {
     tab: TabId,
-    path: String,
+    location: Location,
     /// What the folder had before a manual run replaced it with "running", to put back if the run fails.
     previous: Option<SizeRun>,
     run: u64,
@@ -42,16 +42,16 @@ struct Began {
 }
 
 impl Explorer {
-    /// The sizes measured for the folder at `path`, being measured or done (`sizes[path]`).
+    /// The sizes measured for `folder`, being measured or done (`sizes[path]`).
     #[must_use]
-    pub fn size_run(&self, path: &str) -> Option<&SizeRun> {
-        self.actions.sizes.get(&path_key(path))
+    pub fn size_run(&self, folder: &Location) -> Option<&SizeRun> {
+        self.actions.sizes.get(&folder.fold_key())
     }
 
     /// One subfolder's size, if it has been measured: `folder` is the folder shown and `name` the subfolder's name
     /// in its listing (`sizes?.sizes.get(entry.name)`).
     #[must_use]
-    pub fn folder_size(&self, folder: &str, name: &str) -> Option<u64> {
+    pub fn folder_size(&self, folder: &Location, name: &str) -> Option<u64> {
         self.size_run(folder)?.size_of(name)
     }
 
@@ -59,7 +59,7 @@ impl Explorer {
     /// spinner (`!!s.sizes[path]?.running`).
     #[must_use]
     pub fn is_sizing(&self) -> bool {
-        self.size_run(self.current_path()).is_some_and(|run| run.running)
+        self.size_run(self.current_location()).is_some_and(|run| run.running)
     }
 
     /// "Folder sizes": measures the open folder's subfolders. Nothing for This PC, the Recycle Bin, Recent, the Gallery
@@ -72,7 +72,7 @@ impl Explorer {
     /// Stops measuring the open folder, whichever tab started it.
     pub fn stop_sizes(&mut self) {
         let lane = self
-            .size_run(self.current_path())
+            .size_run(self.current_location())
             .filter(|run| run.running)
             .map(|run| run.lane);
         if let Some(lane) = lane {
@@ -94,7 +94,7 @@ impl Explorer {
         if tab.find.is_some() || !by_size {
             return None;
         }
-        let run = self.size_run(&tab.path)?;
+        let run = self.size_run(&tab.location)?;
         Some(RowSizes {
             version: run.version,
             sizes: run.sizes.clone(),
@@ -120,11 +120,11 @@ impl Explorer {
                 }
                 total = total.saturating_add(entry.size);
             }
-            let (path, format) = (shown.path.clone(), archive.format.to_string());
+            let (location, format) = (shown.location.clone(), archive.format.to_string());
             self.actions.run_seq += 1;
             let run = self.actions.run_seq;
             self.save_sizes(
-                &path,
+                &location,
                 Some(SizeRun {
                     sizes: Arc::new(sizes),
                     total,
@@ -137,27 +137,27 @@ impl Explorer {
                 }),
                 cx,
             );
-        } else if self.indexed(&shown.path) {
+        } else if self.indexed_location(&shown.location) {
             self.size_folder(tab, true, cx);
         }
     }
 
     /// The folders on screen and whether the index has each one's drive: taken before instant search's state
     /// changes, to tell a folder whose drive just became ready.
-    pub(super) fn indexed_on_screen(&self) -> Vec<(TabId, String, bool)> {
+    pub(super) fn indexed_on_screen(&self) -> Vec<(TabId, Location, bool)> {
         self.visible_tabs()
             .into_iter()
             .filter_map(|id| self.tabs.get(&id))
-            .map(|tab| (tab.id, tab.path.clone(), self.indexed(&tab.path)))
+            .map(|tab| (tab.id, tab.location.clone(), self.indexed_location(&tab.location)))
             .collect()
     }
 
     /// Instant search's state changed: a folder on screen whose drive just became ready shows its sizes without
     /// waiting for a navigation.
-    pub(super) fn sizes_after_index(&mut self, before: Vec<(TabId, String, bool)>, cx: &mut Context<Self>) {
-        for (tab, path, was) in before {
-            let still_there = self.tabs.get(&tab).is_some_and(|t| same_path(&t.path, &path));
-            if !was && still_there && self.indexed(&path) {
+    pub(super) fn sizes_after_index(&mut self, before: Vec<(TabId, Location, bool)>, cx: &mut Context<Self>) {
+        for (tab, location, was) in before {
+            let still_there = self.tabs.get(&tab).is_some_and(|t| t.location.same(&location));
+            if !was && still_there && self.indexed_location(&location) {
                 self.size_folder(tab, true, cx);
             }
         }
@@ -166,15 +166,15 @@ impl Explorer {
     /// Measures `tab`'s folder. `auto` asks the index alone, shows nothing while it waits and says nothing if it can't
     /// answer; a manual run shows as running and says why it failed.
     fn size_folder(&mut self, tab: TabId, auto: bool, cx: &mut Context<Self>) {
-        let Some(path) = self
+        let Some(location) = self
             .tabs
             .get(&tab)
-            .map(|t| t.path.clone())
-            .filter(|path| is_folder_path(path))
+            .map(|t| t.location.clone())
+            .filter(Location::is_folder_path)
         else {
             return;
         };
-        let previous = self.size_run(&path).cloned();
+        let previous = self.size_run(&location).cloned();
         self.actions.run_seq += 1;
         let run = self.actions.run_seq;
         if !auto {
@@ -197,12 +197,13 @@ impl Explorer {
                     run,
                 },
             };
-            self.save_sizes(&path, Some(started), cx);
+            self.save_sizes(&location, Some(started), cx);
         }
-        let asking = self.source.folder_sizes(&path, &tab.to_string(), auto);
+        // glint-core measures a folder given as text.
+        let asking = self.source.folder_sizes(&location.text(), &tab.to_string(), auto);
         let began = Began {
             tab,
-            path,
+            location,
             previous,
             run,
             auto,
@@ -218,7 +219,7 @@ impl Explorer {
     fn sizes_measured(&mut self, began: Began, result: Result<Measured, SizesError>, cx: &mut Context<Self>) {
         let Began {
             tab,
-            path,
+            location,
             previous,
             run,
             auto,
@@ -228,7 +229,7 @@ impl Explorer {
                 self.actions.run_seq += 1;
                 let version = self.actions.run_seq;
                 self.save_sizes(
-                    &path,
+                    &location,
                     Some(SizeRun {
                         sizes: Arc::new(measured.sizes.into_iter().collect()),
                         total: measured.total,
@@ -246,12 +247,12 @@ impl Explorer {
             Err(error) => {
                 // Only the newest run puts back what was there before it (an older, stopped run must not undo a
                 // newer one's "running").
-                if self.size_run(&path).is_some_and(|current| current.run == run) {
+                if self.size_run(&location).is_some_and(|current| current.run == run) {
                     let restored = previous.map(|before| SizeRun {
                         running: false,
                         ..before
                     });
-                    self.save_sizes(&path, restored, cx);
+                    self.save_sizes(&location, restored, cx);
                 }
                 if !matches!(error, SizesError::Cancelled) {
                     cx.emit(ExplorerEvent::Action(ActionNotice::Failed {
@@ -264,8 +265,8 @@ impl Explorer {
     }
 
     /// Files (or takes away) the folder's run, tells everyone, and orders the rows again where they depend on it.
-    fn save_sizes(&mut self, path: &str, run: Option<SizeRun>, cx: &mut Context<Self>) {
-        let key = path_key(path);
+    fn save_sizes(&mut self, location: &Location, run: Option<SizeRun>, cx: &mut Context<Self>) {
+        let key = location.fold_key();
         match run {
             Some(run) => {
                 self.actions.sizes.insert(key, run);
@@ -287,11 +288,13 @@ impl Explorer {
                 None => break,
             };
         }
-        cx.emit(ExplorerEvent::SizesChanged { path: path.to_string() });
+        cx.emit(ExplorerEvent::SizesChanged {
+            path: location.text().into_owned(),
+        });
         let showing: Vec<TabId> = self
             .tabs
             .values()
-            .filter(|t| t.find.is_none() && same_path(&t.path, path))
+            .filter(|t| t.find.is_none() && t.location.same(location))
             .map(|t| t.id)
             .collect();
         for id in showing {

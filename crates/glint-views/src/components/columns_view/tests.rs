@@ -128,7 +128,9 @@ impl Rig {
 
     fn path(&mut self) -> String {
         self.explorer.read_with(&self.visual, |e, _| {
-            e.pane_tab(0).map(|t| t.path.clone()).unwrap_or_default()
+            e.pane_tab(0)
+                .map(|t| t.location.text().into_owned())
+                .unwrap_or_default()
         })
     }
 

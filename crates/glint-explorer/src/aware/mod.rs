@@ -665,8 +665,13 @@ impl Aware {
             return;
         };
         self.pulses.beat(folder, Instant::now());
-        let shown = explorer::try_explorer(cx)
-            .and_then(|explorer| explorer.read(cx).active_tab().map(|tab| pulse::key(&tab.path)));
+        // The watcher names folders by their text.
+        let shown = explorer::try_explorer(cx).and_then(|explorer| {
+            explorer
+                .read(cx)
+                .active_tab()
+                .map(|tab| pulse::key(&tab.location.text()))
+        });
         if shown.is_some_and(|shown| shown == pulse::key(folder)) {
             cx.notify();
             // "Changing now" has to go away by itself when the changes stop.

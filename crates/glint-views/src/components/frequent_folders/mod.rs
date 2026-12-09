@@ -17,7 +17,7 @@ use crate::platform::dragdrop::{Answer, DropEffect};
 use crate::{drops, theme};
 use crate::{i18n, t};
 use glint_model::format::now_ms;
-use glint_model::paths::{base_name, in_archive_path, is_folder_path, is_recent, parent_path};
+use glint_model::paths::{base_name, in_archive_path, is_folder_path, parent_path};
 use glint_model::rank::{Visit, frecency};
 use glint_model::store::OrderedMap;
 use std::path::{Path, PathBuf};
@@ -37,7 +37,7 @@ impl EventEmitter<FrequentFoldersEvent> for FrequentFolders {}
 /// Whether a tab gets the frequent folders above its files: it shows Recent, and no search runs
 /// there.
 pub fn shown_for(tab: &Tab) -> bool {
-    is_recent(&tab.path) && tab.find.is_none()
+    tab.location.is_recent() && tab.find.is_none()
 }
 
 /// The folders opened most, and most lately: the folders among `visits`, best frecency first (ties keep the order the

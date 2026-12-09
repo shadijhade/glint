@@ -131,11 +131,12 @@ impl Workspace {
             let explorer = explorer::explorer(cx).read(cx);
             let in_folder = explorer
                 .active_tab()
-                .is_some_and(|tab| tab.find.is_none() && glint_model::paths::is_folder_path(&tab.path));
+                .is_some_and(|tab| tab.find.is_none() && tab.location.is_folder_path());
             if !in_folder {
                 return;
             }
-            paths.push(explorer.current_path().to_string());
+            // The clipboard takes the path as text.
+            paths.push(explorer.current_location().text().into_owned());
         }
         let count = paths.len();
         cx.write_to_clipboard(ClipboardItem::new_string(paths.join("\r\n")));

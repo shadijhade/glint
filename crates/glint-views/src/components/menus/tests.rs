@@ -1595,9 +1595,9 @@ fn a_folders_menu_from_a_tile_opens_it_here(cx: &mut TestAppContext) {
     assert_eq!(labels(&ui.nodes())[0], "[Paste into folder|Copy path|Pin to sidebar]");
     ui.click("Open");
     ui.frame();
-    let path = ui
-        .explorer
-        .read_with(&ui.visual, |e, _| e.active_tab().map(|t| t.path.clone()));
+    let path = ui.explorer.read_with(&ui.visual, |e, _| {
+        e.active_tab().map(|t| t.location.text().into_owned())
+    });
     assert_eq!(path.as_deref(), Some(DOCS));
 }
 

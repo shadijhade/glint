@@ -26,8 +26,10 @@ use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use completion::{Look, Suggestion, Typed};
 use glint_model::entries::FileEntry;
+use glint_model::location::Location;
 use glint_model::paths::{THIS_PC, crumbs, in_archive_path, is_gallery, is_recent, is_recycle_bin, same_path};
 use look::{eased, look_icon, suggestion_name, tip};
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::Path;
@@ -80,7 +82,7 @@ struct CrumbView {
 /// Where Back or Forward goes, as its button says: a folder, or a search's results in it.
 #[derive(Clone, Debug, PartialEq)]
 struct Place {
-    path: String,
+    location: Location,
     /// The search's words, for a search.
     query: Option<String>,
 }
@@ -88,7 +90,7 @@ struct Place {
 impl Place {
     fn of(visit: &Visit) -> Place {
         Place {
-            path: visit.path.clone(),
+            location: visit.location.clone(),
             query: visit.search_query().map(str::to_string),
         }
     }
@@ -97,7 +99,9 @@ impl Place {
     fn same(place: Option<&Place>, visit: Option<&Visit>) -> bool {
         match (place, visit) {
             (None, None) => true,
-            (Some(place), Some(visit)) => place.path == visit.path && place.query.as_deref() == visit.search_query(),
+            (Some(place), Some(visit)) => {
+                place.location == visit.location && place.query.as_deref() == visit.search_query()
+            }
             _ => false,
         }
     }
@@ -160,7 +164,8 @@ impl Seen {
     /// explorer changes on every key press, and the bar is told each time.
     fn still(&self, explorer: &Explorer) -> bool {
         let tab = explorer.active_tab();
-        let path = tab.map_or(THIS_PC, |t| t.path.as_str());
+        // The bar holds the folder as text.
+        let path = tab.map_or(Cow::Borrowed(THIS_PC), |t| t.location.text());
         self.tab == explorer.active_tab_id()
             && self.path == path
             && Place::same(self.back.as_ref(), tab.and_then(|t| t.back.last()))
@@ -177,7 +182,8 @@ impl Seen {
 
     fn of(explorer: &Explorer) -> Seen {
         let tab = explorer.active_tab();
-        let path = tab.map_or_else(|| THIS_PC.to_string(), |t| t.path.clone());
+        // The bar shows the folder and its crumbs as text.
+        let path = tab.map_or_else(|| THIS_PC.to_string(), |t| t.location.text().into_owned());
         let archive = tab.and_then(|t| t.archive());
         let is_archive = |crumb: &str| archive.is_some_and(|a| same_path(crumb, &a.path) || same_path(crumb, &a.outer));
         let drives = explorer.drives().clone();

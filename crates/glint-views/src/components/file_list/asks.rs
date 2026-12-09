@@ -81,7 +81,7 @@ pub(crate) fn add_gallery_folder(tab: TabId, window: &mut Window, cx: &mut App) 
                 explorer.update(cx, |explorer, cx| {
                     let here = explorer
                         .tab(tab)
-                        .is_some_and(|t| glint_model::paths::is_gallery(&t.path) && t.find.is_none());
+                        .is_some_and(|t| t.location.is_gallery() && t.find.is_none());
                     if here {
                         explorer.reload(Some(tab), cx).detach();
                     }

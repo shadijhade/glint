@@ -12,6 +12,7 @@
 use crate::explorer::{self, Explorer, NavOptions, Wider};
 use crate::kit::prelude::*;
 use crate::{actions, startup};
+use glint_model::location::Location;
 use glint_model::paths::into_text;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -224,7 +225,8 @@ fn fly_dialog_step(head: (&str, &str), cx: &mut App) {
     let Some(main) = startup::main_window(cx) else {
         return;
     };
-    let folder = explorer::explorer(cx).read(cx).current_path().to_string();
+    // The steps name the folder as text.
+    let folder = explorer::explorer(cx).read(cx).current_location().text().into_owned();
     let files: Vec<String> = explorer::explorer(cx)
         .read(cx)
         .active_tab()
@@ -389,13 +391,14 @@ async fn ops(folder: &Path, cx: &mut AsyncApp) -> Vec<String> {
 /// Step 1: the folder is open in the active tab.
 async fn ops_open(folder: &Path, cx: &mut AsyncApp, log: &mut Vec<String>) -> bool {
     let dir = folder.to_string_lossy().into_owned();
-    let target = dir.clone();
+    let target = Location::from_path(folder);
     cx.update(|cx| explorer::explorer(cx).update(cx, |e, cx| e.navigate(target, NavOptions::default(), cx)));
     let opened = wait_for(cx, Duration::from_secs(10), |cx| {
         cx.update(|cx| {
             let e = explorer::explorer(cx).read(cx);
+            // The steps name folders as text.
             e.active_tab()
-                .is_some_and(|t| t.path.eq_ignore_ascii_case(&dir) && t.rows.len() >= 2)
+                .is_some_and(|t| t.location.text().eq_ignore_ascii_case(&dir) && t.rows.len() >= 2)
         })
     })
     .await;

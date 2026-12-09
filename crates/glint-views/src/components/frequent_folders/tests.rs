@@ -7,6 +7,7 @@ use crate::explorer::fake::{FakeDisk, file};
 use crate::explorer::{Explorer, Memory};
 use crate::state;
 use crate::testing::{self, role_of};
+use glint_model::location::Location;
 use glint_model::store::{AppState, StartFolder};
 use gpui_kit::test::{ClickOptions, TestWindowExt};
 use gpui_kit::{Entity, MouseButton, TestAppContext, VisualTestContext};
@@ -109,7 +110,9 @@ fn frame(visual: &mut VisualTestContext) {
 
 fn path(visual: &mut VisualTestContext, explorer: &Entity<Explorer>) -> String {
     explorer.read_with(&*visual, |e, _| {
-        e.pane_tab(0).map(|t| t.path.clone()).unwrap_or_default()
+        e.pane_tab(0)
+            .map(|t| t.location.text().into_owned())
+            .unwrap_or_default()
     })
 }
 
@@ -195,10 +198,10 @@ fn a_middle_click_opens_a_new_tab_and_stays_here(cx: &mut TestAppContext) {
     explorer.read_with(&visual, |e, _| {
         let tabs = &e.panes()[0].tabs;
         assert_eq!(tabs.len(), 2);
-        assert_eq!(e.tab(tabs[1]).map(|t| t.path.as_str()), Some(WORK));
+        assert_eq!(e.tab(tabs[1]).map(|t| &t.location), Some(&Location::parse(WORK)));
         assert_ne!(
-            e.tab(tabs[0]).map(|t| t.path.as_str()),
-            Some(WORK),
+            e.tab(tabs[0]).map(|t| &t.location),
+            Some(&Location::parse(WORK)),
             "this tab stays where it was"
         );
     });

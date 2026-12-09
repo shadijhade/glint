@@ -5,11 +5,12 @@ use super::{REREAD_PAUSE_MAX, REREAD_SLOW, Refresh};
 use crate::explorer::model::Explorer;
 use crate::explorer::tab::Rereading;
 use crate::explorer::types::{ExplorerEvent, NavOptions, Notice, TabId};
-use glint_model::paths::{THIS_PC, parent_path, same_path};
+use glint_model::location::{Location, Place};
+use glint_model::paths::{into_text, same_path};
 use gpui_kit::AppContext as _;
 use gpui_kit::{Context, Task};
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 impl Explorer {
@@ -21,7 +22,7 @@ impl Explorer {
         let Some(t) = self.tabs.get_mut(&id) else {
             return Task::ready(());
         };
-        if t.path == THIS_PC {
+        if t.location.is_this_pc() {
             return self.refresh_drives(cx);
         }
         // The tab is on its way to a folder. Reading the one it is leaving again would be the newer navigation
@@ -32,11 +33,11 @@ impl Explorer {
             t.nav.reload_waiting = true;
             return Task::ready(());
         }
-        let (path, was_archive) = (t.path.clone(), t.archive().is_some());
+        let (location, was_archive) = (t.location.clone(), t.archive().is_some());
         // A false result from a navigation that was overtaken by a newer one isn't a missing folder.
         let seq = t.nav.seq + 1;
         let navigation = self.navigate_task(
-            path.clone(),
+            location.clone(),
             NavOptions {
                 no_history: true,
                 quiet: true,
@@ -57,7 +58,9 @@ impl Explorer {
                 return;
             }
             this.update(cx, |_, cx| {
-                cx.emit(ExplorerEvent::Notice(Notice::NoLongerAvailable { path: path.clone() }));
+                cx.emit(ExplorerEvent::Notice(Notice::NoLongerAvailable {
+                    path: location.text().into_owned(),
+                }));
             })
             .ok();
             let up_options = |silent: bool| NavOptions {
@@ -67,21 +70,21 @@ impl Explorer {
                 ..Default::default()
             };
             if !was_archive {
-                navigate_in(&this, cx, parent_path(&path), up_options(false)).await;
+                navigate_in(&this, cx, location.parent(), up_options(false)).await;
                 return;
             }
             // A changed (or deleted) archive: the nearest folder above that's still there, in it or out of it.
-            let mut at = parent_path(&path);
-            while at != THIS_PC {
+            let mut at = location.parent();
+            while !at.is_this_pc() {
                 if navigate_in(&this, cx, at.clone(), up_options(true)).await != Walk::Failed {
                     return;
                 }
                 if !this.update(cx, |this, _| this.tabs.contains_key(&id)).unwrap_or(false) {
                     return;
                 }
-                at = parent_path(&at);
+                at = at.parent();
             }
-            navigate_in(&this, cx, THIS_PC.to_string(), up_options(false)).await;
+            navigate_in(&this, cx, Location::Place(Place::ThisPc), up_options(false)).await;
         })
     }
 
@@ -93,7 +96,7 @@ impl Explorer {
             .filter(|id| {
                 self.tabs
                     .get(id)
-                    .is_some_and(|t| t.find.is_none() && t.path != THIS_PC && same_path(folder, &t.watched_folder()))
+                    .is_some_and(|t| t.find.is_none() && is_watched(folder, t.watched_folder()))
             })
             .collect();
         for id in shown {
@@ -141,7 +144,7 @@ impl Explorer {
                 let wanted = again.filter(|again| {
                     this.tabs
                         .get(&id)
-                        .is_some_and(|t| t.find.is_none() && same_path(again, &t.watched_folder()))
+                        .is_some_and(|t| t.find.is_none() && is_watched(again, t.watched_folder()))
                 });
                 if let Some(again) = wanted {
                     this.reread(id, &again, cx);
@@ -162,19 +165,20 @@ impl Explorer {
             .tabs
             .values()
             .filter(|t| {
-                let path = t.path.to_lowercase();
+                // The share comes as text, so the tab's location is compared as text.
+                let path = t.location.text().to_lowercase();
                 path == top || path.strip_prefix(&top).is_some_and(|rest| rest.starts_with('\\'))
             })
             .map(|t| t.id)
             .collect();
         for tab in leaving {
-            self.navigate(THIS_PC, NavOptions::in_tab(tab), cx);
+            self.navigate(Location::Place(Place::ThisPc), NavOptions::in_tab(tab), cx);
         }
     }
 
     /// A share whose server doesn't answer: knocked on every few seconds while the tab shows it so, and read again as
     /// soon as it answers (asleep, it may take a minute or two to wake). Gives up after ten minutes.
-    pub fn watch_server(id: TabId, path: String, cx: &mut Context<Self>) {
+    pub fn watch_server(id: TabId, location: Location, cx: &mut Context<Self>) {
         thread_local! {
             /// The tabs a server is watched for (Try again lands on the same page again: one watch is enough). Per thread
             /// because the explorer lives on the UI thread only, and `watch_server` is an associated function with
@@ -184,7 +188,8 @@ impl Explorer {
         if !WATCHED.with(|w| w.borrow_mut().insert(id)) {
             return;
         }
-        let server = glint_core::remote::smb::server_of(&path).to_string();
+        // glint-core finds a share's server in the share's path as text.
+        let server = glint_core::remote::smb::server_of(&location.text()).to_string();
         cx.spawn(async move |this, cx| {
             struct Done(TabId);
             impl Drop for Done {
@@ -199,7 +204,7 @@ impl Explorer {
                 let still = this
                     .update(cx, |e, _| {
                         e.tabs.get(&id).is_some_and(|t| {
-                            same_path(&t.path, &path)
+                            t.location.same(&location)
                                 && t.no_access().is_some_and(|n| {
                                     matches!(n.share, Some(glint_core::remote::smb::Trouble::Asleep { .. }))
                                 })
@@ -258,4 +263,9 @@ impl Explorer {
         let reading = self.source.entries_of(vec![PathBuf::from(path)]);
         Box::pin(async move { reading.await.first().map_or(0, |entry| entry.modified) })
     }
+}
+
+/// Whether `folder`, which the watcher names as text, is the folder `watched`.
+fn is_watched(folder: &str, watched: Option<&Path>) -> bool {
+    watched.is_some_and(|watched| same_path(folder, &into_text(watched)))
 }

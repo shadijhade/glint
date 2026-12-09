@@ -8,7 +8,7 @@ use crate::components::menus::on_disk;
 use crate::explorer::{Explorer, TabId, same_item};
 use glint_model::entries::FileEntry;
 use glint_model::grid::TileSize;
-use glint_model::paths::{into_text, is_folder_path, same_path};
+use glint_model::paths::{into_text, same_path};
 use glint_model::store::{Settings, ViewMode};
 
 /// Two files to compare: the first pane's on the left.
@@ -132,14 +132,15 @@ impl Facts {
         let closed = tab.is_closed();
         Facts {
             tab: Some(tab.id),
-            path: tab.path.clone(),
+            // The command bar names the folder as text.
+            path: tab.location.text().into_owned(),
             shows: Shows {
                 find: tab.find.is_some(),
                 flat: explorer.is_flat(tab.id),
                 mapped,
             },
             folder: FolderFacts {
-                in_folder: is_folder_path(&tab.path),
+                in_folder: tab.location.is_folder_path(),
                 can_flat: explorer.can_flatten(tab.id),
                 has_folders: has_folders(tab),
             },
@@ -150,8 +151,9 @@ impl Facts {
                 bin,
             },
             // At the top of an archive on disk (not one inside another): it can be extracted whole.
+            // The listing names the archive's folders as text.
             whole_archive: archive
-                .filter(|a| same_path(&tab.path, &a.path) && same_path(&a.path, &a.outer))
+                .filter(|a| same_path(&tab.location.text(), &a.path) && same_path(&a.path, &a.outer))
                 .map(|a| a.outer.clone()),
             selected: tab.selection.len(),
             pair: compare_pair(explorer),
@@ -280,7 +282,7 @@ fn compare_pair(explorer: &Explorer) -> Option<Pair> {
     {
         return Some(ordered(one, theirs));
     }
-    if other.archive().is_some() || same_path(&tab.path, &other.path) {
+    if other.archive().is_some() || tab.location.same(&other.location) {
         return None;
     }
     let namesake = other

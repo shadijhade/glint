@@ -22,7 +22,8 @@ use glint_model::entries::{FileEntry, Sort};
 use glint_model::format::now_ms;
 use glint_model::grid::zoom_tiles;
 use glint_model::groups::GroupBy;
-use glint_model::paths::{THIS_PC, base_name, is_gallery, is_recent, is_recycle_bin, same_path};
+use glint_model::location::{Location, Place};
+use glint_model::paths::{THIS_PC, base_name, same_path};
 use glint_model::store::{FolderViewPatch, Settings, StartFolder};
 use gpui_kit::{App, AppContext as _, Context, EventEmitter, Subscription, Task};
 use std::collections::{HashMap, HashSet};
@@ -40,7 +41,7 @@ const FLASH_FOR: Duration = Duration::from_millis(1200);
 /// A tab Ctrl+Shift+T can bring back.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct ClosedTab {
-    pub path: String,
+    pub location: Location,
     pub view: ViewMode,
     pub pane: usize,
     pub index: usize,
@@ -234,7 +235,10 @@ impl Explorer {
             this.on_core_event(event, cx);
         }));
         let mut tabs = HashMap::new();
-        tabs.insert(first, Tab::blank(first, THIS_PC, ViewMode::List, None));
+        tabs.insert(
+            first,
+            Tab::blank(first, Location::Place(Place::ThisPc), ViewMode::List, None),
+        );
         Explorer {
             source,
             tabs,
@@ -357,10 +361,12 @@ impl Explorer {
         self.dual_view.shown
     }
 
-    /// The active tab's folder, or This PC.
+    /// The active tab's location, or This PC.
     #[must_use]
-    pub fn current_path(&self) -> &str {
-        self.active_tab().map_or(THIS_PC, |t| t.path.as_str())
+    pub fn current_location(&self) -> &Location {
+        /// Where an explorer with no active tab is.
+        static NO_TAB: Location = Location::Place(Place::ThisPc);
+        self.active_tab().map_or(&NO_TAB, |t| &t.location)
     }
 
     /// The archive a tab's folder is in (the active tab's by default), from its listing; `None` for a folder
@@ -531,11 +537,11 @@ impl Explorer {
         let own = self
             .tabs
             .get(&id)
-            .filter(|t| prefs.list.per_folder_views && t.find.is_none() && t.path != THIS_PC);
+            .filter(|t| prefs.list.per_folder_views && t.find.is_none() && !t.location.is_this_pc());
         if let Some(tab) = own {
-            let path = tab.path.clone();
+            let key = tab.location.lower_key();
             self.memory.set_folder_view(
-                &path,
+                &key,
                 Some(FolderViewPatch {
                     sort: Some(sort),
                     ..Default::default()
@@ -675,10 +681,10 @@ impl Explorer {
         let find = tab.find.is_some();
         let per_folder = prefs.list.per_folder_views;
         // The folder's own columns and sort (and list or grid), or, until it has its own, its kind's.
-        let own = (per_folder && !find && tab.path != THIS_PC)
-            .then(|| self.memory.folder_view(&tab.path))
+        let own = (per_folder && !find && !tab.location.is_this_pc())
+            .then(|| self.memory.folder_view(&tab.location.lower_key()))
             .flatten();
-        let bin = is_recycle_bin(&tab.path) && !find;
+        let bin = tab.location.is_recycle_bin() && !find;
         let columns = if find || bin {
             vec![ColumnId::Modified, ColumnId::Size]
         } else {
@@ -715,10 +721,10 @@ impl Explorer {
             && self
                 .known
                 .iter()
-                .any(|k| k.id == KnownId::Downloads && same_path(&k.path, &tab.path));
-        let place = if is_recent(&tab.path) && !find {
+                .any(|k| k.id == KnownId::Downloads && same_path(&k.path, &tab.location.text()));
+        let place = if tab.location.is_recent() && !find {
             Some(FolderPlace::Recent)
-        } else if is_gallery(&tab.path) && !find {
+        } else if tab.location.is_gallery() && !find {
             Some(FolderPlace::Gallery)
         } else if downloads {
             Some(FolderPlace::Downloads)
@@ -808,7 +814,8 @@ impl Explorer {
     pub fn wants_row_media(&self, id: TabId) -> bool {
         self.tabs.get(&id).is_some_and(|tab| {
             let (sort, _) = self.rows_order(tab);
-            let dated = sort.key == glint_model::entries::SortKey::Taken && is_gallery(&tab.path) && tab.find.is_none();
+            let dated =
+                sort.key == glint_model::entries::SortKey::Taken && tab.location.is_gallery() && tab.find.is_none();
             super::rows::reads_media(sort) && !dated
         })
     }
@@ -921,7 +928,7 @@ impl Explorer {
                 let galleries: Vec<TabId> = self
                     .tabs
                     .values()
-                    .filter(|t| is_gallery(&t.path) && t.find.is_none())
+                    .filter(|t| t.location.is_gallery() && t.find.is_none())
                     .map(|t| t.id)
                     .collect();
                 for id in galleries {

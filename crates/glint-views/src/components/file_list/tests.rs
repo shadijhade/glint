@@ -174,7 +174,7 @@ impl Ui {
 
     fn path(&mut self) -> String {
         self.explorer
-            .read_with(&self.visual, |e, _| e.current_path().to_string())
+            .read_with(&self.visual, |e, _| e.current_location().text().into_owned())
     }
 
     fn role_of(&mut self, label: &str) -> Option<Role> {

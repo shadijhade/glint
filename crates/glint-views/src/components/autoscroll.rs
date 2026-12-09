@@ -12,6 +12,8 @@
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::theme;
+use glint_model::location::Location;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 /// A press that moves less than this far (pixels) before the button goes up is a click, as a press on an item
@@ -56,7 +58,7 @@ pub struct Autoscroll {
     pointer: Point<Pixels>,
     phase: Phase,
     /// What a click opens in a new tab: the folder or the archive the button went down on.
-    opens: Option<String>,
+    opens: Option<PathBuf>,
     /// What scrolls: the list or the grid the button went down on.
     handle: ScrollHandle,
     /// Whether its window was the active one when it started: the scrolling ends when that changes.
@@ -80,7 +82,7 @@ pub trait Autoscrolls: Sized + 'static {
 pub fn press<V: Autoscrolls>(
     view: &mut V,
     at: Point<Pixels>,
-    opens: Option<String>,
+    opens: Option<PathBuf>,
     handle: ScrollHandle,
     window: &mut Window,
     cx: &mut Context<V>,
@@ -218,7 +220,8 @@ fn released<V: Autoscrolls>(view: &mut V, button: MouseButton, cx: &mut Context<
         Phase::Held { steered: false } if button == MouseButton::Middle => {
             if let Some(path) = scroll.opens.take() {
                 end(view, cx);
-                crate::explorer::explorer(cx).update(cx, |explorer, cx| explorer.open_in_new_tab(&path, cx));
+                let opens = Location::from_path(path);
+                crate::explorer::explorer(cx).update(cx, |explorer, cx| explorer.open_in_new_tab(opens, cx));
             } else {
                 scroll.phase = Phase::Free;
             }

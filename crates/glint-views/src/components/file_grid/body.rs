@@ -2,9 +2,9 @@
 
 use super::{
     Context, DispatchPhase, FileGrid, FileGridEvent, InteractiveElement, IntoElement, Measured, MouseButton,
-    MouseMoveEvent, MouseUpEvent, ParentElement, PinchEvent, Pixels, Point, Rc, Role, ScrollEvent, ScrollableElement,
-    SortScope, StatefulInteractiveElement, Styled, TestSupportExt, Window, autoscroll, canvas, div, empty, px, t,
-    theme, tile, uniform_list,
+    MouseMoveEvent, MouseUpEvent, ParentElement, PathBuf, PinchEvent, Pixels, Point, Rc, Role, ScrollEvent,
+    ScrollableElement, SortScope, StatefulInteractiveElement, Styled, TestSupportExt, Window, autoscroll, canvas, div,
+    empty, px, t, theme, tile, uniform_list,
 };
 
 impl FileGrid {
@@ -81,7 +81,7 @@ impl FileGrid {
     /// tab) or of nothing to open, or on the empty part: the body scrolls with it.
     pub(super) fn middle_down(
         &mut self,
-        opens: Option<String>,
+        opens: Option<PathBuf>,
         at: Point<Pixels>,
         window: &mut Window,
         cx: &mut Context<Self>,

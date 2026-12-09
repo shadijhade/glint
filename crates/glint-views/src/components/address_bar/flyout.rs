@@ -94,7 +94,7 @@ fn folder_items(entries: &[FileEntry], show_hidden: bool) -> Vec<Suggestion> {
         .map(|e| Suggestion {
             name: e.name.clone(),
             detail: None,
-            // A suggestion opens as a tab's folder, which is text.
+            // The bar's suggestions name places as text.
             path: into_text(e.path.clone()),
             dir: true,
             archive: !e.dir,
@@ -170,13 +170,15 @@ impl AddressBar {
         places
             .into_iter()
             .map(|visit| {
-                let name = explorer.tab_name(&visit.path);
+                // The bar's suggestions name places as text.
+                let path = visit.location.text().into_owned();
+                let name = explorer.tab_name(&path);
                 match visit.search_query() {
                     // No words: the flat view of the folder.
                     Some("") => Suggestion {
                         name: t!("Every file in {place}", place = name).to_string(),
                         detail: None,
-                        path: visit.path.clone(),
+                        path,
                         dir: true,
                         archive: false,
                         look: Look::Search,
@@ -184,19 +186,22 @@ impl AddressBar {
                     Some(query) => Suggestion {
                         name: format!("“{query}”"),
                         detail: Some(t!("in {place}", place = name).to_string()),
-                        path: visit.path.clone(),
+                        path,
                         dir: true,
                         archive: false,
                         look: Look::Search,
                     },
-                    None => Suggestion {
-                        name,
-                        detail: None,
-                        path: visit.path.clone(),
-                        dir: true,
-                        archive: false,
-                        look: self.look_of(&visit.path),
-                    },
+                    None => {
+                        let look = self.look_of(&path);
+                        Suggestion {
+                            name,
+                            detail: None,
+                            path,
+                            dir: true,
+                            archive: false,
+                            look,
+                        }
+                    }
                 }
             })
             .collect()

@@ -9,6 +9,7 @@ use super::*;
 use crate::testing;
 use glint_model::columns::ColumnId;
 use glint_model::entries::{Sort, SortKey};
+use glint_model::location::Location;
 use gpui_kit::{Entity, TestAppContext};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -1829,7 +1830,7 @@ fn columns_are_a_folders_own_with_per_folder_views_and_everyones_without(cx: &mu
     h.read(cx, |e| assert_ne!(e.active_tab().expect("tab").columns, columns));
     // Back to "like other folders".
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.reset_folder_view("C:\\a", cx));
+    h.run(cx, |e, cx| e.reset_folder_view(&Location::parse("C:\\a"), cx));
     h.read(cx, |e| {
         assert!(e.memory().folder_view("C:\\a").is_none());
         assert_ne!(e.active_tab().expect("tab").columns, columns);

@@ -16,7 +16,6 @@ use crate::notices::name_of;
 use crate::platform::window_state::ProgressState;
 use crate::platform::{launch, preview_host, secondary, tray, window_state};
 use crate::{core_bridge, explorer, persistence, state, t, workspace};
-use glint_model::paths::THIS_PC;
 use glint_win::window::{Hwnd, Show};
 use std::path::PathBuf;
 use std::rc::Rc;

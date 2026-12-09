@@ -10,6 +10,7 @@ use crate::explorer::{FindEngine, Found, Listed, LoadState, NavOptions, NoAccess
 use crate::state;
 use crate::testing;
 use glint_model::cut::Cut;
+use glint_model::location::Location;
 use glint_model::store::ViewMode;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
@@ -413,7 +414,7 @@ fn save_keeps_the_search_in_the_sidebar_and_saved_takes_it_out(cx: &mut TestAppC
 
 #[test]
 fn a_search_saved_in_another_case_still_counts_as_saved() {
-    let mut tab = Tab::blank(TabId(1), "C:\\a", ViewMode::List, None);
+    let mut tab = Tab::blank(TabId(1), Location::parse("C:\\a"), ViewMode::List, None);
     tab.find = Some(crate::explorer::FindRun {
         query: "report".into(),
         scope: "C:\\A".into(),
@@ -442,7 +443,7 @@ fn a_search_saved_in_another_case_still_counts_as_saved() {
 
 /// A tab whose folder the index listed, with what Windows said about it.
 fn from_index(no_access: Option<NoAccess>) -> Tab {
-    let mut tab = Tab::blank(TabId(7), "C:\\locked", ViewMode::List, None);
+    let mut tab = Tab::blank(TabId(7), Location::parse("C:\\locked"), ViewMode::List, None);
     tab.listing = Some(Listed {
         path: "C:\\locked".into(),
         entries: Arc::from(Vec::new()),
@@ -522,7 +523,7 @@ fn a_folder_on_disk_or_denied_outright_has_no_closed_bar() {
     }
     assert_eq!(bar_of_tab(&tab, &[], None), Bar::Hidden);
     // Not listed at all: the folder's own view says why, not a bar over a list.
-    let mut denied = Tab::blank(TabId(8), "C:\\locked", ViewMode::List, None);
+    let mut denied = Tab::blank(TabId(8), Location::parse("C:\\locked"), ViewMode::List, None);
     denied.load = LoadState::NoAccess(NoAccess::default());
     assert_eq!(bar_of_tab(&denied, &[], None), Bar::Hidden);
 }

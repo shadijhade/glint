@@ -3,8 +3,8 @@
 
 use super::{
     App, Cell, Context, DropOver, FileGrid, GridLayout, LAST_WIDTH, Measured, Metrics, MouseDownEvent, MouseUpEvent,
-    PREFETCH_AFTER, PaneView, Path, Rc, SortPlace, SortScope, Window, ahead, empty, grid_columns, handler, is_gallery,
-    is_recent, keep_place, lego, nearest_f32, place_of, state, theme, tile, tile_layout, top_of,
+    PREFETCH_AFTER, PaneView, Path, Rc, SortPlace, SortScope, Window, ahead, empty, grid_columns, handler, keep_place,
+    lego, nearest_f32, place_of, state, theme, tile, tile_layout, top_of,
 };
 
 impl FileGrid {
@@ -14,7 +14,7 @@ impl FileGrid {
         let tab = explorer.pane_tab(self.pane)?;
         let view_key = tab.view_key();
         let recycled = tab.is_recycle_bin();
-        let gallery = is_gallery(&tab.path);
+        let gallery = tab.location.is_gallery();
         let search = tab.find.is_some();
         let scope = SortScope {
             place: if recycled {
@@ -28,7 +28,7 @@ impl FileGrid {
             in_archive: tab.archive().is_some(),
         };
         // The sizes "Folder sizes" measured for this folder (a search's results come from many folders).
-        let run = explorer.size_run(&tab.path).filter(|_| !search);
+        let run = explorer.size_run(&tab.location).filter(|_| !search);
         // How the items differ from the other pane's (search results have none).
         let diffs = explorer.comparison_of(tab.id).filter(|_| !search);
         let diff_same = diffs
@@ -38,7 +38,7 @@ impl FileGrid {
         // A search speaks for itself; a plain folder, the Gallery and Recent by what the listing holds.
         let place = if gallery {
             empty::Place::Gallery
-        } else if is_recent(&tab.path) {
+        } else if tab.location.is_recent() {
             empty::Place::Recent
         } else {
             empty::Place::Plain

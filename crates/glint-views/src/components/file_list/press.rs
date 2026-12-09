@@ -4,7 +4,7 @@ use super::{FileList, FileListEvent};
 use crate::explorer::OpenHow;
 use crate::kit::prelude::*;
 use glint_model::entries::{is_archive_file, is_recycled};
-use glint_model::paths::{in_archive_path, into_text};
+use glint_model::paths::in_archive_path;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -124,9 +124,7 @@ impl FileList {
         let additive = event.modifiers.control || event.modifiers.platform;
         match event.button {
             MouseButton::Middle => {
-                // What a middle press opens becomes a tab's folder, which is text.
-                let opens =
-                    ((entry.dir || is_archive_file(&entry)) && !is_recycled(&entry)).then(|| into_text(entry.path));
+                let opens = ((entry.dir || is_archive_file(&entry)) && !is_recycled(&entry)).then_some(entry.path);
                 self.middle_down(opens, event.position, window, cx);
             }
             MouseButton::Right => {

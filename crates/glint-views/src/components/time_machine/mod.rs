@@ -192,7 +192,8 @@ impl TimeMachineModel {
                 }
             }
             ExplorerEvent::TabChanged(tab) if this.shown.contains(tab) => {
-                let Some(path) = exp.read(cx).tab(*tab).map(|t| t.path.clone()) else {
+                // Time Machine keeps the folder as text.
+                let Some(path) = exp.read(cx).tab(*tab).map(|t| t.location.text().into_owned()) else {
                     return;
                 };
                 let changed = this.tabs.get(tab).is_none_or(|state| !same_path(&state.folder, &path));
@@ -664,14 +665,16 @@ pub fn visible(cx: &App, tab: TabId) -> bool {
 
 /// Shows or hides Time Machine for `tab`.
 pub fn set(cx: &mut App, tab: TabId, on: bool) {
-    let folder = explorer(cx).read(cx).tab(tab).map(|t| t.path.clone());
+    // Time Machine keeps the folder as text.
+    let folder = explorer(cx).read(cx).tab(tab).map(|t| t.location.text().into_owned());
     let model = shared(cx);
     model.update(cx, |m, cx| m.set(tab, on, folder, cx));
 }
 
 /// Toggles Time Machine for `tab`.
 pub fn toggle(cx: &mut App, tab: TabId) {
-    let folder = explorer(cx).read(cx).tab(tab).map(|t| t.path.clone());
+    // Time Machine keeps the folder as text.
+    let folder = explorer(cx).read(cx).tab(tab).map(|t| t.location.text().into_owned());
     let model = shared(cx);
     model.update(cx, |m, cx| m.toggle(tab, folder, cx));
 }

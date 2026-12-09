@@ -260,6 +260,7 @@ mod tests {
     use crate::explorer::{ExplorerHandle, NavOptions, ViewMode};
     use crate::testing;
     use glint_model::entries::{MediaFacts, Sort, SortKey};
+    use glint_model::location::Location;
     use glint_model::marks::Marks;
     use gpui_kit::{AppContext as _, TestAppContext};
 
@@ -521,7 +522,8 @@ mod tests {
         let _guard = testing::lock();
         let w = world(cx, &some_marks());
         let first = w.explorer.read_with(cx, |e, _| e.active_tab_id());
-        w.explorer.update(cx, |e, cx| e.new_tab(Some("C:\\b"), cx));
+        w.explorer
+            .update(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
         cx.run_until_parked();
         let shown = w.explorer.read_with(cx, |e, _| e.active_tab_id());
         assert_ne!(first, shown);

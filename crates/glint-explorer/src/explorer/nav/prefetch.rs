@@ -3,6 +3,7 @@
 use super::{HOVER_FOR, PREFETCH_FRESH, PREFETCH_MOST};
 use crate::explorer::model::Explorer;
 use crate::explorer::types::{ExplorerEvent, ListError, Listed};
+use glint_model::location::Location;
 use glint_model::paths::{in_archive_path, into_text, is_folder_path};
 use gpui_kit::Context;
 use std::path::Path;
@@ -150,9 +151,9 @@ impl Explorer {
         self.prefetch_gen
     }
 
-    /// Takes the listing read ahead for `path`, if there is a fresh one: it's used once.
-    pub(super) fn claim_prefetch(&mut self, path: &str) -> Option<Claim> {
-        let key = path.to_lowercase();
+    /// Takes the listing read ahead for `target`, if there is a fresh one: it's used once.
+    pub(super) fn claim_prefetch(&mut self, target: &Location) -> Option<Claim> {
+        let key = target.lower_key();
         let entry = self.prefetched.get_mut(&key)?;
         if entry.at.elapsed() > PREFETCH_FRESH {
             self.prefetched.remove(&key);
@@ -199,9 +200,10 @@ impl Explorer {
 /// The [`ListError`] of reading the folder, when no listing read ahead can be used.
 pub(super) async fn read_folder(
     source: &dyn crate::explorer::source::Source,
-    target: &str,
+    target: &Location,
     claim: Option<Claim>,
 ) -> Result<Listed, ListError> {
+    let target = &target.text();
     if let Some(claim) = claim {
         let (stamp, listed) = match claim {
             Claim::Ready(stamp, listed) => (stamp, listed),

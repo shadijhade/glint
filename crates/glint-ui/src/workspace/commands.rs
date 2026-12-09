@@ -17,7 +17,8 @@ use crate::platform::dragdrop;
 use crate::{dialogs, t};
 use glint_model::entries::FileEntry;
 use glint_model::format::plural;
-use glint_model::paths::{base_name, into_text, same_path};
+use glint_model::location::Location;
+use glint_model::paths::{base_name, into_text};
 use glint_model::store::ViewMode;
 use std::path::{Path, PathBuf};
 
@@ -25,9 +26,9 @@ impl Workspace {
     /// "Search here" on a folder (the folder menu, the sidebar's): the folder opens in this tab and the search
     /// box takes the keyboard. What is typed there is looked for in names and inside the files.
     fn search_in(folder: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let folder = folder.to_string();
+        let folder = Location::parse(folder);
         let opening = explorer::explorer(cx).update(cx, |e, cx| {
-            if same_path(e.current_path(), &folder) {
+            if e.current_location().same(&folder) {
                 Task::ready(true)
             } else {
                 e.navigate_task(folder, explorer::NavOptions::default(), cx)
@@ -135,7 +136,7 @@ impl Workspace {
         {
             return Some(ordered(one, theirs));
         }
-        if other.archive().is_some() || same_path(&tab.path, &other.path) {
+        if other.archive().is_some() || tab.location.same(&other.location) {
             return None;
         }
         let namesake = other

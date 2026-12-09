@@ -14,6 +14,7 @@ use crate::explorer::{self, Explorer, ExplorerEvent};
 use crate::kit::prelude::*;
 use crate::platform::secondary;
 use crate::{actions, state, t, theme};
+use glint_model::location::Location;
 use glint_model::store::{SavedSearch, ViewMode};
 
 use crate::explorer::fake::{FakeDisk, file, file_at, folder, path_with_unit};
@@ -474,7 +475,7 @@ fn the_zoom_goes_from_the_list_to_the_grids_tiles_and_back_and_the_folder_stays(
         visual.run_until_parked();
         visual.update(|window, cx| {
             window.render_frame(cx);
-            let path = explorer::explorer(cx).read(cx).current_path().to_string();
+            let path = explorer::explorer(cx).read(cx).current_location().text().into_owned();
             (Workspace::shown_in(0, cx), state::settings(cx).tile_size, path)
         })
     };
@@ -838,7 +839,7 @@ fn the_mouses_side_buttons_walk_the_history(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, _workspace) = open_workspace(cx, false);
     let path = |visual: &mut VisualTestContext| {
-        visual.update(|_, cx| explorer::explorer(cx).read(cx).current_path().to_string())
+        visual.update(|_, cx| explorer::explorer(cx).read(cx).current_location().text().into_owned())
     };
     visual.update(|_, cx| {
         explorer::explorer(cx).update(cx, |e, cx| {
@@ -867,7 +868,10 @@ fn backspace_and_the_side_buttons_bring_back_the_search_a_folder_was_opened_from
         visual.update(|_, cx| {
             let explorer = explorer::explorer(cx);
             let tab = explorer.read(cx).active_tab().expect("a tab");
-            (tab.path.clone(), tab.find.as_ref().map(|find| find.query.clone()))
+            (
+                tab.location.text().into_owned(),
+                tab.find.as_ref().map(|find| find.query.clone()),
+            )
         })
     };
     // A search in C:\Work, and a folder opened from its results.
@@ -926,7 +930,9 @@ fn backspace_and_the_side_buttons_bring_back_the_search_a_folder_was_opened_from
     settle(&mut visual);
     assert_eq!(shown(&mut visual), ("C:\\Work".into(), Some("src".into())));
     // Backspace in the list with nothing to go back to: up.
-    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.new_tab(Some("C:\\Work\\src"), cx)));
+    visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\Work\\src")), cx));
+    });
     settle(&mut visual);
     visual.update(|window, cx| {
         window.render_frame(cx);

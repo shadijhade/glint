@@ -45,7 +45,7 @@ use crate::state::UiState;
 use crate::theme::Tone;
 use crate::{i18n, state, t, theme};
 use glint_model::format::format_count;
-use glint_model::paths::{into_text, is_folder_path, same_path};
+use glint_model::paths::into_text;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -186,14 +186,14 @@ pub fn bar_of(explorer: &Explorer, pane: usize) -> Bar {
             _ => Bar::Hidden,
         };
     }
-    if tab.find.is_some() || !is_folder_path(&tab.path) {
+    if tab.find.is_some() || !tab.location.is_folder_path() {
         return Bar::Hidden;
     }
     let other = explorer.pane_tab(1 - pane);
     // The other pane has opened a folder and isn't showing a search.
-    let other_ready = other.filter(|o| o.ready && is_folder_path(&o.path) && o.find.is_none());
+    let other_ready = other.filter(|o| o.ready && o.location.is_folder_path() && o.find.is_none());
     let other_writable = other_ready.is_some_and(|o| o.archive().is_none() && !o.is_closed());
-    let same_folder = other_ready.is_some_and(|o| same_path(&tab.path, &o.path));
+    let same_folder = other_ready.is_some_and(|o| tab.location.same(&o.location));
     let comparison = explorer.comparison_of(tab.id);
     let pending = comparison.is_none()
         && !same_folder

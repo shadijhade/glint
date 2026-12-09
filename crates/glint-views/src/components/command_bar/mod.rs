@@ -504,7 +504,8 @@ impl CommandBar {
             .explorer
             .read(cx)
             .active_tab()
-            .map(|tab| tab.path.clone())
+            // Quick folders are kept as text.
+            .map(|tab| tab.location.text().into_owned())
             .unwrap_or_default();
         let quick = quick::folder_rows(&state::settings(cx).quick_folders, &folder, now_ms());
         self.open_menu("new", menus::new_menu(&kinds, quick), t!("New"), window, cx);

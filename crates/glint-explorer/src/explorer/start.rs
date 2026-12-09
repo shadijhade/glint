@@ -11,7 +11,8 @@ use super::nav::{Walk, Walking, navigate_in};
 use super::source::Effect;
 use super::tab::Tab;
 use super::types::{ExplorerEvent, LaunchTarget, NavOptions, Pane, TabId, ViewMode};
-use glint_model::paths::{RECENT, THIS_PC, in_archive_path, is_folder_path, parent_path};
+use glint_model::location::{Location, Place};
+use glint_model::paths::{THIS_PC, into_text};
 use glint_model::store::{Session, SessionPane, StartFolder};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
@@ -81,7 +82,7 @@ impl Explorer {
                     if navigate_in(&this, cx, start, options).await == Walk::Failed
                         && navigate_in(&this, cx, home, NavOptions::in_tab(first)).await == Walk::Failed
                     {
-                        navigate_in(&this, cx, THIS_PC.to_string(), NavOptions::in_tab(first)).await;
+                        navigate_in(&this, cx, Location::Place(Place::ThisPc), NavOptions::in_tab(first)).await;
                     }
                 }
             }
@@ -97,7 +98,7 @@ impl Explorer {
     /// Sets up the tabs the app starts with, and says which folders to open (the first half of `init`).
     fn begin(&mut self, launch: &[LaunchTarget], cx: &mut Context<Self>) -> Start {
         let prefs = Prefs::read(cx);
-        let home = self.home_folder().to_string();
+        let home = Location::parse(self.home_folder());
         let session = self.memory.session().cloned();
         let restored = match session {
             Some(session) if prefs.restore_tabs => self.restore_session(&session),
@@ -113,16 +114,21 @@ impl Explorer {
             let view = self.tabs.get(&id).map_or(ViewMode::List, |t| t.view);
             self.tabs.insert(
                 id,
-                Tab::blank(id, &first.path, view, first.select.as_deref().map(Path::new)),
+                Tab::blank(
+                    id,
+                    Location::parse(&first.path),
+                    view,
+                    first.select.as_deref().map(Path::new),
+                ),
             );
             let last = self.place_outside_tabs(rest, false);
             self.show_on_start(last);
             Start::Tabs(self.visible_tabs())
         } else {
-            let last = self.memory.last_folder().map(str::to_string);
+            let last = self.memory.last_folder().map(Location::parse);
             let start = match (prefs.start_folder, last) {
-                (StartFolder::ThisPc, _) => THIS_PC.to_string(),
-                (StartFolder::Recent, _) => RECENT.to_string(),
+                (StartFolder::ThisPc, _) => Location::Place(Place::ThisPc),
+                (StartFolder::Recent, _) => Location::Place(Place::Recent),
                 (StartFolder::Last, Some(last)) => last,
                 _ => home.clone(),
             };
@@ -144,6 +150,7 @@ impl Explorer {
         let mut panes = Vec::new();
         for pane in session.panes.iter().filter(|p| !p.paths.is_empty()).take(2) {
             let mut ids = Vec::new();
+            // The session keeps its tabs' places as text.
             for (i, path) in pane.paths.iter().enumerate() {
                 let id = self.new_tab_id();
                 let view = match pane.views.as_ref().and_then(|v| v.get(i)) {
@@ -151,7 +158,7 @@ impl Explorer {
                     Some(&ViewMode::Columns) => ViewMode::Columns,
                     _ => ViewMode::List,
                 };
-                tabs.insert(id, Tab::blank(id, path, view, None));
+                tabs.insert(id, Tab::blank(id, Location::parse(path), view, None));
                 ids.push(id);
             }
             let at = pane.active.min(ids.len().saturating_sub(1));
@@ -174,13 +181,10 @@ impl Explorer {
     /// attempt starts at once, so a navigation the caller starts right after wins over it.
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
     pub(super) fn open_tab(&mut self, id: TabId, cx: &mut Context<Self>) -> Task<()> {
-        let path = self
-            .tabs
-            .get(&id)
-            .map_or_else(|| THIS_PC.to_string(), |t| t.path.clone());
-        let home = self.home_folder().to_string();
-        let first = (path != THIS_PC).then(|| self.begin_walk(id, path.clone(), silently(id), cx));
-        cx.spawn(async move |this, cx| open_tab_walk(&this, cx, id, path, home, first).await)
+        let location = self.tabs.get(&id).map(|t| t.location.clone()).unwrap_or_default();
+        let home = Location::parse(self.home_folder());
+        let first = (!location.is_this_pc()).then(|| self.begin_walk(id, location.clone(), silently(id), cx));
+        cx.spawn(async move |this, cx| open_tab_walk(&this, cx, id, location, home, first).await)
     }
 
     /// Records each pane's tabs for the next start. Only once start-up has restored them.
@@ -195,10 +199,15 @@ impl Explorer {
                 .panes
                 .iter()
                 .map(|pane| SessionPane {
+                    // The session keeps its tabs' places as text.
                     paths: pane
                         .tabs
                         .iter()
-                        .map(|id| self.tabs.get(id).map_or(THIS_PC, |t| t.path.as_str()).to_string())
+                        .map(|id| {
+                            self.tabs
+                                .get(id)
+                                .map_or_else(|| THIS_PC.to_string(), |t| t.location.text().into_owned())
+                        })
                         .collect(),
                     active: pane.tabs.iter().position(|&t| t == pane.active).unwrap_or(0),
                     views: Some(
@@ -224,8 +233,10 @@ impl Explorer {
             let Some(tab) = self.tabs.get(&id) else {
                 continue;
             };
-            if tab.listing.is_some() && is_folder_path(&tab.path) {
-                let folder = tab.watched_folder();
+            if tab.listing.is_some()
+                && let Some(folder) = tab.watched_folder()
+            {
+                let folder = into_text(folder);
                 let key = folder.to_lowercase();
                 // A repeated key keeps its place and takes the later value.
                 match folders.iter_mut().find(|(k, _)| *k == key) {
@@ -250,12 +261,15 @@ impl Explorer {
     /// The folders shown in the panes now go to Rust, for the next start to read ahead (`startup_hint`), a
     /// moment after they last changed.
     pub(super) fn hint_startup(&mut self, cx: &mut Context<Self>) {
+        // glint-core reads the folders ahead by their text.
         let paths: Vec<String> = self
             .shown_panes()
             .iter()
             .filter_map(|p| self.tabs.get(&p.active))
-            .map(|t| t.path.clone())
-            .filter(|p| is_folder_path(p) && !in_archive_path(p))
+            .filter_map(|t| match &t.location {
+                Location::Disk(path) => Some(into_text(path)),
+                Location::Archive { .. } | Location::Place(_) => None,
+            })
             .collect();
         let key = paths.join("\n");
         if key == self.hinted {
@@ -272,9 +286,12 @@ impl Explorer {
 
     /// The folder shown goes to Rust, for Ctrl+Alt+G or Ctrl+G in a file dialog (`report_folder`).
     pub(super) fn report_folder(&mut self) {
-        let path = self.current_path();
-        if !path.is_empty() && path != self.reported_folder && is_folder_path(path) && !in_archive_path(path) {
-            let path = path.to_string();
+        let Location::Disk(path) = self.current_location() else {
+            return;
+        };
+        // glint-core names the folder to file dialogs as text.
+        let path = into_text(path);
+        if path != self.reported_folder {
             self.reported_folder.clone_from(&path);
             self.source.effect(Effect::ReportFolder(path));
         }
@@ -297,7 +314,11 @@ enum Start {
     /// These tabs, each at its own folder.
     Tabs(Vec<TabId>),
     /// The start folder in the first tab; Home, then This PC, if it won't open.
-    Folder { start: String, silent: bool, home: String },
+    Folder {
+        start: Location,
+        silent: bool,
+        home: Location,
+    },
 }
 
 /// Options for the quiet attempts of opening a tab for the first time.
@@ -314,14 +335,14 @@ async fn open_tab_walk(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
     id: TabId,
-    path: String,
-    home: String,
+    location: Location,
+    home: Location,
     first: Option<Walking>,
 ) {
     let mut first = first;
-    if path != THIS_PC {
-        let mut at = path;
-        while at != THIS_PC {
+    if !location.is_this_pc() {
+        let mut at = location;
+        while !at.is_this_pc() {
             let walk = match first.take() {
                 Some(walking) => walking.finish(this, cx).await,
                 None => navigate_in(this, cx, at.clone(), silently(id)).await,
@@ -333,11 +354,11 @@ async fn open_tab_walk(
             if !this.update(cx, |this, _| this.tabs.contains_key(&id)).unwrap_or(false) {
                 return;
             }
-            at = parent_path(&at);
+            at = at.parent();
         }
         if navigate_in(this, cx, home, silently(id)).await != Walk::Failed {
             return;
         }
     }
-    navigate_in(this, cx, THIS_PC.to_string(), NavOptions::in_tab(id)).await;
+    navigate_in(this, cx, Location::Place(Place::ThisPc), NavOptions::in_tab(id)).await;
 }

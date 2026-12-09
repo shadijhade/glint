@@ -28,7 +28,7 @@ impl Workspace {
             let tab = explorer.pane_tab(pane);
             (
                 tab.is_some_and(frequent_folders::shown_for),
-                tab.is_some_and(|tab| glint_model::paths::is_gallery(&tab.path)),
+                tab.is_some_and(|tab| tab.location.is_gallery()),
             )
         };
         let shows_rows = matches!(Self::shown_in(pane, cx), Some(Shown::List | Shown::Grid) | None);

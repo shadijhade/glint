@@ -49,7 +49,8 @@ use super::tab::{PathSet, Selection};
 use super::types::TabId;
 use crate::core_bridge::CallError;
 use glint_model::entries::{DiffStatus, FileEntry, compare_entries, is_hidden};
-use glint_model::paths::{base_name, is_folder_path, same_path};
+use glint_model::location::Location;
+use glint_model::paths::base_name;
 use gpui_kit::{AppContext as _, Context, Task};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -193,7 +194,7 @@ struct Compared {
 #[derive(Clone)]
 struct Side {
     tab: TabId,
-    path: String,
+    location: Location,
     /// The listing's entries; `None` for a search, or no listing.
     entries: Option<Arc<[FileEntry]>>,
     sizes: Option<Arc<HashMap<String, u64>>>,
@@ -221,7 +222,7 @@ struct Barred {
 #[derive(Clone, Debug, PartialEq)]
 struct Key {
     show_hidden: bool,
-    panes: Vec<(TabId, String, usize, usize, u64, usize, usize)>,
+    panes: Vec<(TabId, Location, usize, usize, u64, usize, usize)>,
     /// The deeper answer's number, and whether each pane reads it.
     deep: (u64, bool, bool),
 }
@@ -269,7 +270,7 @@ impl Explorer {
             self.toggle_dual(cx);
         }
         let panes: Vec<TabId> = self.panes.iter().map(|p| p.active).collect();
-        let (now, then) = (now.to_string(), then.to_string());
+        let (now, then) = (Location::parse(now), Location::parse(then));
         cx.spawn(async move |this, cx| {
             let Some(&left) = panes.first() else {
                 return;
@@ -279,7 +280,7 @@ impl Explorer {
                     tab: Some(left),
                     ..Default::default()
                 };
-                this.navigate_task(&now, options, cx)
+                this.navigate_task(now, options, cx)
             });
             if let Ok(first) = first {
                 first.await;
@@ -290,7 +291,7 @@ impl Explorer {
                         tab: Some(right),
                         ..Default::default()
                     };
-                    this.navigate_task(&then, options, cx)
+                    this.navigate_task(then, options, cx)
                 });
                 if let Ok(second) = second {
                     second.await;
@@ -369,7 +370,7 @@ impl Explorer {
                     let ptr = |e: &Option<Arc<[FileEntry]>>| e.as_ref().map_or(0, |e| e.as_ptr() as usize);
                     (
                         s.tab,
-                        s.path.clone(),
+                        s.location.clone(),
                         ptr(&s.entries),
                         s.entries.as_ref().map_or(0, |e| e.len()),
                         s.sizes_version,
@@ -391,9 +392,9 @@ impl Explorer {
         let mut jobs: Vec<Option<Job>> = Vec::new();
         for i in 0..2 {
             let (own, other) = (&sides[i], &sides[1 - i]);
-            let same_folder = same_path(&own.path, &other.path);
+            let same_folder = own.location.same(&other.location);
             let job = match (&own.entries, &other.listed) {
-                (Some(entries), Some(listed)) if is_folder_path(&own.path) && !same_folder => Some(Job {
+                (Some(entries), Some(listed)) if own.location.is_folder_path() && !same_folder => Some(Job {
                     tab: own.tab,
                     own: entries.clone(),
                     other: listed.clone(),
@@ -435,17 +436,17 @@ impl Explorer {
     /// Everything about one pane that a comparison reads.
     fn side_of(&self, tab: TabId) -> Side {
         let t = self.tabs.get(&tab);
-        let path = t.map(|t| t.path.clone()).unwrap_or_default();
+        let location = t.map(|t| t.location.clone()).unwrap_or_default();
         let searching = t.is_some_and(|t| t.find.is_some());
         let listed = t.and_then(Tab::shared_entries);
-        let run = self.size_run(&path).filter(|_| !searching);
+        let run = self.size_run(&location).filter(|_| !searching);
         Side {
             tab,
             entries: listed.clone().filter(|_| !searching),
             sizes: run.map(|r| r.sizes.clone()),
             sizes_version: run.map_or(0, |r| r.version),
             listed,
-            path,
+            location,
             ready: t.is_some_and(|t| t.ready),
             searching,
             barred: Barred {
@@ -530,7 +531,7 @@ impl Job {
 /// What the deeper comparison is asked: the arguments of `compare_folders`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct DeepRequest {
-    /// The left pane's folder.
+    /// The left pane's folder, as text: glint-core compares folders given so.
     pub left: String,
     /// The right pane's folder.
     pub right: String,
@@ -790,12 +791,12 @@ impl Explorer {
             return None;
         }
         let (own, other) = (sides.first()?, sides.get(1)?);
-        let other_ready = other.ready && is_folder_path(&other.path) && !other.searching;
-        let own_ok = !own.searching && is_folder_path(&own.path) && own.listed.is_some() && !own.barred.archive;
-        (other_ready && !other.barred.archive && !other.barred.closed && own_ok && !same_path(&own.path, &other.path))
+        let other_ready = other.ready && other.location.is_folder_path() && !other.searching;
+        let own_ok = !own.searching && own.location.is_folder_path() && own.listed.is_some() && !own.barred.archive;
+        (other_ready && !other.barred.archive && !other.barred.closed && own_ok && !own.location.same(&other.location))
             .then(|| DeepRequest {
-                left: own.path.clone(),
-                right: other.path.clone(),
+                left: own.location.text().into_owned(),
+                right: other.location.text().into_owned(),
                 subfolders: prefs.compare.subfolders,
                 contents: prefs.compare.contents,
                 hidden: prefs.list.show_hidden,
@@ -807,13 +808,13 @@ impl Explorer {
     /// with today's options; none while the other pane isn't a folder it can compare with.
     fn pair_key(sides: &[Side], i: usize, prefs: &Prefs) -> Option<String> {
         let other = sides.get(1usize.saturating_sub(i))?;
-        if !(other.ready && is_folder_path(&other.path) && !other.searching) {
+        if !(other.ready && other.location.is_folder_path() && !other.searching) {
             return None;
         }
         Some(
             DeepRequest {
-                left: sides.first()?.path.clone(),
-                right: sides.get(1)?.path.clone(),
+                left: sides.first()?.location.text().into_owned(),
+                right: sides.get(1)?.location.text().into_owned(),
                 subfolders: prefs.compare.subfolders,
                 contents: prefs.compare.contents,
                 hidden: prefs.list.show_hidden,

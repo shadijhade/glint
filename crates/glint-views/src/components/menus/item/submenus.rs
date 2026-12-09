@@ -41,7 +41,7 @@ pub(super) fn recycled_menu(targets: &[FileEntry]) -> Vec<Option<Node>> {
             Entry::task(
                 t!("Open the folder it was deleted from"),
                 IconName::FolderOpen,
-                // A tab's folder is text.
+                // The menus' tasks name folders as text.
                 Task::Navigate(into_text(origin)),
             )
             .node()

@@ -1,6 +1,6 @@
 //! The taskbar button: Back, Forward and Up under its preview, and its Jump List.
 
-use super::{App, Global, THIS_PC, Task, core_bridge, explorer, main_hwnd, persistence, window_state};
+use super::{App, Global, Task, core_bridge, explorer, main_hwnd, persistence, window_state};
 
 /// Back, Forward and Up under the taskbar button's preview follow the folder on screen, and act on it.
 pub(super) fn keep_thumb_buttons(cx: &mut App) {
@@ -10,7 +10,7 @@ pub(super) fn keep_thumb_buttons(cx: &mut App) {
         let Some(tab) = explorer.read(cx).active_tab() else {
             return;
         };
-        let now = (!tab.back.is_empty(), !tab.forward.is_empty(), tab.path != THIS_PC);
+        let now = (!tab.back.is_empty(), !tab.forward.is_empty(), !tab.is_this_pc());
         if shown == Some(now) {
             return;
         }

@@ -36,7 +36,9 @@ impl Workspace {
         let Some(tab) = explorer.active_tab() else {
             return accent;
         };
-        let path = tab.path.as_str();
+        // The accent is told from the folder's text.
+        let text = tab.location.text();
+        let path = text.as_ref();
         if tab.is_this_pc() {
             return accent;
         }

@@ -524,7 +524,7 @@ impl Workspace {
                     .filter(|tab| {
                         show && pane < explorer.shown_panes().len()
                             && tab.find.is_none()
-                            && glint_model::paths::is_folder_path(&tab.path)
+                            && tab.location.is_folder_path()
                             && !disk_usage::shows(cx, tab.id)
                     })
                     .and_then(|tab| tab.listing.as_ref())

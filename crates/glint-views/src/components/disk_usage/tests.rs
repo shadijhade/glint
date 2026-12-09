@@ -12,6 +12,7 @@ use crate::explorer::{self, ExplorerEvent, Notice};
 use crate::platform::dragdrop::DropEffect;
 use crate::testing;
 use glint_model::entries::attr;
+use glint_model::location::Location;
 use glint_model::paths::join_path;
 use glint_model::usage::{NO_PARENT, UsageEngine, UsageGrowth, UsageMap, WAS_NOT_THERE};
 use gpui_kit::test::TestWindowExt;
@@ -329,7 +330,9 @@ impl Env {
 
     fn path(&mut self) -> String {
         self.explorer.read_with(&self.visual, |e, _| {
-            e.pane_tab(0).map(|t| t.path.clone()).unwrap_or_default()
+            e.pane_tab(0)
+                .map(|t| t.location.text().into_owned())
+                .unwrap_or_default()
         })
     }
 
@@ -879,8 +882,10 @@ fn toggling_a_tab_off_stops_pdu_and_closing_the_tab_drops_the_map(cx: &mut TestA
     assert_eq!(fake.cancelled(), [tab.to_string()], "the pdu run that was going stops");
 
     // A second tab's map goes when the tab closes.
-    env.visual
-        .update(|_, cx| env.explorer.update(cx, |e, cx| e.new_tab(Some("C:\\data"), cx)));
+    env.visual.update(|_, cx| {
+        env.explorer
+            .update(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\data")), cx));
+    });
     env.settle();
     let second = env.explorer.read_with(&env.visual, |e, _| e.active_tab_id());
     assert_ne!(second, tab);

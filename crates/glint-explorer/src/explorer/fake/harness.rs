@@ -62,7 +62,7 @@ pub trait ExplorerRig {
 
     /// The active tab's folder, as text.
     fn path(&self, cx: &TestAppContext) -> String {
-        self.read(cx, |e| e.current_path().to_string())
+        self.read(cx, |e| e.current_location().text().into_owned())
     }
 
     /// The names the list draws.

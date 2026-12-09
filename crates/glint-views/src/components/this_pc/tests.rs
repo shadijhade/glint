@@ -9,6 +9,7 @@ use crate::platform::dragdrop::{Answer, DropAnswers, DropEvent};
 use crate::state;
 use crate::testing::{self, has, index, role_of};
 use glint_model::format::format_size;
+use glint_model::location::Location;
 use glint_model::paths::THIS_PC;
 use glint_model::store::StartFolder;
 use gpui_kit::test::{ClickOptions, TestQueryExt as _, TestWindowExt};
@@ -131,7 +132,9 @@ fn navigate(visual: &mut VisualTestContext, explorer: &Entity<Explorer>, target:
 /// The path the pane's tab shows now.
 fn path(visual: &mut VisualTestContext, explorer: &Entity<Explorer>) -> String {
     explorer.read_with(&*visual, |e, _| {
-        e.pane_tab(0).map(|t| t.path.clone()).unwrap_or_default()
+        e.pane_tab(0)
+            .map(|t| t.location.text().into_owned())
+            .unwrap_or_default()
     })
 }
 
@@ -200,9 +203,9 @@ fn a_middle_click_opens_the_folder_in_a_new_tab_and_stays_here(cx: &mut TestAppC
     explorer.read_with(&visual, |e, _| {
         let tabs = &e.panes()[0].tabs;
         assert_eq!(tabs.len(), 2, "one new tab beside This PC");
-        assert_eq!(e.tab(tabs[1]).map(|t| t.path.as_str()), Some(HOME));
+        assert_eq!(e.tab(tabs[1]).map(|t| &t.location), Some(&Location::parse(HOME)));
         assert_eq!(
-            e.tab(tabs[0]).map(|t| t.path.as_str()),
+            e.tab(tabs[0]).map(|t| t.location.text()).as_deref(),
             Some(THIS_PC),
             "This PC stays where it was"
         );

@@ -16,6 +16,7 @@ use crate::testing::{self, Host, click, has, role_of};
 use glint_core::cleanup::Mode;
 use glint_model::file_types::kind_of;
 use glint_model::format::format_size;
+use glint_model::location::Location;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::collections::HashMap;
@@ -752,7 +753,7 @@ fn showing_an_item_closes_the_dialog_and_opens_its_folder(cx: &mut TestAppContex
             explorer::explorer(cx)
                 .read(cx)
                 .active_tab()
-                .is_some_and(|tab| tab.path == "C:\\Repos\\app")
+                .is_some_and(|tab| tab.location == Location::parse("C:\\Repos\\app"))
         })
     });
 }

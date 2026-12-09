@@ -8,7 +8,8 @@ use super::model::Explorer;
 use super::ops::notify_failed;
 use super::ops_types::{Failing, NewKind, OpNotice, UndoAction};
 use super::types::{ExplorerEvent, TabId};
-use glint_model::paths::{base_name, into_text, is_folder_path};
+use glint_model::location::Location;
+use glint_model::paths::{base_name, into_text};
 use gpui_kit::{Context, Task};
 use std::path::Path;
 use std::sync::Arc;
@@ -55,10 +56,10 @@ impl Explorer {
 
     /// Where a new item can be made: the open folder, if it is a folder on disk that can be changed. Says why not
     /// when it can't (an archive, a folder Windows keeps closed).
-    fn new_item_folder(&mut self, cx: &mut Context<Self>) -> Option<(TabId, String)> {
+    fn new_item_folder(&mut self, cx: &mut Context<Self>) -> Option<(TabId, Location)> {
         let tab = self.active_tab_id();
-        let path = self.tabs.get(&tab)?.path.clone();
-        if !is_folder_path(&path) {
+        let folder = self.tabs.get(&tab)?.location.clone();
+        if !folder.is_folder_path() {
             return None;
         }
         if self.archive_of(Some(tab)).is_some() {
@@ -69,7 +70,7 @@ impl Explorer {
             self.closed_notice(Some(tab), cx);
             return None;
         }
-        Some((tab, path))
+        Some((tab, folder))
     }
 
     /// A search shown in the tab ends (stopped if it runs) and its filter clears: the new item is in the folder.
@@ -115,10 +116,10 @@ impl Explorer {
     /// Creates `name`, a folder or an empty file, in the open folder, numbered like File Explorer when the name is
     /// taken; reads the folder again with it selected and, with `rename`, starts renaming it. Undo recycles it.
     fn make_item(&mut self, name: &str, dir: bool, rename: bool, cx: &mut Context<Self>) -> Task<()> {
-        let Some((tab, path)) = self.new_item_folder(cx) else {
+        let Some((tab, folder)) = self.new_item_folder(cx) else {
             return Task::ready(());
         };
-        let creating = self.source.create_entry(Path::new(&path), name, dir);
+        let creating = self.source.create_entry(Path::new(&folder.os_text()), name, dir);
         cx.spawn(async move |this, cx| {
             let created = match creating.await {
                 Ok(created) => created,
@@ -136,7 +137,7 @@ impl Explorer {
                         cx,
                     );
                     this.end_search(tab, cx);
-                    this.show_in(tab, &path, Some(vec![created]), cx)
+                    this.show_in(tab, folder, Some(vec![created]), cx)
                 })
                 .ok();
             if let Some(navigation) = navigation {
@@ -152,10 +153,10 @@ impl Explorer {
     /// Explorer names it, and starts renaming it; one its app makes is selected once it's there.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn new_of_kind(&mut self, kind: NewKind, cx: &mut Context<Self>) -> Task<()> {
-        let Some((tab, path)) = self.new_item_folder(cx) else {
+        let Some((tab, folder)) = self.new_item_folder(cx) else {
             return Task::ready(());
         };
-        let making = self.source.new_file(Path::new(&path), &kind.ext);
+        let making = self.source.new_file(Path::new(&folder.os_text()), &kind.ext);
         cx.spawn(async move |this, cx| {
             let created = match making.await {
                 Ok(created) => created,
@@ -185,7 +186,7 @@ impl Explorer {
                         })),
                     }
                     this.end_search(tab, cx);
-                    this.show_in(tab, &path, created.clone().map(|c| vec![c]), cx)
+                    this.show_in(tab, folder, created.clone().map(|c| vec![c]), cx)
                 })
                 .ok();
             if let Some(navigation) = navigation {

@@ -46,7 +46,7 @@ fn world(cx: &mut TestAppContext) -> World {
 impl World {
     fn path(&mut self) -> String {
         self.cx
-            .update(|cx| explorer::explorer(cx).read(cx).current_path().to_string())
+            .update(|cx| explorer::explorer(cx).read(cx).current_location().text().into_owned())
     }
 
     fn tab(&mut self) -> explorer::TabId {

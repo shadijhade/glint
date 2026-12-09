@@ -142,7 +142,7 @@ impl Rig {
                 list.iter()
                     .map(|v| match v.search_query() {
                         Some(query) => format!("search:{query}"),
-                        None => v.path.clone(),
+                        None => v.location.text().into_owned(),
                     })
                     .collect()
             };

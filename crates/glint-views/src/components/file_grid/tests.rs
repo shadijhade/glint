@@ -10,6 +10,7 @@ use crate::explorer::{FileOp, NavOptions, ViewMode};
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
 use crate::testing::under;
 use crate::{drops, testing};
+use glint_model::paths::into_text;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{InputEvent as _, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
@@ -103,7 +104,7 @@ impl Env {
 
     fn path(&self) -> String {
         self.explorer
-            .read_with(&self.visual, |e, _| e.current_path().to_string())
+            .read_with(&self.visual, |e, _| e.current_location().text().into_owned())
     }
 
     fn tile_names(&mut self) -> Vec<String> {

@@ -197,7 +197,7 @@ impl GalleryMonths {
             explorer
                 .read(cx)
                 .pane_tab(self.pane)
-                .filter(|tab| glint_model::paths::is_gallery(&tab.path) && tab.find.is_none())
+                .filter(|tab| tab.location.is_gallery() && tab.find.is_none())
                 .map(|tab| tab.rows.clone())
         };
         let Some(rows) = rows else {

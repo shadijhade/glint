@@ -12,7 +12,7 @@ use super::ops_types::{ArchiveJob, Failing, FileOp, JobKind, OpNotice, UndoActio
 use super::queue::queue_in;
 use super::types::{ExplorerEvent, TabId};
 use glint_model::entries::child_path;
-use glint_model::paths::{THIS_PC, base_name, into_text, is_folder_path};
+use glint_model::paths::{base_name, into_text, is_folder_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -112,7 +112,7 @@ impl Explorer {
     /// (`paste`). With no files on the clipboard, a picture or text on it becomes a new file named in place.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn paste(&mut self, dest: Option<&Path>, cx: &mut Context<Self>) -> Task<()> {
-        let dest = dest.map_or_else(|| PathBuf::from(self.current_path()), Path::to_path_buf);
+        let dest = dest.map_or_else(|| self.current_dest(), Path::to_path_buf);
         let Some(tab) = self.paste_target(&dest, cx) else {
             return Task::ready(());
         };
@@ -166,16 +166,21 @@ impl Explorer {
         })
     }
 
+    /// Where a paste goes when no folder is given: the active tab's location as a path, every unit kept.
+    pub(super) fn current_dest(&self) -> PathBuf {
+        PathBuf::from(self.current_location().os_text().into_owned())
+    }
+
     /// Checks that `dest` can be pasted into, saying why not if it can't; the active tab's id if it can.
     pub(super) fn paste_target(&mut self, dest: &Path, cx: &mut Context<Self>) -> Option<TabId> {
         let tab = self.active_tab_id();
         if !pastes_into(dest) {
             return None;
         }
-        let here = same_item(
-            dest,
-            Path::new(self.tabs.get(&tab).map_or(THIS_PC, |t| t.path.as_str())),
-        );
+        let here = self
+            .tabs
+            .get(&tab)
+            .is_some_and(|t| same_item(dest, Path::new(&t.location.os_text())));
         if here && self.archive_of(Some(tab)).is_some() {
             Self::read_only_notice(cx);
             return None;
@@ -191,7 +196,7 @@ impl Explorer {
     /// and Resume, and checked after copying (Settings → Files).
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn paste_queued(&mut self, dest: Option<&Path>, cx: &mut Context<Self>) -> Task<()> {
-        let dest = dest.map_or_else(|| PathBuf::from(self.current_path()), Path::to_path_buf);
+        let dest = dest.map_or_else(|| self.current_dest(), Path::to_path_buf);
         if !pastes_into(&dest) {
             return Task::ready(());
         }
@@ -223,7 +228,7 @@ impl Explorer {
     /// clipboard moves, even a cut. Every link made is a step of its own for Ctrl+Z, which removes the link only.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn paste_as_links(&mut self, dest: Option<&Path>, cx: &mut Context<Self>) -> Task<()> {
-        let dest = dest.map_or_else(|| PathBuf::from(self.current_path()), Path::to_path_buf);
+        let dest = dest.map_or_else(|| self.current_dest(), Path::to_path_buf);
         let Some(tab) = self.paste_target(&dest, cx) else {
             return Task::ready(());
         };

@@ -198,7 +198,14 @@ impl StatusBar {
             };
             let (paths, total) = candidates(tab.entries(), now);
             self.feed.stats.retain(|path, _| paths.contains(path));
-            let items = written(tab.entries(), &paths, &self.feed.stats, &self.feed.items, &tab.path);
+            // The feed says where each file is from the folder's text.
+            let items = written(
+                tab.entries(),
+                &paths,
+                &self.feed.stats,
+                &self.feed.items,
+                &tab.location.text(),
+            );
             (items, total.saturating_sub(paths.len()))
         };
         if items != self.feed.items || more != self.feed.more {

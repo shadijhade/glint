@@ -13,7 +13,8 @@ use crate::explorer::{ExplorerEvent, NavOptions, TabId, explorer};
 use crate::state;
 use glint_model::entries::FileEntry;
 use glint_model::format::now_ms;
-use glint_model::paths::{into_text, is_folder_path, parent_path, same_path};
+use glint_model::location::Location;
+use glint_model::paths::{is_folder_path, same_path};
 use glint_model::usage::{
     UsageEngine, UsageGrowth, UsageItem, UsageMap, WAS_NOT_THERE, WRITTEN_SINCE, prune_usage, sub_usage, usage_entries,
 };
@@ -333,7 +334,8 @@ impl Usage {
             return;
         }
         let explorer = explorer(cx);
-        let Some(path) = explorer.read(cx).tab(tab).map(|t| t.path.clone()) else {
+        // Disk usage maps a folder by its text.
+        let Some(path) = explorer.read(cx).tab(tab).map(|t| t.location.text().into_owned()) else {
             return;
         };
         // A name being edited is the list's.
@@ -576,7 +578,8 @@ impl Usage {
         cx.spawn(async move |this, cx| {
             reload.await;
             this.update(cx, |this, cx| {
-                let path = explorer.read(cx).tab(tab).map(|t| t.path.clone());
+                // Disk usage maps a folder by its text.
+                let path = explorer.read(cx).tab(tab).map(|t| t.location.text().into_owned());
                 if let Some(path) = path.filter(|p| is_folder_path(p)) {
                     this.map_path(tab, &path, true, cx);
                 }
@@ -610,10 +613,11 @@ impl Usage {
         let _span = crate::perf::span("usage listing");
         let Some(run) = self.runs.get(&tab) else { return };
         let explorer = explorer(cx);
+        // Disk usage maps a folder by its text.
         let Some((path, has_listing)) = explorer
             .read(cx)
             .tab(tab)
-            .map(|t| (t.path.clone(), t.listing.is_some()))
+            .map(|t| (t.location.text().into_owned(), t.listing.is_some()))
         else {
             return;
         };
@@ -638,7 +642,8 @@ impl Usage {
             this.update(cx, |this, cx| {
                 this.timers.remove(&tab);
                 let Some(run) = this.runs.get(&tab) else { return };
-                let path = explorer(cx).read(cx).tab(tab).map(|t| t.path.clone());
+                // Disk usage maps a folder by its text.
+                let path = explorer(cx).read(cx).tab(tab).map(|t| t.location.text().into_owned());
                 let from_index = run.shown.as_ref().is_some_and(|s| s.map.engine != UsageEngine::Pdu);
                 if let Some(path) = path.filter(|p| !run.running && from_index && same_path(&run.path, p)) {
                     this.map_path(tab, &path, false, cx);
@@ -719,9 +724,9 @@ impl Usage {
         let Some(renaming) = explorer.read(cx).tab(tab).and_then(|t| t.renaming.clone()) else {
             return;
         };
-        // A tab's folder is text.
-        let folder = parent_path(&into_text(renaming.as_path()));
-        let same_folder = same_path(&folder, &run.path);
+        let folder = Location::from_path(renaming.as_path()).parent();
+        // Disk usage keeps the folder it maps as text.
+        let same_folder = folder.same(&Location::parse(&run.path));
         self.set(tab, false, cx);
         if same_folder {
             return;

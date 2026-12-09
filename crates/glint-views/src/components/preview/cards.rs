@@ -9,7 +9,8 @@ use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::entries::{FileEntry, attr};
 use glint_model::format::{format_count, format_size};
-use glint_model::paths::{into_text, parent_path, same_path};
+use glint_model::location::Location;
+use glint_model::paths::into_text;
 use gpui_kit::{Subscription, Task};
 
 /// A state that is a line or two and an icon, with nothing to load.
@@ -127,12 +128,11 @@ impl FolderCard {
             return (recycled.then_some(self.entry.size), false, false);
         };
         let explorer = explorer.read(cx);
-        // Folder sizes are kept by the folder's path as text.
-        let parent = parent_path(&into_text(self.entry.path.clone()));
+        let parent = Location::from_path(self.entry.path.clone()).parent();
         let measured = explorer.folder_size(&parent, &self.entry.name);
         (
             measured.or_else(|| recycled.then_some(self.entry.size)),
-            same_path(&parent, explorer.current_path()),
+            parent.same(explorer.current_location()),
             explorer.is_sizing(),
         )
     }
@@ -244,8 +244,7 @@ impl ArchiveCard {
 impl Render for ArchiveCard {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
-        // Opened like a folder, the archive becomes a tab's folder, which is text.
-        let path = into_text(self.entry.path.clone());
+        let archive = Location::from_path(self.entry.path.clone());
         let summary = match &self.facts {
             None => None,
             Some(Err(error)) => Some(sentence(error.to_string()).into_any_element()),
@@ -312,9 +311,9 @@ impl Render for ArchiveCard {
                     .label(t!("Open like a folder"))
                     .accessibility_label(t!("Open like a folder"))
                     .on_click(move |_, _, cx| {
-                        let path = path.clone();
+                        let archive = archive.clone();
                         explorer::explorer(cx)
-                            .update(cx, |explorer, cx| explorer.navigate(path, NavOptions::default(), cx));
+                            .update(cx, |explorer, cx| explorer.navigate(archive, NavOptions::default(), cx));
                     }),
             )
     }

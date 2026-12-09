@@ -16,7 +16,8 @@ use super::ops_types::{
 use super::types::{ExplorerEvent, NavOptions, TabId};
 use glint_model::entries::child_path;
 use glint_model::format::plural;
-use glint_model::paths::{base_name, into_text, is_folder_path, is_recycle_bin};
+use glint_model::location::Location;
+use glint_model::paths::{base_name, into_text, is_recycle_bin};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashSet;
 use std::ffi::OsStr;
@@ -228,12 +229,12 @@ impl Explorer {
     pub(super) fn show_in(
         &mut self,
         tab: TabId,
-        folder: &str,
+        folder: Location,
         select: Option<Vec<PathBuf>>,
         cx: &mut Context<Self>,
     ) -> Task<bool> {
         self.navigate_task(
-            folder.to_string(),
+            folder,
             NavOptions {
                 select,
                 no_history: true,
@@ -249,7 +250,7 @@ impl Explorer {
     pub(super) fn shows(&self, tab: TabId, dest: &Path) -> bool {
         self.tabs
             .get(&tab)
-            .is_some_and(|t| same_item(dest, Path::new(&t.path)) && t.find.is_none())
+            .is_some_and(|t| same_item(dest, Path::new(&t.location.os_text())) && t.find.is_none())
     }
 
     /// [`Explorer::show_in`] for `dest` when `tab` shows it ([`Explorer::shows`]); `None` when it doesn't.
@@ -260,22 +261,25 @@ impl Explorer {
         select: Vec<PathBuf>,
         cx: &mut Context<Self>,
     ) -> Option<Task<bool>> {
-        // A tab shows a folder named by text, so a folder it shows becomes text as it was.
         self.shows(tab, dest)
-            .then(|| self.show_in(tab, &into_text(dest), Some(select), cx))
+            .then(|| self.show_in(tab, Location::from_path(dest), Some(select), cx))
     }
 
     /// The folder open in the other pane, when there is one to copy or move into: an archive isn't one, nor a
     /// folder Windows keeps closed, nor the Recycle Bin.
     #[must_use]
-    pub fn other_pane_folder(&self) -> Option<(TabId, String)> {
+    pub fn other_pane_folder(&self) -> Option<(TabId, PathBuf)> {
         if !self.dual_view.shown {
             return None;
         }
         let other = self.panes.get(usize::from(self.active_pane == 0))?;
         let tab = self.tabs.get(&other.active)?;
-        (tab.ready && is_folder_path(&tab.path) && tab.find.is_none() && tab.archive().is_none() && !tab.is_closed())
-            .then(|| (tab.id, tab.path.clone()))
+        let can_take = tab.ready
+            && tab.location.is_folder_path()
+            && tab.find.is_none()
+            && tab.archive().is_none()
+            && !tab.is_closed();
+        can_take.then(|| (tab.id, PathBuf::from(tab.location.os_text().into_owned())))
     }
 
     /// Dual-pane view: copies (or moves) items (the selection by default) to the folder open in the other pane, through
@@ -325,7 +329,7 @@ impl Explorer {
             }
             return Task::ready(());
         }
-        let dest = Path::new(&target);
+        let dest = target.as_path();
         let sources: Vec<PathBuf> = paths
             .into_iter()
             .filter(|p| !in_folder(p, dest) && !same_item(p, dest))
@@ -353,7 +357,7 @@ impl Explorer {
         &mut self,
         staged: Vec<PathBuf>,
         target_tab: TabId,
-        target: String,
+        target: PathBuf,
         cx: &mut Context<Self>,
     ) -> Task<()> {
         if staged.is_empty() {
@@ -507,8 +511,8 @@ impl Explorer {
         let Some(find) = &t.find else {
             // Cancelled in Windows' dialog: the selection stays; otherwise the next item (or none) is selected.
             let select = done.then(|| next.map(Path::to_path_buf).into_iter().collect());
-            let path = t.path.clone();
-            return Some(self.show_in(tab, &path, select, cx));
+            let location = t.location.clone();
+            return Some(self.show_in(tab, location, select, cx));
         };
         if done {
             let gone: HashSet<&OsStr> = paths.iter().map(|path| path.as_os_str()).collect();
@@ -554,7 +558,7 @@ struct CopyInto {
     sources: Vec<PathBuf>,
     /// The tab that shows `target`.
     target_tab: TabId,
-    target: String,
+    target: PathBuf,
     /// The tab the items come from: read again after a move, when `reload_after_move`.
     from_tab: TabId,
     reload_after_move: bool,
@@ -572,12 +576,12 @@ async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto
         reload_after_move,
     } = job;
     let count = sources.len();
-    let dest = PathBuf::from(&target);
     let select: Vec<PathBuf> = sources
         .iter()
         .filter_map(|p| p.file_name())
-        .map(|name| child_path(&dest, name))
+        .map(|name| child_path(&target, name))
         .collect();
+    let dest = target.clone();
     let op = if move_ {
         FileOp::Move { sources, dest }
     } else {
@@ -592,7 +596,9 @@ async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto
         Ok(false) => {}
         Ok(true) => {
             let navigation = this
-                .update(cx, |this, cx| this.show_in(target_tab, &target, Some(select), cx))
+                .update(cx, |this, cx| {
+                    this.show_in(target_tab, Location::from_path(target), Some(select), cx)
+                })
                 .ok();
             if let Some(navigation) = navigation {
                 navigation.await;

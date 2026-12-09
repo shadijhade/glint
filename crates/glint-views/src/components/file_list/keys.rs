@@ -6,8 +6,8 @@ use crate::explorer::{NavOptions, Rows, ViewMode};
 use crate::kit::prelude::*;
 use glint_model::entries::{FileEntry, is_archive_file, is_recycled};
 use glint_model::grid::grid_move;
+use glint_model::location::Location;
 use glint_model::num::{nearest_f32, saturating_usize};
-use glint_model::paths::into_text;
 use std::time::Instant;
 
 impl FileList {
@@ -116,10 +116,9 @@ impl FileList {
                 if key == "left" {
                     self.explorer.update(cx, |explorer, cx| explorer.go_up(cx).detach());
                 } else if let Some(entry) = at.and_then(|i| rows.get(i)).filter(|entry| entry.dir) {
-                    // A tab's folder is text.
-                    let path = into_text(entry.path.clone());
+                    let folder = Location::from_path(entry.path.clone());
                     self.explorer
-                        .update(cx, |explorer, cx| explorer.navigate(path, NavOptions::default(), cx));
+                        .update(cx, |explorer, cx| explorer.navigate(folder, NavOptions::default(), cx));
                 }
                 cx.stop_propagation();
                 return;
@@ -211,17 +210,16 @@ impl FileList {
         let Some(tab) = self.explorer.read(cx).pane_tab(self.pane) else {
             return;
         };
-        let paths: Vec<String> = tab
+        let folders: Vec<Location> = tab
             .rows
             .chosen(&tab.selection)
             .into_iter()
             .filter(|e| (e.dir || is_archive_file(e)) && !is_recycled(e))
-            // A tab's folder is text.
-            .map(|e| into_text(e.path.clone()))
+            .map(|e| Location::from_path(e.path.clone()))
             .collect();
         self.explorer.update(cx, |explorer, cx| {
-            for path in &paths {
-                explorer.open_in_new_tab(path, cx);
+            for folder in folders {
+                explorer.open_in_new_tab(folder, cx);
             }
         });
     }

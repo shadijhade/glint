@@ -29,6 +29,7 @@ use crate::{aware, drops, i18n, state, t, theme};
 use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_hidden, is_recycled};
 use glint_model::file_types::kind_of;
 use glint_model::format::format_count;
+use glint_model::location::Location;
 use glint_model::num::saturating_usize;
 use glint_model::paths::{THIS_PC, base_name, in_archive_path, into_text, is_folder_path, is_root, parent_path};
 use gpui_kit::{ScrollStrategy, UniformListScrollHandle};
@@ -303,7 +304,8 @@ impl ColumnsView {
                 return;
             };
             (
-                tab.path.clone(),
+                // The columns hold their folders as text.
+                tab.location.text().into_owned(),
                 tab.selection
                     .focus()
                     .and_then(|focus| tab.rows.position_of(focus))
@@ -453,12 +455,12 @@ impl ColumnsView {
         let Some(entry) = side.entry(index) else {
             return;
         };
-        // A tab's folder is text.
         let (target, select) = if entry.dir {
-            (into_text(entry.path.clone()), None)
+            (Location::from_path(entry.path.clone()), None)
         } else {
             match &side.path {
-                Some(folder) => (folder.clone(), Some(entry.path.clone())),
+                // The columns hold their folders as text.
+                Some(folder) => (Location::parse(folder), Some(entry.path.clone())),
                 None => return,
             }
         };

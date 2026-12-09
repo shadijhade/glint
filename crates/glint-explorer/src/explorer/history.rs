@@ -27,7 +27,8 @@ use super::nav::{Landed, failure_notice, match_selection, same_item};
 use super::tab::{ScrollMemo, Selection, Tab};
 use super::types::{ExplorerEvent, FindRun, NavOptions, Notice, TabId};
 use glint_model::entries::FileEntry;
-use glint_model::paths::{THIS_PC, in_archive_path, into_text, is_folder_path, same_path};
+use glint_model::location::Location;
+use glint_model::paths::{THIS_PC, same_path};
 use gpui_kit::{Context, Task};
 use std::collections::HashSet;
 use std::ffi::OsStr;
@@ -61,7 +62,7 @@ static NEXT_VISIT: AtomicU64 = AtomicU64::new(1);
 #[derive(Clone, Debug)]
 pub struct Visit {
     /// The folder (or This PC): where the tab was, and the folder a search shown there was run from.
-    pub path: String,
+    pub location: Location,
     /// The search the tab showed there, if it showed one.
     pub search: Option<SearchVisit>,
     /// The search box's text: a filter narrowing the folder, or the words of the search shown.
@@ -93,7 +94,7 @@ impl Visit {
 
     /// Whether this place is the one `tab` shows: the same folder, and the same search in it or none.
     pub(super) fn is_place_of(&self, tab: &Tab) -> bool {
-        same_place_path(&self.path, &tab.path)
+        same_location(&self.location, &tab.location)
             && match (&self.search, &tab.find) {
                 (None, None) => true,
                 (Some(search), Some(find)) => search.query == find.query && same_place_path(&search.scope, &find.scope),
@@ -103,7 +104,7 @@ impl Visit {
 
     /// Whether `self` and `other` are the same place.
     fn same_place(&self, other: &Visit) -> bool {
-        same_place_path(&self.path, &other.path)
+        same_location(&self.location, &other.location)
             && match (&self.search, &other.search) {
                 (None, None) => true,
                 (Some(a), Some(b)) => a.query == b.query && same_place_path(&a.scope, &b.scope),
@@ -112,7 +113,16 @@ impl Visit {
     }
 }
 
-/// Two folders are the same place: the same path in any case, This PC only as itself.
+/// Two locations are the same place: the same path in any case, This PC only as itself.
+pub(super) fn same_location(a: &Location, b: &Location) -> bool {
+    if a.is_this_pc() || b.is_this_pc() {
+        a == b
+    } else {
+        a.same(b)
+    }
+}
+
+/// Two folders given as text are the same place: the same path in any case, This PC only as itself.
 pub(super) fn same_place_path(a: &str, b: &str) -> bool {
     if a == THIS_PC || b == THIS_PC {
         a == b
@@ -146,17 +156,20 @@ pub(super) fn restored_selection(was: &Selection, entries: &[FileEntry]) -> Sele
     }
 }
 
-/// Whether a place that failed to open can be asked about on disk: a folder of a drive or a share, not one in an
-/// archive or on a remote connection, nor a place of Glint's own.
-fn checkable(path: &str) -> bool {
-    is_folder_path(path) && !in_archive_path(path)
+/// The path to ask about on disk when a place fails to open: a folder of a drive or a share, not one in an archive or
+/// on a remote connection, nor a place of Glint's own.
+fn checkable(location: &Location) -> Option<&Path> {
+    match location {
+        Location::Disk(path) => Some(path),
+        Location::Archive { .. } | Location::Place(_) => None,
+    }
 }
 
 impl Tab {
     /// The place the tab shows, as it is now: what Back or Forward brings back.
     pub(super) fn visit(&self) -> Visit {
         Visit {
-            path: self.path.clone(),
+            location: self.location.clone(),
             search: self.find.as_ref().map(|find| SearchVisit {
                 query: find.query.clone(),
                 scope: find.scope.clone(),
@@ -177,11 +190,11 @@ impl Tab {
     /// was selected and how far it was scrolled.
     pub(super) fn folder_visit(&self) -> Visit {
         Visit {
-            path: self.path.clone(),
+            location: self.location.clone(),
             search: None,
             filter: String::new(),
             selection: self.selection.clone(),
-            scroll: self.scroll_of(&format!("dir:{}", self.path)),
+            scroll: self.scroll_of(&self.folder_key()),
             id: NEXT_VISIT.fetch_add(1, Ordering::Relaxed),
         }
     }
@@ -228,7 +241,7 @@ impl Tab {
         let folder = self
             .back
             .last()
-            .is_some_and(|v| v.search.is_none() && same_place_path(&v.path, &self.path))
+            .is_some_and(|v| v.search.is_none() && same_location(&v.location, &self.location))
             .then(|| self.back.pop())
             .flatten();
         self.forward.insert(0, left);
@@ -322,12 +335,12 @@ impl Explorer {
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
     pub fn go_through_history(&mut self, backwards: bool, steps: usize, cx: &mut Context<Self>) -> Task<bool> {
         let id = self.active_tab_id();
-        let Some((visit, path, landing)) = self.step_through_history(id, backwards, Aim::Steps(steps.max(1)), cx)
+        let Some((visit, location, landing)) = self.step_through_history(id, backwards, Aim::Steps(steps.max(1)), cx)
         else {
             return Task::ready(false);
         };
         cx.spawn(async move |this, cx| {
-            let (mut visit, mut path, mut landing) = (visit, path, landing);
+            let (mut visit, mut location, mut landing) = (visit, location, landing);
             let mut skipped = 0;
             loop {
                 let (kind, message) = match landing.await {
@@ -338,7 +351,7 @@ impl Explorer {
                 // A folder that is gone is skipped, saying so: on to the place before it (after it, going forward).
                 let asking = this
                     .update(cx, |this, _| {
-                        checkable(&path).then(|| this.source.all_exist(vec![PathBuf::from(&path)]))
+                        checkable(&location).map(|path| this.source.all_exist(vec![path.to_path_buf()]))
                     })
                     .ok()
                     .flatten();
@@ -349,7 +362,7 @@ impl Explorer {
                 let next = this
                     .update(cx, |this, cx| {
                         if !gone {
-                            if let Some(notice) = failure_notice(kind, &message, &path, id, None) {
+                            if let Some(notice) = failure_notice(kind, &message, &location, id, None) {
                                 cx.emit(ExplorerEvent::Notice(notice));
                             }
                             return None;
@@ -360,7 +373,9 @@ impl Explorer {
                         });
                         this.update_tab(id, |t| t.forget_visit(visit));
                         this.tab_changed(id, cx);
-                        cx.emit(ExplorerEvent::Notice(Notice::NoLongerAvailable { path: path.clone() }));
+                        cx.emit(ExplorerEvent::Notice(Notice::NoLongerAvailable {
+                            path: location.text().into_owned(),
+                        }));
                         skipped += 1;
                         if skipped >= SKIPPED_MOST {
                             return None;
@@ -378,7 +393,7 @@ impl Explorer {
                 let Some(next) = next else {
                     return false;
                 };
-                (visit, path, landing) = next;
+                (visit, location, landing) = next;
             }
         })
     }
@@ -392,7 +407,7 @@ impl Explorer {
         backwards: bool,
         mut aim: Aim,
         cx: &mut Context<Self>,
-    ) -> Option<(u64, String, Task<Landed>)> {
+    ) -> Option<(u64, Location, Task<Landed>)> {
         let visit = loop {
             let tab = self.tabs.get(&id)?;
             let list = if backwards { &tab.back } else { &tab.forward };
@@ -424,11 +439,11 @@ impl Explorer {
             }
             break visit.clone();
         };
-        let (number, path) = (visit.id, visit.path.clone());
+        let (number, location) = (visit.id, visit.location.clone());
         let here = self
             .tabs
             .get(&id)
-            .is_some_and(|tab| tab.ready && same_place_path(&tab.path, &visit.path));
+            .is_some_and(|tab| tab.ready && same_location(&tab.location, &visit.location));
         let landing = if here {
             // The same folder (a search in it, or the folder a search was run from): no need to read it first.
             self.restore_here(id, &visit, cx);
@@ -441,11 +456,11 @@ impl Explorer {
                 restore: Some(Box::new(visit)),
                 ..Default::default()
             };
-            let landing = self.navigate_landing(path.clone(), options, cx);
+            let landing = self.navigate_landing(location.clone(), options, cx);
             self.update_tab(id, |t| t.nav.walking = Some((backwards, number)));
             landing
         };
-        Some((number, path, landing))
+        Some((number, location, landing))
     }
 
     /// Brings back `visit`, a place in the folder tab `id` shows already: its search's results (or the folder
@@ -528,8 +543,7 @@ impl Explorer {
         let paths: Vec<PathBuf> = find
             .entries
             .iter()
-            // The path rules read text.
-            .filter(|entry| checkable(&into_text(entry.path.as_path())))
+            .filter(|entry| checkable(&Location::from_path(entry.path.as_path())).is_some())
             .map(|entry| entry.path.clone())
             .collect();
         if paths.is_empty() {
@@ -594,7 +608,7 @@ mod tests {
 
     fn folder(path: &str) -> Visit {
         Visit {
-            path: path.to_string(),
+            location: Location::parse(path),
             search: None,
             filter: String::new(),
             selection: Selection::default(),
@@ -641,7 +655,8 @@ mod tests {
         push_back(&mut back, folder("c:\\A\\"));
         assert_eq!(back.len(), 1);
         assert_eq!(
-            back[0].path, "c:\\A\\",
+            back[0].location,
+            Location::parse("c:\\A\\"),
             "the newer visit, as it was left, is the one kept"
         );
         // A search in the folder is another place; This PC is only itself.
@@ -658,7 +673,7 @@ mod tests {
             push_back(&mut back, folder(&format!("C:\\f{i}")));
         }
         assert_eq!(back.len(), HISTORY_MOST);
-        assert_eq!(back[0].path, "C:\\f30");
+        assert_eq!(back[0].location, Location::parse("C:\\f30"));
     }
 
     #[test]
@@ -688,11 +703,11 @@ mod tests {
 
     #[test]
     fn arriving_back_or_forward_moves_the_places_between_to_the_other_side() {
-        let mut tab = Tab::blank(TabId(1), "C:\\e", ViewMode::List, None);
+        let mut tab = Tab::blank(TabId(1), Location::parse("C:\\e"), ViewMode::List, None);
         tab.back = ["C:\\a", "C:\\b", "C:\\c", "C:\\d"].map(folder).to_vec();
         let target = tab.back[1].id;
         tab.arrive(folder("C:\\e"), target);
-        let paths = |list: &[Visit]| list.iter().map(|v| v.path.clone()).collect::<Vec<_>>();
+        let paths = |list: &[Visit]| list.iter().map(|v| v.location.text().into_owned()).collect::<Vec<_>>();
         assert_eq!(paths(&tab.back), ["C:\\a"]);
         assert_eq!(paths(&tab.forward), ["C:\\c", "C:\\d", "C:\\e"]);
         // And forward again, two at once: from b to d.
@@ -708,7 +723,7 @@ mod tests {
 
     #[test]
     fn leaving_a_search_for_its_folder_takes_the_folders_place_and_offers_the_results_forward() {
-        let mut tab = Tab::blank(TabId(1), "C:\\a", ViewMode::List, None);
+        let mut tab = Tab::blank(TabId(1), Location::parse("C:\\a"), ViewMode::List, None);
         let mut before = folder("C:\\a");
         before.selection = Selection::of([Path::new("C:\\a\\x.txt")]);
         tab.back = vec![folder("C:\\"), before];
@@ -720,7 +735,7 @@ mod tests {
         assert_eq!(tab.back.len(), 1);
         assert_eq!(tab.forward.first().and_then(|v| v.search_query()), Some("x"));
         // With another folder last in Back, nothing is taken from it.
-        tab.path = "C:\\b".into();
+        tab.location = Location::parse("C:\\b");
         assert!(tab.step_back_from_search(search("C:\\b", "y", 1)).is_none());
         assert_eq!(tab.back.len(), 1);
         assert_eq!(tab.forward.len(), 2);
@@ -728,7 +743,7 @@ mod tests {
 
     #[test]
     fn a_visit_keeps_the_scroll_of_its_own_view_only() {
-        let mut tab = Tab::blank(TabId(1), "C:\\a", ViewMode::List, None);
+        let mut tab = Tab::blank(TabId(1), Location::parse("C:\\a"), ViewMode::List, None);
         tab.scroll = Some(ScrollMemo {
             key: "dir:C:\\a".into(),
             top: 40.0,
@@ -748,7 +763,7 @@ mod tests {
 
     #[test]
     fn a_search_left_with_an_empty_box_comes_back_with_its_words() {
-        let mut tab = Tab::blank(TabId(1), "C:\\a", ViewMode::List, None);
+        let mut tab = Tab::blank(TabId(1), Location::parse("C:\\a"), ViewMode::List, None);
         tab.find = Some(FindRun {
             query: "report".into(),
             scope: "C:\\a".into(),

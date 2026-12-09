@@ -16,9 +16,8 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop::DropEffect;
 use crate::platform::secondary;
 use crate::{i18n, state, t, theme};
-use glint_model::paths::{
-    THIS_PC, in_archive_path, is_gallery, is_recent, is_recycle_bin, is_root, is_shadow_path, same_path,
-};
+use glint_model::paths::{THIS_PC, is_gallery, is_recent, is_recycle_bin, is_root, is_shadow_path, same_path};
+use std::borrow::Cow;
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -131,7 +130,7 @@ struct TabData {
     busy: bool,
     /// The folder files dropped on the tab go into: not a search, an archive, a closed folder, This PC, Recent or the
     /// Gallery.
-    drop_into: Option<String>,
+    drop_into: Option<PathBuf>,
     /// The folder the tab's peek card is about, when it has one: a tab on a folder, not a search or a place that
     /// is no folder (This PC, the Recycle Bin, Recent, the Gallery).
     peek: Option<String>,
@@ -172,7 +171,9 @@ fn drive_title(drive: &Drive) -> String {
 
 /// What a tab is called: a search's query, the fixed names translated, a drive's name, a folder's name.
 pub(crate) fn name_of(explorer: &Explorer, tab: Option<&Tab>) -> String {
-    let path = tab.map_or(THIS_PC, |t| t.path.as_str());
+    // A tab is named from its location's text.
+    let text = tab.map_or(Cow::Borrowed(THIS_PC), |t| t.location.text());
+    let path = text.as_ref();
     if let Some(find) = tab.and_then(|t| t.find.as_ref()) {
         return find.query.clone();
     }
@@ -196,7 +197,9 @@ pub(crate) fn name_of(explorer: &Explorer, tab: Option<&Tab>) -> String {
 
 /// The picture for what a tab shows: a search, a special place, a known folder, a drive, else a folder.
 pub(crate) fn glyph_of(explorer: &Explorer, tab: Option<&Tab>) -> Glyph {
-    let path = tab.map_or(THIS_PC, |t| t.path.as_str());
+    // A tab's picture is told from its location's text.
+    let text = tab.map_or(Cow::Borrowed(THIS_PC), |t| t.location.text());
+    let path = text.as_ref();
     if tab.is_some_and(|t| t.find.is_some()) {
         Glyph::Search
     } else if path == THIS_PC {
@@ -224,7 +227,9 @@ pub(crate) fn glyph_of(explorer: &Explorer, tab: Option<&Tab>) -> Glyph {
 /// The tab as drawn.
 fn tab_data(explorer: &Explorer, id: TabId) -> TabData {
     let tab = explorer.tab(id);
-    let path = tab.map_or(THIS_PC, |t| t.path.as_str());
+    // The tooltip names the location by its text.
+    let text = tab.map_or(Cow::Borrowed(THIS_PC), |t| t.location.text());
+    let path = text.as_ref();
     let query = tab.and_then(|t| t.find.as_ref()).map(|f| f.query.as_str());
     let name = name_of(explorer, tab);
     let place: String = if path == THIS_PC {
@@ -253,23 +258,24 @@ fn tab_data(explorer: &Explorer, id: TabId) -> TabData {
         drop_into: tab
             .filter(|t| {
                 t.find.is_none()
-                    && t.path != THIS_PC
+                    && !t.is_this_pc()
                     && t.listing.as_ref().is_none_or(|l| l.archive.is_none())
                     && !t.is_closed()
-                    && !in_archive_path(&t.path)
-                    && !is_recent(&t.path)
-                    && !is_gallery(&t.path)
+                    && !t.location.in_archive_path()
+                    && !t.location.is_recent()
+                    && !t.location.is_gallery()
             })
-            .map(|t| t.path.clone()),
+            .map(|t| PathBuf::from(t.location.os_text().into_owned())),
         peek: tab
             .filter(|t| {
                 t.find.is_none()
-                    && t.path != THIS_PC
-                    && !is_recycle_bin(&t.path)
-                    && !is_recent(&t.path)
-                    && !is_gallery(&t.path)
+                    && !t.is_this_pc()
+                    && !t.is_recycle_bin()
+                    && !t.location.is_recent()
+                    && !t.location.is_gallery()
             })
-            .map(|t| t.path.clone()),
+            // The peek card names its folder as text.
+            .map(|t| t.location.text().into_owned()),
     }
 }
 
@@ -624,10 +630,10 @@ impl TabStrip {
             "side" => {
                 if let Some(id) = tab() {
                     explorer.update(cx, |e, cx| {
-                        let path = e.tab(id).map(|t| t.path.clone());
+                        let location = e.tab(id).map(|t| t.location.clone());
                         let from = e.pane_of(id);
-                        if let Some(path) = path {
-                            e.open_in_other_pane(&path, from, cx).detach();
+                        if let Some(location) = location {
+                            e.open_in_other_pane(location, from, cx).detach();
                         }
                     });
                 }
@@ -653,9 +659,9 @@ impl TabStrip {
             "show" => {
                 if let Some(of) = pane() {
                     explorer.update(cx, |e, cx| {
-                        let path = e.pane_tab(of).map(|t| t.path.clone()).filter(|p| p != THIS_PC);
-                        if let Some(path) = path {
-                            e.open_in_other_pane(&path, Some(of), cx).detach();
+                        let location = e.pane_tab(of).map(|t| t.location.clone()).filter(|l| !l.is_this_pc());
+                        if let Some(location) = location {
+                            e.open_in_other_pane(location, Some(of), cx).detach();
                         }
                     });
                 }
@@ -700,14 +706,14 @@ impl TabStrip {
     }
 
     /// Files dropped on a tab go into its folder: copied, or moved when the drop moves.
-    fn drop_files_on(&mut self, dest: Option<&str>, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
+    fn drop_files_on(&mut self, dest: Option<&Path>, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
         self.spring_to(None, cx);
         let Some(dest) = dest else {
             return;
         };
         let moves = crate::drops::effect(cx) == DropEffect::Move;
         self.explorer.update(cx, |_, cx| {
-            Explorer::drop_files(paths, Path::new(dest), moves, cx).detach();
+            Explorer::drop_files(paths, dest, moves, cx).detach();
         });
     }
 
@@ -751,7 +757,8 @@ impl TabStrip {
         let explorer = self.explorer.clone();
         let folder = {
             let e = explorer.read(cx);
-            e.tab(id).map(|tab| e.new_window_folder(Some(&tab.path)))
+            // A new window is started with its folder as text.
+            e.tab(id).map(|tab| e.new_window_folder(Some(&tab.location.text())))
         };
         let Some(folder) = folder else {
             return;
@@ -935,12 +942,7 @@ fn tab_menu(e: &Explorer, id: TabId) -> Vec<Node> {
 /// close the pane.
 fn pane_menu(e: &Explorer, pane: usize, even: bool) -> Vec<Node> {
     let other = 1 - pane.min(1);
-    let folder = |of: usize| {
-        e.pane_tab(of)
-            .map(|t| t.path.as_str())
-            .as_ref()
-            .is_some_and(|p| *p != THIS_PC)
-    };
+    let folder = |of: usize| e.pane_tab(of).is_some_and(|t| !t.is_this_pc());
     vec![
         Some(menu::row(t!("Swap panes"), IconName::ArrowLeftRight, "swap", "").node()),
         folder(pane)

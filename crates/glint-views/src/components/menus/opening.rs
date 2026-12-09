@@ -9,7 +9,7 @@ use crate::kit::prelude::*;
 use crate::{aware, persistence, state, t};
 use glint_model::aware::Kind;
 use glint_model::entries::FileEntry;
-use glint_model::paths::{into_text, is_folder_path};
+use glint_model::paths::into_text;
 use std::path::Path;
 
 impl MenuHost {
@@ -283,7 +283,8 @@ impl MenuHost {
         let ex = explorer.read(cx);
         let tab = ex.pane_tab(pane)?;
         let plain = tab.find.is_none() && tab.archive().is_none() && tab.no_access().is_none();
-        (plain && !tab.is_recycle_bin() && is_folder_path(&tab.path)).then(|| tab.path.clone())
+        // Aware and the menus name the folder as text.
+        (plain && !tab.is_recycle_bin() && tab.location.is_folder_path()).then(|| tab.location.text().into_owned())
     }
 
     /// Shows the folder's own menu at `at`, with what is known about the folder now. `dated` is the open folder as
@@ -320,8 +321,11 @@ impl MenuHost {
                 preview: settings.preview.show_preview_pane,
                 tile: settings.tile_size,
             };
+            // The folder menu is made for the folder's text.
+            let folder = tab.location.text().into_owned();
+            let title = Self::folder_title(&folder, cx);
             (
-                tab.path.clone(),
+                folder,
                 FolderView {
                     find: tab.find.is_some(),
                     archive: tab.archive().cloned(),
@@ -331,7 +335,7 @@ impl MenuHost {
                     restore_shown,
                     look,
                 },
-                Self::folder_title(&tab.path, cx),
+                title,
                 tab.rows.len(),
             )
         };
@@ -486,7 +490,8 @@ impl MenuHost {
         let Some(explorer) = try_explorer(cx) else { return ctx };
         let ex = explorer.read(cx);
         if let Some(tab) = ex.pane_tab(pane) {
-            ctx.folder.clone_from(&tab.path);
+            // The menus name the folder as text.
+            ctx.folder = tab.location.text().into_owned();
             ctx.find = tab.find.is_some();
             ctx.archive = tab.archive().cloned();
         }
@@ -500,12 +505,12 @@ impl MenuHost {
                 .and_then(|p| ex.tab(p.active));
             if let Some(tab) = other {
                 if tab.ready
-                    && is_folder_path(&tab.path)
+                    && tab.location.is_folder_path()
                     && tab.find.is_none()
                     && tab.archive().is_none()
                     && tab.no_access().is_none()
                 {
-                    ctx.other_folder = Some(ex.tab_name(&tab.path));
+                    ctx.other_folder = Some(ex.tab_name(&tab.location.text()));
                 }
                 // The menu asks only whether exactly one file is chosen there (to compare with): two say "more than
                 // one" as well as all of them do, and a selection of more than a few dozen is never that one file (the
@@ -522,7 +527,10 @@ impl MenuHost {
                         .collect();
                 }
                 if tab.archive().is_none() {
-                    ctx.other_listing = tab.shared_entries().map(|entries| (tab.path.clone(), entries));
+                    // The menus name the other pane's folder as text.
+                    ctx.other_listing = tab
+                        .shared_entries()
+                        .map(|entries| (tab.location.text().into_owned(), entries));
                 }
             }
         }

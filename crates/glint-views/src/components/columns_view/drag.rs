@@ -23,8 +23,7 @@ impl ColumnsView {
         let opens = index
             .and_then(|index| side.entry(index))
             .filter(|entry| (entry.dir || is_archive_file(entry)) && !is_recycled(entry))
-            // What a middle press opens becomes a tab's folder, which is text.
-            .map(|entry| into_text(entry.path.clone()));
+            .map(|entry| entry.path.clone());
         let handle = side.scroll.0.borrow().base_handle.clone();
         autoscroll::press(self, at, opens, handle, window, cx);
     }

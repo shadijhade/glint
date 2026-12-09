@@ -339,8 +339,8 @@ impl Explorer {
     ) -> Option<Task<bool>> {
         let t = self.tabs.get(&tab)?;
         let Some(find) = &t.find else {
-            let path = t.path.clone();
-            return Some(self.show_in(tab, &path, Some(vec![renamed.to_path_buf()]), cx));
+            let location = t.location.clone();
+            return Some(self.show_in(tab, location, Some(vec![renamed.to_path_buf()]), cx));
         };
         let entries: Vec<FileEntry> = find
             .entries

@@ -208,7 +208,7 @@ impl StatusBar {
         let summary = {
             let explorer = self.explorer.read(cx);
             let tab = explorer.active_tab();
-            let sizes = tab.and_then(|tab| explorer.size_run(&tab.path));
+            let sizes = tab.and_then(|tab| explorer.size_run(&tab.location));
             Summary::of_counted(tab, explorer.drives().len(), sizes, &mut self.counted)
         };
         // A folder shown (a new tab, a new place, a new time to screen) is news; a selection is not.
@@ -229,7 +229,8 @@ impl StatusBar {
                 };
                 let folder =
                     if summary.rights.writable && summary.has_listing && !summary.this_pc && summary.find.is_none() {
-                        tab.path.clone()
+                        // The chip speaks of the folder as text.
+                        tab.location.text().into_owned()
                     } else {
                         String::new()
                     };

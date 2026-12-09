@@ -606,7 +606,8 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
     let app = persistence::app(cx);
     let settings = state::settings(cx);
     Inputs {
-        path: tab.map(|t| t.path.clone()).unwrap_or_default(),
+        // The palette holds folders as text.
+        path: tab.map(|t| t.location.text().into_owned()).unwrap_or_default(),
         listing: Listing {
             finding: tab.is_some_and(|t| t.find.is_some()),
             in_archive: tab.is_some_and(|t| t.archive().is_some()),
@@ -667,7 +668,7 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
             .unwrap_or_default(),
         // The commands' events carry the focused item's path as text.
         focus_path: tab.and_then(|t| t.selection.focus().map(into_text)),
-        other_pane: e.other_pane_folder().map(|(_, path)| path),
+        other_pane: e.other_pane_folder().map(|(_, folder)| into_text(folder)),
         undo: e.next_undo().map(|(_, label)| label.to_string()),
         files_on_clipboard: crate::aware::try_shared(cx)
             .is_some_and(|aware| matches!(aware.read(cx).clip(), glint_model::aware::Clip::Files { .. })),
@@ -684,9 +685,12 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
         archive_top: tab.and_then(|t| {
             let archive = t.archive()?;
             let same = |a: &str, b: &str| a.to_lowercase() == b.to_lowercase();
-            (same(&t.path, &archive.path) && same(&archive.path, &archive.outer)).then(|| commands::ArchiveTop {
-                outer: archive.outer.clone(),
-                single_file: glint_model::archives::SINGLE_FILE.contains(&archive.format),
+            // The listing names the archive's folders as text.
+            (same(&t.location.text(), &archive.path) && same(&archive.path, &archive.outer)).then(|| {
+                commands::ArchiveTop {
+                    outer: archive.outer.clone(),
+                    single_file: glint_model::archives::SINGLE_FILE.contains(&archive.format),
+                }
             })
         }),
         new_kinds: kinds.iter().map(|kind| (kind.ext.clone(), kind.name.clone())).collect(),

@@ -653,7 +653,7 @@ impl AddressBar {
                     return;
                 }
                 this.crumb_press = None;
-                // A crumb is a tab's folder, named by text.
+                // The bar names its crumbs by text.
                 let path = std::path::PathBuf::from(path);
                 let drag = crate::platform::dragdrop::drag_out(cx, crate::core_bridge::MAIN, vec![path], false);
                 cx.spawn(async move |_, _| {

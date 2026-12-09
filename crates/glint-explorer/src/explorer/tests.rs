@@ -7,6 +7,7 @@ use super::*;
 use crate::testing;
 use glint_model::entries::{Sort, SortKey};
 use glint_model::groups::GroupBy;
+use glint_model::location::Location;
 use glint_model::store::{Session, SessionPane, StartFolder};
 use gpui_kit::{AppContext as _, Entity, TestAppContext};
 use std::cell::RefCell;
@@ -80,7 +81,7 @@ impl Harness {
                 list.iter()
                     .map(|v| match v.search_query() {
                         Some(query) => format!("search:{query}"),
-                        None => v.path.clone(),
+                        None => v.location.text().into_owned(),
                     })
                     .collect()
             };
@@ -99,7 +100,7 @@ impl Harness {
                 .map(|p| {
                     p.tabs
                         .iter()
-                        .map(|id| e.tab(*id).map(|t| t.path.clone()).unwrap_or_default())
+                        .map(|id| e.tab(*id).map(|t| t.location.text().into_owned()).unwrap_or_default())
                         .collect()
                 })
                 .unwrap_or_default()
@@ -290,7 +291,7 @@ fn a_folder_windows_keeps_closed_opens_with_its_reason_and_get_access_opens_it(c
     assert!(h.go(cx, "C:\\secret"));
     h.read(cx, |e| {
         let tab = e.active_tab().expect("a tab");
-        assert_eq!(tab.path, "C:\\secret");
+        assert_eq!(tab.location, Location::parse("C:\\secret"));
         assert!(tab.listing.is_none());
         assert_eq!(tab.no_access(), Some(&NoAccess::default()));
         assert!(e.closed_of(None));
@@ -566,7 +567,7 @@ fn new_tabs_open_beside_the_current_one_and_closing_picks_a_neighbour(cx: &mut T
     assert_ne!(first, second);
     assert_eq!(h.path(cx), "C:\\a", "a new tab opens on the open folder");
     assert!(h.go(cx, "C:\\b"));
-    h.run(cx, |e, cx| e.new_tab(Some("C:\\c"), cx));
+    h.run(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\c")), cx));
     let third = h.read(cx, Explorer::active_tab_id);
     assert_eq!(h.tab_paths(cx, 0), ["C:\\a", "C:\\b", "C:\\c"]);
 
@@ -589,7 +590,7 @@ fn ctrl_shift_t_brings_back_closed_tabs_where_they_were_newest_first(cx: &mut Te
     standard_disk(&h.disk);
     assert!(h.go(cx, "C:\\a"));
     for path in ["C:\\b", "C:\\c"] {
-        h.run(cx, |e, cx| e.new_tab(Some(path), cx));
+        h.run(cx, |e, cx| e.new_tab(Some(Location::parse(path)), cx));
     }
     assert!(!h.read(cx, Explorer::can_reopen_tab));
     let ids: Vec<TabId> = h.read(cx, |e| e.panes()[0].tabs.clone());
@@ -612,8 +613,8 @@ fn cycling_and_numbered_tab_keys_stay_inside_the_active_pane(cx: &mut TestAppCon
     let h = harness(cx);
     standard_disk(&h.disk);
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.new_tab(Some("C:\\b"), cx));
-    h.run(cx, |e, cx| e.new_tab(Some("C:\\c"), cx));
+    h.run(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
+    h.run(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\c")), cx));
     let ids: Vec<TabId> = h.read(cx, |e| e.panes()[0].tabs.clone());
     assert_eq!(h.read(cx, Explorer::active_tab_id), ids[2]);
     h.run(cx, |e, cx| e.cycle_tab(1, cx));
@@ -644,8 +645,8 @@ fn duplicating_and_opening_in_new_tabs_place_tabs_like_a_browser(cx: &mut TestAp
     h.read(cx, |e| {
         assert_eq!(e.panes()[0].tabs.len(), 2);
         assert_eq!(
-            e.active_tab().map(|t| (t.path.as_str(), t.view)),
-            Some(("C:\\a", ViewMode::Grid))
+            e.active_tab().map(|t| (t.location.clone(), t.view)),
+            Some((Location::parse("C:\\a"), ViewMode::Grid))
         );
     });
     // Middle-clicks: background tabs go after each other, and the active tab stays.
@@ -711,7 +712,7 @@ fn tabs_move_between_panes_but_never_a_panes_only_tab(cx: &mut TestAppContext) {
     h.run(cx, Explorer::toggle_dual);
     assert!(h.go(cx, "C:\\b"));
     h.run(cx, |e, cx| e.focus_pane(0, cx));
-    h.run(cx, |e, cx| e.new_tab(Some("C:\\c"), cx));
+    h.run(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\c")), cx));
     let left: Vec<TabId> = h.read(cx, |e| e.panes()[0].tabs.clone());
     let right_only = h.read(cx, |e| e.panes()[1].tabs[0]);
     // The right pane's only tab can't leave.
@@ -765,7 +766,7 @@ fn dragging_a_tab_onto_the_far_half_splits_the_window(cx: &mut TestAppContext) {
     assert_eq!(h.tab_paths(cx, 1), ["C:\\a"]);
     h.run(cx, Explorer::toggle_dual);
     // With two tabs, the dragged one moves to the second pane.
-    h.run(cx, |e, cx| e.new_tab(Some("C:\\b"), cx));
+    h.run(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
     let b = h.read(cx, Explorer::active_tab_id);
     h.run(cx, Explorer::toggle_dual);
     h.run(cx, |e, cx| e.close_pane(1, cx));
@@ -781,8 +782,8 @@ fn closing_other_tabs_shows_the_kept_one_first(cx: &mut TestAppContext) {
     let h = harness(cx);
     standard_disk(&h.disk);
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.new_tab(Some("C:\\b"), cx));
-    h.run(cx, |e, cx| e.new_tab(Some("C:\\c"), cx));
+    h.run(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
+    h.run(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\c")), cx));
     let keep = h.read(cx, |e| e.panes()[0].tabs[1]);
     h.run(cx, |e, cx| e.close_other_tabs(keep, cx));
     assert_eq!(h.tab_paths(cx, 0), ["C:\\b"]);
@@ -1190,7 +1191,7 @@ fn starting_opens_the_start_folder_and_saves_the_session_only_once_restored(cx: 
         free: 50,
     }]);
     // Before start-up the session is not saved over.
-    h.run(cx, |e, cx| e.new_tab(Some("C:\\b"), cx));
+    h.run(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
     assert!(h.read(cx, |e| e.memory().session().is_none()));
     h.run(cx, |e, cx| e.close_tab(None, cx));
 
@@ -1330,11 +1331,11 @@ fn start_restores_last_times_tabs_and_panes_and_opens_the_shown_ones(cx: &mut Te
         // Only the tabs on screen opened: b (active in the left pane) and c.
         let left = e.pane_tab(0).expect("left");
         assert_eq!(
-            (left.path.as_str(), left.view, left.ready),
-            ("C:\\b", ViewMode::Grid, true)
+            (&left.location, left.view, left.ready),
+            (&Location::parse("C:\\b"), ViewMode::Grid, true)
         );
         let right = e.pane_tab(1).expect("right");
-        assert_eq!((right.path.as_str(), right.ready), ("C:\\c", true));
+        assert_eq!((&right.location, right.ready), (&Location::parse("C:\\c"), true));
         let hidden = e.tab(e.panes()[0].tabs[0]).expect("tab a");
         assert!(!hidden.ready, "tabs out of sight open when first shown");
         assert_eq!(e.tab(e.panes()[0].tabs[2]).map(|t| t.view), Some(ViewMode::Columns));

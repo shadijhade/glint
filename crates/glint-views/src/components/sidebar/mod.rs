@@ -334,7 +334,8 @@ impl Sidebar {
             let e = self.explorer.read(cx);
             let listing = tree_listing(e).map(|l| (l.path.clone(), l.entries.clone()));
             (
-                e.current_path().to_string(),
+                // The rows name folders as text.
+                e.current_location().text().into_owned(),
                 e.known_folders().clone(),
                 e.drives().clone(),
                 listing,
@@ -487,7 +488,7 @@ impl Sidebar {
         };
         kept && same_listing
             && seen.labels == s.labels
-            && seen.path == e.current_path()
+            && seen.path == e.current_location().text()
             && Arc::ptr_eq(&seen.known, e.known_folders())
             && Arc::ptr_eq(&seen.drives, e.drives())
             && seen.switches

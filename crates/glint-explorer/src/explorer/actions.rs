@@ -12,7 +12,8 @@ use super::actions_types::{ActionFailure, ActionNotice, PinState, Request, SizeR
 use super::archive_types::OpenHow;
 use super::model::Explorer;
 use super::types::{ExplorerEvent, NavOptions, TabId};
-use glint_model::paths::{into_text, is_folder_path, parent_path};
+use glint_model::location::Location;
+use glint_model::paths::{into_text, is_folder_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
 use std::fmt::Display;
@@ -66,7 +67,8 @@ impl Explorer {
     /// The folder a new window opens on for `path`: `path` when it is a folder, else the folder shown when none is
     /// given, and the home folder for a place that isn't one (a file, This PC, the Recycle Bin).
     pub fn new_window_folder(&self, path: Option<&str>) -> String {
-        let wanted = path.map_or_else(|| self.current_path().to_string(), str::to_string);
+        // The new window is started with its folder as text.
+        let wanted = path.map_or_else(|| self.current_location().text().into_owned(), str::to_string);
         if !wanted.is_empty() && is_folder_path(&wanted) {
             wanted
         } else {
@@ -89,8 +91,7 @@ impl Explorer {
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
     pub fn reveal_in_app(&mut self, path: &Path, cx: &mut Context<Self>) -> Task<bool> {
         let options = NavOptions::default().selecting(path);
-        // A tab's folder is text.
-        self.navigate_task(parent_path(&into_text(path)), options, cx)
+        self.navigate_task(Location::from_path(path).parent(), options, cx)
     }
 
     /// "Show in File Explorer" and "Show the archive in File Explorer": File Explorer opens with the items selected, a

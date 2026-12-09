@@ -2,8 +2,9 @@
 
 use super::{
     Context, FileEntry, FileGrid, FileGridEvent, Instant, KeyDownEvent, OPEN_AT_MOST, Path, Window, grid_move, i18n,
-    into_text, is_archive_file, is_recycled, keys, nearest_f32, point, px, saturating_usize,
+    is_archive_file, is_recycled, keys, nearest_f32, point, px, saturating_usize,
 };
+use glint_model::location::Location;
 
 impl FileGrid {
     /// A key that no binding took: the keys the grid and the list share.
@@ -148,16 +149,15 @@ impl FileGrid {
         let Some((rows, selection)) = self.snapshot(cx) else {
             return;
         };
-        let paths: Vec<String> = rows
+        let folders: Vec<Location> = rows
             .iter()
             .filter(|entry| selection.contains(&entry.path))
             .filter(|entry| (entry.dir || is_archive_file(entry)) && !is_recycled(entry))
-            // A tab's folder is text.
-            .map(|entry| into_text(entry.path.clone()))
+            .map(|entry| Location::from_path(entry.path.clone()))
             .collect();
         self.explorer.update(cx, |explorer, cx| {
-            for path in paths {
-                explorer.open_in_new_tab(&path, cx);
+            for folder in folders {
+                explorer.open_in_new_tab(folder, cx);
             }
         });
     }

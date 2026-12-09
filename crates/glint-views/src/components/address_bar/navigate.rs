@@ -2,7 +2,7 @@
 
 use super::{
     AddressBar, App, Button, Context, Entity, Explorer, InteractiveElement, IntoElement, ParentElement, Place,
-    SharedString, StatefulInteractiveElement, Styled, Window, div, flyout, same_path, t,
+    SharedString, StatefulInteractiveElement, Styled, Window, div, flyout, t,
 };
 
 impl AddressBar {
@@ -25,7 +25,7 @@ impl AddressBar {
             };
         };
         // The folder by the name its tab would have ("Local Disk (C:)", "Documents", "This PC").
-        let name = || self.explorer.read(cx).tab_name(&place.path);
+        let name = || self.explorer.read(cx).tab_name(&place.location.text());
         match (&place.query, back) {
             // No words: the flat view of the folder.
             (Some(query), true) if query.is_empty() => t!("Back to every file in {place} (Alt+Left)", place = name()),
@@ -81,11 +81,11 @@ impl AddressBar {
                 return;
             };
             let next = if back { tab.back.last() } else { tab.forward.first() };
-            let path = next
-                .map(|visit| visit.path.clone())
-                .filter(|path| !same_path(path, &tab.path));
-            if let Some(path) = path {
-                explorer.prefetch_folder(&path, cx);
+            let location = next
+                .map(|visit| visit.location.clone())
+                .filter(|location| !location.same(&tab.location));
+            if let Some(location) = location {
+                explorer.prefetch_folder(location.os_text(), cx);
             }
         });
     }

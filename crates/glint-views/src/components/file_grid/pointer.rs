@@ -4,7 +4,7 @@
 use super::{
     Arc, ContentPoint, Context, DRAG_AFTER, Explorer, FileEntry, FileGrid, FileGridEvent, Instant, MARQUEE_AFTER,
     MARQUEE_EDGE, MARQUEE_TICK, Marquee, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Path, PathBuf,
-    PinchEvent, Pixels, Point, Press, ScrollEvent, Window, i18n, into_text, is_archive_file, is_archived, is_recycled,
+    PinchEvent, Pixels, Point, Press, ScrollEvent, Window, i18n, is_archive_file, is_archived, is_recycled,
     marquee_hits, nearest_f32, scrub, state, zoom_tiles,
 };
 
@@ -30,9 +30,7 @@ impl FileGrid {
         match event.button {
             // The middle button scrolls; its click opens the folder (or archive) in a new tab.
             MouseButton::Middle => {
-                // What a middle press opens becomes a tab's folder, which is text.
-                let opens =
-                    ((entry.dir || is_archive_file(&entry)) && !is_recycled(&entry)).then(|| into_text(entry.path));
+                let opens = ((entry.dir || is_archive_file(&entry)) && !is_recycled(&entry)).then_some(entry.path);
                 self.middle_down(opens, event.position, window, cx);
             }
             // Right-click keeps a selection the item is in, else selects it alone.

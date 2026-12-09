@@ -48,7 +48,7 @@ impl Workspace {
         let explorer = explorer.read(cx);
         explorer
             .active_tab()
-            .is_some_and(|tab| tab.find.is_none() && glint_model::paths::is_folder_path(&tab.path))
+            .is_some_and(|tab| tab.find.is_none() && tab.location.is_folder_path())
     }
 
     /// The chip at the dock's end was pressed: what it points at is shown.
@@ -62,7 +62,11 @@ impl Workspace {
         match event {
             // What is changing in the folder: Recent changes.
             StatusBarEvent::Insight(Insight::Changing(_)) => {
-                let folder = explorer::explorer(cx).read(cx).active_tab().map(|tab| tab.path.clone());
+                // The timeline names the folder as text.
+                let folder = explorer::explorer(cx)
+                    .read(cx)
+                    .active_tab()
+                    .map(|tab| tab.location.text().into_owned());
                 if let Some(folder) = folder {
                     dialogs::timeline::open(window, cx, folder);
                 }
@@ -189,8 +193,8 @@ impl Workspace {
             FileListEvent::ConfirmOpenMany { paths } => Self::open_many(paths.clone(), window, cx),
             FileListEvent::SetColumns { columns } => Self::explorer(cx, |e, cx| e.set_columns(columns.clone(), cx)),
             FileListEvent::ResetFolderView => Self::explorer(cx, |e, cx| {
-                let path = e.tab(tab).map(|t| t.path.clone()).unwrap_or_default();
-                e.reset_folder_view(&path, cx);
+                let location = e.tab(tab).map(|t| t.location.clone()).unwrap_or_default();
+                e.reset_folder_view(&location, cx);
             }),
             FileListEvent::ZoomIn { anchor } => self.zoom_view(pane, true, anchor.clone(), cx),
             FileListEvent::Limit { inward } => self.bump(pane, *inward, window, cx),

@@ -149,23 +149,22 @@ impl Head {
             .listing
             .as_ref()
             .map(|listing| {
-                let sizes = explorer.size_run(&tab.path);
+                let sizes = explorer.size_run(&tab.location);
                 spectrum_of_shown(&listing.entries, sizes, tab.rows.hidden > 0)
             })
             .unwrap_or_default();
         Some(Head {
             tab: tab.id,
-            path: tab.path.clone(),
+            // The head holds the folder as text.
+            path: tab.location.text().into_owned(),
             glyph: glyph_of(explorer, Some(tab)),
             title: name_of(explorer, Some(tab)).into(),
             facts: facts(tab, &kinds),
             kinds,
             filter: tab.filter.clone(),
-            is_folder: glint_model::paths::is_folder_path(&tab.path),
-            is_gallery: glint_model::paths::is_gallery(&tab.path),
-            real: glint_model::paths::is_folder_path(&tab.path)
-                && tab.archive().is_none()
-                && !glint_model::paths::in_archive_path(&tab.path),
+            is_folder: tab.location.is_folder_path(),
+            is_gallery: tab.location.is_gallery(),
+            real: tab.location.is_folder_path() && tab.archive().is_none() && !tab.location.in_archive_path(),
             labels: Vec::new(),
         })
     }

@@ -12,7 +12,8 @@ use super::ops_types::{Failing, JobKind, MoveItem, OpNotice, UndoAction};
 use super::types::{ExplorerEvent, TabId};
 use glint_core::queue::JobView;
 use glint_model::format::plural;
-use glint_model::paths::{base_name, parent_path, same_path};
+use glint_model::location::Location;
+use glint_model::paths::base_name;
 use gpui_kit::{AsyncApp, Context, WeakEntity};
 use std::path::{Path, PathBuf};
 
@@ -112,14 +113,15 @@ impl Explorer {
                 detail,
             }));
         }
+        // The queue names its folders as text.
+        let dest = Location::parse(&job.dest);
+        let left: Vec<Location> = job.sources.iter().map(|s| Location::parse(s).parent()).collect();
         let touched: Vec<TabId> = self
             .visible_tabs()
             .into_iter()
             .filter(|id| {
                 self.tabs.get(id).is_some_and(|t| {
-                    t.find.is_none()
-                        && (same_path(&t.path, &job.dest)
-                            || job.sources.iter().any(|s| same_path(&parent_path(s), &t.path)))
+                    t.find.is_none() && (t.location.same(&dest) || left.iter().any(|folder| t.location.same(folder)))
                 })
             })
             .collect();

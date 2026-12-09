@@ -5,6 +5,7 @@ use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::platform::dragdrop::Answer;
 use crate::testing::{self, bounds_of as bounds, card};
+use glint_model::location::Location;
 use gpui_kit::test::{ClickOptions, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 
@@ -94,8 +95,8 @@ fn middle_click(cx: &mut VisualTestContext, id: &'static str) {
 fn draws_the_tabs_named_with_roles_and_marks_the_shown_one(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut cx, _) = open(cx, false);
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\a"), cx));
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\b"), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
     assert_eq!(names(&mut cx, 0), ["This PC", "a", "b"]);
     let (role, selected, _) = snapshot(&mut cx, "b").unwrap();
     assert_eq!((role, selected), (Some(Role::Tab), Some(true)));
@@ -113,8 +114,8 @@ fn draws_the_tabs_named_with_roles_and_marks_the_shown_one(cx: &mut TestAppConte
 fn clicking_shows_a_tab_the_x_and_a_middle_click_close_it_and_plus_adds_one(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut cx, _) = open(cx, false);
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\a"), cx));
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\b"), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
     click(&mut cx, "tab-1");
     assert_eq!(active(&mut cx), TabId(1));
     click(&mut cx, "tab-2");
@@ -144,7 +145,7 @@ fn clicking_shows_a_tab_the_x_and_a_middle_click_close_it_and_plus_adds_one(cx: 
 fn the_tab_menus_items(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut cx, _) = open(cx, false);
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\a"), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
     cx.update(|window, cx| {
         window.render_frame(cx);
         window.right_click("tab-2", cx);
@@ -168,8 +169,8 @@ fn the_tab_menus_items(cx: &mut TestAppContext) {
 fn dragging_a_tab_reorders_the_strip(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut cx, _) = open(cx, false);
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\a"), cx));
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\b"), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
     // The last tab, dropped on the first one's upper half, goes first.
     let first = bounds(&mut cx, "tab-1");
     let last = bounds(&mut cx, "tab-3");
@@ -185,7 +186,7 @@ fn dragging_a_tab_reorders_the_strip(cx: &mut TestAppContext) {
 fn dual_pane_view_has_a_strip_for_each_pane_and_a_pane_menu(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut cx, _) = open(cx, false);
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\a"), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
     act(&mut cx, Explorer::toggle_dual);
     assert_eq!(snapshot(&mut cx, "Left pane tabs").unwrap().0, Some(Role::TabList));
     assert_eq!(snapshot(&mut cx, "Right pane tabs").unwrap().0, Some(Role::TabList));
@@ -215,8 +216,8 @@ fn dual_pane_view_has_a_strip_for_each_pane_and_a_pane_menu(cx: &mut TestAppCont
 fn the_keyboard_moves_between_tabs(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut cx, strip) = open(cx, false);
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\a"), cx));
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\b"), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
     cx.update(TestWindowExt::render_frame);
     let handle = strip.read_with(&cx, |s, _| s.focus[&TabId(3)].clone());
     cx.update(|window, cx| window.focus(&handle, cx));
@@ -246,8 +247,8 @@ fn the_keyboard_moves_between_tabs(cx: &mut TestAppContext) {
 fn arabic_lists_the_tabs_downward_too_and_names_an_arabic_folder(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut cx, _) = open(cx, true);
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\تقارير"), cx));
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\a"), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\تقارير")), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
     // The first tab is at the top, the next under it, as in English.
     let first = bounds(&mut cx, "tab-1");
     let second = bounds(&mut cx, "tab-2");
@@ -337,8 +338,8 @@ fn drag_event(cx: &mut VisualTestContext, answers: &DropAnswers, event: DropEven
 fn files_held_over_a_hidden_tab_open_it_after_a_moment_and_a_drop_goes_into_its_folder(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut cx, _, disk) = open_on_disk(cx, false);
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\a"), cx));
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\b"), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
     assert_eq!(active(&mut cx), TabId(3));
     let answers = DropAnswers::default();
     let files = vec![PathBuf::from("C:\\a\\one.txt")];
@@ -404,8 +405,8 @@ fn files_held_over_a_hidden_tab_open_it_after_a_moment_and_a_drop_goes_into_its_
 fn files_dropped_on_a_tab_with_an_arabic_folder_move_there_with_the_move_effect_in_arabic(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut cx, _, disk) = open_on_disk(cx, true);
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\تقارير"), cx));
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\a"), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\تقارير")), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
     let answers = DropAnswers::default();
     let files = vec![PathBuf::from("C:\\a\\one.txt")];
     let (x, y) = middle(&mut cx, "tab-2");
@@ -452,7 +453,7 @@ fn files_dropped_on_a_tab_with_an_arabic_folder_move_there_with_the_move_effect_
 fn the_first_tab_of_this_pc_refuses_files(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut cx, _) = open(cx, false);
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\a"), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
     let answers = DropAnswers::default();
     let (x, y) = middle(&mut cx, "tab-1");
     drag_event(
@@ -481,7 +482,7 @@ fn the_first_tab_of_this_pc_refuses_files(cx: &mut TestAppContext) {
 fn the_new_tab_button_is_in_the_lists_header_over_the_tabs(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut cx, _) = open(cx, false);
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\a"), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
     let first = bounds(&mut cx, "tab-1");
     let last = bounds(&mut cx, "tab-2");
     let plus = snapshot(&mut cx, "New tab").unwrap().2;
@@ -543,8 +544,8 @@ fn a_release_is_a_tear_off_beyond_the_edge_or_well_away_from_the_drag() {
 fn a_tab_dropped_beyond_the_window_opens_its_folder_in_a_window_there_and_closes(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut cx, _) = open(cx, false);
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\a"), cx));
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\b"), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
     let spawned = record_windows(&mut cx, Ok(()));
     let from = bounds(&mut cx, "tab-2").center();
     let to = point(px(-60.), px(-30.));
@@ -572,7 +573,7 @@ fn the_last_tab_is_torn_off_but_stays_and_a_window_that_cannot_start_keeps_its_t
     let _guard = testing::lock();
     let (mut cx, _) = open(cx, false);
     // One tab left, on a real folder (the fake disk has no home folder to give This PC's tab).
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\a"), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
     act(&mut cx, |e, cx| e.close_tab(Some(TabId(1)), cx));
     assert_eq!(names(&mut cx, 0), ["a"]);
     let spawned = record_windows(&mut cx, Ok(()));
@@ -583,7 +584,7 @@ fn the_last_tab_is_torn_off_but_stays_and_a_window_that_cannot_start_keeps_its_t
     assert_eq!(names(&mut cx, 0).len(), 1, "but the last tab stays");
 
     // A second tab, and a window that Windows will not start: the tab stays too, and the person is told.
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\b"), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
     let failing = record_windows(&mut cx, Err(std::io::ErrorKind::PermissionDenied));
     let from = bounds(&mut cx, "tab-3").center();
     cx.update(|window, cx| window.drag(from, point(px(-80.), px(300.)), cx));
@@ -597,8 +598,8 @@ fn the_last_tab_is_torn_off_but_stays_and_a_window_that_cannot_start_keeps_its_t
 fn a_tab_dropped_in_the_strip_only_moves(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut cx, _) = open(cx, false);
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\a"), cx));
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\b"), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
     let spawned = record_windows(&mut cx, Ok(()));
     let first = bounds(&mut cx, "tab-1");
     let from = bounds(&mut cx, "tab-3").center();
@@ -627,8 +628,8 @@ fn hover(cx: &mut VisualTestContext, id: &'static str) {
 fn the_pointer_resting_on_a_background_tab_shows_what_its_folder_holds(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut cx, _) = open(cx, false);
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\a"), cx));
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\b"), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
     assert_eq!(active(&mut cx), TabId(3));
     hover(&mut cx, "tab-2");
     rest(&mut cx, 300);
@@ -649,7 +650,7 @@ fn the_pointer_resting_on_a_background_tab_shows_what_its_folder_holds(cx: &mut 
 fn the_tab_shown_and_places_that_are_no_folder_have_no_card(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut cx, _) = open(cx, false);
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\a"), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
     // The tab shown (a) keeps its tooltip; This PC (tab-1) is no folder.
     hover(&mut cx, "tab-2");
     rest(&mut cx, 600);
@@ -663,8 +664,8 @@ fn the_tab_shown_and_places_that_are_no_folder_have_no_card(cx: &mut TestAppCont
 fn a_press_or_escape_closes_the_tabs_card(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut cx, _) = open(cx, false);
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\a"), cx));
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\b"), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
     hover(&mut cx, "tab-2");
     rest(&mut cx, 450);
     assert!(card(&mut cx).is_some());
@@ -687,8 +688,8 @@ fn a_press_or_escape_closes_the_tabs_card(cx: &mut TestAppContext) {
 fn an_arabic_folders_card_hangs_toward_the_start_edge_in_arabic(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut cx, _) = open(cx, true);
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\تقارير"), cx));
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\b"), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\تقارير")), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
     hover(&mut cx, "tab-2");
     rest(&mut cx, 450);
     let (_, label) = card(&mut cx).expect("the card");
@@ -717,8 +718,8 @@ fn right_click_tab(cx: &mut VisualTestContext, id: &'static str) {
 fn the_tab_menu_is_a_menu_view_that_keeps_tooltips_away_and_does_its_rows(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut cx, strip) = open(cx, false);
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\a"), cx));
-    act(&mut cx, |e, cx| e.new_tab(Some("C:\\b"), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
     assert!(!cx.update(|_, cx| menu::is_open(cx)), "no menu yet");
     right_click_tab(&mut cx, "tab-2");
     // A MenuView with the tab's rows: what can't apply is not there (no other pane to move to).

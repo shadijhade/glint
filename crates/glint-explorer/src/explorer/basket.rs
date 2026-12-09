@@ -6,6 +6,7 @@
 //! is used, so an item moved or deleted in the meantime is dropped then ([`Explorer::prune_basket`]).
 
 use super::model::Explorer;
+use super::nav::same_item;
 use super::ops_types::{JobKind, OpNotice};
 use super::queue::queue_in;
 use super::types::ExplorerEvent;
@@ -95,8 +96,8 @@ impl Explorer {
     /// move empties the basket (its items are not where they were); a copy keeps it for the next folder.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn basket_to_here(&mut self, kind: JobKind, cx: &mut Context<Self>) -> Task<()> {
-        let dest = self.current_path().to_string();
-        if self.paste_target(Path::new(&dest), cx).is_none() {
+        let dest = self.current_dest();
+        if self.paste_target(&dest, cx).is_none() {
             return Task::ready(());
         }
         let pruning = self.prune_basket(cx);
@@ -108,14 +109,14 @@ impl Explorer {
             // Moving an item into the folder it is in does nothing.
             let items: Vec<String> = items
                 .into_iter()
-                .filter(|item| kind == JobKind::Copy || !same_path(&parent_path(item), &dest))
+                .filter(|item| kind == JobKind::Copy || !same_item(Path::new(&parent_path(item)), &dest))
                 .collect();
             if items.is_empty() {
                 return;
             }
             // The basket holds its items as text.
             let sources = items.iter().map(PathBuf::from).collect();
-            queue_in(&this, cx, kind, sources, dest.into()).await;
+            queue_in(&this, cx, kind, sources, dest).await;
             let moved = items;
             if kind == JobKind::Move {
                 this.update(cx, |this, cx| {
