@@ -19,6 +19,7 @@ Each target is one line that hands its input to an entry in [`crates/shadui-inde
 | `refs_listing` | one buffer of a ReFS folder's entries | `refs::entries` |
 | `snapshot` | a saved index | `snapshot::decode` (and `Growth::from_parts`, `Tree::from_parts`), then searches and changes on what loads |
 | `history_file` | a saved history | `history::decode` |
+| `query` | a search as a client sends it: the query, then exclude patterns | `glint_query::parse`, `NameMatcher::from_terms` and `near`, `Excludes::new`, and `Tree::search` over a small index |
 | `marks_file` | the marks kept beside a snapshot | `engine::read_marks`, `engine::read_tags` |
 | `far_streams` | a file's stream listing, or its streams as `BackupRead` gives them | `far::walk_listing`, `far::collect` |
 

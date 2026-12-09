@@ -353,6 +353,95 @@ pub fn far_streams(data: &[u8]) {
     assert!(marked.label.len() <= 256 && marked.comment.len() <= record::COMMENT_KEPT);
 }
 
+/// 2026-01-01 as a FILETIME, the "now" that date filters count back from.
+const NOW: i64 = 134_116_992_000_000_000;
+
+/// A search as a client sends it: the query on the first line and an exclude pattern on each line after it. The
+/// query's words and filters, and the name matchers made from them (with the near one a fuzzy search tries next),
+/// each run over a small index of files, with hidden items and without.
+pub fn query(data: &[u8]) {
+    let text = String::from_utf8_lossy(data);
+    let mut lines = text.lines();
+    let Ok((names, filters)) = glint_query::parse(lines.next().unwrap_or_default()) else {
+        return;
+    };
+    let excludes = Excludes::new(&lines.map(str::to_owned).collect::<Vec<_>>());
+    let tree = files_tree();
+    let mut cache = HashMap::new();
+    let near = NameMatcher::near(names.clone());
+    for matcher in std::iter::once(NameMatcher::from_terms(names)).chain(near) {
+        for hidden in [true, false] {
+            let found = tree.search(&Search {
+                matcher: &matcher,
+                filters: &filters,
+                now: NOW,
+                scope: ROOT,
+                hidden,
+                excludes: &excludes,
+            });
+            for id in found {
+                let _ = tree.path(id, &mut cache);
+            }
+        }
+    }
+}
+
+/// [`small_tree`] with files under `C:\Users\me`: names with spaces, cases, accents and several dots, sizes from
+/// none to past 4 GiB, dates on both sides of [`NOW`], a hidden system file, a folder with a file in it, and each
+/// kind of mark.
+fn files_tree() -> Tree {
+    const HIDDEN: u32 = 0x2;
+    const SYSTEM: u32 = 0x4;
+    const ARCHIVE: u32 = 0x20;
+    const DAY: i64 = 864_000_000_000;
+    let mut tree = small_tree();
+    let mut add = |number: u32, parent: u32, name: &str, state: RecordState| {
+        let names = vec![(make_ref(parent, 1), name.into())];
+        tree.set_record(number, &RecordState { seq: 1, names, ..state });
+    };
+    let file = |size: u64, days_ago: i64| RecordState {
+        attrs: ARCHIVE,
+        size,
+        modified: NOW - days_ago * DAY,
+        ..Default::default()
+    };
+    add(40, 21, "report 2024.docx", file(48_000, 400));
+    add(41, 21, "Photo.JPG", file(3_200_000, 1));
+    add(
+        42,
+        21,
+        "notes.txt",
+        RecordState {
+            tags: Some("work\nhome".into()),
+            label: Some("Red".into()),
+            comment: Some("call back".into()),
+            ..file(0, 0)
+        },
+    );
+    add(
+        43,
+        21,
+        "desktop.ini",
+        RecordState {
+            attrs: HIDDEN | SYSTEM,
+            ..file(282, 3000)
+        },
+    );
+    add(44, 21, "Ünïcode ñame.tar.zst", file(10 << 30, -2));
+    add(
+        45,
+        21,
+        "Projects",
+        RecordState {
+            dir: true,
+            ..Default::default()
+        },
+    );
+    add(46, 45, "main.rs", file(1_024, 30));
+    tree.recompute_totals();
+    tree
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -680,6 +769,84 @@ mod tests {
         vec![history::encode(&history), history::encode(&History::default())]
     }
 
+    fn queries() -> Vec<Vec<u8>> {
+        [
+            "notes",
+            "report 2024",
+            "\"report 2024\"",
+            "*.docx",
+            "photo ext:jpg",
+            "ext:txt;rs",
+            "Ü*",
+            "size:>1gb",
+            "size:0",
+            "size:1kb..5mb",
+            "dm:today",
+            "dm:>2025-06-01",
+            "dm:2024",
+            "taken:2024",
+            "width:>1000 height:<2000",
+            "duration:>1m",
+            "artist:x camera:canon",
+            "folder:",
+            "files:",
+            r"path:Users\me",
+            r"C:\Users\me\*",
+            "Users/me/main",
+            "tag:work",
+            "tags:home label:red",
+            "lbl:red",
+            "comment:call",
+            "cmt:back",
+            "has:tag",
+            "has:mark",
+            "has:comment",
+            "reprot",
+            "*",
+            "a?b*c",
+            "notes\n*.tmp\nProjects",
+        ]
+        .map(|query| query.as_bytes().to_vec())
+        .into()
+    }
+
+    /// The names [`query`]'s index gives for `query`, sorted.
+    fn found(query: &str, hidden: bool) -> Vec<String> {
+        let tree = files_tree();
+        let (names, filters) = glint_query::parse(query).unwrap();
+        let matcher = NameMatcher::from_terms(names);
+        let (excludes, mut cache) = (Excludes::default(), HashMap::new());
+        let search = Search {
+            matcher: &matcher,
+            filters: &filters,
+            now: NOW,
+            scope: ROOT,
+            hidden,
+            excludes: &excludes,
+        };
+        let mut found: Vec<String> = tree
+            .search(&search)
+            .into_iter()
+            .filter_map(|id| tree.path(id, &mut cache))
+            .map(|path| String::from_utf8_lossy(&path).rsplit('\\').next().unwrap().to_owned())
+            .collect();
+        found.sort();
+        found
+    }
+
+    #[test]
+    fn the_query_targets_index_answers_by_name_mark_size_and_hidden() {
+        assert_eq!(found("notes", true), ["notes.txt"]);
+        assert_eq!(found("tag:work", true), ["notes.txt"]);
+        assert_eq!(found("main", true), ["main.rs"]);
+        assert!(found("size:>1gb", true).contains(&"Ünïcode ñame.tar.zst".to_owned()));
+        assert_eq!(found("desktop", true), ["desktop.ini"]);
+        assert!(
+            found("desktop", false).is_empty(),
+            "a hidden file is left out unless hidden items are asked for"
+        );
+    }
+
     #[cfg(windows)]
     fn marks_files() -> Vec<Vec<u8>> {
         use crate::tree::Marked;
@@ -755,6 +922,7 @@ mod tests {
             ("usn_page", usn_page, journal_pages()),
             ("snapshot", snapshot, snapshots()),
             ("history_file", history_file, histories()),
+            ("query", query, queries()),
         ];
         #[cfg(windows)]
         targets.extend([
@@ -856,6 +1024,7 @@ mod tests {
             "usn_page",
             "snapshot",
             "history_file",
+            "query",
             "mft_scan",
             "refs_journal",
             "refs_ids",
