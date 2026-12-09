@@ -943,7 +943,7 @@ fn a_folders_own_view_beats_its_kinds_which_beats_settings(cx: &mut TestAppConte
         assert_eq!(tab.sort, sort_by(SortKey::Modified, true));
     });
     assert_eq!(h.names(cx), ["b2.txt", "b1.txt"]);
-    // Clicking a header sorts by it and the folder remembers: other folders keep Settings' sort.
+    // Clicking a header sorts by it and the folder keeps it: other folders keep Settings' sort.
     h.run(cx, |e, cx| e.set_sort(sort_by(SortKey::Name, false), cx));
     assert_eq!(h.names(cx), ["b1.txt", "b2.txt"]);
     assert!(h.events.borrow().contains(&ExplorerEvent::MemoryChanged));

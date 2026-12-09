@@ -188,7 +188,7 @@ impl Explorer {
         self.searching.index.as_ref().map(|(index, _)| index)
     }
 
-    /// Tells the explorer where instant search stands (the status bar's poll can hand over what it learns).
+    /// Tells the explorer where instant search stands (the status bar's poll can hand over what it reads).
     pub fn set_search_index(&mut self, index: Option<SearchIndex>, cx: &mut Context<Self>) {
         let changed = self.search_index() != index.as_ref();
         // A folder on screen whose drive just became ready shows its sizes without waiting for a navigation.

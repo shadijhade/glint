@@ -24,7 +24,7 @@ pub trait Backend: Send + Sync {
     fn read(&self, paths: Vec<String>) -> Fut<Vec<Vec<String>>>;
     /// Adds `add` and takes `remove` off every path; the paths that couldn't be tagged, each with why (`tags_set`).
     fn set(&self, paths: Vec<String>, add: Vec<String>, remove: Vec<String>) -> Fut<Vec<(String, NotMarked)>>;
-    /// Each path's marks, in order (`marks_read`). A backend that only knows tags answers each path's tags as
+    /// Each path's marks, in order (`marks_read`). A backend that supports only tags answers each path's tags as
     /// marks.
     fn read_marks(&self, paths: Vec<String>) -> Fut<Vec<Marks>> {
         let call = self.read(paths);
@@ -39,7 +39,7 @@ pub trait Backend: Send + Sync {
                 .collect())
         })
     }
-    /// Changes every path's marks: each one's before and after (`marks_set`). A backend that only knows tags
+    /// Changes every path's marks: each one's before and after (`marks_set`). A backend that supports only tags
     /// does a tags change through `set` and answers outcomes with nothing before and nothing after, so there is
     /// nothing to undo; any other change it does not do.
     fn set_marks(&self, paths: Vec<String>, change: Change) -> Fut<Vec<Outcome>> {

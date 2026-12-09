@@ -21,7 +21,7 @@ pub(in crate::explorer) struct PrefetchEntry {
 }
 
 pub(super) enum PrefetchState {
-    /// Still being read; anyone who wants it waits on a channel.
+    /// Still being read; callers that need it wait on a channel.
     Pending(Vec<async_channel::Sender<(Option<f64>, Option<Listed>)>>),
     Ready(Option<Listed>),
 }

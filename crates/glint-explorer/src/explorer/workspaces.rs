@@ -2,7 +2,7 @@
 //! and where it was scrolled. Named workspaces are kept in the saved state (`glint_model::store::Workspace`); the
 //! sidebar's Workspaces control and the palette do the asking.
 //!
-//! Switching is not a restart. A tab that already shows the folder a workspace wants keeps its listing, its
+//! Switching is not a restart. A tab that already shows the folder a workspace names keeps its listing, its
 //! selection and its history and just moves to its place in the new layout, so a folder open in both layouts is
 //! not read again; the others open as at start-up (each folder when its tab is first on screen), and tabs the new
 //! layout has no place for close, as `close_tab` closes them.

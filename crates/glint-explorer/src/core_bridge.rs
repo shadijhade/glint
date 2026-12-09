@@ -25,7 +25,7 @@ const JOB: AppMessage = AppMessage::app(1);
 /// Message: quit the app, with the code in [`EXIT_CODE`].
 const EXIT: AppMessage = AppMessage::app(2);
 
-/// The label glint-core knows the main window by.
+/// The label glint-core uses for the main window.
 pub const MAIN: &str = "main";
 
 /// Where jobs for the UI thread are posted: the message-only window, once [`init`] made it.
@@ -202,9 +202,9 @@ pub(crate) fn ensure_message_window() -> Option<Poster> {
     make_message_window()
 }
 
-/// Makes the hidden message-only window on the calling (UI) thread and remembers it, replacing any other. `None`
-/// if Windows refuses; jobs are then dropped (and said so). Only the message-window tests replace a live window,
-/// to have one of their own.
+/// Makes the hidden message-only window on the calling (UI) thread and keeps it, replacing any other. `None`
+/// if Windows refuses; jobs are then dropped, each noted in the crash log. Only the message-window tests replace
+/// a live window, to have one of their own.
 #[cfg(test)]
 pub(crate) fn create_message_window() -> Option<Poster> {
     let _turn = MESSAGE_WINDOW_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
@@ -270,7 +270,7 @@ pub fn register_window(cx: &App, label: &str, window: &Window) {
         }));
 }
 
-/// Forgets the window registered as `label`.
+/// Removes the window registered as `label`.
 pub fn unregister_window(cx: &App, label: &str) {
     if let Some(core) = cx.try_global::<Core>() {
         core.app.unregister_window(label);

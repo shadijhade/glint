@@ -20,7 +20,7 @@ use std::ffi::OsStr;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-/// What a frozen tab remembers about its folder since it was frozen.
+/// What changed in a frozen tab's folder since it was frozen.
 #[derive(Debug, Default)]
 struct Freeze {
     /// Items that went since the freeze: their rows stay, dimmed.

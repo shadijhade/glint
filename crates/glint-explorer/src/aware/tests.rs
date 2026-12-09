@@ -1364,7 +1364,7 @@ fn a_look_for_now_that_ends_the_selections_count_has_it_asked_again_quietly(cx: 
     // The right-click takes the count over on the lane for now.
     assert!(look_now(cx, &world, &[folder("C:\\x", "one")]));
     assert_eq!(fake.asked(), 2);
-    // Before it is done, something else on screen wants a file's facts at once; the folder stays selected.
+    // Before it is done, something else on screen asks for a file's facts at once; the folder stays selected.
     assert!(look_now(cx, &world, &[a_file("a.bin")]));
     assert!(fake.stopped(1));
     assert_eq!(fake.asked(), 4);

@@ -261,7 +261,7 @@ fn typing_on_refines_the_search_shown_and_stays_one_place(cx: &mut TestAppContex
     });
     cx.run_until_parked();
     assert_eq!(r.history(cx), (vec![], strings(&["search:personal no"])));
-    // A new search forgets Forward, as any new way does.
+    // A new search clears Forward, as any new way does.
     r.find(cx, "other");
     assert_eq!(r.history(cx), (strings(&["C:\\"]), vec![]));
 }

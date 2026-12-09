@@ -522,7 +522,7 @@ impl Explorer {
     }
 
     /// Sorts the active tab's list by `sort` (a click on a column header). With Settings → "Each folder keeps
-    /// its own view" the folder remembers it; otherwise every folder sorts so.
+    /// its own view" the folder keeps it; otherwise every folder sorts so.
     pub fn set_sort(&mut self, sort: Sort, cx: &mut Context<Self>) {
         let id = self.active_tab_id();
         // Asking for an order is asking for the list sorted: the freeze ends (and the list sorts once).
@@ -589,7 +589,7 @@ impl Explorer {
         cx.notify();
     }
 
-    /// Remembers where a tab's list was scrolled for the folder or search `key` ([`Tab::view_key`]), to come
+    /// Records where a tab's list was scrolled for the folder or search `key` ([`Tab::view_key`]), to come
     /// back to it. Does not redraw anything.
     pub fn save_scroll(&mut self, tab: TabId, key: &str, top: f32) {
         self.update_tab(tab, |t| {

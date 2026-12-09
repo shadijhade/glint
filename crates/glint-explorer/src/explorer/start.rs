@@ -183,7 +183,7 @@ impl Explorer {
         cx.spawn(async move |this, cx| open_tab_walk(&this, cx, id, path, home, first).await)
     }
 
-    /// Remembers each pane's tabs for the next start. Only once start-up has restored them.
+    /// Records each pane's tabs for the next start. Only once start-up has restored them.
     pub(super) fn save_session(&mut self, cx: &mut Context<Self>) {
         if !self.startup.restored {
             return;

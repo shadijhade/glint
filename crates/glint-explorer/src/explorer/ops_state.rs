@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
-/// Undo remembers this many steps.
+/// How many steps Undo keeps.
 pub(super) const UNDO_MOST: usize = 50;
 
 /// One step Ctrl+Z can take back.

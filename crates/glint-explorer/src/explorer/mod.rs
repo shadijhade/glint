@@ -14,7 +14,7 @@
 //!
 //! ```ignore
 //! let explorer = crate::explorer::explorer(cx);             // Entity<Explorer>, from the global
-//! // Redraw whenever anything changes, or only for the kinds of change you care about:
+//! // Redraw whenever anything changes, or only for the kinds of change you need:
 //! cx.observe(&explorer, |this, _, cx| cx.notify()).detach();
 //! cx.subscribe(&explorer, |this, _, event: &ExplorerEvent, cx| match event { ... }).detach();
 //!

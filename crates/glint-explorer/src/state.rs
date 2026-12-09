@@ -9,7 +9,7 @@
 //! accent, the language and its direction) and refreshes every window.
 //!
 //! [`init`] puts the defaults in place; `persistence::init`, right after it, loads the saved settings
-//! through [`update`], and every later [`update`] is saved soon. Code that wants to react to a setting
+//! through [`update`], and every later [`update`] is saved soon. Code that reacts to a setting
 //! observes this global (`cx.observe_global::<UiState>`): every [`update`] notifies its observers.
 //!
 //! In a secondary window (`platform::secondary`) the settings are the main window's: `persistence::init`

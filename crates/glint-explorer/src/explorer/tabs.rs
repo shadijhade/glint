@@ -11,7 +11,7 @@ use gpui_kit::{Context, Task};
 use std::path::Path;
 use std::time::Instant;
 
-/// The most tabs Ctrl+Shift+T remembers.
+/// How many closed tabs Ctrl+Shift+T can reopen.
 const CLOSED_TABS: usize = 25;
 
 /// The tab that takes the place of the one at `at` after it leaves `tabs` (the one now at `at`, or the one
@@ -219,7 +219,7 @@ impl Explorer {
         cx.emit(ExplorerEvent::TabClosed { tab: id, find_running });
     }
 
-    /// Remembers a closed tab for Ctrl+Shift+T (`remember`).
+    /// Keeps a closed tab for Ctrl+Shift+T (`remember`).
     fn remember(&mut self, tab: Option<&Tab>, pane: usize, index: usize) {
         let Some(tab) = tab else {
             return;

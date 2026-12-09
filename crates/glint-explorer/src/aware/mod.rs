@@ -1,4 +1,4 @@
-//! What Glint knows about what the pointer rests on and what is selected, kept ready before it is asked for.
+//! Facts about the items under the pointer and in the selection, gathered before a view asks for them.
 //!
 //! One [`Aware`] entity for the app: it keeps what the engine found out about files ([`Aware::probed`]), asks for
 //! what isn't known yet on the quiet lane ([`Aware::look_ahead`]) or at once ([`Aware::look_now`]), watches the
@@ -217,7 +217,7 @@ impl Aware {
 
     /// Something on screen shows these now: finds out what isn't known about them at once. What a quiet look
     /// (the pointer resting on the item) asked about them and hasn't had answered yet is asked again on the lane
-    /// for now, where it goes first. Says whether anything is being asked for them now, so a menu knows to wait.
+    /// for now, where it goes first. Says whether anything is being asked for them now, so that a menu can wait.
     pub fn look_now(&mut self, entries: &[FileEntry], cx: &mut Context<Self>) -> bool {
         self.look(entries, Lane::Now, None, cx)
     }
@@ -261,12 +261,12 @@ impl Aware {
         self.cache.probed(entry)
     }
 
-    /// Forgets what is known about `path` (it was unblocked, renamed, written to).
+    /// Drops what is stored about `path` (it was unblocked, renamed, written to).
     pub fn forget(&mut self, path: &str) {
         self.cache.forget(path);
     }
 
-    /// Forgets the app every file opens in, after what opens a kind of file may have changed.
+    /// Drops the app every file opens in, after what opens a kind of file may have changed.
     pub fn forget_apps(&mut self) {
         self.cache.forget_apps();
     }

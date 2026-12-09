@@ -97,7 +97,7 @@ impl Explorer {
         self.refresh_views(cx);
     }
 
-    /// "Like other folders again": forgets the columns, sort and view `path` kept for itself.
+    /// "Like other folders again": clears the columns, sort and view kept for `path`.
     pub fn reset_folder_view(&mut self, path: &str, cx: &mut Context<Self>) {
         self.memory.set_folder_view(path, None, now_ms());
         cx.emit(ExplorerEvent::MemoryChanged);
