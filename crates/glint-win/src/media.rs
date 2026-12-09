@@ -7,6 +7,8 @@
 //! Any other function of these DLLs that gets used has to be looked up here too. The installer and MSIX scripts refuse
 //! to pack a Glint.exe that imports them (scripts/lib/windows-imports.mjs).
 
+pub mod engine;
+
 use crate::error::{CallError, Named};
 use crate::text::wide;
 use std::ffi::c_void;

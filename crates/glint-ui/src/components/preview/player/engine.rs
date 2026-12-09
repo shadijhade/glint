@@ -5,7 +5,6 @@
 //! [`Event`]s it sends back on a channel, and takes the newest picture with [`Engine::take_frame`].
 
 use gpui_kit::RenderImage;
-use std::fmt::Write as _;
 use std::sync::Arc;
 
 /// Video, or sound alone.
@@ -154,57 +153,6 @@ pub fn across(x: f32, left: f32, width: f32, rtl: bool) -> f64 {
     if rtl { 1. - fraction } else { fraction }
 }
 
-/// The size a video of `native` pixels is copied out at to fill `area` (device pixels) without going past it or
-/// past its own size: what [`super::super::picture::fit`] draws a picture at. At least 2 x 2.
-pub fn frame_size(native: (u32, u32), area: (u32, u32)) -> (u32, u32) {
-    let (w, h) = (
-        glint_model::num::nearest_f32(native.0),
-        glint_model::num::nearest_f32(native.1),
-    );
-    if w <= 0. || h <= 0. || area.0 == 0 || area.1 == 0 {
-        return (0, 0);
-    }
-    let scale = (glint_model::num::nearest_f32(area.0) / w)
-        .min(glint_model::num::nearest_f32(area.1) / h)
-        .min(1.);
-    (
-        glint_model::num::saturating_u32((w * scale).round()).max(2),
-        glint_model::num::saturating_u32((h * scale).round()).max(2),
-    )
-}
-
-/// What Media Foundation's error code means (`MF_MEDIA_ENGINE_ERR`), in the words the player shows underneath
-/// the can't-play card's own.
-pub fn error_text(code: usize) -> &'static str {
-    match code {
-        1 => "The playback was stopped",
-        2 => "The file couldn't be read",
-        3 => "Windows couldn't decode it",
-        4 => "Windows has no codec for it",
-        5 => "It is protected",
-        _ => "Windows couldn't play it",
-    }
-}
-
-/// A file's path as a `file:` address for the engine to tell its type by (spaces and non-ASCII are escaped).
-pub fn file_url(path: &str) -> String {
-    let mut url = String::from("file:///");
-    let slashed = path.replace('\\', "/");
-    // A network share, \\server\share, is file://server/share.
-    let rest = slashed.strip_prefix("//").map(|share| {
-        url = String::from("file://");
-        share.to_string()
-    });
-    for byte in rest.unwrap_or(slashed).bytes() {
-        if byte.is_ascii_alphanumeric() || b"-._~/:".contains(&byte) {
-            url.push(char::from(byte));
-        } else {
-            let _ = write!(url, "%{byte:02X}");
-        }
-    }
-    url
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -237,34 +185,5 @@ mod tests {
         assert_eq!(across(50., 100., 200., false), 0.);
         assert_eq!(across(900., 100., 200., false), 1.);
         assert_eq!(across(5., 0., 0., false), 0.);
-    }
-
-    #[test]
-    fn a_frame_is_copied_out_at_the_size_it_is_drawn_never_bigger_than_the_video() {
-        assert_eq!(frame_size((1920, 1080), (960, 960)), (960, 540));
-        assert_eq!(frame_size((320, 240), (1600, 1600)), (320, 240));
-        assert_eq!(frame_size((1080, 1920), (500, 500)), (281, 500));
-        assert_eq!(frame_size((0, 0), (500, 500)), (0, 0));
-        assert_eq!(frame_size((100, 100), (0, 500)), (0, 0));
-        assert_eq!(frame_size((4000, 10), (100, 100)), (100, 2));
-    }
-
-    #[test]
-    fn a_path_becomes_an_address_with_what_needs_escaping_escaped() {
-        assert_eq!(
-            file_url(r"C:\Windows\Media\a b.wav"),
-            "file:///C:/Windows/Media/a%20b.wav"
-        );
-        assert_eq!(file_url(r"\\nas\share\x.mp4"), "file://nas/share/x.mp4");
-        assert_eq!(
-            file_url("C:\\موسيقى\\a.mp3"),
-            "file:///C:/%D9%85%D9%88%D8%B3%D9%8A%D9%82%D9%89/a.mp3"
-        );
-    }
-
-    #[test]
-    fn media_foundation_errors_have_words() {
-        assert_eq!(error_text(4), "Windows has no codec for it");
-        assert_eq!(error_text(99), "Windows couldn't play it");
     }
 }
