@@ -85,8 +85,10 @@ where
 }
 
 /// Writes `content` into a temp file next to `path`, then makes five tries of `swap`, which is given that file.
-/// [`replace_contents`] and [`write_whole`] share it, as do a sidecar's write (`marks::beside`), which hides the temp
-/// file before it is renamed, and adding to an archive.
+/// A temp file that isn't written in full or swapped in is removed, unless a failed swap took away the file at
+/// `path`, as `ReplaceFileW` can, and then the temp file takes its place. [`replace_contents`] and [`write_whole`]
+/// share it, as do a sidecar's write (`marks::beside`), which hides the temp file before it is renamed, and adding to
+/// an archive.
 ///
 /// # Errors
 ///
@@ -116,21 +118,25 @@ pub(crate) fn through_temp<C: Contents>(
     };
     let written = content.write_into(&mut file).and_then(|()| Ok(file.sync_all()?));
     drop(file);
-    let written = written.and_then(|()| {
-        // A virus scanner, an indexer or another copy of Glint reading or writing the file holds it for a moment.
-        let mut failed = 0;
-        loop {
-            match swap(&temp) {
-                Err(_) if failed < 4 => {
-                    failed += 1;
-                    thread::sleep(Duration::from_millis(20 * failed));
-                }
-                done => break done,
+    if let Err(e) = written {
+        fsx::tidy(fs::remove_file(&temp));
+        return Err(e);
+    }
+    // A file that is gone before the swap was moved or deleted by another program, not taken by a failed swap.
+    let existed = path.exists();
+    // A virus scanner, an indexer or another copy of Glint reading or writing the file holds it for a moment.
+    let mut failed = 0;
+    let swapped = loop {
+        match swap(&temp) {
+            Err(_) if failed < 4 => {
+                failed += 1;
+                thread::sleep(Duration::from_millis(20 * failed));
             }
+            done => break done,
         }
-    });
-    if written.is_err() {
-        if path.exists() {
+    };
+    if swapped.is_err() {
+        if !existed || path.exists() {
             fsx::tidy(fs::remove_file(&temp));
         } else {
             // ReplaceFileW took the original but couldn't move the copy into its place
@@ -144,7 +150,7 @@ pub(crate) fn through_temp<C: Contents>(
             }
         }
     }
-    written
+    swapped
 }
 
 #[cfg(test)]
@@ -214,6 +220,41 @@ mod tests {
         );
         assert!(stopped.is_err());
         assert_eq!(fs::read(&file).unwrap(), b"old and new");
+        assert_eq!(fs::read_dir(&top).unwrap().count(), 1, "no temp file is left");
+        let _ = fs::remove_dir_all(&top);
+    }
+
+    #[test]
+    fn a_temp_file_that_fails_never_takes_the_place_of_a_file_that_is_gone() {
+        let top = std::env::temp_dir().join(format!("glint-replace-gone-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&top);
+        fs::create_dir_all(&top).unwrap();
+        let file = top.join("f.txt");
+        let replace = |temp: &Path| glint_win::files::replace(&file, temp);
+        let stopped = through_temp(
+            &file,
+            |temp: &mut fs::File| -> io::Result<()> {
+                temp.write_all(b"half")?;
+                Err(io::Error::other("stopped"))
+            },
+            replace,
+        );
+        assert!(stopped.is_err());
+        assert!(!file.exists(), "a write cut short makes no file");
+        fs::write(&file, b"old").unwrap();
+        let moved = top.join("moved.txt");
+        let swapped = through_temp(
+            &file,
+            |temp: &mut fs::File| -> io::Result<()> {
+                // Another program moves the file away while the new one is written.
+                fs::rename(&file, &moved)?;
+                temp.write_all(b"new")
+            },
+            replace,
+        );
+        assert!(swapped.is_err());
+        assert!(!file.exists(), "the file moved away isn't brought back");
+        assert_eq!(fs::read(&moved).unwrap(), b"old");
         assert_eq!(fs::read_dir(&top).unwrap().count(), 1, "no temp file is left");
         let _ = fs::remove_dir_all(&top);
     }
