@@ -262,13 +262,28 @@ pub fn read_settings_file(path: &Path) -> Result<SettingsFile, ReadSettingsError
     Ok(SettingsFile::parse(&text)?)
 }
 
-/// JS's `typeof` for a JSON value.
-fn js_typeof(value: &Value) -> &'static str {
-    match value {
-        Value::Bool(_) => "boolean",
-        Value::Number(_) => "number",
-        Value::String(_) => "string",
-        Value::Null | Value::Object(_) | Value::Array(_) => "object",
+/// What a value in the settings file is, to check it against its setting's default.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ValueKind {
+    /// `true` or `false`.
+    Bool,
+    /// A number.
+    Number,
+    /// Text.
+    Text,
+    /// Anything else: null, an object or a list.
+    Other,
+}
+
+impl ValueKind {
+    /// The kind of `value`.
+    fn of(value: &Value) -> ValueKind {
+        match value {
+            Value::Bool(_) => ValueKind::Bool,
+            Value::Number(_) => ValueKind::Number,
+            Value::String(_) => ValueKind::Text,
+            Value::Null | Value::Object(_) | Value::Array(_) => ValueKind::Other,
+        }
     }
 }
 
@@ -288,7 +303,7 @@ fn known_settings(given: Option<&Value>) -> Map<String, Value> {
             || if fallback.is_array() {
                 value.is_array()
             } else {
-                js_typeof(value) == js_typeof(fallback)
+                ValueKind::of(value) == ValueKind::of(fallback)
                     // A path that isn't valid Unicode is saved as its UTF-16 units, not as text.
                     || (key == "editorPath" && is_path(value))
             };

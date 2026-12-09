@@ -11,6 +11,7 @@ use super::ops::{notify_failed, run_op_busy};
 use super::ops_types::{ArchiveJob, Failing, FileOp, JobKind, OpNotice, UndoAction, Working};
 use super::queue::queue_in;
 use super::types::{ExplorerEvent, TabId};
+use glint_core::fsx::{Unreported, unreported};
 use glint_model::entries::child_path;
 use glint_model::paths::{base_name, into_text, is_folder_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
@@ -315,8 +316,8 @@ async fn forget_cut(this: &WeakEntity<Explorer>, cx: &mut AsyncApp) {
     }) else {
         return;
     };
-    // A failure to empty the clipboard changes nothing (`.catch(() => {})`).
-    let _ = source.clipboard_clear().await;
+    // Files still on the clipboard would be moved again by the next paste, which then fails and says so.
+    unreported(source.clipboard_clear().await, Unreported::NextStepReports);
 }
 
 /// Paste with no files on the clipboard: its picture or its text as a new file in `dest` (`"Pasted image <date>.png"`,
