@@ -1,6 +1,6 @@
 //! A workspace's layout, taken from the explorer and put back: its panes, their tabs and folders, each tab's view
 //! and where it was scrolled. Named workspaces are kept in the saved state (`glint_model::store::Workspace`); the
-//! sidebar's Workspaces control and the palette do the asking (`components::sidebar::workspaces`).
+//! sidebar's Workspaces control and the palette do the asking.
 //!
 //! Switching is not a restart. A tab that already shows the folder a workspace wants keeps its listing, its
 //! selection and its history and just moves to its place in the new layout, so a folder open in both layouts is

@@ -277,8 +277,7 @@ impl Explorer {
 
     /// Compress to: `paths` (on disk) into an archive next to them (a zip unless `format` says a 7z or a tar.zst),
     /// named after the first one as Explorer does, then selected and renamed in place like a new folder. A zip or a
-    /// 7z can have a `password` (the caller asks for it: `dialogs::password::ask_compress_password`). Ctrl+Z takes
-    /// it back.
+    /// 7z can have a `password`, which the caller asks for. Ctrl+Z takes it back.
     ///
     /// Items in an archive say the archive is read-only; items in a folder Windows keeps closed say
     /// so. Where the archive is made outside the folder on screen, [`ArchiveNotice::Compressed`] says so.
