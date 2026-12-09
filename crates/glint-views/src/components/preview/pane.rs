@@ -17,6 +17,7 @@ use super::picture::release_retired;
 use super::states::centered;
 use crate::components::file_grid::thumbnail::{self, Thumbnails, Want};
 use crate::components::menus::on_disk;
+use crate::components::seen_listing::SeenListing;
 use crate::dialogs::{batch_rename, compare_files};
 use crate::explorer::{self, CompressFormat, Explorer, ExplorerEvent, Rows, Selection, Tab};
 use crate::keep::Keep;
@@ -29,7 +30,6 @@ use glint_model::paths::{THIS_PC, base_name, into_text, is_gallery, is_recent, i
 use gpui_kit::{Subscription, Task};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::time::Duration;
 
 /// How long a selection rests before one item is previewed.
@@ -187,7 +187,7 @@ pub fn resolve(rows: &Rows, selection: &Selection) -> Shown {
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Fingerprint {
     tab: explorer::TabId,
-    entries: usize,
+    entries: Option<SeenListing>,
     read_ms: u64,
     rows: usize,
     selected: usize,
@@ -204,9 +204,7 @@ impl Fingerprint {
     fn of(tab: &Tab, sized: Option<u64>) -> Fingerprint {
         Fingerprint {
             tab: tab.id,
-            entries: tab
-                .shared_entries()
-                .map_or(0, |e| Arc::as_ptr(&e).cast::<u8>() as usize),
+            entries: tab.listing.as_ref().map(|listing| SeenListing::of(&listing.entries)),
             read_ms: tab.listing.as_ref().map_or(0, |l| l.elapsed.to_bits()),
             rows: tab.rows.len(),
             selected: tab.selection.len(),
@@ -238,8 +236,8 @@ pub struct PreviewPane {
     /// The next item's preview while it is being made ready: the old one is still on screen.
     incoming: Option<Entity<EntryView>>,
     seen: Option<Fingerprint>,
-    /// The scan of the listing shown, with the listing's address and the path it is for.
-    scanned: Option<(usize, String, Scan)>,
+    /// The scan of the listing shown, with the listing and the path it is for.
+    scanned: Option<(Option<SeenListing>, String, Scan)>,
     generation: u64,
     settling: Keep<Task<()>>,
     /// The wait for [`PreviewPane::incoming`]: it ends when the new preview is ready or [`HOLD`] is up.
@@ -347,7 +345,7 @@ impl PreviewPane {
         let Some(summary) = summary_of else {
             return;
         };
-        self.scanned = Some((fingerprint.entries, fingerprint.summary_path.clone(), scan));
+        self.scanned = Some((fingerprint.entries.clone(), fingerprint.summary_path.clone(), scan));
         self.seen = Some(fingerprint);
         if summary != self.summary {
             self.summary = summary;

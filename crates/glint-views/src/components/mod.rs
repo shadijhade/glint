@@ -26,6 +26,7 @@ pub mod preview;
 pub mod quick_search;
 pub mod readme;
 pub mod row_facts;
+pub(crate) mod seen_listing;
 pub mod settings;
 pub mod sidebar;
 pub mod status_bar;

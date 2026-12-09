@@ -34,6 +34,7 @@ use crate::actions;
 use crate::components::autoscroll::{self, Autoscroll};
 use crate::components::file_grid::thumbnail::{self, Thumbnails};
 use crate::components::row_facts::{self, Media, RowFacts, Want};
+use crate::components::seen_listing::SeenListing;
 use crate::explorer::{
     self, Comparison, Explorer, ExplorerEvent, FindRun, LoadState, NoAccess, Rows, Selection, TabId,
 };
@@ -384,11 +385,11 @@ impl Peek {
     }
 }
 
-/// What the folders read ahead hold, worked out once for each listing (told by where its entries are) and kept
-/// while the explorer still has it. A view keeps one and reads it each frame.
+/// What the folders read ahead hold, worked out once for each listing and kept while the explorer still has it. A
+/// view keeps one and reads it each frame.
 #[derive(Default)]
 pub(crate) struct Peeks {
-    known: Vec<(usize, Rc<Peek>)>,
+    known: Vec<(SeenListing, Rc<Peek>)>,
     list: Rc<Vec<Peek>>,
     /// The explorer's [`Explorer::prefetch_generation`] when `list` was made; None before the first read.
     generation: Option<u64>,
@@ -410,14 +411,16 @@ impl Peeks {
         {
             self.walks += 1;
         }
-        let now: Vec<(usize, Rc<Peek>)> = explorer
+        let now: Vec<(SeenListing, Rc<Peek>)> = explorer
             .peeks()
             .into_iter()
             .map(|(path, listed)| {
-                let at = Arc::as_ptr(&listed.entries).cast::<u8>() as usize;
-                let known = self.known.iter().find(|(seen, peek)| *seen == at && peek.path == *path);
+                let known = self
+                    .known
+                    .iter()
+                    .find(|(seen, peek)| seen.is(&listed.entries) && peek.path == *path);
                 (
-                    at,
+                    SeenListing::of(&listed.entries),
                     known.map_or_else(|| Rc::new(Peek::of(path, listed)), |(_, peek)| peek.clone()),
                 )
             })
