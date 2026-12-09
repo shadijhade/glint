@@ -321,6 +321,13 @@ impl Engine {
         };
         self.log
             .line(&format!("{}: read {what} in {:.0} ms", slot.letter, ms(started)));
+        // On ReFS the file references are the index's own numbers, and this read gave them out anew.
+        if volume.is_refs() {
+            slot.history
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .forget_files();
+        }
         // Records may hold other folders than the old marks say, so comparison restarts from here.
         if growth.tracking() {
             growth.restart(now_ms(), tree.rec(ROOT).map_or(0, Rec::size));

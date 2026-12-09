@@ -472,6 +472,10 @@ impl Engine {
 /// Where the file `file` (a file reference) is now, if its record still holds it. A history answer holds text, so
 /// an unpaired surrogate in the path shows as U+FFFD.
 fn now_at(tree: &Tree, file: u64, letter: char, dirs: &mut HashMap<u32, Vec<u8>>) -> Option<String> {
+    // An event with no file reference (`history::Event::file`).
+    if file == 0 {
+        return None;
+    }
     let (number, seq) = tree::split_ref(file);
     let rec = tree
         .rec(u32::try_from(number).ok()?)

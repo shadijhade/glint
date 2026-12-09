@@ -94,7 +94,8 @@ pub struct Event {
     pub to: Option<String>,
     /// For something in the Recycle Bin: where it was before.
     pub was: Option<String>,
-    /// Its file reference, to find where it is now (0 for a burst's count).
+    /// Its file reference, to find where it is now: 0 for a burst's count, and on ReFS for an event from before the
+    /// drive was last read again (see [`History::forget_files`]).
     pub file: u64,
     /// For a folder deleted with its contents, the number of items that went with it. For a burst, the number
     /// of further deletions in the folder `path`.
@@ -462,6 +463,19 @@ impl History {
         if self.bursts.len() > 1024 {
             self.bursts.retain(|_, (at, _, _)| now - *at <= BURST_GAP_MS);
         }
+    }
+
+    /// Forgets the file references it holds, once a ReFS drive was read again. There they are numbers of the index's
+    /// own, which that read gave out anew, so each may lead to another file now. The events stay, but no longer say
+    /// where their files are now, and no record from after is taken for the second half of a rename from before,
+    /// for a file recycled before, or for one made lately.
+    pub fn forget_files(&mut self) {
+        for event in &mut self.events {
+            event.file = 0;
+        }
+        self.renaming.clear();
+        self.made.clear();
+        self.made_order.clear();
     }
 
     fn made_lately(&self, file: u64, now: i64) -> bool {

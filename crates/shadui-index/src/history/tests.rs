@@ -122,6 +122,46 @@ fn tells_renames_moves_and_the_recycle_bin() {
     );
 }
 
+/// On ReFS, reading the drive again gives the index's numbers out anew: a record of the file that took a number
+/// isn't taken for the file that had it before.
+#[test]
+fn a_refs_drive_read_again_pairs_no_record_with_a_file_from_before() {
+    let tree = tree();
+    let mut history = History::default();
+    feed(
+        &mut history,
+        &tree,
+        &[
+            r(1_000, 102, 22, OLD, FILE, "d.jpg"),
+            r(1_001, 102, 31, NEW | CLOSE, FILE, "$RAB12.jpg"),
+            // The first half of a rename, whose second half the journal didn't keep.
+            r(2_000, 103, 22, OLD, FILE, "e.txt"),
+            r(3_000, 104, 22, CREATE | CLOSE, FILE, "f.txt"),
+        ],
+    );
+    history.forget_files();
+    assert_eq!(history.events.iter().map(|e| e.file).collect::<Vec<_>>(), [0]);
+    // 102, 103 and 104 are other files' now.
+    feed(
+        &mut history,
+        &tree,
+        &[
+            r(4_000, 102, 31, DELETE, FILE, "$RXY99.jpg"),
+            r(4_001, 103, 23, NEW | CLOSE, FILE, "g.txt"),
+            r(4_002, 104, 22, DELETE, FILE, "h.txt"),
+        ],
+    );
+    let bin = r"C:\$Recycle.Bin\S-1-5-21-7";
+    assert_eq!(
+        told(&history),
+        [
+            format!(r"Recycled C:\Users\me\Documents\d.jpg → {bin}\$RAB12.jpg"),
+            format!(r"Emptied {bin}\$RXY99.jpg"),
+            r"Deleted C:\Users\me\Documents\h.txt".to_string(),
+        ]
+    );
+}
+
 #[test]
 fn leaves_out_what_programs_do_with_their_own_files() {
     let tree = tree();
