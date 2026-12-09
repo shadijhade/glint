@@ -9,6 +9,10 @@
 
 // The crate's own module, compiled into this script too: the script calls only its reader.
 #[path = "src/po.rs"]
+#[expect(
+    unreachable_pub,
+    reason = "the library exports these items; here they are a private module"
+)]
 mod po;
 
 use std::fmt::Write as _;

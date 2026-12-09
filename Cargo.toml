@@ -17,10 +17,13 @@ publish = false
 unsafe_op_in_unsafe_fn = "deny"
 # `--cfg fuzzing` is how cargo-fuzz builds the index's fuzz targets (crates/shadui-index/fuzz).
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
-# Off by default in rustc: an `extern crate` line nothing needs, and a `use<..>` bound that only repeats what
-# edition 2024 captures anyway.
+# Off by default in rustc: an `extern crate` line nothing needs, a `use<..>` bound that only repeats what
+# edition 2024 captures anyway, a `pub` item nothing outside its crate can reach (it says `pub(crate)` or
+# less), and a path that a `use` already covers.
 unused_extern_crates = "warn"
 impl_trait_redundant_captures = "warn"
+unreachable_pub = "warn"
+unused_qualifications = "warn"
 
 # Outside the tests (clippy.toml lets them), what can fail is handled, and an invariant says why it holds
 # with `expect`.

@@ -24,6 +24,14 @@ mod about;
 mod marks_follow;
 mod selftest;
 mod startup;
+#[expect(unreachable_pub, reason = "the update code is changed only with the user's word")]
+#[cfg_attr(
+    test,
+    expect(
+        unused_qualifications,
+        reason = "the update code is changed only with the user's word"
+    )
+)]
 pub mod updater;
 mod workspace;
 
