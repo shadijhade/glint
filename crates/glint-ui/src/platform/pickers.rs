@@ -6,6 +6,8 @@
 //! its extension to a name typed without one.
 
 use crate::core_bridge;
+use async_channel::RecvError;
+use glint_win::CallError;
 use glint_win::dialogs::{FileType, Pick, Picker};
 use glint_win::window::Hwnd;
 use std::ffi::OsStr;
@@ -16,6 +18,17 @@ use std::pin::Pin;
 /// A future of the choice. It holds only the channel the posted picker answers on, so it is `Send`: callers
 /// whose futures must be (Settings' backend) take it as it is.
 pub type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
+
+/// Why a picker gave no answer. A cancel isn't one.
+#[derive(Debug, thiserror::Error)]
+pub enum PickerError {
+    /// Windows couldn't make or show the picker. It reads as Windows' description of the error.
+    #[error("{}", .0.message())]
+    Windows(#[from] CallError),
+    /// The posted picker was dropped before it answered.
+    #[error("the picker was closed without an answer")]
+    Unanswered(#[from] RecvError),
+}
 
 /// A named kind of file in the picker's type list: `Filter::new("Text", &["txt", "md"])` is "Text
 /// (*.txt;*.md)". Extensions come without a dot; a leading `.` or `*.` is dropped, and an empty one ignored.
@@ -122,7 +135,7 @@ pub struct Request {
 }
 
 /// One existing file, or `None` when cancelled.
-pub fn open_file(options: Options) -> Fut<Result<Option<String>, String>> {
+pub fn open_file(options: Options) -> Fut<Result<Option<String>, PickerError>> {
     first(pick(Request {
         kind: Kind::OpenFiles { multiple: false },
         options,
@@ -131,7 +144,7 @@ pub fn open_file(options: Options) -> Fut<Result<Option<String>, String>> {
 
 /// Several existing files (one or more), or none when cancelled.
 #[cfg(test)]
-pub fn open_files(options: Options) -> Fut<Result<Vec<String>, String>> {
+pub fn open_files(options: Options) -> Fut<Result<Vec<String>, PickerError>> {
     pick(Request {
         kind: Kind::OpenFiles { multiple: true },
         options,
@@ -139,7 +152,7 @@ pub fn open_files(options: Options) -> Fut<Result<Vec<String>, String>> {
 }
 
 /// One folder, or `None` when cancelled.
-pub fn open_folder(options: Options) -> Fut<Result<Option<String>, String>> {
+pub fn open_folder(options: Options) -> Fut<Result<Option<String>, PickerError>> {
     first(pick(Request {
         kind: Kind::Folders { multiple: false },
         options,
@@ -148,7 +161,7 @@ pub fn open_folder(options: Options) -> Fut<Result<Option<String>, String>> {
 
 /// Several folders, or none when cancelled.
 #[cfg(test)]
-pub fn open_folders(options: Options) -> Fut<Result<Vec<String>, String>> {
+pub fn open_folders(options: Options) -> Fut<Result<Vec<String>, PickerError>> {
     pick(Request {
         kind: Kind::Folders { multiple: true },
         options,
@@ -157,7 +170,7 @@ pub fn open_folders(options: Options) -> Fut<Result<Vec<String>, String>> {
 
 /// Where to write a file, suggesting `file_name`; the person is asked before an existing file is replaced.
 /// `None` when cancelled.
-pub fn save_file(options: Options, file_name: &str) -> Fut<Result<Option<String>, String>> {
+pub fn save_file(options: Options, file_name: &str) -> Fut<Result<Option<String>, PickerError>> {
     first(pick(Request {
         kind: Kind::Save {
             file_name: file_name.to_string(),
@@ -166,13 +179,13 @@ pub fn save_file(options: Options, file_name: &str) -> Fut<Result<Option<String>
     }))
 }
 
-fn first(choice: Fut<Result<Vec<String>, String>>) -> Fut<Result<Option<String>, String>> {
+fn first(choice: Fut<Result<Vec<String>, PickerError>>) -> Fut<Result<Option<String>, PickerError>> {
     Box::pin(async move { Ok(choice.await?.into_iter().next()) })
 }
 
 /// Shows the picker and gives what was chosen (empty when cancelled). The picker runs on the UI thread's message
 /// pump, not here.
-pub fn pick(request: Request) -> Fut<Result<Vec<String>, String>> {
+pub fn pick(request: Request) -> Fut<Result<Vec<String>, PickerError>> {
     #[cfg(test)]
     {
         if let Some(answer) = fake::answer(&request) {
@@ -183,20 +196,15 @@ pub fn pick(request: Request) -> Fut<Result<Vec<String>, String>> {
     core_bridge::post_to_ui(move || {
         let _ = answer.try_send(show(&request));
     });
-    Box::pin(async move {
-        heard
-            .recv()
-            .await
-            .map_err(|_| "the picker was closed without an answer".to_string())?
-    })
+    Box::pin(async move { heard.recv().await? })
 }
 
 /// Shows the picker and waits. UI thread, from the message pump only.
 ///
 /// # Errors
 ///
-/// Windows' message when the picker can't be made or shown.
-fn show(request: &Request) -> Result<Vec<String>, String> {
+/// When Windows can't make or show the picker.
+fn show(request: &Request) -> Result<Vec<String>, PickerError> {
     let Request { kind, options } = request;
     let specs: Vec<(&str, String)> = options.filters.iter().map(|f| (f.name.as_str(), f.spec())).collect();
     let types: Vec<FileType<'_>> = specs.iter().map(|(name, pattern)| FileType { name, pattern }).collect();
@@ -218,7 +226,7 @@ fn show(request: &Request) -> Result<Vec<String>, String> {
         folder: options.start.as_deref().filter(|s| !s.trim().is_empty()).map(Path::new),
         owner: (options.owner != 0).then(|| Hwnd::from_raw(options.owner)),
     };
-    let chosen = picker.show().map_err(|error| error.message())?;
+    let chosen = picker.show()?;
     // The views take text paths, which can't hold a name that isn't valid Unicode: such a path is left out.
     Ok(chosen
         .into_iter()
@@ -241,17 +249,17 @@ fn default_extension(filters: &[Filter]) -> Option<&str> {
 /// which a headless test must not reach.
 #[cfg(test)]
 pub mod fake {
-    use super::Request;
+    use super::{PickerError, Request};
     use std::cell::RefCell;
     use std::collections::VecDeque;
 
     thread_local! {
-        static ANSWERS: RefCell<VecDeque<Result<Vec<String>, String>>> = const { RefCell::new(VecDeque::new()) };
+        static ANSWERS: RefCell<VecDeque<Result<Vec<String>, PickerError>>> = const { RefCell::new(VecDeque::new()) };
         static ASKED: RefCell<Vec<Request>> = const { RefCell::new(Vec::new()) };
     }
 
     /// The answers of the next pickers: `Ok(vec![])` is a cancel, `Ok(vec![path])` a choice, `Err` a failure.
-    pub fn answer_with(answers: Vec<Result<Vec<String>, String>>) {
+    pub fn answer_with(answers: Vec<Result<Vec<String>, PickerError>>) {
         ANSWERS.with(|a| *a.borrow_mut() = answers.into());
         ASKED.with(|a| a.borrow_mut().clear());
     }
@@ -261,7 +269,7 @@ pub mod fake {
         ASKED.with(|a| a.borrow().clone())
     }
 
-    pub(super) fn answer(request: &Request) -> Option<Result<Vec<String>, String>> {
+    pub(super) fn answer(request: &Request) -> Option<Result<Vec<String>, PickerError>> {
         let answer = ANSWERS.with(|a| a.borrow_mut().pop_front())?;
         ASKED.with(|a| a.borrow_mut().push(request.clone()));
         Some(answer)
@@ -321,29 +329,38 @@ mod tests {
     }
 
     #[test]
+    fn a_picker_that_never_answered_says_so() {
+        assert_eq!(
+            PickerError::Unanswered(RecvError).to_string(),
+            "the picker was closed without an answer"
+        );
+    }
+
+    #[test]
     fn each_kind_of_picker_asks_what_it_says_and_gives_the_first_choice() {
         fake::answer_with(vec![
             Ok(vec!["C:\\a\\تقرير.pdf".into()]),
             Ok(vec!["C:\\a\\1.txt".into(), "C:\\a\\2.txt".into()]),
             Ok(vec![]),
             Ok(vec!["C:\\out\\ملف.csv".into()]),
-            Err("no window".into()),
+            Err(PickerError::Unanswered(RecvError)),
         ]);
         let options = Options::new().filter(Filter::new("PDF", &["pdf"]));
         assert_eq!(
-            block(open_file(options.clone())),
-            Ok(Some("C:\\a\\تقرير.pdf".to_string()))
+            block(open_file(options.clone())).expect("a choice"),
+            Some("C:\\a\\تقرير.pdf".to_string())
         );
         assert_eq!(
-            block(open_files(options.clone())),
-            Ok(vec!["C:\\a\\1.txt".to_string(), "C:\\a\\2.txt".to_string()])
+            block(open_files(options.clone())).expect("two choices"),
+            vec!["C:\\a\\1.txt".to_string(), "C:\\a\\2.txt".to_string()]
         );
-        assert_eq!(block(open_folder(Options::new())), Ok(None), "cancelled");
+        assert_eq!(block(open_folder(Options::new())).expect("a cancel"), None, "cancelled");
         assert_eq!(
-            block(save_file(Options::new().start("C:\\out"), "ملف.csv")),
-            Ok(Some("C:\\out\\ملف.csv".to_string()))
+            block(save_file(Options::new().start("C:\\out"), "ملف.csv")).expect("a choice"),
+            Some("C:\\out\\ملف.csv".to_string())
         );
-        assert_eq!(block(open_folders(Options::new())), Err("no window".to_string()));
+        let failed = block(open_folders(Options::new()));
+        assert!(matches!(failed, Err(PickerError::Unanswered(_))), "{failed:?}");
 
         let asked = fake::asked();
         assert_eq!(asked.len(), 5);

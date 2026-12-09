@@ -10,7 +10,7 @@
 
 use crate::components::status_bar::index::IndexError;
 use crate::core_bridge::{self, CallError};
-use crate::platform::pickers::{self, Filter, Options};
+use crate::platform::pickers::{self, Filter, Options, PickerError};
 use glint_core::host::async_runtime::JoinError;
 use glint_core::host::{self, Manager as _};
 pub use glint_core::proc::Origin;
@@ -20,12 +20,6 @@ use std::pin::Pin;
 
 /// A question to the PC, answered later.
 pub type Fut<T, E> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
-
-/// A picker's answer as a [`Fut`] (the pickers' futures are `Send` already: they hold only a channel). The pickers
-/// still fail with text.
-pub(crate) fn from_picker(picked: pickers::Fut<Result<Option<String>, String>>) -> Fut<Option<String>, String> {
-    picked
-}
 
 /// Why a tool couldn't be removed.
 #[derive(Debug, thiserror::Error)]
@@ -172,11 +166,11 @@ pub trait Backend: Send + Sync + 'static {
     fn diagnostics(&self) -> Fut<String, JoinError>;
     // The PC.
     /// A folder the person picks (`None`: cancelled). `owner` is the window's handle.
-    fn pick_folder(&self, title: String, start: Option<String>, owner: isize) -> Fut<Option<String>, String>;
+    fn pick_folder(&self, title: String, start: Option<String>, owner: isize) -> Fut<Option<String>, PickerError>;
     /// A settings file to read.
-    fn pick_settings_file(&self, owner: isize) -> Fut<Option<String>, String>;
+    fn pick_settings_file(&self, owner: isize) -> Fut<Option<String>, PickerError>;
     /// Where to write a settings file, suggesting `file_name`.
-    fn save_settings_file(&self, file_name: String, owner: isize) -> Fut<Option<String>, String>;
+    fn save_settings_file(&self, file_name: String, owner: isize) -> Fut<Option<String>, PickerError>;
 }
 
 /// The real thing: glint-core through the app's handle.
@@ -318,28 +312,28 @@ impl Backend for CoreBackend {
         core_bridge::call(glint_core::diagnostics(self.app.clone()))
     }
 
-    fn pick_folder(&self, title: String, start: Option<String>, owner: isize) -> Fut<Option<String>, String> {
+    fn pick_folder(&self, title: String, start: Option<String>, owner: isize) -> Fut<Option<String>, PickerError> {
         let mut options = Options::new().title(title).owner(owner);
         if let Some(start) = start.filter(|s| !s.trim().is_empty()) {
             options = options.start(start);
         }
-        from_picker(pickers::open_folder(options))
+        pickers::open_folder(options)
     }
 
-    fn pick_settings_file(&self, owner: isize) -> Fut<Option<String>, String> {
+    fn pick_settings_file(&self, owner: isize) -> Fut<Option<String>, PickerError> {
         let options = Options::new()
             .title(crate::t!("Import settings"))
             .filter(Filter::new("Glint settings", &["json"]))
             .owner(owner);
-        from_picker(pickers::open_file(options))
+        pickers::open_file(options)
     }
 
-    fn save_settings_file(&self, file_name: String, owner: isize) -> Fut<Option<String>, String> {
+    fn save_settings_file(&self, file_name: String, owner: isize) -> Fut<Option<String>, PickerError> {
         let options = Options::new()
             .title(crate::t!("Export settings"))
             .filter(Filter::new("Glint settings", &["json"]))
             .owner(owner);
-        from_picker(pickers::save_file(options, &file_name))
+        pickers::save_file(options, &file_name)
     }
 }
 

@@ -3,7 +3,7 @@
 
 use crate::explorer::TabId;
 use crate::kit::prelude::*;
-use crate::platform::pickers::{self, Options};
+use crate::platform::pickers::{self, Options, PickerError};
 use crate::{core_bridge, state, t};
 use glint_model::paths::same_path;
 use std::sync::Arc;
@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 const RECENT_FRESH: Duration = Duration::from_secs(5);
 
 /// Opens the folder picker: the dialog's title and the owner window in, the chosen folder out.
-type PickFolder = Arc<dyn Fn(String, isize) -> pickers::Fut<Result<Option<String>, String>> + Send + Sync>;
+type PickFolder = Arc<dyn Fn(String, isize) -> pickers::Fut<Result<Option<String>, PickerError>> + Send + Sync>;
 
 /// What the empty states ask of the PC. Tests put their own in with `set_services`.
 #[derive(Clone)]
@@ -39,7 +39,7 @@ impl Global for Services {}
 #[cfg(test)]
 pub(crate) fn set_services(
     cx: &mut App,
-    pick_folder: impl Fn(String, isize) -> pickers::Fut<Result<Option<String>, String>> + Send + Sync + 'static,
+    pick_folder: impl Fn(String, isize) -> pickers::Fut<Result<Option<String>, PickerError>> + Send + Sync + 'static,
     recent_kept: impl Fn() -> bool + Send + Sync + 'static,
 ) {
     cx.set_global(Services {

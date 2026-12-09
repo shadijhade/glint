@@ -7,6 +7,7 @@ use super::backend::{Backend, Fut, IndexInfo, IndexState, Origin, RemoveToolErro
 use super::*;
 use crate::components::status_bar::index::IndexError;
 use crate::core_bridge::CallError;
+use crate::platform::pickers::PickerError;
 pub(super) use crate::testing::type_into;
 use crate::testing::{self, Host};
 use glint_core::host::async_runtime::JoinError;
@@ -70,7 +71,7 @@ impl Fake {
         lock(&self.calls).clone()
     }
 
-    fn pick(&self, what: &str) -> Fut<Option<String>, String> {
+    fn pick(&self, what: &str) -> Fut<Option<String>, PickerError> {
         self.said(what);
         ready(Ok(lock(&self.picks).pop_front().flatten()))
     }
@@ -206,15 +207,15 @@ impl Backend for Fake {
         ready(Ok("Glint 0.10.0\nrg 14".into()))
     }
 
-    fn pick_folder(&self, title: String, _start: Option<String>, _owner: isize) -> Fut<Option<String>, String> {
+    fn pick_folder(&self, title: String, _start: Option<String>, _owner: isize) -> Fut<Option<String>, PickerError> {
         self.pick(&format!("pick_folder {title}"))
     }
 
-    fn pick_settings_file(&self, _owner: isize) -> Fut<Option<String>, String> {
+    fn pick_settings_file(&self, _owner: isize) -> Fut<Option<String>, PickerError> {
         self.pick("pick_settings_file")
     }
 
-    fn save_settings_file(&self, file_name: String, _owner: isize) -> Fut<Option<String>, String> {
+    fn save_settings_file(&self, file_name: String, _owner: isize) -> Fut<Option<String>, PickerError> {
         self.pick(&format!("save_settings_file {file_name}"))
     }
 }

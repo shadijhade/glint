@@ -181,7 +181,8 @@ fn the_recycle_bin_has_nothing_below_it_to_search(cx: &mut TestAppContext) {
 
 fn picking(
     path: Option<&'static str>,
-) -> impl Fn(String, isize) -> crate::platform::pickers::Fut<Result<Option<String>, String>> {
+) -> impl Fn(String, isize) -> crate::platform::pickers::Fut<Result<Option<String>, crate::platform::pickers::PickerError>>
+{
     move |_, _| Box::pin(async move { Ok(path.map(str::to_string)) })
 }
 

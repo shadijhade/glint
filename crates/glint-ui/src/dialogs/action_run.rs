@@ -8,6 +8,7 @@
 use crate::components::settings::tools::{self, Tools};
 use crate::components::settings::{Backend as SettingsBackend, CoreBackend as SettingsCoreBackend};
 use crate::kit::prelude::*;
+use crate::platform::pickers::{self, PickerError};
 use crate::{core_bridge, explorer, t, theme};
 use glint_core::actions::Report;
 use glint_core::host::Manager as _;
@@ -19,7 +20,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 /// A boxed core call.
-pub type Fut<T, E = String> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
+pub type Fut<T, E> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
 
 /// Why a call to core or to a Windows prompt gave no answer.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -59,9 +60,9 @@ impl From<CoreError> for String {
     }
 }
 
-/// A call whose failure is a platform prompt's text, as one that fails with [`CoreError`].
-pub fn prompted<T: Send + 'static>(call: Fut<T>) -> Fut<T, CoreError> {
-    Box::pin(async move { call.await.map_err(CoreError::Failed) })
+/// A picker's answer as a call that fails with [`CoreError`], which reads as the picker's error does.
+pub fn prompted<T: Send + 'static>(picked: pickers::Fut<Result<T, PickerError>>) -> Fut<T, CoreError> {
+    Box::pin(async move { picked.await.map_err(CoreError::failed) })
 }
 
 /// The main window core's calls take as their owner, or why there is none.
