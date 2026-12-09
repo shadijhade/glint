@@ -4,9 +4,12 @@
 //! what's in it shows without the password. File Explorer's own Compress to can't encrypt.
 
 use super::Skipped;
-use super::pack::{Counted, HIDDEN_ENTRY, Item, Tally, check_read, items_of, left_out, marks_entries, zip_time};
+use super::pack::{
+    Counted, HIDDEN_ENTRY, Item, Tally, check_read, items_of, left_out, marks_entries, marks_lines, zip_time,
+};
+use sevenz_rust2::{ArchiveEntry, ArchiveWriter};
 use std::fs::{self, File};
-use std::io::{BufWriter, IntoInnerError, Read, Write};
+use std::io::{BufWriter, IntoInnerError, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::time::SystemTime;
@@ -115,6 +118,30 @@ fn zip(
     tally: &Tally,
 ) -> Result<Vec<Skipped>, Error> {
     let mut zip = ZipWriter::new(BufWriter::new(File::create(dest)?));
+    let written = zip_items(&mut zip, items, password, tally, &mut skipped)?;
+    check_read(written, items, &skipped)?;
+    zip_marks(&mut zip, marks_entries(marks_lines(items)), password)?;
+    zip.finish()?
+        .into_inner()
+        .map_err(IntoInnerError::into_error)?
+        .sync_all()?;
+    tally.finish();
+    Ok(skipped)
+}
+
+/// Writes `items` into `zip` with Deflate (zip64 only for a file past 4 GiB) and each one's date, encrypted with AES-256
+/// when there's a password. A file that can't be opened goes to `skipped`. Returns how many files were written.
+///
+/// # Errors
+///
+/// When the zip can't be written, a file can't be read to its end, or the tab cancels.
+pub(super) fn zip_items<W: Write + Seek>(
+    zip: &mut ZipWriter<W>,
+    items: &[Item],
+    password: Option<&str>,
+    tally: &Tally,
+    skipped: &mut Vec<Skipped>,
+) -> Result<usize, Error> {
     let mut written = 0usize;
     let mut buf = vec![0u8; 1 << 20];
     for item in items {
@@ -161,8 +188,21 @@ fn zip(
         }
         written += 1;
     }
-    check_read(written, items, &skipped)?;
-    for (name, bytes) in marks_entries(items) {
+    Ok(written)
+}
+
+/// Writes each `.glint-marks` entry, as (its name, its bytes), into `zip`: hidden, dated now, and encrypted with AES-256
+/// when there's a password.
+///
+/// # Errors
+///
+/// When the zip can't be written.
+pub(super) fn zip_marks<W: Write + Seek>(
+    zip: &mut ZipWriter<W>,
+    marks: Vec<(String, Vec<u8>)>,
+    password: Option<&str>,
+) -> Result<(), Error> {
+    for (name, bytes) in marks {
         let mut options = SimpleFileOptions::default()
             .compression_method(CompressionMethod::Deflated)
             .system(zip::System::Dos)
@@ -176,12 +216,7 @@ fn zip(
         zip.start_file(name.as_str(), options)?;
         zip.write_all(&bytes)?;
     }
-    zip.finish()?
-        .into_inner()
-        .map_err(IntoInnerError::into_error)?
-        .sync_all()?;
-    tally.finish();
-    Ok(skipped)
+    Ok(())
 }
 
 /// A 7z (LZMA2), its contents and its list of files encrypted with AES-256 when there's a password.
@@ -197,8 +232,8 @@ fn seven_z(
     password: Option<&str>,
     tally: &Tally,
 ) -> Result<Vec<Skipped>, Error> {
+    use sevenz_rust2::EncoderMethod;
     use sevenz_rust2::encoder_options::AesEncoderOptions;
-    use sevenz_rust2::{ArchiveEntry, ArchiveWriter, EncoderMethod};
     let mut archive = ArchiveWriter::new(BufWriter::new(File::create(dest)?))?;
     if let Some(password) = password {
         archive.set_content_methods(vec![
@@ -207,6 +242,30 @@ fn seven_z(
         ]);
         archive.set_encrypt_header(true);
     }
+    let written = seven_z_items(&mut archive, items, tally, &mut skipped)?;
+    check_read(written, items, &skipped)?;
+    seven_z_marks(&mut archive, marks_entries(marks_lines(items)))?;
+    archive
+        .finish()?
+        .into_inner()
+        .map_err(IntoInnerError::into_error)?
+        .sync_all()?;
+    tally.finish();
+    Ok(skipped)
+}
+
+/// Writes `items` into `archive` with its content methods (LZMA2 unless set otherwise), each with its dates and
+/// attributes. A file that can't be opened goes to `skipped`. Returns how many files were written.
+///
+/// # Errors
+///
+/// When the 7z can't be written, a file can't be read to its end, or the tab cancels.
+pub(super) fn seven_z_items<W: Write + Seek>(
+    archive: &mut ArchiveWriter<W>,
+    items: &[Item],
+    tally: &Tally,
+    skipped: &mut Vec<Skipped>,
+) -> Result<usize, Error> {
     let mut written = 0usize;
     for item in items {
         if item.dir {
@@ -229,19 +288,24 @@ fn seven_z(
             .map_err(|e| tally.cancelled_or(e))?;
         written += 1;
     }
-    check_read(written, items, &skipped)?;
-    for (name, bytes) in marks_entries(items) {
+    Ok(written)
+}
+
+/// Writes each `.glint-marks` entry, as (its name, its bytes), into `archive`, hidden.
+///
+/// # Errors
+///
+/// When the 7z can't be written.
+pub(super) fn seven_z_marks<W: Write + Seek>(
+    archive: &mut ArchiveWriter<W>,
+    marks: Vec<(String, Vec<u8>)>,
+) -> Result<(), Error> {
+    for (name, bytes) in marks {
         let mut entry = ArchiveEntry::new_file(&name);
         (entry.has_windows_attributes, entry.windows_attributes) = (true, HIDDEN_ENTRY);
         archive.push_archive_entry(entry, Some(std::io::Cursor::new(bytes)))?;
     }
-    archive
-        .finish()?
-        .into_inner()
-        .map_err(IntoInnerError::into_error)?
-        .sync_all()?;
-    tally.finish();
-    Ok(skipped)
+    Ok(())
 }
 
 /// Bytes handed from the tar being written to the Zstandard compressor on another thread.
@@ -336,7 +400,7 @@ fn tar_zst(items: &[Item], mut skipped: Vec<Skipped>, dest: &Path, tally: &Tally
                     .map_err(|e| tally.cancelled_or(e))?;
                 written += 1;
             }
-            for (name, bytes) in marks_entries(items) {
+            for (name, bytes) in marks_entries(marks_lines(items)) {
                 let mut header = tar::Header::new_gnu();
                 header.set_size(bytes.len() as u64);
                 header.set_mode(0o644);

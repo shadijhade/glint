@@ -90,16 +90,16 @@ pub(super) fn zip_time(modified: SystemTime) -> Option<zip::DateTime> {
     .ok()
 }
 
-/// The `.glint-marks` of each folder of the archive that has a marked item, as (its name in the archive,
-/// its bytes): lines by name, a folder's own marks in its parent's. None for items with no marks.
-pub(super) fn marks_entries(items: &[Item]) -> Vec<(String, Vec<u8>)> {
+/// The marks of `items` as `.glint-marks` lines, by the folder of the archive each line goes in ("" for its top): lines
+/// by name, a folder's own marks in its parent's. Items with no marks have no line.
+pub(super) fn marks_lines(items: &[Item]) -> BTreeMap<&str, Vec<Line>> {
+    let mut folders: BTreeMap<&str, Vec<Line>> = BTreeMap::new();
     #[cfg(test)]
     if SKIP_MARKS.load(Ordering::Relaxed) {
-        return Vec::new();
+        return folders;
     }
     // Marks take paths as text.
     let paths: Vec<String> = items.iter().map(|i| into_text(&i.path)).collect();
-    let mut folders: BTreeMap<&str, Vec<Line>> = BTreeMap::new();
     for (item, marks) in items.iter().zip(crate::marks::read_many(&paths)) {
         if !marks.is_empty() {
             let name = item.name.trim_end_matches('/');
@@ -112,24 +112,33 @@ pub(super) fn marks_entries(items: &[Item]) -> Vec<(String, Vec<u8>)> {
         }
     }
     folders
+}
+
+/// The `.glint-marks` entry of each folder in `lines` (from [`marks_lines`]), as (its name in the archive, its bytes).
+pub(super) fn marks_entries(lines: BTreeMap<&str, Vec<Line>>) -> Vec<(String, Vec<u8>)> {
+    lines
         .into_iter()
         .map(|(folder, lines)| {
-            let name = if folder.is_empty() {
-                BESIDE_NAME.to_string()
-            } else {
-                format!("{folder}/{BESIDE_NAME}")
-            };
-            (
-                name,
-                write_beside(&Beside {
+            marks_entry(
+                folder,
+                &Beside {
                     version: 1,
                     lines,
                     ..Default::default()
-                })
-                .into_bytes(),
+                },
             )
         })
         .collect()
+}
+
+/// The `.glint-marks` entry of `folder` ("" for the archive's top) holding `beside`, as (its name, its bytes).
+pub(super) fn marks_entry(folder: &str, beside: &Beside) -> (String, Vec<u8>) {
+    let name = if folder.is_empty() {
+        BESIDE_NAME.to_string()
+    } else {
+        format!("{folder}/{BESIDE_NAME}")
+    };
+    (name, write_beside(beside).into_bytes())
 }
 
 /// Hidden and archive: the MS-DOS attributes of a `.glint-marks` entry (zip, 7z).
