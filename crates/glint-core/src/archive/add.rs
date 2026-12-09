@@ -788,6 +788,24 @@ mod tests {
     }
 
     #[test]
+    fn a_panic_in_the_writer_leaves_the_archive_as_it_was_and_no_temp_file() {
+        let dir = Scratch::new("add-panic");
+        let zip = dir.join("bundle.zip");
+        write_zip(&zip, &[("a.txt", b"a")]);
+        let before = fs::read(&zip).unwrap();
+        let result = rewrite(&zip, |file| {
+            file.write_all(b"half a zip")?;
+            panic!("the writer failed part way");
+        });
+        assert!(
+            matches!(result, Err(ArchiveError::Compress(CompressError::CompressorPanicked))),
+            "{result:?}"
+        );
+        assert_eq!(fs::read(&zip).unwrap(), before);
+        assert_eq!(fs::read_dir(&*dir).unwrap().count(), 1, "no temp file is left");
+    }
+
+    #[test]
     fn a_damaged_zip_or_one_with_two_entries_under_one_name_is_refused() {
         let dir = Scratch::new("add-zip-damaged");
         let new = dir.join("new.txt");
