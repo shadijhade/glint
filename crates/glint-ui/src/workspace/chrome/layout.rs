@@ -5,7 +5,10 @@ use crate::components::menus::tooltip_under;
 use crate::components::tab_strip::PaneDropZone;
 use crate::components::{frequent_folders, preview};
 use crate::kit::prelude::*;
-use crate::workspace::{DOCK_HEIGHT, RAIL_FOOT, SHEET_EDGE, SIDEBAR, SIDEBAR_START, Shown, Workspace};
+use crate::workspace::{
+    ACTIVE_PANE_LINE, DOCK_HEIGHT, RAIL_FOOT, SHEET_EDGE, SIDEBAR, SIDEBAR_GRIP, SIDEBAR_GRIP_PILL, SIDEBAR_START,
+    Shown, Workspace,
+};
 use crate::{explorer, stage, state, t, theme};
 
 impl Workspace {
@@ -99,7 +102,7 @@ impl Workspace {
                         .left_0()
                         .right_0()
                         .mx(space(4.))
-                        .h(px(2.))
+                        .h(ACTIVE_PANE_LINE)
                         .rounded_full()
                         .bg(theme::tokens(cx).primary),
                 )
@@ -290,12 +293,11 @@ impl Workspace {
 
     /// The sidebar's edge: a strip over the seam that drags its width (a double-click puts it back).
     fn sidebar_handle(&self, t: &theme::Tokens, rtl: bool, cx: &mut Context<Self>) -> impl IntoElement {
-        let grip = px(8.);
-        let at = self.sidebar_width - grip / 2.;
+        let at = self.sidebar_width - SIDEBAR_GRIP / 2.;
         let dragging_sidebar = self.sidebar_drag.is_some();
         let pill = div()
-            .w(px(2.))
-            .h(px(40.))
+            .w(SIDEBAR_GRIP_PILL.width)
+            .h(SIDEBAR_GRIP_PILL.height)
             .rounded_full()
             .when(dragging_sidebar, |p| p.bg(t.primary))
             .when(!dragging_sidebar, |p| {
@@ -311,7 +313,7 @@ impl Workspace {
             .absolute()
             .top(theme::size::RADIUS_SHEET)
             .bottom_0()
-            .w(grip)
+            .w(SIDEBAR_GRIP)
             .flex()
             .items_center()
             .justify_center()

@@ -4,7 +4,7 @@ mod handlers;
 mod layout;
 mod staging;
 
-use super::{LIGHT_TURNS_IN, Light, TITLE_BAR_HEIGHT, Workspace};
+use super::{LIGHT_TURNS_IN, Light, MARK_MENU_GAP, MARK_MENU_UNPLACED, MARK_SIZE, TITLE_BAR_HEIGHT, Workspace};
 use crate::components::address_bar::AddressBar;
 use crate::components::command_bar::keys_of;
 use crate::components::hop;
@@ -152,9 +152,9 @@ impl Workspace {
         let b = self.mark_bounds.get();
         let rtl = crate::i18n::is_rtl();
         let at = if b.size.width > px(0.) && b.size.height > px(0.) {
-            point(if rtl { b.right() } else { b.left() }, b.bottom() + px(4.))
+            point(if rtl { b.right() } else { b.left() }, b.bottom() + MARK_MENU_GAP)
         } else {
-            point(px(12.), TITLE_BAR_HEIGHT)
+            MARK_MENU_UNPLACED
         };
         self.mark_menu = tab_menu::Popup::open(
             Self::mark_nodes(),
@@ -201,7 +201,7 @@ impl Workspace {
             .selected(open)
             .accessibility_label(name.clone())
             .when(!open, |b| b.tooltip(name))
-            .child(img(MARK.with(Clone::clone)).size(px(20.)).flex_none())
+            .child(img(MARK.with(Clone::clone)).size(MARK_SIZE).flex_none())
             .on_click(cx.listener(|this, _, window, cx| this.toggle_mark_menu(window, cx)));
         let bounds = self.mark_bounds.clone();
         let measure = canvas(move |box_bounds, _, _| bounds.set(box_bounds), |_, (), _, _| {})

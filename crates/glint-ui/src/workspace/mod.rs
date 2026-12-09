@@ -72,6 +72,18 @@ const DOCK_SIDE_ROOM: f32 = 10.;
 const SHEET_EDGE: Pixels = px(1.);
 /// The air under the rail's last row, above the window's bottom edge.
 const RAIL_FOOT: Pixels = px(8.);
+/// Glint's mark in the bar.
+const MARK_SIZE: Pixels = px(20.);
+/// The room between the mark and the menu that opens under it.
+const MARK_MENU_GAP: Pixels = px(4.);
+/// Where the mark's menu opens when the mark hasn't been laid out yet.
+const MARK_MENU_UNPLACED: Point<Pixels> = point(px(12.), TITLE_BAR_HEIGHT);
+/// The line along the active pane's top while two panes show.
+const ACTIVE_PANE_LINE: Pixels = px(2.);
+/// The strip over the sidebar's edge that drags its width.
+const SIDEBAR_GRIP: Pixels = px(8.);
+/// The pill drawn in the middle of [`SIDEBAR_GRIP`].
+const SIDEBAR_GRIP_PILL: Size<Pixels> = size(px(2.), px(40.));
 /// How long the window's light takes to turn to another place's color.
 const LIGHT_TURNS_IN: std::time::Duration = std::time::Duration::from_millis(700);
 
