@@ -6,6 +6,7 @@
 #![cfg_attr(test, allow(clippy::missing_panics_doc, reason = "test helpers may panic freely"))]
 // Windows calls belong in glint-win. Each exception here names its reason in an `expect`.
 #![deny(unsafe_code)]
+#![warn(missing_docs)]
 
 pub mod access;
 pub mod actions;
