@@ -40,39 +40,55 @@ impl MoveItem {
 /// permission prompts).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FileOp {
+    /// Copies each of `sources` into the folder `dest`.
     Copy {
+        /// Paths of the items to copy.
         sources: Vec<PathBuf>,
+        /// The folder the copies go into.
         dest: PathBuf,
     },
+    /// Moves each of `sources` into the folder `dest`.
     Move {
+        /// Paths of the items to move.
         sources: Vec<PathBuf>,
+        /// The folder the items go into.
         dest: PathBuf,
     },
     /// To the Recycle Bin, or for good when `permanent`; `confirm` lets Windows ask first.
     Delete {
+        /// Paths of the items to delete.
         paths: Vec<PathBuf>,
+        /// Delete for good instead of moving to the Recycle Bin.
         permanent: bool,
+        /// Let Windows show its confirmation prompt before it deletes.
         confirm: bool,
     },
+    /// Gives one item a new name in its own folder.
     Rename {
+        /// Path of the item to rename.
         path: PathBuf,
+        /// The new name, without a folder.
         name: OsString,
     },
     /// Undoing a move: each item back into its folder as its name.
     MoveBack {
+        /// The items to put back, each with the folder and name it goes to.
         items: Vec<MoveItem>,
     },
     /// Undoing a delete, or Restore in the Recycle Bin: its items back where they were, into their folder made
     /// again if it's gone.
     Restore {
+        /// The items to put back, each with the folder and name it goes to.
         items: Vec<MoveItem>,
     },
     /// Delete for good in the Recycle Bin: its items by their paths there (asked first, by their names).
     Purge {
+        /// Paths of the Recycle Bin entries (`$R` paths) to delete for good.
         paths: Vec<PathBuf>,
     },
     /// Sync in compare panes: each item copied into its folder as its name.
     CopyInto {
+        /// The items to copy, each with the folder and name its copy gets.
         items: Vec<MoveItem>,
     },
 }
@@ -80,6 +96,7 @@ pub enum FileOp {
 /// What became of one item asked for (`Performed.items`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ItemResult {
+    /// Path of the item that was asked for.
     pub from: PathBuf,
     /// Where it is now (the copy, the item moved or renamed, its Recycle Bin entry); `None` when it's gone for
     /// good or was skipped.
@@ -91,13 +108,16 @@ pub struct ItemResult {
 pub struct Performed {
     /// False when the person cancelled in one of Windows' dialogs; what was done before stays done.
     pub completed: bool,
+    /// One result per item asked for, in the order asked.
     pub items: Vec<ItemResult>,
 }
 
 /// Files copied or cut, here or in File Explorer, as the clipboard holds them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClipboardFiles {
+    /// Paths of the files on the clipboard.
     pub paths: Vec<PathBuf>,
+    /// True when the files were cut, so a paste moves them instead of copying.
     pub cut: bool,
 }
 
@@ -115,7 +135,9 @@ pub struct UndoId(pub u64);
 /// The same pairs glint-core's `batch_rename` takes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BatchPair {
+    /// The item's full path now.
     pub from: String,
+    /// The full path the item gets, in the same folder.
     pub to: String,
 }
 
@@ -130,7 +152,12 @@ pub enum UndoAction {
     /// A deletion taken back (or a restore, which recycles).
     Restore(Vec<MoveItem>),
     /// A rename taken back: the item at `path` gets `name` again.
-    Rename { path: PathBuf, name: OsString },
+    Rename {
+        /// Path of the item to rename.
+        path: PathBuf,
+        /// The name the item gets back, without a folder.
+        name: OsString,
+    },
     /// A batch rename taken back (Batch rename's, and Cleanup's "give the real extension"): these are the pairs that
     /// put every name back (`to` being the name the item has now), run by glint-core's all-or-nothing renamer, which
     /// can swap names that a plain rename cannot. Not a file operation of Windows' file engine: see
@@ -150,7 +177,12 @@ pub enum UndoAction {
     /// An import's labels taken back: Settings' labels become `before`, but only while
     /// they are still `made` (what the import left them as); the person's own changes since are never undone.
     /// Run in the interface, not a file operation.
-    Labels { before: Vec<Label>, made: Vec<Label> },
+    Labels {
+        /// Settings' labels as they were before the import.
+        before: Vec<Label>,
+        /// Settings' labels as the import left them.
+        made: Vec<Label>,
+    },
 }
 
 /// One piece of work that taking a step back is made of, in the order it runs (see [`UndoAction::runs`]).
@@ -165,7 +197,12 @@ pub enum UndoRun {
     /// Through glint-core's `marks_put`.
     Marks(Vec<(String, Marks)>),
     /// In the interface: Settings' labels (see [`UndoAction::Labels`]).
-    Labels { before: Vec<Label>, made: Vec<Label> },
+    Labels {
+        /// Settings' labels as they were before the import.
+        before: Vec<Label>,
+        /// Settings' labels as the import left them.
+        made: Vec<Label>,
+    },
 }
 
 impl UndoAction {
@@ -349,14 +386,20 @@ pub enum Working {
 /// `Shown`, none once `Ended` says `idle` (nothing else is running).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BusyEvent {
+    /// The toast is to appear, because the work has taken longer than half a second.
     Shown {
+        /// Identifies the operation, and the same id comes back in its `Ended`.
         id: u64,
+        /// What the toast says.
         what: Working,
     },
     /// `was_shown`: a `Shown` for this id was sent, so its toast is to go. `idle`: no operation is running now.
     Ended {
+        /// Identifies the operation, as in `Shown`.
         id: u64,
+        /// True when a `Shown` for this id was sent, so its toast is to go.
         was_shown: bool,
+        /// True when no operation is running now.
         idle: bool,
     },
 }
@@ -376,19 +419,36 @@ pub enum OtherPane {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Failing {
     /// `Couldn't {move|copy} {what}`
-    CopyOrMove { moving: bool, count: usize },
+    CopyOrMove {
+        /// True for a move, false for a copy.
+        moving: bool,
+        /// How many items were asked for.
+        count: usize,
+    },
     /// `Couldn't delete`
     Delete,
     /// `Couldn't delete {what}` (a drop on the Recycle Bin)
-    DeleteItems { count: usize },
+    DeleteItems {
+        /// How many items were dropped.
+        count: usize,
+    },
     /// `Couldn't restore`
     Restore,
     /// `Couldn't rename “{name}”`
-    Rename { name: String },
+    Rename {
+        /// The item's name before the rename.
+        name: String,
+    },
     /// `Couldn't create a {folder|file}`
-    Create { dir: bool },
+    Create {
+        /// True for a folder, false for a file.
+        dir: bool,
+    },
     /// `Couldn't make a new {kind}` (the New menu's kind name)
-    MakeNew { kind: String },
+    MakeNew {
+        /// The New menu's name for the kind.
+        kind: String,
+    },
     /// `Couldn't empty the Recycle Bin`
     EmptyBin,
     /// `Couldn't queue the {move|copy}`
@@ -412,30 +472,73 @@ pub enum OpNotice {
     /// Success, 8 s, id "undo", with an Undo button that calls `Explorer::undo(Some(undo))`:
     /// `Copied {what} to “{dest name}”`. A drop that has no undo (`undo: None`) says the same without a button.
     Copied {
+        /// How many items were copied.
         count: usize,
+        /// The folder they were copied into.
         dest: PathBuf,
+        /// The step that takes the copy back, or `None` when it can't be undone.
         undo: Option<UndoId>,
     },
     /// The same, `Synced {what}` (Sync's copies land in subfolders, out of sight).
-    Synced { count: usize, undo: UndoId },
+    Synced {
+        /// How many items were copied.
+        count: usize,
+        /// The step that takes the copies back.
+        undo: UndoId,
+    },
     /// The same, `Moved {what} to “{dest name}”`.
-    Moved { count: usize, dest: PathBuf, undo: UndoId },
+    Moved {
+        /// How many items were moved.
+        count: usize,
+        /// The folder they went into.
+        dest: PathBuf,
+        /// The step that moves them back.
+        undo: UndoId,
+    },
     /// The same, `Renamed to “{name of to}”`.
-    Renamed { to: PathBuf, undo: UndoId },
+    Renamed {
+        /// The item's path under its new name.
+        to: PathBuf,
+        /// The step that restores the old name.
+        undo: UndoId,
+    },
     /// The same, `Moved {what} to the Recycle Bin`.
-    Recycled { count: usize, undo: UndoId },
+    Recycled {
+        /// How many items went to the Recycle Bin.
+        count: usize,
+        /// The step that restores them.
+        undo: UndoId,
+    },
     /// The same, `Restored {what}`.
-    Restored { count: usize, undo: UndoId },
+    Restored {
+        /// How many items were restored.
+        count: usize,
+        /// The step that recycles them again.
+        undo: UndoId,
+    },
     /// Takes away the toast that offered Undo (`toast.dismiss("undo")`): it has done its job.
     DismissUndo,
     /// Success, id "undone": `Undid the {label}`.
-    Undid { label: String },
+    Undid {
+        /// What the step was called (for example `move`).
+        label: String,
+    },
     /// Error, id "undone", with `message` as the description: `Couldn't undo the {label}`.
-    UndoFailed { label: String, message: String },
+    UndoFailed {
+        /// What the step was called.
+        label: String,
+        /// Why it failed, as the description.
+        message: String,
+    },
     /// Info, id "undone": `Nothing to undo`.
     NothingToUndo,
     /// Success, 1.5 s: `{Cut|Copied} {what}` (to the clipboard).
-    OnClipboard { count: usize, cut: bool },
+    OnClipboard {
+        /// How many items were put on the clipboard.
+        count: usize,
+        /// True for a cut, false for a copy.
+        cut: bool,
+    },
     /// Success, id "emptied": `Emptied the Recycle Bin`.
     EmptiedBin,
     /// Info with a description: `There are no files on the clipboard` / `Copy or cut some first (Ctrl+C, Ctrl+X).`
@@ -444,19 +547,35 @@ pub enum OpNotice {
     NothingToPaste,
     /// Success: `Pasted “{name of made}” into “{dest name}”` (a picture or text pasted as a file into a folder
     /// that isn't on screen).
-    PastedInto { made: PathBuf, dest: PathBuf },
+    PastedInto {
+        /// The file that the paste made.
+        made: PathBuf,
+        /// The folder it was made in.
+        dest: PathBuf,
+    },
     /// Success: `Linked {what} into “{dest}”` (Paste as link). `undo` is offered when exactly one link was made:
     /// each link is its own Ctrl+Z step.
     Linked {
+        /// How many links were made.
         count: usize,
+        /// The folder they were made in.
         dest: PathBuf,
+        /// The step that removes the link, offered only when exactly one link was made.
         undo: Option<UndoId>,
     },
     /// Success when `added` is more than none (`Added {what} to the basket`), info when everything was in it
     /// already or cannot be gathered (`Nothing new to add to the basket`). `total` is what it holds now.
-    Basketed { added: usize, total: usize },
+    Basketed {
+        /// How many items were new to the basket.
+        added: usize,
+        /// How many items the basket holds now.
+        total: usize,
+    },
     /// Info with a description: `Your {kind} app is making it` / `It shows here once it's made.`
-    AppIsMakingIt { kind: String },
+    AppIsMakingIt {
+        /// The New menu's name for the kind the app is making.
+        kind: String,
+    },
     /// Error: `A name can't contain any of these characters: \ / : * ? " < > |`
     InvalidName,
     /// Info: why a copy into the other pane can't happen.
@@ -464,12 +583,20 @@ pub enum OpNotice {
     /// Error with `detail` as the description (up to three `{name}: {error}` lines): `{count} item(s) didn't
     /// {move|copy}` (`plural(count, "item")`).
     QueueErrors {
+        /// Whether the jobs were moves or copies.
         kind: JobKind,
+        /// How many items failed.
         count: usize,
+        /// Up to three `{name}: {error}` lines, one per failed item.
         detail: String,
     },
     /// Error with `message` as the description.
-    Failed { what: Failing, message: String },
+    Failed {
+        /// What failed, which gives the title.
+        what: Failing,
+        /// Why it failed, as the description.
+        message: String,
+    },
 }
 
 /// A question asked before acting. The workspace asks it (a dialog) and, if the answer is yes, calls the method named
@@ -502,10 +629,16 @@ pub enum ArchiveJob {
     /// Copy to the other pane's folder: extract `paths`, then `Explorer::copy_staged(staged,
     /// target_tab, target_path)`, then remove the staged copies.
     CopyTo {
+        /// Paths inside the archive or connection to copy.
         paths: Vec<String>,
+        /// The tab whose folder receives the copies.
         target_tab: TabId,
+        /// The folder the copies go into.
         target: String,
     },
     /// Copy to the clipboard: extract `paths`, then `Explorer::copied_staged(staged)`.
-    ToClipboard { paths: Vec<String> },
+    ToClipboard {
+        /// Paths inside the archive or connection to put on the clipboard.
+        paths: Vec<String>,
+    },
 }

@@ -118,8 +118,11 @@ impl SizeRun {
 /// The engine word is never translated.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SizedLine<'a> {
+    /// The engine's word, never translated: `index`, `pdu`, or an archive's format.
     pub engine: &'a str,
+    /// Everything in the folder, in bytes.
     pub total: u64,
+    /// Milliseconds the measuring took.
     pub elapsed: f64,
 }
 
@@ -129,7 +132,10 @@ pub struct SizedLine<'a> {
 pub enum Request {
     /// Open a window of its own on this folder (`open_window`), as Ctrl+N and "Open in new window" do. The
     /// path is always a folder (a file or This PC's gets the home folder).
-    NewWindow { path: String },
+    NewWindow {
+        /// The folder to open.
+        path: String,
+    },
 }
 
 /// What failed, for the error notices' titles (`toast.error(title, { description: String(e) })`).
@@ -159,19 +165,40 @@ pub enum ActionFailure {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ActionNotice {
     /// Error with `message` as the description, the title of the failure.
-    Failed { what: ActionFailure, message: String },
+    Failed {
+        /// What failed, which gives the title.
+        what: ActionFailure,
+        /// Why it failed, as the description.
+        message: String,
+    },
     /// Success: `“{name}” is now your desktop background`.
-    WallpaperSet { path: String },
+    WallpaperSet {
+        /// The picture that is now the background.
+        path: String,
+    },
     /// Error, description `detail` (up to three `{name}: {error}` lines joined by a line break): `Couldn't
     /// rotate {count} picture(s)` (`plural(count, "picture")`).
-    RotateFailed { count: usize, detail: String },
+    RotateFailed {
+        /// How many pictures couldn't be rotated.
+        count: usize,
+        /// Up to three `{name}: {error}` lines.
+        detail: String,
+    },
     /// Success, 2.5 s: `Took “{name of the path}” out of Recent` for one path, else `Took {plural(count,
     /// "item")} out of Recent`.
-    TookOutOfRecent { paths: Vec<String> },
+    TookOutOfRecent {
+        /// The paths taken out of Recent.
+        paths: Vec<String>,
+    },
     /// Success: the first letter in capitals of `Keeping {items} on this device` (Keep), `Freeing up space
     /// from {items}` (Free) or `{items} no longer always kept on this device` (Auto). `items` is `“{name}”`
     /// for one path, else `plural(count, "item")`.
-    CloudPinned { state: PinState, paths: Vec<String> },
+    CloudPinned {
+        /// How the files are kept now.
+        state: PinState,
+        /// The paths of the cloud files that were changed.
+        paths: Vec<String>,
+    },
 }
 
 #[cfg(test)]

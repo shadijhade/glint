@@ -8,9 +8,12 @@
 /// What Compress to writes: a zip (Deflate), a 7z (LZMA2) or a tar.zst (Zstandard).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CompressFormat {
+    /// Deflate, which Windows opens without a tool.
     #[default]
     Zip,
+    /// LZMA2, which can take a password.
     SevenZ,
+    /// Zstandard in a tar, which takes no password.
     TarZst,
 }
 
@@ -50,7 +53,9 @@ impl CompressFormat {
 /// they are off the clipboard, itself).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StagePurpose {
+    /// A copy made here, which is deleted after use.
     Copy,
+    /// Files for the clipboard or a drag, which Glint deletes once they are off the clipboard.
     Out,
 }
 
@@ -80,7 +85,12 @@ pub enum OpenHow {
     Editor(String),
     /// With that program, at a line of the file (from 1), as far as the program takes one
     /// ([`glint_model::editor::editor_args`]): a search's matching line, double-clicked.
-    EditorAt { editor: String, line: u64 },
+    EditorAt {
+        /// The program to run.
+        editor: String,
+        /// The line to open at, counted from 1.
+        line: u64,
+    },
     /// With Windows' "Open with" picker.
     Picker,
 }
@@ -173,49 +183,92 @@ pub enum ArchiveNotice {
     /// Slow work is still running after [`Doing::shows_after`]: show a loading notice (no auto-hide) keyed by `id`
     /// that says `{doing}…` (`{doing}… {percent}%` when `percent` is known), with Stop when
     /// `doing.stoppable()`, and set the taskbar button to indeterminate (or normal with the progress, if any).
-    Shown { id: u64, doing: Doing, percent: Option<u8> },
+    Shown {
+        /// Identifies the work, and the same id comes back in its `Progress` and `Ended`.
+        id: u64,
+        /// What the notice says.
+        doing: Doing,
+        /// Whole percent done, 0 to 100, or `None` when the work has no progress.
+        percent: Option<u8>,
+    },
     /// How far the work has come (sent only when the percent changes; before the notice shows too, for the
     /// taskbar). Taskbar: normal with `done` of `total` (indeterminate while `total` is 0). When `shown`, replace
     /// the notice with the same id by `{doing}… {percent}%`.
     Progress {
+        /// Identifies the work, as in `Shown`.
         id: u64,
+        /// What the notice says.
         doing: Doing,
+        /// Whole percent done, 0 to 100.
         percent: u8,
+        /// How much is done, in the work's unit.
         done: u64,
+        /// How much there is, in the same unit, or 0 while that isn't known.
         total: u64,
+        /// True when the loading notice is on screen.
         shown: bool,
     },
     /// The work ended: take the notice away when `was_shown`, and the taskbar progress when `idle` (no other
     /// operation, busy or archive work, runs).
-    Ended { id: u64, was_shown: bool, idle: bool },
+    Ended {
+        /// Identifies the work, as in `Shown`.
+        id: u64,
+        /// True when a `Shown` for this id was sent.
+        was_shown: bool,
+        /// True when no other operation runs.
+        idle: bool,
+    },
     /// Warning, 10 s, with a description: title `{count} file(s) couldn't be {verb}` (`plural(count, "file")`),
     /// description `{names}{more}: {reason}` where `names` are the first (at most three) `“{name}”` joined by `, `
     /// and `more` is ` and {n} more` when `more > 0`.
     Skipped {
+        /// How many files were left out.
         count: usize,
+        /// The names of the first three of them.
         names: Vec<String>,
+        /// How many more there are beyond `names`.
         more: usize,
+        /// Why the first one was left out.
         reason: String,
+        /// What was being done to the files.
         verb: SkippedVerb,
     },
     /// Error with the message as description: the title of the failure.
-    Failed { what: ArchiveFailure, message: String },
+    Failed {
+        /// What failed, which gives the title.
+        what: ArchiveFailure,
+        /// Why it failed, as the description.
+        message: String,
+    },
     /// Success: `Compressed {what} into “{name of zip}”` (the archive isn't in the folder shown, so it can't be
     /// selected and renamed there).
-    Compressed { what: Subject, zip: String },
+    Compressed {
+        /// What was compressed.
+        what: Subject,
+        /// Path of the archive that was made.
+        zip: String,
+    },
     /// Success: `Extracted “{name of archive}” {as|into} “{name of folder}”` (`as` when `file`, a single compressed
     /// file written as the file itself) with a button `Show` (when `file`) or `Open`, which calls
     /// [`Explorer::show_extracted`](super::Explorer::show_extracted) with `folder` and `file`.
     Extracted {
+        /// Path of the archive that was extracted.
         archive: String,
+        /// The extracted folder, or the extracted file's path when `file` is true.
         folder: String,
+        /// True when a single compressed file was written as the file itself.
         file: bool,
     },
     /// Message (id "drag-ready") `Ready to drag`, description `They took a moment to extract: drag them again.`
     ReadyToDrag,
     /// Success: `Mounted “{name}” as {drive}` (`drive` is the drive's path as core gave it, "F:\"), or
     /// `Mounted “{name}”` when no new drive was found.
-    Mounted { name: String, drive: Option<String> },
+    Mounted {
+        /// Name of the image that was mounted.
+        name: String,
+        /// The new drive's path as core gave it, or `None` when no new drive was found.
+        drive: Option<String>,
+    },
 }
 
 #[cfg(test)]
