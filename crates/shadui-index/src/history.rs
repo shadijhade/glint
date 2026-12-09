@@ -677,7 +677,10 @@ impl History {
 const MAGIC: &[u8; 8] = b"SHUIHIS\0";
 const FORMAT: u32 = 1;
 
-/// Serializes `history` into bytes that can be written to disk without holding the history lock.
+/// Serializes `history` into bytes that can be written to disk without holding the history lock. Layout
+/// (little-endian): magic, format, the journal id and next USN, the count, then each event (time,
+/// kind, folder, burst, items, file reference, then its path, where it went and where it was, each
+/// a u32 length, `u32::MAX` for none, and UTF-8), and a checksum of everything before it.
 #[must_use]
 pub fn encode(history: &History) -> Vec<u8> {
     let mut out = Vec::with_capacity(40 + history.bytes);
@@ -732,18 +735,6 @@ pub fn write_encoded(path: &Path, bytes: &[u8]) -> io::Result<()> {
     fs::rename(&temp, path)
 }
 
-/// Writes the history to `path` atomically (a temporary file, then a rename). Layout
-/// (little-endian): magic, format, the journal id and next USN, the count, then each event (time,
-/// kind, folder, burst, items, file reference, then its path, where it went and where it was, each
-/// a u32 length, `u32::MAX` for none, and UTF-8), and a checksum of everything before it.
-///
-/// # Errors
-///
-/// As `write_encoded`.
-pub fn save(path: &Path, history: &History) -> io::Result<()> {
-    write_encoded(path, &encode(history))
-}
-
 /// Reads the history saved at `path`.
 ///
 /// # Errors
@@ -753,7 +744,7 @@ pub fn load(path: &Path) -> Result<History, LoadError> {
     decode(&fs::read(path)?)
 }
 
-/// Reads a history written by `save`.
+/// Reads a history that `encode` made.
 ///
 /// # Errors
 ///

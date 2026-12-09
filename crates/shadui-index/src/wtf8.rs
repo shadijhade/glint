@@ -33,12 +33,6 @@ impl Wtf8Buf {
         &self.0
     }
 
-    /// The name as text, with U+FFFD for each unpaired surrogate.
-    #[must_use]
-    pub fn to_text_lossy(&self) -> Cow<'_, str> {
-        lossy(&self.0)
-    }
-
     /// The name in UTF-16.
     #[must_use]
     pub fn to_wide(&self) -> Vec<u16> {
@@ -278,7 +272,7 @@ mod tests {
         assert_eq!(Wtf8Buf::from_wide(&[TRAIL]).as_bytes(), b"\xED\xB0\x80");
         assert_eq!(Wtf8Buf::from_wide(&[0xDFFF]).as_bytes(), b"\xED\xBF\xBF");
         assert_eq!(format!("{name:?}"), r#""a\u{d800}b""#);
-        assert_eq!(name.to_text_lossy(), "a\u{FFFD}b");
+        assert_eq!(lossy(name.as_bytes()), "a\u{FFFD}b");
     }
 
     /// Every sequence of up to four units from a set with paired, unpaired and misordered surrogates.
@@ -322,7 +316,7 @@ mod tests {
     fn lossy_text_is_what_utf16_gives() {
         for units in sequences() {
             assert_eq!(
-                Wtf8Buf::from_wide(&units).to_text_lossy(),
+                lossy(Wtf8Buf::from_wide(&units).as_bytes()),
                 String::from_utf16_lossy(&units)
             );
         }

@@ -329,7 +329,7 @@ fn finds_keeps_and_saves() {
     let dir = std::env::temp_dir().join(format!("shadui-index-history-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let file = dir.join("C.hist");
-    save(&file, &history).unwrap();
+    write_encoded(&file, &encode(&history)).unwrap();
     let back = load(&file).unwrap();
     assert_eq!(
         (back.journal, back.next_usn, back.events.clone(), back.bytes),

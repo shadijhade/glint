@@ -806,7 +806,7 @@ pub(crate) mod tests {
         broken[0x42..0x44].copy_from_slice(&0xD800u16.to_le_bytes());
         let name = file_name(&broken).unwrap().name;
         assert_eq!(name.to_wide(), [0xD800, u16::from(b'b')]);
-        assert_eq!(name.to_text_lossy(), "\u{FFFD}b");
+        assert_eq!(crate::wtf8::lossy(name.as_bytes()), "\u{FFFD}b");
     }
 
     #[test]
