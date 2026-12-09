@@ -45,7 +45,7 @@ Glint's window is drawn in-process by Rust on [GPUI](https://www.gpui.rs/). Ther
 - gpui-component's Dialog host has no name: put `.role(Role::Group).aria_label(t!(title))` on the content root.
 
 **Calling core:**
-- `core_bridge::run(glint_core::x::y(args)).await` inside `cx.spawn(async move |this, cx| ...)`. It returns `Result<T, String>` for the join; flatten with `.and_then(|r| r)` when core's function returns `Result` itself.
+- `glint_core::host::async_runtime::spawn(glint_core::x::y(args)).await` inside `cx.spawn(async move |this, cx| ...)`. Its error is the `JoinError` of a task that panicked. For a core function that returns `Result` itself, `core_bridge::call` gives one `Result` whose error type takes the `JoinError` through `From`.
 - `WeakEntity::update` returns a `Result`.
 - Streams: `core_bridge::stream::<T>()` gives a `host::ipc::Channel<T>` for core plus a receiver for a GPUI task.
 - Core events: `core_bridge::subscribe(cx, ...)`.

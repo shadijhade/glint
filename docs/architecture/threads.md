@@ -13,7 +13,7 @@ The UI thread draws and takes input, and never waits. Everything that can wait (
 | Threads of their own | Named, listed below | A loop that lasts the whole run, or one job that blocks. |
 | Scoped threads (`std::thread::scope`) | Unnamed | A fan-out inside one call, joined before it returns: the small files of a copy, the pages of a PDF, a folder's documents. |
 
-**Back to the UI thread.** A GPUI task awaits core's answer (`core_bridge::run`). A stream arrives through a `Sink` and updates the view once a frame at most. Code that must run on the UI thread itself is posted with `core_bridge::post_to_ui`: a message (`WM_JOB`) to a message-only window.
+**Back to the UI thread.** A GPUI task awaits core's answer (`async_runtime::spawn`, or `core_bridge::call` for a function that can fail). A stream arrives through a `Sink` and updates the view once a frame at most. Code that must run on the UI thread itself is posted with `core_bridge::post_to_ui`: a message (`WM_JOB`) to a message-only window.
 
 ## Rules
 
