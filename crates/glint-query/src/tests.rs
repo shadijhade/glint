@@ -307,6 +307,61 @@ fn path_terms_are_cleaned_and_a_path_filter_is_kept() {
 }
 
 #[test]
+fn terms_are_told_apart_by_their_keys_whatever_their_values() {
+    for t in ["width:>1920", "Taken:2024", "width:wide", "album:"] {
+        assert!(is_prop_term(t) && !is_filter_term(t) && !is_marks_term(t), "{t}");
+    }
+    for t in ["ext:pdf", "EXT:", "size:big", "dm:7d", "file:", "Folders:"] {
+        assert!(is_filter_term(t) && !is_prop_term(t) && !is_marks_term(t), "{t}");
+    }
+    for t in ["label:", "!TAG:old", "has:size", "cmt:x"] {
+        assert!(is_marks_term(t) && !is_filter_term(t) && !is_prop_term(t), "{t}");
+    }
+    for t in ["report", "files:x", "!ext:pdf", "!width:5", "path:docs", r"C:\x"] {
+        assert!(!is_filter_term(t) && !is_prop_term(t) && !is_marks_term(t), "{t}");
+    }
+}
+
+#[test]
+fn the_term_tests_agree_with_parse_and_the_without_functions() {
+    let query = r#"report width:>1 label:red ext:pdf files:x !ext:pdf dm:7d "q 3" size:<1kb folder: path:a has:tag
+        "camera:eos r5" album:"#;
+    for t in terms(query) {
+        let alone = format!("\"{t}\"");
+        let read_as_filter = parse(&alone).unwrap().0.is_empty();
+        assert_eq!(
+            read_as_filter,
+            is_filter_term(&t) || is_prop_term(&t) || is_marks_term(&t),
+            "{t}"
+        );
+        assert_eq!(without_props(&alone).is_empty(), is_prop_term(&t), "{t}");
+        assert_eq!(without_marks(&alone).is_empty(), is_marks_term(&t), "{t}");
+    }
+}
+
+#[test]
+fn a_property_reads_alone_as_it_reads_in_a_query() {
+    for query in [
+        "width:>1920",
+        "Height:<=1080",
+        "duration:1:30",
+        "taken:>2023-06",
+        "taken:7d",
+        "artist: The Beatles ",
+    ] {
+        let (key, value) = query.split_once(':').unwrap();
+        let in_query = parse(&format!("\"{query}\"")).unwrap().1.props;
+        assert_eq!(Prop::read(key, value), Some(Ok(in_query[0].clone())), "{query}");
+    }
+    assert_eq!(
+        Prop::read("width", "wide"),
+        Some(Err(QueryError::Pixels("width:wide".into())))
+    );
+    assert_eq!(Prop::read("ext", "pdf"), None);
+    assert_eq!(Prop::read("label", "red"), None);
+}
+
+#[test]
 fn splits_terms_with_quotes() {
     assert_eq!(terms(r#"  report "q3 final"  pdf "#), ["report", "q3 final", "pdf"]);
     assert_eq!(terms("   "), Vec::<String>::new());

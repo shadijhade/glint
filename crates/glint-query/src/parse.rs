@@ -1,7 +1,7 @@
 //! Reading a whole query into name terms and filters.
 
 use crate::filters::{Filters, Kind, Prop, PropKey};
-use crate::marks::MARK_KEYS;
+use crate::marks::is_marks_term;
 use crate::terms::terms;
 use crate::values::{duration, range, seconds, size, split_op, taken, whole};
 
@@ -51,21 +51,21 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), QueryError> {
     let mut names = Vec::new();
     let mut filters = Filters::default();
     for term in terms(query) {
-        let Some((key, value)) = term.split_once(':') else {
-            names.push(term);
-            continue;
-        };
         if filters.marks.add_term(&term)? {
             continue;
         }
-        match key.to_ascii_lowercase().as_str() {
-            "ext" => filters.exts.extend(
+        let Some((key, value)) = Key::of(&term) else {
+            names.push(term);
+            continue;
+        };
+        match key {
+            Key::Ext => filters.exts.extend(
                 value
                     .split([';', ','])
                     .map(|e| e.trim().trim_start_matches('.').to_lowercase())
                     .filter(|e| !e.is_empty()),
             ),
-            "size" => {
+            Key::Size => {
                 let (op, amount) = split_op(value);
                 let bad = || QueryError::Size(term.clone());
                 let bytes = size(amount).ok_or_else(bad)?;
@@ -78,7 +78,7 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), QueryError> {
                     _ => (filters.min_size, filters.max_size) = (Some(bytes), Some(bytes)),
                 }
             }
-            "dm" => {
+            Key::Modified => {
                 let (op, amount) = split_op(value);
                 let secs = duration(amount).ok_or_else(|| QueryError::Modified(term.clone()))?;
                 if op.starts_with('>') {
@@ -87,22 +87,75 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), QueryError> {
                     filters.newer_than = Some(secs);
                 }
             }
-            "file" | "files" if value.is_empty() => filters.kind = Some(Kind::Files),
-            "folder" | "folders" if value.is_empty() => filters.kind = Some(Kind::Folders),
-            "path" => {
+            Key::Kind(kind) => filters.kind = Some(kind),
+            Key::Path => {
                 let v = value.trim();
                 if v.is_empty() {
                     return Err(QueryError::NoPath);
                 }
                 names.push(format!("path:{v}"));
             }
-            key => match PropKey::of(key) {
-                Some(key) => filters.props.push(prop(key, value, &term)?),
-                None => names.push(term),
-            },
+            Key::Prop(key) => filters.props.push(prop(key, value, &term)?),
         }
     }
     Ok((names, filters))
+}
+
+/// What the key of a `key:value` term names, the marks keys aside. `parse` reads a filter for each but `Path`,
+/// which stays a name term.
+#[derive(Clone, Copy)]
+enum Key {
+    Ext,
+    Size,
+    Modified,
+    Kind(Kind),
+    Path,
+    Prop(PropKey),
+}
+
+impl Key {
+    /// What the key of `term` names, in any case, and the value after it. `file:` and `folder:` take no value,
+    /// and with one they are a name term. `None` for a name term.
+    fn of(term: &str) -> Option<(Key, &str)> {
+        let (key, value) = term.split_once(':')?;
+        let key = match key.to_ascii_lowercase().as_str() {
+            "ext" => Key::Ext,
+            "size" => Key::Size,
+            "dm" => Key::Modified,
+            "file" | "files" if value.is_empty() => Key::Kind(Kind::Files),
+            "folder" | "folders" if value.is_empty() => Key::Kind(Kind::Folders),
+            "path" => Key::Path,
+            key => Key::Prop(PropKey::of(key)?),
+        };
+        Some((key, value))
+    }
+}
+
+/// Whether `parse` reads `term` as an `ext:`, `size:`, `dm:`, `file:` or `folder:` filter, the ones
+/// `Filters::accepts` tests, even one whose value is malformed.
+#[must_use]
+pub fn is_filter_term(term: &str) -> bool {
+    matches!(
+        Key::of(term),
+        Some((Key::Ext | Key::Size | Key::Modified | Key::Kind(_), _))
+    )
+}
+
+/// Whether `parse` reads `term` as a property filter (`width:`, `taken:`…), even one whose value is malformed.
+/// `without_props` drops these terms.
+#[must_use]
+pub fn is_prop_term(term: &str) -> bool {
+    matches!(Key::of(term), Some((Key::Prop(_), _)))
+}
+
+impl Prop {
+    /// The property filter `key:value` as `parse` reads it in a query, or `None` when `key` names no property.
+    /// Inside the `Some` is the error `parse` gives when `value` doesn't fit `key`'s syntax.
+    #[must_use]
+    pub fn read(key: &str, value: &str) -> Option<Result<Prop, QueryError>> {
+        let prop_key = PropKey::of(&key.to_ascii_lowercase())?;
+        Some(prop(prop_key, value, &format!("{key}:{value}")))
+    }
 }
 
 /// The filter that `value` sets for `key`.
@@ -127,24 +180,21 @@ fn prop(key: PropKey, value: &str, term: &str) -> Result<Prop, QueryError> {
 /// The query without its `Prop` filters, for the index and fd, which can't evaluate them.
 #[must_use]
 pub fn without_props(query: &str) -> String {
-    without(query, |key| PropKey::of(&key.to_ascii_lowercase()).is_some())
+    without(query, is_prop_term)
 }
 
 /// The query without its marks terms (`label:`, `tag:`, `comment:`, `has:`, with or without `!`), for fd,
 /// which can't read marks.
 #[must_use]
 pub fn without_marks(query: &str) -> String {
-    without(query, |key| {
-        MARK_KEYS.contains(&key.strip_prefix('!').unwrap_or(key).to_ascii_lowercase().as_str())
-    })
+    without(query, is_marks_term)
 }
 
-/// The query without the `key:value` terms whose key `dropped` accepts. A term containing a space is
-/// re-quoted.
-fn without(query: &str, dropped: impl Fn(&str) -> bool) -> String {
+/// The query without the terms `dropped` accepts. A term containing a space is re-quoted.
+fn without(query: &str, dropped: fn(&str) -> bool) -> String {
     terms(query)
         .into_iter()
-        .filter(|t| !t.split_once(':').is_some_and(|(key, _)| dropped(key)))
+        .filter(|t| !dropped(t))
         .map(|t| {
             if t.contains(char::is_whitespace) {
                 format!("\"{t}\"")

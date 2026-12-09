@@ -199,6 +199,24 @@ fn name_distance(a: &[char], b: &[char]) -> Option<usize> {
 /// The keys of the marks filter (each also after `!`).
 pub const MARK_KEYS: [&str; 7] = ["label", "lbl", "tag", "tags", "comment", "cmt", "has"];
 
+/// Whether `term` is a marks term (`label:`, `tag:`, `comment:` or `has:`, each also after `!`), even one whose
+/// value is malformed. `without_marks` drops these terms.
+#[must_use]
+pub fn is_marks_term(term: &str) -> bool {
+    marks_parts(term).is_some()
+}
+
+/// Whether a marks term has `!`, its key in lower case, and its value, or `None` for any other term.
+fn marks_parts(term: &str) -> Option<(bool, String, &str)> {
+    let (key, value) = term.split_once(':')?;
+    let (not, key) = match key.strip_prefix('!') {
+        Some(key) => (true, key),
+        None => (false, key),
+    };
+    let key = key.to_ascii_lowercase();
+    MARK_KEYS.contains(&key.as_str()).then_some((not, key, value))
+}
+
 impl MarksFilter {
     /// Reads `term` into the filter if it is a marks term (`label:`, `tag:`, `comment:` or `has:`, each also
     /// after `!`) and returns whether it was one. Any other term leaves the filter unchanged.
@@ -207,17 +225,9 @@ impl MarksFilter {
     ///
     /// A `QueryError` for a marks term that is empty or malformed.
     pub fn add_term(&mut self, term: &str) -> Result<bool, QueryError> {
-        let Some((key, value)) = term.split_once(':') else {
+        let Some((not, key, value)) = marks_parts(term) else {
             return Ok(false);
         };
-        let (not, key) = match key.strip_prefix('!') {
-            Some(key) => (true, key),
-            None => (false, key),
-        };
-        let key = key.to_ascii_lowercase();
-        if !MARK_KEYS.contains(&key.as_str()) {
-            return Ok(false);
-        }
         let side = if not { &mut self.no } else { &mut self.yes };
         side.add(&key, value, term)?;
         Ok(true)
