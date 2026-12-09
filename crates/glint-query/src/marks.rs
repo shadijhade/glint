@@ -7,9 +7,13 @@ use crate::typos::{MAX_NEAR, edits};
 /// The kinds of mark `has:` can test for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Has {
+    /// `has:label`.
     Label,
+    /// `has:tag`.
     Tag,
+    /// `has:comment`.
     Comment,
+    /// `has:mark`, any of the three.
     Mark,
 }
 
@@ -22,6 +26,7 @@ pub struct MarkTerms {
     pub tags: Vec<Vec<String>>,
     /// `comment:`: words or phrases that must all appear in the comment.
     pub words: Vec<String>,
+    /// `has:`: the kinds of mark an item must have.
     pub has: Vec<Has>,
 }
 
@@ -35,11 +40,14 @@ impl MarkTerms {
 /// phrases are stored folded, so `accepts` folds only the item's side.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MarksFilter {
+    /// The terms without `!`, which an item must match.
     pub yes: MarkTerms,
+    /// The terms after `!`. An item that matches any of them fails.
     pub no: MarkTerms,
 }
 
 impl MarksFilter {
+    /// Whether the query has no marks term.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.yes.is_empty() && self.no.is_empty()

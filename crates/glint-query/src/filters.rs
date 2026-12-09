@@ -9,12 +9,15 @@ use crate::marks::MarksFilter;
 pub struct Filters {
     /// Lowercase extensions without the dot; a name needs one of them.
     pub exts: Vec<String>,
-    /// Files only, of at least and at most this many bytes.
+    /// Files only, of at least this many bytes.
     pub min_size: Option<u64>,
+    /// Files only, of at most this many bytes.
     pub max_size: Option<u64>,
-    /// Modified less than, or more than, this many seconds ago.
+    /// Modified less than this many seconds ago.
     pub newer_than: Option<u64>,
+    /// Modified more than this many seconds ago.
     pub older_than: Option<u64>,
+    /// Files only or folders only.
     pub kind: Option<Kind>,
     /// Properties of photos, videos and songs (`Prop`), which only the app reads. The index and fd receive the
     /// query `without_props`.
@@ -23,9 +26,12 @@ pub struct Filters {
     pub marks: MarksFilter,
 }
 
+/// The items `file:` and `folder:` keep.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Kind {
+    /// Files only (`file:`).
     Files,
+    /// Folders only (`folder:`).
     Folders,
 }
 
@@ -34,24 +40,33 @@ pub enum Kind {
 /// and `camera:`, `artist:` and `album:` matching part of the text in any case.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Prop {
+    /// `width:`, in pixels.
     Width(Range),
+    /// `height:`, in pixels.
     Height(Range),
-    /// In seconds.
+    /// `duration:`, in seconds.
     Duration(Range),
+    /// `taken:`, when a photo or video was taken.
     Taken(Taken),
+    /// `camera:`, part of the camera's name.
     Camera(String),
+    /// `artist:`, part of a song's artist.
     Artist(String),
+    /// `album:`, part of a song's album.
     Album(String),
 }
 
 /// At least and at most, both included.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Range {
+    /// The smallest value in the range, if it has one.
     pub min: Option<u64>,
+    /// The largest value in the range, if it has one.
     pub max: Option<u64>,
 }
 
 impl Range {
+    /// Whether `n` is in the range.
     #[must_use]
     pub fn holds(&self, n: u64) -> bool {
         self.min.is_none_or(|min| n >= min) && self.max.is_none_or(|max| n <= max)
@@ -65,8 +80,16 @@ pub type Day = (i32, u32, u32);
 /// seconds ago.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Taken {
-    Days { from: Option<Day>, to: Option<Day> },
+    /// Between two days. A side that is `None` is open.
+    Days {
+        /// The first day, included.
+        from: Option<Day>,
+        /// The day after the last, excluded.
+        to: Option<Day>,
+    },
+    /// Less than this many seconds ago.
     Within(u64),
+    /// More than this many seconds ago.
     Before(u64),
 }
 
@@ -74,6 +97,7 @@ pub enum Taken {
 pub(crate) const PROPS: &[&str] = &["width", "height", "duration", "taken", "camera", "artist", "album"];
 
 impl Filters {
+    /// Whether the query has no filter.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.exts.is_empty()

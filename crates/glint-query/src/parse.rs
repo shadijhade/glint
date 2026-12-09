@@ -8,24 +8,34 @@ use crate::values::{duration, range, seconds, size, split_op, taken, whole};
 /// A malformed filter. Its text is shown to the user and gives the term and the expected syntax.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum QueryError {
+    /// `label:` with no label.
     #[error("“label:”: give a label, like label:important or label:red;orange")]
     NoLabel,
+    /// `tag:` with no tag.
     #[error("“tag:”: give a tag, like tag:work or tag:red;blue")]
     NoTag,
+    /// `comment:` with no word.
     #[error("“comment:”: give a word, like comment:invoice or comment:\"second draft\"")]
     NoComment,
+    /// `path:` with no path.
     #[error("“path:”: give part of a folder or file path, like path:Users\\me")]
     NoPath,
+    /// A `has:` term that names no kind of mark, with the term.
     #[error("“{0}”: has: takes label, tag, comment or mark")]
     Has(String),
+    /// A `size:` term that isn't a size, with the term.
     #[error("“{0}”: a size goes like size:>10mb or size:<=1gb")]
     Size(String),
+    /// A `dm:` term that isn't a time, with the term.
     #[error("“{0}”: a time goes like dm:7d (the last 7 days) or dm:>1y (before that)")]
     Modified(String),
+    /// A `width:` or `height:` term that isn't a number of pixels, with the term.
     #[error("“{0}”: pixels go like width:>1920 or height:<=1080")]
     Pixels(String),
+    /// A `duration:` term that isn't a length, with the term.
     #[error("“{0}”: a length goes like duration:>5m, duration:<30s or duration:>1:30")]
     Duration(String),
+    /// A `taken:` term that isn't a date, with the term.
     #[error("“{0}”: a date goes like taken:2024, taken:2024-06-15, taken:>2023-06 or taken:7d")]
     Date(String),
 }
