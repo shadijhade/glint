@@ -136,7 +136,7 @@ impl Tags {
         Self { backend, recent }
     }
 
-    /// The calls into core's tags, for whoever reads tags for the rows (`components::row_facts`).
+    /// The calls into core's tags, for whoever reads tags for the rows.
     pub fn backend(&self) -> Arc<dyn Backend> {
         self.backend.clone()
     }

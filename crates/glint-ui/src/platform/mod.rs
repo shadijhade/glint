@@ -1,5 +1,4 @@
-//! Windows platform services for the app. Each module exposes calls and events; `crate::startup` wires them into the
-//! app.
+//! Windows platform services for the app. Each module exposes calls and events.
 
 pub mod dragdrop;
 pub mod haptics;

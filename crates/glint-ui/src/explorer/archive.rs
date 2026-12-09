@@ -510,7 +510,7 @@ impl Explorer {
 
     /// Dragging items out of an archive: they are extracted first (Windows' drag
     /// carries files), and the copies' paths come back. The caller then drags them as copies, as
-    /// `platform::dragdrop::drag_out(cx, workspace::MAIN, copies, true)`; if that answers `"released"` (the button
+    /// `platform::dragdrop::drag_out(cx, core_bridge::MAIN, copies, true)`; if that answers `"released"` (the button
     /// came up while they were being made), call [`Explorer::drag_released`], and if it fails
     /// [`Explorer::drag_failed`]. A big selection can take longer to extract than the button is held: then the next
     /// drag of the same items finds them ready and resolves at once (unless they are gone meanwhile, when they are
