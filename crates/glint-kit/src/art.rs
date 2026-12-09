@@ -499,7 +499,7 @@ mod tests {
         });
     }
 
-    /// Writes the lights for a few places as pictures to look at: `GLINT_ART_DUMP=<folder> cargo test -p glint-ui
+    /// Writes the lights for a few places as pictures to look at: `GLINT_ART_DUMP=<folder> cargo test -p glint-kit
     /// --lib dump_the_lights -- --ignored`. Each is a binary PPM, the light over the chrome it is drawn on.
     #[test]
     #[ignore = "writes pictures for a person to look at"]
