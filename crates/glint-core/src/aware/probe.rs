@@ -186,7 +186,7 @@ fn picture_sizes(paths: &[String], stop: &AtomicBool, out: &Channel<Answer>) {
                     slices: vec![(0, HEADER)],
                 })
                 .collect();
-            let res = ring::read_many_opts(&asks, false);
+            let res = ring::read_many(&asks);
             if res.is_none() {
                 ring_ok = false;
             }

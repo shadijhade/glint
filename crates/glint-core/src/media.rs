@@ -158,7 +158,7 @@ pub async fn media_details_many(paths: Vec<PathBuf>) -> Result<Vec<Option<MediaD
                         slices: vec![(0, HEADER_BYTES)],
                     })
                     .collect();
-                let Some(got) = glint_win::files::ring::read_many_opts(&asks, false) else {
+                let Some(got) = glint_win::files::ring::read_many(&asks) else {
                     break;
                 };
                 for (&i, got) in chunk.iter().zip(got) {

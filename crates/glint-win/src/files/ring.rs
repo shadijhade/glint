@@ -8,7 +8,6 @@
 //! at all (issue #6). The installer and MSIX scripts refuse to pack a Glint.exe that imports anything
 //! Windows 10 lacks (scripts/lib/windows-imports.mjs), so the next function like these is caught before it ships.
 
-use super::{Identity, identity};
 use crate::text::wide;
 use std::cell::RefCell;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
@@ -30,17 +29,14 @@ pub struct Ask<'a> {
     pub slices: Vec<(u64, u32)>,
 }
 
-/// What came back for one file: its identity (volume serial, file index, for telling hard links apart)
-/// and each slice's bytes (shorter at the end of the file); None when it couldn't be opened.
+/// What came back for one file: each slice's bytes (shorter at the end of the file); None when it couldn't be opened.
 pub struct Got {
-    pub id: Option<Identity>,
     pub slices: Vec<Vec<u8>>,
 }
 
 impl std::fmt::Debug for Got {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Got")
-            .field("id", &self.id)
             .field("slice_lens", &self.slices.iter().map(Vec::len).collect::<Vec<_>>())
             .finish()
     }
@@ -49,15 +45,10 @@ impl std::fmt::Debug for Got {
 /// Files opened (and reads queued) at a time.
 const BATCH: usize = 128;
 
-/// Reads every file's slices through an I/O ring; None where Windows has none.
+/// Reads every file's slices through an I/O ring, which each thread keeps for its next call; None where Windows has
+/// none.
 #[must_use]
 pub fn read_many(asks: &[Ask<'_>]) -> Option<Vec<Option<Got>>> {
-    read_many_opts(asks, true)
-}
-
-/// Reads every file's slices through a thread-reused I/O ring; skips `GetFileInformationByHandle` when `!want_id`.
-#[must_use]
-pub fn read_many_opts(asks: &[Ask<'_>], want_id: bool) -> Option<Vec<Option<Got>>> {
     let api = ring_api()?;
     let cached = RING
         .with(|slot| slot.borrow_mut().take())
@@ -82,8 +73,7 @@ pub fn read_many_opts(asks: &[Ask<'_>], want_id: bool) -> Option<Vec<Option<Got>
             return None;
         }
         for (file, handle) in handles.into_iter().enumerate() {
-            let got = handle.as_ref().filter(|_| !failed[file]).map(|handle| Got {
-                id: if want_id { file_id(handle) } else { None },
+            let got = (handle.is_some() && !failed[file]).then(|| Got {
                 slices: std::mem::take(&mut buffers[file]),
             });
             // Every read on the file was answered: it closes here.
@@ -239,11 +229,6 @@ fn drain(api: &RingApi, ring: HIORING, buffers: &mut [Vec<Vec<u8>>], failed: &mu
     }
 }
 
-/// A file's identity: its volume serial and file index; None when it has none.
-fn file_id(file: &OwnedHandle) -> Option<Identity> {
-    identity(file).ok().filter(|id| id.file_index != 0)
-}
-
 /// The I/O ring's functions (Windows 11 and later), as ioringapi.h declares them.
 mod ring_fns {
     use windows::Win32::Storage::FileSystem::{
@@ -353,7 +338,6 @@ mod tests {
             assert_eq!(got.slices[0], bytes[..4096]);
             assert_eq!(got.slices[1], bytes[10_000 - 4096..]);
             assert_eq!(got.slices[2], bytes[9_990..], "short at the end of the file");
-            assert!(got.id.is_some());
         }
         assert!(got.last().unwrap().is_none());
         let _ = std::fs::remove_dir_all(&dir);
