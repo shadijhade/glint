@@ -7,7 +7,7 @@
 use crate::core_bridge;
 use crate::t;
 use glint_core::host::async_runtime::JoinError;
-use glint_core::index::VolumeState;
+use glint_core::index::{EnableError, UpdateError, VolumeState};
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, Task};
 use std::future::Future;
 use std::pin::Pin;
@@ -130,14 +130,22 @@ pub enum IndexError {
     Failed(String),
 }
 
-impl IndexError {
-    /// Core's answer to a failed enable or update: it reports a declined prompt as the text "cancelled".
-    #[must_use]
-    pub fn from_core(message: String) -> Self {
-        if message == "cancelled" {
-            Self::Cancelled
-        } else {
-            Self::Failed(message)
+impl From<EnableError> for IndexError {
+    /// A declined prompt is `Cancelled`; any other failure keeps its reason to show.
+    fn from(error: EnableError) -> Self {
+        match error {
+            error if error.is_cancelled() => Self::Cancelled,
+            EnableError::Task(error) => Self::Task(error),
+            error => Self::Failed(error.to_string()),
+        }
+    }
+}
+
+impl From<UpdateError> for IndexError {
+    fn from(error: UpdateError) -> Self {
+        match error {
+            UpdateError::Task(error) => Self::Task(error),
+            UpdateError::Quiet(why) => Self::Failed(why.to_string()),
         }
     }
 }
@@ -177,7 +185,7 @@ impl Source {
                     glint_core::index::index_enable(window)
                         .await
                         .map(|info| Index::from(&info))
-                        .map_err(IndexError::from_core)
+                        .map_err(IndexError::from)
                 })
             }),
         }
@@ -346,12 +354,18 @@ mod tests {
 
     #[test]
     fn core_reports_a_declined_prompt_as_cancelled_and_anything_else_as_failed() {
-        assert_eq!(IndexError::from_core("cancelled".into()), IndexError::Cancelled);
+        use glint_core::index::ElevatedError;
         assert_eq!(
-            IndexError::from_core("access denied".into()),
-            IndexError::Failed("access denied".into())
+            IndexError::from(EnableError::Elevated(ElevatedError::Cancelled)),
+            IndexError::Cancelled
         );
-        assert_eq!(IndexError::Failed("access denied".into()).to_string(), "access denied");
+        let denied = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+        let reason = denied.to_string();
+        assert_eq!(
+            IndexError::from(EnableError::Elevated(ElevatedError::Io(denied))),
+            IndexError::Failed(reason.clone())
+        );
+        assert_eq!(IndexError::Failed(reason.clone()).to_string(), reason);
     }
 
     #[test]

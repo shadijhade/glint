@@ -235,7 +235,7 @@ impl Backend for CoreBackend {
             glint_core::index::index_update()
                 .await
                 .map(IndexInfo::from)
-                .map_err(IndexError::from_core)
+                .map_err(IndexError::from)
         })
     }
 
@@ -246,7 +246,7 @@ impl Backend for CoreBackend {
             glint_core::index::index_enable(window)
                 .await
                 .map(IndexInfo::from)
-                .map_err(IndexError::from_core)
+                .map_err(IndexError::from)
         })
     }
 

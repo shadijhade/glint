@@ -104,22 +104,6 @@ pub enum Error {
     Share(#[from] Refusal),
 }
 
-/// Runs blocking file-system work off the async runtime's worker threads. This is for modules whose errors are still
-/// text. With typed errors, `spawn_blocking(f).await?` does the same.
-///
-/// # Errors
-///
-/// The error `f` returns, or a message when its thread fails.
-pub async fn blocking<T, F>(f: F) -> Result<T, String>
-where
-    T: Send + 'static,
-    F: FnOnce() -> Result<T, String> + Send + 'static,
-{
-    crate::host::async_runtime::spawn_blocking(f)
-        .await
-        .map_err(|e| e.to_string())?
-}
-
 /// The milliseconds since `start`.
 #[must_use]
 pub fn ms_since(start: Instant) -> f64 {

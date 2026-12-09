@@ -143,11 +143,10 @@ pub fn core_source(app: &AppHandle) -> Source {
             let app = enable_app.clone();
             Box::pin(async move {
                 let window = main_window::<CoreError>(&app)?;
-                // `index_enable` is the installer's call, which reports its failure as text.
                 glint_core::index::index_enable(window)
                     .await
                     .map(|_| ())
-                    .map_err(CoreError::Failed)
+                    .map_err(|error| CoreError::Failed(error.to_string()))
             })
         }),
     }

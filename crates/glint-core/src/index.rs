@@ -2,10 +2,10 @@
 //! bundled service executable elevated, so Windows asks for administrator approval each time;
 //! nothing runs elevated unless the user turns it on here.
 
-use crate::fsx::{Entry, blocking};
+use crate::fsx::Entry;
 use crate::host::Window;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
-use shadui_index::client::ElevatedError;
+pub use shadui_index::client::ElevatedError;
 use shadui_index::proto::HitOf;
 pub use shadui_index::proto::{VolumeSource, VolumeState, VolumeStatus};
 use std::io;
@@ -263,15 +263,17 @@ pub(crate) fn bundled() -> Result<PathBuf, BundledError> {
 }
 
 /// Why a running service couldn't be updated without administrator approval.
-#[cfg(windows)]
 #[derive(Debug, thiserror::Error)]
-enum QuietUpdateError {
+pub enum QuietUpdateError {
     /// The service couldn't be asked which version it runs.
     #[error(transparent)]
     Status(shadui_index::client::Error),
     /// The service runs this app's version or a newer one.
     #[error("the service runs {running}, which this app ({app}) doesn't update", app = shadui_index::VERSION)]
-    NotOlder { running: String },
+    NotOlder {
+        /// The version the service runs.
+        running: String,
+    },
     /// The service's executable isn't next to the app.
     #[error(transparent)]
     Bundled(#[from] BundledError),
@@ -289,7 +291,10 @@ enum QuietUpdateError {
     Restart(shadui_index::client::Error),
     /// The service is from before it could update itself.
     #[error("the service ({running}) is from before it could update itself")]
-    TooOld { running: String },
+    TooOld {
+        /// The version the service runs.
+        running: String,
+    },
 }
 
 /// Updates a running service older than the app to the one that ships with it, without administrator
@@ -301,7 +306,6 @@ enum QuietUpdateError {
 ///
 /// When the service can't be reached, isn't older than this app, has no signature or executable to send here, refuses
 /// the update, or doesn't come back as the new version within two minutes. The variant says which.
-#[cfg(windows)]
 fn update_quietly() -> Result<(), QuietUpdateError> {
     use shadui_index::{client, update};
     let running = client::status().map_err(QuietUpdateError::Status)?.version;
@@ -325,48 +329,62 @@ fn update_quietly() -> Result<(), QuietUpdateError> {
 ///
 /// # Errors
 ///
-/// With the reason `update_quietly` gives when the service can't be updated that way. Off Windows, always.
-pub async fn index_update() -> Result<IndexInfo, String> {
-    #[cfg(windows)]
-    {
-        blocking(|| {
-            update_quietly().map_err(|e| e.to_string())?;
-            Ok(info())
-        })
-        .await
-    }
-    #[cfg(not(windows))]
-    {
-        Err("Instant search needs Windows and NTFS".into())
-    }
+/// `Quiet` with why the service can't be updated that way, and `Task` when the blocking task is cancelled or
+/// panics.
+pub async fn index_update() -> Result<IndexInfo, UpdateError> {
+    Ok(spawn_blocking(|| update_quietly().map(|()| info())).await??)
+}
+
+/// Why instant search couldn't be updated without administrator approval.
+#[derive(Debug, thiserror::Error)]
+pub enum UpdateError {
+    /// The running service can't take this app's build by itself.
+    #[error(transparent)]
+    Quiet(#[from] QuietUpdateError),
+    /// The blocking task panicked or ended without an answer.
+    #[error(transparent)]
+    Task(#[from] JoinError),
 }
 
 /// Installs (or updates) and starts the service for this user, after the UAC prompt; an update goes
-/// without the prompt when the service can take it by itself. Rejects with "cancelled" when the prompt
-/// is declined.
+/// without the prompt when the service can take it by itself.
 ///
 /// # Errors
 ///
-/// When the UAC prompt is declined ("cancelled"), the service's executable is missing next to the app, or installing
-/// the service fails. Off Windows, always.
-pub async fn index_enable(window: Window) -> Result<IndexInfo, String> {
-    #[cfg(windows)]
-    {
-        let owner = window.hwnd().ok().map(|h| h.0 as isize);
-        blocking(move || {
-            if update_quietly().is_ok() {
-                return Ok(info());
-            }
-            let service = bundled().map_err(|e| e.to_string())?;
-            shadui_index::client::enable(&service, owner, crate::store_package()).map_err(|e| e.to_string())?;
-            Ok(info())
-        })
-        .await
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = window;
-        Err("Instant search needs Windows and NTFS".into())
+/// `NoProgram` when the service's executable is missing next to the app, `Elevated` when installing it fails or the
+/// UAC prompt is declined ([`EnableError::is_cancelled`]), and `Task` when the blocking task is cancelled or panics.
+pub async fn index_enable(window: Window) -> Result<IndexInfo, EnableError> {
+    let owner = window.hwnd().ok().map(|h| h.0 as isize);
+    spawn_blocking(move || {
+        if update_quietly().is_ok() {
+            return Ok(info());
+        }
+        let service = bundled()?;
+        shadui_index::client::enable(&service, owner, crate::store_package())?;
+        Ok(info())
+    })
+    .await?
+}
+
+/// Why instant search couldn't be turned on.
+#[derive(Debug, thiserror::Error)]
+pub enum EnableError {
+    /// The service's program wasn't found.
+    #[error(transparent)]
+    NoProgram(#[from] BundledError),
+    /// The elevated installer failed, or the approval was declined.
+    #[error(transparent)]
+    Elevated(#[from] ElevatedError),
+    /// The blocking task panicked or ended without an answer.
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
+impl EnableError {
+    /// Whether the UAC prompt was declined, which the window passes over in silence.
+    #[must_use]
+    pub fn is_cancelled(&self) -> bool {
+        matches!(self, Self::Elevated(ElevatedError::Cancelled))
     }
 }
 

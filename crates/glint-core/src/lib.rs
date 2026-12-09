@@ -117,19 +117,15 @@ impl std::fmt::Debug for AppState {
 ///
 /// # Errors
 ///
-/// When waiting for the tools to end fails; the message says why.
-pub async fn stop_tools(state: State<'_, AppState>) -> Result<(), String> {
+/// When the blocking task that waits for them is cancelled or panics.
+pub async fn stop_tools(state: State<'_, AppState>) -> Result<(), host::async_runtime::JoinError> {
     text_ticket();
     state.search.kill();
     doctext::cancel();
     state.finds.stop_all();
     state.sizes.close_all();
     state.usage.close_all();
-    fsx::blocking(|| {
-        proc::wait_stopped();
-        Ok(())
-    })
-    .await
+    host::async_runtime::spawn_blocking(proc::wait_stopped).await
 }
 
 /// Whether the setup program installed this copy (it leaves `uninstall.exe` next to the app; the Scoop
