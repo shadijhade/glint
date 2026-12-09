@@ -1,5 +1,5 @@
 use super::feed::Available;
-use super::model::{Install, Offer, Updater, UpdaterEvent};
+use super::model::{Install, InstallError, Offer, Updater, UpdaterEvent};
 use super::try_shared;
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
@@ -177,7 +177,7 @@ fn push(event: &UpdaterEvent, window: &mut Window, cx: &mut App) {
                 .autohide(false),
             cx,
         ),
-        UpdaterEvent::Failed { reason, url } => push_failed(reason, url, window, cx),
+        UpdaterEvent::Failed { error, url } => push_failed(error, url, window, cx),
     }
 }
 
@@ -242,11 +242,11 @@ fn push_waiting(version: &str, window: &mut Window, cx: &mut App) {
 }
 
 /// The notice that installing failed, with a button to the page to download from.
-fn push_failed(reason: &str, url: &str, window: &mut Window, cx: &mut App) {
+fn push_failed(error: &InstallError, url: &str, window: &mut Window, cx: &mut App) {
     let url = url.to_owned();
     window.remove_notification::<ProgressToast>(cx);
     window.push_notification(
-        Notification::error(reason.to_owned())
+        Notification::error(error.to_string())
             .title(t!("Couldn't install the update"))
             .action(move |_, _, _| {
                 let url = url.clone();

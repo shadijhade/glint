@@ -15,6 +15,7 @@
 use super::Launcher;
 use serde::{Deserialize, Serialize};
 use std::ffi::OsString;
+use std::io;
 use std::path::{Path, PathBuf};
 
 /// The helper. ASCII only: Windows PowerShell reads a script without a byte order mark in the ANSI code page.
@@ -220,20 +221,39 @@ fn arguments(script: &Path, job: &Path) -> Vec<OsString> {
     args
 }
 
+/// Why the helper didn't start ([`start`]).
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum StartError {
+    /// The updates folder couldn't be made.
+    #[error("Couldn't make Glint's updates folder: {0}")]
+    Folder(#[source] io::Error),
+    /// The helper's script or its job couldn't be written.
+    #[error("Couldn't write the update's helper: {0}")]
+    Write(#[source] io::Error),
+    /// The job couldn't be turned into JSON.
+    #[error(transparent)]
+    Encode(#[from] serde_json::Error),
+    /// Windows PowerShell didn't start.
+    #[error("Couldn't start the update's helper: {0}")]
+    Spawn(#[source] io::Error),
+}
+
 /// Writes the helper and `job` (as `job_name`) into `dir`, and starts it with no window, so that it outlives Glint.
 ///
 /// # Errors
 ///
 /// When the updates folder, the helper or the job can't be written, or the helper can't be started.
-pub(super) fn start(dir: &Path, job_name: &str, job: &Job, launcher: &dyn Launcher) -> Result<(), String> {
-    std::fs::create_dir_all(dir).map_err(|e| format!("Couldn't make Glint's updates folder: {e}"))?;
+pub(super) fn start(dir: &Path, job_name: &str, job: &Job, launcher: &dyn Launcher) -> Result<(), StartError> {
+    std::fs::create_dir_all(dir).map_err(StartError::Folder)?;
     let script = dir.join(SCRIPT_NAME);
-    std::fs::write(&script, SCRIPT).map_err(|e| format!("Couldn't write the update's helper: {e}"))?;
+    std::fs::write(&script, SCRIPT).map_err(StartError::Write)?;
     let job_path = dir.join(job_name);
-    let text = serde_json::to_string_pretty(job).map_err(|e| e.to_string())?;
-    std::fs::write(&job_path, text).map_err(|e| format!("Couldn't write the update's helper: {e}"))?;
+    let text = serde_json::to_string_pretty(job)?;
+    std::fs::write(&job_path, text).map_err(StartError::Write)?;
     let _ = std::fs::remove_file(&job.result);
-    launcher.spawn_hidden(&powershell(), &arguments(&script, &job_path), dir)
+    launcher
+        .spawn_hidden(&powershell(), &arguments(&script, &job_path), dir)
+        .map_err(StartError::Spawn)
 }
 
 /// How this copy's last update through Scoop went, once: the result is read and removed. A job left without a

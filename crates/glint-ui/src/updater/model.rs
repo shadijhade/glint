@@ -1,11 +1,11 @@
 use super::feed::{Available, InstallerRef, parse_version};
 use super::files::{
-    ReadyRecord, STALE_AFTER, TOO_BIG, Target, file_name, forget_ready, keep_or_clear, keep_ready, read_marks,
-    remove_download, sweep,
+    KeepError, PartError, ReadyRecord, STALE_AFTER, Target, file_name, forget_ready, keep_or_clear, keep_ready,
+    read_marks, remove_download, sweep,
 };
-use super::installer::{Launcher, Relaunch, installer_parameters};
-use super::signature::verify_file;
-use super::source::{Sink, Source, find};
+use super::installer::{LaunchError, Launcher, Relaunch, installer_parameters};
+use super::signature::{Refusal, verify_file};
+use super::source::{CheckError, DownloadError, Sink, Source, find};
 use super::{CHECK_EVERY, LOOK_AGAIN_AFTER_AWAY, PUBLIC_KEY, RELEASES, RETRY_AFTER, TICK, scoop};
 use crate::kit::prelude::*;
 use crate::{core_bridge, persistence};
@@ -70,7 +70,7 @@ impl Policy {
 }
 
 /// How the last check went.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub(crate) enum Status {
     /// Nothing asked yet, or an update was found (see [`Updater::available`]).
     Idle,
@@ -79,7 +79,7 @@ pub(crate) enum Status {
     /// Nothing newer exists.
     Latest,
     /// The check failed, with the reason.
-    Failed(String),
+    Failed(Arc<CheckError>),
     /// The Microsoft Store keeps this copy up to date.
     Store,
     /// A debug build, which never updates.
@@ -141,7 +141,7 @@ pub(crate) enum Offer {
 }
 
 /// What the model tells the app. [`show`] words them.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub(crate) enum UpdaterEvent {
     /// A check nobody asked for found a version it hasn't told about yet, which isn't coming in by itself: "Update
     /// available".
@@ -156,7 +156,33 @@ pub(crate) enum UpdaterEvent {
     /// The setup program (or Scoop) is starting and Glint is about to quit.
     Installing { version: String },
     /// Installing didn't work. `url` is the release page, for downloading it by hand.
-    Failed { reason: String, url: String },
+    Failed { error: Arc<InstallError>, url: String },
+}
+
+/// Why installing an update failed.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum InstallError {
+    /// The download stopped.
+    #[error("The download failed: {0}")]
+    Download(#[source] DownloadError),
+    /// The download ended without a byte.
+    #[error("The download was empty")]
+    Empty,
+    /// The download's signature was refused, and the file removed.
+    #[error(transparent)]
+    Refused(#[from] Refusal),
+    /// The checked download couldn't be kept.
+    #[error(transparent)]
+    Keep(#[from] KeepError),
+    /// Windows didn't start the setup program.
+    #[error(transparent)]
+    Launch(#[from] LaunchError),
+    /// The Scoop helper didn't start.
+    #[error(transparent)]
+    Helper(#[from] scoop::StartError),
+    /// Scoop ran and didn't update Glint. `said` is the last line it printed.
+    #[error("Scoop didn't update Glint{}", .said.as_ref().map_or_else(String::new, |said| format!(": {said}")))]
+    Scoop { said: Option<String> },
 }
 
 /// The question before quitting: given what to do on yes.
@@ -285,7 +311,7 @@ pub(crate) struct Updater {
     status: Status,
     install: Install,
     /// Why the last install failed, shown in About.
-    install_error: Option<String>,
+    install_error: Option<Arc<InstallError>>,
     /// The downloaded, checked setup program.
     ready: Option<PathBuf>,
     marks: Marks,
@@ -389,7 +415,7 @@ impl Updater {
 
     /// Why the last install failed.
     #[must_use]
-    pub(crate) fn install_error(&self) -> Option<&str> {
+    pub(crate) fn install_error(&self) -> Option<&InstallError> {
         self.install_error.as_deref()
     }
 
@@ -589,17 +615,14 @@ impl Updater {
             .map(str::trim)
             .rfind(|line| !line.is_empty())
             .map(|line| line.chars().take(240).collect::<String>());
-        let reason = match said {
-            Some(said) => format!("Scoop didn't update Glint: {said}"),
-            None => "Scoop didn't update Glint".to_string(),
-        };
-        self.install_error = Some(reason.clone());
+        let error = Arc::new(InstallError::Scoop { said });
+        self.install_error = Some(error.clone());
         let url = if parse_version(&outcome.target).is_some() {
             Available::release_page(&outcome.target)
         } else {
             RELEASES.to_string()
         };
-        cx.emit(UpdaterEvent::Failed { reason, url });
+        cx.emit(UpdaterEvent::Failed { error, url });
     }
 
     /// The setup program's copy: a Scoop copy beside it that is behind is brought along by Scoop, so that Scoop
@@ -702,10 +725,7 @@ impl Updater {
         if crate::platform::secondary::is_secondary() {
             return;
         }
-        if self.status == Status::Checking
-            || matches!(self.status, Status::Store | Status::Off)
-            || self.install.working()
-        {
+        if matches!(self.status, Status::Checking | Status::Store | Status::Off) || self.install.working() {
             return;
         }
         self.status = Status::Checking;
@@ -714,15 +734,15 @@ impl Updater {
         let source = self.source.clone();
         let policy = self.config.policy;
         let current = self.current.clone();
-        let finding = core_bridge::run(async move { find(&*source, policy, &current).await });
+        let finding = core_bridge::call(async move { find(&*source, policy, &current).await });
         cx.spawn(async move |this, cx| {
-            let result = finding.await.and_then(|found| found);
+            let result = finding.await;
             let _ = this.update(cx, |this, cx| this.found(result, manual, cx));
         })
         .detach();
     }
 
-    fn found(&mut self, result: Result<Option<Available>, String>, manual: bool, cx: &mut Context<Self>) {
+    fn found(&mut self, result: Result<Option<Available>, CheckError>, manual: bool, cx: &mut Context<Self>) {
         match result {
             Ok(Some(found)) => {
                 self.status = Status::Idle;
@@ -739,8 +759,8 @@ impl Updater {
                 self.status = Status::Latest;
                 self.last_failed = false;
             }
-            Err(reason) => {
-                self.status = Status::Failed(reason);
+            Err(error) => {
+                self.status = Status::Failed(Arc::new(error));
                 self.last_failed = true;
             }
         }
@@ -862,7 +882,7 @@ impl Updater {
             let target = target.clone();
             Box::new(move |piece| locked(&target).take(piece, &progress_in))
         };
-        let download = core_bridge::run(self.source.download(installer.url.clone(), from, sink));
+        let download = core_bridge::call(self.source.download(installer.url.clone(), from, sink));
         cx.spawn(async move |this, cx| {
             while let Ok((received, total)) = progress_out.recv().await {
                 if this.update(cx, |this, cx| this.progress(received, total, cx)).is_err() {
@@ -872,20 +892,20 @@ impl Updater {
         })
         .detach();
         cx.spawn(async move |this, cx| {
-            let downloaded = download.await.and_then(|done| done);
+            let downloaded = download.await;
             let part = locked(&target).finish();
-            if let Err(reason) = downloaded {
+            if let Err(error) = downloaded {
                 // What came is kept, to be picked up from there; a file over the size limit isn't.
-                if reason.contains(TOO_BIG)
+                if matches!(error, DownloadError::Save(PartError::TooBig))
                     && let Some(part) = &part
                 {
                     remove_download(part);
                 }
-                let _ = this.update(cx, |this, cx| this.failed(format!("The download failed: {reason}"), cx));
+                let _ = this.update(cx, |this, cx| this.failed(InstallError::Download(error), cx));
                 return;
             }
             let Some(part) = part else {
-                let _ = this.update(cx, |this, cx| this.failed("The download was empty".into(), cx));
+                let _ = this.update(cx, |this, cx| this.failed(InstallError::Empty, cx));
                 return;
             };
             let _ = this.update(cx, |this, cx| {
@@ -902,18 +922,18 @@ impl Updater {
                 .background_spawn(async move {
                     if let Err(refused) = verify_file(&part, &record.signature, &key, &record.version) {
                         remove_download(&part);
-                        return Err((refused.to_string(), true));
+                        return Err(InstallError::Refused(refused));
                     }
-                    keep_ready(&work_dir, &part, &record).map_err(|why| (why, false))
+                    keep_ready(&work_dir, &part, &record).map_err(InstallError::Keep)
                 })
                 .await;
             let _ = this.update(cx, |this, cx| match kept {
                 Ok(path) => this.now_ready(path, version, cx),
-                Err((reason, refused)) => {
-                    if refused {
+                Err(error) => {
+                    if matches!(error, InstallError::Refused(_)) {
                         this.refused = Some(version);
                     }
-                    this.failed(reason, cx);
+                    this.failed(error, cx);
                 }
             });
         })
@@ -964,12 +984,13 @@ impl Updater {
 
     /// Installing didn't work. A download Glint started by itself fails quietly: the update is offered as it would
     /// have been (once), and the clock tries the download again. One the person asked for says why.
-    fn failed(&mut self, reason: String, cx: &mut Context<Self>) {
+    fn failed(&mut self, error: InstallError, cx: &mut Context<Self>) {
+        let error = Arc::new(error);
         let quiet = std::mem::take(&mut self.fetch.quiet);
         self.install = Install::None;
         self.ready = None;
         self.fetch.restart_when_ready = false;
-        self.install_error = Some(reason.clone());
+        self.install_error = Some(error.clone());
         match self.available.clone() {
             Some(available) if quiet => {
                 if self.first_notice(&available.version, cx) {
@@ -980,7 +1001,7 @@ impl Updater {
                 }
             }
             available => cx.emit(UpdaterEvent::Failed {
-                reason,
+                error,
                 url: available.map_or_else(|| RELEASES.to_string(), |a| a.url),
             }),
         }
@@ -1007,7 +1028,7 @@ impl Updater {
     /// while they run), checks the file once more and runs it, or hands over to Scoop; then quits. Anything that
     /// goes wrong leaves Glint running.
     fn launch(&mut self, relaunch: Relaunch, cx: &mut Context<Self>) {
-        type Start = Box<dyn FnOnce(&dyn Launcher) -> Result<(), (String, Option<PathBuf>)> + Send>;
+        type Start = Box<dyn FnOnce(&dyn Launcher) -> Result<(), (InstallError, Option<PathBuf>)> + Send>;
         if self.install == Install::Launching {
             return;
         }
@@ -1024,8 +1045,10 @@ impl Updater {
                 Box::new(move |launcher| {
                     // Checked again here, because the file has waited in a folder since it was first checked.
                     verify_file(&path, &installer.signature, &key, &version)
-                        .map_err(|refused| (refused.to_string(), Some(path.clone())))?;
-                    launcher.launch(&path, &parameters).map_err(|why| (why, None))
+                        .map_err(|refused| (InstallError::Refused(refused), Some(path.clone())))?;
+                    launcher
+                        .launch(&path, &parameters)
+                        .map_err(|error| (InstallError::Launch(error), None))
                 })
             }
             Policy::Scoop => {
@@ -1033,7 +1056,9 @@ impl Updater {
                     return;
                 };
                 let dir = self.config.work_dir.clone();
-                Box::new(move |launcher| scoop::start(&dir, scoop::JOB, &job, launcher).map_err(|why| (why, None)))
+                Box::new(move |launcher| {
+                    scoop::start(&dir, scoop::JOB, &job, launcher).map_err(|error| (InstallError::Helper(error), None))
+                })
             }
             _ => return,
         };
@@ -1063,12 +1088,12 @@ impl Updater {
                 Ok(()) => {
                     cx.update(|cx| quit(cx));
                 }
-                Err((reason, delete)) => {
+                Err((error, delete)) => {
                     if let Some(path) = delete {
                         remove_download(&path);
                         forget_ready(&work_dir);
                     }
-                    let _ = this.update(cx, |this, cx| this.failed(reason, cx));
+                    let _ = this.update(cx, |this, cx| this.failed(error, cx));
                 }
             }
         })
@@ -1117,16 +1142,21 @@ impl Updater {
                 }
                 // Checked once more, right here: the app is going.
                 match verify_file(&path, &installer.signature, &self.config.public_key, &available.version) {
-                    Ok(()) => self.launcher.launch(&path, &installer_parameters(Relaunch::No)),
+                    Ok(()) => self
+                        .launcher
+                        .launch(&path, &installer_parameters(Relaunch::No))
+                        .map_err(InstallError::Launch),
                     Err(refused) => {
                         remove_download(&path);
                         forget_ready(&self.config.work_dir);
-                        Err(refused.to_string())
+                        Err(InstallError::Refused(refused))
                     }
                 }
             }
             Policy::Scoop => match self.scoop_job(&available.version, Relaunch::No) {
-                Some(job) => scoop::start(&self.config.work_dir, scoop::JOB, &job, &*self.launcher),
+                Some(job) => {
+                    scoop::start(&self.config.work_dir, scoop::JOB, &job, &*self.launcher).map_err(InstallError::Helper)
+                }
                 None => return false,
             },
             _ => return false,
@@ -1137,8 +1167,8 @@ impl Updater {
                 self.save_marks_now();
                 true
             }
-            Err(reason) => {
-                eprintln!("glint: couldn't install the update on the way out: {reason}");
+            Err(error) => {
+                eprintln!("glint: couldn't install the update on the way out: {error}");
                 false
             }
         }

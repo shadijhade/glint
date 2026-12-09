@@ -1,26 +1,53 @@
 use super::*;
 use crate::updater::PUBLIC_KEY;
-use crate::updater::files::{Target, file_name};
+use crate::updater::files::{PartError, Target, file_name};
 use crate::updater::installer::Launcher;
 use crate::updater::installer::Windows;
 use crate::updater::model::locked;
 use crate::updater::signature::verify_file;
-use crate::updater::tests::{Fake, block_on, lock, temp_dir, version};
+use crate::updater::tests::{Failure, Fake, block_on, lock, offline_error, temp_dir, version};
 use std::sync::Mutex;
 
 #[test]
-fn offline_failures_are_recognised_by_their_words() {
+fn offline_failures_are_recognised_by_their_kind() {
+    let fetch = |error| CheckError::Fetch(error).looks_offline();
+    let status = |status| FetchError::Status { what: "GitHub", status };
+    let refused = glint_core::host::async_runtime::block_on(offline_error());
+    assert!(fetch(FetchError::Http(refused)));
     for offline in [
-        "error sending request for url (https://github.com/…)",
-        "dns error: no such host",
-        "operation timed out",
-        "tcp connect error",
-        "Failed to fetch",
-        "network is unreachable",
+        StatusCode::REQUEST_TIMEOUT,
+        StatusCode::GATEWAY_TIMEOUT,
+        StatusCode::NETWORK_AUTHENTICATION_REQUIRED,
     ] {
-        assert!(looks_offline(offline), "{offline}");
+        assert!(fetch(status(offline)), "{offline}");
     }
-    assert!(!looks_offline("GitHub answered 403 Forbidden"));
+    for online in [StatusCode::FORBIDDEN, StatusCode::INTERNAL_SERVER_ERROR] {
+        assert!(!fetch(status(online)), "{online}");
+    }
+    let client = reqwest::Client::builder().no_proxy().build().expect("a client");
+    assert!(!fetch(FetchError::Http(
+        client.get("http://[").build().expect_err("no address")
+    )));
+    assert!(!fetch(FetchError::Empty));
+    let unreadable = from_github("nope", &version("0.9.5")).expect_err("not JSON");
+    assert!(!CheckError::Release(unreadable).looks_offline());
+}
+
+#[test]
+fn a_failing_status_is_said_with_its_number_and_reason() {
+    let said = |what, code| {
+        FetchError::Status {
+            what,
+            status: StatusCode::from_u16(code).expect("a status"),
+        }
+        .to_string()
+    };
+    assert_eq!(said("GitHub", 404), "GitHub answered 404 Not Found");
+    assert_eq!(
+        said("The download", 503),
+        "The download answered 503 Service Unavailable"
+    );
+    assert_eq!(said("GitHub", 599), "GitHub answered 599");
 }
 
 // ---- Finding an update
@@ -60,7 +87,7 @@ fn a_feed_that_says_nothing_newer_is_believed() {
 #[test]
 fn an_unreadable_manifest_falls_back_to_github_without_an_installer() {
     for manifest in [
-        Err("GitHub answered 404 Not Found".to_string()),
+        Err(Failure::Status(StatusCode::NOT_FOUND)),
         Ok(Some("<html>".to_string())),
     ] {
         let fake = Fake::new();
@@ -109,9 +136,20 @@ fn githubs_fallback_takes_only_plain_newer_releases() {
 #[test]
 fn when_both_fail_the_check_fails_with_githubs_reason() {
     let fake = Fake::new();
-    *lock(&fake.manifest) = Err("error sending request".into());
-    let failed = block_on(find(&*fake, Policy::SelfUpdating, &version("0.9.5")));
-    assert_eq!(failed, Err("GitHub answered 500 Internal Server Error".to_string()));
+    *lock(&fake.manifest) = Err(Failure::Offline);
+    let failed = glint_core::host::async_runtime::block_on(find(&*fake, Policy::SelfUpdating, &version("0.9.5")));
+    let error = failed.expect_err("neither answered");
+    assert!(
+        matches!(
+            error,
+            CheckError::Fetch(FetchError::Status {
+                status: StatusCode::INTERNAL_SERVER_ERROR,
+                ..
+            })
+        ),
+        "{error:?}"
+    );
+    assert_eq!(error.to_string(), "GitHub answered 500 Internal Server Error");
 }
 
 // ---- Windows, for real
@@ -158,7 +196,8 @@ fn the_real_release_reads_resumes_and_passes_its_signature() {
         move |piece| {
             if let Piece::Start { total: size, .. } = piece {
                 locked(&total).0 = size;
-                return Err("enough".into());
+                // Any refusal stops the download, and the size is all this one is for.
+                return Err(PartError::TooBig);
             }
             Ok(())
         }

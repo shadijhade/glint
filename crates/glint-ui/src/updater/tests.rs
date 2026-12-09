@@ -1,7 +1,8 @@
 use super::*;
 use crate::testing;
 use crate::updater::model::UpdaterEvent;
-use crate::updater::source::{Fut, Piece, Sink};
+use crate::updater::source::{DownloadError, FetchError, Fut, Piece, Sink};
+use reqwest::StatusCode;
 use semver::Version;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -44,12 +45,43 @@ pub(super) fn manifest_for(version: &str, signature: &str) -> String {
     )
 }
 
+/// How a fake request fails.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Failure {
+    /// As offline: the request reaches no server ([`offline_error`]).
+    Offline,
+    /// The server answers with this status.
+    Status(StatusCode),
+}
+
+impl Failure {
+    /// The error a request fails with; `what` names the request, as [`FetchError::Status`] does.
+    async fn error(self, what: &'static str) -> FetchError {
+        match self {
+            Failure::Offline => FetchError::Http(offline_error().await),
+            Failure::Status(status) => FetchError::Status { what, status },
+        }
+    }
+}
+
+/// A real request error, as a PC without a network gets one. Nothing can listen on port 0, so the connection fails
+/// at once without leaving the PC. It needs glint-core's runtime.
+pub(super) async fn offline_error() -> reqwest::Error {
+    glint_core::tools::install_tls_provider();
+    let client = reqwest::Client::builder().no_proxy().build().expect("a client");
+    client
+        .get("http://127.0.0.1:0/")
+        .send()
+        .await
+        .expect_err("nothing answers on port 0")
+}
+
 /// A source with canned answers that remembers what it was asked.
 pub(crate) struct Fake {
-    pub(super) manifest: Mutex<Result<Option<String>, String>>,
-    pub(super) github: Mutex<Result<String, String>>,
+    pub(super) manifest: Mutex<Result<Option<String>, Failure>>,
+    pub(super) github: Mutex<Result<String, Failure>>,
     pub(super) payload: Mutex<Vec<u8>>,
-    pub(super) download_error: Mutex<Option<String>>,
+    pub(super) download_error: Mutex<Option<Failure>>,
     /// Whether a download asked to start part way takes up from there (a server that knows ranges).
     pub(super) ranges: Mutex<bool>,
     pub(super) metered: Mutex<bool>,
@@ -62,7 +94,7 @@ impl Fake {
     pub(super) fn new() -> Arc<Fake> {
         Arc::new(Fake {
             manifest: Mutex::new(Ok(None)),
-            github: Mutex::new(Err("GitHub answered 500 Internal Server Error".into())),
+            github: Mutex::new(Err(Failure::Status(StatusCode::INTERNAL_SERVER_ERROR))),
             payload: Mutex::new(INSTALLER.to_vec()),
             download_error: Mutex::new(None),
             ranges: Mutex::new(true),
@@ -80,10 +112,10 @@ impl Fake {
         self.asked().iter().filter(|a| a.starts_with("download")).count()
     }
 
-    /// Both the feed and GitHub fail with `reason`.
-    pub(crate) fn fail(&self, reason: &str) {
-        *lock(&self.manifest) = Err(reason.to_string());
-        *lock(&self.github) = Err(reason.to_string());
+    /// Both the feed and GitHub fail as `failure` says.
+    pub(crate) fn fail(&self, failure: Failure) {
+        *lock(&self.manifest) = Err(failure);
+        *lock(&self.github) = Err(failure);
     }
 
     pub(crate) fn serve(&self, version: &str, signature: &str) {
@@ -92,23 +124,33 @@ impl Fake {
 }
 
 impl Source for Fake {
-    fn manifest(&self) -> Fut<Option<String>> {
+    fn manifest(&self) -> Fut<Option<String>, FetchError> {
         lock(&self.asked).push("manifest".into());
         let answer = lock(&self.manifest).clone();
-        Box::pin(async move { answer })
+        Box::pin(async move {
+            match answer {
+                Ok(text) => Ok(text),
+                Err(failure) => Err(failure.error("GitHub").await),
+            }
+        })
     }
 
-    fn latest_release(&self) -> Fut<String> {
+    fn latest_release(&self) -> Fut<String, FetchError> {
         lock(&self.asked).push("github".into());
         let answer = lock(&self.github).clone();
-        Box::pin(async move { answer })
+        Box::pin(async move {
+            match answer {
+                Ok(text) => Ok(text),
+                Err(failure) => Err(failure.error("GitHub").await),
+            }
+        })
     }
 
-    fn download(&self, url: String, from: u64, mut sink: Sink) -> Fut<()> {
+    fn download(&self, url: String, from: u64, mut sink: Sink) -> Fut<(), DownloadError> {
         lock(&self.asked).push(format!("download {url}"));
         lock(&self.froms).push(from);
         let payload = lock(&self.payload).clone();
-        let error = lock(&self.download_error).clone();
+        let failure = *lock(&self.download_error);
         let resume = glint_model::num::usize_from_u64(from);
         let start = if *lock(&self.ranges) && resume < payload.len() {
             resume
@@ -125,9 +167,9 @@ impl Source for Fake {
             let size = rest.len().div_ceil(4).max(1);
             for (i, piece) in rest.chunks(size).enumerate() {
                 if i == 3
-                    && let Some(error) = error
+                    && let Some(failure) = failure
                 {
-                    return Err(error);
+                    return Err(failure.error("The download").await.into());
                 }
                 sink(Piece::Bytes(piece))?;
             }
@@ -145,21 +187,21 @@ impl Source for Fake {
 pub(super) struct Recorded {
     runs: Mutex<Vec<(PathBuf, String)>>,
     pub(super) spawned: Mutex<Vec<(PathBuf, Vec<String>, PathBuf)>>,
-    pub(super) fail: Mutex<Option<String>>,
+    pub(super) fail: Mutex<Option<LaunchError>>,
     pub(super) others: Mutex<bool>,
     pub(super) ending: Mutex<bool>,
 }
 
 impl Launcher for Recorded {
-    fn launch(&self, installer: &Path, parameters: &[u16]) -> Result<(), String> {
-        if let Some(why) = lock(&self.fail).clone() {
-            return Err(why);
+    fn launch(&self, installer: &Path, parameters: &[u16]) -> Result<(), LaunchError> {
+        if let Some(error) = *lock(&self.fail) {
+            return Err(error);
         }
         lock(&self.runs).push((installer.to_path_buf(), String::from_utf16_lossy(parameters)));
         Ok(())
     }
 
-    fn spawn_hidden(&self, program: &Path, args: &[OsString], dir: &Path) -> Result<(), String> {
+    fn spawn_hidden(&self, program: &Path, args: &[OsString], dir: &Path) -> io::Result<()> {
         let args = args.iter().map(|arg| arg.to_string_lossy().into_owned()).collect();
         lock(&self.spawned).push((program.to_path_buf(), args, dir.to_path_buf()));
         Ok(())
@@ -388,7 +430,7 @@ pub(super) fn read<T>(cx: &mut TestAppContext, rig: &Rig, f: impl FnOnce(&Update
 
 pub(super) fn check(cx: &mut TestAppContext, rig: &Rig, manual: bool) {
     cx.update(|cx| rig.updater.update(cx, |u, cx| u.check(manual, cx)));
-    settle(cx, |cx| read(cx, rig, |u| *u.status() != Status::Checking));
+    settle(cx, |cx| read(cx, rig, |u| !matches!(u.status(), Status::Checking)));
 }
 
 pub(super) fn install(cx: &mut TestAppContext, rig: &Rig) {
@@ -403,7 +445,7 @@ pub(super) fn tick(cx: &mut TestAppContext, rig: &Rig) {
     cx.update(|cx| rig.updater.update(cx, Updater::tick));
     settle(cx, |cx| {
         read(cx, rig, |u| {
-            *u.status() != Status::Checking
+            !matches!(u.status(), Status::Checking)
                 && !matches!(u.install_state(), Install::Downloading { .. } | Install::Verifying)
         })
     });

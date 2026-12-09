@@ -175,13 +175,14 @@ fn about_checks_for_updates_and_says_how_it_went(cx: &mut TestAppContext) {
         Some(true)
     );
     // Offline it says that plainly, not in the library's words.
-    rig.fake.fail("error sending request for url (https://github.com/)");
+    rig.fake.fail(crate::updater::tests::Failure::Offline);
     click(&mut visual, "settings-button-about-update");
     settle(&mut visual, |cx| {
         hint_of(cx, "Updates").as_deref() == Some("Couldn't reach GitHub to check. Are you online?")
     });
     // Any other failure is said as it came.
-    rig.fake.fail("GitHub answered 403 Forbidden");
+    rig.fake
+        .fail(crate::updater::tests::Failure::Status(reqwest::StatusCode::FORBIDDEN));
     click(&mut visual, "settings-button-about-update");
     settle(&mut visual, |cx| {
         hint_of(cx, "Updates").as_deref() == Some("Couldn't check: GitHub answered 403 Forbidden")

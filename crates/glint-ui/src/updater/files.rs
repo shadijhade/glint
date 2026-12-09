@@ -5,7 +5,7 @@ use super::source::Piece;
 use crate::persistence;
 use semver::Version;
 use serde::{Deserialize, Serialize};
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -26,8 +26,40 @@ pub(super) const READY_FILE: &str = "ready.json";
 
 // ---- Files ------------------------------------------------------------------------------------------------
 
-/// The words of a download refused for its size (such a part isn't kept to be picked up).
-pub(super) const TOO_BIG: &str = "The update is bigger than any Glint installer";
+/// Why a piece of the download couldn't go into its part file ([`Target::take`]).
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum PartError {
+    /// The download is bigger than [`MAX_INSTALLER`]; such a part isn't kept to be picked up.
+    #[error("The update is bigger than any Glint installer")]
+    TooBig,
+    /// The updates folder couldn't be made.
+    #[error("couldn't make a folder for it: {0}")]
+    Folder(#[source] io::Error),
+    /// The part couldn't be opened or written.
+    #[error("couldn't save it: {0}")]
+    Write(#[source] io::Error),
+    /// The part isn't as long as the byte the download takes up from.
+    #[error("couldn't take up the download where it stopped")]
+    Resume,
+    /// Bytes came before the piece that says where the download starts.
+    #[error("the download sent bytes before it started")]
+    NotStarted,
+}
+
+/// Why a checked download couldn't be kept for a later start ([`keep_ready`]).
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum KeepError {
+    /// The part couldn't be renamed to the setup program's name.
+    #[error("Couldn't keep the update: {0}")]
+    Rename(#[source] io::Error),
+    /// The record couldn't be turned into JSON.
+    #[error(transparent)]
+    Encode(#[from] serde_json::Error),
+    /// The record couldn't be written.
+    // glint-explorer doesn't export `write_atomic`'s error type, only this one that wraps it.
+    #[error("Couldn't keep the update: {0}")]
+    Record(#[source] persistence::SaveError),
+}
 
 /// The checked setup program waiting in the updates folder (`ready.json`), so that a later start still has it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,22 +114,22 @@ impl Target {
         &mut self,
         piece: Piece<'_>,
         progress: &async_channel::Sender<(u64, Option<u64>)>,
-    ) -> Result<(), String> {
+    ) -> Result<(), PartError> {
         match piece {
             Piece::Start { from, total } => {
                 if total.is_some_and(|total| total > MAX_INSTALLER) {
-                    return Err(TOO_BIG.into());
+                    return Err(PartError::TooBig);
                 }
-                std::fs::create_dir_all(&self.dir).map_err(|e| format!("couldn't make a folder for it: {e}"))?;
+                std::fs::create_dir_all(&self.dir).map_err(PartError::Folder)?;
                 let file = if from == 0 {
                     std::fs::File::create(&self.part)
                 } else {
                     std::fs::OpenOptions::new().append(true).open(&self.part)
                 }
-                .map_err(|e| format!("couldn't save it: {e}"))?;
+                .map_err(PartError::Write)?;
                 // Taking up from `from` needs exactly that much kept.
                 if from > 0 && file.metadata().map(|meta| meta.len()).ok() != Some(from) {
-                    return Err("couldn't take up the download where it stopped".into());
+                    return Err(PartError::Resume);
                 }
                 self.file = Some(file);
                 self.received = from;
@@ -107,12 +139,12 @@ impl Target {
             }
             Piece::Bytes(chunk) => {
                 let Some(file) = &mut self.file else {
-                    return Err("the download sent bytes before it started".into());
+                    return Err(PartError::NotStarted);
                 };
-                file.write_all(chunk).map_err(|e| format!("couldn't save it: {e}"))?;
+                file.write_all(chunk).map_err(PartError::Write)?;
                 self.received = self.received.saturating_add(chunk.len() as u64);
                 if self.received > MAX_INSTALLER {
-                    return Err(TOO_BIG.into());
+                    return Err(PartError::TooBig);
                 }
                 self.report(progress);
                 Ok(())
@@ -176,13 +208,13 @@ pub(super) fn remove_download(path: &Path) {
 /// # Errors
 ///
 /// When the part can't be moved into place or `ready.json` can't be written.
-pub(super) fn keep_ready(dir: &Path, part: &Path, record: &ReadyRecord) -> Result<PathBuf, String> {
+pub(super) fn keep_ready(dir: &Path, part: &Path, record: &ReadyRecord) -> Result<PathBuf, KeepError> {
     let path = dir.join(&record.file);
     let _ = std::fs::remove_file(&path);
-    std::fs::rename(part, &path).map_err(|e| format!("Couldn't keep the update: {e}"))?;
-    let text = serde_json::to_string_pretty(record).map_err(|e| e.to_string())?;
+    std::fs::rename(part, &path).map_err(KeepError::Rename)?;
+    let text = serde_json::to_string_pretty(record)?;
     persistence::write_atomic(&dir.join(READY_FILE), text.as_bytes())
-        .map_err(|e| format!("Couldn't keep the update: {e}"))?;
+        .map_err(|error| KeepError::Record(error.into()))?;
     Ok(path)
 }
 

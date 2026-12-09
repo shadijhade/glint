@@ -26,12 +26,13 @@ fn a_scoop_copy_hands_its_update_to_scoop_and_starts_again(cx: &mut TestAppConte
     );
     rig.fake.serve("0.99.0", SIG_GOOD);
     check(cx, &rig, false);
-    assert_eq!(
-        rig.events.borrow().as_slice(),
-        [UpdaterEvent::Found {
-            version: "0.99.0".into(),
-            offer: Offer::Scoop
-        }]
+    assert!(
+        matches!(
+            rig.events.borrow().as_slice(),
+            [UpdaterEvent::Found { version, offer: Offer::Scoop }] if version == "0.99.0"
+        ),
+        "{:?}",
+        rig.events.borrow()
     );
     assert!(read(cx, &rig, |u| u.available().is_some_and(|a| a.installer.is_none())));
     install(cx, &rig);
@@ -96,8 +97,10 @@ fn a_scoop_copy_updates_through_scoop_on_the_way_out_and_says_when_it_did_not(cx
     assert!(
         matches!(
             again.events.borrow().first(),
-            Some(UpdaterEvent::Failed { reason, url })
-                if reason.starts_with("Scoop didn't update Glint: ERROR") && url.ends_with("/tag/v0.99.0")
+            Some(UpdaterEvent::Failed { error, url })
+                if matches!(&**error, InstallError::Scoop { said: Some(said) } if said.starts_with("ERROR"))
+                    && error.to_string().starts_with("Scoop didn't update Glint: ERROR")
+                    && url.ends_with("/tag/v0.99.0")
         ),
         "{:?}",
         again.events.borrow()
@@ -184,10 +187,12 @@ fn an_install_that_did_not_take_waits_for_restart_now(cx: &mut TestAppContext) {
         !cx.update(|cx| rig.updater.update(cx, |u, _| u.install_on_quit())),
         "nor on the way out"
     );
-    assert!(rig.events.borrow().contains(&UpdaterEvent::Ready {
-        version: "0.99.0".into(),
-        waiting: true
-    }));
+    assert!(
+        rig.events
+            .borrow()
+            .iter()
+            .any(|e| matches!(e, UpdaterEvent::Ready { version, waiting: true } if version == "0.99.0"))
+    );
     // Restart now still installs it, with the setup program's progress (and its errors) showing.
     install(cx, &rig);
     settle(cx, |_| *rig.quit.borrow() == 1);
@@ -210,9 +215,12 @@ fn an_install_that_took_is_forgotten(cx: &mut TestAppContext) {
     settle(cx, |_| {
         std::fs::read_to_string(rig.dir.join("updater.json")).is_ok_and(|t| !t.contains("installing"))
     });
-    assert!(rig.events.borrow().contains(&UpdaterEvent::Updated {
-        version: "0.99.0".into()
-    }));
+    assert!(
+        rig.events
+            .borrow()
+            .iter()
+            .any(|e| matches!(e, UpdaterEvent::Updated { version } if version == "0.99.0"))
+    );
     let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
@@ -248,7 +256,7 @@ fn a_failed_update_through_scoop_is_told_once(cx: &mut TestAppContext) {
     start(cx, &again);
     settle(cx, |cx| {
         read(cx, &again, |u| {
-            *u.status() != Status::Checking && u.last_checked().is_some()
+            !matches!(u.status(), Status::Checking) && u.last_checked().is_some()
         })
     });
     idle(cx);

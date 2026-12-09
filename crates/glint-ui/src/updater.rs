@@ -61,15 +61,16 @@ mod view;
 
 pub(crate) use feed::{Available, notes_text};
 pub(crate) use model::{Hooks, Install, Policy, Status, Updater};
-pub(crate) use source::{http_source, looks_offline};
+pub(crate) use source::http_source;
 pub(crate) use view::{show, update_button, window_active};
 
 use crate::kit::prelude::*;
 use feed::parse_version;
-use installer::{Launcher, Windows};
+use installer::{LaunchError, Launcher, Windows};
 use model::Config;
 use source::Source;
 use std::ffi::OsString;
+use std::io;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -156,7 +157,7 @@ pub(crate) fn dry_run() -> Option<String> {
 struct DryRun;
 
 impl Launcher for DryRun {
-    fn launch(&self, installer: &Path, parameters: &[u16]) -> Result<(), String> {
+    fn launch(&self, installer: &Path, parameters: &[u16]) -> Result<(), LaunchError> {
         eprintln!(
             "glint: dry run: would run {} {}",
             installer.display(),
@@ -165,7 +166,7 @@ impl Launcher for DryRun {
         Ok(())
     }
 
-    fn spawn_hidden(&self, program: &Path, args: &[OsString], _dir: &Path) -> Result<(), String> {
+    fn spawn_hidden(&self, program: &Path, args: &[OsString], _dir: &Path) -> io::Result<()> {
         eprintln!("glint: dry run: would start {} {args:?}", program.display());
         Ok(())
     }

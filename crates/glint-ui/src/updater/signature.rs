@@ -7,7 +7,7 @@ use std::path::Path;
 
 /// Why a downloaded setup program was refused. None of these runs anything.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Refusal {
+pub(crate) enum Refusal {
     /// The public key built into this copy can't be read.
     BadKey,
     /// The manifest's signature can't be read.
@@ -44,6 +44,8 @@ impl std::fmt::Display for Refusal {
         }
     }
 }
+
+impl std::error::Error for Refusal {}
 
 /// Standard base64 (padding optional, whitespace ignored), which is how Tauri stores minisign keys and signatures.
 fn base64_decode(text: &str) -> Option<Vec<u8>> {

@@ -1,10 +1,12 @@
 use super::*;
 use crate::testing;
 use crate::updater::files::READY_FILE;
+use crate::updater::source::FetchError;
 use crate::updater::tests::{
-    CLOCK, INSTALLER, SIG_GOOD, SIG_NO_VERSION, SIG_OLD_VERSION, SIG_OTHER_KEY, Setup, check, idle, install, lock,
-    manifests, read, rig, rig_with, runs, settle, start, tick, turn_clock,
+    CLOCK, Failure, INSTALLER, SIG_GOOD, SIG_NO_VERSION, SIG_OLD_VERSION, SIG_OTHER_KEY, Setup, check, idle, install,
+    lock, manifests, read, rig, rig_with, runs, settle, start, tick, turn_clock,
 };
+use reqwest::StatusCode;
 use std::sync::atomic::Ordering as AtomicOrdering;
 
 #[gpui_kit::test]
@@ -17,12 +19,13 @@ fn a_newer_version_is_found_once_and_told_once(cx: &mut TestAppContext) {
         read(cx, &rig, |u| u.available().map(|a| a.version.clone())).as_deref(),
         Some("0.99.0")
     );
-    assert_eq!(
-        rig.events.borrow().as_slice(),
-        [UpdaterEvent::Found {
-            version: "0.99.0".into(),
-            offer: Offer::Install
-        }]
+    assert!(
+        matches!(
+            rig.events.borrow().as_slice(),
+            [UpdaterEvent::Found { version, offer: Offer::Install }] if version == "0.99.0"
+        ),
+        "{:?}",
+        rig.events.borrow()
     );
     // It keeps looking (a newer release could come), and says nothing more about this one.
     check(cx, &rig, false);
@@ -73,7 +76,8 @@ fn a_secondary_window_never_looks_for_updates_greets_or_writes_the_marks(cx: &mu
     cx.update(|cx| rig.updater.update(cx, |u, cx| u.check(true, cx)));
     idle(cx);
     assert!(rig.fake.asked().is_empty(), "nothing asked of the feed or GitHub");
-    assert!(read(cx, &rig, |u| u.available().is_none() && *u.status() == Status::Idle));
+    assert!(read(cx, &rig, |u| u.available().is_none()
+        && matches!(u.status(), Status::Idle)));
     assert!(rig.events.borrow().is_empty());
     assert!(!rig.dir.join("updater.json").exists(), "no marks written");
     assert!(!cx.update(|cx| rig.updater.update(cx, |u, _| u.install_on_quit())));
@@ -102,7 +106,7 @@ fn a_manual_check_says_nothing_but_shows_the_outcome(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);
     check(cx, &rig, true);
-    assert_eq!(read(cx, &rig, |u| u.status().clone()), Status::Latest);
+    assert!(read(cx, &rig, |u| matches!(u.status(), Status::Latest)));
     rig.fake.serve("0.99.0", SIG_GOOD);
     check(cx, &rig, true);
     assert!(read(cx, &rig, |u| u.available().is_some()));
@@ -119,7 +123,7 @@ fn an_older_or_equal_version_leaves_the_status_latest(cx: &mut TestAppContext) {
     let rig = rig(cx, Policy::SelfUpdating, "0.99.0", false);
     rig.fake.serve("0.99.0", SIG_GOOD);
     check(cx, &rig, false);
-    assert_eq!(read(cx, &rig, |u| u.status().clone()), Status::Latest);
+    assert!(read(cx, &rig, |u| matches!(u.status(), Status::Latest)));
     assert!(read(cx, &rig, |u| u.available().is_none()));
     assert!(rig.events.borrow().is_empty());
     let _ = std::fs::remove_dir_all(&rig.dir);
@@ -129,16 +133,23 @@ fn an_older_or_equal_version_leaves_the_status_latest(cx: &mut TestAppContext) {
 fn a_failed_check_is_quiet_and_can_be_tried_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);
-    *lock(&rig.fake.manifest) = Err("error sending request".into());
+    *lock(&rig.fake.manifest) = Err(Failure::Offline);
     check(cx, &rig, false);
-    assert_eq!(
-        read(cx, &rig, |u| u.status().clone()),
-        Status::Failed("GitHub answered 500 Internal Server Error".into())
+    let status = read(cx, &rig, |u| u.status().clone());
+    assert!(
+        matches!(
+            &status,
+            Status::Failed(error) if matches!(
+                **error,
+                CheckError::Fetch(FetchError::Status { status: StatusCode::INTERNAL_SERVER_ERROR, .. })
+            )
+        ),
+        "{status:?}"
     );
     assert!(rig.events.borrow().is_empty());
     *lock(&rig.fake.manifest) = Ok(None);
     check(cx, &rig, true);
-    assert_eq!(read(cx, &rig, |u| u.status().clone()), Status::Latest);
+    assert!(read(cx, &rig, |u| matches!(u.status(), Status::Latest)));
     let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
@@ -156,7 +167,7 @@ fn glint_looks_again_by_the_wall_clock_and_sooner_after_a_failure(cx: &mut TestA
     tick(cx, &rig);
     assert_eq!(manifests(&rig), 2, "an hour on, it looks again");
     // Offline: the next look comes ten minutes later, not an hour.
-    rig.fake.fail("error sending request");
+    rig.fake.fail(Failure::Offline);
     turn_clock(CHECK_EVERY);
     tick(cx, &rig);
     assert_eq!(manifests(&rig), 3);
@@ -177,7 +188,7 @@ fn coming_back_to_the_window_after_a_while_looks_again(cx: &mut TestAppContext) 
     let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);
     let shown = |cx: &mut TestAppContext| {
         cx.update(|cx| rig.updater.update(cx, Updater::window_shown));
-        settle(cx, |cx| read(cx, &rig, |u| *u.status() != Status::Checking));
+        settle(cx, |cx| read(cx, &rig, |u| !matches!(u.status(), Status::Checking)));
     };
     shown(cx);
     assert_eq!(manifests(&rig), 0, "the start looks first");
@@ -196,12 +207,12 @@ fn the_store_copy_never_looks_and_never_installs(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let rig = rig(cx, Policy::Store, "0.9.5", false);
     rig.fake.serve("0.99.0", SIG_GOOD);
-    assert_eq!(read(cx, &rig, |u| u.status().clone()), Status::Store);
+    assert!(read(cx, &rig, |u| matches!(u.status(), Status::Store)));
     check(cx, &rig, true);
     check(cx, &rig, false);
     install(cx, &rig);
     cx.run_until_parked();
-    assert_eq!(read(cx, &rig, |u| u.status().clone()), Status::Store);
+    assert!(read(cx, &rig, |u| matches!(u.status(), Status::Store)));
     assert!(read(cx, &rig, |u| u.available().is_none()));
     assert!(
         rig.fake.asked().is_empty(),
@@ -218,7 +229,7 @@ fn a_debug_build_never_updates(cx: &mut TestAppContext) {
     let rig = rig(cx, Policy::Off, "0.9.5", false);
     rig.fake.serve("0.99.0", SIG_GOOD);
     check(cx, &rig, true);
-    assert_eq!(read(cx, &rig, |u| u.status().clone()), Status::Off);
+    assert!(read(cx, &rig, |u| matches!(u.status(), Status::Off)));
     assert_eq!(rig.fake.asked(), Vec::<String>::new());
     let _ = std::fs::remove_dir_all(&rig.dir);
 }
@@ -255,15 +266,15 @@ fn installing_downloads_with_progress_checks_the_signature_asks_and_runs_it(cx: 
     assert_eq!(percents.first(), Some(&Some(0)));
     assert_eq!(percents.last(), Some(&Some(100)));
     assert!(percents.windows(2).all(|w| w[0] <= w[1]), "{percents:?}");
-    assert!(events.contains(&UpdaterEvent::Ready {
-        version: "0.99.0".into(),
-        waiting: false
-    }));
-    assert_eq!(
-        events.last(),
-        Some(&UpdaterEvent::Installing {
-            version: "0.99.0".into()
-        })
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, UpdaterEvent::Ready { version, waiting: false } if version == "0.99.0")),
+        "{events:?}"
+    );
+    assert!(
+        matches!(events.last(), Some(UpdaterEvent::Installing { version }) if version == "0.99.0"),
+        "{events:?}"
     );
     let _ = std::fs::remove_dir_all(&rig.dir);
 }
@@ -271,18 +282,27 @@ fn installing_downloads_with_progress_checks_the_signature_asks_and_runs_it(cx: 
 #[gpui_kit::test]
 fn a_bad_signature_is_refused_and_nothing_runs(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    for (signature, words) in [
-        (SIG_OTHER_KEY, "wasn't signed by Glint's key"),
-        (SIG_OLD_VERSION, "signed as version 0.98.0"),
-        (SIG_NO_VERSION, "doesn't name its version"),
+    for (signature, refusal) in [
+        (SIG_OTHER_KEY, Refusal::WrongKey),
+        (
+            SIG_OLD_VERSION,
+            Refusal::WrongVersion {
+                signed: "0.98.0".into(),
+                announced: "0.99.0".into(),
+            },
+        ),
+        (SIG_NO_VERSION, Refusal::NoSignedVersion),
     ] {
         let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);
         rig.fake.serve("0.99.0", signature);
         check(cx, &rig, true);
         install(cx, &rig);
         settle(cx, |cx| read(cx, &rig, |u| u.install_error().is_some()));
-        let error = read(cx, &rig, |u| u.install_error().map(str::to_string)).expect("a reason");
-        assert!(error.contains(words), "{error}");
+        let refused = read(cx, &rig, |u| match u.install_error() {
+            Some(InstallError::Refused(refused)) => Some(refused.clone()),
+            _ => None,
+        });
+        assert_eq!(refused, Some(refusal));
         assert!(runs(&rig).is_empty(), "a refused update must not run");
         assert_eq!(*rig.asked.borrow(), 0, "nothing to ask about");
         assert_eq!(*rig.quit.borrow(), 0);
@@ -306,8 +326,10 @@ fn a_tampered_download_is_refused(cx: &mut TestAppContext) {
     check(cx, &rig, true);
     install(cx, &rig);
     settle(cx, |cx| read(cx, &rig, |u| u.install_error().is_some()));
-    let error = read(cx, &rig, |u| u.install_error().map(str::to_string)).expect("a reason");
-    assert!(error.contains("doesn't match its signature"), "{error}");
+    assert!(read(cx, &rig, |u| matches!(
+        u.install_error(),
+        Some(InstallError::Refused(Refusal::Mismatch))
+    )));
     assert_eq!(runs(&rig), Vec::<(PathBuf, String)>::new());
     let _ = std::fs::remove_dir_all(&rig.dir);
 }
@@ -317,14 +339,16 @@ fn a_download_that_breaks_off_is_picked_up_where_it_stopped(cx: &mut TestAppCont
     let _guard = testing::lock();
     let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);
     rig.fake.serve("0.99.0", SIG_GOOD);
-    *lock(&rig.fake.download_error) = Some("connection reset".into());
+    *lock(&rig.fake.download_error) = Some(Failure::Offline);
     check(cx, &rig, true);
     install(cx, &rig);
     settle(cx, |cx| read(cx, &rig, |u| u.install_error().is_some()));
-    assert_eq!(
-        read(cx, &rig, |u| u.install_error().map(str::to_string)).as_deref(),
-        Some("The download failed: connection reset")
-    );
+    assert!(read(cx, &rig, |u| matches!(
+        u.install_error(),
+        Some(InstallError::Download(DownloadError::Fetch(FetchError::Http(_))))
+    )));
+    let said = read(cx, &rig, |u| u.install_error().map(ToString::to_string)).unwrap_or_default();
+    assert!(said.starts_with("The download failed: error sending request"), "{said}");
     assert_eq!(runs(&rig), Vec::<(PathBuf, String)>::new());
     let part = rig.dir.join("work").join("Glint_0.99.0_x64-setup.exe.part");
     let kept = std::fs::metadata(&part).expect("what came is kept").len();
@@ -346,7 +370,7 @@ fn a_server_that_sends_it_whole_again_is_taken_from_the_start(cx: &mut TestAppCo
     let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);
     rig.fake.serve("0.99.0", SIG_GOOD);
     *lock(&rig.fake.ranges) = false;
-    *lock(&rig.fake.download_error) = Some("connection reset".into());
+    *lock(&rig.fake.download_error) = Some(Failure::Offline);
     check(cx, &rig, true);
     install(cx, &rig);
     settle(cx, |cx| read(cx, &rig, |u| u.install_error().is_some()));
@@ -389,7 +413,7 @@ fn a_setup_program_that_will_not_start_leaves_glint_running(cx: &mut TestAppCont
     let _guard = testing::lock();
     let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);
     rig.fake.serve("0.99.0", SIG_GOOD);
-    *lock(&rig.recorded.fail) = Some("Windows didn't let the installer start".into());
+    *lock(&rig.recorded.fail) = Some(LaunchError::Denied);
     check(cx, &rig, true);
     install(cx, &rig);
     settle(cx, |cx| read(cx, &rig, |u| u.install_error().is_some()));
@@ -400,8 +424,8 @@ fn a_setup_program_that_will_not_start_leaves_glint_running(cx: &mut TestAppCont
     );
     assert!(matches!(
         rig.events.borrow().last(),
-        Some(UpdaterEvent::Failed { reason, url })
-            if reason.contains("didn't let the installer start") && url.ends_with("/tag/v0.99.0")
+        Some(UpdaterEvent::Failed { error, url })
+            if matches!(**error, InstallError::Launch(LaunchError::Denied)) && url.ends_with("/tag/v0.99.0")
     ));
     let _ = std::fs::remove_dir_all(&rig.dir);
 }
@@ -453,11 +477,10 @@ fn the_first_start_after_an_update_greets_once(cx: &mut TestAppContext) {
     std::fs::write(rig.dir.join("updater.json"), r#"{"lastVersion":"0.9.5"}"#).expect("write");
     start(cx, &rig);
     settle(cx, |_| !rig.events.borrow().is_empty());
-    assert_eq!(
-        rig.events.borrow().as_slice(),
-        [UpdaterEvent::Updated {
-            version: "0.10.0".into()
-        }]
+    assert!(
+        matches!(rig.events.borrow().as_slice(), [UpdaterEvent::Updated { version }] if version == "0.10.0"),
+        "{:?}",
+        rig.events.borrow()
     );
     // It wrote the new version down, so the next start is quiet.
     settle(cx, |_| {
@@ -471,7 +494,7 @@ fn a_fresh_install_says_nothing_but_a_returning_person_is_greeted(cx: &mut TestA
     let _guard = testing::lock();
     let fresh = rig(cx, Policy::SelfUpdating, "0.10.0", false);
     start(cx, &fresh);
-    settle(cx, |cx| read(cx, &fresh, |u| *u.status() == Status::Latest));
+    settle(cx, |cx| read(cx, &fresh, |u| matches!(u.status(), Status::Latest)));
     assert!(fresh.events.borrow().is_empty());
     // It wrote the version down, so a later start knows this one ran.
     settle(cx, |_| fresh.dir.join("updater.json").exists());
@@ -481,11 +504,10 @@ fn a_fresh_install_says_nothing_but_a_returning_person_is_greeted(cx: &mut TestA
     let returning = rig(cx, Policy::SelfUpdating, "0.10.0", true);
     start(cx, &returning);
     settle(cx, |_| !returning.events.borrow().is_empty());
-    assert_eq!(
-        returning.events.borrow().as_slice(),
-        [UpdaterEvent::Updated {
-            version: "0.10.0".into()
-        }]
+    assert!(
+        matches!(returning.events.borrow().as_slice(), [UpdaterEvent::Updated { version }] if version == "0.10.0"),
+        "{:?}",
+        returning.events.borrow()
     );
     let _ = std::fs::remove_dir_all(&returning.dir);
 }
@@ -497,7 +519,7 @@ fn going_back_to_an_older_copy_is_not_greeted(cx: &mut TestAppContext) {
     let rig = rig(cx, Policy::SelfUpdating, "0.12.0", true);
     std::fs::write(rig.dir.join("updater.json"), r#"{"lastVersion":"0.13.1"}"#).expect("write");
     start(cx, &rig);
-    settle(cx, |cx| read(cx, &rig, |u| *u.status() == Status::Latest));
+    settle(cx, |cx| read(cx, &rig, |u| matches!(u.status(), Status::Latest)));
     assert!(rig.events.borrow().is_empty(), "{:?}", rig.events.borrow());
     let _ = std::fs::remove_dir_all(&rig.dir);
 }

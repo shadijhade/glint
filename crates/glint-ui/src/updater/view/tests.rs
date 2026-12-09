@@ -1,9 +1,11 @@
 use super::*;
 use crate::testing;
+use crate::updater::installer::LaunchError;
 use crate::updater::model::Policy;
 use crate::updater::tests::{Rig, SIG_GOOD, Setup, build_rig, build_rig_with};
 use crate::updater::{RELEASES, set_shared};
 use gpui_kit::test::TestWindowExt as _;
+use std::sync::Arc;
 use std::time::Duration;
 
 // ---- What the person sees
@@ -135,15 +137,15 @@ fn notices_wait_while_the_window_is_hidden_and_windows_says_them(cx: &mut TestAp
     visual.run_until_parked();
     assert_eq!(count(&mut visual), 0, "nothing in a window nobody sees");
     let held = visual.update(|_, cx| cx.try_global::<Held>().map(|h| h.0.clone()).unwrap_or_default());
-    assert_eq!(
-        held,
-        [
-            ready.clone(),
-            UpdaterEvent::Updated {
-                version: "0.9.5".into()
-            }
-        ],
-        "the latest offer and the greeting"
+    assert!(
+        matches!(
+            held.as_slice(),
+            [
+                UpdaterEvent::Ready { version: offered, waiting: true },
+                UpdaterEvent::Updated { version: greeted },
+            ] if offered == "0.99.0" && greeted == "0.9.5"
+        ),
+        "the latest offer and the greeting: {held:?}"
     );
     let told = cx.shown_system_notifications();
     assert_eq!(told.len(), 2, "Windows said each offer: {told:?}");
@@ -196,7 +198,7 @@ fn every_notice_can_be_shown(cx: &mut TestAppContext) {
             version: "0.99.0".into(),
         },
         UpdaterEvent::Failed {
-            reason: "Windows didn't let the installer start".into(),
+            error: Arc::new(InstallError::Launch(LaunchError::Denied)),
             url: format!("{RELEASES}/tag/v0.99.0"),
         },
     ]);

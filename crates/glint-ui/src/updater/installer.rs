@@ -1,4 +1,5 @@
 use std::ffi::OsString;
+use std::io;
 use std::path::{Path, PathBuf};
 
 // ---- Running the installer --------------------------------------------------------------------------------
@@ -74,6 +75,20 @@ fn command_line(mode: &str, restart: Option<&[Vec<u16>]>) -> Vec<u16> {
     parts.join(&u16::from(b' '))
 }
 
+/// Why Windows didn't start the setup program.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub(crate) enum LaunchError {
+    /// The file isn't there any more (`ShellExecuteW` answered 2 or 3, file or path not found).
+    #[error("The downloaded installer is gone")]
+    Missing,
+    /// Access was denied (5), usually because the administrator prompt was declined.
+    #[error("Windows didn't let the installer start (was its administrator prompt declined?)")]
+    Denied,
+    /// Another failure, with `ShellExecuteW`'s answer (at most 32).
+    #[error("Windows couldn't start the installer (code {0})")]
+    Failed(isize),
+}
+
 /// What the updater asks of Windows. [`Windows`] is the real one; tests record what it would have done.
 pub(super) trait Launcher: Send + Sync + 'static {
     /// Runs `installer` with `parameters` (UTF-16, no terminator) and returns once Windows has started it.
@@ -81,14 +96,14 @@ pub(super) trait Launcher: Send + Sync + 'static {
     /// # Errors
     ///
     /// When Windows doesn't start the installer.
-    fn launch(&self, installer: &Path, parameters: &[u16]) -> Result<(), String>;
+    fn launch(&self, installer: &Path, parameters: &[u16]) -> Result<(), LaunchError>;
     /// Starts `program` with `args` in `dir`, with no window and apart from Glint, so that it outlives it (the
     /// Scoop helper).
     ///
     /// # Errors
     ///
     /// When the process can't be started.
-    fn spawn_hidden(&self, program: &Path, args: &[OsString], dir: &Path) -> Result<(), String>;
+    fn spawn_hidden(&self, program: &Path, args: &[OsString], dir: &Path) -> io::Result<()>;
     /// Whether another process runs this same Glint.exe that this one didn't start: the setup program would
     /// close it, so nothing installs by itself meanwhile.
     fn others_running(&self) -> bool;
@@ -101,7 +116,7 @@ pub(super) struct Windows;
 
 impl Launcher for Windows {
     /// Starts the setup program with `ShellExecuteW`, as the plugin did.
-    fn launch(&self, installer: &Path, parameters: &[u16]) -> Result<(), String> {
+    fn launch(&self, installer: &Path, parameters: &[u16]) -> Result<(), LaunchError> {
         use std::os::windows::ffi::OsStrExt;
         use windows::Win32::UI::Shell::ShellExecuteW;
         use windows::Win32::UI::WindowsAndMessaging::SW_SHOW;
@@ -125,13 +140,13 @@ impl Launcher for Windows {
             return Ok(());
         }
         Err(match code {
-            2 | 3 => "The downloaded installer is gone".to_string(),
-            5 => "Windows didn't let the installer start (was its administrator prompt declined?)".to_string(),
-            _ => format!("Windows couldn't start the installer (code {code})"),
+            2 | 3 => LaunchError::Missing,
+            5 => LaunchError::Denied,
+            _ => LaunchError::Failed(code),
         })
     }
 
-    fn spawn_hidden(&self, program: &Path, args: &[OsString], dir: &Path) -> Result<(), String> {
+    fn spawn_hidden(&self, program: &Path, args: &[OsString], dir: &Path) -> io::Result<()> {
         use std::os::windows::process::CommandExt;
         use std::process::{Command, Stdio};
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -150,7 +165,6 @@ impl Launcher for Windows {
         spawn(CREATE_NO_WINDOW | CREATE_BREAKAWAY_FROM_JOB)
             .or_else(|_| spawn(CREATE_NO_WINDOW))
             .map(|_| ())
-            .map_err(|e| format!("Couldn't start the update's helper: {e}"))
     }
 
     fn others_running(&self) -> bool {

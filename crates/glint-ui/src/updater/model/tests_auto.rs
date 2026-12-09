@@ -2,7 +2,8 @@ use super::*;
 use crate::testing;
 use crate::updater::files::READY_FILE;
 use crate::updater::tests::{
-    Rig, SIG_GOOD, Setup, check, idle, install, lock, read, rig, rig_with, runs, settle, start, tick, turn_clock,
+    Failure, Rig, SIG_GOOD, Setup, check, idle, install, lock, read, rig, rig_with, runs, settle, start, tick,
+    turn_clock,
 };
 
 // ---- By itself
@@ -15,12 +16,13 @@ fn an_update_comes_in_by_itself_says_it_is_ready_and_restarts_on_a_click(cx: &mu
     check(cx, &rig, false);
     settle(cx, |cx| read(cx, &rig, |u| *u.install_state() == Install::Ready));
     // No progress notices for a download nobody asked for, and nothing runs until someone says so.
-    assert_eq!(
-        rig.events.borrow().as_slice(),
-        [UpdaterEvent::Ready {
-            version: "0.99.0".into(),
-            waiting: true
-        }]
+    assert!(
+        matches!(
+            rig.events.borrow().as_slice(),
+            [UpdaterEvent::Ready { version, waiting: true }] if version == "0.99.0"
+        ),
+        "{:?}",
+        rig.events.borrow()
     );
     assert_eq!(runs(&rig), Vec::<(PathBuf, String)>::new());
     assert_eq!(*rig.quit.borrow(), 0);
@@ -53,12 +55,13 @@ fn a_metered_connection_waits_for_a_click(cx: &mut TestAppContext) {
     check(cx, &rig, false);
     idle(cx);
     assert_eq!(rig.fake.downloads(), 0);
-    assert_eq!(
-        rig.events.borrow().as_slice(),
-        [UpdaterEvent::Found {
-            version: "0.99.0".into(),
-            offer: Offer::Install
-        }]
+    assert!(
+        matches!(
+            rig.events.borrow().as_slice(),
+            [UpdaterEvent::Found { version, offer: Offer::Install }] if version == "0.99.0"
+        ),
+        "{:?}",
+        rig.events.borrow()
     );
     let _ = std::fs::remove_dir_all(&rig.dir);
 }
@@ -68,16 +71,17 @@ fn a_download_by_itself_that_breaks_off_is_offered_and_tried_again_later(cx: &mu
     let _guard = testing::lock();
     let rig = rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto());
     rig.fake.serve("0.99.0", SIG_GOOD);
-    *lock(&rig.fake.download_error) = Some("connection reset".into());
+    *lock(&rig.fake.download_error) = Some(Failure::Offline);
     check(cx, &rig, false);
     settle(cx, |cx| read(cx, &rig, |u| u.install_error().is_some()));
     // No error notice: the update is offered as it would have been.
-    assert_eq!(
-        rig.events.borrow().as_slice(),
-        [UpdaterEvent::Found {
-            version: "0.99.0".into(),
-            offer: Offer::Install
-        }]
+    assert!(
+        matches!(
+            rig.events.borrow().as_slice(),
+            [UpdaterEvent::Found { version, offer: Offer::Install }] if version == "0.99.0"
+        ),
+        "{:?}",
+        rig.events.borrow()
     );
     *lock(&rig.fake.download_error) = None;
     tick(cx, &rig);
@@ -159,7 +163,7 @@ fn a_checked_update_waits_through_a_restart_and_goes_once_installed(cx: &mut Tes
     start(cx, &again);
     settle(cx, |cx| {
         read(cx, &again, |u| {
-            *u.install_state() == Install::Ready && *u.status() != Status::Checking
+            *u.install_state() == Install::Ready && !matches!(u.status(), Status::Checking)
         })
     });
     assert_eq!(again.fake.downloads(), 0);
@@ -181,7 +185,7 @@ fn a_checked_update_waits_through_a_restart_and_goes_once_installed(cx: &mut Tes
         },
     );
     start(cx, &installed);
-    settle(cx, |cx| read(cx, &installed, |u| *u.status() == Status::Latest));
+    settle(cx, |cx| read(cx, &installed, |u| matches!(u.status(), Status::Latest)));
     let work = first.dir.join("work");
     assert!(!work.join(READY_FILE).exists());
     assert!(!work.join("Glint_0.99.0_x64-setup.exe").exists());
@@ -236,10 +240,13 @@ fn an_update_waits_once_the_window_was_opened_or_while_something_goes_on(cx: &mu
     settle(cx, |cx| read(cx, &opened, |u| *u.install_state() == Install::Ready));
     idle(cx);
     assert_eq!(runs(&opened), Vec::<(PathBuf, String)>::new());
-    assert!(opened.events.borrow().contains(&UpdaterEvent::Ready {
-        version: "0.99.0".into(),
-        waiting: true
-    }));
+    assert!(
+        opened
+            .events
+            .borrow()
+            .iter()
+            .any(|e| matches!(e, UpdaterEvent::Ready { version, waiting: true } if version == "0.99.0"))
+    );
     let _ = std::fs::remove_dir_all(&opened.dir);
 
     let busy = rig_with(

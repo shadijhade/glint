@@ -16,6 +16,30 @@ fn download_names_are_safe_exe_names() {
 }
 
 #[test]
+fn a_piece_that_cannot_go_into_the_part_says_why() {
+    let dir = temp_dir("part");
+    let (progress, _heard) = async_channel::unbounded();
+    let mut target = Target::new(&dir, "Glint-setup.exe");
+    assert!(matches!(
+        target.take(Piece::Bytes(b"MZ"), &progress),
+        Err(PartError::NotStarted)
+    ));
+    let too_big = Piece::Start {
+        from: 0,
+        total: Some(MAX_INSTALLER + 1),
+    };
+    assert!(matches!(target.take(too_big, &progress), Err(PartError::TooBig)));
+    // An earlier try kept 2 bytes, not the 10 this one takes up from.
+    std::fs::write(dir.join("Glint-setup.exe.part"), b"MZ").expect("write");
+    let resume = Piece::Start {
+        from: 10,
+        total: Some(20),
+    };
+    assert!(matches!(target.take(resume, &progress), Err(PartError::Resume)));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn sweep_removes_only_old_glint_update_folders() {
     let dir = temp_dir("sweep");
     let ours = dir.join(format!("{WORK_PREFIX}1-2"));

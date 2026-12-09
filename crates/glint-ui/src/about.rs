@@ -157,7 +157,6 @@ fn install_words(
 
 /// The row of the check for updates, with how the last check went.
 fn check_row(status: &Status, checked: Option<SystemTime>, model: Entity<Updater>, t: &theme::Tokens) -> AnyElement {
-    // Offline, a request fails with words like "error sending request": say that plainly.
     let hint: Option<SharedString> = match status {
         Status::Idle | Status::Store | Status::Off => None,
         Status::Checking => Some(t!("Checking…")),
@@ -165,12 +164,10 @@ fn check_row(status: &Status, checked: Option<SystemTime>, model: Entity<Updater
             Some(checked) => format!("{} · {}", t!("You have the latest version"), checked_ago(checked)).into(),
             None => t!("You have the latest version"),
         }),
-        Status::Failed(reason) if updater::looks_offline(reason) => {
-            Some(t!("Couldn't reach GitHub to check. Are you online?"))
-        }
-        Status::Failed(reason) => Some(t!("Couldn't check: {reason}", reason = reason.clone())),
+        Status::Failed(error) if error.looks_offline() => Some(t!("Couldn't reach GitHub to check. Are you online?")),
+        Status::Failed(error) => Some(t!("Couldn't check: {reason}", reason = error.to_string())),
     };
-    let checking = *status == Status::Checking;
+    let checking = matches!(status, Status::Checking);
     widgets::setting_row(
         t!("Updates"),
         hint,
@@ -212,7 +209,7 @@ impl About {
                 model.status().clone(),
                 model.install_state().clone(),
                 model.available().cloned(),
-                model.install_error().map(str::to_string),
+                model.install_error().map(ToString::to_string),
                 model.fetching_quietly(),
                 model.last_checked(),
             )
