@@ -10,6 +10,8 @@
 #![cfg_attr(test, expect(clippy::missing_panics_doc, reason = "tests panic when they fail"))]
 // Windows calls belong in glint-win. The one exception, the COM object windows-rs' macro builds, names its reason.
 #![deny(unsafe_code)]
+// Every public item says what it is for. The `test-support` helpers are public items too.
+#![warn(missing_docs)]
 
 pub mod aware;
 pub mod core_bridge;
