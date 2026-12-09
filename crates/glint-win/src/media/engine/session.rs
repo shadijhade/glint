@@ -7,7 +7,6 @@ use crate::error::{CallError, Named};
 use crate::media;
 use std::fmt::Write as _;
 use std::path::Path;
-use std::sync::Mutex;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::RECT;
@@ -78,10 +77,7 @@ impl<'a> Session<'a> {
             } else {
                 None
             };
-            let notify: IMFMediaEngineNotify = Notify {
-                inbox: Mutex::new(callbacks),
-            }
-            .into();
+            let notify: IMFMediaEngineNotify = Notify { inbox: callbacks }.into();
             let attributes = media::create_attributes(3)?;
             attributes
                 .SetUnknown(&MF_MEDIA_ENGINE_CALLBACK, &notify)
