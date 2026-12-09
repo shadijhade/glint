@@ -201,8 +201,14 @@ extern "system" fn callback(msg: u32, user: isize, p1: isize, p2: isize) -> i32 
     let feed = unsafe { &mut *(user as *mut Feed<'_>) };
     match msg {
         codes::UCM_PROCESSDATA => {
-            // SAFETY: UnRAR passes the address and size of the data it just unpacked.
-            let unpacked = unsafe { std::slice::from_raw_parts(p1 as *const u8, p2.max(0).cast_unsigned()) };
+            let unpacked: &[u8] = match usize::try_from(p2) {
+                Ok(len) if len > 0 && p1 != 0 => {
+                    // SAFETY: UnRAR passes the address and size of the data it just unpacked, which stays where it is
+                    // until this returns. A null address or a size that isn't positive is no data, checked above.
+                    unsafe { std::slice::from_raw_parts(p1 as *const u8, len) }
+                }
+                _ => &[],
+            };
             let sent = if feed.serving {
                 data(feed.out, unpacked)
             } else {
@@ -388,5 +394,48 @@ impl Drop for Opened<'_> {
             ffi::rar_close_archive(self.handle);
             drop(Box::from_raw(self.feed));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What the callback answers for `len` bytes UnRAR unpacked at `at`, with a feed that writes to `out`.
+    fn unpacked(out: &mut Vec<u8>, serving: bool, at: isize, len: isize) -> i32 {
+        let mut feed = Feed {
+            out,
+            serving,
+            missing: None,
+            password: None,
+        };
+        callback(codes::UCM_PROCESSDATA, (&raw mut feed) as isize, at, len)
+    }
+
+    #[test]
+    fn data_unpacked_is_sent_whole() {
+        let bytes = [1_u8, 2, 3];
+        let mut sent = Vec::new();
+        assert_eq!(unpacked(&mut sent, true, bytes.as_ptr() as isize, 3), 1);
+        let mut whole = Vec::new();
+        data(&mut whole, &bytes).unwrap();
+        assert_eq!(sent, whole);
+    }
+
+    #[test]
+    fn data_without_an_address_or_a_size_is_none() {
+        let bytes = [1_u8, 2, 3];
+        let mut sent = Vec::new();
+        assert_eq!(unpacked(&mut sent, true, 0, 0), 1);
+        assert_eq!(unpacked(&mut sent, true, 0, 16), 1);
+        assert_eq!(unpacked(&mut sent, true, bytes.as_ptr() as isize, -1), 1);
+        let mut none = Vec::new();
+        data(&mut none, &[]).unwrap();
+        assert_eq!(sent, none);
+        let mut said = Vec::new();
+        assert_eq!(unpacked(&mut said, false, 0, 16), 1);
+        let mut through = Vec::new();
+        say(&mut through, &Say::Through(0)).unwrap();
+        assert_eq!(said, through, "read through nothing");
     }
 }
