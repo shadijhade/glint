@@ -8,6 +8,7 @@ use crate::components::file_list::asks::set_services;
 use crate::explorer::fake::{FakeDisk, FindCall, file, folder};
 use crate::explorer::{NavOptions, ViewMode, Wider};
 use crate::testing;
+use glint_model::location::Location;
 use glint_model::paths::{GALLERY, RECENT, RECYCLE_BIN, THIS_PC};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -33,7 +34,9 @@ fn open(cx: &mut TestAppContext, disk: &FakeDisk, path: &str) -> Ui {
     let source: Rc<dyn ThumbSource> = Rc::new(Rc::new(Fake::default()));
     cx.update(|cx| thumbnail::init_with(cx, source));
     let explorer = cx.update(|cx| explorer::explorer(cx));
-    let task = explorer.update(cx, |e, cx| e.navigate_task(path, NavOptions::default(), cx));
+    let task = explorer.update(cx, |e, cx| {
+        e.navigate_task(Location::parse(path), NavOptions::default(), cx)
+    });
     cx.foreground_executor().block_test(task);
     explorer.update(cx, |e, cx| e.set_view(ViewMode::Grid, None, cx));
     let (visual, _grid) = testing::open_window(cx, |window, cx| cx.new(|cx| FileGrid::new(0, window, cx)));

@@ -367,20 +367,28 @@ mod tests {
     #[test]
     fn a_drop_is_refused_on_a_disc_and_where_the_files_already_are() {
         let files = vec![PathBuf::from("C:\\Users\\me\\Downloads\\ملف.txt")];
-        assert!(drop_accepted(&files, &"C:\\Users\\me\\Documents".into(), false));
+        assert!(drop_accepted(
+            &files,
+            &Location::from_path("C:\\Users\\me\\Documents"),
+            false
+        ));
         // The files are in Downloads already: dropping them there does nothing, so the tile doesn't light.
-        assert!(!drop_accepted(&files, &"C:\\Users\\me\\Downloads".into(), false));
+        assert!(!drop_accepted(
+            &files,
+            &Location::from_path("C:\\Users\\me\\Downloads"),
+            false
+        ));
         // A drive's root is refused for files at its top (they're there already) and taken for others.
         assert!(!drop_accepted(
             &[PathBuf::from("C:\\readme.txt")],
-            &"C:\\".into(),
+            &Location::from_path("C:\\"),
             false
         ));
-        assert!(drop_accepted(&files, &"C:\\".into(), false));
+        assert!(drop_accepted(&files, &Location::from_path("C:\\"), false));
         // A CD or DVD drive is read-only, whatever is dropped.
-        assert!(!drop_accepted(&files, &"D:\\".into(), true));
+        assert!(!drop_accepted(&files, &Location::from_path("D:\\"), true));
         // Nothing dropped, nothing taken.
-        assert!(!drop_accepted(&[], &"C:\\".into(), false));
+        assert!(!drop_accepted(&[], &Location::from_path("C:\\"), false));
     }
 
     #[test]

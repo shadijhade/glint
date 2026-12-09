@@ -10,7 +10,7 @@ use crate::explorer::{FindEngine, Found, Listed, LoadState, NavOptions, NoAccess
 use crate::state;
 use crate::testing;
 use glint_model::cut::Cut;
-use glint_model::location::Location;
+use glint_model::location::{Location, Place};
 use glint_model::store::ViewMode;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
@@ -65,7 +65,9 @@ fn rig(cx: &mut TestAppContext, name: &str, rtl: bool) -> Rig {
     // After the saved state loads: it sets the language, too.
     testing::set_rtl(rtl);
     let explorer = cx.update(|cx| explorer(cx));
-    let task = explorer.update(cx, |e, cx| e.navigate_task("C:\\a", NavOptions::default(), cx));
+    let task = explorer.update(cx, |e, cx| {
+        e.navigate_task(Location::from_path("C:\\a"), NavOptions::default(), cx)
+    });
     cx.foreground_executor().block_test(task);
     let (mut visual, host) = testing::open_window(cx, |window, cx| {
         let bars = (0..2)
@@ -205,7 +207,7 @@ fn info() -> SearchInfo {
     SearchInfo {
         tab: TabId(1),
         query: "report".into(),
-        scope: "C:\\a".into(),
+        scope: Location::from_path("C:\\a"),
         outcome: Outcome::default(),
         saved: false,
         max_results: 50_000,
@@ -321,10 +323,10 @@ fn a_finished_search_says_results_for_the_query_in_the_folder_and_close_ends_it(
 fn a_search_of_this_pc_says_all_drives_without_its_subfolders(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = rig(cx, "this-pc", false);
-    rig.act(|e, cx| e.navigate("", NavOptions::default(), cx));
-    let task = rig
-        .explorer
-        .update(&mut rig.visual, |e, cx| e.run_find("report", &Wider::in_scope(""), cx));
+    rig.act(|e, cx| e.navigate(Location::Place(Place::ThisPc), NavOptions::default(), cx));
+    let task = rig.explorer.update(&mut rig.visual, |e, cx| {
+        e.run_find("report", &Wider::in_scope(Location::Place(Place::ThisPc)), cx)
+    });
     task.detach();
     settle(&mut rig.visual);
     assert_eq!(
@@ -372,7 +374,7 @@ fn a_search_that_hit_the_limit_says_stopped_at_and_show_all_runs_it_without_the_
     let mut rig = rig(cx, "capped", false);
     rig.visual
         .update(|_, cx| state::update(cx, |s| s.find_max_results = Some(1)));
-    rig.act(|e, cx| e.navigate("C:\\", NavOptions::default(), cx));
+    rig.act(|e, cx| e.navigate(Location::from_path("C:\\"), NavOptions::default(), cx));
     rig.find("report");
     assert!(rig.run().is_some_and(|r| r.caveats.limited && r.entries.len() == 1));
     assert_eq!(rig.label_of(("pane-search-limit", 0)).as_deref(), Some("Stopped at 1"));
@@ -401,7 +403,7 @@ fn save_keeps_the_search_in_the_sidebar_and_saved_takes_it_out(cx: &mut TestAppC
         rig.saved(),
         [SavedSearch {
             query: "report".into(),
-            folder: "C:\\a".into()
+            folder: Location::from_path("C:\\a")
         }]
     );
     assert!(rig.has(0, "Saved") && !rig.has(0, "Save"), "{:?}", rig.labels(0));
@@ -417,12 +419,12 @@ fn a_search_saved_in_another_case_still_counts_as_saved() {
     let mut tab = Tab::blank(TabId(1), Location::parse("C:\\a"), ViewMode::List, None);
     tab.find = Some(crate::explorer::FindRun {
         query: "report".into(),
-        scope: "C:\\A".into(),
+        scope: Location::from_path("C:\\A"),
         ..Default::default()
     });
     let saved = [SavedSearch {
         query: "report".into(),
-        folder: "c:\\a".into(),
+        folder: Location::from_path("c:\\a"),
     }];
     assert!(matches!(
         bar_of_tab(&tab, &saved, None),
@@ -430,7 +432,7 @@ fn a_search_saved_in_another_case_still_counts_as_saved() {
     ));
     let other = [SavedSearch {
         query: "Report".into(),
-        folder: "c:\\a".into(),
+        folder: Location::from_path("c:\\a"),
     }];
     assert!(
         matches!(
@@ -445,7 +447,7 @@ fn a_search_saved_in_another_case_still_counts_as_saved() {
 fn from_index(no_access: Option<NoAccess>) -> Tab {
     let mut tab = Tab::blank(TabId(7), Location::parse("C:\\locked"), ViewMode::List, None);
     tab.listing = Some(Listed {
-        path: "C:\\locked".into(),
+        path: Location::from_path("C:\\locked"),
         entries: Arc::from(Vec::new()),
         elapsed: 0.0,
         archive: None,
@@ -508,7 +510,7 @@ fn a_search_in_a_folder_from_the_index_shows_the_search_bar_not_the_closed_bar()
     let mut tab = from_index(Some(NoAccess::default()));
     tab.find = Some(crate::explorer::FindRun {
         query: "x".into(),
-        scope: "C:\\locked".into(),
+        scope: Location::from_path("C:\\locked"),
         ..Default::default()
     });
     assert!(matches!(bar_of_tab(&tab, &[], None), Bar::Search(_)));
@@ -531,7 +533,7 @@ fn a_folder_on_disk_or_denied_outright_has_no_closed_bar() {
 /// The closed bar over the denied `C:\locked`, as if the index had listed it.
 fn closed_rig(cx: &mut TestAppContext, name: &str, rtl: bool, refused: bool, can_get_access: bool) -> Rig {
     let mut rig = rig(cx, name, rtl);
-    rig.act(|e, cx| e.navigate("C:\\locked", NavOptions::default(), cx));
+    rig.act(|e, cx| e.navigate(Location::from_path("C:\\locked"), NavOptions::default(), cx));
     let tab = rig.explorer.read_with(&rig.visual, |e, _| e.active_tab_id());
     let forced = Bar::Closed(ClosedInfo {
         tab,
@@ -588,7 +590,7 @@ fn a_folder_the_index_lists_gets_the_closed_bar_and_get_access_opens_it_for_real
     let mut rig = rig(cx, "indexed", false);
     rig.disk
         .index_folder("C:\\indexed", vec![file("C:\\indexed", "seen.txt", 3, 1)]);
-    rig.act(|e, cx| e.navigate("C:\\indexed", NavOptions::default(), cx));
+    rig.act(|e, cx| e.navigate(Location::from_path("C:\\indexed"), NavOptions::default(), cx));
     // The tab lists what the index has, and is closed; nothing is forced.
     rig.explorer.read_with(&rig.visual, |e, _| {
         let tab = e.active_tab().expect("a tab");
@@ -645,7 +647,7 @@ fn the_search_bar_ends_with_close_in_english(cx: &mut TestAppContext) {
 fn the_search_bar_mirrors_in_arabic_and_names_an_arabic_query(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = rig(cx, "rtl", true);
-    rig.act(|e, cx| e.navigate(r"C:\b", NavOptions::default(), cx));
+    rig.act(|e, cx| e.navigate(Location::from_path(r"C:\b"), NavOptions::default(), cx));
     rig.find("تقرير");
     let (words, close) = (rig.x_of(("pane-search-text", 0)), rig.x_of(("pane-search-close", 0)));
     assert!(

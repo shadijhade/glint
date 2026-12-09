@@ -126,7 +126,11 @@ fn focus_first_tile(visual: &mut VisualTestContext) {
 
 /// Navigates the explorer's pane 0 to `target`, and lets the listing arrive.
 fn navigate(visual: &mut VisualTestContext, explorer: &Entity<Explorer>, target: &str) {
-    visual.update(|_, cx| explorer.update(cx, |e, cx| e.navigate(target, NavOptions::default(), cx)));
+    visual.update(|_, cx| {
+        explorer.update(cx, |e, cx| {
+            e.navigate(Location::parse(target), NavOptions::default(), cx);
+        });
+    });
     settle(visual);
 }
 

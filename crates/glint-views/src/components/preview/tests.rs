@@ -22,6 +22,7 @@ use crate::kit::prelude::*;
 use crate::platform::preview_host::{Event, PreviewError};
 use crate::testing;
 use glint_model::entries::{FileEntry, attr};
+use glint_model::location::{Location, Place};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{BackgroundExecutor, Entity, TestAppContext, VisualTestContext};
 use std::cell::{Cell, RefCell};
@@ -454,7 +455,7 @@ pub(crate) fn setup(cx: &mut TestAppContext) -> Env {
     let executor = cx.executor();
     let (mut visual, pane) = testing::open_window(cx, |window, cx| cx.new(|cx| PreviewPane::new(window, cx)));
     let explorer = cx.update(|cx| explorer::explorer(cx));
-    let target = folder_path.clone();
+    let target = Location::from_path(dir.clone());
     explorer.update(&mut visual, |e, cx| {
         e.navigate(target, NavOptions::default(), cx);
     });
@@ -1535,7 +1536,7 @@ fn the_pane_shows_for_folders_and_searches_but_not_a_bare_this_pc(cx: &mut TestA
     assert!(env.visual.update(|_, cx| super::should_show(cx)));
     // This PC has nothing to preview.
     env.explorer.update(&mut env.visual, |e, cx| {
-        e.navigate(String::new(), NavOptions::default(), cx);
+        e.navigate(Location::Place(Place::ThisPc), NavOptions::default(), cx);
     });
     env.visual.run_until_parked();
     assert!(!env.visual.update(|_, cx| super::should_show(cx)));

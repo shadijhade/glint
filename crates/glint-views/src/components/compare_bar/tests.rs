@@ -7,6 +7,7 @@ use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{Explorer, NavOptions};
 use crate::testing;
+use glint_model::location::Location;
 use glint_model::store::StartFolder;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
@@ -105,11 +106,11 @@ impl Rig {
     }
 
     fn go(&mut self, pane: usize, path: &str) {
-        let path = path.to_string();
+        let location = Location::parse(path);
         self.act(move |e, cx| {
             e.focus_pane(pane, cx);
             let tab = e.pane_tab_id(pane);
-            e.navigate(path, NavOptions::in_tab(tab), cx);
+            e.navigate(location, NavOptions::in_tab(tab), cx);
         });
     }
 

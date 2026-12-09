@@ -139,10 +139,10 @@ fn rig_full(cx: &mut TestAppContext, rtl: bool, width: f32, start: &str, history
 
 impl Rig {
     fn go(&mut self, path: &str) {
-        let path = path.to_string();
+        let location = Location::parse(path);
         self.visual.update(|_, cx| {
             self.explorer
-                .update(cx, |e, cx| e.navigate(path, NavOptions::default(), cx));
+                .update(cx, |e, cx| e.navigate(location, NavOptions::default(), cx));
         });
         self.settle();
     }

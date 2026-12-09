@@ -58,7 +58,9 @@ fn rig(cx: &mut TestAppContext) -> Rig {
     let disk = disk();
     cx.update(|cx| explorer::init_with(cx, disk.source()));
     let explorer = cx.update(|cx| explorer::explorer(cx));
-    let task = explorer.update(cx, |e, cx| e.navigate_task("C:\\b", NavOptions::default(), cx));
+    let task = explorer.update(cx, |e, cx| {
+        e.navigate_task(Location::from_path("C:\\b"), NavOptions::default(), cx)
+    });
     cx.foreground_executor().block_test(task);
     let (visual, host) = testing::open_window(cx, {
         let explorer = explorer.clone();
@@ -306,7 +308,7 @@ fn hidden_items_are_excluded_when_show_hidden_is_false() {
         "C:\\b\\.secret",
     );
     let listed = Listed {
-        path: "C:\\b".into(),
+        path: Location::from_path("C:\\b"),
         entries: vec![shown, hidden].into(),
         archive: None,
         elapsed: 0.,

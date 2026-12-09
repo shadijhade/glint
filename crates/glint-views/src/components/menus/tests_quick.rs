@@ -132,7 +132,7 @@ fn quick_folders_lead_new_named_as_made_now_and_leave_out_what_cant_be_a_name() 
         },
         ..FolderCtx::default()
     };
-    let menu = folder_menu(&"C:\\x".into(), true, &folder);
+    let menu = folder_menu(&Location::from_path("C:\\x"), true, &folder);
     assert_eq!(
         labels(submenu(&menu, "New"))[..4],
         [day, "Backup".into(), "Edit quick folders…".into(), "-".into()]

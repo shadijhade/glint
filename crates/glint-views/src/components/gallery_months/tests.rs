@@ -7,6 +7,7 @@ use crate::explorer::{Explorer, NavOptions, Rows};
 use crate::state;
 use crate::testing::{self, role_of};
 use glint_model::entries::{FileEntry, Sort, SortKey};
+use glint_model::location::{Location, Place};
 use glint_model::store::StartFolder;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
@@ -141,7 +142,7 @@ fn setup(
     settle(&mut visual);
     visual.update(|_, cx| {
         explorer.update(cx, |e, cx| {
-            e.navigate(GALLERY, NavOptions::default(), cx);
+            e.navigate(Location::Place(Place::Gallery), NavOptions::default(), cx);
         });
     });
     settle(&mut visual);
@@ -248,7 +249,11 @@ fn the_months_change_when_the_folder_does(cx: &mut TestAppContext) {
     let (mut visual, view, explorer) = setup(cx, arabic_gallery(), false);
     assert_eq!(view.read_with(&visual, |v, _| v.months().len()), 3);
     // Leaving the gallery for an empty folder takes them away.
-    visual.update(|_, cx| explorer.update(cx, |e, cx| e.navigate(EMPTY, NavOptions::default(), cx)));
+    visual.update(|_, cx| {
+        explorer.update(cx, |e, cx| {
+            e.navigate(Location::from_path(EMPTY), NavOptions::default(), cx);
+        });
+    });
     settle(&mut visual);
     assert!(view.read_with(&visual, |v, _| v.months().is_empty()));
     assert_eq!(role_of(&mut visual, "Months"), None);

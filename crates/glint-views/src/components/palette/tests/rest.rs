@@ -6,7 +6,7 @@ use super::super::commands::{ArchiveTop, Change, Command, Inputs, Listing, Run, 
 use crate::actions as keys;
 use crate::components::menus::MenuEvent;
 use crate::explorer::TabId;
-use glint_model::location::Location;
+use glint_model::location::{Location, Place};
 use gpui_kit::Action;
 
 const HERE: &str = "C:\\work";
@@ -16,7 +16,7 @@ type Adjust = fn(&mut Inputs);
 
 fn in_folder() -> Inputs {
     Inputs {
-        path: HERE.into(),
+        path: Location::from_path(HERE),
         tab: Some(TabId(7)),
         tabs: 1,
         ..Inputs::default()
@@ -97,7 +97,7 @@ fn new_text_document_and_each_kind_are_offered_in_a_writable_folder() {
 #[test]
 fn the_recycle_bin_restores_and_deletes_the_selection_for_good() {
     let mut inputs = Inputs {
-        path: glint_model::paths::RECYCLE_BIN.into(),
+        path: Location::Place(Place::RecycleBin),
         tab: Some(TabId(1)),
         ..Inputs::default()
     };
@@ -189,7 +189,7 @@ fn invert_selection_is_for_folders_and_searches() {
 #[test]
 fn extract_all_and_archive_properties_are_for_the_archive_shown() {
     let mut inputs = Inputs {
-        path: "C:\\a\\pack.zip".into(),
+        path: Location::from_path("C:\\a\\pack.zip"),
         listing: Listing {
             in_archive: true,
             ..Listing::default()

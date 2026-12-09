@@ -7,7 +7,7 @@ use crate::explorer::fake::{FakeDisk, file};
 use crate::explorer::{Explorer, Memory};
 use crate::state;
 use crate::testing::{self, role_of};
-use glint_model::location::Location;
+use glint_model::location::{Location, Place};
 use glint_model::store::{AppState, OrderedMap, StartFolder};
 use gpui_kit::test::{ClickOptions, TestWindowExt};
 use gpui_kit::{Entity, MouseButton, TestAppContext, VisualTestContext};
@@ -306,13 +306,21 @@ fn it_is_for_recent_without_a_search(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, _view, explorer, disk) = setup(cx, recent_visits(), false);
     disk.folder("shell:Recent", vec![]);
-    visual.update(|_, cx| explorer.update(cx, |e, cx| e.navigate("shell:Recent", NavOptions::default(), cx)));
+    visual.update(|_, cx| {
+        explorer.update(cx, |e, cx| {
+            e.navigate(Location::Place(Place::Recent), NavOptions::default(), cx);
+        });
+    });
     settle(&mut visual);
     explorer.read_with(&visual, |e, _| {
         let tab = e.pane_tab(0).expect("a tab");
         assert!(shown_for(tab), "Recent gets them");
     });
-    visual.update(|_, cx| explorer.update(cx, |e, cx| e.navigate(DOCS, NavOptions::default(), cx)));
+    visual.update(|_, cx| {
+        explorer.update(cx, |e, cx| {
+            e.navigate(Location::from_path(DOCS), NavOptions::default(), cx);
+        });
+    });
     settle(&mut visual);
     explorer.read_with(&visual, |e, _| assert!(!shown_for(e.pane_tab(0).expect("a tab"))));
 }

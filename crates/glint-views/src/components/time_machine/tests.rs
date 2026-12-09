@@ -6,6 +6,7 @@ use crate::explorer;
 use crate::explorer::NavOptions;
 use crate::explorer::fake::{FakeDisk, file};
 use crate::testing;
+use glint_model::location::Location;
 use glint_model::time_machine::EntryDelta;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext, point};
@@ -135,7 +136,9 @@ fn open(
             sink.lock().unwrap().push(ev.clone());
         })
         .detach();
-        explorer(cx).update(cx, |e, cx| e.navigate("C:\\Work", NavOptions::default(), cx));
+        explorer(cx).update(cx, |e, cx| {
+            e.navigate(Location::from_path("C:\\Work"), NavOptions::default(), cx);
+        });
     });
     visual.run_until_parked();
     let tab = visual.update(|_, cx| explorer(cx).read(cx).active_tab_id());

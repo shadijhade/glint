@@ -9,7 +9,7 @@ use crate::explorer::fake::{FakeDisk, file, folder, path_with_unit};
 use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, NavOptions, init_with};
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
 use crate::testing;
-use glint_model::location::Location;
+use glint_model::location::{Location, Place};
 use glint_model::paths::THIS_PC;
 use glint_model::store::RemoteConnection;
 use gpui_kit::test::{ClickOptions, ElementSnapshot, TestQueryExt as _, TestWindowExt};
@@ -696,8 +696,9 @@ fn an_explorer_change_the_sidebar_does_not_show_rebuilds_nothing(cx: &mut TestAp
     w.cx.run_until_parked();
     assert_eq!(built(&mut w), before);
     // Another folder does.
-    w.explorer
-        .update(&mut w.cx, |e, cx| e.navigate(DOCS, NavOptions::default(), cx));
+    w.explorer.update(&mut w.cx, |e, cx| {
+        e.navigate(Location::from_path(DOCS), NavOptions::default(), cx);
+    });
     w.settle(|w| w.path() == DOCS && !w.tab_loading());
     assert!(built(&mut w) > before);
 }
@@ -708,17 +709,26 @@ fn the_tree_follows_the_folder_shown_when_asked_and_keeps_up_with_its_listing(cx
     let mut w = world(cx, "follows");
     // Off by default: going into Documents opens nothing.
     w.explorer.update(&mut w.cx, |e, cx| {
-        e.navigate(format!("{DOCS}\\Reports"), NavOptions::default(), cx);
+        e.navigate(
+            Location::from_path(format!("{DOCS}\\Reports")),
+            NavOptions::default(),
+            cx,
+        );
     });
     w.settle(|w| w.path() == format!("{DOCS}\\Reports") && !w.tab_loading());
     assert!(w.rows().iter().all(|r| !matches!(r, Row::Folder(_))));
     // On: it opens down to the folder shown, below Home (the closest place), and the folder is marked.
     w.cx.update(|_, cx| state::update(cx, |s| s.sidebar.tree_follows = true));
-    w.explorer
-        .update(&mut w.cx, |e, cx| e.navigate(DOCS, NavOptions::default(), cx));
+    w.explorer.update(&mut w.cx, |e, cx| {
+        e.navigate(Location::from_path(DOCS), NavOptions::default(), cx);
+    });
     w.settle(|w| w.path() == DOCS && !w.tab_loading());
     w.explorer.update(&mut w.cx, |e, cx| {
-        e.navigate(format!("{DOCS}\\Reports"), NavOptions::default(), cx);
+        e.navigate(
+            Location::from_path(format!("{DOCS}\\Reports")),
+            NavOptions::default(),
+            cx,
+        );
     });
     w.settle(|w| w.path() == format!("{DOCS}\\Reports") && !w.tab_loading());
     w.settle(|w| w.names().contains(&" > Reports".to_string()));
@@ -787,7 +797,7 @@ fn a_folder_that_cannot_be_read_says_so_and_a_search_reports_its_count(cx: &mut 
     *w.fakes.count.lock().unwrap() = Some("1,000+".to_string());
     let search = SavedSearch {
         query: "invoice".into(),
-        folder: THIS_PC.into(),
+        folder: Location::Place(Place::ThisPc),
     };
     let kept = search.clone();
     w.cx.update(|_, cx| persistence::update_app(cx, |app| app.toggle_saved_search(kept)));
@@ -806,7 +816,7 @@ fn a_folder_that_cannot_be_read_says_so_and_a_search_reports_its_count(cx: &mut 
         persistence::update_app(cx, |app| {
             app.toggle_saved_search(SavedSearch {
                 query: "report".into(),
-                folder: "C:\\".into(),
+                folder: Location::from_path("C:\\"),
             });
         });
     });
@@ -857,7 +867,7 @@ fn the_tags_instant_search_lists_show_with_their_counts_and_a_click_finds_what_h
         w.events.borrow().last(),
         Some(&SidebarEvent::RunSavedSearch(SavedSearch {
             query: "tag:\"tag03\"".into(),
-            folder: THIS_PC.into(),
+            folder: Location::Place(Place::ThisPc),
         }))
     );
     // The keyboard does the same: Enter on the row it is on.
@@ -1075,7 +1085,7 @@ fn a_press_on_a_label_finds_what_has_it_at_this_pc_by_the_mouse_and_by_enter(cx:
         w.events.borrow().last(),
         Some(&SidebarEvent::RunSavedSearch(SavedSearch {
             query: "label:\"Important\"".into(),
-            folder: THIS_PC.into(),
+            folder: Location::Place(Place::ThisPc),
         }))
     );
     // The keyboard walks the line of labels as it walks the tags' chips: Right from one lands on the next, Enter
@@ -1654,7 +1664,7 @@ mod workspace_tests {
         act(&mut w, |e, cx| e.set_view(ViewMode::Grid, None, cx));
         act(&mut w, Explorer::toggle_dual);
         act(&mut w, |e, cx| {
-            e.navigate("C:\\".to_string(), NavOptions::default(), cx);
+            e.navigate(Location::from_path("C:\\"), NavOptions::default(), cx);
         });
         w.settle(|w| w.path() == "C:\\" && !w.tab_loading());
         let right = active_tab(&mut w);
@@ -1678,7 +1688,7 @@ mod workspace_tests {
         // Then the window goes elsewhere: one pane, the right folder shown in the Documents tab, no split.
         act(&mut w, |e, cx| e.close_pane(1, cx));
         act(&mut w, |e, cx| {
-            e.navigate("C:\\".to_string(), NavOptions::default(), cx);
+            e.navigate(Location::from_path("C:\\"), NavOptions::default(), cx);
         });
         w.settle(|w| w.path() == "C:\\" && !w.tab_loading());
         w.cx.update(|_, cx| state::update(cx, |s| s.dual_split = None));

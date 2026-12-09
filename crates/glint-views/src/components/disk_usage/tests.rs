@@ -12,7 +12,7 @@ use crate::explorer::{self, ExplorerEvent, Notice};
 use crate::platform::dragdrop::DropEffect;
 use crate::testing;
 use glint_model::entries::attr;
-use glint_model::location::Location;
+use glint_model::location::{Location, Place};
 use glint_model::paths::join_path;
 use glint_model::usage::{NO_PARENT, UsageEngine, UsageGrowth, UsageMap, WAS_NOT_THERE};
 use gpui_kit::test::TestWindowExt;
@@ -248,7 +248,9 @@ fn setup(cx: &mut TestAppContext, rtl: bool, fake: Fake) -> Env {
     let source: Rc<dyn Source> = Rc::new(fake.clone());
     cx.update(|cx| model::init_with(cx, source));
     let explorer = cx.update(|cx| explorer(cx));
-    let task = explorer.update(cx, |e, cx| e.navigate_task("C:\\data", NavOptions::default(), cx));
+    let task = explorer.update(cx, |e, cx| {
+        e.navigate_task(Location::from_path("C:\\data"), NavOptions::default(), cx)
+    });
     cx.foreground_executor().block_test(task);
     let (mut visual, view) = testing::open_window(cx, |window, cx| cx.new(|cx| DiskUsage::new(0, window, cx)));
     let usage = cx.update(shared);
@@ -911,7 +913,7 @@ fn this_pc_and_search_results_keep_their_own_views(cx: &mut TestAppContext) {
     env.settle();
     assert!(env.visual.update(|_, cx| visible(cx, tab)));
     let task = env.explorer.update(&mut env.visual, |e, cx| {
-        e.navigate_task(glint_model::paths::THIS_PC, NavOptions::default(), cx)
+        e.navigate_task(Location::Place(Place::ThisPc), NavOptions::default(), cx)
     });
     env.visual.foreground_executor().block_test(task);
     env.settle();
@@ -1378,7 +1380,7 @@ fn the_explorer_s_events_reach_the_model_once_a_listing_changes_folder(cx: &mut 
         .detach();
     });
     env.explorer.update(&mut env.visual, |e, cx| {
-        e.navigate("C:\\data\\photos", NavOptions::default(), cx);
+        e.navigate(Location::from_path("C:\\data\\photos"), NavOptions::default(), cx);
     });
     env.settle_until("photos is mapped", |env| {
         env.run()

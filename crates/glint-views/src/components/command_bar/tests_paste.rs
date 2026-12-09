@@ -153,7 +153,9 @@ fn open(cx: &mut TestAppContext, width: f32) -> Rig {
     let disk = disk();
     cx.update(|cx| explorer::init_with(cx, disk.source()));
     let explorer = cx.update(|cx| explorer::explorer(cx));
-    let task = explorer.update(cx, |e, cx| e.navigate_task("C:\\Work", NavOptions::default(), cx));
+    let task = explorer.update(cx, |e, cx| {
+        e.navigate_task(Location::from_path("C:\\Work"), NavOptions::default(), cx)
+    });
     cx.foreground_executor().block_test(task);
     let dir = std::env::temp_dir().join(format!(
         "glint-bar-paste-{}-{}",
@@ -190,9 +192,11 @@ impl Rig {
     }
 
     fn go(&mut self, path: &str) {
-        let path = path.to_string();
+        let location = Location::parse(path);
         let explorer = self.cx.update(|_, cx| explorer::explorer(cx));
-        explorer.update(&mut self.cx, move |e, cx| e.navigate(path, NavOptions::default(), cx));
+        explorer.update(&mut self.cx, move |e, cx| {
+            e.navigate(location, NavOptions::default(), cx);
+        });
         self.cx.run_until_parked();
         self.settle();
     }

@@ -524,7 +524,7 @@ mod tests {
     fn search(running: bool, error: &str) -> Search {
         Search {
             query: "invoice".into(),
-            scope: "C:\\Work".into(),
+            scope: Location::from_path("C:\\Work"),
             running,
             error: error.into(),
             skipped: vec!["node_modules".into()],
@@ -545,7 +545,7 @@ mod tests {
             Empty::of_search(&search(false, ""), true, true),
             Some(Empty::NothingFound {
                 query: "invoice".into(),
-                scope: "C:\\Work".into(),
+                scope: Location::from_path("C:\\Work"),
                 skipped: vec!["node_modules".into()],
                 show_hidden: true
             })

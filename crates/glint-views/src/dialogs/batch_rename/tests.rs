@@ -13,6 +13,7 @@ use crate::{explorer, testing};
 use glint_core::batch_rename::{self, BatchRenameResult, RenamePair};
 use glint_model::chardiff::Edit;
 use glint_model::cut::Cut;
+use glint_model::location::Location;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::collections::{HashMap, HashSet};
@@ -1269,7 +1270,7 @@ fn open_reads_the_items_and_the_other_names_from_the_folder_on_screen(cx: &mut T
     visual.update(|_, cx| explorer::init_with(cx, disk.source()));
     let task = visual.update(|_, cx| {
         explorer::explorer(cx).update(cx, |e, cx| {
-            e.navigate_task("C:\\a", explorer::NavOptions::default(), cx)
+            e.navigate_task(Location::from_path("C:\\a"), explorer::NavOptions::default(), cx)
         })
     });
     assert!(visual.foreground_executor().block_test(task));

@@ -112,8 +112,9 @@ fn setup(cx: &mut TestAppContext, rtl: bool) -> Rig {
 impl Rig {
     fn navigate(&mut self, target: &str) {
         self.visual.update(|_, cx| {
-            self.explorer
-                .update(cx, |e, cx| e.navigate(target, NavOptions::default(), cx));
+            self.explorer.update(cx, |e, cx| {
+                e.navigate(Location::parse(target), NavOptions::default(), cx);
+            });
         });
         settle(&mut self.visual);
     }

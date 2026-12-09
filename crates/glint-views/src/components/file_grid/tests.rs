@@ -10,6 +10,7 @@ use crate::explorer::{FileOp, NavOptions, ViewMode};
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
 use crate::testing::under;
 use crate::{drops, testing};
+use glint_model::location::Location;
 use glint_model::paths::into_text;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{InputEvent as _, TestAppContext, VisualTestContext};
@@ -46,7 +47,9 @@ fn env(cx: &mut TestAppContext, disk: &FakeDisk, thumbs: Rc<Fake>) -> Env {
     let source: Rc<dyn ThumbSource> = Rc::new(thumbs);
     let service = cx.update(|cx| thumbnail::init_with(cx, source));
     let explorer = cx.update(|cx| explorer::explorer(cx));
-    let task = explorer.update(cx, |e, cx| e.navigate_task("C:\\x", NavOptions::default(), cx));
+    let task = explorer.update(cx, |e, cx| {
+        e.navigate_task(Location::from_path("C:\\x"), NavOptions::default(), cx)
+    });
     cx.foreground_executor().block_test(task);
     explorer.update(cx, |e, cx| e.set_view(ViewMode::Grid, None, cx));
     let (visual, grid) = testing::open_window(cx, |window, cx| cx.new(|cx| FileGrid::new(0, window, cx)));
@@ -76,7 +79,7 @@ impl Env {
 
     fn go(&mut self, path: &str) {
         let path = path.to_string();
-        let target = path.clone();
+        let target = Location::parse(&path);
         self.explorer
             .update(&mut self.visual, |e, cx| e.navigate(target, NavOptions::default(), cx));
         // The listing arrives through the executors; wait for the folder to be the one shown.

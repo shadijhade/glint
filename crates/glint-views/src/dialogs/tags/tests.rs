@@ -2,6 +2,7 @@ use super::dialog::*;
 use super::*;
 use crate::explorer::tags::init_with;
 use crate::testing::{self, Host, has, press, role_of};
+use glint_model::location::Location;
 use glint_model::marks::Home;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -748,7 +749,9 @@ fn rig(cx: &mut TestAppContext, backend: Arc<dyn Backend>, with_explorer: bool) 
     let explorer = with_explorer.then(|| {
         cx.update(|cx| explorer::init_with(cx, disk.source()));
         let explorer = cx.update(|cx| explorer::explorer(cx));
-        let task = explorer.update(cx, |e, cx| e.navigate_task("C:\\a", NavOptions::default(), cx));
+        let task = explorer.update(cx, |e, cx| {
+            e.navigate_task(Location::from_path("C:\\a"), NavOptions::default(), cx)
+        });
         cx.foreground_executor().block_test(task);
         cx.run_until_parked();
         explorer

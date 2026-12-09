@@ -39,8 +39,8 @@ fn open(cx: &mut TestAppContext) -> (Entity<PaneHead>, VisualTestContext) {
 }
 
 fn go(visual: &mut VisualTestContext, path: &str) {
-    let path = path.to_string();
-    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.navigate(path, NavOptions::default(), cx)));
+    let location = Location::parse(path);
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.navigate(location, NavOptions::default(), cx)));
     visual.run_until_parked();
 }
 

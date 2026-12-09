@@ -190,8 +190,8 @@ impl Rig {
     }
 
     fn go(&mut self, path: &str) {
-        let path = path.to_string();
-        self.act(move |e, cx| e.navigate(path, NavOptions::default(), cx));
+        let location = Location::parse(path);
+        self.act(move |e, cx| e.navigate(location, NavOptions::default(), cx));
     }
 
     fn select(&mut self, paths: &[&str]) {
@@ -964,7 +964,10 @@ fn a_pick_survives_being_carried_in_a_run() {
         assert_eq!(Pick::of(&pick.run()), Some(pick.clone()), "{pick:?}");
     }
     // A folder a menu would open is not a pick.
-    assert_eq!(Pick::of(&Run::Do(Task::Navigate("C:\\Work".into()))), None);
+    assert_eq!(
+        Pick::of(&Run::Do(Task::Navigate(Location::from_path("C:\\Work")))),
+        None
+    );
     assert_eq!(Pick::of(&Run::Pick("command-bar:nonsense".into())), None);
     assert_eq!(Pick::of(&Run::Nothing), None);
 }

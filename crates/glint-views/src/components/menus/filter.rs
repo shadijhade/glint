@@ -96,10 +96,15 @@ fn choosable(entry: &Entry) -> bool {
 mod tests {
     use super::super::spec::Task;
     use super::*;
+    use glint_model::location::Location;
 
     /// A row that does something of its own: `which` makes its `run` differ from the others'.
     fn row(label: &str, which: &str) -> Entry {
-        Entry::task(label.to_string().into(), IconName::File, Task::Navigate(which.into()))
+        Entry::task(
+            label.to_string().into(),
+            IconName::File,
+            Task::Navigate(Location::parse(which)),
+        )
     }
 
     fn item(label: &str, which: &str) -> Node {

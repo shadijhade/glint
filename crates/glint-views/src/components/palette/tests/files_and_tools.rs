@@ -23,7 +23,7 @@ fn with_selected(names: &[&str]) -> Inputs {
         })
         .collect();
     Inputs {
-        path: HERE.into(),
+        path: Location::from_path(HERE),
         tabs: 1,
         selection: Selection {
             chosen: !entries.is_empty(),
@@ -77,7 +77,7 @@ fn saved_searches_are_places_that_run_the_search_in_their_folder() {
 fn emptying_the_recycle_bin_is_always_offered_and_asks_the_window_to_confirm() {
     for path in [HERE, "", "recycle-bin:"] {
         let inputs = Inputs {
-            path: path.into(),
+            path: Location::parse(path),
             ..Inputs::default()
         };
         let commands = actions(&inputs);
@@ -140,7 +140,7 @@ fn the_other_pane_gets_copies_and_moves_of_the_selection() {
     let mut inputs = with_selected(&["a.txt", "b.txt"]);
     assert!(find(&actions(&inputs), "copy-other").is_none(), "one pane only");
     inputs.panes.dual = true;
-    inputs.other_pane = Some("D:\\Elsewhere".into());
+    inputs.other_pane = Some(Location::from_path("D:\\Elsewhere"));
     let commands = actions(&inputs);
     let both: Vec<PathBuf> = vec![path("a.txt").into(), path("b.txt").into()];
     assert_eq!(

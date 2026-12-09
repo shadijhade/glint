@@ -66,7 +66,9 @@ fn open_setting(
         });
     }
     let explorer = cx.update(|cx| explorer::explorer(cx));
-    let task = explorer.update(cx, |e, cx| e.navigate_task(path, NavOptions::default(), cx));
+    let task = explorer.update(cx, |e, cx| {
+        e.navigate_task(Location::parse(path), NavOptions::default(), cx)
+    });
     cx.foreground_executor().block_test(task);
     let (mut visual, list) = testing::open_window(cx, |window, cx| cx.new(|cx| FileList::new(0, window, cx)));
     let events = Rc::new(RefCell::new(Vec::new()));
@@ -714,8 +716,9 @@ fn a_sleeping_nas_says_so_and_wakes_when_asked(cx: &mut TestAppContext) {
     // One Glint doesn't know the network card of: nothing to wake, only Try again.
     let other = "\\\\nas-unknown-for-glint\\x";
     disk.refuse_share(other, Trouble::Asleep { wakeable: false });
-    ui.explorer
-        .update(&mut ui.visual, |e, cx| e.navigate(other, NavOptions::default(), cx));
+    ui.explorer.update(&mut ui.visual, |e, cx| {
+        e.navigate(Location::from_path(other), NavOptions::default(), cx);
+    });
     ui.frame();
     assert_eq!(ui.role_of("nas-unknown-for-glint isn't answering"), Some(Role::Group));
     assert_eq!(ui.role_of("Try again"), Some(Role::Button));
@@ -892,7 +895,7 @@ fn where_the_list_is_scrolled_is_kept_for_the_folder_and_comes_back(cx: &mut Tes
     assert!(kept > 1000., "scrolled to the end, kept {kept}");
     // Into a subfolder and back: the list is where it was left.
     let go = ui.explorer.update(&mut ui.visual, |e, cx| {
-        e.navigate_task("C:\\big\\sub", NavOptions::default(), cx)
+        e.navigate_task(Location::from_path("C:\\big\\sub"), NavOptions::default(), cx)
     });
     ui.visual.foreground_executor().block_test(go);
     ui.frame();
@@ -997,7 +1000,9 @@ fn each_pane_has_its_own_list_and_a_click_in_one_makes_it_the_active_pane(cx: &m
     cx.update(testing::init);
     cx.update(|cx| explorer::init_with(cx, disk.source()));
     let explorer = cx.update(|cx| explorer::explorer(cx));
-    let task = explorer.update(cx, |e, cx| e.navigate_task("C:\\x", NavOptions::default(), cx));
+    let task = explorer.update(cx, |e, cx| {
+        e.navigate_task(Location::from_path("C:\\x"), NavOptions::default(), cx)
+    });
     cx.foreground_executor().block_test(task);
     explorer.update(cx, Explorer::toggle_dual);
     let (mut visual, _) = testing::open_window(cx, |window, cx| {
@@ -1214,7 +1219,7 @@ fn a_folder_being_read_shows_a_bar_over_the_one_on_screen_and_a_state_when_there
     // Into a folder that takes a while: the old list stays, with the bar over it.
     let gate = disk.hold("C:\\x\\docs");
     ui.explorer.update(&mut ui.visual, |e, cx| {
-        e.navigate("C:\\x\\docs", NavOptions::default(), cx);
+        e.navigate(Location::from_path("C:\\x\\docs"), NavOptions::default(), cx);
     });
     ui.frame();
     assert_eq!(ui.role_of("Loading…"), Some(Role::ProgressIndicator));
@@ -1231,7 +1236,9 @@ fn a_folder_being_read_shows_a_bar_over_the_one_on_screen_and_a_state_when_there
     let gate = slow.hold("C:\\slow");
     cx.update(|cx| explorer::init_with(cx, slow.source()));
     let explorer = cx.update(|cx| explorer::explorer(cx));
-    explorer.update(cx, |e, cx| e.navigate("C:\\slow", NavOptions::default(), cx));
+    explorer.update(cx, |e, cx| {
+        e.navigate(Location::from_path("C:\\slow"), NavOptions::default(), cx);
+    });
     let (mut visual, _) = testing::open_window(cx, |window, cx| cx.new(|cx| FileList::new(0, window, cx)));
     visual.run_until_parked();
     let role = visual.update(|window, cx| {
@@ -1550,12 +1557,13 @@ fn the_middle_buttons_scrolling_ends_when_the_folder_changes_or_the_list_is_put_
     assert!(scrolling(&ui));
     // Another folder opens in the tab, as the keyboard can make it while the pointer steers.
     ui.explorer.update(&mut ui.visual, |e, cx| {
-        e.navigate("C:\\big\\sub", NavOptions::default(), cx);
+        e.navigate(Location::from_path("C:\\big\\sub"), NavOptions::default(), cx);
     });
     ui.frame();
     assert!(!scrolling(&ui), "it was for the folder before");
-    ui.explorer
-        .update(&mut ui.visual, |e, cx| e.navigate("C:\\big", NavOptions::default(), cx));
+    ui.explorer.update(&mut ui.visual, |e, cx| {
+        e.navigate(Location::from_path("C:\\big"), NavOptions::default(), cx);
+    });
     ui.frame();
     click(&mut ui);
     assert!(scrolling(&ui));

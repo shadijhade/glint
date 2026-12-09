@@ -751,7 +751,7 @@ mod tests {
         let entries: Arc<[FileEntry]> = Arc::from(entries);
         tab.rows = build_rows(&entries, &RowSpec::default(), 0);
         tab.listing = Some(Listed {
-            path: "C:\\a".into(),
+            path: Location::from_path("C:\\a"),
             entries,
             elapsed: 1.5,
             archive: None,
@@ -970,7 +970,7 @@ mod tests {
         if let Some(listing) = tab.listing.as_mut() {
             listing.from_index = false;
             listing.archive = Some(glint_model::entries::InArchive {
-                path: "C:\\bag.zip".into(),
+                path: Location::from_path("C:\\bag.zip"),
                 outer: "C:\\bag.zip".into(),
                 format: "zip",
                 entries: 12,

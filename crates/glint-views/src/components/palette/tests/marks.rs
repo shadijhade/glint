@@ -8,6 +8,7 @@ use crate::components::menus::MenuEvent;
 use crate::explorer::fake::file;
 use crate::kit::prelude::*;
 use crate::testing;
+use glint_model::location::Location;
 use gpui_kit::TestAppContext;
 
 const HERE: &str = r"C:\work";
@@ -27,7 +28,7 @@ fn red_to_gray() -> Vec<String> {
 fn inputs() -> Inputs {
     let entries = vec![file(HERE, "a.txt", 10, 0), file(HERE, "b.txt", 10, 0)];
     Inputs {
-        path: HERE.into(),
+        path: Location::from_path(HERE),
         tabs: 1,
         selection: Selection {
             chosen: true,
@@ -226,7 +227,7 @@ fn an_arabic_label_is_listed_found_by_typing_it_and_mirrors_like_the_other_rows(
 
 fn selected_in(folder: &str, entries: Vec<glint_model::entries::FileEntry>) -> Inputs {
     Inputs {
-        path: folder.into(),
+        path: Location::parse(folder),
         tabs: 1,
         selection: Selection {
             chosen: !entries.is_empty(),

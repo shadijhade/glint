@@ -175,6 +175,7 @@ mod tests {
     use crate::explorer::fake::{FakeDisk, file, folder};
     use crate::explorer::tags::{Backend, Fut, init_with};
     use crate::testing::{self, Host};
+    use glint_model::location::Location;
     use glint_model::marks::{Home, NotMarked, Outcome, default_labels};
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
@@ -294,7 +295,9 @@ mod tests {
         if with_explorer {
             cx.update(|cx| explorer::init_with(cx, disk.source()));
             let explorer = cx.update(|cx| explorer::explorer(cx));
-            let task = explorer.update(cx, |e, cx| e.navigate_task(DIR, NavOptions::default(), cx));
+            let task = explorer.update(cx, |e, cx| {
+                e.navigate_task(Location::from_path(DIR), NavOptions::default(), cx)
+            });
             cx.foreground_executor().block_test(task);
             cx.run_until_parked();
         }

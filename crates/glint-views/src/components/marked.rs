@@ -327,7 +327,9 @@ mod tests {
             init(cx);
             explorer
         });
-        let task = explorer.update(cx, |e, cx| e.navigate_task("C:\\a", NavOptions::default(), cx));
+        let task = explorer.update(cx, |e, cx| {
+            e.navigate_task(Location::from_path("C:\\a"), NavOptions::default(), cx)
+        });
         cx.foreground_executor().block_test(task);
         cx.run_until_parked();
         World {
@@ -378,9 +380,9 @@ mod tests {
         }
 
         fn go(&self, cx: &mut TestAppContext, path: &str) {
-            let task = self
-                .explorer
-                .update(cx, |e, cx| e.navigate_task(path, NavOptions::default(), cx));
+            let task = self.explorer.update(cx, |e, cx| {
+                e.navigate_task(Location::parse(path), NavOptions::default(), cx)
+            });
             cx.foreground_executor().block_test(task);
             cx.run_until_parked();
         }

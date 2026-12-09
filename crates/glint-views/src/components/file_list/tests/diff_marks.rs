@@ -30,7 +30,7 @@ fn side_by_side(cx: &mut TestAppContext) -> Ui {
     ui.visual.update(|_, cx| {
         explorer.update(cx, |e, cx| {
             e.toggle_dual(cx);
-            e.navigate("C:\\y".to_string(), NavOptions::default(), cx);
+            e.navigate(Location::from_path("C:\\y"), NavOptions::default(), cx);
         });
     });
     ui.frame();
@@ -98,7 +98,7 @@ fn diff_only_leaves_out_the_same_rows_and_says_so_when_none_are_left(cx: &mut Te
     ui.visual.update(|_, cx| {
         explorer.update(cx, |e, cx| {
             e.focus_pane(1, cx);
-            e.navigate("C:\\twin".to_string(), NavOptions::default(), cx);
+            e.navigate(Location::from_path("C:\\twin"), NavOptions::default(), cx);
         });
     });
     ui.frame();

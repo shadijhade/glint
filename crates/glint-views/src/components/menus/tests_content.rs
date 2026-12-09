@@ -416,7 +416,7 @@ fn the_folders_view_sort_and_group_rows_dispatch_what_the_dock_and_the_header_do
         view: Some(FolderView::default()),
         ..FolderCtx::default()
     };
-    let menu = folder_menu(&"C:\\x".into(), true, &c);
+    let menu = folder_menu(&Location::from_path("C:\\x"), true, &c);
     let all = top(&menu);
     let at = |label: &str| {
         all.iter()
@@ -462,7 +462,7 @@ fn the_folders_view_sort_and_group_rows_dispatch_what_the_dock_and_the_header_do
     if let Some(v) = &mut grid.view {
         v.look.view = glint_model::store::ViewMode::Grid;
     }
-    let menu = folder_menu(&"C:\\x".into(), true, &grid);
+    let menu = folder_menu(&Location::from_path("C:\\x"), true, &grid);
     let view = submenu(&menu, "View");
     assert_eq!(run(view, "Larger tiles"), Some(Run::Command(Command::GridLarger)));
     assert_eq!(
@@ -480,7 +480,7 @@ fn the_folder_menu_keeps_the_rows_the_old_one_had_somewhere() {
         ..FolderCtx::default()
     };
     c.data.undo = Some("copy".into());
-    let menu = folder_menu(&"C:\\x".into(), true, &c);
+    let menu = folder_menu(&Location::from_path("C:\\x"), true, &c);
     let have = keys(&menu);
     for key in [
         "cmd:paste",
@@ -507,7 +507,7 @@ fn the_folder_menu_keeps_the_rows_the_old_one_had_somewhere() {
     // Paste is a row of its own only while there is something to paste.
     assert!(top(&menu).contains(&"Paste".to_string()));
     let empty = folder_menu(
-        &"C:\\x".into(),
+        &Location::from_path("C:\\x"),
         true,
         &FolderCtx {
             view: Some(FolderView::default()),
@@ -516,7 +516,11 @@ fn the_folder_menu_keeps_the_rows_the_old_one_had_somewhere() {
     );
     assert!(!top(&empty).contains(&"Paste".to_string()));
     // A sidebar place follows the same order, without the view's choices.
-    let place = top(&folder_menu(&"C:\\x\\docs".into(), false, &FolderCtx::default()));
+    let place = top(&folder_menu(
+        &Location::from_path("C:\\x\\docs"),
+        false,
+        &FolderCtx::default(),
+    ));
     assert_eq!(
         place,
         [

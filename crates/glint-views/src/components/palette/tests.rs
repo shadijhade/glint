@@ -8,6 +8,7 @@ use crate::actions;
 use crate::explorer::fake::{FakeDisk, file, folder, path_with_unit};
 use crate::explorer::{Drive, DriveKind, Explorer, KnownFolder, KnownId, init_with};
 use crate::testing;
+use glint_model::location::Place;
 use glint_model::rank::Visit;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -22,7 +23,7 @@ const DOCUMENTS: &str = "C:\\Users\\me\\Documents";
 
 fn inputs() -> Inputs {
     Inputs {
-        path: HOME.into(),
+        path: Location::from_path(HOME),
         tabs: 1,
         known: vec![
             (KnownId::Downloads, DOWNLOADS.into()),
@@ -36,17 +37,17 @@ fn inputs() -> Inputs {
             total: 0,
             free: 0,
         }],
-        pinned: vec!["D:\\Photos".into()],
+        pinned: vec![Location::from_path("D:\\Photos")],
         visits: vec![
             (
-                "C:\\work\\project".into(),
+                Location::from_path("C:\\work\\project"),
                 Visit {
                     count: 10,
                     last: NOW - 1000,
                 },
             ),
             (
-                "C:\\old\\archive".into(),
+                Location::from_path("C:\\old\\archive"),
                 Visit {
                     count: 1,
                     last: NOW - 30 * DAY,
@@ -256,7 +257,7 @@ fn what_is_offered_follows_the_tab() {
     assert!(!ids(&many).contains(&"view-grid"));
     // The Recycle Bin is a place, not a folder.
     let bin = commands::actions(&Inputs {
-        path: glint_model::paths::RECYCLE_BIN.into(),
+        path: Location::Place(Place::RecycleBin),
         ..inputs()
     });
     assert!(!ids(&bin).contains(&"new-folder") && !ids(&bin).contains(&"recycle-bin"));
@@ -266,7 +267,7 @@ fn what_is_offered_follows_the_tab() {
     );
     // Pinned or not changes the label.
     let pinned = commands::actions(&Inputs {
-        pinned: vec![HOME.into()],
+        pinned: vec![Location::from_path(HOME)],
         ..inputs()
     });
     assert!(pinned.iter().any(|c| c.id == "pin" && c.label == "Unpin this folder"));
@@ -366,7 +367,7 @@ fn every_icon_the_palette_draws_is_in_the_embedded_assets() {
             grid: true,
             ..View::default()
         },
-        pinned: vec![HOME.into(), "D:\\x".into()],
+        pinned: vec![Location::from_path(HOME), Location::from_path("D:\\x")],
         remotes: vec![glint_model::store::RemoteConnection::default()],
         tab: Some(crate::explorer::TabId(1)),
         ..inputs()
@@ -449,7 +450,7 @@ fn world(cx: &mut TestAppContext, name: &str) -> World {
     cx.update(|cx| {
         init_with(cx, disk.source());
         persistence::init_at(cx, &state_file(name));
-        persistence::update_app(cx, |app| app.pinned.push("C:\\مستندات\\تقارير".into()));
+        persistence::update_app(cx, |app| app.pinned.push(Location::from_path("C:\\مستندات\\تقارير")));
     });
     let explorer = cx.update(|cx| explorer(cx));
     let got = Rc::new(RefCell::new(Vec::new()));

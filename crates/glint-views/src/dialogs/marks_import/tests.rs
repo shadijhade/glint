@@ -17,6 +17,7 @@ use glint_core::marks::Planned;
 use glint_core::marks::apply::apply_labels;
 use glint_core::marks::{At, ImportOptions, ImportPlan, ImportReport, LabelPlan, Progress};
 use glint_model::format::format_date;
+use glint_model::location::Location;
 use glint_model::marks::Marks;
 use glint_model::marks::{Label, MAX_LABELS, Meet, XyExtra, XyKind};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
@@ -195,7 +196,9 @@ fn rig(cx: &mut TestAppContext, fake: &Arc<Fake>, source: &str, with_explorer: b
             let runner = cx.update(FakeUndoRunner::install);
             cx.update(|cx| explorer::init_with(cx, disk.source()));
             let explorer = cx.update(|cx| explorer::explorer(cx));
-            let task = explorer.update(cx, |e, cx| e.navigate_task("C:\\a", NavOptions::default(), cx));
+            let task = explorer.update(cx, |e, cx| {
+                e.navigate_task(Location::from_path("C:\\a"), NavOptions::default(), cx)
+            });
             cx.foreground_executor().block_test(task);
             cx.run_until_parked();
             (Some(explorer), Some(runner))

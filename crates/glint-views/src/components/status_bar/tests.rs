@@ -10,6 +10,7 @@ use crate::explorer::{self, Drive, DriveKind, Explorer, NavOptions};
 use crate::kit::prelude::*;
 use crate::testing::{self, has, index, role_of};
 use glint_model::format::format_duration;
+use glint_model::location::Location;
 use glint_model::store::ViewMode;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
@@ -157,9 +158,9 @@ fn setup_with(
 /// Opens `path` in the active tab, as the person would.
 fn go(setup: &mut Setup, path: &str) {
     let explorer = setup.explorer.clone();
-    let path = path.to_string();
+    let location = Location::parse(path);
     setup.visual.update(|_, cx| {
-        explorer.update(cx, |e, cx| e.navigate(path.clone(), NavOptions::default(), cx));
+        explorer.update(cx, |e, cx| e.navigate(location.clone(), NavOptions::default(), cx));
     });
     setup.visual.run_until_parked();
 }

@@ -823,7 +823,7 @@ mod tests {
                 pin_names: BTreeMap::new(),
                 saved: vec![SavedSearch {
                     query: "invoice".into(),
-                    folder: THIS_PC.into(),
+                    folder: Location::Place(location::Place::ThisPc),
                 }],
                 remotes: Vec::new(),
                 labels: Vec::new(),
@@ -1127,7 +1127,7 @@ mod tests {
             label_search("Important"),
             SavedSearch {
                 query: "label:\"Important\"".into(),
-                folder: THIS_PC.into()
+                folder: Location::Place(location::Place::ThisPc)
             }
         );
         assert!(!reads_files(&label_search("Important").query));
@@ -1146,7 +1146,7 @@ mod tests {
             tag_search("Work"),
             SavedSearch {
                 query: "tag:\"Work\"".into(),
-                folder: THIS_PC.into()
+                folder: Location::Place(location::Place::ThisPc)
             }
         );
         // The index answers `tag:` now, so such a search is counted.

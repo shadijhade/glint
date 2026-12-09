@@ -17,6 +17,7 @@ use glint_core::aware::Answer;
 use glint_model::aware::{Inside, Media, Part, Probed, Text};
 use glint_model::entries::FileEntry;
 use glint_model::format::format_size;
+use glint_model::location::Location;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use std::cell::{Cell, RefCell};
@@ -451,9 +452,9 @@ fn window(cx: &mut TestAppContext) -> Win {
 
 fn go(win: &mut Win, path: &str) {
     let explorer = win.explorer.clone();
-    let path = path.to_string();
+    let location = Location::parse(path);
     win.visual.update(|_, cx| {
-        explorer.update(cx, |e, cx| e.navigate(path.clone(), NavOptions::default(), cx));
+        explorer.update(cx, |e, cx| e.navigate(location.clone(), NavOptions::default(), cx));
     });
     win.visual.run_until_parked();
 }
@@ -613,7 +614,11 @@ fn without_aware_the_bar_says_what_it_says_today_and_has_no_chip(cx: &mut TestAp
     });
     let _ = &frame;
     let explorer = cx.update(|cx| explorer::explorer(cx));
-    visual.update(|_, cx| explorer.update(cx, |e, cx| e.navigate("C:\\", NavOptions::default(), cx)));
+    visual.update(|_, cx| {
+        explorer.update(cx, |e, cx| {
+            e.navigate(Location::from_path("C:\\"), NavOptions::default(), cx);
+        });
+    });
     visual.run_until_parked();
     visual.update(|_, cx| explorer.update(cx, |e, cx| e.select_only(Some(Path::new("C:\\a.txt")), cx)));
     visual.run_until_parked();

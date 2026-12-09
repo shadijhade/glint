@@ -4,6 +4,7 @@
 use super::tests::*;
 use super::*;
 use crate::testing;
+use glint_model::location::Location;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::sync::Arc;
@@ -245,7 +246,7 @@ fn history_counts_clear_and_come_back_with_undo(cx: &mut TestAppContext) {
         persistence::update_app(cx, |app| {
             app.history.push(HistoryItem {
                 query: "invoice".into(),
-                path: "C:\\".into(),
+                path: Location::from_path("C:\\"),
                 timestamp: 1,
             });
         });
@@ -267,7 +268,7 @@ fn history_counts_clear_and_come_back_with_undo(cx: &mut TestAppContext) {
             general::Clear::History,
             vec![HistoryItem {
                 query: "invoice".into(),
-                path: "C:\\".into(),
+                path: Location::from_path("C:\\"),
                 timestamp: 1,
             }],
             glint_model::store::OrderedMap::default(),

@@ -7,6 +7,7 @@ use crate::explorer::{self, NavOptions, NoAccess};
 use crate::t;
 use crate::{actions, testing};
 use glint_model::entries::{RawEntry, attr, with_details};
+use glint_model::location::Place;
 use glint_model::marks::{Marks, default_labels};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{Modifiers, TestAppContext, VisualTestContext};
@@ -109,7 +110,7 @@ pub(super) fn ctx() -> ItemCtx {
 
 pub(super) fn an_archive() -> glint_model::entries::InArchive {
     glint_model::entries::InArchive {
-        path: "C:\\x\\pack.zip".into(),
+        path: Location::from_path("C:\\x\\pack.zip"),
         outer: "C:\\x\\pack.zip".into(),
         format: "zip",
         entries: 3,
@@ -674,17 +675,17 @@ fn shown_folder() -> FolderCtx {
 #[test]
 fn paste_as_link_is_offered_only_while_files_are_on_the_clipboard() {
     let _guard = english();
-    let without = folder_menu(&"C:\\x".into(), true, &shown_folder());
+    let without = folder_menu(&Location::from_path("C:\\x"), true, &shown_folder());
     assert!(find(&without, "Paste as link").is_none());
     let with = FolderCtx {
         files_on_clipboard: true,
         ..shown_folder()
     };
-    let menu = folder_menu(&"C:\\x".into(), true, &with);
+    let menu = folder_menu(&Location::from_path("C:\\x"), true, &with);
     let entry = find(&menu, "Paste as link").expect("Paste as link is in the folder menu");
     assert!(!entry.disabled);
     // A folder that is not the one shown gets it too, aimed at that folder.
-    let other = folder_menu(&"C:\\x\\docs".into(), false, &with);
+    let other = folder_menu(&Location::from_path("C:\\x\\docs"), false, &with);
     assert!(find(&other, "Paste as link").is_some());
     // In a search's results nothing can be made.
     let finding = FolderCtx {
@@ -696,7 +697,11 @@ fn paste_as_link_is_offered_only_while_files_are_on_the_clipboard() {
         ..FolderCtx::default()
     };
     assert_eq!(
-        find(&folder_menu(&"C:\\x".into(), true, &finding), "Paste as link").map(|e| e.disabled),
+        find(
+            &folder_menu(&Location::from_path("C:\\x"), true, &finding),
+            "Paste as link"
+        )
+        .map(|e| e.disabled),
         Some(true)
     );
 }
@@ -704,7 +709,7 @@ fn paste_as_link_is_offered_only_while_files_are_on_the_clipboard() {
 #[test]
 fn the_folder_shown_has_paste_undo_new_and_the_folders_tools() {
     let _guard = english();
-    let menu = folder_menu(&"C:\\x".into(), true, &shown_folder());
+    let menu = folder_menu(&Location::from_path("C:\\x"), true, &shown_folder());
     assert_eq!(
         labels(&menu),
         [
@@ -759,7 +764,7 @@ fn the_folder_shown_has_paste_undo_new_and_the_folders_tools() {
     assert_eq!(find(&menu, "Undo").map(|e| e.disabled), Some(true));
     let mut with_undo = shown_folder();
     with_undo.data.undo = Some("copy".into());
-    let menu = folder_menu(&"C:\\x".into(), true, &with_undo);
+    let menu = folder_menu(&Location::from_path("C:\\x"), true, &with_undo);
     assert_eq!(find(&menu, "Undo the copy").map(|e| e.disabled), Some(false));
     assert_eq!(labels(submenu(&menu, "Inspect & check")), ["Recent changes"]);
 }
@@ -774,7 +779,7 @@ fn new_lists_a_text_document_then_the_kinds_windows_has() {
         icon: None,
         by_app: true,
     }];
-    let menu = folder_menu(&"C:\\x".into(), true, &c);
+    let menu = folder_menu(&Location::from_path("C:\\x"), true, &c);
     assert_eq!(
         labels(submenu(&menu, "New")),
         ["Text document", "-", "Microsoft Word Document"]
@@ -788,7 +793,7 @@ fn new_lists_a_text_document_then_the_kinds_windows_has() {
 #[test]
 fn a_place_or_tile_opens_pastes_into_and_pins_but_has_no_new_or_select_all() {
     let _guard = english();
-    let menu = folder_menu(&"C:\\x\\docs".into(), false, &FolderCtx::default());
+    let menu = folder_menu(&Location::from_path("C:\\x\\docs"), false, &FolderCtx::default());
     let all = labels(&menu);
     assert_eq!(all[0], "[Paste into folder|Copy path|Pin to sidebar]");
     in_order(
@@ -817,17 +822,17 @@ fn a_place_or_tile_opens_pastes_into_and_pins_but_has_no_new_or_select_all() {
     );
     // Pinned: the strip says unpin.
     let pinned = FolderCtx {
-        pinned: vec!["C:\\x\\docs".into()],
+        pinned: vec![Location::from_path("C:\\x\\docs")],
         ..FolderCtx::default()
     };
-    let menu = folder_menu(&"C:\\x\\docs".into(), false, &pinned);
+    let menu = folder_menu(&Location::from_path("C:\\x\\docs"), false, &pinned);
     assert_eq!(find(&menu, "Unpin from sidebar").map(|e| e.active), Some(true));
 }
 
 #[test]
 fn a_windows_shares_connection_is_edited_and_removed_from_its_tops_menu_and_needs_no_pin() {
     let _guard = english();
-    let share = "\\\\192.168.1.6\\share";
+    let share = Location::from_path("\\\\192.168.1.6\\share");
     let connected = FolderCtx {
         remote: Some(Connection {
             id: "nshare".into(),
@@ -836,7 +841,7 @@ fn a_windows_shares_connection_is_edited_and_removed_from_its_tops_menu_and_need
         ..FolderCtx::default()
     };
     // The place in the rail: a folder's menu, read and write, with the connection's two rows.
-    let menu = folder_menu(&share.into(), false, &connected);
+    let menu = folder_menu(&share, false, &connected);
     let all = labels(&menu);
     assert_eq!(
         all[0], "[Paste into folder|Copy path]",
@@ -865,20 +870,20 @@ fn a_windows_shares_connection_is_edited_and_removed_from_its_tops_menu_and_need
         "it isn't read-only"
     );
     // Any other folder on the share, or one without a connection: neither row.
-    let plain = folder_menu(&share.into(), false, &FolderCtx::default());
+    let plain = folder_menu(&share, false, &FolderCtx::default());
     assert!(find(&plain, "Edit the connection…").is_none() && find(&plain, "Pin to sidebar").is_some());
 }
 
 #[test]
 fn a_pinned_places_menu_renames_it_in_the_sidebar_and_no_other_menu_does() {
     let _guard = english();
-    let share = "\\\\192.168.1.6\\share";
+    let share = Location::from_path("\\\\192.168.1.6\\share");
     let pinned = FolderCtx {
-        pinned: vec![share.into()],
+        pinned: vec![share.clone()],
         ..FolderCtx::default()
     };
     // The place's menu (in the rail): right after Open and Open in new tab.
-    let menu = folder_menu(&share.into(), false, &pinned);
+    let menu = folder_menu(&share, false, &pinned);
     let all = labels(&menu);
     in_order(
         &all,
@@ -886,19 +891,13 @@ fn a_pinned_places_menu_renames_it_in_the_sidebar_and_no_other_menu_does() {
     );
     assert_eq!(
         find(&menu, "Rename in sidebar…").map(|e| e.run.clone()),
-        Some(Run::Do(Task::NamePin(Location::parse(share))))
+        Some(Run::Do(Task::NamePin(share.clone())))
     );
     // Not pinned, or the folder open in a pane (its empty space): nothing to name in the sidebar.
-    assert!(
-        find(
-            &folder_menu(&share.into(), false, &FolderCtx::default()),
-            "Rename in sidebar…"
-        )
-        .is_none()
-    );
+    assert!(find(&folder_menu(&share, false, &FolderCtx::default()), "Rename in sidebar…").is_none());
     let mut open = shown_folder();
-    open.pinned = vec![share.into()];
-    assert!(find(&folder_menu(&share.into(), true, &open), "Rename in sidebar…").is_none());
+    open.pinned = vec![share.clone()];
+    assert!(find(&folder_menu(&share, true, &open), "Rename in sidebar…").is_none());
 }
 
 #[test]
@@ -953,7 +952,7 @@ fn a_folder_windows_keeps_closed_leads_with_get_access_and_greys_out_changes() {
     if let Some(view) = &mut c.view {
         view.no_access = Some(NoAccess::default());
     }
-    let menu = folder_menu(&"C:\\x".into(), true, &c);
+    let menu = folder_menu(&Location::from_path("C:\\x"), true, &c);
     let all = labels(&menu);
     assert_eq!(all[1], "Get access");
     assert_eq!(all[2], "-");
@@ -976,13 +975,13 @@ fn a_folder_windows_keeps_closed_leads_with_get_access_and_greys_out_changes() {
             ..NoAccess::default()
         });
     }
-    assert!(find(&folder_menu(&"C:\\x".into(), true, &c), "Get access").is_none());
+    assert!(find(&folder_menu(&Location::from_path("C:\\x"), true, &c), "Get access").is_none());
     // The index listed it: select all works, and the menu ends with why nothing opens.
     if let Some(view) = &mut c.view {
         view.no_access = Some(NoAccess::default());
         view.from_index = true;
     }
-    let menu = folder_menu(&"C:\\x".into(), true, &c);
+    let menu = folder_menu(&Location::from_path("C:\\x"), true, &c);
     assert_eq!(find(&menu, "Select all").map(|e| e.disabled), Some(false));
     assert_eq!(
         labels(&menu).last().map(String::as_str),
@@ -997,7 +996,7 @@ fn in_an_archive_the_folder_menu_is_read_only() {
     if let Some(view) = &mut c.view {
         view.archive = Some(an_archive());
     }
-    let menu = folder_menu(&"C:\\x\\pack.zip".into(), true, &c);
+    let menu = folder_menu(&Location::from_path("C:\\x\\pack.zip"), true, &c);
     let all = labels(&menu);
     assert_eq!(all.last().map(String::as_str), Some("Read-only: inside an archive"));
     assert_eq!(find(&menu, "Paste").map(|e| e.disabled), Some(true));
@@ -1006,25 +1005,29 @@ fn in_an_archive_the_folder_menu_is_read_only() {
     assert!(find(&menu, "Archive properties").is_some() && find(&menu, "Properties").is_none());
     assert!(find(&menu, "Search here").is_none() && find(&menu, "Open in Terminal").is_none());
     // A pinned folder inside an archive is read-only too, though only the path says so.
-    let menu = folder_menu(&"C:\\x\\pack.zip\\inner".into(), false, &FolderCtx::default());
+    let menu = folder_menu(
+        &Location::from_path("C:\\x\\pack.zip\\inner"),
+        false,
+        &FolderCtx::default(),
+    );
     assert_eq!(find(&menu, "Paste into folder").map(|e| e.disabled), Some(true));
 }
 
 #[test]
 fn this_pc_has_only_refresh_and_the_recycle_bin_has_its_own_menu() {
     let _guard = english();
-    let menu = folder_menu(&glint_model::paths::THIS_PC.into(), false, &FolderCtx::default());
+    let menu = folder_menu(&Location::Place(Place::ThisPc), false, &FolderCtx::default());
     assert_eq!(labels(&menu), ["Refresh"]);
     assert_eq!(
         find(&menu, "Refresh").map(|e| e.run.clone()),
         Some(Run::Do(Task::RefreshDrives))
     );
-    let bin = glint_model::paths::RECYCLE_BIN;
+    let bin = Location::Place(Place::RecycleBin);
     let mut c = shown_folder();
     if let Some(view) = &mut c.view {
         view.restore_shown = Some(("Restore all items".into(), vec!["a".into()]));
     }
-    let menu = folder_menu(&bin.into(), true, &c);
+    let menu = folder_menu(&bin, true, &c);
     assert_eq!(
         labels(&menu),
         [
@@ -1037,7 +1040,7 @@ fn this_pc_has_only_refresh_and_the_recycle_bin_has_its_own_menu() {
         ]
     );
     assert_eq!(find(&menu, "Empty the Recycle Bin").map(|e| e.danger), Some(true));
-    let menu = folder_menu(&bin.into(), false, &FolderCtx::default());
+    let menu = folder_menu(&bin, false, &FolderCtx::default());
     assert_eq!(labels(&menu), ["Open", "Open in new tab", "-", "Empty the Recycle Bin"]);
 }
 
@@ -1121,7 +1124,7 @@ fn every_icon_the_menus_draw_is_in_the_embedded_assets() {
         (glint_model::paths::RECYCLE_BIN, true),
         ("C:\\x\\pack.zip", true),
     ] {
-        icons(&folder_menu(&path.into(), current, &folder_ctx), &mut found);
+        icons(&folder_menu(&Location::parse(path), current, &folder_ctx), &mut found);
     }
     assert!(found.len() > 100);
     for name in found {
@@ -1210,7 +1213,9 @@ pub(super) fn open(cx: &mut TestAppContext, disk: &FakeDisk, path: &str) -> Ui {
     cx.update(testing::init);
     cx.update(|cx| explorer::init_with(cx, disk.source()));
     let explorer = cx.update(|cx| explorer::explorer(cx));
-    let task = explorer.update(cx, |e, cx| e.navigate_task(path, NavOptions::default(), cx));
+    let task = explorer.update(cx, |e, cx| {
+        e.navigate_task(Location::parse(path), NavOptions::default(), cx)
+    });
     cx.foreground_executor().block_test(task);
     let log = Rc::new(RefCell::new(Vec::new()));
     let sink = log.clone();
@@ -1286,7 +1291,7 @@ impl Ui {
     pub(super) fn open_folder(&mut self, path: &str, at: Point<Pixels>) {
         let menus = self.menus.clone();
         self.visual.update(|window, cx| {
-            menus.update(cx, |m, cx| m.open_folder_menu(&path.into(), at, window, cx));
+            menus.update(cx, |m, cx| m.open_folder_menu(&Location::parse(path), at, window, cx));
         });
         self.frame();
     }
