@@ -1,11 +1,11 @@
 //! What the empty places ask of the PC, in the list (`states.rs`) and the grid (`file_grid/empty.rs`): a folder for the
 //! Gallery, and whether Windows keeps recently opened items.
 
-use crate::explorer::TabId;
+use crate::explorer::{TabId, same_item};
 use crate::kit::prelude::*;
 use crate::platform::pickers::{self, Options, PickerError};
 use crate::{core_bridge, state, t};
-use glint_model::paths::same_path;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -71,15 +71,12 @@ pub(crate) fn add_gallery_folder(tab: TabId, window: &mut Window, cx: &mut App) 
         let Ok(Some(folder)) = picked.await else {
             return;
         };
+        // The picker names the folder as text.
+        let folder = PathBuf::from(folder);
         cx.update(|cx| {
             state::update(cx, |settings| {
-                // The picker names the folder as text.
-                if !settings
-                    .gallery_folders
-                    .iter()
-                    .any(|f| same_path(&f.to_string_lossy(), &folder))
-                {
-                    settings.gallery_folders.push(folder.into());
+                if !settings.gallery_folders.iter().any(|f| same_item(f, &folder)) {
+                    settings.gallery_folders.push(folder);
                 }
             });
             if let Some(explorer) = crate::explorer::try_explorer(cx) {

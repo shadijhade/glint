@@ -3,6 +3,7 @@
 
 use super::tests::*;
 use super::*;
+use crate::explorer::fake::path_with_unit;
 use crate::testing;
 use glint_model::location::Location;
 use gpui_kit::test::TestWindowExt as _;
@@ -225,6 +226,25 @@ fn browse_buttons_pick_a_folder_into_the_setting_and_cancel_changes_nothing(cx: 
     );
     click(&mut visual, "settings-gallery-remove-0");
     assert_eq!(settings(&mut visual).gallery_folders, Vec::<PathBuf>::new());
+}
+
+#[gpui_kit::test]
+fn a_folder_picked_for_the_gallery_is_told_from_one_whose_name_is_not_valid_unicode(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    let odd = path_with_unit("D:\\Photos", 0xD800, "");
+    visual.update(|_, cx| state::update(cx, |s| s.gallery_folders = vec![odd.clone()]));
+    go_to(&mut visual, "files");
+    reveal(&mut visual, &view, "settings-button-gallery-add");
+    lock(&fake.picks).push_back(Some("D:\\Photos\u{FFFD}".into()));
+    click(&mut visual, "settings-button-gallery-add");
+    settle(&mut visual, |_| lock(&fake.picks).is_empty());
+    visual.run_until_parked();
+    assert_eq!(
+        settings(&mut visual).gallery_folders,
+        [odd, PathBuf::from("D:\\Photos\u{FFFD}")]
+    );
 }
 
 #[gpui_kit::test]

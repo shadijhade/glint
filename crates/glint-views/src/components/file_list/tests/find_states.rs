@@ -221,6 +221,17 @@ fn cancelling_the_picker_adds_nothing(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_folder_picked_for_the_gallery_is_told_from_one_whose_name_is_not_valid_unicode(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let odd = path_with_unit("D:\\Photos", 0xD800, "");
+    let mut ui = empty_gallery(cx, Some("D:\\Photos\u{FFFD}"));
+    ui.visual
+        .update(|_, cx| state::update(cx, |settings| settings.gallery_folders = vec![odd.clone()]));
+    ui.click_id("file-list-gallery-add-folder");
+    assert_eq!(gallery_folders(&mut ui), [odd, PathBuf::from("D:\\Photos\u{FFFD}")]);
+}
+
+#[gpui_kit::test]
 fn recent_says_so_when_windows_keeps_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let disk = FakeDisk::new();

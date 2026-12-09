@@ -6,12 +6,12 @@ use super::SettingsView;
 use super::labels;
 use super::shortcut;
 use super::widgets::{self, Named, named, setting_row};
+use crate::explorer::same_item;
 use crate::kit::prelude::*;
 use crate::persistence;
 use crate::{core_bridge, state, t, theme};
 use glint_model::grid::TILE_SIZES;
 use glint_model::grid::TileSize;
-use glint_model::paths::same_path;
 use glint_model::store::{Accent, Backdrop, FontSize, OrderedMap, Settings, StartFolder, Theme};
 
 /// The presets of "Text search skips": a name, an icon and the patterns it adds (`PRESETS`).
@@ -571,8 +571,9 @@ impl SettingsView {
                         cx,
                         |s, picked| {
                             // The picker names the folder as text.
-                            if !s.gallery_folders.iter().any(|f| same_path(&f.to_string_lossy(), &picked)) {
-                                s.gallery_folders.push(picked.into());
+                            let picked = std::path::PathBuf::from(picked);
+                            if !s.gallery_folders.iter().any(|f| same_item(f, &picked)) {
+                                s.gallery_folders.push(picked);
                             }
                         },
                     );
