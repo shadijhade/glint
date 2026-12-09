@@ -11,7 +11,7 @@
 // What the manifest says matches what the app checks (crates/glint-core/src/lib.rs): the executable is
 // Glint.exe, which `package_family()` and `store_copy()` find the package of by asking Windows, so a packaged
 // copy never looks for updates itself; `glint.exe`, the execution alias, is what verbs.rs and the Jump List
-// start it by; the startup task is `GlintTray` with `--tray` (crates/glint-ui/src/platform/tray.rs).
+// start it by; the startup task is `GlintTray` with `--tray` (crates/glint-explorer/src/platform/tray.rs).
 // (The Tauri build gave the Store's copy a data folder of its own, com.shado.glint.store, through a config
 // overlay; the GPUI app's folder is glint_core::host::IDENTIFIER whatever the package: docs/releasing.md says
 // what that leaves.)

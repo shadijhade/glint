@@ -262,7 +262,7 @@ The Store takes Glint two ways. **As an MSIX package**, which `npm run msix` bui
 
 `npm run msix` ([`scripts/msix.mjs`](../scripts/msix.mjs)) builds Glint (`cargo build --release -p glint -p shadui-index`; `--no-build` packages what `target/ui/release` holds), lays it out with the instant search service, rg and fd, the notices, [`AppxManifest.xml`](../crates/glint/msix/AppxManifest.xml) and the Store's logos at every scale (drawn from `crates/glint/msix/icon.png` by [`scripts/msix-assets.ps1`](../scripts/msix-assets.ps1), with `resources.pri` to tell them apart), and packs it with the Windows SDK's makeappx into `release/vX.Y.Z/Glint_X.Y.Z_x64.msix`. It needs the Windows SDK, which Visual Studio's C++ tools bring. The service's update signature is made the same way as the setup program's (`TAURI_SIGNING_PRIVATE_KEY`).
 
-The manifest matches what the app checks: the executable is `Glint.exe` (`store_copy()` and `package_family()` in `crates/glint-core/src/lib.rs` ask Windows which package the process is in, so they need no name), the execution alias is `glint.exe` (`verbs.rs` and the Jump List start it by it) and the startup task is `GlintTray` with `--tray` (`crates/glint-ui/src/platform/tray.rs`).
+The manifest matches what the app checks: the executable is `Glint.exe` (`store_copy()` and `package_family()` in `crates/glint-core/src/lib.rs` ask Windows which package the process is in, so they need no name), the execution alias is `glint.exe` (`verbs.rs` and the Jump List start it by it) and the startup task is `GlintTray` with `--tray` (`crates/glint-explorer/src/platform/tray.rs`).
 
 How the Store's copy differs from the setup program's:
 
