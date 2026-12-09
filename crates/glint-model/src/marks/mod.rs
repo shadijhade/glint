@@ -179,39 +179,27 @@ pub struct Outcome {
 }
 
 /// Why an item's marks weren't changed.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum NotMarked {
     /// A drive's root has no marks.
+    #[error("A drive itself can't be marked")]
     Drive,
+    /// The label's name is longer than [`LABEL_CAP`] bytes.
+    #[error("A label's name can be {} bytes at most", LABEL_CAP)]
     LongLabel,
+    /// The tags don't fit in a file's 4 KB.
+    #[error("These are more tags than a file can hold (4 KB)")]
     TooManyTags,
+    /// The comment is longer than 64 KB.
+    #[error("A comment can be 64 KB at most")]
     LongComment,
     /// Windows refused the write to the item's own streams.
-    Streams {
-        kind: std::io::ErrorKind,
-        message: String,
-    },
+    #[error("{message}")]
+    Streams { kind: std::io::ErrorKind, message: String },
     /// The ledger on this PC couldn't be saved.
-    Ledger {
-        kind: std::io::ErrorKind,
-        message: String,
-    },
+    #[error("Couldn't keep the marks on this PC: {message}")]
+    Ledger { kind: std::io::ErrorKind, message: String },
 }
-
-impl std::fmt::Display for NotMarked {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            NotMarked::Drive => f.write_str("A drive itself can't be marked"),
-            NotMarked::LongLabel => write!(f, "A label's name can be {LABEL_CAP} bytes at most"),
-            NotMarked::TooManyTags => f.write_str("These are more tags than a file can hold (4 KB)"),
-            NotMarked::LongComment => f.write_str("A comment can be 64 KB at most"),
-            NotMarked::Streams { message, .. } => f.write_str(message),
-            NotMarked::Ledger { message, .. } => write!(f, "Couldn't keep the marks on this PC: {message}"),
-        }
-    }
-}
-
-impl std::error::Error for NotMarked {}
 
 /// How an import meets the marks an item already has in Glint.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

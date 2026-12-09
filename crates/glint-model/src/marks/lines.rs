@@ -11,7 +11,7 @@ use super::{Label, MAX_LABELS, Marks};
 use crate::cut::Cut;
 use serde_json::Value;
 use std::collections::HashMap;
-use std::fmt::{self, Write as _};
+use std::fmt::Write as _;
 
 /// More is never read of a `.glint-marks`.
 pub const BESIDE_MAX_BYTES: usize = 4 << 20;
@@ -291,16 +291,9 @@ pub fn write_ledger(lines: &[Line]) -> String {
 }
 
 /// The text isn't a Glint export.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("Not a Glint export")]
 pub struct NotAnExport;
-
-impl fmt::Display for NotAnExport {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("Not a Glint export")
-    }
-}
-
-impl std::error::Error for NotAnExport {}
 
 /// Reads a Glint export's text.
 ///

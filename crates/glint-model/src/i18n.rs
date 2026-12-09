@@ -13,7 +13,6 @@ use crate::po::ParseError;
 use std::borrow::Cow;
 use std::cell::Cell;
 use std::collections::HashMap;
-use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -226,28 +225,21 @@ pub struct CatalogFile {
 }
 
 /// Why [`use_catalog_file`] couldn't use a file.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum CatalogError {
     /// Its name isn't a language Glint has ("zh-CN.po").
+    #[error("{}: the file's name says no language Glint speaks", .0.display())]
     Name(PathBuf),
-    Read(PathBuf, io::Error),
-    Parse(PathBuf, ParseError),
+    /// The file couldn't be read.
+    #[error("{path}: {1}", path = .0.display())]
+    Read(PathBuf, #[source] io::Error),
+    /// The file isn't a catalog.
+    #[error("{path}, {1}", path = .0.display())]
+    Parse(PathBuf, #[source] ParseError),
     /// Another catalog file was read before it.
+    #[error("a catalog file was already read")]
     AlreadyRead,
 }
-
-impl fmt::Display for CatalogError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Name(path) => write!(f, "{}: the file's name says no language Glint speaks", path.display()),
-            Self::Read(path, error) => write!(f, "{}: {error}", path.display()),
-            Self::Parse(path, error) => write!(f, "{}, {error}", path.display()),
-            Self::AlreadyRead => f.write_str("a catalog file was already read"),
-        }
-    }
-}
-
-impl std::error::Error for CatalogError {}
 
 /// Reads a catalog file (`GLINT_LANGUAGE=D:\work\zh-CN.po`) for the language named by the file name
 /// ("zh-CN.po"), in place of the built-in catalog. This lets a translator try the latest work in an installed

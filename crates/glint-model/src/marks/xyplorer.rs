@@ -6,7 +6,7 @@
 //! Only read from XYplorer's own files; what is written is an export the person takes there.
 
 use super::{Label, Marks};
-use std::fmt::{self, Write as _};
+use std::fmt::Write as _;
 
 /// Version 5 has sixteen extra fields; a file is written with that many.
 const XY_EXTRAS: usize = 16;
@@ -161,22 +161,15 @@ fn item_of(line: &str, extras: usize) -> Option<XyItem> {
 }
 
 /// Why a file isn't read as XYplorer's `tag.dat`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum XyError {
+    /// The file is larger than Glint reads as a tag database.
+    #[error("This file is too big to be a tag database")]
     TooBig,
+    /// The file doesn't begin with the header of XYplorer's tag database.
+    #[error("Not an XYplorer tag database")]
     NotTags,
 }
-
-impl fmt::Display for XyError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::TooBig => "This file is too big to be a tag database",
-            Self::NotTags => "Not an XYplorer tag database",
-        })
-    }
-}
-
-impl std::error::Error for XyError {}
 
 /// Reads a `tag.dat` from its bytes: with or without a byte-order mark, `\r\n` or `\n`.
 ///

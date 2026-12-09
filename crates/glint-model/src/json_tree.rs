@@ -6,7 +6,7 @@
 //! deeper than [`MAX_DEPTH`].
 
 use std::collections::HashMap;
-use std::fmt::{self, Write as _};
+use std::fmt::Write as _;
 use std::hash::BuildHasher;
 
 use crate::format::number_text;
@@ -49,21 +49,14 @@ pub enum JsonValue {
 }
 
 /// Why a document did not parse, and the byte offset where it failed.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{message} at byte {offset}")]
 pub struct ParseError {
     /// What was wrong, as a message for the user.
     pub message: String,
     /// Byte offset into the text where it went wrong.
     pub offset: usize,
 }
-
-impl fmt::Display for ParseError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} at byte {}", self.message, self.offset)
-    }
-}
-
-impl std::error::Error for ParseError {}
 
 /// The array index a key stands for in JavaScript (canonical whole number below 2^32 - 1), if it does.
 fn array_index(key: &str) -> Option<u32> {

@@ -104,18 +104,11 @@ pub const WAS_NOT_THERE: f64 = -1.0;
 pub const WRITTEN_SINCE: f64 = -2.0;
 
 /// Why the items measured make no map.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum UsageError {
     /// A node's parent does not come before it.
+    #[error("a node's parent does not come before it in the usage map")]
     BadParent,
-}
-
-impl fmt::Display for UsageError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            UsageError::BadParent => f.write_str("a node's parent does not come before it in the usage map"),
-        }
-    }
 }
 
 /// The number of node `i` as a map stores it. A map's count comes from a `u32`, so no node is past it.
@@ -179,8 +172,6 @@ impl UsageMap {
         })
     }
 }
-
-impl std::error::Error for UsageError {}
 
 /// Whether node `i` is a folder (it has the directory bit).
 #[must_use]
