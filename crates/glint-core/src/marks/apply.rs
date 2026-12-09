@@ -194,27 +194,6 @@ fn remember(memory: &mut Memory, plan: &ImportPlan, applied: BTreeMap<String, It
     s.items.extend(applied);
 }
 
-/// The thread runs at background priority while this is held (as `aware::pool`'s quiet lane does), and not after.
-struct Quiet(bool);
-
-impl Quiet {
-    fn begin() -> Quiet {
-        use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_MODE_BACKGROUND_BEGIN};
-        // SAFETY: the handle is this thread's own pseudo-handle.
-        Quiet(unsafe { SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN) }.is_ok())
-    }
-}
-
-impl Drop for Quiet {
-    fn drop(&mut self) {
-        if self.0 {
-            use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_MODE_BACKGROUND_END};
-            // SAFETY: the same thread that began background mode ends it.
-            let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_END) };
-        }
-    }
-}
-
 /// The journal of one import, created when the first item changes: the befores are written as the batches go.
 struct Journal {
     dir: Option<PathBuf>,
@@ -407,7 +386,8 @@ fn apply_in(
     known: &BTreeMap<String, Item>,
     gone: &[(String, Item)],
 ) -> Done {
-    let _quiet = Quiet::begin();
+    // The thread runs at background priority while this is held (as `aware::pool`'s quiet lane does), and not after.
+    let _quiet = glint_win::thread::BackgroundMode::begin().ok();
     if let Some(d) = data {
         clean_journals(d);
     }
