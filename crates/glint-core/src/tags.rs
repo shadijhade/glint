@@ -77,9 +77,7 @@ fn write(path: &Path, tags: &[String]) -> std::io::Result<()> {
 /// streams are written under it too (`marks::streams`).
 pub(crate) fn keep_times(path: &Path) -> Option<impl FnOnce()> {
     use std::os::windows::fs::OpenOptionsExt;
-    use std::os::windows::io::AsRawHandle;
-    use windows::Win32::Foundation::{FILETIME, HANDLE};
-    use windows::Win32::Storage::FileSystem::{FILE_FLAG_BACKUP_SEMANTICS, GetFileTime, SetFileTime};
+    use windows::Win32::Storage::FileSystem::FILE_FLAG_BACKUP_SEMANTICS;
     const FILE_READ_ATTRIBUTES: u32 = 0x80;
     const FILE_WRITE_ATTRIBUTES: u32 = 0x100;
     let file = fs::OpenOptions::new()
@@ -87,27 +85,10 @@ pub(crate) fn keep_times(path: &Path) -> Option<impl FnOnce()> {
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0)
         .open(path)
         .ok()?;
-    let (mut created, mut accessed, mut written) = (FILETIME::default(), FILETIME::default(), FILETIME::default());
-    // SAFETY: the handle is open and the three out-parameters are live locals.
-    unsafe {
-        GetFileTime(
-            HANDLE(file.as_raw_handle()),
-            Some(&raw mut created),
-            Some(&raw mut accessed),
-            Some(&raw mut written),
-        )
-    }
-    .ok()?;
+    let dates = glint_win::files::dates(&file).ok()?;
     Some(move || {
-        // SAFETY: the handle lives in this closure; the times are copies.
-        let _ = unsafe {
-            SetFileTime(
-                HANDLE(file.as_raw_handle()),
-                Some(&raw const created),
-                Some(&raw const accessed),
-                Some(&raw const written),
-            )
-        };
+        // Dates that don't go back leave the item as the write left it.
+        let _ = glint_win::files::set_dates(&file, &dates);
     })
 }
 

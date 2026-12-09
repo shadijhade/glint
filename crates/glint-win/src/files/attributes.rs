@@ -1,15 +1,15 @@
 //! A file's or folder's attributes, size and dates, read and set by path without opening it so that asking never
-//! downloads a cloud file, and the identity of an open one.
+//! downloads a cloud file, and the identity and dates of an open one.
 
 use crate::text::wide_path;
 use std::io;
 use std::os::windows::io::{AsHandle, AsRawHandle};
 use std::path::Path;
-use windows::Win32::Foundation::HANDLE;
+use windows::Win32::Foundation::{FILETIME, HANDLE};
 use windows::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, FILE_FLAGS_AND_ATTRIBUTES, GetFileAttributesExW, GetFileAttributesW,
-    GetFileExInfoStandard, GetFileInformationByHandle, INVALID_FILE_ATTRIBUTES, SetFileAttributesW,
-    WIN32_FILE_ATTRIBUTE_DATA,
+    GetFileExInfoStandard, GetFileInformationByHandle, GetFileTime, INVALID_FILE_ATTRIBUTES, SetFileAttributesW,
+    SetFileTime, WIN32_FILE_ATTRIBUTE_DATA,
 };
 use windows::core::PCWSTR;
 
@@ -97,6 +97,58 @@ pub fn identity(file: &impl AsHandle) -> io::Result<Identity> {
     })
 }
 
+/// The three dates of a file or folder, as Windows keeps them, to give back unchanged. Unlike std's `FileTimes`, a
+/// date of 0 goes back as it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Dates {
+    created: FILETIME,
+    accessed: FILETIME,
+    written: FILETIME,
+}
+
+/// The dates of the open file or folder `file`.
+///
+/// # Errors
+///
+/// When Windows can't read them, as when the handle wasn't opened with the right to read attributes.
+pub fn dates(file: &impl AsHandle) -> io::Result<Dates> {
+    let mut dates = Dates {
+        created: FILETIME::default(),
+        accessed: FILETIME::default(),
+        written: FILETIME::default(),
+    };
+    // SAFETY: the handle is open while `file` is borrowed, which lasts through the call, and the three dates are
+    // fields of a local the call writes.
+    unsafe {
+        GetFileTime(
+            HANDLE(file.as_handle().as_raw_handle()),
+            Some(&raw mut dates.created),
+            Some(&raw mut dates.accessed),
+            Some(&raw mut dates.written),
+        )
+    }?;
+    Ok(dates)
+}
+
+/// Gives the open file or folder `file` the dates `dates`.
+///
+/// # Errors
+///
+/// When Windows can't set them, as when the handle wasn't opened with the right to write attributes.
+pub fn set_dates(file: &impl AsHandle, dates: &Dates) -> io::Result<()> {
+    // SAFETY: the handle is open while `file` is borrowed, which lasts through the call, and the call only reads the
+    // three dates.
+    unsafe {
+        SetFileTime(
+            HANDLE(file.as_handle().as_raw_handle()),
+            Some(&raw const dates.created),
+            Some(&raw const dates.accessed),
+            Some(&raw const dates.written),
+        )
+    }?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -148,5 +200,30 @@ mod tests {
         assert_eq!(identity_of(&file), identity_of(&link));
         assert_ne!(identity_of(&file), identity_of(&other));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_files_dates_go_back_after_a_write() {
+        use std::io::Write;
+        let dir = std::env::temp_dir().join(format!("glint-win-dates-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("a test folder");
+        let path = dir.join("dated.txt");
+        std::fs::write(&path, b"first").expect("a file");
+        let mut file = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&path)
+            .expect("the file opens to write");
+        let before = dates(&file).expect("its dates");
+        file.set_modified(std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_hours(24))
+            .expect("another date");
+        file.write_all(b" and more").expect("a write");
+        let moved = dates(&file).expect("its dates after");
+        set_dates(&file, &before).expect("the dates go back");
+        let after = dates(&file).expect("its dates at the end");
+        drop(file);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_ne!(moved, before, "the date moved");
+        assert_eq!(after, before);
     }
 }
