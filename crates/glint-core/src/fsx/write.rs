@@ -3,7 +3,7 @@
 use crate::{crash, fsx};
 use std::ffi::OsString;
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::path::Path;
 use std::thread;
 use std::time::Duration;
@@ -38,14 +38,63 @@ pub fn write_whole(path: &Path, content: &[u8]) -> io::Result<()> {
     through_temp(path, content, |temp| fs::rename(temp, path))
 }
 
-/// What the two share, and a sidecar's write (`marks::beside`), which hides the temp file before it is renamed: the
-/// temp file next to `path`, and five tries of `swap`, which is given that file.
+/// What [`through_temp`] writes into the temp file: bytes, or a function that writes them.
+pub(crate) trait Contents {
+    /// What a write fails with.
+    type Error: From<io::Error>;
+
+    /// Writes the contents into the temp file, which is open to read too.
+    ///
+    /// # Errors
+    ///
+    /// When the contents can't be written.
+    fn write_into(self, file: &mut fs::File) -> Result<(), Self::Error>;
+
+    /// Writes the contents over `path` itself, for a folder that refuses a new file. None when they can't be.
+    fn write_in_place(self, path: &Path) -> Option<Result<(), Self::Error>>;
+}
+
+impl Contents for &[u8] {
+    type Error = io::Error;
+
+    fn write_into(self, file: &mut fs::File) -> io::Result<()> {
+        file.write_all(self)
+    }
+
+    fn write_in_place(self, path: &Path) -> Option<io::Result<()>> {
+        Some(fs::write(path, self))
+    }
+}
+
+/// A function that writes the temp file, as a new archive made from the one it replaces is written. It may read that
+/// file while it writes, so it never writes over it.
+impl<F, E> Contents for F
+where
+    F: FnOnce(&mut fs::File) -> Result<(), E>,
+    E: From<io::Error>,
+{
+    type Error = E;
+
+    fn write_into(self, file: &mut fs::File) -> Result<(), E> {
+        self(file)
+    }
+
+    fn write_in_place(self, _: &Path) -> Option<Result<(), E>> {
+        None
+    }
+}
+
+/// What the two share, a sidecar's write (`marks::beside`), which hides the temp file before it is renamed, and adding
+/// to an archive: the temp file next to `path`, and five tries of `swap`, which is given that file.
 ///
 /// # Errors
 ///
-/// As [`replace_contents`].
-pub(crate) fn through_temp(path: &Path, content: &[u8], swap: impl Fn(&Path) -> io::Result<()>) -> io::Result<()> {
-    use std::io::Write;
+/// As [`replace_contents`], or when `content` can't be written.
+pub(crate) fn through_temp<C: Contents>(
+    path: &Path,
+    content: C,
+    swap: impl Fn(&Path) -> Result<(), C::Error>,
+) -> Result<(), C::Error> {
     let name = path.file_name().ok_or_else(|| io::Error::other("not a file"))?;
     // The first name that is free: one left by a run that ended mid-write, or held by another write of this file,
     // is passed over.
@@ -58,11 +107,13 @@ pub(crate) fn through_temp(path: &Path, content: &[u8], swap: impl Fn(&Path) -> 
         match fs::File::create_new(&temp) {
             Ok(file) => break (temp, file),
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists && taken < 99 => taken += 1,
-            Err(e) if e.kind() == io::ErrorKind::PermissionDenied => return fs::write(path, content),
-            Err(e) => return Err(e),
+            Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {
+                return content.write_in_place(path).unwrap_or_else(|| Err(e.into()));
+            }
+            Err(e) => return Err(e.into()),
         }
     };
-    let written = file.write_all(content).and_then(|()| file.sync_all());
+    let written = content.write_into(&mut file).and_then(|()| Ok(file.sync_all()?));
     drop(file);
     let written = written.and_then(|()| {
         // A virus scanner, an indexer or another copy of Glint reading or writing the file holds it for a moment.
@@ -121,7 +172,7 @@ mod tests {
         fs::create_dir_all(&top).unwrap();
         let file = top.join(crate::testing::name_with("a", 0xD800, "b.txt"));
         let swapped = std::cell::RefCell::new(None);
-        through_temp(&file, b"one", |temp| {
+        through_temp(&file, b"one".as_slice(), |temp| {
             *swapped.borrow_mut() = temp.file_name().map(OsString::from);
             fs::rename(temp, &file)
         })
@@ -131,6 +182,38 @@ mod tests {
         temp.push(format!(".{}.0.glint-tmp", std::process::id()));
         assert_eq!(swapped.into_inner(), Some(temp));
         assert_eq!(fs::read(&file).unwrap(), b"one");
+        let _ = fs::remove_dir_all(&top);
+    }
+
+    #[test]
+    fn a_function_writes_the_temp_file_from_the_file_it_replaces_and_a_failed_one_leaves_it_as_it_was() {
+        let top = std::env::temp_dir().join(format!("glint-replace-function-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&top);
+        fs::create_dir_all(&top).unwrap();
+        let file = top.join("f.txt");
+        fs::write(&file, b"old").unwrap();
+        let replace = |temp: &Path| glint_win::files::replace(&file, temp);
+        through_temp(
+            &file,
+            |temp: &mut fs::File| -> io::Result<()> {
+                temp.write_all(&fs::read(&file)?)?;
+                temp.write_all(b" and new")
+            },
+            replace,
+        )
+        .unwrap();
+        assert_eq!(fs::read(&file).unwrap(), b"old and new");
+        let stopped = through_temp(
+            &file,
+            |temp: &mut fs::File| -> io::Result<()> {
+                temp.write_all(b"half")?;
+                Err(io::Error::other("stopped"))
+            },
+            replace,
+        );
+        assert!(stopped.is_err());
+        assert_eq!(fs::read(&file).unwrap(), b"old and new");
+        assert_eq!(fs::read_dir(&top).unwrap().count(), 1, "no temp file is left");
         let _ = fs::remove_dir_all(&top);
     }
 
