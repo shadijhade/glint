@@ -277,6 +277,22 @@ fn frames_are_read_as_they_arrive_and_refused_as_before() {
 }
 
 #[test]
+fn a_frame_with_no_room_for_its_header_is_refused_and_nothing_is_written() {
+    let mut wire = Vec::new();
+    assert_eq!(
+        write_frame_with_head(&mut wire, FRAME_HITS, &mut [0u8; 4])
+            .unwrap_err()
+            .kind(),
+        io::ErrorKind::InvalidInput
+    );
+    assert!(write_frame_with_head(&mut wire, FRAME_HITS, &mut []).is_err());
+    assert_eq!(wire, [0u8; 0]);
+    // Room for the header alone is a frame with an empty payload.
+    write_frame_with_head(&mut wire, FRAME_HITS, &mut [0u8; 5]).unwrap();
+    assert_eq!(wire, [1, 0, 0, 0, FRAME_HITS]);
+}
+
+#[test]
 fn usage_requests_round_trip() {
     let request = Request::Usage {
         usage: UsageRequest {

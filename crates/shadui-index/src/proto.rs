@@ -747,9 +747,14 @@ pub fn write_frame<W: Write + ?Sized>(w: &mut W, kind: u8, payload: &[u8]) -> io
 ///
 /// # Errors
 ///
-/// As `write_frame`.
+/// `InvalidInput` when `buf` is shorter than the header, and otherwise as `write_frame`.
 pub fn write_frame_with_head<W: Write + ?Sized>(w: &mut W, kind: u8, buf: &mut [u8]) -> io::Result<()> {
-    debug_assert!(buf.len() >= 5);
+    if buf.len() < 5 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "a frame is shorter than its header",
+        ));
+    }
     let len = frame_len(buf.len() - 4)?;
     buf[0..4].copy_from_slice(&len.to_le_bytes());
     buf[4] = kind;
