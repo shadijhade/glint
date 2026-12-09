@@ -144,7 +144,9 @@ fn folder_sizes_need_a_listed_folder_that_is_not_a_search() {
 fn new_window_opens_the_folder_shown() {
     assert_eq!(
         menu_event(&in_folder(), "new-window"),
-        MenuEvent::OpenInNewWindow { path: HERE.into() }
+        MenuEvent::OpenInNewWindow {
+            folder: Location::from_path(HERE)
+        }
     );
     assert!(listed(&Inputs::default(), "new-window"), "also from This PC");
 }

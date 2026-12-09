@@ -100,7 +100,7 @@ impl Workspace {
         match request {
             // Another Glint.exe in secondary mode on the folder, centred (`open_window`); the tab strip asks for
             // one at a drop point itself. A failure says so in this window.
-            explorer::Request::NewWindow { path } => secondary::open_window(window, cx, &path, None, |_, _| {}),
+            explorer::Request::NewWindow { folder } => secondary::open_window(window, cx, &folder, None, |_, _| {}),
         }
     }
 

@@ -173,7 +173,7 @@ impl Workspace {
                 extract_first,
             } => Self::open_item(path, *extract_first, explorer::OpenHow::Editor(editor.clone()), cx),
             MenuEvent::OpenWithPicker { path } => Self::open_with_picker(path, cx),
-            MenuEvent::OpenInNewWindow { path } => Self::explorer(cx, |e, cx| e.open_in_new_window(Some(path), cx)),
+            MenuEvent::OpenInNewWindow { folder } => Self::explorer(cx, |e, cx| e.open_in_new_window(Some(folder), cx)),
             MenuEvent::OpenFileLocation { path } => Self::explorer(cx, |e, cx| e.reveal_in_app(path, cx).detach()),
             MenuEvent::ForgetRecent { paths } => {
                 Self::explorer(cx, |e, cx| e.forget_recent(paths.clone(), cx).detach());

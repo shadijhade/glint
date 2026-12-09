@@ -61,12 +61,12 @@ fn look_at_window_or_search(rest: &str, cx: &mut App) {
     let query = parts.get(2).cloned().unwrap_or_default();
     // The script names the folder as text.
     let target = Location::parse(&folder);
-    explorer::explorer(cx).update(cx, |e, cx| e.navigate(target, NavOptions::default(), cx));
+    explorer::explorer(cx).update(cx, |e, cx| e.navigate(target.clone(), NavOptions::default(), cx));
     cx.spawn(async move |cx| {
         cx.background_executor().timer(Duration::from_millis(900)).await;
         cx.update(|cx| {
             explorer::explorer(cx).update(cx, |e, cx| match what.as_str() {
-                "window" => e.open_in_new_window(Some(&folder), cx),
+                "window" => e.open_in_new_window(Some(&target), cx),
                 _ => e.run_find(&query, &Wider::default(), cx).detach(),
             });
         });

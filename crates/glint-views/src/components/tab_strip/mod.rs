@@ -752,8 +752,7 @@ impl TabStrip {
             return;
         };
         let at = secondary::screen_point(window, position);
-        // A new window is started with its folder as text on its command line.
-        secondary::open_window(window, cx, &folder.text(), Some(at), move |_, cx| {
+        secondary::open_window(window, cx, &folder, Some(at), move |_, cx| {
             explorer.update(cx, |e, cx| {
                 let tabs: usize = e.panes().iter().map(|pane| pane.tabs.len()).sum();
                 if tabs > 1 {

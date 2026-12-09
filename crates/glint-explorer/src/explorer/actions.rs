@@ -77,18 +77,13 @@ impl Explorer {
         }
     }
 
-    /// "Open in new window" and Ctrl+N: a window of its own on `path`, the folder shown when none is given; a path that
-    /// isn't a folder (This PC, the Recycle Bin) gets the home folder ([`Explorer::new_window_folder`]). The window is
-    /// another Glint.exe in secondary mode (`platform::secondary`), started by the workspace when it hears
+    /// "Open in new window" and Ctrl+N: a window of its own on `folder`, the folder shown when none is given; a place
+    /// that isn't a folder (This PC, the Recycle Bin) gets the home folder ([`Explorer::new_window_folder`]). The
+    /// window is another Glint.exe in secondary mode (`platform::secondary`), started by the workspace when it hears
     /// [`Request::NewWindow`]; a tab dragged out of its strip starts one at the drop point itself.
-    pub fn open_in_new_window(&mut self, path: Option<&str>, cx: &mut Context<Self>) {
-        // The workspace hands the folder on as text, as the menus and the palette name it for the new window.
-        let given = path.map(Location::parse);
-        let folder = self.new_window_folder(given.as_ref());
-        cx.emit(ExplorerEvent::Request(Request::NewWindow {
-            // The new window is started with its folder as text on its command line.
-            path: folder.text().into_owned(),
-        }));
+    pub fn open_in_new_window(&mut self, folder: Option<&Location>, cx: &mut Context<Self>) {
+        let folder = self.new_window_folder(folder);
+        cx.emit(ExplorerEvent::Request(Request::NewWindow { folder }));
     }
 
     /// "Open file location": the folder the item is in opens in the active tab with it selected. (The text search mode

@@ -5,6 +5,7 @@
 use super::fake::*;
 use super::*;
 use crate::testing;
+use glint_model::location::{Location, Place};
 use gpui_kit::{Entity, TestAppContext};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -155,20 +156,22 @@ fn open_in_new_window_asks_for_a_window_on_a_folder_and_a_place_that_is_not_one_
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |e, cx| e.open_in_new_window(Some(REPORTS), cx));
+    let reports = Location::from_path(REPORTS);
+    h.run(cx, |e, cx| e.open_in_new_window(Some(&reports), cx));
     // Ctrl+N: the folder shown.
     h.run(cx, |e, cx| e.open_in_new_window(None, cx));
     // The Recycle Bin and This PC are not folders a window opens on.
-    h.run(cx, |e, cx| {
-        e.open_in_new_window(Some(glint_model::paths::RECYCLE_BIN), cx);
-    });
-    let home = h.read(cx, |e| e.home_folder().text().into_owned());
+    let bin = Location::Place(Place::RecycleBin);
+    h.run(cx, |e, cx| e.open_in_new_window(Some(&bin), cx));
+    let home = h.read(cx, Explorer::home_folder);
     assert_eq!(
         h.requests(),
         [
-            Request::NewWindow { path: REPORTS.into() },
-            Request::NewWindow { path: "C:\\a".into() },
-            Request::NewWindow { path: home },
+            Request::NewWindow { folder: reports },
+            Request::NewWindow {
+                folder: Location::from_path("C:\\a")
+            },
+            Request::NewWindow { folder: home },
         ]
     );
 }

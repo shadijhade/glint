@@ -19,7 +19,7 @@ use glint_win::window::{Hwnd, Show, allow_to_front};
 use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Global, Window};
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::path::Path;
 use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{Mutex, PoisonError};
@@ -387,8 +387,9 @@ const FORWARD_PATIENCE: Duration = Duration::from_secs(3);
 /// build run from a target folder neither takes over from nor hands its folders to an installed Glint.
 #[must_use]
 pub fn begin() -> Startup {
-    // A second window of Glint (`--window <folder>`): its own process, no single instance, nothing handed on.
-    match secondary_startup(glint_core::proc::args().collect()) {
+    // A second window of Glint (`--window <folder>`): its own process, no single instance, nothing handed on. Its
+    // folder is read with every unit kept.
+    match secondary_startup(std::env::args_os().skip(1).collect()) {
         Ok(Some((window, startup))) => {
             crate::platform::secondary::enter(window);
             return startup;
@@ -409,26 +410,20 @@ pub fn begin() -> Startup {
     begin_with(instance_name(), request, FORWARD_PATIENCE, shell_window::HOLD)
 }
 
-/// The secondary window a command line asks for, and how it starts: its folder is its one tab, and nothing else
-/// of a launch applies. `Ok(None)` for a plain start; an error for a `--window` command line that isn't one.
+/// The secondary window a command line asks for, and how it starts: with an empty request, since nothing of a launch
+/// applies and the start-up opens the window's folder, its one tab, from the window itself. `Ok(None)` for a plain
+/// start; an error for a `--window` command line that isn't one.
 ///
 /// # Errors
 ///
 /// The [`ArgError`](crate::platform::secondary::ArgError) saying what is wrong with a `--window` command line.
 fn secondary_startup(
-    args: Vec<String>,
+    args: Vec<OsString>,
 ) -> Result<Option<(crate::platform::secondary::SecondaryWindow, Startup)>, crate::platform::secondary::ArgError> {
     let Some(window) = crate::platform::secondary::parse(args)? else {
         return Ok(None);
     };
-    let request = Request {
-        open: vec![Target {
-            path: window.folder.clone(),
-            select: None,
-        }],
-        ..Request::default()
-    };
-    Ok(Some((window, Startup::Run(request))))
+    Ok(Some((window, Startup::Run(Request::default()))))
 }
 
 /// The name this build's instances are known by: debug builds have a name of their own.
@@ -851,6 +846,8 @@ fn deliver(request: Request, cx: &mut Context<LaunchEvents>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::explorer::fake::path_with_unit;
+    use glint_model::location::Location;
     use std::fs;
 
     /// A folder of the test's own: tests run in parallel, and each deletes its folder when done.
@@ -1181,23 +1178,20 @@ mod tests {
 
     #[test]
     fn a_window_command_line_starts_a_secondary_window_that_takes_no_name_and_gives_nothing_to_file_explorer() {
-        let args = |list: &[&str]| list.iter().map(ToString::to_string).collect::<Vec<_>>();
+        let args = |list: &[&str]| list.iter().map(OsString::from).collect::<Vec<_>>();
         let (window, startup) = secondary_startup(args(&["--window", r"C:\Work", "--at", "5,6", "--main", "77"]))
             .expect("a good line")
             .expect("a window");
-        assert_eq!(window.folder, r"C:\Work");
+        assert_eq!(window.folder, Location::from_path(r"C:\Work"));
         assert_eq!(window.main, Some(77));
-        // Its folder is its one tab, and no other part of a launch is in the request.
-        assert_eq!(
-            startup,
-            Startup::Run(Request {
-                open: vec![Target {
-                    path: r"C:\Work".into(),
-                    select: None
-                }],
-                ..Request::default()
-            })
-        );
+        // No part of a launch is in the request: the start-up opens the window's folder from the window.
+        assert_eq!(startup, Startup::Run(Request::default()));
+        // A folder whose name isn't valid Unicode is read whole.
+        let odd = path_with_unit(r"C:\Work\a", 0xDC00, "");
+        let (window, _) = secondary_startup(vec!["--window".into(), odd.clone().into_os_string()])
+            .expect("a good line")
+            .expect("a window");
+        assert_eq!(window.folder, Location::from_path(odd));
         // A plain start is not one, and a bad line is refused rather than run as a plain start.
         assert!(secondary_startup(args(&[r"C:\Work"])).expect("fine").is_none());
         assert!(secondary_startup(args(&["--at", "1,2"])).is_err());

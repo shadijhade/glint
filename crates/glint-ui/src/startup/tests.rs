@@ -1,6 +1,6 @@
 use super::toasts::{ToolInstall, ToolInstaller, notice_for, reading_key, reading_percent};
 use super::*;
-use crate::explorer::fake::{FakeDisk, file};
+use crate::explorer::fake::{FakeDisk, file, path_with_unit};
 use crate::explorer::{Notice, ReadingNote, init_with};
 use crate::testing;
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -137,6 +137,33 @@ fn closed(tab: explorer::TabId, can_get_access: bool) -> Notice {
         from_index: false,
         can_get_access,
     }
+}
+
+#[test]
+fn a_secondary_window_opens_its_own_folder_whole_and_a_launch_what_it_names() {
+    let odd = Location::from_path(path_with_unit("C:\\Work\\a", 0xDC00, ""));
+    let window = secondary::SecondaryWindow {
+        folder: odd.clone(),
+        ..secondary::window_on("")
+    };
+    assert_eq!(
+        first_targets(Some(&window), Vec::new()),
+        [explorer::LaunchTarget {
+            path: odd,
+            select: None
+        }]
+    );
+    let named = launch::Target {
+        path: "C:\\Work".into(),
+        select: Some("C:\\Work\\notes.txt".into()),
+    };
+    assert_eq!(
+        first_targets(None, vec![named]),
+        [explorer::LaunchTarget {
+            path: Location::from_path("C:\\Work"),
+            select: Some(PathBuf::from("C:\\Work\\notes.txt"))
+        }]
+    );
 }
 
 #[test]

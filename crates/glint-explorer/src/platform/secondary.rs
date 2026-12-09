@@ -10,8 +10,11 @@
 
 use crate::kit::prelude::*;
 use crate::t;
+use glint_model::location::Location;
 use glint_model::num::saturating_i32;
+use std::ffi::{OsStr, OsString};
 use std::fmt;
+use std::os::windows::ffi::{OsStrExt as _, OsStringExt as _};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
@@ -35,7 +38,7 @@ const MAX_SIZE: i32 = 32_768;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SecondaryWindow {
     /// The folder it opens on.
-    pub folder: String,
+    pub folder: Location,
     /// Its top-left corner on the screen, when it was given.
     pub at: Option<(i32, i32)>,
     /// Its size in pixels, when it was given.
@@ -53,14 +56,14 @@ pub enum ArgError {
     BadValue {
         /// The option, with its dashes.
         option: &'static str,
-        /// The value it was given.
+        /// The value it was given, as text for the log.
         value: String,
     },
     /// An option given twice.
     Twice(&'static str),
     /// `--at`, `--size` or `--main` without `--window`.
     NeedsWindow(&'static str),
-    /// Something a secondary window doesn't take.
+    /// Something a secondary window doesn't take, as text for the log.
     Unexpected(String),
 }
 
@@ -77,11 +80,34 @@ impl fmt::Display for ArgError {
 }
 
 /// `--name=value` as (`--name`, Some(`value`)), `--name` as (`--name`, None).
-fn split_option(arg: &str) -> (&str, Option<&str>) {
-    match arg.split_once('=') {
-        Some((name, value)) if name.starts_with("--") => (name, Some(value)),
-        _ => (arg, None),
+fn split_option(arg: &OsStr) -> (OsString, Option<OsString>) {
+    let units: Vec<u16> = arg.encode_wide().collect();
+    let equals = units.iter().position(|&unit| unit == u16::from(b'='));
+    match equals.and_then(|at| units.split_at_checked(at)) {
+        Some((name, value)) if is_option(arg) => (
+            OsString::from_wide(name),
+            Some(OsString::from_wide(value.get(1..).unwrap_or_default())),
+        ),
+        _ => (arg.to_owned(), None),
     }
+}
+
+/// Whether `arg` starts with `--`, as an option does.
+fn is_option(arg: &OsStr) -> bool {
+    arg.as_encoded_bytes().starts_with(b"--")
+}
+
+/// `text` without the white space at either end, as `str::trim` cuts it, with every other unit kept.
+fn trim(text: &OsStr) -> OsString {
+    let units: Vec<u16> = text.encode_wide().collect();
+    // Every white space character is one UTF-16 unit, and an unpaired surrogate isn't one.
+    let space = |unit: &u16| char::from_u32(u32::from(*unit)).is_some_and(char::is_whitespace);
+    let start = units.iter().position(|unit| !space(unit)).unwrap_or(units.len());
+    let end = units
+        .iter()
+        .rposition(|unit| !space(unit))
+        .map_or(start, |last| last + 1);
+    OsString::from_wide(units.get(start..end).unwrap_or_default())
 }
 
 fn pair(text: &str, separators: &[char]) -> Option<(i32, i32)> {
@@ -89,21 +115,22 @@ fn pair(text: &str, separators: &[char]) -> Option<(i32, i32)> {
     Some((a.trim().parse().ok()?, b.trim().parse().ok()?))
 }
 
-/// Reads a command line (without the program's own path). `Ok(None)` is a plain Glint start (no `--window`);
-/// `Ok(Some(..))` a secondary window; an error says what is wrong, and the window isn't opened.
+/// Reads a command line (without the program's own path), the folder with every unit kept. `Ok(None)` is a plain
+/// Glint start (no `--window`); `Ok(Some(..))` a secondary window; an error says what is wrong, and the window isn't
+/// opened.
 ///
 /// # Errors
 ///
 /// An [`ArgError`] when an option has no value or a bad one, is given twice, comes without `--window`, or the command line has something else.
-pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Option<SecondaryWindow>, ArgError> {
-    let args: Vec<String> = args.into_iter().collect();
-    let mut folder: Option<String> = None;
+pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Option<SecondaryWindow>, ArgError> {
+    let args: Vec<OsString> = args.into_iter().collect();
+    let mut folder: Option<Location> = None;
     let mut at = None;
     let mut size = None;
     let mut main = None;
     let mut needs_window: Option<&'static str> = None;
-    let mut others: Vec<&str> = Vec::new();
-    let mut iter = args.iter().map(String::as_str);
+    let mut others: Vec<&OsStr> = Vec::new();
+    let mut iter = args.iter().map(OsString::as_os_str);
     while let Some(arg) = iter.next() {
         let (name, inline) = split_option(arg);
         let option = [WINDOW, AT, SIZE, MAIN]
@@ -118,33 +145,36 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Option<SecondaryW
             // The next argument is the value, unless it is the next option.
             None => iter
                 .next()
-                .filter(|next| !next.starts_with("--"))
-                .ok_or(ArgError::MissingValue(option))?,
+                .filter(|next| !is_option(next))
+                .ok_or(ArgError::MissingValue(option))?
+                .to_owned(),
         };
         let bad = || ArgError::BadValue {
             option,
-            value: value.to_string(),
+            value: value.display().to_string(),
         };
         let twice = || ArgError::Twice(option);
+        // The numbers are ASCII; a value that isn't text isn't one.
+        let text = value.to_str();
         match option {
             WINDOW => {
-                let value = value.trim();
+                let value = trim(&value);
                 if value.is_empty() {
                     return Err(bad());
                 }
-                if folder.replace(value.to_string()).is_some() {
+                if folder.replace(Location::from_path(value)).is_some() {
                     return Err(twice());
                 }
             }
             AT => {
-                let place = pair(value, &[',']).ok_or_else(bad)?;
+                let place = text.and_then(|text| pair(text, &[','])).ok_or_else(bad)?;
                 if at.replace(place).is_some() {
                     return Err(twice());
                 }
                 needs_window.get_or_insert(AT);
             }
             SIZE => {
-                let (w, h) = pair(value, &['x', 'X']).ok_or_else(bad)?;
+                let (w, h) = text.and_then(|text| pair(text, &['x', 'X'])).ok_or_else(bad)?;
                 if !(1..=MAX_SIZE).contains(&w) || !(1..=MAX_SIZE).contains(&h) {
                     return Err(bad());
                 }
@@ -154,10 +184,8 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Option<SecondaryW
                 needs_window.get_or_insert(SIZE);
             }
             _ => {
-                let pid = value
-                    .trim()
-                    .parse::<u32>()
-                    .ok()
+                let pid = text
+                    .and_then(|text| text.trim().parse::<u32>().ok())
                     .filter(|pid| *pid > 0)
                     .ok_or_else(bad)?;
                 if main.replace(pid).is_some() {
@@ -174,23 +202,24 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Option<SecondaryW
         };
     };
     if let Some(other) = others.first() {
-        return Err(ArgError::Unexpected((*other).to_string()));
+        return Err(ArgError::Unexpected(other.display().to_string()));
     }
     Ok(Some(SecondaryWindow { folder, at, size, main }))
 }
 
-/// The arguments (without the program's path) that start `window`; [`parse`] reads them back.
+/// The arguments (without the program's path) that start `window`, its folder with every unit kept; [`parse`] reads
+/// them back.
 #[must_use]
-pub fn command_line(window: &SecondaryWindow) -> Vec<String> {
-    let mut args = vec![WINDOW.to_string(), window.folder.clone()];
+pub fn command_line(window: &SecondaryWindow) -> Vec<OsString> {
+    let mut args = vec![OsString::from(WINDOW), window.folder.os_text().into_owned()];
     if let Some((x, y)) = window.at {
-        args.extend([AT.to_string(), format!("{x},{y}")]);
+        args.extend([AT.into(), format!("{x},{y}").into()]);
     }
     if let Some((w, h)) = window.size {
-        args.extend([SIZE.to_string(), format!("{w}x{h}")]);
+        args.extend([SIZE.into(), format!("{w}x{h}").into()]);
     }
     if let Some(pid) = window.main {
-        args.extend([MAIN.to_string(), pid.to_string()]);
+        args.extend([MAIN.into(), pid.to_string().into()]);
     }
     args
 }
@@ -242,12 +271,12 @@ pub fn as_secondary(window: SecondaryWindow) -> SecondaryGuard {
     SecondaryGuard
 }
 
-/// A plain secondary window on `folder`, for tests.
+/// A plain secondary window on the place `folder` names, read by [`Location::parse`], for tests.
 #[cfg(any(test, feature = "test-support"))]
 #[must_use]
 pub fn window_on(folder: &str) -> SecondaryWindow {
     SecondaryWindow {
-        folder: folder.to_string(),
+        folder: Location::parse(folder),
         at: None,
         size: None,
         main: None,
@@ -271,7 +300,7 @@ pub struct Spawn {
     /// The program to start.
     pub exe: PathBuf,
     /// Its arguments, one per element.
-    pub args: Vec<String>,
+    pub args: Vec<OsString>,
 }
 
 /// How a process is started: [`spawn_process`] in the app, a recorder in tests. Called off the UI thread.
@@ -347,11 +376,11 @@ pub fn screen_point(window: &Window, point: Point<Pixels>) -> (i32, i32) {
 
 /// What starts a window on `folder` from `window`: its 85% size, the corner for a drop at `drop` (centred
 /// without one) and the main process to follow.
-fn window_for(window: &Window, folder: &str, drop: Option<(i32, i32)>) -> SecondaryWindow {
+fn window_for(window: &Window, folder: &Location, drop: Option<(i32, i32)>) -> SecondaryWindow {
     let scale = window.scale_factor();
     let bounds = window.bounds().size;
     SecondaryWindow {
-        folder: folder.to_string(),
+        folder: folder.clone(),
         at: drop.map(|drop| corner_for_drop(drop, scale)),
         size: Some(new_window_size(
             (f32::from(bounds.width), f32::from(bounds.height)),
@@ -367,7 +396,7 @@ fn window_for(window: &Window, folder: &str, drop: Option<(i32, i32)>) -> Second
 pub fn open_window(
     window: &mut Window,
     cx: &mut App,
-    folder: &str,
+    folder: &Location,
     drop: Option<(i32, i32)>,
     then: impl FnOnce(&mut Window, &mut App) + 'static,
 ) {
@@ -439,11 +468,12 @@ pub fn open_main_settings(window: &mut Window, cx: &mut App, section: Option<&st
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::explorer::fake::path_with_unit;
     use std::sync::PoisonError;
     use std::time::Duration;
 
-    fn args(list: &[&str]) -> Vec<String> {
-        list.iter().map(ToString::to_string).collect()
+    fn args(list: &[&str]) -> Vec<OsString> {
+        list.iter().map(OsString::from).collect()
     }
 
     #[test]
@@ -455,7 +485,7 @@ mod tests {
     #[test]
     fn the_whole_command_line_is_read_and_written_back_the_same() {
         let window = SecondaryWindow {
-            folder: "C:\\Users\\Me\\My Files".into(),
+            folder: Location::from_path("C:\\Users\\Me\\My Files"),
             at: Some((-120, 40)),
             size: Some((1054, 663)),
             main: Some(4242),
@@ -485,15 +515,29 @@ mod tests {
         let equals = parse(args(&["--WINDOW=D:\\Data", "--at=10,20", "--main=7"]))
             .expect("parses")
             .expect("a window");
-        assert_eq!(equals.folder, "D:\\Data");
+        assert_eq!(equals.folder, Location::from_path("D:\\Data"));
         assert_eq!(equals.at, Some((10, 20)));
         assert_eq!(equals.main, Some(7));
         // An Arabic folder name survives the round trip.
         let arabic = SecondaryWindow {
-            folder: "C:\\\u{645}\u{631}\u{62d}\u{628}\u{627}".into(),
+            folder: Location::from_path("C:\\\u{645}\u{631}\u{62d}\u{628}\u{627}"),
             ..window_on("")
         };
         assert_eq!(parse(command_line(&arabic)), Ok(Some(arabic)));
+    }
+
+    #[test]
+    fn a_folder_whose_name_is_not_valid_unicode_reaches_the_new_window_whole() {
+        let folder = Location::from_path(path_with_unit("C:\\Work\\a", 0xD800, "b"));
+        let window = SecondaryWindow {
+            folder: folder.clone(),
+            ..window_on("")
+        };
+        assert_eq!(parse(command_line(&window)), Ok(Some(window)));
+        // In the equals form with a space after it, too.
+        let mut equals = OsString::from("--window= ");
+        equals.push(folder.os_text());
+        assert_eq!(parse([equals]).ok().flatten().map(|w| w.folder), Some(folder));
     }
 
     #[test]
@@ -659,7 +703,8 @@ mod tests {
             )
         });
         let flag = started.clone();
-        window.update(|window, cx| open_window(window, cx, "C:\\Work", None, move |_, _| flag.set(true)));
+        let work = Location::from_path("C:\\Work");
+        window.update(|window, cx| open_window(window, cx, &work, None, move |_, _| flag.set(true)));
         settle(&mut window);
         let all = lock(&spawned).clone();
         assert_eq!(all.len(), 1, "one process");
@@ -667,7 +712,7 @@ mod tests {
         assert_eq!(
             parse(all[0].args.clone()),
             Ok(Some(SecondaryWindow {
-                folder: "C:\\Work".into(),
+                folder: work.clone(),
                 at: None,
                 size: Some(new_window_size(opener, scale)),
                 main: Some(std::process::id()),
@@ -678,13 +723,14 @@ mod tests {
         assert!(started.get(), "what follows a started window runs");
 
         // A tab dropped at a screen point: the corner is up and left of it.
-        window.update(|window, cx| open_window(window, cx, "C:\\Work", Some((1000, 500)), |_, _| {}));
+        window.update(|window, cx| open_window(window, cx, &work, Some((1000, 500)), |_, _| {}));
         settle(&mut window);
         let all = lock(&spawned).clone();
         let window_args = parse(all[1].args.clone()).expect("good arguments").expect("a window");
         assert_eq!(window_args.at, Some(corner_for_drop((1000, 500), scale)));
         // An Arabic folder reaches the command line whole.
-        window.update(|window, cx| open_window(window, cx, "C:\\\u{645}\u{631}\u{62d}\u{628}\u{627}", None, |_, _| {}));
+        let arabic = Location::from_path("C:\\\u{645}\u{631}\u{62d}\u{628}\u{627}");
+        window.update(|window, cx| open_window(window, cx, &arabic, None, |_, _| {}));
         settle(&mut window);
         let all = lock(&spawned).clone();
         assert_eq!(all[2].args[1], "C:\\\u{645}\u{631}\u{62d}\u{628}\u{627}");
@@ -698,7 +744,7 @@ mod tests {
             main: Some(4321),
             ..window_on("C:\\Here")
         });
-        window.update(|window, cx| open_window(window, cx, "C:\\There", None, |_, _| {}));
+        window.update(|window, cx| open_window(window, cx, &Location::from_path("C:\\There"), None, |_, _| {}));
         settle(&mut window);
         let all = lock(&spawned).clone();
         assert_eq!(
@@ -713,7 +759,8 @@ mod tests {
         let (mut window, spawned) = rig(cx, Err(std::io::ErrorKind::PermissionDenied));
         let started = Rc::new(Cell::new(false));
         let flag = started.clone();
-        window.update(|window, cx| open_window(window, cx, "C:\\Work", None, move |_, _| flag.set(true)));
+        let work = Location::from_path("C:\\Work");
+        window.update(|window, cx| open_window(window, cx, &work, None, move |_, _| flag.set(true)));
         settle(&mut window);
         assert_eq!(lock(&spawned).len(), 1);
         assert!(!started.get());

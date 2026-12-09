@@ -12,6 +12,7 @@
 //! [`Request`](super::ExplorerEvent::Request)).
 
 use super::types::TabId;
+use glint_model::location::Location;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -130,11 +131,11 @@ pub struct SizedLine<'a> {
 /// [`ExplorerEvent::Request`](super::ExplorerEvent::Request).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Request {
-    /// Open a window of its own on this folder (`open_window`), as Ctrl+N and "Open in new window" do. The
-    /// path is always a folder (a file or This PC's gets the home folder).
+    /// Open a window of its own on this folder (`open_window`), as Ctrl+N and "Open in new window" do. It is always
+    /// a folder (This PC and the other places get the home folder).
     NewWindow {
         /// The folder to open.
-        path: String,
+        folder: Location,
     },
 }
 

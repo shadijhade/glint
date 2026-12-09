@@ -282,8 +282,7 @@ pub(super) fn places_and_windows(inputs: &Inputs, bin: bool, push: &mut impl FnM
             t!("New window"),
             I::AppWindow,
             MenuEvent::OpenInNewWindow {
-                // A new window is handed its folder as text.
-                path: inputs.path.text().into_owned(),
+                folder: inputs.path.clone(),
             },
         );
         command.shortcut = shortcut_of(|| Box::new(actions::NewWindow));

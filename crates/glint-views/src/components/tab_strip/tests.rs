@@ -555,7 +555,7 @@ fn a_tab_dropped_beyond_the_window_opens_its_folder_in_a_window_there_and_closes
     let (drop, scale) = cx.update(|window, _| (secondary::screen_point(window, to), window.scale_factor()));
     let windows = started(&spawned);
     assert_eq!(windows.len(), 1, "one new window");
-    assert_eq!(windows[0].folder, "C:\\a", "the dragged tab's folder");
+    assert_eq!(windows[0].folder, Location::parse("C:\\a"), "the dragged tab's folder");
     assert_eq!(windows[0].at, Some(secondary::corner_for_drop(drop, scale)));
     assert_eq!(windows[0].main, Some(std::process::id()));
     assert_eq!(

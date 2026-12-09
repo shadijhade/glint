@@ -1277,7 +1277,8 @@ fn new_window_starts_another_glint_on_the_folder_shown_or_the_one_asked_for(cx: 
     visual.dispatch_action(actions::NewWindow);
     settle(&mut visual);
     // "Open in new window" on a folder, from the menus and the palette.
-    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.open_in_new_window(Some("C:\\Work\\src"), cx)));
+    let src = Location::from_path("C:\\Work\\src");
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.open_in_new_window(Some(&src), cx)));
     settle(&mut visual);
     let windows: Vec<_> = spawned
         .lock()
@@ -1294,7 +1295,7 @@ fn new_window_starts_another_glint_on_the_folder_shown_or_the_one_asked_for(cx: 
         .filter_map(|(_, parsed)| parsed.clone().ok().flatten())
         .map(|w| w.folder)
         .collect();
-    assert_eq!(folders, ["C:\\Work", "C:\\Work\\src"]);
+    assert_eq!(folders, [Location::from_path("C:\\Work"), src]);
     // The key is Ctrl+N.
     assert!(
         actions::BINDINGS
@@ -1325,8 +1326,37 @@ fn a_menu_command_chosen_in_the_palette_reaches_the_workspace_through_the_menus_
         .filter_map(|spawn| secondary::parse(spawn.args.clone()).ok().flatten())
         .map(|w| w.folder)
         .collect();
-    assert_eq!(folders, ["C:\\Work"]);
+    assert_eq!(folders, [Location::from_path("C:\\Work")]);
     visual.update(|window, cx| assert!(!window.has_active_dialog(cx), "the palette closed"));
+}
+
+#[gpui_kit::test]
+fn a_new_window_opens_on_a_folder_whose_name_is_not_valid_unicode_as_it_is(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let odd = Location::from_path(path_with_unit("C:\\Work\\a", 0xD800, ""));
+    // The fake files its folders by their paths as text.
+    let mut visual = open_workspace_on(cx, false, |disk| {
+        disk.folder("C:\\Work\\a\u{FFFD}", vec![]);
+    })
+    .0;
+    let spawned = record_windows(&mut visual);
+    visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| e.navigate(odd.clone(), explorer::NavOptions::default(), cx));
+    });
+    settle(&mut visual);
+    // Ctrl+N on the folder shown, and "Open in new window" on it.
+    visual.dispatch_action(actions::NewWindow);
+    settle(&mut visual);
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.open_in_new_window(Some(&odd), cx)));
+    settle(&mut visual);
+    let folders: Vec<_> = spawned
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .iter()
+        .filter_map(|spawn| secondary::parse(spawn.args.clone()).ok().flatten())
+        .map(|w| w.folder)
+        .collect();
+    assert_eq!(folders, [odd.clone(), odd]);
 }
 
 #[gpui_kit::test]

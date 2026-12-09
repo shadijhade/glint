@@ -80,15 +80,7 @@ pub(crate) fn start(cx: &mut App, request: launch::Request) {
     // The first folders (last time's tabs, or what Glint was started with), then later launches: those wait
     // for the first ones, since the restored session would replace tabs placed before it. (A secondary window has
     // no session to restore: its one folder is its one tab.)
-    // A launch names its folders and items as text.
-    let targets = request
-        .open
-        .into_iter()
-        .map(|target| explorer::LaunchTarget {
-            path: Location::parse(&target.path),
-            select: target.select.map(PathBuf::from),
-        })
-        .collect();
+    let targets = first_targets(secondary_window.as_ref(), request.open);
     let first = explorer::explorer(cx).update(cx, |explorer, cx| explorer.init_explorer(targets, cx));
     glint_core::startup::mark("first folders asked for");
     let reveal = reveal_after_a_moment(cx, secondary_window.is_none() && !request.tray);
@@ -98,6 +90,28 @@ pub(crate) fn start(cx: &mut App, request: launch::Request) {
 
     if request.quick_search && services.contains(&Service::QuickSearchWindow) {
         quick_search(cx);
+    }
+}
+
+/// What a start opens first: a secondary window's one folder, read whole from its command line, or the folders and
+/// items a launch names.
+fn first_targets(
+    secondary_window: Option<&secondary::SecondaryWindow>,
+    open: Vec<launch::Target>,
+) -> Vec<explorer::LaunchTarget> {
+    match secondary_window {
+        Some(secondary_window) => vec![explorer::LaunchTarget {
+            path: secondary_window.folder.clone(),
+            select: None,
+        }],
+        // A launch names its folders and items as text.
+        None => open
+            .into_iter()
+            .map(|target| explorer::LaunchTarget {
+                path: Location::parse(&target.path),
+                select: target.select.map(PathBuf::from),
+            })
+            .collect(),
     }
 }
 

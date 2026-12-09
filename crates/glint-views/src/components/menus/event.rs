@@ -6,6 +6,7 @@
 //! done by the menus themselves.
 
 use crate::dialogs::batch_rename::Item;
+use glint_model::location::Location;
 use std::path::PathBuf;
 
 /// How `Compress to` packs.
@@ -81,7 +82,7 @@ pub enum MenuEvent {
     /// "Previous versions…" of a file, or "Previous versions of this folder".
     PreviousVersions { path: String },
     /// "Open in new window".
-    OpenInNewWindow { path: String },
+    OpenInNewWindow { folder: Location },
     /// "Open file location": the folder the item is in, with it selected.
     OpenFileLocation { path: PathBuf },
     /// "Remove from Recent".

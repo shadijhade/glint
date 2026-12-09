@@ -90,7 +90,9 @@ impl Facts<'_> {
                 Entry::ask(
                     t!("Open in new window"),
                     IconName::AppWindow,
-                    MenuEvent::OpenInNewWindow { path: path_text(e) },
+                    MenuEvent::OpenInNewWindow {
+                        folder: Location::from_path(e.path.clone()),
+                    },
                 )
                 .hinted("Ctrl+N")
                 .node(),
