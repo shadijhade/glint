@@ -389,8 +389,7 @@ impl MarkItem {
     }
 }
 
-/// What a dragged preview pane's width is saved as: the handle never leaves it narrower than the pane's least
-/// (`Math.max(256, width)`).
+/// What a dragged preview pane's width is saved as, never narrower than [`preview::MIN_WIDTH`].
 pub(super) fn dragged_preview_width(width: f32) -> f64 {
     f64::from(width.max(preview::MIN_WIDTH))
 }

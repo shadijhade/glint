@@ -1,23 +1,13 @@
-//! The main window: the title bar with the tab strip, the address bar, the resizable sidebar, one or two file
-//! panes, the status bar. The views in `components` fill it; this file places them and wires what they hand out (their
-//! events, and the window's actions) to the explorer model and to the parts that own the rest.
-//!
-//! The window is one bar, a rail, and a sheet with a dock at its foot:
-//!
-//! | Area                    | View                                                                 |
-//! |-------------------------|----------------------------------------------------------------------|
-//! | The bar (the title bar) | gpui-component's `TitleBar` (snap layouts), holding Glint's mark (the app's menu: Settings, the palette, the shortcut sheet), the [`AddressBar`] (Back, Forward, Up, and one field: where you are, and the search of names and of what the files hold), Update |
-//! | The rail                | the open tabs ([`TabStrip`], a list), then the [`Sidebar`]: places and the folder tree |
-//! | The sheet               | each pane: [`ThisPc`], the [`DiskUsage`] map, the [`FileGrid`], the [`FileList`] or the [`ColumnsView`]; [`FrequentFolders`] above Recent, [`GalleryMonths`] beside the Gallery; the preview pane at the end edge; the terminal under the panes |
-//! | The dock                | the [`StatusBar`] at its two ends and the [`CommandBar`]'s island in its middle (New, Cut, Copy, Paste, views, tools) |
-//! | Over everything         | the [`CopyQueue`] panel and the [`MenuHost`]'s menus                 |
+//! The main window, which is one bar, a rail, and a sheet with a dock at its foot (docs/architecture/ui.md, "The
+//! window"). The views in `components` fill it. This module places them and wires their events and the window's
+//! actions to the explorer model and to the parts that own the rest.
 //!
 //! - The root has `key_context("Workspace")` and tracks focus, so the key bindings in [`crate::actions`] are
 //!   live; handlers are `.on_action(cx.listener(...))` on the root. The views handle their own contexts
 //!   (`FileList`, `AddressBar`...) and let the rest bubble up to here.
 //! - Each view reads the explorer itself; the workspace only decides which view a pane shows and forwards
-//!   what the views can't do alone. What belongs to a later part says so with `Workspace::not_yet`.
-//! - The window's background material (Mica) follows the theme: while it is on, chrome is see-through.
+//!   what the views can't do alone.
+//! - The window's background material (Mica) follows the theme, and while it is on the chrome is see-through.
 
 mod chrome;
 mod commands;
@@ -159,10 +149,10 @@ enum Shown {
     Columns,
 }
 
-/// The main window's content.
 /// A pane's README as last looked for, with the listing it was looked for in (Weak so `let_go` frees it off-thread).
 type ReadmeFound = Option<(std::sync::Weak<[FileEntry]>, Option<FileEntry>)>;
 
+/// The main window's content.
 pub(crate) struct Workspace {
     focus: FocusHandle,
     tabs: Entity<TabStrip>,
@@ -178,10 +168,10 @@ pub(crate) struct Workspace {
     /// The preview pane at the end edge, while the setting shows it: dropped while hidden, since Windows'
     /// previewers are windows of their own that go only with it.
     preview: Option<Entity<PreviewPane>>,
-    /// The first pane and, once dual-pane view first opens, the second: its ten views are made then, not at
+    /// The first pane and, once dual-pane view first opens, the second: its views are made then, not at
     /// start (each observes the explorer, and so worked on every key press with one pane shown).
     panes: [Option<PaneViews>; 2],
-    /// The command bar above the panes.
+    /// The commands' island over the middle of the dock.
     command_bar: Entity<CommandBar>,
     /// The sidebar's width, as dragged (within [`SIDEBAR`]); it starts at [`SIDEBAR_START`].
     sidebar_width: Pixels,
