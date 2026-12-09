@@ -95,7 +95,8 @@ impl Session {
         Ok(Self(handle))
     }
 
-    /// Registers the files at `paths` with the session. Each path goes as it is, without the `\\?\` prefix.
+    /// Registers the files at `paths` with the session. Each path goes as it is, without the `\\?\` prefix, as
+    /// Restart Manager refuses a name of `MAX_PATH` units or more with `ERROR_WRITE_FAULT`, prefix or not.
     ///
     /// # Errors
     ///

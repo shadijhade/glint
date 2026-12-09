@@ -22,7 +22,7 @@ use windows::Win32::Storage::Vhd::{
     VIRTUAL_STORAGE_TYPE_VENDOR_MICROSOFT,
 };
 use windows::Win32::System::Diagnostics::Debug::{SEM_FAILCRITICALERRORS, SetThreadErrorMode, THREAD_ERROR_MODE};
-use windows::core::{HSTRING, PCWSTR};
+use windows::core::PCWSTR;
 
 /// The drive letters in use at one moment, as `GetLogicalDrives` gives them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -216,13 +216,14 @@ pub fn attach_disc_image(path: &Path) -> Result<(), CallError> {
         DeviceId: VIRTUAL_STORAGE_TYPE_DEVICE_ISO,
         VendorId: VIRTUAL_STORAGE_TYPE_VENDOR_MICROSOFT,
     };
+    let path = wide_path(path);
     let mut disk = HANDLE::default();
-    // SAFETY: `storage` is a local, the path an `HSTRING` that lives until the call returns, and `disk` a local the
+    // SAFETY: `storage` is a local, `path` ends in a zero and lives until the call returns, and `disk` is a local the
     // call writes. The handle it gives is owned below.
     unsafe {
         OpenVirtualDisk(
             &raw const storage,
-            &HSTRING::from(path.as_os_str()),
+            PCWSTR(path.as_ptr()),
             VIRTUAL_DISK_ACCESS_READ,
             OPEN_VIRTUAL_DISK_FLAG_NONE,
             None,
@@ -258,6 +259,7 @@ pub fn attach_disc_image(path: &Path) -> Result<(), CallError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;
 
     #[test]
     fn letters_are_read_from_their_bits() {
@@ -299,5 +301,20 @@ mod tests {
         assert!(!volume_names(&root).expect("the names").file_system.is_empty());
         let space = space(&windows).expect("the space");
         assert!(space.total > 0 && space.available <= space.total);
+    }
+
+    #[test]
+    fn a_disc_image_past_max_path_is_looked_for_where_it_is() {
+        let folder = std::env::temp_dir().join(format!("glint-win-volumes-long-{}", std::process::id()));
+        let deep = folder.join("a".repeat(120)).join("b".repeat(120));
+        std::fs::create_dir_all(&deep).expect("the folders are made");
+        // No image is there, so nothing is attached.
+        let missing = attach_disc_image(&deep.join("missing.iso"));
+        std::fs::remove_dir_all(&folder).expect("the folders are removed");
+        let error = missing.expect_err("there is no image");
+        assert_eq!(
+            (error.call(), error.code()),
+            ("OpenVirtualDisk", ERROR_FILE_NOT_FOUND.to_hresult())
+        );
     }
 }

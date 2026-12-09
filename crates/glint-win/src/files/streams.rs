@@ -1,6 +1,6 @@
 //! The NTFS streams of a file or folder, each with its name and size.
 
-use crate::text::wide;
+use crate::text::wide_path;
 use std::ffi::OsString;
 use std::io;
 use std::os::windows::ffi::OsStringExt;
@@ -36,7 +36,7 @@ impl Drop for Search {
 ///
 /// When the streams can't be listed, as when nothing is at `path`.
 pub fn streams(path: &Path) -> io::Result<Vec<Stream>> {
-    let path = wide(path);
+    let path = wide_path(path);
     let mut data = WIN32_FIND_STREAM_DATA::default();
     // SAFETY: `path` ends in a NUL and outlives the call, and `data` is the structure `FindStreamInfoStandard` fills.
     let first = unsafe {
@@ -97,5 +97,21 @@ mod tests {
         assert_eq!(found, [named("::$DATA", 4), named(":extra:$DATA", 12)]);
         assert_eq!(empty.expect("a folder's streams"), []);
         assert!(missing.is_err());
+    }
+
+    #[test]
+    fn a_file_past_max_path_has_its_streams_listed() {
+        let folder = std::env::temp_dir().join(format!("glint-win-streams-long-{}", std::process::id()));
+        let deep = folder.join("a".repeat(120)).join("b".repeat(120));
+        std::fs::create_dir_all(&deep).expect("the folders are made");
+        let file = deep.join("long.txt");
+        std::fs::write(&file, b"four").expect("the file is written");
+        let found = streams(&file);
+        std::fs::remove_dir_all(&folder).expect("the folders are removed");
+        let own = Stream {
+            name: "::$DATA".into(),
+            size: 4,
+        };
+        assert_eq!(found.expect("the file's streams"), [own]);
     }
 }
