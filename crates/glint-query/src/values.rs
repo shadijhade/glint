@@ -37,14 +37,14 @@ pub(crate) fn whole(text: &str) -> Option<u64> {
     text.parse().ok()
 }
 
-/// "90" or "90s", "5m", "1.5h", "1:30" or "1:02:03", in seconds.
+/// "90" or "90s", "5m", "1.5h", "1:30" or "1:02:03", in seconds, or `None` past `u64::MAX` seconds.
 pub(crate) fn seconds(text: &str) -> Option<u64> {
     if text.contains(':') {
         return text.split(':').try_fold(0u64, |total, part| {
             (part.len() <= 2 || total == 0)
                 .then(|| part.parse::<u64>().ok())
                 .flatten()
-                .map(|n| total * 60 + n)
+                .and_then(|n| total.checked_mul(60)?.checked_add(n))
         });
     }
     let at = text

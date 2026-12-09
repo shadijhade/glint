@@ -99,6 +99,7 @@ fn reads_what_photos_videos_and_songs_say() {
         "height:>",
         "duration:5x",
         "duration:1:300",
+        "duration:999999999999999999:00",
         "taken:2023-02-29",
         "taken:2024-13",
         "taken:24",
