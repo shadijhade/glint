@@ -13,10 +13,13 @@ use crate::{core_bridge, state, t};
 use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::marks::Followed;
 use glint_core::marks::apply::apply_labels;
+use glint_core::marks::import::PlanError;
 use glint_model::format::plural;
 use glint_model::marks::Label;
+use glint_model::marks::xyplorer::XyError;
 use gpui_kit::gpui::{AnyWindowHandle, App, Context, Global};
 use std::future::Future;
+use std::io;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -29,10 +32,34 @@ pub(crate) const QUIET: Duration = Duration::from_secs(5);
 pub(crate) enum FollowError {
     /// Core's follow couldn't read what XYplorer left.
     #[error(transparent)]
-    Plan(#[from] glint_core::marks::import::PlanError),
+    Plan(#[from] PlanError),
     /// Core's task panicked or was cancelled.
     #[error(transparent)]
     Task(#[from] JoinError),
+}
+
+/// Which failure a question met, told apart without the error's text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Failure {
+    /// `tag.dat` couldn't be read, for this reason.
+    Unreadable(io::ErrorKind),
+    /// `tag.dat` is too big to be a tag database.
+    TooBig,
+    /// The file isn't a tag database that Glint reads.
+    NotTags,
+    /// Core's task panicked or was cancelled.
+    Stopped,
+}
+
+impl Failure {
+    fn of(error: &FollowError) -> Self {
+        match error {
+            FollowError::Plan(PlanError::Unreadable(error)) => Self::Unreadable(error.kind()),
+            FollowError::Plan(PlanError::TooBig | PlanError::Xyplorer(XyError::TooBig)) => Self::TooBig,
+            FollowError::Plan(PlanError::Export(_) | PlanError::Xyplorer(XyError::NotTags)) => Self::NotTags,
+            FollowError::Plan(PlanError::Task(_)) | FollowError::Task(_) => Self::Stopped,
+        }
+    }
 }
 
 /// What answers "did the followed `tag.dat` change?", given Settings' labels as they are now: in the app core's
@@ -50,6 +77,8 @@ struct Follow {
     was_on: bool,
     /// The window that says the line.
     window: Option<AnyWindowHandle>,
+    /// The failure said last, which isn't said again until an answer or another failure comes.
+    said_failure: Option<Failure>,
 }
 
 impl Global for Follow {}
@@ -87,6 +116,7 @@ fn install<V: 'static>(cx: &mut App, source: Source, clock: Rc<dyn Fn() -> Insta
         last_answer: None,
         was_on,
         window: None,
+        said_failure: None,
     });
     cx.observe_new(|_: &mut V, window, cx: &mut Context<V>| {
         let Some(window) = window else { return };
@@ -144,13 +174,23 @@ fn line(marks: u64) -> SharedString {
     )
 }
 
-/// What came: the rows read again and one quiet line. An error says nothing (it is tried again next time).
+/// What came: the rows read again and one quiet line. A failure is tried again next time.
 fn answered(cx: &mut App, answer: Result<Option<Followed>, FollowError>) {
     let follow = cx.global_mut::<Follow>();
     follow.asking = false;
     follow.last_answer = Some((follow.clock)());
     let window = follow.window;
-    let Ok(Some(followed)) = answer else { return };
+    let followed = match answer {
+        Ok(followed) => {
+            follow.said_failure = None;
+            followed
+        }
+        Err(error) => {
+            failed(cx, window, &error);
+            return;
+        }
+    };
+    let Some(followed) = followed else { return };
     let marks = followed.came.saturating_add(followed.gone);
     if marks == 0 {
         return;
@@ -166,6 +206,23 @@ fn answered(cx: &mut App, answer: Result<Option<Followed>, FollowError>) {
         window
             .update(cx, |_, window, cx| {
                 window.push_notification(Notification::info(line(marks)), cx);
+            })
+            .ok();
+    }
+}
+
+/// Notes `error` in the crash log and says it in `window`, unless it is the failure said last.
+fn failed(cx: &mut App, window: Option<AnyWindowHandle>, error: &FollowError) {
+    let failure = Failure::of(error);
+    if cx.global_mut::<Follow>().said_failure.replace(failure) == Some(failure) {
+        return;
+    }
+    glint_core::crash::note(format_args!("couldn't follow XYplorer's tag.dat: {error}"));
+    if let Some(window) = window {
+        window
+            .update(cx, |_, window, cx| {
+                let notice = Notification::warning(error.to_string()).title(t!("Couldn't keep following XYplorer"));
+                window.push_notification(notice, cx);
             })
             .ok();
     }
@@ -273,12 +330,7 @@ mod tests {
             paths: vec!["C:\\a.txt".into(), "C:\\b.txt".into()],
             labels: Vec::new(),
         };
-        let answers = vec![
-            Ok(Some(followed)),
-            Ok(None),
-            Err(FollowError::Task(core_bridge::panicked("tag.dat is locked"))),
-            Ok(Some(Followed::default())),
-        ];
+        let answers = vec![Ok(Some(followed)), Ok(None), Ok(Some(Followed::default()))];
         let (mut visual, fake) = start(cx, false, false, answers);
         let heard: Rc<RefCell<Vec<TagsChanged>>> = Rc::default();
         let sink = heard.clone();
@@ -301,14 +353,45 @@ mod tests {
             assert_eq!(line(3), "3 marks came from XYplorer");
             assert_eq!(line(1), "1 mark came from XYplorer");
         });
-        // Nothing changed, an error, and an answer of zero: no event, no line.
-        for _ in 0..3 {
+        // Nothing changed, and an answer of zero: no event, no line.
+        for _ in 0..2 {
             fake.now.set(fake.now.get() + Duration::from_secs(6));
             to_the_front(&mut visual);
         }
-        assert_eq!(fake.asked.get(), 4);
+        assert_eq!(fake.asked.get(), 3);
         assert_eq!(heard.borrow().len(), 1, "no more events");
         visual.update(|window, cx| assert_eq!(window.notifications(cx).len(), 1, "still the one line"));
+    }
+
+    #[gpui_kit::test]
+    fn a_failure_is_said_once_until_an_answer_or_another_failure_comes(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let gone = || Err(FollowError::Plan(PlanError::Unreadable(io::ErrorKind::NotFound.into())));
+        let answers = vec![
+            gone(),
+            gone(),
+            Err(FollowError::Task(core_bridge::panicked("tag.dat is locked"))),
+            Ok(None),
+            gone(),
+        ];
+        let notices = |visual: &mut VisualTestContext| {
+            visual.update(|window, cx| {
+                window.render_frame(cx);
+                window.notifications(cx).len()
+            })
+        };
+        let (mut visual, fake) = start(cx, true, false, answers);
+        visual.run_until_parked();
+        let mut said = vec![notices(&mut visual)];
+        for _ in 0..4 {
+            fake.now.set(fake.now.get() + Duration::from_secs(6));
+            to_the_front(&mut visual);
+            said.push(notices(&mut visual));
+        }
+        assert_eq!(fake.asked.get(), 5);
+        // The first failure is said, the same one again isn't, another one is, an answer says nothing, and after it
+        // the first failure is said again.
+        assert_eq!(said, [1, 1, 2, 2, 3]);
     }
 
     #[gpui_kit::test]
