@@ -217,6 +217,7 @@ unsafe extern "system" fn service_main(_argc: u32, _argv: *mut PWSTR) {
     };
     if remove.load(Ordering::SeqCst) {
         report(status, SERVICE_STOP_PENDING, 0, 30_000);
+        // Nowhere to report a failure: the log is in the data folder this deletes.
         let _ = crate::install::remove_self();
     }
     report(status, SERVICE_STOPPED, exit, 0);

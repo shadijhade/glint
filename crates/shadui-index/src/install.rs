@@ -473,12 +473,9 @@ pub fn uninstall() -> Result<(), StepError> {
         // SAFETY: `service` is open.
         unsafe { DeleteService(service.0) }.map_err(|e| fail(os_error(e)))?;
     }
-    // The snapshots hold every file name: they go too.
-    if let Ok(data) = win::data_dir() {
-        let _ = fs::remove_dir_all(&data);
-        if let Some(parent) = data.parent() {
-            let _ = fs::remove_dir(parent);
-        }
+    // The service is gone already, so snapshots left behind are reported, not a failed uninstall.
+    if let Err(e) = remove_data() {
+        eprintln!("Couldn't delete the service's data folder: {e}");
     }
     let dir = install_dir().map_err(fail)?;
     let installed = dir.join(crate::SERVICE_EXE);
@@ -498,6 +495,27 @@ pub fn uninstall() -> Result<(), StepError> {
     Ok(())
 }
 
+/// Deletes the service's data folder, whose snapshots hold every file name, and the folder above it if that is
+/// left empty.
+///
+/// # Errors
+///
+/// When the data folder is there but can't be deleted, as when something holds a file in it open.
+fn remove_data() -> io::Result<()> {
+    let Ok(data) = win::data_dir() else {
+        return Ok(());
+    };
+    let removed = match fs::remove_dir_all(&data) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+        other => other,
+    };
+    if let Some(parent) = data.parent() {
+        // Fails, as it should, while anything else is in it.
+        let _ = fs::remove_dir(parent);
+    }
+    removed
+}
+
 /// Removes the service from inside it, once the Microsoft Store package that installed it is gone
 /// (store.rs): Windows deletes the service as it stops, its snapshots go now, and its executable, which
 /// is running, is moved aside and deleted at the next restart (as is its folder, if nothing is in it
@@ -513,12 +531,8 @@ pub fn remove_self() -> io::Result<()> {
         // SAFETY: `service` is open.
         unsafe { DeleteService(service.0) }.map_err(os_error)?;
     }
-    if let Ok(data) = win::data_dir() {
-        let _ = fs::remove_dir_all(&data);
-        if let Some(parent) = data.parent() {
-            let _ = fs::remove_dir(parent);
-        }
-    }
+    // Nowhere to report a failure: the service is stopping, and its log is in that folder.
+    let _ = remove_data();
     let dir = install_dir()?;
     let removed = dir.join(format!("{}.removed", crate::SERVICE_EXE));
     let (exe, removed_w, dir_w) = (wide(dir.join(crate::SERVICE_EXE)), wide(&removed), wide(&dir));
