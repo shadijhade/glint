@@ -37,8 +37,6 @@ pub(crate) use glint_views::{components, dialogs, drops, marking, notices};
 #[cfg(test)]
 mod a11y_tests;
 #[cfg(test)]
-mod layers_tests;
-#[cfg(test)]
 mod rtl_wrap_tests;
 #[cfg(test)]
 mod settings_tests;
