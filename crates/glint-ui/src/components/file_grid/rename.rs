@@ -87,8 +87,7 @@ impl FileGrid {
     /// bar, a dialog) leaves the focus where they put it.
     fn end_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(rename) = self.rename.take() else { return };
-        let input = rename.state.read(cx).focus_handle(cx);
-        take_focus_back(&self.focus, input, window, cx);
+        take_focus_back(&self.focus, &rename.state, window, cx);
     }
 
     /// Enter or leaving the box renames to what is typed; Escape cancels. Says it once, to the explorer's

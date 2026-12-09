@@ -536,8 +536,13 @@ impl<T: 'static> DialogView<T> {
 
 /// After this frame (the focus isn't changed mid-render), gives the keyboard to `view` when nothing has it, or when
 /// what has it is `input`, a box that has gone. Focus the person moved anywhere else stays there.
-pub fn take_focus_back(view: &gpui_kit::FocusHandle, input: gpui_kit::FocusHandle, window: &mut Window, cx: &mut App) {
-    let view = view.clone();
+pub fn take_focus_back(
+    view: &gpui_kit::FocusHandle,
+    input: &impl gpui_kit::Focusable,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let (view, input) = (view.clone(), input.focus_handle(cx));
     window.defer(cx, move |window, cx| {
         let free = match window.focused(cx) {
             None => true,
