@@ -239,19 +239,6 @@ fn a_shadow_copy_top_keeps_its_name_in_the_trail() {
 }
 
 #[test]
-fn text_converts_to_a_location_as_it_parses() {
-    assert_eq!(Location::from(r"D:\Studio"), Location::parse(r"D:\Studio"));
-    assert_eq!(
-        Location::from(paths::GALLERY.to_string()),
-        Location::Place(Place::Gallery)
-    );
-    assert_eq!(
-        Location::from(r"C:\a.zip\b".to_string()),
-        Location::parse(r"C:\a.zip\b")
-    );
-}
-
-#[test]
 fn json_holds_the_text_or_the_units_of_a_path_that_is_not_valid_unicode() {
     for text in [
         paths::THIS_PC,

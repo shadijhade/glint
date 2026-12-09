@@ -384,32 +384,3 @@ impl<'de> Deserialize<'de> for Location {
         path_json::deserialize::<D, OsString>(deserializer).map(Location::from_path)
     }
 }
-
-/// [`Location::parse`], a transitional conversion for callers that pass a place as text until they pass a `Location`.
-impl From<&str> for Location {
-    fn from(text: &str) -> Self {
-        Location::parse(text)
-    }
-}
-
-/// [`Location::parse`], a transitional conversion for callers that pass a place as text until they pass a `Location`.
-impl From<String> for Location {
-    fn from(text: String) -> Self {
-        Location::from_path(text)
-    }
-}
-
-/// [`Location::parse`], a transitional conversion for callers that pass a place as text until they pass a `Location`.
-impl From<&String> for Location {
-    fn from(text: &String) -> Self {
-        Location::parse(text)
-    }
-}
-
-/// Whether [`Location::parse`] reads `text` as this location, a transitional comparison for callers that hold a place
-/// as text until they hold a `Location`.
-impl PartialEq<String> for Location {
-    fn eq(&self, text: &String) -> bool {
-        *self == Location::parse(text)
-    }
-}
