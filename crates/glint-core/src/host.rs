@@ -37,21 +37,20 @@ pub fn identifier() -> &'static str {
     }
 }
 
-/// What went wrong, as text: the engine's errors are only ever shown or logged.
-#[derive(Debug, Clone)]
-pub struct Error(pub String);
-
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
+/// Why the app handle couldn't do what was asked.
+#[derive(Debug, Clone, thiserror::Error)]
+pub enum Error {
+    /// The environment variable a folder of the app's comes from isn't set.
+    #[error("{0} isn't set")]
+    Unset(&'static str),
+    /// Whoever listened on a channel has gone, for the reason given.
+    #[error("{0}")]
+    Gone(&'static str),
 }
 
-impl std::error::Error for Error {}
-
-impl From<&str> for Error {
-    fn from(text: &str) -> Self {
-        Self(text.to_string())
+impl From<&'static str> for Error {
+    fn from(why: &'static str) -> Self {
+        Self::Gone(why)
     }
 }
 
@@ -160,10 +159,8 @@ impl PathResolver {
     /// # Errors
     ///
     /// When `var` isn't set.
-    fn known(var: &str) -> Result<PathBuf> {
-        std::env::var_os(var)
-            .map(PathBuf::from)
-            .ok_or_else(|| Error(format!("{var} isn't set")))
+    fn known(var: &'static str) -> Result<PathBuf> {
+        std::env::var_os(var).map(PathBuf::from).ok_or(Error::Unset(var))
     }
     /// %APPDATA%\com.shado.shadui-ripgrep
     ///
