@@ -1,0 +1,205 @@
+//! The details under a preview: type, size, date and place, and what a photo, video or song says of itself.
+
+use super::sources::Media;
+use crate::{i18n, t};
+use glint_model::english;
+use glint_model::entries::{FileEntry, is_recycled};
+use glint_model::file_types::type_label;
+use glint_model::format::{format_count, format_full_date, format_size};
+use glint_model::paths::{into_text, parent_path};
+use gpui_kit::SharedString;
+
+const PICTURES: &str = "jpg jpeg jpe jfif heic heif avif png tif tiff webp dng cr2 cr3 nef nrw arw srf sr2 raf orf rw2 pef iiq srw gif bmp ico jxl psd qoi";
+const VIDEOS: &str = "mp4 m4v mov 3gp 3g2 mkv webm";
+const SONGS: &str = "mp3 flac m4a m4b ogg oga opus wav aif aiff aifc ape wv mpc spx aac";
+
+/// Photos, videos and songs: the files with details to read.
+#[must_use]
+pub fn has_details(entry: &FileEntry) -> bool {
+    !entry.dir
+        && [PICTURES, VIDEOS, SONGS]
+            .iter()
+            .any(|list| list.split(' ').any(|ext| ext == entry.ext()))
+}
+
+/// One row: what it is, its label, and its value.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Row {
+    /// What the row is in any language: its label's English ("Type", "Camera", glint-core's
+    /// [`PLACE`](glint_core::media::PLACE)).
+    pub key: &'static str,
+    /// The label as shown: the key in the interface's language.
+    pub label: SharedString,
+    pub value: String,
+}
+
+impl Row {
+    fn new(key: &'static str, value: String) -> Self {
+        Row {
+            key,
+            label: i18n::translate(key),
+            value,
+        }
+    }
+
+    /// Where a photo or video was taken: a link to the map.
+    #[must_use]
+    pub fn is_place(&self) -> bool {
+        self.key == glint_core::media::PLACE
+    }
+}
+
+/// The rows under the preview: what the file says of itself, then Type, Size (not for a folder, except in the
+/// Recycle Bin), Modified (Deleted there) and Location (Deleted from there).
+pub fn rows(entry: &FileEntry, media: Option<&Media>) -> Vec<Row> {
+    let recycled = is_recycled(entry);
+    let mut rows: Vec<Row> = media
+        .map(|media| {
+            media
+                .rows
+                .iter()
+                .map(|&(key, ref value)| Row::new(key, value.clone()))
+                .collect()
+        })
+        .unwrap_or_default();
+    rows.push(Row::new(english!("Type"), type_label(entry)));
+    if !entry.dir || recycled {
+        let size = t!(
+            "{size} ({count} bytes)",
+            size = format_size(entry.size),
+            count = format_count(usize::try_from(entry.size).unwrap_or(usize::MAX))
+        );
+        rows.push(Row::new(english!("Size"), size.to_string()));
+    }
+    let (when, from) = if recycled {
+        (english!("Deleted"), english!("Deleted from"))
+    } else {
+        (english!("Modified"), english!("Location"))
+    };
+    rows.push(Row::new(when, format_full_date(entry.modified)));
+    // Where it is, as text to show.
+    let place = if recycled {
+        entry.origin.as_deref().map(into_text).unwrap_or_default()
+    } else {
+        parent_path(&into_text(entry.path.clone()))
+    };
+    rows.push(Row::new(from, place));
+    rows
+}
+
+/// A place on OpenStreetMap.
+#[must_use]
+pub fn map_link([lat, lon]: [f64; 2]) -> String {
+    format!("https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=16/{lat}/{lon}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::explorer::fake::{file, folder};
+    use glint_model::entries::attr;
+
+    #[test]
+    fn a_file_has_type_size_date_and_location() {
+        let entry = file("C:\\Users\\a", "notes.txt", 1536, 0);
+        let rows = rows(&entry, None);
+        let labels: Vec<_> = rows.iter().map(|r| r.label.to_string()).collect();
+        assert_eq!(labels, ["Type", "Size", "Modified", "Location"]);
+        assert_eq!(rows[1].value, "1.5 KB (1,536 bytes)");
+        assert_eq!(rows[3].value, "C:\\Users\\a");
+    }
+
+    #[test]
+    fn a_folder_has_no_size_unless_it_is_in_the_recycle_bin() {
+        let labels = |entry: &FileEntry| {
+            rows(entry, None)
+                .iter()
+                .map(|r| r.label.to_string())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(labels(&folder("C:\\x", "sub")), ["Type", "Modified", "Location"]);
+        let mut binned = folder("C:\\x", "sub");
+        binned.attrs |= attr::RECYCLED;
+        binned.origin = Some("C:\\Users\\a".into());
+        assert_eq!(labels(&binned), ["Type", "Size", "Deleted", "Deleted from"]);
+        assert_eq!(rows(&binned, None)[3].value, "C:\\Users\\a");
+    }
+
+    #[test]
+    fn what_a_photo_says_comes_first() {
+        let media = Media {
+            rows: vec![("Camera", "Canon EOS".into()), ("Taken", "Today".into())],
+            place: Some([51.5, -0.12]),
+        };
+        let rows = rows(&file("C:\\x", "a.jpg", 10, 0), Some(&media));
+        assert_eq!(rows[0].label, "Camera");
+        assert_eq!(rows[1].value, "Today");
+        assert_eq!(rows[2].label, "Type");
+        assert!(has_details(&file("C:\\x", "a.JPG".to_lowercase().as_str(), 1, 0)));
+        assert!(!has_details(&file("C:\\x", "a.txt", 1, 0)));
+        assert!(map_link([51.5, -0.12]).starts_with("https://www.openstreetmap.org/?mlat=51.5&mlon=-0.12#map=16/"));
+    }
+
+    #[test]
+    fn the_labels_are_in_the_interfaces_language_and_the_keys_stay_english() {
+        use glint_model::i18n::{Language, speaking, translate};
+        let media = Media {
+            rows: vec![
+                ("Taken", "2024-05-01 10:00:00".into()),
+                ("Camera", "Canon EOS".into()),
+                (glint_core::media::PLACE, "51.50000, -0.12000".into()),
+            ],
+            place: Some([51.5, -0.12]),
+        };
+        let photo = file("C:\\x", "a.jpg", 10, 0);
+        let english = rows(&photo, Some(&media));
+        assert!(english.iter().all(|row| row.label == row.key));
+        for language in [Language::ZhHans, Language::De, Language::Ar] {
+            let rows = speaking(language, || rows(&photo, Some(&media)));
+            let keys: Vec<_> = rows.iter().map(|row| row.key).collect();
+            assert_eq!(
+                keys,
+                ["Taken", "Camera", "Place", "Type", "Size", "Modified", "Location"]
+            );
+            for row in &rows {
+                let label = translate(language, row.key);
+                assert_ne!(label, row.key, "{language:?} has no translation of {:?}", row.key);
+                assert_eq!(row.label, label);
+            }
+            let places: Vec<_> = rows.iter().filter(|row| row.is_place()).map(|row| row.key).collect();
+            assert_eq!(places, ["Place"], "{language:?}: the place is found by its key");
+        }
+    }
+
+    #[test]
+    fn every_label_glint_core_gives_a_photo_video_or_song_is_translated() {
+        use glint_model::i18n::{Language, translate};
+        // As crates/glint-core/src/media.rs writes them.
+        let labels = [
+            "Taken",
+            "Camera",
+            "Lens",
+            "Exposure",
+            "Recorded",
+            "Length",
+            "Dimensions",
+            glint_core::media::PLACE,
+            "Title",
+            "Artist",
+            "Album",
+            "Track",
+            "Genre",
+            "Quality",
+        ];
+        for language in [Language::ZhHans, Language::De, Language::Ar] {
+            for label in labels {
+                // German writes these two as English does.
+                let same = language == Language::De && matches!(label, "Album" | "Genre");
+                assert!(
+                    same || translate(language, label) != label,
+                    "{language:?} has no translation of {label:?}"
+                );
+            }
+        }
+    }
+}

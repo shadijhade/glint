@@ -1,0 +1,719 @@
+//! Settings → Tools: the programs Glint drives.
+//!
+//! rg and fd come with Glint (and pdu's engine is built in); the others install when a feature needs them, from the
+//! tool's own pinned release (winget only when that can't be had). The page sorts them by what they're for, says
+//! how many are ready and how many have an update, updates them all with one button, and shows an install's
+//! progress as a bar under its row. [`needed`] draws the card that offers to install a missing tool, for the previews
+//! that run one.
+
+use super::backend::{Backend, Fetch, Origin, ToolInfo};
+use super::widgets::{self, bad, good};
+use crate::core_bridge::CallError;
+use crate::kit::prelude::*;
+use crate::{t, theme};
+use glint_model::format::format_size;
+use std::collections::HashMap;
+use std::sync::Arc;
+
+/// "Downloading · 2.1 MB of 7.4 MB", or what the install is doing ("Unpacking…").
+#[must_use]
+pub fn describe_progress(fetch: &Fetch) -> SharedString {
+    if fetch.total == 0 {
+        return if fetch.stage.ends_with('…') {
+            fetch.stage.clone().into()
+        } else {
+            format!("{}…", fetch.stage.trim_end_matches('.')).into()
+        };
+    }
+    t!(
+        "{stage} · {done} of {total}",
+        stage = fetch.stage,
+        done = format_size(fetch.done),
+        total = format_size(fetch.total)
+    )
+}
+
+/// How far a download has come, 0 to 1; None while the install does something it can't measure.
+fn fraction(fetch: &Fetch) -> Option<f32> {
+    (fetch.total > 0).then(|| {
+        glint_model::num::nearest_f32(
+            (glint_model::num::nearest_f64(fetch.done) / glint_model::num::nearest_f64(fetch.total)).clamp(0., 1.),
+        )
+    })
+}
+
+/// What Install will do, for its tooltip.
+#[must_use]
+pub fn install_hint(tool: &ToolInfo) -> SharedString {
+    let version = tool.pinned.clone().unwrap_or_default();
+    t!(
+        "Downloads {name} {version} from its own release and checks it before anything runs",
+        name = tool.name,
+        version = version
+    )
+    .replace("  ", " ")
+    .into()
+}
+
+/// What a tool is for, as the page groups them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Group {
+    Media,
+    Files,
+    Developers,
+    BuiltIn,
+}
+
+impl Group {
+    /// The groups in the order the page shows them.
+    pub const ALL: [Group; 4] = [Group::Media, Group::Files, Group::Developers, Group::BuiltIn];
+
+    /// The group a tool is in, by its id.
+    #[must_use]
+    pub fn of(id: &str) -> Group {
+        match id {
+            "ripgrep" | "fd" => Group::BuiltIn,
+            "ffmpeg" => Group::Media,
+            "7zip" => Group::Files,
+            _ => Group::Developers,
+        }
+    }
+
+    fn slot(self) -> &'static str {
+        match self {
+            Group::Media => "media",
+            Group::Files => "files",
+            Group::Developers => "developers",
+            Group::BuiltIn => "built-in",
+        }
+    }
+
+    fn name(self) -> SharedString {
+        match self {
+            Group::Media => t!("Videos"),
+            Group::Files => t!("Archives"),
+            Group::Developers => t!("For developers"),
+            Group::BuiltIn => t!("Comes with Glint"),
+        }
+    }
+
+    fn icon(self) -> IconName {
+        match self {
+            Group::Media => IconName::Film,
+            Group::Files => IconName::Archive,
+            Group::Developers => IconName::SquareTerminal,
+            Group::BuiltIn => IconName::Zap,
+        }
+    }
+}
+
+/// How many tools are ready, have an update, and are missing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Counts {
+    pub ready: usize,
+    pub updates: usize,
+    pub missing: usize,
+}
+
+/// The tools, and the installs under way.
+pub struct Tools {
+    backend: Arc<dyn Backend>,
+    known: Vec<ToolInfo>,
+    /// Installs and removals running now, by tool id.
+    busy: HashMap<String, Fetch>,
+    checking: bool,
+}
+
+impl Tools {
+    /// Looks for every tool at once.
+    pub fn new(backend: Arc<dyn Backend>, cx: &mut Context<Self>) -> Self {
+        let mut this = Self {
+            backend,
+            known: Vec::new(),
+            busy: HashMap::new(),
+            checking: false,
+        };
+        this.refresh(cx);
+        this
+    }
+
+    /// A tool's status once known.
+    #[must_use]
+    pub fn tool(&self, id: &str) -> Option<&ToolInfo> {
+        self.known.iter().find(|t| t.id == id)
+    }
+
+    /// Whether the tools have been looked for yet.
+    #[must_use]
+    pub fn loaded(&self) -> bool {
+        !self.known.is_empty()
+    }
+
+    /// The installs and removals under way.
+    #[must_use]
+    pub fn busy(&self, id: &str) -> Option<&Fetch> {
+        self.busy.get(id)
+    }
+
+    /// Asks where each tool is and its version (`check`).
+    pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        if self.checking {
+            return;
+        }
+        self.checking = true;
+        cx.notify();
+        let tools = self.backend.tools_status();
+        cx.spawn(async move |this, cx| {
+            let tools = tools.await;
+            this.update(cx, |this, cx| {
+                this.checking = false;
+                if let Ok(tools) = tools {
+                    this.known = tools;
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Installs a tool, showing how far it has got.
+    pub fn install(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+        if self.busy.contains_key(&id) {
+            return;
+        }
+        let name = self.tool(&id).map_or_else(|| id.clone(), |t| t.name.clone());
+        self.busy.insert(
+            id.clone(),
+            Fetch {
+                stage: t!("Starting").to_string(),
+                done: 0,
+                total: 0,
+            },
+        );
+        cx.notify();
+        let (progress, heard) = async_channel::unbounded();
+        let asked = self.backend.tool_install(id.clone(), progress);
+        let watching = id.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            while let Ok(fetch) = heard.recv().await {
+                let watching = watching.clone();
+                if this
+                    .update(cx, |this, cx| {
+                        this.busy.insert(watching, fetch);
+                        cx.notify();
+                    })
+                    .is_err()
+                {
+                    return;
+                }
+            }
+        })
+        .detach();
+        cx.spawn_in(window, async move |this, cx| {
+            let answer = asked.await;
+            this.update_in(cx, |this, window, cx| {
+                this.busy.remove(&id);
+                match answer {
+                    Ok(()) => {
+                        this.refresh(cx);
+                        good(window, cx, t!("{name} is installed", name = name), None);
+                    }
+                    Err(CallError::Cancelled) => {}
+                    Err(CallError::Failed(reason)) => {
+                        bad(window, cx, t!("Couldn't install {name}", name = name), reason);
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Removes a copy Glint downloaded.
+    pub fn remove(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+        let name = self.tool(&id).map_or_else(|| id.clone(), |t| t.name.clone());
+        self.busy.insert(
+            id.clone(),
+            Fetch {
+                stage: t!("Removing").to_string(),
+                done: 0,
+                total: 0,
+            },
+        );
+        cx.notify();
+        let asked = self.backend.tool_remove(id.clone());
+        cx.spawn_in(window, async move |this, cx| {
+            let answer = asked.await;
+            this.update_in(cx, |this, window, cx| {
+                this.busy.remove(&id);
+                match answer {
+                    Ok(()) => {
+                        this.refresh(cx);
+                        good(window, cx, t!("{name} is removed", name = name), None);
+                    }
+                    Err(error) => bad(window, cx, t!("Couldn't remove {name}", name = name), error.to_string()),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Stops the install of `id`.
+    pub fn cancel(&self, id: &str) {
+        self.backend.cancel_install(id.to_string());
+    }
+
+    /// How many tools are ready, have an update, and are missing.
+    #[must_use]
+    pub fn counts(&self) -> Counts {
+        let mut counts = Counts::default();
+        for tool in &self.known {
+            if tool.origin.is_none() {
+                counts.missing += 1;
+            } else {
+                counts.ready += 1;
+            }
+            if tool.update.is_some() {
+                counts.updates += 1;
+            }
+        }
+        counts
+    }
+
+    /// Updates every tool that has an update, each with its own progress (Update all).
+    pub fn update_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let ids: Vec<String> = self
+            .known
+            .iter()
+            .filter(|tool| tool.update.is_some() && !self.busy.contains_key(&tool.id))
+            .map(|tool| tool.id.clone())
+            .collect();
+        for id in ids {
+            self.install(id, window, cx);
+        }
+    }
+
+    /// One program Glint drives: its version, where it came from, and Install, Update, Stop or Remove, with the
+    /// install's progress as a bar under it.
+    fn tool_row(&self, tool: &ToolInfo, cx: &mut Context<Self>, t: &theme::Tokens) -> AnyElement {
+        let slot = format!("tool-{}", tool.id);
+        let where_from = match tool.origin {
+            Some(Origin::Downloaded) => t!("Downloaded by Glint"),
+            Some(Origin::Installed) => t!("Installed on this PC"),
+            Some(Origin::Bundled) => t!("Comes with Glint"),
+            None => t!("Not installed"),
+        };
+        let label: SharedString = match &tool.version {
+            Some(version) => format!("{} {}", tool.name, version).into(),
+            None => tool.name.clone().into(),
+        };
+        let hint: SharedString = format!("{} · {}", tool.used_for, where_from).into();
+        let busy = self.busy.get(&tool.id);
+        let controls: Vec<AnyElement> = if let Some(fetch) = busy {
+            let id = tool.id.clone();
+            let described = describe_progress(fetch);
+            vec![
+                div()
+                    .id(widgets::id(&["settings-progress", &slot]))
+                    .role(Role::Status)
+                    .aria_label(described.clone())
+                    .test_support()
+                    .max_w(space(56.))
+                    .min_w_0()
+                    .truncate()
+                    .text_size(theme::size::XS)
+                    .text_color(t.muted_foreground)
+                    .child(described)
+                    .into_any_element(),
+                widgets::button(&format!("{slot}-stop"), t!("Stop"), None)
+                    .on_click(cx.listener(move |this, _, _, _| this.cancel(&id)))
+                    .into_any_element(),
+            ]
+        } else {
+            let mut controls = Vec::new();
+            if tool.origin.is_some() && tool.update.is_none() {
+                controls.push(status_pill(&slot, t!("Ready"), t.success, t));
+            }
+            if tool.origin.is_none() || tool.update.is_some() {
+                let id = tool.id.clone();
+                let label = match &tool.update {
+                    Some(version) => t!("Update to {version}", version = version),
+                    None => t!("Install"),
+                };
+                controls.push(
+                    widgets::primary_button(&format!("{slot}-install"), label, Some(IconName::Download))
+                        .tooltip(install_hint(tool))
+                        .on_click(cx.listener(move |this, _, window, cx| this.install(id.clone(), window, cx)))
+                        .into_any_element(),
+                );
+            }
+            if tool.removable {
+                let id = tool.id.clone();
+                let mut button = widgets::quiet_button(&format!("{slot}-remove"), t!("Remove"))
+                    .accessibility_label(t!("Remove {name}", name = tool.name))
+                    .on_click(cx.listener(move |this, _, window, cx| this.remove(id.clone(), window, cx)));
+                if let Some(path) = &tool.path {
+                    button = button.tooltip(path.clone());
+                }
+                controls.push(button.into_any_element());
+            }
+            controls
+        };
+        let row = widgets::setting_row(label, Some(hint), controls, t);
+        match busy {
+            Some(fetch) => col()
+                .w_full()
+                .child(row)
+                .child(div().px(space(4.)).pb(space(3.)).child(progress_bar(&slot, fetch, cx)))
+                .into_any_element(),
+            None => row,
+        }
+    }
+
+    /// The line at the top: how many are ready and have an update, with Update all and Refresh.
+    fn summary(&self, cx: &mut Context<Self>, t: &theme::Tokens) -> AnyElement {
+        let counts = self.counts();
+        let said = if !self.loaded() {
+            t!("Looking for them…")
+        } else if counts.updates > 0 {
+            t!(
+                "{ready} ready · {updates} with an update",
+                ready = counts.ready,
+                updates = counts.updates
+            )
+        } else {
+            t!("{ready} ready, all up to date", ready = counts.ready)
+        };
+        let checking = self.checking;
+        let mut actions: Vec<AnyElement> = Vec::new();
+        if counts.updates > 0 {
+            actions.push(
+                widgets::primary_button(
+                    "tools-update-all",
+                    t!("Update all ({count})", count = counts.updates),
+                    Some(IconName::Download),
+                )
+                .on_click(cx.listener(|this, _, window, cx| this.update_all(window, cx)))
+                .into_any_element(),
+            );
+        }
+        actions.push(
+            widgets::quiet_button("tools-refresh", t!("Refresh"))
+                .icon(IconName::RefreshCw)
+                .loading(checking)
+                .disabled(checking)
+                .tooltip(t!("Look for each tool again"))
+                .on_click(cx.listener(|this, _, _, cx| this.refresh(cx)))
+                .into_any_element(),
+        );
+        row_start()
+            .id("settings-tools-summary")
+            .role(Role::Status)
+            .aria_label(said.clone())
+            .test_support()
+            .w_full()
+            .justify_between()
+            .gap(space(3.))
+            .px(space(4.))
+            .py(space(3.))
+            .rounded(theme::size::RADIUS_LG)
+            .border_1()
+            .border_color(t.border)
+            .bg(t.card)
+            .child(
+                row_start()
+                    .min_w_0()
+                    .gap(space(2.5))
+                    .child(icon(IconName::Wrench).size_4().flex_none().text_color(t.primary))
+                    .child(div().min_w_0().truncate().text_size(theme::size::SM).child(said)),
+            )
+            .child(row_start().flex_none().gap(space(1.5)).children(actions))
+            .into_any_element()
+    }
+}
+
+/// A small rounded label with a coloured dot ("Ready").
+fn status_pill(slot: &str, text: SharedString, color: Hsla, t: &theme::Tokens) -> AnyElement {
+    row_start()
+        .id(widgets::id(&["settings-pill", slot]))
+        .role(Role::Status)
+        .aria_label(text.clone())
+        .test_support()
+        .flex_none()
+        .gap(space(1.5))
+        .h(space(6.))
+        .px(space(2.5))
+        .rounded_full()
+        .bg(color.opacity(0.12))
+        .text_size(theme::size::XS)
+        .text_color(t.foreground)
+        .child(div().size(space(1.5)).rounded_full().bg(color))
+        .child(text)
+        .into_any_element()
+}
+
+/// The bar under an install: how much of the download has come, or the glint sweeping while it unpacks or winget
+/// works (nothing to measure).
+fn progress_bar(slot: &str, fetch: &Fetch, cx: &App) -> AnyElement {
+    let Some(done) = fraction(fetch) else {
+        return loading_sweep(widgets::id(&["settings-sweep", slot]), cx);
+    };
+    let t = theme::tokens(cx);
+    row_start()
+        .id(widgets::id(&["settings-bar", slot]))
+        .role(Role::ProgressIndicator)
+        .aria_label(describe_progress(fetch))
+        .test_support()
+        .h(px(3.))
+        .w_full()
+        .overflow_hidden()
+        .rounded_full()
+        .bg(t.primary.opacity(0.16))
+        .child(
+            div()
+                .h_full()
+                .w(relative(done))
+                .rounded_full()
+                .bg(theme::glint_fill(cx)),
+        )
+        .into_any_element()
+}
+
+impl Render for Tools {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme::tokens(cx).clone();
+        let mut sections: Vec<AnyElement> = vec![self.summary(cx, &t)];
+        let tools = self.known.clone();
+        for group in Group::ALL {
+            let rows: Vec<AnyElement> = tools
+                .iter()
+                .filter(|tool| Group::of(&tool.id) == group)
+                .map(|tool| self.tool_row(tool, cx, &t))
+                .collect();
+            if rows.is_empty() {
+                continue;
+            }
+            sections.push(group_card(group, rows, &t));
+        }
+        sections.push(
+            widgets::note(
+                t!("ripgrep and fd come with Glint, and pdu's engine is built in. Other tools install when a feature needs them, for your account only, from the tool's own release, which Glint checks against the checksum it knows for it before unpacking anything. winget is only tried when that download can't be had."),
+                &t,
+            )
+            .into_any_element(),
+        );
+        col()
+            .id("settings-tools")
+            .role(Role::Group)
+            .aria_label(t!("Tools"))
+            .test_support()
+            .w_full()
+            .gap(space(4.))
+            .children(sections)
+    }
+}
+
+/// One group's card: its sign and name over its tools' rows.
+fn group_card(group: Group, rows: Vec<AnyElement>, t: &theme::Tokens) -> AnyElement {
+    let divided = rows.into_iter().enumerate().map(|(i, row)| {
+        div()
+            .when(i > 0, |this| this.border_t_1().border_color(t.border))
+            .child(row)
+    });
+    col()
+        .id(widgets::id(&["settings-tools-group", group.slot()]))
+        .role(Role::Group)
+        .aria_label(group.name())
+        .test_support()
+        .w_full()
+        .child(
+            row_start()
+                .h(space(7.))
+                .px(space(1.))
+                .mb(space(2.))
+                .gap(space(2.))
+                .child(icon(group.icon()).size_4().flex_none().text_color(t.muted_foreground))
+                .child(
+                    div()
+                        .text_size(theme::size::SM)
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(group.name()),
+                ),
+        )
+        .child(
+            col()
+                .w_full()
+                .rounded(theme::size::RADIUS_LG)
+                .border_1()
+                .border_color(t.border)
+                .bg(t.card)
+                .overflow_hidden()
+                .children(divided),
+        )
+        .into_any_element()
+}
+
+/// The card that says a feature needs a tool and installs it with one click, with its progress and Stop. `None` once
+/// the tool is there, or before the tools are known.
+pub fn needed(tools: &Entity<Tools>, id: &str, why: SharedString, icon_name: IconName, cx: &App) -> Option<AnyElement> {
+    let t = theme::tokens(cx);
+    let model = tools.read(cx);
+    let tool = model.tool(id)?;
+    if tool.origin.is_some() {
+        return None;
+    }
+    let name = tool.name.clone();
+    let hint = install_hint(tool);
+    let tool_id = id.to_string();
+    let busy = model.busy(id).cloned();
+    let controls: Vec<AnyElement> = if let Some(fetch) = &busy {
+        let tools = tools.clone();
+        let stop_id = tool_id;
+        vec![
+            // Held to a width of its own: a long line used to take the whole card and squeeze what the card
+            // says into a column one letter wide.
+            div()
+                .max_w(space(48.))
+                .min_w_0()
+                .truncate()
+                .text_size(theme::size::XS)
+                .text_color(t.muted_foreground)
+                .child(describe_progress(fetch))
+                .into_any_element(),
+            widgets::button(&format!("needed-{id}-stop"), t!("Stop"), None)
+                .on_click(move |_, _, cx| tools.read(cx).cancel(&stop_id))
+                .into_any_element(),
+        ]
+    } else {
+        let tools = tools.clone();
+        vec![
+            widgets::primary_button(
+                &format!("needed-{id}-install"),
+                t!("Install {name}", name = name),
+                Some(IconName::Download),
+            )
+            .tooltip(hint)
+            .on_click(move |_, window, cx| {
+                let id = tool_id.clone();
+                tools.update(cx, |tools, cx| tools.install(id, window, cx));
+            })
+            .into_any_element(),
+        ]
+    };
+    Some(
+        col()
+            .id(widgets::id(&["settings-needed", id]))
+            .role(Role::Group)
+            .aria_label(why.clone())
+            .test_support()
+            .m(space(3.))
+            .gap(space(2.5))
+            .px(space(4.))
+            .py(space(3.))
+            .rounded(theme::size::RADIUS_LG)
+            .border_1()
+            .border_color(t.border)
+            .bg(t.primary.opacity(0.05))
+            .child(
+                row_start()
+                    .w_full()
+                    .flex_wrap()
+                    .justify_end()
+                    .gap(space(3.))
+                    .child(icon(icon_name).size_4().flex_none().text_color(t.primary))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(space(32.))
+                            .text_size(theme::size::SM)
+                            .text_start()
+                            .child(why),
+                    )
+                    // Under the text when the preview pane is too narrow for both.
+                    .child(row_start().min_w_0().gap(space(1.5)).children(controls)),
+            )
+            .children(
+                busy.as_ref()
+                    .map(|fetch| progress_bar(&format!("needed-{id}"), fetch, cx)),
+            )
+            .into_any_element(),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::Fake;
+    use super::*;
+    use crate::components::preview::MIN_WIDTH;
+    use crate::testing;
+    use gpui_kit::TestAppContext;
+    use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+
+    const WHY: &str =
+        "Filters run in jaq, jq rewritten in Rust: a 5 MB program from its GitHub release, checked before it's used.";
+
+    /// The card in a box this wide, as a preview pane has it.
+    struct Boxed {
+        tools: Entity<Tools>,
+        width: f32,
+    }
+
+    impl Render for Boxed {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            col()
+                .w(px(self.width))
+                .children(needed(&self.tools, "jaq", WHY.into(), IconName::Braces, cx))
+        }
+    }
+
+    /// Where the card and its button are drawn in a box this wide, before or during an install.
+    fn drawn(cx: &mut TestAppContext, width: f32, installing: bool) -> [(&'static str, Bounds<Pixels>); 2] {
+        let (mut visual, view) = testing::open_window(cx, move |_, cx| {
+            let tools = cx.new(|cx| Tools::new(Arc::new(Fake::new()), cx));
+            cx.new(|_| Boxed { tools, width })
+        });
+        visual.run_until_parked();
+        if installing {
+            let fetch = Fetch {
+                stage: "Downloading".into(),
+                done: 1_300_000,
+                total: 4_872_704,
+            };
+            view.update(&mut visual, |view, cx| {
+                view.tools.update(cx, |tools, _| tools.busy.insert("jaq".into(), fetch));
+                cx.notify();
+            });
+            visual.run_until_parked();
+        }
+        let button = if installing { "Stop" } else { "Install jaq" };
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            [("the card", WHY), (button, button)].map(|(what, label)| (what, window.find_by_label(label).bounds()))
+        })
+    }
+
+    #[gpui_kit::test]
+    fn the_card_and_its_buttons_fit_a_preview_pane(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        for rtl in [false, true] {
+            testing::set_rtl(rtl);
+            for width in [MIN_WIDTH, 290., 448.] {
+                for installing in [false, true] {
+                    for (what, bounds) in drawn(cx, width, installing) {
+                        let (left, right) = (f32::from(bounds.left()), f32::from(bounds.right()));
+                        assert!(
+                            left >= 0. && right <= width,
+                            "{what} at {width} px, installing: {installing}, right to left: {rtl}: {left} to {right}"
+                        );
+                    }
+                }
+            }
+        }
+        testing::set_rtl(false);
+    }
+}

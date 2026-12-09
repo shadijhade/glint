@@ -1,0 +1,556 @@
+//! The head of a pane: the folder's picture and name, large; what is in it, in a line; and a chip for every kind of
+//! thing in it, which shows only that kind when pressed. Under them a thin band, the folder's make-up by kind.
+//!
+//! The address field says where you are as a path. This says it as a place, and answers "what is here?" before a row
+//! is read. Pressing "Images" puts the kind's filter in the search box (pressing it again takes it out).
+//!
+//! One [`PaneHead`] per pane, for the views that show a folder's items. It draws nothing for This PC and while a
+//! search's results are shown. It emits nothing: it reads the explorer and sets the tab's filter itself.
+
+use crate::components::row_facts::{self, RowFacts};
+use crate::explorer::tags::{self, TagsChanged};
+use crate::explorer::{self, Explorer, Tab, TabId};
+use crate::kit::prelude::*;
+use crate::{t, theme};
+use glint_core::marks::MarkedIn;
+use glint_model::format::plural;
+use glint_model::marks::{Label, Marks};
+use glint_model::paths::into_text;
+use lenses::Lens;
+use std::cell::Cell;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::Instant;
+
+mod draw;
+mod head;
+pub mod lenses;
+pub(crate) mod pill;
+mod probes;
+#[cfg(test)]
+mod tests;
+
+pub use draw::shares;
+pub use head::{Head, LabelChip, holds, label_chips};
+pub use probes::Probes;
+
+/// How many kinds get a chip: the commonest ones; the band shows them all.
+const CHIPS: usize = 6;
+/// A window shorter than this has the head on one line (the name, then the facts beside it), so a small window
+/// keeps its room for the files.
+const SHORT_WINDOW: Pixels = px(620.);
+/// A folder of more items than this, not in the index's memory, shows no label chips: every row's marks would have
+/// to be read to count them.
+const MARKS_BY_ROWS: usize = 5_000;
+/// How strong the band's colors are: it is a hairline across the whole pane, so it is told quietly.
+const BAND_STRENGTH: f32 = 0.6;
+
+/// Weak pointer to a listing's entries (keeps `let_go` able to free big listings off the UI thread).
+type WeakEntries = std::sync::Weak<[glint_model::entries::FileEntry]>;
+
+/// What a pane head is to work out again.
+#[derive(Clone, Copy)]
+struct Stale {
+    /// The explorer changed since the head was worked out.
+    head: bool,
+    /// The labels' chips are to be worked out again.
+    labels: bool,
+}
+
+/// The head of one pane.
+pub struct PaneHead {
+    explorer: Entity<Explorer>,
+    pane: usize,
+    head: Option<Head>,
+    /// Counts the places shown, so each arrival is its own animation.
+    arrivals: usize,
+    /// The place the head last said (it survives a search hiding the head): only a different one is an arrival.
+    last_place: Option<(TabId, String)>,
+    /// What is to be worked out again.
+    stale: Stale,
+    /// How wide the chips' and buttons' place was when last drawn, in pixels (0 until it has been).
+    room: Rc<Cell<f32>>,
+    probes: Probes,
+    /// Whether each folder has a history, and when that was learned.
+    history: HashMap<String, (bool, Instant)>,
+    history_asked: HashSet<String>,
+    /// The buttons that came to be known after the place was drawn: they fade in (the others are just there).
+    fresh: Vec<Lens>,
+    /// Whether Time Machine's model is followed already.
+    followed: bool,
+    /// The rows' marks, for a folder the index doesn't know (read in one go, up to [`MARKS_BY_ROWS` items).
+    facts: Entity<RowFacts>,
+    /// The place whose marks and beside-count were asked for.
+    asked: Option<(TabId, String)>,
+    /// What the index said of the head's folder (by path): Some(None) is "it doesn't know", no answer is None.
+    index: Option<(String, Option<Vec<MarkedIn>>)>,
+    /// How many marks are beside the files, by folder.
+    beside: HashMap<String, u64>,
+    /// "Move them into the files" is running.
+    moving: bool,
+    /// The settings' labels the chips were counted with.
+    labels_seen: Vec<Label>,
+    /// The listing the chips were counted for.
+    counted: Option<WeakEntries>,
+    subscriptions: Vec<Subscription>,
+}
+
+impl PaneHead {
+    pub fn new(pane: usize, _window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let explorer = explorer::explorer(cx);
+        let facts = row_facts::shared(cx);
+        let hub = tags::hub(cx);
+        let subscriptions = vec![
+            cx.observe(&explorer, |this: &mut Self, explorer, cx| {
+                this.stale.head = true;
+                // The second pane's head, once two-pane view was left, works nothing out and asks nothing at every
+                // key press: it catches up when its pane is back (turning the view on tells it).
+                if this.pane >= explorer.read(cx).shown_panes().len() {
+                    return;
+                }
+                this.refresh(cx);
+                this.ask(cx);
+                cx.notify();
+            }),
+            // Marks read for the rows (the list asks too) change the counts, when they are what the chips count.
+            cx.observe(&facts, |this: &mut Self, _, cx| {
+                if matches!(this.index, Some((_, None))) {
+                    this.stale.labels = true;
+                    this.ask_rows(cx);
+                    cx.notify();
+                }
+            }),
+            cx.subscribe(&hub, |this: &mut Self, _, event: &TagsChanged, cx| {
+                this.tags_changed(&event.paths, cx);
+            }),
+        ];
+        let probes = Probes::core();
+        // A test never reaches the index (or the real disk's streams) unless it says so.
+        #[cfg(any(test, feature = "test-support"))]
+        let probes = {
+            let quiet = Probes::quiet();
+            Probes {
+                marks_in: quiet.marks_in,
+                beside: quiet.beside,
+                move_in: quiet.move_in,
+                ..probes
+            }
+        };
+        PaneHead {
+            explorer,
+            pane,
+            head: None,
+            arrivals: 0,
+            last_place: None,
+            stale: Stale {
+                head: true,
+                labels: true,
+            },
+            room: Rc::default(),
+            probes,
+            facts,
+            asked: None,
+            index: None,
+            beside: HashMap::new(),
+            moving: false,
+            labels_seen: Vec::new(),
+            counted: None,
+            history: HashMap::new(),
+            history_asked: HashSet::new(),
+            fresh: Vec::new(),
+            followed: false,
+            subscriptions,
+        }
+    }
+
+    /// What the head says now (tests).
+    #[cfg(test)]
+    pub fn head(&mut self, cx: &App) -> Option<&Head> {
+        self.refresh(cx);
+        self.head.as_ref()
+    }
+
+    fn refresh(&mut self, cx: &App) {
+        let _span = crate::perf::span("head refresh");
+        if self.stale.head {
+            let mut head = Head::of(self.explorer.read(cx), self.pane);
+            // An arrival is a different place, not a refresh, a sort or a selection of this one.
+            if let Some(head) = head.as_mut() {
+                let place = (head.tab, head.path.clone());
+                if self.last_place.as_ref() != Some(&place) {
+                    self.arrivals += 1;
+                    self.fresh.clear();
+                    self.last_place = Some(place);
+                    self.asked = None;
+                    self.index = None;
+                }
+                // The chips are kept while the same place is redrawn, and counted again for a new listing.
+                match self
+                    .head
+                    .as_ref()
+                    .filter(|old| old.tab == head.tab && old.path == head.path)
+                {
+                    Some(old) => head.labels = old.labels.clone(),
+                    None => self.stale.labels = true,
+                }
+                let entries = self.explorer.read(cx).tab(head.tab).and_then(Tab::shared_entries);
+                let same = match (&entries, &self.counted) {
+                    (Some(now), Some(then)) => {
+                        then.strong_count() > 0 && std::ptr::addr_eq(std::sync::Weak::as_ptr(then), Arc::as_ptr(now))
+                    }
+                    (None, None) => true,
+                    _ => false,
+                };
+                if !same {
+                    self.counted = entries.as_ref().map(Arc::downgrade);
+                    self.stale.labels = true;
+                }
+            }
+            self.head = head;
+            self.stale.head = false;
+        }
+        // Compared where they are: the head is worked out at every key press, the labels change once in a while.
+        let labels = crate::state::try_settings(cx).map_or(&[][..], |s| &s.labels[..]);
+        if labels != &self.labels_seen[..] {
+            self.labels_seen = labels.to_vec();
+            self.stale.labels = true;
+        }
+        if self.stale.labels && self.head.is_some() {
+            let chips = self.count_labels(cx);
+            if let Some(head) = self.head.as_mut() {
+                head.labels = chips;
+            }
+            self.stale.labels = false;
+        }
+    }
+
+    /// The label chips of the head's folder now, from the first source that knows: the index's memory, else the
+    /// rows' own marks of a folder of up to [`MARKS_BY_ROWS`] items once all are read. Empty while unknown.
+    fn count_labels(&self, cx: &App) -> Vec<LabelChip> {
+        let Some(head) = self.head.as_ref().filter(|head| head.real) else {
+            return Vec::new();
+        };
+        match &self.index {
+            Some((path, Some(items))) if *path == head.path => {
+                let marks: Vec<Marks> = items
+                    .iter()
+                    .map(|item| Marks {
+                        label: item.label.clone(),
+                        tags: item.tags.clone(),
+                        comment: None,
+                    })
+                    .collect();
+                label_chips(&self.labels_seen, &marks)
+            }
+            Some((path, None)) if *path == head.path => {
+                let Some(tab) = self.explorer.read(cx).tab(head.tab) else {
+                    return Vec::new();
+                };
+                let Some(entries) = tab
+                    .shared_entries()
+                    .filter(|e| e.len() <= MARKS_BY_ROWS && !tab.loading)
+                else {
+                    return Vec::new();
+                };
+                let (key, facts) = (tab.view_key(), self.facts.read(cx));
+                if !facts.has_all(&key) {
+                    return Vec::new();
+                }
+                label_chips(
+                    &self.labels_seen,
+                    entries.iter().filter_map(|e| facts.marks_of(&key, &e.path)),
+                )
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// Reads every row's marks when the index doesn't know the folder and it is small enough (the rows' facts keep
+    /// what is read, and say so when it has landed).
+    fn ask_rows(&mut self, cx: &mut Context<Self>) {
+        let Some(head) = self.head.as_ref().filter(|head| head.real) else {
+            return;
+        };
+        if !matches!(&self.index, Some((path, None)) if *path == head.path) {
+            return;
+        }
+        let Some(tab) = self.explorer.read(cx).tab(head.tab).filter(|tab| !tab.loading) else {
+            return;
+        };
+        let (key, Some(entries)) = (
+            tab.view_key(),
+            tab.shared_entries().filter(|e| e.len() <= MARKS_BY_ROWS),
+        ) else {
+            return;
+        };
+        self.facts.update(cx, |facts, cx| facts.ask_all(&key, &entries, cx));
+    }
+
+    /// Asks the index which items of `path` are marked.
+    fn ask_marks(&mut self, path: String, cx: &mut Context<Self>) {
+        let probe = self.probes.marks_in.clone();
+        cx.spawn(async move |this, cx| {
+            let found = probe(path.clone()).await.ok().flatten();
+            this.update(cx, |this, cx| {
+                if this.head.as_ref().is_some_and(|head| head.path == path) {
+                    this.index = Some((path, found));
+                    this.stale.labels = true;
+                    this.ask_rows(cx);
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Asks how many marks of `path` are beside the files.
+    fn ask_beside(&mut self, path: String, cx: &mut Context<Self>) {
+        let probe = self.probes.beside.clone();
+        cx.spawn(async move |this, cx| {
+            let n = probe(path.clone()).await.unwrap_or(0);
+            this.update(cx, |this, cx| {
+                this.beside.insert(path, n);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Marks changed on some items: when they are in the head's folder, its counts are asked again.
+    fn tags_changed(&mut self, paths: &[String], cx: &mut Context<Self>) {
+        let Some(head) = self.head.as_ref().filter(|head| head.real) else {
+            return;
+        };
+        let folder = head.path.trim_end_matches(['\\', '/']).to_lowercase();
+        let inside = paths.iter().any(|path| {
+            glint_model::paths::parent_path(path)
+                .trim_end_matches(['\\', '/'])
+                .to_lowercase()
+                == folder
+        });
+        if inside {
+            let path = head.path.clone();
+            self.ask_marks(path.clone(), cx);
+            self.ask_beside(path, cx);
+        }
+    }
+
+    /// "Move them into the files": the marks beside the files go into them. They are what they were, only kept in
+    /// another place, so there is no Undo step (a marks step could only put marks, and would write them into the
+    /// files again).
+    fn move_in(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(head) = self.head.as_ref().filter(|head| head.real && !self.moving) else {
+            return;
+        };
+        let (tab, path) = (head.tab, head.path.clone());
+        let paths: Vec<String> = self
+            .explorer
+            .read(cx)
+            .tab(tab)
+            .and_then(Tab::shared_entries)
+            // Marks are kept by the path as text.
+            .map(|entries| entries.iter().map(|entry| into_text(entry.path.clone())).collect())
+            .unwrap_or_default();
+        self.moving = true;
+        cx.notify();
+        let probe = self.probes.move_in.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            let result = probe(path.clone()).await;
+            this.update_in(cx, |this, window, cx| {
+                this.moving = false;
+                match result {
+                    Ok(n) => {
+                        this.beside.insert(path, 0);
+                        let n = usize::try_from(n).unwrap_or(usize::MAX);
+                        window.push_notification(
+                            Notification::success(t!("Moved the marks of {n} into the files", n = plural(n, "item"))),
+                            cx,
+                        );
+                        let hub = tags::hub(cx);
+                        hub.update(cx, |_, cx| cx.emit(TagsChanged { paths }));
+                    }
+                    Err(reason) => window.push_notification(Notification::error(reason.to_string()), cx),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Asks what the smart button needs once the folder's listing is in: whether the folder has a history. It runs
+    /// on a background thread; the answer is kept and the head redrawn, with the button fading in if it is new.
+    fn ask(&mut self, cx: &mut Context<Self>) {
+        let Some(head) = self.head.as_ref() else {
+            return;
+        };
+        if !(head.is_folder || head.is_gallery) {
+            return;
+        }
+        // The marks: once for a place, and again when marks in it change (`tags_changed`).
+        if head.real && self.asked.as_ref() != Some(&(head.tab, head.path.clone())) {
+            self.asked = Some((head.tab, head.path.clone()));
+            let path = head.path.clone();
+            self.ask_marks(path.clone(), cx);
+            self.ask_beside(path, cx);
+        }
+        self.ask_rows(cx);
+        let Some(head) = self.head.as_ref() else {
+            return;
+        };
+        let (tab, path, is_folder) = (head.tab, head.path.clone(), head.is_folder);
+        let listed = self
+            .explorer
+            .read(cx)
+            .tab(tab)
+            .is_some_and(|tab| !tab.loading && tab.shared_entries().is_some());
+        if !listed {
+            return;
+        }
+        // History: once per folder, kept a minute.
+        let known = self
+            .history
+            .get(&path)
+            .is_some_and(|(_, at)| at.elapsed() < lenses::HISTORY_KEPT);
+        if is_folder && !known && self.history_asked.insert(path.clone()) {
+            let history = self.probes.history.clone();
+            let key = path;
+            cx.spawn(async move |this, cx| {
+                let folder = key.clone();
+                let has = cx.background_spawn(async move { history(folder) }).await;
+                this.update(cx, |this, cx| {
+                    this.history_asked.remove(&key);
+                    let before = this.history.get(&key).is_some_and(|(has, _)| *has);
+                    if has && !before {
+                        this.fresh.push(Lens::History);
+                    }
+                    this.history.insert(key, (has, Instant::now()));
+                    cx.notify();
+                })
+                .ok();
+            })
+            .detach();
+        }
+    }
+
+    /// Time Machine's model changes what is lit: follow it once it exists.
+    fn follow_panels(&mut self, cx: &mut Context<Self>) {
+        if !self.followed
+            && let Some(model) = crate::components::time_machine::try_shared(cx)
+        {
+            self.subscriptions.push(cx.observe(&model, |_, _, cx| cx.notify()));
+            self.followed = true;
+        }
+    }
+
+    /// The smart buttons to draw now, each with whether its panel is open (it is then lit, and stays).
+    fn lenses_now(&self, head: &Head, cx: &App) -> Vec<(Lens, bool)> {
+        let on_disk = head.is_folder || head.is_gallery;
+        let open = |lens: Lens| match lens {
+            Lens::History => crate::components::time_machine::shows(cx, head.tab),
+        };
+        Lens::ALL
+            .into_iter()
+            .filter_map(|lens| {
+                let open = open(lens);
+                let offered = on_disk
+                    && match lens {
+                        Lens::History => head.is_folder && self.history.get(&head.path).is_some_and(|(has, _)| *has),
+                    };
+                (offered || open).then_some((lens, open))
+            })
+            .collect()
+    }
+
+    /// One smart button: a pill with the lens's icon and word, lit while its panel is open, fading in when it has
+    /// just become known.
+    fn lens_pill(&self, lens: Lens, open: bool, head: &Head, cx: &mut Context<Self>) -> AnyElement {
+        use gpui_kit::{Animation, AnimationExt as _};
+        let tab = head.tab;
+        let (icon, label, tip) = (
+            match lens {
+                Lens::History => IconName::RotateCcwClock,
+            },
+            lens.label(),
+            lens.tip(),
+        );
+        let button = pill::pill((lens.id(), self.pane), open, cx)
+            .icon(Icon::new(icon))
+            .label(label)
+            .accessibility_label(tip.clone())
+            .tooltip(tip)
+            .on_click(cx.listener(move |_, _, _, cx| {
+                match lens {
+                    Lens::History => crate::components::time_machine::toggle(cx, tab),
+                }
+                cx.notify();
+            }));
+        let slot = div().flex_none().child(button);
+        if cx.reduce_motion() || !self.fresh.contains(&lens) {
+            return slot.into_any_element();
+        }
+        slot.with_animation(
+            (lens.id(), self.pane * 4 + lens.index()),
+            Animation::new(theme::motion::FAST).with_easing(theme::motion::enter),
+            Styled::opacity,
+        )
+        .into_any_element()
+    }
+
+    /// A kind's chip: shows only that kind, or everything again when it already does.
+    fn toggle(&mut self, tab: TabId, query: &str, cx: &mut Context<Self>) {
+        if query.is_empty() {
+            return;
+        }
+        let shown = self.head.as_ref().is_some_and(|head| head.filter.trim() == query);
+        let next = if shown { "" } else { query };
+        self.explorer
+            .update(cx, |explorer, cx| explorer.set_filter(next, Some(tab), cx));
+    }
+}
+
+impl Render for PaneHead {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let first = self.stale.head;
+        self.refresh(cx);
+        if first {
+            self.ask(cx);
+        }
+        self.follow_panels(cx);
+        let Some(head) = self.head.clone() else {
+            return div().into_any_element();
+        };
+        let t = theme::tokens(cx).clone();
+        let rem = theme::rem_size(cx);
+        let short = window.viewport_size().height < SHORT_WINDOW;
+        let name = Self::name_block(&head, short, &t);
+        let lenses = self.lenses_now(&head, cx);
+        let end = self.end_block(&head, &lenses, window, &t, cx);
+        let name_row = row_start()
+            .w_full()
+            .items_center()
+            .gap(space(3.))
+            .child(head.glyph.picture((rem * if short { 1.5 } else { 2.5 }).round(), cx))
+            .child(name)
+            .child(end);
+        let (name_row, band) = self.arrive(name_row, Self::band(&head), cx);
+        let beside = self.beside_note(&head, &t, cx);
+        col()
+            .id(("pane-head", self.pane))
+            .role(Role::Group)
+            .aria_label(t!("About this folder"))
+            .test_support()
+            .w_full()
+            .px(space(5.))
+            .pt(space(if short { 2. } else { 3.5 }))
+            .pb(space(if short { 1.5 } else { 2. }))
+            .gap(space(if short { 1.5 } else { 2.5 }))
+            .child(name_row)
+            .children(beside)
+            .child(band)
+            .into_any_element()
+    }
+}

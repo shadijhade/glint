@@ -1,0 +1,557 @@
+//! How the host opens each kind of menu: for the items, a folder's background, a folder and the windows.
+
+use super::folder;
+use super::{Awaited, FolderHead, LOOK_FIRST, MenuHost, Shown, Waiting, editor_name, folder_entry, kinds};
+use super::{Command, Connection, FolderCtx, FolderView, ItemCtx, folder_menu, shell_menu_fits};
+use crate::core_bridge::{self, main_window};
+use crate::explorer::{same_item, try_explorer};
+use crate::kit::prelude::*;
+use crate::{aware, persistence, state, t};
+use glint_model::aware::Kind;
+use glint_model::entries::FileEntry;
+use glint_model::paths::{into_text, is_folder_path};
+use std::path::Path;
+
+impl MenuHost {
+    /// Where a menu asked for with no point goes: the middle of the window, a third of the way down.
+    // The file list and grid pass the focused row's place as `at` for the keyboard's menu; this fallback is for
+    // a window with no list.
+    fn anchor(at: Option<Point<Pixels>>, window: &Window) -> Point<Pixels> {
+        at.unwrap_or_else(|| {
+            let size = window.viewport_size();
+            point(size.width * 0.5, size.height / 3.)
+        })
+    }
+
+    /// The right-click on a row or on the empty part of the list or grid, or the menu key or Shift+F10 (from
+    /// `FileListEvent::ContextMenu`; the grid passes its tile and position).
+    ///
+    /// `target` is the item pressed (selected already) or the one the keyboard is on; `at` is the pointer, or None
+    /// for the keyboard. What is selected gets its menu (the item pressed alone when it isn't part of the
+    /// selection); with nothing selected the folder's own menu shows. `shift` is Shift+right-click: Windows' own
+    /// menu at once, as in File Explorer, when it has these items.
+    pub fn open_list_menu(
+        &mut self,
+        pane: usize,
+        target: Option<&Path>,
+        at: Option<Point<Pixels>>,
+        shift: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let at = Self::anchor(at, window);
+        let chosen = Self::chosen(pane, target, cx);
+        if chosen.is_empty() {
+            return self.open_background_menu(pane, Some(at), window, cx);
+        }
+        // Shift+right-click: Windows' own menu at once.
+        if shift && shell_menu_fits(&chosen) {
+            // Windows' own menu is asked for with the paths as text.
+            let paths = chosen.iter().map(|e| into_text(e.path.clone())).collect();
+            return self.show_windows_menu(paths, at, window, cx);
+        }
+        // What the menu says from what is found out and isn't known yet is asked for at once ([`Self::look`]),
+        // and the menu waits up to [`LOOK_FIRST`] for it. It opens the moment every item's answers are in, or when
+        // the run that looks for them has ended. What is suggested is decided once, when the menu opens. A
+        // selection bigger than [`aware::MOST_TO_LOOK_AT`] isn't probed, so its menu opens at once.
+        self.opening = self.opening.wrapping_add(1);
+        self.waiting = None;
+        if let Some(aware) = aware::try_shared(cx).filter(|_| chosen.len() <= aware::MOST_TO_LOOK_AT) {
+            aware.update(cx, |aware, cx| Self::look(aware, &chosen, cx));
+            if !Self::answered(&aware, &chosen, cx) {
+                let turn = self.opening;
+                let wake = cx.subscribe_in(&aware, window, move |this, aware, _: &aware::Answered, window, cx| {
+                    this.wake(turn, aware, window, cx);
+                });
+                self.waiting = Some(Waiting {
+                    turn,
+                    pane,
+                    what: Awaited::Items(chosen),
+                    at,
+                    _wake: wake,
+                });
+                cx.spawn_in(window, async move |this, cx| {
+                    cx.background_executor().timer(LOOK_FIRST).await;
+                    this.update_in(cx, |this, window, cx| this.open_waiting(turn, window, cx))
+                        .ok();
+                })
+                .detach();
+                return;
+            }
+        }
+        self.open_items(pane, chosen, at, window, cx);
+    }
+
+    /// Asks at once about what a menu for `entries` says: everything about one item, and only whether Windows
+    /// marked each of several as downloaded (for Unblock).
+    fn look(aware: &mut aware::Aware, entries: &[FileEntry], cx: &mut Context<aware::Aware>) {
+        if entries.len() == 1 {
+            aware.look_now(entries, cx);
+        } else {
+            aware.look_now_for(entries, Kind::Origin, cx);
+        }
+    }
+
+    /// Whether what [`Self::look`] asks about `entries` has come in, or can't.
+    fn answered(aware: &Entity<aware::Aware>, entries: &[FileEntry], cx: &App) -> bool {
+        let aware = aware.read(cx);
+        match entries {
+            [entry] => aware.answered(entry),
+            _ => entries.iter().all(|entry| aware.answered_about(entry, Kind::Origin)),
+        }
+    }
+
+    /// Aware has kept answers or finished a run: the waiting menu opens if what it waits for is all known.
+    fn wake(&mut self, turn: u64, aware: &Entity<aware::Aware>, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(waiting) = self.waiting.as_ref().filter(|waiting| waiting.turn == turn) else {
+            return;
+        };
+        if waiting
+            .what
+            .entries()
+            .is_some_and(|entries| Self::answered(aware, entries, cx))
+        {
+            self.open_waiting(turn, window, cx);
+        }
+    }
+
+    /// The menu that waited is shown, unless another was asked for (or this one closed) since.
+    fn open_waiting(&mut self, turn: u64, window: &mut Window, cx: &mut Context<Self>) {
+        if self.opening != turn {
+            return;
+        }
+        match self.waiting.take() {
+            Some(Waiting {
+                pane,
+                what: Awaited::Items(chosen),
+                at,
+                ..
+            }) => {
+                self.open_items(pane, chosen, at, window, cx);
+            }
+            Some(Waiting {
+                pane,
+                what: Awaited::Folder(folder),
+                at,
+                ..
+            }) => self.show_background(pane, at, folder, window, cx),
+            None => {}
+        }
+    }
+
+    /// Shows the item menu for `chosen` (never empty) at `at`.
+    fn open_items(
+        &mut self,
+        pane: usize,
+        chosen: Vec<FileEntry>,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut ctx = self.item_ctx(pane, cx);
+        // Tags are read by the path as text, so an item whose path isn't Unicode has none.
+        ctx.data.read_tags(cx, chosen.iter().filter_map(|e| e.path.to_str()));
+        let nodes = Self::item_nodes(&chosen, &mut ctx, cx);
+        let label = t!("Item menu");
+        self.show(
+            Shown {
+                nodes,
+                at,
+                pane,
+                label,
+                targets: chosen,
+                folder: None,
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// The item menu for `entries` as they are, at `at`: items the tab's rows don't hold, such as the disk usage
+    /// map's items deeper than its folder. With none, the folder's own menu.
+    pub fn open_entries_menu(
+        &mut self,
+        pane: usize,
+        entries: Vec<FileEntry>,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if entries.is_empty() {
+            return self.open_background_menu(pane, Some(at), window, cx);
+        }
+        let mut ctx = self.item_ctx(pane, cx);
+        // Tags are read by the path as text, so an item whose path isn't Unicode has none.
+        ctx.data.read_tags(cx, entries.iter().filter_map(|e| e.path.to_str()));
+        let nodes = Self::item_nodes(&entries, &mut ctx, cx);
+        let label = t!("Item menu");
+        self.show(
+            Shown {
+                nodes,
+                at,
+                pane,
+                label,
+                targets: entries,
+                folder: None,
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// The folder's own menu: right-click on the empty part of the list, the grid, or a folder with nothing
+    /// selected for the keyboard.
+    ///
+    /// For a real folder on a drive, its date is read off the UI thread first ([`crate::explorer::Explorer::folder_date`]): with
+    /// it, the folder's own menu and its row in the parent's list share what Aware finds out until the folder
+    /// changes. Then what isn't known about it yet (its size, what a build left in it) is asked for at once, and
+    /// the menu waits for it as the item menus do ([`LOOK_FIRST`], the read included), so that its Suggested rows
+    /// can offer "Clean up…" in a project folder; what comes in later, the date too, still goes into its head.
+    pub fn open_background_menu(
+        &mut self,
+        pane: usize,
+        at: Option<Point<Pixels>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let at = Self::anchor(at, window);
+        self.opening = self.opening.wrapping_add(1);
+        self.waiting = None;
+        if let (Some(aware), Some(explorer), Some(path)) =
+            (aware::try_shared(cx), try_explorer(cx), Self::folder_shown(pane, cx))
+        {
+            let turn = self.opening;
+            let wake = cx.subscribe_in(&aware, window, move |this, aware, _: &aware::Answered, window, cx| {
+                this.wake(turn, aware, window, cx);
+            });
+            self.waiting = Some(Waiting {
+                turn,
+                pane,
+                what: Awaited::Folder(None),
+                at,
+                _wake: wake,
+            });
+            let date = explorer.read(cx).folder_date(&path);
+            cx.spawn_in(window, async move |this, cx| {
+                let folder = folder_entry(&path, date.await);
+                this.update_in(cx, |this, window, cx| this.dated(turn, folder, window, cx))
+                    .ok();
+            })
+            .detach();
+            cx.spawn_in(window, async move |this, cx| {
+                cx.background_executor().timer(LOOK_FIRST).await;
+                this.update_in(cx, |this, window, cx| this.open_waiting(turn, window, cx))
+                    .ok();
+            })
+            .detach();
+            return;
+        }
+        self.show_background(pane, at, None, window, cx);
+    }
+
+    /// The open folder's date was read ([`Self::open_background_menu`]): what isn't known about the folder is
+    /// asked for at once. The menu that waits for it opens when that is known, at once if nothing is left to ask;
+    /// a menu that opened before the date came in follows what is found out from now on.
+    fn dated(&mut self, turn: u64, folder: FileEntry, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(aware) = aware::try_shared(cx) else { return };
+        if let Some(waiting) = self.waiting.as_mut().filter(|waiting| waiting.turn == turn) {
+            aware.update(cx, |aware, cx| aware.look_now(std::slice::from_ref(&folder), cx));
+            let answered = aware.read(cx).answered(&folder);
+            waiting.what = Awaited::Folder(Some(folder));
+            if answered {
+                self.open_waiting(turn, window, cx);
+            }
+            return;
+        }
+        let Some(head) = self
+            .open
+            .as_mut()
+            .and_then(|open| open.folder.as_mut())
+            .filter(|head| head.entry.is_none() && same_item(Path::new(&head.path), &folder.path))
+        else {
+            return;
+        };
+        aware.update(cx, |aware, cx| aware.look_now(std::slice::from_ref(&folder), cx));
+        head.entry = Some(folder);
+        self.follow_answers(cx);
+    }
+
+    /// The folder `pane` shows, when Aware can find out about it; None when it isn't a plain folder on a drive
+    /// (search results, an archive, a folder with no access, the Recycle Bin, This PC).
+    fn folder_shown(pane: usize, cx: &App) -> Option<String> {
+        let explorer = try_explorer(cx)?;
+        let ex = explorer.read(cx);
+        let tab = ex.pane_tab(pane)?;
+        let plain = tab.find.is_none() && tab.archive().is_none() && tab.no_access().is_none();
+        (plain && !tab.is_recycle_bin() && is_folder_path(&tab.path)).then(|| tab.path.clone())
+    }
+
+    /// Shows the folder's own menu at `at`, with what is known about the folder now. `dated` is the open folder as
+    /// Aware keeps what it finds out about it, once its date has been read.
+    fn show_background(
+        &mut self,
+        pane: usize,
+        at: Point<Pixels>,
+        dated: Option<FileEntry>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(explorer) = try_explorer(cx) else { return };
+        let (folder, view, title, rows) = {
+            let ex = explorer.read(cx);
+            let settings = state::settings(cx);
+            let Some(tab) = ex.pane_tab(pane) else { return };
+            let restore_shown = (tab.is_recycle_bin() && !tab.rows.is_empty()).then(|| {
+                let label = if tab.rows.len() == tab.entries().len() {
+                    t!("Restore all items")
+                } else {
+                    t!(
+                        "Restore the {n} items shown",
+                        n = glint_model::format::format_count(tab.rows.len())
+                    )
+                };
+                (label, tab.rows.iter().map(|e| e.path.clone()).collect())
+            });
+            let look = folder::Look {
+                view: tab.view,
+                sort: tab.sort,
+                group: settings.group_by,
+                hidden: settings.show_hidden,
+                preview: settings.preview.show_preview_pane,
+                tile: settings.tile_size,
+            };
+            (
+                tab.path.clone(),
+                FolderView {
+                    find: tab.find.is_some(),
+                    archive: tab.archive().cloned(),
+                    no_access: tab.no_access().copied(),
+                    from_index: tab.listing.as_ref().is_some_and(|l| l.from_index),
+                    tab: Some(tab.id),
+                    restore_shown,
+                    look,
+                },
+                Self::folder_title(&tab.path, cx),
+                tab.rows.len(),
+            )
+        };
+        let mut ctx = self.folder_ctx(&folder, cx);
+        ctx.view = Some(view);
+        let nodes = folder_menu(&folder, true, &ctx);
+        // The tab may have gone to another folder while the menu waited.
+        let follow = Self::folder_shown(pane, cx).map(|path| FolderHead {
+            entry: dated.filter(|entry| same_item(&entry.path, Path::new(&path))),
+            path,
+            title: title.clone(),
+            items: Some(rows),
+        });
+        let probed = follow
+            .as_ref()
+            .and_then(|head| head.entry.as_ref())
+            .and_then(|entry| aware::try_shared(cx)?.read(cx).probed(entry).cloned());
+        let nodes = Self::folder_nodes(nodes, title, Some(rows), probed.as_ref(), cx);
+        let label = t!("Folder menu");
+        self.show(
+            Shown {
+                nodes,
+                at,
+                pane,
+                label,
+                targets: Vec::new(),
+                folder: follow,
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// The menu of a folder that isn't the one shown: a tile of This PC, a place in the sidebar.
+    pub fn open_folder_menu(&mut self, folder: &str, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        let pane = try_explorer(cx).map_or(0, |e| e.read(cx).active_pane());
+        let ctx = self.folder_ctx(folder, cx);
+        let nodes = folder_menu(folder, false, &ctx);
+        let nodes = Self::folder_nodes(nodes, Self::folder_title(folder, cx), None, None, cx);
+        let label = t!("Folder menu");
+        self.show(
+            Shown {
+                nodes,
+                at,
+                pane,
+                label,
+                targets: Vec::new(),
+                folder: None,
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// Windows' own menu for `paths` (all in one folder) at `at` in the window: File Explorer's "Show more
+    /// options". The shell draws and runs it, on the UI thread's message loop, outside every GPUI callback;
+    /// Rename and Delete come back and run as Glint's own commands.
+    pub fn show_windows_menu(
+        &mut self,
+        paths: Vec<String>,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.close(cx);
+        #[cfg(any(test, feature = "test-support"))]
+        self.shell_calls.borrow_mut().push((paths.clone(), at));
+        // Headless tests can't show the shell's menu.
+        if cfg!(any(test, feature = "test-support")) {
+            return;
+        }
+        let Some(main) = main_window(cx) else {
+            window.push_notification(
+                Notification::error(t!("Windows didn't answer")).title(t!("Couldn't show Windows' menu")),
+                cx,
+            );
+            return;
+        };
+        let focus = window.focused(cx);
+        let (x, y) = (f64::from(f32::from(at.x)), f64::from(f32::from(at.y)));
+        let many = paths.len() > 1;
+        cx.spawn_in(window, async move |_, cx| {
+            let verb = core_bridge::call(glint_core::shellmenu::shell_menu(
+                main,
+                paths.into_iter().map(std::path::PathBuf::from).collect(),
+                x,
+                y,
+            ))
+            .await;
+            let _ = cx.update(|window, cx| match verb {
+                // Rename and Delete are Glint's own, with Undo.
+                Ok(verb) if verb == "rename" || verb == "delete" => {
+                    if let Some(focus) = &focus {
+                        focus.focus(window, cx);
+                    }
+                    let command = match (verb.as_str(), many) {
+                        ("rename", true) => Command::BatchRename,
+                        ("rename", false) => Command::Rename,
+                        _ => Command::Delete,
+                    };
+                    window.dispatch_action(command.action(), cx);
+                }
+                Ok(_) => {}
+                Err(reason) => {
+                    window.push_notification(
+                        Notification::error(reason.to_string()).title(t!("Couldn't show Windows' menu")),
+                        cx,
+                    );
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// The items to act on: what is selected in `pane`, in the order shown, or the item named when it isn't part of the
+    /// selection.
+    fn chosen(pane: usize, target: Option<&Path>, cx: &App) -> Vec<FileEntry> {
+        let Some(explorer) = try_explorer(cx) else {
+            return Vec::new();
+        };
+        let ex = explorer.read(cx);
+        let Some(tab) = ex.pane_tab(pane) else {
+            return Vec::new();
+        };
+        let mut chosen: Vec<FileEntry> = if tab.selection.is_empty() {
+            Vec::new()
+        } else {
+            tab.rows.chosen(&tab.selection).into_iter().cloned().collect()
+        };
+        if let Some(path) = target
+            && !chosen.iter().any(|e| e.path == path)
+        {
+            chosen = tab.rows.iter().find(|e| e.path == path).cloned().into_iter().collect();
+        }
+        chosen
+    }
+
+    /// The facts about `pane` that decide the item menu's items.
+    pub(super) fn item_ctx(&self, pane: usize, cx: &App) -> ItemCtx {
+        let mut ctx = ItemCtx {
+            pane,
+            data: self.data.clone(),
+            ..ItemCtx::default()
+        };
+        let settings = state::settings(cx);
+        ctx.editor_path.clone_from(&settings.editor_path);
+        ctx.editor_name = editor_name(&settings.editor_path);
+        ctx.data.read_quick(cx);
+        if let Some(app) = persistence::app(cx) {
+            ctx.pinned.clone_from(&app.pinned);
+        }
+        let Some(explorer) = try_explorer(cx) else { return ctx };
+        let ex = explorer.read(cx);
+        if let Some(tab) = ex.pane_tab(pane) {
+            ctx.folder.clone_from(&tab.path);
+            ctx.find = tab.find.is_some();
+            ctx.archive = tab.archive().cloned();
+        }
+        ctx.dual = ex.is_dual();
+        if ctx.dual {
+            const MOST_TO_PAIR: usize = 64;
+            let other = ex
+                .panes()
+                .get(1usize.saturating_sub(ex.active_pane()).min(1))
+                .filter(|_| ex.panes().len() > 1)
+                .and_then(|p| ex.tab(p.active));
+            if let Some(tab) = other {
+                if tab.ready
+                    && is_folder_path(&tab.path)
+                    && tab.find.is_none()
+                    && tab.archive().is_none()
+                    && tab.no_access().is_none()
+                {
+                    ctx.other_folder = Some(ex.tab_name(&tab.path));
+                }
+                // The menu asks only whether exactly one file is chosen there (to compare with): two say "more than
+                // one" as well as all of them do, and a selection of more than a few dozen is never that one file (the
+                // dock's own limit for a pair). A big selection there was gone through, and copied whole, at every
+                // key press here.
+                if tab.selection.len() <= MOST_TO_PAIR {
+                    ctx.other_selected = tab
+                        .rows
+                        .chosen(&tab.selection)
+                        .into_iter()
+                        .filter(|e| !e.dir && kinds::on_disk(e))
+                        .take(2)
+                        .cloned()
+                        .collect();
+                }
+                if tab.archive().is_none() {
+                    ctx.other_listing = tab.shared_entries().map(|entries| (tab.path.clone(), entries));
+                }
+            }
+        }
+        ctx
+    }
+
+    /// The facts about `folder` that decide the folder menu's items (not its view, which only a pane has).
+    fn folder_ctx(&self, folder: &str, cx: &App) -> FolderCtx {
+        let mut ctx = FolderCtx {
+            data: self.data.clone(),
+            ..FolderCtx::default()
+        };
+        ctx.files_on_clipboard = aware::try_shared(cx)
+            .is_some_and(|aware| matches!(aware.read(cx).clip(), glint_model::aware::Clip::Files { .. }));
+        // What Undo would take back, said in the menu's Undo.
+        ctx.data.undo = try_explorer(cx).and_then(|e| e.read(cx).next_undo().map(|(_, label)| label.to_string()));
+        ctx.data.read_quick(cx);
+        if let Some(app) = persistence::app(cx) {
+            ctx.pinned.clone_from(&app.pinned);
+            // The top of a Windows share's connection (its own path) can be edited and removed.
+            ctx.remote = app
+                .remotes
+                .iter()
+                .find(|r| glint_model::paths::same_path(&r.endpoint, folder))
+                .map(|r| Connection {
+                    id: r.id.clone(),
+                    name: r.name.clone(),
+                });
+        }
+        ctx
+    }
+}

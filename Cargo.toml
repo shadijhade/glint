@@ -1,7 +1,7 @@
 # Glint: a file explorer for Windows, in Rust on GPUI.
 [workspace]
 resolver = "3"
-members = ["crates/glint-model", "crates/glint-query", "crates/glint-win", "crates/glint-core", "crates/glint-kit", "crates/glint-explorer", "crates/glint-ui", "crates/glint", "crates/shadui-index"]
+members = ["crates/glint-model", "crates/glint-query", "crates/glint-win", "crates/glint-core", "crates/glint-kit", "crates/glint-explorer", "crates/glint-views", "crates/glint-ui", "crates/glint", "crates/shadui-index"]
 exclude = ["vendor", "crates/shadui-index/fuzz"]
 
 [workspace.package]
@@ -103,6 +103,8 @@ codegen-units = 1
 [profile.release.package.glint-kit]
 codegen-units = 1
 [profile.release.package.glint-explorer]
+codegen-units = 1
+[profile.release.package.glint-views]
 codegen-units = 1
 [profile.release.package.glint-ui]
 codegen-units = 1

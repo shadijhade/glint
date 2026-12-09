@@ -1,0 +1,50 @@
+[package]
+name = "glint-views"
+description = "Glint's views (the panes, lists, previews, Settings, dialogs and notices), the layer between crates/glint-explorer and the top of crates/glint-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# syntect: syntax highlighting for the text and code previews (pure Rust: fancy-regex, two-face's grammars).
+gpui-kit = { version = "=0.9.1", features = ["syntect"] }
+glint-model = { path = "../glint-model" }
+glint-core = { path = "../glint-core" }
+glint-win = { path = "../glint-win" }
+glint-kit = { path = "../glint-kit" }
+glint-explorer = { path = "../glint-explorer" }
+async-channel = "2"
+# Already in the build (GPUI, glint-core, usvg): pixels straight into a RenderImage (PDF pages).
+image = { version = "0.25", default-features = false }
+thiserror = { workspace = true }
+# glint-ui built these before, so the build's features don't change.
+windows = { workspace = true, features = [
+    # The native previews: PDF pages (Windows.Data.Pdf, drawn on a white background into a WinRT stream and read
+    # back as a bitmap) and a sound's waveform (Media Foundation's source reader). glint-core already builds most
+    # of these; the player's engine is glint-win's.
+    "UI",
+    "Data_Pdf",
+    "Storage",
+    "Storage_Streams",
+    "Graphics_Imaging",
+    "Win32_Media_MediaFoundation",
+] }
+
+[features]
+# The test helpers (`testing`) and the test-only items, for the tests of the crates above. The app is built
+# without it.
+test-support = ["gpui-kit/test-support", "glint-kit/test-support", "glint-explorer/test-support"]
+
+# Headless window tests (gpui-kit's test module) need gpui-kit's test-support feature. It is a dev-dependency
+# only: the app itself is built without it.
+[dev-dependencies]
+gpui-kit = { version = "=0.9.1", features = ["test-support"] }
+# The kit's test helpers (`glint_kit::testing`) and its test-only items, for the same tests.
+glint-kit = { path = "../glint-kit", features = ["test-support"] }
+# The explorer's test helpers (`glint_explorer::testing`), its fake disk and its test-only items, likewise.
+glint-explorer = { path = "../glint-explorer", features = ["test-support"] }

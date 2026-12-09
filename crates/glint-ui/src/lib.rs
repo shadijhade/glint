@@ -21,12 +21,7 @@
 #![cfg_attr(test, expect(clippy::missing_panics_doc, reason = "tests panic when they fail"))]
 
 mod about;
-mod components;
-mod dialogs;
-mod drops;
-mod marking;
 mod marks_follow;
-mod notices;
 mod selftest;
 mod startup;
 pub mod updater;
@@ -36,6 +31,8 @@ mod workspace;
 pub(crate) use glint_kit::{actions, art, i18n, keep, kit, perf, stage, t, theme};
 // So do the explorer's (`crate::explorer`, `crate::core_bridge`, `crate::state`).
 pub(crate) use glint_explorer::{aware, core_bridge, explorer, persistence, platform, state};
+// So do the views' (`crate::components`, `crate::dialogs`, `crate::notices`).
+pub(crate) use glint_views::{components, dialogs, drops, marking, notices};
 
 #[cfg(test)]
 mod a11y_tests;
@@ -43,6 +40,8 @@ mod a11y_tests;
 mod layers_tests;
 #[cfg(test)]
 mod rtl_wrap_tests;
+#[cfg(test)]
+mod settings_tests;
 #[cfg(test)]
 pub(crate) mod testing;
 
