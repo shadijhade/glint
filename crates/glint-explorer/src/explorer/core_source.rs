@@ -746,16 +746,26 @@ fn known_folders() -> Vec<KnownFolder> {
     ];
     wanted
         .into_iter()
-        .filter_map(|(id, folder)| {
-            let path = folder.path().ok()?;
-            let path = path.to_str()?.trim_end_matches(['\\', '/']);
-            (!path.is_empty()).then(|| KnownFolder {
-                id,
-                name: id.name(),
-                path: PathBuf::from(path),
-            })
-        })
+        .filter_map(|(id, folder)| known_folder(id, &folder.path().ok()?))
         .collect()
+}
+
+/// The known folder `id` at `path`, without its closing separators, or `None` when nothing is left. Every unit of a
+/// path that isn't valid Unicode is kept.
+fn known_folder(id: KnownId, path: &Path) -> Option<KnownFolder> {
+    use std::os::windows::ffi::{OsStrExt as _, OsStringExt as _};
+    let mut units: Vec<u16> = path.as_os_str().encode_wide().collect();
+    while units
+        .last()
+        .is_some_and(|&unit| unit == u16::from(b'\\') || unit == u16::from(b'/'))
+    {
+        units.pop();
+    }
+    (!units.is_empty()).then(|| KnownFolder {
+        id,
+        name: id.name(),
+        path: PathBuf::from(OsString::from_wide(&units)),
+    })
 }
 
 #[cfg(test)]
@@ -787,6 +797,23 @@ mod tests {
             from_index: false,
             archive,
         }
+    }
+
+    #[test]
+    fn a_known_folder_loses_its_closing_separators_and_keeps_every_unit() {
+        use std::os::windows::ffi::OsStringExt as _;
+        let mut units: Vec<u16> = r"C:\Users\a".encode_utf16().collect();
+        // An unpaired surrogate, which text can't hold.
+        units.push(0xD800);
+        let folder = PathBuf::from(OsString::from_wide(&units));
+        units.extend(r"\/".encode_utf16());
+        let known = known_folder(KnownId::Home, Path::new(&OsString::from_wide(&units)));
+        assert_eq!(known.map(|k| k.path), Some(folder));
+        assert_eq!(
+            known_folder(KnownId::Desktop, Path::new(r"C:\Users\a\Desktop\")).map(|k| k.path),
+            Some(PathBuf::from(r"C:\Users\a\Desktop"))
+        );
+        assert_eq!(known_folder(KnownId::Music, Path::new(r"\\")), None);
     }
 
     /// Core's entries become rows as they are: paths joined to the folder, lowercase names, extensions and the
