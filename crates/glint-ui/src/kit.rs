@@ -68,8 +68,8 @@ pub fn menu_height_cap(height: Pixels) -> Pixels {
 }
 
 /// A known folder's icon, as the sidebar, This PC and the address bar draw it.
-pub fn known_icon(id: crate::explorer::KnownId) -> IconName {
-    use crate::explorer::KnownId as K;
+pub fn known_icon(id: glint_model::paths::KnownId) -> IconName {
+    use glint_model::paths::KnownId as K;
     match id {
         K::Home => IconName::House,
         K::Desktop => IconName::Monitor,
