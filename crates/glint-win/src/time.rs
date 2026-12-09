@@ -1,4 +1,4 @@
-//! Calendar times by this PC's time zone.
+//! Calendar times by this PC's time zone, and `FILETIME`s as Unix time.
 
 use crate::error::{CallError, Named};
 use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
@@ -18,6 +18,20 @@ pub enum TimeError {
     /// A call to Windows failed.
     #[error(transparent)]
     Call(#[from] CallError),
+}
+
+/// A `FILETIME`'s count of 100 ns ticks since 1601 as milliseconds since 1970, negative before 1970. `None` for 0,
+/// which means no time, and for 2^63 ticks or more, which Windows doesn't take as a time.
+#[must_use]
+pub fn unix_ms(ticks: u64) -> Option<i64> {
+    let ticks = i64::try_from(ticks).ok().filter(|&ticks| ticks > 0)?;
+    Some(ticks / 10_000 - UNIX_EPOCH_MS)
+}
+
+/// [`unix_ms`], saturating at 0, the start of 1970: no time and every time before 1970 are 0.
+#[must_use]
+pub fn unix_ms_saturating(ticks: u64) -> i64 {
+    unix_ms(ticks).map_or(0, |ms| ms.max(0))
 }
 
 /// Unix milliseconds as a calendar time in this PC's time zone, with its daylight saving rules for that date.
@@ -89,6 +103,42 @@ mod tests {
         assert_eq!(file_time(1).map(ticks), Some(116_444_736_000_010_000));
     }
 
+    /// The start of 1970 as a `FILETIME`'s ticks.
+    const UNIX_EPOCH_TICKS: u64 = 116_444_736_000_000_000;
+
+    #[test]
+    fn ticks_are_unix_ms_and_no_time_is_none() {
+        assert_eq!(unix_ms(0), None, "no time");
+        assert_eq!(unix_ms(1), Some(-UNIX_EPOCH_MS), "1601");
+        assert_eq!(unix_ms(UNIX_EPOCH_TICKS - 1), Some(-1));
+        assert_eq!(unix_ms(UNIX_EPOCH_TICKS), Some(0));
+        assert_eq!(
+            unix_ms(UNIX_EPOCH_TICKS + 9_999),
+            Some(0),
+            "less than a millisecond is dropped"
+        );
+        assert_eq!(unix_ms(UNIX_EPOCH_TICKS + 10_000), Some(1));
+        assert_eq!(
+            unix_ms(i64::MAX.cast_unsigned()),
+            Some(i64::MAX / 10_000 - UNIX_EPOCH_MS)
+        );
+        assert_eq!(unix_ms(1 << 63), None, "past what Windows takes as a time");
+        assert_eq!(unix_ms(u64::MAX), None);
+    }
+
+    #[test]
+    fn saturating_ticks_are_never_before_1970() {
+        for ticks in [0, 1, UNIX_EPOCH_TICKS - 1, 1 << 63, u64::MAX] {
+            assert_eq!(unix_ms_saturating(ticks), 0, "{ticks}");
+        }
+        assert_eq!(unix_ms_saturating(UNIX_EPOCH_TICKS + 10_000), 1);
+        assert_eq!(
+            unix_ms_saturating(133_617_168_000_000_000),
+            1_717_243_200_000,
+            "2024-06-01 12:00 UTC"
+        );
+    }
+
     #[test]
     fn times_a_filetime_cant_hold_are_out_of_range() {
         for unix_ms in [-UNIX_EPOCH_MS - 1, i64::MIN, i64::MAX, i64::MAX - UNIX_EPOCH_MS] {
@@ -106,12 +156,12 @@ mod tests {
     #[test]
     fn the_offset_at_a_local_time_is_what_local_time_added() {
         // 2023-11-14 and 2023-06-14, 22:13:20 UTC: one in each half of the year, away from daylight saving changes.
-        for unix_ms in [1_700_000_000_000, 1_686_780_800_000] {
-            let local = local_time(unix_ms).expect("Windows converts a time from 2023");
+        for utc in [1_700_000_000_000, 1_686_780_800_000] {
+            let local = local_time(utc).expect("Windows converts a time from 2023");
             let offset = utc_offset_ms(&local).expect("and back");
             let read_as_utc = file_time_of(&local).expect("the local time's FILETIME");
-            let read_as_utc = i64::try_from(ticks(read_as_utc) / 10_000).expect("a time from 2023") - UNIX_EPOCH_MS;
-            assert_eq!(read_as_utc - unix_ms, offset);
+            let read_as_utc = unix_ms(ticks(read_as_utc)).expect("a time from 2023");
+            assert_eq!(read_as_utc - utc, offset);
         }
         let before_1601 = SYSTEMTIME {
             wYear: 1500,

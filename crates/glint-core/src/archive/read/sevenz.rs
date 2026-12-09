@@ -5,7 +5,7 @@ use super::super::Failure;
 use super::super::codec::{Crc32Checked, Fused, Zstd};
 use super::super::stream;
 use super::super::tree::{ENCRYPTED, Item, UNREADABLE};
-use super::{BlockInfo, ItemIndex, MAX_7Z_HEADER, MAX_ENTRIES, SevenZSource, Source, filetime_ms};
+use super::{BlockInfo, ItemIndex, MAX_7Z_HEADER, MAX_ENTRIES, SevenZSource, Source};
 use glint_model::num::usize_from_u64;
 use lzma_rust2::filter::bcj::BcjReader;
 use lzma_rust2::filter::delta::DeltaReader;
@@ -168,7 +168,7 @@ pub(super) fn open_7z(path: &Path, password: Option<&str>) -> Result<(Source, Ve
                 }
             }
             let modified = if f.has_last_modified_date {
-                filetime_ms(u64::from(f.last_modified_date)).unwrap_or(0)
+                glint_win::time::unix_ms(u64::from(f.last_modified_date)).unwrap_or(0)
             } else {
                 0
             };

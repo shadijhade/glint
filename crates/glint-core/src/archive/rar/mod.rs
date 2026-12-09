@@ -145,7 +145,7 @@ impl Listing {
     fn push(&mut self, header: Header, has_password: bool) {
         let flags = header.flags;
         self.packed = self.packed.saturating_add(header.packed);
-        let modified = super::read::filetime_ms(header.filetime).unwrap_or(0);
+        let modified = glint_win::time::unix_ms(header.filetime).unwrap_or(0);
         // Windows' attributes from Windows; from elsewhere, only whether nobody may write it.
         let attrs = if header.host_os == 3 {
             u32::from(header.attrs & 0o222 == 0)

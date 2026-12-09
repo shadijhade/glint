@@ -5,15 +5,6 @@ use std::ffi::OsString;
 use std::io;
 use std::path::Path;
 
-/// Milliseconds since 1970 of a `FILETIME`'s ticks, and 0 for 0, which means unknown.
-fn unix_ms(ticks: u64) -> i64 {
-    if ticks == 0 {
-        0
-    } else {
-        (ticks / 10_000).cast_signed() - 11_644_473_600_000
-    }
-}
-
 /// An entry with these attributes, size and last write. A folder is sized 0.
 fn entry(name: OsString, attrs: u32, size: u64, modified: u64) -> Entry {
     let dir = attrs & DIRECTORY != 0;
@@ -22,7 +13,7 @@ fn entry(name: OsString, attrs: u32, size: u64, modified: u64) -> Entry {
         path: None,
         dir,
         size: if dir { 0 } else { size },
-        modified: unix_ms(modified),
+        modified: glint_win::time::unix_ms(modified).unwrap_or(0),
         attrs,
     }
 }

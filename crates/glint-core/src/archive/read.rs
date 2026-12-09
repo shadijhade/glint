@@ -685,7 +685,7 @@ fn precise_time(mut extra: &[u8]) -> Option<i64> {
                     let body = rest.get(4..4 + len)?;
                     if tag == 1 && len >= 8 {
                         let ticks = u64::from_le_bytes(body[..8].try_into().ok()?);
-                        return filetime_ms(ticks);
+                        return glint_win::time::unix_ms(ticks);
                     }
                     rest = &rest[4 + len..];
                 }
@@ -698,11 +698,6 @@ fn precise_time(mut extra: &[u8]) -> Option<i64> {
         extra = &extra[4 + size..];
     }
     unix
-}
-
-/// A Windows FILETIME (100 ns ticks since 1601) as milliseconds since 1970.
-pub(super) fn filetime_ms(ticks: u64) -> Option<i64> {
-    (ticks > 0).then(|| (ticks / 10_000).cast_signed() - 11_644_473_600_000)
 }
 
 /// Turns a zip's (or a cabinet's) local date and time into a moment, in this PC's time zone (as File

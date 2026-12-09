@@ -48,9 +48,8 @@ fn read_info(bytes: &[u8]) -> Option<(u64, i64, PathBuf)> {
         .take_while(|&u| u != 0)
         .collect();
     let path = PathBuf::from(OsString::from_wide(&wide));
-    // A FILETIME: 100 ns since 1601.
-    let ms = deleted.cast_signed().saturating_sub(116_444_736_000_000_000) / 10_000;
-    (!path.as_os_str().is_empty()).then_some((size, ms.max(0), path))
+    let ms = glint_win::time::unix_ms_saturating(deleted);
+    (!path.as_os_str().is_empty()).then_some((size, ms, path))
 }
 
 /// The `$I` record of a `$R` item: the same name with `$I` for `$R`. The rest is the original's extension, which can
