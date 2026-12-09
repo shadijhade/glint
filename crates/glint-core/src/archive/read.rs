@@ -20,6 +20,7 @@ use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 use std::sync::Arc;
+use windows::Win32::Foundation::SYSTEMTIME;
 use zip::read::ZipArchiveMetadata;
 use zip::{CompressionMethod, HasZipMetadata, ZipArchive};
 
@@ -717,7 +718,7 @@ impl LocalTime {
         let hour = (t.year(), t.month(), t.day(), t.hour());
         let offset = match self.last {
             Some((h, offset)) if h == hour => offset,
-            _ => *self.offsets.entry(hour).or_insert_with(|| local_offset_ms(&t)),
+            _ => *self.offsets.entry(hour).or_insert_with(|| local_offset_ms(t)),
         };
         self.last = Some((hour, offset));
         wall - offset
@@ -725,9 +726,7 @@ impl LocalTime {
 }
 
 /// How far ahead of UTC this PC's clock is at that local time, in milliseconds.
-fn local_offset_ms(t: &zip::DateTime) -> i64 {
-    use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
-    use windows::Win32::System::Time::{SystemTimeToFileTime, TzSpecificLocalTimeToSystemTime};
+fn local_offset_ms(t: zip::DateTime) -> i64 {
     let local = SYSTEMTIME {
         wYear: t.year(),
         wMonth: u16::from(t.month()),
@@ -735,19 +734,7 @@ fn local_offset_ms(t: &zip::DateTime) -> i64 {
         wHour: u16::from(t.hour()),
         ..Default::default()
     };
-    let mut utc = SYSTEMTIME::default();
-    let (mut a, mut b) = (FILETIME::default(), FILETIME::default());
-    // SAFETY: each call reads one local structure and writes another; all are alive and of the types the calls take.
-    let converted = unsafe {
-        TzSpecificLocalTimeToSystemTime(None, &raw const local, &raw mut utc).is_ok()
-            && SystemTimeToFileTime(&raw const local, &raw mut a).is_ok()
-            && SystemTimeToFileTime(&raw const utc, &raw mut b).is_ok()
-    };
-    if !converted {
-        return 0;
-    }
-    let ticks = |f: FILETIME| (i64::from(f.dwHighDateTime) << 32) | i64::from(f.dwLowDateTime);
-    (ticks(a) - ticks(b)) / 10_000
+    glint_win::time::utc_offset_ms(&local).unwrap_or(0)
 }
 
 impl ZipSource {
@@ -774,8 +761,9 @@ impl ZipSource {
             Ok(f) => BufReader::with_capacity(256 << 10, f),
             Err(e) => return items.iter().map(|&i| (i, Failure::from_io(&e))).collect(),
         };
-        // SAFETY: the metadata was read from this same file, which hasn't changed since (callers
-        // check its size and date first, and a temp copy is never written to again).
+        // SAFETY: the metadata was read from this same file, which hasn't changed since as far as its size and date
+        // tell: an archive read before is used again only while they are the same (`open::opened`), and a temp copy is
+        // never written to again.
         let mut zip = unsafe { ZipArchive::unsafe_new_with_metadata(reader, self.meta.clone()) };
         // In the order they're stored, so the file is read front to back.
         let mut order: Vec<ItemIndex> = items.to_vec();

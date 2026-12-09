@@ -2,7 +2,9 @@
 
 use crate::error::{CallError, Named};
 use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
-use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
+use windows::Win32::System::Time::{
+    FileTimeToSystemTime, SystemTimeToFileTime, SystemTimeToTzSpecificLocalTime, TzSpecificLocalTimeToSystemTime,
+};
 
 /// Milliseconds from 1601-01-01, where a `FILETIME` starts, to 1970-01-01, where Unix time starts.
 const UNIX_EPOCH_MS: i64 = 11_644_473_600_000;
@@ -32,6 +34,32 @@ pub fn local_time(unix_ms: i64) -> Result<SYSTEMTIME, TimeError> {
     unsafe { SystemTimeToTzSpecificLocalTime(None, &raw const utc, &raw mut local) }
         .named("SystemTimeToTzSpecificLocalTime")?;
     Ok(local)
+}
+
+/// How far ahead of UTC this PC's clock is at the calendar time `local` in its time zone, in milliseconds, which is
+/// negative west of Greenwich.
+///
+/// # Errors
+///
+/// When Windows can't convert the time, as for a date before 1601.
+pub fn utc_offset_ms(local: &SYSTEMTIME) -> Result<i64, CallError> {
+    let mut utc = SYSTEMTIME::default();
+    // SAFETY: both pointers are to live values. The call reads the first and writes the second.
+    unsafe { TzSpecificLocalTimeToSystemTime(None, local, &raw mut utc) }.named("TzSpecificLocalTimeToSystemTime")?;
+    let ticks = |time: FILETIME| (i64::from(time.dwHighDateTime) << 32) | i64::from(time.dwLowDateTime);
+    Ok((ticks(file_time_of(local)?) - ticks(file_time_of(&utc)?)) / 10_000)
+}
+
+/// The calendar time `time` as a `FILETIME`, read as UTC.
+///
+/// # Errors
+///
+/// When Windows can't convert it, as for a date before 1601.
+fn file_time_of(time: &SYSTEMTIME) -> Result<FILETIME, CallError> {
+    let mut file_time = FILETIME::default();
+    // SAFETY: both pointers are to live values. The call reads the first and writes the second.
+    unsafe { SystemTimeToFileTime(time, &raw mut file_time) }.named("SystemTimeToFileTime")?;
+    Ok(file_time)
 }
 
 /// Unix milliseconds as a `FILETIME`, which counts 100 ns intervals from 1601-01-01 UTC. `None` when it doesn't fit.
@@ -72,6 +100,25 @@ mod tests {
         // Over 2^63 ticks, which FileTimeToSystemTime refuses.
         let error = local_time(1_000_000_000_000_000);
         assert!(matches!(error, Err(TimeError::Call(_))), "{error:?}");
+    }
+
+    #[test]
+    fn the_offset_at_a_local_time_is_what_local_time_added() {
+        // 2023-11-14 and 2023-06-14, 22:13:20 UTC: one in each half of the year, away from daylight saving changes.
+        for unix_ms in [1_700_000_000_000, 1_686_780_800_000] {
+            let local = local_time(unix_ms).expect("Windows converts a time from 2023");
+            let offset = utc_offset_ms(&local).expect("and back");
+            let read_as_utc = file_time_of(&local).expect("the local time's FILETIME");
+            let read_as_utc = i64::try_from(ticks(read_as_utc) / 10_000).expect("a time from 2023") - UNIX_EPOCH_MS;
+            assert_eq!(read_as_utc - unix_ms, offset);
+        }
+        let before_1601 = SYSTEMTIME {
+            wYear: 1500,
+            wMonth: 1,
+            wDay: 1,
+            ..Default::default()
+        };
+        assert!(utc_offset_ms(&before_1601).is_err());
     }
 
     #[test]
