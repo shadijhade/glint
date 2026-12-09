@@ -816,7 +816,7 @@ mod tests {
             testing::set_rtl(rtl);
             view.update(&mut visual, |_, cx| cx.notify());
             visual.update(|_, cx| {
-                let style = TextViewStyle::from_theme(&gpui_kit::base::Theme::global(cx))
+                let style = TextViewStyle::from_theme(&base::Theme::global(cx))
                     .with_list_style(StyleRefinement::default().underline())
                     .with_code_block(StyleRefinement::default().underline());
                 cx.set_global(TextViewDefaults::new().with_style(style));

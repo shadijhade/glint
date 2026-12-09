@@ -361,7 +361,7 @@ impl StatusBar {
             .bg(fill)
             .hover(move |style| style.bg(hover))
             .cursor_pointer()
-            .tooltip(move |window, cx| crate::kit::tooltip(tip.clone(), window, cx))
+            .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 if changing {
                     this.toggle_activity(Some(event.position()), window, cx);
@@ -392,7 +392,7 @@ impl StatusBar {
     /// lets the list sort again, once.
     fn frozen_chip(
         &self,
-        info: crate::explorer::FrozenInfo,
+        info: explorer::FrozenInfo,
         room: ChipRoom,
         t: &theme::Tokens,
         cx: &mut Context<Self>,
@@ -434,7 +434,7 @@ impl StatusBar {
             .bg(tint(t.primary, 0.12))
             .hover(|style| style.bg(tint(t.primary, 0.22)))
             .cursor_pointer()
-            .tooltip(move |window, cx| crate::kit::tooltip(tip.clone(), window, cx))
+            .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
             .on_click(cx.listener(|this, _, _, cx| this.unfreeze(cx)))
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
                 if matches!(event.keystroke.key.as_str(), "enter" | "space") {
@@ -639,9 +639,9 @@ impl StatusBar {
                     .id(("status-segment", i))
                     .h_full()
                     .flex_none()
-                    .w(gpui_kit::relative(fraction))
+                    .w(relative(fraction))
                     .bg(color)
-                    .tooltip(move |window, cx| crate::kit::tooltip(title.clone(), window, cx));
+                    .tooltip(move |window, cx| tooltip(title.clone(), window, cx));
                 if clickable {
                     // Enter and Space act as the click, so the segment is a tab stop with its own focus.
                     let key_query = query.clone();
@@ -856,7 +856,7 @@ fn thumbs_piece(th: &Thumbs, wide: Wide, t: &theme::Tokens) -> Option<AnyElement
         row.child(spinner(t)).child(div().child(line))
     } else {
         let title = thumbs_title(th);
-        row.tooltip(move |window, cx| crate::kit::tooltip(title.clone(), window, cx))
+        row.tooltip(move |window, cx| tooltip(title.clone(), window, cx))
             .child(div().child(line))
     };
     Some(row.into_any_element())

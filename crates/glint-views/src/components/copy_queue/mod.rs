@@ -177,7 +177,7 @@ impl CopyQueue {
     /// Whether a queued copy or move hasn't finished yet.
     #[must_use]
     pub fn running(&self) -> bool {
-        self.jobs.iter().any(|job| !job::finished(job))
+        self.jobs.iter().any(|job| !finished(job))
     }
 
     /// Whether the panel is open (the pill shows while it is not and jobs run).

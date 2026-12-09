@@ -216,13 +216,11 @@ pub(super) fn toggles_and_navigation(inputs: &Inputs, in_folder: bool, push: &mu
     );
     push(
         inputs.history.can_back,
-        Command::action("back", t!("Back"), crate::kit::back_icon(), || Box::new(actions::Back)),
+        Command::action("back", t!("Back"), back_icon(), || Box::new(actions::Back)),
     );
     push(
         inputs.history.can_forward,
-        Command::action("forward", t!("Forward"), crate::kit::forward_icon(), || {
-            Box::new(actions::Forward)
-        }),
+        Command::action("forward", t!("Forward"), forward_icon(), || Box::new(actions::Forward)),
     );
     push(
         in_folder,

@@ -48,7 +48,7 @@ impl Ui {
         for _ in 0..40 {
             self.visual.run_until_parked();
             self.visual.update(TestWindowExt::render_frame);
-            std::thread::sleep(std::time::Duration::from_millis(5));
+            std::thread::sleep(Duration::from_millis(5));
         }
     }
 

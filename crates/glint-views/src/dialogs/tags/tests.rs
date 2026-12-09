@@ -153,9 +153,9 @@ fn each_tag_gets_its_color() {
     let _guard = testing::lock();
     // A color tag has its own color, in any case; the rest are picked from the name's hash.
     assert_eq!(tag_color("red"), tag_color("RED"));
-    assert_eq!(tag_color("Red"), gpui_kit::rgb(0x00ef_4444).into());
+    assert_eq!(tag_color("Red"), rgb(0x00ef_4444).into());
     // The hash of "work" = ((119*31+111)*31+114)*31+107 = 3_636_433 -> 3636433 % 8 = 1 -> teal.
-    assert_eq!(tag_color("Work"), gpui_kit::rgb(0x0014_b8a6).into());
+    assert_eq!(tag_color("Work"), rgb(0x0014_b8a6).into());
     // Arabic and emoji names get a color without trouble.
     let _ = tag_color("ضريبة 2026");
     let _ = tag_color("\u{1F642}");

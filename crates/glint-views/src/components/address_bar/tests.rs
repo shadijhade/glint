@@ -161,7 +161,7 @@ impl Rig {
             .read_with(&self.visual, |e, _| e.current_path().to_string())
     }
 
-    fn element(&mut self, label: &str) -> Option<gpui_kit::test::ElementSnapshot> {
+    fn element(&mut self, label: &str) -> Option<test::ElementSnapshot> {
         testing::element(&mut self.visual, label)
     }
 
@@ -589,7 +589,7 @@ fn the_search_box_filters_as_you_type_and_tells_the_find_part_the_rest(cx: &mut 
     // isn't known to be on), so nothing is searched.
     rig.visual.executor().advance_clock(Duration::from_millis(150));
     rig.settle();
-    assert_eq!(rig.disk.finds(), Vec::<crate::explorer::fake::FindCall>::new());
+    assert_eq!(rig.disk.finds(), Vec::<explorer::fake::FindCall>::new());
     // Enter searches the subfolders too.
     rig.press("enter");
     assert!(
@@ -1077,8 +1077,8 @@ fn the_recycle_bin_crumb_takes_no_drop_in_arabic(cx: &mut TestAppContext) {
 }
 
 /// Instant search has `C:` ready.
-fn index_on() -> crate::explorer::SearchIndex {
-    crate::explorer::SearchIndex {
+fn index_on() -> explorer::SearchIndex {
+    explorer::SearchIndex {
         on: true,
         ready: vec!["C:".into()],
         ..Default::default()
@@ -1105,7 +1105,7 @@ fn the_box_waits_for_enter_when_fd_would_answer(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     // The service is older than the app: a filter in the query is fd's to answer.
     let mut rig = rig(cx, false, 900., "C:\\Users");
-    rig.disk.set_search_index(Some(crate::explorer::SearchIndex {
+    rig.disk.set_search_index(Some(explorer::SearchIndex {
         outdated: true,
         ..index_on()
     }));
@@ -1113,7 +1113,7 @@ fn the_box_waits_for_enter_when_fd_would_answer(cx: &mut TestAppContext) {
     rig.type_text("read ext:txt");
     rig.visual.executor().advance_clock(Duration::from_millis(150));
     rig.settle();
-    assert_eq!(rig.disk.finds(), Vec::<crate::explorer::fake::FindCall>::new());
+    assert_eq!(rig.disk.finds(), Vec::<explorer::fake::FindCall>::new());
 }
 
 #[test]
@@ -1368,7 +1368,7 @@ fn a_flyout_in_a_short_window_stays_within_the_menu_cap_and_scrolls(cx: &mut Tes
         window.render_frame(cx);
         window.find("address-flyout").bounds()
     });
-    let cap = rig.visual.update(|window, _| crate::kit::menu_max_height(window));
+    let cap = rig.visual.update(|window, _| menu_max_height(window));
     assert!(
         menu.size.height <= cap,
         "the flyout is {:?} tall in a window whose cap is {cap:?}",

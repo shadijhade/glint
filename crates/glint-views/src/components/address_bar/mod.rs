@@ -501,7 +501,7 @@ impl Render for AddressBar {
         let t = theme::tokens(cx).clone();
         let seen = self.seen.clone();
         let rem = window.rem_size();
-        self.menu_cap = crate::kit::menu_max_height(window);
+        self.menu_cap = menu_max_height(window);
         let viewport = window.viewport_size().width;
         let sm = viewport >= rem * 40.;
         let md = viewport >= rem * 48.;

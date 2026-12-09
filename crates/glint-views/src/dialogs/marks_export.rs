@@ -45,7 +45,7 @@ impl Backend for CoreBackend {
         stop: Arc<AtomicBool>,
     ) -> Fut<u64, CoreError> {
         let exporting = glint_core::marks::export::marks_export_with(root.into(), to.into(), format, labels, stop);
-        crate::core_bridge::call(async move { exporting.await.map_err(CoreError::failed) })
+        core_bridge::call(async move { exporting.await.map_err(CoreError::failed) })
     }
 }
 

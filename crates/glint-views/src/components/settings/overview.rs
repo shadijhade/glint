@@ -182,7 +182,7 @@ impl SettingsView {
                     .gap(space(2.))
                     .rounded(theme::size::RADIUS)
                     .border_1()
-                    .border_color(gpui_kit::transparent_black())
+                    .border_color(transparent_black())
                     .cursor_pointer()
                     .hover(move |style| style.bg(over))
                     .focus_visible(move |style| style.border_color(ring))

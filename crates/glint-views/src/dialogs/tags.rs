@@ -57,7 +57,7 @@ const MOST_OFFERED: usize = 16;
 pub fn tag_color(tag: &str) -> Hsla {
     let lower = tag.to_lowercase();
     if let Some((_, hex)) = COLOR_TAGS.iter().find(|(name, _)| name.to_lowercase() == lower) {
-        return gpui_kit::rgb(*hex).into();
+        return rgb(*hex).into();
     }
     // JS: `hash = (hash * 31 + ch.charCodeAt(0)) | 0` over the code points. charCodeAt(0) is the first UTF-16
     // unit (the high surrogate for a character outside the BMP), and `| 0` wraps at 32 bits.
@@ -68,7 +68,7 @@ pub fn tag_color(tag: &str) -> Hsla {
         hash = hash.wrapping_mul(31).wrapping_add(i32::from(unit));
     }
     let ix = usize::try_from(i64::from(hash).unsigned_abs() % OTHER_COLORS.len() as u64).unwrap_or(0);
-    gpui_kit::rgb(OTHER_COLORS[ix]).into()
+    rgb(OTHER_COLORS[ix]).into()
 }
 
 /// What stands between two tags as they are typed: a comma, as any keyboard types it. A Chinese keyboard's is `，`
@@ -143,7 +143,7 @@ pub fn tag_dots(id: impl Into<ElementId>, tags: &[String], cx: &App) -> Option<i
             .test_support()
             .flex_none()
             .gap(space(0.5))
-            .tooltip(move |window, cx| crate::kit::tooltip(tip.clone(), window, cx))
+            .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
             .children(tags.iter().take(MOST_DOTS).map(|tag| {
                 div()
                     .size(space(2.))

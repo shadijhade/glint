@@ -33,7 +33,7 @@ impl BatchRenameDialog {
             )
             .child(
                 div()
-                    .w(gpui_kit::relative(0.44))
+                    .w(relative(0.44))
                     .flex_none()
                     .px(space(3.))
                     .child(t!("Current name")),
@@ -101,7 +101,7 @@ impl BatchRenameDialog {
             )
             .child(
                 div()
-                    .w(gpui_kit::relative(0.44))
+                    .w(relative(0.44))
                     .flex_none()
                     .px(space(3.))
                     .truncate()

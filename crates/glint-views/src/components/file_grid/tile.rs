@@ -808,7 +808,7 @@ fn note_mark(i: usize, comment: &str, t: &theme::Tokens) -> impl IntoElement {
         .aria_description(tip.clone())
         .test_support()
         .flex_none()
-        .tooltip(move |window, cx| crate::kit::tooltip(tip.clone(), window, cx))
+        .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
         .child(
             icon(IconName::StickyNote)
                 .size(rems(0.75))

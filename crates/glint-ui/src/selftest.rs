@@ -42,7 +42,7 @@ pub(crate) fn start(cx: &mut App) {
 /// `show:<file>`: the file's folder with it selected and the preview pane on, left open for a look.
 fn show_file(file: &str, cx: &mut App) {
     let folder = glint_model::paths::parent_path(file);
-    let options = explorer::NavOptions {
+    let options = NavOptions {
         select: Some(vec![file.into()]),
         ..Default::default()
     };
@@ -63,7 +63,7 @@ fn look_at_window_or_search(rest: &str, cx: &mut App) {
         cx.update(|cx| {
             explorer::explorer(cx).update(cx, |e, cx| match what.as_str() {
                 "window" => e.open_in_new_window(Some(&folder), cx),
-                _ => e.run_find(&query, &explorer::Wider::default(), cx).detach(),
+                _ => e.run_find(&query, &Wider::default(), cx).detach(),
             });
         });
     })
@@ -256,7 +256,7 @@ fn fly_dialog_step(head: (&str, &str), cx: &mut App) {
         }
         (_, key) => {
             let key: &'static str = Box::leak(key.to_string().into_boxed_str());
-            if let Ok(keystroke) = gpui_kit::gpui::Keystroke::parse(key) {
+            if let Ok(keystroke) = Keystroke::parse(key) {
                 window.dispatch_keystroke(keystroke, cx);
             }
         }
@@ -472,7 +472,7 @@ async fn ops_rename(folder: &Path, cx: &mut AsyncApp, log: &mut Vec<String>) -> 
 /// Step 4: a search below the folder (as the address bar's Enter runs it) finds the two copies.
 async fn ops_search(folder: &Path, cx: &mut AsyncApp, log: &mut Vec<String>) {
     cx.update(|cx| {
-        explorer::explorer(cx).update(cx, |e, cx| e.run_find("Copy", &explorer::Wider::default(), cx).detach());
+        explorer::explorer(cx).update(cx, |e, cx| e.run_find("Copy", &Wider::default(), cx).detach());
     });
     let found = wait_for(cx, Duration::from_secs(20), |cx| {
         cx.update(|cx| {

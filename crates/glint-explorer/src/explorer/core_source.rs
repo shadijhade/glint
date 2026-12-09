@@ -177,7 +177,7 @@ impl Source for CoreSource {
         };
         let app = self.app.clone();
         // Fire and forget: the watchers are core's; a failure to watch one folder only means no live refresh.
-        glint_core::host::async_runtime::spawn(async move {
+        async_runtime::spawn(async move {
             if let Some(state) = app.try_state::<glint_core::watch::FolderWatcher>() {
                 let _ = glint_core::watch::watch_dirs(window, state, folders).await;
             }
@@ -483,7 +483,7 @@ impl Source for CoreSource {
         }
         let (app, lane) = (self.app.clone(), lane.to_string());
         // Ending a search kills fd's process: not on the UI thread.
-        glint_core::host::async_runtime::spawn_blocking(move || {
+        async_runtime::spawn_blocking(move || {
             if let Some(state) = app.try_state::<glint_core::AppState>() {
                 glint_core::find::cancel_find(&state, &lane);
             }
@@ -528,7 +528,7 @@ impl Source for CoreSource {
     fn inside_cancel(&self) {
         let app = self.app.clone();
         // Ending a search kills its process: not on the UI thread.
-        glint_core::host::async_runtime::spawn_blocking(move || {
+        async_runtime::spawn_blocking(move || {
             if let Some(state) = app.try_state::<glint_core::AppState>() {
                 glint_core::cancel_search(&state);
             }
@@ -628,7 +628,7 @@ impl Source for CoreSource {
     fn cancel_folder_sizes(&self, lane: &str) {
         let (app, lane) = (self.app.clone(), lane.to_string());
         // Ending the sizing worker's process is not for the UI thread.
-        glint_core::host::async_runtime::spawn_blocking(move || {
+        async_runtime::spawn_blocking(move || {
             if let Some(state) = app.try_state::<glint_core::AppState>() {
                 glint_core::sizes::cancel_folder_sizes(&state, &lane);
             }
@@ -640,7 +640,7 @@ impl Source for CoreSource {
             Effect::ReportFolder(path) => glint_core::dialogs::report_folder(path),
             // Writes a small file: not on the UI thread.
             Effect::StartupHint(paths) => {
-                glint_core::host::async_runtime::spawn_blocking(move || glint_core::startup::startup_hint(paths));
+                async_runtime::spawn_blocking(move || glint_core::startup::startup_hint(paths));
             }
             Effect::BenchFirstFolder => glint_core::startup::bench_first_folder(&self.app),
         }
@@ -648,7 +648,7 @@ impl Source for CoreSource {
 }
 
 /// A channel core's staging work reports to: only a changed percent is passed on (core reports often).
-fn progress_channel(sink: ProgressSink) -> Channel<glint_core::archive::StageProgress> {
+fn progress_channel(sink: ProgressSink) -> Channel<StageProgress> {
     let last = std::sync::atomic::AtomicI64::new(-1);
     Channel::new(move |progress: StageProgress| {
         let percent = i64::from(progress.percent());

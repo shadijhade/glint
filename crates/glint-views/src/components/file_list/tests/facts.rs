@@ -118,7 +118,7 @@ fn a_big_folder_reads_only_the_rows_shown_and_a_little_ahead(cx: &mut TestAppCon
     for _ in 0..4 {
         ui.frame();
     }
-    std::thread::sleep(std::time::Duration::from_millis(30));
+    std::thread::sleep(Duration::from_millis(30));
     ui.frame();
     assert_eq!(tags.paths_read(), first);
 

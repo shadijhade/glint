@@ -72,7 +72,7 @@ impl OpenMenu {
                 .snap_to_window_with_margin(px(4.))
                 .child(self.view.clone()),
         )
-        .with_priority(gpui_kit::base::POPUP_PRIORITY)
+        .with_priority(base::POPUP_PRIORITY)
     }
 
     /// The view, for tests.

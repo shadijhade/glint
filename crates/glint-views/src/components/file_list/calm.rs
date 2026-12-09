@@ -131,11 +131,7 @@ impl Eased {
 
 /// The overlay that fades a just-selected row's fill in: `fill` painted at `along` (0 to 1) of its colour, under the
 /// row's text.
-pub(crate) fn easing_fill(
-    id: (&'static str, usize),
-    fill: impl Into<gpui_kit::Background>,
-    radius: Pixels,
-) -> impl IntoElement {
+pub(crate) fn easing_fill(id: (&'static str, usize), fill: impl Into<Background>, radius: Pixels) -> impl IntoElement {
     let fill = fill.into();
     div().absolute().inset_0().rounded(radius).bg(fill).with_animation(
         id,

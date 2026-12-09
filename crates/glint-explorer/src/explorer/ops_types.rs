@@ -283,7 +283,7 @@ impl UndoAction {
 }
 
 /// A future the explorer awaits on the UI thread while an undo runs.
-pub type UndoFut<T> = std::pin::Pin<Box<dyn std::future::Future<Output = T>>>;
+pub type UndoFut<T> = std::pin::Pin<Box<dyn Future<Output = T>>>;
 
 /// Where the undo steps that are not Windows' file engine get done: glint-core in the app, a fake in tests
 /// (install one with `Explorer::set_undo_runner`).

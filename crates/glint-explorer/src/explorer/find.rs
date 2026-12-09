@@ -82,7 +82,7 @@ struct Progress {
     kept: bool,
     pending: Vec<FileEntry>,
     /// What the index found by a comment or a tag (`in_comments.rs`).
-    flagged: super::in_comments::Flagged,
+    flagged: Flagged,
 }
 
 /// The search a stream brings the results of.

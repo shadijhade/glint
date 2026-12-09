@@ -76,7 +76,7 @@ pub(crate) struct Hover {
     pub ready: bool,
     /// Keys the badge's ring for this dwell.
     pub turn: u64,
-    _timer: gpui_kit::Task<()>,
+    _timer: Task<()>,
 }
 
 /// A list or a grid of files, as the dwell needs it.
@@ -234,7 +234,7 @@ fn round(id: (&'static str, usize), dwell: Option<u64>, t: &Tokens, cx: &App) ->
         Some(turn) if !cx.reduce_motion() => layer
             .with_animation(
                 (id.0, usize_from_u64(turn)),
-                gpui_kit::Animation::new(DWELL),
+                Animation::new(DWELL),
                 move |layer, delta| layer.child(ring(delta, track, lit)),
             )
             .into_any_element(),

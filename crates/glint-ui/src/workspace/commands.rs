@@ -28,7 +28,7 @@ impl Workspace {
         let folder = folder.to_string();
         let opening = explorer::explorer(cx).update(cx, |e, cx| {
             if same_path(e.current_path(), &folder) {
-                gpui_kit::Task::ready(true)
+                Task::ready(true)
             } else {
                 e.navigate_task(folder, explorer::NavOptions::default(), cx)
             }

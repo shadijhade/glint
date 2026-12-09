@@ -16,7 +16,7 @@ type SetRule = fn(&mut Rules, String);
 
 /// A preview row's height in rems; the list is uniform so it scrolls cheaply.
 const ROW_REMS: f32 = 8. * 0.25;
-const ROW: Rems = gpui_kit::rems(ROW_REMS);
+const ROW: Rems = rems(ROW_REMS);
 /// The share of the window's height the dialog may take, and what the rest of it needs (title, header, the
 /// two cards, the list's heading, the footer and the gaps), in rems.
 const LIST_OF_WINDOW: f32 = 0.88;

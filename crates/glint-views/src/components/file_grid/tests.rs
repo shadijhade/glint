@@ -124,7 +124,7 @@ impl Env {
             if done(self) {
                 return;
             }
-            std::thread::sleep(std::time::Duration::from_millis(5));
+            std::thread::sleep(Duration::from_millis(5));
         }
         panic!("it never settled");
     }
@@ -1180,7 +1180,7 @@ fn the_menu_key_opens_the_menu_at_the_focused_tiles_bottom_start_corner(cx: &mut
 }
 
 /// A folder of real SVG files, for the grid to draw itself.
-fn svg_folder(name: &str, files: &[(&str, &str)]) -> (std::path::PathBuf, Vec<glint_model::entries::FileEntry>) {
+fn svg_folder(name: &str, files: &[(&str, &str)]) -> (PathBuf, Vec<FileEntry>) {
     let dir = std::env::temp_dir().join(format!("glint-grid-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("a temp folder");
     let mut entries = Vec::new();
@@ -1414,10 +1414,10 @@ mod scrubbing {
         let sources = quiet_sources(Rc::new(Cell::new(0)));
         let disk = videos();
         // Only a fixed drive's files are looked at ahead.
-        disk.set_drives(vec![crate::explorer::Drive {
+        disk.set_drives(vec![explorer::Drive {
             path: "C:\\".into(),
             label: String::new(),
-            kind: crate::explorer::DriveKind::Fixed,
+            kind: explorer::DriveKind::Fixed,
             fs: "NTFS".into(),
             total: 100,
             free: 50,

@@ -115,7 +115,7 @@ impl Palette {
                 this.typed(cx);
             }
         });
-        let labels: Vec<String> = crate::state::try_settings(cx)
+        let labels: Vec<String> = state::try_settings(cx)
             .map(|settings| settings.labels.iter().map(|label| label.name.clone()).collect())
             .unwrap_or_default();
         let all = commands::all_with(&inputs, &labels);
@@ -347,7 +347,7 @@ const ROW: Rems = space_const(8.);
 
 /// [`space`] as a constant.
 const fn space_const(n: f32) -> Rems {
-    gpui_kit::rems(n * 0.25)
+    rems(n * 0.25)
 }
 
 /// `text` for drawing: an Arabic name is its own right-to-left paragraph (see [`isolate`]).

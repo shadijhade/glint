@@ -462,7 +462,7 @@ pub fn selected_fill(cx: &App, hovered: bool) -> gpui_kit::Background {
 /// A label's own color (`0xRRGGBB`, the same in both themes), for its dot and its name's pill.
 #[must_use]
 pub fn label_tone(color: u32) -> Hsla {
-    gpui_kit::rgb(color).into()
+    rgb(color).into()
 }
 
 /// How a label washes its row in the list and fills the pill under a tile's name: its own color, see-through, so
@@ -830,7 +830,7 @@ pub fn tailwind(name: &str) -> Option<Hsla> {
         "cyan-600" => 0x0008_91b2,
         _ => return None,
     };
-    Some(gpui_kit::rgb(hex).into())
+    Some(rgb(hex).into())
 }
 
 /// One class's color: `muted-foreground` or a Tailwind color, with an optional `/opacity` in percent.
@@ -950,7 +950,7 @@ pub fn folder_tone(cx: &App) -> Hsla {
 
 /// The monospace family for paths, code and hex (Cascadia Mono), as the kit's theme holds it.
 pub fn mono_font(cx: &App) -> SharedString {
-    gpui_kit::component::Theme::global(cx).mono_font_family.clone()
+    Theme::global(cx).mono_font_family.clone()
 }
 
 #[cfg(test)]

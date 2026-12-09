@@ -276,7 +276,7 @@ mod tests {
         let answers = vec![
             Ok(Some(followed)),
             Ok(None),
-            Err(FollowError::Task(crate::core_bridge::panicked("tag.dat is locked"))),
+            Err(FollowError::Task(core_bridge::panicked("tag.dat is locked"))),
             Ok(Some(Followed::default())),
         ];
         let (mut visual, fake) = start(cx, false, false, answers);

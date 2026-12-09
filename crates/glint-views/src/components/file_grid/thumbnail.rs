@@ -261,7 +261,7 @@ fn draw_vector(path: &str, step: u32, renderer: &SvgRenderer) -> Option<Arc<Rend
 struct Held {
     /// When the picture came in, for a file that had none of any size before it: it fades in from then. None for
     /// a picture that took another size's place (a zoom), which is simply there.
-    since: Option<std::time::Instant>,
+    since: Option<Instant>,
     image: Option<Arc<RenderImage>>,
     /// The picture's size in device pixels.
     px: (u32, u32),
@@ -719,7 +719,7 @@ impl Thumbnails {
         let bytes = (px.0 as usize).saturating_mul(px.1 as usize).saturating_mul(4);
         let cost = if bytes == 0 { NONE_COST } else { bytes };
         // The file's first picture fades in over its icon; one that replaces another size's doesn't.
-        let since = (image.is_some() && !self.latest.contains(&key.path)).then(std::time::Instant::now);
+        let since = (image.is_some() && !self.latest.contains(&key.path)).then(Instant::now);
         if image.is_some() {
             self.latest.insert(key.path.clone(), Latest { key: key.clone() });
         }

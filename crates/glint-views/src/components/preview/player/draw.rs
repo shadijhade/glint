@@ -148,7 +148,7 @@ impl PlayerView {
                             .flex_none()
                             .overflow_hidden()
                             .rounded(theme::size::RADIUS_SM)
-                            .when(self.frame.is_some(), |stage| stage.bg(gpui_kit::black()))
+                            .when(self.frame.is_some(), |stage| stage.bg(black()))
                             .child(stage),
                     ),
             )
@@ -190,11 +190,7 @@ impl PlayerView {
             .aria_label(SharedString::from(type_label(&self.entry)))
             .test_support()
             .flex_none()
-            .child(
-                icon(crate::kit::kind_icon(kind.icon))
-                    .size(px(64.))
-                    .text_color(tone.color),
-            )
+            .child(icon(kind_icon(kind.icon)).size(px(64.)).text_color(tone.color))
             .into_any_element()
     }
 
@@ -241,7 +237,7 @@ impl PlayerView {
                 .border_color(if focused { t.ring } else { t.background.opacity(0.) })
                 .on_mouse_down(
                     MouseButton::Left,
-                    cx.listener(|this, event: &gpui_kit::MouseDownEvent, window, cx| {
+                    cx.listener(|this, event: &MouseDownEvent, window, cx| {
                         this.click_wave(event.position.x, window, cx);
                     }),
                 )
@@ -372,7 +368,7 @@ impl PlayerView {
                 focused: self.seek_focus.is_focused(window),
                 width: None,
             },
-            cx.listener(|this, event: &gpui_kit::MouseDownEvent, window, cx| {
+            cx.listener(|this, event: &MouseDownEvent, window, cx| {
                 this.grab_seek(event.position.x, window, cx);
             }),
             t,
@@ -397,7 +393,7 @@ impl PlayerView {
                 focused: self.volume_focus.is_focused(window),
                 width: Some(space(16.)),
             },
-            cx.listener(|this, event: &gpui_kit::MouseDownEvent, window, cx| {
+            cx.listener(|this, event: &MouseDownEvent, window, cx| {
                 this.grab_volume(event.position.x, window, cx);
             }),
             t,
@@ -426,7 +422,7 @@ struct Slider<'a> {
 /// A horizontal slider drawn by hand: the track, the part up to `at` from the start edge, a thumb.
 fn slider(
     spec: Slider,
-    on_down: impl Fn(&gpui_kit::MouseDownEvent, &mut Window, &mut App) + 'static,
+    on_down: impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static,
     t: &theme::Tokens,
     cx: &mut Context<PlayerView>,
 ) -> impl IntoElement {
@@ -473,9 +469,9 @@ fn slider(
         .border_color(if focused { t.ring } else { t.background })
         .shadow_sm();
     let (filled, knob) = if rtl {
-        (filled.right_0(), knob.right(gpui_kit::relative(at)).mr(space(-2.)))
+        (filled.right_0(), knob.right(relative(at)).mr(space(-2.)))
     } else {
-        (filled.left_0(), knob.left(gpui_kit::relative(at)).ml(space(-2.)))
+        (filled.left_0(), knob.left(relative(at)).ml(space(-2.)))
     };
     div()
         .id(id)
@@ -503,6 +499,6 @@ fn slider(
                 .rounded_full()
                 .bg(t.muted),
         )
-        .child(filled.w(gpui_kit::relative(at)))
+        .child(filled.w(relative(at)))
         .child(knob)
 }

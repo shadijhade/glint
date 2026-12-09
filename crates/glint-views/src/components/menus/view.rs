@@ -242,9 +242,9 @@ pub struct MenuView {
     /// How many flyouts were opened (what keys each one's arrival).
     flights: usize,
     /// The flyout about to open, after the pointer rested on its row.
-    opening: Option<gpui_kit::Task<()>>,
+    opening: Option<Task<()>>,
     /// The flyout about to close, after the pointer is on its way across the other rows.
-    closing: Option<gpui_kit::Task<()>>,
+    closing: Option<Task<()>>,
     /// Where the pointer last was on the row that opened the flyout (the apex of the safe triangle).
     trail: Option<Point<Pixels>>,
     /// What the menu has said and been told, each once.
@@ -461,7 +461,7 @@ impl MenuView {
         delay: Duration,
         cx: &mut Context<Self>,
         then: impl FnOnce(&mut Self, &mut Context<Self>) + 'static,
-    ) -> gpui_kit::Task<()> {
+    ) -> Task<()> {
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(delay).await;
             this.update(cx, |this, cx| then(this, cx)).ok();
@@ -833,7 +833,7 @@ impl Render for MenuView {
             // come after its delay) must not cover it.
             self.told.announced = true;
             window.dismiss_tooltips();
-            window.defer(cx, gpui_kit::component::tooltip::dismiss_all);
+            window.defer(cx, component::tooltip::dismiss_all);
         }
         if let Some((lv, child)) = self.scroll_to.take() {
             // The children aren't measured until they are drawn once; ask again next frame if need be.

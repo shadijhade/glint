@@ -418,7 +418,7 @@ fn a_folder_slow_to_read_waits_before_it_is_read_again(cx: &mut TestAppContext) 
         }
         std::thread::sleep(Duration::from_millis(5));
     }
-    std::thread::sleep(super::nav::REREAD_SLOW);
+    std::thread::sleep(nav::REREAD_SLOW);
     gate.try_send(()).unwrap();
     drop(gate);
     for _ in 0..10 {
@@ -1549,7 +1549,7 @@ fn a_real_temporary_folder_lists_through_glint_core(cx: &mut TestAppContext) {
 
     cx.update(testing::init);
     cx.executor().allow_parking();
-    let app = cx.update(|cx| cx.global::<crate::core_bridge::Core>().app.clone());
+    let app = cx.update(|cx| cx.global::<Core>().app.clone());
     let source: Rc<dyn Source> = Rc::new(CoreSource::new(app));
     let explorer = cx.update(|cx| cx.new(|cx| Explorer::new(source, cx)));
     let path = root.to_string_lossy().into_owned();

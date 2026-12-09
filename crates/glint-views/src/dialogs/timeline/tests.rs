@@ -156,7 +156,7 @@ fn open_dialog(visual: &mut VisualTestContext, root: &str, source: Source, effec
 }
 
 fn click(visual: &mut VisualTestContext, id: impl Into<ElementId> + Clone) {
-    crate::testing::click(visual, id);
+    testing::click(visual, id);
 }
 
 #[test]

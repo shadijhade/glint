@@ -127,7 +127,7 @@ fn make(cx: &mut App) -> Result<QuickWindow, MakeError> {
         window_background: WindowBackgroundAppearance::Opaque,
         ..Default::default()
     };
-    let (handle, view) = gpui_kit::open_window(options, cx, |window, cx| {
+    let (handle, view) = open_window(options, cx, |window, cx| {
         core_bridge::register_window(cx, LABEL, window);
         cx.new(|cx| QuickSearch::new(window, cx))
     })

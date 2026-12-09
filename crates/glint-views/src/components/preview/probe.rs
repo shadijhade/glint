@@ -44,7 +44,7 @@ pub struct TextProbe {
     waiting: Entity<Waiting>,
     state: Probed,
     /// The text previewer's own reading tells this view when it is in.
-    inner: Keep<gpui_kit::Subscription>,
+    inner: Keep<Subscription>,
     _task: Task<()>,
 }
 

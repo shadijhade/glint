@@ -276,7 +276,7 @@ mod tests {
     impl Render for Probe {
         fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
             let counted = self.main.clone();
-            super::main_action(cx, self.enabled.get(), move |_, _, _| counted.set(counted.get() + 1));
+            main_action(cx, self.enabled.get(), move |_, _, _| counted.set(counted.get() + 1));
             col()
                 .id("probe")
                 .role(Role::Group)

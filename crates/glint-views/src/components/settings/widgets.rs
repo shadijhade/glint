@@ -24,7 +24,7 @@ thread_local! {
     /// The label of the row search opened, marked for a moment ([`mark`]).
     static MARKED: std::cell::RefCell<Option<SharedString>> = const { std::cell::RefCell::new(None) };
     /// Where the marked row was drawn last, for Settings to scroll it into view.
-    static MARKED_AT: std::cell::Cell<Option<Bounds<Pixels>>> = const { std::cell::Cell::new(None) };
+    static MARKED_AT: Cell<Option<Bounds<Pixels>>> = const { Cell::new(None) };
 }
 
 /// Marks the row drawn with `label` (search opened its page), or takes the mark off.
@@ -62,7 +62,7 @@ const ROW_MIN: Rems = space_rows(12.);
 
 /// [`space`] as a constant.
 const fn space_rows(n: f32) -> Rems {
-    gpui_kit::rems(n * 0.25)
+    rems(n * 0.25)
 }
 
 /// A section: its title (and an optional action at the other end of it) over a card of rows divided by lines.

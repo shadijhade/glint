@@ -314,7 +314,7 @@ fn batch_rename_takes_files_from_every_subfolder_at_once(cx: &mut TestAppContext
     tree(&r.disk);
     r.go(cx, "C:\\");
     r.toggle(cx);
-    let asked = std::rc::Rc::new(std::cell::RefCell::new(Vec::<Vec<String>>::new()));
+    let asked = Rc::new(std::cell::RefCell::new(Vec::<Vec<String>>::new()));
     let sink = asked.clone();
     cx.update(|cx| {
         cx.subscribe(&r.explorer, move |_, event: &ExplorerEvent, _| {

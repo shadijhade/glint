@@ -222,7 +222,7 @@ impl ThisPc {
     /// Where the tile of the folder or drive at `path` was painted last, if it has one: where a flight into it
     /// begins and one out of it ends ([`crate::stage`]).
     #[must_use]
-    pub fn spot_of(&self, path: &std::path::Path) -> Option<Bounds<Pixels>> {
+    pub fn spot_of(&self, path: &Path) -> Option<Bounds<Pixels>> {
         use glint_model::paths::same_path;
         // The tiles are drives and known folders, named by text.
         let path = path.to_str()?;
@@ -543,7 +543,7 @@ impl Render for ThisPc {
 
         // Measured at paint, so the arrow keys know how many tiles a row holds.
         let width = self.width.clone();
-        let measure = gpui_kit::canvas(move |bounds, _, _| width.set(bounds.size.width), |_, (), _, _| {})
+        let measure = canvas(move |bounds, _, _| width.set(bounds.size.width), |_, (), _, _| {})
             .w_full()
             .h(space(0.));
 

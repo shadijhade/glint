@@ -704,5 +704,5 @@ pub(crate) fn open_main_window(cx: &mut App) -> Result<(AnyWindowHandle, Entity<
         show: false,
         ..TitleBar::window_options()
     };
-    gpui_kit::open_window(options, cx, |window, cx| cx.new(|cx| Workspace::new(window, cx)))
+    open_window(options, cx, |window, cx| cx.new(|cx| Workspace::new(window, cx)))
 }

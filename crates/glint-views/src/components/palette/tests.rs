@@ -316,11 +316,11 @@ fn matches_are_highlighted_by_byte_range_in_english_and_arabic() {
     assert_eq!(commands::highlight_ranges("Downloads", "down", false), vec![0..4]);
     assert_eq!(
         commands::highlight_ranges("Downloads", "", false),
-        Vec::<std::ops::Range<usize>>::new()
+        Vec::<Range<usize>>::new()
     );
     assert_eq!(
         commands::highlight_ranges("Downloads", "zzz", false),
-        Vec::<std::ops::Range<usize>>::new()
+        Vec::<Range<usize>>::new()
     );
     // Two bytes a letter.
     let arabic = commands::highlight_ranges("تقارير", "قا", false);
@@ -436,7 +436,7 @@ fn world(cx: &mut TestAppContext, name: &str) -> World {
         persistence::init_at(cx, &state_file(name));
         persistence::update_app(cx, |app| app.pinned.push("C:\\مستندات\\تقارير".into()));
     });
-    let explorer = cx.update(|cx| crate::explorer::explorer(cx));
+    let explorer = cx.update(|cx| explorer(cx));
     let got = Rc::new(RefCell::new(Vec::new()));
     let shared = got.clone();
     let (mut visual, host) = testing::open_window(cx, move |_, cx| {
@@ -490,7 +490,7 @@ impl World {
 
     fn palette(&mut self) -> Entity<Palette> {
         self.cx
-            .update(|_, cx| crate::kit::DialogView::<Palette>::get(cx))
+            .update(|_, cx| DialogView::<Palette>::get(cx))
             .expect("the palette is open")
     }
 
@@ -684,7 +684,7 @@ fn tab_leaves_the_keyboard_in_the_box_and_nothing_matching_says_so(cx: &mut Test
 fn the_list_is_never_taller_than_a_menu_may_be(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx, "cap");
-    w.cx.simulate_resize(gpui_kit::size(gpui_kit::px(900.), gpui_kit::px(420.)));
+    w.cx.simulate_resize(size(px(900.), px(420.)));
     w.open();
     w.cx.update(|window, cx| {
         window.render_frame(cx);

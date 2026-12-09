@@ -140,7 +140,7 @@ fn the_window_holds_the_views_and_the_marks_menu_opens_the_shortcuts(cx: &mut Te
         window.render_frame(cx);
         window.find_by_label("Keyboard shortcuts").bounds().center()
     });
-    visual.simulate_click(item, gpui_kit::Modifiers::default());
+    visual.simulate_click(item, Modifiers::default());
     visual.run_until_parked();
     visual.update(|window, cx| assert!(window.has_active_dialog(cx)));
 }
@@ -762,7 +762,7 @@ fn keys_for(visual: &mut VisualTestContext, workspace: &Entity<Workspace>, actio
                 binding
                     .keystrokes()
                     .iter()
-                    .map(|keystroke| keystroke.unparse(gpui_kit::OperatingSystem::Windows))
+                    .map(|keystroke| keystroke.unparse(OperatingSystem::Windows))
                     .collect::<Vec<_>>()
                     .join(" ")
             })

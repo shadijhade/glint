@@ -45,12 +45,7 @@ fn open(cx: &mut TestAppContext, disk: &FakeDisk, path: &str) -> Ui {
 }
 
 /// [`open`], the thumbnail service reading from `pictures` when given.
-fn open_with(
-    cx: &mut TestAppContext,
-    disk: &FakeDisk,
-    path: &str,
-    pictures: Option<Rc<dyn thumbnail::ThumbSource>>,
-) -> Ui {
+fn open_with(cx: &mut TestAppContext, disk: &FakeDisk, path: &str, pictures: Option<Rc<dyn ThumbSource>>) -> Ui {
     open_setting(cx, disk, path, pictures, true)
 }
 
@@ -59,7 +54,7 @@ fn open_setting(
     cx: &mut TestAppContext,
     disk: &FakeDisk,
     path: &str,
-    pictures: Option<Rc<dyn thumbnail::ThumbSource>>,
+    pictures: Option<Rc<dyn ThumbSource>>,
     list_thumbnails: bool,
 ) -> Ui {
     cx.update(testing::init);
@@ -101,7 +96,7 @@ fn until(ui: &mut Ui, what: &str, mut done: impl FnMut(&mut Ui) -> bool) {
         if done(ui) {
             return;
         }
-        std::thread::sleep(std::time::Duration::from_millis(5));
+        std::thread::sleep(Duration::from_millis(5));
     }
     panic!("the list never reached: {what}");
 }
@@ -485,10 +480,10 @@ fn space_in_the_rename_box_types_a_space_not_quick_look(cx: &mut TestAppContext)
     let _guard = testing::lock();
     let mut ui = open(cx, &small_disk(), "C:\\x");
     // What the keymap runs for `key` where the keyboard is now.
-    let bound = |ui: &mut Ui, key: &'static str| -> Vec<gpui_kit::KeyBinding> {
+    let bound = |ui: &mut Ui, key: &'static str| -> Vec<KeyBinding> {
         ui.visual.update(|window, cx| {
             let stack = window.context_stack();
-            let keystroke = gpui_kit::Keystroke::parse(key).unwrap();
+            let keystroke = Keystroke::parse(key).unwrap();
             cx.key_bindings()
                 .borrow()
                 .bindings_for_input(&[keystroke], &stack)
@@ -496,11 +491,7 @@ fn space_in_the_rename_box_types_a_space_not_quick_look(cx: &mut TestAppContext)
                 .into_vec()
         })
     };
-    let quick_look = |bindings: &[gpui_kit::KeyBinding]| {
-        bindings
-            .iter()
-            .any(|b| b.action().as_any().is::<crate::actions::QuickLook>())
-    };
+    let quick_look = |bindings: &[KeyBinding]| bindings.iter().any(|b| b.action().as_any().is::<actions::QuickLook>());
     ui.click(0);
     assert!(quick_look(&bound(&mut ui, "space")), "in the list, Space is Quick Look");
     ui.rename(Some("C:\\x\\alpha.txt"));
@@ -1307,7 +1298,7 @@ use gpui_kit::MouseButton;
 
 impl Ui {
     /// Where row `i` is in the window.
-    fn row_at(&mut self, i: usize) -> gpui_kit::Bounds<Pixels> {
+    fn row_at(&mut self, i: usize) -> Bounds<Pixels> {
         self.visual.update(|window, cx| {
             window.render_frame(cx);
             window.find(("file-row", i)).bounds()
@@ -1315,7 +1306,7 @@ impl Ui {
     }
 
     /// The list's area under the header, in the window.
-    fn area(&mut self) -> gpui_kit::Bounds<Pixels> {
+    fn area(&mut self) -> Bounds<Pixels> {
         self.visual.update(|window, cx| {
             window.render_frame(cx);
             window.find("file-list-area").bounds()
@@ -1636,7 +1627,7 @@ impl ThumbSource for Rc<Pictures> {
             bgra: [0, 0, 255, 255].iter().copied().cycle().take(4 * 2 * 4).collect(),
         };
         let answer = glint_core::thumbs::Thumbnail {
-            pixels: Some(std::sync::Arc::new(pixels)),
+            pixels: Some(Arc::new(pixels)),
             lasting: true,
             from: glint_core::thumbs::ThumbFrom::Cache,
             ms: 1.5,
@@ -1668,7 +1659,7 @@ fn pictures_and_videos_get_their_thumbnail_in_the_icon_cell_and_nothing_else_doe
         if pictures.asked.borrow().len() >= 2 {
             break;
         }
-        std::thread::sleep(std::time::Duration::from_millis(5));
+        std::thread::sleep(Duration::from_millis(5));
     }
     let mut asked: Vec<String> = pictures.asked.borrow().iter().map(|a| a.path.clone()).collect();
     asked.sort();
@@ -1688,7 +1679,7 @@ fn pictures_and_videos_get_their_thumbnail_in_the_icon_cell_and_nothing_else_doe
             drawn = true;
             break;
         }
-        std::thread::sleep(std::time::Duration::from_millis(5));
+        std::thread::sleep(Duration::from_millis(5));
     }
     assert!(drawn, "the picture arrived and the cell shows it");
     let text_has_none = ui.list.read_with(&ui.visual, |list, cx| {
@@ -1893,7 +1884,7 @@ fn a_drop_copies_or_moves_into_the_folder_under_the_pointer(cx: &mut TestAppCont
     assert!(
         disk.ops()
             .iter()
-            .any(|op| matches!(op, crate::explorer::FileOp::Copy { sources, dest }
+            .any(|op| matches!(op, explorer::FileOp::Copy { sources, dest }
             if *sources == files && dest == "C:\\x\\docs")),
         "{:?}",
         disk.ops()
@@ -1914,7 +1905,7 @@ fn a_drop_copies_or_moves_into_the_folder_under_the_pointer(cx: &mut TestAppCont
     assert!(
         disk.ops()
             .iter()
-            .any(|op| matches!(op, crate::explorer::FileOp::Move { sources, dest }
+            .any(|op| matches!(op, explorer::FileOp::Move { sources, dest }
             if *sources == files && dest == "C:\\x")),
         "{:?}",
         disk.ops()
@@ -1955,7 +1946,7 @@ fn a_dropped_name_with_an_unpaired_surrogate_reaches_the_copy_as_it_is(cx: &mut 
     assert!(
         disk.ops()
             .iter()
-            .any(|op| matches!(op, crate::explorer::FileOp::Copy { sources, dest }
+            .any(|op| matches!(op, explorer::FileOp::Copy { sources, dest }
             if *sources == lone && dest == "C:\\x\\docs")),
         "{:?}",
         disk.ops()
@@ -2129,7 +2120,7 @@ impl Ui {
     fn settle(&mut self) {
         for _ in 0..8 {
             self.frame();
-            std::thread::sleep(std::time::Duration::from_millis(2));
+            std::thread::sleep(Duration::from_millis(2));
         }
     }
 
@@ -2253,7 +2244,7 @@ fn searched_inside(cx: &mut TestAppContext) -> (Ui, FakeDisk) {
     let task = ui.visual.update(|_, cx| {
         explorer.update(cx, |e, cx| {
             e.set_filter("needle", None, cx);
-            e.run_find("needle", &crate::explorer::Wider::default(), cx)
+            e.run_find("needle", &explorer::Wider::default(), cx)
         })
     });
     cx.foreground_executor().block_test(task);
@@ -2329,7 +2320,7 @@ fn a_matching_line_shows_in_the_preview_when_pressed_and_opens_the_editor_at_it_
     assert_eq!(disk.opened(), Vec::<(PathBuf, OpenHow)>::new());
     // Two presses, with an editor named in Settings: the editor opens the file at the line.
     ui.visual
-        .update(|_, cx| crate::state::update(cx, |s| s.editor_path = "C:\\Code\\code.exe".into()));
+        .update(|_, cx| state::update(cx, |s| s.editor_path = "C:\\Code\\code.exe".into()));
     ui.visual.update(|window, cx| {
         window.render_frame(cx);
         window.double_click(("file-hit", 4usize), cx);
@@ -2427,7 +2418,7 @@ fn eight_folders_read_ahead_cost_a_frame_nothing_while_they_stay_as_they_are(cx:
     ui.explorer.read_with(&ui.visual, |e, _| {
         assert_eq!(peeks.read(e).len(), 8);
         let before = ALLOCATIONS.with(Cell::get);
-        let started = std::time::Instant::now();
+        let started = Instant::now();
         for _ in 0..FRAMES {
             peeks.generation = None;
             std::hint::black_box(peeks.read(e));
@@ -2435,7 +2426,7 @@ fn eight_folders_read_ahead_cost_a_frame_nothing_while_they_stay_as_they_are(cx:
         walked_ns = nearest_f64(started.elapsed().as_nanos()) / f64::from(FRAMES);
         walked_allocs = nearest_f64(ALLOCATIONS.with(Cell::get) - before) / f64::from(FRAMES);
         let before = ALLOCATIONS.with(Cell::get);
-        let started = std::time::Instant::now();
+        let started = Instant::now();
         for _ in 0..FRAMES {
             std::hint::black_box(peeks.read(e));
         }
@@ -2665,7 +2656,7 @@ fn a_tab_rename_that_fails_leaves_the_box_where_it_is(cx: &mut TestAppContext) {
     let said = Rc::new(RefCell::new(Vec::new()));
     let sink = said.clone();
     ui.visual.update(|_, cx| {
-        cx.subscribe(&ui.explorer, move |_, event: &crate::explorer::ExplorerEvent, _| {
+        cx.subscribe(&ui.explorer, move |_, event: &ExplorerEvent, _| {
             sink.borrow_mut().push(event.clone());
         })
         .detach();
@@ -2680,8 +2671,8 @@ fn a_tab_rename_that_fails_leaves_the_box_where_it_is(cx: &mut TestAppContext) {
     // The name is taken: it is told, and the box is on the same item with what was typed.
     assert!(said.borrow().iter().any(|e| matches!(
         e,
-        crate::explorer::ExplorerEvent::Operation(crate::explorer::OpNotice::Failed {
-            what: crate::explorer::Failing::Rename { .. },
+        ExplorerEvent::Operation(explorer::OpNotice::Failed {
+            what: explorer::Failing::Rename { .. },
             ..
         })
     )));
@@ -2791,7 +2782,7 @@ fn file_lego_dwell_fills_a_ring_then_arms_with_the_cue_and_names_what_it_fills(c
     let answers = DropAnswers::default();
     let archive = ui.row_at(0).center();
     let dragged = [r"C:\pack\notes.txt"];
-    super::lego::SNAPS.with(|snaps| snaps.set(0));
+    lego::SNAPS.with(|snaps| snaps.set(0));
 
     // The pointer comes to rest on the archive: the ring starts filling around the badge, and nothing is armed.
     assert_eq!(ui.over(&answers, &dragged, archive, DropEffect::Copy), Answer::Refuse);
@@ -2801,17 +2792,17 @@ fn file_lego_dwell_fills_a_ring_then_arms_with_the_cue_and_names_what_it_fills(c
         Some(Path::new(r"C:\pack\bundle.zip"))
     );
     assert_eq!(ui.frame_of().drop_pill, None);
-    assert_eq!(super::lego::SNAPS.with(Cell::get), 0);
+    assert_eq!(lego::SNAPS.with(Cell::get), 0);
     // A move within the dwell doesn't restart it, nor arm it early.
     ui.visual.background_executor.advance_clock(Duration::from_millis(100));
     assert_eq!(ui.over(&answers, &dragged, archive, DropEffect::Copy), Answer::Refuse);
     assert_eq!(ui.frame_of().lego_arming, arming);
-    assert_eq!(super::lego::SNAPS.with(Cell::get), 0);
+    assert_eq!(lego::SNAPS.with(Cell::get), 0);
 
     // After the dwell: armed, the cue fires once, and the pill names the archive the pack goes into.
     ui.visual.background_executor.advance_clock(Duration::from_millis(200));
     ui.frame();
-    assert_eq!(super::lego::SNAPS.with(Cell::get), 1);
+    assert_eq!(lego::SNAPS.with(Cell::get), 1);
     assert_eq!(ui.frame_of().lego_arming, None);
     let words = "Pack archive → bundle.zip";
     assert_eq!(
@@ -2832,7 +2823,7 @@ fn file_lego_dwell_fills_a_ring_then_arms_with_the_cue_and_names_what_it_fills(c
             effect: DropEffect::Copy,
         },
     );
-    assert_eq!(super::lego::SNAPS.with(Cell::get), 1);
+    assert_eq!(lego::SNAPS.with(Cell::get), 1);
 }
 
 #[gpui_kit::test]

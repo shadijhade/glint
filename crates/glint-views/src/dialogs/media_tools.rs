@@ -248,7 +248,7 @@ impl Render for CantPlay {
                                 .child(
                                     div()
                                         .h_full()
-                                        .w(gpui_kit::relative(part.clamp(0., 1.)))
+                                        .w(relative(part.clamp(0., 1.)))
                                         .rounded_full()
                                         .bg(t.primary),
                                 ),

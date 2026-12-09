@@ -32,7 +32,7 @@ impl ThisPc {
             .role(Role::Button)
             .aria_label(tile.name.clone())
             .aria_description(SharedString::from(tile.path.clone()))
-            .tooltip(move |window, cx| crate::kit::tooltip(tip.clone(), window, cx))
+            .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
             .test_support()
             .track_focus(&tile.focus)
             .focus(|style| style.border_color(ring))
@@ -107,7 +107,7 @@ impl ThisPc {
                 .bg(t.warning.opacity(0.15))
                 .text_color(t.warning)
                 .text_size(theme::size::XXS)
-                .tooltip(move |window, cx| crate::kit::tooltip(wsl_tip.clone(), window, cx))
+                .tooltip(move |window, cx| tooltip(wsl_tip.clone(), window, cx))
                 .child(t!("Linux"))
         });
         let file_system = (tile.kind != DriveKind::Wsl && !tile.fs.is_empty()).then(|| {

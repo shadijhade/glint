@@ -768,7 +768,7 @@ fn a_secondary_window_reads_the_settings_and_never_writes_anything(cx: &mut gpui
         sync(cx);
         save_now(cx);
     });
-    std::thread::sleep(std::time::Duration::from_millis(700));
+    std::thread::sleep(Duration::from_millis(700));
     assert_eq!(contents(&dir), before, "not the file, and not a temp file beside it");
     end_secondary_run(cx, &dir);
 }
@@ -869,7 +869,7 @@ fn settings_reload_when_the_file_changes(cx: &mut gpui_kit::TestAppContext) {
             followed = true;
             break;
         }
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        std::thread::sleep(Duration::from_millis(10));
     }
     assert!(followed, "the window followed the file to the light theme");
     end_secondary_run(cx, &dir);

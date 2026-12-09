@@ -487,7 +487,7 @@ fn card(shown: &Shown, rtl: bool, reduce: bool, t: &theme::Tokens, cx: &App) -> 
                         .truncate()
                         .text_size(theme::size::SM)
                         .font_weight(FontWeight::MEDIUM)
-                        .child(crate::kit::isolate(shown.target.name.clone())),
+                        .child(isolate(shown.target.name.clone())),
                 ),
         )
         .child(
@@ -497,7 +497,7 @@ fn card(shown: &Shown, rtl: bool, reduce: bool, t: &theme::Tokens, cx: &App) -> 
                 .truncate()
                 .text_size(theme::size::XS)
                 .text_color(t.muted_foreground)
-                .child(crate::kit::isolate(elide_middle(&shown.target.path, 48))),
+                .child(isolate(elide_middle(&shown.target.path, 48))),
         )
         .children(facts_block)
         .children(shown.target.hint.clone().map(|hint| hint_row(hint, rtl, t)))

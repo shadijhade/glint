@@ -94,7 +94,7 @@ fn the_drives() -> Vec<Drive> {
 }
 
 struct World {
-    explorer: Entity<crate::explorer::Explorer>,
+    explorer: Entity<Explorer>,
     aware: Entity<Aware>,
 }
 
@@ -1158,7 +1158,7 @@ fn a_menu_does_not_wait_for_a_file_that_is_being_read_for_its_checksums(cx: &mut
 #[test]
 fn files_on_the_clipboard_say_how_many_the_first_names_and_the_folder_they_share() {
     let paths: Vec<String> = (0..7).map(|n| format!("C:\\docs\\f{n}.txt")).collect();
-    match super::clip::files_clip(&paths, false) {
+    match clip::files_clip(&paths, false) {
         Some(Clip::Files {
             count,
             cut,
@@ -1174,17 +1174,17 @@ fn files_on_the_clipboard_say_how_many_the_first_names_and_the_folder_they_share
     }
     let mixed = vec!["C:\\a\\x.txt".to_string(), "C:\\b\\y.txt".to_string()];
     assert!(matches!(
-        super::clip::files_clip(&mixed, true),
+        clip::files_clip(&mixed, true),
         Some(Clip::Files {
             from: None,
             cut: true,
             ..
         })
     ));
-    assert!(super::clip::files_clip(&[], false).is_none());
+    assert!(clip::files_clip(&[], false).is_none());
     let arabic = vec!["C:\\وثائق\\تقرير الربع 1.pdf".to_string()];
     assert!(matches!(
-        super::clip::files_clip(&arabic, false),
+        clip::files_clip(&arabic, false),
         Some(Clip::Files { names, .. }) if names == vec!["تقرير الربع 1.pdf".to_string()]
     ));
 }

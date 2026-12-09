@@ -590,7 +590,7 @@ impl Render for ColumnsView {
             .test_support();
         // Window-level listeners for a press that may become a drag out; they do nothing unless one is under way.
         let (view, tracking) = (cx.entity().downgrade(), self.tracking.clone());
-        let taps = gpui_kit::canvas(
+        let taps = canvas(
             |bounds, _, _| bounds,
             move |_, _, window, _| {
                 let (moved, moving) = (view.clone(), tracking.clone());

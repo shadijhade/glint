@@ -244,10 +244,7 @@ fn a_file_is_said_to_match_or_not_match_the_checksum_copied_and_the_head_follows
         .update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string(sha.to_string())));
     *rig.fake.clip.borrow_mut() = Clip::Text;
     rig.fake.seq.set(1);
-    rig.ui
-        .visual
-        .executor()
-        .advance_clock(std::time::Duration::from_millis(800));
+    rig.ui.visual.executor().advance_clock(Duration::from_millis(800));
     rig.ui.frame();
     let entry = file("C:\\x", "alpha.txt", 100, 0);
     rig.ui.visual.update(|_, cx| {
@@ -868,7 +865,7 @@ fn the_folders_own_menu_has_a_head_with_how_many_items_it_shows(cx: &mut TestApp
     let head = rig.head();
     assert_eq!(head.line, "5 items");
     assert!(!head.title.is_empty());
-    assert_eq!(head.badges, Vec::<crate::components::menus::spec::Badge>::new());
+    assert_eq!(head.badges, Vec::<spec::Badge>::new());
     assert!(matches!(&rig.ui.nodes()[1], Node::Strip(_)));
 }
 
@@ -899,11 +896,11 @@ fn a_menu_waits_a_breath_for_what_is_being_found_out_and_opens_with_it(cx: &mut 
     rig.ui.frame();
     assert!(!rig.ui.is_open(), "it waits a breath for what is being found out");
     // What is under it opens no tooltip from now until the menu closes: the pointer rests where the press was.
-    let plain = |window: &mut gpui_kit::Window, cx: &mut gpui_kit::App| {
-        let under = super::tooltip_under("setup.exe".into(), window, cx).entity_type();
-        under == crate::kit::tooltip("setup.exe".into(), window, cx).entity_type()
+    let plain = |window: &mut Window, cx: &mut App| {
+        let under = tooltip_under("setup.exe".into(), window, cx).entity_type();
+        under == tooltip("setup.exe".into(), window, cx).entity_type()
     };
-    assert!(rig.ui.visual.update(|_, cx| super::showing(cx)), "as good as open");
+    assert!(rig.ui.visual.update(|_, cx| showing(cx)), "as good as open");
     assert!(!rig.ui.visual.update(plain), "no tooltip while a menu waits");
     let call = rig.fake.call_of(SETUP);
     assert_eq!(rig.fake.calls.borrow()[call].lane, Lane::Now);
@@ -912,7 +909,7 @@ fn a_menu_waits_a_breath_for_what_is_being_found_out_and_opens_with_it(cx: &mut 
     rig.fake.send(
         call,
         SETUP,
-        Part::Origin(glint_model::aware::Origin {
+        Part::Origin(Origin {
             host: "github.com".into(),
             blocked: true,
         }),
@@ -920,10 +917,7 @@ fn a_menu_waits_a_breath_for_what_is_being_found_out_and_opens_with_it(cx: &mut 
     rig.fake
         .send(call, SETUP, Part::Signer(glint_model::aware::Signer::Unsigned));
     rig.ui.frame();
-    rig.ui
-        .visual
-        .executor()
-        .advance_clock(std::time::Duration::from_millis(60));
+    rig.ui.visual.executor().advance_clock(Duration::from_millis(60));
     rig.ui.frame();
     assert!(rig.ui.is_open());
     let nodes = rig.ui.nodes();
@@ -939,7 +933,7 @@ fn a_menu_waits_a_breath_for_what_is_being_found_out_and_opens_with_it(cx: &mut 
     assert!(!rig.ui.visual.update(plain), "nor while it is open");
     rig.ui.visual.update(|_, cx| menus.update(cx, MenuHost::close));
     rig.ui.frame();
-    assert!(!rig.ui.visual.update(|_, cx| super::showing(cx)));
+    assert!(!rig.ui.visual.update(|_, cx| showing(cx)));
     assert!(rig.ui.visual.update(plain), "closed, a row says its name again");
 }
 
@@ -966,7 +960,7 @@ fn a_right_click_on_what_the_pointer_was_resting_on_asks_what_is_left_for_now_an
     assert_eq!(rig.fake.calls.borrow().len(), 2);
     assert_eq!(rig.fake.calls.borrow()[1].lane, Lane::Now);
     assert!(!rig.ui.is_open());
-    assert!(rig.ui.visual.update(|_, cx| super::showing(cx)));
+    assert!(rig.ui.visual.update(|_, cx| showing(cx)));
 }
 
 /// Asks for the menu of the program, which waits its breath for what is being found out about it.
@@ -988,7 +982,7 @@ fn a_menu_opens_the_moment_everything_it_waits_for_is_known_not_when_the_breath_
     let mut rig = rig(cx, "C:\\apps");
     right_click_setup(&mut rig);
     let call = rig.fake.call_of(SETUP);
-    let origin = Part::Origin(glint_model::aware::Origin {
+    let origin = Part::Origin(Origin {
         host: "github.com".into(),
         blocked: true,
     });
@@ -1037,13 +1031,10 @@ fn a_menu_whose_answers_never_come_opens_when_the_breath_is_over_and_not_before(
     rig.ui
         .visual
         .executor()
-        .advance_clock(LOOK_FIRST.saturating_sub(std::time::Duration::from_millis(1)));
+        .advance_clock(LOOK_FIRST.saturating_sub(Duration::from_millis(1)));
     rig.ui.frame();
     assert!(!rig.ui.is_open());
-    rig.ui
-        .visual
-        .executor()
-        .advance_clock(std::time::Duration::from_millis(2));
+    rig.ui.visual.executor().advance_clock(Duration::from_millis(2));
     rig.ui.frame();
     assert!(rig.ui.is_open());
 }
@@ -1098,7 +1089,7 @@ fn what_comes_in_after_the_folders_menu_is_open_goes_into_its_head(cx: &mut Test
     rig.ui
         .visual
         .executor()
-        .advance_clock(LOOK_FIRST + std::time::Duration::from_millis(5));
+        .advance_clock(LOOK_FIRST + Duration::from_millis(5));
     rig.ui.frame();
     assert!(rig.ui.is_open(), "the breath is over");
     assert!(!rig.head().line.contains("MB"));
@@ -1130,10 +1121,7 @@ fn a_menu_asked_for_while_another_waits_is_the_one_that_opens(cx: &mut TestAppCo
     });
     rig.ui.select(&[]);
     rig.ui.open_background(at(300., 10.));
-    rig.ui
-        .visual
-        .executor()
-        .advance_clock(std::time::Duration::from_millis(60));
+    rig.ui.visual.executor().advance_clock(Duration::from_millis(60));
     rig.ui.frame();
     assert!(rig.ui.is_open());
     assert!(
@@ -1313,7 +1301,7 @@ fn a_folder_that_changed_since_its_row_was_counted_is_counted_again_for_its_own_
     rig.ui
         .visual
         .executor()
-        .advance_clock(LOOK_FIRST + std::time::Duration::from_millis(5));
+        .advance_clock(LOOK_FIRST + Duration::from_millis(5));
     rig.ui.frame();
     assert!(rig.ui.is_open());
     assert!(!rig.head().line.contains("MB"), "{:?}", rig.head().line);
@@ -1337,7 +1325,7 @@ fn a_folders_date_read_after_the_breath_still_brings_its_rows_count_into_the_hea
     rig.ui
         .visual
         .executor()
-        .advance_clock(LOOK_FIRST + std::time::Duration::from_millis(5));
+        .advance_clock(LOOK_FIRST + Duration::from_millis(5));
     rig.ui.frame();
     assert!(rig.ui.is_open(), "the breath is over");
     assert!(

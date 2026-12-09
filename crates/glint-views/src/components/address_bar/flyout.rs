@@ -148,7 +148,7 @@ impl AddressBar {
                 place(
                     r.name.clone().into(),
                     &r.endpoint,
-                    Look::Drive(crate::explorer::DriveKind::Network),
+                    Look::Drive(explorer::DriveKind::Network),
                 )
             }));
         }

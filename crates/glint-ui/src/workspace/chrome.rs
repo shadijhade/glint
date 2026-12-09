@@ -24,10 +24,7 @@ impl Workspace {
     /// The bar: the kit's title bar (the window's buttons, the snap layouts, the drag area), taller for the address
     /// field and with no fill or rule of its own: it is chrome, like the rail.
     fn title_bar() -> TitleBar {
-        TitleBar::new()
-            .h(TITLE_BAR_HEIGHT)
-            .bg(gpui_kit::transparent_black())
-            .border_b_0()
+        TitleBar::new().h(TITLE_BAR_HEIGHT).bg(transparent_black()).border_b_0()
     }
 
     /// The color of the place the active pane shows: a special place's own, the nearest known folder's it is in
@@ -105,7 +102,7 @@ impl Workspace {
         let picture = |hue: f32| {
             img(crate::art::aurora(hue, dark, rtl))
                 .size_full()
-                .object_fit(gpui_kit::ObjectFit::Fill)
+                .object_fit(ObjectFit::Fill)
         };
         let layer = || div().absolute().inset_0();
         let turn = self.light.turn;
@@ -114,12 +111,12 @@ impl Workspace {
             Some(from) => layer()
                 .child(layer().child(picture(from)).with_animation(
                     ("light-going", turn),
-                    Animation::new(LIGHT_TURNS_IN).with_easing(gpui_kit::ease_in_out),
+                    Animation::new(LIGHT_TURNS_IN).with_easing(ease_in_out),
                     |old, delta| old.opacity(1. - delta),
                 ))
                 .child(layer().child(picture(hue)).with_animation(
                     ("light-coming", turn),
-                    Animation::new(LIGHT_TURNS_IN).with_easing(gpui_kit::ease_in_out),
+                    Animation::new(LIGHT_TURNS_IN).with_easing(ease_in_out),
                     Styled::opacity,
                 )),
             None => layer().child(picture(hue)),
@@ -130,7 +127,7 @@ impl Workspace {
             lights
                 .with_animation(
                     ("light-active", self.light.active_turn),
-                    Animation::new(theme::motion::BASE).with_easing(gpui_kit::ease_in_out),
+                    Animation::new(theme::motion::BASE).with_easing(ease_in_out),
                     move |el, delta| el.opacity(from + (target - from) * delta),
                 )
                 .into_any_element()
@@ -140,7 +137,7 @@ impl Workspace {
     }
 
     pub(super) fn mark_nodes() -> Vec<Node> {
-        let item = |label: SharedString, icon: IconName, tag: &str, action: &dyn gpui_kit::Action| {
+        let item = |label: SharedString, icon: IconName, tag: &str, action: &dyn Action| {
             let mut entry = tab_menu::row(label, icon, tag, "");
             entry.hint = keys_of(action).map(SharedString::from);
             Node::Item(entry)
@@ -269,7 +266,7 @@ impl Render for Workspace {
         // Pictures of previews that are gone leave memory and the GPU's atlas here too: a preview's own frame does
         // it, but with the pane hidden, the picture a closed Quick Look showed (a photo is hundreds of MB decoded)
         // stayed until the next preview was drawn.
-        crate::components::preview::picture::release_retired(window);
+        preview::picture::release_retired(window);
         for image in crate::art::take_evicted() {
             window.drop_image(image).ok();
         }
@@ -322,7 +319,7 @@ impl Render for Workspace {
                 let behind = window.has_active_dialog(cx);
                 div().flex_1().min_h_0().child(self.body(&t, window, cx)).with_spring(
                     "workspace-depth",
-                    gpui_kit::SpringAnimation::new(theme::motion::DEPTH_SPRING)
+                    SpringAnimation::new(theme::motion::DEPTH_SPRING)
                         .to(if behind { theme::motion::RECEDE } else { 1. })
                         .with_epsilon(0.0005),
                     |body, scale: f32| body.paint_scale(scale),

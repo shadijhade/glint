@@ -159,7 +159,7 @@ impl DiskUsage {
                 }
                 cx.notify();
             }))
-            .tooltip(move |window, cx| crate::kit::tooltip(tip.clone(), window, cx))
+            .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
             .child(
                 Button::new(("disk-usage-legend", index))
                     .custom(
@@ -284,7 +284,7 @@ impl DiskUsage {
             div()
                 .id(("disk-usage-leader", i))
                 .flex_none()
-                .tooltip(move |window, cx| crate::kit::tooltip(tip.clone().into(), window, cx))
+                .tooltip(move |window, cx| tooltip(tip.clone().into(), window, cx))
                 .child(format!(
                     "· {} {change}",
                     words::relative_to(&map.path, map.paths.get(i).map_or("", String::as_str))
@@ -299,7 +299,7 @@ impl DiskUsage {
             div()
                 .id("disk-usage-drive")
                 .flex_none()
-                .tooltip(move |window, cx| crate::kit::tooltip(tip.clone(), window, cx))
+                .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
                 .child(format!(
                     "· {drive} {}",
                     words::signed(growth.drive_now - growth.drive_then)
@@ -339,7 +339,7 @@ impl DiskUsage {
     fn working_body(&self, run: &Run, title: &str, t: &theme::Tokens, cx: &App) -> AnyElement {
         let tab = self.tab(cx);
         let usage = self.usage.clone();
-        let title_text = crate::kit::isolate(title.to_string());
+        let title_text = isolate(title.to_string());
         let busy = centered(t, "disk-usage-working")
             .role(Role::Status)
             .aria_label(if run.engine == UsageEngine::Pdu {
@@ -456,7 +456,7 @@ impl DiskUsage {
         let current = run.current();
         let tab = self.tab(cx);
         let usage = self.usage.clone();
-        let title_text = crate::kit::isolate(title.to_string());
+        let title_text = isolate(title.to_string());
         if current.is_none() && run.running && (run.engine == UsageEngine::Pdu || run.shown.is_none()) {
             return Some(self.working_body(run, title, t, cx));
         }
@@ -556,7 +556,7 @@ impl DiskUsage {
                     .gap(space(1.5))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(t.foreground)
-                    .child(crate::kit::isolate(title.to_string()))
+                    .child(isolate(title.to_string()))
                     .children(current.map(|shown| {
                         div()
                             .font_weight(FontWeight::NORMAL)
@@ -752,7 +752,7 @@ impl DiskUsage {
                         .shadow_lg()
                         .children(lines.into_iter().map(|line| {
                             let base = div().max_w_full().truncate().text_start();
-                            let text = crate::kit::isolate(line.text);
+                            let text = isolate(line.text);
                             match line.style {
                                 Style::Title => base.font_weight(FontWeight::MEDIUM).child(text),
                                 Style::Muted => base.text_color(t.muted_foreground).child(text),

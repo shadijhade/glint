@@ -66,7 +66,7 @@ fn hidden_items_the_list_leaves_out_are_not_counted(cx: &mut TestAppContext) {
     disk.folder(
         "C:\\Repo",
         vec![
-            crate::explorer::fake::hidden("C:\\Repo", ".git"),
+            explorer::fake::hidden("C:\\Repo", ".git"),
             file("C:\\Repo", "a.txt", 10, 0),
         ],
     );
@@ -626,10 +626,7 @@ fn a_color_tag_counts_under_its_label_and_a_renamed_label_under_its_name_now() {
         theme::label_tone(0x00ef_4444),
         "the label's own color is the dot's"
     );
-    assert_eq!(
-        label_chips(&labels, &[marked(None, &["x"])]),
-        Vec::<crate::components::pane_head::LabelChip>::new()
-    );
+    assert_eq!(label_chips(&labels, &[marked(None, &["x"])]), Vec::<LabelChip>::new());
 }
 
 #[gpui_kit::test]

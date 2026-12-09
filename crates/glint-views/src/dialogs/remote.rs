@@ -983,7 +983,7 @@ mod tests {
     }
 
     fn click(cx: &mut VisualTestContext, id: &'static str) {
-        crate::testing::click(cx, id);
+        testing::click(cx, id);
     }
 
     fn open(

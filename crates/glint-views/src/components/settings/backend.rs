@@ -191,7 +191,7 @@ impl CoreBackend {
     ///
     /// When the main window isn't open.
     fn window(app: &host::AppHandle) -> Result<host::Window, NoMainWindow> {
-        app.window(crate::core_bridge::MAIN).ok_or(NoMainWindow)
+        app.window(core_bridge::MAIN).ok_or(NoMainWindow)
     }
 }
 

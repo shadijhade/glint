@@ -99,7 +99,7 @@ pub fn element(open: &OpenMore) -> impl IntoElement {
             .snap_to_window_with_margin(px(8.))
             .child(open.view.clone()),
     )
-    .with_priority(gpui_kit::base::POPUP_PRIORITY)
+    .with_priority(base::POPUP_PRIORITY)
 }
 
 /// Where a menu opens for a click on a button: just under the click.

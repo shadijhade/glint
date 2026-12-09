@@ -33,12 +33,12 @@ impl FakeSource {
 }
 
 impl Source for FakeSource {
-    fn last_import(&self) -> backend::Fut<Option<LastImport>, JoinError> {
+    fn last_import(&self) -> Fut<Option<LastImport>, JoinError> {
         *lock(&self.asked) += 1;
         ready(Ok(lock(&self.last).clone()))
     }
 
-    fn take_back(&self, journal: String) -> backend::Fut<Vec<String>, TakeBackFailed> {
+    fn take_back(&self, journal: String) -> Fut<Vec<String>, TakeBackFailed> {
         lock(&self.taken).push(journal);
         *lock(&self.last) = None;
         ready(Ok(self.paths.clone()))

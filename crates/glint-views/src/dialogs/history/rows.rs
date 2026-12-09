@@ -143,7 +143,7 @@ impl HistoryDialog {
                     .text_color(t.muted_foreground)
                     .tooltip({
                         let full: SharedString = format_full_date(e.time).into();
-                        move |window, cx| crate::kit::tooltip(full.clone(), window, cx)
+                        move |window, cx| tooltip(full.clone(), window, cx)
                     })
                     .child(time_of_day(e.time)),
             )

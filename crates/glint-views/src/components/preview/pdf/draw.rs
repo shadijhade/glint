@@ -60,14 +60,14 @@ impl Render for PdfView {
             }))
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(|this, event: &gpui_kit::MouseDownEvent, window, cx| this.pointer_down(event, window, cx)),
+                cx.listener(|this, event: &MouseDownEvent, window, cx| this.pointer_down(event, window, cx)),
             )
-            .on_mouse_move(cx.listener(|this, event: &gpui_kit::MouseMoveEvent, _, cx| this.pointer_moved(event, cx)))
+            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| this.pointer_moved(event, cx)))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, _| this.drag = None))
             .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, _| this.drag = None))
             .child(measuring)
             .children(pages)
-            .scrollbar(&self.scroll, gpui_kit::base::ScrollbarAxis::Both);
+            .scrollbar(&self.scroll, base::ScrollbarAxis::Both);
 
         let find = self.finding.then(|| self.find_row(&t, cx));
         root.children(find).child(area).child(self.toolbar(&t, cx))
@@ -97,7 +97,7 @@ impl PdfView {
                     .top(px(y))
                     .w(px(width))
                     .h(px(height))
-                    .bg(gpui_kit::rgb(PAGE_WHITE))
+                    .bg(rgb(PAGE_WHITE))
                     .border_1()
                     .border_color(t.border)
                     .shadow_sm()
@@ -354,7 +354,7 @@ fn centered_number(n: usize) -> impl IntoElement {
         .flex()
         .items_center()
         .justify_center()
-        .text_color(gpui_kit::rgb(PAGE_INK))
+        .text_color(rgb(PAGE_INK))
         .text_size(theme::size::SM)
         .child(n.to_string())
 }

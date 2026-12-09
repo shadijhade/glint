@@ -143,7 +143,7 @@ impl TextPane {
                             }
                             .opacity(0.8);
                             let origin = point(bounds.origin.x + px(2.), bounds.origin.y + top);
-                            let size = gpui_kit::size(bounds.size.width - px(4.), height);
+                            let size = size(bounds.size.width - px(4.), height);
                             let shade = if at == Some(index) { colors.3 } else { color };
                             window.paint_quad(fill(Bounds { origin, size }, shade));
                         }

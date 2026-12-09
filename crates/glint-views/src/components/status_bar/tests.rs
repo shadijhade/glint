@@ -165,7 +165,7 @@ fn go(setup: &mut Setup, path: &str) {
 }
 
 /// Changes the explorer, and lets what it starts run.
-fn with_explorer<R>(setup: &mut Setup, f: impl FnOnce(&mut Explorer, &mut gpui_kit::Context<Explorer>) -> R) -> R {
+fn with_explorer<R>(setup: &mut Setup, f: impl FnOnce(&mut Explorer, &mut Context<Explorer>) -> R) -> R {
     let explorer = setup.explorer.clone();
     let result = setup.visual.update(|_, cx| explorer.update(cx, f));
     setup.visual.run_until_parked();
@@ -174,12 +174,12 @@ fn with_explorer<R>(setup: &mut Setup, f: impl FnOnce(&mut Explorer, &mut gpui_k
 
 /// Clicks the element `id` in the last frame (a frame is rendered first, so a change just made is there).
 fn click(setup: &mut Setup, id: impl Into<ElementId>) {
-    crate::testing::click(&mut setup.visual, id);
+    testing::click(&mut setup.visual, id);
 }
 
 /// Presses a key where the focus is.
 fn press(setup: &mut Setup, key: &str) {
-    crate::testing::press(&mut setup.visual, key);
+    testing::press(&mut setup.visual, key);
 }
 
 /// Lets the index's answer (on core's runtime, another thread) come back to the foreground until `done`.
@@ -399,7 +399,7 @@ impl ThumbSource for Pictures {
     fn thumbnail(&self, _ask: Ask) -> Fut<Result<glint_core::thumbs::Thumbnail, crate::core_bridge::CallError>> {
         // Found, from memory, not lasting, and no time spent by the shell.
         let answer = glint_core::thumbs::Thumbnail {
-            pixels: Some(std::sync::Arc::new(glint_core::thumbs::Pixels {
+            pixels: Some(Arc::new(glint_core::thumbs::Pixels {
                 width: 1,
                 height: 1,
                 bgra: vec![0, 0, 255, 255],

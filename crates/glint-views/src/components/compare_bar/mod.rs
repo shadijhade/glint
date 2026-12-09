@@ -439,7 +439,7 @@ fn deeper_notes(deeper: &Deeper, pane: usize, t: &theme::Tokens) -> Vec<AnyEleme
                 .max_w_full()
                 .truncate()
                 .text_color(t.destructive)
-                .tooltip(move |window, cx| crate::kit::tooltip(tip.clone(), window, cx))
+                .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
                 .child(isolate(t!("Couldn't compare deeper: {error}", error = why)))
                 .into_any_element(),
         );

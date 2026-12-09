@@ -371,7 +371,7 @@ impl Sidebar {
             .gap(space(2.))
             .rounded(theme::size::RADIUS_ROW)
             .border_1()
-            .border_color(if open { t.stroke } else { gpui_kit::transparent_black() })
+            .border_color(if open { t.stroke } else { transparent_black() })
             .when(open, |b| b.bg(t.accent))
             .cursor_pointer()
             .text_size(theme::size::SM)

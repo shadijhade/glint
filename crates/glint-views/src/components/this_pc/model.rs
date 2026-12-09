@@ -360,8 +360,8 @@ mod tests {
         assert_eq!(s(4, Step::Up), Some(2));
         assert_eq!(s(0, Step::Up), None);
         // No tiles: nothing moves, nothing panics.
-        assert_eq!(super::step(0, Step::Next, 0, 0, 1, 1), None);
-        assert_eq!(super::step(0, Step::Down, 0, 0, 0, 0), None);
+        assert_eq!(step(0, Step::Next, 0, 0, 1, 1), None);
+        assert_eq!(step(0, Step::Down, 0, 0, 0, 0), None);
     }
 
     #[test]
@@ -381,9 +381,9 @@ mod tests {
 
     #[test]
     fn steps_with_only_drives_or_only_folders() {
-        assert_eq!(super::step(0, Step::Down, 0, 2, 1, 1), Some(1));
-        assert_eq!(super::step(0, Step::Down, 3, 0, 1, 1), Some(1));
-        assert_eq!(super::step(2, Step::Up, 3, 0, 1, 1), Some(1));
+        assert_eq!(step(0, Step::Down, 0, 2, 1, 1), Some(1));
+        assert_eq!(step(0, Step::Down, 3, 0, 1, 1), Some(1));
+        assert_eq!(step(2, Step::Up, 3, 0, 1, 1), Some(1));
     }
 
     fn volume(

@@ -909,7 +909,7 @@ fn with_cross_references(objects: &[String], trailer: &str) -> Vec<u8> {
     pdf.into_bytes()
 }
 
-fn scratch_folder() -> std::path::PathBuf {
+fn scratch_folder() -> PathBuf {
     let dir = std::env::temp_dir().join(format!("glint-pdf-test-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("a temp folder");
     dir

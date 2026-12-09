@@ -269,7 +269,7 @@ impl Render for ImportDialog {
                 )
             }
             Phase::Failed(error) => {
-                super::main_action(cx, true, |_, window, cx| window.close_dialog(cx));
+                main_action(cx, true, |_, window, cx| window.close_dialog(cx));
                 let reason = SharedString::from(error.to_string());
                 root.child(
                     div()
@@ -292,7 +292,7 @@ impl Render for ImportDialog {
             Phase::Ready(plan) => {
                 let plan = plan.clone();
                 let can = self.can_import();
-                super::main_action(cx, can, ImportDialog::apply);
+                main_action(cx, can, ImportDialog::apply);
                 root.child(self.preview(&plan, &t, cx)).child(
                     row_start()
                         .justify_end()
@@ -322,7 +322,7 @@ fn show_dialog(window: &mut Window, cx: &mut App, source: String, backend: Arc<d
         .map(|settings| settings.labels.clone())
         .unwrap_or_default();
     let view = cx.new(|cx| ImportDialog::new(source, backend, have, cx));
-    super::show(window, cx, t!("Import marks"), px(WIDTH), view.clone());
+    show(window, cx, t!("Import marks"), px(WIDTH), view.clone());
     view
 }
 

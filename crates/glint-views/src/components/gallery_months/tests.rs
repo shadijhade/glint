@@ -105,7 +105,7 @@ fn a_year_gets_a_heading_before_its_first_month() {
             Line::Month(2)
         ]
     );
-    assert_eq!(lines_of(&[]), Vec::<crate::components::gallery_months::Line>::new());
+    assert_eq!(lines_of(&[]), Vec::<Line>::new());
 }
 
 #[test]
@@ -135,7 +135,7 @@ fn setup(
     disk.folder(GALLERY, photos);
     disk.folder(EMPTY, vec![]);
     cx.update(|cx| crate::explorer::init_with(cx, disk.source()));
-    let explorer = cx.update(|cx| crate::explorer::explorer(cx));
+    let explorer = cx.update(|cx| explorer(cx));
     let (mut visual, view) = testing::open_window(cx, |window, cx| cx.new(|cx| GalleryMonths::new(0, window, cx)));
     visual.update(|_, cx| explorer.update(cx, |e, cx| e.init_explorer(Vec::new(), cx).detach()));
     settle(&mut visual);

@@ -149,7 +149,7 @@ impl TabState {
 #[cfg(test)]
 thread_local! {
     /// How many haptic detents were asked for on this thread (tests can't feel them).
-    static DETENTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static DETENTS: Cell<usize> = const { Cell::new(0) };
 }
 
 /// One tick of the touchpad's haptic motor: the playhead crossed a stop.

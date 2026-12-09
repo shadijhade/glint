@@ -107,7 +107,7 @@ impl Board {
         aware::Sources {
             probe: Rc::new(|_, _, _| async_channel::unbounded().1),
             clip_seq: Rc::new(move || seq.get()),
-            clip: Rc::new(move |_| gpui_kit::Task::ready(clip.borrow().clone())),
+            clip: Rc::new(move |_| Task::ready(clip.borrow().clone())),
         }
     }
 }
@@ -218,7 +218,7 @@ impl Rig {
     fn put_on_clipboard(&mut self, clip: Clip) {
         *self.board.clip.borrow_mut() = clip;
         self.board.seq.set(self.board.seq.get() + 1);
-        self.cx.executor().advance_clock(std::time::Duration::from_millis(800));
+        self.cx.executor().advance_clock(Duration::from_millis(800));
         self.cx.run_until_parked();
         self.settle();
     }

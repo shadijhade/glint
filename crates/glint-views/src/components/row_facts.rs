@@ -1052,7 +1052,7 @@ pub(crate) mod fake {
                 .fails
                 .lock()
                 .is_ok_and(|f| *f)
-                .then(|| crate::core_bridge::panicked("access denied"));
+                .then(|| core_bridge::panicked("access denied"));
             let known = self.by_path.lock().map(|m| m.clone()).unwrap_or_default();
             if let Ok(mut reads) = self.reads.lock() {
                 reads.push(paths.clone());
@@ -1208,10 +1208,7 @@ pub(crate) mod fake {
     }
 
     /// Runs the app until `done` is true, giving core's threads time (they wake the tasks that wait on them).
-    pub(crate) fn settle(
-        cx: &mut gpui_kit::TestAppContext,
-        mut done: impl FnMut(&mut gpui_kit::TestAppContext) -> bool,
-    ) {
+    pub(crate) fn settle(cx: &mut TestAppContext, mut done: impl FnMut(&mut TestAppContext) -> bool) {
         for _ in 0..400 {
             cx.run_until_parked();
             if done(cx) {
@@ -1225,9 +1222,9 @@ pub(crate) mod fake {
     /// Runs the app until `done` is true, sleeping between checks until `facts` changes, so the wait ends with
     /// the read and not with a clock.
     pub(crate) fn settle_on(
-        cx: &mut gpui_kit::TestAppContext,
+        cx: &mut TestAppContext,
         facts: &Entity<RowFacts>,
-        mut done: impl FnMut(&mut gpui_kit::TestAppContext) -> bool,
+        mut done: impl FnMut(&mut TestAppContext) -> bool,
     ) {
         use std::cell::{Cell, RefCell};
         use std::rc::Rc;

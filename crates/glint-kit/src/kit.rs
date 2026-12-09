@@ -485,12 +485,12 @@ pub fn page_list(handle: &gpui_kit::UniformListScrollHandle, down: bool) -> bool
     let base = handle.0.borrow().base_handle.clone();
     let max = base.max_offset().y;
     let viewport = base.bounds().size.height;
-    if max <= gpui_kit::px(0.) {
+    if max <= px(0.) {
         return false;
     }
     let offset = base.offset();
     let step = viewport * 0.85;
-    let top = if down { offset.y - step } else { offset.y + step }.clamp(-max, gpui_kit::px(0.));
+    let top = if down { offset.y - step } else { offset.y + step }.clamp(-max, px(0.));
     if top == offset.y {
         return false;
     }
@@ -499,11 +499,7 @@ pub fn page_list(handle: &gpui_kit::UniformListScrollHandle, down: bool) -> bool
 }
 
 /// [`page_list`], then redraws the view `cx` is for when the list moved. Returns whether it moved.
-pub fn page_view<V: 'static>(
-    handle: &gpui_kit::UniformListScrollHandle,
-    down: bool,
-    cx: &mut gpui_kit::Context<V>,
-) -> bool {
+pub fn page_view<V: 'static>(handle: &gpui_kit::UniformListScrollHandle, down: bool, cx: &mut Context<V>) -> bool {
     let moved = page_list(handle, down);
     if moved {
         cx.notify();

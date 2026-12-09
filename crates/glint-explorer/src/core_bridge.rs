@@ -188,7 +188,7 @@ impl Procedure for Bridge {
 /// Taken while the message window is looked at or replaced: the check "is there one" and the making of one are
 /// one step, so two threads starting an app at once (tests do) can't each make one and leave the later one's
 /// thread to receive the earlier one's jobs.
-static MESSAGE_WINDOW_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static MESSAGE_WINDOW_LOCK: Mutex<()> = Mutex::new(());
 
 /// The message-only window jobs are posted to: the one that is there while its thread lives, else a new one made
 /// on the calling (UI) thread. An app starts once, so for the app this makes the window; a test
@@ -440,7 +440,7 @@ mod tests {
     /// The message window is one per process: the tests that make and pump it take turns, or one's window
     /// replaces the other's mid-test and its jobs land on a thread that never pumps them. Every other test's
     /// `testing::init` leaves a window that is there alone (`ensure_message_window`), so none takes it from them.
-    static MESSAGE_WINDOW_TESTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    static MESSAGE_WINDOW_TESTS: Mutex<()> = Mutex::new(());
 
     #[test]
     fn jobs_posted_from_any_thread_run_on_the_ui_thread_from_the_message_pump() {

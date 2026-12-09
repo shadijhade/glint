@@ -261,9 +261,9 @@ fn history_counts_clear_and_come_back_with_undo(cx: &mut TestAppContext) {
     // PORT NOTE: pressing the toast's Undo button never reached its handler under the headless pointer, in this
     // window's dialog layer, so what it does is driven here: it puts back exactly what was cleared.
     visual.update(|_, cx| {
-        super::general::restore(
-            super::general::Clear::History,
-            vec![glint_model::store::HistoryItem {
+        general::restore(
+            general::Clear::History,
+            vec![HistoryItem {
                 query: "invoice".into(),
                 path: "C:\\".into(),
                 timestamp: 1,

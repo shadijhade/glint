@@ -872,7 +872,7 @@ mod tests {
             content_mask: ContentMask {
                 bounds: rect(0., 0., 1000., 1000.),
             },
-            background: gpui_kit::red().into(),
+            background: red().into(),
             corner_radii: Corners::all(ScaledPixels(8.)),
             border_widths: Edges::all(ScaledPixels(1.)),
             ..Default::default()

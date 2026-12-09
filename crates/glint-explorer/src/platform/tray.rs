@@ -689,7 +689,7 @@ mod tests {
         let opened = Arc::new(AtomicBool::new(false));
         let seen = opened.clone();
         let nothing: Arc<dyn Fn() + Send + Sync> = Arc::new(|| {});
-        assert!(super::init(Callbacks {
+        assert!(init(Callbacks {
             open_main: Arc::new(move || seen.store(true, Ordering::SeqCst)),
             quick_search: nothing.clone(),
             quit: nothing,
@@ -710,7 +710,7 @@ mod tests {
     fn explorer_restarting_brings_the_icon_back() {
         let _guard = crate::testing::lock();
         let nothing: Arc<dyn Fn() + Send + Sync> = Arc::new(|| {});
-        assert!(super::init(Callbacks {
+        assert!(init(Callbacks {
             open_main: nothing.clone(),
             quick_search: nothing.clone(),
             quit: nothing,

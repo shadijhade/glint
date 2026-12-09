@@ -76,7 +76,7 @@ fn setup(
         disk.folder(folder, vec![file(folder, "a.txt", 1, 1)]);
     }
     cx.update(|cx| crate::explorer::init_with(cx, disk.source()));
-    let explorer = cx.update(|cx| crate::explorer::explorer(cx));
+    let explorer = cx.update(|cx| explorer(cx));
     let (mut visual, view) = testing::open_window(cx, |window, cx| cx.new(|cx| FrequentFolders::new(0, window, cx)));
     visual.update(|_, cx| {
         explorer.update(cx, |e, cx| {

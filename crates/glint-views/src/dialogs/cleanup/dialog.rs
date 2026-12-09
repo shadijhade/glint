@@ -16,7 +16,7 @@ use std::ops::Range;
 use std::rc::Rc;
 
 /// A line of the results is this tall (a picture's thumbnail fits).
-const ROW: Rems = gpui_kit::rems(3.);
+const ROW: Rems = rems(3.);
 /// A thumbnail's square, CSS pixels.
 const THUMB: f32 = 40.;
 /// Lines past the ones on screen whose thumbnails are asked for early.
@@ -184,8 +184,7 @@ impl CleanupDialog {
     /// Moves the keyboard to line `ix` (clamped), keeping it in view.
     fn move_cursor(&mut self, to: usize, lines: usize, cx: &mut Context<Self>) {
         self.cursor = to.min(lines.saturating_sub(1));
-        self.scroll
-            .scroll_to_item(self.cursor, gpui_kit::ScrollStrategy::Nearest);
+        self.scroll.scroll_to_item(self.cursor, ScrollStrategy::Nearest);
         cx.notify();
     }
 

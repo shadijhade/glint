@@ -376,7 +376,7 @@ pub fn drag_out(
     label: &str,
     paths: Vec<PathBuf>,
     copy_only: bool,
-) -> impl std::future::Future<Output = Result<String, DragError>> + 'static + use<> {
+) -> impl Future<Output = Result<String, DragError>> + 'static + use<> {
     use glint_core::host::Manager as _;
     let window = cx
         .try_global::<core_bridge::Core>()

@@ -95,7 +95,7 @@ pub fn icon_and_text(
 pub struct Waiting {
     what: Option<SharedString>,
     late: bool,
-    _later: gpui_kit::Task<()>,
+    _later: Task<()>,
 }
 
 impl Waiting {

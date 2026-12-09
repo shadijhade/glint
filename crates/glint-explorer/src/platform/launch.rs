@@ -1235,7 +1235,7 @@ mod tests {
 
     #[gpui_kit::test]
     fn the_main_instance_answers_a_settings_request_with_an_event_after_its_folders(cx: &mut gpui_kit::TestAppContext) {
-        let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let events = std::rc::Rc::new(RefCell::new(Vec::new()));
         let hub = cx.update(|cx| cx.new(|_| LaunchEvents));
         cx.update(|cx| {
             let seen = events.clone();
@@ -1277,7 +1277,7 @@ mod tests {
     /// an empty request (the stand-in brought forward) brings the window and emits nothing.
     #[gpui_kit::test]
     fn an_item_asked_for_arrives_as_a_reveal_after_its_folder(cx: &mut gpui_kit::TestAppContext) {
-        let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let events = std::rc::Rc::new(RefCell::new(Vec::new()));
         let hub = cx.update(|cx| cx.new(|_| LaunchEvents));
         let folder = Target {
             path: r"\\nas\share\公司相关".into(),

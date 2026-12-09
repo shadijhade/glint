@@ -315,7 +315,7 @@ impl EntryView {
         if top == offset.y {
             return false;
         }
-        self.scroll.set_offset(gpui_kit::point(offset.x, top));
+        self.scroll.set_offset(point(offset.x, top));
         cx.notify();
         true
     }
@@ -618,7 +618,7 @@ impl EntryView {
             .flex_none()
             .border_b_1()
             .border_color(t.border)
-            .on_click(cx.listener(|_, event: &gpui_kit::ClickEvent, _, cx| {
+            .on_click(cx.listener(|_, event: &ClickEvent, _, cx| {
                 if event.click_count() == 2 {
                     cx.emit(EntryEvent::ToggleMaximize);
                 }

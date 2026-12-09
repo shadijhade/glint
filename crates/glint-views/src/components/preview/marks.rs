@@ -1091,7 +1091,7 @@ mod tests {
         let (unnamed, pressable, rows) = env.visual.update(|window, cx| {
             window.render_frame(cx);
             let elements = window.elements();
-            let named = |e: &gpui_kit::test::ElementSnapshot| e.label().is_some_and(|l| !l.trim().is_empty());
+            let named = |e: &test::ElementSnapshot| e.label().is_some_and(|l| !l.trim().is_empty());
             let pressable: Vec<_> = elements
                 .iter()
                 .filter(|e| {

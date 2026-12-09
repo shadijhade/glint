@@ -1151,11 +1151,7 @@ fn zoom_backdrop_and_windows_tools_work_on_a_picture(cx: &mut TestAppContext) {
     env.visual.update(TestWindowExt::render_frame);
     // The wheel zooms by steps of 1.2; up zooms in.
     env.visual.update(|window, cx| {
-        window.scroll(
-            "preview-picture",
-            gpui_kit::ScrollDelta::Pixels(point(px(0.), px(40.))),
-            cx,
-        );
+        window.scroll("preview-picture", ScrollDelta::Pixels(point(px(0.), px(40.))), cx);
     });
     assert_eq!(picture.read_with(&env.visual, |p, _| p.zoom()), 1.2);
     assert!(env.has("Zoom: 1.2×"));
@@ -1168,11 +1164,7 @@ fn zoom_backdrop_and_windows_tools_work_on_a_picture(cx: &mut TestAppContext) {
     // The wheel down to 1 and no further.
     for _ in 0..8 {
         env.visual.update(|window, cx| {
-            window.scroll(
-                "preview-picture",
-                gpui_kit::ScrollDelta::Pixels(point(px(0.), px(-40.))),
-                cx,
-            );
+            window.scroll("preview-picture", ScrollDelta::Pixels(point(px(0.), px(-40.))), cx);
         });
     }
     assert_eq!(picture.read_with(&env.visual, |p, _| p.zoom()), 1.);

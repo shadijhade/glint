@@ -159,7 +159,7 @@ struct World {
     _subscriptions: Vec<Subscription>,
 }
 
-fn state_file(name: &str) -> std::path::PathBuf {
+fn state_file(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("glint-sidebar-test-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("a temp folder");
     let file = dir.join(format!("{name}.json"));
@@ -1066,7 +1066,7 @@ fn a_press_on_a_label_finds_what_has_it_at_this_pc_by_the_mouse_and_by_enter(cx:
     w.press("enter");
     assert_eq!(
         w.events.borrow().last(),
-        Some(&SidebarEvent::RunSavedSearch(rows::label_search("Later")))
+        Some(&SidebarEvent::RunSavedSearch(label_search("Later")))
     );
     // Down leaves the line for what follows (the tags, else the next place).
     w.press("down");
@@ -1855,13 +1855,13 @@ fn scrolling_the_rail_moves_its_fade_and_never_panics(cx: &mut TestAppContext) {
     // rail panicked inside the window procedure and Windows closed Glint. A touchpad's pixels to the bottom,
     // then a wheel's notch back up (it glides).
     let steps = [
-        (gpui_kit::ScrollDelta::Pixels(point(px(0.), px(-2000.))), false),
-        (gpui_kit::ScrollDelta::Lines(point(0., 3.)), true),
+        (ScrollDelta::Pixels(point(px(0.), px(-2000.))), false),
+        (ScrollDelta::Lines(point(0., 3.)), true),
     ];
     for (delta, below) in steps {
         let at = w.bounds_of("places").center();
         w.cx.update(|window, cx| {
-            let event = gpui_kit::ScrollEvent {
+            let event = ScrollEvent {
                 position: at,
                 delta,
                 ..Default::default()

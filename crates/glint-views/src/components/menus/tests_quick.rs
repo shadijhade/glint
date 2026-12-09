@@ -10,7 +10,7 @@ use crate::explorer::fake::{file, folder};
 const NOW: i64 = 1_709_210_096_789;
 
 fn quick_ctx() -> ItemCtx {
-    let mut c = super::tests::ctx();
+    let mut c = tests::ctx();
     c.data.quick_renames = vec!["{now:yyyyMMdd}_{name}".into(), "{name} {n}".into()];
     c.data.now = NOW;
     c
@@ -99,7 +99,7 @@ fn one_items_rename_as_is_under_more_and_none_without_patterns() {
     let menu = item_menu(&[text("a.txt")], &c);
     assert_eq!(labels(submenu(&menu, "Rename as"))[0], "{taken:yyyyMMdd} {name}");
 
-    let none = item_menu(&[text("a.txt"), text("b.txt")], &super::tests::ctx());
+    let none = item_menu(&[text("a.txt"), text("b.txt")], &tests::ctx());
     assert!(find(&none, "Edit quick renames…").is_none());
 }
 

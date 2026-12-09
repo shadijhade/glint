@@ -458,7 +458,7 @@ fn go(win: &mut Win, path: &str) {
     win.visual.run_until_parked();
 }
 
-fn with_explorer(win: &mut Win, f: impl FnOnce(&mut Explorer, &mut gpui_kit::Context<Explorer>)) {
+fn with_explorer(win: &mut Win, f: impl FnOnce(&mut Explorer, &mut Context<Explorer>)) {
     let explorer = win.explorer.clone();
     win.visual.update(|_, cx| explorer.update(cx, f));
     win.visual.run_until_parked();

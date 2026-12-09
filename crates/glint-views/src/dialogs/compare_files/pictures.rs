@@ -283,8 +283,8 @@ impl PicturesPane {
             .child(
                 img(image.clone())
                     .object_fit(ObjectFit::Contain)
-                    .w(gpui_kit::relative(self.zoom))
-                    .h(gpui_kit::relative(self.zoom)),
+                    .w(relative(self.zoom))
+                    .h(relative(self.zoom)),
             )
     }
 
@@ -355,7 +355,7 @@ impl PicturesPane {
 ///
 /// # Errors
 /// When the file can't be read, or isn't a picture GPUI can decode.
-pub(super) fn decode(path: &str, renderer: gpui_kit::SvgRenderer) -> Result<Arc<RenderImage>, PictureError> {
+pub(super) fn decode(path: &str, renderer: SvgRenderer) -> Result<Arc<RenderImage>, PictureError> {
     let bytes = std::fs::read(path)?;
     let ext = base_name(path).rsplit('.').next().unwrap_or("").to_lowercase();
     let format = picture::sniff(&bytes, &ext).ok_or(PictureError::Unsupported)?;
@@ -649,7 +649,7 @@ impl Render for PicturesPane {
             div().relative().flex_1().min_h_0().w_full().child(measure).child(
                 div()
                     .size_full()
-                    .on_scroll(cx.listener(|this, event: &gpui_kit::ScrollEvent, _, cx| {
+                    .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
                         // Ctrl and the wheel zoom; so does the wheel once zoomed in.
                         if event.modifiers.control || this.zoom > 1. {
                             let up = event.delta.pixel_delta(px(16.)).y > px(0.);
@@ -664,7 +664,7 @@ impl Render for PicturesPane {
                             this.drag = Some((event.position, this.pan));
                         }),
                     )
-                    .on_mouse_move(cx.listener(|this, event: &gpui_kit::MouseMoveEvent, _, cx| {
+                    .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
                         if let (Some((start, pan)), true) = (this.drag, event.dragging()) {
                             this.pan = point(
                                 pan.x + (event.position.x - start.x),

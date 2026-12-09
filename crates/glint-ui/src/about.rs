@@ -284,7 +284,7 @@ impl About {
 }
 
 /// "checked just now", "checked 5 min ago": when the last look was, by the clock.
-fn checked_ago(checked: std::time::SystemTime) -> SharedString {
+fn checked_ago(checked: SystemTime) -> SharedString {
     let seconds = checked.elapsed().map_or(0, |ago| ago.as_secs());
     match seconds {
         0..60 => t!("checked just now"),
@@ -456,7 +456,7 @@ mod logo_tests {
     use super::*;
 
     #[gpui_kit::test]
-    fn the_logo_decodes_to_a_square_picture(cx: &mut gpui_kit::TestAppContext) {
+    fn the_logo_decodes_to_a_square_picture(cx: &mut TestAppContext) {
         cx.update(|cx| {
             let drawn = logo().to_image_data(cx.svg_renderer()).expect("the logo decodes");
             let size = drawn.size(0);

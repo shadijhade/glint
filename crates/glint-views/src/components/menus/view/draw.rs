@@ -486,7 +486,7 @@ impl MenuView {
                     .p(space(1.5))
                     .rounded(theme::size::RADIUS)
                     .border_1()
-                    .border_color(gpui_kit::transparent_black())
+                    .border_color(transparent_black())
                     .text_color(tone)
                     .cursor_pointer()
                     // The keyboard's button has a ring as well as the fill.
@@ -671,12 +671,12 @@ impl MenuView {
                             origin: point(bounds.left(), bounds.bottom() - px(20.)),
                             size: size(bounds.size.width, px(20.)),
                         };
-                        window.paint_quad(gpui_kit::fill(
+                        window.paint_quad(fill(
                             strip,
-                            gpui_kit::linear_gradient(
+                            linear_gradient(
                                 180.,
-                                gpui_kit::linear_color_stop(popover.opacity(0.), 0.),
-                                gpui_kit::linear_color_stop(popover, 1.),
+                                linear_color_stop(popover.opacity(0.), 0.),
+                                linear_color_stop(popover, 1.),
                             ),
                         ));
                     }
@@ -986,7 +986,7 @@ impl MenuView {
                     .snap_to_window_with_margin(px(8.))
                     .child(column),
             )
-            .with_priority(gpui_kit::base::POPUP_PRIORITY + lv)
+            .with_priority(base::POPUP_PRIORITY + lv)
             .into_any_element(),
         )
     }

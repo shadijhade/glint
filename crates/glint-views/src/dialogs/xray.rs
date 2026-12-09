@@ -459,7 +459,7 @@ impl XRayDialog {
                                     .id("xray-expected")
                                     .w(rems(16.))
                                     .tooltip(|window, cx| {
-                                        crate::kit::tooltip(
+                                        tooltip(
                                             t!("A SHA-256, BLAKE3 or CRC32 checksum, as a download page publishes it"),
                                             window,
                                             cx,

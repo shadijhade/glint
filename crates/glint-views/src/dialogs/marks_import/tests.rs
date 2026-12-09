@@ -230,15 +230,15 @@ fn rig(cx: &mut TestAppContext, fake: &Arc<Fake>, source: &str, with_explorer: b
 
 impl Rig {
     fn has(&mut self, label: &str) -> bool {
-        crate::testing::has(&mut self.visual, label)
+        testing::has(&mut self.visual, label)
     }
 
     fn click(&mut self, id: impl Into<ElementId>) {
-        crate::testing::click(&mut self.visual, id);
+        testing::click(&mut self.visual, id);
     }
 
     fn press(&mut self, key: &str) {
-        crate::testing::press(&mut self.visual, key);
+        testing::press(&mut self.visual, key);
     }
 
     /// Waits until no plan is on its way.

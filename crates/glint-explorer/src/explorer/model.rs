@@ -209,15 +209,15 @@ pub struct Explorer {
     /// The file operations' state: cut items, Undo, slow work, the copy queue, the New menu.
     pub(super) ops: OpsState,
     /// The searches by name: running ones, their numbering and where instant search stands.
-    pub(super) searching: super::find::Searching,
+    pub(super) searching: Searching,
     /// Archive work in progress (compressing, extracting, staging copy-outs) and the drag that is ready.
-    pub(super) archives: super::archive::ArchiveState,
+    pub(super) archives: ArchiveState,
     /// The menu actions' state: the folder sizes measured.
-    pub(super) actions: super::actions::ActionState,
+    pub(super) actions: ActionState,
     /// Compare panes: each pane's answer ([`Explorer::comparison_of`]).
-    pub(super) compare: super::compare::CompareState,
+    pub(super) compare: CompareState,
     /// The tabs whose order is frozen (`freeze.rs`); empty almost always.
-    pub(super) freezes: super::freeze::Freezes,
+    pub(super) freezes: Freezes,
     pub(super) _subscriptions: Vec<Subscription>,
 }
 
@@ -952,7 +952,7 @@ fn is_plain(spec: &RowSpec) -> bool {
 /// A listing of more entries than this is let go of on a background thread ([`let_go`]).
 const LET_GO_AWAY_ABOVE: usize = 4_000;
 /// How long the background holds a listing before letting it go: longer than the views that drew it keep theirs.
-const LET_GO_AFTER: std::time::Duration = std::time::Duration::from_millis(500);
+const LET_GO_AFTER: Duration = Duration::from_millis(500);
 
 /// Lets go of a listing's entries. Each entry owns four strings, and whoever holds the listing last frees them
 /// all: 400,000 frees for a folder of 100,000, some 12 ms. Left to chance that was the UI thread, in the middle

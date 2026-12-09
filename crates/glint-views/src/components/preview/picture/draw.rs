@@ -60,9 +60,9 @@ impl PictureView {
             }))
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(|this, event: &gpui_kit::MouseDownEvent, window, cx| this.pointer_down(event, window, cx)),
+                cx.listener(|this, event: &MouseDownEvent, window, cx| this.pointer_down(event, window, cx)),
             )
-            .on_mouse_move(cx.listener(|this, event: &gpui_kit::MouseMoveEvent, _, cx| {
+            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
                 this.pointer_moved(event.position, event.dragging(), cx);
             }))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, _| this.stop_dragging()))
@@ -86,8 +86,8 @@ fn backdrop_layer(backdrop: Backdrop, checks: Hsla) -> impl IntoElement {
     canvas(
         |_, _, _| (),
         move |bounds, (), window, _| match backdrop {
-            Backdrop::Dark => window.paint_quad(fill(bounds, gpui_kit::rgb(DARK_BACKDROP))),
-            Backdrop::Light => window.paint_quad(fill(bounds, gpui_kit::rgb(LIGHT_BACKDROP))),
+            Backdrop::Dark => window.paint_quad(fill(bounds, rgb(DARK_BACKDROP))),
+            Backdrop::Light => window.paint_quad(fill(bounds, rgb(LIGHT_BACKDROP))),
             Backdrop::Checks => {
                 let tile_img = checker_tile(checks);
                 let tile_px = px(256.);
@@ -103,14 +103,8 @@ fn backdrop_layer(backdrop: Backdrop, checks: Hsla) -> impl IntoElement {
                             size: size(tile_px, tile_px),
                         };
                         let clipped = tile_bounds.intersect(&bounds);
-                        let _ = window.paint_image(
-                            clipped,
-                            tile_bounds,
-                            gpui_kit::Corners::default(),
-                            tile_img.clone(),
-                            0,
-                            false,
-                        );
+                        let _ =
+                            window.paint_image(clipped, tile_bounds, Corners::default(), tile_img.clone(), 0, false);
                     }
                 }
             }
@@ -182,7 +176,7 @@ fn loupe_view(loupe: &Loupe, t: &theme::Tokens, window: &Window) -> impl IntoEle
                     origin: point(bounds.origin.x + px(x * CELL), bounds.origin.y + px(y * CELL)),
                     size: size(px(CELL), px(CELL)),
                 };
-                window.paint_quad(fill(cell, gpui_kit::rgb(*color)));
+                window.paint_quad(fill(cell, rgb(*color)));
             }
             // The pixel under the pointer, outlined.
             let middle = Bounds {
@@ -192,11 +186,7 @@ fn loupe_view(loupe: &Loupe, t: &theme::Tokens, window: &Window) -> impl IntoEle
                 ),
                 size: size(px(CELL), px(CELL)),
             };
-            window.paint_quad(gpui_kit::outline(
-                middle,
-                gpui_kit::white(),
-                gpui_kit::BorderStyle::Solid,
-            ));
+            window.paint_quad(outline(middle, white(), BorderStyle::Solid));
         },
     )
     .size(px(side));
@@ -205,11 +195,7 @@ fn loupe_view(loupe: &Loupe, t: &theme::Tokens, window: &Window) -> impl IntoEle
     let _ = window;
     anchored()
         .position(loupe.at)
-        .anchor(if below {
-            gpui_kit::Anchor::TopLeft
-        } else {
-            gpui_kit::Anchor::BottomLeft
-        })
+        .anchor(if below { Anchor::TopLeft } else { Anchor::BottomLeft })
         .snap_to_window()
         .child(
             col()
@@ -228,7 +214,7 @@ fn loupe_view(loupe: &Loupe, t: &theme::Tokens, window: &Window) -> impl IntoEle
                         .border_color(t.background)
                         .shadow_lg()
                         .overflow_hidden()
-                        .bg(gpui_kit::rgb(DARK_BACKDROP))
+                        .bg(rgb(DARK_BACKDROP))
                         .child(lens),
                 )
                 .child(
@@ -250,7 +236,7 @@ fn loupe_view(loupe: &Loupe, t: &theme::Tokens, window: &Window) -> impl IntoEle
                                 .rounded_full()
                                 .border_1()
                                 .border_color(t.border)
-                                .bg(gpui_kit::rgb(loupe.color)),
+                                .bg(rgb(loupe.color)),
                         )
                         .child(loupe.hex.clone()),
                 ),
@@ -262,7 +248,7 @@ fn loupe_view(loupe: &Loupe, t: &theme::Tokens, window: &Window) -> impl IntoEle
 fn checker_tile(checks: Hsla) -> Arc<RenderImage> {
     const TILE: u32 = 256;
     let cell_px = glint_model::num::saturating_u32(CHECK);
-    let c = gpui_kit::Rgba::from(checks);
+    let c = Rgba::from(checks);
     // Straight-alpha BGRA matching GPUI's RenderImage pixel format.
     let on = [
         glint_model::num::saturating_u8((c.b.clamp(0., 1.) * 255.).round()),

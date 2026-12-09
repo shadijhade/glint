@@ -71,14 +71,14 @@ pub fn badge_element(id: impl Into<ElementId>, name: &str, badge: &DiffBadge, cx
         .test_support()
         .flex_none()
         .px(space(1.5))
-        .py(gpui_kit::px(1.))
+        .py(px(1.))
         .rounded(theme::size::RADIUS_SM)
         .bg(background)
         .text_color(text)
-        .text_size(gpui_kit::rems(0.625))
-        .line_height(gpui_kit::relative(1.25))
+        .text_size(rems(0.625))
+        .line_height(relative(1.25))
         .font_weight(FontWeight::MEDIUM)
-        .tooltip(move |window, cx| crate::kit::tooltip(title.clone(), window, cx))
+        .tooltip(move |window, cx| tooltip(title.clone(), window, cx))
         .child(badge.label.clone())
 }
 

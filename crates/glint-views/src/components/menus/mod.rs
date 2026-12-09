@@ -169,7 +169,7 @@ pub fn run(event: MenuEvent, cx: &mut App) {
 /// The tooltip of something a menu opens over (a row of the list, a tile): [`tooltip`], and nothing while a menu
 /// is on screen or about to be. GPUI asks for a tooltip half a second after the pointer came to rest, and the
 /// pointer rests where the right-click was: without this the row's name opens over the menu's rows.
-pub fn tooltip_under(text: SharedString, window: &mut Window, cx: &mut App) -> gpui_kit::AnyView {
+pub fn tooltip_under(text: SharedString, window: &mut Window, cx: &mut App) -> AnyView {
     if showing(cx) || crate::components::tab_strip::menu::is_open(cx) {
         return cx.new(|_| NoTooltip).into();
     }
@@ -179,9 +179,9 @@ pub fn tooltip_under(text: SharedString, window: &mut Window, cx: &mut App) -> g
 /// A tooltip that draws nothing.
 struct NoTooltip;
 
-impl gpui_kit::Render for NoTooltip {
-    fn render(&mut self, _: &mut Window, _: &mut gpui_kit::Context<Self>) -> impl gpui_kit::IntoElement {
-        gpui_kit::div()
+impl Render for NoTooltip {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
     }
 }
 
@@ -329,7 +329,7 @@ impl MenuHost {
         ctx.probed.clone_from(&probed);
         ctx.blocked = Self::blocked_of(chosen, cx);
         // A marks file on this PC's disks offers to bring its marks in.
-        let movable = chosen.iter().all(kinds::on_disk);
+        let movable = chosen.iter().all(on_disk);
         let extra: Vec<Node> = match (chosen, movable) {
             // Marks are read by the path as text, so a file whose path isn't Unicode isn't offered.
             ([only], true) if !only.dir => only
@@ -492,7 +492,7 @@ impl Render for MenuHost {
                         .anchor(anchor)
                         .child(div().p(ring).child(open.view.clone())),
                 )
-                .with_priority(gpui_kit::base::POPUP_PRIORITY),
+                .with_priority(base::POPUP_PRIORITY),
             )
         })
     }

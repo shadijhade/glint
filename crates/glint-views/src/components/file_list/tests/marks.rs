@@ -104,9 +104,9 @@ fn a_labeled_row_is_washed_inside_its_line_and_once_selected_shows_the_selection
         // it is a child of the line, drawn before the fill that holds the states.
         assert!(wash.path().starts_with(row.path()));
         let (line, fill) = (row.bounds(), wash.bounds());
-        assert_eq!(fill.origin.x - line.origin.x, super::super::cells::ROW_INSET);
+        assert_eq!(fill.origin.x - line.origin.x, cells::ROW_INSET);
         assert_eq!(fill.origin.y - line.origin.y, px(1.));
-        assert_eq!(line.size.width - fill.size.width, super::super::cells::ROW_INSET * 2.);
+        assert_eq!(line.size.width - fill.size.width, cells::ROW_INSET * 2.);
         assert_eq!(line.size.height - fill.size.height, px(2.));
         // Its color is the label's own wash, never the accent.
         let looks = row_marks(&marks(Some("Red"), &[], None), &state::settings(cx).labels, cx);

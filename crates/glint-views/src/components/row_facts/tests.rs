@@ -830,7 +830,7 @@ fn measured_ten_thousand_marked_entries_from_the_index_and_from_the_files(cx: &m
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
         let held = facts.read_with(cx, |f, _| f.has_all(&dir));
-        let all: std::collections::HashMap<_, _> = facts.read_with(cx, |f, _| {
+        let all: HashMap<_, _> = facts.read_with(cx, |f, _| {
             list.iter()
                 .filter_map(|e| Some((e.path.clone(), f.marks_of(&dir, &e.path)?.clone())))
                 .collect()

@@ -421,7 +421,7 @@ impl Backend for Fake {
 }
 
 fn has_id(cx: &mut VisualTestContext, id: impl Into<ElementId> + Clone) -> bool {
-    crate::testing::has_id(cx, id)
+    testing::has_id(cx, id)
 }
 
 fn rows_drawn(cx: &mut VisualTestContext) -> usize {

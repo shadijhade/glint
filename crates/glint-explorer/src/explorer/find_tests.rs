@@ -934,7 +934,7 @@ mod in_comments {
         let r = rig(cx);
         let fake = FakeMarks::new(items);
         let backend: Arc<dyn Backend> = fake.clone();
-        cx.update(|cx| crate::explorer::tags::init_with(cx, backend));
+        cx.update(|cx| tags::init_with(cx, backend));
         r.disk.folder("C:\\", vec![folder("C:\\", "ops")]);
         r.disk.folder(
             "C:\\ops",

@@ -671,10 +671,10 @@ impl Sidebar {
                 .right_0()
                 .bottom_0()
                 .h(space(8.))
-                .bg(gpui_kit::linear_gradient(
+                .bg(linear_gradient(
                     180.,
-                    gpui_kit::linear_color_stop(t.chrome.opacity(0.), 0.),
-                    gpui_kit::linear_color_stop(t.chrome, 1.),
+                    linear_color_stop(t.chrome.opacity(0.), 0.),
+                    linear_color_stop(t.chrome, 1.),
                 ));
             if cx.reduce_motion() {
                 layer.into_any_element()

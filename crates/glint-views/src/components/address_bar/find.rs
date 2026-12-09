@@ -438,7 +438,7 @@ impl AddressBar {
             search_div
                 .with_animation(
                     ("address-search-w", self.find_width_turn),
-                    Animation::new(theme::motion::FAST).with_easing(gpui_kit::ease_in_out),
+                    Animation::new(theme::motion::FAST).with_easing(ease_in_out),
                     move |el, delta| el.w(from + (width - from) * delta),
                 )
                 .into_any_element()

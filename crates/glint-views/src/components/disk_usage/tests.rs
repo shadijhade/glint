@@ -246,7 +246,7 @@ fn setup(cx: &mut TestAppContext, rtl: bool, fake: Fake) -> Env {
     cx.update(|cx| explorer::init_with(cx, disk.source()));
     let source: Rc<dyn Source> = Rc::new(fake.clone());
     cx.update(|cx| model::init_with(cx, source));
-    let explorer = cx.update(|cx| explorer::explorer(cx));
+    let explorer = cx.update(|cx| explorer(cx));
     let task = explorer.update(cx, |e, cx| e.navigate_task("C:\\data", NavOptions::default(), cx));
     cx.foreground_executor().block_test(task);
     let (mut visual, view) = testing::open_window(cx, |window, cx| cx.new(|cx| DiskUsage::new(0, window, cx)));
@@ -385,7 +385,7 @@ impl Env {
             window.render_frame(cx);
             window.click_with_options(
                 ("disk-usage-map", 0usize),
-                gpui_kit::test::ClickOptions::new().with_offset(at).with_count(count),
+                test::ClickOptions::new().with_offset(at).with_count(count),
                 cx,
             );
         });
@@ -399,7 +399,7 @@ impl Env {
         let origin = self.view.read_with(&self.visual, |v, _| v.body.get().origin);
         self.visual.update(|window, cx| {
             window.dispatch_event(
-                gpui_kit::MouseMoveEvent {
+                MouseMoveEvent {
                     position: origin + at,
                     pressed_button: None,
                     modifiers: Modifiers::default(),
@@ -418,7 +418,7 @@ impl Env {
             window.render_frame(cx);
             window.click_with_options(
                 ("disk-usage-map", 0usize),
-                gpui_kit::test::ClickOptions::new()
+                test::ClickOptions::new()
                     .with_offset(at)
                     .with_button(MouseButton::Right),
                 cx,
@@ -618,7 +618,7 @@ fn clicking_a_folder_maps_it_while_showing_its_part_of_the_map_meanwhile(cx: &mu
         window.render_frame(cx);
         window.click_with_options(
             ("disk-usage-map", 0usize),
-            gpui_kit::test::ClickOptions::new().with_offset(at),
+            test::ClickOptions::new().with_offset(at),
             cx,
         );
     });
@@ -972,7 +972,7 @@ fn right_click_where_no_item_is_asks_for_the_folder_s_menu(cx: &mut TestAppConte
         window.render_frame(cx);
         window.click_with_options(
             ("disk-usage-map", 0usize),
-            gpui_kit::test::ClickOptions::new()
+            test::ClickOptions::new()
                 .with_offset(point(px(x + w / 2.), px(y + h / 2.)))
                 .with_button(MouseButton::Right),
             cx,
@@ -990,7 +990,7 @@ fn right_click_where_no_item_is_asks_for_the_folder_s_menu(cx: &mut TestAppConte
         window.render_frame(cx);
         window.click_with_options(
             ("disk-usage-map", 0usize),
-            gpui_kit::test::ClickOptions::new().with_offset(point(px(x + w / 2.), px(y + h / 2.))),
+            test::ClickOptions::new().with_offset(point(px(x + w / 2.), px(y + h / 2.))),
             cx,
         );
     });
@@ -1212,13 +1212,13 @@ impl Dragging {
         }
     }
 
-    fn over(&self, env: &mut Env, at: Point<Pixels>, first: bool) -> crate::platform::dragdrop::Answer {
+    fn over(&self, env: &mut Env, at: Point<Pixels>, first: bool) -> Answer {
         use crate::platform::dragdrop::DropEvent;
         let (x, y) = (f32::from(at.x), f32::from(at.y));
         env.visual.update(|window, cx| {
             window.render_frame(cx);
             if first {
-                crate::drops::dispatch(DropEvent::Leave, &self.answers, window, cx);
+                drops::dispatch(DropEvent::Leave, &self.answers, window, cx);
             }
             let event = if first {
                 DropEvent::Enter {
@@ -1234,7 +1234,7 @@ impl Dragging {
                     effect: DropEffect::Copy,
                 }
             };
-            crate::drops::dispatch(event, &self.answers, window, cx);
+            drops::dispatch(event, &self.answers, window, cx);
             window.render_frame(cx);
         });
         self.answers.get()
@@ -1244,7 +1244,7 @@ impl Dragging {
         use crate::platform::dragdrop::DropEvent;
         let (x, y) = (f32::from(at.x), f32::from(at.y));
         env.visual.update(|window, cx| {
-            crate::drops::dispatch(
+            drops::dispatch(
                 DropEvent::Drop {
                     paths: self.files.clone(),
                     x,

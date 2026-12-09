@@ -318,7 +318,7 @@ pub enum Command {
 impl Command {
     /// The action to dispatch.
     #[must_use]
-    pub fn action(self) -> Box<dyn gpui_kit::Action> {
+    pub fn action(self) -> Box<dyn Action> {
         match self {
             Command::Open => Box::new(actions::OpenItem),
             Command::OpenInNewTab => Box::new(actions::OpenInNewTab),

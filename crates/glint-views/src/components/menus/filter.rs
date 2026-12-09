@@ -126,14 +126,8 @@ mod tests {
     #[test]
     fn an_empty_query_and_a_query_of_spaces_find_nothing() {
         let nodes = vec![item("Rename", "a")];
-        assert_eq!(
-            matches(&nodes, ""),
-            Vec::<crate::components::menus::filter::Found>::new()
-        );
-        assert_eq!(
-            matches(&nodes, "   "),
-            Vec::<crate::components::menus::filter::Found>::new()
-        );
+        assert_eq!(matches(&nodes, ""), Vec::<Found>::new());
+        assert_eq!(matches(&nodes, "   "), Vec::<Found>::new());
     }
 
     #[test]

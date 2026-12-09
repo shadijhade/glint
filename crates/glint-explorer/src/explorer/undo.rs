@@ -324,7 +324,7 @@ mod tests {
         UndoAction::RemoveLinks(vec!["C:\\a\\link".into()])
     }
 
-    type Rig = (FakeDisk, gpui_kit::Entity<Explorer>, std::sync::Arc<FakeUndoRunner>);
+    type Rig = (FakeDisk, gpui_kit::Entity<Explorer>, Arc<FakeUndoRunner>);
 
     fn explorer_in_a(cx: &mut TestAppContext) -> Rig {
         cx.update(testing::init);

@@ -736,7 +736,7 @@ impl HexPreview {
                         let part = div().id(("hex-status-part", i)).child(text);
                         match tip {
                             Some(tip) => part
-                                .tooltip(move |window, cx| crate::kit::tooltip(tip.clone(), window, cx))
+                                .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
                                 .into_any_element(),
                             None => part.into_any_element(),
                         }

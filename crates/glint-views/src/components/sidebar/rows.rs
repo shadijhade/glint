@@ -1038,10 +1038,7 @@ mod tests {
         assert_eq!(shown.len(), 8);
         assert!(shown.iter().all(|t| t.count.is_none()));
         assert_eq!(shown[7].name, "recent7");
-        assert_eq!(
-            shown_tags(&[], &[]),
-            Vec::<crate::components::sidebar::rows::Tag>::new()
-        );
+        assert_eq!(shown_tags(&[], &[]), Vec::<Tag>::new());
     }
 
     fn mark(name: &str, color: u32, was: &[&str]) -> MarkLabel {
@@ -1074,10 +1071,7 @@ mod tests {
         assert_eq!(shown[0].color, 0x00ef_4444);
         // Nothing counted: the labels are all there, without a number.
         assert!(shown_labels(&labels, &[], &[]).iter().all(|l| l.count.is_none()));
-        assert_eq!(
-            shown_labels(&[], &[("x".to_string(), 1)], &[]),
-            Vec::<crate::components::sidebar::rows::LabelRow>::new()
-        );
+        assert_eq!(shown_labels(&[], &[("x".to_string(), 1)], &[]), Vec::<LabelRow>::new());
         let mut world = World::new();
         world.labels = shown;
         world.tags = shown_tags(&[("Work".to_string(), 9)], &[]);

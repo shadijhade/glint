@@ -86,7 +86,7 @@ fn setup(cx: &mut TestAppContext, rtl: bool) -> Rig {
     disk.folder(PICTURES, vec![]);
     disk.folder(ARCHIVE, vec![]);
     cx.update(|cx| crate::explorer::init_with(cx, disk.source()));
-    let explorer = cx.update(|cx| crate::explorer::explorer(cx));
+    let explorer = cx.update(|cx| explorer(cx));
     let source = disk.source();
     let (mut visual, view) = testing::open_window(cx, |window, cx| {
         let columns = cx.new(|cx| ColumnsView::with_source(0, source.clone(), window, cx));
@@ -97,7 +97,7 @@ fn setup(cx: &mut TestAppContext, rtl: bool) -> Rig {
     visual.update(|_, cx| explorer.update(cx, |e, cx| e.init_explorer(Vec::new(), cx).detach()));
     settle(&mut visual);
     // The pane shows its columns: in any other view they read nothing.
-    visual.update(|_, cx| explorer.update(cx, |e, cx| e.set_view(crate::explorer::ViewMode::Columns, None, cx)));
+    visual.update(|_, cx| explorer.update(cx, |e, cx| e.set_view(ViewMode::Columns, None, cx)));
     settle(&mut visual);
     let mut rig = Rig {
         visual,
@@ -560,7 +560,7 @@ fn a_pane_in_another_view_reads_nothing_for_its_columns_and_keeps_nothing(cx: &m
     // The pane goes to the list: the columns let go of what they listed.
     let explorer = rig.explorer.clone();
     rig.visual
-        .update(|_, cx| explorer.update(cx, |e, cx| e.set_view(crate::explorer::ViewMode::List, None, cx)));
+        .update(|_, cx| explorer.update(cx, |e, cx| e.set_view(ViewMode::List, None, cx)));
     settle(&mut rig.visual);
     let (above, next) = rig.visual.update(|_, cx| {
         let view = rig.view.read(cx);
@@ -576,7 +576,7 @@ fn a_pane_in_another_view_reads_nothing_for_its_columns_and_keeps_nothing(cx: &m
     assert_eq!(rig.disk.listed().len(), before + 1, "{:?}", rig.disk.listed());
     // Back in the columns view they are read again.
     rig.visual
-        .update(|_, cx| explorer.update(cx, |e, cx| e.set_view(crate::explorer::ViewMode::Columns, None, cx)));
+        .update(|_, cx| explorer.update(cx, |e, cx| e.set_view(ViewMode::Columns, None, cx)));
     settle(&mut rig.visual);
     let above = rig
         .visual
@@ -685,7 +685,7 @@ fn the_middle_buttons_scrolling_ends_when_the_columns_change_or_the_pane_shows_a
     // The pane goes to the list: the columns rest, and take no Esc for a mark nobody sees.
     let explorer = rig.explorer.clone();
     rig.visual
-        .update(|_, cx| explorer.update(cx, |e, cx| e.set_view(crate::explorer::ViewMode::List, None, cx)));
+        .update(|_, cx| explorer.update(cx, |e, cx| e.set_view(ViewMode::List, None, cx)));
     settle(&mut rig.visual);
     assert!(!scrolling(&rig));
 }

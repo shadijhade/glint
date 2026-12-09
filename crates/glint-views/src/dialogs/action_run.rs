@@ -63,8 +63,7 @@ pub fn prompted<T: Send + 'static>(picked: pickers::Fut<Result<T, PickerError>>)
 /// # Errors
 /// [`CoreError::NoWindow`] when the main window isn't open.
 pub fn main_window<E: From<CoreError>>(app: &glint_core::host::AppHandle) -> Result<glint_core::host::Window, E> {
-    app.window(crate::core_bridge::MAIN)
-        .ok_or_else(|| CoreError::NoWindow.into())
+    app.window(core_bridge::MAIN).ok_or_else(|| CoreError::NoWindow.into())
 }
 
 /// What core says when it isn't started (never in the app).

@@ -362,7 +362,7 @@ fn an_items_menu_has_the_row_of_dots_right_after_the_strip_seven_labels_and_no_l
     let mut inside = marked_ctx(&[]);
     inside.archive = Some(an_archive());
     let archived = item_menu(&[with_attrs(text("a.txt"), attr::IN_ARCHIVE)], &inside);
-    assert_eq!(dots(&archived), Vec::<crate::components::menus::spec::Entry>::new());
+    assert_eq!(dots(&archived), Vec::<Entry>::new());
     assert!(find(&archived, "Marks").is_none());
 }
 
@@ -1219,9 +1219,7 @@ impl Ui {
             });
         });
         // A menu for one item may wait a breath for what is being found out about it.
-        self.visual
-            .executor()
-            .advance_clock(std::time::Duration::from_millis(60));
+        self.visual.executor().advance_clock(Duration::from_millis(60));
         self.frame();
     }
 
@@ -1231,9 +1229,7 @@ impl Ui {
             menus.update(cx, |m, cx| m.open_background_menu(0, Some(at), window, cx));
         });
         // The folder's menu may wait a breath for what is being found out about the folder.
-        self.visual
-            .executor()
-            .advance_clock(std::time::Duration::from_millis(60));
+        self.visual.executor().advance_clock(Duration::from_millis(60));
         self.frame();
     }
 
@@ -1285,7 +1281,7 @@ impl Ui {
         let level = {
             let view = self.view();
             view.read_with(&self.visual, |v, _| v.active_level())
-        } * super::view::LEVEL_STEP;
+        } * view::LEVEL_STEP;
         let id: ElementId = nodes
             .iter()
             .enumerate()
@@ -1307,7 +1303,7 @@ impl Ui {
             _ => false,
         });
         if let Some(index) = index {
-            let (view, lv) = (self.view(), level / super::view::LEVEL_STEP);
+            let (view, lv) = (self.view(), level / view::LEVEL_STEP);
             view.update(&mut self.visual, |v, _| v.reveal(lv, index));
             self.frame();
         }

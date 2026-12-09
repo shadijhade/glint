@@ -852,7 +852,7 @@ mod tests {
     }
 
     fn click(cx: &mut VisualTestContext, id: (&'static str, usize)) {
-        crate::testing::click(cx, id);
+        testing::click(cx, id);
     }
 
     fn row_label(v: &Version) -> String {

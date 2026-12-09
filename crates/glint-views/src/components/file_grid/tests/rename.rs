@@ -289,7 +289,7 @@ fn escape_ends_a_search_and_clears_a_filter(cx: &mut TestAppContext) {
     };
     // A search's results: Escape on a tile ends the search, and the folder's own tiles are back.
     let task = env.explorer.update(&mut env.visual, |e, cx| {
-        e.run_find("b", &crate::explorer::Wider::default(), cx)
+        e.run_find("b", &explorer::Wider::default(), cx)
     });
     cx.foreground_executor().block_test(task);
     env.settle(|env| env.names() == ["b.txt"]);
@@ -338,10 +338,10 @@ fn tab_renames_and_goes_on_to_the_next_tile_and_shift_tab_to_the_previous(cx: &m
 fn a_tab_rename_that_fails_keeps_the_box_and_what_was_typed(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = env(cx, &disk(0), plain());
-    let said = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let said = Rc::new(RefCell::new(Vec::new()));
     let sink = said.clone();
     env.visual.update(|_, cx| {
-        cx.subscribe(&env.explorer, move |_, event: &crate::explorer::ExplorerEvent, _| {
+        cx.subscribe(&env.explorer, move |_, event: &ExplorerEvent, _| {
             sink.borrow_mut().push(event.clone());
         })
         .detach();
@@ -359,8 +359,8 @@ fn a_tab_rename_that_fails_keeps_the_box_and_what_was_typed(cx: &mut TestAppCont
     assert!(
         said.borrow().iter().any(|e| matches!(
             e,
-            crate::explorer::ExplorerEvent::Operation(crate::explorer::OpNotice::Failed {
-                what: crate::explorer::Failing::Rename { .. },
+            ExplorerEvent::Operation(explorer::OpNotice::Failed {
+                what: explorer::Failing::Rename { .. },
                 ..
             })
         )),

@@ -37,7 +37,7 @@ impl Ui {
     }
 
     fn has(&mut self, id: &'static str) -> bool {
-        crate::testing::has_id(&mut self.visual, id)
+        testing::has_id(&mut self.visual, id)
     }
 
     fn scope(&mut self) -> Option<String> {
@@ -153,7 +153,7 @@ fn a_filter_that_hides_everything_offers_to_search_subfolders(cx: &mut TestAppCo
         Some(Role::Status)
     );
     assert_eq!(ui.role_of("Search subfolders too"), Some(Role::Button));
-    assert_eq!(disk.finds(), Vec::<crate::explorer::fake::FindCall>::new());
+    assert_eq!(disk.finds(), Vec::<FindCall>::new());
     ui.click_id("file-list-search-subfolders");
     let call = last(&disk);
     assert_eq!(

@@ -65,7 +65,7 @@ fn names_with_an_unpaired_surrogate_are_listed_and_changed_by_their_exact_paths(
 
     cx.update(testing::init);
     cx.executor().allow_parking();
-    let app = cx.update(|cx| cx.global::<crate::core_bridge::Core>().app.clone());
+    let app = cx.update(|cx| cx.global::<Core>().app.clone());
     // Windows' file engine takes a window to own its dialogs. A test has none, and no owner is allowed.
     app.register_window(glint_core::host::Window::new(
         app.clone(),

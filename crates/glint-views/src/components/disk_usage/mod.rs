@@ -94,7 +94,7 @@ impl StatusLine {
             .child(div().child(self.text.clone()));
         match self.tooltip.clone() {
             Some(tip) => line
-                .tooltip(move |window, cx| crate::kit::tooltip(tip.clone(), window, cx))
+                .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
                 .into_any_element(),
             None => line.into_any_element(),
         }

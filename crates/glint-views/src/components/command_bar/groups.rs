@@ -36,7 +36,7 @@ impl CommandBar {
                     .snap_to_window_with_margin(px(4.))
                     .child(self.drawer.clone()),
             )
-            .with_priority(gpui_kit::base::POPUP_PRIORITY)
+            .with_priority(base::POPUP_PRIORITY)
         })
     }
 
@@ -427,7 +427,7 @@ cx, t, Word { id: "empty-bin", icon: IconName::Trash, label: t!("Empty the Recyc
                     })),
             )
             .on_mouse_down(
-                gpui_kit::MouseButton::Right,
+                MouseButton::Right,
                 cx.listener(|this, _, window, cx| this.show_basket(window, cx)),
             ),
             cx,
@@ -515,7 +515,7 @@ cx, t, Word { id: "empty-bin", icon: IconName::Trash, label: t!("Empty the Recyc
             .text_color(t.warning)
             .text_size(theme::size::XS)
             .font_weight(FontWeight::MEDIUM)
-            .tooltip(move |window, cx| crate::kit::tooltip(tip.clone(), window, cx))
+            .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
             .child(icon(icon_name).small())
             .when(labels, |note| note.child(div().whitespace_nowrap().child(words)))
     }

@@ -400,9 +400,7 @@ fn no_match(centered: Centered, t: &theme::Tokens, tab: TabId, filter: &str, bin
                     .on_click(move |_, _, cx| {
                         if let Some(explorer) = crate::explorer::try_explorer(cx) {
                             explorer.update(cx, |explorer, cx| {
-                                explorer
-                                    .run_find_in(tab, &query, &crate::explorer::Wider::default(), cx)
-                                    .detach();
+                                explorer.run_find_in(tab, &query, &Wider::default(), cx).detach();
                             });
                         }
                     }),

@@ -206,7 +206,7 @@ impl BatchRenameDialog {
             .gap(space(2.))
             .child(
                 div()
-                    .w(gpui_kit::relative(0.42))
+                    .w(relative(0.42))
                     .flex_none()
                     .truncate()
                     .font_family(mono.clone())

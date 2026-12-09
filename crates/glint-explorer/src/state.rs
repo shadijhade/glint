@@ -83,9 +83,9 @@ mod tests {
             assert_eq!(settings(cx).theme, Theme::System);
             update(cx, |s| s.theme = Theme::Dark);
             assert_eq!(settings(cx).theme, Theme::Dark);
-            assert!(crate::theme::tokens(cx).dark, "the tokens follow the setting");
+            assert!(theme::tokens(cx).dark, "the tokens follow the setting");
             update(cx, |s| s.theme = Theme::Light);
-            assert!(!crate::theme::tokens(cx).dark);
+            assert!(!theme::tokens(cx).dark);
         });
     }
 
@@ -94,18 +94,18 @@ mod tests {
         let _guard = crate::testing::lock();
         cx.update(|cx| {
             crate::testing::init(cx);
-            let start = crate::theme::times_applied(cx);
+            let start = theme::times_applied(cx);
             update(cx, |s| s.show_hidden = !s.show_hidden);
             assert_eq!(
-                crate::theme::times_applied(cx),
+                theme::times_applied(cx),
                 start,
                 "showing hidden items leaves the theme alone"
             );
             update(cx, |s| s.theme = Theme::Dark);
-            assert_eq!(crate::theme::times_applied(cx), start + 1);
+            assert_eq!(theme::times_applied(cx), start + 1);
             update(cx, |s| s.theme = Theme::Dark);
             assert_eq!(
-                crate::theme::times_applied(cx),
+                theme::times_applied(cx),
                 start + 1,
                 "the same theme again changes nothing"
             );
@@ -117,14 +117,14 @@ mod tests {
         let _guard = crate::testing::lock();
         cx.update(|cx| {
             crate::testing::init(cx);
-            let start = crate::theme::times_applied(cx);
+            let start = theme::times_applied(cx);
             update(cx, |s| s.accent = Accent::Windows);
-            assert_eq!(crate::theme::times_applied(cx), start + 1, "the accent");
+            assert_eq!(theme::times_applied(cx), start + 1, "the accent");
             update(cx, |s| s.backdrop = Backdrop::Mica);
-            assert_eq!(crate::theme::times_applied(cx), start + 2, "the backdrop");
+            assert_eq!(theme::times_applied(cx), start + 2, "the backdrop");
             update(cx, |s| s.font_size = FontSize::Large);
-            assert_eq!(crate::theme::times_applied(cx), start + 3, "the text size");
-            assert_eq!(crate::theme::rem_size(cx), px(18.), "the larger text shows");
+            assert_eq!(theme::times_applied(cx), start + 3, "the text size");
+            assert_eq!(theme::rem_size(cx), px(18.), "the larger text shows");
         });
     }
 }

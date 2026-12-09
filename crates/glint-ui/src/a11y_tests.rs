@@ -473,7 +473,7 @@ fn every_section_of_settings_has_every_control_named(cx: &mut TestAppContext) {
     use crate::components::settings::tests::{Fake, open_settings, settle as settle_settings};
     let _guard = testing::lock();
     for rtl in [false, true] {
-        let fake = std::sync::Arc::new(Fake::new());
+        let fake = Arc::new(Fake::new());
         let (mut visual, view) = open_settings(cx, &fake, None);
         testing::set_rtl(rtl);
         let sections: Vec<&'static str> = crate::components::settings::SettingsView::all_sections();

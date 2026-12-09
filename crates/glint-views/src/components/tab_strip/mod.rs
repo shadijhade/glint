@@ -877,7 +877,7 @@ impl Render for TabStrip {
 }
 
 /// The key an action has, as menus word it ("Ctrl+W"), for a row that does the same.
-fn key_of(action: &dyn gpui_kit::Action) -> Option<SharedString> {
+fn key_of(action: &dyn Action) -> Option<SharedString> {
     crate::actions::BINDINGS
         .iter()
         .find(|binding| action.partial_eq(&*(binding.action)()))

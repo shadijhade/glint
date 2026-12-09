@@ -116,7 +116,7 @@ impl Scroll {
     }
 }
 
-impl gpui_kit::base::ScrollbarHandle for Scroll {
+impl base::ScrollbarHandle for Scroll {
     fn viewport_bounds(&self) -> Bounds<Pixels> {
         self.get().viewport
     }
@@ -751,13 +751,13 @@ impl PdfView {
         cx.stop_propagation();
     }
 
-    fn pointer_down(&mut self, event: &gpui_kit::MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn pointer_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus, cx);
         let s = self.scroll.get();
         self.drag = Some((event.position, (s.x, s.y)));
     }
 
-    fn pointer_moved(&mut self, event: &gpui_kit::MouseMoveEvent, cx: &mut Context<Self>) {
+    fn pointer_moved(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
         let Some((from, (x, y))) = self.drag else { return };
         if !event.dragging() {
             self.drag = None;

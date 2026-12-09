@@ -132,7 +132,7 @@ impl TabStrip {
             .pe(1.)
             .rounded(theme::size::RADIUS_ROW)
             .border_1()
-            .border_color(gpui_kit::transparent_black())
+            .border_color(transparent_black())
             .text_size(theme::size::SM)
             .text_color(if selected { t.foreground } else { t.muted_foreground })
             // The tab shown where the keyboard is: a quiet fill, its name in full strength. The other

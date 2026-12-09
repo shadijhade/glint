@@ -405,7 +405,7 @@ impl PictureView {
         }
     }
 
-    fn pointer_down(&mut self, event: &gpui_kit::MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn pointer_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if event.click_count == 2 {
             let next = if self.zoom > 1. { 1. } else { 2. };
             self.set_zoom(next, cx);

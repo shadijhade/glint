@@ -315,7 +315,7 @@ impl SheetPreview {
                 align_row(1.).ms(0.).flex_1().justify_end().child(
                     div()
                         .w(space(40.))
-                        .on_key_down(cx.listener(|this, event: &gpui_kit::KeyDownEvent, window, cx| {
+                        .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                             // Escape clears the filter before anything else takes it.
                             if event.keystroke.key == "escape" && !this.filter.read(cx).value().is_empty() {
                                 this.filter.update(cx, |filter, cx| filter.set_value("", window, cx));

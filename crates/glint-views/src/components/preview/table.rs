@@ -144,7 +144,7 @@ impl TableDelegate for Grid {
     fn perform_sort(
         &mut self,
         ix: usize,
-        sort: gpui_kit::component::table::ColumnSort,
+        sort: component::table::ColumnSort,
         _: &mut Window,
         _: &mut Context<TableState<Self>>,
     ) {

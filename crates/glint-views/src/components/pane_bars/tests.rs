@@ -63,7 +63,7 @@ fn rig(cx: &mut TestAppContext, name: &str, rtl: bool) -> Rig {
     });
     // After the saved state loads: it sets the language, too.
     testing::set_rtl(rtl);
-    let explorer = cx.update(|cx| crate::explorer::explorer(cx));
+    let explorer = cx.update(|cx| explorer(cx));
     let task = explorer.update(cx, |e, cx| e.navigate_task("C:\\a", NavOptions::default(), cx));
     cx.foreground_executor().block_test(task);
     let (mut visual, host) = testing::open_window(cx, |window, cx| {
@@ -112,7 +112,7 @@ impl Rig {
     }
 
     /// Starts a search that says what the test sends it, without waiting for it.
-    fn start(&mut self, query: &str) -> (async_channel::Sender<Found>, gpui_kit::Task<()>) {
+    fn start(&mut self, query: &str) -> (async_channel::Sender<Found>, Task<()>) {
         let live = self.disk.live_find(query);
         let query = query.to_string();
         let task = self
@@ -407,7 +407,7 @@ fn save_keeps_the_search_in_the_sidebar_and_saved_takes_it_out(cx: &mut TestAppC
     // The folder compares ignoring case, as the sidebar's own list does.
     assert!(matches!(rig.bar(0), Bar::Search(SearchInfo { saved: true, .. })));
     rig.click(("pane-search-save", 0));
-    assert_eq!(rig.saved(), Vec::<glint_model::store::SavedSearch>::new());
+    assert_eq!(rig.saved(), Vec::<SavedSearch>::new());
     assert!(rig.has(0, "Save"));
 }
 

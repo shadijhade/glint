@@ -585,8 +585,8 @@ fn banner(typed: &str, t: &theme::Tokens, cx: &App) -> impl IntoElement + use<> 
         row_start()
             .gap(space(1.))
             .items_center()
-            .children(gpui_kit::Keystroke::parse("backspace").ok().map(Kbd::new))
-            .children(gpui_kit::Keystroke::parse("escape").ok().map(Kbd::new))
+            .children(Keystroke::parse("backspace").ok().map(Kbd::new))
+            .children(Keystroke::parse("escape").ok().map(Kbd::new))
     };
     row_start()
         .id("hop-usage")
@@ -643,7 +643,7 @@ fn usage_description() -> SharedString {
 
 /// What is on offer, hint by hint, for the tests of what hands it out.
 #[cfg(any(test, feature = "test-support"))]
-pub fn offered(visual: &mut gpui_kit::VisualTestContext) -> Vec<(String, Kind, String)> {
+pub fn offered(visual: &mut VisualTestContext) -> Vec<(String, Kind, String)> {
     visual.update(|_, cx| {
         cx.global::<Hop>()
             .hinted

@@ -135,7 +135,7 @@ fn open(
             sink.lock().unwrap().push(ev.clone());
         })
         .detach();
-        explorer::explorer(cx).update(cx, |e, cx| e.navigate("C:\\Work", NavOptions::default(), cx));
+        explorer(cx).update(cx, |e, cx| e.navigate("C:\\Work", NavOptions::default(), cx));
     });
     visual.run_until_parked();
     let tab = visual.update(|_, cx| explorer(cx).read(cx).active_tab_id());
@@ -410,7 +410,7 @@ fn dragging_the_playhead_snaps_to_stops_ticks_a_detent_for_each_and_reads_where_
         at(&mut visual, 1),
         at(&mut visual, 0),
     );
-    let detents = || DETENTS.with(std::cell::Cell::get);
+    let detents = || DETENTS.with(Cell::get);
     let before = detents();
 
     // Press on the newest stop (nothing changes), drag across 3, 1 and onto the oldest.

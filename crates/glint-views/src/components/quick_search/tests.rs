@@ -66,7 +66,7 @@ impl Source for FakeSource {
         if let Some(refused) = self.refuse.clone() {
             return Box::pin(async move { Err(SourceError::Refused(refused)) });
         }
-        let words = search::words_of(&query);
+        let words = words_of(&query);
         let matching: Vec<FileEntry> = self
             .corpus
             .iter()
@@ -108,7 +108,7 @@ impl Source for FakeSource {
         Box::pin(async move { answer })
     }
 
-    fn drag(&self, _: &gpui_kit::App, paths: Vec<PathBuf>) -> Fut<Result<String, SourceError>> {
+    fn drag(&self, _: &App, paths: Vec<PathBuf>) -> Fut<Result<String, SourceError>> {
         self.log.borrow_mut().dragged.push(paths);
         Box::pin(async { Ok("copy".to_string()) })
     }
@@ -287,10 +287,7 @@ fn typing_searches_after_a_pause_and_lists_the_best_names_first(cx: &mut TestApp
     let mut rig = rig(cx, false, FakeSource::new());
     rig.type_text("report");
     // The pause hasn't passed: nothing was asked yet.
-    assert_eq!(
-        rig.log.borrow().asked,
-        Vec::<(Vec<String>, String, crate::components::quick_search::source::Options)>::new()
-    );
+    assert_eq!(rig.log.borrow().asked, Vec::<(Vec<String>, String, Options)>::new());
     rig.wait(150);
     {
         let log = rig.log.borrow();

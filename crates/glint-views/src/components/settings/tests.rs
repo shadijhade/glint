@@ -27,9 +27,7 @@ use gpui_kit::test::ElementSnapshot;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{AppContext as _, Entity, SharedString, TestAppContext, VisualTestContext, px};
 use std::collections::VecDeque;
-#[cfg(test)]
-use std::sync::Arc;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 pub(super) fn ready<T: Send + 'static, E: Send + 'static>(value: Result<T, E>) -> Fut<T, E> {
@@ -239,7 +237,7 @@ impl Backend for Fake {
 /// `fake`.
 pub fn open_settings(
     cx: &mut TestAppContext,
-    fake: &std::sync::Arc<Fake>,
+    fake: &Arc<Fake>,
     section: Option<&str>,
 ) -> (VisualTestContext, Entity<SettingsView>) {
     cx.update(|cx| {
@@ -256,7 +254,7 @@ pub fn open_settings(
         state::update(cx, |s| s.backdrop = Backdrop::Solid);
     });
     let (mut visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| Host));
-    let backend: std::sync::Arc<dyn Backend> = fake.clone();
+    let backend: Arc<dyn Backend> = fake.clone();
     let view = visual.update(|window, cx| open_with(window, cx, backend, false, section));
     settle(&mut visual, |_| true);
     (visual, view)
@@ -421,7 +419,7 @@ pub fn label_of(cx: &mut VisualTestContext, id: &str) -> Option<String> {
 #[gpui_kit::test]
 fn open_at_a_section_after_a_pages_first_scrolls_to_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let fake = std::sync::Arc::new(Fake::new());
+    let fake = Arc::new(Fake::new());
     // "quick-names" is the Files page's last section: below the page's top once the page is laid out.
     let (mut visual, view) = open_settings(cx, &fake, Some("settings-quick-names"));
     for _ in 0..3 {
@@ -443,7 +441,7 @@ fn the_wheel_over_a_long_list_of_chips_scrolls_the_chips_and_leaves_the_page(cx:
     use gpui_kit::InputEvent as _;
 
     let _guard = testing::lock();
-    let fake = std::sync::Arc::new(Fake::new());
+    let fake = Arc::new(Fake::new());
     let (mut visual, view) = open_settings(cx, &fake, Some("settings-quick-names"));
     visual.update(|_, cx| {
         state::update(cx, |s| {
@@ -495,7 +493,7 @@ fn the_wheel_over_a_long_list_of_chips_scrolls_the_chips_and_leaves_the_page(cx:
 #[gpui_kit::test]
 fn settings_opens_as_a_named_dialog_with_every_section_listed(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let fake = std::sync::Arc::new(Fake::new());
+    let fake = Arc::new(Fake::new());
     let (mut visual, view) = open_settings(cx, &fake, None);
     visual.update(|window, cx| {
         assert!(window.has_active_dialog(cx));
@@ -542,7 +540,7 @@ fn settings_opens_as_a_named_dialog_with_every_section_listed(cx: &mut TestAppCo
 #[gpui_kit::test]
 fn a_switch_and_its_label_change_the_settings(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let fake = std::sync::Arc::new(Fake::new());
+    let fake = Arc::new(Fake::new());
     let (mut visual, _) = open_settings(cx, &fake, None);
     go_to(&mut visual, "files");
     assert!(!settings(&mut visual).show_hidden);
@@ -562,7 +560,7 @@ fn a_switch_and_its_label_change_the_settings(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_segmented_choice_marks_the_chosen_option_and_writes_the_setting(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let fake = std::sync::Arc::new(Fake::new());
+    let fake = Arc::new(Fake::new());
     let (mut visual, _) = open_settings(cx, &fake, None);
     go_to(&mut visual, "appearance");
     let role = visual.update(|window, cx| {

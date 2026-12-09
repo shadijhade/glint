@@ -59,7 +59,7 @@ fn rig(cx: &mut TestAppContext, rtl: bool, compared: bool) -> Rig {
     disk.folder("C:\\twin", vec![file("C:\\twin", "same.txt", 10, 100_000)]);
     disk.folder("C:\\", vec![folder("C:\\", "left"), folder("C:\\", "right")]);
     cx.update(|cx| crate::explorer::init_with(cx, disk.source()));
-    let explorer = cx.update(|cx| crate::explorer::explorer(cx));
+    let explorer = cx.update(|cx| explorer(cx));
     let (mut visual, host) = testing::open_window(cx, |window, cx| {
         let bars = (0..2)
             .map(|pane| cx.new(|cx| CompareBar::new(pane, window, cx)))
@@ -636,7 +636,7 @@ fn the_bar_shows_a_spinner_while_the_deeper_comparison_runs_and_says_why_when_it
         if !rig.explorer.read_with(&rig.visual, |e, _| e.deep_running()) {
             break;
         }
-        std::thread::sleep(std::time::Duration::from_millis(5));
+        std::thread::sleep(Duration::from_millis(5));
     }
     assert!(!rig.has(0, "Comparing deeper"));
     let said = rig

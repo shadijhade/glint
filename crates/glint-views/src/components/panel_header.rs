@@ -56,7 +56,7 @@ pub fn panel_header(
     header: Header,
     on_close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     t: &theme::Tokens,
-) -> gpui_kit::Div {
+) -> Div {
     header_row(header, on_close, t)
         .min_h(space(HEIGHT))
         .px(space(4.))
@@ -71,7 +71,7 @@ pub fn header_row(
     header: Header,
     on_close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     t: &theme::Tokens,
-) -> gpui_kit::Div {
+) -> Div {
     let Header {
         close_id,
         glyph,

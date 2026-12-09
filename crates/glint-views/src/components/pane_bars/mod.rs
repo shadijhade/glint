@@ -412,7 +412,7 @@ impl PaneBars {
             .child(styled);
         if info.outcome.fuzzy {
             let tip = t!("Nothing is named as typed: these names are a letter or two off");
-            words = words.tooltip(move |window, cx| crate::kit::tooltip(tip.clone(), window, cx));
+            words = words.tooltip(move |window, cx| tooltip(tip.clone(), window, cx));
         }
 
         words
@@ -532,7 +532,7 @@ impl PaneBars {
             .min_w_0()
             .flex_1()
             .truncate()
-            .tooltip(move |window, cx| crate::kit::tooltip(why.clone(), window, cx))
+            .tooltip(move |window, cx| tooltip(why.clone(), window, cx))
             .child(said);
         let tab = info.tab;
         let get = info.can_get_access.then(|| {

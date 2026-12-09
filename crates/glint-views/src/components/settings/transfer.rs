@@ -389,12 +389,9 @@ mod tests {
         assert_eq!(with, [Part::Labels]);
         assert_eq!(
             offer(r#"{"glint":"settings","version":1,"labels":{"labels":[],"recentTags":["x"]}}"#),
-            Vec::<persistence::Part>::new()
+            Vec::<Part>::new()
         );
-        assert_eq!(
-            offer(r#"{"glint":"settings","version":1}"#),
-            Vec::<persistence::Part>::new()
-        );
+        assert_eq!(offer(r#"{"glint":"settings","version":1}"#), Vec::<Part>::new());
         assert_eq!(part_label(Part::Labels), "Labels");
     }
 }

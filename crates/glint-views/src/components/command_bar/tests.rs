@@ -726,7 +726,7 @@ fn the_new_menu_lists_a_folder_a_text_document_and_the_kinds_windows_makes() {
     );
     assert_eq!(labels(&menus::new_menu(&[], Vec::new())), ["Folder", "Text document"]);
     // The quick folders come right after Folder.
-    let quick = crate::components::menus::quick::folder_rows(&["Backup".to_string()], "C:\\x", 0);
+    let quick = quick::folder_rows(&["Backup".to_string()], "C:\\x", 0);
     assert_eq!(
         labels(&menus::new_menu(&[], quick)),
         ["Folder", "Backup", "Edit quick folders…", "-", "Text document"]
@@ -1502,10 +1502,7 @@ fn the_baskets_menu_offers_the_four_jobs_lists_what_is_in_it_and_can_be_emptied(
         })
         .collect();
     assert_eq!(offered, ["Zip", "Batch rename", "Empty the basket"]);
-    assert_eq!(
-        menus::basket_menu(&[], &here),
-        Vec::<crate::components::menus::Node>::new()
-    );
+    assert_eq!(menus::basket_menu(&[], &here), Vec::<Node>::new());
 }
 
 /// An Arabic file name ("report.txt"), as the fake disk holds it.
@@ -1702,7 +1699,7 @@ fn compare_needs_two_files_and_move_and_copy_need_a_folder_that_can_take_them(cx
     assert!(!rig.enabled("Move here") && !rig.enabled("Copy here"));
     rig.clear();
     rig.click_id("basket-move");
-    assert_eq!(rig.jobs(), Vec::<crate::components::menus::MenuEvent>::new());
+    assert_eq!(rig.jobs(), Vec::<MenuEvent>::new());
 }
 
 #[gpui_kit::test]

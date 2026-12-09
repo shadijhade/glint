@@ -49,7 +49,7 @@ impl Env {
         for _ in 0..30 {
             self.visual.run_until_parked();
             self.frame();
-            std::thread::sleep(std::time::Duration::from_millis(2));
+            std::thread::sleep(Duration::from_millis(2));
         }
     }
 

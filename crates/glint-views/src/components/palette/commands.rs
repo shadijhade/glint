@@ -427,7 +427,7 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
         add(path, base_name(path).to_string().into(), IconName::Pin, 1.5, None);
     }
     for (id, path) in &inputs.known {
-        add(path, i18n::translate(id.name()), crate::kit::known_icon(*id), 0.5, None);
+        add(path, i18n::translate(id.name()), known_icon(*id), 0.5, None);
     }
     for path in used_folders(inputs, &scores, USED_FOLDERS) {
         add(
@@ -442,7 +442,7 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
         add(
             &drive.path,
             crate::explorer::drive_name(drive).into(),
-            crate::kit::drive_icon(drive.kind),
+            drive_icon(drive.kind),
             0.,
             None,
         );

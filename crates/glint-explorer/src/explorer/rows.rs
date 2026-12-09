@@ -50,7 +50,7 @@ impl PartialEq for RowSizes {
 #[derive(Clone, Debug)]
 pub struct RowFileMarks {
     /// Each item's marks, by the path the listing gave it.
-    pub marks: Arc<std::collections::HashMap<PathBuf, glint_model::marks::Marks>>,
+    pub marks: Arc<HashMap<PathBuf, glint_model::marks::Marks>>,
     /// The labels this PC has defined.
     pub labels: Arc<[glint_model::marks::Label]>,
 }
@@ -472,7 +472,7 @@ pub(super) fn reads_media(sort: Sort) -> bool {
 }
 
 /// An entry's marks out of the map handed in (by its path); one not in it has none known.
-fn marks_reader(map: &std::collections::HashMap<PathBuf, glint_model::marks::Marks>) -> Box<MarksOf<'_>> {
+fn marks_reader(map: &HashMap<PathBuf, glint_model::marks::Marks>) -> Box<MarksOf<'_>> {
     Box::new(move |entry| map.get(&entry.path))
 }
 

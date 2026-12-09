@@ -277,8 +277,8 @@ impl Render for Scrub {
                 .right(space(1.))
                 .h(px(2.))
                 .rounded_full()
-                .bg(gpui_kit::black().opacity(0.35))
-                .child(div().h_full().w(gpui_kit::relative(at)).rounded_full().bg(t.primary));
+                .bg(black().opacity(0.35))
+                .child(div().h_full().w(relative(at)).rounded_full().bg(t.primary));
             div()
                 .absolute()
                 .size_full()
@@ -299,10 +299,10 @@ impl Render for Scrub {
                         .absolute()
                         .top(space(1.))
                         .rounded(theme::size::RADIUS_SM)
-                        .bg(gpui_kit::black().opacity(0.55))
+                        .bg(black().opacity(0.55))
                         .px(space(1.))
                         .text_size(theme::size::XXS)
-                        .text_color(gpui_kit::white())
+                        .text_color(white())
                         .child(label);
                     // `end-1`: the end edge, which is the left one in Arabic.
                     if crate::i18n::is_rtl() {

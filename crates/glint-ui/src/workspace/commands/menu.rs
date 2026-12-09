@@ -246,7 +246,7 @@ impl Workspace {
                 // glint-core runs the flyout on the UI thread's message pump, not in a GPUI callback.
                 Some(owner) => core_bridge::call(glint_core::shell::windows_share(
                     owner,
-                    paths.into_iter().map(std::path::PathBuf::from).collect(),
+                    paths.into_iter().map(PathBuf::from).collect(),
                 ))
                 .await
                 .map_err(|e| e.to_string()),

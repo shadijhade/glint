@@ -366,7 +366,7 @@ fn convert_to_utf8_is_for_files_on_this_pc_that_are_not_utf8() {
 }
 
 /// A conversion that answers `report` and remembers what it was asked (the files, the encoding).
-fn fake_convert(cx: &mut VisualTestContext, report: glint_core::actions::Report) -> Asked {
+fn fake_convert(cx: &mut VisualTestContext, report: Report) -> Asked {
     let asked: Asked = Arc::new(Mutex::new(Vec::new()));
     let log = asked.clone();
     let convert: Convert = Arc::new(move |files, encoding| {
@@ -380,8 +380,8 @@ fn fake_convert(cx: &mut VisualTestContext, report: glint_core::actions::Report)
     asked
 }
 
-fn made(path: &str) -> glint_core::actions::Report {
-    glint_core::actions::Report {
+fn made(path: &str) -> Report {
+    Report {
         made: vec![path.to_string()],
         recycled: vec![glint_core::actions::Recycled {
             path: path.to_string(),
@@ -587,7 +587,7 @@ fn several_files_are_one_undo_step_and_a_failure_is_not_one(cx: &mut TestAppCont
     );
 
     // A file core couldn't convert makes nothing to undo, and the task says so.
-    let failed = glint_core::actions::Report {
+    let failed = Report {
         failed: vec![("C:\\old\\c.txt".to_string(), "It's UTF-8 already".to_string())],
         ..Default::default()
     };
