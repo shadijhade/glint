@@ -1,9 +1,10 @@
 //! Writing a whole file without leaving it half written: a temp file next to it, swapped in.
 
 use crate::{crash, fsx};
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::{self, Write};
+use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
 use std::thread;
 use std::time::Duration;
@@ -103,10 +104,7 @@ pub(crate) fn through_temp<C: Contents>(
     // is passed over.
     let mut taken = 0;
     let (temp, mut file) = loop {
-        let mut temp = OsString::from(".");
-        temp.push(name);
-        temp.push(format!(".{}.{taken}.glint-tmp", std::process::id()));
-        let temp = path.with_file_name(temp);
+        let temp = path.with_file_name(temp_name(name, taken));
         match fs::File::create_new(&temp) {
             Ok(file) => break (temp, file),
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists && taken < 99 => taken += 1,
@@ -153,6 +151,22 @@ pub(crate) fn through_temp<C: Contents>(
     swapped
 }
 
+/// The longest name a folder holds on NTFS, ReFS, exFAT and FAT, in UTF-16 units.
+const MAX_NAME_UNITS: usize = 255;
+
+/// The name of the `taken`th temp file for a file named `name`: `.{name}.{pid}.{taken}.glint-tmp`, or
+/// `.glint-{pid}-{taken}.tmp` when that would pass [`MAX_NAME_UNITS`], which no file can be named.
+fn temp_name(name: &OsStr, taken: u32) -> OsString {
+    let pid = std::process::id();
+    let mut temp = OsString::from(".");
+    temp.push(name);
+    temp.push(format!(".{pid}.{taken}.glint-tmp"));
+    if temp.encode_wide().count() > MAX_NAME_UNITS {
+        return format!(".glint-{pid}-{taken}.tmp").into();
+    }
+    temp
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -189,6 +203,42 @@ mod tests {
         temp.push(format!(".{}.0.glint-tmp", std::process::id()));
         assert_eq!(swapped.into_inner(), Some(temp));
         assert_eq!(fs::read(&file).unwrap(), b"one");
+        let _ = fs::remove_dir_all(&top);
+    }
+
+    #[test]
+    fn a_temp_name_that_would_pass_the_longest_name_is_short() {
+        let pid = std::process::id();
+        let long = |name: &str| OsString::from(format!(".{name}.{pid}.7.glint-tmp"));
+        let short = OsString::from(format!(".glint-{pid}-7.tmp"));
+        let room = MAX_NAME_UNITS - long("").len();
+        for (name, temp) in [
+            ("n".repeat(room), long(&"n".repeat(room))),
+            ("n".repeat(room + 1), short.clone()),
+            // Counted in UTF-16 units: 'é' is one, though two bytes in UTF-8, and '𝄞' is two.
+            ("é".repeat(room), long(&"é".repeat(room))),
+            ("𝄞".repeat(room / 2 + 1), short),
+        ] {
+            assert_eq!(temp_name(name.as_ref(), 7), temp, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_file_with_a_name_near_the_longest_is_replaced_and_written_whole() {
+        let top = std::env::temp_dir().join(format!("glint-replace-long-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&top);
+        fs::create_dir_all(&top).unwrap();
+        for units in [236, 240, MAX_NAME_UNITS] {
+            let file = top.join(format!("{}.txt", "n".repeat(units - 4)));
+            // A new file takes the temp file's name, then each write swaps one in.
+            replace_contents(&file, b"new").unwrap();
+            replace_contents(&file, b"replaced").unwrap();
+            assert_eq!(fs::read(&file).unwrap(), b"replaced", "{units}");
+            write_whole(&file, b"whole").unwrap();
+            assert_eq!(fs::read(&file).unwrap(), b"whole", "{units}");
+            assert_eq!(fs::read_dir(&top).unwrap().count(), 1, "no temp file is left");
+            fs::remove_file(&file).unwrap();
+        }
         let _ = fs::remove_dir_all(&top);
     }
 
