@@ -100,7 +100,7 @@ impl FileList {
             if !plain {
                 return None;
             }
-            (DropAt::Folder, PathBuf::from(tab.location.os_text().into_owned()))
+            (DropAt::Folder, tab.location.to_path_buf())
         };
         // Where they all are already, or into one of them: nothing to do there.
         if !is_bin(&dest) && !dragged.iter().any(|path| droppable(path, &dest)) {

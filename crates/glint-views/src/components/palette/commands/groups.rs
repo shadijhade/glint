@@ -13,7 +13,6 @@ use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::location::{self, Location};
 use glint_model::paths::into_text;
 use glint_model::store::Theme;
-use std::path::PathBuf;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Shape {
@@ -551,7 +550,7 @@ pub(super) fn edit_commands(inputs: &Inputs, in_folder: bool, writable: bool, pu
             I::ClipboardPaste,
             Kind::Action,
             Run::Menu(MenuEvent::PasteQueued {
-                folder: PathBuf::from(inputs.path.os_text().into_owned()),
+                folder: inputs.path.to_path_buf(),
             }),
         ),
     );
@@ -595,7 +594,7 @@ pub(super) fn basket_and_properties(
             I::Link,
             Kind::Action,
             Run::Menu(MenuEvent::PasteAsLink {
-                folder: PathBuf::from(inputs.path.os_text().into_owned()),
+                folder: inputs.path.to_path_buf(),
             }),
         ),
     );

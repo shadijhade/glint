@@ -153,6 +153,7 @@ fn a_path_that_is_not_valid_unicode_keeps_every_unit() {
     let location = Location::from_path(path.clone());
     assert_eq!(location, Location::Disk(path.clone().into()));
     assert_eq!(location.os_text(), path.as_os_str());
+    assert_eq!(location.to_path_buf(), Path::new(&path));
     assert_eq!(location.text(), "C:\\a\u{FFFD}b\\c");
     let folder = Location::from_path(with_lone(r"C:\a|b", &[0xD800]));
     assert_eq!(location.parent(), folder);
@@ -206,6 +207,7 @@ fn an_archive_whose_name_is_not_valid_unicode_keeps_its_units() {
         }
     );
     assert_eq!(location.os_text(), path.as_os_str());
+    assert_eq!(location.to_path_buf(), Path::new(&path));
     // Names inside an archive are text.
     assert_eq!(
         Location::from_path(with_lone(r"C:\a.zip\|", &[0xDC00])),

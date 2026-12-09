@@ -10,7 +10,6 @@ use crate::t;
 use glint_model::entries::{FileEntry, is_archive_file, is_archived};
 use glint_model::file_types::PreviewKind;
 use glint_model::paths::into_text;
-use std::path::PathBuf;
 
 /// Whether "Convert the selected text files to UTF-8" is offered: a selection of text files, none a folder or inside an
 /// archive.
@@ -271,7 +270,7 @@ pub(super) fn tools(inputs: &Inputs, place: &Place) -> Vec<Command> {
                 Run::OpenIn {
                     opener: opener.id.to_string(),
                     name: opener.name.to_string(),
-                    path: PathBuf::from(folder.os_text().into_owned()),
+                    path: folder.to_path_buf(),
                 },
             ));
         }

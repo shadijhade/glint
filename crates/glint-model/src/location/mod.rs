@@ -138,6 +138,12 @@ impl Location {
         }
     }
 
+    /// [`Location::os_text`] as a [`PathBuf`], for the calls that take a path.
+    #[must_use]
+    pub fn to_path_buf(&self) -> PathBuf {
+        PathBuf::from(self.os_text().into_owned())
+    }
+
     /// Whether this is This PC.
     #[must_use]
     pub fn is_this_pc(&self) -> bool {

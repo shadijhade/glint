@@ -301,7 +301,7 @@ fn recycle_bin_menu(place: &Location, current: bool, c: &FolderCtx, view: Option
 impl Facts<'_> {
     /// The folder's path, every unit of it, for what acts on the folder itself.
     fn folder_path(&self) -> PathBuf {
-        PathBuf::from(self.place.os_text().into_owned())
+        self.place.to_path_buf()
     }
 
     /// The strip: Paste, Undo, Copy path, Pin and Refresh.

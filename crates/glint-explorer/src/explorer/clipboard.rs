@@ -168,7 +168,7 @@ impl Explorer {
 
     /// Where a paste goes when no folder is given: the active tab's location as a path, every unit kept.
     pub(super) fn current_dest(&self) -> PathBuf {
-        PathBuf::from(self.current_location().os_text().into_owned())
+        self.current_location().to_path_buf()
     }
 
     /// Checks that `dest` can be pasted into, saying why not if it can't; the active tab's id if it can.

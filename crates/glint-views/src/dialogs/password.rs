@@ -313,7 +313,7 @@ pub fn ask_for_notice(
     tab: explorer::TabId,
     select: Option<Vec<PathBuf>>,
 ) {
-    let path = PathBuf::from(location.os_text().into_owned());
+    let path = location.to_path_buf();
     ask_archive_password(window, cx, path, move |_, cx| {
         if let Some(explorer) = explorer::try_explorer(cx) {
             let options = explorer::NavOptions {

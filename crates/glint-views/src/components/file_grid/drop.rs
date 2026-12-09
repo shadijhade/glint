@@ -67,7 +67,7 @@ impl FileGrid {
                 && !tab.location.is_gallery()
                 && !tab.location.is_recent() =>
             {
-                (PathBuf::from(tab.location.os_text().into_owned()), DropOver::Pane)
+                (tab.location.to_path_buf(), DropOver::Pane)
             }
             None => return None,
         };

@@ -221,7 +221,7 @@ fn wanted_selection(
         state.selection.to_vec()
     } else if !state.location.is_this_pc() && state.location.parent().same(location) {
         // The folder left is an item of its parent's listing, named by its path.
-        vec![PathBuf::from(state.location.os_text().into_owned())]
+        vec![state.location.to_path_buf()]
     } else {
         Vec::new()
     }

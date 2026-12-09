@@ -17,7 +17,7 @@ use gpui_kit::SharedString;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::os::windows::ffi::OsStrExt as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// The search lane core knows Quick Search's search by, so a newer query ends the older one and Stop can end it.
 pub const LANE: &str = "quick";
@@ -242,7 +242,7 @@ pub fn used_folders<'a>(
 pub fn folder_entry(folder: &Location) -> FileEntry {
     FileEntry {
         name: folder.base_name().into_owned(),
-        path: PathBuf::from(folder.os_text().into_owned()),
+        path: folder.to_path_buf(),
         dir: true,
         size: 0,
         modified: 0,

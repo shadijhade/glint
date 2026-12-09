@@ -10,6 +10,7 @@ use crate::explorer::fake::{FakeDisk, file};
 use crate::testing;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn files(count: usize, cut: bool, from: Option<&str>, names: &[&str]) -> Clip {

@@ -13,6 +13,7 @@ use glint_model::rank::Visit;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::rc::Rc;
 
 const NOW: i64 = 1_800_000_000_000;

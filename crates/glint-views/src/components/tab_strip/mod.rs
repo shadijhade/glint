@@ -255,7 +255,7 @@ fn tab_data(explorer: &Explorer, id: TabId) -> TabData {
                     && !t.location.is_recent()
                     && !t.location.is_gallery()
             })
-            .map(|t| PathBuf::from(t.location.os_text().into_owned())),
+            .map(|t| t.location.to_path_buf()),
         peek: tab
             .filter(|t| {
                 t.find.is_none()

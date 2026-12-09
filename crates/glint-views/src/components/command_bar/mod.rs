@@ -41,7 +41,6 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::future::Future;
 use std::hash::{Hash, Hasher};
-use std::path::PathBuf;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -95,7 +94,7 @@ impl Sources {
         Sources {
             terminal: Rc::new(|folder| {
                 Box::pin(async move {
-                    glint_core::shell::open_terminal(PathBuf::from(folder.os_text().into_owned()))
+                    glint_core::shell::open_terminal(folder.to_path_buf())
                         .await
                         .map_err(CoreError::failed)
                 })

@@ -279,7 +279,7 @@ impl Explorer {
             && tab.find.is_none()
             && tab.archive().is_none()
             && !tab.is_closed();
-        can_take.then(|| (tab.id, PathBuf::from(tab.location.os_text().into_owned())))
+        can_take.then(|| (tab.id, tab.location.to_path_buf()))
     }
 
     /// Dual-pane view: copies (or moves) items (the selection by default) to the folder open in the other pane, through

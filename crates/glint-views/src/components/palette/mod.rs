@@ -27,7 +27,6 @@ use glint_model::paths::into_text;
 use gpui_kit::{HighlightStyle, ScrollStrategy, StyledText, Task, UniformListScrollHandle};
 use std::future::Future;
 use std::ops::Range;
-use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -530,7 +529,7 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
         ),
         Run::Terminal(folder) => report(
             t!("Couldn't open a terminal"),
-            glint_core::shell::open_terminal(PathBuf::from(folder.os_text().into_owned())),
+            glint_core::shell::open_terminal(folder.to_path_buf()),
             window,
             cx,
         ),

@@ -122,7 +122,7 @@ impl MenuHost {
             }
             Task::WindowsMenu { paths } => self.show_windows_menu(paths, at, window, cx),
             Task::OpenTerminal(folder) => {
-                let work = glint_core::shell::open_terminal(PathBuf::from(folder.os_text().into_owned()));
+                let work = glint_core::shell::open_terminal(folder.to_path_buf());
                 report(t!("Couldn't open a terminal"), work, window, cx);
             }
             Task::OpenWith(path) => match main_window(cx) {

@@ -8,7 +8,6 @@ use crate::{state, t, theme};
 use glint_core::remote::smb::Trouble;
 use glint_model::location::{Location, Place};
 use glint_model::paths::base_name;
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use super::asks::{add_gallery_folder, recent_is_off};
@@ -425,7 +424,7 @@ impl FileList {
                 .label(t!("Properties"))
                 .on_click(cx.listener(move |_, _, _, cx| {
                     cx.emit(FileListEvent::ShowProperties {
-                        path: PathBuf::from(location.os_text().into_owned()),
+                        path: location.to_path_buf(),
                     });
                 }))
         };
