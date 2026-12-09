@@ -4,10 +4,12 @@ use super::{
     BATCH, ERROR_BROKEN_PIPE, Engine, FolderError, MAX_HISTORY, MAX_HITS, MAX_TARGETS, MAX_USAGE_DEPTH,
     MAX_USAGE_ITEMS, MapAnswer, Slot, merged, ms, now_ms,
 };
+use crate::growth::RecordHasher;
 use crate::history;
 use crate::proto::{
-    self, FRAME_GROWTH, FRAME_HITS, FRAME_USAGE, GrowthSummary, HistoryAnswer, HistoryEvent, HistoryRequest, Message,
-    NEW, NO_PARENT, SearchRequest, Sizes, Status, UsageNodeOf, UsageRequest, UsageSummary, WRITTEN, unix_ms,
+    self, FRAME_GROWTH, FRAME_HEAD, FRAME_HITS, FRAME_USAGE, GrowthSummary, HistoryAnswer, HistoryEvent,
+    HistoryRequest, Message, NEW, NO_PARENT, SearchRequest, Sizes, Status, UsageNodeOf, UsageRequest, UsageSummary,
+    WRITTEN, unix_ms,
 };
 use crate::query::{Excludes, NameMatcher};
 use crate::tree::{self, Marked, NONE, ROOT, Rank, Rec, Search, Tree};
@@ -15,6 +17,7 @@ use crate::wtf8;
 use glint_query::Filters;
 use rayon::prelude::*;
 use std::collections::HashMap;
+use std::hash::BuildHasherDefault;
 use std::io::{self, Write};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, PoisonError};
@@ -292,17 +295,16 @@ impl Engine {
     pub(crate) fn list(&self, path: &[u8], wtf8: bool, out: &mut dyn Write) -> io::Result<()> {
         let _req = self.begin_request();
         let started = Instant::now();
-        let listed = (|| -> Result<(Vec<Vec<u8>>, usize), FolderError> {
+        let listed = (|| -> Result<(Vec<HitFrame>, usize), FolderError> {
             let (letter, rest) = split_drive(path).ok_or(FolderError::NotLocal)?;
             let slot = self.ready_slot(letter).ok_or(FolderError::DriveNotIndexed)?;
             // Encoded under the lock: names are only valid until the next change.
             let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
             let dir = tree.resolve_wtf8(rest).ok_or(FolderError::NotThere)?;
             let ids = tree.list(dir);
-            let drive = format!("{letter}:\\");
             Ok((
                 ids.par_chunks(BATCH)
-                    .map(|ids| encode_hits(&tree, ids.iter().map(|&id| (id, 0)), &drive, true, wtf8))
+                    .map(|ids| HitEncoder::new(&tree, letter, wtf8).frame(ids.iter().map(|&id| (id, 0))))
                     .collect(),
                 ids.len(),
             ))
@@ -310,7 +312,7 @@ impl Engine {
         match listed {
             Ok((mut frames, count)) => {
                 for frame in &mut frames {
-                    proto::write_frame_with_head(out, FRAME_HITS, frame)?;
+                    frame.send(out)?;
                 }
                 proto::write_message(
                     out,
@@ -598,7 +600,7 @@ impl SearchRun<'_> {
                     // Counting only. No path is built or sent.
                     (Vec::new(), tree.search_until(&search, self.gone).len())
                 } else {
-                    collect_hits_framed(&tree, slot.letter, &search, self.max - count, self.wtf8, self.gone)
+                    collect_hits_until(&tree, slot.letter, &search, self.max - count, self.wtf8, self.gone)
                 }
             };
             self.check()?;
@@ -629,12 +631,9 @@ impl SearchRun<'_> {
                 let search = self.search(matcher, filters, *scope);
                 let found = tree.search_marks(&search, words, self.gone);
                 let taken = &found[..found.len().min(self.max - *count)];
-                let drive = format!("{}:\\", slot.letter);
                 let taken = if self.request.answer.count_only { &[][..] } else { taken };
-                let frames: Vec<Vec<u8>> = taken
-                    .chunks(BATCH)
-                    .map(|c| encode_hits(&tree, c.iter().copied(), &drive, true, self.wtf8))
-                    .collect();
+                let mut hits = HitEncoder::new(&tree, slot.letter, self.wtf8);
+                let frames: Vec<HitFrame> = taken.chunks(BATCH).map(|c| hits.frame(c.iter().copied())).collect();
                 (frames, found.len())
             };
             self.check()?;
@@ -650,7 +649,7 @@ impl SearchRun<'_> {
     /// Any error from writing to `out`.
     fn send_frames(
         &self,
-        frames: &mut [Vec<u8>],
+        frames: &mut [HitFrame],
         found: usize,
         sent: (&mut usize, &mut bool),
         out: &mut dyn Write,
@@ -660,7 +659,7 @@ impl SearchRun<'_> {
         *limited |= taken < found;
         *count += taken;
         for frame in frames {
-            proto::write_frame_with_head(out, FRAME_HITS, frame)?;
+            frame.send(out)?;
         }
         Ok(())
     }
@@ -678,7 +677,6 @@ impl SearchRun<'_> {
         // so encode each batch straight into ready-to-send frames without re-sorting or double-copying.
         if let [(slot, scope)] = targets {
             self.check()?;
-            let drive = format!("{}:\\", slot.letter);
             let (mut frames, sent, total) = {
                 let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
                 let search = self.search(matcher, filters, *scope);
@@ -687,12 +685,12 @@ impl SearchRun<'_> {
                 let total = found.len();
                 let ranked = tree.rank_edits_until(&found, self.word, max, gone);
                 self.check()?;
-                let (frames, sent) = encode_ranked_frames(&tree, &ranked, &drive, self.wtf8, gone);
+                let (frames, sent) = HitEncoder::new(&tree, slot.letter, self.wtf8).ranked_frames(&ranked, gone);
                 (frames, sent, total)
             };
             self.check()?;
             for frame in &mut frames {
-                proto::write_frame_with_head(out, FRAME_HITS, frame)?;
+                frame.send(out)?;
             }
             return Ok((sent, total > sent));
         }
@@ -711,7 +709,7 @@ impl SearchRun<'_> {
                 total += found.len();
                 let ranked = tree.rank_edits_until(&found, self.word, max, gone);
                 self.check()?;
-                encode_ranked(&tree, &ranked, &format!("{}:\\", slot.letter), self.wtf8, gone)
+                HitEncoder::new(&tree, slot.letter, self.wtf8).ranked_hits(&ranked, gone)
             };
             // A target's best hits already number at most `max`, so the first target with any is kept as is.
             best = if best.1.is_empty() {
@@ -722,12 +720,11 @@ impl SearchRun<'_> {
         }
         let sent = best.1.len();
         for chunk in best.1.chunks(BATCH) {
-            let mut frame = Vec::with_capacity(5 + chunk.len() * 96);
-            frame.extend_from_slice(&[0u8; 5]);
+            let mut frame = HitFrame::with_room_for(chunk.len());
             for (_, at) in chunk {
-                frame.extend_from_slice(&best.0[at.clone()]);
+                frame.0.extend_from_slice(&best.0[at.clone()]);
             }
-            proto::write_frame_with_head(out, FRAME_HITS, &mut frame)?;
+            frame.send(out)?;
         }
         Ok((sent, total > sent))
     }
@@ -765,166 +762,153 @@ fn merge_ranked(kept: &Encoded, new: &Encoded, max: usize) -> Encoded {
     (bytes, hits)
 }
 
-/// Encodes already-ranked single-drive hits directly into framed batches (each prefixed with a
-/// 5-byte frame header placeholder for `write_frame_with_head`), their paths in WTF-8 with `wtf8`.
-fn encode_ranked_frames(
-    tree: &Tree,
-    ranked: &[Rank],
-    drive: &str,
+/// About how many bytes one encoded hit takes, to size buffers.
+const HIT_BYTES: usize = 96;
+
+/// The hits of one `FRAME_HITS` frame. The frame's head is reserved when it is made, so the hits are encoded in
+/// place and sent without a copy.
+pub(crate) struct HitFrame(Vec<u8>);
+
+impl HitFrame {
+    /// An empty frame with room for about `hits` hits.
+    fn with_room_for(hits: usize) -> HitFrame {
+        let mut bytes = Vec::with_capacity(FRAME_HEAD + hits * HIT_BYTES);
+        bytes.resize(FRAME_HEAD, 0);
+        HitFrame(bytes)
+    }
+
+    /// Writes the frame to `out`.
+    ///
+    /// # Errors
+    ///
+    /// Any error from writing to `out`.
+    fn send(&mut self, out: &mut dyn Write) -> io::Result<()> {
+        proto::write_frame_with_head(out, FRAME_HITS, &mut self.0)
+    }
+}
+
+/// Encodes the hits of one drive. The folder paths it builds are kept for the hits after, and every hit's path is
+/// built in the same buffer.
+struct HitEncoder<'t> {
+    tree: &'t Tree,
+    /// `X:\`, which starts every path.
+    drive: String,
+    /// Whether paths are sent in WTF-8 (`proto::wire_name`).
     wtf8: bool,
-    gone: &(dyn Fn() -> bool + Sync),
-) -> (Vec<Vec<u8>>, usize) {
-    let mut dirs: HashMap<u32, Vec<u8>, std::hash::BuildHasherDefault<crate::growth::RecordHasher>> =
-        HashMap::default();
-    let mut path_buf = Vec::with_capacity(256);
-    let mut frames = Vec::with_capacity(ranked.len().div_ceil(BATCH));
-    let mut sent = 0usize;
-    for chunk in ranked.chunks(BATCH) {
-        if gone() {
-            break;
-        }
-        let mut frame = Vec::with_capacity(5 + chunk.len() * 96);
-        frame.extend_from_slice(&[0u8; 5]);
-        let mut in_frame = 0usize;
-        for (i, &rank) in chunk.iter().enumerate() {
-            if i.trailing_zeros() >= 10 && gone() {
-                return (frames, sent);
-            }
-            if !tree.write_path_into(rank.id, drive, &mut dirs, &mut path_buf) {
-                continue;
-            }
-            let Some(rec) = tree.rec(tree.link(rank.id).rec) else {
-                continue;
-            };
-            proto::encode_hit_raw(
-                &mut frame,
-                &proto::wire_name(&path_buf, wtf8),
-                rec.dir(),
-                rec.attrs(),
-                rec.size(),
-                unix_ms(rec.modified),
-                0,
-            );
-            in_frame += 1;
-        }
-        if in_frame > 0 {
-            sent += in_frame;
-            frames.push(frame);
+    dirs: HashMap<u32, Vec<u8>, BuildHasherDefault<RecordHasher>>,
+    path: Vec<u8>,
+}
+
+impl<'t> HitEncoder<'t> {
+    /// An encoder of the hits of `tree`, the index of drive `letter`, with their paths in WTF-8 when `wtf8`.
+    fn new(tree: &'t Tree, letter: char, wtf8: bool) -> HitEncoder<'t> {
+        HitEncoder {
+            tree,
+            drive: format!("{letter}:\\"),
+            wtf8,
+            dirs: HashMap::default(),
+            path: Vec::with_capacity(256),
         }
     }
-    (frames, sent)
-}
 
-/// The hits of `ranked`, encoded back to back, with the offset of each, their paths in WTF-8 with `wtf8`.
-fn encode_ranked(
-    tree: &Tree,
-    ranked: &[Rank],
-    drive: &str,
-    wtf8: bool,
-    gone: &(dyn Fn() -> bool + Sync),
-) -> (Vec<u8>, Vec<(Rank, std::ops::Range<usize>)>) {
-    let mut dirs: HashMap<u32, Vec<u8>, std::hash::BuildHasherDefault<crate::growth::RecordHasher>> =
-        HashMap::default();
-    let mut path_buf = Vec::with_capacity(256);
-    let mut out = Vec::with_capacity(ranked.len() * 96);
-    let mut hits = Vec::with_capacity(ranked.len());
-    for (i, &rank) in ranked.iter().enumerate() {
-        if i.trailing_zeros() >= 10 && gone() {
-            break;
-        }
-        if !tree.write_path_into(rank.id, drive, &mut dirs, &mut path_buf) {
-            continue;
-        }
-        let Some(rec) = tree.rec(tree.link(rank.id).rec) else {
-            continue;
-        };
-        let start = out.len();
-        proto::encode_hit_raw(
-            &mut out,
-            &proto::wire_name(&path_buf, wtf8),
-            rec.dir(),
-            rec.attrs(),
-            rec.size(),
-            unix_ms(rec.modified),
-            0,
-        );
-        hits.push((rank, start..out.len()));
-    }
-    (out, hits)
-}
-
-pub(crate) fn collect_hits(tree: &Tree, letter: char, search: &Search, max: usize) -> (Vec<Vec<u8>>, usize) {
-    collect_hits_until(tree, letter, search, max, &|| false, false, false)
-}
-
-/// [`collect_hits`], with a scan that `gone` can end, a reserved 5-byte frame header at the start of each chunk,
-/// and the paths in WTF-8 with `wtf8`.
-fn collect_hits_framed(
-    tree: &Tree,
-    letter: char,
-    search: &Search,
-    max: usize,
-    wtf8: bool,
-    gone: &(dyn Fn() -> bool + Sync),
-) -> (Vec<Vec<u8>>, usize) {
-    collect_hits_until(tree, letter, search, max, gone, true, wtf8)
-}
-
-/// [`collect_hits`], with a scan that `gone` can end (see `Tree::search_until`); nothing is encoded then.
-fn collect_hits_until(
-    tree: &Tree,
-    letter: char,
-    search: &Search,
-    max: usize,
-    gone: &(dyn Fn() -> bool + Sync),
-    with_head: bool,
-    wtf8: bool,
-) -> (Vec<Vec<u8>>, usize) {
-    let found = tree.search_until(search, gone);
-    if gone() {
-        return (Vec::new(), 0);
-    }
-    let drive = format!("{letter}:\\");
-    let frames = found[..found.len().min(max)]
-        .par_chunks(BATCH)
-        .map(|ids| encode_hits(tree, ids.iter().map(|&id| (id, 0)), &drive, with_head, wtf8))
-        .collect();
-    (frames, found.len())
-}
-
-/// The hits of `ids`, each with how it was found (0: by its name), their paths in WTF-8 with `wtf8`.
-fn encode_hits(
-    tree: &Tree,
-    ids: impl ExactSizeIterator<Item = (u32, u8)>,
-    drive: &str,
-    with_head: bool,
-    wtf8: bool,
-) -> Vec<u8> {
-    let mut dirs: HashMap<u32, Vec<u8>, std::hash::BuildHasherDefault<crate::growth::RecordHasher>> =
-        HashMap::default();
-    let mut path_buf = Vec::with_capacity(256);
-    let mut out = Vec::with_capacity(ids.len() * 96 + if with_head { 5 } else { 0 });
-    if with_head {
-        out.extend_from_slice(&[0u8; 5]);
-    }
-    for (id, by) in ids {
-        if !tree.write_path_into(id, drive, &mut dirs, &mut path_buf) {
-            continue;
+    /// Appends the hit `id`, found as `by` says, to `out`. False, with nothing appended, when its path or its record
+    /// can't be reached.
+    fn encode(&mut self, id: u32, by: u8, out: &mut Vec<u8>) -> bool {
+        let tree = self.tree;
+        if !tree.write_path_into(id, &self.drive, &mut self.dirs, &mut self.path) {
+            return false;
         }
         let Some(rec) = tree.rec(tree.link(id).rec) else {
-            continue;
+            return false;
         };
         proto::encode_hit_raw(
-            &mut out,
-            &proto::wire_name(&path_buf, wtf8),
+            out,
+            &proto::wire_name(&self.path, self.wtf8),
             rec.dir(),
             rec.attrs(),
             rec.size(),
             unix_ms(rec.modified),
             by,
         );
+        true
     }
-    out
+
+    /// One frame of the hits `ids`, each with how it was found.
+    fn frame(&mut self, ids: impl ExactSizeIterator<Item = (u32, u8)>) -> HitFrame {
+        let mut frame = HitFrame::with_room_for(ids.len());
+        for (id, by) in ids {
+            self.encode(id, by, &mut frame.0);
+        }
+        frame
+    }
+
+    /// The `ranked` hits in frames of at most `BATCH`, none of them empty, and how many hits the frames hold. Once
+    /// `gone`, which is asked every 1024 hits, only the frames already filled are kept.
+    fn ranked_frames(&mut self, ranked: &[Rank], gone: &(dyn Fn() -> bool + Sync)) -> (Vec<HitFrame>, usize) {
+        let mut frames = Vec::with_capacity(ranked.len().div_ceil(BATCH));
+        let mut sent = 0;
+        for chunk in ranked.chunks(BATCH) {
+            let mut frame = HitFrame::with_room_for(chunk.len());
+            let mut in_frame = 0;
+            for (i, rank) in chunk.iter().enumerate() {
+                if i.trailing_zeros() >= 10 && gone() {
+                    return (frames, sent);
+                }
+                if self.encode(rank.id, 0, &mut frame.0) {
+                    in_frame += 1;
+                }
+            }
+            if in_frame > 0 {
+                sent += in_frame;
+                frames.push(frame);
+            }
+        }
+        (frames, sent)
+    }
+
+    /// The `ranked` hits encoded back to back, each with its rank and its offset. Once `gone`, which is asked every
+    /// 1024 hits, the hits encoded so far.
+    fn ranked_hits(&mut self, ranked: &[Rank], gone: &(dyn Fn() -> bool + Sync)) -> Encoded {
+        let mut out = Vec::with_capacity(ranked.len() * HIT_BYTES);
+        let mut hits = Vec::with_capacity(ranked.len());
+        for (i, &rank) in ranked.iter().enumerate() {
+            if i.trailing_zeros() >= 10 && gone() {
+                break;
+            }
+            let start = out.len();
+            if self.encode(rank.id, 0, &mut out) {
+                hits.push((rank, start..out.len()));
+            }
+        }
+        (out, hits)
+    }
+}
+
+/// The frames of the first `max` hits of `search` in `tree`, the index of drive `letter`, and how many hits there are
+/// in all.
+pub(crate) fn collect_hits(tree: &Tree, letter: char, search: &Search, max: usize) -> (Vec<HitFrame>, usize) {
+    collect_hits_until(tree, letter, search, max, false, &|| false)
+}
+
+/// [`collect_hits`], with the paths in WTF-8 when `wtf8` and a scan that `gone` can end (see `Tree::search_until`);
+/// nothing is encoded then.
+fn collect_hits_until(
+    tree: &Tree,
+    letter: char,
+    search: &Search,
+    max: usize,
+    wtf8: bool,
+    gone: &(dyn Fn() -> bool + Sync),
+) -> (Vec<HitFrame>, usize) {
+    let found = tree.search_until(search, gone);
+    if gone() {
+        return (Vec::new(), 0);
+    }
+    let frames = found[..found.len().min(max)]
+        .par_chunks(BATCH)
+        .map(|ids| HitEncoder::new(tree, letter, wtf8).frame(ids.iter().map(|&id| (id, 0))))
+        .collect();
+    (frames, found.len())
 }
 
 /// The drive letter and the path below its root, in WTF-8, for `C:\Users\me` or `\\?\C:\Users\me`.

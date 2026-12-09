@@ -590,6 +590,64 @@ fn a_ranked_search_over_several_roots_returns_the_global_best_max_in_rank_order(
     assert_eq!(folders.len(), 3);
 }
 
+/// More hits than a frame holds go out in frames of `BATCH`, then one of the rest: searched ranked or not, over one
+/// folder or two, and listed.
+#[test]
+fn hits_past_a_frames_worth_go_in_frames_of_a_batch() {
+    let entry = |dir: bool, parent: u64, name: String| RecordState {
+        seq: 1,
+        dir,
+        attrs: if dir { 0x10 } else { 0x20 },
+        modified: 2,
+        names: vec![(parent, name.into())],
+        ..Default::default()
+    };
+    let mut tree = Tree::default();
+    tree.set_record(
+        ROOT,
+        &RecordState {
+            seq: 5,
+            dir: true,
+            names: vec![(make_ref(ROOT, 5), ".".into())],
+            ..Default::default()
+        },
+    );
+    tree.set_record(100, &entry(true, make_ref(ROOT, 5), "d".into()));
+    tree.set_record(101, &entry(true, make_ref(ROOT, 5), "e".into()));
+    tree.set_record(102, &entry(false, make_ref(101, 1), "x.txt".into()));
+    for n in 0..u32::try_from(BATCH).unwrap() + 3 {
+        tree.set_record(200 + n, &entry(false, make_ref(100, 1), format!("x{n}.txt")));
+    }
+    let engine = Engine::with_tree('T', tree);
+    // How many hits each hit frame of an answer holds.
+    let frames = |wire: &[u8]| {
+        let mut reader = wire;
+        let mut sizes = Vec::new();
+        while let Some((kind, payload)) = proto::read_frame(&mut reader, proto::MAX_FRAME).unwrap() {
+            if kind == FRAME_HITS {
+                sizes.push(proto::decode_hits(&payload).unwrap().len());
+            }
+        }
+        sizes
+    };
+    for (roots, rank, want) in [
+        (&[r"T:\d"][..], false, &[BATCH, 3][..]),
+        (&[r"T:\d"], true, &[BATCH, 3]),
+        (&[r"T:\d", r"T:\e"], false, &[BATCH, 3, 1]),
+        (&[r"T:\d", r"T:\e"], true, &[BATCH, 4]),
+    ] {
+        let mut request = search("x", false);
+        request.roots = roots.iter().map(ToString::to_string).collect();
+        request.matching.rank = rank;
+        let mut wire = Vec::new();
+        engine.search_until(&request, false, &mut wire, &|| false).unwrap();
+        assert_eq!(frames(&wire), want, "{roots:?}, rank {rank}");
+    }
+    let mut wire = Vec::new();
+    engine.list(br"T:\d", false, &mut wire).unwrap();
+    assert_eq!(frames(&wire), [BATCH, 3]);
+}
+
 /// `T:\{A\Fi?le.txt, B\Bfile.txt, Fo?lder\one.txt, Fo?lder\{two.txt, three.txt}}`, where each `?` is another
 /// unpaired surrogate, so the two folders' names differ only there. Also returns the three odd names.
 fn odd_engine() -> (Arc<Engine>, [Wtf8Buf; 3]) {

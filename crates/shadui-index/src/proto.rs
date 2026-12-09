@@ -31,6 +31,8 @@ pub const WRITTEN: u64 = u64::MAX - 1;
 pub const MAX_REQUEST: usize = 1 << 20;
 /// The longest frame a reader accepts, in bytes.
 pub const MAX_FRAME: usize = 64 << 20;
+/// How many bytes come before a frame's payload, its u32 length and its kind.
+pub const FRAME_HEAD: usize = 5;
 
 /// A request, which is the one JSON object a connection carries.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -736,20 +738,21 @@ fn frame_len(len: usize) -> io::Result<u32> {
 ///
 /// `InvalidInput` when the frame is longer than 4 GB, and any error from writing to `w`.
 pub fn write_frame<W: Write + ?Sized>(w: &mut W, kind: u8, payload: &[u8]) -> io::Result<()> {
-    let mut frame = Vec::with_capacity(5 + payload.len());
+    let mut frame = Vec::with_capacity(FRAME_HEAD + payload.len());
     frame.extend_from_slice(&frame_len(payload.len() + 1)?.to_le_bytes());
     frame.push(kind);
     frame.extend_from_slice(payload);
     w.write_all(&frame)
 }
 
-/// Writes a frame whose first 5 bytes were reserved for the length and kind header, avoiding a full-payload copy.
+/// Writes a frame whose first [`FRAME_HEAD`] bytes were reserved for the length and kind header, avoiding a
+/// full-payload copy.
 ///
 /// # Errors
 ///
 /// `InvalidInput` when `buf` is shorter than the header, and otherwise as `write_frame`.
 pub fn write_frame_with_head<W: Write + ?Sized>(w: &mut W, kind: u8, buf: &mut [u8]) -> io::Result<()> {
-    if buf.len() < 5 {
+    if buf.len() < FRAME_HEAD {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "a frame is shorter than its header",
@@ -783,7 +786,7 @@ pub fn read_frame<R: Read + ?Sized>(r: &mut R, max: usize) -> io::Result<Option<
     // The length (which counts the kind) and the kind in one read; then the payload straight into its buffer,
     // not shifted down a byte after (a search's batch of hits is hundreds of KB).
     // A writer never sends a frame of length 0 (it has a kind), so there are always five bytes to read.
-    let mut head = [0u8; 5];
+    let mut head = [0u8; FRAME_HEAD];
     match r.read_exact(&mut head) {
         Ok(()) => {}
         Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
