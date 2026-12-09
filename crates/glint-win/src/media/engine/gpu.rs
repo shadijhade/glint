@@ -7,23 +7,12 @@ use windows::Win32::Graphics::Direct3D::{D3D_DRIVER_TYPE, D3D_DRIVER_TYPE_HARDWA
 use windows::Win32::Graphics::Direct3D11::{
     D3D11_BIND_RENDER_TARGET, D3D11_CPU_ACCESS_READ, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
     D3D11_CREATE_DEVICE_VIDEO_SUPPORT, D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC, D3D11_USAGE_DEFAULT,
-    D3D11_USAGE_STAGING, D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D,
+    D3D11_USAGE_STAGING, D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Multithread, ID3D11Texture2D,
 };
 use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_SAMPLE_DESC};
 use windows::Win32::Graphics::Dxgi::IDXGIAdapter;
 use windows::Win32::Media::MediaFoundation::IMFDXGIDeviceManager;
-use windows::core::{BOOL, Interface};
-
-/// `ID3D10Multithread`, which the media engine needs the device to have switched on (it uses the device from its
-/// own threads while this one reads frames back). The `windows` features this crate has don't include
-/// Direct3D 10, so the four methods are declared here (only their order matters to COM, so the names are Rust's).
-#[windows::core::interface("9b7e4e00-342c-4106-a19f-4f2704f689f0")]
-unsafe trait ID3D10Multithread: windows::core::IUnknown {
-    fn enter(&self);
-    fn leave(&self);
-    fn set_multithread_protected(&self, protect: BOOL) -> BOOL;
-    fn get_multithread_protected(&self) -> BOOL;
-}
+use windows::core::Interface;
 
 /// The textures a frame is scaled into and read back from, at one size.
 pub(super) struct Target {
@@ -67,9 +56,9 @@ impl Gpu {
             }
             made?;
             let (device, context) = device.zip(context).ok_or("Direct3D gave no device")?;
-            // The engine uses the device from its own threads.
-            let multithread: ID3D10Multithread = device.cast().map_err(failed("Direct3D"))?;
-            let _ = multithread.set_multithread_protected(BOOL(1));
+            // The engine uses the device from its own threads while this one reads frames back.
+            let multithread: ID3D11Multithread = device.cast().map_err(failed("Direct3D"))?;
+            let _ = multithread.SetMultithreadProtected(true);
             let (token, manager) = media::create_dxgi_device_manager().map_err(failed("Media Foundation"))?;
             manager
                 .ResetDevice(&device, token)
