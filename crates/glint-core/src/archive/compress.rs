@@ -425,23 +425,15 @@ fn tar_zst(items: &[Item], mut skipped: Vec<Skipped>, dest: &Path, tally: &Tally
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    use crate::archive::pack::SKIP_MARKS;
+pub(super) mod testing {
     use glint_model::marks::Marks;
     use glint_model::marks::lines::read_beside;
-    use std::sync::atomic::Ordering;
-    use std::time::Instant;
+    use std::fs::File;
+    use std::io::Read;
+    use std::path::Path;
 
-    fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("glint-zipmarks-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        dir
-    }
-
-    fn mark(path: &Path, label: Option<&str>, tags: &[&str], comment: Option<&str>) {
+    /// Gives the file or folder at `path` these marks.
+    pub(crate) fn mark(path: &Path, label: Option<&str>, tags: &[&str], comment: Option<&str>) {
         let marks = Marks {
             label: label.map(Into::into),
             tags: tags.iter().map(ToString::to_string).collect(),
@@ -454,22 +446,42 @@ mod tests {
         assert!(outcomes.iter().all(|outcome| outcome.after.is_ok()), "{outcomes:?}");
     }
 
-    fn zip_text(zip: &Path, entry: &str) -> Option<String> {
+    /// The text of the entry named `entry` in the zip at `zip`, if it has one.
+    pub(crate) fn zip_text(zip: &Path, entry: &str) -> Option<String> {
         let mut zip = zip::ZipArchive::new(File::open(zip).unwrap()).unwrap();
         let mut text = String::new();
         zip.by_name(entry).ok()?.read_to_string(&mut text).unwrap();
         Some(text)
     }
 
-    fn zip_names(zip: &Path) -> Vec<String> {
+    /// The names of the zip's entries, sorted.
+    pub(crate) fn zip_names(zip: &Path) -> Vec<String> {
         let zip = zip::ZipArchive::new(File::open(zip).unwrap()).unwrap();
         let mut names: Vec<String> = zip.file_names().map(|n| n.unwrap().into_owned()).collect();
         names.sort();
         names
     }
 
-    fn lines_of(text: &str) -> Vec<(String, Marks)> {
+    /// The names and marks of a `.glint-marks` text's lines.
+    pub(crate) fn lines_of(text: &str) -> Vec<(String, Marks)> {
         read_beside(text).lines.into_iter().map(|l| (l.name, l.marks)).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::testing::{lines_of, mark, zip_names, zip_text};
+    use super::*;
+
+    use crate::archive::pack::SKIP_MARKS;
+    use std::sync::atomic::Ordering;
+    use std::time::Instant;
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("glint-zipmarks-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
     }
 
     fn zip_of(paths: &[&Path], dest: &Path) -> (u64, usize) {
