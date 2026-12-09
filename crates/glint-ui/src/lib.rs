@@ -49,6 +49,8 @@ mod workspace;
 #[cfg(test)]
 mod a11y_tests;
 #[cfg(test)]
+mod layers_tests;
+#[cfg(test)]
 mod rtl_wrap_tests;
 #[cfg(test)]
 pub(crate) mod testing;
