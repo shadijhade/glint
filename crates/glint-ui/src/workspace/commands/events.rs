@@ -18,6 +18,7 @@ use crate::platform::haptics::HapticCue;
 use crate::platform::{haptics, secondary};
 use crate::workspace::{MAIN, Workspace};
 use crate::{actions, core_bridge, dialogs, explorer, notices, state, t};
+use glint_core::file_lego::SingleCheckResult;
 use glint_model::paths::{base_name, into_text};
 use std::path::PathBuf;
 
@@ -299,6 +300,7 @@ impl Workspace {
                 Self::compress(all, fmt, window, cx);
             }
             LegoAction::VerifyChecksum { file, sums_file } => {
+                let name = base_name(&file).to_string();
                 window
                     .spawn(cx, async move |cx| {
                         let res = core_bridge::call(glint_core::file_lego::verify_single_against_sums(
@@ -314,10 +316,11 @@ impl Workspace {
                                         state::try_settings(cx).is_none_or(|s| s.app.haptics),
                                     );
                                 }
+                                let said = Self::checksum_said(&name, check);
                                 let note = if check.matched {
-                                    Notification::success(check.message)
+                                    Notification::success(said)
                                 } else {
-                                    Notification::error(check.message)
+                                    Notification::error(said)
                                 };
                                 window.push_notification(note, cx);
                             }
@@ -331,6 +334,16 @@ impl Workspace {
                     })
                     .detach();
             }
+        }
+    }
+
+    /// What File Lego says of file `name` checked against its sums file.
+    pub(in crate::workspace) fn checksum_said(name: &str, check: SingleCheckResult) -> SharedString {
+        let algo = check.algo.name();
+        if check.matched {
+            t!("{name} matches its {algo} checksum", name = name, algo = algo)
+        } else {
+            t!("{name} doesn't match its {algo} checksum", name = name, algo = algo)
         }
     }
 

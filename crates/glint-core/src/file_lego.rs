@@ -4,17 +4,18 @@
 use crate::checksums;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::aware::{Algo, SumsWant};
+use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
 /// The answer to whether a file matches its sums file.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SingleCheckResult {
     /// Whether the file's checksum is the one listed.
     pub matched: bool,
-    /// A sentence for the window, giving the file's name and whether it matches, with the algorithm.
-    pub message: String,
+    /// The sums file's algorithm.
+    pub algo: Algo,
 }
 
 /// Why a file couldn't be checked against a checksum file.
@@ -33,19 +34,19 @@ pub enum Error {
     #[error("No valid checksum entries found in this file")]
     NoEntries,
     /// The sums file doesn't list the file.
-    #[error("“{name}” is not listed in this {algo} file")]
+    #[error("“{}” is not listed in this {} file", .name.display(), .algo.name())]
     NotListed {
         /// The file's name.
-        name: String,
+        name: OsString,
         /// The sums file's algorithm.
-        algo: &'static str,
+        algo: Algo,
     },
     /// The file couldn't be read to compute its checksum.
     #[error("Couldn't read the file to compute its checksum")]
     ReadFile,
     /// The checksum's kind.
-    #[error("Couldn't compute {0}")]
-    NoDigest(&'static str),
+    #[error("Couldn't compute {}", .0.name())]
+    NoDigest(Algo),
     /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
@@ -58,16 +59,6 @@ pub enum Error {
 /// Any error from `verify_single_sync`, or from the task that runs it.
 pub async fn verify_single_against_sums(file: PathBuf, sums_file: PathBuf) -> Result<SingleCheckResult, Error> {
     spawn_blocking(move || verify_single_sync(&file, &sums_file)).await?
-}
-
-fn algo_label(algo: Algo) -> &'static str {
-    match algo {
-        Algo::Md5 => "MD5",
-        Algo::Sha1 => "SHA-1",
-        Algo::Sha256 => "SHA-256",
-        Algo::Sha512 => "SHA-512",
-        Algo::Blake3 => "BLAKE3",
-    }
 }
 
 /// Checks `file` against its entry in `sums_file`.
@@ -99,27 +90,18 @@ pub(crate) fn verify_single_sync(file: &Path, sums_file: &Path) -> Result<Single
 
     let Some(entry) = found else {
         return Err(Error::NotListed {
-            name: file.file_name().map(|n| n.display().to_string()).unwrap_or_default(),
-            algo: algo_label(algo),
+            name: file.file_name().map(ToOwned::to_owned).unwrap_or_default(),
+            algo,
         });
     };
 
     let stop = AtomicBool::new(false);
     let sums = checksums::digest(file, SumsWant::of(algo), None, &stop).ok_or(Error::ReadFile)?;
-    let actual = sums.get(algo).ok_or_else(|| Error::NoDigest(algo_label(algo)))?;
-    let name = file.file_name().map(|n| n.display().to_string()).unwrap_or_default();
-    let label = algo_label(algo);
-    if actual.eq_ignore_ascii_case(&entry.hex) {
-        Ok(SingleCheckResult {
-            matched: true,
-            message: format!("{name} matches {label}"),
-        })
-    } else {
-        Ok(SingleCheckResult {
-            matched: false,
-            message: format!("{name} does NOT match {label}"),
-        })
-    }
+    let actual = sums.get(algo).ok_or(Error::NoDigest(algo))?;
+    Ok(SingleCheckResult {
+        matched: actual.eq_ignore_ascii_case(&entry.hex),
+        algo,
+    })
 }
 
 #[cfg(test)]
@@ -165,19 +147,31 @@ mod tests {
         std::fs::write(&sums, format!("{hex}  hello.bin\n")).unwrap();
 
         let ok = verify_single_sync(&target, &sums).unwrap();
-        assert!(ok.matched, "{}", ok.message);
+        assert_eq!(
+            ok,
+            SingleCheckResult {
+                matched: true,
+                algo: Algo::Sha256
+            }
+        );
 
         // Mutate payload -> mismatch
         std::fs::write(&target, b"tampered").unwrap();
         let bad = verify_single_sync(&target, &sums).unwrap();
-        assert!(!bad.matched, "{}", bad.message);
+        assert_eq!(
+            bad,
+            SingleCheckResult {
+                matched: false,
+                algo: Algo::Sha256
+            }
+        );
 
         // A file the checksum file doesn't list.
         let other = dir.join("other.bin");
         std::fs::write(&other, b"other").unwrap();
         let missing = verify_single_sync(&other, &sums);
         assert!(
-            matches!(&missing, Err(Error::NotListed { name, algo: "SHA-256" }) if name == "other.bin"),
+            matches!(&missing, Err(Error::NotListed { name, algo: Algo::Sha256 }) if name == "other.bin"),
             "{missing:?}"
         );
 

@@ -644,6 +644,32 @@ fn a_drag_out_of_the_grid_reads_its_own_tab_again_once_the_tiles_may_have_moved(
     assert_eq!(read_after(DragEnd::Released), Vec::<String>::new());
 }
 
+#[test]
+fn a_file_checked_against_its_sums_file_is_said_in_the_interfaces_language() {
+    use glint_core::file_lego::SingleCheckResult;
+    use glint_model::aware::Algo;
+    use glint_model::i18n::{Language, speaking};
+    let said = |matched| {
+        Workspace::checksum_said(
+            "setup.exe",
+            SingleCheckResult {
+                matched,
+                algo: Algo::Sha256,
+            },
+        )
+    };
+    // The pseudo-language brackets every text it translates.
+    let pseudo = speaking(Language::Pseudo, || said(true));
+    assert!(pseudo.starts_with('[') && pseudo.contains("setup.exe"), "{pseudo}");
+    assert_eq!(
+        speaking(Language::En, || [said(true), said(false)]),
+        [
+            "setup.exe matches its SHA-256 checksum",
+            "setup.exe doesn't match its SHA-256 checksum"
+        ]
+    );
+}
+
 #[gpui_kit::test]
 fn opening_and_showing_a_name_with_an_unpaired_surrogate_reach_the_disk_as_it_is(cx: &mut TestAppContext) {
     let _guard = testing::lock();
