@@ -473,16 +473,20 @@ impl AddressBar {
     }
 
     /// A crumb or menu item: opens the folder here; the keyboard stays in the bar.
-    fn open(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
+    fn open(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
+        // The bar keeps its crumbs' places as text.
+        let target = Location::parse(path);
         self.explorer
-            .update(cx, |explorer, cx| explorer.navigate(path, NavOptions::default(), cx));
+            .update(cx, |explorer, cx| explorer.navigate(target, NavOptions::default(), cx));
         window.focus(&self.focus, cx);
     }
 
     /// Middle click: the folder in a new tab, and you stay where you are.
     fn open_in_new_tab(&mut self, path: &str, cx: &mut Context<Self>) {
+        // The bar keeps its crumbs' places as text.
+        let target = Location::parse(path);
         self.explorer
-            .update(cx, |explorer, cx| explorer.open_in_new_tab(path, cx));
+            .update(cx, |explorer, cx| explorer.open_in_new_tab(target, cx));
     }
 
     /// Starts typing (a click on the empty part of the bar).

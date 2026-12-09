@@ -364,6 +364,7 @@ impl Explorer {
                         this.update_tab(id, |t| t.forget_visit(visit));
                         this.tab_changed(id, cx);
                         cx.emit(ExplorerEvent::Notice(Notice::NoLongerAvailable {
+                            // The notice names the folder as text.
                             path: location.text().into_owned(),
                         }));
                         skipped += 1;

@@ -22,8 +22,10 @@ impl Sidebar {
         match row {
             Row::Place(_) | Row::Folder(_) | Row::Heading { link: Some(_), .. } => {
                 if let Some(target) = row.target() {
+                    // The sidebar keeps its rows' places as text.
+                    let target = Location::parse(target);
                     self.explorer
-                        .update(cx, |e, cx| e.navigate(target.to_string(), NavOptions::default(), cx));
+                        .update(cx, |e, cx| e.navigate(target, NavOptions::default(), cx));
                 }
             }
             Row::Search(s) => cx.emit(SidebarEvent::RunSavedSearch(SavedSearch {
@@ -73,8 +75,9 @@ impl Sidebar {
             .filter(|r| matches!(r, Row::Place(_) | Row::Folder(_)))
             .and_then(Row::target)
         {
-            let target = target.to_string();
-            self.explorer.update(cx, |e, cx| e.open_in_new_tab(&target, cx));
+            // The sidebar keeps its rows' places as text.
+            let target = Location::parse(target);
+            self.explorer.update(cx, |e, cx| e.open_in_new_tab(target, cx));
         }
     }
 

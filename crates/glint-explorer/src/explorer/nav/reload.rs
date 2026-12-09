@@ -59,6 +59,7 @@ impl Explorer {
             }
             this.update(cx, |_, cx| {
                 cx.emit(ExplorerEvent::Notice(Notice::NoLongerAvailable {
+                    // The notice names the folder as text.
                     path: location.text().into_owned(),
                 }));
             })

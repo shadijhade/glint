@@ -17,7 +17,6 @@ use glint_model::grid::TileSize;
 use glint_model::groups::GroupBy;
 use glint_model::i18n::Language;
 use glint_model::location::Location;
-use glint_model::paths::base_name;
 use glint_model::rank::{Visit, frecency, fuzzy_indices, fuzzy_score};
 use glint_model::store::{RemoteConnection, SavedSearch, Theme};
 use glint_model::text::trim;
@@ -426,13 +425,7 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
         out.push(command);
     };
     for place in &inputs.pinned {
-        add(
-            place,
-            base_name(&place.text()).to_string().into(),
-            IconName::Pin,
-            1.5,
-            None,
-        );
+        add(place, place.base_name().into_owned().into(), IconName::Pin, 1.5, None);
     }
     for (id, path) in &inputs.known {
         add(
@@ -446,7 +439,7 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
     for place in used_folders(inputs, &scores, USED_FOLDERS) {
         add(
             &place,
-            base_name(&place.text()).to_string().into(),
+            place.base_name().into_owned().into(),
             IconName::Folder,
             0.,
             Some("amber-500"),

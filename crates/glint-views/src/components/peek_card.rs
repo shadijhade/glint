@@ -109,6 +109,7 @@ fn known(explorer: &Explorer, path: &str, show_hidden: bool) -> (Option<Facts>, 
         explorer
             .peeks()
             .into_iter()
+            // The card's target is text.
             .find(|(peeked, _)| same_path(&peeked.text(), path))
             .map(|(_, listed)| listed)
     });

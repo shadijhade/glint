@@ -650,6 +650,7 @@ impl Sidebar {
         let in_ = if s.folder.is_this_pc() {
             t!("every drive")
         } else {
+            // The row shows the folder by its text.
             SharedString::from(s.folder.text().into_owned())
         };
         let query = SharedString::from(s.query.clone());

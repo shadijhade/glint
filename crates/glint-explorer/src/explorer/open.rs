@@ -31,6 +31,7 @@ impl Explorer {
         };
         let can_get_access = t.no_access().is_some_and(|n| !n.remote && !n.refused);
         cx.emit(ExplorerEvent::Notice(Notice::Closed {
+            // The notice names the folder as text.
             path: t.location.text().into_owned(),
             tab: id,
             from_index: t.listing.as_ref().is_some_and(|l| l.from_index),
@@ -220,6 +221,7 @@ impl Explorer {
                     let message = error.to_string();
                     this.update(cx, |_, cx| {
                         cx.emit(ExplorerEvent::Notice(Notice::CouldNotGetAccess {
+                            // The notice names the folder as text.
                             path: location.text().into_owned(),
                             message,
                         }));

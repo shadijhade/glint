@@ -432,7 +432,7 @@ impl AddressBar {
                 });
                 window.focus(&self.focus, cx);
             }
-            _ => self.open(path, window, cx),
+            _ => self.open(&path, window, cx),
         }
     }
 

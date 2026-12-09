@@ -494,6 +494,7 @@ impl Sidebar {
         };
         kept && same_listing
             && seen.labels == s.labels
+            // The sidebar keeps the folder it was drawn for as text.
             && seen.path == e.current_location().text()
             && Arc::ptr_eq(&seen.known, e.known_folders())
             && Arc::ptr_eq(&seen.drives, e.drives())

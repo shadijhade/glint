@@ -9,6 +9,7 @@ use crate::components::peek_card::{self, PeekHost};
 use crate::explorer::{Explorer, NavOptions};
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
+use glint_model::location::Location;
 use glint_model::paths::{THIS_PC, is_recycle_bin};
 
 impl AddressBar {
@@ -359,7 +360,7 @@ impl AddressBar {
             .active(|s| s.bg(t.pressed))
             .focus_visible(|s| s.border_color(t.ring))
             .tooltip(tip(label.clone()))
-            .on_click(cx.listener(|this, _, window, cx| this.open(THIS_PC.to_string(), window, cx)))
+            .on_click(cx.listener(|this, _, window, cx| this.open(THIS_PC, window, cx)))
             .on_mouse_down(
                 MouseButton::Middle,
                 cx.listener(|this, _, window, cx| {
@@ -721,7 +722,7 @@ impl AddressBar {
             .when(writable, |b| Self::drag_crumb_out(b, &crumb.path, cx))
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.peek.update(cx, PeekHost::hide);
-                this.open(path.clone(), window, cx);
+                this.open(&path, window, cx);
             }))
             .on_mouse_down(
                 MouseButton::Middle,
@@ -760,7 +761,10 @@ impl AddressBar {
                     cx.entity_id().as_u64(),
                     crumb.name.clone(),
                     move |_, cx| {
-                        explorer.update(cx, |e, cx| e.navigate(path.clone(), NavOptions::default(), cx));
+                        // The bar keeps its crumbs' places as text.
+                        explorer.update(cx, |e, cx| {
+                            e.navigate(Location::parse(&path), NavOptions::default(), cx);
+                        });
                     },
                 )
             })
