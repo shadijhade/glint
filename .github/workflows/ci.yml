@@ -7,7 +7,7 @@ name: CI
 #             glint-core and shadui-index
 #   ui-tests  the tests of glint-kit, glint-explorer, glint-views and glint-ui
 #   imports   a release build, then the check that it imports only what Windows 10 1809 has
-#   docs      cargo doc with warnings denied, for every crate but glint-ui and glint
+#   docs      cargo doc with warnings denied, for every crate
 #   deny      cargo-deny (advisories, licenses, sources) and the third-party notices
 #   msrv      cargo check with the Rust version in Cargo.toml's rust-version
 #
@@ -175,7 +175,7 @@ jobs:
       - name: Docs with warnings denied
         env:
           RUSTDOCFLAGS: -D warnings
-        run: cargo doc --workspace --exclude glint-ui --exclude glint --no-deps --document-private-items --locked
+        run: cargo doc --workspace --no-deps --document-private-items --locked
 
   deny:
     name: dependencies and licenses
