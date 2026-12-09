@@ -10,7 +10,6 @@ use super::{AddressBar, AddressBarEvent};
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use glint_model::location::Location;
-use glint_model::paths::{THIS_PC, is_folder_path};
 use glint_model::plain::plain_query_with;
 use glint_model::store::{SavedSearch, SearchOptionKey, SearchOptions};
 use glint_model::text::trim;
@@ -170,9 +169,9 @@ impl AddressBar {
             cx.notify();
             return;
         }
-        let path = &self.seen.path;
+        let location = &self.seen.location;
         // Where there is no folder to search below, only a drive path typed in the box does.
-        if path != THIS_PC && !is_folder_path(path) && !starts_with_drive(trimmed) {
+        if !location.is_this_pc() && !location.is_folder_path() && !starts_with_drive(trimmed) {
             cx.notify();
             return;
         }
@@ -232,10 +231,18 @@ impl AddressBar {
             SearchOptionKey::Ocr => o.ocr,
         };
         crate::persistence::update_app(cx, |app| app.set_option(key, !on));
-        if self.seen.tab_state.has_find {
+        let scope = self
+            .explorer
+            .read(cx)
+            .active_tab()
+            .and_then(|tab| tab.find.as_ref())
+            .map(|find| find.scope.clone());
+        if self.seen.tab_state.has_find
+            && let Some(scope) = scope
+        {
             cx.emit(AddressBarEvent::RerunFind {
                 query: self.seen.filter.clone(),
-                scope: String::new(),
+                scope,
             });
         }
         cx.notify();

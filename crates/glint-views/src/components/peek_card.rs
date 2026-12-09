@@ -15,7 +15,7 @@ use crate::explorer::{Explorer, KnownId, Listed};
 use crate::kit::prelude::*;
 use crate::{i18n, state, theme};
 use glint_model::entries::{FileEntry, is_hidden};
-use glint_model::paths::{into_text, same_path};
+use glint_model::location::Location;
 use std::time::Duration;
 
 /// How long the pointer rests on a tab or a crumb before its card opens.
@@ -33,7 +33,7 @@ pub struct Target {
     /// The element the pointer is on (told apart from the other elements of the card, for `PeekHost::leave`).
     pub element: SharedString,
     /// The folder.
-    pub path: String,
+    pub location: Location,
     /// Its name as the element shows it.
     pub name: SharedString,
     /// A line under the rest (what pressing the element does), if any.
@@ -89,12 +89,12 @@ impl Facts {
     }
 }
 
-/// What is known of the folder at `path`: a tab that shows it, else what was read ahead, and its known folder id.
-fn known(explorer: &Explorer, path: &str, show_hidden: bool) -> (Option<Facts>, Option<KnownId>) {
+/// What is known of the folder at `location`: a tab that shows it, else what was read ahead, and its known folder id.
+fn known(explorer: &Explorer, location: &Location, show_hidden: bool) -> (Option<Facts>, Option<KnownId>) {
     let known_id = explorer
         .known_folders()
         .iter()
-        .find(|k| same_path(&into_text(&k.path), path))
+        .find(|k| location.same(&Location::from_path(&k.path)))
         .map(|k| k.id);
     let shown = explorer
         .panes()
@@ -103,14 +103,12 @@ fn known(explorer: &Explorer, path: &str, show_hidden: bool) -> (Option<Facts>, 
         .filter_map(|id| explorer.tab(*id))
         .filter(|tab| tab.find.is_none())
         .filter_map(|tab| tab.listing.as_ref())
-        // The card's target is text.
-        .find(|listed| same_path(&listed.path.text(), path));
+        .find(|listed| listed.path.same(location));
     let listed = shown.or_else(|| {
         explorer
             .peeks()
             .into_iter()
-            // The card's target is text.
-            .find(|(peeked, _)| same_path(&peeked.text(), path))
+            .find(|(peeked, _)| peeked.same(location))
             .map(|(_, listed)| listed)
     });
     (listed.map(|l| Facts::of(l, show_hidden)), known_id)
@@ -301,11 +299,14 @@ impl PeekHost {
             return;
         }
         let show_hidden = state::settings(cx).show_hidden;
-        let (facts, known_id) = known(self.explorer.read(cx), &target.path, show_hidden);
+        let (facts, known_id) = known(self.explorer.read(cx), &target.location, show_hidden);
         // Nothing known of it: have it read ahead, and the card fills in when it arrives.
-        if facts.is_none() && target.read_ahead {
+        if facts.is_none()
+            && target.read_ahead
+            && let Location::Disk(folder) = &target.location
+        {
             self.explorer
-                .update(cx, |explorer, cx| explorer.prefetch_folder(&target.path, cx));
+                .update(cx, |explorer, cx| explorer.prefetch_folder(folder, cx));
         }
         self.arrivals += 1;
         let facts_arrival = u64::from(facts.is_some());
@@ -326,7 +327,7 @@ impl PeekHost {
             return;
         };
         let show_hidden = state::settings(cx).show_hidden;
-        let (facts, known_id) = known(self.explorer.read(cx), &shown.target.path, show_hidden);
+        let (facts, known_id) = known(self.explorer.read(cx), &shown.target.location, show_hidden);
         if facts != shown.facts || known_id != shown.known {
             if let Some(shown) = self.shown.as_mut() {
                 if facts.is_some() && shown.facts != facts {
@@ -341,7 +342,8 @@ impl PeekHost {
 
     /// The card's words for a screen reader: name, path, what it holds.
     fn describe(shown: &Shown) -> String {
-        let mut parts = vec![shown.target.name.to_string(), shown.target.path.clone()];
+        // The path is said as text.
+        let mut parts = vec![shown.target.name.to_string(), shown.target.location.text().into_owned()];
         parts.extend(shown.facts.iter().map(|facts| facts.words.to_string()));
         parts.extend(shown.target.hint.iter().map(ToString::to_string));
         parts.join(", ")
@@ -499,7 +501,8 @@ fn card(shown: &Shown, rtl: bool, reduce: bool, t: &theme::Tokens, cx: &App) -> 
                 .truncate()
                 .text_size(theme::size::XS)
                 .text_color(t.muted_foreground)
-                .child(isolate(elide_middle(&shown.target.path, 48))),
+                // The path is shown as text.
+                .child(isolate(elide_middle(&shown.target.location.text(), 48))),
         )
         .children(facts_block)
         .children(shown.target.hint.clone().map(|hint| hint_row(hint, rtl, t)))

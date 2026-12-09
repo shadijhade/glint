@@ -27,12 +27,10 @@ use crate::{i18n, t, theme};
 use completion::{Look, Suggestion, Typed};
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
-use glint_model::paths::{THIS_PC, crumbs, in_archive_path, is_gallery, is_recent, is_recycle_bin, same_path};
 use look::{eased, look_icon, suggestion_name, tip};
-use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -61,8 +59,9 @@ pub enum AddressBarEvent {
     LeaveFind,
     /// The search was cleared (Escape or the clear button; the filter is already empty).
     ClearFind,
-    /// Refresh (F5) while search results are shown: run that search again.
-    RerunFind { query: String, scope: String },
+    /// Refresh (F5) while search results are shown: run that search again. `scope` is the folder it covers, or This PC
+    /// for every drive.
+    RerunFind { query: String, scope: Location },
 }
 
 /// One breadcrumb as the bar draws it.
@@ -70,7 +69,7 @@ pub enum AddressBarEvent {
 struct CrumbView {
     /// What it shows: a drive by its name, a place by its own, a folder by its name.
     name: String,
-    path: String,
+    location: Location,
     /// An archive on the way, opened like a folder.
     archive: bool,
     /// The Recycle Bin, Recent or the Gallery: nothing to go into below.
@@ -130,7 +129,7 @@ impl TabState {
 #[derive(Clone, Debug, PartialEq)]
 struct Seen {
     tab: TabId,
-    path: String,
+    location: Location,
     /// Where Back goes, if anywhere.
     back: Option<Place>,
     /// Where Forward goes, if anywhere.
@@ -164,10 +163,8 @@ impl Seen {
     /// explorer changes on every key press, and the bar is told each time.
     fn still(&self, explorer: &Explorer) -> bool {
         let tab = explorer.active_tab();
-        // The bar holds the folder as text.
-        let path = tab.map_or(Cow::Borrowed(THIS_PC), |t| t.location.text());
         self.tab == explorer.active_tab_id()
-            && self.path == path
+            && tab.map_or_else(|| self.location.is_this_pc(), |t| t.location == self.location)
             && Place::same(self.back.as_ref(), tab.and_then(|t| t.back.last()))
             && Place::same(self.forward.as_ref(), tab.and_then(|t| t.forward.first()))
             && self.tab_state == TabState::of(tab)
@@ -184,46 +181,43 @@ impl Seen {
         let tab = explorer.active_tab();
         let this_pc = Location::default();
         let location = tab.map_or(&this_pc, |t| &t.location);
-        // The bar shows the folder and its crumbs as text.
-        let path = location.text().into_owned();
         let archive = tab.and_then(|t| t.archive());
-        // The crumbs are text.
-        let is_archive = |crumb: &str| {
-            archive.is_some_and(|a| same_path(crumb, &a.path.text()) || same_path(crumb, &a.outer.to_string_lossy()))
+        let is_archive = |crumb: &Location| {
+            archive.is_some_and(|a| crumb.same(&a.path) || crumb.same(&Location::from_path(&a.outer)))
         };
         let drives = explorer.drives().clone();
-        let trail = crumbs(&path);
-        let crumbs = trail
-            .iter()
+        let crumbs = location
+            .crumbs()
+            .into_iter()
             .enumerate()
             .map(|(i, crumb)| {
-                let place =
-                    i == 0 && (is_recycle_bin(&crumb.path) || is_recent(&crumb.path) || is_gallery(&crumb.path));
-                let drive = (i == 0)
-                    .then(|| drives.iter().find(|d| same_path(&d.path, &crumb.path)))
-                    .flatten();
+                let place = i == 0
+                    && (crumb.location.is_recycle_bin() || crumb.location.is_recent() || crumb.location.is_gallery());
+                let drive = (i == 0).then(|| explorer::drive_at(&drives, &crumb.location)).flatten();
                 // A drive by its name; a place by its own.
                 let name = if i != 0 {
                     // A known folder ("Desktop") by the name the sidebar gives it, in the interface's language.
-                    if explorer.known_id_of(Path::new(&crumb.path)).is_some() {
-                        // The crumbs keep their paths as text.
-                        explorer.tab_name(&Location::parse(&crumb.path))
+                    if let Location::Disk(path) = &crumb.location
+                        && explorer.known_id_of(path).is_some()
+                    {
+                        explorer.tab_name(&crumb.location)
                     } else {
-                        crumb.name.clone()
+                        crumb.name
                     }
                 } else if place {
                     place_name(&crumb.name)
                 } else if let Some(drive) = drive {
                     explorer::drive_name(drive)
                 } else {
-                    crumb.path.clone()
+                    // A root that is no drive is shown by its path.
+                    crumb.location.text().into_owned()
                 };
                 CrumbView {
                     name,
-                    path: crumb.path.clone(),
-                    archive: is_archive(&crumb.path),
+                    archive: is_archive(&crumb.location),
                     place,
                     drive: drive.map(|d| d.kind),
+                    location: crumb.location,
                 }
             })
             .collect();
@@ -237,7 +231,7 @@ impl Seen {
             dual: explorer.is_dual(),
             pane: explorer.active_pane(),
             folder_name: explorer.tab_name(location),
-            path,
+            location: location.clone(),
             drives,
             known: explorer.known_folders().clone(),
             crumbs,
@@ -303,7 +297,7 @@ pub struct AddressBar {
     plain: Option<glint_model::plain::Plain>,
     find_timer: Option<Task<()>>,
     /// A crumb pressed, and where: dragged past [`DRAG_THRESHOLD`] with the button down, it drags its folder out.
-    crumb_press: Option<(String, Point<Pixels>)>,
+    crumb_press: Option<(PathBuf, Point<Pixels>)>,
     /// The crumb dragged files are held over, lit while they are.
     drop_over: Option<usize>,
     /// The card a parent folder's crumb or arrow shows when the pointer rests on it: what the folder holds.
@@ -464,27 +458,19 @@ impl AddressBar {
         let refreshing = self.explorer.update(cx, Explorer::refresh);
         match refreshing {
             Refresh::Folder(task) => task.detach(),
-            // The bar's events name the folder as text.
-            Refresh::Search { query, scope } => cx.emit(AddressBarEvent::RerunFind {
-                query,
-                scope: scope.text().into_owned(),
-            }),
+            Refresh::Search { query, scope } => cx.emit(AddressBarEvent::RerunFind { query, scope }),
         }
     }
 
     /// A crumb or menu item: opens the folder here; the keyboard stays in the bar.
-    fn open(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
-        // The bar keeps its crumbs' places as text.
-        let target = Location::parse(path);
+    fn open(&mut self, target: Location, window: &mut Window, cx: &mut Context<Self>) {
         self.explorer
             .update(cx, |explorer, cx| explorer.navigate(target, NavOptions::default(), cx));
         window.focus(&self.focus, cx);
     }
 
     /// Middle click: the folder in a new tab, and you stay where you are.
-    fn open_in_new_tab(&mut self, path: &str, cx: &mut Context<Self>) {
-        // The bar keeps its crumbs' places as text.
-        let target = Location::parse(path);
+    fn open_in_new_tab(&mut self, target: Location, cx: &mut Context<Self>) {
         self.explorer
             .update(cx, |explorer, cx| explorer.open_in_new_tab(target, cx));
     }
@@ -496,7 +482,8 @@ impl AddressBar {
 
     /// Copies the folder's path (the button at the end of the bar).
     fn copy_path(&mut self, cx: &mut Context<Self>) {
-        cx.write_to_clipboard(ClipboardItem::new_string(self.seen.path.clone()));
+        // The clipboard takes the path as text.
+        cx.write_to_clipboard(ClipboardItem::new_string(self.seen.location.text().into_owned()));
         self.copied = true;
         self.copied_task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(COPIED_FOR).await;
@@ -563,7 +550,7 @@ impl Render for AddressBar {
             self.history_button(forward, false, cx)
         });
         let up = button("address-up", IconName::ArrowUp, t!("Up (Alt+Up)"))
-            .disabled(seen.path == THIS_PC)
+            .disabled(seen.location.is_this_pc())
             .on_click(cx.listener(|this, _, _, cx| this.go_up(cx)));
         // The spinner stands in for the arrow while the folder loads (a loading button would stop answering).
         let refresh = md.then(|| {
@@ -598,7 +585,7 @@ impl Render for AddressBar {
                     .flex_none()
                     .child(eased("address-back-fade", seen.back.is_some(), back, cx))
                     .children(forward.map(|forward| eased("address-forward-fade", seen.forward.is_some(), forward, cx)))
-                    .child(eased("address-up-fade", seen.path != THIS_PC, up, cx))
+                    .child(eased("address-up-fade", !seen.location.is_this_pc(), up, cx))
                     .children(refresh),
             )
             .child(omni)
@@ -609,14 +596,12 @@ impl AddressBar {
     /// The card a crumb (or its arrow, with the `hint` that says what pressing it does) asks for: a folder on disk,
     /// whose listing may be known already. Crumbs of places that are no folder and archives have none.
     fn crumb_peek(crumb: &CrumbView, hint: Option<SharedString>) -> Option<peek_card::Target> {
+        // The card and its elements are told apart by the folder's key.
+        let key = crumb.location.map_key();
         crumb_takes_files(crumb).then(|| peek_card::Target {
-            key: SharedString::from(format!("crumb-{}", crumb.path)),
-            element: SharedString::from(format!(
-                "{}-{}",
-                if hint.is_some() { "arrow" } else { "crumb" },
-                crumb.path
-            )),
-            path: crumb.path.clone(),
+            key: SharedString::from(format!("crumb-{key}")),
+            element: SharedString::from(format!("{}-{key}", if hint.is_some() { "arrow" } else { "crumb" })),
+            location: crumb.location.clone(),
             name: SharedString::from(crumb.name.clone()),
             hint,
             read_ahead: true,
@@ -624,15 +609,18 @@ impl AddressBar {
     }
 }
 
-/// Whether a folder crumb takes files dropped on it and can be dragged out: a folder on disk, not an archive, This
-/// PC, the Recycle Bin, Recent or the Gallery.
+/// The folder on disk a crumb is, when it takes files dropped on it and can be dragged out: not an archive, This PC,
+/// the Recycle Bin, Recent or the Gallery.
+fn crumb_folder(crumb: &CrumbView) -> Option<&Path> {
+    match &crumb.location {
+        Location::Disk(folder) if !crumb.archive => Some(folder),
+        _ => None,
+    }
+}
+
+/// Whether a folder crumb takes files dropped on it and can be dragged out ([`crumb_folder`]).
 fn crumb_takes_files(crumb: &CrumbView) -> bool {
-    !crumb.archive
-        && !in_archive_path(&crumb.path)
-        && !is_recycle_bin(&crumb.path)
-        && !is_recent(&crumb.path)
-        && !is_gallery(&crumb.path)
-        && crumb.path != THIS_PC
+    crumb_folder(crumb).is_some()
 }
 
 #[cfg(test)]

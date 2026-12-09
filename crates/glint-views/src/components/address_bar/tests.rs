@@ -2,9 +2,10 @@
 //! real window, real clicks and keys.
 
 use super::*;
-use crate::explorer::fake::{FakeDisk, file, folder, hidden};
+use crate::explorer::fake::{FakeDisk, file, folder, hidden, path_with_unit};
 use crate::explorer::{Drive, DriveKind};
 use crate::testing;
+use glint_model::entries::{RawEntry, with_details};
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 
@@ -510,6 +511,43 @@ fn a_click_on_a_suggestion_opens_it_without_the_box_giving_up_first(cx: &mut Tes
     assert!(!rig.bar.read_with(&rig.visual, |bar, _| bar.is_editing()));
 }
 
+/// `C:\Users` with a folder whose name ends in an unpaired surrogate, beside `me` and `other`: the folder's path.
+fn with_odd_folder(rig: &Rig) -> PathBuf {
+    let odd = path_with_unit("C:\\Users\\a", 0xD800, "");
+    let entry = with_details(
+        RawEntry {
+            name: odd.file_name().unwrap_or_default().to_os_string(),
+            dir: true,
+            ..Default::default()
+        },
+        Path::new("C:\\Users"),
+    );
+    rig.disk.folder(
+        "C:\\Users",
+        vec![entry, folder("C:\\Users", "me"), folder("C:\\Users", "other")],
+    );
+    // The fake files its folders by their paths as text.
+    rig.disk.folder("C:\\Users\\a\u{FFFD}", vec![]);
+    odd
+}
+
+/// Whether the folder shown is `folder`, every unit of it.
+fn shows(rig: &mut Rig, folder: &Path) -> bool {
+    rig.explorer
+        .read_with(&rig.visual, |e, _| *e.current_location() == Location::from_path(folder))
+}
+
+#[gpui_kit::test]
+fn a_folder_whose_name_is_not_valid_unicode_opens_from_a_crumbs_menu(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users\\me");
+    let odd = with_odd_folder(&rig);
+    rig.click(("address-chevron", 1usize));
+    assert_eq!(rig.roles(Role::MenuItem), ["a\u{FFFD}", "me", "other"]);
+    rig.click(("address-flyout-item", 0usize));
+    assert!(shows(&mut rig, &odd), "the menu opened the folder itself");
+}
+
 #[gpui_kit::test]
 fn up_from_nothing_goes_to_the_last_suggestion_and_down_from_the_last_wraps(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -922,7 +960,7 @@ fn a_crumb_pulled_away_leaves_the_press_to_its_drag_and_a_release_forgets_it(cx:
         window.render_frame(cx);
         window.pointer_down(at, MouseButton::Left, cx);
     });
-    assert_eq!(pressed(&mut rig).as_deref(), Some("C:\\Users"));
+    assert_eq!(pressed(&mut rig).as_deref(), Some(Path::new("C:\\Users")));
     // A small move is still a click in the making.
     rig.visual
         .update(|window, cx| window.pointer_move(at + point(px(2.), px(0.)), Some(MouseButton::Left), cx));
@@ -1004,7 +1042,7 @@ fn files_dropped_on_a_crumb_go_into_its_folder_with_the_drag_words(cx: &mut Test
     let _guard = testing::lock();
     let mut rig = rig(cx, false, 1400., "C:\\Users\\me\\Documents");
     let answers = DropAnswers::default();
-    let files = vec![std::path::PathBuf::from("C:\\Users\\readme.txt")];
+    let files = vec![PathBuf::from("C:\\Users\\readme.txt")];
     let (x, y) = rig.centre("me");
     rig.drop_event(
         &answers,

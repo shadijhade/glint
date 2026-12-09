@@ -16,11 +16,8 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop::DropEffect;
 use crate::platform::secondary;
 use crate::{i18n, state, t, theme};
-use glint_model::location::Location;
-use glint_model::paths::{
-    THIS_PC, into_text, is_gallery, is_recent, is_recycle_bin, is_root, is_shadow_path, same_path,
-};
-use std::borrow::Cow;
+use glint_model::location::{Location, Place};
+use glint_model::paths::is_shadow_path;
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -136,7 +133,7 @@ struct TabData {
     drop_into: Option<PathBuf>,
     /// The folder the tab's peek card is about, when it has one: a tab on a folder, not a search or a place that
     /// is no folder (This PC, the Recycle Bin, Recent, the Gallery).
-    peek: Option<String>,
+    peek: Option<Location>,
 }
 
 /// A pane's strip as drawn.
@@ -174,83 +171,67 @@ fn drive_title(drive: &Drive) -> String {
 
 /// What a tab is called: a search's query, the fixed names translated, a drive's name, a folder's name.
 pub(crate) fn name_of(explorer: &Explorer, tab: Option<&Tab>) -> String {
-    let this_pc = Location::default();
-    let location = tab.map_or(&this_pc, |t| &t.location);
-    // A tab is named from its location's text.
-    let text = location.text();
-    let path = text.as_ref();
     if let Some(find) = tab.and_then(|t| t.find.as_ref()) {
         return find.query.clone();
     }
-    if path == THIS_PC {
-        t!("This PC").to_string()
-    } else if is_recycle_bin(path) {
-        t!("Recycle Bin").to_string()
-    } else if is_recent(path) {
-        t!("Recent").to_string()
-    } else if is_gallery(path) {
-        t!("Gallery").to_string()
-    } else if is_root(path) && !is_shadow_path(path) {
-        match explorer.drives().iter().find(|d| same_path(&d.path, path)) {
-            Some(drive) => drive_title(drive),
-            None => path.to_string(),
+    let this_pc = Location::default();
+    let location = tab.map_or(&this_pc, |t| &t.location);
+    match location {
+        Location::Place(Place::ThisPc) => t!("This PC").to_string(),
+        Location::Place(Place::RecycleBin) => t!("Recycle Bin").to_string(),
+        Location::Place(Place::Recent) => t!("Recent").to_string(),
+        Location::Place(Place::Gallery) => t!("Gallery").to_string(),
+        // A shadow copy is told by its text, and a root no drive has is named by its path.
+        _ if location.is_root() && !is_shadow_path(&location.text()) => {
+            explorer::drive_at(explorer.drives(), location).map_or_else(|| location.text().into_owned(), drive_title)
         }
-    } else {
-        explorer.tab_name(location)
+        _ => explorer.tab_name(location),
     }
 }
 
 /// The picture for what a tab shows: a search, a special place, a known folder, a drive, else a folder.
 pub(crate) fn glyph_of(explorer: &Explorer, tab: Option<&Tab>) -> Glyph {
-    // A tab's picture is told from its location's text.
-    let text = tab.map_or(Cow::Borrowed(THIS_PC), |t| t.location.text());
-    let path = text.as_ref();
     if tab.is_some_and(|t| t.find.is_some()) {
-        Glyph::Search
-    } else if path == THIS_PC {
-        Glyph::ThisPc
-    } else if is_recycle_bin(path) {
-        Glyph::RecycleBin
-    } else if is_recent(path) {
-        Glyph::Recent
-    } else if is_gallery(path) {
-        Glyph::Gallery
-    } else if let Some(known) = explorer
-        .known_folders()
-        .iter()
-        .find(|k| same_path(&into_text(&k.path), path))
-    {
-        Glyph::Known(known.id)
-    } else if !is_root(path) {
-        Glyph::Folder
-    } else {
-        let kind = explorer
-            .drives()
-            .iter()
-            .find(|d| same_path(&d.path, path))
-            .map_or(DriveKind::Fixed, |d| d.kind);
-        Glyph::Drive(kind)
+        return Glyph::Search;
+    }
+    let this_pc = Location::default();
+    let location = tab.map_or(&this_pc, |t| &t.location);
+    match location {
+        Location::Place(Place::ThisPc) => Glyph::ThisPc,
+        Location::Place(Place::RecycleBin) => Glyph::RecycleBin,
+        Location::Place(Place::Recent) => Glyph::Recent,
+        Location::Place(Place::Gallery) => Glyph::Gallery,
+        _ => {
+            if let Some(known) = explorer
+                .known_folders()
+                .iter()
+                .find(|k| location.same(&Location::from_path(&k.path)))
+            {
+                Glyph::Known(known.id)
+            } else if !location.is_root() {
+                Glyph::Folder
+            } else {
+                let kind = explorer::drive_at(explorer.drives(), location).map_or(DriveKind::Fixed, |d| d.kind);
+                Glyph::Drive(kind)
+            }
+        }
     }
 }
 
 /// The tab as drawn.
 fn tab_data(explorer: &Explorer, id: TabId) -> TabData {
     let tab = explorer.tab(id);
-    // The tooltip names the location by its text.
-    let text = tab.map_or(Cow::Borrowed(THIS_PC), |t| t.location.text());
-    let path = text.as_ref();
+    let this_pc = Location::default();
+    let location = tab.map_or(&this_pc, |t| &t.location);
     let query = tab.and_then(|t| t.find.as_ref()).map(|f| f.query.as_str());
     let name = name_of(explorer, tab);
-    let place: String = if path == THIS_PC {
-        t!("This PC").to_string()
-    } else if is_recycle_bin(path) {
-        t!("Recycle Bin").to_string()
-    } else if is_recent(path) {
-        t!("Recent: the files opened lately").to_string()
-    } else if is_gallery(path) {
-        t!("Gallery: your photos and videos").to_string()
-    } else {
-        path.to_string()
+    let place: String = match location {
+        Location::Place(Place::ThisPc) => t!("This PC").to_string(),
+        Location::Place(Place::RecycleBin) => t!("Recycle Bin").to_string(),
+        Location::Place(Place::Recent) => t!("Recent: the files opened lately").to_string(),
+        Location::Place(Place::Gallery) => t!("Gallery: your photos and videos").to_string(),
+        // The tooltip shows a folder's path as text.
+        _ => location.text().into_owned(),
     };
     let tooltip = match query {
         Some(query) => t!("Search results for “{query}” in {place}", query = query, place = place).to_string(),
@@ -283,8 +264,7 @@ fn tab_data(explorer: &Explorer, id: TabId) -> TabData {
                     && !t.location.is_recent()
                     && !t.location.is_gallery()
             })
-            // The peek card names its folder as text.
-            .map(|t| t.location.text().into_owned()),
+            .map(|t| t.location.clone()),
     }
 }
 
@@ -766,14 +746,14 @@ impl TabStrip {
         let explorer = self.explorer.clone();
         let folder = {
             let e = explorer.read(cx);
-            // A new window is started with its folder as text.
-            e.tab(id).map(|tab| e.new_window_folder(Some(&tab.location.text())))
+            e.tab(id).map(|tab| e.new_window_folder(Some(&tab.location)))
         };
         let Some(folder) = folder else {
             return;
         };
         let at = secondary::screen_point(window, position);
-        secondary::open_window(window, cx, &folder, Some(at), move |_, cx| {
+        // A new window is started with its folder as text on its command line.
+        secondary::open_window(window, cx, &folder.text(), Some(at), move |_, cx| {
             explorer.update(cx, |e, cx| {
                 let tabs: usize = e.panes().iter().map(|pane| pane.tabs.len()).sum();
                 if tabs > 1 {

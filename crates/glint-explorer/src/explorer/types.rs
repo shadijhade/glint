@@ -4,7 +4,7 @@
 
 use glint_model::entries::{FileEntry, InArchive};
 use glint_model::location::{Location, Place};
-use glint_model::paths::{is_root, is_shadow_path, same_path, shadow_name};
+use glint_model::paths::{is_root, is_shadow_path, shadow_name};
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -85,6 +85,13 @@ pub fn drive_name(drive: &Drive) -> String {
     }
 }
 
+/// The drive whose root `location` is, in any case and with or without a closing separator.
+#[must_use]
+pub fn drive_at<'a>(drives: &'a [Drive], location: &Location) -> Option<&'a Drive> {
+    // glint-core names a drive's root as text.
+    drives.iter().find(|d| location.same(&Location::parse(&d.path)))
+}
+
 /// "This PC", "Recycle Bin", a drive's name, or the folder's. The fixed names ("This PC", "Recycle Bin", "Recent",
 /// "Gallery") are in the interface's language; a folder's own name is as it is.
 #[must_use]
@@ -96,7 +103,7 @@ pub fn tab_name(location: &Location, drives: &[Drive]) -> String {
         Location::Place(Place::Gallery) => return crate::t!("Gallery").to_string(),
         Location::Disk(_) | Location::Archive { .. } => {}
     }
-    // The rules for shadow copies, and the drives' paths, are text.
+    // The rules for shadow copies are text, and a root no drive has is named by its path.
     let path = location.text();
     if is_shadow_path(&path) && is_root(&path) {
         return shadow_name(&path);
@@ -104,7 +111,7 @@ pub fn tab_name(location: &Location, drives: &[Drive]) -> String {
     if !location.is_root() {
         return location.base_name().into_owned();
     }
-    match drives.iter().find(|d| same_path(&d.path, &path)) {
+    match drive_at(drives, location) {
         Some(drive) => drive_name(drive),
         None => path.into_owned(),
     }

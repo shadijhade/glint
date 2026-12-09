@@ -4,30 +4,25 @@ use super::completion::{self, Ask};
 use super::{AddressBar, AddressBarEvent, RANK_IN_BACKGROUND};
 use crate::kit::prelude::*;
 use crate::state;
-use glint_model::location::Location;
-use glint_model::paths::{THIS_PC, is_gallery, is_recent, is_recycle_bin};
+use glint_model::location::{Location, Place};
 use std::rc::Rc;
 
 impl AddressBar {
-    /// The path as the box starts out: the places by name, a folder by its whole path.
-    fn typed_path(path: &str) -> String {
-        if path == THIS_PC {
-            "This PC".to_string()
-        } else if is_recycle_bin(path) {
-            "Recycle Bin".to_string()
-        } else if is_recent(path) {
-            "Recent".to_string()
-        } else if is_gallery(path) {
-            "Gallery".to_string()
-        } else {
-            path.to_string()
+    /// The path as the box starts out: the places by name, a folder by its whole path (the box holds text).
+    fn typed_path(location: &Location) -> String {
+        match location {
+            Location::Place(Place::ThisPc) => "This PC".to_string(),
+            Location::Place(Place::RecycleBin) => "Recycle Bin".to_string(),
+            Location::Place(Place::Recent) => "Recent".to_string(),
+            Location::Place(Place::Gallery) => "Gallery".to_string(),
+            Location::Disk(_) | Location::Archive { .. } => location.text().into_owned(),
         }
     }
 
     /// Shows the box with the path in it, all selected, and the keyboard in it.
     pub(super) fn begin_editing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.editing = true;
-        let text = Self::typed_path(&self.seen.path);
+        let text = Self::typed_path(&self.seen.location);
         self.edit.update(cx, |input, cx| {
             input.set_value(text, window, cx);
             input.select_all(window, cx);
@@ -84,10 +79,11 @@ impl AddressBar {
             }
             InputEvent::PressEnter { .. } => {
                 let text = self.edit.read(cx).value().to_string();
+                // A suggestion chosen opens as its path would if it were typed.
                 let target = self
                     .active
                     .and_then(|i| self.suggestions.get(i))
-                    .map_or(text, |s| s.path.clone());
+                    .map_or(text, |s| s.text().into_owned());
                 self.go(&target, window, cx);
             }
             InputEvent::Blur => {
@@ -141,6 +137,7 @@ impl AddressBar {
 
     /// Reads the typed folder without waiting for it.
     fn list_folder(&mut self, dir: &str, key: String, cx: &mut Context<Self>) {
+        // The folder typed so far, read as it is written.
         let reading = self.source.list(&Location::parse(dir));
         let asked = key.clone();
         let task = cx.spawn(async move |this, cx| {

@@ -83,7 +83,7 @@ fn target(path: &str, name: &str, element: &str) -> Target {
     Target {
         key: SharedString::from(format!("card-{path}")),
         element: SharedString::from(element.to_string()),
-        path: path.to_string(),
+        location: Location::parse(path),
         name: SharedString::from(name.to_string()),
         hint: None,
         read_ahead: true,

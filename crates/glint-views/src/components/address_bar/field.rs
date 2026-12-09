@@ -1,8 +1,8 @@
 //! Drawing the field: the crumbs at its start, where a path is typed with its suggestions, and the search at its end.
 
 use super::{
-    AddressBar, AddressBarEvent, CrumbView, DRAG_THRESHOLD, Look, Suggestion, crumb_takes_files, flyout, keys,
-    look_icon, suggestion_name, tip,
+    AddressBar, AddressBarEvent, CrumbView, DRAG_THRESHOLD, Look, Suggestion, crumb_folder, crumb_takes_files, flyout,
+    keys, look_icon, suggestion_name, tip,
 };
 use super::{ListCancel, ListComplete, ListDown, ListUp};
 use crate::components::peek_card::{self, PeekHost};
@@ -10,7 +10,7 @@ use crate::explorer::{Explorer, NavOptions};
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use glint_model::location::Location;
-use glint_model::paths::{THIS_PC, is_recycle_bin};
+use std::path::{Path, PathBuf};
 
 impl AddressBar {
     /// One field for where you are and what you look for: the crumbs at its start, the search at its end.
@@ -178,7 +178,8 @@ impl AddressBar {
             .enumerate()
             .map(|(ix, item)| {
                 let active = self.active == Some(ix);
-                let path = item.path.clone();
+                // A suggestion chosen opens as its path would if it were typed.
+                let path = item.text().into_owned();
                 let name = suggestion_name(item);
                 align_row(2.)
                     .id(("address-suggestion", ix))
@@ -286,7 +287,7 @@ impl AddressBar {
     fn crumb_bar(&mut self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let seen = self.seen.clone();
         let layout = self.measure.borrow().layout;
-        let on_this_pc = seen.path == THIS_PC;
+        let on_this_pc = seen.location.is_this_pc();
         let n = seen.crumbs.len();
         let folded = layout.folded.min(n.saturating_sub(1));
 
@@ -298,8 +299,8 @@ impl AddressBar {
                 id: "address-roots".into(),
                 label: t!("Drives and places"),
                 at: flyout::At::Roots,
-                folder: THIS_PC.to_string(),
-                active_child: seen.crumbs.first().map(|c| c.path.clone()),
+                folder: Location::default(),
+                active_child: seen.crumbs.first().map(|c| c.location.clone()),
             };
             self.chevron(chevron, t, cx)
         });
@@ -360,12 +361,12 @@ impl AddressBar {
             .active(|s| s.bg(t.pressed))
             .focus_visible(|s| s.border_color(t.ring))
             .tooltip(tip(label.clone()))
-            .on_click(cx.listener(|this, _, window, cx| this.open(THIS_PC, window, cx)))
+            .on_click(cx.listener(|this, _, window, cx| this.open(Location::default(), window, cx)))
             .on_mouse_down(
                 MouseButton::Middle,
                 cx.listener(|this, _, window, cx| {
                     window.prevent_default();
-                    this.open_in_new_tab(THIS_PC, cx);
+                    this.open_in_new_tab(Location::default(), cx);
                 }),
             )
             .child(icon(IconName::Monitor).size_4().text_color(t.muted_foreground))
@@ -400,7 +401,13 @@ impl AddressBar {
             .focus_visible(|s| s.border_color(t.ring))
             .tooltip(tip(label))
             .on_click(cx.listener(move |this, _, window, cx| {
-                this.open_flyout(flyout::At::Folded, "", None, Some(given.clone()), window, cx);
+                this.open_flyout(
+                    flyout::At::Folded,
+                    flyout::Items::Given(given.clone()),
+                    None,
+                    window,
+                    cx,
+                );
             }))
             .child(icon(IconName::Ellipsis).size_4());
         let last_folded = &seen.crumbs[folded - 1];
@@ -408,8 +415,8 @@ impl AddressBar {
             id: "address-folded-next".into(),
             label: t!("Subfolders of {name}", name = last_folded.name),
             at: flyout::At::Crumb(folded - 1),
-            folder: last_folded.path.clone(),
-            active_child: seen.crumbs.get(folded).map(|c| c.path.clone()),
+            folder: last_folded.location.clone(),
+            active_child: seen.crumbs.get(folded).map(|c| c.location.clone()),
         };
         let chevron = self.chevron(chevron, t, cx);
         row_start()
@@ -530,19 +537,13 @@ impl AddressBar {
                     return;
                 };
                 cx.notify();
-                let Some(dest) = this
-                    .seen
-                    .crumbs
-                    .get(i)
-                    .filter(|c| crumb_takes_files(c))
-                    .map(|c| c.path.clone())
-                else {
+                let Some(dest) = this.seen.crumbs.get(i).and_then(crumb_folder).map(Path::to_path_buf) else {
                     return;
                 };
                 let moves = crate::drops::effect(cx) == crate::platform::dragdrop::DropEffect::Move;
                 let paths = drop.paths().to_vec();
                 this.explorer.update(cx, |_, cx| {
-                    Explorer::drop_files(paths, std::path::Path::new(&dest), moves, cx).detach();
+                    Explorer::drop_files(paths, &dest, moves, cx).detach();
                 });
             }))
     }
@@ -628,8 +629,8 @@ impl AddressBar {
     }
 
     /// A crumb pressed and pulled away drags its folder out to File Explorer, the desktop…
-    fn drag_crumb_out<E: InteractiveElement>(button: E, path: &str, cx: &mut Context<Self>) -> E {
-        let (press_path, move_path) = (path.to_string(), path.to_string());
+    fn drag_crumb_out<E: InteractiveElement>(button: E, folder: &Path, cx: &mut Context<Self>) -> E {
+        let (press_path, move_path) = (folder.to_path_buf(), folder.to_path_buf());
         button
             .on_mouse_down(
                 MouseButton::Left,
@@ -654,8 +655,6 @@ impl AddressBar {
                     return;
                 }
                 this.crumb_press = None;
-                // The bar names its crumbs by text.
-                let path = std::path::PathBuf::from(path);
                 let drag = crate::platform::dragdrop::drag_out(cx, crate::core_bridge::MAIN, vec![path], false);
                 cx.spawn(async move |_, _| {
                     if let Err(error) = drag.await {
@@ -677,18 +676,20 @@ impl AddressBar {
     ) -> impl IntoElement + ParentElement + use<> {
         let title: SharedString = if crumb.archive {
             t!("An archive, opened like a folder (read-only)")
-        } else if is_recycle_bin(&crumb.path) {
+        } else if crumb.location.is_recycle_bin() {
             t!("What you deleted, to restore or delete for good")
         } else {
-            crumb.path.clone().into()
+            // The tooltip shows the path as text.
+            crumb.location.text().into_owned().into()
         };
-        let (path, middle) = (crumb.path.clone(), crumb.path.clone());
+        let (target, middle) = (crumb.location.clone(), crumb.location.clone());
         let name = crumb.name.clone();
         // A parent folder says what it holds when the pointer rests on it (the one you are in is on the page).
         let peek = (!last).then(|| Self::crumb_peek(crumb, None)).flatten();
         // A folder on disk takes files, and can be dragged out: not an archive, This PC, the Recycle Bin, Recent or
         // the Gallery.
-        let writable = crumb_takes_files(crumb);
+        let folder: Option<PathBuf> = crumb_folder(crumb).map(Path::to_path_buf);
+        let writable = folder.is_some();
         div()
             .id(("address-crumb", i))
             .role(Role::Button)
@@ -719,16 +720,16 @@ impl AddressBar {
                     .border_1()
                     .border_color(t.primary)
             })
-            .when(writable, |b| Self::drag_crumb_out(b, &crumb.path, cx))
+            .when_some(folder, |b, folder| Self::drag_crumb_out(b, &folder, cx))
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.peek.update(cx, PeekHost::hide);
-                this.open(&path, window, cx);
+                this.open(target.clone(), window, cx);
             }))
             .on_mouse_down(
                 MouseButton::Middle,
                 cx.listener(move |this, _, window, cx| {
                     window.prevent_default();
-                    this.open_in_new_tab(&middle, cx);
+                    this.open_in_new_tab(middle.clone(), cx);
                 }),
             )
             .when(crumb.archive, |b| {
@@ -755,15 +756,14 @@ impl AddressBar {
             button
         } else {
             crate::components::hop::mark(button, || {
-                let (explorer, path) = (self.explorer.clone(), crumb.path.clone());
+                let (explorer, location) = (self.explorer.clone(), crumb.location.clone());
                 crate::components::hop::Mark::new(
                     crate::components::hop::Kind::Crumb,
                     cx.entity_id().as_u64(),
                     crumb.name.clone(),
                     move |_, cx| {
-                        // The bar keeps its crumbs' places as text.
                         explorer.update(cx, |e, cx| {
-                            e.navigate(Location::parse(&path), NavOptions::default(), cx);
+                            e.navigate(location.clone(), NavOptions::default(), cx);
                         });
                     },
                 )
@@ -775,8 +775,8 @@ impl AddressBar {
                 id: ("address-chevron", i).into(),
                 label: t!("Subfolders of {name}", name = crumb.name),
                 at: flyout::At::Crumb(i),
-                folder: crumb.path.clone(),
-                active_child: self.seen.crumbs.get(i + 1).map(|c| c.path.clone()),
+                folder: crumb.location.clone(),
+                active_child: self.seen.crumbs.get(i + 1).map(|c| c.location.clone()),
             };
             self.chevron(chevron, t, cx)
         });

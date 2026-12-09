@@ -6,9 +6,12 @@
 
 use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, drive_name};
 use glint_model::entries::{FileEntry, is_archive_file, is_hidden};
+use glint_model::location::Location;
 use glint_model::paths::into_text;
 use glint_model::rank::{edits_allowed, typo_distance};
 use glint_model::text::trim;
+use std::borrow::Cow;
+use std::path::PathBuf;
 
 /// How many suggestions the list shows.
 pub(super) const SHOWN: usize = 10;
@@ -123,12 +126,40 @@ pub(super) struct Suggestion {
     pub name: String,
     /// A drive's file system, a folder's path: the small text at the end.
     pub detail: Option<String>,
-    pub path: String,
-    /// Something to go into (a folder or an archive).
-    pub dir: bool,
+    /// The folder, archive or place it opens; for a file, the folder the file is in.
+    pub location: Location,
+    /// A file, selected in `location` when the suggestion is chosen.
+    pub file: Option<PathBuf>,
     /// An archive: opened like a folder, so Tab completes it without a trailing separator.
     pub archive: bool,
     pub look: Look,
+}
+
+impl Suggestion {
+    /// A suggestion that opens `location`, a folder, an archive or a place.
+    pub(super) fn opening(name: String, location: Location, look: Look) -> Suggestion {
+        Suggestion {
+            name,
+            detail: None,
+            location,
+            file: None,
+            archive: look == Look::Archive,
+            look,
+        }
+    }
+
+    /// Something to go into (a folder, an archive or a place) rather than a file.
+    pub(super) fn dir(&self) -> bool {
+        self.file.is_none()
+    }
+
+    /// The path Tab puts in the box, which takes text.
+    pub(super) fn text(&self) -> Cow<'_, str> {
+        match &self.file {
+            Some(file) => file.to_string_lossy(),
+            None => self.location.text(),
+        }
+    }
 }
 
 /// What `suggest` needs to know.
@@ -144,7 +175,7 @@ pub(super) struct Ask<'a> {
 /// Dirs before files, otherwise as they came (the sort is stable).
 fn dirs_first(a: &Suggestion, b: &Suggestion) -> std::cmp::Ordering {
     // `false` sorts before `true`, so compare the negation.
-    (!a.dir).cmp(&!b.dir)
+    (!a.dir()).cmp(&!b.dir())
 }
 
 /// The suggestions for what is typed (`suggestions` in AddressInput): with no folder typed yet, the drives
@@ -161,27 +192,22 @@ pub(super) fn suggest(ctx: &Ask<'_>) -> Vec<Suggestion> {
             let label = drive_name(drive);
             if drive.path.to_lowercase().starts_with(prefix.as_str()) || label.to_lowercase().contains(prefix.as_str())
             {
+                // glint-core names a drive's root as text.
+                let location = Location::parse(&drive.path);
                 items.push(Suggestion {
-                    name: label,
                     detail: Some(drive.path.clone()),
-                    path: drive.path.clone(),
-                    dir: true,
-                    archive: false,
-                    look: Look::Drive(drive.kind),
+                    ..Suggestion::opening(label, location, Look::Drive(drive.kind))
                 });
             }
         }
         for folder in ctx.known {
-            // Suggestions name their folders as text.
+            // What is typed is matched with the path's text, which is shown too.
             let path = into_text(&folder.path);
             if folder.name.to_lowercase().contains(prefix.as_str()) || path.to_lowercase().contains(prefix.as_str()) {
+                let location = Location::from_path(&folder.path);
                 items.push(Suggestion {
-                    name: folder.name.to_string(),
-                    detail: Some(path.clone()),
-                    path,
-                    dir: true,
-                    archive: false,
-                    look: Look::Known(folder.id),
+                    detail: Some(path),
+                    ..Suggestion::opening(folder.name.to_string(), location, Look::Known(folder.id))
                 });
             }
         }
@@ -201,21 +227,16 @@ pub(super) fn suggest(ctx: &Ask<'_>) -> Vec<Suggestion> {
             continue;
         }
         let make = || {
-            let archive = is_archive_file(entry);
-            Suggestion {
-                name: entry.name.clone(),
-                detail: None,
-                // A suggestion goes into the box as text.
-                path: into_text(entry.path.clone()),
-                dir: entry.dir || archive,
-                archive,
-                look: if entry.dir {
-                    Look::Folder
-                } else if archive {
-                    Look::Archive
-                } else {
-                    Look::File
-                },
+            let location = Location::from_path(&entry.path);
+            if entry.dir {
+                Suggestion::opening(entry.name.clone(), location, Look::Folder)
+            } else if is_archive_file(entry) {
+                Suggestion::opening(entry.name.clone(), location, Look::Archive)
+            } else {
+                Suggestion {
+                    file: Some(entry.path.clone()),
+                    ..Suggestion::opening(entry.name.clone(), location.parent(), Look::File)
+                }
             }
         };
         if prefix.is_empty() || entry.lower.starts_with(prefix.as_str()) {
@@ -248,14 +269,11 @@ pub(super) fn complete_with(text: &str, item: &Suggestion) -> String {
     } else {
         '\\'
     };
-    if item.dir && !item.archive {
-        if item.path.ends_with(sep) {
-            item.path.clone()
-        } else {
-            format!("{}{sep}", item.path)
-        }
+    let path = item.text();
+    if item.dir() && !item.archive && !path.ends_with(sep) {
+        format!("{path}{sep}")
     } else {
-        item.path.clone()
+        path.into_owned()
     }
 }
 
@@ -403,8 +421,8 @@ mod tests {
         // Both are "something to go into", so neither is ahead of the other: they stay as they came.
         assert_eq!(names(&items), ["photos.zip", "photos"]);
         let (zip, dir) = (&items[0], &items[1]);
-        assert!(zip.dir && zip.archive && zip.look == Look::Archive);
-        assert!(dir.dir && !dir.archive && dir.look == Look::Folder);
+        assert!(zip.dir() && zip.archive && zip.look == Look::Archive);
+        assert!(dir.dir() && !dir.archive && dir.look == Look::Folder);
         assert_eq!(complete_with("C:\\pho", zip), "C:\\photos.zip");
         assert_eq!(complete_with("C:\\pho", dir), "C:\\photos\\");
         // Typed with forward slashes, folders complete with one.

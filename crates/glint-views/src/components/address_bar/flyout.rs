@@ -10,9 +10,8 @@ use crate::explorer::{self, Visit};
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
 use glint_model::entries::{FileEntry, is_archive_file, is_hidden};
-use glint_model::location::Location;
+use glint_model::location::{Location, Place};
 use glint_model::num::saturating_usize;
-use glint_model::paths::{THIS_PC, into_text, is_gallery, is_recent, is_recycle_bin, same_path};
 use std::ops::Range;
 
 /// A menu with more items than this has a box to filter them.
@@ -34,6 +33,14 @@ pub(super) enum At {
     History(bool),
 }
 
+/// What a menu lists.
+pub(super) enum Items {
+    /// The subfolders of a folder, or the drives and places for This PC.
+    Of(Location),
+    /// These: the folded crumbs, the places in the history.
+    Given(Vec<Suggestion>),
+}
+
 /// A chevron that opens the menu of the folders at a place.
 pub(super) struct Chevron {
     pub id: ElementId,
@@ -42,9 +49,9 @@ pub(super) struct Chevron {
     /// The menu it opens.
     pub at: At,
     /// The folder whose subfolders the menu lists.
-    pub folder: String,
+    pub folder: Location,
     /// The next folder along the path, marked in the list.
-    pub active_child: Option<String>,
+    pub active_child: Option<Location>,
 }
 
 /// The most places Back's and Forward's menus list.
@@ -54,7 +61,7 @@ const HISTORY_SHOWN: usize = 20;
 pub(super) struct Flyout {
     pub at: At,
     /// The next folder along the path, marked in the list.
-    pub active_child: Option<String>,
+    pub active_child: Option<Location>,
     pub items: Vec<Suggestion>,
     pub loading: bool,
     /// The box that narrows the items, for a long menu.
@@ -73,17 +80,14 @@ pub(super) struct Flyout {
 
 /// A crumb as an item of the "…" menu: a drive by its icon, an archive marked, else a folder.
 pub(super) fn crumb_item(crumb: &CrumbView) -> Suggestion {
+    let look = match crumb.drive {
+        Some(kind) => Look::Drive(kind),
+        None if crumb.archive => Look::Archive,
+        None => Look::Folder,
+    };
     Suggestion {
-        name: crumb.name.clone(),
-        detail: None,
-        path: crumb.path.clone(),
-        dir: true,
         archive: crumb.archive,
-        look: match crumb.drive {
-            Some(kind) => Look::Drive(kind),
-            None if crumb.archive => Look::Archive,
-            None => Look::Folder,
-        },
+        ..Suggestion::opening(crumb.name.clone(), crumb.location.clone(), look)
     }
 }
 
@@ -92,14 +96,9 @@ fn folder_items(entries: &[FileEntry], show_hidden: bool) -> Vec<Suggestion> {
     entries
         .iter()
         .filter(|e| (e.dir || is_archive_file(e)) && (show_hidden || !is_hidden(e)))
-        .map(|e| Suggestion {
-            name: e.name.clone(),
-            detail: None,
-            // The bar's suggestions name places as text.
-            path: into_text(e.path.clone()),
-            dir: true,
-            archive: !e.dir,
-            look: if e.dir { Look::Folder } else { Look::Archive },
+        .map(|e| {
+            let look = if e.dir { Look::Folder } else { Look::Archive };
+            Suggestion::opening(e.name.clone(), Location::from_path(&e.path), look)
         })
         .collect()
 }
@@ -108,50 +107,30 @@ impl AddressBar {
     /// What the menu after "This PC" lists: every drive, the known folders, Recent, Gallery, the Recycle Bin
     /// and the Windows shares with a connection.
     fn roots(&self, cx: &App) -> Vec<Suggestion> {
-        let place = |name: SharedString, path: &str, look| Suggestion {
-            name: name.to_string(),
-            detail: None,
-            path: path.to_string(),
-            dir: true,
-            archive: false,
-            look,
-        };
+        let place =
+            |name: SharedString, place, look| Suggestion::opening(name.to_string(), Location::Place(place), look);
         let mut items: Vec<Suggestion> = self
             .seen
             .drives
             .iter()
             .map(|d| Suggestion {
-                name: explorer::drive_name(d),
                 detail: Some(d.fs.clone()),
-                path: d.path.clone(),
-                dir: true,
-                archive: false,
-                look: Look::Drive(d.kind),
+                // glint-core names a drive's root as text.
+                ..Suggestion::opening(explorer::drive_name(d), Location::parse(&d.path), Look::Drive(d.kind))
             })
             .collect();
-        items.extend(self.seen.known.iter().map(|k| Suggestion {
-            name: i18n::translate(k.name).to_string(),
-            detail: None,
-            // Suggestions name their folders as text.
-            path: into_text(&k.path),
-            dir: true,
-            archive: false,
-            look: Look::Known(k.id),
+        items.extend(self.seen.known.iter().map(|k| {
+            let name = i18n::translate(k.name).to_string();
+            Suggestion::opening(name, Location::from_path(&k.path), Look::Known(k.id))
         }));
-        items.push(place(t!("Recent"), glint_model::paths::RECENT, Look::Recent));
-        items.push(place(t!("Gallery"), glint_model::paths::GALLERY, Look::Gallery));
-        items.push(place(
-            t!("Recycle Bin"),
-            glint_model::paths::RECYCLE_BIN,
-            Look::RecycleBin,
-        ));
+        items.push(place(t!("Recent"), Place::Recent, Look::Recent));
+        items.push(place(t!("Gallery"), Place::Gallery, Look::Gallery));
+        items.push(place(t!("Recycle Bin"), Place::RecycleBin, Look::RecycleBin));
         if let Some(app) = crate::persistence::app(cx) {
             items.extend(app.remotes.iter().map(|r| {
-                place(
-                    r.name.clone().into(),
-                    &r.endpoint,
-                    Look::Drive(explorer::DriveKind::Network),
-                )
+                // A Windows share, at its own path, which the connection keeps as text.
+                let share = Location::parse(&r.endpoint);
+                Suggestion::opening(r.name.clone(), share, Look::Drive(explorer::DriveKind::Network))
             }));
         }
         items
@@ -172,37 +151,21 @@ impl AddressBar {
         places
             .into_iter()
             .map(|visit| {
-                // The bar's suggestions name places as text.
-                let path = visit.location.text().into_owned();
-                let name = explorer.tab_name(&visit.location);
+                let location = visit.location.clone();
+                let name = explorer.tab_name(&location);
                 match visit.search_query() {
                     // No words: the flat view of the folder.
-                    Some("") => Suggestion {
-                        name: t!("Every file in {place}", place = name).to_string(),
-                        detail: None,
-                        path,
-                        dir: true,
-                        archive: false,
-                        look: Look::Search,
-                    },
+                    Some("") => {
+                        let name = t!("Every file in {place}", place = name).to_string();
+                        Suggestion::opening(name, location, Look::Search)
+                    }
                     Some(query) => Suggestion {
-                        name: format!("“{query}”"),
                         detail: Some(t!("in {place}", place = name).to_string()),
-                        path,
-                        dir: true,
-                        archive: false,
-                        look: Look::Search,
+                        ..Suggestion::opening(format!("“{query}”"), location, Look::Search)
                     },
                     None => {
-                        let look = self.look_of(&path);
-                        Suggestion {
-                            name,
-                            detail: None,
-                            path,
-                            dir: true,
-                            archive: false,
-                            look,
-                        }
+                        let look = self.look_of(&location);
+                        Suggestion::opening(name, location, look)
                     }
                 }
             })
@@ -210,31 +173,35 @@ impl AddressBar {
     }
 
     /// How a place in the history looks: a drive, a known folder, one of Glint's places, or a folder.
-    fn look_of(&self, path: &str) -> Look {
-        if path == THIS_PC {
-            Look::ThisPc
-        } else if is_recycle_bin(path) {
-            Look::RecycleBin
-        } else if is_recent(path) {
-            Look::Recent
-        } else if is_gallery(path) {
-            Look::Gallery
-        } else if let Some(drive) = self.seen.drives.iter().find(|d| same_path(&d.path, path)) {
-            Look::Drive(drive.kind)
-        } else if let Some(known) = self.seen.known.iter().find(|k| same_path(&into_text(&k.path), path)) {
-            Look::Known(known.id)
-        } else {
-            Look::Folder
+    fn look_of(&self, location: &Location) -> Look {
+        match location {
+            Location::Place(Place::ThisPc) => Look::ThisPc,
+            Location::Place(Place::RecycleBin) => Look::RecycleBin,
+            Location::Place(Place::Recent) => Look::Recent,
+            Location::Place(Place::Gallery) => Look::Gallery,
+            Location::Disk(_) | Location::Archive { .. } => {
+                if let Some(drive) = explorer::drive_at(&self.seen.drives, location) {
+                    Look::Drive(drive.kind)
+                } else if let Some(known) = self
+                    .seen
+                    .known
+                    .iter()
+                    .find(|k| location.same(&Location::from_path(&k.path)))
+                {
+                    Look::Known(known.id)
+                } else {
+                    Look::Folder
+                }
+            }
         }
     }
 
-    /// Opens the menu at `at`: for `folder`'s subfolders, or for `given` items (the folded crumbs).
+    /// Opens the menu at `at` with `items`.
     pub(super) fn open_flyout(
         &mut self,
         at: At,
-        folder: &str,
-        active_child: Option<String>,
-        given: Option<Vec<Suggestion>>,
+        items: Items,
+        active_child: Option<Location>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -256,27 +223,26 @@ impl AddressBar {
 
         let mut loading = false;
         let mut reading = None;
-        let items = if let Some(given) = given {
-            given
-        } else if folder == THIS_PC {
-            self.roots(cx)
-        } else {
-            // The folder open now is already listed: no trip to the disk.
-            let listed = if same_path(folder, &self.seen.path) {
-                self.explorer
-                    .read(cx)
-                    .active_tab()
-                    .and_then(|tab| tab.listing.as_ref().map(|l| l.entries.clone()))
-            } else {
-                None
-            };
-            if let Some(entries) = listed {
-                folder_items(&entries, show_hidden)
-            } else {
-                loading = true;
-                // The address bar keeps its folders as text.
-                reading = Some(self.source.list(&Location::parse(folder)));
-                Vec::new()
+        let items = match items {
+            Items::Given(given) => given,
+            Items::Of(folder) if folder.is_this_pc() => self.roots(cx),
+            Items::Of(folder) => {
+                // The folder open now is already listed: no trip to the disk.
+                let listed = if folder.same(&self.seen.location) {
+                    self.explorer
+                        .read(cx)
+                        .active_tab()
+                        .and_then(|tab| tab.listing.as_ref().map(|l| l.entries.clone()))
+                } else {
+                    None
+                };
+                if let Some(entries) = listed {
+                    folder_items(&entries, show_hidden)
+                } else {
+                    loading = true;
+                    reading = Some(self.source.list(&folder));
+                    Vec::new()
+                }
             }
         };
         let shown = (0..items.len()).collect();
@@ -417,10 +383,10 @@ impl AddressBar {
     /// The item at `index` of the menu's items was chosen: the menu closes and the folder opens; in Back's or
     /// Forward's menu, the tab goes straight to that place in its history, as it was left.
     fn flyout_choose(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((at, path)) = self
+        let Some((at, location)) = self
             .flyout
             .as_ref()
-            .and_then(|f| f.items.get(index).map(|item| (f.at, item.path.clone())))
+            .and_then(|f| f.items.get(index).map(|item| (f.at, item.location.clone())))
         else {
             return;
         };
@@ -432,7 +398,7 @@ impl AddressBar {
                 });
                 window.focus(&self.focus, cx);
             }
-            _ => self.open(&path, window, cx),
+            _ => self.open(location, window, cx),
         }
     }
 
@@ -493,7 +459,7 @@ impl AddressBar {
                     .when_some(peek, |b, target| peek_card::hover(b, &self.peek, target, cx))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.peek.update(cx, PeekHost::hide);
-                        this.open_flyout(at, &folder, active_child.clone(), None, window, cx);
+                        this.open_flyout(at, Items::Of(folder.clone()), active_child.clone(), window, cx);
                     }))
                     // It points along the path: right in English, left in Arabic.
                     .child(
@@ -668,13 +634,13 @@ impl AddressBar {
                 let item = flyout.items.get(index)?;
                 let active = flyout
                     .active_child
-                    .as_deref()
-                    .is_some_and(|child| same_path(&item.path, child));
+                    .as_ref()
+                    .is_some_and(|child| item.location.same(child));
                 Some((pos, index, item.clone(), active, flyout.cursor == Some(pos)))
             })
             .map(|(pos, index, item, active, on_it)| {
                 let name = suggestion_name(&item);
-                let middle = item.path.clone();
+                let middle = item.location.clone();
                 align_row(2.)
                     .id(("address-flyout-item", pos))
                     .role(Role::MenuItem)
@@ -703,7 +669,7 @@ impl AddressBar {
                         MouseButton::Middle,
                         cx.listener(move |this, _, window, cx| {
                             window.prevent_default();
-                            this.open_in_new_tab(&middle, cx);
+                            this.open_in_new_tab(middle.clone(), cx);
                         }),
                     )
                     .on_click(cx.listener(move |this, _, window, cx| this.flyout_choose(index, window, cx)))

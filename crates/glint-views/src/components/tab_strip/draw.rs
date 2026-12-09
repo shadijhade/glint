@@ -177,10 +177,10 @@ impl TabStrip {
     /// has its path too (so it has no tooltip).
     fn peek_target(d: &TabData, selected: bool) -> Option<peek_card::Target> {
         let id = d.id;
-        d.peek.clone().filter(|_| !selected).map(|path| peek_card::Target {
+        d.peek.clone().filter(|_| !selected).map(|location| peek_card::Target {
             key: SharedString::from(format!("tab-{}", id.0)),
             element: SharedString::from(format!("tab-{}", id.0)),
-            path,
+            location,
             name: d.name.clone(),
             hint: None,
             read_ahead: false,

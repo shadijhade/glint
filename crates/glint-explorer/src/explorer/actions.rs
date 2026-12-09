@@ -13,7 +13,7 @@ use super::archive_types::OpenHow;
 use super::model::Explorer;
 use super::types::{ExplorerEvent, NavOptions, TabId};
 use glint_model::location::Location;
-use glint_model::paths::{into_text, is_folder_path};
+use glint_model::paths::into_text;
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
 use std::fmt::Display;
@@ -64,25 +64,30 @@ impl Explorer {
         })
     }
 
-    /// The folder a new window opens on for `path`: `path` when it is a folder, else the folder shown when none is
-    /// given, and the home folder for a place that isn't one (a file, This PC, the Recycle Bin).
-    pub fn new_window_folder(&self, path: Option<&str>) -> String {
-        // The new window is started with its folder as text.
-        let wanted = path.map_or_else(|| self.current_location().text().into_owned(), str::to_string);
-        if !wanted.is_empty() && is_folder_path(&wanted) {
-            wanted
+    /// The folder a new window opens on for `folder`: `folder` when it is one, on a disk or in an archive, else the
+    /// folder shown when none is given, and the home folder for a place that isn't a folder (This PC, the Recycle
+    /// Bin).
+    #[must_use]
+    pub fn new_window_folder(&self, folder: Option<&Location>) -> Location {
+        let wanted = folder.unwrap_or_else(|| self.current_location());
+        if wanted.is_folder_path() {
+            wanted.clone()
         } else {
-            self.home_folder().text().into_owned()
+            self.home_folder()
         }
     }
 
     /// "Open in new window" and Ctrl+N: a window of its own on `path`, the folder shown when none is given; a path that
-    /// isn't a folder (a file, This PC, the Recycle Bin) gets the home folder ([`Explorer::new_window_folder`]). The
-    /// window is another Glint.exe in secondary mode (`platform::secondary`), started by the workspace when it hears
+    /// isn't a folder (This PC, the Recycle Bin) gets the home folder ([`Explorer::new_window_folder`]). The window is
+    /// another Glint.exe in secondary mode (`platform::secondary`), started by the workspace when it hears
     /// [`Request::NewWindow`]; a tab dragged out of its strip starts one at the drop point itself.
     pub fn open_in_new_window(&mut self, path: Option<&str>, cx: &mut Context<Self>) {
+        // The workspace hands the folder on as text, as the menus and the palette name it for the new window.
+        let given = path.map(Location::parse);
+        let folder = self.new_window_folder(given.as_ref());
         cx.emit(ExplorerEvent::Request(Request::NewWindow {
-            path: self.new_window_folder(path),
+            // The new window is started with its folder as text on its command line.
+            path: folder.text().into_owned(),
         }));
     }
 

@@ -45,7 +45,7 @@ impl AddressBar {
         if items.is_empty() {
             return;
         }
-        self.open_flyout(flyout::At::History(back), "", None, Some(items), window, cx);
+        self.open_flyout(flyout::At::History(back), flyout::Items::Given(items), None, window, cx);
     }
 
     /// Back's (or Forward's) button with what hangs on it: the folder it goes to read ahead while the pointer is on
