@@ -7,6 +7,7 @@
 mod sevenz;
 
 use super::compress::{Error as CompressError, zip_items, zip_marks};
+use super::extract::read_failure;
 use super::pack::{Counted, Item, Tally, check_read, items_of, marks_entries, marks_entry, marks_lines};
 use super::read::{Format, MAX_ENTRIES, zip_failure, zip_name};
 use super::tree::clean_path;
@@ -375,7 +376,14 @@ fn add_to_zip(
             .map_err(failed)?
             .take(BESIDE_MAX_BYTES as u64)
             .read_to_end(&mut text);
-        read.map_err(|e| failed(e.into()))?;
+        read.map_err(|e| -> super::Error {
+            // Read errors here come from decompressing, so they are judged as extraction judges them.
+            if tally.stopped() {
+                CompressError::Cancelled.into()
+            } else {
+                read_failure(&e).into()
+            }
+        })?;
         texts.push(text);
     }
     let (marks, replaced) = merged_marks(marks_lines(&items), read_top_marks(texts), &items);
@@ -901,6 +909,28 @@ mod tests {
             .collect();
         assert_eq!(headers.len(), 2);
         damaged[headers[1] + 3] = 0;
+        fs::write(&zip, &damaged).unwrap();
+        let result = add(&[&new], &zip);
+        assert!(
+            matches!(result, Err(ArchiveError::Failure(Failure::Damaged(_)))),
+            "{result:?}"
+        );
+        assert_eq!(fs::read(&zip).unwrap(), damaged);
+        assert_eq!(fs::read_dir(&*dir).unwrap().count(), 2, "no temp file is left");
+    }
+
+    #[test]
+    fn damaged_marks_at_the_top_of_a_zip_are_refused_as_damage() {
+        let dir = Scratch::new("add-zip-damaged-marks");
+        let new = dir.join("new.txt");
+        fs::write(&new, "new").unwrap();
+        let zip = dir.join("bundle.zip");
+        // Deflate stores noise as it is, so a byte changed in it fails the CRC of the marks and no other check.
+        let noise = noise(4096);
+        write_zip(&zip, &[("a.txt", b"a"), (".glint-marks", &noise)]);
+        let mut damaged = fs::read(&zip).unwrap();
+        let at = damaged.windows(8).position(|w| w == &noise[2048..2056]).unwrap();
+        damaged[at] ^= 0x55;
         fs::write(&zip, &damaged).unwrap();
         let result = add(&[&new], &zip);
         assert!(

@@ -91,7 +91,8 @@ fn read_texts(
             let mut text = Vec::new();
             match reader.take(BESIDE_MAX_BYTES as u64).read_to_end(&mut text) {
                 Ok(_) => texts.push(text),
-                Err(e) => failed = Some(Failure::from(e)),
+                // Read errors here come from unpacking, so they are judged as extraction judges them.
+                Err(e) => failed = Some(read_failure(&e)),
             }
             failed.is_none()
         },
@@ -782,6 +783,28 @@ mod tests {
             "{result:?}"
         );
         assert_eq!(fs::read(&seven).unwrap(), flipped);
+        assert_eq!(fs::read_dir(&*dir).unwrap().count(), 2, "no temp file is left");
+    }
+
+    #[test]
+    fn damaged_marks_at_the_top_of_a_7z_are_refused_as_damage() {
+        let dir = Scratch::new("add-7z-damaged-marks");
+        let new = dir.join("new.txt");
+        fs::write(&new, "new").unwrap();
+        let seven = dir.join("bundle.7z");
+        // LZMA2 stores noise as it is, so a byte changed in it fails the CRC of the marks and no other check.
+        let noise = noise(4096);
+        write_7z(&seven, &[("a.txt", b"a"), (".glint-marks", &noise)], false);
+        let mut damaged = fs::read(&seven).unwrap();
+        let at = damaged.windows(8).position(|w| w == &noise[2048..2056]).unwrap();
+        damaged[at] ^= 0x55;
+        fs::write(&seven, &damaged).unwrap();
+        let result = add(&[&new], &seven);
+        assert!(
+            matches!(result, Err(ArchiveError::Failure(Failure::Damaged(_)))),
+            "{result:?}"
+        );
+        assert_eq!(fs::read(&seven).unwrap(), damaged);
         assert_eq!(fs::read_dir(&*dir).unwrap().count(), 2, "no temp file is left");
     }
 }
