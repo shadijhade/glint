@@ -11,8 +11,11 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Theme {
+    /// The dark palette whatever Windows' mode is.
     Dark,
+    /// The light palette whatever Windows' mode is.
     Light,
+    /// The palette that matches Windows' app color mode.
     System,
 }
 
@@ -20,7 +23,9 @@ pub enum Theme {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Backdrop {
+    /// Windows 11's Mica material.
     Mica,
+    /// An opaque window background.
     Solid,
 }
 
@@ -28,7 +33,9 @@ pub enum Backdrop {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Accent {
+    /// Glint's own pink.
     Glint,
+    /// The accent color set in Windows.
     Windows,
 }
 
@@ -36,8 +43,11 @@ pub enum Accent {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum FontSize {
+    /// The smallest text size.
     Small,
+    /// The default text size.
     Medium,
+    /// The largest text size.
     Large,
 }
 
@@ -45,9 +55,13 @@ pub enum FontSize {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum StartFolder {
+    /// The home folder, the default.
     Home,
+    /// The This PC page.
     ThisPc,
+    /// The Recent files page.
     Recent,
+    /// The folder that was open when Glint last closed, or the home folder when none is remembered.
     Last,
 }
 
@@ -55,42 +69,64 @@ pub enum StartFolder {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Column {
+    /// The modified-date column.
     Date,
+    /// The file type's name.
     Type,
+    /// The file size.
     Size,
+    /// The date a photo was taken.
     Taken,
+    /// The pixel size of pictures and videos.
     Dimensions,
+    /// The length of audio and video.
     Duration,
+    /// The artist from an audio file's tags.
     Artist,
+    /// The album from an audio file's tags.
     Album,
+    /// The item's label.
     Label,
+    /// The item's tags.
     Tags,
+    /// The first line of the item's comment.
     Comment,
 }
 
 /// Widths dragged in the list's header, in pixels; unset: the default (`Partial<Record<Column, number>>`).
 #[derive(Debug, Clone, PartialEq, Serialize, Default)]
 pub struct ColumnWidths {
+    /// The modified-date column's width.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub date: Option<f64>,
+    /// The type column's width.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub r#type: Option<f64>,
+    /// The size column's width.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub size: Option<f64>,
+    /// The taken-date column's width.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub taken: Option<f64>,
+    /// The dimensions column's width.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dimensions: Option<f64>,
+    /// The duration column's width.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub duration: Option<f64>,
+    /// The artist column's width.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub artist: Option<f64>,
+    /// The album column's width.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub album: Option<f64>,
+    /// The label column's width.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<f64>,
+    /// The tags column's width.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tags: Option<f64>,
+    /// The comment column's width.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub comment: Option<f64>,
 }
@@ -99,32 +135,48 @@ pub struct ColumnWidths {
 /// switch is kept in here (`Serialize` is written out for that).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
+    /// The interface theme, `System` by default.
     pub theme: Theme,
+    /// The window backdrop, Mica by default.
     pub backdrop: Backdrop,
+    /// Where the accent color comes from, Glint's pink by default.
     pub accent: Accent,
+    /// The text size, `Medium` by default.
     pub font_size: FontSize,
+    /// The most matching lines a text search returns, 10 000 by default. `None` means no limit.
     pub max_results: Option<u64>,
     /// Program used to open files; empty = system default.
     pub editor_path: String,
+    /// Glob patterns the text search skips, such as folder names and `*.dll`. The default lists build output, binary formats and lock files.
     pub exclusions: Vec<String>,
+    /// The most entries each history list keeps, 1000 by default. At least 10 are always kept.
     pub max_history_items: u32,
     // Files
+    /// Where Glint opens when it has neither launch arguments nor tabs to restore, `Home` by default.
     pub start_folder: StartFolder,
+    /// Whether the list shows items that Windows marks as hidden, off by default.
     pub show_hidden: bool,
+    /// Whether folders sort before files whatever the sort key, on by default.
     pub folders_first: bool,
     /// Group by in the list: headers over each kind, date, size, type or label.
     pub group_by: GroupBy,
+    /// The columns the list shows after the name, in order. The default is Modified, Type and Size.
     pub list_columns: Vec<ColumnId>,
     /// Gallery: folders whose photos and videos it shows, besides Pictures and Videos.
     pub gallery_folders: Vec<String>,
     /// How big the grid's tiles are, in every tab.
     pub tile_size: TileSize,
+    /// The sort of a folder that has no view of its own, by name ascending by default.
     pub sort: Sort,
     // Find files (fd)
+    /// Whether find-files searches leave out what `.gitignore` files list, off by default.
     pub find_respect_ignore: bool,
+    /// The most files and folders a find returns, 50 000 by default. `None` means no limit.
     pub find_max_results: Option<u64>,
+    /// Names that find, quick search and the pane comparison skip, `node_modules` and `.git` by default.
     pub find_exclusions: Vec<String>,
     // Quick search: a shortcut from anywhere (None: off)
+    /// The global shortcut that opens quick search from any application, `Ctrl+Alt+F` by default. `None` turns it off.
     pub quick_shortcut: Option<String>,
     /// Widths dragged in the list's header.
     pub columns: ColumnWidths,
@@ -163,13 +215,16 @@ pub struct Settings {
 /// What the text search shows and asks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TextSearchSettings {
+    /// Whether preview shows line numbers beside text, on by default.
     pub show_line_numbers: bool,
+    /// Whether text searches are recorded in the search history, on by default.
     pub save_search_history: bool,
 }
 
 /// Previews of files.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PreviewSettings {
+    /// Whether the preview pane is shown beside the list, on by default.
     pub show_preview_pane: bool,
     /// Small thumbnails of pictures and videos in the list's icon column.
     pub list_thumbnails: bool,
@@ -182,6 +237,7 @@ pub struct FolderSettings {
     pub per_folder_views: bool,
     /// A folder's README.md above its list, and whether it's open (or folded to its title).
     pub show_readme: bool,
+    /// Whether the README above the list is open rather than folded to its title, off by default.
     pub readme_open: bool,
 }
 
@@ -190,7 +246,9 @@ pub struct FolderSettings {
 pub struct StartupSettings {
     /// Reopen last time's tabs and panes; `start_folder` when there are none.
     pub restore_tabs: bool,
+    /// Whether closing the window leaves Glint running in the tray, off by default.
     pub keep_in_tray: bool,
+    /// Whether Glint starts when the user signs in to Windows, off by default. It takes effect only with `keep_in_tray`.
     pub start_with_windows: bool,
 }
 
@@ -220,7 +278,9 @@ pub struct FileOpSettings {
 /// Comparing the two panes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CompareSettings {
+    /// Whether the pane comparison includes subfolders, off by default.
     pub subfolders: bool,
+    /// Whether the pane comparison reads file contents when sizes and dates don't settle it, off by default.
     pub contents: bool,
 }
 

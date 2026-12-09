@@ -52,10 +52,13 @@ use crate::rank::{Visit, frecency};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct FolderView {
+    /// The columns shown after the name. `None` means the folder uses `Settings::list_columns`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub columns: Option<Vec<ColumnId>>,
+    /// The sort. `None` means the folder uses `Settings::sort`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sort: Option<Sort>,
+    /// The way the folder is shown. `None` means it was never set for this folder.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub view: Option<ViewMode>,
     /// Unix milliseconds.
@@ -65,8 +68,11 @@ pub struct FolderView {
 /// A change to a folder's view. Fields that are `None` are left unchanged (`Omit<Partial<FolderView>, 'at'>`).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct FolderViewPatch {
+    /// The columns to set, or `None` to leave the folder's as they are.
     pub columns: Option<Vec<ColumnId>>,
+    /// The sort to set, or `None` to leave the folder's as it is.
     pub sort: Option<Sort>,
+    /// The view to set, or `None` to leave the folder's as it is.
     pub view: Option<ViewMode>,
 }
 
@@ -74,7 +80,9 @@ pub struct FolderViewPatch {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct SavedSearch {
+    /// The text of the name search.
     pub query: String,
+    /// The folder the search covers, or `THIS_PC` for every drive.
     pub folder: String,
 }
 
@@ -82,20 +90,31 @@ pub struct SavedSearch {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppState {
+    /// The text last typed in the search box.
     pub query: String,
+    /// The folder that search covered.
     pub path: String,
+    /// The searches made, newest first, at most `Settings::max_history_items` of them.
     pub history: Vec<HistoryItem>,
+    /// The text-search switches last chosen.
     pub options: SearchOptions,
+    /// Every setting.
     pub settings: Settings,
+    /// Which search the search box last ran.
     pub mode: Mode,
+    /// The folders pinned in the sidebar, as paths in display order.
     pub pinned: Vec<String>,
     /// Sidebar names given to pinned places, such as "nShare" for `\\192.168.1.6\share`, keyed by their path as in
     /// `pinned`. Other places use their own name. Not written while empty.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub pin_names: BTreeMap<String, String>,
+    /// The name searches kept in the sidebar, in display order.
     pub saved_searches: Vec<SavedSearch>,
+    /// The saved connections to Windows shares.
     pub remotes: Vec<RemoteConnection>,
+    /// The path of the folder shown when Glint last closed, for `StartFolder::Last`. `None` before one was recorded.
     pub last_folder: Option<String>,
+    /// The tabs open when Glint last closed. `None` when none were recorded.
     pub session: Option<Session>,
     /// Layouts kept under a name, in the order they were first saved. Not written while empty.
     #[serde(skip_serializing_if = "Vec::is_empty")]

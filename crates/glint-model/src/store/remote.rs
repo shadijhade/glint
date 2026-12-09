@@ -6,7 +6,9 @@ use serde::{Deserialize, Deserializer, Serialize};
 /// `id` is made from the first name it's given, and kept through renames.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RemoteConnection {
+    /// The identifier that other saved state refers to, made from the first name given.
     pub id: String,
+    /// The name shown for the connection.
     pub name: String,
     /// The share's path (`\\nas\photos`, or a folder in it), where its folders start.
     pub endpoint: String,

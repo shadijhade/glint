@@ -1,4 +1,4 @@
-//! What the search box remembers: the searches made, how they match, and which search it runs.
+//! The searches made, how they match, and which search the box runs.
 
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -6,7 +6,9 @@ use serde::{Deserialize, Deserializer, Serialize};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct HistoryItem {
+    /// The text searched for.
     pub query: String,
+    /// The folder the search covered.
     pub path: String,
     /// Unix milliseconds.
     pub timestamp: i64,
@@ -16,8 +18,11 @@ pub struct HistoryItem {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct MatchOptions {
+    /// Upper and lower case letters are different.
     pub case_sensitive: bool,
+    /// A match must be a whole word.
     pub whole_word: bool,
+    /// The query is a regular expression.
     pub regex: bool,
 }
 
@@ -25,6 +30,7 @@ pub struct MatchOptions {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchOptions {
+    /// How the words match.
     #[serde(flatten)]
     pub matching: MatchOptions,
     /// The text inside documents (PDF, Office, OpenDocument, EPUB) rather than files' own (doctext.rs).
@@ -36,10 +42,15 @@ pub struct SearchOptions {
 /// Names one of [`SearchOptions`]' switches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SearchOptionKey {
+    /// Upper and lower case letters are different.
     CaseSensitive,
+    /// A match must be a whole word.
     WholeWord,
+    /// The query is a regular expression.
     Regex,
+    /// The search covers documents' text.
     Documents,
+    /// The search reads text from pictures.
     Ocr,
 }
 
@@ -47,8 +58,10 @@ pub enum SearchOptionKey {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
+    /// A search of file and folder names.
     #[default]
     Files,
+    /// A search of the text inside files.
     Text,
 }
 

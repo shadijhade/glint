@@ -6,8 +6,11 @@ use serde::{Deserialize, Deserializer, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ViewMode {
+    /// Rows with one column per attribute.
     List,
+    /// Thumbnail tiles.
     Grid,
+    /// One column per folder level, each listing the folder chosen in the one before.
     Columns,
 }
 
@@ -15,7 +18,9 @@ pub enum ViewMode {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionPane {
+    /// Each tab's folder, as a path, in tab order.
     pub paths: Vec<String>,
+    /// The index of the active tab in `paths`.
     pub active: usize,
     /// Each tab's view. The field was added later, so a missing one means lists.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -26,8 +31,11 @@ pub struct SessionPane {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Session {
+    /// Whether two panes were open.
     pub dual: bool,
+    /// The index of the focused pane in `panes`.
     pub active_pane: usize,
+    /// The panes, left to right.
     pub panes: Vec<SessionPane>,
 }
 
@@ -35,7 +43,9 @@ pub struct Session {
 /// the offset.
 #[derive(Debug, Clone, PartialEq, Serialize, Default)]
 pub struct TabScroll {
+    /// The view key of the folder or search the offset belongs to.
     pub key: String,
+    /// The offset from the top of the list, in logical pixels.
     pub top: f32,
 }
 
@@ -53,7 +63,9 @@ pub const LONGEST_WORKSPACE_NAME: usize = 60;
 pub struct Workspace {
     /// Assigned on first save, for example "ws-1", and kept when saved again or renamed.
     pub id: String,
+    /// The name as kept by [`clean_workspace_name`].
     pub name: String,
+    /// The panes with their tabs, folders and views.
     pub session: Session,
     /// Dual-pane view: the first pane's share of the width (`Settings::dual_split`; none is half).
     #[serde(skip_serializing_if = "Option::is_none")]
