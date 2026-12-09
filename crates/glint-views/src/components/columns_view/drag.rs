@@ -4,7 +4,7 @@ use super::{
     Answer, App, Bounds, ColumnsView, Context, DRAG_AFTER, DragMoveEvent, DropEffect, DropOver, Explorer,
     ExternalPaths, Location, MouseButton, MouseMoveEvent, Path, PathBuf, Pixels, Point, Press, Under, Which, Window,
     autoscroll, drop_path, droppable, drops, explorer, in_archive_path, is_archive_file, is_archived, is_bin,
-    is_folder_path, is_recycled, saturating_usize, space, start_drag,
+    is_recycled, saturating_usize, space, start_drag,
 };
 use crate::platform::dragdrop::{self, Offer};
 
@@ -68,8 +68,8 @@ impl ColumnsView {
             this.update_in(cx, |this, window, cx| {
                 dragdrop::finish_drag(ended, window, cx, |cx| {
                     for which in [Which::Parent, Which::Next] {
-                        let path = this.side(which).path.clone();
-                        this.load(which, path, cx);
+                        let location = this.side(which).location.clone();
+                        this.load(which, location, cx);
                     }
                 });
             })
@@ -108,8 +108,8 @@ impl ColumnsView {
         let (place, dest) = if let Some((row, path)) = over_folder {
             (DropOver::Row(which, row), path)
         } else {
-            let folder = side.path.as_deref().filter(|path| is_folder_path(path))?;
-            (DropOver::Column(which), PathBuf::from(folder))
+            let folder = side.location.as_ref().filter(|folder| folder.is_folder_path())?;
+            (DropOver::Column(which), folder.to_path_buf())
         };
         // Paths inside an archive are text.
         if dest.to_str().is_some_and(in_archive_path) {

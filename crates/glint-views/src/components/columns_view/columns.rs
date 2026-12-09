@@ -4,9 +4,8 @@ use super::{
     AnyElement, App, ClickEvent, ColumnsView, Context, Div, DragMoveEvent, DropOver, ExternalPaths, FileEntry,
     FluentBuilder as _, FontWeight, IconName, InteractiveElement as _, IntoElement as _, KeyDownEvent, MouseButton,
     MouseDownEvent, NEXT_WIDTH, PARENT_WIDTH, ParentElement as _, Path, Range, Role, ScrollableElement as _,
-    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Which, Window,
-    base_name, calm, col, div, format_count, i18n, icon, into_text, isolate, rems, row_start, same_item, space, t,
-    theme, uniform_list,
+    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Which, Window, calm,
+    col, div, format_count, i18n, icon, into_text, isolate, rems, row_start, same_item, space, t, theme, uniform_list,
 };
 use crate::components::menus::tooltip_under;
 
@@ -43,7 +42,11 @@ impl ColumnsView {
     ) -> AnyElement {
         let art_px = (theme::rem_size(cx) * 1.125).round();
         let rtl = i18n::is_rtl();
-        let current = which == Which::Parent && same_item(&entry.path, Path::new(&self.tab_path));
+        let current = which == Which::Parent
+            && self
+                .tab_location
+                .as_ref()
+                .is_some_and(|open| same_item(&entry.path, Path::new(&open.os_text())));
         let lit = self.drop_over == Some(DropOver::Row(which, index));
         let name = entry.name.clone();
         let label = match which {
@@ -243,12 +246,14 @@ impl ColumnsView {
     }
 
     pub(super) fn parent_column(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let parent = self.parent.path.clone()?;
-        let name = match base_name(&parent) {
-            "" => parent.clone(),
-            name => name.to_string(),
+        let parent = self.parent.location.as_ref()?;
+        // The header shows the folder's name, and its path in the tip.
+        let path = parent.text().into_owned();
+        let name = match parent.base_name() {
+            name if name.is_empty() => path.clone(),
+            name => name.into_owned(),
         };
-        let header = Self::header("columns-parent-header", name.clone(), parent, cx).test_support();
+        let header = Self::header("columns-parent-header", name.clone(), path, cx).test_support();
         let list = self.list(Which::Parent, t!("Items in the folder above"), cx);
         Some(
             Self::frame(

@@ -31,7 +31,7 @@ use glint_model::file_types::kind_of;
 use glint_model::format::format_count;
 use glint_model::location::Location;
 use glint_model::num::saturating_usize;
-use glint_model::paths::{THIS_PC, base_name, in_archive_path, into_text, is_folder_path, is_root, parent_path};
+use glint_model::paths::{in_archive_path, into_text};
 use gpui_kit::{ScrollStrategy, UniformListScrollHandle};
 use std::cell::Cell;
 use std::ops::Range;
@@ -40,7 +40,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 /// How a folder is listed: glint-core's in the app, a fake disk's in tests.
-pub type Lister = Rc<dyn Fn(&str) -> Fut<Result<Listed, ListError>>>;
+pub type Lister = Rc<dyn Fn(&Location) -> Fut<Result<Listed, ListError>>>;
 
 /// The parent column's width (`w-56`) and the next column's (`w-64`), in rems.
 const PARENT_WIDTH: f32 = 14.;
@@ -72,13 +72,13 @@ enum DropOver {
     Row(Which, usize),
 }
 
-/// The folder above a tab's path, or none at This PC and at a root.
+/// The folder above a tab's place, or none at This PC and at a root.
 #[must_use]
-pub fn parent_of(path: &str) -> Option<String> {
-    if path == THIS_PC || is_root(path) {
+pub fn parent_of(location: &Location) -> Option<Location> {
+    if location.is_this_pc() || location.is_root() {
         None
     } else {
-        Some(parent_path(path))
+        Some(location.parent())
     }
 }
 
@@ -92,7 +92,7 @@ enum Which {
 /// One side column's folder and what it lists.
 struct Side {
     /// The folder shown (not necessarily a real one: a search or the Recycle Bin lists nothing).
-    path: Option<String>,
+    location: Option<Location>,
     /// As listed, until the next listing replaces it. `None` while it is read.
     raw: Option<Arc<[FileEntry]>>,
     /// The indices into `raw` that show: hidden items only when the setting says so.
@@ -110,7 +110,7 @@ struct Side {
 impl Side {
     fn new(cx: &mut Context<ColumnsView>) -> Self {
         Side {
-            path: None,
+            location: None,
             raw: None,
             shown: Vec::new(),
             seq: 0,
@@ -144,8 +144,8 @@ pub struct ColumnsView {
     center: Option<AnyView>,
     parent: Side,
     next: Side,
-    /// The tab's path, to mark the open folder in the folder above.
-    tab_path: String,
+    /// The tab's place, to mark the open folder in the folder above. `None` while the pane shows another view.
+    tab_location: Option<Location>,
     /// The list's focused item: what the last column shows.
     focused: Option<FileEntry>,
     show_hidden: bool,
@@ -173,11 +173,11 @@ impl ColumnsView {
         let lister: Lister = match cx.try_global::<crate::core_bridge::Core>() {
             Some(core) => {
                 let source = CoreSource::new(core.app.clone());
-                // The columns keep their folders as text.
-                Rc::new(move |path: &str| source.list(&Location::parse(path)))
+                Rc::new(move |folder: &Location| source.list(folder))
             }
-            None => Rc::new(|path: &str| {
-                let failure = ListError::other(path, "Glint's engine isn't running");
+            None => Rc::new(|folder: &Location| {
+                // Core's failure names the folder as text.
+                let failure = ListError::other(&folder.text(), "Glint's engine isn't running");
                 Box::pin(async move { Err(failure) })
             }),
         };
@@ -187,12 +187,7 @@ impl ColumnsView {
     /// The columns listing folders from `source` (tests, tools).
     #[cfg(test)]
     pub fn with_source(pane: usize, source: Rc<dyn Source>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::with_lister(
-            pane,
-            Rc::new(move |path: &str| source.list(&Location::parse(path))),
-            window,
-            cx,
-        )
+        Self::with_lister(pane, Rc::new(move |folder: &Location| source.list(folder)), window, cx)
     }
 
     /// The columns listing folders with `lister`.
@@ -208,7 +203,7 @@ impl ColumnsView {
             center: None,
             parent: Side::new(cx),
             next: Side::new(cx),
-            tab_path: String::new(),
+            tab_location: None,
             focused: None,
             show_hidden: state::settings(cx).show_hidden,
             press: None,
@@ -234,15 +229,15 @@ impl ColumnsView {
     /// The folder the first column lists, if any.
     #[cfg(test)]
     #[must_use]
-    pub fn parent_path(&self) -> Option<&str> {
-        self.parent.path.as_deref()
+    pub fn parent_location(&self) -> Option<&Location> {
+        self.parent.location.as_ref()
     }
 
     /// The folder the last column lists, if any (the list's focused item, when a folder).
     #[cfg(test)]
     #[must_use]
-    pub fn next_path(&self) -> Option<&str> {
-        self.next.path.as_deref()
+    pub fn next_location(&self) -> Option<&Location> {
+        self.next.location.as_ref()
     }
 
     fn side(&self, which: Which) -> &Side {
@@ -271,16 +266,16 @@ impl ColumnsView {
     /// of what the list had read ahead), kept those listings, and freed them on the UI thread when the next
     /// folder opened: 12 ms for a folder of 100,000 items, in each pane.
     fn rest(&mut self, cx: &mut Context<Self>) {
-        if self.tab_path.is_empty()
-            && self.parent.path.is_none()
-            && self.next.path.is_none()
+        if self.tab_location.is_none()
+            && self.parent.location.is_none()
+            && self.next.location.is_none()
             && self.focused.is_none()
             && self.press.is_none()
             && self.autoscroll.is_none()
         {
             return;
         }
-        self.tab_path.clear();
+        self.tab_location = None;
         self.focused = None;
         self.leave_inspector(cx);
         self.press = None;
@@ -290,7 +285,7 @@ impl ColumnsView {
         self.resting = None;
         for which in [Which::Parent, Which::Next] {
             let side = self.side_mut(which);
-            side.path = None;
+            side.location = None;
             side.seq += 1;
             side.shown.clear();
             side.cursor = 0;
@@ -302,7 +297,7 @@ impl ColumnsView {
 
     /// Reads the pane's tab and the setting, and lists again what changed.
     fn sync(&mut self, cx: &mut Context<Self>) {
-        let (path, focused) = {
+        let (location, focused) = {
             let explorer = explorer(cx);
             let explorer = explorer.read(cx);
             let Some(tab) = self.tab(explorer).filter(|tab| tab.view == ViewMode::Columns) else {
@@ -310,8 +305,7 @@ impl ColumnsView {
                 return;
             };
             (
-                // The columns hold their folders as text.
-                tab.location.text().into_owned(),
+                tab.location.clone(),
                 tab.selection
                     .focus()
                     .and_then(|focus| tab.rows.position_of(focus))
@@ -320,10 +314,10 @@ impl ColumnsView {
             )
         };
         let show_hidden = state::settings(cx).show_hidden;
-        let mut changed = self.tab_path != path;
+        let mut changed = self.tab_location.as_ref() != Some(&location);
 
         if changed {
-            self.tab_path.clone_from(&path);
+            self.tab_location = Some(location.clone());
             // The columns are other folders now: the middle button's scrolling was for the ones before.
             self.autoscroll = None;
         }
@@ -336,14 +330,16 @@ impl ColumnsView {
             }
             changed = true;
         }
-        let parent = parent_of(&path);
-        if self.parent.path != parent {
+        let parent = parent_of(&location);
+        if self.parent.location != parent {
             self.load(Which::Parent, parent, cx);
             changed = true;
         }
-        // A folder is listed by its path as text, as a tab's folder is.
-        let next = focused.as_ref().filter(|e| e.dir).map(|e| into_text(e.path.clone()));
-        if self.next.path != next {
+        let next = focused
+            .as_ref()
+            .filter(|e| e.dir)
+            .map(|e| Location::from_path(e.path.clone()));
+        if self.next.location != next {
             self.load(Which::Next, next, cx);
             changed = true;
         }
@@ -408,21 +404,21 @@ impl ColumnsView {
         self.thumb_of = Some(key);
     }
 
-    /// Lists `path` into a side column in the background: the column is empty until it arrives, a failure leaves it
-    /// empty, and a path that is not a real folder lists nothing.
-    fn load(&mut self, which: Which, path: Option<String>, cx: &mut Context<Self>) {
+    /// Lists `folder` into a side column in the background: the column is empty until it arrives, a failure leaves it
+    /// empty, and a place that is not a real folder lists nothing.
+    fn load(&mut self, which: Which, folder: Option<Location>, cx: &mut Context<Self>) {
         let side = self.side_mut(which);
-        side.path.clone_from(&path);
+        side.location.clone_from(&folder);
         side.seq += 1;
         let raw = side.raw.take();
         side.shown.clear();
         side.cursor = 0;
         crate::explorer::let_go(raw, cx);
-        let Some(path) = path.filter(|p| is_folder_path(p)) else {
+        let Some(folder) = folder.filter(Location::is_folder_path) else {
             return;
         };
         let seq = side.seq;
-        let listing = (self.lister)(&path);
+        let listing = (self.lister)(&folder);
         cx.spawn(async move |this, cx| {
             let entries: Arc<[FileEntry]> = match listing.await {
                 Ok(listed) => listed.entries,
@@ -436,7 +432,7 @@ impl ColumnsView {
     /// A listing arrived (unless a newer one was asked for meanwhile).
     fn loaded(&mut self, which: Which, seq: u64, entries: Arc<[FileEntry]>, cx: &mut Context<Self>) {
         let show_hidden = self.show_hidden;
-        let tab_path = self.tab_path.clone();
+        let open = self.tab_location.as_ref().map(Location::to_path_buf);
         let side = self.side_mut(which);
         if side.seq != seq {
             return;
@@ -444,9 +440,10 @@ impl ColumnsView {
         side.raw = Some(entries);
         side.filter(show_hidden);
         // The folder above starts on the open folder, and shows it.
-        if which == Which::Parent {
-            let at = (0..side.shown.len())
-                .find(|&i| side.entry(i).is_some_and(|e| same_item(&e.path, Path::new(&tab_path))));
+        if which == Which::Parent
+            && let Some(open) = open
+        {
+            let at = (0..side.shown.len()).find(|&i| side.entry(i).is_some_and(|e| same_item(&e.path, &open)));
             if let Some(at) = at {
                 side.cursor = at;
                 side.scroll.scroll_to_item(at, ScrollStrategy::Center);
@@ -464,9 +461,8 @@ impl ColumnsView {
         let (target, select) = if entry.dir {
             (Location::from_path(entry.path.clone()), None)
         } else {
-            match &side.path {
-                // The columns hold their folders as text.
-                Some(folder) => (Location::parse(folder), Some(entry.path.clone())),
+            match &side.location {
+                Some(folder) => (folder.clone(), Some(entry.path.clone())),
                 None => return,
             }
         };
@@ -513,14 +509,12 @@ impl ColumnsView {
     /// The right button on the empty part of a column: the menu of the folder it lists.
     fn column_menu(&mut self, which: Which, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         cx.stop_propagation();
-        let Some(folder) = self.side(which).path.clone().filter(|path| is_folder_path(path)) else {
+        let Some(folder) = self.side(which).location.clone().filter(Location::is_folder_path) else {
             return;
         };
         let Some(host) = menus::host(cx) else {
             return;
         };
-        // The columns keep their folders as text.
-        let folder = Location::parse(&folder);
         host.update(cx, |menus, cx| menus.open_folder_menu(&folder, at, window, cx));
     }
 

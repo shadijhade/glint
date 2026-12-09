@@ -1,11 +1,12 @@
 //! Headless tests of the columns view: what the two side columns list and name, what a click and the keys do to
-//! the explorer, hidden items, a stale listing, a folder that cannot be read, and the Arabic layout. They run on a
-//! fake disk behind the explorer's `Source`, with Arabic folder and file names.
+//! the explorer, hidden items, a stale listing, a folder that cannot be read, a folder whose name isn't valid Unicode,
+//! and the Arabic layout. They run on a fake disk behind the explorer's `Source`, with Arabic folder and file names.
 
 use super::*;
 use crate::explorer::Explorer;
-use crate::explorer::fake::{FakeDisk, file, folder, hidden};
+use crate::explorer::fake::{FakeDisk, file, folder, hidden, path_with_unit};
 use crate::testing;
+use glint_model::paths::{THIS_PC, into_text};
 use glint_model::store::StartFolder;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
@@ -20,11 +21,12 @@ const NOTES: &str = "C:\\Users\\me\\Projects\\notes.txt";
 
 #[test]
 fn the_folder_above_is_none_at_this_pc_and_at_a_root() {
-    assert_eq!(parent_of(THIS_PC), None);
-    assert_eq!(parent_of("C:\\"), None);
-    assert_eq!(parent_of("C:\\Users"), Some("C:\\".to_string()));
-    assert_eq!(parent_of(PROJECTS), Some(ME.to_string()));
-    assert_eq!(parent_of(REPORTS), Some(PROJECTS.to_string()));
+    let above = |path: &str| parent_of(&Location::parse(path));
+    assert_eq!(above(THIS_PC), None);
+    assert_eq!(above("C:\\"), None);
+    assert_eq!(above("C:\\Users"), Some(Location::parse("C:\\")));
+    assert_eq!(above(PROJECTS), Some(Location::parse(ME)));
+    assert_eq!(above(REPORTS), Some(Location::parse(PROJECTS)));
 }
 
 /// A stand-in for the pane's file list.
@@ -226,8 +228,7 @@ fn there_is_no_folder_above_at_a_root_or_this_pc(cx: &mut TestAppContext) {
     let mut rig = setup(cx, false);
     rig.navigate("C:\\");
     assert_eq!(
-        rig.view
-            .read_with(&rig.visual, |v, _| v.parent_path().map(str::to_string)),
+        rig.view.read_with(&rig.visual, |v, _| v.parent_location().cloned()),
         None
     );
     assert_eq!(
@@ -245,11 +246,7 @@ fn the_last_column_says_what_to_do_until_something_is_focused(cx: &mut TestAppCo
     let mut rig = setup(cx, false);
     assert_eq!(rig.role("What's in the focused folder"), Some(Role::Group));
     assert_eq!(rig.role("← and → move between the columns."), Some(Role::Status));
-    assert_eq!(
-        rig.view
-            .read_with(&rig.visual, |v, _| v.next_path().map(str::to_string)),
-        None
-    );
+    assert_eq!(rig.view.read_with(&rig.visual, |v, _| v.next_location().cloned()), None);
 }
 
 #[gpui_kit::test]
@@ -258,9 +255,8 @@ fn a_focused_folder_lists_its_items_with_a_count_and_arabic_names(cx: &mut TestA
     let mut rig = setup(cx, false);
     rig.focus_item(REPORTS);
     assert_eq!(
-        rig.view
-            .read_with(&rig.visual, |v, _| v.next_path().map(str::to_string)),
-        Some(REPORTS.to_string())
+        rig.view.read_with(&rig.visual, |v, _| v.next_location().cloned()),
+        Some(Location::parse(REPORTS))
     );
     assert_eq!(rig.names(Which::Next).len(), 3);
     assert_eq!(
@@ -293,11 +289,7 @@ fn a_focused_file_shows_its_name_and_size_not_a_listing(cx: &mut TestAppContext)
     let _guard = testing::lock();
     let mut rig = setup(cx, false);
     rig.focus_item(NOTES);
-    assert_eq!(
-        rig.view
-            .read_with(&rig.visual, |v, _| v.next_path().map(str::to_string)),
-        None
-    );
+    assert_eq!(rig.view.read_with(&rig.visual, |v, _| v.next_location().cloned()), None);
     assert_eq!(rig.role("notes.txt, details"), Some(Role::Group));
     assert_eq!(rig.role("Items in the focused folder"), None);
 }
@@ -375,9 +367,8 @@ fn a_listing_that_arrives_late_for_another_folder_is_dropped(cx: &mut TestAppCon
     gate.send_blocking(()).ok();
     settle(&mut rig.visual);
     assert_eq!(
-        rig.view
-            .read_with(&rig.visual, |v, _| v.next_path().map(str::to_string)),
-        Some(SRC.to_string())
+        rig.view.read_with(&rig.visual, |v, _| v.next_location().cloned()),
+        Some(Location::parse(SRC))
     );
     assert!(
         rig.names(Which::Next).is_empty(),
@@ -556,10 +547,8 @@ fn a_pane_in_another_view_reads_nothing_for_its_columns_and_keeps_nothing(cx: &m
     let _guard = testing::lock();
     let mut rig = setup(cx, false);
     // Shown: the folder above is listed in the first column.
-    let above = rig
-        .visual
-        .update(|_, cx| rig.view.read(cx).parent_path().map(str::to_string));
-    assert_eq!(above.as_deref(), Some(ME));
+    let above = rig.visual.update(|_, cx| rig.view.read(cx).parent_location().cloned());
+    assert_eq!(above, Some(Location::parse(ME)));
     // The pane goes to the list: the columns let go of what they listed.
     let explorer = rig.explorer.clone();
     rig.visual
@@ -567,10 +556,7 @@ fn a_pane_in_another_view_reads_nothing_for_its_columns_and_keeps_nothing(cx: &m
     settle(&mut rig.visual);
     let (above, next) = rig.visual.update(|_, cx| {
         let view = rig.view.read(cx);
-        (
-            view.parent_path().map(str::to_string),
-            view.next_path().map(str::to_string),
-        )
+        (view.parent_location().cloned(), view.next_location().cloned())
     });
     assert_eq!((above, next), (None, None));
     // Folders opened and items focused meanwhile are read once, by the list alone.
@@ -581,10 +567,8 @@ fn a_pane_in_another_view_reads_nothing_for_its_columns_and_keeps_nothing(cx: &m
     rig.visual
         .update(|_, cx| explorer.update(cx, |e, cx| e.set_view(ViewMode::Columns, None, cx)));
     settle(&mut rig.visual);
-    let above = rig
-        .visual
-        .update(|_, cx| rig.view.read(cx).parent_path().map(str::to_string));
-    assert_eq!(above.as_deref(), Some(PROJECTS));
+    let above = rig.visual.update(|_, cx| rig.view.read(cx).parent_location().cloned());
+    assert_eq!(above, Some(Location::parse(PROJECTS)));
 }
 
 use crate::components::menus::{MenuHost, Sources};
@@ -772,6 +756,42 @@ fn files_dropped_go_into_the_folder_row_under_the_pointer_else_the_columns_folde
     assert_eq!(over_empty, Some((DropOver::Column(Which::Parent), PathBuf::from(ME))));
     // A file already in the column's folder, dropped on its empty part: nowhere to go.
     assert!(same_place.is_none(), "{same_place:?}");
+}
+
+#[gpui_kit::test]
+fn a_folder_above_whose_name_is_not_unicode_keeps_every_unit_and_takes_a_drop(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    // An unpaired surrogate: Windows allows it in a name, and no `String` can hold the path.
+    let odd = path_with_unit(r"C:\Users\me\", 0xD800, "x");
+    let inside = odd.join("child");
+    // The fake files its folders by their paths as text.
+    let odd_text = into_text(odd.clone());
+    rig.disk.folder(&odd_text, vec![folder(&odd_text, "child")]);
+    rig.disk.folder(&into_text(inside.clone()), vec![]);
+    let explorer = rig.explorer.clone();
+    rig.visual.update(|_, cx| {
+        explorer.update(cx, |e, cx| {
+            e.navigate(Location::from_path(inside), NavOptions::default(), cx);
+        });
+    });
+    settle(&mut rig.visual);
+    assert_eq!(
+        rig.view.read_with(&rig.visual, |v, _| v.parent_location().cloned()),
+        Some(Location::from_path(odd.clone()))
+    );
+    assert_eq!(rig.names(Which::Parent), ["child"]);
+    rig.frame();
+    let view = rig.view.clone();
+    let below_the_rows = rig.visual.update(|window, cx| {
+        window.render_frame(cx);
+        let list = window.find("columns-parent-drop").bounds();
+        view.update(cx, |v, _| v.side_mut(Which::Parent).list_at = list);
+        let under = point(list.origin.x + px(20.), list.origin.y + list.size.height - px(4.));
+        let dragged = [PathBuf::from(r"D:\Elsewhere\a.txt")];
+        view.read(cx).drop_target(Which::Parent, under, list, &dragged, window)
+    });
+    assert_eq!(below_the_rows, Some((DropOver::Column(Which::Parent), odd)));
 }
 
 #[gpui_kit::test]
