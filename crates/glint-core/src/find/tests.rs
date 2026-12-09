@@ -20,19 +20,19 @@ fn options() -> FindOptions {
 #[test]
 fn builds_fixed_string_and_glob_queries() {
     let roots = vec![r"C:\Users".to_string()];
-    let args = fd_args("budget 2026", &roots, &options()).unwrap();
+    let args = fd_args("budget 2026", &roots, &options()).unwrap().unwrap();
     assert!(args.contains(&"--fixed-strings".into()));
     assert!(args.contains(&"--no-ignore".into()));
     assert!(args.contains(&"--exclude=node_modules".into()));
     assert!(args.contains(&"--max-results=100".into()));
     assert!(args.ends_with(&["--and=2026".into(), "--".into(), "budget".into(), r"C:\Users".into()]));
 
-    let args = fd_args("*.pdf -draft", &roots, &options()).unwrap();
+    let args = fd_args("*.pdf -draft", &roots, &options()).unwrap().unwrap();
     assert!(args.contains(&"--glob".into()));
     assert!(args.ends_with(&["--and=*-draft*".into(), "--".into(), "*.pdf".into(), r"C:\Users".into()]));
     assert!(matches!(fd_args("  ", &roots, &options()), Err(Error::NoQuery)));
 
-    let args = fd_args("ext:pdf size:>1kb dm:7d", &roots, &options()).unwrap();
+    let args = fd_args("ext:pdf size:>1kb dm:7d", &roots, &options()).unwrap().unwrap();
     for flag in [
         "--glob",
         "--extension=pdf",
@@ -46,15 +46,20 @@ fn builds_fixed_string_and_glob_queries() {
     assert!(
         fd_args("report folder: dm:>1y", &roots, &options())
             .unwrap()
+            .unwrap()
             .contains(&"--type=directory".into())
     );
     assert!(matches!(
         fd_args("size:huge", &roots, &options()),
         Err(Error::Query(QueryError::Size(_)))
     ));
+    // fd would find files for these, as its --size keeps files.
+    for nothing in ["folder: size:>1kb", "report folder: size:<1mb"] {
+        assert!(matches!(fd_args(nothing, &roots, &options()), Ok(None)), "{nothing}");
+    }
 
     // A path term matches the full path, and the names in its last part, by regular expressions.
-    let args = fd_args("src/lib util *.ts", &roots, &options()).unwrap();
+    let args = fd_args("src/lib util *.ts", &roots, &options()).unwrap().unwrap();
     assert!(
         args.contains(&"--full-path".into())
             && !args.contains(&"--glob".into())
@@ -67,17 +72,23 @@ fn builds_fixed_string_and_glob_queries() {
         r"src\\lib".into(),
         r"C:\Users".into()
     ]));
-    assert!(fd_args(r"path:docs\*.md", &roots, &options()).unwrap().ends_with(&[
-        "--".into(),
-        r"docs\\.*\.md".into(),
-        r"C:\Users".into()
-    ]));
+    assert!(
+        fd_args(r"path:docs\*.md", &roots, &options())
+            .unwrap()
+            .unwrap()
+            .ends_with(&["--".into(), r"docs\\.*\.md".into(), r"C:\Users".into()])
+    );
 }
 
 #[test]
 fn an_age_becomes_fds_bounds_which_leave_their_edge_out() {
     let roots = vec![r"C:\Users".to_string()];
-    let has = |query: &str, flag: &str| fd_args(query, &roots, &options()).unwrap().contains(&flag.into());
+    let has = |query: &str, flag: &str| {
+        fd_args(query, &roots, &options())
+            .unwrap()
+            .unwrap()
+            .contains(&flag.into())
+    };
     assert!(has("dm:7d", "--changed-within=604800s") && has("dm:<=7d", "--changed-within=604801s"));
     assert!(has("dm:>7d", "--changed-before=604800s") && has("dm:>=7d", "--changed-before=604799s"));
     assert!(has("dm:>=0h", "--changed-before=0s"));

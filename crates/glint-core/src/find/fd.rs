@@ -10,15 +10,19 @@ use std::path::Path;
 use std::process::Stdio;
 
 /// fd arguments for a query: every term must match the file name (like Everything), case-insensitively.
-/// Terms with * or ? are globs over the whole name; the rest match anywhere in it.
+/// Terms with * or ? are globs over the whole name; the rest match anywhere in it. `None` when no item can pass
+/// the query's filters, as with `folder: size:>1kb`: fd can't be told so, since its --size keeps files.
 ///
 /// # Errors
 ///
 /// When the query is empty ([`Error::NoQuery`]) or can't be parsed.
-pub(crate) fn fd_args(query: &str, roots: &[String], options: &FindOptions) -> Result<Vec<String>, Error> {
+pub(crate) fn fd_args(query: &str, roots: &[String], options: &FindOptions) -> Result<Option<Vec<String>>, Error> {
     let Query { names: terms, filters } = parse(query)?;
     if terms.is_empty() && filters.is_empty() {
         return Err(Error::NoQuery);
+    }
+    if !filters.keeps(Kind::File) && !filters.keeps(Kind::Folder) {
+        return Ok(None);
     }
     let full_path = terms.iter().any(|t| glint_query::is_path_term(t));
     // Filters alone search every name.
@@ -78,7 +82,7 @@ pub(crate) fn fd_args(query: &str, roots: &[String], options: &FindOptions) -> R
     args.push("--".into());
     args.push(first);
     args.extend(roots.iter().cloned());
-    Ok(args)
+    Ok(Some(args))
 }
 
 /// A term as a regular expression over the full paths fd matches with --full-path, as the index
@@ -114,7 +118,8 @@ pub(super) fn fd_side(query: &str) -> (String, Wanted) {
     (if rest.trim().is_empty() { "*".to_string() } else { rest }, wanted)
 }
 
-/// Searches `roots` with fd, streaming what it finds. Returns whether it hit `options.max_results`.
+/// Searches `roots` with fd, streaming what it finds. Returns whether it hit `options.max_results`. fd isn't
+/// started when no item can pass the query's filters.
 ///
 /// # Errors
 ///
@@ -126,7 +131,9 @@ pub(super) fn search_fd(
     options: &FindOptions,
     out: &mut Out<'_>,
 ) -> Result<bool, Error> {
-    let args = fd_args(query, roots, options)?;
+    let Some(args) = fd_args(query, roots, options)? else {
+        return Ok(false);
+    };
     let mut command = proc::tool("fd")?;
     command
         .args(&args)
