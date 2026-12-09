@@ -2,6 +2,9 @@ use super::*;
 use crate::entries::SortKey;
 use crate::grid::TileSize;
 use crate::groups::GroupBy;
+use std::ffi::OsString;
+use std::os::windows::ffi::OsStringExt;
+use std::path::PathBuf;
 
 const HOUR: i64 = 3_600_000;
 
@@ -617,6 +620,78 @@ fn a_damaged_workspace_costs_only_itself() {
     let mut s = s;
     let next = s.save_workspace("New", layout(&["C:\\n"], None)).unwrap();
     assert_eq!(next, "ws-3");
+}
+
+/// A path in `C:\` named `name` and an unpaired surrogate, which no valid Unicode text can hold.
+fn not_unicode(name: &str) -> PathBuf {
+    let mut units: Vec<u16> = format!("C:\\{name}").encode_utf16().collect();
+    units.push(0xD800);
+    PathBuf::from(OsString::from_wide(&units))
+}
+
+#[test]
+fn paths_that_are_not_valid_unicode_are_saved_and_loaded_whole() {
+    assert!(not_unicode("Work").to_str().is_none());
+    let folder = Location::from_path(not_unicode("Work"));
+    let other = Location::from_path(not_unicode("Other"));
+    let mut s = AppState {
+        path: folder.clone(),
+        last_folder: Some(other.clone()),
+        ..AppState::default()
+    };
+    s.toggle_pin(&folder);
+    assert!(s.name_pin(&folder, "Work"));
+    s.toggle_saved_search(SavedSearch {
+        query: "report".into(),
+        folder: folder.clone(),
+    });
+    s.add_to_history("report", &folder, HOUR);
+    s.record_visit(&folder, HOUR);
+    let grid = FolderViewPatch {
+        view: Some(ViewMode::Grid),
+        ..FolderViewPatch::default()
+    };
+    s.set_folder_view(&folder, Some(grid), HOUR);
+    let session = Session {
+        dual: false,
+        active_pane: 0,
+        panes: vec![SessionPane {
+            paths: vec![folder.clone(), other.clone()],
+            active: 1,
+            views: None,
+        }],
+    };
+    s.session = Some(session.clone());
+    s.save_workspace(
+        "Odd",
+        Workspace {
+            session,
+            ..Workspace::default()
+        },
+    )
+    .unwrap();
+    s.settings.editor_path = not_unicode("Tools").join("edit.exe");
+    s.settings.gallery_folders = vec![not_unicode("Pictures")];
+    assert_eq!(
+        (
+            s.pinned.len(),
+            s.saved_searches.len(),
+            s.history.len(),
+            s.visits.len(),
+            s.folder_views.len(),
+            s.workspaces.len()
+        ),
+        (1, 1, 1, 1, 1, 1)
+    );
+
+    let json = persisted_json(&s).unwrap();
+    assert!(serde_json::from_str::<serde_json::Value>(&json).is_ok(), "{json}");
+    let loaded = parse_persisted(&json).unwrap();
+    assert_eq!(loaded, s);
+    // The keys hold every unit too, so the pin's name, the visit and the view are found again.
+    assert_eq!(loaded.pin_name(&folder), Some("Work"));
+    assert!(loaded.visits.contains_key(&folder.map_key()));
+    assert_eq!(loaded.folder_view(&folder).and_then(|v| v.view), Some(ViewMode::Grid));
 }
 
 #[test]

@@ -5,8 +5,12 @@ use super::*;
 use glint_model::location::Location;
 use glint_model::marks::{Label, MAX_LABELS};
 use glint_model::rank::Visit;
-use glint_model::store::{HistoryItem, RemoteConnection, SavedSearch, Settings, Theme, load_persisted};
+use glint_model::store::{
+    FolderViewPatch, HistoryItem, RemoteConnection, SavedSearch, Settings, Theme, ViewMode, load_persisted,
+};
 use serde_json::{Map, Value};
+use std::ffi::OsString;
+use std::os::windows::ffi::OsStringExt;
 use std::time::{Duration, Instant};
 
 /// A fresh folder per test.
@@ -678,6 +682,58 @@ fn the_exported_file_never_holds_a_secret_field() {
     for secret in ["password", "secret", "token", "passphrase"] {
         assert!(!text.contains(secret), "{secret}");
     }
+}
+
+/// A path in `C:\` named `name` and an unpaired surrogate, which no valid Unicode text can hold.
+fn not_unicode(name: &str) -> PathBuf {
+    let mut units: Vec<u16> = format!("C:\\{name}").encode_utf16().collect();
+    units.push(0xD800);
+    PathBuf::from(OsString::from_wide(&units))
+}
+
+#[test]
+fn paths_that_are_not_valid_unicode_go_through_export_and_import_whole() {
+    let folder = Location::from_path(not_unicode("Work"));
+    let mut state = AppState::default();
+    state.toggle_pin(&folder);
+    assert!(state.name_pin(&folder, "Work"));
+    state.toggle_saved_search(SavedSearch {
+        query: "report".into(),
+        folder: folder.clone(),
+    });
+    state.add_to_history("report", &folder, 100);
+    state.record_visit(&folder, 100);
+    let grid = FolderViewPatch {
+        view: Some(ViewMode::Grid),
+        ..FolderViewPatch::default()
+    };
+    state.set_folder_view(&folder, Some(grid), 100);
+    state.settings.editor_path = not_unicode("Tools").join("edit.exe");
+    state.settings.gallery_folders = vec![not_unicode("Pictures")];
+
+    let dir = temp_dir("not-unicode");
+    let path = dir.join("glint-settings.json");
+    write_settings_file(&path, &state, &ALL_PARTS).expect("writes");
+    let text = std::fs::read_to_string(&path).expect("reads");
+    assert!(serde_json::from_str::<Value>(&text).is_ok(), "{text}");
+    let file = read_settings_file(&path).expect("a settings file");
+    let mut target = AppState::default();
+    import_settings(&mut target, &file, &ALL_PARTS, true);
+    assert_eq!(target.settings, state.settings);
+    assert_eq!(
+        (
+            &target.pinned,
+            &target.pin_names,
+            &target.saved_searches,
+            &target.history
+        ),
+        (&state.pinned, &state.pin_names, &state.saved_searches, &state.history)
+    );
+    assert_eq!(
+        (&target.visits, &target.folder_views),
+        (&state.visits, &state.folder_views)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[gpui_kit::test]
