@@ -129,7 +129,6 @@ windows = { version = "0.101", features = [
     "Win32_Foundation",
     # A video's frames for scrubbing its tile in the grid (scrub.rs).
     "Win32_Media_MediaFoundation",
-    "Win32_System_CorrelationVector",
     "Win32_Storage_FileSystem",
     # Whether this copy runs from an MSIX package, the Microsoft Store's (lib.rs).
     "Win32_Storage_Packaging_Appx",
