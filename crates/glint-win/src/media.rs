@@ -14,11 +14,13 @@ use std::path::Path;
 use std::sync::{LazyLock, Once};
 use windows::Win32::Foundation::{E_POINTER, ERROR_MOD_NOT_FOUND};
 use windows::Win32::Media::MediaFoundation::{
-    IMFAttributes, IMFByteStream, IMFDXGIDeviceManager, IMFMediaType, IMFSourceReader, MF_FILE_ACCESSMODE,
-    MF_FILE_FLAGS, MF_FILE_OPENMODE, MF_VERSION, MFSTARTUP_FULL, MFSTARTUP_LITE,
+    IMFAttributes, IMFByteStream, IMFDXGIDeviceManager, IMFMediaType, IMFSample, IMFSourceReader, MF_FILE_ACCESSMODE,
+    MF_FILE_FLAGS, MF_FILE_OPENMODE, MF_PD_DURATION, MF_SOURCE_READER_MEDIASOURCE, MF_VERSION, MFSTARTUP_FULL,
+    MFSTARTUP_LITE,
 };
+use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
-use windows::core::{Error, HRESULT, Interface, PCWSTR, s, w};
+use windows::core::{Error, GUID, HRESULT, Interface, PCWSTR, s, w};
 
 type Raw = *mut c_void;
 
@@ -225,7 +227,7 @@ pub fn create_dxgi_device_manager() -> Result<(u32, IMFDXGIDeviceManager), CallE
 /// # Errors
 ///
 /// When Media Foundation can't be loaded, or it can't open the source.
-pub fn create_source_reader_from_url(
+fn create_source_reader_from_url(
     path: &Path,
     attributes: Option<&IMFAttributes>,
 ) -> Result<IMFSourceReader, CallError> {
@@ -242,10 +244,163 @@ pub fn create_source_reader_from_url(
     .named("MFCreateSourceReaderFromURL")
 }
 
+/// Sets the 32-bit value of `key` in an attribute store, such as a media type.
+///
+/// # Errors
+///
+/// When the store refuses the value.
+pub fn set_u32(attributes: &IMFAttributes, key: &GUID, value: u32) -> Result<(), CallError> {
+    // SAFETY: the store is live, and `key` is a reference.
+    unsafe { attributes.SetUINT32(key, value) }.named("IMFAttributes::SetUINT32")
+}
+
+/// Sets the GUID value of `key` in an attribute store, such as a media type.
+///
+/// # Errors
+///
+/// When the store refuses the value.
+pub fn set_guid(attributes: &IMFAttributes, key: &GUID, value: &GUID) -> Result<(), CallError> {
+    // SAFETY: the store is live, and `key` and `value` are references.
+    unsafe { attributes.SetGUID(key, value) }.named("IMFAttributes::SetGUID")
+}
+
+/// The 32-bit value of `key` in an attribute store.
+///
+/// # Errors
+///
+/// When the store has no such value.
+pub fn u32_of(attributes: &IMFAttributes, key: &GUID) -> Result<u32, CallError> {
+    // SAFETY: the store is live, and `key` is a reference.
+    unsafe { attributes.GetUINT32(key) }.named("IMFAttributes::GetUINT32")
+}
+
+/// The 64-bit value of `key` in an attribute store.
+///
+/// # Errors
+///
+/// When the store has no such value.
+pub fn u64_of(attributes: &IMFAttributes, key: &GUID) -> Result<u64, CallError> {
+    // SAFETY: the store is live, and `key` is a reference.
+    unsafe { attributes.GetUINT64(key) }.named("IMFAttributes::GetUINT64")
+}
+
+/// A source reader, which reads a file's streams and decodes them. Made and dropped while Media Foundation is
+/// started.
+pub struct SourceReader(IMFSourceReader);
+
+impl SourceReader {
+    /// A reader for the file at `path`, set up by `attributes` when given. The path is passed as it is.
+    ///
+    /// # Errors
+    ///
+    /// When Media Foundation can't be loaded, or it can't open the file.
+    pub fn open(path: &Path, attributes: Option<&IMFAttributes>) -> Result<Self, CallError> {
+        create_source_reader_from_url(path, attributes).map(Self)
+    }
+
+    /// Selects `stream`, or deselects it. `MF_SOURCE_READER_ALL_STREAMS` stands for every stream.
+    ///
+    /// # Errors
+    ///
+    /// When the file has no such stream.
+    pub fn select(&self, stream: u32, selected: bool) -> Result<(), CallError> {
+        // SAFETY: the reader is live, and both arguments go by value.
+        unsafe { self.0.SetStreamSelection(stream, selected) }.named("IMFSourceReader::SetStreamSelection")
+    }
+
+    /// Asks the reader to decode `stream` to `kind`.
+    ///
+    /// # Errors
+    ///
+    /// When the reader has no decoder or converter that gives `kind`.
+    pub fn set_media_type(&self, stream: u32, kind: &IMFMediaType) -> Result<(), CallError> {
+        // SAFETY: the reader and `kind` are live, and the reserved pointer is null.
+        unsafe { self.0.SetCurrentMediaType(stream, None, kind) }.named("IMFSourceReader::SetCurrentMediaType")
+    }
+
+    /// What the reader decodes `stream` to.
+    ///
+    /// # Errors
+    ///
+    /// When the file has no such stream.
+    pub fn media_type(&self, stream: u32) -> Result<IMFMediaType, CallError> {
+        // SAFETY: the reader is live.
+        unsafe { self.0.GetCurrentMediaType(stream) }.named("IMFSourceReader::GetCurrentMediaType")
+    }
+
+    /// How long the file plays, in 100-nanosecond units, when it says.
+    #[must_use]
+    pub fn duration(&self) -> Option<u64> {
+        // SAFETY: the reader is live, and the key is a reference.
+        let value = unsafe {
+            self.0
+                .GetPresentationAttribute(MF_SOURCE_READER_MEDIASOURCE.0.cast_unsigned(), &MF_PD_DURATION)
+        }
+        .ok()?;
+        u64::try_from(&value).ok()
+    }
+
+    /// Moves the reader to `at`, in 100-nanosecond units. What it reads next starts at the key frame before.
+    ///
+    /// # Errors
+    ///
+    /// When the file can't be moved in.
+    pub fn set_position(&self, at: i64) -> Result<(), CallError> {
+        // SAFETY: the reader is live, and the format and the position are references to values that outlive the call.
+        unsafe { self.0.SetCurrentPosition(&GUID::zeroed(), &PROPVARIANT::from(at)) }
+            .named("IMFSourceReader::SetCurrentPosition")
+    }
+
+    /// The flags of the next read of `stream` (`MF_SOURCE_READERF_*`), and its sample when it gave one.
+    ///
+    /// # Errors
+    ///
+    /// When reading or decoding fails.
+    pub fn read_sample(&self, stream: u32) -> Result<(u32, Option<Sample>), CallError> {
+        let (mut flags, mut sample) = (0u32, None);
+        // SAFETY: the reader is live, and the two out pointers are to locals.
+        unsafe {
+            self.0
+                .ReadSample(stream, 0, None, Some(&raw mut flags), None, Some(&raw mut sample))
+        }
+        .named("IMFSourceReader::ReadSample")?;
+        Ok((flags, sample.map(Sample)))
+    }
+}
+
+/// A sample that a [`SourceReader`] read.
+pub struct Sample(IMFSample);
+
+impl Sample {
+    /// Calls `read` with the sample's bytes, joined into one buffer and locked for the call.
+    ///
+    /// # Errors
+    ///
+    /// When the buffers can't be joined or locked.
+    pub fn read_bytes<R>(&self, read: impl FnOnce(&[u8]) -> R) -> Result<R, CallError> {
+        // SAFETY: the sample is live.
+        let buffer = unsafe { self.0.ConvertToContiguousBuffer() }.named("IMFSample::ConvertToContiguousBuffer")?;
+        let (mut data, mut len) = (std::ptr::null_mut(), 0u32);
+        // SAFETY: the buffer is live, and the two out pointers are to locals.
+        unsafe { buffer.Lock(&raw mut data, None, Some(&raw mut len)) }.named("IMFMediaBuffer::Lock")?;
+        let bytes: &[u8] = if data.is_null() {
+            &[]
+        } else {
+            // SAFETY: a successful `Lock` gives `len` bytes at `data`, which stay valid until the `Unlock` below, after
+            // which `bytes` isn't used.
+            unsafe { std::slice::from_raw_parts(data, len as usize) }
+        };
+        let result = read(bytes);
+        // SAFETY: the buffer is the one locked above.
+        let _ = unsafe { buffer.Unlock() };
+        Ok(result)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows::Win32::Media::MediaFoundation::{MF_MT_MAJOR_TYPE, MFMediaType_Video};
+    use windows::Win32::Media::MediaFoundation::{MF_MT_AUDIO_NUM_CHANNELS, MF_MT_MAJOR_TYPE, MFMediaType_Video};
 
     #[test]
     fn finds_media_foundation_and_makes_its_objects() {
@@ -263,9 +418,58 @@ mod tests {
             assert_eq!(kind.GetGUID(&MF_MT_MAJOR_TYPE).unwrap(), MFMediaType_Video);
         }
         let missing = Path::new(r"C:\nowhere\at\all.mp4");
-        assert!(create_source_reader_from_url(missing, None).is_err());
-        assert!(create_source_reader_from_url(missing, Some(&attributes)).is_err());
+        assert!(SourceReader::open(missing, None).is_err());
+        assert!(SourceReader::open(missing, Some(&attributes)).is_err());
         drop((kind, attributes));
+        drop(running);
+    }
+
+    #[test]
+    fn a_wav_of_windows_reads_as_pcm_samples() {
+        use windows::Win32::Media::MediaFoundation::{
+            MF_MT_SUBTYPE, MF_SOURCE_READER_FIRST_AUDIO_STREAM, MF_SOURCE_READERF_ENDOFSTREAM, MFAudioFormat_PCM,
+            MFMediaType_Audio,
+        };
+        let windows = std::env::var_os("SystemRoot").expect("SystemRoot is set");
+        let Some(wav) = std::fs::read_dir(Path::new(&windows).join("Media"))
+            .ok()
+            .and_then(|dir| {
+                dir.flatten().map(|entry| entry.path()).find(|path| {
+                    path.extension()
+                        .is_some_and(|extension| extension.eq_ignore_ascii_case("wav"))
+                })
+            })
+        else {
+            eprintln!("no WAV in Windows' Media folder: skipped");
+            return;
+        };
+        let running = start(Startup::Lite).unwrap();
+        let reader = SourceReader::open(&wav, None).unwrap();
+        let stream = MF_SOURCE_READER_FIRST_AUDIO_STREAM.0.cast_unsigned();
+        let kind = create_media_type().unwrap();
+        set_guid(&kind, &MF_MT_MAJOR_TYPE, &MFMediaType_Audio).unwrap();
+        set_guid(&kind, &MF_MT_SUBTYPE, &MFAudioFormat_PCM).unwrap();
+        reader.set_media_type(stream, &kind).unwrap();
+        let current = reader.media_type(stream).unwrap();
+        assert!(u32_of(&current, &MF_MT_AUDIO_NUM_CHANNELS).unwrap() >= 1);
+        assert!(reader.duration().is_some_and(|length| length > 0));
+        let mut bytes = 0;
+        loop {
+            let (flags, sample) = reader.read_sample(stream).unwrap();
+            if let Some(sample) = sample {
+                bytes += sample.read_bytes(<[u8]>::len).unwrap();
+            }
+            if flags & MF_SOURCE_READERF_ENDOFSTREAM.0.cast_unsigned() != 0 {
+                break;
+            }
+        }
+        assert!(bytes > 0, "{} gave no sound", wav.display());
+        reader.set_position(0).unwrap();
+        assert!(
+            reader.read_sample(stream).unwrap().1.is_some(),
+            "it reads again from the start"
+        );
+        drop((current, kind, reader));
         drop(running);
     }
 }

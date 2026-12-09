@@ -5,11 +5,10 @@
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::shell::WindowsError;
 use glint_model::num::{nearest_f64, saturating_i64};
-use glint_win::media::{self, Startup};
+use glint_win::media::{self, Sample, SourceReader, Startup};
 use std::path::{Path, PathBuf};
 use windows::Win32::Media::MediaFoundation::{
-    IMFMediaType, IMFSample, IMFSourceReader, MF_SOURCE_READER_FIRST_VIDEO_STREAM, MF_SOURCE_READER_MEDIASOURCE,
-    MF_SOURCE_READERF_ENDOFSTREAM,
+    IMFMediaType, MF_SOURCE_READER_FIRST_VIDEO_STREAM, MF_SOURCE_READERF_ENDOFSTREAM,
 };
 
 /// A video's frames for scrubbing, evenly spaced: each `width` x `height` pixels of opaque BGRA rows.
@@ -63,9 +62,8 @@ fn frames(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error> {
     glint_win::com::mta();
     media::keep_started();
     let _running = media::start(Startup::Lite).map_err(failed("Media Foundation didn't start"))?;
-    // SAFETY: Media Foundation is started on this thread until `_running` is dropped, after `read_video` returns, and
-    // `read_video` makes and uses every interface on this thread.
-    unsafe { read_video(path, count, width) }
+    // Media Foundation stays started until `_running` is dropped, after `read_video` has dropped what it made.
+    read_video(path, count, width)
 }
 
 fn failed<E: Into<WindowsError>>(what: &'static str) -> impl Fn(E) -> Error {
@@ -87,65 +85,49 @@ struct Geometry {
 /// # Errors
 ///
 /// When the video can't be opened, decoded or read, or has no picture.
-///
-/// # Safety
-/// COM and Media Foundation must be started on this thread and stay started until it returns.
-unsafe fn read_video(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error> {
-    use windows::Win32::Media::MediaFoundation::{MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_SIZE, MF_PD_DURATION};
-    use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
-    use windows::core::GUID;
+fn read_video(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error> {
+    use windows::Win32::Media::MediaFoundation::{MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_SIZE};
 
-    // SAFETY: the caller started Media Foundation; the interfaces are made and used on this thread only.
-    unsafe {
-        let (reader, current) = open_reader(path)?;
-        let size = current
-            .GetUINT64(&MF_MT_FRAME_SIZE)
-            .map_err(failed("Media Foundation"))?;
-        let (src_w, src_h) = ((size >> 32) as usize, (size & 0xFFFF_FFFF) as usize);
-        if src_w == 0 || src_h == 0 {
-            return Err(Error::NoPicture);
-        }
-        // A negative stride: the rows come bottom up.
-        let Ok(row_bytes) = i32::try_from(src_w * 4) else {
-            return Err(Error::NoPicture);
-        };
-        let stride = current
-            .GetUINT32(&MF_MT_DEFAULT_STRIDE)
-            .map_or(row_bytes, u32::cast_signed);
-        let duration: u64 = reader
-            .GetPresentationAttribute(MF_SOURCE_READER_MEDIASOURCE.0.cast_unsigned(), &MF_PD_DURATION)
-            .ok()
-            .and_then(|v| u64::try_from(&v).ok())
-            .unwrap_or(0);
-        let geometry = Geometry {
-            src_w,
-            src_h,
-            stride,
-            out_w: width as usize,
-            out_h: ((width as usize * src_h) / src_w).max(1),
-        };
-        let mut frames: Vec<Vec<u8>> = Vec::with_capacity(count as usize);
-        for i in 0..count {
-            // The middle of each stretch, so the first frame isn't a black lead-in.
-            let at = saturating_i64(nearest_f64(duration) * (f64::from(i) + 0.5) / f64::from(count));
-            let _ = reader.SetCurrentPosition(&GUID::zeroed(), &PROPVARIANT::from(at));
-            let pixels = match next_sample(&reader) {
-                Some(sample) => sample_pixels(&sample, geometry)?,
-                // Past what can be read: the last frame again.
-                None => frames
-                    .last()
-                    .cloned()
-                    .unwrap_or_else(|| vec![0; geometry.out_w * geometry.out_h * 4]),
-            };
-            frames.push(pixels);
-        }
-        Ok(VideoFrames {
-            width,
-            height: u32::try_from(geometry.out_h).unwrap_or(u32::MAX),
-            seconds: nearest_f64(duration) / 10_000_000.0,
-            frames,
-        })
+    let (reader, current) = open_reader(path)?;
+    let size = media::u64_of(&current, &MF_MT_FRAME_SIZE).map_err(failed("Media Foundation"))?;
+    let (src_w, src_h) = ((size >> 32) as usize, (size & 0xFFFF_FFFF) as usize);
+    if src_w == 0 || src_h == 0 {
+        return Err(Error::NoPicture);
     }
+    // A negative stride: the rows come bottom up.
+    let Ok(row_bytes) = i32::try_from(src_w * 4) else {
+        return Err(Error::NoPicture);
+    };
+    let stride = media::u32_of(&current, &MF_MT_DEFAULT_STRIDE).map_or(row_bytes, u32::cast_signed);
+    let duration: u64 = reader.duration().unwrap_or(0);
+    let geometry = Geometry {
+        src_w,
+        src_h,
+        stride,
+        out_w: width as usize,
+        out_h: ((width as usize * src_h) / src_w).max(1),
+    };
+    let mut frames: Vec<Vec<u8>> = Vec::with_capacity(count as usize);
+    for i in 0..count {
+        // The middle of each stretch, so the first frame isn't a black lead-in.
+        let at = saturating_i64(nearest_f64(duration) * (f64::from(i) + 0.5) / f64::from(count));
+        let _ = reader.set_position(at);
+        let pixels = match next_sample(&reader) {
+            Some(sample) => sample_pixels(&sample, geometry)?,
+            // Past what can be read: the last frame again.
+            None => frames
+                .last()
+                .cloned()
+                .unwrap_or_else(|| vec![0; geometry.out_w * geometry.out_h * 4]),
+        };
+        frames.push(pixels);
+    }
+    Ok(VideoFrames {
+        width,
+        height: u32::try_from(geometry.out_h).unwrap_or(u32::MAX),
+        seconds: nearest_f64(duration) / 10_000_000.0,
+        frames,
+    })
 }
 
 /// A reader of the video's first stream, decoded straight to RGB whatever the video's own format, and the
@@ -154,61 +136,33 @@ unsafe fn read_video(path: &Path, count: u32, width: u32) -> Result<VideoFrames,
 /// # Errors
 ///
 /// When the video can't be opened or decoded to RGB.
-///
-/// # Safety
-/// COM and Media Foundation must be started on this thread.
-unsafe fn open_reader(path: &Path) -> Result<(IMFSourceReader, IMFMediaType), Error> {
+fn open_reader(path: &Path) -> Result<(SourceReader, IMFMediaType), Error> {
     use windows::Win32::Media::MediaFoundation::{
         MF_MT_MAJOR_TYPE, MF_MT_SUBTYPE, MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, MFMediaType_Video,
         MFVideoFormat_RGB32,
     };
 
-    // SAFETY: the caller started Media Foundation, and each call is given live interfaces and constants.
-    unsafe {
-        let attributes = media::create_attributes(1).map_err(failed("Media Foundation"))?;
-        attributes
-            .SetUINT32(&MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, 1)
-            .map_err(failed("Media Foundation"))?;
-        let reader = media::create_source_reader_from_url(path, Some(&attributes))
-            .map_err(failed("Windows can't read this video"))?;
-        let stream = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0.cast_unsigned();
-        let wanted = media::create_media_type().map_err(failed("Media Foundation"))?;
-        wanted
-            .SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)
-            .map_err(failed("Media Foundation"))?;
-        wanted
-            .SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_RGB32)
-            .map_err(failed("Media Foundation"))?;
-        reader
-            .SetCurrentMediaType(stream, None, &wanted)
-            .map_err(failed("Windows can't decode this video"))?;
-        let current = reader.GetCurrentMediaType(stream).map_err(failed("Media Foundation"))?;
-        Ok((reader, current))
-    }
+    let attributes = media::create_attributes(1).map_err(failed("Media Foundation"))?;
+    media::set_u32(&attributes, &MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, 1).map_err(failed("Media Foundation"))?;
+    let reader = SourceReader::open(path, Some(&attributes)).map_err(failed("Windows can't read this video"))?;
+    let stream = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0.cast_unsigned();
+    let wanted = media::create_media_type().map_err(failed("Media Foundation"))?;
+    media::set_guid(&wanted, &MF_MT_MAJOR_TYPE, &MFMediaType_Video).map_err(failed("Media Foundation"))?;
+    media::set_guid(&wanted, &MF_MT_SUBTYPE, &MFVideoFormat_RGB32).map_err(failed("Media Foundation"))?;
+    reader
+        .set_media_type(stream, &wanted)
+        .map_err(failed("Windows can't decode this video"))?;
+    let current = reader.media_type(stream).map_err(failed("Media Foundation"))?;
+    Ok((reader, current))
 }
 
 /// The next frame the reader gives, trying a few times; None past the end of what can be read.
-///
-/// # Safety
-/// COM and Media Foundation must be started on this thread.
-unsafe fn next_sample(reader: &IMFSourceReader) -> Option<IMFSample> {
+fn next_sample(reader: &SourceReader) -> Option<Sample> {
     let stream = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0.cast_unsigned();
     for _ in 0..8 {
-        let (mut flags, mut stamp, mut sample) = (0u32, 0i64, None);
-        // SAFETY: the caller started Media Foundation; the three out pointers are to locals.
-        let read = unsafe {
-            reader.ReadSample(
-                stream,
-                0,
-                None,
-                Some(&raw mut flags),
-                Some(&raw mut stamp),
-                Some(&raw mut sample),
-            )
-        };
-        if read.is_err() {
+        let Ok((flags, sample)) = reader.read_sample(stream) else {
             break;
-        }
+        };
         if sample.is_some() {
             return sample;
         }
@@ -224,23 +178,10 @@ unsafe fn next_sample(reader: &IMFSourceReader) -> Option<IMFSample> {
 /// # Errors
 ///
 /// When the frame can't be read or locked.
-///
-/// # Safety
-/// COM and Media Foundation must be started on this thread.
-unsafe fn sample_pixels(sample: &IMFSample, geometry: Geometry) -> Result<Vec<u8>, Error> {
-    // SAFETY: `data` and `len` are what a successful `Lock` wrote: `len` bytes that stay valid until `Unlock`, after
-    // which `data` isn't used.
-    unsafe {
-        let buffer = sample.ConvertToContiguousBuffer().map_err(failed("Media Foundation"))?;
-        let (mut data, mut len) = (std::ptr::null_mut(), 0u32);
-        buffer
-            .Lock(&raw mut data, None, Some(&raw mut len))
-            .map_err(failed("Media Foundation"))?;
-        let bytes = std::slice::from_raw_parts(data, len as usize);
-        let scaled = scale(bytes, geometry);
-        let _ = buffer.Unlock();
-        Ok(scaled)
-    }
+fn sample_pixels(sample: &Sample, geometry: Geometry) -> Result<Vec<u8>, Error> {
+    sample
+        .read_bytes(|bytes| scale(bytes, geometry))
+        .map_err(failed("Media Foundation"))
 }
 
 /// BGRX rows (`stride` bytes apart, bottom up when negative) to `out_w`×`out_h` opaque BGRA, each pixel the
