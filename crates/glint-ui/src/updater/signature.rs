@@ -7,7 +7,7 @@ use std::path::Path;
 
 /// Why a downloaded setup program was refused. None of these runs anything.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Refusal {
+pub(super) enum Refusal {
     /// The public key built into this copy can't be read.
     BadKey,
     /// The manifest's signature can't be read.
@@ -122,7 +122,7 @@ fn refusal(error: MinisignError) -> Refusal {
 /// With the [`Refusal`] that says why: the key or signature can't be read, the signature isn't the releases' key's or
 /// doesn't belong to `data`, or it was made for another version.
 #[cfg(test)]
-pub fn verify_bytes(data: &[u8], signature: &str, public_key: &str, announced: &str) -> Result<(), Refusal> {
+fn verify_bytes(data: &[u8], signature: &str, public_key: &str, announced: &str) -> Result<(), Refusal> {
     let (key, signature) = decode_pair(public_key, signature)?;
     key.verify(data, &signature, true).map_err(refusal)?;
     check_signed_version(signature.trusted_comment(), announced)
@@ -149,7 +149,7 @@ fn decode_pair(public_key: &str, signature: &str) -> Result<(PublicKey, Signatur
 /// # Errors
 ///
 /// As [`verify_bytes`], and with [`Refusal::Unreadable`] when the file can't be read or doesn't start with `MZ`.
-pub fn verify_file(path: &Path, signature: &str, public_key: &str, announced: &str) -> Result<(), Refusal> {
+pub(super) fn verify_file(path: &Path, signature: &str, public_key: &str, announced: &str) -> Result<(), Refusal> {
     let unreadable = |e: std::io::Error| Refusal::Unreadable(format!("Couldn't read the download: {e}"));
     let (key, signature) = decode_pair(public_key, signature)?;
     let mut file = std::fs::File::open(path).map_err(unreadable)?;

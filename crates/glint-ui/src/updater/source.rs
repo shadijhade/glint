@@ -10,11 +10,11 @@ use std::time::Duration;
 // ---- Where the answers come from --------------------------------------------------------------------------
 
 /// A question to the network, answered later.
-pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
+pub(crate) type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
 
 /// A piece of a download, as [`Source::download`] hands them over.
 #[derive(Clone, Copy, Debug)]
-pub enum Piece<'a> {
+pub(crate) enum Piece<'a> {
     /// The download starts at byte `from` of the file: 0, or where an earlier try stopped when the server took up
     /// from there. The whole file is `total` bytes when the server said.
     Start { from: u64, total: Option<u64> },
@@ -23,10 +23,10 @@ pub enum Piece<'a> {
 }
 
 /// Takes a download's pieces as they arrive. An `Err` stops the download and is its failure.
-pub type Sink = Box<dyn FnMut(Piece<'_>) -> Result<(), String> + Send>;
+pub(crate) type Sink = Box<dyn FnMut(Piece<'_>) -> Result<(), String> + Send>;
 
 /// What the updater asks of the network. [`HttpSource`] is the real one; tests give a fake with canned answers.
-pub trait Source: Send + Sync + 'static {
+pub(crate) trait Source: Send + Sync + 'static {
     /// latest.json's text; `None` when the feed says there is nothing newer (HTTP 204).
     fn manifest(&self) -> Fut<Option<String>>;
     /// GitHub's latest-release answer as text.
@@ -48,7 +48,7 @@ pub trait Source: Send + Sync + 'static {
 /// # Errors
 ///
 /// When the manifest can't be used and GitHub's latest release can't be fetched or read either.
-pub async fn find(source: &dyn Source, policy: Policy, current: &Version) -> Result<Option<Available>, String> {
+pub(super) async fn find(source: &dyn Source, policy: Policy, current: &Version) -> Result<Option<Available>, String> {
     match source.manifest().await {
         Ok(None) => return Ok(None),
         Ok(Some(text)) => {
@@ -70,7 +70,7 @@ pub async fn find(source: &dyn Source, policy: Policy, current: &Version) -> Res
 /// Whether a failure reads as "no network" (`/fetch|network|sending request|dns|timed? ?out|connect/i`), which
 /// is said plainly instead of in the library's words.
 #[must_use]
-pub fn looks_offline(error: &str) -> bool {
+pub(crate) fn looks_offline(error: &str) -> bool {
     let error = error.to_lowercase();
     [
         "fetch",
@@ -87,7 +87,7 @@ pub fn looks_offline(error: &str) -> bool {
 }
 
 /// The real source: GitHub over rustls, with the PC's proxy.
-pub struct HttpSource {
+struct HttpSource {
     tls: fn(),
 }
 
@@ -95,7 +95,7 @@ impl HttpSource {
     /// `install_tls` installs rustls' process-wide crypto provider (the `ring` one, as glint-core's downloads do:
     /// `let _ = rustls::crypto::ring::default_provider().install_default();`). reqwest is built with
     /// `rustls-no-provider`, and glint-ui does not depend on rustls itself, so the caller passes it in.
-    pub fn new(install_tls: fn()) -> Self {
+    fn new(install_tls: fn()) -> Self {
         Self { tls: install_tls }
     }
 
@@ -255,7 +255,7 @@ fn metered_connection() -> bool {
 }
 
 /// The real source, ready for [`init`].
-pub fn http_source(install_tls: fn()) -> Arc<dyn Source> {
+pub(crate) fn http_source(install_tls: fn()) -> Arc<dyn Source> {
     Arc::new(HttpSource::new(install_tls))
 }
 

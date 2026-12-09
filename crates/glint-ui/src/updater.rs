@@ -59,10 +59,10 @@ mod signature;
 mod source;
 mod view;
 
-pub use feed::{Available, notes_text};
-pub use model::{Hooks, Install, Policy, Status, Updater};
-pub use source::{http_source, looks_offline};
-pub use view::{show, update_button, window_active};
+pub(crate) use feed::{Available, notes_text};
+pub(crate) use model::{Hooks, Install, Policy, Status, Updater};
+pub(crate) use source::{http_source, looks_offline};
+pub(crate) use view::{show, update_button, window_active};
 
 use crate::kit::prelude::*;
 use feed::parse_version;
@@ -77,30 +77,30 @@ use std::time::Duration;
 // ---- The feed and the key ---------------------------------------------------------------------------------
 
 /// The update manifest of the latest release.
-pub const MANIFEST_URL: &str = "https://github.com/shadijhade/glint/releases/latest/download/latest.json";
+const MANIFEST_URL: &str = "https://github.com/shadijhade/glint/releases/latest/download/latest.json";
 
 /// GitHub's latest-release answer, asked when the manifest can't be used (`LATEST_RELEASE_API`).
-pub const LATEST_RELEASE_API: &str = "https://api.github.com/repos/shadijhade/glint/releases/latest";
+const LATEST_RELEASE_API: &str = "https://api.github.com/repos/shadijhade/glint/releases/latest";
 
 /// The releases page (`RELEASES`): a version's notes are at `…/tag/v<version>`.
-pub const RELEASES: &str = "https://github.com/shadijhade/glint/releases";
+const RELEASES: &str = "https://github.com/shadijhade/glint/releases";
 
 /// The minisign public key the releases are signed with, in base64 the way Tauri's updater stores it. The instant
 /// search service trusts the same key (crates/shadui-index/update-pubkey.txt); a test compares them.
 pub const PUBLIC_KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IENFMzYxRjUwQTI4MTYxQzcKUldUSFlZR2lVQjgyenRlb0tmR1RMMEprZWxKdTNHZVhON0hNU1haSGNUYzdSY0czYkt0dXJLaXgK";
 
 /// How often Glint looks, by the wall clock (time asleep counts).
-pub const CHECK_EVERY: Duration = Duration::from_hours(1);
+const CHECK_EVERY: Duration = Duration::from_hours(1);
 
 /// After a look that failed (offline, or just woken with the network not back yet), the next one comes sooner.
-pub const RETRY_AFTER: Duration = Duration::from_mins(10);
+const RETRY_AFTER: Duration = Duration::from_mins(10);
 
 /// How often the clock is read. Windows' timers don't count time asleep (since Windows 8), so one long timer would
 /// wait for hours of time awake; a short one wakes nothing that matters.
-pub const TICK: Duration = Duration::from_mins(5);
+const TICK: Duration = Duration::from_mins(5);
 
 /// Coming back to the window after this long away looks again.
-pub const LOOK_AGAIN_AFTER_AWAY: Duration = Duration::from_mins(30);
+const LOOK_AGAIN_AFTER_AWAY: Duration = Duration::from_mins(30);
 
 // ---- The shared model -------------------------------------------------------------------------------------
 
@@ -111,7 +111,13 @@ impl Global for Shared {}
 
 /// Makes the shared model and starts checking (see the module notes for what the caller passes). Call it
 /// once, early, before the first state write. `started_in_tray`: a `--tray` start; `auto`: the setting.
-pub fn init(cx: &mut App, source: Arc<dyn Source>, hooks: Hooks, started_in_tray: bool, auto: bool) -> Entity<Updater> {
+pub(crate) fn init(
+    cx: &mut App,
+    source: Arc<dyn Source>,
+    hooks: Hooks,
+    started_in_tray: bool,
+    auto: bool,
+) -> Entity<Updater> {
     let mut config = Config::for_app(started_in_tray);
     let launcher: Arc<dyn Launcher> = match dry_run() {
         Some(version) => {
@@ -137,7 +143,7 @@ pub fn init(cx: &mut App, source: Arc<dyn Source>, hooks: Hooks, started_in_tray
 /// that version (the real feed, download, signature check, notices and quitting), but starts nothing, saying on
 /// stderr what it would have run. For seeing the whole update in a dev build without touching an installed Glint.
 #[must_use]
-pub fn dry_run() -> Option<String> {
+pub(crate) fn dry_run() -> Option<String> {
     if !cfg!(debug_assertions) {
         return None;
     }
@@ -174,7 +180,7 @@ impl Launcher for DryRun {
 }
 
 /// From `on_app_quit`: a checked update installs on the way out ([`Updater::install_on_quit`]).
-pub fn on_quit(cx: &mut App) {
+pub(crate) fn on_quit(cx: &mut App) {
     if let Some(updater) = try_shared(cx) {
         updater.update(cx, |updater, _| {
             updater.install_on_quit();
@@ -182,19 +188,14 @@ pub fn on_quit(cx: &mut App) {
     }
 }
 
-/// The shared model. Panics before [`init`]; use [`try_shared`] where it may not exist (tests).
-pub fn shared(cx: &App) -> Entity<Updater> {
-    cx.global::<Shared>().0.clone()
-}
-
 /// The shared model, if [`init`] (or [`set_shared`]) made one.
-pub fn try_shared(cx: &App) -> Option<Entity<Updater>> {
+pub(crate) fn try_shared(cx: &App) -> Option<Entity<Updater>> {
     cx.try_global::<Shared>().map(|shared| shared.0.clone())
 }
 
 /// Makes `updater` the shared model, without starting it (tests, and a window of its own).
 #[cfg(test)]
-pub fn set_shared(cx: &mut App, updater: Entity<Updater>) {
+pub(crate) fn set_shared(cx: &mut App, updater: Entity<Updater>) {
     cx.set_global(Shared(updater));
 }
 

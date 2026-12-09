@@ -41,9 +41,9 @@ fn restart_arguments_are_quoted_the_way_nsis_wants() {
 #[test]
 fn a_process_is_matched_by_the_program_it_runs() {
     let exe = std::env::current_exe().expect("this test's program");
-    assert!(super::runs(std::process::id(), &exe));
-    assert!(!super::runs(std::process::id(), Path::new(r"C:\Windows\notepad.exe")));
-    assert!(!super::runs(u32::MAX - 1, &exe), "no such process");
+    assert!(runs(std::process::id(), &exe));
+    assert!(!runs(std::process::id(), Path::new(r"C:\Windows\notepad.exe")));
+    assert!(!runs(u32::MAX - 1, &exe), "no such process");
     // Nothing else runs this test program.
     assert!(!other_glints());
 }

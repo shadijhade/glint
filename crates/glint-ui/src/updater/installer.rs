@@ -37,7 +37,7 @@ fn escape_nsis_arg(arg: &[u16]) -> Vec<u16> {
 
 /// What happens once the setup program (or Scoop) is done.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Relaunch {
+pub(super) enum Relaunch {
     /// Restart now: the setup program shows its progress, then Glint starts with its window. No folders are
     /// passed (a `--tray` start would come back hidden): the tabs come back as Glint keeps them.
     Window,
@@ -51,7 +51,7 @@ pub enum Relaunch {
 /// (`/UPDATE`, which hooks.nsh and the installer template treat as "keep everything"), then `/R /ARGS …` when Glint
 /// starts again. The spelling and order are the Tauri plugin's, which the installer template reads.
 #[must_use]
-pub fn installer_parameters(relaunch: Relaunch) -> Vec<u16> {
+pub(super) fn installer_parameters(relaunch: Relaunch) -> Vec<u16> {
     match relaunch {
         Relaunch::Window => command_line("/P", Some(&[])),
         Relaunch::Tray => command_line("/S", Some(&[wide("--tray")])),
@@ -75,7 +75,7 @@ fn command_line(mode: &str, restart: Option<&[Vec<u16>]>) -> Vec<u16> {
 }
 
 /// What the updater asks of Windows. [`Windows`] is the real one; tests record what it would have done.
-pub trait Launcher: Send + Sync + 'static {
+pub(super) trait Launcher: Send + Sync + 'static {
     /// Runs `installer` with `parameters` (UTF-16, no terminator) and returns once Windows has started it.
     ///
     /// # Errors
@@ -97,7 +97,7 @@ pub trait Launcher: Send + Sync + 'static {
 }
 
 /// What the updater asks of Windows, for real.
-pub struct Windows;
+pub(super) struct Windows;
 
 impl Launcher for Windows {
     /// Starts the setup program with `ShellExecuteW`, as the plugin did.

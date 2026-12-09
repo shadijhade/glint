@@ -27,7 +27,7 @@ const SIBLING_AGAIN: Duration = Duration::from_hours(6);
 
 /// Whether and how this copy updates.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Policy {
+pub(crate) enum Policy {
     /// The setup program installed it: it downloads, checks and installs updates itself.
     SelfUpdating,
     /// Scoop installed it for this user: Scoop updates it, started by Glint once it has quit ([`scoop`]), so
@@ -44,7 +44,7 @@ pub enum Policy {
 impl Policy {
     /// This copy's policy: the Store's first, then debug builds, then by how it was installed.
     #[must_use]
-    pub fn detect() -> Policy {
+    fn detect() -> Policy {
         if glint_core::store_copy() {
             Policy::Store
         } else if cfg!(debug_assertions) {
@@ -64,14 +64,14 @@ impl Policy {
 
     /// Whether this copy installs an update itself (the setup program, or Scoop for it).
     #[must_use]
-    pub fn installs(self) -> bool {
+    pub(crate) fn installs(self) -> bool {
         matches!(self, Policy::SelfUpdating | Policy::Scoop)
     }
 }
 
 /// How the last check went.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Status {
+pub(crate) enum Status {
     /// Nothing asked yet, or an update was found (see [`Updater::available`]).
     Idle,
     /// Looking.
@@ -88,7 +88,7 @@ pub enum Status {
 
 /// How far installing has got (and what follows the download).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Install {
+pub(crate) enum Install {
     /// Not installing.
     None,
     /// Downloading: `received` bytes of `total`, when the server said.
@@ -104,7 +104,7 @@ pub enum Install {
 impl Install {
     /// Whether the Update button spins: work is going on.
     #[must_use]
-    pub fn working(&self) -> bool {
+    pub(crate) fn working(&self) -> bool {
         matches!(
             self,
             Install::Downloading { .. } | Install::Verifying | Install::Launching
@@ -113,7 +113,7 @@ impl Install {
 
     /// The percent downloaded, when the total is known.
     #[must_use]
-    pub fn percent(&self) -> Option<u8> {
+    pub(crate) fn percent(&self) -> Option<u8> {
         match self {
             Install::Downloading { received, total } => total.map(|total| percent(*received, total)),
             _ => None,
@@ -131,7 +131,7 @@ pub(super) fn percent(received: u64, total: u64) -> u8 {
 
 /// What a notice about a newer version offers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Offer {
+pub(crate) enum Offer {
     /// Install: it downloads with its progress showing, then Glint restarts into it.
     Install,
     /// Update: Scoop updates Glint once it has quit, then Glint starts again.
@@ -142,7 +142,7 @@ pub enum Offer {
 
 /// What the model tells the app. [`show`] words them.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum UpdaterEvent {
+pub(crate) enum UpdaterEvent {
     /// A check nobody asked for found a version it hasn't told about yet, which isn't coming in by itself: "Update
     /// available".
     Found { version: String, offer: Offer },
@@ -160,20 +160,20 @@ pub enum UpdaterEvent {
 }
 
 /// The question before quitting: given what to do on yes.
-pub type ConfirmQuit = Rc<dyn Fn(&mut App, Box<dyn FnOnce(&mut App)>)>;
+pub(crate) type ConfirmQuit = Rc<dyn Fn(&mut App, Box<dyn FnOnce(&mut App)>)>;
 
 /// How the model reaches the rest of the app. All run on the UI thread.
 #[derive(Clone)]
-pub struct Hooks {
+pub(crate) struct Hooks {
     /// Asks what quitting asks (a copy still running) and runs the callback only on yes; runs it
     /// at once when nothing is in the way. startup.rs's `ask_before_quitting` is this, with its final step passed
     /// in instead of `quit_now`.
-    pub confirm_quit: ConfirmQuit,
+    pub(crate) confirm_quit: ConfirmQuit,
     /// Quits Glint (startup.rs's `quit`: the window's place is kept, then GPUI quits).
-    pub quit: Rc<dyn Fn(&mut App)>,
+    pub(crate) quit: Rc<dyn Fn(&mut App)>,
     /// Whether something is going on that a restart nobody asked for would cut short (a copy or move, Compare's
     /// edits): an update then waits instead of installing itself.
-    pub busy: Rc<dyn Fn(&App) -> bool>,
+    pub(crate) busy: Rc<dyn Fn(&App) -> bool>,
 }
 
 impl Default for Hooks {
@@ -188,37 +188,37 @@ impl Default for Hooks {
 
 /// Everything about this copy the model needs, so tests can set it.
 #[derive(Clone, Debug)]
-pub struct Config {
+pub(super) struct Config {
     /// This build's version (`CARGO_PKG_VERSION`).
-    pub current: String,
-    pub policy: Policy,
+    pub(super) current: String,
+    pub(super) policy: Policy,
     /// Where downloaded setup programs wait, with `ready.json`, and where the Scoop helper and its files go:
     /// `%LOCALAPPDATA%\<id>\updates` (a temporary folder in tests).
-    pub work_dir: PathBuf,
+    pub(super) work_dir: PathBuf,
     /// `%TEMP%`, where versions before 0.14 left the folders of their downloads.
-    pub legacy_dir: Option<PathBuf>,
+    pub(super) legacy_dir: Option<PathBuf>,
     /// The small file that remembers the last version run and the last one told about; none, nothing is kept.
-    pub marks: Option<PathBuf>,
+    pub(super) marks: Option<PathBuf>,
     /// Whether this person ran Glint before (saved settings exist), so an update from a version that kept no
     /// version of its own is still greeted.
-    pub returning: bool,
+    pub(super) returning: bool,
     /// Started in the tray (`--tray`: with Windows).
-    pub started_in_tray: bool,
+    pub(super) started_in_tray: bool,
     /// The minisign public key downloads are checked with: [`PUBLIC_KEY`] in the app, a throwaway key in tests.
-    pub public_key: String,
+    pub(super) public_key: String,
     /// This copy, when Scoop installed it ([`Policy::Scoop`]).
-    pub scoop: Option<scoop::Copy>,
+    pub(super) scoop: Option<scoop::Copy>,
     /// A Scoop copy beside this one (the setup program's), brought along after this one updates itself.
-    pub sibling: Option<scoop::Copy>,
+    pub(super) sibling: Option<scoop::Copy>,
     /// This process, which the Scoop helper waits for.
-    pub pid: u32,
+    pub(super) pid: u32,
     /// The wall clock, where time asleep counts; tests turn a clock of their own.
-    pub clock: fn() -> SystemTime,
+    pub(super) clock: fn() -> SystemTime,
 }
 
 impl Config {
     /// This copy, for the app. Read it before the first state write: `returning` looks for the saved state.
-    pub fn for_app(started_in_tray: bool) -> Config {
+    pub(super) fn for_app(started_in_tray: bool) -> Config {
         let policy = Policy::detect();
         let exe = std::env::current_exe().ok();
         let exe_name = exe
@@ -275,7 +275,7 @@ pub(super) struct Marks {
 }
 
 /// The update state shared by the header button, Settings → About and the notices.
-pub struct Updater {
+pub(crate) struct Updater {
     source: Arc<dyn Source>,
     launcher: Arc<dyn Launcher>,
     hooks: Hooks,
@@ -319,7 +319,7 @@ struct Fetch {
 }
 
 /// Where a start in the tray stands.
-pub(super) struct Tray {
+struct Tray {
     /// Started in the tray, and the window not opened since: an update installs as soon as it is ready.
     untouched: bool,
     /// A later try at installing by itself is already on the clock.
@@ -330,7 +330,7 @@ impl EventEmitter<UpdaterEvent> for Updater {}
 
 impl Updater {
     /// A model that has looked at nothing yet. [`Updater::start`] begins the checking.
-    pub fn new(source: Arc<dyn Source>, launcher: Arc<dyn Launcher>, hooks: Hooks, config: Config) -> Self {
+    pub(super) fn new(source: Arc<dyn Source>, launcher: Arc<dyn Launcher>, hooks: Hooks, config: Config) -> Self {
         // A build whose own version can't be read counts as version 0, so any release is newer.
         let current = parse_version(&config.current).unwrap_or(Version::new(0, 0, 0));
         let status = match config.policy {
@@ -371,55 +371,49 @@ impl Updater {
 
     /// The newer version, once one is found.
     #[must_use]
-    pub fn available(&self) -> Option<&Available> {
+    pub(crate) fn available(&self) -> Option<&Available> {
         self.available.as_ref()
     }
 
     /// How the last check went.
     #[must_use]
-    pub fn status(&self) -> &Status {
+    pub(crate) fn status(&self) -> &Status {
         &self.status
     }
 
     /// How far installing has got.
     #[must_use]
-    pub fn install_state(&self) -> &Install {
+    pub(crate) fn install_state(&self) -> &Install {
         &self.install
     }
 
     /// Why the last install failed.
     #[must_use]
-    pub fn install_error(&self) -> Option<&str> {
+    pub(crate) fn install_error(&self) -> Option<&str> {
         self.install_error.as_deref()
     }
 
     /// How this copy updates.
     #[must_use]
-    pub fn policy(&self) -> Policy {
+    pub(crate) fn policy(&self) -> Policy {
         self.config.policy
     }
 
     /// The setup program waiting to be run, once downloaded and checked.
     #[must_use]
-    pub fn downloaded(&self) -> Option<&Path> {
+    pub(super) fn downloaded(&self) -> Option<&Path> {
         self.ready.as_deref()
-    }
-
-    /// Whether updates install by themselves.
-    #[must_use]
-    pub fn auto(&self) -> bool {
-        self.auto
     }
 
     /// When Glint last looked, by the wall clock.
     #[must_use]
-    pub fn last_checked(&self) -> Option<SystemTime> {
+    pub(crate) fn last_checked(&self) -> Option<SystemTime> {
         self.last_check
     }
 
     /// Whether the download going on is one Glint started by itself (nothing to do until it is in).
     #[must_use]
-    pub fn fetching_quietly(&self) -> bool {
+    pub(crate) fn fetching_quietly(&self) -> bool {
         self.fetch.quiet && self.install.working()
     }
 
@@ -434,7 +428,7 @@ impl Updater {
 
     /// Updates install by themselves, or not (Settings → About). Turning it on starts getting an update already
     /// known.
-    pub fn set_auto(&mut self, on: bool, cx: &mut Context<Self>) {
+    pub(crate) fn set_auto(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.auto == on {
             return;
         }
@@ -448,7 +442,7 @@ impl Updater {
     /// At start: reads what was remembered, greets a first start after an update, takes back a setup program a run
     /// before downloaded, hears how an update through Scoop went, brings a Scoop copy beside this one along, looks, and
     /// keeps looking by the clock.
-    pub fn start(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn start(&mut self, cx: &mut Context<Self>) {
         // A secondary window leaves the updating (and the marks file) to the main process.
         if crate::platform::secondary::is_secondary() {
             return;
@@ -521,7 +515,7 @@ impl Updater {
     }
 
     /// The window came to the front: nobody waits unseen any more, and after a long time away Glint looks again.
-    pub fn window_shown(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn window_shown(&mut self, cx: &mut Context<Self>) {
         self.tray.untouched = false;
         if self
             .since(self.last_check)
@@ -704,7 +698,7 @@ impl Updater {
     /// Looks for a newer version, also when one is known already (a newer release takes its place). On its own (at
     /// start and by the clock) it says so once per version; asked from Settings (`manual`), the outcome shows there.
     /// Nothing happens while checking or installing, or in a copy that never updates.
-    pub fn check(&mut self, manual: bool, cx: &mut Context<Self>) {
+    pub(crate) fn check(&mut self, manual: bool, cx: &mut Context<Self>) {
         if crate::platform::secondary::is_secondary() {
             return;
         }
@@ -801,7 +795,7 @@ impl Updater {
     /// coming in the background restarts once it's in, with its progress showing; otherwise the setup program downloads
     /// with progress and then restarts. A Scoop copy hands over to Scoop, and a copy that can't install it opens the
     /// release page.
-    pub fn install(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn install(&mut self, cx: &mut Context<Self>) {
         let Some(available) = self.available.clone() else {
             return;
         };
@@ -1100,7 +1094,7 @@ impl Updater {
     /// starting nothing after it, and a Scoop copy hands its update to Scoop. Only when updates install by
     /// themselves, never while Windows signs out or shuts down, and never while another Glint process runs this
     /// exe. True when it started.
-    pub fn install_on_quit(&mut self) -> bool {
+    pub(super) fn install_on_quit(&mut self) -> bool {
         if crate::platform::secondary::is_secondary()
             || !self.auto
             || self.install == Install::Launching

@@ -18,44 +18,44 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 /// The helper. ASCII only: Windows PowerShell reads a script without a byte order mark in the ANSI code page.
-pub const SCRIPT: &str = include_str!("scoop-update.ps1");
+const SCRIPT: &str = include_str!("scoop-update.ps1");
 /// The helper's file name in the updates folder (written again before each run, so it is always this version's).
-pub const SCRIPT_NAME: &str = "scoop-update.ps1";
+pub(super) const SCRIPT_NAME: &str = "scoop-update.ps1";
 /// This copy's own update: the job, and how it went (read at the next start).
-pub const JOB: &str = "scoop-job.json";
-pub const RESULT: &str = "scoop-result.json";
+pub(super) const JOB: &str = "scoop-job.json";
+pub(super) const RESULT: &str = "scoop-result.json";
 /// A Scoop copy beside this one: nobody reads its result back (it's tried again later while it is still behind).
-pub const SIBLING_JOB: &str = "scoop-sibling-job.json";
-pub const SIBLING_RESULT: &str = "scoop-sibling-result.json";
+pub(super) const SIBLING_JOB: &str = "scoop-sibling-job.json";
+pub(super) const SIBLING_RESULT: &str = "scoop-sibling-result.json";
 
 /// A copy of Glint that Scoop installed for this user.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Copy {
+pub(super) struct Copy {
     /// The app's name in Scoop, its folder under `apps` ("glint").
-    pub name: String,
+    pub(super) name: String,
     /// Scoop's root (`%USERPROFILE%\scoop`, or `%SCOOP%`).
-    pub root: PathBuf,
+    pub(super) root: PathBuf,
     /// The version installed, as the manifest in `current` says.
-    pub version: Option<String>,
+    pub(super) version: Option<String>,
     /// The bucket it came from, as Scoop's record of the install says.
-    pub bucket: Option<String>,
+    pub(super) bucket: Option<String>,
     /// The program's file name ("Glint.exe").
-    pub exe: String,
+    pub(super) exe: String,
 }
 
 impl Copy {
     /// `<root>\apps\<name>`, which holds a folder per version and the `current` link.
-    pub fn app_dir(&self) -> PathBuf {
+    fn app_dir(&self) -> PathBuf {
         self.root.join("apps").join(&self.name)
     }
 
     /// The program through `current`, which `scoop update` points at each new version.
-    pub fn current_exe(&self) -> PathBuf {
+    pub(super) fn current_exe(&self) -> PathBuf {
         self.app_dir().join("current").join(&self.exe)
     }
 
     /// Scoop itself: what its `scoop` command runs.
-    pub fn scoop(&self) -> PathBuf {
+    fn scoop(&self) -> PathBuf {
         self.root
             .join("apps")
             .join("scoop")
@@ -65,7 +65,7 @@ impl Copy {
     }
 
     /// The bucket's manifest of the app on this PC, which `scoop update` (without an app) reads again.
-    pub fn bucket_manifest(&self) -> Option<PathBuf> {
+    fn bucket_manifest(&self) -> Option<PathBuf> {
         let bucket = self.bucket.as_deref()?;
         Some(
             self.root
@@ -81,7 +81,7 @@ impl Copy {
 /// version `current` leads to (not an older one kept until `scoop cleanup`), with Scoop's record of the install
 /// beside it, in a root where Scoop itself lives. Apps installed for all users (`--global`) live in a root without
 /// Scoop and need an administrator to update, so they aren't one.
-pub fn this_copy(exe: &Path) -> Option<Copy> {
+pub(super) fn this_copy(exe: &Path) -> Option<Copy> {
     let version_dir = exe.parent()?;
     let app_dir = version_dir.parent()?;
     let apps = app_dir.parent()?;
@@ -105,7 +105,7 @@ pub fn this_copy(exe: &Path) -> Option<Copy> {
 }
 
 /// Glint installed with Scoop for this user, wherever this copy came from: in `%SCOOP%`, else `%USERPROFILE%\scoop`.
-pub fn installed(name: &str, exe: &str) -> Option<Copy> {
+pub(super) fn installed(name: &str, exe: &str) -> Option<Copy> {
     let root = std::env::var_os("SCOOP")
         .map(PathBuf::from)
         .filter(|root| root.is_dir())
@@ -114,7 +114,7 @@ pub fn installed(name: &str, exe: &str) -> Option<Copy> {
 }
 
 /// [`installed`] in a given root.
-pub fn installed_in(root: &Path, name: &str, exe: &str) -> Option<Copy> {
+fn installed_in(root: &Path, name: &str, exe: &str) -> Option<Copy> {
     if !root.join("apps").join(name).join("current").join(exe).is_file() {
         return None;
     }
@@ -155,25 +155,25 @@ fn read_json(path: &Path) -> Option<serde_json::Value> {
 /// What the helper is asked to do (the job file it reads).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Job {
-    pub app: String,
-    pub app_dir: PathBuf,
-    pub scoop: PathBuf,
-    pub bucket_manifest: Option<PathBuf>,
+pub(super) struct Job {
+    app: String,
+    app_dir: PathBuf,
+    scoop: PathBuf,
+    bucket_manifest: Option<PathBuf>,
     /// The version Scoop should end up with (or past).
-    pub target: String,
+    target: String,
     /// The process to wait for (this one), 0 for none.
-    pub wait_for: u32,
+    pub(super) wait_for: u32,
     /// Where the helper says how it went.
-    pub result: PathBuf,
+    result: PathBuf,
     /// What to start once Scoop is done: the program through `current`, none for nothing.
-    pub relaunch: Option<PathBuf>,
-    pub relaunch_args: Vec<String>,
+    pub(super) relaunch: Option<PathBuf>,
+    pub(super) relaunch_args: Vec<String>,
 }
 
 impl Job {
     /// Bring `copy` to `target`, writing the outcome to `result`.
-    pub fn new(copy: &Copy, target: &str, result: PathBuf) -> Job {
+    pub(super) fn new(copy: &Copy, target: &str, result: PathBuf) -> Job {
         Job {
             app: copy.name.clone(),
             app_dir: copy.app_dir(),
@@ -191,17 +191,17 @@ impl Job {
 /// How the helper's run went.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct Outcome {
-    pub target: String,
-    pub before: Option<String>,
-    pub after: Option<String>,
-    pub ok: bool,
+pub(super) struct Outcome {
+    pub(super) target: String,
+    before: Option<String>,
+    after: Option<String>,
+    pub(super) ok: bool,
     /// The last lines Scoop wrote, for the notice when it didn't work.
-    pub message: String,
+    pub(super) message: String,
 }
 
 /// Windows PowerShell, which Scoop runs on (always there, unlike PowerShell 7).
-pub fn powershell() -> PathBuf {
+pub(super) fn powershell() -> PathBuf {
     std::env::var_os("SystemRoot")
         .map(|root| PathBuf::from(root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe"))
         .filter(|path| path.is_file())
@@ -209,7 +209,7 @@ pub fn powershell() -> PathBuf {
 }
 
 /// The helper's command line for `script` and `job`.
-pub fn arguments(script: &Path, job: &Path) -> Vec<OsString> {
+fn arguments(script: &Path, job: &Path) -> Vec<OsString> {
     let mut args: Vec<OsString> = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"]
         .iter()
         .map(OsString::from)
@@ -225,7 +225,7 @@ pub fn arguments(script: &Path, job: &Path) -> Vec<OsString> {
 /// # Errors
 ///
 /// When the updates folder, the helper or the job can't be written, or the helper can't be started.
-pub fn start(dir: &Path, job_name: &str, job: &Job, launcher: &dyn Launcher) -> Result<(), String> {
+pub(super) fn start(dir: &Path, job_name: &str, job: &Job, launcher: &dyn Launcher) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("Couldn't make Glint's updates folder: {e}"))?;
     let script = dir.join(SCRIPT_NAME);
     std::fs::write(&script, SCRIPT).map_err(|e| format!("Couldn't write the update's helper: {e}"))?;
@@ -238,7 +238,7 @@ pub fn start(dir: &Path, job_name: &str, job: &Job, launcher: &dyn Launcher) -> 
 
 /// How this copy's last update through Scoop went, once: the result is read and removed. A job left without a
 /// result (the helper didn't run, or was stopped) reads as a failure.
-pub fn take_outcome(dir: &Path) -> Option<Outcome> {
+pub(super) fn take_outcome(dir: &Path) -> Option<Outcome> {
     let result = dir.join(RESULT);
     let job = dir.join(JOB);
     if result.is_file() {

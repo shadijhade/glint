@@ -25,7 +25,7 @@ enum Button {
     Labelled(String),
 }
 
-fn button(visual: &mut gpui_kit::VisualTestContext) -> Button {
+fn button(visual: &mut VisualTestContext) -> Button {
     visual.update(|window, cx| {
         window.render_frame(cx);
         match window.try_find("update") {
@@ -37,7 +37,7 @@ fn button(visual: &mut gpui_kit::VisualTestContext) -> Button {
     })
 }
 
-fn wait_for(visual: &mut gpui_kit::VisualTestContext, rig: &Rig, done: impl Fn(&Updater) -> bool) {
+fn wait_for(visual: &mut VisualTestContext, rig: &Rig, done: impl Fn(&Updater) -> bool) {
     for _ in 0..400 {
         visual.run_until_parked();
         if visual.update(|_, cx| done(rig.updater.read(cx))) {
@@ -59,7 +59,7 @@ fn the_header_button_shows_only_while_an_update_waits(cx: &mut TestAppContext) {
         set_shared(cx, rig.updater.clone());
         rig
     });
-    let redraw = |visual: &mut gpui_kit::VisualTestContext| {
+    let redraw = |visual: &mut VisualTestContext| {
         visual.update(|_, cx| bar.update(cx, |_, cx| cx.notify()));
         visual.run_until_parked();
     };
@@ -108,7 +108,7 @@ fn notices_wait_while_the_window_is_hidden_and_windows_says_them(cx: &mut TestAp
     cx.executor().allow_parking();
     cx.update(testing::init);
     let (mut visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| Bar));
-    let count = |visual: &mut gpui_kit::VisualTestContext| visual.update(|window, cx| window.notifications(cx).len());
+    let count = |visual: &mut VisualTestContext| visual.update(|window, cx| window.notifications(cx).len());
     // The setup program's copy has the app identity Windows' notifications need (lib.rs sets it).
     cx.update(|cx| cx.set_app_identity(glint_core::host::IDENTIFIER, "Glint"));
     pretend_hidden(true);

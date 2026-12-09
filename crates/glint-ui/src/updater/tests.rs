@@ -21,7 +21,7 @@ pub(super) const SIG_OTHER_KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBm
 
 pub(super) const INSTALLER: &[u8] = b"MZ pretend installer for Glint 0.99.0";
 
-pub(crate) fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+pub(super) fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -59,7 +59,7 @@ pub(crate) struct Fake {
 }
 
 impl Fake {
-    pub(crate) fn new() -> Arc<Fake> {
+    pub(super) fn new() -> Arc<Fake> {
         Arc::new(Fake {
             manifest: Mutex::new(Ok(None)),
             github: Mutex::new(Err("GitHub answered 500 Internal Server Error".into())),
@@ -142,7 +142,7 @@ impl Source for Fake {
 
 /// What the updater asked of Windows, recorded instead of done.
 #[derive(Default)]
-pub(crate) struct Recorded {
+pub(super) struct Recorded {
     runs: Mutex<Vec<(PathBuf, String)>>,
     pub(super) spawned: Mutex<Vec<(PathBuf, Vec<String>, PathBuf)>>,
     pub(super) fail: Mutex<Option<String>>,
@@ -213,7 +213,7 @@ pub(crate) struct Rig {
     pub(super) busy: Rc<std::cell::Cell<bool>>,
     pub(crate) updater: Entity<Updater>,
     pub(super) events: Rc<std::cell::RefCell<Vec<UpdaterEvent>>>,
-    pub(crate) dir: PathBuf,
+    pub(super) dir: PathBuf,
 }
 
 /// How a rig's copy is set up.

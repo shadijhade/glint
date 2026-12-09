@@ -22,15 +22,15 @@ pub(super) fn parse_version(text: &str) -> Option<Version> {
 
 /// A newer version: what the Update button, Settings → About and the notices speak of.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Available {
+pub(crate) struct Available {
     /// "0.10.0", without a leading `v`.
-    pub version: String,
+    pub(crate) version: String,
     /// The release page: what's new, and the installer for copies that don't update themselves.
-    pub url: String,
+    pub(crate) url: String,
     /// The manifest's notes when they are words (Glint's own are the release page's address, so usually `None`).
-    pub notes: Option<String>,
+    pub(crate) notes: Option<String>,
     /// Set when this copy can install it itself: where the setup program is and its signature.
-    pub installer: Option<InstallerRef>,
+    pub(crate) installer: Option<InstallerRef>,
 }
 
 impl Available {
@@ -42,11 +42,11 @@ impl Available {
 
 /// The setup program a manifest names.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct InstallerRef {
+pub(crate) struct InstallerRef {
     /// Where to download it (https only).
-    pub url: String,
+    pub(super) url: String,
     /// Its minisign signature as the manifest holds it (base64 of the signature file).
-    pub signature: String,
+    pub(super) signature: String,
 }
 
 /// latest.json (`scripts/release.mjs` writes it): the static format with `platforms`, or the dynamic one with
@@ -72,11 +72,11 @@ struct Platform {
 
 /// A release read from latest.json.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Release {
-    pub version: String,
-    pub notes: Option<String>,
+pub(super) struct Release {
+    pub(super) version: String,
+    pub(super) notes: Option<String>,
     /// None when the manifest has nothing for this PC's target.
-    pub installer: Option<InstallerRef>,
+    pub(super) installer: Option<InstallerRef>,
 }
 
 /// Reads latest.json. Errors say what is wrong with it; [`find`] treats any of them as "ask GitHub instead".
@@ -84,7 +84,7 @@ pub struct Release {
 /// # Errors
 ///
 /// When the text isn't JSON in latest.json's shape, or its version isn't a usable one.
-pub fn parse_manifest(text: &str) -> Result<Release, String> {
+pub(super) fn parse_manifest(text: &str) -> Result<Release, String> {
     let manifest: Manifest = serde_json::from_str(text).map_err(|e| format!("latest.json isn't readable: {e}"))?;
     let version = manifest.version.trim().trim_start_matches('v').to_string();
     if parse_version(&version).is_none() {
@@ -114,7 +114,7 @@ pub fn parse_manifest(text: &str) -> Result<Release, String> {
 /// What the notes say when they are words: the manifest's `notes` is usually just the release page's address,
 /// which "What's new" opens, so an address isn't shown as text.
 #[must_use]
-pub fn notes_text(notes: &str) -> Option<&str> {
+pub(crate) fn notes_text(notes: &str) -> Option<&str> {
     let notes = notes.trim();
     (!notes.is_empty() && !notes.starts_with("http://") && !notes.starts_with("https://")).then_some(notes)
 }

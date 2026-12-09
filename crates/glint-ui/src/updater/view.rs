@@ -27,7 +27,7 @@ thread_local! {
 
 /// Makes the tests' windows count as hidden (in the tray), or not.
 #[cfg(test)]
-pub(crate) fn pretend_hidden(hidden: bool) {
+fn pretend_hidden(hidden: bool) {
     HIDDEN.with(|cell| cell.set(hidden));
 }
 
@@ -46,7 +46,7 @@ fn on_screen(window: &Window) -> bool {
 
 /// Words an event as a notice in `window`, the main window. Call it from the subscription to the model. While the
 /// window is hidden the notice waits for it ([`window_active`]), and an offer is said by Windows meanwhile.
-pub fn show(event: &UpdaterEvent, window: &mut Window, cx: &mut App) {
+pub(crate) fn show(event: &UpdaterEvent, window: &mut Window, cx: &mut App) {
     if on_screen(window) {
         push(event, window, cx);
     } else {
@@ -56,7 +56,7 @@ pub fn show(event: &UpdaterEvent, window: &mut Window, cx: &mut App) {
 
 /// From the workspace, when a window comes to the front: the model hears that someone is looking (and looks again
 /// after a long time away), and the main window shows the notices that came while it was hidden.
-pub fn window_active(window: &mut Window, cx: &mut App) {
+pub(crate) fn window_active(window: &mut Window, cx: &mut App) {
     if !window.is_window_active() {
         return;
     }
@@ -261,7 +261,7 @@ fn push_failed(reason: &str, url: &str, window: &mut Window, cx: &mut App) {
 /// The header's Update button: there once there is something to do (not while an update comes in by itself), a
 /// spinner while it installs. Update opens Settings at About; Restart to update (the download is in) restarts.
 /// The workspace puts it before the Settings button and observes the model to redraw.
-pub fn update_button(cx: &App) -> Option<AnyElement> {
+pub(crate) fn update_button(cx: &App) -> Option<AnyElement> {
     let updater = try_shared(cx)?;
     let updater = updater.read(cx);
     let available = updater.available()?;
