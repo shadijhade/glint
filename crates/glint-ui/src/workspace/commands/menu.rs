@@ -4,7 +4,7 @@ use super::{compress_format, pin_state, toggle_sizes, unblock_failure};
 use crate::components::menus::MenuEvent;
 use crate::components::{disk_usage, preview, time_machine};
 use crate::dialogs::batch_rename::quick;
-use crate::explorer::Explorer;
+use crate::explorer::{Explorer, JobKind};
 use crate::kit::prelude::*;
 use crate::platform::haptics::HapticCue;
 use crate::platform::{haptics, pickers};
@@ -85,6 +85,15 @@ impl Workspace {
         });
     }
 
+    /// Opens `path` the way `how` says, extracted first when `extract_first` (it is inside an archive).
+    fn open_item(path: &Path, extract_first: bool, how: explorer::OpenHow, cx: &mut Context<Self>) {
+        if extract_first {
+            Self::open_archived(path, how, cx);
+        } else {
+            Self::open_on_disk(path, &how, cx);
+        }
+    }
+
     /// Opens `path` with the app the person picks, extracting it first from an archive.
     fn open_with_picker(path: &Path, cx: &mut Context<Self>) {
         if Self::in_an_archive(cx) {
@@ -120,12 +129,8 @@ impl Workspace {
                 Self::explorer(cx, |e, cx| e.paste_as_links(Some(folder), cx).detach());
             }
             MenuEvent::BasketAdd { paths } => Self::add_to_basket(paths, cx),
-            MenuEvent::BasketMove => {
-                Self::explorer(cx, |e, cx| e.basket_to_here(explorer::JobKind::Move, cx).detach());
-            }
-            MenuEvent::BasketCopy => {
-                Self::explorer(cx, |e, cx| e.basket_to_here(explorer::JobKind::Copy, cx).detach());
-            }
+            MenuEvent::BasketMove => Self::explorer(cx, |e, cx| e.basket_to_here(JobKind::Move, cx).detach()),
+            MenuEvent::BasketCopy => Self::explorer(cx, |e, cx| e.basket_to_here(JobKind::Copy, cx).detach()),
             MenuEvent::BasketRename => Self::explorer(cx, |e, cx| e.basket_batch_rename(cx).detach()),
             MenuEvent::BasketEmpty => Self::explorer(cx, Explorer::empty_basket),
             MenuEvent::BasketRemove { path } => Self::explorer(cx, |e, cx| e.remove_from_basket(path, cx)),
@@ -153,29 +158,19 @@ impl Workspace {
             // Archives and disk images.
             MenuEvent::ExtractHere { path } => Self::explorer(cx, |e, cx| e.extract_here(path, cx).detach()),
             MenuEvent::Mount { path } => Self::explorer(cx, |e, cx| e.mount_image(path, None, cx).detach()),
-            MenuEvent::OpenWithItsApp {
-                path,
-                extract_first: true,
-            } => Self::open_archived(path, explorer::OpenHow::Default, cx),
-            MenuEvent::OpenWithEditor {
-                path,
-                editor,
-                extract_first: true,
-            } => Self::open_archived(path, explorer::OpenHow::Editor(editor.clone()), cx),
             MenuEvent::Compress { paths, format } => {
                 Self::compress(paths.clone(), compress_format(*format), window, cx);
             }
             MenuEvent::CompressWithPassword { paths } => Self::compress_with_password(paths.clone(), window, cx),
             // Opening, showing, searching, Recent.
-            MenuEvent::OpenWithItsApp {
-                path,
-                extract_first: false,
-            } => Self::open_on_disk(path, &explorer::OpenHow::Default, cx),
+            MenuEvent::OpenWithItsApp { path, extract_first } => {
+                Self::open_item(path, *extract_first, explorer::OpenHow::Default, cx);
+            }
             MenuEvent::OpenWithEditor {
                 path,
                 editor,
-                extract_first: false,
-            } => Self::open_on_disk(path, &explorer::OpenHow::Editor(editor.clone()), cx),
+                extract_first,
+            } => Self::open_item(path, *extract_first, explorer::OpenHow::Editor(editor.clone()), cx),
             MenuEvent::OpenWithPicker { path } => Self::open_with_picker(path, cx),
             MenuEvent::OpenInNewWindow { path } => Self::explorer(cx, |e, cx| e.open_in_new_window(Some(path), cx)),
             MenuEvent::OpenFileLocation { path } => Self::explorer(cx, |e, cx| e.reveal_in_app(path, cx).detach()),
