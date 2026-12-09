@@ -45,6 +45,7 @@ impl fmt::Display for UsageEngine {
 pub struct UsageItem {
     /// Where the folder it's in is in the map; [`NO_PARENT`] for the folder mapped, always first.
     pub parent: u32,
+    /// The item's name, without its folder.
     pub name: String,
     /// Files: their size. Folders: everything below them.
     pub size: u64,
@@ -58,6 +59,7 @@ pub struct UsageItem {
 /// itself; every folder's items are stored together, biggest first, after the folder.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UsageMap {
+    /// The path of the folder mapped.
     pub path: String,
     /// The index, pdu, or (a folder in an archive) the archive's own list of entries.
     pub engine: UsageEngine,
@@ -71,16 +73,23 @@ pub struct UsageMap {
     pub growth_too_old: bool,
     /// What each item held at the index's daily mark closest to the time asked (index maps only).
     pub growth: Option<UsageGrowth>,
+    /// The number of nodes, the folder mapped included.
     pub count: usize,
+    /// Each node's size in bytes.
     pub size: Vec<f64>,
+    /// Each node's last write time, in milliseconds since the Unix epoch.
     pub modified: Vec<f64>,
     /// `FILE_ATTRIBUTE_*` bits; folders have the directory bit.
     pub attrs: Vec<u32>,
+    /// The index of each node's parent folder; [`NO_PARENT`] for the folder mapped.
     pub parent: Vec<u32>,
+    /// Each node's name, without its folder.
     pub names: Vec<String>,
+    /// Each node's full path.
     pub paths: Vec<String>,
     /// A folder's items are `first[i]` up to (not including) `end[i]`.
     pub first: Vec<u32>,
+    /// One past the index of the last item of each folder.
     pub end: Vec<u32>,
 }
 
@@ -93,6 +102,7 @@ pub struct UsageGrowth {
     pub oldest: f64,
     /// The whole drive's total then and now.
     pub drive_then: f64,
+    /// The whole drive's total now, in bytes.
     pub drive_now: f64,
     /// Each item's size at the mark, or [`WAS_NOT_THERE`], or [`WRITTEN_SINCE`] (a file; what it held isn't kept).
     pub previous: Vec<f64>,
@@ -307,20 +317,29 @@ const MIN_HEADER_H: f64 = 42.0;
 /// Where every node of a map is drawn. All the arrays have one entry per node, except `order`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UsageLayout {
+    /// The layout's width, in pixels.
     pub width: f64,
+    /// The layout's height, in pixels.
     pub height: f64,
     /// [`HIDDEN`], [`BLOCK`] or [`FRAME`].
     pub kind: Vec<u8>,
+    /// Each node's left edge, in pixels.
     pub x: Vec<f32>,
+    /// Each node's top edge, in pixels.
     pub y: Vec<f32>,
+    /// Each node's width, in pixels.
     pub w: Vec<f32>,
+    /// Each node's height, in pixels.
     pub h: Vec<f32>,
     /// A frame's header height, 0 when it has none.
     pub header: Vec<f32>,
     /// Each frame's room for everything too small to list ("smaller items"); width 0 when none.
     pub rest_x: Vec<f32>,
+    /// The top edge of each frame's room for smaller items.
     pub rest_y: Vec<f32>,
+    /// The width of each frame's room for smaller items.
     pub rest_w: Vec<f32>,
+    /// The height of each frame's room for smaller items.
     pub rest_h: Vec<f32>,
     /// Frame depth: 0 for the folder mapped (wraps at 256).
     pub depth: Vec<u8>,

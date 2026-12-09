@@ -10,37 +10,57 @@ use std::path::PathBuf;
 /// Which history provider produced a [`Moment`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum MomentSource {
+    /// A Volume Shadow Copy snapshot.
     VssShadow,
+    /// A day of changes read from the NTFS USN journal.
     UsnActivity,
 }
 
 /// One historical point in time for a folder across all available history providers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Moment {
+    /// Identifies the moment within its source, so `(source, id)` is unique.
     pub id: String,
     /// Unix milliseconds: when the snapshot was taken, or the journal's last change of its day.
     pub timestamp_ms: i64,
+    /// A short name for the moment.
     pub label: String,
+    /// A second line about it, such as the drive or the number of changes.
     pub detail: String,
+    /// The provider that produced the moment.
     pub source: MomentSource,
+    /// The folder's path inside the snapshot, or `None` for a journal moment.
     pub shadow_path: Option<String>,
 }
 
 /// How an entry at a past [`Moment`] compares to the live folder today.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EntryDelta {
+    /// Matches the live entry.
     Unchanged,
+    /// Missing from the live folder.
     Deleted,
-    Modified { now_size: u64, now_modified: i64 },
+    /// Different from the live entry in size or modification time, or in being a folder.
+    Modified {
+        /// The live entry's size, in bytes.
+        now_size: u64,
+        /// The live entry's last write time, in milliseconds since the Unix epoch.
+        now_modified: i64,
+    },
+    /// In the live folder but not at that moment.
     AddedSince,
 }
 
 /// Where to recover or stage an item from when restoring or comparing against today.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RestoreSource {
+    /// A path inside a shadow copy.
     ShadowPath(PathBuf),
+    /// A journal record of an item that was moved or deleted.
     UsnMoved {
+        /// Where the item is now, or `None` when it is gone.
         now_path: Option<PathBuf>,
+        /// Where the item was.
         was_path: PathBuf,
     },
 }
@@ -48,11 +68,17 @@ pub enum RestoreSource {
 /// One file or folder as it appeared at a past [`Moment`], paired with its delta vs today.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TimeEntry {
+    /// The name as listed at that moment.
     pub name: String,
+    /// Whether the entry is a folder.
     pub dir: bool,
+    /// Bytes at that moment.
     pub size: u64,
+    /// Last write time at that moment, in milliseconds since the Unix epoch, 0 when unknown.
     pub modified: i64,
+    /// How the entry compares to the live folder.
     pub delta: EntryDelta,
+    /// Where to recover it from.
     pub restore: RestoreSource,
 }
 

@@ -12,25 +12,35 @@ use std::collections::HashSet;
 /// One user-provided before/after example at row `index` of the batch.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Example {
+    /// The row's position in the batch, from 0.
     pub index: usize,
+    /// The row's name before the rename.
     pub from: String,
+    /// The name the user typed for it.
     pub to: String,
 }
 
 /// Letter-casing transform applied to a token, span, or extension.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CaseTransform {
+    /// Leaves the text as it is.
     Keep,
+    /// All lower case.
     Lower,
+    /// All upper case.
     Upper,
+    /// The first letter of each token in upper case, the rest in lower case.
     Title,
 }
 
 /// One component of a date extracted from a filename stem.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DatePart {
+    /// The four-digit year.
     Year4,
+    /// The two-digit month.
     Month2,
+    /// The two-digit day.
     Day2,
 }
 
@@ -40,27 +50,51 @@ pub enum Atom {
     /// Fixed literal text.
     Const(String),
     /// A single non-separator token (`0..n` from start, or `-1..-n` from end).
-    Token { idx: isize, case: CaseTransform },
+    Token {
+        /// The token's position, from the start (`0`) or from the end (`-1`).
+        idx: isize,
+        /// The casing applied to the token.
+        case: CaseTransform,
+    },
     /// Inclusive span of tokens `[start..=end]`. When `sep` is `None`, preserves the original
     /// characters between those tokens in the source stem; otherwise joins them with `sep`.
     TokenRange {
+        /// The first token of the span, counted as in `Atom::Token`.
         start: isize,
+        /// The last token of the span, inclusive.
         end: isize,
+        /// The text joined between tokens, or `None` to keep the source's own.
         sep: Option<String>,
+        /// The casing applied to each token.
         case: CaseTransform,
     },
     /// Date component parsed from the source stem.
-    Date { part: DatePart },
+    Date {
+        /// Which component to write.
+        part: DatePart,
+    },
     /// Arithmetic sequence number (`start + index * step`, zero-padded to `pad` digits).
-    Seq { start: i64, step: i64, pad: usize },
+    Seq {
+        /// The number at the first row of the batch.
+        start: i64,
+        /// What each row adds to the number.
+        step: i64,
+        /// The least number of digits, padded with zeros.
+        pad: usize,
+    },
     /// Original extension prefixed with `.` when present (empty string if source has none).
-    Ext { case: CaseTransform },
+    Ext {
+        /// The casing applied to the extension.
+        case: CaseTransform,
+    },
 }
 
 /// A synthesized renaming program that matches every given example.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SynthesizedRule {
+    /// The steps, applied in order and their output joined.
     pub atoms: Vec<Atom>,
+    /// A short text describing the rule, for the window to show.
     pub description: String,
 }
 
