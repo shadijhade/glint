@@ -168,59 +168,85 @@ fn read_batch(
     failed: &mut [bool],
 ) -> u32 {
     let ring = cached.ring;
+    let reads = every_slice(batch);
     let mut queued = 0u32;
-    for (file, ask) in batch.iter().enumerate() {
+    for (tag, &(file, slice)) in reads.iter().enumerate() {
         let Some(handle) = &handles[file] else {
             continue;
         };
-        let handle = HANDLE(handle.as_raw_handle());
-        for (slice, &(offset, len)) in ask.slices.iter().enumerate() {
-            let target = IORING_HANDLE_REF {
-                Kind: IORING_REF_RAW,
-                Handle: IORING_HANDLE_REF_0 { Handle: handle },
-            };
-            let data = IORING_BUFFER_REF {
-                Kind: IORING_REF_RAW,
-                Buffer: IORING_BUFFER_REF_0 {
-                    Address: buffers[file][slice].as_mut_ptr().cast(),
-                },
-            };
-            // Which file and slice, packed in the entry's user data.
-            let tag = (file << 8) | slice;
-            // SAFETY: `ring` is this thread's open ring and `handle` an open file. The buffer is `len` bytes long
-            // (it was made that size), and its heap block stays where it is, unread and unfreed, until the read's
-            // completion is taken in `drain`; when one never comes, the buffers are never freed (by the caller).
-            if unsafe { (api.build_read)(ring, target, data, len, offset, tag, IOSQE_FLAGS_NONE) }.is_err() {
-                failed[file] = true;
-                continue;
-            }
-            queued += 1;
-            if queued >= cached.queue {
-                // The queue is full: let it drain before queueing more.
-                submit_and_drain(api, ring, buffers, failed, &mut queued);
-            }
+        let (offset, len) = batch[file].slices[slice];
+        let target = IORING_HANDLE_REF {
+            Kind: IORING_REF_RAW,
+            Handle: IORING_HANDLE_REF_0 {
+                Handle: HANDLE(handle.as_raw_handle()),
+            },
+        };
+        let data = IORING_BUFFER_REF {
+            Kind: IORING_REF_RAW,
+            Buffer: IORING_BUFFER_REF_0 {
+                Address: buffers[file][slice].as_mut_ptr().cast(),
+            },
+        };
+        // SAFETY: `ring` is this thread's open ring and `handle` an open file. The buffer is `len` bytes long
+        // (it was made that size), and its heap block stays where it is, unread and unfreed, until the read's
+        // completion is taken in `drain`; when one never comes, the buffers are never freed (by the caller).
+        if unsafe { (api.build_read)(ring, target, data, len, offset, tag, IOSQE_FLAGS_NONE) }.is_err() {
+            failed[file] = true;
+            continue;
+        }
+        queued += 1;
+        if queued >= cached.queue {
+            // The queue is full: let it drain before queueing more.
+            submit_and_drain(api, ring, &reads, buffers, failed, &mut queued);
         }
     }
     if queued > 0 {
-        submit_and_drain(api, ring, buffers, failed, &mut queued);
+        submit_and_drain(api, ring, &reads, buffers, failed, &mut queued);
     }
     queued
 }
 
-/// Submits what is queued and takes every completion there is.
-fn submit_and_drain(api: &RingApi, ring: HIORING, buffers: &mut [Vec<Vec<u8>>], failed: &mut [bool], queued: &mut u32) {
-    // SAFETY: `ring` is open; the count of entries submitted isn't asked for, so that pointer is null.
-    let _ = unsafe { (api.submit)(ring, *queued, u32::MAX, std::ptr::null_mut()) };
-    drain(api, ring, buffers, failed, queued);
+/// Every slice of every file of `batch`, as (file, slice). The entry of a read in the ring carries its index here as its
+/// user data, which no number of slices overflows.
+fn every_slice(batch: &[Ask<'_>]) -> Vec<(usize, usize)> {
+    batch
+        .iter()
+        .enumerate()
+        .flat_map(|(file, ask)| (0..ask.slices.len()).map(move |slice| (file, slice)))
+        .collect()
 }
 
-/// Takes every completion there is, trimming each buffer to what was read (an error empties it).
-fn drain(api: &RingApi, ring: HIORING, buffers: &mut [Vec<Vec<u8>>], failed: &mut [bool], queued: &mut u32) {
+/// Submits what is queued and takes every completion there is.
+fn submit_and_drain(
+    api: &RingApi,
+    ring: HIORING,
+    reads: &[(usize, usize)],
+    buffers: &mut [Vec<Vec<u8>>],
+    failed: &mut [bool],
+    queued: &mut u32,
+) {
+    // SAFETY: `ring` is open; the count of entries submitted isn't asked for, so that pointer is null.
+    let _ = unsafe { (api.submit)(ring, *queued, u32::MAX, std::ptr::null_mut()) };
+    drain(api, ring, reads, buffers, failed, queued);
+}
+
+/// Takes every completion there is, trimming each buffer to what was read (an error empties it). A completion's user
+/// data is the index of its read in `reads`.
+fn drain(
+    api: &RingApi,
+    ring: HIORING,
+    reads: &[(usize, usize)],
+    buffers: &mut [Vec<Vec<u8>>],
+    failed: &mut [bool],
+    queued: &mut u32,
+) {
     let mut cqe = IORING_CQE::default();
     // SAFETY: `ring` is open and `cqe` is a local the call fills.
     while *queued > 0 && unsafe { (api.pop)(ring, &raw mut cqe) } == S_OK {
         *queued -= 1;
-        let (file, slice) = (cqe.UserData >> 8, cqe.UserData & 0xFF);
+        let Some(&(file, slice)) = reads.get(cqe.UserData) else {
+            continue;
+        };
         if let Some(buffer) = buffers.get_mut(file).and_then(|b| b.get_mut(slice)) {
             if cqe.ResultCode.is_ok() {
                 buffer.truncate(cqe.Information);
@@ -296,6 +322,7 @@ fn ring_api() -> Option<&'static RingApi> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     #[test]
     fn reads_a_file_whose_path_is_past_max_path() {
@@ -309,17 +336,9 @@ mod tests {
             path: &path,
             slices: vec![(0, 8)],
         };
-        let got = read_many(&[ask]);
+        let got = ring_read(&[ask]);
         std::fs::remove_dir_all(&top).unwrap();
-        // Windows 11 (build 22000) brought I/O rings: before it there is nothing to read with.
-        let Some(got) = got else {
-            assert!(
-                windows_build() < 22_000,
-                "Windows build {} has I/O rings",
-                windows_build()
-            );
-            return;
-        };
+        let Some(got) = got else { return };
         assert_eq!(got[0].as_ref().expect("opened").slices[0], b"far down");
     }
 
@@ -354,15 +373,7 @@ mod tests {
             path: Path::new(r"C:\nowhere\at\all.bin"),
             slices: vec![(0, 16)],
         });
-        // Windows 11 (build 22000) brought I/O rings: there, finding none means the lookup is broken.
-        let Some(got) = read_many(&missing) else {
-            assert!(
-                windows_build() < 22_000,
-                "Windows build {} has I/O rings, but none was found",
-                windows_build()
-            );
-            return;
-        };
+        let Some(got) = ring_read(&missing) else { return };
         for ((_, bytes), got) in paths.iter().zip(&got) {
             let got = got.as_ref().expect("opened");
             assert_eq!(got.slices[0], bytes[..4096]);
@@ -371,6 +382,108 @@ mod tests {
         }
         assert!(got.last().unwrap().is_none());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A file of `len` bytes in a folder of the test's own, each byte different from its neighbours.
+    fn file_of(folder: &Path, name: &str, len: u32) -> (PathBuf, Vec<u8>) {
+        std::fs::create_dir_all(folder).expect("a test folder");
+        let path = folder.join(name);
+        let bytes: Vec<u8> = (0..len).map(|i| i.to_le_bytes()[0]).collect();
+        std::fs::write(&path, &bytes).expect("a test file");
+        (path, bytes)
+    }
+
+    /// What each slice of `ask` should come back as from `bytes`, shorter at the end of the file.
+    fn expected<'a>(ask: &Ask<'_>, bytes: &'a [u8]) -> Vec<&'a [u8]> {
+        ask.slices
+            .iter()
+            .map(|&(offset, len)| {
+                let start = usize::try_from(offset).expect("a small offset").min(bytes.len());
+                let end = (start + len as usize).min(bytes.len());
+                &bytes[start..end]
+            })
+            .collect()
+    }
+
+    #[test]
+    fn reads_three_hundred_slices_of_one_file() {
+        let folder = std::env::temp_dir().join(format!("glint-win-ring-slices-{}", std::process::id()));
+        let (path, bytes) = file_of(&folder, "one.bin", 599);
+        // Two bytes apart, three long: the last one runs past the end.
+        let ask = Ask {
+            path: &path,
+            slices: (0..300).map(|i| (i * 2, 3)).collect(),
+        };
+        let got = ring_read(std::slice::from_ref(&ask));
+        let _ = std::fs::remove_dir_all(&folder);
+        let Some(got) = got else { return };
+        let slices = &got[0].as_ref().expect("opened").slices;
+        assert_eq!(slices.len(), 300);
+        for (i, (slice, want)) in slices.iter().zip(expected(&ask, &bytes)).enumerate() {
+            assert_eq!(slice.as_slice(), want, "slice {i}");
+        }
+    }
+
+    #[test]
+    fn each_slice_of_two_files_comes_back_to_its_file() {
+        let folder = std::env::temp_dir().join(format!("glint-win-ring-two-{}", std::process::id()));
+        let (first, first_bytes) = file_of(&folder, "first.bin", 513);
+        let (second, second_bytes) = file_of(&folder, "second.bin", 100);
+        let asks = [
+            // Slice 256 runs past the end.
+            Ask {
+                path: &first,
+                slices: (0..257).map(|i| (i * 2, 2)).collect(),
+            },
+            Ask {
+                path: &second,
+                slices: vec![(0, 10), (50, 10), (95, 10)],
+            },
+        ];
+        let got = ring_read(&asks);
+        let _ = std::fs::remove_dir_all(&folder);
+        let Some(got) = got else { return };
+        for (file, (ask, bytes)) in asks.iter().zip([&first_bytes, &second_bytes]).enumerate() {
+            let slices = &got[file].as_ref().expect("opened").slices;
+            let want = expected(ask, bytes);
+            assert_eq!(slices.len(), want.len(), "file {file}");
+            for (i, (slice, want)) in slices.iter().zip(want).enumerate() {
+                assert_eq!(slice.as_slice(), want, "file {file}, slice {i}");
+            }
+        }
+    }
+
+    #[test]
+    fn every_slice_of_every_file_is_listed_once() {
+        let (a, b) = (Path::new("a"), Path::new("b"));
+        let asks = [
+            Ask {
+                path: a,
+                slices: vec![(0, 1), (8, 1)],
+            },
+            Ask {
+                path: b,
+                slices: Vec::new(),
+            },
+            Ask {
+                path: a,
+                slices: vec![(4, 1)],
+            },
+        ];
+        assert_eq!(every_slice(&asks), [(0, 0), (0, 1), (2, 0)]);
+    }
+
+    /// `read_many` of `asks`, or `None` on a Windows without I/O rings (before Windows 11, build 22000).
+    fn ring_read(asks: &[Ask<'_>]) -> Option<Vec<Option<Got>>> {
+        let got = read_many(asks);
+        if got.is_none() {
+            assert!(
+                windows_build() < 22_000,
+                "Windows build {} has I/O rings, but none was found",
+                windows_build()
+            );
+        }
+        got
     }
 
     fn windows_build() -> u32 {
