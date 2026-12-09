@@ -1,6 +1,6 @@
 //! Tests of the main window.
 
-use super::chrome::dragged_preview_width;
+use super::chrome::{MarkItem, dragged_preview_width};
 use super::commands::unblock_failure;
 use super::{SIDEBAR, SIDEBAR_START, Shown, Workspace};
 use crate::components::disk_usage;
@@ -146,6 +146,18 @@ fn the_window_holds_the_views_and_the_marks_menu_opens_the_shortcuts(cx: &mut Te
     visual.simulate_click(item, Modifiers::default());
     visual.run_until_parked();
     visual.update(|window, cx| assert!(window.has_active_dialog(cx)));
+}
+
+#[test]
+fn each_row_of_the_marks_menu_comes_back_as_its_own_item() {
+    for item in MarkItem::ALL {
+        assert_eq!(MarkItem::of_tag(item.tag()), Some(item));
+    }
+    let rows = Workspace::mark_nodes()
+        .iter()
+        .filter(|node| matches!(node, Node::Item(_)))
+        .count();
+    assert_eq!(rows, MarkItem::ALL.len());
 }
 
 #[gpui_kit::test]

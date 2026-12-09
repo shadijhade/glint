@@ -139,27 +139,12 @@ impl Workspace {
     }
 
     pub(super) fn mark_nodes() -> Vec<Node> {
-        let item = |label: SharedString, icon: IconName, tag: &str, action: &dyn Action| {
-            let mut entry = tab_menu::row(label, icon, tag, "");
-            entry.hint = keys_of(action).map(SharedString::from);
-            Node::Item(entry)
-        };
         vec![
-            item(t!("Settings"), IconName::Settings, "settings", &actions::OpenSettings),
-            item(
-                t!("Command palette"),
-                IconName::Command,
-                "palette",
-                &actions::CommandPalette,
-            ),
-            item(
-                t!("Keyboard shortcuts"),
-                IconName::Keyboard,
-                "shortcuts",
-                &actions::ShowShortcuts,
-            ),
+            MarkItem::Settings.row(),
+            MarkItem::Palette.row(),
+            MarkItem::Shortcuts.row(),
             Node::Separator,
-            item(t!("New window"), IconName::AppWindow, "new-window", &actions::NewWindow),
+            MarkItem::NewWindow.row(),
         ]
     }
 
@@ -193,15 +178,14 @@ impl Workspace {
                 this.mark_menu = None;
                 this.mark_dismissed = Some(Instant::now());
                 cx.notify();
-                let Some(chose) = chose else {
+                let Some(item) = chose.and_then(|chose| MarkItem::of_tag(&chose.tag)) else {
                     return;
                 };
-                match chose.tag.as_str() {
-                    "settings" => Self::open_settings(window, cx),
-                    "palette" => palette::toggle(window, cx),
-                    "shortcuts" => dialogs::shortcuts::open(window, cx),
-                    "new-window" => Self::explorer(cx, |e, cx| e.open_in_new_window(None, cx)),
-                    _ => {}
+                match item {
+                    MarkItem::Settings => Self::open_settings(window, cx),
+                    MarkItem::Palette => palette::toggle(window, cx),
+                    MarkItem::Shortcuts => dialogs::shortcuts::open(window, cx),
+                    MarkItem::NewWindow => Self::explorer(cx, |e, cx| e.open_in_new_window(None, cx)),
                 }
             },
         );
@@ -333,6 +317,47 @@ impl Render for Workspace {
             .when_some(self.mark_menu.as_ref(), |root, menu| root.child(menu.element()))
             // Above all of it: hop mode's badges, while the mode is on.
             .child(self.hop.clone())
+    }
+}
+
+/// What the menu under Glint's mark offers. A row carries its item's tag, which comes back when the row is chosen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum MarkItem {
+    Settings,
+    Palette,
+    Shortcuts,
+    NewWindow,
+}
+
+impl MarkItem {
+    pub(super) const ALL: [MarkItem; 4] = [Self::Settings, Self::Palette, Self::Shortcuts, Self::NewWindow];
+
+    /// The tag of the item's row.
+    pub(super) fn tag(self) -> &'static str {
+        match self {
+            Self::Settings => "settings",
+            Self::Palette => "palette",
+            Self::Shortcuts => "shortcuts",
+            Self::NewWindow => "new-window",
+        }
+    }
+
+    /// The item whose row has `tag`.
+    pub(super) fn of_tag(tag: &str) -> Option<MarkItem> {
+        Self::ALL.into_iter().find(|item| item.tag() == tag)
+    }
+
+    /// The item's row, with the keys of the action it does.
+    fn row(self) -> Node {
+        let (label, icon, action): (SharedString, IconName, &dyn Action) = match self {
+            Self::Settings => (t!("Settings"), IconName::Settings, &actions::OpenSettings),
+            Self::Palette => (t!("Command palette"), IconName::Command, &actions::CommandPalette),
+            Self::Shortcuts => (t!("Keyboard shortcuts"), IconName::Keyboard, &actions::ShowShortcuts),
+            Self::NewWindow => (t!("New window"), IconName::AppWindow, &actions::NewWindow),
+        };
+        let mut entry = tab_menu::row(label, icon, self.tag(), "");
+        entry.hint = keys_of(action).map(SharedString::from);
+        Node::Item(entry)
     }
 }
 
