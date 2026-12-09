@@ -114,6 +114,28 @@ fn an_archive_path_is_cut_after_its_first_archive_name() {
 }
 
 #[test]
+fn an_archive_top_is_one_location_however_it_was_closed() {
+    let top = Location::parse(r"C:\a\photos.zip");
+    for closed in [r"C:\a\photos.zip\", r"C:\a\photos.zip\\", "C:\\a\\photos.zip/"] {
+        let location = Location::parse(closed);
+        assert_eq!(location, top, "{closed}");
+        assert_eq!(location.text(), r"C:\a\photos.zip", "{closed}");
+        assert_eq!(location.lower_key(), r"c:\a\photos.zip", "{closed}");
+    }
+    let lone = Location::from_path(with_lone(r"C:\|.zip\", &[0xDC00]));
+    assert_eq!(lone, Location::from_path(with_lone(r"C:\|.zip", &[0xDC00])));
+    // Saved state holds the top as it reads back, without a closing separator.
+    assert_eq!(
+        serde_json::to_value(Location::parse(r"C:\a\photos.zip\")).unwrap(),
+        json!(r"C:\a\photos.zip")
+    );
+    // A folder inside keeps what it was written with, as a folder on a disk does.
+    let inside = Location::parse(r"C:\a\photos.zip\2024\");
+    assert_eq!(inside.text(), r"C:\a\photos.zip\2024\");
+    assert!(inside.same(&Location::parse(r"C:\a\photos.zip\2024")));
+}
+
+#[test]
 fn equal_locations_hold_the_same_units_and_same_ones_name_the_same_folder() {
     let folder = Location::parse(r"C:\Users");
     for other in [r"C:\Users\", "C:/Users", r"c:\users"] {

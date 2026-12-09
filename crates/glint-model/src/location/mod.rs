@@ -22,11 +22,11 @@ use std::path::{Path, PathBuf};
 /// A folder on a disk, a folder in an archive, or a place Glint lists itself.
 ///
 /// [`Location::text`] gives back the text [`Location::parse`] read, except that a place comes back spelled as Glint
-/// writes it (`shell:Recent` for `SHELL:RECENT`). For a path that isn't valid Unicode, `text` has U+FFFD for each
-/// unpaired surrogate, and [`Location::os_text`] keeps every unit. A value built from a variant directly stays that
-/// variant, though `parse` may read its text as another, such as a disk path with a name that ends in `.zip`. Two
-/// locations are equal when they hold the same units, and [`Location::same`] compares them as [`paths::same_path`]
-/// does.
+/// writes it (`shell:Recent` for `SHELL:RECENT`) and an archive's top comes back without the separators that closed
+/// it. For a path that isn't valid Unicode, `text` has U+FFFD for each unpaired surrogate, and [`Location::os_text`]
+/// keeps every unit. A value built from a variant directly stays that variant, though `parse` may read its text as
+/// another, such as a disk path with a name that ends in `.zip`. Two locations are equal when they hold the same
+/// units, and [`Location::same`] compares them as [`paths::same_path`] does.
 #[derive(Debug, Clone)]
 pub enum Location {
     /// A folder Windows lists by its path, such as a drive's folder, a share, a server's list of shares, a WSL folder
@@ -96,8 +96,8 @@ impl Place {
 impl Location {
     /// The location `text` names, by these rules in this order. The empty text is This PC. The Recycle Bin, Recent and
     /// the Gallery are named in any ASCII case. A path with a name that has an archive's extension is in the archive
-    /// that the first such name ends ([`archives::archive_in_path`]). Any other text is a disk path, taken as it is
-    /// written.
+    /// that the first such name ends ([`archives::archive_in_path`]), and is the archive's top when only separators
+    /// follow that name. Any other text is a disk path, taken as it is written.
     #[must_use]
     pub fn parse(text: &str) -> Location {
         Location::from_path(text)
@@ -307,10 +307,13 @@ fn place_or_archive(path: &Path) -> Option<Location> {
             .collect();
         OsString::from_wide(&units).into()
     };
-    Some(Location::Archive {
-        file,
-        inside: inside.to_owned(),
-    })
+    // An archive's top is one location, so that `inside` is empty there however the path was closed.
+    let inside = if inside.trim_start_matches(['\\', '/']).is_empty() {
+        String::new()
+    } else {
+        inside.to_owned()
+    };
+    Some(Location::Archive { file, inside })
 }
 
 /// `text` cut after the first name with an archive's extension, into the archive and what follows it.

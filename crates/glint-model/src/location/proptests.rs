@@ -205,7 +205,8 @@ fn shadow_name(path: &str) -> String {
     format!("copy at {}", paths::shadow_root_of(path))
 }
 
-/// Checks that the location `text` names gives that text back, with a place spelled as Glint writes it.
+/// Checks that the location `text` names gives that text back, with a place spelled as Glint writes it and an archive's
+/// top without the separators that closed it.
 ///
 /// # Errors
 ///
@@ -213,10 +214,12 @@ fn shadow_name(path: &str) -> String {
 fn keeps_its_text(text: &str) -> Result<(), TestCaseError> {
     let location = Location::parse(text);
     let own = location.text().into_owned();
-    if let Location::Place(place) = &location {
-        prop_assert!(text.eq_ignore_ascii_case(place.text()), "{text:?} read as {place:?}");
-    } else {
-        prop_assert_eq!(&own, text);
+    match &location {
+        Location::Place(place) => prop_assert!(text.eq_ignore_ascii_case(place.text()), "{text:?} read as {place:?}"),
+        Location::Archive { inside, .. } if inside.is_empty() => {
+            prop_assert_eq!(own.as_str(), text.trim_end_matches(['\\', '/']));
+        }
+        _ => prop_assert_eq!(&own, text),
     }
     prop_assert_eq!(location.os_text(), OsStr::new(&own));
     prop_assert_eq!(&Location::parse(&own), &location);
@@ -224,7 +227,8 @@ fn keeps_its_text(text: &str) -> Result<(), TestCaseError> {
 }
 
 /// Checks that the location `path` names keeps every unit of it, except that an unpaired surrogate inside an archive
-/// becomes U+FFFD, and that it reads as the text of the path reads.
+/// becomes U+FFFD and an archive's top loses the separators that closed it, and that it reads as the text of the path
+/// reads.
 ///
 /// # Errors
 ///
@@ -238,7 +242,14 @@ fn keeps_its_units(path: &OsStr) -> Result<(), TestCaseError> {
             let units: Vec<u16> = path.encode_wide().collect();
             let file: Vec<u16> = file.as_os_str().encode_wide().collect();
             let rest = units.strip_prefix(file.as_slice()).map(String::from_utf16_lossy);
-            prop_assert_eq!(rest.as_deref(), Some(inside.as_str()));
+            prop_assert!(rest.is_some(), "the archive's units start the path");
+            let rest = rest.unwrap_or_default();
+            let rest = if rest.trim_start_matches(['\\', '/']).is_empty() {
+                ""
+            } else {
+                rest.as_str()
+            };
+            prop_assert_eq!(rest, inside.as_str());
         }
         Location::Place(place) => prop_assert!(shown.eq_ignore_ascii_case(place.text())),
     }
