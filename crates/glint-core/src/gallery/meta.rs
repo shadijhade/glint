@@ -303,7 +303,7 @@ pub fn schedule_save(dir: Option<PathBuf>, snapshot: impl Fn() -> Option<Records
                 .as_ref()
                 .and_then(|s| s());
             if let Some(records) = records {
-                let _ = std::fs::create_dir_all(&dir);
+                crate::fsx::unreported(std::fs::create_dir_all(&dir), crate::fsx::Unreported::Cache);
                 if save_to(&file_in(&dir), &records).is_ok() {
                     remove_old(&dir);
                 }

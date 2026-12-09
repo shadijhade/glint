@@ -24,7 +24,10 @@ pub(crate) fn clear_read_only(path: &Path) {
     let Ok(meta) = std::fs::metadata(path) else { return };
     let attributes = meta.file_attributes();
     if attributes & READONLY != 0 {
-        let _ = glint_win::files::set_attributes(path, attributes & !READONLY);
+        crate::fsx::unreported(
+            glint_win::files::set_attributes(path, attributes & !READONLY),
+            crate::fsx::Unreported::NextStepReports,
+        );
     }
 }
 

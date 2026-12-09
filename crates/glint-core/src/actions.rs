@@ -546,7 +546,10 @@ pub fn run_tool(
 
 /// Hides a work folder, which only lasts as long as its action, or a folder's sidecar before it takes its name.
 pub fn hide(folder: &Path) {
-    let _ = glint_win::files::set_attributes(folder, glint_model::entries::attr::HIDDEN);
+    fsx::unreported(
+        glint_win::files::set_attributes(folder, glint_model::entries::attr::HIDDEN),
+        fsx::Unreported::Cosmetic,
+    );
 }
 
 #[cfg(test)]

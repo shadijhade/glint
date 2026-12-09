@@ -693,7 +693,13 @@ fn take_back_in(journal: &str, data: Option<&Path>, w: &World<'_>) -> Result<Vec
     }
     memory.sources.retain(|_, s| !s.path.is_empty());
     save(data, &memory);
-    let _ = std::fs::remove_file(path);
+    // A journal left behind would be offered for taking back again, over whatever changed since.
+    if let Err(e) = std::fs::remove_file(path) {
+        crate::crash::note(format_args!(
+            "can't remove the taken-back import journal {}: {e}",
+            path.display()
+        ));
+    }
     Ok(outcomes)
 }
 

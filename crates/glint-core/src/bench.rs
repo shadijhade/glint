@@ -8,6 +8,7 @@
 //! `npm run bench` (scripts/bench.mjs) runs it and compares the run with the one before. Each measure
 //! is run `--runs` times (after one warm-up run), and its median and best are reported, in ms.
 
+use crate::fsx::{Unreported, unreported};
 use serde::Serialize;
 use std::io::Write;
 use std::num::NonZero;
@@ -83,7 +84,7 @@ pub fn cli() -> Option<i32> {
     match &options.out {
         Some(out) => {
             if let Some(dir) = out.parent() {
-                let _ = std::fs::create_dir_all(dir);
+                unreported(std::fs::create_dir_all(dir), Unreported::NextStepReports);
             }
             if let Err(e) = std::fs::write(out, json) {
                 say(&format!("Couldn't write {}: {e}", out.display()));
@@ -235,7 +236,7 @@ struct Scratch(PathBuf);
 
 impl Drop for Scratch {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        unreported(std::fs::remove_dir_all(&self.0), Unreported::Scratch);
     }
 }
 
@@ -366,18 +367,18 @@ fn copies(count: usize, add: &mut impl FnMut(String, (f64, f64, u64))) {
     let files: Vec<PathBuf> = (0..count).map(|i| source.join(format!("file {i:06}.bin"))).collect();
     if files.iter().any(|f| std::fs::write(f, &block).is_err()) {
         say("Couldn't make the files to copy");
-        let _ = std::fs::remove_dir_all(&root);
+        unreported(std::fs::remove_dir_all(&root), Unreported::Scratch);
         return;
     }
     let mut round = 0;
     let mut once = |threads: usize| {
         round += 1;
         let to = root.join(format!("to-{round}"));
-        let _ = std::fs::create_dir_all(&to);
+        unreported(std::fs::create_dir_all(&to), Unreported::NextStepReports);
         let started = Instant::now();
         let copied = copy_all(&files, &to, threads);
         let ms = started.elapsed().as_secs_f64() * 1000.0;
-        let _ = std::fs::remove_dir_all(&to);
+        unreported(std::fs::remove_dir_all(&to), Unreported::Scratch);
         (ms, ms, copied)
     };
     add(format!("copy {count} small files, one at a time"), once(1));
@@ -385,7 +386,7 @@ fn copies(count: usize, add: &mut impl FnMut(String, (f64, f64, u64))) {
         .map_or(4, NonZero::get)
         .clamp(4, 16);
     add(format!("copy {count} small files, {threads} at a time"), once(threads));
-    let _ = std::fs::remove_dir_all(&root);
+    unreported(std::fs::remove_dir_all(&root), Unreported::Scratch);
 }
 
 /// Copies `files` into `to` with `threads` workers: how many were copied.
