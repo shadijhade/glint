@@ -47,15 +47,17 @@ impl Wanted {
     /// Whether an item with `marks` is wanted.
     #[must_use]
     pub fn accepts(&self, marks: &Marks) -> bool {
-        if self.unreadable {
-            return false;
-        }
-        self.filter.accepts_tags(
-            marks.label.as_deref().unwrap_or(""),
-            marks.tags.iter().map(String::as_str),
-            marks.comment.as_deref().unwrap_or(""),
-        )
+        !self.unreadable && passes(&self.filter, marks)
     }
+}
+
+/// Whether an item with `marks` passes `filter`.
+pub(crate) fn passes(filter: &MarksFilter, marks: &Marks) -> bool {
+    filter.accepts_tags(
+        marks.label.as_deref().unwrap_or(""),
+        marks.tags.iter().map(String::as_str),
+        marks.comment.as_deref().unwrap_or(""),
+    )
 }
 
 #[cfg(test)]

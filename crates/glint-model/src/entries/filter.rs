@@ -7,12 +7,13 @@ use super::sort::{FactsOf, MarksOf};
 use super::{FileEntry, MediaFacts};
 use crate::format::now_ms;
 use crate::marks::Marks;
+use crate::marks::wanted::passes;
 use crate::num::saturating_u64;
 use crate::paths::into_text;
 use chrono::{Local, NaiveDate, TimeDelta, TimeZone};
 use glint_query::{
-    Day, Item, Kind, MarksFilter, Prop, Query, Taken, clean_term, fold, is_filter_term, is_marks_term, is_path_term,
-    is_prop_term, parse,
+    Day, Item, Kind, Prop, Query, Taken, clean_term, fold, is_filter_term, is_marks_term, is_path_term, is_prop_term,
+    parse,
 };
 use regex::Regex;
 
@@ -107,15 +108,6 @@ fn midnight(day: Day) -> Option<i64> {
                 .earliest()
         })
         .map(|t| t.timestamp_millis())
-}
-
-/// Whether an item with `marks` passes `filter`.
-fn marked(filter: &MarksFilter, marks: &Marks) -> bool {
-    filter.accepts_tags(
-        marks.label.as_deref().unwrap_or(""),
-        marks.tags.iter().map(String::as_str),
-        marks.comment.as_deref().unwrap_or(""),
-    )
 }
 
 /// A name term of a parsed query, folded to lower case. A path term (`src\lib`, `path:docs`) matches the whole
@@ -215,7 +207,7 @@ pub fn matcher_marks<'a, 'f: 'a>(
         };
         filters.accepts(item)
             && facts.is_none_or(|of| of(e).is_some_and(|said| filters.props.iter().all(|p| holds(p, said, now))))
-            && marks.is_none_or(|of| marked(&filters.marks, of(e).unwrap_or(&unmarked)))
+            && marks.is_none_or(|of| passes(&filters.marks, of(e).unwrap_or(&unmarked)))
             && names.iter().all(|n| n.matches(e))
     }))
 }
