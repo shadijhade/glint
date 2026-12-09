@@ -1,6 +1,6 @@
 [package]
 name = "glint-explorer"
-description = "Glint's window model and the services under it (tabs, listings, settings, saved state, the Windows glue), the layer between crates/glint-kit and the views of crates/glint-ui"
+description = "Glint's window model and the services under it (tabs, listings, settings, saved state, the Windows glue), the layer between crates/glint-kit and crates/glint-views"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -40,7 +40,6 @@ windows = { workspace = true, features = [
     "ApplicationModel",
     # The touchpad's haptic cues (haptics.rs).
     "Devices_Haptics",
-    "Devices_Enumeration",
 ] }
 
 [features]

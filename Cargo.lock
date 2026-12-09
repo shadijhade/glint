@@ -2743,7 +2743,6 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "windows 0.101.0",
- "windows-core 0.101.0",
 ]
 
 [[package]]

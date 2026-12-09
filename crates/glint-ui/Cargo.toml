@@ -22,8 +22,6 @@ glint-kit = { path = "../glint-kit" }
 glint-explorer = { path = "../glint-explorer" }
 glint-views = { path = "../glint-views" }
 async-channel = "2"
-# The `implement` macro (mf.rs) names this crate.
-windows-core = "0.101"
 serde = { workspace = true }
 serde_json = { workspace = true }
 # Already in the build (the index service's self-update, glint-core's downloads): the updater checks the installer's
@@ -33,34 +31,14 @@ semver = { workspace = true }
 thiserror = { workspace = true }
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "system-proxy", "stream"] }
 windows = { workspace = true, features = [
-    "Win32_UI_WindowsAndMessaging",
-    "Win32_Graphics_Gdi",
-    "Win32_Graphics_Dwm",
-    "Win32_System_LibraryLoader",
+    # The updater: the installer started through the shell, the window's state and Windows shutting down, other
+    # Glint processes on the way out (a process snapshot), and whether the connection is metered (asked of the
+    # Windows Runtime).
     "Win32_UI_Shell",
-    "Win32_System_Com",
-    "Foundation",
-    "Win32_UI_HiDpi",
-    "Win32_Globalization",
-    "Wdk_System_SystemServices",
-    "Win32_System_SystemInformation",
+    "Win32_UI_WindowsAndMessaging",
     "Win32_System_Threading",
-    "Win32_System_DataExchange",
-    "Win32_System_Ole",
-    "Win32_System_Memory",
-    "Win32_System_SystemServices",
-    "Win32_System_Com_StructuredStorage",
-    "Win32_UI_Shell_Common",
-    "Win32_UI_Shell_PropertiesSystem",
-    "Win32_UI_Input_KeyboardAndMouse",
-    "Win32_System_Time",
-    "Foundation_Collections",
-    "Win32_System_Variant",
-    "Win32_Graphics_Imaging",
-    # The updater: other Glint processes on the way out (a process snapshot), and whether the connection is metered
-    # (asked of the Windows Runtime).
-    "Win32_System_WinRT",
     "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_WinRT",
     "Networking_Connectivity",
 ] }
 
