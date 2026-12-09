@@ -24,10 +24,13 @@ use std::time::{Duration, Instant};
 /// Why an action couldn't start.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The suffix has a character a file name can't hold.
     #[error("“{0}” can't be part of a file name")]
     BadSuffix(String),
+    /// The folder name has a character a folder name can't hold, or is empty.
     #[error("“{0}” can't be a folder's name")]
     BadFolder(String),
+    /// A job has no input files.
     #[error("A job has no files")]
     NoFiles,
 }
@@ -47,8 +50,15 @@ enum JobError<E> {
 /// Why a file that was made couldn't be put in its place.
 #[derive(Debug, thiserror::Error)]
 pub enum PlaceError {
+    /// The folder for the made file couldn't be created.
     #[error("{}: {error}", folder.display())]
-    Folder { folder: PathBuf, error: io::Error },
+    Folder {
+        /// The folder that couldn't be made.
+        folder: PathBuf,
+        /// Why it couldn't.
+        error: io::Error,
+    },
+    /// The made file couldn't be put in its place.
     #[error(transparent)]
     File(#[from] fsx::Error),
 }
@@ -56,17 +66,32 @@ pub enum PlaceError {
 /// Why a tool's run failed.
 #[derive(Debug, thiserror::Error)]
 pub enum ToolError {
+    /// The action was stopped.
     #[error("cancelled")]
     Cancelled,
+    /// Windows couldn't start the tool.
     #[error("Couldn't start {name}: {error}")]
-    Start { name: String, error: io::Error },
+    Start {
+        /// The tool's name.
+        name: String,
+        /// Why Windows couldn't start it.
+        error: io::Error,
+    },
+    /// The tool's output pipe wasn't there. Holds the tool's name.
     #[error("{0} has no output")]
     NoOutput(String),
     /// The last lines it printed.
     #[error("{0}")]
     Said(String),
+    /// The tool ended with a failure code and printed nothing more to say why.
     #[error("{name} stopped with exit code {code}")]
-    Exit { name: String, code: i32 },
+    Exit {
+        /// The tool's name.
+        name: String,
+        /// Its exit code, or -1 when it gave none.
+        code: i32,
+    },
+    /// The tool's output couldn't be read.
     #[error(transparent)]
     Io(#[from] io::Error),
 }
@@ -76,9 +101,15 @@ pub enum ToolError {
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Output {
     /// Next to the job's first file, the name made with `suffix` after it.
-    Beside { suffix: String },
+    Beside {
+        /// Put after the name, before the extension. Empty adds nothing.
+        suffix: String,
+    },
     /// Into a folder of this name next to the job's first file.
-    Folder { name: String },
+    Folder {
+        /// The folder's name.
+        name: String,
+    },
     /// In the files' place, the files recycled.
     Replace,
 }
@@ -87,9 +118,13 @@ pub enum Output {
 /// 1, for long ones such as a video; 0 when unknown).
 #[derive(Clone, Debug, Default)]
 pub struct Progress {
+    /// Jobs finished, counting failed ones.
     pub done: usize,
+    /// Jobs in the action.
     pub total: usize,
+    /// The first input file of the job that finished last.
     pub current: String,
+    /// How far the job under way has come, from 0 to 1. 0 when it doesn't say.
     pub part: f32,
 }
 
@@ -97,10 +132,13 @@ pub struct Progress {
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Recycled {
+    /// The file's path before it was recycled.
     pub path: String,
+    /// Where it is in the Recycle Bin.
     pub bin: String,
 }
 
+/// What an action did.
 #[derive(Serialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Report {
@@ -110,20 +148,25 @@ pub struct Report {
     pub recycled: Vec<Recycled>,
     /// Each job that failed (by its first file), and why.
     pub failed: Vec<(String, String)>,
-    /// The jobs' files' sizes, and what they made, for the jobs that worked.
+    /// The size in bytes of the files that the jobs that worked were given.
     pub before: u64,
+    /// The size in bytes of what those jobs made.
     pub after: u64,
+    /// Whether the action was stopped before it finished.
     pub stopped: bool,
+    /// How long the action took, in milliseconds.
     pub elapsed_ms: f64,
 }
 
 /// A job: the files it works on (the first decides where what's made goes).
 #[derive(Clone, Debug)]
 pub struct Job {
+    /// The files the job works on. The first decides where what is made goes.
     pub inputs: Vec<PathBuf>,
 }
 
 impl Job {
+    /// A job of one file.
     pub fn one(path: impl Into<PathBuf>) -> Self {
         Job {
             inputs: vec![path.into()],

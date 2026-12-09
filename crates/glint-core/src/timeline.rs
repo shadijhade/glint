@@ -37,46 +37,75 @@ const SKIPPED_FOLDERS: [&str; 3] = [".git", "$recycle.bin", "system volume infor
 /// What happened to a file or folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Change {
+    /// The file or folder appeared.
     Created,
+    /// Its content or attributes changed.
     Modified,
+    /// It was removed.
     Deleted,
 }
 
+/// A change the folder watchers saw while Glint ran.
 #[derive(Clone, Debug)]
 pub struct LiveFsEvent {
+    /// The path the change happened at.
     pub path: String,
+    /// The last part of `path`.
     pub name: String,
+    /// What happened.
     pub kind: Change,
+    /// When it happened, in ms since 1970.
     pub timestamp_ms: i64,
+    /// The size in bytes as it is now. None until it is sized, and for a deleted item.
     pub size: Option<u64>,
+    /// Whether it is a folder.
     pub dir: bool,
 }
 
+/// A file changed within the report's window.
 #[derive(Clone, Debug)]
 pub struct TimelineEntry {
+    /// The file's path.
     pub path: String,
+    /// The file's name.
     pub name: String,
+    /// The folder it is in.
     pub folder: String,
+    /// The file's size in bytes.
     pub size: u64,
+    /// When it was last written, in ms since 1970.
     pub modified: i64,
 }
 
+/// A folder below the root that holds changed files.
 #[derive(Clone, Debug)]
 pub struct HotSubfolder {
+    /// The folder's path.
     pub path: String,
+    /// The folder's name.
     pub name: String,
+    /// The size in bytes of the changed files in it and below it.
     pub bytes_changed: u64,
+    /// The number of changed files in it and below it.
     pub files_changed: usize,
 }
 
+/// What changed below a folder within a time window.
 #[derive(Clone, Debug)]
 pub struct TimelineReport {
+    /// The folder the report is for.
     pub root: String,
+    /// How far back the report looks, in milliseconds.
     pub window_ms: i64,
+    /// The changed files, newest first. At most a few hundred are kept, however much changed.
     pub entries: Vec<TimelineEntry>,
+    /// The subfolders with the most changed bytes, most first.
     pub hot_folders: Vec<HotSubfolder>,
+    /// The latest changes the folder watchers saw in the folder or below it, newest first.
     pub live_events: Vec<LiveFsEvent>,
+    /// The bytes of all the changed files, not only those in `entries`.
     pub total_bytes_changed: u64,
+    /// The number of all the changed files, not only those in `entries`.
     pub total_files_changed: usize,
     /// How many files the report covers. For a walk, the files it looked at. From the index, every file below the
     /// folder by the service's count (those in the folders both leave out too), and never fewer than the hits sent.
@@ -86,6 +115,7 @@ pub struct TimelineReport {
     pub stopped_early: bool,
     /// The report comes from the instant search index, not from a walk of the folder.
     pub from_index: bool,
+    /// How long the report took, in milliseconds.
     pub elapsed_ms: f64,
 }
 
@@ -138,10 +168,13 @@ pub fn record_notify_event(event: &notify::Event) {
 /// Why the recent changes in a folder couldn't be listed.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The folder doesn't exist.
     #[error("Folder does not exist")]
     NotFound,
+    /// A newer request or Stop came first.
     #[error("cancelled")]
     Cancelled,
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }

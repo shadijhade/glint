@@ -19,62 +19,94 @@ use std::time::Instant;
 /// Numbers each batch, so that batches running at once in this process never pick the same temporary names.
 static BATCH_COUNTER: AtomicU64 = AtomicU64::new(1);
 
+/// One rename: an item's path, and the path it takes.
 #[derive(Clone, Debug)]
 pub struct RenamePair {
+    /// The item's path now.
     pub from: String,
+    /// The item's path after the rename. It must be in the same folder.
     pub to: String,
 }
 
+/// What a batch rename did.
 #[derive(Clone, Debug)]
 pub struct BatchRenameResult {
+    /// The number of items renamed.
     pub renamed: usize,
     /** Inverse pairs (`from: new_path, to: old_path`) so the UI can undo the batch in one click. */
     pub undo_ops: Vec<RenamePair>,
+    /// How long the batch took, in milliseconds.
     pub elapsed_ms: f64,
 }
 
 /// Why a batch wasn't renamed. A failed rename is rolled back.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// An item to rename isn't there. Holds its path.
     #[error("Source item does not exist: {0}")]
     NotFound(String),
+    /// A new path has no file name that is valid text. Holds the path.
     #[error("Invalid destination path: {0}")]
     BadDestination(String),
+    /// A new name is empty.
     #[error("File name cannot be empty.")]
     EmptyName,
+    /// A new name ends in a space or a period, which Windows drops. Holds the name.
     #[error("“{0}” cannot end with a space or period on Windows.")]
     BadEnd(String),
+    /// A new name has a character Windows doesn't allow in file names. Holds the name.
     #[error("“{0}” contains characters not allowed in Windows file names.")]
     BadCharacters(String),
+    /// A new name is a reserved device name such as `CON` or `NUL`. Holds the name.
     #[error("“{0}” is a reserved Windows device name.")]
     ReservedName(String),
+    /// A new path is in another folder than the item's. Holds the new name.
     #[error("“{0}” would move to another folder.")]
     OtherFolder(String),
+    /// The batch lists one item twice. Holds its path.
     #[error("Duplicate source path in batch: {0}")]
     SameSource(String),
+    /// Two items in the batch get the same new name, ignoring case. Holds the name.
     #[error("Two items would be renamed to the same name: {0}")]
     SameName(String),
+    /// A new name belongs to an item that isn't part of the batch. Holds the name.
     #[error("“{0}” already exists in this folder.")]
     NameTaken(String),
+    /// An item's folder can't be told from its path. Holds the path.
     #[error("Cannot determine parent folder of {0}")]
     NoFolder(String),
     /// An item couldn't be renamed to its temporary name.
     #[error("Couldn't stage “{path}”: {error}{left}")]
-    Stage { path: String, error: io::Error, left: Left },
+    Stage {
+        /// The item's path.
+        path: String,
+        /// Why Windows refused.
+        error: io::Error,
+        /// The items of the batch that couldn't be put back.
+        left: Left,
+    },
     /// An item that a program has open (or a file in it), which Windows won't rename meanwhile: the programs, as
     /// Windows names them.
     #[error("“{}” is open in {}: close it there and try again{left}", file_name(path), apps.join(", "))]
     InUse {
+        /// The item's path.
         path: String,
+        /// The names of the programs that have it open.
         apps: Vec<String>,
+        /// The items of the batch that couldn't be put back.
         left: Left,
     },
+    /// The second phase failed: an item couldn't take its new name.
     #[error("Couldn't rename to “{}”: {error}{left}", path.display())]
     Rename {
+        /// The new path that Windows refused.
         path: PathBuf,
+        /// Why Windows refused.
         error: io::Error,
+        /// The items of the batch that couldn't be put back.
         left: Left,
     },
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }

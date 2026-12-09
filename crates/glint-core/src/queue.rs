@@ -31,15 +31,19 @@ use std::time::{Duration, Instant};
 /// Why a job couldn't be added or changed. The window shows the text.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The path isn't a folder, so nothing can be put in it.
     #[error("“{0}” isn't a folder")]
     NotAFolder(String),
+    /// A source is a folder that the destination is in or is.
     #[error("“{0}” can't go into itself")]
     IntoItself(String),
     /// Windows' own copy asks for an administrator's rights there; the queue has no way to.
     #[error("This account may not change “{0}” (Windows' own copy asks for the rights it needs)")]
     Protected(String),
+    /// The id names no job, or the job was cleared from the list.
     #[error("That job isn't in the queue any more")]
     NoJob,
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
     /// Windows couldn't sign in to a share.
@@ -66,37 +70,52 @@ enum FileError {
 /// What went wrong with one file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Failure {
+    /// The file's path.
     pub path: String,
+    /// What went wrong, as a sentence.
     pub error: String,
 }
 
 /// An item made where it was copied or moved to: Undo's way back.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Made {
+    /// Where the item came from.
     pub from: String,
+    /// The item that was made.
     pub to: String,
 }
 
 /// What a job does with its sources.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum JobKind {
+    /// Copies the sources and leaves them.
     #[default]
     Copy,
+    /// Copies the sources, then deletes the originals that were copied.
     Move,
 }
 
 /// Where a job is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum JobState {
+    /// Not started, and waiting for its turn.
     #[default]
     Waiting,
+    /// Listing its sources and counting the work.
     Planning,
+    /// Copying or moving files.
     Copying,
+    /// Reading the copies back to compare them with the originals.
     Checking,
+    /// Stopped by the user, and can be resumed.
     Paused,
+    /// Waiting for the user to choose what to do about a name that is taken. See `conflict`.
     Asking,
+    /// Finished. Files that failed are in `errors`.
     Done,
+    /// Stopped by the user before it finished.
     Cancelled,
+    /// Nothing was copied, there was no room, or the worker panicked. `errors` says which.
     Failed,
 }
 
@@ -111,27 +130,41 @@ impl JobState {
 /// A job, as the app shows it.
 #[derive(Clone, Debug, Default)]
 pub struct JobView {
+    /// The job's number, unique while Glint runs.
     pub id: u64,
+    /// Whether the job copies or moves.
     pub kind: JobKind,
+    /// The paths of the items to copy or move.
     pub sources: Vec<String>,
+    /// The folder they go into.
     pub dest: String,
+    /// Whether the copies are read back and compared with the originals.
     pub verify: bool,
+    /// Where the job is.
     pub state: JobState,
+    /// The files to process. 0 until planning has counted them.
     pub files: u64,
+    /// The files processed so far.
     pub files_done: u64,
+    /// The bytes to process. 0 until planning has counted them.
     pub bytes: u64,
+    /// The bytes processed so far.
     pub bytes_done: u64,
     /// Files read back and found the same as their originals.
     pub verified: u64,
+    /// The file being processed, as a path. None when the job isn't at a file.
     pub current: Option<String>,
     /// Bytes a second, lately.
     pub speed: f64,
     /// When it started and finished, in ms since 1970.
     pub started: Option<i64>,
+    /// When it finished, in ms since 1970. None while it runs.
     pub finished: Option<i64>,
+    /// The files that failed.
     pub errors: Vec<Failure>,
     /// The name that's taken, while it asks what to do.
     pub conflict: Option<String>,
+    /// The items made, for Undo.
     pub made: Vec<Made>,
 }
 
@@ -356,6 +389,7 @@ pub fn queue_answer(id: u64, answer: &str, all: bool) -> Result<(), Error> {
     Ok(())
 }
 
+/// The jobs in the queue, in the order they were added.
 #[must_use]
 pub fn queue_jobs() -> Vec<JobView> {
     queue().jobs.iter().map(|j| j.view().clone()).collect()
