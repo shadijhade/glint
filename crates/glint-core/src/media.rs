@@ -7,8 +7,9 @@
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use chrono::{Local, NaiveDateTime, TimeZone};
 use glint_model::english;
-use glint_model::num::{nearest_f64, saturating_u64};
-use glint_query::{Prop, Taken};
+use glint_model::entries::MediaFacts;
+use glint_model::num::{nearest_f64, saturating_i64, saturating_u64};
+use glint_query::Prop;
 use lofty::prelude::*;
 use nom_exif::{EntryValue, ExifDateTime, ExifTag, MediaKind, MediaParser, MediaSource, TrackInfoTag};
 use std::collections::HashMap;
@@ -76,7 +77,7 @@ const RAW: &[&str] = &[
 #[cfg(test)]
 pub fn taken_and_place(path: &Path) -> (Option<i64>, Option<[f64; 2]>) {
     match picture_or_video(path) {
-        Some(d) => (d.taken.map(glint_model::num::saturating_i64), d.place),
+        Some(d) => (d.taken.map(saturating_i64), d.place),
         None => (None, None),
     }
 }
@@ -570,26 +571,29 @@ pub(crate) fn exts_for(props: &[Prop]) -> Vec<&'static str> {
         .collect()
 }
 
-/// What property filters look at, of one version of a file.
-#[derive(Default)]
-struct Facts {
-    width: Option<u32>,
-    height: Option<u32>,
-    duration: Option<f64>,
-    taken: Option<f64>,
-    /// Lowercase.
-    camera: Option<String>,
-    artist: Option<String>,
-    album: Option<String>,
+impl From<&MediaDetails> for MediaFacts {
+    /// What property filters and the Date taken sort read of a file's details.
+    fn from(details: &MediaDetails) -> MediaFacts {
+        MediaFacts {
+            // Milliseconds; a date that is not a number says nothing.
+            taken: details.taken.filter(|ms| ms.is_finite()).map(saturating_i64),
+            width: details.width,
+            height: details.height,
+            duration: details.duration,
+            camera: details.camera.clone(),
+            artist: details.artist.clone(),
+            album: details.album.clone(),
+        }
+    }
 }
 
-type Read = HashMap<(OsString, u64, i64), Option<Arc<Facts>>>;
+type Read = HashMap<(OsString, u64, i64), Option<Arc<MediaFacts>>>;
 /// Files read for property filters this session, by path, size and date, kept for the whole process so that a
 /// search narrowed again reads none twice. Emptied past `MAX_FACTS` entries.
 static FACTS: Mutex<Option<Read>> = Mutex::new(None);
 const MAX_FACTS: usize = 200_000;
 
-fn facts(path: &Path, size: u64, modified: i64) -> Option<Arc<Facts>> {
+fn facts(path: &Path, size: u64, modified: i64) -> Option<Arc<MediaFacts>> {
     let key = (crate::fsx::lowercase(path.as_os_str()), size, modified);
     if let Some(known) = FACTS
         .lock()
@@ -599,18 +603,7 @@ fn facts(path: &Path, size: u64, modified: i64) -> Option<Arc<Facts>> {
     {
         return known.clone();
     }
-    let lower = |s: Option<String>| s.map(|s| s.to_lowercase());
-    let found = details(path, false).map(|d| {
-        Arc::new(Facts {
-            width: d.width,
-            height: d.height,
-            duration: d.duration,
-            taken: d.taken,
-            camera: lower(d.camera),
-            artist: lower(d.artist),
-            album: lower(d.album),
-        })
-    });
+    let found = details(path, false).map(|d| Arc::new(MediaFacts::from(&d)));
     let mut cache = FACTS.lock().unwrap_or_else(PoisonError::into_inner);
     let cache = cache.get_or_insert_with(HashMap::new);
     if cache.len() >= MAX_FACTS {
@@ -620,38 +613,11 @@ fn facts(path: &Path, size: u64, modified: i64) -> Option<Arc<Facts>> {
     found
 }
 
-/// Midnight of a day, here, in ms.
-fn midnight(day: glint_query::Day) -> Option<f64> {
-    Local
-        .with_ymd_and_hms(day.year(), day.month(), day.day(), 0, 0, 0)
-        .earliest()
-        .map(|t| nearest_f64(t.timestamp_millis()))
-}
-
-fn holds(prop: &Prop, facts: &Facts, now: f64) -> bool {
-    let text = |value: &Option<String>, wanted: &String| value.as_ref().is_some_and(|v| v.contains(wanted.as_str()));
-    match prop {
-        Prop::Width(range) => facts.width.is_some_and(|w| range.holds(w.into())),
-        Prop::Height(range) => facts.height.is_some_and(|h| range.holds(h.into())),
-        Prop::Duration(range) => facts.duration.is_some_and(|s| range.holds(saturating_u64(s))),
-        Prop::Camera(wanted) => text(&facts.camera, wanted),
-        Prop::Artist(wanted) => text(&facts.artist, wanted),
-        Prop::Album(wanted) => text(&facts.album, wanted),
-        Prop::Taken(taken) => facts.taken.is_some_and(|ms| match *taken {
-            Taken::Within(secs) => ms >= now - nearest_f64(secs) * 1000.0,
-            Taken::Before(secs) => ms < now - nearest_f64(secs) * 1000.0,
-            Taken::Days { from, to } => {
-                from.is_none_or(|day| midnight(day).is_some_and(|m| ms >= m))
-                    && to.is_none_or(|day| midnight(day).is_some_and(|m| ms < m))
-            }
-        }),
-    }
-}
-
-/// Whether a file (this version of it) says all `props` hold: read once, then from memory.
+/// Whether a file (this version of it) says all `props` hold, tested as the window's filter tests them: read
+/// once, then from memory.
 pub(crate) fn matches(path: &Path, size: u64, modified: i64, props: &[Prop]) -> bool {
-    let now = nearest_f64(Local::now().timestamp_millis());
-    facts(path, size, modified).is_some_and(|facts| props.iter().all(|p| holds(p, &facts, now)))
+    let now = Local::now().timestamp_millis();
+    facts(path, size, modified).is_some_and(|facts| props.iter().all(|p| facts.holds(p, now)))
 }
 
 #[cfg(test)]
@@ -764,36 +730,21 @@ mod tests {
     }
 
     #[test]
-    fn property_filters_hold_as_they_read() {
+    fn property_filters_read_the_details_as_the_window_reads_them() {
         let props = |query: &str| glint_query::parse(query).unwrap().filters.props;
-        let photo = Facts {
+        let photo = MediaFacts::from(&MediaDetails {
             width: Some(4032),
-            height: Some(3024),
-            taken: midnight(glint_query::Day::new(2024, 6, 15).unwrap()).map(|m| m + 3_600_000.0),
-            camera: Some("canon eos r5".into()),
-            ..Default::default()
-        };
-        let song = Facts {
-            duration: Some(187.4),
-            artist: Some("the beatles".into()),
-            album: Some("abbey road".into()),
-            ..Default::default()
-        };
-        let now = midnight(glint_query::Day::new(2026, 10, 23).unwrap()).unwrap();
-        let all = |facts: &Facts, query: &str| props(query).iter().all(|p| holds(p, facts, now));
-        assert!(all(&photo, "width:>4000 height:>=3024 camera:eos"));
-        assert!(!all(&photo, "width:>4032"));
-        assert!(all(
-            &photo,
-            "taken:2024 taken:2024-06 taken:2024-06-15 taken:>2023 taken:<2025-01 taken:>1y"
-        ));
-        assert!(!all(&photo, "taken:2024-06-16") && !all(&photo, "taken:>2024") && !all(&photo, "taken:30d"));
-        assert!(all(
-            &song,
-            "duration:>3m duration:<=3:07 artist:beatles album:\"abbey road\""
-        ));
-        assert!(!all(&song, "duration:>3:07") && !all(&song, "width:>1") && !all(&photo, "artist:"));
-        assert!(all(&song, "album:"), "a word left out: any album");
+            taken: Some(f64::NAN),
+            camera: Some("Canon EOS R5".into()),
+            ..MediaDetails::default()
+        });
+        assert_eq!(
+            (photo.width, photo.taken, photo.camera.as_deref()),
+            (Some(4032), None, Some("Canon EOS R5"))
+        );
+        let all = |query: &str| props(query).iter().all(|p| photo.holds(p, 0));
+        assert!(all("width:>4000 camera:eos") && !all("width:>4032"));
+        assert!(!all("taken:2024"), "a date that is not a number says nothing");
 
         let exts = |query: &str| exts_for(&props(query));
         assert!(

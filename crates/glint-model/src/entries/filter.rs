@@ -66,45 +66,53 @@ pub type FactsTest = Box<dyn Fn(&MediaFacts) -> bool>;
 #[must_use]
 pub fn prop_test(key: &str, value: &str, now: i64) -> Option<FactsTest> {
     let prop = Prop::read(key, value)?.ok()?;
-    Some(Box::new(move |facts| holds(&prop, facts, now)))
+    Some(Box::new(move |facts| facts.holds(&prop, now)))
 }
 
-/// Whether `facts` hold `prop` at `now` (ms since the epoch), which is false when they lack its field.
-fn holds(prop: &Prop, facts: &MediaFacts, now: i64) -> bool {
+impl MediaFacts {
+    /// Whether these facts hold `prop` at `now` (ms since the epoch), a day starting at midnight in the PC's time
+    /// zone. False when they lack what `prop` asks about. The window's filter and the engine's search both ask here.
+    #[must_use]
+    pub fn holds(&self, prop: &Prop, now: i64) -> bool {
+        holds_in(self, prop, now, &Local)
+    }
+}
+
+/// `MediaFacts::holds`, a day starting at midnight in `zone`.
+fn holds_in<Tz: TimeZone>(facts: &MediaFacts, prop: &Prop, now: i64, zone: &Tz) -> bool {
     let has = |text: Option<&str>, part: &str| text.is_some_and(|t| fold(t).contains(part));
     match prop {
         Prop::Width(range) => facts.width.is_some_and(|w| range.holds(w.into())),
         Prop::Height(range) => facts.height.is_some_and(|h| range.holds(h.into())),
         // A song of 187.4 seconds is 187 seconds long, as the search counts.
         Prop::Duration(range) => facts.duration.is_some_and(|d| range.holds(saturating_u64(d))),
-        Prop::Taken(taken) => facts.taken.is_some_and(|ms| taken_in(*taken, ms, now)),
+        Prop::Taken(taken) => facts.taken.is_some_and(|ms| taken_in(*taken, ms, now, zone)),
         Prop::Camera(part) => has(facts.camera.as_deref(), part),
         Prop::Artist(part) => has(facts.artist.as_deref(), part),
         Prop::Album(part) => has(facts.album.as_deref(), part),
     }
 }
 
-/// Whether `ms` (since the epoch) falls in `taken` at `now`.
-fn taken_in(taken: Taken, ms: i64, now: i64) -> bool {
+/// Whether `ms` (since the epoch) falls in `taken` at `now`, a day starting at midnight in `zone`.
+fn taken_in<Tz: TimeZone>(taken: Taken, ms: i64, now: i64, zone: &Tz) -> bool {
     let ago = |secs: u64| now.saturating_sub(i64::try_from(secs).unwrap_or(i64::MAX).saturating_mul(1000));
     match taken {
         Taken::Within(secs) => ms >= ago(secs),
         Taken::Before(secs) => ms < ago(secs),
         Taken::Days { from, to } => {
-            from.is_none_or(|day| midnight(day).is_some_and(|start| ms >= start))
-                && to.is_none_or(|day| midnight(day).is_some_and(|end| ms < end))
+            from.is_none_or(|day| midnight(zone, day).is_some_and(|start| ms >= start))
+                && to.is_none_or(|day| midnight(zone, day).is_some_and(|end| ms < end))
         }
     }
 }
 
-/// The local midnight that starts `day`, in ms since the epoch.
-fn midnight(day: Day) -> Option<i64> {
+/// The midnight in `zone` that starts `day`, in ms since the epoch.
+fn midnight<Tz: TimeZone>(zone: &Tz, day: Day) -> Option<i64> {
     let naive = NaiveDate::from_ymd_opt(day.year(), day.month(), day.day())?.and_hms_opt(0, 0, 0)?;
     // A midnight that doesn't exist (a clock jumping over it) is the first whole hour after the jump.
     (0..4)
         .find_map(|h| {
-            Local
-                .from_local_datetime(&naive.checked_add_signed(TimeDelta::hours(h))?)
+            zone.from_local_datetime(&naive.checked_add_signed(TimeDelta::hours(h))?)
                 .earliest()
         })
         .map(|t| t.timestamp_millis())
@@ -206,8 +214,95 @@ pub fn matcher_marks<'a, 'f: 'a>(
             age_secs: now.saturating_sub(e.modified) / 1000,
         };
         filters.accepts(item)
-            && facts.is_none_or(|of| of(e).is_some_and(|said| filters.props.iter().all(|p| holds(p, said, now))))
+            && facts.is_none_or(|of| of(e).is_some_and(|said| filters.props.iter().all(|p| said.holds(p, now))))
             && marks.is_none_or(|of| passes(&filters.marks, of(e).unwrap_or(&unmarked)))
             && names.iter().all(|n| n.matches(e))
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::{FixedOffset, MappedLocalTime, NaiveDateTime};
+
+    /// A zone whose clocks jump from 00:00 to 01:00 on 2024-03-10, at 03:00 UTC: three hours behind UTC before
+    /// the jump and two after, so that day has no midnight.
+    #[derive(Clone, Copy)]
+    struct SkipsMidnight;
+
+    impl SkipsMidnight {
+        fn jump() -> NaiveDateTime {
+            NaiveDate::from_ymd_opt(2024, 3, 10)
+                .unwrap()
+                .and_hms_opt(0, 0, 0)
+                .unwrap()
+        }
+
+        fn behind(hours: i32) -> FixedOffset {
+            FixedOffset::west_opt(hours * 3600).unwrap()
+        }
+    }
+
+    impl TimeZone for SkipsMidnight {
+        type Offset = FixedOffset;
+
+        fn from_offset(_: &FixedOffset) -> Self {
+            SkipsMidnight
+        }
+
+        fn offset_from_local_date(&self, local: &NaiveDate) -> MappedLocalTime<FixedOffset> {
+            self.offset_from_local_datetime(&local.and_hms_opt(0, 0, 0).unwrap())
+        }
+
+        fn offset_from_local_datetime(&self, local: &NaiveDateTime) -> MappedLocalTime<FixedOffset> {
+            if *local < Self::jump() {
+                MappedLocalTime::Single(Self::behind(3))
+            } else if *local < Self::jump() + TimeDelta::hours(1) {
+                MappedLocalTime::None
+            } else {
+                MappedLocalTime::Single(Self::behind(2))
+            }
+        }
+
+        fn offset_from_utc_date(&self, utc: &NaiveDate) -> FixedOffset {
+            self.offset_from_utc_datetime(&utc.and_hms_opt(0, 0, 0).unwrap())
+        }
+
+        fn offset_from_utc_datetime(&self, utc: &NaiveDateTime) -> FixedOffset {
+            Self::behind(if *utc < Self::jump() + TimeDelta::hours(3) {
+                3
+            } else {
+                2
+            })
+        }
+    }
+
+    /// `hour` o'clock UTC on `day` March 2024, in ms since the epoch.
+    fn utc(day: u32, hour: u32) -> i64 {
+        NaiveDate::from_ymd_opt(2024, 3, day)
+            .unwrap()
+            .and_hms_opt(hour, 0, 0)
+            .unwrap()
+            .and_utc()
+            .timestamp_millis()
+    }
+
+    #[test]
+    fn a_day_whose_midnight_a_clock_skips_starts_at_the_first_hour_after_the_jump() {
+        let march = |day| Day::new(2024, 3, day).unwrap();
+        assert_eq!(midnight(&SkipsMidnight, march(9)), Some(utc(9, 3)));
+        assert_eq!(
+            midnight(&SkipsMidnight, march(10)),
+            Some(utc(10, 3)),
+            "01:00, two hours behind"
+        );
+        assert_eq!(midnight(&SkipsMidnight, march(11)), Some(utc(11, 2)));
+        let photo = MediaFacts {
+            taken: Some(utc(10, 3) + 30 * 60_000),
+            ..MediaFacts::default()
+        };
+        let holds = |value| holds_in(&photo, &Prop::read("taken", value).unwrap().unwrap(), 0, &SkipsMidnight);
+        assert!(holds("2024-03-10") && holds(">=2024-03-10") && holds("2024-03"));
+        assert!(!holds("2024-03-09") && !holds("<2024-03-10") && !holds(">2024-03-10"));
+    }
 }
