@@ -4,9 +4,13 @@ use super::Error;
 use crate::host::async_runtime::spawn_blocking;
 use std::io::Read;
 
+/// The start of a file, read as text.
 pub struct TextPreview {
+    /// The decoded text. Empty when `binary` is set.
     pub text: String,
+    /// Whether the file goes on past `text`.
     pub truncated: bool,
+    /// Whether the file isn't text, and wasn't decoded.
     pub binary: bool,
     /// What the text was read as, when it isn't plain UTF-8 ("windows-1256", "UTF-16LE"…).
     pub encoding: Option<String>,

@@ -18,8 +18,11 @@ pub fn is_archive_name(name: &str) -> bool {
 /// folders, "" for its top), and how the archive is read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Located {
+    /// The archive file on disk.
     pub outer: String,
+    /// The path inside the archive, with `\` between folders. Empty for its top.
     pub inner: String,
+    /// How the archive is read.
     pub format: Format,
 }
 

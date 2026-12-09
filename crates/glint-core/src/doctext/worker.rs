@@ -53,6 +53,7 @@ pub fn worker() -> Option<i32> {
 /// Why a worker process gave no lines for a document.
 #[derive(Debug, thiserror::Error)]
 pub enum WorkerError {
+    /// The worker process couldn't be started.
     #[error(transparent)]
     Start(io::Error),
     /// The worker couldn't read the document. It sends its [`Error`](super::Error) as text.

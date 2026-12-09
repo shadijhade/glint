@@ -12,6 +12,7 @@ use crate::host::AppHandle;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use std::io;
 
+/// How File Explorer's entries stand: whether this copy may change them, and which are on.
 #[derive(Default, Debug, PartialEq, Eq)]
 pub struct Integration {
     /// Whether this copy can turn them on: the setup program or Scoop installed it.
@@ -36,13 +37,16 @@ pub struct Entries {
 /// Why File Explorer's entries couldn't be changed.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// This copy wasn't installed by the setup program or Scoop.
     #[error("Only a copy installed with the setup program or Scoop can do this.")]
     NotInstalled,
+    /// The path of the running exe couldn't be read.
     #[error("Can't tell where the app is")]
     NoExe,
     /// An entry couldn't be read or changed in the registry.
     #[error(transparent)]
     Registry(#[from] io::Error),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }

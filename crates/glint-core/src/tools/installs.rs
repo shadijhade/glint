@@ -18,8 +18,11 @@ use std::sync::{Arc, Mutex, PoisonError};
 /// How an install is going, for its progress bar: what it's doing, and bytes when it's downloading.
 #[derive(Clone, Debug)]
 pub struct Progress {
+    /// What the install is doing, as a sentence for its progress bar.
     pub stage: String,
+    /// Bytes downloaded so far. 0 when nothing is downloading.
     pub done: u64,
+    /// Bytes the download will take. 0 when it isn't known or nothing is downloading.
     pub total: u64,
 }
 
@@ -161,6 +164,7 @@ async fn found(tool: &'static Tool) -> Result<ToolStatus, Error> {
     Ok(found)
 }
 
+/// Stops the install with this `id`, if one is running.
 pub fn tool_cancel_install(id: &str, installs: &State<Installs>) {
     installs.cancel(id);
 }

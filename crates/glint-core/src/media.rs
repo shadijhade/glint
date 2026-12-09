@@ -41,10 +41,15 @@ pub struct MediaDetails {
     pub rows: Vec<(&'static str, String)>,
     /// When it was taken (or recorded), as milliseconds since 1970: the local time it says.
     pub taken: Option<f64>,
+    /// The camera's make and model.
     pub camera: Option<String>,
+    /// A song's artist.
     pub artist: Option<String>,
+    /// A song's album.
     pub album: Option<String>,
+    /// A song's title.
     pub title: Option<String>,
+    /// A song's track number.
     pub track: Option<u32>,
     /// Latitude and longitude, where it was taken.
     pub place: Option<[f64; 2]>,
@@ -52,6 +57,7 @@ pub struct MediaDetails {
     pub cover: Option<Vec<u8>>,
     /// A picture's or video's size in pixels, as it shows (a photo turned by its EXIF is turned here).
     pub width: Option<u32>,
+    /// The height in pixels, turned the same way as `width`.
     pub height: Option<u32>,
     /// A video's or song's length, in seconds.
     pub duration: Option<f64>,

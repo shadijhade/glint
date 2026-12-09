@@ -105,10 +105,13 @@ const PEEK_LIMIT: u64 = 64 << 20;
 /// What the preview pane says about an archive, without reading a big compressed one whole.
 #[derive(Debug)]
 pub struct Peek {
+    /// The format's name, as [`Format::label`] gives it.
     pub format: &'static str,
+    /// The archive file's size in bytes.
     pub packed: u64,
     /// Its files and folders, and what they unpack to, once its list of entries is read.
     pub entries: Option<u32>,
+    /// What the entries take once unpacked, in bytes. None when the list wasn't read.
     pub unpacked: Option<u64>,
 }
 

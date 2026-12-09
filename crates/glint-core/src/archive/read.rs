@@ -28,7 +28,9 @@ use zip::{CompressionMethod, HasZipMetadata, ZipArchive};
 /// engine of a disk-usage map.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {
+    /// A zip.
     Zip,
+    /// A 7z.
     SevenZ,
     /// A tar, plain or compressed (.tar.gz…).
     Tar(Codec),
@@ -171,6 +173,7 @@ impl Format {
         }
     }
 
+    /// The format's name as the window shows it, such as "zip", "tar.gz" or "disk image".
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {

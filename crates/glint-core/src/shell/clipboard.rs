@@ -5,9 +5,12 @@ use crate::fsx;
 use crate::host::async_runtime::spawn_blocking;
 use std::path::PathBuf;
 
+/// The files on the clipboard.
 #[derive(Debug)]
 pub struct ClipboardFiles {
+    /// The files, in the order the clipboard lists them.
     pub paths: Vec<PathBuf>,
+    /// Whether they were cut (to be moved on paste) and not copied.
     pub cut: bool,
 }
 
@@ -129,6 +132,7 @@ pub enum Clip {
     Png(Vec<u8>),
     /// A device-independent bitmap (`CF_DIBV5` or `CF_DIB)`: a screenshot, Paint's.
     Bitmap(Vec<u8>),
+    /// Plain text.
     Text(String),
 }
 

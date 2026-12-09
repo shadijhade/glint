@@ -56,8 +56,11 @@ pub fn labels() -> Vec<Label> {
 /// comment: the index's for the drives it covers, with the ledger's.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Counts {
+    /// Each label in use, with the number of items that carry it.
     pub labels: Vec<(String, u64)>,
+    /// Each tag in use, with the number of items that carry it.
     pub tags: Vec<(String, u64)>,
+    /// The number of items that have a comment.
     pub comments: u64,
 }
 
@@ -416,8 +419,11 @@ fn merge(index: &Counts, lines: impl Iterator<Item = Line>) -> Counts {
 /// One marked item right inside a folder, as the index has it. Never a comment's text: the service sends none.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MarkedIn {
+    /// The item's name inside the folder.
     pub name: String,
+    /// The item's label, when it has one.
     pub label: Option<String>,
+    /// The item's tags.
     pub tags: Vec<String>,
     /// It has a comment.
     pub comment: bool,

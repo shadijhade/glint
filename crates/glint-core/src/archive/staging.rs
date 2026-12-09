@@ -20,7 +20,9 @@ use std::time::{Duration, Instant};
 /// A file that couldn't be had (password-protected, damaged…), with the reason.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Skipped {
+    /// The path as the window writes it.
     pub path: String,
+    /// Why it couldn't be extracted, as a sentence.
     pub reason: String,
 }
 
@@ -35,6 +37,7 @@ pub struct Staged {
     pub paths: Vec<String>,
     /// Files that couldn't be extracted, and why.
     pub skipped: Vec<Skipped>,
+    /// The bytes the extracted files take once unpacked.
     pub bytes: u64,
 }
 

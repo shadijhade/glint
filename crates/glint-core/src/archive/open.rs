@@ -170,11 +170,14 @@ pub(super) fn enter(parent: &Arc<Opened>, node: u32) -> Result<(Arc<Opened>, boo
     })
 }
 
+/// How far the first read of an archive has come.
 #[derive(Clone, Debug)]
 pub struct ReadProgress {
     /// The archive being read.
     pub path: String,
+    /// Compressed bytes read so far.
     pub done: u64,
+    /// The archive file's size in bytes.
     pub total: u64,
 }
 

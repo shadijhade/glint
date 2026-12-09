@@ -20,8 +20,10 @@ const MAX_BYTES: u64 = 4096;
 /// Why the tags in use couldn't be listed.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The index service couldn't be asked.
     #[error(transparent)]
     Index(#[from] client::Error),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }

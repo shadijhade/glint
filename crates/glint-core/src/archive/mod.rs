@@ -93,27 +93,45 @@ pub enum Failure {
         "Glint can't read it: 7-Zip isn't installed: Settings → Tools installs it with one click, then this opens."
     )]
     NoSevenZip,
+    /// The archive is cut short or a check on it failed. Holds what is wrong, as a phrase.
     #[error("The archive is damaged: {0}.")]
     Damaged(String),
+    /// The entry expands far beyond what is stored of it. Holds the figures, as a phrase.
     #[error("Glint won't extract it, because it looks like a zip bomb: {0}.")]
     Bomb(String),
     /// Bigger (or deeper in a solid block) than `what` may extract.
     #[error("It's too big to {what} from inside the archive ({}). Copy it out first.", format_size(*.size))]
-    TooBig { size: u64, what: &'static str },
+    TooBig {
+        /// The entry's size in bytes.
+        size: u64,
+        /// The action that was refused, as the sentence needs it ("preview", "open").
+        what: &'static str,
+    },
+    /// The drive that receives the files is too full.
     #[error("There isn't enough free space: it needs {}, and {} is free.", format_size(*.need), format_size(*.free))]
-    NoSpace { need: u64, free: u64 },
+    NoSpace {
+        /// The bytes the extraction needs.
+        need: u64,
+        /// The bytes free on the drive.
+        free: u64,
+    },
+    /// The number of entries the archive lists.
     #[error(
         "This archive has {} entries, more than Glint opens ({}).",
         count_text(*.0 as u64),
         count_text(read::MAX_ENTRIES as u64)
     )]
     TooManyEntries(usize),
+    /// The entry isn't in the archive.
     #[error("It isn't there (anymore).")]
     NotFound,
+    /// The entry is a file, where a folder was needed.
     #[error("It's a file, not a folder.")]
     NotAFolder,
+    /// The window or the tab stopped the read.
     #[error("cancelled")]
     Cancelled,
+    /// Any other read error, with its text.
     #[error("{0}")]
     Io(String),
 }
@@ -134,6 +152,8 @@ impl Failure {
         )
     }
 
+    /// The failure for an I/O error. A missing file is [`Failure::NotFound`], a file that ends early is
+    /// [`Failure::Damaged`], and anything else is [`Failure::Io`].
     #[must_use]
     pub fn from_io(e: &io::Error) -> Failure {
         match e.kind() {
@@ -156,21 +176,28 @@ impl Failure {
 /// Why an operation on an archive failed. The window shows the text.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The archive or an entry in it couldn't be read.
     #[error(transparent)]
     Failure(#[from] Failure),
+    /// The path isn't inside an archive.
     #[error("That isn't in an archive")]
     NotInArchive,
+    /// The file isn't in a format Glint reads.
     #[error("It isn't an archive Glint reads")]
     NotAnArchive,
+    /// There is nothing to put in an archive.
     #[error("The archive is empty")]
     Empty,
+    /// A tar has no password, so only zip or 7z can have one.
     #[error("A tar can't be password-protected: choose zip or 7z")]
     TarPassword,
+    /// The folder isn't one that an extraction made.
     #[error("That isn't a folder Glint extracted to")]
     NotExtracted,
     /// The new file or folder couldn't be made, or it would have been inside an archive.
     #[error(transparent)]
     Fsx(#[from] fsx::Error),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
     /// A new archive couldn't be made.
@@ -181,12 +208,16 @@ pub enum Error {
 /// Why `tar_gz_member` couldn't read a file from a tool's release.
 #[derive(Debug, thiserror::Error)]
 pub enum MemberError {
+    /// The member isn't in the tar.
     #[error("{0} isn't in the download")]
     NotFound(String),
+    /// The tar ends in the middle of the member.
     #[error("{0} is cut short in the download")]
     CutShort(String),
+    /// The file isn't a readable gzip of a tar.
     #[error(transparent)]
     Failure(#[from] Failure),
+    /// The file couldn't be read.
     #[error(transparent)]
     Io(#[from] io::Error),
 }
@@ -332,7 +363,9 @@ pub fn finish() {
 /// How far a staging has come: `done` of `total` (the unit is the work's; `total` is 0 while it isn't known).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct StageProgress {
+    /// Units finished so far.
     pub done: u64,
+    /// Units the work takes. 0 while it isn't known.
     pub total: u64,
 }
 

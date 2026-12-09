@@ -9,9 +9,12 @@ use std::io;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 
+/// A checked location.
 #[derive(Debug)]
 pub struct Resolved {
+    /// The location as Glint opens it: absolute, with `%VARS%` and `~` expanded.
     pub path: String,
+    /// Whether it opens as a folder. An archive and the folders in it count.
     pub dir: bool,
 }
 

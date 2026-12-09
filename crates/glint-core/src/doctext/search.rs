@@ -15,10 +15,15 @@ use std::time::{Duration, Instant};
 /// A Documents search as Text mode asks for it.
 #[derive(Debug, Clone)]
 pub struct DocSearch {
+    /// The text to find. A regular expression only when `matching.regex` is set.
     pub query: String,
+    /// The folder to search.
     pub path: String,
+    /// Case, whole-word and regular-expression switches.
     pub matching: MatchOptions,
+    /// Globs of files and folders to leave out. Ignored when `everything` is set.
     pub exclusions: Vec<String>,
+    /// Searching again, skipping nothing: hidden files, what .gitignore files list and the exclusions too.
     pub everything: bool,
     /// Pictures too: their text, read by Windows' OCR (ocr.rs).
     pub ocr: bool,

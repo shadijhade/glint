@@ -18,16 +18,21 @@ use zip::{CompressionMethod, ZipWriter};
 /// What to write.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
+    /// A zip, with a password when one is given.
     Zip,
+    /// A 7z, with a password when one is given.
     SevenZ,
+    /// A tar compressed with Zstandard. It has no password.
     TarZst,
 }
 
 /// Why an archive couldn't be made.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The tab stopped the compression.
     #[error("cancelled")]
     Cancelled,
+    /// No file could be read and none was reported as left out.
     #[error("Nothing could be read")]
     NothingRead,
     /// No file could be read. This is the first item that was left out.
@@ -35,13 +40,22 @@ pub enum Error {
     NoneRead(Skipped),
     /// A file went or was locked while it was being read.
     #[error("{}: {error}", path.display())]
-    Read { path: PathBuf, error: std::io::Error },
+    Read {
+        /// The file that was being read.
+        path: PathBuf,
+        /// What the read failed with.
+        error: std::io::Error,
+    },
+    /// The thread that compresses panicked.
     #[error("the compressor failed")]
     CompressorPanicked,
+    /// The zip writer failed.
     #[error(transparent)]
     Zip(#[from] zip::result::ZipError),
+    /// The 7z writer failed.
     #[error(transparent)]
     SevenZ(#[from] sevenz_rust2::Error),
+    /// The archive file couldn't be written.
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }

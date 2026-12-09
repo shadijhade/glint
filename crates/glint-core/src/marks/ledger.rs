@@ -289,10 +289,12 @@ impl Ledger {
         line
     }
 
+    /// The lines in the ledger, in no set order.
     pub fn lines(&self) -> impl Iterator<Item = &Line> {
         self.lines.values()
     }
 
+    /// Whether the ledger holds no lines.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.lines.is_empty()

@@ -11,6 +11,7 @@ use std::sync::{LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
 /// A connection to a Windows share, as the app's settings have it (no password).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Connection {
+    /// The connection's identifier. Names its secret in Credential Manager.
     pub id: String,
     /// The share's address, as typed (`\\nas\photos`, `smb://nas/photos`).
     pub endpoint: String,
@@ -105,6 +106,7 @@ pub async fn remote_test(connection: Connection, secret: Option<String>) -> Resu
 /// Set once at start ([`init`]).
 static APP: OnceLock<String> = OnceLock::new();
 
+/// Sets the app's name once at start. A second call changes nothing.
 pub fn init(app: &str) {
     let _ = APP.set(app.to_string());
 }

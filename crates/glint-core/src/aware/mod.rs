@@ -20,11 +20,13 @@ pub use probe::probe;
 /// One file or folder, and what to find out about it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ask {
+    /// The path of the file or folder.
     pub path: String,
     /// It is a folder.
     pub dir: bool,
     /// A file's size, as its listing has it.
     pub size: u64,
+    /// What to find out about it.
     pub want: Want,
 }
 
@@ -40,6 +42,8 @@ pub enum Lane {
 /// One thing found out about one path.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Answer {
+    /// The path the answer is for.
     pub path: String,
+    /// What was found out.
     pub part: Part,
 }
