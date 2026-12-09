@@ -187,6 +187,7 @@ fn arguments(items: &IObjectArray) -> Vec<String> {
             // SAFETY: a method of the link, which writes at most the buffer's length, a NUL included.
             unsafe { link.GetArguments(&mut buffer) }.ok()?;
             let length = buffer.iter().position(|&unit| unit == 0).unwrap_or(ARGUMENTS);
+            // A link's arguments are set from text, and compared with text.
             Some(String::from_utf16_lossy(buffer.get(..length)?))
         })
         .collect()

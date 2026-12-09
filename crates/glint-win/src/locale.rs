@@ -409,6 +409,7 @@ pub fn user_languages() -> Result<Vec<String>, CallError> {
 fn names(list: &[u16]) -> Vec<String> {
     list.split(|&unit| unit == 0)
         .take_while(|name| !name.is_empty())
+        // Language names such as `en-US` are text.
         .map(String::from_utf16_lossy)
         .collect()
 }

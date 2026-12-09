@@ -163,6 +163,7 @@ impl ContextMenu {
         }
         .ok()?;
         let len = name.iter().position(|&c| c == 0)?;
+        // A verb is a name such as `open`, which is text.
         (len > 0).then(|| String::from_utf16_lossy(&name[..len]).to_ascii_lowercase())
     }
 

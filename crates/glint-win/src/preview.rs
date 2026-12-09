@@ -46,6 +46,7 @@ impl Previewer {
         .ok()?;
         // `len` counts the closing zero, and is never trusted past the buffer.
         let used = (len as usize).saturating_sub(1).min(text.len());
+        // A CLSID in braces is text.
         let class = String::from_utf16_lossy(text.get(..used)?);
         GUID::try_from(class.trim_matches(['{', '}'])).ok().map(Self)
     }

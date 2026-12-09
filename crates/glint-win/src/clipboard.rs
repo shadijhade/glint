@@ -189,6 +189,7 @@ fn text(bytes: &[u8]) -> String {
         .map(|&pair| u16::from_le_bytes(pair))
         .take_while(|&unit| unit != 0)
         .collect();
+    // What an app copied as text. Files come whole from `files`.
     String::from_utf16_lossy(&units)
 }
 

@@ -11,6 +11,8 @@ use crate::com::OnThread;
 use crate::window::Hwnd;
 use std::cell::Cell;
 use std::ffi::c_void;
+use std::os::windows::ffi::OsStrExt;
+use std::path::Path;
 use windows::Win32::Foundation::{
     DISP_E_MEMBERNOTFOUND, DISP_E_UNKNOWNNAME, E_NOINTERFACE, E_NOTIMPL, E_OUTOFMEMORY, E_POINTER, HWND, LPARAM, RECT,
     SHANDLE_PTR, VARIANT_BOOL, VARIANT_FALSE, VARIANT_TRUE, WPARAM,
@@ -335,7 +337,7 @@ impl IWebBrowserApp_Impl for Stand_Impl {
 
     fn FullName(&self) -> windows::core::Result<BSTR> {
         let exe = std::env::current_exe().map_err(|_| windows::core::Error::from(E_NOTIMPL))?;
-        Ok(BSTR::from(exe.to_string_lossy().as_ref()))
+        Ok(whole(&exe))
     }
 
     fn Path(&self) -> windows::core::Result<BSTR> {
@@ -388,5 +390,30 @@ impl IWebBrowserApp_Impl for Stand_Impl {
 
     fn SetFullScreen(&self, _: VARIANT_BOOL) -> windows::core::Result<()> {
         Err(E_NOTIMPL.into())
+    }
+}
+
+/// `path` as a `BSTR`, with every unit of its names.
+fn whole(path: &Path) -> BSTR {
+    BSTR::from_wide(&path.as_os_str().encode_wide().collect::<Vec<_>>())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::whole;
+    use std::ffi::OsString;
+    use std::fs;
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+
+    #[test]
+    fn a_program_in_a_folder_named_with_an_unpaired_surrogate_is_named_whole() {
+        let top = std::env::temp_dir().join(format!("glint-stand-{}", std::process::id()));
+        let folder = top.join(OsString::from_wide(&[0x0061, 0xD800, 0x0062]));
+        fs::create_dir_all(&folder).unwrap();
+        let exe = folder.join("Glint.exe");
+        fs::write(&exe, b"").unwrap();
+        let units: Vec<u16> = exe.as_os_str().encode_wide().collect();
+        assert_eq!(*whole(&exe), *units);
+        let _ = fs::remove_dir_all(&top);
     }
 }

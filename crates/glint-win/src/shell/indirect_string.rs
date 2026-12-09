@@ -16,6 +16,7 @@ pub fn indirect_string(source: &str) -> Result<String, CallError> {
     // SAFETY: the source is a NUL-terminated `HSTRING` that lives until the call returns; the output goes as a slice,
     // with its length.
     unsafe { SHLoadIndirectString(&HSTRING::from(source), &mut out, None) }.named("SHLoadIndirectString")?;
+    // A resource string is text to show.
     Ok(String::from_utf16_lossy(until_zero(&out)))
 }
 

@@ -151,6 +151,7 @@ pub fn get_string(path: &str, name: &str) -> Option<String> {
         .map(|b| u16::from_le_bytes(*b))
         .collect();
     let end = units.iter().position(|&u| u == 0).unwrap_or(units.len());
+    // Text, as `set_string` writes it. A value that may be a path is read whole with `get`.
     Some(String::from_utf16_lossy(&units[..end]))
 }
 

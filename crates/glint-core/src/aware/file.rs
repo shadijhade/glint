@@ -292,7 +292,9 @@ fn friendly_name(ext: &OsStr) -> Option<String> {
     dotted.push(ext);
     // Windows answers a kind no app opens with its app picker. Asking it to ignore unknown kinds instead
     // (ASSOCF_INIT_IGNOREUNKNOWN) names Notepad for text no app is set for, which opening such a file doesn't run.
+    // Only OpenWith.exe is matched, and text keeps that name whole.
     if associations::executable(&dotted)
+        .map(into_text)
         .as_deref()
         .and_then(trimmed)
         .is_some_and(|program| is_app_picker(&program))
