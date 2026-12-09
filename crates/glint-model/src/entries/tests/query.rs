@@ -88,7 +88,7 @@ fn a_later_filter_of_the_same_bound_replaces_the_earlier_one() {
     assert_eq!(kept(&listing, "file: folder:"), "b");
     assert_eq!(kept(&listing, "folder: file:"), "a.txt,c.md,B.txt");
     let now = 100 * DAY;
-    assert_eq!(filters("dm:1d dm:2w").newer_than, Some(14 * 86_400));
+    assert_eq!(filters("dm:1d dm:2w").age.max, Some(14 * 86_400 - 1));
     assert_eq!(kept_at(&[entry_with("x", 1, now - 3 * DAY)], "dm:1d dm:2w", now), "x");
 }
 

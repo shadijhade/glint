@@ -7,7 +7,8 @@
 #   holds | min | max | n | yes or no
 # - terms: what `terms(query)` gives; empty for none. A term holds its `!` and its key (`label:`) as typed.
 # - number: how `range` reads the amount. `whole` is the width and height reader; `seconds` is the duration reader
-#   ("90", "5m", "1h", "1:30").
+#   ("90", "5m", "1h", "1:30"); `age` is the reader of `dm:` (h, d, w, y), where an amount alone means `<` and `=`
+#   is refused.
 # - result: `min..max`, each a whole number or - for an open end, or `none` when the value is not a range.
 #   `>` and `<` leave the number out (`>5` is 6..-); `<0` is `none`, there is nothing below 0.
 # - holds: whether n is in the range min..max, both included; - is an open end.
@@ -84,6 +85,26 @@ range | seconds | +5 | none
 range | seconds | :30 | none
 range | seconds | 1: | none
 range | seconds | >> | none
+# range: age, in whole seconds
+range | age | 7d | -..604799
+range | age | <7d | -..604799
+range | age | <=7d | -..604800
+range | age | >7d | 604801..-
+range | age | >=7d | 604800..-
+range | age | 1h | -..3599
+range | age | 2w | -..1209599
+range | age | >1y | 31536001..-
+range | age | >=0h | 0..-
+range | age | <=0h | -..0
+range | age | 0d | none
+range | age | <0h | none
+range | age | =7d | none
+range | age | >>7d | none
+range | age | <>7d | none
+range | age | =>7d | none
+range | age | 7 | none
+range | age | 1.5d | none
+range | age | 7x | none
 
 # holds: both ends included, open ends
 holds | - | - | 0 | yes

@@ -6,7 +6,29 @@ use glint_num::{nearest_f64, saturating_u64};
 /// `>1920`, `<=1080` or `1080` (exactly), each number read by `number`.
 pub(crate) fn range(value: &str, number: impl Fn(&str) -> Option<u64>) -> Option<Range> {
     let (op, amount) = split_op(value);
-    let n = number(amount)?;
+    bound(if op.is_empty() { "=" } else { op }, number(amount)?)
+}
+
+/// An age, `7d` or `<7d` (less than 7 days ago), `<=7d`, `>1y` (more than a year ago) or `>=1y`, in whole
+/// seconds.
+pub(crate) fn age(value: &str) -> Option<Range> {
+    let (op, amount) = split_op(value);
+    age_bound(op, duration(amount)?)
+}
+
+/// The range of ages `op secs` names. Without an operator an age is an upper bound. `=` is refused, since an
+/// item is seldom exactly so old.
+fn age_bound(op: &str, secs: u64) -> Option<Range> {
+    match op {
+        "" => bound("<", secs),
+        "=" => None,
+        op => bound(op, secs),
+    }
+}
+
+/// The range `op n` names: more than `n` (`>`), at least (`>=`), less than (`<`), at most (`<=`) or exactly
+/// (`=`). `None` for another operator, and for less than 0.
+fn bound(op: &str, n: u64) -> Option<Range> {
     Some(match op {
         ">" => Range {
             min: Some(n.saturating_add(1)),
@@ -24,7 +46,7 @@ pub(crate) fn range(value: &str, number: impl Fn(&str) -> Option<u64>) -> Option
             min: None,
             max: Some(n),
         },
-        "" | "=" => Range {
+        "=" => Range {
             min: Some(n),
             max: Some(n),
         },
@@ -87,15 +109,12 @@ fn period(text: &str) -> Option<(Day, Day)> {
 }
 
 /// The value of `taken:`. A period matches inside it, `>` after it, `>=` from its start, `<` before it and
-/// `<=` to its end. An age works as for `dm:`, `7d` within it and `>1y` before it.
+/// `<=` to its end. An age reads as for `dm:`, except that `7d` and `<7d` include the edge.
 pub(crate) fn taken(value: &str) -> Option<Taken> {
     let (op, amount) = split_op(value);
     if let Some(secs) = duration(amount) {
-        return Some(if op.starts_with('>') {
-            Taken::Before(secs)
-        } else {
-            Taken::Within(secs)
-        });
+        let op = if matches!(op, "" | "<") { "<=" } else { op };
+        return age_bound(op, secs).map(Taken::Age);
     }
     let (start, end) = period(amount)?;
     let (from, to) = match op {

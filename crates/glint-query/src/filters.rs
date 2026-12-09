@@ -13,10 +13,8 @@ pub struct Filters {
     pub min_size: Option<u64>,
     /// Files only, of at most this many bytes.
     pub max_size: Option<u64>,
-    /// Modified less than this many seconds ago.
-    pub newer_than: Option<u64>,
-    /// Modified more than this many seconds ago.
-    pub older_than: Option<u64>,
+    /// How long ago an item was modified, in whole seconds.
+    pub age: Range,
     /// Files only or folders only.
     pub kind: Option<Kind>,
     /// Properties of photos, videos and songs (`Prop`), which only the app reads. The index and fd receive the
@@ -94,6 +92,13 @@ impl Range {
     pub fn holds(&self, n: u64) -> bool {
         self.min.is_none_or(|min| n >= min) && self.max.is_none_or(|max| n <= max)
     }
+
+    /// Whether an age of `age_secs` whole seconds is in the range. A negative age, a time after now, is newer
+    /// than any, so only a range without a lower bound holds it.
+    #[must_use]
+    pub fn holds_age(&self, age_secs: i64) -> bool {
+        u64::try_from(age_secs).map_or_else(|_| self.min.is_none(), |age| self.holds(age))
+    }
 }
 
 /// A day of the proleptic Gregorian calendar, which `taken:` compares from its local midnight.
@@ -156,8 +161,7 @@ pub(crate) fn days_in(year: i32, month: u32) -> u32 {
     }
 }
 
-/// When something was taken: from one day (included) to another (excluded), or more or less than so many
-/// seconds ago.
+/// When something was taken: from one day (included) to another (excluded), or so long ago.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Taken {
     /// Between two days. A side that is `None` is open.
@@ -167,10 +171,8 @@ pub enum Taken {
         /// The day after the last, excluded.
         to: Option<Day>,
     },
-    /// Less than this many seconds ago.
-    Within(u64),
-    /// More than this many seconds ago.
-    Before(u64),
+    /// How long ago, in whole seconds.
+    Age(Range),
 }
 
 /// The keys of `Prop`s.
@@ -208,8 +210,7 @@ impl Filters {
         self.exts.is_empty()
             && self.min_size.is_none()
             && self.max_size.is_none()
-            && self.newer_than.is_none()
-            && self.older_than.is_none()
+            && self.age == Range::default()
             && self.kind.is_none()
             && self.props.is_empty()
             && self.marks.is_empty()
@@ -241,11 +242,6 @@ impl Filters {
         (self.exts.is_empty() || self.exts.iter().any(ext))
             && self.min_size.is_none_or(|min| item.size >= min)
             && self.max_size.is_none_or(|max| item.size <= max)
-            && self
-                .newer_than
-                .is_none_or(|secs| item.age_secs < i64::try_from(secs).unwrap_or(i64::MAX))
-            && self
-                .older_than
-                .is_none_or(|secs| item.age_secs > i64::try_from(secs).unwrap_or(i64::MAX))
+            && self.age.holds_age(item.age_secs)
     }
 }

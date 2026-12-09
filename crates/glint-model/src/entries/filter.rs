@@ -95,10 +95,9 @@ fn holds_in<Tz: TimeZone>(facts: &MediaFacts, prop: &Prop, now: i64, zone: &Tz) 
 
 /// Whether `ms` (since the epoch) falls in `taken` at `now`, a day starting at midnight in `zone`.
 fn taken_in<Tz: TimeZone>(taken: Taken, ms: i64, now: i64, zone: &Tz) -> bool {
-    let ago = |secs: u64| now.saturating_sub(i64::try_from(secs).unwrap_or(i64::MAX).saturating_mul(1000));
     match taken {
-        Taken::Within(secs) => ms >= ago(secs),
-        Taken::Before(secs) => ms < ago(secs),
+        // In whole seconds, as the index counts a modified time's age.
+        Taken::Age(range) => range.holds_age(now.saturating_sub(ms) / 1000),
         Taken::Days { from, to } => {
             from.is_none_or(|day| midnight(zone, day).is_some_and(|start| ms >= start))
                 && to.is_none_or(|day| midnight(zone, day).is_some_and(|end| ms < end))

@@ -3,7 +3,7 @@
 use crate::filters::{Filters, Kind, Prop, PropKey};
 use crate::marks::is_marks_term;
 use crate::terms::terms;
-use crate::values::{duration, range, seconds, size, split_op, taken, whole};
+use crate::values::{age, range, seconds, size, split_op, taken, whole};
 
 /// A malformed filter. Its text is shown to the user and gives the term and the expected syntax.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -88,13 +88,10 @@ pub fn parse(query: &str) -> Result<Query, QueryError> {
                 }
             }
             Key::Modified => {
-                let (op, amount) = split_op(value);
-                let secs = duration(amount).ok_or_else(|| QueryError::Modified(term.clone()))?;
-                if op.starts_with('>') {
-                    filters.older_than = Some(secs);
-                } else {
-                    filters.newer_than = Some(secs);
-                }
+                // A later bound replaces an earlier one on the same side.
+                let range = age(value).ok_or_else(|| QueryError::Modified(term.clone()))?;
+                filters.age.min = range.min.or(filters.age.min);
+                filters.age.max = range.max.or(filters.age.max);
             }
             Key::Kind(kind) => filters.kind = Some(kind),
             Key::Path => {

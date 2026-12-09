@@ -1,4 +1,4 @@
-use crate::values::{range, seconds, whole};
+use crate::values::{age, range, seconds, whole};
 use crate::*;
 
 /// A file named `name` of `size` bytes, modified `age_secs` seconds ago.
@@ -20,14 +20,30 @@ fn folder(name: &[u8], age_secs: i64) -> Item<'_> {
     }
 }
 
+/// Less than `n`.
+fn below(n: u64) -> Range {
+    Range {
+        min: None,
+        max: Some(n - 1),
+    }
+}
+
+/// More than `n`.
+fn above(n: u64) -> Range {
+    Range {
+        min: Some(n + 1),
+        max: None,
+    }
+}
+
 #[test]
 fn reads_filters_and_applies_them() {
     let Query { names, filters: f } = parse("report ext:PDF;.docx size:>10mb dm:7d").unwrap();
     assert_eq!(names, ["report"]);
     assert_eq!(f.exts, ["pdf", "docx"]);
     assert_eq!(
-        (f.min_size, f.max_size, f.newer_than),
-        (Some((10 << 20) + 1), None, Some(7 * 86_400))
+        (f.min_size, f.max_size, f.age),
+        (Some((10 << 20) + 1), None, below(7 * 86_400))
     );
     assert!(f.accepts(file(b"Q3.PDF", 11 << 20, 3600)));
     assert!(!f.accepts(file(b"Q3.pdf", 10 << 20, 3600)), "not bigger than 10 MB");
@@ -43,8 +59,8 @@ fn reads_filters_and_applies_them() {
     let Query { names, filters: f } = parse("folder: dm:>1y size:<=1.5gb").unwrap();
     assert_eq!(names, Vec::<String>::new());
     assert_eq!(
-        (f.kind, f.older_than, f.max_size),
-        (Some(Kind::Folder), Some(365 * 86_400), Some(3 << 29))
+        (f.kind, f.age, f.max_size),
+        (Some(Kind::Folder), above(365 * 86_400), Some(3 << 29))
     );
     // A size makes it files only, so folder: and size: together match nothing.
     assert!(!f.accepts(folder(b"old", 400 * 86_400)));
@@ -61,6 +77,54 @@ fn reads_filters_and_applies_them() {
             ..Default::default()
         }
     );
+}
+
+#[test]
+fn an_age_reads_its_operator_as_written() {
+    let age = |query: &str| parse(query).map(|q| q.filters.age);
+    let week = 7 * 86_400;
+    assert_eq!(age("dm:7d"), Ok(below(week)));
+    assert_eq!(age("dm:<7d"), Ok(below(week)));
+    assert_eq!(
+        age("dm:<=7d"),
+        Ok(Range {
+            min: None,
+            max: Some(week)
+        })
+    );
+    assert_eq!(age("dm:>7d"), Ok(above(week)));
+    assert_eq!(
+        age("dm:>=7d"),
+        Ok(Range {
+            min: Some(week),
+            max: None
+        })
+    );
+    // Nothing was modified less than no time ago, and an item is seldom exactly so old.
+    for bad in [
+        "dm:0d", "dm:<0h", "dm:=7d", "dm:==7d", "dm:<>7d", "dm:=>7d", "dm:>>7d", "dm:><7d", "dm:=<7d",
+    ] {
+        assert_eq!(parse(bad), Err(QueryError::Modified(bad.into())), "{bad}");
+    }
+    let taken = |query: &str| parse(query).map(|q| q.filters.props);
+    assert_eq!(
+        taken("taken:>=7d"),
+        Ok(vec![Prop::Taken(Taken::Age(Range {
+            min: Some(week),
+            max: None
+        }))])
+    );
+    for bad in ["taken:=7d", "taken:>>7d", "taken:<>7d"] {
+        assert_eq!(parse(bad), Err(QueryError::Date(bad.into())), "{bad}");
+    }
+}
+
+#[test]
+fn a_time_after_now_is_newer_than_any_age() {
+    let newer = parse("dm:7d").unwrap().filters;
+    let older = parse("dm:>=0h").unwrap().filters;
+    assert!(newer.accepts(file(b"x", 1, -5)) && !older.accepts(file(b"x", 1, -5)));
+    assert!(older.accepts(file(b"x", 1, 0)));
 }
 
 #[test]
@@ -133,8 +197,11 @@ fn reads_what_photos_videos_and_songs_say() {
     assert_eq!(
         props("taken:7d taken:>1y"),
         [
-            Prop::Taken(Taken::Within(7 * 86_400)),
-            Prop::Taken(Taken::Before(365 * 86_400))
+            Prop::Taken(Taken::Age(Range {
+                min: None,
+                max: Some(7 * 86_400)
+            })),
+            Prop::Taken(Taken::Age(above(365 * 86_400)))
         ]
     );
     assert_eq!(
@@ -310,6 +377,7 @@ fn the_filter_syntax_fixture_cases_all_hold() {
                 let got = match f[1] {
                     "whole" => range(f[2], whole),
                     "seconds" => range(f[2], seconds),
+                    "age" => age(f[2]),
                     other => panic!("{at}: number {other}"),
                 };
                 let got = got.map_or_else(

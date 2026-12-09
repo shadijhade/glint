@@ -75,6 +75,15 @@ fn builds_fixed_string_and_glob_queries() {
 }
 
 #[test]
+fn an_age_becomes_fds_bounds_which_leave_their_edge_out() {
+    let roots = vec![r"C:\Users".to_string()];
+    let has = |query: &str, flag: &str| fd_args(query, &roots, &options()).unwrap().contains(&flag.into());
+    assert!(has("dm:7d", "--changed-within=604800s") && has("dm:<=7d", "--changed-within=604801s"));
+    assert!(has("dm:>7d", "--changed-before=604800s") && has("dm:>=7d", "--changed-before=604799s"));
+    assert!(has("dm:>=0h", "--changed-before=0s"));
+}
+
+#[test]
 fn an_older_service_is_asked_only_for_names() {
     let reads = |query: &str| {
         let Query { names: terms, filters } = parse(query).unwrap();
