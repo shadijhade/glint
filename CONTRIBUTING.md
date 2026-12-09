@@ -119,6 +119,7 @@ Run these before you commit or open a pull request:
 cargo fmt --all -- --check
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy --workspace -- -D warnings   # the code as it ships, without the tests' test-support features
 cargo rustc -p shadui-index --lib --profile check -- --cfg fuzzing -D warnings   # the index as the fuzz targets build it
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --exclude glint-ui --exclude glint --no-deps --document-private-items   # the docs, as CI builds them
 npm run test:signing                       # if you touched scripts/lib/minisign.mjs

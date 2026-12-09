@@ -3,8 +3,9 @@ name: CI
 # Runs on every push to master and on every pull request.
 #
 #   fmt      cargo fmt --check
-#   check     clippy with warnings denied, and the tests of glint-model, glint-query, glint-win, glint-core and shadui-index
-#   ui-tests  the tests of glint-ui
+#   check     clippy with warnings denied, with and without the tests, and the tests of glint-model, glint-query, glint-win,
+#             glint-core and shadui-index
+#   ui-tests  the tests of glint-kit, glint-explorer and glint-ui
 #   imports   a release build, then the check that it imports only what Windows 10 1809 has
 #   docs      cargo doc with warnings denied, for every crate but glint-ui and glint
 #   deny      cargo-deny (advisories, licenses, sources) and the third-party notices
@@ -80,6 +81,10 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
+      # The tests turn on the test-support features, so this is the only lint of the code as it ships.
+      - name: Clippy on the shipped build
+        run: cargo clippy --workspace --locked -- -D warnings
+
       - name: The index as the fuzz targets build it
         run: cargo rustc -p shadui-index --lib --profile check --locked -- --cfg fuzzing -D warnings
 
@@ -112,8 +117,8 @@ jobs:
         with:
           workspaces: ". -> target/ui"
 
-      - name: Tests (glint-kit, glint-ui)
-        run: cargo test -p glint-kit -p glint-ui --locked --no-fail-fast
+      - name: Tests (glint-kit, glint-explorer, glint-ui)
+        run: cargo test -p glint-kit -p glint-explorer -p glint-ui --locked --no-fail-fast
 
   imports:
     name: Windows 10 imports
