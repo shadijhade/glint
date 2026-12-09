@@ -188,7 +188,7 @@ fn short(folder: &str) -> String {
 /// Name search (as typed and with a typo) over every fixed drive, and a folder's size, through the
 /// instant search service, end to end as the app asks (the pipe included). Skipped when it isn't running.
 fn index(runs: usize, add: &mut impl FnMut(String, (f64, f64, u64))) {
-    use shadui_index::client::{self, Event};
+    use shadui_index::client::{self, PathEvent};
     if client::status().is_err() {
         say("The instant search service isn't running: its measures are skipped.");
         return;
@@ -205,8 +205,8 @@ fn index(runs: usize, add: &mut impl FnMut(String, (f64, f64, u64))) {
             answer: shadui_index::proto::SearchAnswer::default(),
         };
         let mut count = 0;
-        let _ = client::search(&request, |event| {
-            if let Event::Hits(hits) = event {
+        let _ = client::search_paths(&request, |event| {
+            if let PathEvent::Hits(hits) = event {
                 count += hits.len() as u64;
             }
             true
@@ -224,7 +224,9 @@ fn index(runs: usize, add: &mut impl FnMut(String, (f64, f64, u64))) {
     let windows = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
     add(
         format!("index sizes {}", short(&windows)),
-        time(runs, || client::sizes(&windows).map_or(0, |s| s.sizes.len() as u64)),
+        time(runs, || {
+            client::sizes_of(Path::new(&windows), false).map_or(0, |s| s.sizes.len() as u64)
+        }),
     );
 }
 
