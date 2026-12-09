@@ -18,6 +18,7 @@ use crate::explorer::tags::{Backend, Fut, Tags, TagsChanged, has_tag, hub};
 use crate::explorer::{self, UndoAction, UndoId};
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
+use glint_core::host::async_runtime::JoinError;
 use glint_model::format::plural;
 use glint_model::marks::{Change, Marks, NotMarked, Outcome};
 use glint_model::paths::base_name;
@@ -210,7 +211,7 @@ fn offer_undo(said: SharedString, step: UndoId, window: &mut Window, cx: &mut Ap
 
 /// What a failed change says: a title and the first reason, or nothing when nothing failed. `tags`: it was a change
 /// of tags, which has its own words.
-fn failure_words(tags: bool, result: &Result<Vec<Outcome>, String>) -> Option<(SharedString, String)> {
+fn failure_words(tags: bool, result: &Result<Vec<Outcome>, JoinError>) -> Option<(SharedString, String)> {
     let outcomes = match result {
         Ok(outcomes) => outcomes,
         Err(reason) => {
@@ -219,7 +220,7 @@ fn failure_words(tags: bool, result: &Result<Vec<Outcome>, String>) -> Option<(S
             } else {
                 t!("Couldn't change the marks")
             };
-            return Some((title, reason.clone()));
+            return Some((title, reason.to_string()));
         }
     };
     let failed: Vec<(&str, &NotMarked)> = outcomes
@@ -246,7 +247,7 @@ pub fn set_marks(window: &mut Window, cx: &mut App, paths: Vec<String>, change: 
     let call = backend.set_marks(paths.clone(), change.clone());
     window
         .spawn(cx, async move |cx| {
-            let result = core_bridge::run(call).await.and_then(|inner| inner);
+            let result = core_bridge::call(call).await;
             cx.update(|window, cx| {
                 let tags_change = matches!(change, Change::Tags { .. });
                 let outcomes = match &result {

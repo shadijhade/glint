@@ -559,12 +559,7 @@ pub(super) async fn media_map(
 /// so `{label}` and `{tags}` are empty text.
 pub(super) fn marks_of(paths: Vec<String>, cx: &mut App) -> impl Future<Output = Vec<Marks>> + use<> {
     let reading = crate::explorer::tags::hub(cx).read(cx).backend().read_marks(paths);
-    async move {
-        core_bridge::run(reading)
-            .await
-            .and_then(|inner| inner)
-            .unwrap_or_default()
-    }
+    async move { core_bridge::call(reading).await.unwrap_or_default() }
 }
 
 /// What `{label}` and `{tags}` stand for in each of `paths`, by path, from the marks [`marks_of`] found and the labels

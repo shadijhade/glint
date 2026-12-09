@@ -43,7 +43,7 @@ impl CommentEdit {
         let backend = tags::hub(cx).read(cx).backend();
         let read = backend.read_marks(paths.clone());
         cx.spawn(async move |this, cx| {
-            let result = core_bridge::run(read).await.and_then(|inner| inner);
+            let result = core_bridge::call(read).await;
             let _ = this.update(cx, |this, cx| {
                 match result {
                     Ok(marks) => {
@@ -56,7 +56,7 @@ impl CommentEdit {
                         };
                         this.state = State::Ready;
                     }
-                    Err(reason) => this.state = State::Failed(reason.into()),
+                    Err(reason) => this.state = State::Failed(reason.to_string().into()),
                 }
                 cx.notify();
             });
@@ -322,6 +322,8 @@ mod tests {
     struct Fake {
         comments: Vec<(String, Option<String>)>,
         read_fails: bool,
+        /// What the failed read said, as text.
+        read_failure: Mutex<Option<String>>,
         sets: Mutex<Vec<(Vec<String>, Change)>>,
     }
 
@@ -333,6 +335,7 @@ mod tests {
                     .map(|(p, c)| ((*p).to_string(), c.map(String::from)))
                     .collect(),
                 read_fails,
+                read_failure: Mutex::new(None),
                 sets: Mutex::new(Vec::new()),
             })
         }
@@ -352,11 +355,14 @@ mod tests {
         }
 
         fn read_marks(&self, paths: Vec<String>) -> Fut<Vec<Marks>> {
-            let fails = self.read_fails;
+            let failure = self.read_fails.then(|| core_bridge::panicked("access denied"));
+            if let (Some(error), Ok(mut said)) = (&failure, self.read_failure.lock()) {
+                *said = Some(error.to_string());
+            }
             let known = self.comments.clone();
             Box::pin(async move {
-                if fails {
-                    return Err("access denied".to_string());
+                if let Some(error) = failure {
+                    return Err(error);
                 }
                 Ok(paths
                     .iter()
@@ -553,7 +559,14 @@ mod tests {
         let _guard = testing::lock();
         let fake = Fake::new(&[], true);
         let (mut visual, _view) = opened(cx, &fake, &[A]);
-        assert!(has(&mut visual, "Couldn't read the comment: access denied"));
+        let reason = fake
+            .read_failure
+            .lock()
+            .ok()
+            .and_then(|said| said.clone())
+            .expect("the read failed");
+        assert!(reason.contains("access denied"), "{reason}");
+        assert!(has(&mut visual, &format!("Couldn't read the comment: {reason}")));
         type_text(&mut visual, "still");
         press(&mut visual, "ctrl-enter");
         settle(&mut visual, |_| !fake.asked().is_empty());

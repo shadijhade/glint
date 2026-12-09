@@ -14,6 +14,7 @@ use crate::explorer::{self, ExplorerEvent, Tab};
 use crate::i18n;
 use crate::kit::prelude::*;
 use crate::t;
+use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::media::MediaDetails;
 use glint_model::columns::clock_time;
 use glint_model::entries::{FileEntry, MediaFacts, is_archived, is_recycled};
@@ -129,9 +130,7 @@ pub struct CoreMedia;
 impl MediaSource for CoreMedia {
     fn read(&self, paths: Vec<String>) -> Fut<Vec<Option<MediaFacts>>> {
         Box::pin(async move {
-            let found = glint_core::media::media_details_many(paths.into_iter().map(PathBuf::from).collect())
-                .await
-                .map_err(|e| e.to_string())?;
+            let found = glint_core::media::media_details_many(paths.into_iter().map(PathBuf::from).collect()).await?;
             Ok(found.iter().map(|details| details.as_ref().map(facts_of)).collect())
         })
     }
@@ -233,10 +232,10 @@ impl Store {
 enum ReadError {
     /// The task that made the read panicked or was cancelled.
     #[error("the read didn't finish: {0}")]
-    Task(String),
+    Task(#[source] JoinError),
     /// The backend failed.
-    #[error("{0}")]
-    Backend(String),
+    #[error(transparent)]
+    Backend(JoinError),
 }
 
 /// Runs a backend's read on core's runtime.
@@ -245,7 +244,7 @@ enum ReadError {
 ///
 /// When the task didn't finish, or the backend failed.
 async fn on_core<T: Send + 'static>(read: Fut<T>) -> Result<T, ReadError> {
-    core_bridge::run(read)
+    async_runtime::spawn(read)
         .await
         .map_err(ReadError::Task)?
         .map_err(ReadError::Backend)
@@ -795,11 +794,7 @@ async fn read_whole(backend: &Arc<dyn Backend>, whole: &WholeAsk) -> Vec<Marks> 
         if ask.file { files.push(i) } else { indexed.push(i) }
     }
     let answer = match &whole.folder {
-        Some(folder) if !indexed.is_empty() => core_bridge::run(backend.marks_in(folder.clone()))
-            .await
-            .and_then(|r| r)
-            .ok()
-            .flatten(),
+        Some(folder) if !indexed.is_empty() => core_bridge::call(backend.marks_in(folder.clone())).await.ok().flatten(),
         _ => None,
     };
     match answer {
@@ -825,7 +820,7 @@ async fn read_whole(backend: &Arc<dyn Backend>, whole: &WholeAsk) -> Vec<Marks> 
     if !files.is_empty() {
         let paths = files.iter().map(|&i| whole.asks[i].path.clone()).collect();
         // A failed read says nothing for these items, as it always has.
-        if let Ok(read) = core_bridge::run(backend.read_marks(paths)).await.and_then(|r| r) {
+        if let Ok(read) = core_bridge::call(backend.read_marks(paths)).await {
             for (&i, read) in files.iter().zip(read) {
                 marks[i] = read;
             }
@@ -1043,14 +1038,18 @@ pub(crate) mod fake {
 
     impl Backend for Tags {
         fn read(&self, paths: Vec<String>) -> Fut<Vec<Vec<String>>> {
-            let fails = self.fails.lock().is_ok_and(|f| *f);
+            let failure = self
+                .fails
+                .lock()
+                .is_ok_and(|f| *f)
+                .then(|| crate::core_bridge::panicked("access denied"));
             let known = self.by_path.lock().map(|m| m.clone()).unwrap_or_default();
             if let Ok(mut reads) = self.reads.lock() {
                 reads.push(paths.clone());
             }
             Box::pin(async move {
-                if fails {
-                    return Err("access denied".to_string());
+                if let Some(error) = failure {
+                    return Err(error);
                 }
                 Ok(paths
                     .iter()

@@ -51,7 +51,7 @@ const MOST_ROWS_LOOKED_AT: usize = 2000;
 pub fn core_source() -> Source {
     Box::new(|| {
         Box::pin(async {
-            let counts = glint_core::marks::marks_all().await.map_err(|e| e.to_string())?;
+            let counts = glint_core::marks::marks_all().await?;
             Ok(counts.tags)
         })
     })
@@ -172,7 +172,7 @@ impl TagsEdit {
     ) -> Self {
         let read = backend.read(paths.clone());
         cx.spawn(async move |this, cx| {
-            let result = core_bridge::run(read).await.and_then(|inner| inner);
+            let result = core_bridge::call(read).await;
             let _ = this.update(cx, |this, cx| {
                 match result {
                     Ok(lists) => {
@@ -184,7 +184,7 @@ impl TagsEdit {
                         }
                         this.state = State::Ready;
                     }
-                    Err(reason) => this.state = State::Failed(reason.into()),
+                    Err(reason) => this.state = State::Failed(reason.to_string().into()),
                 }
                 cx.notify();
             });
@@ -193,7 +193,7 @@ impl TagsEdit {
         if let Some(source) = source {
             let ask = source();
             cx.spawn(async move |this, cx| {
-                let known = core_bridge::run(ask).await.and_then(|inner| inner);
+                let known = core_bridge::call(ask).await;
                 let _ = this.update(cx, |this, cx| {
                     this.known = known.ok().filter(|known| !known.is_empty());
                     cx.notify();

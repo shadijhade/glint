@@ -1,6 +1,7 @@
 //! The tags hub ([`hub`]), shared by everything that shows or changes marks. It holds the calls into glint-core's
 //! tags and marks ([`Backend`]) and the tags used lately, and says [`TagsChanged`].
 
+use glint_core::host::async_runtime::JoinError;
 use glint_model::marks::{Change, Home, Marks, NotMarked, Outcome};
 use gpui_kit::{App, AppContext as _, Entity, EventEmitter, Global};
 use std::future::Future;
@@ -13,8 +14,8 @@ pub fn has_tag(tags: &[String], tag: &str) -> bool {
     tags.iter().any(|t| t.to_lowercase() == lower)
 }
 
-/// A boxed core call.
-pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
+/// A boxed core call. Core's tags and marks calls fail only when their task panicked or was stopped.
+pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, JoinError>> + Send>>;
 
 /// The calls into glint-core's tags.rs and marks. The app uses [`CoreBackend`]; tests a fake.
 pub trait Backend: Send + Sync {
@@ -76,31 +77,23 @@ pub struct CoreBackend;
 
 impl Backend for CoreBackend {
     fn read(&self, paths: Vec<String>) -> Fut<Vec<Vec<String>>> {
-        Box::pin(async { glint_core::tags::tags_read(paths).await.map_err(|e| e.to_string()) })
+        Box::pin(glint_core::tags::tags_read(paths))
     }
 
     fn set(&self, paths: Vec<String>, add: Vec<String>, remove: Vec<String>) -> Fut<Vec<(String, NotMarked)>> {
-        Box::pin(async {
-            glint_core::tags::tags_set(paths, add, remove)
-                .await
-                .map_err(|e| e.to_string())
-        })
+        Box::pin(glint_core::tags::tags_set(paths, add, remove))
     }
 
     fn read_marks(&self, paths: Vec<String>) -> Fut<Vec<Marks>> {
-        Box::pin(async { glint_core::marks::marks_read(paths).await.map_err(|e| e.to_string()) })
+        Box::pin(glint_core::marks::marks_read(paths))
     }
 
     fn set_marks(&self, paths: Vec<String>, change: Change) -> Fut<Vec<Outcome>> {
-        Box::pin(async {
-            glint_core::marks::marks_set(paths, change)
-                .await
-                .map_err(|e| e.to_string())
-        })
+        Box::pin(glint_core::marks::marks_set(paths, change))
     }
 
     fn marks_in(&self, folder: String) -> Fut<Option<Vec<glint_core::marks::MarkedIn>>> {
-        Box::pin(async { glint_core::marks::marks_in(folder).await.map_err(|e| e.to_string()) })
+        Box::pin(glint_core::marks::marks_in(folder))
     }
 }
 

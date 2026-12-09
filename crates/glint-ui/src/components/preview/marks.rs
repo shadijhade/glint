@@ -203,7 +203,7 @@ impl MarksBlock {
         let backend = tags::hub(cx).read(cx).backend();
         let call = backend.read_marks(missing.clone());
         self.reading.hold(cx.spawn_in(window, async move |this, cx| {
-            let result = core_bridge::run(call).await.and_then(|inner| inner);
+            let result = core_bridge::call(call).await;
             this.update_in(cx, |this, window, cx| {
                 match result {
                     Ok(list) => {

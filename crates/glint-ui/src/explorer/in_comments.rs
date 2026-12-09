@@ -23,6 +23,7 @@
 use super::model::Explorer;
 use super::types::{ExplorerEvent, FindRun, Hit, TabId};
 use crate::{core_bridge, t};
+use glint_core::host::async_runtime::JoinError;
 use glint_model::marks::Marks;
 use glint_model::text::{self, RgMatch, Submatch};
 use gpui_kit::Context;
@@ -168,7 +169,7 @@ impl Explorer {
         let backend = hub.read(cx).backend();
         let paths: Vec<String> = asked.iter().map(|(path, _)| path.clone()).collect();
         cx.spawn(async move |this, cx| {
-            let read = core_bridge::run(backend.read_marks(paths)).await.and_then(|read| read);
+            let read = core_bridge::call(backend.read_marks(paths)).await;
             this.update(cx, |this, cx| this.flagged_read(tab, id, &phrase, &asked, read, cx))
                 .ok();
         })
@@ -183,7 +184,7 @@ impl Explorer {
         id: u64,
         phrase: &str,
         asked: &[(String, u8)],
-        read: Result<Vec<Marks>, String>,
+        read: Result<Vec<Marks>, JoinError>,
         cx: &mut Context<Self>,
     ) {
         let Ok(read) = read else {

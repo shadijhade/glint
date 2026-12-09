@@ -350,6 +350,19 @@ impl From<JoinError> for CallError {
     }
 }
 
+/// The [`JoinError`] of a task that panicked with `reason`, for tests' fakes. glint-core makes them no other way.
+#[cfg(test)]
+pub(crate) fn panicked(reason: &str) -> JoinError {
+    let reason = reason.to_owned();
+    // A thread of its own waits, so a caller already on core's runtime doesn't block it.
+    let joined: Result<(), JoinError> = std::thread::spawn(move || {
+        host::async_runtime::block_on(host::async_runtime::spawn(async move { panic!("{reason}") }))
+    })
+    .join()
+    .expect("the waiting thread doesn't panic");
+    joined.expect_err("the task panicked")
+}
+
 /// A decoded picture's size in pixels.
 pub fn pixels_of(image: &gpui_kit::RenderImage) -> (u32, u32) {
     let size = image.size(0);

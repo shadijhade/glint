@@ -23,6 +23,8 @@ type SetCall = (Vec<String>, Vec<String>, Vec<String>);
 struct Fake {
     tags: Vec<(String, Vec<String>)>,
     read_fails: bool,
+    /// What the failed read said, as text.
+    read_failure: Mutex<Option<String>>,
     failed: Vec<(String, NotMarked)>,
     set_calls: Mutex<Vec<SetCall>>,
 }
@@ -35,6 +37,7 @@ impl Fake {
                 .map(|(p, t)| ((*p).to_string(), t.iter().map(|s| (*s).to_string()).collect()))
                 .collect(),
             read_fails: false,
+            read_failure: Mutex::new(None),
             failed: Vec::new(),
             set_calls: Mutex::new(Vec::new()),
         })
@@ -43,11 +46,14 @@ impl Fake {
 
 impl Backend for Fake {
     fn read(&self, paths: Vec<String>) -> Fut<Vec<Vec<String>>> {
-        let fails = self.read_fails;
+        let failure = self.read_fails.then(|| core_bridge::panicked("access denied"));
+        if let (Some(error), Ok(mut said)) = (&failure, self.read_failure.lock()) {
+            *said = Some(error.to_string());
+        }
         let known = self.tags.clone();
         Box::pin(async move {
-            if fails {
-                return Err("access denied".to_string());
+            if let Some(error) = failure {
+                return Err(error);
             }
             Ok(paths
                 .iter()
@@ -357,11 +363,16 @@ fn a_read_that_fails_is_shown_and_saving_still_adds(cx: &mut TestAppContext) {
     let fake = fake_value;
     let mut visual = window(cx, &fake);
     open_dialog_for_test(&mut visual, strings(&["C:\\a\\one.txt"]));
-    settle(&mut visual, |cx| has(cx, "Couldn't read the tags: access denied"));
-    assert_eq!(
-        role_of(&mut visual, "Couldn't read the tags: access denied"),
-        Some(Role::Alert)
-    );
+    let reason = fake
+        .read_failure
+        .lock()
+        .ok()
+        .and_then(|said| said.clone())
+        .expect("the read failed");
+    assert!(reason.contains("access denied"), "{reason}");
+    let shown = format!("Couldn't read the tags: {reason}");
+    settle(&mut visual, |cx| has(cx, &shown));
+    assert_eq!(role_of(&mut visual, &shown), Some(Role::Alert));
     type_into(&mut visual, "Blue");
     visual.update(|window, cx| {
         window.render_frame(cx);
@@ -403,13 +414,13 @@ fn known(list: &[(&str, u64)]) -> Known {
 }
 
 /// [`open`] with a fake source for the tags in use (or its failure), and `here` the tags this folder uses.
-fn open_suggesting(cx: &mut VisualTestContext, paths: Vec<String>, answer: Result<Known, String>, here: &[&str]) {
+fn open_suggesting(cx: &mut VisualTestContext, paths: Vec<String>, answer: Result<Known, &'static str>, here: &[&str]) {
     cx.update(|window, cx| {
         let tags = hub(cx);
         let backend = tags.read(cx).backend();
         let shown = title(&paths);
         let source: Source = Box::new(move || {
-            let answer = answer.clone();
+            let answer = answer.clone().map_err(core_bridge::panicked);
             Box::pin(async move { answer })
         });
         let here = here.iter().map(|tag| tag.to_lowercase()).collect();
@@ -535,7 +546,7 @@ fn a_source_that_fails_leaves_the_recent_tags_to_suggest_and_nothing_typed_offer
     open_suggesting(
         &mut visual,
         strings(&["C:\\a\\one.txt"]),
-        Err("instant search is off".into()),
+        Err("instant search is off"),
         &[],
     );
     wait_for(&mut visual, "net", &["netflix"]);
@@ -687,7 +698,8 @@ impl Backend for MarksFake {
             sets.push((paths.clone(), change.clone()));
         }
         if let Some(why) = self.call_fails.lock().ok().and_then(|f| f.clone()) {
-            return Box::pin(async move { Err(why) });
+            let error = core_bridge::panicked(&why);
+            return Box::pin(async move { Err(error) });
         }
         let failing = self.failing.lock().map(|f| f.clone()).unwrap_or_default();
         let mut held = self.marks.lock();
@@ -906,10 +918,12 @@ fn a_failure_has_a_title_for_one_item_for_several_and_for_the_call_and_the_first
     );
     assert_eq!(said(true, two), pair("Couldn't tag 2 items", "Access is denied"));
     assert_eq!(said(false, vec![outcome(A, Ok(()))]), None);
-    let gone = Err("The service is gone".to_string());
+    let gone = Err(core_bridge::panicked("The service is gone"));
+    let reason = gone.as_ref().err().map(ToString::to_string).unwrap_or_default();
+    assert!(reason.contains("The service is gone"), "{reason}");
     let words = |tags| failure_words(tags, &gone).map(|(t, why)| (t.to_string(), why));
-    assert_eq!(words(false), pair("Couldn't change the marks", "The service is gone"));
-    assert_eq!(words(true), pair("Couldn't change the tags", "The service is gone"));
+    assert_eq!(words(false), pair("Couldn't change the marks", &reason));
+    assert_eq!(words(true), pair("Couldn't change the tags", &reason));
 }
 
 #[gpui_kit::test]
@@ -993,28 +1007,25 @@ fn set_tags_on_a_backend_that_only_knows_tags_asks_set_and_remembers_no_step(cx:
 
 #[gpui_kit::test]
 fn a_backend_that_only_knows_tags_answers_marks_from_its_tags_and_nothing_else(cx: &mut TestAppContext) {
-    /// Runs `fut` to its end.
-    ///
-    /// # Errors
-    /// Whatever error `fut` ends with.
-    fn wait<T>(cx: &TestAppContext, fut: Fut<T>) -> Result<T, String> {
-        cx.foreground_executor().block_test(fut)
+    /// Runs `fut` to its end: the fake always answers.
+    fn wait<T>(cx: &TestAppContext, fut: Fut<T>) -> T {
+        cx.foreground_executor().block_test(fut).expect("the fake answers")
     }
     let _guard = testing::lock();
     let fake = Fake::new(&[(A, &["Work"])]);
     let backend: &dyn Backend = fake.as_ref();
     let read = wait(cx, backend.read_marks(strings(&[A, B])));
-    assert_eq!(read, Ok(vec![marked(None, &["Work"], None), Marks::default()]));
+    assert_eq!(read, vec![marked(None, &["Work"], None), Marks::default()]);
     assert_eq!(
         wait(cx, backend.set_marks(strings(&[A]), Change::Label(Some("Red".into())))),
-        Ok(Vec::new())
+        Vec::<Outcome>::new()
     );
     // A tags change is done through `set`, and the answer has nothing before and nothing after.
     let tags = Change::Tags {
         add: strings(&["t"]),
         remove: Vec::new(),
     };
-    let outcomes = wait(cx, backend.set_marks(strings(&[A]), tags)).unwrap_or_default();
+    let outcomes = wait(cx, backend.set_marks(strings(&[A]), tags));
     assert_eq!(
         outcomes,
         [Outcome {
