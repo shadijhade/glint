@@ -83,6 +83,14 @@ pub struct CopyEngine {
     cookie: u32,
 }
 
+impl std::fmt::Debug for CopyEngine {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CopyEngine")
+            .field("engine", &self.engine)
+            .finish_non_exhaustive()
+    }
+}
+
 impl CopyEngine {
     /// An engine with nothing queued, whose windows belong to `owner`.
     ///

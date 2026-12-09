@@ -50,7 +50,7 @@ pub struct Note {
 
 /// Record numbers spread well enough that one multiply makes a good hash, which matters here: a
 /// change to a file notes every folder above it.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct RecordHasher(u64);
 
 impl Hasher for RecordHasher {

@@ -137,6 +137,7 @@ fn joined(errors: &[Error]) -> String {
 /// A program Glint can use, and where it comes from: winget, where the PC has it and winget has the tool
 /// (so it's on PATH, where terminals find it too), else the tool's own release, so every tool installs on
 /// every PC, with or without winget.
+#[derive(Debug)]
 pub struct Tool {
     /// The tool's identifier.
     pub id: &'static str,
@@ -160,6 +161,7 @@ pub struct Tool {
 
 /// A release on GitHub: the version it holds, its address and SHA-256, the program's path in the zip or
 /// tarball ("" when the download is the program itself), and any other file it needs beside it.
+#[derive(Debug)]
 pub struct Release {
     /// The version the release holds.
     pub version: &'static str,

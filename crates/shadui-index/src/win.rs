@@ -73,6 +73,7 @@ pub(crate) fn os_error(e: impl Borrow<windows::core::Error>) -> io::Error {
 struct WindowsError(#[source] windows::core::Error);
 
 /// An owned kernel handle, closed when dropped.
+#[derive(Debug)]
 pub struct Handle(pub HANDLE);
 
 // SAFETY: a kernel handle is a number that is good on every thread of the process; all this value does to it on
@@ -102,6 +103,7 @@ impl From<File> for Handle {
 /// A handle opened for synchronous I/O: a read or a control call on it is over when the call returns, so Windows
 /// writes nothing to the caller's buffers after that. Only this module and its children make one, each from a handle
 /// they opened without `FILE_FLAG_OVERLAPPED`.
+#[derive(Debug)]
 pub struct SyncHandle(Handle);
 
 impl SyncHandle {

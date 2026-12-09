@@ -109,6 +109,7 @@ pub fn save(path: &Path, tree: &Tree, meta: &Meta) -> io::Result<()> {
 }
 
 /// A snapshot written to its temporary file but not yet flushed to disk or renamed into place.
+#[derive(Debug)]
 pub struct Written {
     file: fs::File,
     temp: std::path::PathBuf,

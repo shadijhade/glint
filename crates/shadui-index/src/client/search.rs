@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use std::sync::PoisonError;
 
 /// What a search answers, in order, its hits' paths text ([`Event`]) or as the disk has them ([`PathEvent`]).
+#[derive(Debug)]
 pub enum EventOf<H> {
     /// The roots the index answers for, and those it doesn't, which must be searched another way.
     Plan {
@@ -94,10 +95,10 @@ pub fn search_paths_until(
 }
 
 /// Ends a [`search_until`] from another thread.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Cancel(pub(super) std::sync::Mutex<CancelState>);
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub(super) struct CancelState {
     cancelled: bool,
     /// The thread waiting for the service's answer, while it waits.

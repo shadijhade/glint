@@ -4,7 +4,7 @@ use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
 /// The state of a `Stop`: whether it is set, and which drives' watchers have poked.
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct StopState {
     stopped: bool,
     /// One bit for each drive letter (`poke_bit`), set by that drive's watcher.
@@ -12,7 +12,7 @@ struct StopState {
 }
 
 /// The part of `Stop` shared with threads that wake a sleeper, such as a drive's journal watcher.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct StopShared {
     state: Mutex<StopState>,
     wake: Condvar,
@@ -96,7 +96,7 @@ impl StopShared {
 }
 
 /// A stop signal that sleeping threads wake up for.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Stop {
     shared: Arc<StopShared>,
 }

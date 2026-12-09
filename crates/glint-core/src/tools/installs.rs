@@ -27,7 +27,7 @@ pub struct Progress {
 }
 
 /// Installs running now: winget's process per tool, or a download's stop flag.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Installs {
     winget: Lanes,
     downloads: Mutex<HashMap<String, Arc<AtomicBool>>>,

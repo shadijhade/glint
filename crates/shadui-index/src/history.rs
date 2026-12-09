@@ -119,6 +119,14 @@ pub struct Paths<'a> {
     resolved: std::cell::RefCell<HashMap<u64, Option<String>>>,
 }
 
+impl std::fmt::Debug for Paths<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Paths")
+            .field("letter", &self.letter)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<'a> Paths<'a> {
     /// Starts with no folders named, resolving against `tree` on drive `letter`.
     #[must_use]
@@ -370,6 +378,18 @@ pub struct History {
     pub journal: u64,
     /// The USN of the next journal record to read.
     pub next_usn: i64,
+}
+
+// The counts, not the events: a volume's history holds thousands.
+impl std::fmt::Debug for History {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("History")
+            .field("events", &self.events.len())
+            .field("bytes", &self.bytes)
+            .field("journal", &self.journal)
+            .field("next_usn", &self.next_usn)
+            .finish_non_exhaustive()
+    }
 }
 
 impl History {

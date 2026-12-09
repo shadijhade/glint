@@ -238,6 +238,19 @@ pub struct Tree {
     pub far: HashSet<u32>,
 }
 
+// The counts, not the records: a volume's tree holds millions.
+impl std::fmt::Debug for Tree {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Tree")
+            .field("files", &self.files)
+            .field("folders", &self.folders)
+            .field("records", &self.recs.len())
+            .field("name_bytes", &self.names.len())
+            .field("garbage", &self.garbage)
+            .finish_non_exhaustive()
+    }
+}
+
 /// The marks of a record, from its `glint.*` streams. A field is empty when the record has none.
 /// Only marked records have one.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -272,6 +285,7 @@ pub struct Rank {
 }
 
 /// A name search over one volume.
+#[derive(Debug)]
 pub struct Search<'a> {
     /// The terms a name must match.
     pub matcher: &'a NameMatcher,

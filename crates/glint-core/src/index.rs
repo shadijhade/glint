@@ -26,7 +26,7 @@ pub enum IndexState {
 }
 
 /// What the window shows about instant search.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct IndexInfo {
     /// Whether the service runs.
     pub state: IndexState,

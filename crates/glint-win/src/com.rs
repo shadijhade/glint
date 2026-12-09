@@ -153,6 +153,15 @@ pub struct OnThread<T> {
     value: ManuallyDrop<T>,
 }
 
+// Only the thread: the value is used on that thread alone.
+impl<T> std::fmt::Debug for OnThread<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("OnThread")
+            .field("thread", &self.thread)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<T> OnThread<T> {
     /// Keeps `value` for the current thread.
     pub fn new(value: T) -> Self {

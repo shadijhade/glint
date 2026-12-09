@@ -57,6 +57,15 @@ pub struct Builder {
     pending: Vec<(u32, u64, u32, u16, u16)>,
 }
 
+impl std::fmt::Debug for Builder {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Builder")
+            .field("tree", &self.tree)
+            .field("pending", &self.pending.len())
+            .finish()
+    }
+}
+
 impl Builder {
     /// A builder for a volume of `records` MFT records, with the root folder in place.
     #[must_use]

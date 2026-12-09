@@ -150,6 +150,7 @@ pub fn channel() -> (Remote, Inbox) {
 }
 
 /// Sends the engine commands, from any thread. Dropping it stops the engine, and with it the sound.
+#[derive(Debug)]
 pub struct Remote {
     commands: Sender<Msg>,
 }
@@ -168,6 +169,7 @@ impl Drop for Remote {
 }
 
 /// The engine's end of a [`channel`], which [`Inbox::play`] serves.
+#[derive(Debug)]
 pub struct Inbox {
     messages: Receiver<Msg>,
     /// What Media Foundation's callbacks are posted with, next to the remote's commands.

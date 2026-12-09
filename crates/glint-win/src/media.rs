@@ -288,6 +288,7 @@ pub fn u64_of(attributes: &IMFAttributes, key: &GUID) -> Result<u64, CallError> 
 
 /// A source reader, which reads a file's streams and decodes them. Made and dropped while Media Foundation is
 /// started.
+#[derive(Debug)]
 pub struct SourceReader(IMFSourceReader);
 
 impl SourceReader {
@@ -371,6 +372,7 @@ impl SourceReader {
 }
 
 /// A sample that a [`SourceReader`] read.
+#[derive(Debug)]
 pub struct Sample(IMFSample);
 
 impl Sample {
