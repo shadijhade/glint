@@ -404,25 +404,16 @@ impl FileList {
         t: &Tokens,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        // The folder is named, and handed to File Explorer, by its text.
-        let path = view.path.text().into_owned();
-        let name = {
-            let base = base_name(&path);
-            if base.is_empty() {
-                path.clone()
-            } else {
-                base.to_string()
-            }
-        };
+        let name = view.path.base_name().into_owned();
         let open_in_explorer = {
-            let path = path.clone();
+            let folder = view.path.clone();
             Button::new("file-list-open-in-file-explorer")
                 .outline()
                 .small()
                 .icon(IconName::FolderSearch)
                 .label(t!("Open in File Explorer"))
                 .on_click(cx.listener(move |_, _, _, cx| {
-                    cx.emit(FileListEvent::OpenInFileExplorer { path: path.clone() });
+                    cx.emit(FileListEvent::OpenInFileExplorer { folder: folder.clone() });
                 }))
         };
         let properties = {
@@ -502,7 +493,11 @@ impl FileList {
         // A share is named, and signed in to, by its text.
         let path = view.path.text().into_owned();
         let (server, share) = share_names(&path);
-        let buttons = ShareButtons { path, tab: view.id };
+        let buttons = ShareButtons {
+            path,
+            folder: view.path.clone(),
+            tab: view.id,
+        };
         let ShareStory {
             icon_name,
             heading,
@@ -689,7 +684,10 @@ type StoryParts = (IconName, SharedString, SharedString, Vec<AnyElement>);
 
 /// The buttons a share's page offers.
 struct ShareButtons {
+    /// The share as text, which its connection dialog and its server are named by.
     path: String,
+    /// The share, for File Explorer.
+    folder: Location,
     tab: TabId,
 }
 
@@ -708,14 +706,14 @@ impl ShareButtons {
     }
 
     fn open_in_explorer(&self, cx: &mut Context<FileList>) -> AnyElement {
-        let path = self.path.clone();
+        let folder = self.folder.clone();
         Button::new("file-list-open-in-file-explorer")
             .outline()
             .small()
             .icon(IconName::FolderSearch)
             .label(t!("Open in File Explorer"))
             .on_click(cx.listener(move |_, _, _, cx| {
-                cx.emit(FileListEvent::OpenInFileExplorer { path: path.clone() });
+                cx.emit(FileListEvent::OpenInFileExplorer { folder: folder.clone() });
             }))
             .into_any_element()
     }

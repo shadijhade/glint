@@ -616,6 +616,29 @@ fn a_folder_windows_keeps_closed_says_why_and_offers_to_get_access(cx: &mut Test
 }
 
 #[gpui_kit::test]
+fn a_closed_folder_whose_name_is_not_valid_unicode_goes_to_file_explorer_as_it_is(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = FakeDisk::new();
+    disk.folder("C:\\h", vec![]);
+    // The fake files its folders by their paths as text.
+    disk.deny("C:\\locked\u{FFFD}");
+    let odd = Location::from_path(path_with_unit("C:\\locked", 0xD800, ""));
+    let mut ui = open(cx, &disk, "C:\\h");
+    ui.explorer.update(&mut ui.visual, |e, cx| {
+        e.navigate(odd.clone(), NavOptions::default(), cx);
+    });
+    ui.frame();
+    ui.visual
+        .update(|window, cx| window.click("file-list-open-in-file-explorer", cx));
+    ui.frame();
+    assert!(
+        matches!(ui.events.borrow().last(), Some(FileListEvent::OpenInFileExplorer { folder }) if *folder == odd),
+        "{:?}",
+        ui.events.borrow()
+    );
+}
+
+#[gpui_kit::test]
 fn a_share_that_wants_a_password_offers_a_sign_in_right_there(cx: &mut TestAppContext) {
     use glint_core::remote::smb::Trouble;
     let _guard = testing::lock();

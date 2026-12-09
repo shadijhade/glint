@@ -179,8 +179,8 @@ impl Workspace {
     ) {
         let tab = explorer::explorer(cx).read(cx).pane_tab_id(pane);
         match event {
-            FileListEvent::OpenInFileExplorer { path } => {
-                crate::platform::launch::hand_to_explorer(std::slice::from_ref(path));
+            FileListEvent::OpenInFileExplorer { folder } => {
+                crate::platform::launch::hand_to_explorer(&[folder.os_text()]);
             }
             FileListEvent::ShowProperties { path } => menus::show_properties(path, window, cx),
             FileListEvent::SignInToShare { path } => dialogs::remote::sign_in_to_share(window, cx, path),
