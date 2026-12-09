@@ -7,14 +7,14 @@ use super::rows::Row;
 use crate::drops::into_folder;
 use crate::explorer::droppable;
 use crate::platform::dragdrop::Under;
-use glint_model::paths::{in_archive_path, is_gallery, is_recent, is_recycle_bin};
-use std::path::{Path, PathBuf};
+use glint_model::location::{Location, Place};
+use std::path::PathBuf;
 
 /// Where a drop on a row goes.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Target {
     /// Into this folder: copied, or moved with Shift.
-    Folder(String),
+    Folder(PathBuf),
     /// The Recycle Bin: the files are recycled, whatever the keys.
     Bin,
 }
@@ -22,18 +22,16 @@ pub(super) enum Target {
 /// What a drop on `row` would do, or `None` for a row that takes no files: This PC (a title), Recent and
 /// Gallery (views, not folders), and a pinned folder in an archive (read-only).
 pub(super) fn target_of(row: &Row) -> Option<Target> {
-    let path = match row {
-        Row::Place(p) => &p.path,
-        Row::Folder(f) => &f.path,
+    let place = match row {
+        Row::Place(p) => &p.location,
+        Row::Folder(f) => &f.location,
         _ => return None,
     };
-    if is_recycle_bin(path) {
-        return Some(Target::Bin);
+    match place {
+        Location::Place(Place::RecycleBin) => Some(Target::Bin),
+        Location::Disk(folder) => Some(Target::Folder(folder.clone())),
+        Location::Place(_) | Location::Archive { .. } => None,
     }
-    if is_recent(path) || is_gallery(path) || in_archive_path(path) {
-        return None;
-    }
-    Some(Target::Folder(path.clone()))
 }
 
 /// The drag picture's words for dropping `dragged` on `row` named `name`, or `None` where the drop is
@@ -43,7 +41,7 @@ pub(super) fn under(row: &Row, name: &str, dragged: &[PathBuf]) -> Option<Under>
     match target_of(row)? {
         Target::Folder(dest) => dragged
             .iter()
-            .any(|path| droppable(path, Path::new(&dest)))
+            .any(|path| droppable(path, &dest))
             .then(|| into_folder(name, false)),
         Target::Bin => Some(into_folder(name, true)),
     }
@@ -59,7 +57,7 @@ mod tests {
         Row::Place(Place {
             glyph,
             label: Label::Plain("x".into()),
-            path: path.into(),
+            location: Location::parse(path),
             active: false,
             detail: gpui_kit::SharedString::default(),
             tree: None,
@@ -73,11 +71,11 @@ mod tests {
 
     fn folder(path: &str) -> Row {
         Row::Folder(Folder {
-            path: path.into(),
+            location: Location::parse(path),
             name: "x".into(),
             has: None,
             depth: 0,
-            parent: String::new(),
+            parent: Location::default(),
             open: false,
             loading: false,
             active: false,
@@ -88,15 +86,20 @@ mod tests {
     fn folders_drives_and_the_bin_take_files_and_views_do_not() {
         assert_eq!(
             target_of(&place(Glyph::Folder, "D:\\Work")),
-            Some(Target::Folder("D:\\Work".into()))
+            Some(Target::Folder(PathBuf::from("D:\\Work")))
         );
         assert_eq!(
             target_of(&folder("C:\\Users\\me\\Documents")),
-            Some(Target::Folder("C:\\Users\\me\\Documents".into()))
+            Some(Target::Folder(PathBuf::from("C:\\Users\\me\\Documents")))
         );
         assert_eq!(target_of(&place(Glyph::RecycleBin, RECYCLE_BIN)), Some(Target::Bin));
         assert_eq!(target_of(&place(Glyph::Recent, RECENT)), None);
         assert_eq!(target_of(&place(Glyph::Gallery, GALLERY)), None);
+        assert_eq!(
+            target_of(&place(Glyph::Folder, "D:\\a.zip")),
+            None,
+            "an archive is read-only"
+        );
         assert_eq!(target_of(&Row::AddConnection), None);
     }
 

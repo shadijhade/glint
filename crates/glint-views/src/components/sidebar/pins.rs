@@ -31,8 +31,7 @@ struct PinName {
 
 impl PinName {
     fn new(place: Location, given: Option<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        // A place's own name is read from its path's text.
-        let own = rows::own_name(&place.text());
+        let own = rows::own_name(&place);
         let shown = given.unwrap_or_else(|| own.clone());
         let placeholder = own.clone();
         let input = cx.new(|cx| {

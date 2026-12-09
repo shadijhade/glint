@@ -68,7 +68,7 @@ impl Sidebar {
                 let eject = p.eject.is_some().then(|| {
                     let handle = self
                         .eject_focus
-                        .entry(p.path.to_lowercase())
+                        .entry(p.location.lower_key())
                         .or_insert_with(|| cx.focus_handle().tab_stop(true))
                         .clone();
                     let on = handle.is_focused(window);
@@ -325,8 +325,8 @@ impl Sidebar {
                 .hover(move |s| s.bg(hover))
                 .active(move |s| s.bg(pressed))
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    if let Some(path) = this.rows.get(ix).and_then(Row::tree_path).map(str::to_string) {
-                        this.toggle_folder(&path, None, cx);
+                    if let Some(folder) = this.rows.get(ix).and_then(Row::tree_path).cloned() {
+                        this.toggle_folder(&folder, None, cx);
                     }
                 }))
                 .child(arrow_el),
@@ -409,7 +409,8 @@ impl Sidebar {
         t: &Tokens,
         cx: &mut Context<Self>,
     ) -> Div {
-        let (path, label) = (p.path.clone(), name.to_string());
+        // Ejecting takes the drive's root as text.
+        let (path, label) = (p.location.text().into_owned(), name.to_string());
         let (hover, eject_pressed) = (t.accent, t.pressed);
         div()
             .absolute()
@@ -535,14 +536,16 @@ impl Sidebar {
         // How far in a folder `depth` levels below a place is: past the place's own icon, a step a level.
         let indent = TREE_INDENT + glint_model::num::nearest_f32(f.depth) * TREE_STEP;
         let (lit, lit_ring) = (t.primary.opacity(0.2), t.primary);
-        let tip = tooltip_of(f.name.clone(), &f.path);
+        // The tooltip and the description show the path as text.
+        let path = f.location.text();
+        let tip = tooltip_of(f.name.clone(), &path);
         let (active, accent, pressed, foreground) = (f.active, t.accent, t.pressed, t.foreground);
         let here = t.current;
         let button = row_start()
             .id(("folder", ix))
             .role(Role::TreeItem)
             .aria_label(f.name.clone())
-            .aria_description(SharedString::from(f.path.clone()))
+            .aria_description(SharedString::from(path.into_owned()))
             .aria_level(f.depth + 1)
             .aria_selected(f.active)
             .when(f.has != Some(false), |d| d.aria_expanded(f.open))

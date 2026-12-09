@@ -96,7 +96,7 @@ struct Switches {
 /// or list of drives is a new `Arc`; holding the ones seen keeps their addresses from being reused), the rest by
 /// value.
 struct Seen {
-    path: String,
+    location: Location,
     known: Arc<[crate::explorer::KnownFolder]>,
     drives: Arc<[crate::explorer::Drive]>,
     listing: Option<std::sync::Weak<[FileEntry]>>,
@@ -156,7 +156,7 @@ pub struct Sidebar {
     tag_menu: Option<tab_menu::Popup>,
     // What the last refresh saw, to do each thing once per change.
     last_hidden: bool,
-    last_reveal: Option<(bool, bool, String)>,
+    last_reveal: Option<(bool, bool, Location)>,
     last_listing: Option<std::sync::Weak<[FileEntry]>>,
     last_saved: Vec<SavedSearch>,
     last_drives: Option<Arc<[crate::explorer::Drive]>>,
@@ -332,13 +332,12 @@ impl Sidebar {
     /// What the rows are built from now, and the folder shown's listing (which the tree is told about, and `Seen`
     /// holds only weakly).
     fn gather(&self, cx: &App) -> (Seen, Option<ShownListing>) {
-        let (path, known, drives, listing) = {
+        let (location, known, drives, listing) = {
             let e = self.explorer.read(cx);
             // The tree holds its folders as text.
             let listing = tree_listing(e).map(|l| (l.path.text().into_owned(), l.entries.clone()));
             (
-                // The rows name folders as text.
-                e.current_location().text().into_owned(),
+                e.current_location().clone(),
                 e.known_folders().clone(),
                 e.drives().clone(),
                 listing,
@@ -371,7 +370,7 @@ impl Sidebar {
             known,
             drives,
             listing: listing.as_ref().map(|(_, entries)| Arc::downgrade(entries)),
-            path,
+            location,
             switches,
             tiles,
             folded,
@@ -403,7 +402,7 @@ impl Sidebar {
 
         // The tree opens down to the folder shown, when asked; only when the folder shown (or the settings)
         // change: places coming and going don't open it again.
-        let reveal = (folder_tree, tree_follows, now.path.clone());
+        let reveal = (folder_tree, tree_follows, now.location.clone());
         if self.last_reveal.as_ref() != Some(&reveal) {
             self.last_reveal = Some(reveal);
             self.scroll_to_current = false;
@@ -416,7 +415,7 @@ impl Sidebar {
                     .chain(now.pinned.iter().map(|p| p.text().into_owned()))
                     .chain(now.drives.iter().map(|d| d.path.clone()))
                     .collect();
-                self.reveal_in_tree(&now.path, &roots, cx);
+                self.reveal_in_tree(&now.location.text(), &roots, cx);
             }
         }
 
@@ -437,13 +436,11 @@ impl Sidebar {
         let (now, listing) = self.gather(cx);
         self.follow_changes(&now, listing.as_ref(), cx);
         let (shown, label_rows) = self.tag_and_label_rows(&now.labels, cx);
-        // The rows name places as text.
-        let pinned: Vec<String> = now.pinned.iter().map(|p| p.text().into_owned()).collect();
         let built = build_rows(&Inputs {
-            path: &now.path,
+            location: &now.location,
             known: &now.known,
             drives: &now.drives,
-            pinned: &pinned,
+            pinned: &now.pinned,
             pin_names: &now.pin_names,
             saved: &now.saved,
             remotes: &now.remotes,
@@ -494,8 +491,7 @@ impl Sidebar {
         };
         kept && same_listing
             && seen.labels == s.labels
-            // The sidebar keeps the folder it was drawn for as text.
-            && seen.path == e.current_location().text()
+            && seen.location == *e.current_location()
             && Arc::ptr_eq(&seen.known, e.known_folders())
             && Arc::ptr_eq(&seen.drives, e.drives())
             && seen.switches
@@ -579,11 +575,13 @@ impl Sidebar {
     }
 
     /// Opens or closes a folder in the tree; opening reads what is in it again.
-    fn toggle_folder(&mut self, path: &str, open: Option<bool>, cx: &mut Context<Self>) {
-        let open = open.unwrap_or_else(|| !self.tree.is_open(path));
-        self.tree.set_open(path, open);
+    fn toggle_folder(&mut self, folder: &Location, open: Option<bool>, cx: &mut Context<Self>) {
+        // The tree keeps its folders as text, as glint-core lists them.
+        let path = folder.text();
+        let open = open.unwrap_or_else(|| !self.tree.is_open(&path));
+        self.tree.set_open(&path, open);
         if open {
-            self.load(path.to_string(), cx);
+            self.load(path.into_owned(), cx);
         }
         self.refresh(cx);
     }

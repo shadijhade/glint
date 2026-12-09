@@ -8,7 +8,6 @@ use crate::explorer::{Explorer, NavOptions};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect};
 use crate::{core_bridge, drops, persistence, t};
-use glint_model::location::Location;
 use glint_model::paths::RECYCLE_BIN;
 use glint_model::store::SavedSearch;
 use std::path::Path;
@@ -21,9 +20,7 @@ impl Sidebar {
         };
         match row {
             Row::Place(_) | Row::Folder(_) | Row::Heading { link: Some(_), .. } => {
-                if let Some(target) = row.target() {
-                    // The sidebar keeps its rows' places as text.
-                    let target = Location::parse(target);
+                if let Some(target) = row.target().cloned() {
                     self.explorer
                         .update(cx, |e, cx| e.navigate(target, NavOptions::default(), cx));
                 }
@@ -74,9 +71,8 @@ impl Sidebar {
             .get(ix)
             .filter(|r| matches!(r, Row::Place(_) | Row::Folder(_)))
             .and_then(Row::target)
+            .cloned()
         {
-            // The sidebar keeps its rows' places as text.
-            let target = Location::parse(target);
             self.explorer.update(cx, |e, cx| e.open_in_new_tab(target, cx));
         }
     }
@@ -122,12 +118,9 @@ impl Sidebar {
             .get(ix)
             .filter(|r| matches!(r, Row::Place(_) | Row::Folder(_)))
             .and_then(Row::target)
+            .cloned()
         {
-            cx.emit(SidebarRequest::ContextMenu {
-                // The sidebar keeps its rows' places as text.
-                path: Location::parse(path),
-                position,
-            });
+            cx.emit(SidebarRequest::ContextMenu { path, position });
         }
     }
 
@@ -285,7 +278,7 @@ impl Sidebar {
         let moving = drops::effect(cx) == DropEffect::Move;
         match target {
             drop::Target::Folder(dest) => self.explorer.update(cx, |_, cx| {
-                Explorer::drop_files(paths, Path::new(&dest), moving, cx).detach();
+                Explorer::drop_files(paths, &dest, moving, cx).detach();
             }),
             drop::Target::Bin => self.explorer.update(cx, |_, cx| {
                 Explorer::drop_files(paths, Path::new(RECYCLE_BIN), true, cx).detach();

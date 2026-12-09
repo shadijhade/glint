@@ -6,12 +6,9 @@
 
 use super::tree::{Kids, Tree};
 use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, drive_name};
-use glint_model::location::Location;
+use glint_model::location::{self, Location};
 use glint_model::marks::{Label as MarkLabel, label_of};
-use glint_model::paths::{
-    GALLERY, RECENT, RECYCLE_BIN, THIS_PC, base_name, in_archive_path, into_text, is_gallery, is_network_path,
-    is_recent, join_path, same_path, share_root,
-};
+use glint_model::paths::{is_network_path, share_root};
 use glint_model::store::{RemoteConnection, SavedSearch};
 use gpui_kit::SharedString;
 use std::collections::{BTreeMap, HashMap};
@@ -47,7 +44,7 @@ pub(super) struct Opens {
 pub(super) struct Place {
     pub glyph: Glyph,
     pub label: Label,
-    pub path: String,
+    pub location: Location,
     /// The folder shown is this one.
     pub active: bool,
     /// Second line of its tooltip, and its accessible description (`title ?? path`).
@@ -69,14 +66,14 @@ pub(super) struct Place {
 /// A folder in the tree below a place.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Folder {
-    pub path: String,
+    pub location: Location,
     pub name: SharedString,
     /// Whether it has folders of its own (`None`: not known yet).
     pub has: Option<bool>,
     /// 0 for the folders right below a place.
     pub depth: usize,
-    /// The folder it is in (the place's path, or the folder above).
-    pub parent: String,
+    /// The folder it is in (the place, or the folder above).
+    pub parent: Location,
     pub open: bool,
     pub loading: bool,
     pub active: bool,
@@ -188,10 +185,10 @@ pub fn label_search(name: &str) -> SavedSearch {
 /// One row of the sidebar.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Row {
-    /// A section's title; with a path it is a button that opens it (This PC's).
+    /// A section's title; with a place it is a button that opens it (This PC's).
     Heading {
         title: &'static str,
-        link: Option<String>,
+        link: Option<Location>,
         active: bool,
         first: bool,
         /// Whether the section is folded to this title; `None` for one that doesn't fold (the labels: they are
@@ -231,8 +228,8 @@ impl Row {
     pub(super) fn key(&self) -> String {
         match self {
             Row::Heading { title, .. } => format!("h:{title}"),
-            Row::Place(p) => format!("p:{}", p.path),
-            Row::Folder(f) => format!("f:{}", f.path),
+            Row::Place(p) => format!("p:{}", p.location.map_key()),
+            Row::Folder(f) => format!("f:{}", f.location.map_key()),
             Row::Note { depth, .. } => format!("n:{depth}"),
             Row::Search(s) => format!("s:{}\n{}", s.folder.map_key(), s.query),
             Row::Label(l) => format!("l:{}", l.name),
@@ -242,10 +239,10 @@ impl Row {
     }
 
     /// The folder this row opens in the tree, if it is one the tree can open (`data-tree-path`/`data-nav-tree`).
-    pub(super) fn tree_path(&self) -> Option<&str> {
+    pub(super) fn tree_path(&self) -> Option<&Location> {
         match self {
-            Row::Place(p) if p.tree.is_some() => Some(&p.path),
-            Row::Folder(f) => Some(&f.path),
+            Row::Place(p) if p.tree.is_some() => Some(&p.location),
+            Row::Folder(f) => Some(&f.location),
             _ => None,
         }
     }
@@ -264,11 +261,11 @@ impl Row {
         matches!(self, Row::Folder(f) if f.has == Some(false))
     }
 
-    /// The path a click on the row opens.
-    pub(super) fn target(&self) -> Option<&str> {
+    /// The place a click on the row opens.
+    pub(super) fn target(&self) -> Option<&Location> {
         match self {
-            Row::Place(p) => Some(&p.path),
-            Row::Folder(f) => Some(&f.path),
+            Row::Place(p) => Some(&p.location),
+            Row::Folder(f) => Some(&f.location),
             Row::Heading { link: Some(l), .. } => Some(l),
             _ => None,
         }
@@ -277,11 +274,11 @@ impl Row {
 
 /// Everything the list is made from.
 pub(super) struct Inputs<'a> {
-    /// The folder shown (`""` for This PC).
-    pub path: &'a str,
+    /// The folder or place shown.
+    pub location: &'a Location,
     pub known: &'a [KnownFolder],
     pub drives: &'a [Drive],
-    pub pinned: &'a [String],
+    pub pinned: &'a [Location],
     /// The names pinned places were given in the sidebar, by path (`AppState::pin_names`).
     pub pin_names: &'a BTreeMap<String, String>,
     pub saved: &'a [SavedSearch],
@@ -303,20 +300,21 @@ pub(super) struct Inputs<'a> {
 
 /// What a pinned place is called when it wasn't given a name: a share as File Explorer calls one ("share
 /// (\\192.168.1.6)"), anything else by its own name.
-pub(super) fn own_name(path: &str) -> String {
-    match share_root(path) {
+pub(super) fn own_name(place: &Location) -> String {
+    // A share is told by its path's text.
+    match share_root(&place.text()) {
         Some((server, share)) => format!("{share} (\\\\{server})"),
-        None => base_name(path).to_string(),
+        None => place.base_name().into_owned(),
     }
 }
 
 /// What a pinned place is called in the sidebar: the name it was given there, else its own ([`own_name`]).
-pub(super) fn pinned_name(path: &str, names: &BTreeMap<String, String>) -> String {
+pub(super) fn pinned_name(place: &Location, names: &BTreeMap<String, String>) -> String {
     names
-        .get(path)
+        .get(&*place.text())
         .filter(|name| !name.trim().is_empty())
         .cloned()
-        .unwrap_or_else(|| own_name(path))
+        .unwrap_or_else(|| own_name(place))
 }
 
 /// Where a saved search's count is kept.
@@ -325,10 +323,15 @@ pub(super) fn count_key(search: &SavedSearch) -> String {
 }
 
 /// A place the folder tree can open: a folder on a drive or a share, not in an archive (`opens`).
-pub(super) fn opens(path: &str) -> bool {
+pub(super) fn opens(place: &Location) -> bool {
+    let Location::Disk(path) = place else {
+        return false;
+    };
+    // The rule reads only ASCII, so U+FFFD can stand for an unpaired surrogate.
+    let path = path.to_string_lossy();
     let b = path.as_bytes();
     let drive = b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'\\';
-    (drive || path.starts_with("\\\\")) && !in_archive_path(path)
+    drive || path.starts_with("\\\\")
 }
 
 /// Whether a search's filters read the files, which the index can't count. `tag:` and `label:` are not among them: the
@@ -356,7 +359,8 @@ pub(super) fn build_rows(i: &Inputs) -> Vec<Row> {
     push_quick_access(&mut rows, i);
 
     // Pinned: the folders on this PC. A place pinned on another computer sits with the drives instead.
-    let (shares, pinned): (Vec<&String>, Vec<&String>) = i.pinned.iter().partition(|p| is_network_path(p));
+    // A share is told by its path's text.
+    let (shares, pinned): (Vec<&Location>, Vec<&Location>) = i.pinned.iter().partition(|p| is_network_path(&p.text()));
     push_pinned(&mut rows, i, &pinned);
     push_this_pc(&mut rows, i, shares);
     push_finders(&mut rows, i);
@@ -367,16 +371,18 @@ pub(super) fn build_rows(i: &Inputs) -> Vec<Row> {
 }
 
 impl Inputs<'_> {
-    /// Whether `path` is the folder shown.
-    fn here(&self, path: &str) -> bool {
-        self.path != THIS_PC && same_path(path, self.path)
+    /// Whether `place` is the folder shown.
+    fn here(&self, place: &Location) -> bool {
+        !self.location.is_this_pc() && place.same(self.location)
     }
 
-    /// The tree arrow of `path`, when the folder tree is on and the place can be opened.
-    fn tree_of(&self, path: &str) -> Option<Opens> {
-        (self.folder_tree && opens(path)).then(|| Opens {
-            open: self.tree.is_open(path),
-            loading: self.tree.is_loading(path),
+    /// The tree arrow of `place`, when the folder tree is on and the place can be opened.
+    fn tree_of(&self, place: &Location) -> Option<Opens> {
+        // The tree keeps its folders as text, as glint-core lists them.
+        let path = place.text();
+        (self.folder_tree && opens(place)).then(|| Opens {
+            open: self.tree.is_open(&path),
+            loading: self.tree.is_loading(&path),
         })
     }
 
@@ -401,11 +407,11 @@ fn push_quick_access(rows: &mut Vec<Row>, i: &Inputs) {
     if quick_folded {
         return;
     }
-    let view = |glyph: Glyph, name: &'static str, path: &str, active: bool, detail: &'static str| {
+    let view = |glyph: Glyph, name: &'static str, place: location::Place, active: bool, detail: &'static str| {
         Row::Place(Place {
             glyph,
             label: Label::Fixed(name),
-            path: path.to_string(),
+            location: Location::Place(place),
             active,
             detail: detail.into(),
             tree: None,
@@ -419,27 +425,27 @@ fn push_quick_access(rows: &mut Vec<Row>, i: &Inputs) {
     rows.push(view(
         Glyph::Recent,
         "Recent",
-        RECENT,
-        is_recent(i.path),
+        location::Place::Recent,
+        i.location.is_recent(),
         "The files you opened lately, here or in any app, newest first",
     ));
     rows.push(view(
         Glyph::Gallery,
         "Gallery",
-        GALLERY,
-        is_gallery(i.path),
+        location::Place::Gallery,
+        i.location.is_gallery(),
         "Your photos and videos, newest first by when each was taken",
     ));
     for k in i.known {
-        // The rows name their folders as text.
-        let path = into_text(&k.path);
-        let tree = if i.tiles { None } else { i.tree_of(&path) };
+        let place = Location::from_path(&k.path);
+        let tree = if i.tiles { None } else { i.tree_of(&place) };
         rows.push(Row::Place(Place {
             glyph: Glyph::Known(k.id),
             label: Label::Fixed(k.name),
-            path: path.clone(),
-            active: i.here(&path),
-            detail: path.clone().into(),
+            location: place.clone(),
+            active: i.here(&place),
+            // The tooltip shows the path as text.
+            detail: place.text().into_owned().into(),
             tree,
             capacity: None,
             eject: None,
@@ -448,13 +454,13 @@ fn push_quick_access(rows: &mut Vec<Row>, i: &Inputs) {
             tile: i.tiles,
         }));
         if tree.is_some() {
-            push_kids(rows, i, &path, 0);
+            push_kids(rows, i, &place, 0);
         }
     }
 }
 
 /// The pinned folders on this PC.
-fn push_pinned(rows: &mut Vec<Row>, i: &Inputs, pinned: &[&String]) {
+fn push_pinned(rows: &mut Vec<Row>, i: &Inputs, pinned: &[&Location]) {
     if pinned.is_empty() {
         return;
     }
@@ -464,9 +470,10 @@ fn push_pinned(rows: &mut Vec<Row>, i: &Inputs, pinned: &[&String]) {
         rows.push(Row::Place(Place {
             glyph: Glyph::Folder,
             label: Label::Plain(pinned_name(p, i.pin_names).into()),
-            path: (*p).clone(),
+            location: (*p).clone(),
             active: i.here(p),
-            detail: (*p).clone().into(),
+            // The tooltip shows the path as text.
+            detail: p.text().into_owned().into(),
             tree: i.tree_of(p),
             capacity: None,
             eject: None,
@@ -482,12 +489,12 @@ fn push_pinned(rows: &mut Vec<Row>, i: &Inputs, pinned: &[&String]) {
 
 /// This PC: its title opens it; the drives; the Recycle Bin. Above what finds things, so the drives are in
 /// sight without a scroll.
-fn push_this_pc(rows: &mut Vec<Row>, i: &Inputs, shares: Vec<&String>) {
+fn push_this_pc(rows: &mut Vec<Row>, i: &Inputs, shares: Vec<&Location>) {
     let pc_folded = i.is_folded("This PC");
     rows.push(Row::Heading {
         title: glint_model::english!("This PC"),
-        link: Some(THIS_PC.to_string()),
-        active: i.path == THIS_PC,
+        link: Some(Location::default()),
+        active: i.location.is_this_pc(),
         first: false,
         folded: Some(pc_folded),
         tiles: None,
@@ -499,8 +506,8 @@ fn push_this_pc(rows: &mut Vec<Row>, i: &Inputs, shares: Vec<&String>) {
     rows.push(Row::Place(Place {
         glyph: Glyph::RecycleBin,
         label: Label::Fixed(glint_model::english!("Recycle Bin")),
-        path: RECYCLE_BIN.to_string(),
-        active: i.here(RECYCLE_BIN),
+        location: Location::Place(location::Place::RecycleBin),
+        active: i.location.is_recycle_bin(),
         detail: "What you deleted, to restore or delete for good. Files dropped here are deleted.".into(),
         tree: None,
         capacity: None,
@@ -515,19 +522,21 @@ fn push_this_pc(rows: &mut Vec<Row>, i: &Inputs, shares: Vec<&String>) {
 /// The drives, each with the folders open in its tree.
 fn push_drives(rows: &mut Vec<Row>, i: &Inputs) {
     for d in i.drives {
+        // glint-core names a drive's root as text.
+        let place = Location::parse(&d.path);
         let name = drive_name(d);
         let free = crate::kit::free_of(d.total, d.free);
         let ejectable = matches!(d.kind, DriveKind::Removable | DriveKind::Cdrom);
         rows.push(Row::Place(Place {
             glyph: Glyph::Drive(d.kind),
             label: Label::Plain(name.clone().into()),
-            path: d.path.clone(),
-            active: i.here(&d.path),
+            location: place.clone(),
+            active: i.here(&place),
             detail: if free.is_empty() { d.path.clone().into() } else { free },
             tree: if d.kind == DriveKind::Wsl {
                 None
             } else {
-                i.tree_of(&d.path)
+                i.tree_of(&place)
             },
             capacity: (d.total != 0).then_some((d.total, d.free)),
             eject: ejectable.then(|| name.clone()),
@@ -535,8 +544,8 @@ fn push_drives(rows: &mut Vec<Row>, i: &Inputs) {
             gutter: i.folder_tree,
             tile: false,
         }));
-        if d.kind != DriveKind::Wsl && i.tree_of(&d.path).is_some() {
-            push_kids(rows, i, &d.path, 0);
+        if d.kind != DriveKind::Wsl && i.tree_of(&place).is_some() {
+            push_kids(rows, i, &place, 0);
         }
     }
 }
@@ -545,15 +554,16 @@ fn push_drives(rows: &mut Vec<Row>, i: &Inputs) {
 /// network drive is drawn, by their name, the path in the tooltip; their menu edits and removes them. Then the
 /// shares and folders on other computers that were pinned (`\\nas\photos`): there too, by the name they were given
 /// or the share's, with the path in the tooltip. One a connection opens already is there once.
-fn push_network_places(rows: &mut Vec<Row>, i: &Inputs, shares: Vec<&String>) {
-    for r in i.remotes {
-        let place = r.endpoint.clone();
-        let tree = i.tree_of(&place);
+fn push_network_places(rows: &mut Vec<Row>, i: &Inputs, shares: Vec<&Location>) {
+    // A connection keeps its share's path as text.
+    let endpoints: Vec<Location> = i.remotes.iter().map(|r| Location::parse(&r.endpoint)).collect();
+    for (r, place) in i.remotes.iter().zip(&endpoints) {
+        let tree = i.tree_of(place);
         rows.push(Row::Place(Place {
             glyph: Glyph::Drive(DriveKind::Network),
             label: Label::Plain(r.name.clone().into()),
-            path: place.clone(),
-            active: i.here(&place),
+            location: place.clone(),
+            active: i.here(place),
             detail: r.endpoint.clone().into(),
             tree,
             capacity: None,
@@ -563,19 +573,17 @@ fn push_network_places(rows: &mut Vec<Row>, i: &Inputs, shares: Vec<&String>) {
             tile: false,
         }));
         if tree.is_some() {
-            push_kids(rows, i, &place, 0);
+            push_kids(rows, i, place, 0);
         }
     }
-    for p in shares
-        .into_iter()
-        .filter(|p| !i.remotes.iter().any(|r| same_path(&r.endpoint, p)))
-    {
+    for p in shares.into_iter().filter(|p| !endpoints.iter().any(|e| e.same(p))) {
         rows.push(Row::Place(Place {
             glyph: Glyph::Drive(DriveKind::Network),
             label: Label::Plain(pinned_name(p, i.pin_names).into()),
-            path: p.clone(),
+            location: p.clone(),
             active: i.here(p),
-            detail: p.clone().into(),
+            // The tooltip shows the path as text.
+            detail: p.text().into_owned().into(),
             tree: i.tree_of(p),
             capacity: None,
             eject: None,
@@ -722,12 +730,14 @@ fn heading(title: &'static str, folded: Option<bool>) -> Row {
     }
 }
 
-/// The folders in `path`, while it is open in the tree, each a row (and its folders, while open).
-fn push_kids(rows: &mut Vec<Row>, i: &Inputs, path: &str, depth: usize) {
-    if !i.tree.is_open(path) {
+/// The folders in `place`, while it is open in the tree, each a row (and its folders, while open).
+fn push_kids(rows: &mut Vec<Row>, i: &Inputs, place: &Location, depth: usize) {
+    // The tree keeps its folders as text, as glint-core lists them.
+    let path = place.text();
+    if !i.tree.is_open(&path) {
         return;
     }
-    match i.tree.kids(path) {
+    match i.tree.kids(&path) {
         None | Some(Kids::Loading) => {}
         Some(Kids::Failed(reason)) => rows.push(Row::Note {
             depth,
@@ -735,17 +745,17 @@ fn push_kids(rows: &mut Vec<Row>, i: &Inputs, path: &str, depth: usize) {
         }),
         Some(Kids::Listed(list)) => {
             for kid in list {
-                let child = join_path(path, &kid.name);
-                let open = i.tree.is_open(&child);
+                let child = place.join(&kid.name);
+                let child_path = child.text();
                 rows.push(Row::Folder(Folder {
-                    path: child.clone(),
+                    location: child.clone(),
                     name: kid.name.clone().into(),
                     has: kid.children,
                     depth,
-                    parent: path.to_string(),
-                    open,
-                    loading: i.tree.is_loading(&child),
-                    active: i.path != THIS_PC && same_path(&child, i.path),
+                    parent: place.clone(),
+                    open: i.tree.is_open(&child_path),
+                    loading: i.tree.is_loading(&child_path),
+                    active: i.here(&child),
                 }));
                 push_kids(rows, i, &child, depth + 1);
             }
@@ -759,6 +769,7 @@ mod tests {
     use crate::components::sidebar::tree::Subfolder;
     use crate::dialogs::action_run::CoreError;
     use crate::testing::share;
+    use glint_model::paths::{RECYCLE_BIN, THIS_PC};
 
     fn known(id: KnownId, path: &str) -> KnownFolder {
         KnownFolder {
@@ -824,11 +835,12 @@ mod tests {
         }
 
         fn rows(&self, path: &str, folder_tree: bool) -> Vec<Row> {
+            let pinned: Vec<Location> = self.pinned.iter().map(|p| Location::parse(p)).collect();
             build_rows(&Inputs {
-                path,
+                location: &Location::parse(path),
                 known: &self.known,
                 drives: &self.drives,
-                pinned: &self.pinned,
+                pinned: &pinned,
                 pin_names: &self.pin_names,
                 saved: &self.saved,
                 remotes: &self.remotes,
@@ -945,7 +957,7 @@ mod tests {
             rows.iter()
                 .find(|r| r.key() == format!("p:{share}"))
                 .and_then(Row::target),
-            Some(share)
+            Some(&Location::parse(share))
         );
         // The tree can open it, as a pinned folder.
         assert!(place.tree.is_some());
@@ -998,16 +1010,18 @@ mod tests {
 
     #[test]
     fn a_pinned_place_without_a_name_goes_by_its_own_and_a_blank_name_is_none() {
+        let own = |path: &str| own_name(&Location::parse(path));
+        assert_eq!(own("\\\\192.168.1.6\\share"), "share (\\\\192.168.1.6)");
+        assert_eq!(own("\\\\nas\\photos\\"), "photos (\\\\nas)");
+        assert_eq!(own("\\\\nas\\photos\\2024"), "2024");
+        assert_eq!(own("D:\\Work\\تقارير"), "تقارير");
         let mut names = BTreeMap::new();
-        assert_eq!(own_name("\\\\192.168.1.6\\share"), "share (\\\\192.168.1.6)");
-        assert_eq!(own_name("\\\\nas\\photos\\"), "photos (\\\\nas)");
-        assert_eq!(own_name("\\\\nas\\photos\\2024"), "2024");
-        assert_eq!(own_name("D:\\Work\\تقارير"), "تقارير");
-        assert_eq!(pinned_name("D:\\Work", &names), "Work");
+        let work = Location::parse("D:\\Work");
+        assert_eq!(pinned_name(&work, &names), "Work");
         names.insert("D:\\Work".to_string(), "  ".to_string());
-        assert_eq!(pinned_name("D:\\Work", &names), "Work");
+        assert_eq!(pinned_name(&work, &names), "Work");
         names.insert("D:\\Work".to_string(), "Job".to_string());
-        assert_eq!(pinned_name("D:\\Work", &names), "Job");
+        assert_eq!(pinned_name(&work, &names), "Job");
     }
 
     #[test]
@@ -1143,15 +1157,12 @@ mod tests {
         let active: Vec<_> = rows
             .iter()
             .filter_map(|r| match r {
-                Row::Place(p) if p.active => Some(p.path.clone()),
+                Row::Place(p) if p.active => Some(p.location.clone()),
                 _ => None,
             })
             .collect();
-        assert_eq!(
-            active,
-            ["C:\\Users\\me", "C:\\Users\\me"],
-            "Home and the pinned copy of it"
-        );
+        let home = Location::parse("C:\\Users\\me");
+        assert_eq!(active, [home.clone(), home], "Home and the pinned copy of it");
         // On This PC nothing is a folder shown; the title is marked.
         let rows = world.rows(THIS_PC, true);
         assert!(rows.iter().all(|r| !matches!(r, Row::Place(p) if p.active)));
@@ -1178,7 +1189,7 @@ mod tests {
         let place = |path: &str| {
             rows.iter()
                 .find_map(|r| match r {
-                    Row::Place(p) if p.path == path => Some(p.clone()),
+                    Row::Place(p) if p.location == Location::parse(path) => Some(p.clone()),
                     _ => None,
                 })
                 .unwrap()
@@ -1239,8 +1250,8 @@ mod tests {
             })
             .unwrap();
         assert!(reports.active && reports.depth == 1);
-        assert_eq!(reports.parent, "C:\\Users\\me\\Documents");
-        assert_eq!(reports.path, "C:\\Users\\me\\Documents\\Reports");
+        assert_eq!(reports.parent, Location::parse("C:\\Users\\me\\Documents"));
+        assert_eq!(reports.location, Location::parse("C:\\Users\\me\\Documents\\Reports"));
         // The Documents place (a known folder) is the same folder, open in the tree, so it lists Reports too.
         assert_eq!(text.iter().filter(|t| t.trim() == "> Reports").count(), 2);
         // Without the setting there is no tree at all.
@@ -1267,12 +1278,14 @@ mod tests {
 
     #[test]
     fn only_folders_on_drives_and_shares_open_in_the_tree() {
+        let opens = |path: &str| opens(&Location::parse(path));
         assert!(opens("C:\\Users"));
         assert!(opens("c:\\"));
         assert!(opens("\\\\server\\share\\x"));
         assert!(!opens("C:"));
         assert!(!opens("shell:Recent"));
         assert!(!opens(""));
+        assert!(!opens("C:\\x\\a.zip"), "an archive opens in the files, not in the tree");
     }
 
     #[test]
@@ -1461,14 +1474,17 @@ mod tests {
             rows.iter()
                 .any(|r| matches!(r, Row::Heading { link: Some(_), .. } if r.focusable()))
         );
-        let home = rows.iter().find(|r| r.tree_path() == Some("C:\\Users\\me")).unwrap();
+        let home = rows
+            .iter()
+            .find(|r| r.tree_path() == Some(&Location::parse("C:\\Users\\me")))
+            .unwrap();
         assert!(home.is_open() && !home.is_leaf());
         let empty = rows
             .iter()
             .find(|r| matches!(r, Row::Folder(f) if f.name == "Empty"))
             .unwrap();
         assert!(empty.is_leaf() && !empty.is_open());
-        assert!(rows.iter().any(|r| r.target() == Some(RECENT)));
+        assert!(rows.iter().any(|r| r.target().is_some_and(Location::is_recent)));
         // Keys tell the same path in two places apart from nothing, and are stable between rebuilds.
         assert_eq!(home.key(), "p:C:\\Users\\me");
         assert_eq!(

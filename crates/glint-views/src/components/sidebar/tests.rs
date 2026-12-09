@@ -5,7 +5,7 @@ use super::tree::{Subfolder, key_of};
 use super::*;
 use crate::dialogs::action_run::CoreError;
 use crate::dialogs::tags::set_tags;
-use crate::explorer::fake::{FakeDisk, file, folder};
+use crate::explorer::fake::{FakeDisk, file, folder, path_with_unit};
 use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, NavOptions, init_with};
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
 use crate::testing;
@@ -577,6 +577,26 @@ fn a_pinned_share_sits_below_the_recycle_bin_and_takes_a_name_from_the_rename_bo
 }
 
 #[gpui_kit::test]
+fn a_pinned_folder_whose_path_is_not_valid_unicode_opens_and_asks_for_its_menu_as_it_is(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx, "odd-pin");
+    let odd = Location::from_path(path_with_unit("C:\\Work\\a", 0xD800, ""));
+    // The fake files its folders by their paths as text.
+    w.disk.folder("C:\\Work\\a\u{FFFD}", vec![]);
+    w.cx.update(|_, cx| persistence::update_app(cx, |app| app.toggle_pin(&odd)));
+    w.cx.run_until_parked();
+    let id = w.id_of("a\u{FFFD}");
+    w.cx.update(|window, cx| window.right_click(id, cx));
+    assert!(
+        matches!(w.requests.borrow().last(), Some(SidebarRequest::ContextMenu { path, .. }) if *path == odd),
+        "{:?}",
+        w.requests.borrow()
+    );
+    w.click("a\u{FFFD}");
+    w.settle(|w| w.explorer.read_with(&w.cx, |e, _| *e.current_location() == odd) && !w.tab_loading());
+}
+
+#[gpui_kit::test]
 fn the_tree_opens_and_closes_from_the_keyboard(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx, "keys");
@@ -645,18 +665,18 @@ fn clicking_a_folder_in_the_tree_opens_it_and_marks_it(cx: &mut TestAppContext) 
     });
     w.cx.update(|window, cx| window.click(id, cx));
     w.settle(|w| w.path() == DOCS && !w.tab_loading());
-    let active: Vec<String> = w
+    let active: Vec<Location> = w
         .rows()
         .iter()
         .filter_map(|r| match r {
-            Row::Folder(f) if f.active => Some(f.path.clone()),
-            Row::Place(p) if p.active => Some(p.path.clone()),
+            Row::Folder(f) if f.active => Some(f.location.clone()),
+            Row::Place(p) if p.active => Some(p.location.clone()),
             _ => None,
         })
         .collect();
     assert_eq!(
         active,
-        [DOCS, DOCS],
+        [Location::parse(DOCS), Location::parse(DOCS)],
         "the Documents place and its folder in Home's tree"
     );
 }
@@ -1345,7 +1365,8 @@ fn arabic_names_draw_and_the_arabic_interface_mirrors(cx: &mut TestAppContext) {
     assert_eq!(w.role_of("تقارير"), Some(Role::Button));
     // Right closes in the mirrored interface and Left opens: the keys follow the reading direction. (The places
     // are named in Arabic now, so the rows are asked rather than the accessibility tree.)
-    let home_open = |w: &mut World| w.rows().iter().any(|r| r.tree_path() == Some(HOME) && r.is_open());
+    let home = Location::parse(HOME);
+    let home_open = |w: &mut World| w.rows().iter().any(|r| r.tree_path() == Some(&home) && r.is_open());
     assert!(home_open(&mut w));
     w.press("right");
     assert!(!home_open(&mut w));

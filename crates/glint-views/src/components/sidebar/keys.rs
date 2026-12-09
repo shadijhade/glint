@@ -4,7 +4,6 @@
 use super::Sidebar;
 use super::rows::Row;
 use crate::kit::prelude::*;
-use glint_model::paths::same_path;
 
 impl Sidebar {
     /// The sidebar's keys for its places and the tree's folders: Up and Down move between rows, the key toward the end
@@ -149,15 +148,15 @@ impl Sidebar {
             }
             return folded.is_some();
         }
-        let Some(path) = row.tree_path().map(str::to_string) else {
+        let Some(folder) = row.tree_path().cloned() else {
             return false;
         };
         if row.is_leaf() {
             return false;
         }
         if !row.is_open() {
-            self.toggle_folder(&path, Some(true), cx);
-        } else if matches!(self.rows.get(ix + 1), Some(Row::Folder(f)) if same_path(&f.parent, &path)) {
+            self.toggle_folder(&folder, Some(true), cx);
+        } else if matches!(self.rows.get(ix + 1), Some(Row::Folder(f)) if f.parent.same(&folder)) {
             self.set_cursor(Some(ix + 1), cx);
         }
         true
@@ -179,17 +178,17 @@ impl Sidebar {
             }
             return folded.is_some();
         }
-        let Some(path) = row.tree_path().map(str::to_string) else {
+        let Some(folder) = row.tree_path().cloned() else {
             return false;
         };
         if row.is_open() {
-            self.toggle_folder(&path, Some(false), cx);
+            self.toggle_folder(&folder, Some(false), cx);
         } else if let Row::Folder(f) = row {
             let parent = f.parent.clone();
             let up = self
                 .rows
                 .iter()
-                .position(|r| r.tree_path().is_some_and(|p| same_path(p, &parent)));
+                .position(|r| r.tree_path().is_some_and(|p| p.same(&parent)));
             if up.is_some() {
                 self.set_cursor(up, cx);
             }
