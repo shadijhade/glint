@@ -248,7 +248,7 @@ impl Workspace {
                         cx.update(|cx| {
                             // The dragged tiles stop looking lifted; a move took them away, so the folder is read again.
                             grid.update(cx, FileGrid::end_drag);
-                            if effect.as_deref() == Ok("move") {
+                            if matches!(effect.as_deref(), Ok("move")) {
                                 Self::explorer(cx, |e, cx| e.reload(None, cx).detach());
                             }
                         });

@@ -68,7 +68,9 @@ impl Workspace {
                     (Ok(copies), Some(Ok(effect))) if effect == "released" => {
                         explorer.update(cx, |e, cx| e.drag_released(&paths, copies, cx));
                     }
-                    (_, Some(Err(message))) => explorer.update(cx, |_, cx| Explorer::drag_failed(message, cx)),
+                    (_, Some(Err(error))) => {
+                        explorer.update(cx, |_, cx| Explorer::drag_failed(error.to_string(), cx));
+                    }
                     _ => {}
                 }
             });

@@ -75,7 +75,10 @@ impl ColumnsView {
                 }
                 Ok(_) => {}
                 Err(reason) => {
-                    window.push_notification(Notification::error(reason).title(t!("Couldn't drag these items")), cx);
+                    window.push_notification(
+                        Notification::error(reason.to_string()).title(t!("Couldn't drag these items")),
+                        cx,
+                    );
                 }
             })
             .ok();

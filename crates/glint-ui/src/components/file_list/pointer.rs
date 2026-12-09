@@ -11,6 +11,7 @@ use crate::components::autoscroll::{self, Autoscroll, Autoscrolls};
 use crate::explorer::Rows;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
+use crate::platform::dragdrop::DragError;
 use crate::t;
 use glint_model::entries::{FileEntry, is_archived, is_recycled};
 use glint_model::grid::{Point as ContentPoint, marquee_lines};
@@ -117,7 +118,7 @@ impl Tracker {
 }
 
 /// The future of a drag that ends when the shell's drag loop does.
-pub(crate) type Dragging = Pin<Box<dyn Future<Output = Result<String, String>>>>;
+pub(crate) type Dragging = Pin<Box<dyn Future<Output = Result<String, DragError>>>>;
 
 /// Starts dragging `paths` out of the window. `platform::dragdrop` posts the modal loop to the window's message pump
 /// itself.
@@ -299,8 +300,10 @@ impl FileList {
                     }
                     Ok(_) => {}
                     Err(reason) => {
-                        window
-                            .push_notification(Notification::error(reason).title(t!("Couldn't drag these items")), cx);
+                        window.push_notification(
+                            Notification::error(reason.to_string()).title(t!("Couldn't drag these items")),
+                            cx,
+                        );
                     }
                 }
                 cx.notify();

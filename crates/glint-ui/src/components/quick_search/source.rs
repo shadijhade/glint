@@ -231,8 +231,7 @@ impl Source for CoreSource {
 
     fn drag(&self, cx: &gpui_kit::App, paths: Vec<PathBuf>) -> Fut<Result<String, SourceError>> {
         let dragging = crate::platform::dragdrop::drag_out(cx, super::window::LABEL, paths, false);
-        // `drag_out` reports its failures as text.
-        Box::pin(async move { dragging.await.map_err(SourceError::Refused) })
+        Box::pin(async move { dragging.await.map_err(|error| SourceError::Refused(error.to_string())) })
     }
 }
 

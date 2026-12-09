@@ -19,6 +19,8 @@
 //! the message pump and never inside a GPUI callback.
 
 use crate::core_bridge;
+use glint_core::host::async_runtime::{self, JoinError};
+use glint_win::CallError;
 use glint_win::shell::drag::DropEffect as Effects;
 use glint_win::window::drop::{Description, Drag, DropHandler, DropIcon, DropTarget as Registration, Keys, Reply};
 use glint_win::window::{Hwnd, Point};
@@ -167,17 +169,36 @@ pub struct DropTarget {
     _registration: Registration,
 }
 
+/// Windows wouldn't take Glint's drop target on a window. It reads as Windows' description of the error.
+#[derive(Debug, thiserror::Error)]
+#[error("{}", .0.message())]
+pub struct RegisterError(#[from] CallError);
+
+/// Why a drag out of the window didn't start.
+#[derive(Debug, thiserror::Error)]
+pub enum DragError {
+    /// No window is registered with core under the label asked for.
+    #[error("this window isn't registered with core")]
+    NoWindow,
+    /// The task that started the drag panicked or was stopped.
+    #[error(transparent)]
+    Task(#[from] JoinError),
+    /// The shell's drag didn't start.
+    #[error(transparent)]
+    Shell(#[from] glint_core::shell::Error),
+}
+
 /// Takes over drops on the GPUI window `hwnd` (get it with `core_bridge::hwnd_of(window)`): revokes GPUI's
 /// target and registers Glint's. Call on the UI thread, once per window, after its first frame. OLE must be
 /// initialized there (GPUI does it).
 ///
 /// # Errors
 ///
-/// When Windows refuses to register the drop target on `hwnd`, with Windows' words for why.
-pub fn register(hwnd: HWND) -> Result<DropTarget, String> {
+/// When Windows refuses to register the drop target on `hwnd`.
+pub fn register(hwnd: HWND) -> Result<DropTarget, RegisterError> {
     let window = Hwnd::from(hwnd);
     let (handler, events, answers) = handler(window);
-    let registration = Registration::register(window, handler).map_err(|error| error.message())?;
+    let registration = Registration::register(window, handler)?;
     Ok(DropTarget {
         events,
         answers,
@@ -337,16 +358,15 @@ pub fn drag_out(
     label: &str,
     paths: Vec<PathBuf>,
     copy_only: bool,
-) -> impl std::future::Future<Output = Result<String, String>> + 'static + use<> {
+) -> impl std::future::Future<Output = Result<String, DragError>> + 'static + use<> {
     use glint_core::host::Manager as _;
     let window = cx
         .try_global::<core_bridge::Core>()
         .and_then(|core| core.app.window(label));
     async move {
-        let window = window.ok_or_else(|| "this window isn't registered with core".to_string())?;
-        core_bridge::run(glint_core::shell::start_drag(window, paths, Some(copy_only)))
-            .await?
-            .map_err(|e| e.to_string())
+        let window = window.ok_or(DragError::NoWindow)?;
+        let dragging = async_runtime::spawn(glint_core::shell::start_drag(window, paths, Some(copy_only)));
+        Ok(dragging.await??)
     }
 }
 
@@ -553,5 +573,12 @@ mod tests {
         assert_eq!(refused.effect, Effects::NONE);
         assert_eq!(refused.description.icon, DropIcon::None);
         assert!(events.try_recv().is_err());
+    }
+
+    #[gpui_kit::test]
+    fn a_drag_out_of_a_window_core_doesnt_know_fails_before_it_starts(cx: &mut gpui_kit::TestAppContext) {
+        let drag = cx.update(|cx| drag_out(cx, "nowhere", vec![PathBuf::from(r"C:\Docs\report.txt")], false));
+        let failed = async_runtime::block_on(drag);
+        assert!(matches!(failed, Err(DragError::NoWindow)), "{failed:?}");
     }
 }
