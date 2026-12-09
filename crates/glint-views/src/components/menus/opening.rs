@@ -487,8 +487,9 @@ impl MenuHost {
             ..ItemCtx::default()
         };
         let settings = state::settings(cx);
-        ctx.editor_path.clone_from(&settings.editor_path);
-        ctx.editor_name = editor_name(&settings.editor_path);
+        // The menus name the editor as text.
+        ctx.editor_path = settings.editor_path.to_string_lossy().into_owned();
+        ctx.editor_name = editor_name(&ctx.editor_path);
         ctx.data.read_quick(cx);
         if let Some(app) = persistence::app(cx) {
             ctx.pinned = pinned_text(&app.pinned);

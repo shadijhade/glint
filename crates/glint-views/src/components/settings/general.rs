@@ -570,8 +570,9 @@ impl SettingsView {
                         window,
                         cx,
                         |s, picked| {
-                            if !s.gallery_folders.iter().any(|f| same_path(f, &picked)) {
-                                s.gallery_folders.push(picked);
+                            // The picker names the folder as text.
+                            if !s.gallery_folders.iter().any(|f| same_path(&f.to_string_lossy(), &picked)) {
+                                s.gallery_folders.push(picked.into());
                             }
                         },
                     );
@@ -581,8 +582,10 @@ impl SettingsView {
         )
         .into_any_element()];
         let amber = theme::tailwind("amber-500").unwrap_or(t.primary);
-        for (i, folder) in s.gallery_folders.iter().enumerate() {
-            let removed = folder.clone();
+        for (i, path) in s.gallery_folders.iter().enumerate() {
+            let removed = path.clone();
+            // The row names the folder as text.
+            let folder = path.to_string_lossy().into_owned();
             rows.push(
                 row_start()
                     .id(widgets::id(&["settings-gallery", &i.to_string()]))
@@ -611,7 +614,9 @@ impl SettingsView {
                             .accessibility_label(t!("Take {folder} out of the gallery", folder = folder))
                             .on_click(move |_, _, cx| {
                                 let removed = removed.clone();
-                                state::update(cx, |s| s.gallery_folders.retain(|f| *f != removed));
+                                state::update(cx, |s| {
+                                    s.gallery_folders.retain(|f| f.as_os_str() != removed.as_os_str());
+                                });
                             }),
                     )
                     .into_any_element(),
@@ -764,7 +769,8 @@ impl SettingsView {
         let chosen = self
             .editors
             .iter()
-            .find(|e| e.path.to_lowercase() == s.editor_path.trim().to_lowercase())
+            // glint-core gives the paths of the editors it finds as text.
+            .find(|e| e.path.to_lowercase() == s.editor_path.to_string_lossy().trim().to_lowercase())
             .map(|e| e.id);
         let editor_picker: Vec<AnyElement> = if self.editors.is_empty() {
             Vec::new()
@@ -782,7 +788,7 @@ impl SettingsView {
                     move |picked, _, cx| {
                         if let Some(editor) = editors.iter().find(|e| Some(e.id) == picked) {
                             let path = editor.path.clone();
-                            state::update(cx, move |s| s.editor_path = path);
+                            state::update(cx, move |s| s.editor_path = path.into());
                         }
                     }
                 },

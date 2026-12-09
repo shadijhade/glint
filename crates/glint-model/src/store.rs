@@ -15,6 +15,7 @@ mod lenient;
 mod ordered;
 mod persist;
 mod remote;
+mod saved_paths;
 mod search;
 mod session;
 mod settings;

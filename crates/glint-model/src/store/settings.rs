@@ -1,11 +1,14 @@
 //! Glint's settings: their types, defaults and the order they are saved in.
 
+use super::saved_paths::{PathOut, PathsOut, read_paths};
 use crate::columns::ColumnId;
 use crate::entries::{Sort, SortKey};
 use crate::grid::TileSize;
 use crate::groups::GroupBy;
 use crate::marks::{Label, default_labels};
+use crate::path_json;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::path::PathBuf;
 
 /// The interface's theme.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -146,7 +149,7 @@ pub struct Settings {
     /// The most matching lines a text search returns, 10 000 by default. `None` means no limit.
     pub max_results: Option<u64>,
     /// Program used to open files; empty = system default.
-    pub editor_path: String,
+    pub editor_path: PathBuf,
     /// Glob patterns the text search skips, such as folder names and `*.dll`. The default lists build output, binary formats and lock files.
     pub exclusions: Vec<String>,
     /// The most entries each history list keeps, 1000 by default. At least 10 are always kept.
@@ -163,7 +166,7 @@ pub struct Settings {
     /// The columns the list shows after the name, in order. The default is Modified, Type and Size.
     pub list_columns: Vec<ColumnId>,
     /// Gallery: folders whose photos and videos it shows, besides Pictures and Videos.
-    pub gallery_folders: Vec<String>,
+    pub gallery_folders: Vec<PathBuf>,
     /// How big the grid's tiles are, in every tab.
     pub tile_size: TileSize,
     /// The sort of a folder that has no view of its own, by name ascending by default.
@@ -364,7 +367,7 @@ impl Default for Settings {
             accent: Accent::Glint,
             font_size: FontSize::Medium,
             max_results: Some(10000),
-            editor_path: String::new(),
+            editor_path: PathBuf::new(),
             exclusions: default_exclusions(),
             max_history_items: 1000,
             start_folder: StartFolder::Home,
@@ -445,7 +448,7 @@ impl Serialize for Settings {
         out.serialize_field("fontSize", &self.font_size)?;
         out.serialize_field("showLineNumbers", &self.text_search.show_line_numbers)?;
         out.serialize_field("maxResults", &self.max_results)?;
-        out.serialize_field("editorPath", &self.editor_path)?;
+        out.serialize_field("editorPath", &PathOut(&self.editor_path))?;
         out.serialize_field("exclusions", &self.exclusions)?;
         out.serialize_field("saveSearchHistory", &self.text_search.save_search_history)?;
         out.serialize_field("maxHistoryItems", &self.max_history_items)?;
@@ -459,7 +462,7 @@ impl Serialize for Settings {
         out.serialize_field("treeFollows", &self.sidebar.tree_follows)?;
         out.serialize_field("perFolderViews", &self.folder.per_folder_views)?;
         out.serialize_field("listColumns", &self.list_columns)?;
-        out.serialize_field("galleryFolders", &self.gallery_folders)?;
+        out.serialize_field("galleryFolders", &PathsOut(&self.gallery_folders))?;
         out.serialize_field("copyQueue", &self.file_ops.copy_queue)?;
         out.serialize_field("verifyCopies", &self.file_ops.verify_copies)?;
         out.serialize_field("listThumbnails", &self.preview.list_thumbnails)?;
@@ -512,7 +515,7 @@ lenient_deserialize!(Settings {
     "fontSize" => font_size,
     "showLineNumbers" => text_search.show_line_numbers,
     "maxResults" => max_results,
-    "editorPath" => editor_path,
+    "editorPath" => editor_path with path_json::deserialize,
     "exclusions" => exclusions,
     "saveSearchHistory" => text_search.save_search_history,
     "maxHistoryItems" => max_history_items,
@@ -526,7 +529,7 @@ lenient_deserialize!(Settings {
     "treeFollows" => sidebar.tree_follows,
     "perFolderViews" => folder.per_folder_views,
     "listColumns" => list_columns,
-    "galleryFolders" => gallery_folders,
+    "galleryFolders" => gallery_folders with read_paths,
     "copyQueue" => file_ops.copy_queue,
     "verifyCopies" => file_ops.verify_copies,
     "listThumbnails" => preview.list_thumbnails,

@@ -98,7 +98,12 @@ impl FileList {
 
     /// Opens `path` in the editor Settings names, at `line` (from 1); with none named, in the file's own app.
     fn open_at_line(&mut self, path: &str, line: u64, cx: &mut Context<Self>) {
-        let editor = crate::state::settings(cx).editor_path.trim().to_string();
+        // Opening takes the editor's path as text.
+        let editor = crate::state::settings(cx)
+            .editor_path
+            .to_string_lossy()
+            .trim()
+            .to_string();
         let how = if editor.is_empty() {
             OpenHow::Default
         } else {

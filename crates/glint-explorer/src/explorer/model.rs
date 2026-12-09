@@ -636,16 +636,21 @@ impl Explorer {
     /// Hands glint-core the Gallery's folders when they change: Pictures and Videos, and the ones added in Settings.
     /// The Gallery lists the photos and videos below them.
     pub(super) fn push_gallery_folders(&mut self, cx: &mut Context<Self>) {
-        // glint-core takes the Gallery's folders as text, as Settings keeps the added ones.
+        // glint-core takes the Gallery's folders as text.
         let known: Vec<String> = self
             .known
             .iter()
             .filter(|k| matches!(k.id, KnownId::Pictures | KnownId::Videos))
             .map(|k| into_text(&k.path))
             .collect();
-        let added = crate::state::settings(cx).gallery_folders.clone();
+        let added = &crate::state::settings(cx).gallery_folders;
         let mut folders = known.clone();
-        folders.extend(added.into_iter().filter(|f| !known.iter().any(|k| same_path(k, f))));
+        folders.extend(
+            added
+                .iter()
+                .map(into_text)
+                .filter(|f| !known.iter().any(|k| same_path(k, f))),
+        );
         if self.gallery_sent.as_ref() == Some(&folders) {
             return;
         }

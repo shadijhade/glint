@@ -111,7 +111,7 @@ fn expected() -> AppState {
             accent: Accent::Windows,
             font_size: FontSize::Large,
             max_results: Some(2500),
-            editor_path: r"C:\Program Files\Notepad++\notepad++.exe".to_string(),
+            editor_path: PathBuf::from(r"C:\Program Files\Notepad++\notepad++.exe"),
             exclusions: strings(&["node_modules", "target"]),
             max_history_items: 200,
             start_folder: StartFolder::Last,
@@ -119,7 +119,7 @@ fn expected() -> AppState {
             folders_first: false,
             group_by: GroupBy::Kind,
             list_columns: vec![ColumnId::Size, ColumnId::Modified, ColumnId::Label],
-            gallery_folders: strings(&[r"D:\Camera", r"\\nas\photos"]),
+            gallery_folders: vec![PathBuf::from(r"D:\Camera"), PathBuf::from(r"\\nas\photos")],
             tile_size: TileSize::Large,
             sort: Sort {
                 key: SortKey::Modified,

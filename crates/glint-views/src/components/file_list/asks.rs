@@ -73,8 +73,13 @@ pub(crate) fn add_gallery_folder(tab: TabId, window: &mut Window, cx: &mut App) 
         };
         cx.update(|cx| {
             state::update(cx, |settings| {
-                if !settings.gallery_folders.iter().any(|f| same_path(f, &folder)) {
-                    settings.gallery_folders.push(folder);
+                // The picker names the folder as text.
+                if !settings
+                    .gallery_folders
+                    .iter()
+                    .any(|f| same_path(&f.to_string_lossy(), &folder))
+                {
+                    settings.gallery_folders.push(folder.into());
                 }
             });
             if let Some(explorer) = crate::explorer::try_explorer(cx) {

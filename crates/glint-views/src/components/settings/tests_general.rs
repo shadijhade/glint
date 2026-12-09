@@ -169,13 +169,13 @@ fn text_boxes_write_the_settings_as_they_are_typed_and_follow_a_change_from_else
     go_to(&mut visual, "search-text-ripgrep");
     let editor = visual.update(|_, cx| view.read(cx).editor_path.clone());
     type_into(&mut visual, &editor, "code");
-    assert_eq!(settings(&mut visual).editor_path, "code");
+    assert_eq!(settings(&mut visual).editor_path, Path::new("code"));
     // An editor found on this PC fills in its path (the terminal found with it is not offered).
     go_to(&mut visual, "search-text-ripgrep");
     assert!(has(&mut visual, "An editor found on this PC"));
     assert!(!has(&mut visual, "Windows Terminal"));
     click(&mut visual, "settings-choice-editor-picker-0");
-    assert_eq!(settings(&mut visual).editor_path, "C:\\Code.exe");
+    assert_eq!(settings(&mut visual).editor_path, Path::new("C:\\Code.exe"));
     assert_eq!(
         visual.update(|_, cx| editor.read(cx).value().to_string()),
         "C:\\Code.exe"
@@ -202,17 +202,19 @@ fn browse_buttons_pick_a_folder_into_the_setting_and_cancel_changes_nothing(cx: 
     settle(&mut visual, |_| {
         fake.calls().iter().any(|c| c.starts_with("pick_folder"))
     });
-    assert_eq!(settings(&mut visual).gallery_folders, Vec::<String>::new());
+    assert_eq!(settings(&mut visual).gallery_folders, Vec::<PathBuf>::new());
     lock(&fake.picks).push_back(Some("D:\\Photos".into()));
     click(&mut visual, "settings-button-gallery-add");
-    settle(&mut visual, |cx| settings(cx).gallery_folders == ["D:\\Photos"]);
+    settle(&mut visual, |cx| {
+        settings(cx).gallery_folders == [Path::new("D:\\Photos")]
+    });
     lock(&fake.picks).push_back(Some("d:\\photos\\".into()));
     click(&mut visual, "settings-button-gallery-add");
     settle(&mut visual, |_| lock(&fake.picks).is_empty());
     visual.run_until_parked();
     assert_eq!(
         settings(&mut visual).gallery_folders,
-        ["D:\\Photos"],
+        [Path::new("D:\\Photos")],
         "the same folder isn't added twice"
     );
     assert_eq!(role_of(&mut visual, "D:\\Photos"), Some(Role::ListItem));
@@ -221,7 +223,7 @@ fn browse_buttons_pick_a_folder_into_the_setting_and_cancel_changes_nothing(cx: 
         Some(Role::Button)
     );
     click(&mut visual, "settings-gallery-remove-0");
-    assert_eq!(settings(&mut visual).gallery_folders, Vec::<String>::new());
+    assert_eq!(settings(&mut visual).gallery_folders, Vec::<PathBuf>::new());
 }
 
 #[gpui_kit::test]
@@ -306,7 +308,9 @@ fn a_mirrored_layout_and_arabic_names_carry_through(cx: &mut TestAppContext) {
     reveal(&mut visual, &view, "settings-button-gallery-add");
     lock(&fake.picks).push_back(Some("D:\\صور العائلة".into()));
     click(&mut visual, "settings-button-gallery-add");
-    settle(&mut visual, |cx| settings(cx).gallery_folders == ["D:\\صور العائلة"]);
+    settle(&mut visual, |cx| {
+        settings(cx).gallery_folders == [Path::new("D:\\صور العائلة")]
+    });
     assert_eq!(role_of(&mut visual, "D:\\صور العائلة"), Some(Role::ListItem));
     go_to(&mut visual, "find-files-by-name");
     let editor = visual.update(|_, cx| view.read(cx).find_exclusions.clone());

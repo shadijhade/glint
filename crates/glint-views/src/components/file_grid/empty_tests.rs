@@ -222,7 +222,7 @@ fn empty_gallery(cx: &mut TestAppContext, pick: Option<&'static str>) -> Ui {
     open(cx, &disk, GALLERY)
 }
 
-fn gallery_folders(ui: &mut Ui) -> Vec<String> {
+fn gallery_folders(ui: &mut Ui) -> Vec<PathBuf> {
     ui.visual.update(|_, cx| state::settings(cx).gallery_folders.clone())
 }
 
@@ -233,10 +233,10 @@ fn the_empty_gallery_adds_the_folder_picked_to_the_gallery_folders(cx: &mut Test
     assert_eq!(ui.role_of("No photos or videos here yet"), Some(Role::Status));
     assert_eq!(ui.role_of("Add a folder"), Some(Role::Button));
     ui.click_id("file-grid-gallery-add-folder");
-    assert_eq!(gallery_folders(&mut ui), ["D:\\صور العائلة"]);
+    assert_eq!(gallery_folders(&mut ui), [PathBuf::from("D:\\صور العائلة")]);
     // Picking it again adds nothing.
     ui.click_id("file-grid-gallery-add-folder");
-    assert_eq!(gallery_folders(&mut ui), ["D:\\صور العائلة"]);
+    assert_eq!(gallery_folders(&mut ui), [PathBuf::from("D:\\صور العائلة")]);
 }
 
 #[gpui_kit::test]
@@ -244,7 +244,7 @@ fn cancelling_the_picker_adds_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut ui = empty_gallery(cx, None);
     ui.click_id("file-grid-gallery-add-folder");
-    assert_eq!(gallery_folders(&mut ui), Vec::<String>::new());
+    assert_eq!(gallery_folders(&mut ui), Vec::<PathBuf>::new());
 }
 
 #[gpui_kit::test]

@@ -41,6 +41,7 @@ use crate::kit::prelude::*;
 use crate::{core_bridge, dialogs, persistence, state, t, theme};
 use glint_core::openers::Opener;
 use glint_model::store::Settings;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -205,7 +206,13 @@ impl SettingsView {
                     .placeholder(placeholder)
             })
         };
-        let editor_path = input(window, cx, &settings.editor_path, t!("System default"));
+        // The box shows the editor's path as text.
+        let editor_path = input(
+            window,
+            cx,
+            &settings.editor_path.to_string_lossy(),
+            t!("System default"),
+        );
         let shortcut_box = input(window, cx, "", t!("Another shortcut, e.g. Ctrl+Alt+K"));
         let search = input(window, cx, "", t!("Search settings"));
 
@@ -285,19 +292,19 @@ impl SettingsView {
         this
     }
 
-    /// Ties an input to a text setting: typing writes it. Returns the subscription.
+    /// Ties an input to a path setting: typing writes it. Returns the subscription.
     fn bind(
         input: &Entity<InputState>,
-        get: fn(&Settings) -> &String,
-        set: fn(&mut Settings, String),
+        get: fn(&Settings) -> &Path,
+        set: fn(&mut Settings, PathBuf),
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Subscription {
         cx.subscribe_in(input, window, move |_, input, event: &InputEvent, _, cx| {
             if matches!(event, InputEvent::Change) {
                 let typed = input.read(cx).value().to_string();
-                if *get(state::settings(cx)) != typed {
-                    state::update(cx, |settings| set(settings, typed));
+                if get(state::settings(cx)).as_os_str() != typed.as_str() {
+                    state::update(cx, |settings| set(settings, typed.into()));
                 }
             }
         })
@@ -305,7 +312,7 @@ impl SettingsView {
 
     /// Puts the settings' text back in the boxes when the settings changed from elsewhere.
     fn sync_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let now = state::settings(cx).editor_path.clone();
+        let now = state::settings(cx).editor_path.to_string_lossy().into_owned();
         if self.editor_path.read(cx).value().as_ref() != now.as_str() {
             self.editor_path
                 .update(cx, |input, cx| input.set_value(now, window, cx));
