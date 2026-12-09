@@ -145,6 +145,8 @@ struct Control {
 // SAFETY: the handle is a token the service manager hands out, good on any thread.
 unsafe impl Send for Control {}
 
+/// What the control handler needs, set once by `service_main`. The service manager calls the handler on a thread
+/// of its own, and a static keeps that free of the raw context pointer the handler could take instead.
 static CONTROL: OnceLock<Mutex<Control>> = OnceLock::new();
 
 fn report(status: SERVICE_STATUS_HANDLE, state: SERVICE_STATUS_CURRENT_STATE, exit: u32, wait_hint: u32) {
