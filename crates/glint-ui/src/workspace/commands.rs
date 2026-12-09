@@ -13,7 +13,7 @@ use crate::explorer;
 use crate::explorer::Explorer;
 use crate::explorer::same_item;
 use crate::kit::prelude::*;
-use crate::platform::dragdrop;
+use crate::platform::dragdrop::{self, DragEnd, Offer};
 use crate::{dialogs, t};
 use glint_model::entries::FileEntry;
 use glint_model::format::plural;
@@ -57,7 +57,10 @@ impl Workspace {
                 // The staged copies are named as text.
                 Ok(copies) => {
                     let copies = copies.iter().map(PathBuf::from).collect();
-                    Some(cx.update(|cx| dragdrop::drag_out(cx, MAIN, copies, true)).await)
+                    Some(
+                        cx.update(|cx| dragdrop::start_drag_out(cx, MAIN, copies, Offer::CopyOnly))
+                            .await,
+                    )
                 }
                 Err(_) => None,
             };
@@ -66,7 +69,7 @@ impl Workspace {
                     grid.update(cx, FileGrid::end_drag);
                 }
                 match (copies, effect) {
-                    (Ok(copies), Some(Ok(effect))) if effect == "released" => {
+                    (Ok(copies), Some(Ok(DragEnd::Released))) => {
                         explorer.update(cx, |e, cx| e.drag_released(&paths, copies, cx));
                     }
                     (_, Some(Err(error))) => {

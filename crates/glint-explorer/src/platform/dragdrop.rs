@@ -14,17 +14,19 @@
 //!   [`DropAnswers::set`] when they handle an `Enter` or `Over`. The target keeps the last [`Answer`] and uses it for
 //!   the next callback, so the effect lags the pointer by one step at most.
 //!
-//! Drag-out is [`drag_out`]: it hands glint-core's `shell::start_drag` (the shell's data object, the drag
+//! Drag-out is [`start_drag_out`]. It hands glint-core's `shell::start_drag` (the shell's data object, the drag
 //! picture, `SHDoDragDrop`) to the UI thread through `core_bridge::post_to_ui`, so its modal loop runs from
 //! the message pump and never inside a GPUI callback.
 
-use crate::core_bridge;
+use crate::kit::prelude::{Notification, WindowExt as _};
+use crate::{core_bridge, t};
 use glint_core::host::async_runtime::{self, JoinError};
 use glint_win::CallError;
 use glint_win::shell::drag::DropEffect as Effects;
 use glint_win::window::drop::{Description, Drag, DropHandler, DropIcon, DropTarget as Registration, Keys, Reply};
 use glint_win::window::{Hwnd, Point};
-use gpui_kit::App;
+use gpui_kit::{App, Window};
+use std::borrow::BorrowMut;
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -192,7 +194,7 @@ pub struct DropTarget {
 #[error("{}", .0.message())]
 pub struct RegisterError(#[from] CallError);
 
-/// Why a drag out of the window didn't start.
+/// Why a drag out of the window failed.
 #[derive(Debug, thiserror::Error)]
 pub enum DragError {
     /// No window is registered with core under the label asked for.
@@ -204,6 +206,53 @@ pub enum DragError {
     /// The shell's drag didn't start.
     #[error(transparent)]
     Shell(#[from] glint_core::shell::Error),
+    /// glint-core ended the drag with a word that names no [`DragEnd`].
+    #[error("the drag ended with an unknown effect, “{0}”")]
+    UnknownEnd(String),
+}
+
+/// What a drag out of the window lets the place it is dropped on do with the items.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Offer {
+    /// A copy, a move or shortcuts, as the keys held at the drop say.
+    Any,
+    /// Only a copy, for items that are copies already (extracted from an archive).
+    CopyOnly,
+}
+
+/// How a drag out of the window ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DragEnd {
+    /// The items were dropped with this effect. [`DropEffect::None`] is a cancelled drag, or a drop whose place moved
+    /// the items itself, as File Explorer does into a folder on the same drive.
+    Dropped(DropEffect),
+    /// The button was up before the drag could start, so it never did.
+    Released,
+}
+
+impl DragEnd {
+    /// The end that glint-core's drag answers with `word`.
+    ///
+    /// # Errors
+    ///
+    /// [`DragError::UnknownEnd`] for a word that names no end.
+    fn from_word(word: &str) -> Result<Self, DragError> {
+        Ok(match word {
+            "copy" => Self::Dropped(DropEffect::Copy),
+            "move" => Self::Dropped(DropEffect::Move),
+            "link" => Self::Dropped(DropEffect::Link),
+            "none" => Self::Dropped(DropEffect::None),
+            "released" => Self::Released,
+            _ => return Err(DragError::UnknownEnd(word.to_string())),
+        })
+    }
+
+    /// Whether the dragged items may have left their folder, so that a view of it must read it again. A move into a
+    /// folder on the same drive comes back as no effect.
+    #[must_use]
+    pub fn may_have_moved(self) -> bool {
+        matches!(self, Self::Dropped(DropEffect::Move | DropEffect::None))
+    }
 }
 
 /// Takes over drops on the GPUI window `hwnd` (get it with `core_bridge::hwnd_of(window)`): revokes GPUI's
@@ -362,11 +411,12 @@ fn description(effect: DropEffect, into: Option<&Under>) -> Description {
 }
 
 /// Starts dragging `paths` out of the window registered as `label` ("main"…) into Explorer, the desktop, a
-/// mail…, with the shell's own drag data and a picture. Call it from the file list when the pointer has
-/// moved past the drag threshold with the button still down. `copy_only` offers only a copy (files extracted
-/// from an archive). The modal drag loop runs from the UI thread's message pump (glint-core posts it through
+/// mail…, with the shell's own drag data and a picture. Call it when the pointer has moved past the drag
+/// threshold with the button still down. `copy_only` offers only a copy (files extracted from an archive). The
+/// modal drag loop runs from the UI thread's message pump (glint-core posts it through
 /// `core_bridge::post_to_ui`), never inside the GPUI callback that called this; the returned future resolves
 /// once it ends with "copy", "move", "link", "none" or "released" (the button was already up).
+/// [`start_drag_out`] gives that end as a [`DragEnd`].
 ///
 /// # Errors
 ///
@@ -388,10 +438,45 @@ pub fn drag_out(
     }
 }
 
+/// Starts dragging `paths` out of the window registered as `label`, as [`drag_out`] does, offering what `offer`
+/// says. The returned future resolves to how the drag ended.
+///
+/// # Errors
+///
+/// As [`drag_out`]'s, and when glint-core ends the drag with an answer that names no [`DragEnd`].
+pub fn start_drag_out(
+    cx: &App,
+    label: &str,
+    paths: Vec<PathBuf>,
+    offer: Offer,
+) -> impl Future<Output = Result<DragEnd, DragError>> + 'static + use<> {
+    let dragging = drag_out(cx, label, paths, offer == Offer::CopyOnly);
+    async move { DragEnd::from_word(&dragging.await?) }
+}
+
+/// Ends a drag out of a view of the files. `read_again` reads the view's folder again when the items may have left
+/// it, and a failed drag gets a notice in `window` that says why.
+pub fn finish_drag<C: BorrowMut<App>>(
+    ended: Result<DragEnd, DragError>,
+    window: &mut Window,
+    cx: &mut C,
+    read_again: impl FnOnce(&mut C),
+) {
+    match ended {
+        Ok(end) if end.may_have_moved() => read_again(cx),
+        Ok(_) => {}
+        Err(reason) => window.push_notification(
+            Notification::error(reason.to_string()).title(t!("Couldn't drag these items")),
+            cx.borrow_mut(),
+        ),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use glint_win::message::{AppMessage, Procedure, Window as MessageWindow};
+    use gpui_kit::AppContext as _;
 
     const PLAIN: Keys = Keys {
         shift: false,
@@ -598,5 +683,62 @@ mod tests {
         let drag = cx.update(|cx| drag_out(cx, "nowhere", vec![PathBuf::from(r"C:\Docs\report.txt")], false));
         let failed = async_runtime::block_on(drag);
         assert!(matches!(failed, Err(DragError::NoWindow)), "{failed:?}");
+        let drag =
+            cx.update(|cx| start_drag_out(cx, "nowhere", vec![PathBuf::from(r"C:\Docs\report.txt")], Offer::Any));
+        let failed = async_runtime::block_on(drag);
+        assert!(matches!(failed, Err(DragError::NoWindow)), "{failed:?}");
+    }
+
+    #[test]
+    fn each_word_core_ends_a_drag_with_is_one_end_and_another_word_is_an_error() {
+        let ends = ["copy", "move", "link", "none", "released"].map(|word| DragEnd::from_word(word).ok());
+        assert_eq!(
+            ends,
+            [
+                Some(DragEnd::Dropped(DropEffect::Copy)),
+                Some(DragEnd::Dropped(DropEffect::Move)),
+                Some(DragEnd::Dropped(DropEffect::Link)),
+                Some(DragEnd::Dropped(DropEffect::None)),
+                Some(DragEnd::Released),
+            ]
+        );
+        let unknown = DragEnd::from_word("Move");
+        assert!(
+            matches!(&unknown, Err(DragError::UnknownEnd(word)) if word == "Move"),
+            "{unknown:?}"
+        );
+    }
+
+    #[test]
+    fn only_a_move_or_no_effect_may_have_taken_the_items_away() {
+        let moved = [
+            DragEnd::Dropped(DropEffect::Move),
+            DragEnd::Dropped(DropEffect::None),
+            DragEnd::Dropped(DropEffect::Copy),
+            DragEnd::Dropped(DropEffect::Link),
+            DragEnd::Released,
+        ]
+        .map(DragEnd::may_have_moved);
+        assert_eq!(moved, [true, true, false, false, false]);
+    }
+
+    #[gpui_kit::test]
+    fn a_finished_drag_reads_the_folder_again_when_the_items_may_have_left_and_says_why_it_failed(
+        cx: &mut gpui_kit::TestAppContext,
+    ) {
+        let _guard = crate::testing::lock();
+        cx.update(crate::testing::init);
+        let (mut window, _) = crate::testing::open_window(cx, |_, cx| cx.new(|_| glint_kit::testing::Host));
+        let mut finish = |ended: Result<DragEnd, DragError>| {
+            let read = Cell::new(false);
+            window.update(|window, cx| finish_drag(ended, window, cx, |_| read.set(true)));
+            let notices = window.update(|window, cx| window.notifications(cx).len());
+            (read.get(), notices)
+        };
+        assert_eq!(finish(Ok(DragEnd::Dropped(DropEffect::Move))), (true, 0));
+        assert_eq!(finish(Ok(DragEnd::Dropped(DropEffect::None))), (true, 0));
+        assert_eq!(finish(Ok(DragEnd::Dropped(DropEffect::Copy))), (false, 0));
+        assert_eq!(finish(Ok(DragEnd::Released)), (false, 0));
+        assert_eq!(finish(Err(DragError::NoWindow)), (false, 1));
     }
 }

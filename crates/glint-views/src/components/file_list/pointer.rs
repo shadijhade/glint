@@ -11,8 +11,7 @@ use crate::components::autoscroll::{self, Autoscroll, Autoscrolls};
 use crate::explorer::Rows;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
-use crate::platform::dragdrop::DragError;
-use crate::t;
+use crate::platform::dragdrop::{self, DragEnd, DragError, Offer};
 use glint_model::entries::{FileEntry, is_archived, is_recycled};
 use glint_model::grid::{Point as ContentPoint, marquee_lines};
 use glint_model::num::nearest_f32;
@@ -118,31 +117,27 @@ impl Tracker {
 }
 
 /// The future of a drag that ends when the shell's drag loop does.
-pub(crate) type Dragging = Pin<Box<dyn Future<Output = Result<String, DragError>>>>;
+pub(crate) type Dragging = Pin<Box<dyn Future<Output = Result<DragEnd, DragError>>>>;
 
-/// Starts dragging `paths` out of the window. `platform::dragdrop` posts the modal loop to the window's message pump
-/// itself.
+/// Starts dragging `paths` out of the window, offering what `offer` says. `platform::dragdrop` posts the modal loop
+/// to the window's message pump itself.
 #[cfg(not(any(test, feature = "test-support")))]
-pub(crate) fn start_drag(cx: &App, paths: Vec<PathBuf>, copy_only: bool) -> Dragging {
-    Box::pin(crate::platform::dragdrop::drag_out(
-        cx,
-        crate::core_bridge::MAIN,
-        paths,
-        copy_only,
-    ))
+pub(crate) fn start_drag(cx: &App, paths: Vec<PathBuf>, offer: Offer) -> Dragging {
+    Box::pin(dragdrop::start_drag_out(cx, crate::core_bridge::MAIN, paths, offer))
 }
 
 thread_local! {
-    /// Tests only: the drags that were started, in place of the shell's drag loop.
+    /// Tests only: the drags that were started, each with whether it offered only a copy, in place of the shell's
+    /// drag loop.
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) static STARTED: std::cell::RefCell<Vec<(Vec<PathBuf>, bool)>> =
         const { std::cell::RefCell::new(Vec::new()) };
 }
 
 #[cfg(any(test, feature = "test-support"))]
-pub(crate) fn start_drag(_: &App, paths: Vec<PathBuf>, copy_only: bool) -> Dragging {
-    STARTED.with(|started| started.borrow_mut().push((paths, copy_only)));
-    Box::pin(async { Ok("copy".to_string()) })
+pub(crate) fn start_drag(_: &App, paths: Vec<PathBuf>, offer: Offer) -> Dragging {
+    STARTED.with(|started| started.borrow_mut().push((paths, offer == Offer::CopyOnly)));
+    Box::pin(async { Ok(DragEnd::Dropped(dragdrop::DropEffect::Copy)) })
 }
 
 impl FileList {
@@ -286,26 +281,15 @@ impl FileList {
         let paths: Vec<PathBuf> = chosen.iter().map(|entry| entry.path.clone()).collect();
         self.dragging = Arc::new(paths.iter().cloned().collect::<HashSet<_>>());
         cx.notify();
-        let ended = start_drag(cx, paths, false);
+        let ended = start_drag(cx, paths, Offer::Any);
         cx.spawn_in(window, async move |this, cx| {
-            let result = ended.await;
+            let ended = ended.await;
             this.update_in(cx, |this, window, cx| {
                 this.dragging = Arc::new(HashSet::new());
-                match result {
-                    // Moved away (into another drive's folder in File Explorer, say): show what is left. A move
-                    // into a folder on the same drive comes back as "none", File Explorer or Glint moved them itself.
-                    Ok(effect) if effect == "move" || effect == "none" => {
-                        this.explorer
-                            .update(cx, |explorer, cx| explorer.reload(Some(id), cx).detach());
-                    }
-                    Ok(_) => {}
-                    Err(reason) => {
-                        window.push_notification(
-                            Notification::error(reason.to_string()).title(t!("Couldn't drag these items")),
-                            cx,
-                        );
-                    }
-                }
+                dragdrop::finish_drag(ended, window, cx, |cx| {
+                    this.explorer
+                        .update(cx, |explorer, cx| explorer.reload(Some(id), cx).detach());
+                });
                 cx.notify();
             })
             .ok();

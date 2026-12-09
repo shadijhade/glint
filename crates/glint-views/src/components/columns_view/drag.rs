@@ -2,10 +2,11 @@
 
 use super::{
     Answer, App, Bounds, ColumnsView, Context, DRAG_AFTER, DragMoveEvent, DropEffect, DropOver, Explorer,
-    ExternalPaths, Location, MouseButton, MouseMoveEvent, Notification, Path, PathBuf, Pixels, Point, Press, Under,
-    Which, Window, WindowExt, autoscroll, drop_path, droppable, drops, explorer, in_archive_path, is_archive_file,
-    is_archived, is_bin, is_folder_path, is_recycled, saturating_usize, space, start_drag, t,
+    ExternalPaths, Location, MouseButton, MouseMoveEvent, Path, PathBuf, Pixels, Point, Press, Under, Which, Window,
+    autoscroll, drop_path, droppable, drops, explorer, in_archive_path, is_archive_file, is_archived, is_bin,
+    is_folder_path, is_recycled, saturating_usize, space, start_drag,
 };
+use crate::platform::dragdrop::{self, Offer};
 
 impl ColumnsView {
     /// The middle button went down on a side column, on row `index` or its empty part: the column scrolls with it,
@@ -61,24 +62,16 @@ impl ColumnsView {
         if is_archived(entry) || is_recycled(entry) {
             return;
         }
-        let ended = start_drag(cx, vec![entry.path.clone()], false);
+        let ended = start_drag(cx, vec![entry.path.clone()], Offer::Any);
         cx.spawn_in(window, async move |this, cx| {
-            let result = ended.await;
-            this.update_in(cx, |this, window, cx| match result {
-                // Moved away: what the columns list is out of date.
-                Ok(effect) if effect == "move" || effect == "none" => {
+            let ended = ended.await;
+            this.update_in(cx, |this, window, cx| {
+                dragdrop::finish_drag(ended, window, cx, |cx| {
                     for which in [Which::Parent, Which::Next] {
                         let path = this.side(which).path.clone();
                         this.load(which, path, cx);
                     }
-                }
-                Ok(_) => {}
-                Err(reason) => {
-                    window.push_notification(
-                        Notification::error(reason.to_string()).title(t!("Couldn't drag these items")),
-                        cx,
-                    );
-                }
+                });
             })
             .ok();
         })
