@@ -6,6 +6,7 @@
 //! write time says whether they changed since.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 #![cfg_attr(
     not(test),
     deny(clippy::cast_possible_truncation, clippy::cast_possible_wrap, clippy::cast_sign_loss)
@@ -24,6 +25,7 @@ pub const MAX_MARKS: usize = 400;
 /// Notes kept at most (16 bytes each). Past this, the oldest marks stop being comparable.
 pub const MAX_NOTES: usize = 1_000_000;
 
+/// A daily mark, the point notes are compared against.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Mark {
     /// Counts up by one with each mark (65,536 days before it wraps).
@@ -37,10 +39,13 @@ pub struct Mark {
 /// A folder's size before its first change after the mark of `epoch`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Note {
+    /// The folder's MFT record number.
     pub rec: u32,
     /// The record's sequence number: a record reused for another folder is another folder.
     pub seq: u16,
+    /// The epoch of the mark this note belongs to.
     pub epoch: u16,
+    /// The folder's size in bytes before its first change after the mark, or `ABSENT`.
     pub before: u64,
 }
 
@@ -67,6 +72,7 @@ impl Hasher for RecordHasher {
 
 type ByRecord<V> = HashMap<u32, V, BuildHasherDefault<RecordHasher>>;
 
+/// The marks and per-folder notes of one volume.
 #[derive(Default, Debug, Clone)]
 pub struct Growth {
     /// Oldest first; the last one started the day in progress. Empty: nothing is noted yet.
@@ -238,6 +244,7 @@ impl Growth {
         })
     }
 
+    /// Heap bytes the marks and notes hold, an estimate.
     #[must_use]
     pub fn memory(&self) -> u64 {
         (self.notes.capacity() * size_of::<Note>()

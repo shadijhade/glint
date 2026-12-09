@@ -6,6 +6,7 @@
 //! unspecified, because it stores names in snapshots and sends them over the pipe.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 #![deny(clippy::indexing_slicing)]
 
 use std::borrow::Cow;
@@ -26,6 +27,7 @@ impl Wtf8Buf {
         units.iter().copied().collect()
     }
 
+    /// The name's WTF-8 bytes.
     #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
         &self.0
@@ -50,6 +52,7 @@ impl Wtf8Buf {
         units
     }
 
+    /// The name as an `OsString`, unpaired surrogates included.
     #[cfg(windows)]
     #[must_use]
     pub fn to_os_string(&self) -> OsString {

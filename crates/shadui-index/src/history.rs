@@ -9,6 +9,7 @@
 //! cleanup doesn't push a month of history out.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 #![cfg_attr(
     not(test),
     deny(clippy::cast_possible_truncation, clippy::cast_possible_wrap, clippy::cast_sign_loss)
@@ -28,9 +29,11 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
 
-/// Kept at most: events, bytes (paths, mostly), and days.
+/// How many events are kept at most.
 pub const MAX_EVENTS: usize = 100_000;
+/// How many bytes of events (paths, mostly) are kept at most.
 pub const MAX_BYTES: usize = 16 << 20;
+/// How long events are kept, in milliseconds.
 pub const KEEP_MS: i64 = 30 * 86_400_000;
 /// A file created and then deleted or renamed within this time is a program's scratch file.
 const SCRATCH_MS: i64 = 10 * 60_000;
@@ -50,10 +53,13 @@ const MAX_DEPTH: usize = 4096;
 /// `$Deleted` folder and removed when the last handle closes.
 const EXTEND: u64 = 11;
 
+/// What happened to a file or folder.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum Kind {
+    /// Renamed within the same folder.
     Renamed,
+    /// Moved to another folder.
     Moved,
     /// Deleted for good (not to the Recycle Bin).
     Deleted,
@@ -74,11 +80,14 @@ const KINDS: [Kind; 6] = [
     Kind::Emptied,
 ];
 
+/// One change to a file or folder, or a burst of deletes counted together.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Event {
     /// When, Unix ms.
     pub time: i64,
+    /// What happened.
     pub kind: Kind,
+    /// Whether it is a folder.
     pub dir: bool,
     /// Where it was; for something in the Recycle Bin, its place there.
     pub path: String,
@@ -91,6 +100,7 @@ pub struct Event {
     /// For a folder deleted with its contents, the number of items that went with it. For a burst, the number
     /// of further deletions in the folder `path`.
     pub items: u32,
+    /// Whether this event stands for many deletes in the folder `path`, counted in `items`.
     pub burst: bool,
 }
 
@@ -111,6 +121,7 @@ pub struct Paths<'a> {
 }
 
 impl<'a> Paths<'a> {
+    /// Starts with no folders named, resolving against `tree` on drive `letter`.
     #[must_use]
     pub fn new(tree: &'a Tree, letter: char) -> Self {
         Paths {
@@ -342,6 +353,7 @@ fn scratch_name(name: &str) -> bool {
             .any(|ext| b.len() >= ext.len() && b[b.len() - ext.len()..].eq_ignore_ascii_case(ext.as_bytes()))
 }
 
+/// The events of one volume, oldest first, and the journal position they are current to.
 #[derive(Default)]
 pub struct History {
     /// Oldest first.
@@ -357,6 +369,7 @@ pub struct History {
     bursts: HashMap<String, (i64, u32, Option<i64>)>,
     /// The journal it's current to: its id, and the next record's USN.
     pub journal: u64,
+    /// The USN of the next journal record to read.
     pub next_usn: i64,
 }
 
@@ -648,11 +661,13 @@ impl History {
         self.events.front().map(|e| e.time)
     }
 
+    /// How many events are kept.
     #[must_use]
     pub fn len(&self) -> usize {
         self.events.len()
     }
 
+    /// Whether no event is kept.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.events.is_empty()

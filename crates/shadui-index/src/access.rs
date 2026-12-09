@@ -6,6 +6,7 @@
 //! Windows or the apps it holds.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 use crate::client::{ElevatedError, run_elevated};
 use crate::win::{self, Sid};
@@ -19,6 +20,7 @@ use windows::Win32::Storage::FileSystem::{
 /// "Read & execute" on a folder's Security tab: open it and its subfolders, read and run its files.
 const READ_AND_EXECUTE: u32 = FILE_GENERIC_READ.0 | FILE_GENERIC_EXECUTE.0;
 
+/// Why a folder can't be opened up to everyone who may read it.
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
     /// Not a folder on this PC. It is a file, a link (whose target is what opens), or a network share.
@@ -31,6 +33,7 @@ pub enum Failure {
     /// The administrator approval was declined.
     #[error("cancelled")]
     Cancelled,
+    /// Any other failure of the underlying call.
     #[error(transparent)]
     Other(#[from] io::Error),
 }

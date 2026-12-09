@@ -7,6 +7,7 @@
 //! and a checksum of everything before it.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 #![deny(clippy::indexing_slicing)]
 #![cfg_attr(
     not(test),
@@ -44,9 +45,12 @@ const LINK: usize = 20;
 const MARK: usize = 24;
 const NOTE: usize = 16;
 
+/// What a snapshot records about the volume and the moment it was saved.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Meta {
+    /// The volume's serial number, to tell a snapshot of another volume.
     pub volume_serial: u64,
+    /// The change journal's id, which differs once the journal is recreated.
     pub journal_id: u64,
     /// The journal position the index is current to.
     pub next_usn: i64,
@@ -221,12 +225,16 @@ pub fn write(path: &Path, tree: &Tree, meta: &Meta) -> io::Result<Written> {
 /// Why a file saved by the service, such as a snapshot or a drive's history, can't be used.
 #[derive(Debug, thiserror::Error)]
 pub enum LoadError {
+    /// The file can't be read.
     #[error("it can't be read: {0}")]
     Io(#[from] io::Error),
+    /// The file isn't a snapshot of this format.
     #[error("it isn't of this format")]
     Format,
+    /// The header's counts don't add up to the file's size.
     #[error("its size doesn't match its header")]
     Size,
+    /// The stored checksum differs from the contents'.
     #[error("its checksum doesn't match")]
     Checksum,
     /// The checksum is valid, but the contents can't be followed safely.

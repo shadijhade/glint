@@ -5,12 +5,14 @@
 //! matches each to its drive by serial number and dates it by the newest entry at its top.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 use serde::{Deserialize, Serialize};
 
 /// Where shadow copies' devices are, as a path.
 pub const DEVICES: &str = r"\\?\GLOBALROOT\Device\";
 
+/// A shadow copy of one volume.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
@@ -62,8 +64,10 @@ mod imp {
     /// Why VSS doesn't list the shadow copies.
     #[derive(Debug, thiserror::Error)]
     pub enum ListError {
+        /// The caller isn't an administrator.
         #[error("Listing shadow copies takes an administrator")]
         NotAdministrator,
+        /// VSS returned an error.
         #[error("Windows' shadow copies can't be listed: {}", .0.message())]
         Vss(#[from] windows::core::Error),
     }

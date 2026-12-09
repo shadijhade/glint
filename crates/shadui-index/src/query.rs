@@ -9,6 +9,7 @@
 //! The index applies them itself, and the app turns them into fd's flags.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 use glint_query::{MAX_NEAR, clean_term, edits, fold, is_path_term, split_drive_term, terms};
 
@@ -28,6 +29,7 @@ pub struct Glob {
 }
 
 impl Glob {
+    /// Compiles `pattern`, matching case-insensitively.
     #[must_use]
     pub fn new(pattern: &str) -> Self {
         let tokens = fold(pattern)
@@ -625,6 +627,7 @@ pub struct Excludes {
 }
 
 impl Excludes {
+    /// Sorts `patterns` into name and path globs, skipping blank ones.
     #[must_use]
     pub fn new(patterns: &[String]) -> Self {
         let mut excludes = Excludes::default();
@@ -640,11 +643,13 @@ impl Excludes {
         excludes
     }
 
+    /// Whether `name` matches a name pattern, so it is skipped. `folded` is as for `Glob::matches`.
     #[must_use]
     pub fn name(&self, name: &[u8], folded: Option<&[u8]>) -> bool {
         self.names.iter().any(|g| g.matches(name, folded))
     }
 
+    /// Whether any pattern has a separator, so `path` is worth calling.
     #[must_use]
     pub fn has_paths(&self) -> bool {
         !self.paths.is_empty()

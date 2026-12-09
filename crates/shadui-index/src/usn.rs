@@ -3,6 +3,7 @@
 //! which gives the same result however often or late a change is seen.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 #![deny(clippy::indexing_slicing)]
 #![cfg_attr(
     not(test),
@@ -12,28 +13,39 @@
 use crate::le::{i64_at, u16_at, u32_at, u64_at};
 use crate::tree::{FIRST_USER_RECORD, ROOT, split_ref};
 
+/// The file or folder was created (`USN_REASON_FILE_CREATE`).
 pub const REASON_FILE_CREATE: u32 = 0x0000_0100;
+/// The file or folder was deleted (`USN_REASON_FILE_DELETE`).
 pub const REASON_FILE_DELETE: u32 = 0x0000_0200;
+/// The record carries the name before a rename (`USN_REASON_RENAME_OLD_NAME`).
 pub const REASON_RENAME_OLD_NAME: u32 = 0x0000_1000;
+/// The record carries the name after a rename (`USN_REASON_RENAME_NEW_NAME`).
 pub const REASON_RENAME_NEW_NAME: u32 = 0x0000_2000;
+/// A hard link was added or removed (`USN_REASON_HARD_LINK_CHANGE`).
 pub const REASON_HARD_LINK_CHANGE: u32 = 0x0001_0000;
+/// The last handle to the file was closed, which ends a series of changes (`USN_REASON_CLOSE`).
 pub const REASON_CLOSE: u32 = 0x8000_0000;
 
 /// Changes that add or remove a name in a folder, and so change the folder too.
 const NAME_CHANGES: u32 =
     REASON_FILE_CREATE | REASON_FILE_DELETE | REASON_RENAME_OLD_NAME | REASON_RENAME_NEW_NAME | REASON_HARD_LINK_CHANGE;
 
+/// One change journal record, from a `USN_RECORD_V2` or `USN_RECORD_V3`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct UsnRecord {
+    /// The record's update sequence number, its position in the journal.
     pub usn: i64,
-    /// File reference of the file that changed, and of its folder at the time.
+    /// File reference of the file that changed.
     pub file: u64,
+    /// File reference of the folder it was in at the time.
     pub parent: u64,
     /// When the change was recorded (FILETIME).
     pub time: i64,
+    /// `USN_REASON_`* bits, which accumulate until the file is closed.
     pub reason: u32,
     /// `FILE_ATTRIBUTE`_* bits then (`FILE_ATTRIBUTE_DIRECTORY` tells folders).
     pub attrs: u32,
+    /// The file's name at the time, without its folder.
     pub name: String,
 }
 
