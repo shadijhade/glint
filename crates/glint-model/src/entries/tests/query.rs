@@ -168,10 +168,10 @@ fn a_number_past_what_glint_query_holds_is_refused() {
         let (key, value) = bad.split_once(':').unwrap();
         assert!(parse(bad).is_err() && prop_test(key, value, 0).is_none(), "{bad}");
     }
-    assert!(parse("dm:99999999999999999999d").is_err());
-    assert_eq!(kept(&the_listing(), "dm:99999999999999999999d"), "");
-    // A size stops at the largest instead.
-    assert_eq!(kept(&the_listing(), "size:<=99999999999999999999"), "a.txt,c.md,B.txt");
+    for bad in ["dm:99999999999999999999d", "size:<=99999999999999999999"] {
+        assert!(parse(bad).is_err(), "{bad}");
+        assert_eq!(kept(&the_listing(), bad), "", "{bad}");
+    }
 }
 
 #[test]

@@ -62,6 +62,8 @@ range | whole | -5 | none
 range | whole | > 5 | none
 range | whole | +5 | none
 range | whole | 18446744073709551616 | none
+range | whole | >=18446744073709551615 | 18446744073709551615..-
+range | whole | >18446744073709551615 | none
 # range: seconds
 range | seconds | 90 | 90..90
 range | seconds | 90s | 90..90
@@ -85,6 +87,11 @@ range | seconds | +5 | none
 range | seconds | :30 | none
 range | seconds | 1: | none
 range | seconds | >> | none
+range | seconds | 18446744073709551615 | 18446744073709551615..18446744073709551615
+range | seconds | 18446744073709551616 | none
+range | seconds | 307445734561825860m | 18446744073709551600..18446744073709551600
+range | seconds | 307445734561825861m | none
+range | seconds | 1e3 | none
 # range: size, in bytes
 range | size | 10 | 10..10
 range | size | =10b | 10..10
@@ -102,6 +109,12 @@ range | size | ==5 | none
 range | size | >>5 | none
 range | size | 5x | none
 range | size | +5 | none
+range | size | 0.5kb | 512..512
+range | size | 1.5 | 1..1
+range | size | 18446744073709551615 | 18446744073709551615..18446744073709551615
+range | size | 18446744073709551616 | none
+range | size | 16777216tb | none
+range | size | >18446744073709551615 | none
 range | size | | none
 # range: age, in whole seconds
 range | age | 7d | -..604799

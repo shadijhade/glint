@@ -198,6 +198,34 @@ fn a_number_takes_no_sign() {
 }
 
 #[test]
+fn a_number_past_the_largest_is_refused() {
+    for bad in [
+        "size:99999999999999999999",
+        "size:<=99999999999999999999",
+        "size:16777216tb",
+        "size:18446744073709551615.5",
+        "size:>18446744073709551615",
+        "width:>18446744073709551615",
+        "duration:99999999999999999999",
+        "duration:5124095576030432h",
+        "duration:5124095576030432.5h",
+        "duration:>18446744073709551615",
+    ] {
+        assert!(parse(bad).is_err(), "{bad}");
+    }
+    let size = |query: &str| parse(query).unwrap().filters.size();
+    assert_eq!(size("size:18446744073709551615").max, Some(u64::MAX));
+    assert_eq!(size("size:>=16777215tb").min, Some(16_777_215 << 40));
+    assert_eq!(
+        parse("duration:5124095576030431h").unwrap().filters.props(),
+        [Prop::Duration(Range {
+            min: Some(18_446_744_073_709_551_600),
+            max: Some(18_446_744_073_709_551_600)
+        })]
+    );
+}
+
+#[test]
 fn the_filters_say_which_kinds_of_item_can_pass() {
     let keeps = |query: &str| {
         let f = parse(query).unwrap().filters;

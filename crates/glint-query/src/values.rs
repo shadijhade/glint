@@ -27,11 +27,11 @@ fn age_bound(op: &str, secs: u64) -> Option<Range> {
 }
 
 /// The range `op n` names: more than `n` (`>`), at least (`>=`), less than (`<`), at most (`<=`) or exactly
-/// (`=`). `None` for another operator, and for less than 0.
+/// (`=`). `None` for another operator, for less than 0 and for more than `u64::MAX`.
 fn bound(op: &str, n: u64) -> Option<Range> {
     Some(match op {
         ">" => Range {
-            min: Some(n.saturating_add(1)),
+            min: Some(n.checked_add(1)?),
             max: None,
         },
         ">=" => Range {
@@ -82,14 +82,23 @@ pub(crate) fn seconds(text: &str) -> Option<u64> {
         .find(|c: char| !(c.is_ascii_digit() || c == '.'))
         .unwrap_or(text.len());
     let (number, unit) = text.split_at(at);
-    let number: f64 = number.parse().ok()?;
-    let unit = match unit.to_ascii_lowercase().as_str() {
-        "" | "s" | "sec" => 1.0,
-        "m" | "min" => 60.0,
-        "h" | "hr" => 3600.0,
+    let unit: u64 = match unit.to_ascii_lowercase().as_str() {
+        "" | "s" | "sec" => 1,
+        "m" | "min" => 60,
+        "h" | "hr" => 3600,
         _ => return None,
     };
-    Some(saturating_u64((number * unit).round()))
+    if let Some(n) = digits(number) {
+        return n.checked_mul(unit);
+    }
+    let number: f64 = number.parse().ok()?;
+    below_2_64((number * nearest_f64(unit)).round())
+}
+
+/// `x` rounded down, or `None` from 2^64 on, where `u64` ends. `x` isn't negative.
+fn below_2_64(x: f64) -> Option<u64> {
+    // u64::MAX is 2^64 - 1, which an f64 holds as 2^64.
+    (x < nearest_f64(u64::MAX)).then(|| saturating_u64(x))
 }
 
 /// `2024`, `2024-06` or `2024-06-15`, as the first day of that year, month or day and the first day after it.
@@ -144,13 +153,13 @@ pub(crate) fn split_op(value: &str) -> (&str, &str) {
     )
 }
 
-/// "10mb", "1.5gb" or "300" (bytes), in bytes.
+/// "10mb", "1.5gb" or "300" (bytes), in bytes, or `None` past `u64::MAX` bytes. A fraction of a byte is
+/// dropped.
 pub(crate) fn size(text: &str) -> Option<u64> {
     let at = text
         .find(|c: char| !(c.is_ascii_digit() || c == '.'))
         .unwrap_or(text.len());
     let (number, unit) = text.split_at(at);
-    let number: f64 = number.parse().ok()?;
     let unit: u64 = match unit.to_ascii_lowercase().as_str() {
         "" | "b" => 1,
         "k" | "kb" => 1 << 10,
@@ -159,7 +168,11 @@ pub(crate) fn size(text: &str) -> Option<u64> {
         "t" | "tb" => 1 << 40,
         _ => return None,
     };
-    Some(saturating_u64(number * nearest_f64(unit)))
+    if let Some(n) = digits(number) {
+        return n.checked_mul(unit);
+    }
+    let number: f64 = number.parse().ok()?;
+    below_2_64(number * nearest_f64(unit))
 }
 
 /// "12h", "7d", "2w" or "1y", in seconds.
