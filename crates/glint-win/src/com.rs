@@ -2,11 +2,13 @@
 //! object.
 
 use crate::error::{CallError, Named};
+use std::cell::Cell;
 use std::ffi::OsString;
 use std::marker::PhantomData;
 use std::mem::ManuallyDrop;
 use std::os::windows::ffi::OsStringExt;
 use std::sync::Once;
+use std::sync::atomic::{AtomicU64, Ordering};
 use windows::Win32::Foundation::RPC_E_WRONG_THREAD;
 use windows::Win32::System::Com::{
     COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCancelCall, CoEnableCallCancellation, CoInitializeEx,
@@ -147,9 +149,8 @@ impl Drop for CoTaskString {
 /// pointers, cells, a window handle) mustn't cross threads. Here any other thread gets an error, and a value dropped on
 /// another thread is left as it is rather than released there.
 pub struct OnThread<T> {
-    /// The Windows id of the thread that made it. Windows reuses an id only after its thread has ended, and from then on
-    /// the thread that has it is the only one that can reach the value.
-    thread: u32,
+    /// The thread that made it.
+    thread: ThreadNumber,
     value: ManuallyDrop<T>,
 }
 
@@ -166,7 +167,7 @@ impl<T> OnThread<T> {
     /// Keeps `value` for the current thread.
     pub fn new(value: T) -> Self {
         Self {
-            thread: this_thread(),
+            thread: ThreadNumber::current(),
             value: ManuallyDrop::new(value),
         }
     }
@@ -177,7 +178,7 @@ impl<T> OnThread<T> {
     ///
     /// `RPC_E_WRONG_THREAD` on any other thread: what COM itself says when an object is called from the wrong thread.
     pub fn get(&self) -> windows::core::Result<&T> {
-        if this_thread() == self.thread {
+        if ThreadNumber::current() == self.thread {
             Ok(&self.value)
         } else {
             Err(RPC_E_WRONG_THREAD.into())
@@ -187,23 +188,49 @@ impl<T> OnThread<T> {
 
 impl<T> Drop for OnThread<T> {
     fn drop(&mut self) {
-        if this_thread() == self.thread {
+        if ThreadNumber::current() == self.thread {
             // SAFETY: dropped once, here, on the thread the value belongs to; `value` isn't used again.
             unsafe { ManuallyDrop::drop(&mut self.value) };
         }
     }
 }
 
-// SAFETY: the value is reached (`get`) and dropped only on the thread that made it. On any other thread an `OnThread`
-// is an id and bytes nothing reads, so moving it there is sound whatever `T` is.
+// SAFETY: the value is reached (`get`) and dropped only on the thread that made it, whose number no other thread of the
+// run has. On any other thread an `OnThread` is a number and bytes nothing reads, so moving it there is sound whatever
+// `T` is.
 unsafe impl<T> Send for OnThread<T> {}
 
 // SAFETY: a shared `OnThread` gives out `&T` only on the thread that made it (see `get`), so no two threads ever hold
 // a `&T` at the same time.
 unsafe impl<T> Sync for OnThread<T> {}
 
-/// The Windows id of the calling thread. Unlike `std::thread::current`, it works while a thread's locals are being
-/// torn down, when Windows may release a COM object for the last time.
+/// A number that no other thread of the run has, unlike Windows' id, which a new thread gets once its thread has ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct ThreadNumber(u64);
+
+impl ThreadNumber {
+    /// The calling thread's, which can be read until the thread ends. `std::thread::current` panics once the thread's
+    /// locals are torn down, and Windows may release a COM object for the last time after that.
+    fn current() -> Self {
+        // Process-wide, so that each thread takes a number no other thread has.
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        thread_local! {
+            // A `const` thread local of a type without drop glue is never torn down, so it can be read until the
+            // thread ends. Zero until the thread first asks.
+            static NUMBER: Cell<u64> = const { Cell::new(0) };
+        }
+        match NUMBER.get() {
+            0 => {
+                let number = NEXT.fetch_add(1, Ordering::Relaxed);
+                NUMBER.set(number);
+                Self(number)
+            }
+            number => Self(number),
+        }
+    }
+}
+
+/// The Windows id of the calling thread.
 pub(crate) fn this_thread() -> u32 {
     // SAFETY: no arguments, nothing to uphold.
     unsafe { GetCurrentThreadId() }
@@ -212,9 +239,11 @@ pub(crate) fn this_thread() -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::cell::Cell;
+    use std::cell::RefCell;
+    use std::collections::HashMap;
     use std::rc::Rc;
-    use std::sync::Arc;
+    use std::sync::atomic::AtomicUsize;
+    use std::sync::{Arc, Mutex};
     use windows::Win32::Foundation::{E_FAIL, RPC_E_CHANGED_MODE};
     use windows::Win32::System::Com::{
         APTTYPE, APTTYPE_MAINSTA, APTTYPE_MTA, APTTYPE_STA, APTTYPEQUALIFIER, COINIT_MULTITHREADED, CoGetApartmentType,
@@ -363,6 +392,78 @@ mod tests {
             .join()
             .expect("the other thread finishes");
         assert_eq!(code, Err(RPC_E_WRONG_THREAD));
+    }
+
+    /// Counts the times it is dropped.
+    struct Counted(Arc<AtomicUsize>);
+
+    impl Drop for Counted {
+        fn drop(&mut self) {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    #[test]
+    fn a_later_thread_with_the_id_of_an_ended_maker_neither_reaches_nor_drops_its_value() {
+        let drops = Arc::new(AtomicUsize::new(0));
+        // Values made on threads that have ended, by the ids of those threads. Windows gives such an id to a new thread
+        // once nothing holds the old one open, which `join` sees to, though only after thousands of other threads were
+        // made. Another process may take an id, so there are several.
+        let kept: HashMap<u32, OnThread<Counted>> = (0..64)
+            .map(|_| {
+                let counted = Counted(Arc::clone(&drops));
+                std::thread::spawn(move || (this_thread(), OnThread::new(counted)))
+                    .join()
+                    .expect("the maker finishes")
+            })
+            .collect();
+        let kept = Arc::new(Mutex::new(kept));
+        let reached = (0..100_000).find_map(|_| {
+            let kept = Arc::clone(&kept);
+            std::thread::spawn(move || {
+                let value = kept
+                    .lock()
+                    .expect("no thread panics holding it")
+                    .remove(&this_thread())?;
+                // Dropped here, on the thread with the maker's id.
+                Some(value.get().is_ok())
+            })
+            .join()
+            .expect("the thread finishes")
+        });
+        assert_eq!(
+            reached,
+            Some(false),
+            "a thread with an ended maker's id can't reach the value"
+        );
+        assert_eq!(drops.load(Ordering::SeqCst), 0, "nor drop it");
+    }
+
+    #[test]
+    fn a_value_kept_in_a_thread_local_is_dropped_when_the_thread_ends() {
+        thread_local! {
+            static KEPT: RefCell<Option<OnThread<Counted>>> = const { RefCell::new(None) };
+        }
+        let drops = Arc::new(AtomicUsize::new(0));
+        let counted = Counted(Arc::clone(&drops));
+        std::thread::spawn(move || KEPT.set(Some(OnThread::new(counted))))
+            .join()
+            .expect("the thread finishes");
+        assert_eq!(
+            drops.load(Ordering::SeqCst),
+            1,
+            "dropped while the thread's locals were torn down"
+        );
+    }
+
+    #[test]
+    fn each_thread_keeps_a_number_of_its_own() {
+        let here = ThreadNumber::current();
+        assert_eq!(ThreadNumber::current(), here);
+        let there = std::thread::spawn(ThreadNumber::current)
+            .join()
+            .expect("the thread finishes");
+        assert_ne!(there, here);
     }
 
     #[test]
