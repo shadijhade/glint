@@ -33,7 +33,7 @@ pub struct Link<'a> {
     /// The link's tooltip.
     pub description: &'a str,
     /// The file whose icon the link shows.
-    pub icon: &'a str,
+    pub icon: &'a Path,
     /// The icon's index in that file, or its resource id when negative.
     pub icon_index: i32,
 }
@@ -77,7 +77,7 @@ impl Links {
                 .SetDescription(&HSTRING::from(link.description))
                 .named("IShellLinkW::SetDescription")?;
             shell_link
-                .SetIconLocation(&HSTRING::from(link.icon), link.icon_index)
+                .SetIconLocation(&HSTRING::from(link.icon.as_os_str()), link.icon_index)
                 .named("IShellLinkW::SetIconLocation")?;
         }
         let store: IPropertyStore = shell_link.cast().named("QueryInterface")?;
@@ -204,7 +204,7 @@ mod tests {
             arguments,
             title: "Title",
             description: "A link",
-            icon: r"C:\Windows\explorer.exe",
+            icon: Path::new(r"C:\Windows\explorer.exe"),
             icon_index: 0,
         }
     }

@@ -328,7 +328,7 @@ pub struct LinkSpec {
     /// The tooltip.
     pub description: String,
     /// The file whose icon it shows.
-    pub icon_path: String,
+    pub icon_path: PathBuf,
     /// The icon's index in that file.
     pub icon_index: i32,
 }
@@ -350,27 +350,27 @@ fn system32(file: &str) -> String {
 /// The Jump List's Tasks: This PC, Quick search and the Recycle Bin. `own_icon` is Glint's own exe, whose icon
 /// the first two show; `system32` is Windows' System32 folder (for imageres.dll's Recycle Bin icon).
 #[must_use]
-pub fn task_links(own_icon: &str, system32: &str) -> Vec<LinkSpec> {
+pub fn task_links(own_icon: &Path, system32: &Path) -> Vec<LinkSpec> {
     vec![
         LinkSpec {
             args: r#""this-pc:""#.into(),
             title: "This PC".into(),
             description: "Open This PC in Glint".into(),
-            icon_path: own_icon.into(),
+            icon_path: own_icon.to_path_buf(),
             icon_index: 0,
         },
         LinkSpec {
             args: "--quick-search".into(),
             title: "Quick search".into(),
             description: "Search every drive".into(),
-            icon_path: own_icon.into(),
+            icon_path: own_icon.to_path_buf(),
             icon_index: 0,
         },
         LinkSpec {
             args: r#""shell:RecycleBinFolder""#.into(),
             title: "Recycle Bin".into(),
             description: "Open the Recycle Bin in Glint".into(),
-            icon_path: format!(r"{system32}\imageres.dll"),
+            icon_path: system32.join("imageres.dll"),
             icon_index: -55,
         },
     ]
@@ -387,7 +387,7 @@ pub fn folder_links(
     slots: u32,
     removed: &[String],
     is_dir: impl Fn(&str) -> bool,
-    shell32: &str,
+    shell32: &Path,
 ) -> Vec<LinkSpec> {
     let frequent: &[String] = if shows_recent { frequent } else { &[] };
     let most = usize::try_from(slots).unwrap_or(FOLDERS).clamp(4, FOLDERS);
@@ -405,7 +405,7 @@ pub fn folder_links(
             args,
             title,
             description: folder.clone(),
-            icon_path: shell32.into(),
+            icon_path: shell32.to_path_buf(),
             icon_index: 3,
         });
     }
@@ -627,7 +627,6 @@ mod imp {
         let icon = std::env::current_exe().map_err(JumpListError::NoIcon)?;
         let (pinned, frequent, recent) = (pinned.to_vec(), frequent.to_vec(), shows_recent());
         in_sta(move || -> Result<(), CallError> {
-            let icon_str = icon.to_string_lossy().into_owned();
             let sys = system32("");
             let sys = sys
                 .trim_end_matches('\\')
@@ -639,14 +638,14 @@ mod imp {
 
             // A link that can't be made is left out, as a list without it is still worth saving.
             if let Ok(mut tasks) = Links::new() {
-                for spec in task_links(&icon_str, &system_dir) {
+                for spec in task_links(&icon, Path::new(&system_dir)) {
                     let _ = tasks.add(&link(&exe, &spec));
                 }
                 let _ = list.set_tasks(&tasks);
             }
 
             if let Ok(mut places) = Links::new() {
-                let shell32 = format!(r"{system_dir}\shell32.dll");
+                let shell32 = Path::new(&system_dir).join("shell32.dll");
                 let folders = folder_links(
                     &pinned,
                     &frequent,
@@ -1013,15 +1012,23 @@ mod tests {
 
     #[test]
     fn builds_the_three_tasks() {
-        let tasks = task_links(r"C:\Glint\Glint.exe", r"C:\Windows\System32");
+        let tasks = task_links(Path::new(r"C:\Glint\Glint.exe"), Path::new(r"C:\Windows\System32"));
         let titles: Vec<&str> = tasks.iter().map(|t| t.title.as_str()).collect();
         assert_eq!(titles, ["This PC", "Quick search", "Recycle Bin"]);
         assert_eq!(tasks[0].args, r#""this-pc:""#);
         assert_eq!(tasks[1].args, "--quick-search");
-        assert_eq!(tasks[0].icon_path, r"C:\Glint\Glint.exe");
+        assert_eq!(tasks[0].icon_path, Path::new(r"C:\Glint\Glint.exe"));
         assert_eq!(tasks[2].args, r#""shell:RecycleBinFolder""#);
-        assert_eq!(tasks[2].icon_path, r"C:\Windows\System32\imageres.dll");
+        assert_eq!(tasks[2].icon_path, Path::new(r"C:\Windows\System32\imageres.dll"));
         assert_eq!(tasks[2].icon_index, -55);
+    }
+
+    #[test]
+    fn a_task_shows_the_icon_of_an_exe_whose_path_is_not_valid_unicode() {
+        let exe = crate::explorer::fake::path_with_unit(r"C:\Glint", 0xD800, r"\Glint.exe");
+        let tasks = task_links(&exe, Path::new(r"C:\Windows\System32"));
+        assert_eq!(tasks[0].icon_path, exe);
+        assert_eq!(tasks[1].icon_path, exe);
     }
 
     fn list(items: &[&str]) -> Vec<String> {
@@ -1039,7 +1046,7 @@ mod tests {
             10,
             &[],
             |_| true,
-            r"C:\Windows\System32\shell32.dll",
+            Path::new(r"C:\Windows\System32\shell32.dll"),
         );
         let titles: Vec<&str> = links.iter().map(|l| l.title.as_str()).collect();
         // A drive's root has no file name: the path itself is the title.
@@ -1053,7 +1060,7 @@ mod tests {
     fn most_used_folders_stay_out_when_windows_does_not_track_recent_items() {
         let pinned = list(&[r"C:\Work"]);
         let frequent = list(&[r"C:\Other"]);
-        let links = folder_links(&pinned, &frequent, false, 10, &[], |_| true, "s.dll");
+        let links = folder_links(&pinned, &frequent, false, 10, &[], |_| true, Path::new("s.dll"));
         assert_eq!(links.len(), 1);
         assert_eq!(links[0].title, "Work");
     }
@@ -1062,10 +1069,11 @@ mod tests {
     fn folders_skip_removed_and_missing_ones_and_stop_at_the_room_there_is() {
         let pinned: Vec<String> = (0..20).map(|i| format!(r"C:\F{i}")).collect();
         // Room for 2 is raised to the least used, 4; room for 50 is cut to 10.
-        assert_eq!(folder_links(&pinned, &[], true, 2, &[], |_| true, "s").len(), 4);
-        assert_eq!(folder_links(&pinned, &[], true, 50, &[], |_| true, "s").len(), 10);
+        let shell32 = Path::new("s");
+        assert_eq!(folder_links(&pinned, &[], true, 2, &[], |_| true, shell32).len(), 4);
+        assert_eq!(folder_links(&pinned, &[], true, 50, &[], |_| true, shell32).len(), 10);
         let removed = vec![quoted(r"C:\F0")];
-        let links = folder_links(&pinned, &[], true, 10, &removed, |f| f != r"C:\F1", "s");
+        let links = folder_links(&pinned, &[], true, 10, &removed, |f| f != r"C:\F1", shell32);
         assert_eq!(links[0].title, "F2");
         assert!(links.iter().all(|l| l.title != "F0" && l.title != "F1"));
         assert_eq!(links.len(), 10);
