@@ -4,15 +4,16 @@
 Usage:
     python scripts/dev/unreached-fns.py [--crate NAME ...] [--min-lines N]
 
-For each crate (glint-core, glint-model and glint-ui unless --crate names others; shadui-index can be asked for), it
-reads every .rs file, blanks comments, strings and character literals, and sets test code aside: files named
+For each crate (glint-core, glint-model, glint-kit and glint-ui unless --crate names others; shadui-index can be asked
+for), it reads every .rs file, blanks comments, strings and character literals, and sets test code aside: files named
 tests.rs, *_tests.rs, tests_*.rs, fake*.rs or testing.rs, files under a tests/ folder, modules declared under
 #[cfg(test)], and #[cfg(test)] items. A function is live when its name appears in the code that uses the crate
-(crates/glint/src for glint-ui; glint-ui and glint for glint-core and glint-model; glint-core, glint-ui and the
-service's main.rs for shadui-index), anywhere in the crate outside function bodies (statics, macros, use lines), in
-an attribute that names functions (serde's with, default, serialize_with...), or in the body of a live function;
-every method of a trait impl is live. What is left is printed per file, biggest first, with their line and length;
-"~" marks a function that isn't pub, and "tests" one that tests (or other unreached functions) still call.
+(crates/glint/src for glint-ui; glint-ui for glint-kit; glint-kit, glint-ui and glint for glint-core and glint-model;
+glint-core, glint-ui and the service's main.rs for shadui-index), anywhere in the crate outside function bodies
+(statics, macros, use lines), in an attribute that names functions (serde's with, default, serialize_with...), or in
+the body of a live function; every method of a trait impl is live. What is left is printed per file, biggest first,
+with their line and length; "~" marks a function that isn't pub, and "tests" one that tests (or other unreached
+functions) still call.
 
 It matches by name only, so a dead function whose name is common (start, new, render) looks alive. The second list
 covers free pub functions for that: those never named with their module outside it (content::start,
@@ -30,12 +31,13 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 USERS = {
-    "glint-core": ["crates/glint-ui/src", "crates/glint/src"],
-    "glint-model": ["crates/glint-ui/src", "crates/glint/src"],
+    "glint-core": ["crates/glint-kit/src", "crates/glint-ui/src", "crates/glint/src"],
+    "glint-model": ["crates/glint-kit/src", "crates/glint-ui/src", "crates/glint/src"],
+    "glint-kit": ["crates/glint-ui/src"],
     "glint-ui": ["crates/glint/src"],
     "shadui-index": ["crates/glint-core/src", "crates/glint-ui/src", "crates/shadui-index/src/main.rs"],
 }
-DEFAULT_CRATES = ["glint-core", "glint-model", "glint-ui"]
+DEFAULT_CRATES = ["glint-core", "glint-model", "glint-kit", "glint-ui"]
 WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 FN = re.compile(r"(?m)^[ \t]*(pub(?:\([^)]*\))?\s+)?(?:(?:const|async|unsafe|extern)\s+)*fn\s+([A-Za-z_][A-Za-z0-9_]*)")
 BLOCK = re.compile(r"(?m)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?(?:unsafe\s+)?(impl|trait|mod)\b(?:\s+([A-Za-z_]\w*))?")
@@ -45,10 +47,14 @@ ALIAS = re.compile(r"\b([A-Za-z_]\w*)\s+as\s+([A-Za-z_]\w*)\b")
 # Attribute keys whose string names a function or a module of them: #[serde(with = "b64", default = "default_port")].
 NAMING_KEY = re.compile(r'\b(?:with|serialize_with|deserialize_with|default|skip_serializing_if|getter|from|try_from|into)'
                         r'\s*=\s*"([^"]*)"')
-CFG_TEST = re.compile(r"#\[(?:cfg\(test\)|test)\]")
+# Test code: #[test], #[cfg(test)], and #[cfg(any(test, feature = "test-support"))], which a crate's test helpers
+# for the crates above it carry (glint-kit's). The code is searched with its strings blanked, so the feature's name
+# is 14 spaces there.
+TEST_CFG = r'cfg\((?:test|any\(test,\s*feature\s*=\s*(?:"test-support"| {14})\))\)'
+CFG_TEST = re.compile(rf"#\[(?:{TEST_CFG}|test)\]")
 ITEM = re.compile(r"\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?(?:(?:unsafe|async|const|extern)\s+)*"
                   r"(mod|impl|fn|struct|enum|trait|const|static|type|use|macro_rules!)\b")
-TEST_MOD = re.compile(r"#\[cfg\(test\)\]\s*(?:#\[path\s*=\s*\"([^\"]+)\"\]\s*)?(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;")
+TEST_MOD = re.compile(rf"#\[{TEST_CFG}\]\s*(?:#\[path\s*=\s*\"([^\"]+)\"\]\s*)?(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;")
 
 
 def blank(text):
