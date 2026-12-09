@@ -3,6 +3,7 @@
 
 mod backup;
 mod files;
+mod handle;
 mod pipes;
 mod process;
 mod registry;
@@ -19,6 +20,7 @@ pub(crate) use files::{
     ByReference, DRIVE_REMOTE, drive_type, file_attributes, file_information, fixed_drives, local_file_time,
     open_by_id, open_by_reference, open_in, volume_information, volume_mount_paths, volume_names,
 };
+pub(crate) use handle::Handle;
 #[cfg(test)]
 pub(crate) use pipes::TestPipe;
 pub(crate) use pipes::{pipe_available, wait_for_pipe};
@@ -45,9 +47,9 @@ use std::mem::ManuallyDrop;
 use std::ops::{Deref, DerefMut};
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::fs::OpenOptionsExt;
-use std::os::windows::io::{FromRawHandle, IntoRawHandle};
+use std::os::windows::io::FromRawHandle;
 use std::path::Path;
-use windows::Win32::Foundation::{CloseHandle, HANDLE, HLOCAL, LocalFree};
+use windows::Win32::Foundation::{HLOCAL, LocalFree};
 use windows::Win32::Storage::FileSystem::FILE_FLAG_OVERLAPPED;
 
 /// A NUL-terminated UTF-16 copy of `text`.
@@ -71,34 +73,6 @@ pub(crate) fn os_error(e: impl Borrow<windows::core::Error>) -> io::Error {
 #[derive(Debug, thiserror::Error)]
 #[error("{}", .0.message())]
 struct WindowsError(#[source] windows::core::Error);
-
-/// An owned kernel handle, closed when dropped.
-#[derive(Debug)]
-pub struct Handle(pub HANDLE);
-
-// SAFETY: a kernel handle is a number that is good on every thread of the process; all this value does to it on
-// its own is close it, once, when it drops.
-unsafe impl Send for Handle {}
-// SAFETY: what threads do to the object through a shared handle (signal an event, read a pipe), Windows itself
-// keeps in order.
-unsafe impl Sync for Handle {}
-
-impl Drop for Handle {
-    fn drop(&mut self) {
-        if !self.0.is_invalid() {
-            // A close that fails leaves nothing to undo, and a drop has nowhere to report it.
-            // SAFETY: the handle belongs to this value alone and isn't the invalid one, as checked, so it is closed
-            // once, here.
-            let _ = unsafe { CloseHandle(self.0) };
-        }
-    }
-}
-
-impl From<File> for Handle {
-    fn from(file: File) -> Self {
-        Handle(HANDLE(file.into_raw_handle()))
-    }
-}
 
 /// A handle opened for synchronous I/O: a read or a control call on it is over when the call returns, so Windows
 /// writes nothing to the caller's buffers after that. Only this module and its children make one, each from a handle
