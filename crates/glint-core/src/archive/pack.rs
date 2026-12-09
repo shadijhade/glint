@@ -7,6 +7,7 @@ use super::{Skipped, stream};
 use glint_model::marks::BESIDE_NAME;
 use glint_model::marks::lines::{Beside, Line, write_beside};
 use glint_model::paths::into_text;
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::Read;
@@ -167,36 +168,67 @@ pub(super) fn check_read(written: usize, items: &[Item], skipped: &[Skipped]) ->
     Err(skipped.first().cloned().map_or(Error::NothingRead, Error::NoneRead))
 }
 
-/// Reads a file into an archive, counting what it read for the progress and stopping on Cancel.
+/// How far the writing of an archive has come: bytes done of the total, reported at most every 100 ms, and the tab's
+/// Cancel.
+pub(super) struct Tally<'a> {
+    done: Cell<u64>,
+    total: u64,
+    reported: Cell<Instant>,
+    cancel: &'a AtomicBool,
+    progress: &'a dyn Fn(u64, u64),
+}
+
+impl<'a> Tally<'a> {
+    pub(super) fn new(total: u64, cancel: &'a AtomicBool, progress: &'a dyn Fn(u64, u64)) -> Tally<'a> {
+        Tally {
+            done: Cell::new(0),
+            total,
+            reported: Cell::new(Instant::now()),
+            cancel,
+            progress,
+        }
+    }
+
+    /// Counts `n` more bytes done.
+    pub(super) fn add(&self, n: u64) {
+        let done = self.done.get() + n;
+        self.done.set(done);
+        if self.reported.get().elapsed().as_millis() >= 100 {
+            (self.progress)(done, self.total);
+            self.reported.set(Instant::now());
+        }
+    }
+
+    /// Whether the tab has cancelled.
+    pub(super) fn stopped(&self) -> bool {
+        self.cancel.load(Ordering::Relaxed)
+    }
+
+    /// `e`, or [`Error::Cancelled`] once the tab has cancelled: a read that Cancel stopped fails like any other.
+    pub(super) fn cancelled_or(&self, e: impl Into<Error>) -> Error {
+        if self.stopped() { Error::Cancelled } else { e.into() }
+    }
+
+    /// Reports the whole total as done.
+    pub(super) fn finish(&self) {
+        (self.progress)(self.total, self.total);
+    }
+}
+
+/// Reads a file into an archive, counting what it read in a [`Tally`] and stopping on its Cancel.
 pub(super) struct Counted<'a, R> {
     pub(super) inner: R,
-    pub(super) done: &'a mut u64,
-    pub(super) total: u64,
-    pub(super) cancel: &'a AtomicBool,
-    pub(super) reported: &'a mut Instant,
-    pub(super) progress: &'a mut dyn FnMut(u64, u64),
+    pub(super) tally: &'a Tally<'a>,
 }
 
 impl<R: Read> Read for Counted<'_, R> {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        if self.cancel.load(Ordering::Relaxed) {
+        if self.tally.stopped() {
             return Err(stream::stopped());
         }
         let n = self.inner.read(buf)?;
-        *self.done += n as u64;
-        if self.reported.elapsed().as_millis() >= 100 {
-            (self.progress)(*self.done, self.total);
-            *self.reported = Instant::now();
-        }
+        self.tally.add(n as u64);
         Ok(n)
-    }
-}
-
-pub(super) fn cancelled_or(e: impl Into<Error>, cancel: &AtomicBool) -> Error {
-    if cancel.load(Ordering::Relaxed) {
-        Error::Cancelled
-    } else {
-        e.into()
     }
 }
 

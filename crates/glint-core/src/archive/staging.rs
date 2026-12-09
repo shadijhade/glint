@@ -133,7 +133,7 @@ pub async fn archive_compress(
             format,
             password.as_deref(),
             cancel,
-            &mut |done, total| {
+            &|done, total| {
                 let _ = on_progress.send(StageProgress { done, total });
             },
         ) {
