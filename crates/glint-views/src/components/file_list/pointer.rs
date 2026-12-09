@@ -161,7 +161,7 @@ impl FileList {
         if inward && tab.view == crate::explorer::ViewMode::List {
             let anchor = self.anchor_at(Some(at), window);
             cx.emit(FileListEvent::ZoomIn { anchor });
-        } else if !std::mem::replace(&mut self.wheel.said, true) {
+        } else if self.wheel.first_bump() {
             cx.emit(FileListEvent::Limit { inward });
         }
     }

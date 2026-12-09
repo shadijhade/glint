@@ -380,7 +380,7 @@ impl FileGrid {
         } else if !inward {
             let anchor = self.anchor_at(Some(at));
             cx.emit(FileGridEvent::ZoomOut { anchor });
-        } else if !std::mem::replace(&mut self.wheel.said, true) {
+        } else if self.wheel.first_bump() {
             cx.emit(FileGridEvent::Limit { inward });
         }
     }

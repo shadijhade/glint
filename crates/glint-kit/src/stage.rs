@@ -627,13 +627,13 @@ const PINCH_NOTCH: f32 = 1.5;
 
 /// Counts the wheel's turning (with Ctrl) and a pinch's spreading into notches of zoom: from the list to the
 /// grid's smallest tiles, on to its biggest, and back. Where the zoom ends (the list going out, the biggest
-/// tiles going in) the stage gives a little, once a spin.
+/// tiles going in) the stage gives a little, once a spin ([`Notches::first_bump`]).
 #[derive(Default)]
 pub struct Notches {
     turned: f32,
     last: Option<(Instant, bool)>,
-    /// Whether the spin under way has said that the zoom ends here.
-    pub said: bool,
+    /// Whether the spin under way has run into the end of the zoom.
+    bumped: bool,
 }
 
 /// What a movement of the wheel or the fingers came to.
@@ -676,7 +676,7 @@ impl Notches {
         });
         if fresh {
             self.turned = 0.;
-            self.said = false;
+            self.bumped = false;
         }
         self.last = Some((now, inward));
         self.turned += delta;
@@ -686,6 +686,12 @@ impl Notches {
             steps: glint_model::num::saturating_i64(steps.clamp(-16., 16.)),
             fresh,
         }
+    }
+
+    /// True the first time the spin under way runs into the end of the zoom, and false after that until the next
+    /// spin begins.
+    pub fn first_bump(&mut self) -> bool {
+        !std::mem::replace(&mut self.bumped, true)
     }
 }
 
@@ -974,6 +980,23 @@ mod tests {
         // So is whatever comes after a pause.
         assert_eq!(notches.turn(-notch, at(900)), Turn { steps: -1, fresh: true });
         assert_eq!(notches.turn(0., at(950)), Turn { steps: 0, fresh: false });
+    }
+
+    #[test]
+    fn a_spin_runs_into_the_end_of_the_zoom_once() {
+        let mut notches = Notches::default();
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        notches.turn(NOTCH, at(0));
+        assert!(notches.first_bump());
+        notches.turn(NOTCH, at(100));
+        assert!(!notches.first_bump());
+        // A pause begins another spin, and so does a turn the other way.
+        notches.turn(NOTCH, at(600));
+        assert!(notches.first_bump());
+        notches.turn(-NOTCH, at(700));
+        assert!(notches.first_bump());
+        assert!(!notches.first_bump());
     }
 
     #[test]
