@@ -9,7 +9,7 @@ use super::super::read::{Format, Source};
 use super::super::stream::Scan;
 use super::super::tree::{self, ENCRYPTED};
 use super::super::{Error as ArchiveError, Failure, Skipped, guarded};
-use super::{Error, WriteError, is_top_marks, merged_marks, named, read_top_marks, rewrite, top_names};
+use super::{Error, Stamp, WriteError, is_top_marks, merged_marks, named, read_top_marks, rewrite, top_names};
 use glint_model::marks::lines::BESIDE_MAX_BYTES;
 use sevenz_rust2::{Archive as SevenZ, ArchiveEntry, ArchiveWriter, Password};
 use std::fs::File;
@@ -25,6 +25,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// As [`super::add_to`].
 pub(super) fn add_to_7z(
     archive: &Path,
+    stamp: &Stamp,
     tops: Vec<Vec<Item>>,
     mut skipped: Vec<Skipped>,
     cancel: &AtomicBool,
@@ -46,7 +47,7 @@ pub(super) fn add_to_7z(
     let (marks, replaced) = merged_marks(marks_lines(&items), read_top_marks(texts), &items);
     let original = Original::new(archive, &source, seven_z, if replaced { marks_at } else { Vec::new() });
     let tally = Tally::new(original.bytes() + added, cancel, progress);
-    rewrite(archive, |file| {
+    rewrite(archive, stamp, |file| {
         write_7z(file, &original, &items, marks, &tally, &mut skipped)
     })?;
     tally.finish();

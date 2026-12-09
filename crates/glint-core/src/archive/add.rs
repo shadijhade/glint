@@ -1,7 +1,8 @@
 //! Adding files and folders to an existing zip or 7z. A new archive is written next to it under a temp name, with the
 //! original's entries copied as they are stored, then the new items packed as Compress packs them, and the archive's
-//! top `.glint-marks` merged with theirs. Only once the new archive reads back as written does `ReplaceFileW` put it
-//! in the original's place, so a failure or Cancel leaves the archive as it was.
+//! top `.glint-marks` merged with theirs. Only once the new archive reads back as written, and no other program has
+//! written the original meanwhile, does `ReplaceFileW` put it in the original's place, so a failure or Cancel leaves
+//! the archive as it was.
 
 mod sevenz;
 
@@ -20,6 +21,7 @@ use std::io::{self, BufReader, BufWriter, IntoInnerError, Read, Seek, SeekFrom};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
+use std::time::SystemTime;
 use zip::read::ZipFileEntry;
 use zip::result::ZipError;
 use zip::{ZipArchive, ZipWriter};
@@ -46,6 +48,9 @@ pub enum Error {
     /// The new archive didn't read back as it was written.
     #[error("The new archive didn't read back as it was written, so the archive was left as it was")]
     Mismatch,
+    /// Another program wrote the archive while the new one was written, which would have lost that write.
+    #[error("The archive changed while files were added to it, so it was left as it was")]
+    Changed,
     /// The new archive couldn't take the original's place.
     #[error("The new archive couldn't take the old one's place: {0}")]
     Swap(io::Error),
@@ -99,6 +104,8 @@ pub(super) fn add_to(
     progress: &dyn Fn(u64, u64),
 ) -> Result<(u64, Vec<Skipped>), super::Error> {
     refuse(paths, archive)?;
+    // Taken before the archive is read, so that a write by another program while files are added is found.
+    let stamp = Stamp::of(archive).map_err(Failure::from)?;
     let format = format_of(archive)?;
     if !matches!(format, Format::Zip | Format::SevenZ) {
         return Err(Error::Unsupported(format).into());
@@ -115,9 +122,9 @@ pub(super) fn add_to(
     // What is read of the original can pass its length a little, as parts of it are read twice.
     let progress = |done: u64, total: u64| progress(done.min(total), total);
     let skipped = if format == Format::Zip {
-        add_to_zip(archive, tops, skipped, cancel, &progress)
+        add_to_zip(archive, &stamp, tops, skipped, cancel, &progress)
     } else {
-        sevenz::add_to_7z(archive, tops, skipped, cancel, &progress)
+        sevenz::add_to_7z(archive, &stamp, tops, skipped, cancel, &progress)
     }?;
     Ok((bytes, skipped))
 }
@@ -262,21 +269,48 @@ fn merged_marks(
     (entries, replaced)
 }
 
-/// Writes the new archive into a temp file next to `archive` with `write`, then swaps it into `archive`'s place. A
-/// panic in an archive writer fails like an error, so the temp file is removed all the same.
+/// The size and last-write time of a file, which a write to it changes.
+#[derive(Debug, PartialEq, Eq)]
+struct Stamp(u64, SystemTime);
+
+impl Stamp {
+    /// The stamp of the file at `path`.
+    ///
+    /// # Errors
+    ///
+    /// When its metadata can't be read.
+    fn of(path: &Path) -> io::Result<Stamp> {
+        let metadata = fs::metadata(path)?;
+        Ok(Stamp(metadata.len(), metadata.modified()?))
+    }
+}
+
+/// Writes the new archive into a temp file next to `archive` with `write`, then swaps it into `archive`'s place if
+/// `archive` still has the `stamp` it had before it was read. A panic in an archive writer fails like an error, so the
+/// temp file is removed all the same.
 ///
 /// # Errors
 ///
-/// What `write` fails with, [`CompressError::CompressorPanicked`] when it panics, or [`Error::Swap`] when the new
-/// archive can't take the original's place.
-fn rewrite(archive: &Path, write: impl FnOnce(&mut File) -> Result<(), WriteError>) -> Result<(), super::Error> {
+/// What `write` fails with, [`CompressError::CompressorPanicked`] when it panics, [`Error::Changed`] when another
+/// program wrote `archive` meanwhile, or [`Error::Swap`] when the new archive can't take its place.
+fn rewrite(
+    archive: &Path,
+    stamp: &Stamp,
+    write: impl FnOnce(&mut File) -> Result<(), WriteError>,
+) -> Result<(), super::Error> {
     fsx::through_temp(
         archive,
         |file: &mut File| {
             catch_unwind(AssertUnwindSafe(|| write(file)))
                 .unwrap_or_else(|_| Err(CompressError::CompressorPanicked.into()))
         },
-        |temp| glint_win::files::replace(archive, temp).map_err(|e| WriteError::Add(Error::Swap(e))),
+        |temp| {
+            // An archive that is gone is left to the swap, which fails for it.
+            if Stamp::of(archive).is_ok_and(|now| now != *stamp) {
+                return Err(WriteError::Add(Error::Changed));
+            }
+            glint_win::files::replace(archive, temp).map_err(|e| WriteError::Add(Error::Swap(e)))
+        },
     )?;
     Ok(())
 }
@@ -290,6 +324,7 @@ fn rewrite(archive: &Path, write: impl FnOnce(&mut File) -> Result<(), WriteErro
 /// As [`add_to`].
 fn add_to_zip(
     archive: &Path,
+    stamp: &Stamp,
     tops: Vec<Vec<Item>>,
     mut skipped: Vec<Skipped>,
     cancel: &AtomicBool,
@@ -345,7 +380,7 @@ fn add_to_zip(
     }
     let (marks, replaced) = merged_marks(marks_lines(&items), read_top_marks(texts), &items);
     let dropped = if replaced { marks_at } else { Vec::new() };
-    rewrite(archive, |file| {
+    rewrite(archive, stamp, |file| {
         write_zip(file, original, &dropped, &items, marks, &tally, &mut skipped)
     })?;
     tally.finish();
@@ -793,7 +828,7 @@ mod tests {
         let zip = dir.join("bundle.zip");
         write_zip(&zip, &[("a.txt", b"a")]);
         let before = fs::read(&zip).unwrap();
-        let result = rewrite(&zip, |file| {
+        let result = rewrite(&zip, &Stamp::of(&zip).unwrap(), |file| {
             file.write_all(b"half a zip")?;
             panic!("the writer failed part way");
         });
@@ -802,6 +837,23 @@ mod tests {
             "{result:?}"
         );
         assert_eq!(fs::read(&zip).unwrap(), before);
+        assert_eq!(fs::read_dir(&*dir).unwrap().count(), 1, "no temp file is left");
+    }
+
+    #[test]
+    fn an_archive_written_by_another_program_meanwhile_keeps_that_write() {
+        let dir = Scratch::new("add-changed");
+        let zip = dir.join("bundle.zip");
+        write_zip(&zip, &[("a.txt", b"a")]);
+        let stamp = Stamp::of(&zip).unwrap();
+        let result = rewrite(&zip, &stamp, |file| {
+            // Another program appends to the archive while the new one is written.
+            fs::OpenOptions::new().append(true).open(&zip)?.write_all(b"more")?;
+            file.write_all(b"the new archive")?;
+            Ok(())
+        });
+        assert!(matches!(result, Err(ArchiveError::Add(Error::Changed))), "{result:?}");
+        assert!(fs::read(&zip).unwrap().ends_with(b"more"), "the other write is kept");
         assert_eq!(fs::read_dir(&*dir).unwrap().count(), 1, "no temp file is left");
     }
 
