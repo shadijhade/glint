@@ -690,9 +690,9 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
         openers: Vec::new(),
         archive_top: tab.and_then(|t| {
             let archive = t.archive()?;
-            let same = |a: &str, b: &str| a.to_lowercase() == b.to_lowercase();
-            // The listing names the archive's folders as text.
-            (same(&t.location.text(), &archive.path) && same(&archive.path, &archive.outer)).then(|| {
+            // Compared in lower case, with closing separators kept.
+            let top = archive.path.lower_key();
+            (t.location.lower_key() == top && Location::from_path(&archive.outer).lower_key() == top).then(|| {
                 commands::ArchiveTop {
                     outer: archive.outer.clone(),
                     single_file: glint_model::archives::SINGLE_FILE.contains(&archive.format),

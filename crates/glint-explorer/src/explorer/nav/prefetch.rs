@@ -26,9 +26,10 @@ pub(super) enum PrefetchState {
     Ready(Option<Listed>),
 }
 
-/// What `navigate` takes from the prefetches.
+/// What `navigate` takes from the prefetches. A listing that is in already is boxed, since it is far bigger than a
+/// channel.
 pub(super) enum Claim {
-    Ready(Option<f64>, Option<Listed>),
+    Ready(Option<f64>, Option<Box<Listed>>),
     Waiting(async_channel::Receiver<(Option<f64>, Option<Listed>)>),
 }
 
@@ -169,7 +170,7 @@ impl Explorer {
                 let PrefetchState::Ready(listed) = entry.state else {
                     return None;
                 };
-                Some(Claim::Ready(entry.stamp, listed))
+                Some(Claim::Ready(entry.stamp, listed.map(Box::new)))
             }
         }
     }
@@ -202,7 +203,7 @@ pub(super) async fn read_folder(
 ) -> Result<Listed, ListError> {
     if let Some(claim) = claim {
         let (stamp, listed) = match claim {
-            Claim::Ready(stamp, listed) => (stamp, listed),
+            Claim::Ready(stamp, listed) => (stamp, listed.map(|listed| *listed)),
             Claim::Waiting(receiver) => receiver.recv().await.unwrap_or((None, None)),
         };
         if let (Some(listed), Some(then)) = (listed, stamp) {

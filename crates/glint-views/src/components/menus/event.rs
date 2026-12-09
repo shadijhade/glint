@@ -89,7 +89,7 @@ pub enum MenuEvent {
     /// "Show in File Explorer".
     RevealInFileExplorer { paths: Vec<PathBuf> },
     /// "Show the archive in File Explorer": the archive file on disk.
-    RevealArchive { archive: String },
+    RevealArchive { archive: PathBuf },
     /// "Search here" on a folder: it opens, with the search box ready (names, and inside the files).
     SearchText { folder: String },
 

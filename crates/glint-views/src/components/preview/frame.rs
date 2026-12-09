@@ -446,7 +446,7 @@ impl EntryView {
     /// What File Explorer is asked to show: the archive, for an item inside one.
     fn reveal_target(&self, cx: &App) -> PathBuf {
         let archive = explorer::try_explorer(cx).and_then(|e| e.read(cx).archive_of(None).map(|a| a.outer.clone()));
-        archive.map_or_else(|| self.entry.path.clone(), PathBuf::from)
+        archive.unwrap_or_else(|| self.entry.path.clone())
     }
 }
 

@@ -75,9 +75,10 @@ fn shape(listing: glint_core::fsx::Listing) -> Listed {
                 // glint-core names the folder it listed as text.
                 path: Location::parse(&path),
                 elapsed,
+                // glint-core names the archive and the file it is in as text.
                 archive: archive.map(|a| glint_model::entries::InArchive {
-                    path: a.path,
-                    outer: a.outer,
+                    path: Location::parse(&a.path),
+                    outer: PathBuf::from(a.outer),
                     format: a.format,
                     entries: a.entries,
                     cached: a.cached,
@@ -873,8 +874,14 @@ mod tests {
         assert_eq!(shaped.entries[0].path.as_os_str(), "C:\\a.zip\\docs\\inside.txt");
         let archive = shaped.archive.expect("in an archive");
         assert_eq!(
-            (archive.path.as_str(), archive.format, archive.entries, archive.cached),
-            ("C:\\a.zip", "zip", 7, true)
+            (
+                archive.path,
+                archive.outer,
+                archive.format,
+                archive.entries,
+                archive.cached
+            ),
+            (Location::parse("C:\\a.zip"), PathBuf::from("C:\\a.zip"), "zip", 7, true)
         );
     }
 

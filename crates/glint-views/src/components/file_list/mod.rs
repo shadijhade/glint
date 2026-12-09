@@ -45,7 +45,6 @@ use glint_model::entries::{FileEntry, Sort};
 use glint_model::groups::GroupBy;
 use glint_model::location::Location;
 use glint_model::num::{nearest_f32, saturating_usize};
-use glint_model::paths::same_path;
 use glint_model::store::Column;
 use incoming::DropAt;
 use pointer::{Marquee, layout_rows};
@@ -800,8 +799,7 @@ impl FileList {
             entries: tab.entries().len(),
             archive: match tab.archive() {
                 None => Archive::No,
-                // The listing names the archive's folders as text.
-                Some(archive) if same_path(&archive.path, &tab.location.text()) => Archive::Root,
+                Some(archive) if archive.path.same(&tab.location) => Archive::Root,
                 Some(_) => Archive::Inside,
             },
             no_access: tab.no_access().copied(),

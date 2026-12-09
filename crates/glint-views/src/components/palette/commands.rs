@@ -341,7 +341,7 @@ pub struct Inputs {
     /// The two files Ctrl+M compares: path and name, left then right.
     pub pair: Option<((String, String), (String, String))>,
     /// The file an archive in the tab is in, when the tab is inside one (`archive.outer`).
-    pub archive_outer: Option<String>,
+    pub archive_outer: Option<PathBuf>,
     /// Saved searches (`savedSearches`).
     pub saved_searches: Vec<SavedSearch>,
     /// Named workspaces: id, name, and whether the window shows that layout now.
@@ -359,7 +359,7 @@ pub struct Inputs {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ArchiveTop {
     /// The archive file on disk (`archive.outer`).
-    pub outer: String,
+    pub outer: PathBuf,
     /// Its format holds a single file (`SINGLE_FILE.includes(archive.format)`).
     pub single_file: bool,
 }

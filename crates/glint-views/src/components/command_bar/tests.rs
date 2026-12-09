@@ -386,7 +386,10 @@ fn an_archive_is_read_only_copies_out_and_can_be_extracted_whole_at_its_top(cx: 
     rig.go("C:\\Work\\pack.zip");
     let f = rig.facts();
     assert!(f.access.read_only && !f.access.closed && !f.access.bin);
-    assert_eq!(f.whole_archive.as_deref(), Some("C:\\Work\\pack.zip"));
+    assert_eq!(
+        f.whole_archive.as_deref(),
+        Some(std::path::Path::new("C:\\Work\\pack.zip"))
+    );
     assert!(rig.present("Read-only archive"));
     assert!(rig.present("Extract all"));
     // The tools are for folders you may read and change: where they would be is the note.

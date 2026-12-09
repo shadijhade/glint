@@ -396,7 +396,7 @@ impl Tab {
     pub fn watched_folder(&self) -> Option<&Path> {
         // The listing names the archive file even when the location doesn't, as for a renamed zip.
         if let Some(archive) = self.archive() {
-            return Path::new(&archive.outer).parent();
+            return archive.outer.parent();
         }
         match &self.location {
             Location::Disk(path) => Some(path),

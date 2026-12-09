@@ -182,7 +182,7 @@ impl Workspace {
                 Self::explorer(cx, |e, cx| e.reveal_in_file_explorer(paths.clone(), cx).detach());
             }
             MenuEvent::RevealArchive { archive } => Self::explorer(cx, |e, cx| {
-                e.reveal_in_file_explorer(vec![PathBuf::from(archive)], cx).detach();
+                e.reveal_in_file_explorer(vec![archive.clone()], cx).detach();
             }),
             MenuEvent::SearchText { folder } => Self::search_in(folder, window, cx),
             // Looking into files and folders: their history, what they hold, their checksums, two side by side.

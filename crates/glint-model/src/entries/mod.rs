@@ -2,6 +2,7 @@
 //! the binary listing format the core writes (`encode_listing` and `encode_items` in fsx.rs).
 
 use crate::archives::{is_browsed_ext, is_on_request_ext};
+use crate::location::Location;
 use crate::paths::into_text;
 use serde::{Deserialize, Serialize};
 use std::ffi::{OsStr, OsString};
@@ -204,10 +205,10 @@ pub(crate) fn entry(name: &str) -> FileEntry {
 /// Where a folder in an archive is: the archive opened like a folder.
 #[derive(Clone, Debug, PartialEq)]
 pub struct InArchive {
-    /// The archive's own path (an archive in an archive included), the start of the folder's.
-    pub path: String,
-    /// The archive file on disk everything is in (the same, unless archives nest).
-    pub outer: String,
+    /// Where the archive itself is (an archive in an archive included), which the folder's location starts with.
+    pub path: Location,
+    /// The archive file on disk everything is in (the archive itself, unless archives nest).
+    pub outer: PathBuf,
     /// The format's label ("zip", "tar.gz", "disk image"…).
     pub format: &'static str,
     /// Files and folders in the whole archive.

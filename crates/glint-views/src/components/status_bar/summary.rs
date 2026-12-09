@@ -283,7 +283,7 @@ impl Summary {
             summary.read_ms = Some(listing.elapsed);
             summary.engine = Some(listing.engine());
             summary.archive = listing.archive.as_ref().map(|archive| ArchiveInfo {
-                name: glint_model::paths::base_name(&archive.path).to_string(),
+                name: archive.path.base_name().into_owned(),
                 format: archive.format,
                 cached: archive.cached,
                 entries: archive.entries as usize,

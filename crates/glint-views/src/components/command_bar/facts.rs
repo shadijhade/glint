@@ -8,8 +8,10 @@ use crate::components::menus::on_disk;
 use crate::explorer::{Explorer, TabId, same_item};
 use glint_model::entries::FileEntry;
 use glint_model::grid::TileSize;
-use glint_model::paths::{into_text, same_path};
+use glint_model::location::Location;
+use glint_model::paths::into_text;
 use glint_model::store::{Settings, ViewMode};
+use std::path::PathBuf;
 
 /// Two files to compare: the first pane's on the left.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -84,7 +86,7 @@ pub struct Facts {
     /// Whether it can be changed.
     pub access: Access,
     /// At the top of an archive on disk, which can be extracted whole: the archive's file.
-    pub whole_archive: Option<String>,
+    pub whole_archive: Option<PathBuf>,
     /// How many items are selected.
     pub selected: usize,
     /// The two files Ctrl+M would compare.
@@ -151,9 +153,8 @@ impl Facts {
                 bin,
             },
             // At the top of an archive on disk (not one inside another): it can be extracted whole.
-            // The listing names the archive's folders as text.
             whole_archive: archive
-                .filter(|a| same_path(&tab.location.text(), &a.path) && same_path(&a.path, &a.outer))
+                .filter(|a| tab.location.same(&a.path) && a.path.same(&Location::from_path(&a.outer)))
                 .map(|a| a.outer.clone()),
             selected: tab.selection.len(),
             pair: compare_pair(explorer),

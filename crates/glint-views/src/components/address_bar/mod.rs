@@ -187,7 +187,10 @@ impl Seen {
         // The bar shows the folder and its crumbs as text.
         let path = location.text().into_owned();
         let archive = tab.and_then(|t| t.archive());
-        let is_archive = |crumb: &str| archive.is_some_and(|a| same_path(crumb, &a.path) || same_path(crumb, &a.outer));
+        // The crumbs are text.
+        let is_archive = |crumb: &str| {
+            archive.is_some_and(|a| same_path(crumb, &a.path.text()) || same_path(crumb, &a.outer.to_string_lossy()))
+        };
         let drives = explorer.drives().clone();
         let trail = crumbs(&path);
         let crumbs = trail
