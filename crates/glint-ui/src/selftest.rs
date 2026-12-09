@@ -144,7 +144,11 @@ fn run_ops_script(script: &str, cx: &mut App) {
     let folder = PathBuf::from(folder);
     cx.spawn(async move |cx| {
         let log = ops(&folder, cx).await;
-        let _ = std::fs::write(folder.join("selftest.log"), log.join("\r\n"));
+        // The log is the self-test's report.
+        glint_core::fsx::unreported(
+            std::fs::write(folder.join("selftest.log"), log.join("\r\n")),
+            glint_core::fsx::Unreported::NowhereToReport,
+        );
         cx.update(|cx| cx.quit());
     })
     .detach();

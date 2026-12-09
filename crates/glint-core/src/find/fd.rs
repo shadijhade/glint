@@ -133,7 +133,7 @@ pub(super) fn search_fd(
 
     let stderr_reader = crate::named_thread("fd-stderr", move || {
         let mut text = String::new();
-        let _ = stderr.read_to_string(&mut text);
+        crate::fsx::unreported(stderr.read_to_string(&mut text), crate::fsx::Unreported::ChildMessages);
         text
     });
     let before = out.count;

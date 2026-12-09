@@ -138,7 +138,11 @@ pub async fn disk_usage(
     let pid = slot.replace(child);
     spawn_blocking(move || {
         let mut json = String::new();
-        let _ = stdout.read_to_string(&mut json);
+        // What couldn't be read leaves the JSON incomplete, and parsing it reports that.
+        crate::fsx::unreported(
+            stdout.read_to_string(&mut json),
+            crate::fsx::Unreported::NextStepReports,
+        );
         if slot.finish(pid).is_none() {
             return Err(sizes::Error::Cancelled);
         }

@@ -310,7 +310,11 @@ pub async fn folder_sizes(
         let (child, mut stdout) = pdu_sizes(&path)?;
         let pid = slot.replace(child);
         let mut json = String::new();
-        let _ = stdout.read_to_string(&mut json);
+        // What couldn't be read leaves the JSON incomplete, and parsing it reports that.
+        crate::fsx::unreported(
+            stdout.read_to_string(&mut json),
+            crate::fsx::Unreported::NextStepReports,
+        );
         if slot.finish(pid).is_none() {
             return Err(Error::Cancelled);
         }

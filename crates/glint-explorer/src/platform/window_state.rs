@@ -7,6 +7,7 @@
 //! says. Snap layouts need nothing here, as GPUI answers `WM_NCHITTEST` with `HTMAXBUTTON` over the kit's maximize
 //! button.
 
+use glint_core::fsx::{Unreported, unreported};
 use glint_win::window::{Hwnd, Show};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -179,8 +180,8 @@ pub fn store(file: &Path, placement: &Placement) {
     let (Some(folder), Ok(json)) = (file.parent(), serde_json::to_vec(placement)) else {
         return;
     };
-    let _ = std::fs::create_dir_all(folder);
-    let _ = glint_core::write_whole(file, &json);
+    unreported(std::fs::create_dir_all(folder), Unreported::NextStepReports);
+    unreported(glint_core::write_whole(file, &json), Unreported::Cosmetic);
 }
 
 /// Where the place is kept: `window.json` in the local data folder.

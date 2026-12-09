@@ -11,8 +11,11 @@ pub enum Unreported {
     Scratch,
     /// It only keeps a cache, which is made again when it is missing.
     Cache,
-    /// It only changes how a folder of Glint's own is shown, and nothing depends on that.
+    /// It only changes how something of Glint's own is shown (a hidden work folder, where the window opens), and
+    /// nothing depends on that.
     Cosmetic,
+    /// It only reads a child process's messages for a report, which is made with as much as could be read.
+    ChildMessages,
     /// The report would go through the file that failed, as with the crash log.
     NowhereToReport,
 }

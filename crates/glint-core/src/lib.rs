@@ -719,7 +719,7 @@ pub fn stream_search(
     let stopper = search.clone();
     let stderr_reader = spawn_named("glint-search-errors", move || {
         let mut text = String::new();
-        let _ = stderr.read_to_string(&mut text);
+        fsx::unreported(stderr.read_to_string(&mut text), fsx::Unreported::ChildMessages);
         text
     })
     .map_err(|e| {

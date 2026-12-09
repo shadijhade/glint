@@ -1,6 +1,7 @@
 //! The state file on disk: where it is, loading it, and writing it atomically.
 
 use super::error::{SaveError, WriteError};
+use glint_core::fsx::{Unreported, unreported};
 use glint_model::store::{AppState, load_persisted, persisted_json};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -159,7 +160,7 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), WriteError> {
         Ok(())
     };
     if let Err(source) = write() {
-        let _ = std::fs::remove_file(&temp);
+        unreported(std::fs::remove_file(&temp), Unreported::Scratch);
         return Err(WriteError::Write { temp, source });
     }
     let mut attempt = 0u64;
@@ -173,7 +174,7 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), WriteError> {
             }
         }
     };
-    let _ = std::fs::remove_file(&temp);
+    unreported(std::fs::remove_file(&temp), Unreported::Scratch);
     Err(WriteError::Replace {
         path: path.to_path_buf(),
         source,

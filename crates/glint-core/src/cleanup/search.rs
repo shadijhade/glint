@@ -118,7 +118,11 @@ pub(super) fn sizes(paths: &[String], run: &Run) -> Result<HashMap<String, u64>,
         let (child, mut stdout) = crate::sizes::start_worker(2, 0.0, chunk)?;
         let pid = run.child.replace(child);
         let mut json = String::new();
-        let _ = stdout.read_to_string(&mut json);
+        // What couldn't be read leaves the JSON incomplete, and parsing it reports that.
+        crate::fsx::unreported(
+            stdout.read_to_string(&mut json),
+            crate::fsx::Unreported::NextStepReports,
+        );
         let _ = run.child.finish(pid);
         run.stopped()?;
         let tree = crate::sizes::parse_tree(&json)?;

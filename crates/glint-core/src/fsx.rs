@@ -122,12 +122,19 @@ pub fn ms_since(start: Instant) -> f64 {
 }
 
 /// Drops the result of deleting a file or folder that isn't needed any more (a temporary, a partial copy, a
-/// folder an operation made for itself).
+/// folder an operation made for itself) through [`unreported`](fn@unreported). One that is already gone counts as deleted.
 ///
 /// A failure leaves a leftover that costs disk space only, and the caller has nothing to do about it. Don't use it
 /// for anything the user asked to delete.
 pub(crate) fn tidy(result: io::Result<()>) {
-    drop(result);
+    let gone = result.or_else(|e| {
+        if e.kind() == io::ErrorKind::NotFound {
+            Ok(())
+        } else {
+            Err(e)
+        }
+    });
+    unreported(gone, Unreported::Scratch);
 }
 
 impl Error {

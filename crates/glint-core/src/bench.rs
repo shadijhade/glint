@@ -98,7 +98,10 @@ pub fn cli() -> Option<i32> {
 
 fn say(line: &str) {
     let mut out = std::io::stdout().lock();
-    let _ = writeln!(out, "{line}").and_then(|()| out.flush());
+    unreported(
+        writeln!(out, "{line}").and_then(|()| out.flush()),
+        Unreported::NowhereToReport,
+    );
 }
 
 /// Runs `work` once to warm up, then `runs` times: its median and best, and what the last run counted.

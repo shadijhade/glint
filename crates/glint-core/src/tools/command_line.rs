@@ -154,7 +154,10 @@ fn say(line: &str) {
         .map(|c| if c.is_ascii() { c } else { '?' })
         .collect();
     let mut out = std::io::stdout().lock();
-    let _ = writeln!(out, "{line}").and_then(|()| out.flush());
+    crate::fsx::unreported(
+        writeln!(out, "{line}").and_then(|()| out.flush()),
+        crate::fsx::Unreported::NowhereToReport,
+    );
 }
 
 /// The status line of the installer that ran `tools install` (the text over its progress bar on its
