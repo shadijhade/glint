@@ -6,7 +6,6 @@
 //! Windows or the apps it holds.
 
 #![forbid(unsafe_code)]
-#![warn(missing_docs)]
 
 use crate::client::{ElevatedError, run_elevated};
 use crate::win::{self, Sid};

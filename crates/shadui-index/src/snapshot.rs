@@ -7,7 +7,6 @@
 //! and a checksum of everything before it.
 
 #![forbid(unsafe_code)]
-#![warn(missing_docs)]
 #![deny(clippy::indexing_slicing)]
 #![cfg_attr(
     not(test),

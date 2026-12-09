@@ -9,7 +9,6 @@
 //! The index applies them itself, and the app turns them into fd's flags.
 
 #![forbid(unsafe_code)]
-#![warn(missing_docs)]
 
 use glint_query::{MAX_NEAR, clean_term, edits, fold, is_path_term, split_drive_term, terms};
 

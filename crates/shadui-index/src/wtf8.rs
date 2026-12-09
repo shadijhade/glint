@@ -6,7 +6,6 @@
 //! unspecified, because it stores names in snapshots and sends them over the pipe.
 
 #![forbid(unsafe_code)]
-#![warn(missing_docs)]
 #![deny(clippy::indexing_slicing)]
 
 use std::borrow::Cow;

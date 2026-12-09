@@ -3,7 +3,6 @@
 //! total size below every folder, all kept current as changes arrive.
 
 #![forbid(unsafe_code)]
-#![warn(missing_docs)]
 
 use crate::growth::{ABSENT, Growth, RecordHasher};
 use crate::num;

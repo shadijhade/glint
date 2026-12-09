@@ -12,6 +12,7 @@
 // A test panics when it fails. clippy.toml's check-private-items, there so that private unsafe functions document
 // their safety, also makes missing_panics_doc ask every test function for a section saying so.
 #![cfg_attr(test, expect(clippy::missing_panics_doc, reason = "tests panic when they fail"))]
+#![warn(missing_docs)]
 
 /// The entry points the fuzz targets in `fuzz/` run (docs/fuzzing.md).
 #[cfg(any(test, fuzzing))]
@@ -27,6 +28,7 @@ pub mod shadow;
 pub mod snapshot;
 pub mod store;
 pub mod tree;
+#[expect(missing_docs, reason = "the update code is changed only with the user's word")]
 pub mod update;
 pub mod usn;
 pub mod wtf8;

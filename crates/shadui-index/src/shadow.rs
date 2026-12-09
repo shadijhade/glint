@@ -5,7 +5,6 @@
 //! matches each to its drive by serial number and dates it by the newest entry at its top.
 
 #![forbid(unsafe_code)]
-#![warn(missing_docs)]
 
 use serde::{Deserialize, Serialize};
 

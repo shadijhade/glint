@@ -3,7 +3,6 @@
 //! which gives the same result however often or late a change is seen.
 
 #![forbid(unsafe_code)]
-#![warn(missing_docs)]
 #![deny(clippy::indexing_slicing)]
 #![cfg_attr(
     not(test),

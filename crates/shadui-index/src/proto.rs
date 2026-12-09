@@ -4,7 +4,6 @@
 //! frame).
 
 #![forbid(unsafe_code)]
-#![warn(missing_docs)]
 
 pub use crate::history::Kind;
 use crate::{le, wtf8};
