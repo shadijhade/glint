@@ -511,7 +511,8 @@ pub(super) fn pad_start(number: i128, width: usize) -> String {
 }
 
 /// A find pattern that isn't a valid regular expression. It keeps the regex crate's message (its last "error: ..."
-/// line, without the drawing of the pattern) as text, because glint-ui doesn't depend on that crate to name its error.
+/// line, without the drawing of the pattern) as text, because glint-views doesn't depend on that crate to name its
+/// error.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
 pub struct PatternError {

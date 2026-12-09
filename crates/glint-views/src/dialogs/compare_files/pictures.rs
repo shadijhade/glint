@@ -39,8 +39,8 @@ struct PixelDiff {
 /// The biggest side the pixel difference is worked out at (`2048`).
 const DIFF_SIDE: f64 = 2048.;
 
-/// A 32-bit top-down BMP of BGRA `pixels`, which GPUI's own BMP decoder turns into a picture (`image` is not a
-/// dependency of glint-ui; the thumbnails come the same way).
+/// A 32-bit top-down BMP of BGRA `pixels`, which GPUI's own BMP decoder turns into a picture (glint-views builds
+/// `image` without its codecs; the thumbnails come the same way).
 // glint_core::thumbs::encode_bmp does the same for its own pixel type.
 pub(super) fn bmp_of(width: u32, height: u32, bgra: &[u8]) -> Vec<u8> {
     const HEADERS: u32 = 14 + 108;

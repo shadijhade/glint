@@ -704,7 +704,7 @@ pub fn open(window: &mut Window, cx: &mut App) {
     open_with(window, cx, Sources::core());
 }
 
-/// Types `text` into the open palette's box, as a person would (the accessibility sweep).
+/// Types `text` into the open palette's box, as a person would.
 #[cfg(any(test, feature = "test-support"))]
 pub fn type_query(text: &str, window: &mut Window, cx: &mut App) {
     let Some(palette) = DialogView::<Palette>::get(cx) else {

@@ -796,7 +796,7 @@ fn a_path_named_by_tags_changed_after_the_index_answered_is_read_from_its_file_a
     assert!(marks_are(&facts, cx, "C:\\x\\f0007.jpg", &blue));
 }
 
-/// Measures (`cargo test -p glint-ui row_facts -- --ignored --nocapture`): 10,000 marked entries sorted by label,
+/// Measures (`cargo test -p glint-views row_facts -- --ignored --nocapture`): 10,000 marked entries sorted by label,
 /// from `ask_all` to `has_all`, with the index's answer in hand and with the files' read answering at once.
 /// It cannot say what the real index or 10,000 real files cost: only what Glint's own side adds (the batch,
 /// the map, the keeping of the marks).
