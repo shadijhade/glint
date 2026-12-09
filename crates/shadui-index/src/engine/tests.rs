@@ -13,7 +13,7 @@ use crate::snapshot::Meta;
 use crate::tree::{Marked, ROOT};
 use crate::volume::Journal;
 use crate::wtf8::{self, Wtf8Buf};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io;
 use std::sync::{Condvar, PoisonError};
 
@@ -36,6 +36,16 @@ fn splits_drive_paths() {
     // A path past its drive is kept as it is, unpaired surrogates included.
     let odd = [b"C:\\a".as_slice(), &[0xED, 0xA0, 0x80]].concat();
     assert_eq!(split_drive(&odd), Some(('C', &odd[2..])));
+}
+
+/// A name on several drives is spelled as most of the items on all of them spell it, not as the first drive does.
+#[test]
+fn counts_from_several_drives_are_spelled_as_most_items_spell_them() {
+    let counts = [("Work", 1), ("home", 2), ("work", 3)].map(|(name, count)| (name.to_string(), count));
+    assert_eq!(
+        merged(counts.into_iter()),
+        [("work".to_string(), 4), ("home".to_string(), 2)]
+    );
 }
 
 #[test]

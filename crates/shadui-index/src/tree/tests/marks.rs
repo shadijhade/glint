@@ -45,7 +45,8 @@ fn tags_and_labels_and_comments_are_counted_from_the_marks() {
         [("red".to_string(), 2), ("blue".to_string(), 1)]
     );
     assert_eq!(tree.comments(), 2);
-    // Alike in any case is one, shown as first met (within one record, in its order).
+    // Alike in any case is one, spelled as most items spell it, and of spellings used alike as the first in code
+    // point order.
     tree.remove_record(51);
     tree.remove_record(52);
     assert_eq!(tree.tag_counts(), [("Work".to_string(), 2), ("home".to_string(), 1)]);
@@ -53,6 +54,22 @@ fn tags_and_labels_and_comments_are_counted_from_the_marks() {
     tree.remove_record(50);
     assert!(tree.tag_counts().is_empty() && tree.label_counts().is_empty());
     assert_eq!(tree.comments(), 0);
+}
+
+/// Each tree's map of marks meets its records in an order of its own, as the index does each time it starts.
+#[test]
+fn a_name_spelled_two_ways_is_shown_the_same_way_every_time() {
+    let counts = |tags: &[&str]| {
+        let mut tree = sample();
+        for (n, tags) in (50..).zip(tags) {
+            tree.set_record(n, &marked_file("", tags, ""));
+        }
+        tree.tag_counts()
+    };
+    for _ in 0..64 {
+        assert_eq!(counts(&["work", "Work"]), [("Work".to_string(), 2)]);
+        assert_eq!(counts(&["Work", "work", "work"]), [("work".to_string(), 3)]);
+    }
 }
 
 #[test]

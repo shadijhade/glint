@@ -51,23 +51,39 @@ impl Tree {
         self.counted(|m| Some(&*m.tags))
     }
 
-    /// Counts the lines `text` picks out of each marked record in use: names alike in any case are one, shown
-    /// as first met; most used first, then by name.
+    /// Counts the lines `text` picks out of each marked record in use, as [`counted_names`] does.
     fn counted<'a>(&'a self, text: impl Fn(&'a Marked) -> Option<&'a str>) -> Vec<(String, u64)> {
-        let mut counts: HashMap<String, (String, u64)> = HashMap::new();
-        for (&n, marked) in &self.marks {
-            if !self.in_use(n) {
-                continue;
-            }
-            for tag in text(marked).unwrap_or("").lines() {
-                counts
-                    .entry(tag.to_lowercase())
-                    .or_insert_with(|| (tag.to_string(), 0))
-                    .1 += 1;
-            }
-        }
-        let mut out: Vec<(String, u64)> = counts.into_values().collect();
-        out.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.to_lowercase().cmp(&b.0.to_lowercase())));
-        out
+        counted_names(
+            self.marks
+                .iter()
+                .filter(|&(&n, _)| self.in_use(n))
+                .flat_map(|(_, marked)| text(marked).unwrap_or("").lines().map(|name| (name, 1))),
+        )
     }
+}
+
+/// Counts names alike in any case as one, each spelling given with how many items it stands for. A name is spelled
+/// as most of its items spell it, and of spellings used alike, as the first in code point order: the same whatever
+/// order they come in. Most used first, then by name.
+pub(crate) fn counted_names<'a>(counts: impl IntoIterator<Item = (&'a str, u64)>) -> Vec<(String, u64)> {
+    let mut names: HashMap<String, HashMap<&'a str, u64>> = HashMap::new();
+    for (spelling, count) in counts {
+        *names
+            .entry(spelling.to_lowercase())
+            .or_default()
+            .entry(spelling)
+            .or_default() += count;
+    }
+    let mut out: Vec<(String, u64)> = names
+        .into_values()
+        .filter_map(|spellings| {
+            let total = spellings.values().sum();
+            let (spelling, _) = spellings
+                .into_iter()
+                .max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(a.0)))?;
+            Some((spelling.to_string(), total))
+        })
+        .collect();
+    out.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.to_lowercase().cmp(&b.0.to_lowercase())));
+    out
 }

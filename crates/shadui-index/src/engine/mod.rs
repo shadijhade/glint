@@ -11,7 +11,6 @@ use crate::proto::{UsageSummary, VolumeState, VolumeStatus};
 use crate::tree::Tree;
 use crate::volume;
 use crate::win;
-use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -83,16 +82,11 @@ fn local_day(ms: i64) -> i64 {
 /// open, even to another computer. A reference walks no path, and links are not followed.
 const FAR_READS: bool = true;
 
-/// Merges counts from several drives. Names equal in any case are one, shown as first seen.
-/// Sorted by count, descending, then by name.
+/// Merges counts from several drives, as [`crate::tree::counted_names`] counts: names alike in any case are one,
+/// spelled as most of their items spell it; most used first, then by name.
 fn merged(counts: impl Iterator<Item = (String, u64)>) -> Vec<(String, u64)> {
-    let mut all: HashMap<String, (String, u64)> = HashMap::new();
-    for (name, count) in counts {
-        all.entry(name.to_lowercase()).or_insert_with(|| (name, 0)).1 += count;
-    }
-    let mut out: Vec<(String, u64)> = all.into_values().collect();
-    out.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.to_lowercase().cmp(&b.0.to_lowercase())));
-    out
+    let counts: Vec<(String, u64)> = counts.collect();
+    crate::tree::counted_names(counts.iter().map(|(name, count)| (name.as_str(), *count)))
 }
 
 fn ms(since: Instant) -> f64 {

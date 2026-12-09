@@ -22,6 +22,7 @@ mod usage;
 
 use arena::{Kids, make_room};
 pub use builder::{Builder, parents_first};
+pub(crate) use marks::counted_names;
 
 /// No record or link.
 pub const NONE: u32 = u32::MAX;
