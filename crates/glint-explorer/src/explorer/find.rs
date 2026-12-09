@@ -53,6 +53,8 @@ use std::time::{Duration, Instant};
 const WORTH_WAITING_FROM: usize = 2_000;
 /// Where instant search stands is asked again when it was last read this long ago and a search as you type asks.
 const INDEX_FRESH: Duration = Duration::from_secs(30);
+/// How long a search without the index may take before the window offers instant search.
+pub(super) const SLOW_WITHOUT_INDEX: Duration = Duration::from_secs(1);
 
 /// The explorer's searching state.
 #[derive(Default)]
@@ -202,7 +204,8 @@ impl Explorer {
         let changed = self.search_index() != index.as_ref();
         // A folder on screen whose drive just became ready shows its sizes without waiting for a navigation.
         let before = self.indexed_on_screen();
-        self.searching.index = index.map(|index| (index, Instant::now()));
+        let now = cx.background_executor().now();
+        self.searching.index = index.map(|index| (index, now));
         if changed {
             cx.notify();
             self.sizes_after_index(before, cx);
@@ -277,7 +280,12 @@ impl Explorer {
         let Some(location) = self.tabs.get(&tab).map(|t| t.location.clone()) else {
             return Task::ready(());
         };
-        let known = self.searching.index.as_ref().map(|(_, at)| at.elapsed() < INDEX_FRESH);
+        let now = cx.background_executor().now();
+        let known = self
+            .searching
+            .index
+            .as_ref()
+            .map(|(_, at)| now.saturating_duration_since(*at) < INDEX_FRESH);
         if known == Some(false) {
             self.refresh_search_index(cx).detach();
         }
@@ -430,7 +438,7 @@ impl Explorer {
         let streaming = Streaming {
             tab,
             id,
-            started: Instant::now(),
+            started: cx.background_executor().now(),
             kept,
         };
         let waiting = self.start_reading(streaming, roots, asked.to_string(), options, cx);
@@ -666,17 +674,17 @@ impl Explorer {
                 Found::Finished { limited, fuzzy, .. } => {
                     ended = true;
                     changed = true;
-                    let elapsed = started.elapsed().as_secs_f64() * 1000.0;
+                    let took = cx.background_executor().now().saturating_duration_since(started);
                     add_pending(&mut run, progress);
                     // Nothing came at all: the older results (if they were kept) are not this search's.
                     if std::mem::replace(&mut progress.kept, false) {
                         drop_kept(&mut run);
                     }
                     run.running = false;
-                    run.elapsed = elapsed;
+                    run.elapsed = took.as_secs_f64() * 1000.0;
                     run.caveats.limited = limited;
                     run.caveats.fuzzy = fuzzy;
-                    slow_without_index = elapsed > 1000.0 && run.engine == Some(FindEngine::Fd);
+                    slow_without_index = took > SLOW_WITHOUT_INDEX && run.engine == Some(FindEngine::Fd);
                 }
             }
         }

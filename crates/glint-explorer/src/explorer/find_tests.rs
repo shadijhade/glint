@@ -3,6 +3,7 @@
 //! a search says, when it says it.
 
 use super::fake::*;
+use super::find::SLOW_WITHOUT_INDEX;
 use super::find_types::{FindOptions, Matching};
 use super::*;
 use crate::testing;
@@ -822,7 +823,8 @@ fn a_slow_search_without_the_index_offers_instant_search_once_when_it_could_be_t
     let waiting = r.start(cx, "slow");
     live.try_send(Found::Started { engine: FindEngine::Fd }).expect("open");
     cx.run_until_parked();
-    std::thread::sleep(Duration::from_millis(1_050));
+    cx.executor()
+        .advance_clock(SLOW_WITHOUT_INDEX + Duration::from_millis(50));
     live.try_send(finished(0)).expect("open");
     cx.foreground_executor().block_test(waiting);
     cx.run_until_parked();
@@ -840,7 +842,8 @@ fn a_slow_search_does_not_offer_instant_search_when_it_is_already_on(cx: &mut Te
     let waiting = r.start(cx, "slow");
     live.try_send(Found::Started { engine: FindEngine::Fd }).expect("open");
     cx.run_until_parked();
-    std::thread::sleep(Duration::from_millis(1_050));
+    cx.executor()
+        .advance_clock(SLOW_WITHOUT_INDEX + Duration::from_millis(50));
     live.try_send(finished(0)).expect("open");
     cx.foreground_executor().block_test(waiting);
     cx.run_until_parked();

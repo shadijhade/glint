@@ -11,7 +11,7 @@ use gpui_kit::AppContext as _;
 use gpui_kit::{Context, Task};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 impl Explorer {
     /// Re-reads a tab's folder in place (`reload`); the tab is the active one's by default. A folder that may be gone
@@ -131,13 +131,13 @@ impl Explorer {
         }
         tab.rereading = Rereading::Reading;
         let reading = self.reload(Some(id), cx);
-        let started = Instant::now();
+        let started = cx.background_executor().now();
         cx.spawn(async move |this, cx| {
             reading.await;
             // Changes came while it was read (a build, a download, an unzip): a folder that took a while to read waits
             // ten times as long before it's read again (at most 2 s), so a big one isn't read back to back for as long
             // as the changes go on. Changes meanwhile join the read that follows.
-            let took = started.elapsed();
+            let took = cx.background_executor().now().saturating_duration_since(started);
             let again = this
                 .read_with(cx, |this, _| {
                     this.tabs
@@ -213,9 +213,10 @@ impl Explorer {
                 }
             }
             let _done = Done(id);
-            let started = Instant::now();
-            while started.elapsed() < Duration::from_secs(600) {
-                cx.background_executor().timer(Duration::from_secs(4)).await;
+            let clock = cx.background_executor().clone();
+            let started = clock.now();
+            while clock.now().saturating_duration_since(started) < Duration::from_secs(600) {
+                clock.timer(Duration::from_secs(4)).await;
                 let still = this
                     .update(cx, |e, _| {
                         e.tabs.get(&id).is_some_and(|t| {

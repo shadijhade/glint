@@ -450,21 +450,12 @@ fn core_dir_changed_rereads_the_tabs_showing_that_folder(cx: &mut TestAppContext
     h.disk.folder("C:\\b", vec![file("C:\\b", "b1.txt", 1, 1)]);
     // The event comes from core's watchers, with the folder's path (any case).
     cx.update(|cx| crate::core_bridge::emit(cx, crate::core_bridge::CoreEvent::DirChanged("c:\\B".into())));
-    for _ in 0..50 {
-        cx.run_until_parked();
-        if h.names(cx).len() == 1 {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    cx.run_until_parked();
     assert_eq!(h.names(cx), ["b1.txt"]);
     // Another folder's change is none of this tab's business.
     let before = h.disk.listed().len();
     cx.update(|cx| crate::core_bridge::emit(cx, crate::core_bridge::CoreEvent::DirChanged("C:\\a".into())));
-    for _ in 0..10 {
-        cx.run_until_parked();
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    cx.run_until_parked();
     assert_eq!(h.disk.listed().len(), before);
 }
 
@@ -488,57 +479,35 @@ fn a_folder_slow_to_read_waits_before_it_is_read_again(cx: &mut TestAppContext) 
     // A change: the folder is read again, and the read takes a while (held back).
     let gate = h.disk.hold("C:\\b");
     changed(cx);
-    for _ in 0..50 {
-        cx.run_until_parked();
-        if h.read(cx, |e| {
-            e.active_tab()
-                .is_some_and(|tab| !matches!(tab.rereading, Rereading::Idle))
-        }) {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    // It changes again while it's read.
+    cx.run_until_parked();
+    assert!(h.read(cx, |e| {
+        e.active_tab()
+            .is_some_and(|tab| !matches!(tab.rereading, Rereading::Idle))
+    }));
+    // It changes again while it's read, and the read takes as long as a slow one.
     changed(cx);
-    for _ in 0..50 {
-        cx.run_until_parked();
-        if h.read(cx, |e| {
-            e.active_tab()
-                .is_some_and(|tab| matches!(tab.rereading, Rereading::Changed(_)))
-        }) {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    std::thread::sleep(nav::REREAD_SLOW);
+    cx.run_until_parked();
+    assert!(h.read(cx, |e| {
+        e.active_tab()
+            .is_some_and(|tab| matches!(tab.rereading, Rereading::Changed(_)))
+    }));
+    cx.executor().advance_clock(nav::REREAD_SLOW);
     gate.try_send(()).unwrap();
     drop(gate);
-    for _ in 0..10 {
-        cx.run_until_parked();
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    cx.run_until_parked();
     assert_eq!(reads(&h), before + 1, "read once; the next read waits");
     cx.executor().advance_clock(Duration::from_secs(2));
-    for _ in 0..50 {
-        cx.run_until_parked();
-        if reads(&h) == before + 2 {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    cx.run_until_parked();
     assert_eq!(reads(&h), before + 2, "then it's read again, once, for both changes");
 }
 
-/// Waits for a "dir-changed" to have reached a tab that is on its way somewhere: its read is waiting.
+/// Lets a "dir-changed" reach a tab that is on its way somewhere, and checks that its read waits.
 fn wait_for_a_read_to_wait(h: &Harness, cx: &mut TestAppContext) {
-    for _ in 0..50 {
-        cx.run_until_parked();
-        if h.read(cx, |e| e.active_tab().is_some_and(|tab| tab.nav.reload_waiting)) {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    panic!("the change on disk never reached the tab");
+    cx.run_until_parked();
+    assert!(
+        h.read(cx, |e| e.active_tab().is_some_and(|tab| tab.nav.reload_waiting)),
+        "the change on disk never reached the tab"
+    );
 }
 
 #[gpui_kit::test]
@@ -586,13 +555,7 @@ fn a_change_on_disk_does_not_take_the_tab_back_from_a_folder_being_opened(cx: &m
     wait_for_a_read_to_wait(&h, cx);
     gate.close();
     assert!(!cx.foreground_executor().block_test(opening), "there is no such folder");
-    for _ in 0..50 {
-        cx.run_until_parked();
-        if h.names(cx) == ["new.txt"] {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    cx.run_until_parked();
     assert_eq!(h.path(cx), "C:\\a");
     assert_eq!(h.names(cx), ["new.txt"]);
 }
