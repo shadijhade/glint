@@ -223,12 +223,12 @@ fn expected() -> AppState {
             active_pane: 1,
             panes: vec![
                 SessionPane {
-                    paths: strings(&[r"C:\Users\me\Downloads\photos.zip\2024\summer", "", "shell:Recent"]),
+                    paths: locations(&[r"C:\Users\me\Downloads\photos.zip\2024\summer", "", "shell:Recent"]),
                     active: 2,
                     views: Some(vec![ViewMode::Grid, ViewMode::List, ViewMode::Columns]),
                 },
                 SessionPane {
-                    paths: strings(&["shell:RecycleBinFolder", r"\\nas\photos\2024", r"D:\Projects"]),
+                    paths: locations(&["shell:RecycleBinFolder", r"\\nas\photos\2024", r"D:\Projects"]),
                     active: 1,
                     views: Some(vec![ViewMode::List, ViewMode::Grid, ViewMode::List]),
                 },
@@ -242,12 +242,12 @@ fn expected() -> AppState {
                 active_pane: 1,
                 panes: vec![
                     SessionPane {
-                        paths: strings(&["shell:Gallery", r"\\wsl.localhost\Ubuntu\home\me"]),
+                        paths: locations(&["shell:Gallery", r"\\wsl.localhost\Ubuntu\home\me"]),
                         active: 1,
                         views: Some(vec![ViewMode::Grid, ViewMode::List]),
                     },
                     SessionPane {
-                        paths: strings(&[r"\\nas\photos\2024", r"D:\Camera\backup.7z"]),
+                        paths: locations(&[r"\\nas\photos\2024", r"D:\Camera\backup.7z"]),
                         active: 1,
                         views: Some(vec![ViewMode::Grid, ViewMode::Grid]),
                     },
@@ -441,12 +441,7 @@ fn no_field_of_the_saved_state_has_its_default() {
 fn the_session_has_a_tab_of_each_kind() {
     let state = expected();
     let session = state.session.expect("a session");
-    let tabs: Vec<Location> = session
-        .panes
-        .iter()
-        .flat_map(|pane| &pane.paths)
-        .map(|path| Location::parse(path))
-        .collect();
+    let tabs: Vec<Location> = session.panes.iter().flat_map(|pane| &pane.paths).cloned().collect();
     assert!(tabs.iter().any(Location::in_archive_path));
     for place in [Place::ThisPc, Place::Recent, Place::RecycleBin] {
         assert!(tabs.contains(&Location::Place(place)), "{place:?}");

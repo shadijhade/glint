@@ -1,5 +1,6 @@
 //! The tabs open when the app closed, and the layouts kept under a name.
 
+use crate::location::Location;
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// How a tab shows a folder: a list with columns, or a grid of thumbnails.
@@ -18,8 +19,8 @@ pub enum ViewMode {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionPane {
-    /// Each tab's folder, as a path, in tab order.
-    pub paths: Vec<String>,
+    /// Each tab's folder, in tab order.
+    pub paths: Vec<Location>,
     /// The index of the active tab in `paths`.
     pub active: usize,
     /// Each tab's view. The field was added later, so a missing one means lists.

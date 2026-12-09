@@ -11,7 +11,6 @@ use super::model::Explorer;
 use super::tab::{ScrollMemo, Tab};
 use super::types::{ExplorerEvent, Pane, TabId, ViewMode};
 use glint_model::location::Location;
-use glint_model::paths::THIS_PC;
 use glint_model::store::{Session, SessionPane, TabScroll, Workspace};
 use gpui_kit::Context;
 use std::collections::HashSet;
@@ -28,15 +27,10 @@ impl Explorer {
                 .panes
                 .iter()
                 .map(|pane| SessionPane {
-                    // A workspace keeps its tabs' places as text.
                     paths: pane
                         .tabs
                         .iter()
-                        .map(|id| {
-                            self.tabs
-                                .get(id)
-                                .map_or_else(|| THIS_PC.to_string(), |t| t.location.text().into_owned())
-                        })
+                        .map(|id| self.tabs.get(id).map_or_else(Location::default, |t| t.location.clone()))
                         .collect(),
                     active: pane.tabs.iter().position(|&t| t == pane.active).unwrap_or(0),
                     views: Some(
@@ -88,8 +82,7 @@ impl Explorer {
         let mut changed_view = Vec::new();
         for (index, pane) in wanted {
             let mut ids = Vec::new();
-            for (i, path) in pane.paths.iter().enumerate() {
-                let location = Location::parse(path);
+            for (i, location) in pane.paths.iter().enumerate() {
                 let view = match pane.views.as_ref().and_then(|v| v.get(i)) {
                     Some(&ViewMode::Grid) => ViewMode::Grid,
                     Some(&ViewMode::Columns) => ViewMode::Columns,
@@ -107,7 +100,7 @@ impl Explorer {
                 let kept = order
                     .iter()
                     .copied()
-                    .find(|id| old.get(id).is_some_and(|t| reusable(t, &location)));
+                    .find(|id| old.get(id).is_some_and(|t| reusable(t, location)));
                 let id = if let Some(mut tab) = kept.and_then(|id| old.remove(&id)) {
                     if tab.view != view {
                         tab.view = view;
@@ -121,7 +114,7 @@ impl Explorer {
                     id
                 } else {
                     let id = self.new_tab_id();
-                    let mut tab = Tab::blank(id, location, view, None);
+                    let mut tab = Tab::blank(id, location.clone(), view, None);
                     tab.scroll = scroll;
                     tabs.insert(id, tab);
                     id

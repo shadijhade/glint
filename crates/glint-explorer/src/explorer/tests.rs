@@ -1236,7 +1236,7 @@ fn starting_opens_the_start_folder_and_saves_the_session_only_once_restored(cx: 
         assert_eq!(e.drives().len(), 1);
         assert_eq!(e.tab_name(&Location::parse("C:\\")), "Local Disk (C:)");
         let session = e.memory().session().expect("saved once restored");
-        assert_eq!(session.panes[0].paths, ["C:\\a"]);
+        assert_eq!(session.panes[0].paths, [Location::parse("C:\\a")]);
         assert_eq!(e.memory().last_folder(), Some(Location::parse("C:\\a")));
         let visit = e
             .memory()
@@ -1391,7 +1391,7 @@ fn start_restores_last_times_tabs_and_panes_and_opens_the_shown_ones(cx: &mut Te
     // The saved session follows what's on screen.
     h.read(cx, |e| {
         let saved = e.memory().session().expect("session");
-        assert_eq!(saved.panes[0].paths, ["C:\\a", "C:\\b", "C:\\"]);
+        assert_eq!(saved.panes[0].paths, ["C:\\a", "C:\\b", "C:\\"].map(Location::parse));
         assert_eq!(saved.panes[0].active, 2);
         assert_eq!(saved.panes[0].views.as_ref().map(Vec::len), Some(3));
     });

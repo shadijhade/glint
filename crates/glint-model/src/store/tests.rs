@@ -175,7 +175,7 @@ fn optional_fields_round_trip_and_stay_out_when_unset() {
         dual: true,
         active_pane: 1,
         panes: vec![SessionPane {
-            paths: vec!["C:\\".into()],
+            paths: vec![place("C:\\")],
             active: 0,
             views: None,
         }],
@@ -426,7 +426,7 @@ fn wrong_shaped_parts_load_as_defaults() {
     assert_eq!((s.history[0].query.as_str(), s.history[0].timestamp), ("q", 0));
     let session = s.session.unwrap();
     assert!(session.dual);
-    assert_eq!(session.panes[0].paths, vec!["C:\\".to_string()]);
+    assert_eq!(session.panes[0].paths, [place("C:\\")]);
     assert_eq!(session.panes[0].views, None);
     assert_eq!((s.remotes[0].id.as_str(), s.remotes[0].user.as_str()), ("r", ""));
 }
@@ -482,7 +482,7 @@ fn layout(paths: &[&str], dual_split: Option<f64>) -> Workspace {
             panes: paths
                 .iter()
                 .map(|p| SessionPane {
-                    paths: vec![(*p).to_string()],
+                    paths: vec![place(p)],
                     active: 0,
                     views: Some(vec![ViewMode::Grid]),
                 })
@@ -515,7 +515,7 @@ fn a_workspace_is_saved_under_a_name_and_the_same_name_replaces_it_in_place() {
     assert_eq!(s.workspaces.len(), 2);
     let w = s.workspace(&work).unwrap();
     assert_eq!((w.name.as_str(), w.dual_split), ("WORK", Some(0.6)));
-    assert_eq!(w.session.panes[0].paths, ["C:\\b"]);
+    assert_eq!(w.session.panes[0].paths, [place("C:\\b")]);
     // Nothing to keep: no name, or no tab.
     assert!(s.save_workspace("   ", layout(&["C:\\a"], None)).is_none());
     assert!(s.save_workspace("Empty", Workspace::default()).is_none());
@@ -606,7 +606,7 @@ fn a_damaged_workspace_costs_only_itself() {
     let kept: Vec<_> = s.workspaces.iter().map(|w| w.name.as_str()).collect();
     assert!(kept.contains(&"Good") && kept.contains(&"Odd"), "{kept:?}");
     assert!(s.workspaces.iter().all(|w| !w.id.is_empty() && !w.name.is_empty()));
-    assert_eq!(s.workspace("ws-1").unwrap().session.panes[0].paths, ["C:\\a"]);
+    assert_eq!(s.workspace("ws-1").unwrap().session.panes[0].paths, [place("C:\\a")]);
     // A field it can't read keeps its default.
     let odd = s.workspace("ws-2").unwrap();
     assert_eq!(

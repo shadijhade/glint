@@ -12,7 +12,7 @@ use super::source::Effect;
 use super::tab::Tab;
 use super::types::{ExplorerEvent, LaunchTarget, NavOptions, Pane, TabId, ViewMode};
 use glint_model::location::{Location, Place};
-use glint_model::paths::{THIS_PC, into_text};
+use glint_model::paths::into_text;
 use glint_model::store::{Session, SessionPane, StartFolder};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
@@ -143,15 +143,14 @@ impl Explorer {
         let mut panes = Vec::new();
         for pane in session.panes.iter().filter(|p| !p.paths.is_empty()).take(2) {
             let mut ids = Vec::new();
-            // The session keeps its tabs' places as text.
-            for (i, path) in pane.paths.iter().enumerate() {
+            for (i, location) in pane.paths.iter().enumerate() {
                 let id = self.new_tab_id();
                 let view = match pane.views.as_ref().and_then(|v| v.get(i)) {
                     Some(&ViewMode::Grid) => ViewMode::Grid,
                     Some(&ViewMode::Columns) => ViewMode::Columns,
                     _ => ViewMode::List,
                 };
-                tabs.insert(id, Tab::blank(id, Location::parse(path), view, None));
+                tabs.insert(id, Tab::blank(id, location.clone(), view, None));
                 ids.push(id);
             }
             let at = pane.active.min(ids.len().saturating_sub(1));
@@ -192,15 +191,10 @@ impl Explorer {
                 .panes
                 .iter()
                 .map(|pane| SessionPane {
-                    // The session keeps its tabs' places as text.
                     paths: pane
                         .tabs
                         .iter()
-                        .map(|id| {
-                            self.tabs
-                                .get(id)
-                                .map_or_else(|| THIS_PC.to_string(), |t| t.location.text().into_owned())
-                        })
+                        .map(|id| self.tabs.get(id).map_or_else(Location::default, |t| t.location.clone()))
                         .collect(),
                     active: pane.tabs.iter().position(|&t| t == pane.active).unwrap_or(0),
                     views: Some(
