@@ -97,15 +97,29 @@ fn level(bytes: &[u8], bits: usize) -> f32 {
     }
 }
 
+/// Why a recording's waveform couldn't be read.
+#[derive(Debug, thiserror::Error)]
+pub enum WaveError {
+    /// Media Foundation didn't start, or it couldn't open the file, find its sound, or decode it.
+    #[error(transparent)]
+    Call(#[from] CallError),
+    /// Windows decoded the sound to samples of a size the waveform doesn't read.
+    #[error("Windows decoded the sound to {0}-bit samples, which the waveform doesn't read")]
+    SampleSize(usize),
+    /// The file gave no samples to draw.
+    #[error("the file gave no samples to draw")]
+    NoSamples,
+}
+
 /// The recording's waveform: [`BARS`] bars from 0 to 1. On a thread that has nothing else of COM's or Media
 /// Foundation's.
 ///
 /// # Errors
 ///
 /// When Media Foundation can't start, or `decode` fails.
-pub fn peaks_of(path: &Path) -> Result<Vec<f32>, String> {
+pub fn peaks_of(path: &Path) -> Result<Vec<f32>, WaveError> {
     glint_win::com::mta();
-    let _running = media::start(Startup::Lite).map_err(|e| e.message())?;
+    let _running = media::start(Startup::Lite)?;
     // Media Foundation stays started until `_running` is dropped, after `decode` has dropped what it made.
     decode(path)
 }
@@ -114,15 +128,12 @@ pub fn peaks_of(path: &Path) -> Result<Vec<f32>, String> {
 ///
 /// # Errors
 ///
-/// When Windows can't read the file, it has no sound, or reading its samples fails (the message names the step).
-fn decode(path: &Path) -> Result<Vec<f32>, String> {
-    let failed = |what: &'static str| move |e: CallError| format!("{what}: {}", e.message());
-    let reader = SourceReader::open(path, None).map_err(failed("Windows can't read this"))?;
+/// When Windows can't read the file, it has no sound, or reading its samples fails.
+fn decode(path: &Path) -> Result<Vec<f32>, WaveError> {
+    let reader = SourceReader::open(path, None)?;
     let stream = MF_SOURCE_READER_FIRST_AUDIO_STREAM.0.cast_unsigned();
-    reader
-        .select(MF_SOURCE_READER_ALL_STREAMS.0.cast_unsigned(), false)
-        .map_err(failed("Media Foundation"))?;
-    reader.select(stream, true).map_err(failed("This has no sound"))?;
+    reader.select(MF_SOURCE_READER_ALL_STREAMS.0.cast_unsigned(), false)?;
+    reader.select(stream, true)?;
     // 16-bit stereo at 22,050 Hz if the converter can; else whatever PCM the decoder gives.
     let wanted = |small: bool| -> Result<IMFMediaType, CallError> {
         let kind = media::create_media_type()?;
@@ -137,28 +148,26 @@ fn decode(path: &Path) -> Result<Vec<f32>, String> {
     };
     let set = |small: bool| wanted(small).and_then(|kind| reader.set_media_type(stream, &kind));
     if set(true).is_err() {
-        set(false).map_err(failed("Windows can't decode this"))?;
+        set(false)?;
     }
-    let current = reader.media_type(stream).map_err(failed("Media Foundation"))?;
+    let current = reader.media_type(stream)?;
     let channels = media::u32_of(&current, &MF_MT_AUDIO_NUM_CHANNELS).unwrap_or(2).max(1) as usize;
     let bits = media::u32_of(&current, &MF_MT_AUDIO_BITS_PER_SAMPLE).unwrap_or(16) as usize;
     if ![8, 16, 24, 32].contains(&bits) {
-        return Err("Windows decoded it to a format the waveform doesn't read".into());
+        return Err(WaveError::SampleSize(bits));
     }
     let width = bits / 8;
     let mut peaks = Peaks::new(channels);
     let mut counter = 0usize;
     loop {
-        let (flags, sample) = reader.read_sample(stream).map_err(failed("Windows stopped decoding"))?;
+        let (flags, sample) = reader.read_sample(stream)?;
         if let Some(sample) = sample {
-            sample
-                .read_bytes(|bytes| {
-                    for one in bytes.chunks_exact(width) {
-                        peaks.sample(counter % channels, level(one, bits));
-                        counter += 1;
-                    }
-                })
-                .map_err(failed("Media Foundation"))?;
+            sample.read_bytes(|bytes| {
+                for one in bytes.chunks_exact(width) {
+                    peaks.sample(counter % channels, level(one, bits));
+                    counter += 1;
+                }
+            })?;
         }
         if flags & (MF_SOURCE_READERF_ENDOFSTREAM.0 as u32) != 0 || flags & (MF_SOURCE_READERF_ERROR.0 as u32) != 0 {
             break;
@@ -166,7 +175,7 @@ fn decode(path: &Path) -> Result<Vec<f32>, String> {
     }
     let bars = peaks.finish(BARS);
     if bars.is_empty() {
-        Err("There was no sound to draw".into())
+        Err(WaveError::NoSamples)
     } else {
         Ok(bars)
     }
@@ -299,6 +308,16 @@ mod tests {
         assert_eq!(bars.len(), BARS);
         assert!(bars.iter().all(|v| (0. ..=1.).contains(v)));
         assert_eq!(bars.iter().copied().fold(0., f32::max), 1.);
+    }
+
+    /// A file that isn't there has no waveform, and the error names the call that failed.
+    #[test]
+    fn a_missing_file_fails_naming_the_call_that_failed() {
+        let missing = std::env::temp_dir().join("glint-wave-test-no-such-file.mp3");
+        let Err(WaveError::Call(error)) = peaks_of(&missing) else {
+            panic!("a missing file has no waveform");
+        };
+        assert_eq!(error.call(), "MFCreateSourceReaderFromURL");
     }
 
     fn first_wav() -> Option<PathBuf> {

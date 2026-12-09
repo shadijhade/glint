@@ -84,7 +84,7 @@ impl PlayerSources {
                 let path = path.to_path_buf();
                 let running = off_thread(move || match super::wave::peaks_of(&path) {
                     Ok(bars) => Some(bars),
-                    Err(why) => noted("read a recording's waveform", &why),
+                    Err(error) => noted("read a recording's waveform", &WithSources(&error)),
                 });
                 Box::pin(async move { running.await.flatten() })
             }),
