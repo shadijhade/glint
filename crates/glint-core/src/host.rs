@@ -459,16 +459,9 @@ pub mod async_runtime {
     }
 
     /// Why a task gave no answer: it panicked (tokio's words, with what the panic said) or was stopped.
-    #[derive(Debug)]
+    #[derive(Debug, thiserror::Error)]
+    #[error("{0}")]
     pub struct JoinError(String);
-
-    impl fmt::Display for JoinError {
-        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-            f.write_str(&self.0)
-        }
-    }
-
-    impl std::error::Error for JoinError {}
 
     impl<T> Future for JoinHandle<T> {
         type Output = Result<T, JoinError>;
