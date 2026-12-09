@@ -239,8 +239,9 @@ mod ring_fns {
         IORING_VERSION,
     };
     use windows::core::HRESULT;
-    pub type Create = unsafe extern "system" fn(IORING_VERSION, IORING_CREATE_FLAGS, u32, u32, *mut HIORING) -> HRESULT;
-    pub type BuildRead = unsafe extern "system" fn(
+    pub(super) type Create =
+        unsafe extern "system" fn(IORING_VERSION, IORING_CREATE_FLAGS, u32, u32, *mut HIORING) -> HRESULT;
+    pub(super) type BuildRead = unsafe extern "system" fn(
         HIORING,
         IORING_HANDLE_REF,
         IORING_BUFFER_REF,
@@ -249,10 +250,10 @@ mod ring_fns {
         usize,
         IORING_SQE_FLAGS,
     ) -> HRESULT;
-    pub type Submit = unsafe extern "system" fn(HIORING, u32, u32, *mut u32) -> HRESULT;
-    pub type Pop = unsafe extern "system" fn(HIORING, *mut IORING_CQE) -> HRESULT;
-    pub type Close = unsafe extern "system" fn(HIORING) -> HRESULT;
-    pub type Found = unsafe extern "system" fn() -> isize;
+    pub(super) type Submit = unsafe extern "system" fn(HIORING, u32, u32, *mut u32) -> HRESULT;
+    pub(super) type Pop = unsafe extern "system" fn(HIORING, *mut IORING_CQE) -> HRESULT;
+    pub(super) type Close = unsafe extern "system" fn(HIORING) -> HRESULT;
+    pub(super) type Found = unsafe extern "system" fn() -> isize;
 }
 
 struct RingApi {

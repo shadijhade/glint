@@ -22,7 +22,7 @@ static CONSOLE_CONTROL: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
 /// # Errors
 ///
 /// Any error from Windows for adding the console control handler.
-pub fn on_console_control(handle: impl Fn() + Send + Sync + 'static) -> io::Result<()> {
+pub(crate) fn on_console_control(handle: impl Fn() + Send + Sync + 'static) -> io::Result<()> {
     if CONSOLE_CONTROL.set(Box::new(handle)).is_err() {
         return Ok(());
     }
@@ -48,7 +48,7 @@ extern "system" fn console_control(_kind: u32) -> BOOL {
 /// and the pool they search with, which also reads a drive's records when the whole drive is read. Threads that
 /// follow the change journal keep Windows' default. Windows before 10 version 1709 lacks this setting and
 /// refuses it, which changes nothing.
-pub fn high_qos() {
+pub(crate) fn high_qos() {
     // Request full execution speed, with no power throttling.
     let state = THREAD_POWER_THROTTLING_STATE {
         Version: THREAD_POWER_THROTTLING_CURRENT_VERSION,
@@ -73,7 +73,7 @@ pub fn high_qos() {
 ///
 /// Any error from Windows for the setting.
 #[cfg(test)]
-pub fn set_process_eco(eco: bool) -> windows::core::Result<()> {
+pub(crate) fn set_process_eco(eco: bool) -> windows::core::Result<()> {
     use windows::Win32::System::Threading::{
         GetCurrentProcess, PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
         PROCESS_POWER_THROTTLING_STATE, ProcessPowerThrottling, SetProcessInformation,
@@ -104,7 +104,7 @@ pub fn set_process_eco(eco: bool) -> windows::core::Result<()> {
 ///
 /// Any error from Windows, as for a mask with none of this PC's processors in it.
 #[cfg(test)]
-pub fn set_process_affinity(mask: usize) -> windows::core::Result<()> {
+pub(crate) fn set_process_affinity(mask: usize) -> windows::core::Result<()> {
     use windows::Win32::System::Threading::{GetCurrentProcess, SetProcessAffinityMask};
     // SAFETY: the process's own pseudo-handle, and the mask goes by value.
     unsafe { SetProcessAffinityMask(GetCurrentProcess(), mask) }
@@ -116,7 +116,7 @@ pub fn set_process_affinity(mask: usize) -> windows::core::Result<()> {
 ///
 /// Any error from Windows for the times.
 #[cfg(test)]
-pub fn process_cpu_time() -> windows::core::Result<u64> {
+pub(crate) fn process_cpu_time() -> windows::core::Result<u64> {
     use windows::Win32::Foundation::FILETIME;
     use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
     let mut times = [FILETIME::default(); 4];
@@ -132,7 +132,7 @@ pub fn process_cpu_time() -> windows::core::Result<u64> {
 /// # Errors
 ///
 /// Any error from Windows for the handle.
-pub fn open_current_thread() -> io::Result<Handle> {
+pub(crate) fn open_current_thread() -> io::Result<Handle> {
     // SAFETY: the calls take no pointers: a handle to this thread is asked for.
     unsafe { OpenThread(THREAD_TERMINATE, false, GetCurrentThreadId()) }
         .map(Handle)
@@ -141,7 +141,7 @@ pub fn open_current_thread() -> io::Result<Handle> {
 
 /// Cancels the synchronous call, such as a pipe read, that the thread `thread` waits in. It reports no result,
 /// because a thread that isn't in a call has nothing to cancel.
-pub fn cancel_synchronous_io(thread: &Handle) {
+pub(crate) fn cancel_synchronous_io(thread: &Handle) {
     // SAFETY: `thread` is an open handle for as long as the reference lives.
     let _ = unsafe { CancelSynchronousIo(thread.0) };
 }

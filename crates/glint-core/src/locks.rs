@@ -138,7 +138,7 @@ mod imp {
     /// # Errors
     ///
     /// When the session can't be started, a file can't be registered or the list of processes can't be read.
-    pub fn who_locks(paths: &[PathBuf]) -> Result<LockReport, Error> {
+    pub(super) fn who_locks(paths: &[PathBuf]) -> Result<LockReport, Error> {
         let candidates = collect_candidate_files(paths);
         if candidates.is_empty() {
             return Ok(LockReport { processes: Vec::new() });

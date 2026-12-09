@@ -195,15 +195,15 @@ impl Format {
 }
 
 /// Archives with more entries than this aren't opened: each takes memory for as long as it's open.
-pub const MAX_ENTRIES: usize = 2_000_000;
+pub(super) const MAX_ENTRIES: usize = 2_000_000;
 /// The most a 7z header (its list of entries) may take once unpacked. A real one for a million
 /// entries takes tens of megabytes; a crafted one could ask for more memory than the PC has.
-pub const MAX_7Z_HEADER: u64 = 512 << 20;
+pub(super) const MAX_7Z_HEADER: u64 = 512 << 20;
 /// The most of a zip's end (its central directory and what follows) kept in memory while it's read.
 const MAX_ZIP_DIRECTORY: u64 = 1 << 30;
 
 /// An archive's data, ready to extract from.
-pub enum Source {
+pub(super) enum Source {
     Zip(ZipSource),
     SevenZ(Box<SevenZSource>),
     Stream(Box<StreamSource>),
@@ -213,7 +213,7 @@ pub enum Source {
     Image(Box<super::image::ImageSource>),
 }
 
-pub struct ZipSource {
+pub(super) struct ZipSource {
     meta: Arc<ZipArchiveMetadata>,
     /// Whether two entries share bytes: a trick of zip bombs (many entries pointing at the same
     /// compressed data) that real archives never use.
@@ -222,7 +222,7 @@ pub struct ZipSource {
     password: Option<String>,
 }
 
-pub struct SevenZSource {
+pub(super) struct SevenZSource {
     archive: SevenZ,
     /// Each entry's block and how much of the block comes before it.
     place: Vec<Option<(usize, u64)>>,
@@ -244,7 +244,7 @@ struct BlockInfo {
 }
 
 /// One entry to read: its index in the archive.
-pub type ItemIndex = usize;
+pub(super) type ItemIndex = usize;
 
 impl Source {
     /// Reads the archive's list of entries (for a compressed tar, its whole stream, with progress and
@@ -256,7 +256,7 @@ impl Source {
     ///
     /// When the archive can't be read: it's damaged, isn't what it says it is, has too many entries, or needs a
     /// password or a tool that isn't there.
-    pub fn open(
+    pub(super) fn open(
         path: &Path,
         format: Format,
         scan: &Scan,
@@ -305,7 +305,7 @@ impl Source {
 
     /// What extracting `item` costs, in bytes to decompress: its size, plus, in a solid 7z block, a
     /// compressed tar or a cabinet's folder, everything before it (which must be decompressed to reach it).
-    pub fn cost(&self, item: ItemIndex, size: u64) -> u64 {
+    pub(super) fn cost(&self, item: ItemIndex, size: u64) -> u64 {
         match self {
             Source::Zip(_) | Source::Image(_) => size,
             Source::SevenZ(s) => s
@@ -327,7 +327,7 @@ impl Source {
 
     /// The solid block `item` is in: a 7z block, a compressed tar's one stream, or a cabinet's folder
     /// (None in a zip, a plain tar, or for an empty 7z file).
-    pub fn block_of(&self, item: ItemIndex) -> Option<usize> {
+    pub(super) fn block_of(&self, item: ItemIndex) -> Option<usize> {
         match self {
             Source::Zip(_) | Source::Image(_) => None,
             Source::SevenZ(s) => s.place.get(item).copied().flatten().map(|(block, _)| block),
@@ -340,7 +340,7 @@ impl Source {
 
     /// How many times over `item` expands what's stored of it (a 7z block's for a 7z entry, the whole
     /// stream's for a compressed tar's).
-    pub fn ratio(&self, item: ItemIndex, size: u64) -> u64 {
+    pub(super) fn ratio(&self, item: ItemIndex, size: u64) -> u64 {
         match self {
             Source::Zip(z) => z.meta.entry(item).map_or(1, |e| size / e.compressed_size().max(1)),
             Source::SevenZ(s) => match s.place.get(item).copied().flatten() {
@@ -361,7 +361,7 @@ impl Source {
     }
 
     /// Whether `item` is password-protected, whether or not there's a password for it.
-    pub fn encrypted(&self, item: ItemIndex) -> bool {
+    pub(super) fn encrypted(&self, item: ItemIndex) -> bool {
         match self {
             Source::Zip(z) => z.meta.entry(item).is_ok_and(|e| e.encrypted()),
             Source::SevenZ(s) => s
@@ -377,7 +377,7 @@ impl Source {
 
     /// Why `item` can't be extracted at all, if it can't: encrypted (with no password), an unknown
     /// method, or (zip) an archive whose entries overlap.
-    pub fn problem(&self, item: ItemIndex) -> Option<Failure> {
+    pub(super) fn problem(&self, item: ItemIndex) -> Option<Failure> {
         match self {
             Source::Zip(z) => z.problem(item),
             Source::SevenZ(s) => s
@@ -399,7 +399,7 @@ impl Source {
     /// block has to be read through). `each` gets each one's reader, which yields its bytes and
     /// fails at the end if they don't match the archive's checksum; returning false stops. Returns
     /// a failure for each item `each` didn't get to (or that failed before it could be read).
-    pub fn read_each(
+    pub(super) fn read_each(
         &self,
         file: &Path,
         items: &[ItemIndex],
@@ -701,7 +701,7 @@ fn precise_time(mut extra: &[u8]) -> Option<i64> {
 }
 
 /// A Windows FILETIME (100 ns ticks since 1601) as milliseconds since 1970.
-pub fn filetime_ms(ticks: u64) -> Option<i64> {
+pub(super) fn filetime_ms(ticks: u64) -> Option<i64> {
     (ticks > 0).then(|| (ticks / 10_000).cast_signed() - 11_644_473_600_000)
 }
 
@@ -807,7 +807,7 @@ impl ZipSource {
     }
 }
 
-pub struct CabSource {
+pub(super) struct CabSource {
     cabinet: Cabinet,
 }
 

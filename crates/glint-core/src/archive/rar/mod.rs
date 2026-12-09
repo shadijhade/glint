@@ -28,7 +28,7 @@ enum Data {
     LinkTo(usize),
 }
 
-pub struct RarSource {
+pub(crate) struct RarSource {
     /// The archive's first volume, which UnRAR reads the others from.
     first: PathBuf,
     data: Vec<Data>,
@@ -227,7 +227,7 @@ impl Listing {
 ///
 /// When the archive can't be opened or read (not RAR, damaged, a password missing or wrong, a volume missing), or it
 /// has more than `max_entries` entries.
-pub fn open(path: &Path, max_entries: usize, password: Option<&str>) -> Result<(RarSource, Vec<Item>), Failure> {
+pub(crate) fn open(path: &Path, max_entries: usize, password: Option<&str>) -> Result<(RarSource, Vec<Item>), Failure> {
     let first = first_volume(path);
     let mut worker = Worker::start(&ask(&first, password, What::List))?;
     let solid = match worker.next()? {
@@ -294,7 +294,7 @@ pub fn open(path: &Path, max_entries: usize, password: Option<&str>) -> Result<(
 }
 
 impl RarSource {
-    pub fn cost(&self, item: usize, size: u64) -> u64 {
+    pub(crate) fn cost(&self, item: usize, size: u64) -> u64 {
         if self.solid {
             self.before.get(item).copied().unwrap_or(0).saturating_add(size)
         } else {
@@ -302,25 +302,25 @@ impl RarSource {
         }
     }
 
-    pub fn block_of(&self, _item: usize) -> Option<usize> {
+    pub(crate) fn block_of(&self, _item: usize) -> Option<usize> {
         self.solid.then_some(0)
     }
 
-    pub fn ratio(&self) -> u64 {
+    pub(crate) fn ratio(&self) -> u64 {
         self.unpacked / self.packed.max(1)
     }
 
-    pub fn problem(&self, item: usize) -> Option<Failure> {
+    pub(crate) fn problem(&self, item: usize) -> Option<Failure> {
         self.problems.get(item).cloned().flatten()
     }
 
-    pub fn encrypted(&self, item: usize) -> bool {
+    pub(crate) fn encrypted(&self, item: usize) -> bool {
         self.encrypted.get(item).copied().unwrap_or(false)
     }
 
     /// Links' targets from memory; the rest in passes through the archive in order, each header
     /// served at most once a pass (a hard link and its target take two).
-    pub fn read_each(
+    pub(crate) fn read_each(
         &self,
         items: &[usize],
         each: &mut dyn FnMut(usize, &mut dyn Read) -> bool,

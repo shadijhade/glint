@@ -10,7 +10,7 @@ use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 
 /// The most memory one Zstandard frame may ask for as its window. zstd's own levels stay at 8 MB or
 /// less; only `--long` goes past 128 MB, and a crafted frame could ask for gigabytes.
-pub const MAX_ZSTD_WINDOW: u64 = 256 << 20;
+pub(super) const MAX_ZSTD_WINDOW: u64 = 256 << 20;
 /// The same for an xz stream's dictionary, in KiB (xz -9 uses 64 MiB).
 const MAX_XZ_MEMORY_KB: u32 = 256 << 10;
 
@@ -294,14 +294,14 @@ fn lz4_frame(r: &mut BufReader<&mut File>) -> Option<(u64, u64)> {
 
 /// Zstandard frames one after another, as zstd writes a file in parts, skipping skippable frames.
 /// A frame that carries a checksum has it checked.
-pub struct Zstd<R: BufRead> {
+pub(super) struct Zstd<R: BufRead> {
     source: R,
     decoder: FrameDecoder,
     in_frame: bool,
 }
 
 impl<R: BufRead> Zstd<R> {
-    pub fn new(source: R) -> Zstd<R> {
+    pub(super) fn new(source: R) -> Zstd<R> {
         let mut decoder = FrameDecoder::new();
         decoder.set_max_window_size(MAX_ZSTD_WINDOW);
         Zstd {
@@ -379,18 +379,18 @@ impl<R: BufRead> Read for Zstd<R> {
 /// A decompressor that, once it has reported damage, reports the same from then on without being
 /// asked to decompress again: lzma-rust2 can loop forever when read again after an error (an xz file
 /// with one damaged byte did), and nothing should rely on a decoder recovering.
-pub struct Fused<R> {
+pub(super) struct Fused<R> {
     inner: R,
     failed: Option<(io::ErrorKind, String)>,
 }
 
 impl<R: Read> Fused<R> {
-    pub fn new(inner: R) -> Fused<R> {
+    pub(super) fn new(inner: R) -> Fused<R> {
         Fused { inner, failed: None }
     }
 
     /// The error it stopped at, if it did.
-    pub fn error(&self) -> Option<io::Error> {
+    pub(super) fn error(&self) -> Option<io::Error> {
         self.failed
             .as_ref()
             .map(|(kind, text)| io::Error::new(*kind, text.clone()))
@@ -413,14 +413,14 @@ impl<R: Read> Read for Fused<R> {
 }
 
 /// Passes `inner`'s bytes through and fails at the end if their CRC32 isn't `expected`.
-pub struct Crc32Checked<R: Read> {
+pub(super) struct Crc32Checked<R: Read> {
     inner: R,
     expected: u32,
     hasher: crc32fast::Hasher,
 }
 
 impl<R: Read> Crc32Checked<R> {
-    pub fn new(inner: R, expected: u32) -> Crc32Checked<R> {
+    pub(super) fn new(inner: R, expected: u32) -> Crc32Checked<R> {
         Crc32Checked {
             inner,
             expected,

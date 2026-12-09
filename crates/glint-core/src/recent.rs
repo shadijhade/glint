@@ -126,11 +126,11 @@ mod imp {
 
     /// Where a shortcut points: a file or folder's path (None for one to something else, such as a
     /// control panel or a web page).
-    pub fn target(shortcut: &Path) -> Option<PathBuf> {
+    pub(super) fn target(shortcut: &Path) -> Option<PathBuf> {
         target_with(&Shortcut::new().ok()?, shortcut)
     }
 
-    pub fn forget(shortcuts: &[(PathBuf, i64)], wanted: &HashSet<String>) {
+    pub(super) fn forget(shortcuts: &[(PathBuf, i64)], wanted: &HashSet<String>) {
         if wanted.is_empty() {
             return;
         }
@@ -152,7 +152,7 @@ mod imp {
     }
 
     /// The items the shortcuts point to, newest first, each once: the ones still there.
-    pub fn items(shortcuts: &[(PathBuf, i64)]) -> Vec<Entry> {
+    pub(super) fn items(shortcuts: &[(PathBuf, i64)]) -> Vec<Entry> {
         let mut seen = HashSet::new();
         let mut items = Vec::new();
         let mut drive_ok = [None::<bool>; 26];

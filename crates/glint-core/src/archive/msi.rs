@@ -84,14 +84,14 @@ type CabinetFound = Result<(usize, HashMap<String, usize>), Failure>;
 /// Entries to read from one cabinet folder: their offsets in it, sizes and indexes.
 type Wanted = Vec<(u64, u64, ItemIndex)>;
 
-pub struct MsiSource {
+pub(super) struct MsiSource {
     places: Vec<Place>,
     cabinets: Vec<Cab>,
 }
 
 /// Whether the file at `path` is a Windows Installer package or merge module (not a patch, a
 /// transform, or another compound file such as an old .doc).
-pub fn is_package(path: &Path) -> bool {
+pub(super) fn is_package(path: &Path) -> bool {
     msi::open(path).is_ok_and(|p| p.package_type() == PackageType::Installer)
 }
 
@@ -374,7 +374,7 @@ impl Layout<'_> {
 ///
 /// When the file isn't a Windows Installer package, is a patch or a transform, lists more than `max_entries` files, or
 /// a table or cabinet can't be read.
-pub fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), Failure> {
+pub(super) fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), Failure> {
     let mut package = msi::open(path).map_err(|e| match e.kind() {
         io::ErrorKind::InvalidData => Failure::Unreadable("it isn't a Windows Installer package".into()),
         _ => Failure::from(e),
@@ -457,26 +457,26 @@ impl MsiSource {
         }
     }
 
-    pub fn cost(&self, item: ItemIndex, size: u64) -> u64 {
+    pub(super) fn cost(&self, item: ItemIndex, size: u64) -> u64 {
         self.in_cabinet(item)
             .map_or(size, |(_, f)| f.offset.saturating_add(size))
     }
 
     /// A cabinet's folder is a solid block; a loose file is in none.
-    pub fn block_of(&self, item: ItemIndex) -> Option<usize> {
+    pub(super) fn block_of(&self, item: ItemIndex) -> Option<usize> {
         match self.places.get(item)? {
             Place::Cab { cabinet, file } => Some((cabinet << 16) | self.cabinets[*cabinet].cabinet.files[*file].folder),
             _ => None,
         }
     }
 
-    pub fn ratio(&self, item: ItemIndex) -> u64 {
+    pub(super) fn ratio(&self, item: ItemIndex) -> u64 {
         self.in_cabinet(item)
             .and_then(|(c, f)| c.cabinet.folders.get(f.folder))
             .map_or(1, |f| f.unpacked / f.packed.max(1))
     }
 
-    pub fn problem(&self, item: ItemIndex) -> Option<Failure> {
+    pub(super) fn problem(&self, item: ItemIndex) -> Option<Failure> {
         match self.places.get(item)? {
             Place::Missing(why) => Some(why.clone()),
             Place::Cab { .. } => self.in_cabinet(item).and_then(|(_, f)| f.problem.clone()),
@@ -485,7 +485,7 @@ impl MsiSource {
     }
 
     /// Loose files as they are; the rest a cabinet folder at a time, each read once from its start.
-    pub fn read_each(
+    pub(super) fn read_each(
         &self,
         package: &Path,
         items: &[ItemIndex],

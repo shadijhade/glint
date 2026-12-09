@@ -30,7 +30,7 @@ pub enum ElevateError {
 /// # Errors
 ///
 /// `Cancelled` when the prompt is declined, and `Io` when `exe` can't be started or its exit code can't be read.
-pub fn run_elevated(exe: &Path, args: &str, owner: Option<isize>) -> Result<u32, ElevateError> {
+pub(crate) fn run_elevated(exe: &Path, args: &str, owner: Option<isize>) -> Result<u32, ElevateError> {
     let verb = wide("runas");
     let file = wide(exe);
     let params = wide(args);
@@ -69,7 +69,7 @@ pub fn run_elevated(exe: &Path, args: &str, owner: Option<isize>) -> Result<u32,
 /// # Errors
 ///
 /// Any error from Windows for the folder, such as an `id` it doesn't know, and one when its path isn't readable.
-pub fn known_folder(id: &GUID) -> io::Result<PathBuf> {
+pub(crate) fn known_folder(id: &GUID) -> io::Result<PathBuf> {
     // SAFETY: `id` is a live reference, and no token is passed.
     let path = unsafe { SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None) }.map_err(os_error)?;
     // SAFETY: on success the path is a NUL-terminated string Windows allocated, not freed yet.

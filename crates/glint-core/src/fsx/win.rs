@@ -98,7 +98,7 @@ pub fn read_dir(dir: &Path) -> io::Result<Vec<Entry>> {
 /// # Errors
 ///
 /// When `dir` can't be opened or listed.
-pub fn count_dir_raw(dir: &Path) -> io::Result<DirCounts> {
+pub(super) fn count_dir_raw(dir: &Path) -> io::Result<DirCounts> {
     let mut counts = DirCounts::default();
     let Some(mut scan) = scan(dir, Wanted::All)? else {
         return Ok(counts);
@@ -117,7 +117,7 @@ pub fn count_dir_raw(dir: &Path) -> io::Result<DirCounts> {
 /// # Errors
 ///
 /// When `dir` can't be opened or listed.
-pub fn read_subdirs(dir: &Path, hidden: bool) -> io::Result<Vec<Entry>> {
+pub(super) fn read_subdirs(dir: &Path, hidden: bool) -> io::Result<Vec<Entry>> {
     let mut entries = Vec::new();
     let Some(mut scan) = scan(dir, Wanted::Folders)? else {
         return Ok(entries);

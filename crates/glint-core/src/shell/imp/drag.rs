@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 /// # Errors
 ///
 /// When the shell items or the drag data can't be made, or the drag fails.
-pub fn start_drag(owner: isize, paths: &[PathBuf], copy_only: bool) -> Result<String, Error> {
+pub(crate) fn start_drag(owner: isize, paths: &[PathBuf], copy_only: bool) -> Result<String, Error> {
     // The drag drops wherever the pointer is once the button is up, so if it was released while
     // this request was on its way, don't start: that would drop at once, under the pointer.
     if !input::primary_button_down() {

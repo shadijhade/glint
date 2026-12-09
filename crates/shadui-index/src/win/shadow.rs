@@ -18,7 +18,7 @@ const SYSTEM_PROVIDER: GUID = GUID::from_u128(0xb5946137_7b9f_4925_af80_51abd60b
 const DIRECTORY_QUERY: u32 = 1;
 
 /// A shadow copy as VSS lists it.
-pub struct ShadowCopy {
+pub(crate) struct ShadowCopy {
     /// Its device (\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopyN), or "" when VSS gives none that reads as text.
     pub device: String,
     /// When it was taken, in 100 ns ticks since 1601.
@@ -26,7 +26,7 @@ pub struct ShadowCopy {
 }
 
 /// VSS's snapshot management. Its COM object can't leave the thread that made it, and neither can this.
-pub struct Vss(IVssSnapshotMgmt);
+pub(crate) struct Vss(IVssSnapshotMgmt);
 
 impl Vss {
     /// Reaches VSS, with COM's multithreaded apartment kept for the process.
@@ -34,7 +34,7 @@ impl Vss {
     /// # Errors
     ///
     /// Any error from COM for making VSS's snapshot management object.
-    pub fn open() -> windows::core::Result<Vss> {
+    pub(crate) fn open() -> windows::core::Result<Vss> {
         // It fails only when COM can't start at all, and then `CoCreateInstance` says so itself.
         let _ = windows::core::init_mta();
         // SAFETY: the class id is a static, and no outer object is passed. A thread that joined no apartment of its own
@@ -48,7 +48,7 @@ impl Vss {
     ///
     /// Any error from VSS for the volume: `E_ACCESSDENIED` for a caller who isn't an administrator, and others for a
     /// volume without copies or one Windows doesn't copy.
-    pub fn copies_of(&self, volume: &str) -> windows::core::Result<Vec<ShadowCopy>> {
+    pub(crate) fn copies_of(&self, volume: &str) -> windows::core::Result<Vec<ShadowCopy>> {
         let name = wide(volume);
         // SAFETY: `name` ends in a NUL and outlives the call.
         let found = unsafe { self.0.QuerySnapshotsByVolume(name.as_ptr(), SYSTEM_PROVIDER) }?;
@@ -110,7 +110,7 @@ unsafe fn free(snap: &VSS_SNAPSHOT_PROP) {
 /// # Errors
 ///
 /// Any error from opening the directory.
-pub fn object_directory(path: &str) -> windows::core::Result<Vec<String>> {
+pub(crate) fn object_directory(path: &str) -> windows::core::Result<Vec<String>> {
     let mut units: Vec<u16> = path.encode_utf16().collect();
     let bytes = u16::try_from(units.len() * 2).unwrap_or(u16::MAX);
     let name = UNICODE_STRING {

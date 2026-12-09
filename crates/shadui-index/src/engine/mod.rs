@@ -27,8 +27,8 @@ mod stop;
 mod tests;
 mod watch;
 
-pub use log::Log;
-pub use stop::Stop;
+pub(crate) use log::Log;
+pub(crate) use stop::Stop;
 
 #[cfg(test)]
 pub(crate) use marks::encode_marks;
@@ -46,7 +46,7 @@ const RETRY_AFTER_PANIC: Duration = Duration::from_mins(10);
 const BATCH: usize = 4096;
 
 /// Cap on hits for a search with no limit, more than any list can show.
-pub const MAX_HITS: usize = 500_000;
+pub(crate) const MAX_HITS: usize = 500_000;
 
 /// Drives and folders one search scans at most. Each is a pass over every name on its drive, so a request naming
 /// thousands would keep the service busy. The rest are answered as not indexed, like a drive still being read,
@@ -62,7 +62,7 @@ const MAX_USAGE_ITEMS: usize = 500_000;
 /// Events a history request gets at most.
 const MAX_HISTORY: usize = 10_000;
 
-pub fn now_ms() -> i64 {
+pub(crate) fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
@@ -103,7 +103,7 @@ type MapAnswer = (Vec<u8>, Option<Vec<u8>>, UsageSummary);
 
 /// Why the index can't answer about a folder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum FolderError {
+pub(crate) enum FolderError {
     #[error("Not a folder on a local drive")]
     NotLocal,
     #[error("This drive isn't indexed")]
@@ -190,7 +190,7 @@ impl Drop for RequestGuard<'_> {
     }
 }
 
-pub struct Engine {
+pub(crate) struct Engine {
     data: PathBuf,
     /// Index only these drives (for testing from a console). All fixed NTFS drives when `None`.
     only: Option<Vec<char>>,
@@ -209,7 +209,7 @@ impl Engine {
         RequestGuard(&self.active_requests)
     }
 
-    pub fn start(data: PathBuf, only: Option<Vec<char>>, echo: bool) -> Arc<Engine> {
+    pub(crate) fn start(data: PathBuf, only: Option<Vec<char>>, echo: bool) -> Arc<Engine> {
         let made = fs::create_dir_all(&data);
         let log = Log::open(&data.join("service.log"), echo);
         if let Err(e) = made {
@@ -312,7 +312,7 @@ impl Engine {
     }
 
     /// Stops every worker. Each saves its snapshot if anything changed since the last one.
-    pub fn stop(&self) {
+    pub(crate) fn stop(&self) {
         self.stop.set();
         let workers = std::mem::take(&mut *self.workers.lock().unwrap_or_else(PoisonError::into_inner));
         for worker in workers {

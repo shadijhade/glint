@@ -533,13 +533,13 @@ pub(crate) mod tests {
     use super::*;
 
     /// Builds file records the way NTFS writes them, update sequence included.
-    pub struct RecordBuilder {
+    pub(crate) struct RecordBuilder {
         bytes: Vec<u8>,
         at: usize,
     }
 
     impl RecordBuilder {
-        pub fn new(size: usize, seq: u16, flags: u16, base: u64) -> Self {
+        pub(crate) fn new(size: usize, seq: u16, flags: u16, base: u64) -> Self {
             let mut bytes = vec![0u8; size];
             bytes[0..4].copy_from_slice(b"FILE");
             let count = size / FIXUP_STRIDE + 1;
@@ -593,19 +593,19 @@ pub(crate) mod tests {
             self
         }
 
-        pub fn std_info(&mut self, modified: i64, attrs: u32) -> &mut Self {
+        pub(crate) fn std_info(&mut self, modified: i64, attrs: u32) -> &mut Self {
             let mut value = [0u8; 0x48];
             value[0x08..0x10].copy_from_slice(&modified.to_le_bytes());
             value[0x20..0x24].copy_from_slice(&attrs.to_le_bytes());
             self.attribute(ATTR_STANDARD_INFORMATION, &[], Some(&value), None)
         }
 
-        pub fn file_name(&mut self, parent: u64, namespace: u8, name: &str) -> &mut Self {
+        pub(crate) fn file_name(&mut self, parent: u64, namespace: u8, name: &str) -> &mut Self {
             self.file_name_units(parent, namespace, &name.encode_utf16().collect::<Vec<u16>>())
         }
 
         /// A name as its UTF-16 units, which may hold an unpaired surrogate.
-        pub fn file_name_units(&mut self, parent: u64, namespace: u8, units: &[u16]) -> &mut Self {
+        pub(crate) fn file_name_units(&mut self, parent: u64, namespace: u8, units: &[u16]) -> &mut Self {
             let mut value = vec![0u8; 0x42 + 2 * units.len()];
             value[0..8].copy_from_slice(&parent.to_le_bytes());
             value[0x40] = u8::try_from(units.len()).unwrap();
@@ -616,28 +616,28 @@ pub(crate) mod tests {
             self.attribute(ATTR_FILE_NAME, &[], Some(&value), None)
         }
 
-        pub fn data(&mut self, value: &[u8]) -> &mut Self {
+        pub(crate) fn data(&mut self, value: &[u8]) -> &mut Self {
             self.attribute(ATTR_DATA, &[], Some(value), None)
         }
 
         /// A resident named data stream (`glint.tags`...).
-        pub fn stream(&mut self, name: &str, value: &[u8]) -> &mut Self {
+        pub(crate) fn stream(&mut self, name: &str, value: &[u8]) -> &mut Self {
             let name: Vec<u16> = name.encode_utf16().collect();
             self.attribute(ATTR_DATA, &name, Some(value), None)
         }
 
         /// A named data stream that isn't resident.
-        pub fn far_stream(&mut self, name: &str, size: u64) -> &mut Self {
+        pub(crate) fn far_stream(&mut self, name: &str, size: u64) -> &mut Self {
             let name: Vec<u16> = name.encode_utf16().collect();
             self.attribute(ATTR_DATA, &name, None, Some((0, size, &[0])))
         }
 
-        pub fn data_runs(&mut self, stream: &str, lowest_vcn: u64, size: u64, runs: &[u8]) -> &mut Self {
+        pub(crate) fn data_runs(&mut self, stream: &str, lowest_vcn: u64, size: u64, runs: &[u8]) -> &mut Self {
             let name: Vec<u16> = stream.encode_utf16().collect();
             self.attribute(ATTR_DATA, &name, None, Some((lowest_vcn, size, runs)))
         }
 
-        pub fn attribute_list(&mut self, entries: &[(u32, u64)]) -> &mut Self {
+        pub(crate) fn attribute_list(&mut self, entries: &[(u32, u64)]) -> &mut Self {
             let mut value = Vec::new();
             for &(kind, reference) in entries {
                 let mut entry = [0u8; 0x20];
@@ -650,7 +650,7 @@ pub(crate) mod tests {
         }
 
         /// The finished record as written to disk: end marker, used size, and update sequence.
-        pub fn build(&mut self) -> Vec<u8> {
+        pub(crate) fn build(&mut self) -> Vec<u8> {
             let mut bytes = self.bytes.clone();
             bytes[self.at..self.at + 4].copy_from_slice(&ATTR_END.to_le_bytes());
             bytes[0x18..0x1C].copy_from_slice(&u32::try_from(self.at + 8).unwrap().to_le_bytes());

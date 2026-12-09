@@ -44,7 +44,7 @@ const BUILT_IN: [&str; 14] = [
 /// without a message loop, which an apartment can do when nothing calls into it from outside: every
 /// object here is made, used and let go on its own thread, COM pumps messages itself during calls
 /// out (to the isolated process), and without OLE1 DDE there's no window for broadcasts to reach.
-pub fn init_thread(makes: bool) {
+pub(crate) fn init_thread(makes: bool) {
     glint_win::com::sta();
     if makes {
         let _ = glint_win::thread::below_normal_priority();
@@ -54,14 +54,14 @@ pub fn init_thread(makes: bool) {
 /// Lookups (in the cache only: nothing is made) of a program and of a photo Windows ships, for what
 /// the first ones load, per process and per thread: the thumbnail cache, and what photos need. A
 /// first screenful from the cache comes about a third sooner for it.
-pub fn warm_up() {
+pub(crate) fn warm_up() {
     let windows = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
     for file in ["explorer.exe", r"Web\Wallpaper\Windows\img0.jpg"] {
         let _ = from_shell(Path::new(&format!(r"{windows}\{file}")), 32, true);
     }
 }
 
-pub fn outcome(path: &Path, size: u32, lookup: bool) -> Outcome {
+pub(crate) fn outcome(path: &Path, size: u32, lookup: bool) -> Outcome {
     let started = Instant::now();
     // A type Windows has no thumbnail handler for, and Glint makes its own of: nothing is cached to
     // look up, so it's made with the rest, on the threads that make.
@@ -102,7 +102,7 @@ const MAX_SIDE: u32 = 4096;
 
 /// Why Windows gave no thumbnail.
 #[derive(Debug, thiserror::Error)]
-pub enum Failed {
+pub(crate) enum Failed {
     #[error(transparent)]
     Call(#[from] CallError),
     #[error("Windows gave no pixels that could be read")]
@@ -128,7 +128,7 @@ impl Failed {
 /// # Errors
 ///
 /// When Windows can't open the item or make or read its thumbnail.
-pub fn from_shell(path: &Path, size: u32, cached_only: bool) -> Result<Pixels, Failed> {
+pub(crate) fn from_shell(path: &Path, size: u32, cached_only: bool) -> Result<Pixels, Failed> {
     let kind = if cached_only {
         PictureKind::THUMBNAIL_ONLY | PictureKind::IN_CACHE_ONLY
     } else {
@@ -147,7 +147,7 @@ pub fn from_shell(path: &Path, size: u32, cached_only: bool) -> Result<Pixels, F
 /// # Errors
 ///
 /// When Windows can't open the item or its photo provider can't make a thumbnail.
-pub fn made_here(path: &Path, size: u32) -> Result<Pixels, Failed> {
+pub(crate) fn made_here(path: &Path, size: u32) -> Result<Pixels, Failed> {
     thread_local! {
         /// Each thread's own, as COM objects stay on the thread that made them; `None` where COM can't make one.
         static CACHE: OnceCell<Option<ThumbnailCache>> = const { OnceCell::new() };
@@ -166,7 +166,7 @@ pub fn made_here(path: &Path, size: u32) -> Result<Pixels, Failed> {
 /// codec pack's) runs where Windows puts it. Asked once per extension: by the extension's
 /// associations, and by the app the person chose to open it with, which could bring a handler of
 /// its own.
-pub fn photo_provider(path: &Path) -> bool {
+pub(crate) fn photo_provider(path: &Path) -> bool {
     // Process-wide because the answer for an extension holds for the whole run.
     static KNOWN: [OnceLock<bool>; BUILT_IN.len()] = [const { OnceLock::new() }; BUILT_IN.len()];
     let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
@@ -193,7 +193,7 @@ const OWN: [&str; 1] = [".pdf"];
 /// Whether files like `path` get their thumbnail from Glint: a type in `OWN` with no thumbnail
 /// handler, for its extension or for the app chosen to open it (Acrobat's, say, wins). Asked once
 /// per extension.
-pub fn own_thumbnail(path: &Path) -> bool {
+pub(crate) fn own_thumbnail(path: &Path) -> bool {
     // Process-wide because the answer for an extension holds for the whole run.
     static KNOWN: [OnceLock<bool>; OWN.len()] = [const { OnceLock::new() }; OWN.len()];
     let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
@@ -222,7 +222,7 @@ static PDF_PIXELS_PER_UNIT: std::sync::atomic::AtomicU32 = std::sync::atomic::At
 /// # Errors
 ///
 /// When the file isn't a PDF Windows can open, or its first page can't be drawn or read.
-pub fn pdf_page(path: &Path, size: u32) -> windows::core::Result<Pixels> {
+pub(crate) fn pdf_page(path: &Path, size: u32) -> windows::core::Result<Pixels> {
     use std::sync::atomic::Ordering;
     use windows::Data::Pdf::{PdfDocument, PdfPageRenderOptions};
     use windows::Graphics::Imaging::{BitmapAlphaMode, BitmapDecoder, BitmapEncoder, BitmapPixelFormat};

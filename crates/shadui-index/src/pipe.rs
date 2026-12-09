@@ -34,7 +34,7 @@ const USER_ACCESS: u32 = (0x0012_0089 | 0x0012_0116) & !0x4;
 
 /// The pipe's DACL: full control for SYSTEM and administrators, read and write for each allowed user.
 /// Protected (P), so nothing is inherited.
-pub fn sddl(allowed: &[String]) -> String {
+pub(crate) fn sddl(allowed: &[String]) -> String {
     let mut sddl = String::from("D:P(A;;GA;;;SY)(A;;GA;;;BA)");
     for sid in allowed.iter().filter(|s| win::is_sid(s)) {
         let _ = write!(sddl, "(A;;0x{USER_ACCESS:x};;;{sid})");
@@ -43,7 +43,7 @@ pub fn sddl(allowed: &[String]) -> String {
 }
 
 /// Reads and writes a pipe handle as a byte stream.
-pub struct PipeIo<'a>(pub &'a Handle);
+pub(crate) struct PipeIo<'a>(pub &'a Handle);
 
 fn is_pipe_eof(e: &windows::core::Error) -> bool {
     e.code() == ERROR_BROKEN_PIPE.to_hresult() || e.code() == ERROR_PIPE_NOT_CONNECTED.to_hresult()
@@ -91,7 +91,7 @@ impl Write for PipeIo<'_> {
 }
 
 /// The listening pipe; stop it to close it.
-pub struct Server {
+pub(crate) struct Server {
     stopping: Arc<AtomicBool>,
     stop_event: Arc<Handle>,
     thread: Option<JoinHandle<()>>,
@@ -293,7 +293,7 @@ impl Write for OverlappedPipe<'_> {
 ///
 /// When the pipe can't be served under the legacy name either. That error is returned, and the failure under
 /// the protected name is logged.
-pub fn serve(engine: Arc<Engine>, allowed: &[String], updater: Option<Arc<Updater>>) -> io::Result<Server> {
+pub(crate) fn serve(engine: Arc<Engine>, allowed: &[String], updater: Option<Arc<Updater>>) -> io::Result<Server> {
     let sddl = sddl(allowed);
     serve_on(crate::PIPE_NAME, engine.clone(), &sddl, updater.clone()).or_else(|e| {
         engine.log.line(&format!(
@@ -636,7 +636,7 @@ impl Listener {
 }
 
 impl Server {
-    pub fn stop(mut self) {
+    pub(crate) fn stop(mut self) {
         self.stopping.store(true, Ordering::SeqCst);
         // SAFETY: the event is open as long as `self.stop_event`.
         unsafe {

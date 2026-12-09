@@ -17,7 +17,7 @@ const MAX_SIZE: u64 = 1 << 62;
 
 /// Where an entry's bytes are in the (decompressed) tar.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Data {
+pub(super) enum Data {
     /// `size` bytes at `offset`.
     At { offset: u64, size: u64 },
     /// A link's target, given as a small file holding it (as zips' links are extracted).
@@ -30,7 +30,7 @@ pub enum Data {
 
 /// One entry: what the tree shows of it, and where its bytes are.
 #[derive(Debug, Clone)]
-pub struct Entry {
+pub(super) struct Entry {
     pub item: Item,
     pub data: Data,
     pub problem: Option<Failure>,
@@ -38,7 +38,7 @@ pub struct Entry {
 
 /// Whether a 512-byte block looks like a tar header: "ustar" at 257, or (old tars) a checksum that
 /// adds up.
-pub fn is_header(block: &[u8]) -> bool {
+pub(super) fn is_header(block: &[u8]) -> bool {
     block.len() >= 512 && (block[257..262] == *b"ustar" || checksum_ok(block)) && block.iter().any(|&b| b != 0)
 }
 
@@ -121,14 +121,14 @@ fn read_vec(reader: &mut impl Read, n: u64) -> Result<Vec<u8>, Failure> {
 
 /// How `walk` passes over data it doesn't need: by reading it (a compressed stream), or with a
 /// seek (a plain tar on disk). Returns how many bytes it passed.
-pub type Skip<'a, R> = &'a mut dyn FnMut(&mut R, u64) -> io::Result<u64>;
+pub(super) type Skip<'a, R> = &'a mut dyn FnMut(&mut R, u64) -> io::Result<u64>;
 
 /// Passes over `n` bytes by reading them.
 ///
 /// # Errors
 ///
 /// When `reader` fails.
-pub fn read_through<R: Read>(reader: &mut R, n: u64) -> io::Result<u64> {
+pub(super) fn read_through<R: Read>(reader: &mut R, n: u64) -> io::Result<u64> {
     io::copy(&mut reader.take(n), &mut io::sink())
 }
 
@@ -330,7 +330,7 @@ fn entry_of(block: &[u8; 512], kind: u8, size: u64, data_at: u64, pending: &mut 
 ///
 /// When a header's checksum or size is wrong, a name or extended header is too big, the tar ends too early or can't be
 /// read, or it has more than `max_entries` entries.
-pub fn walk<R: Read>(reader: &mut R, max_entries: usize, skip_by: Skip<'_, R>) -> Result<Vec<Entry>, Failure> {
+pub(super) fn walk<R: Read>(reader: &mut R, max_entries: usize, skip_by: Skip<'_, R>) -> Result<Vec<Entry>, Failure> {
     let mut entries = Vec::new();
     let mut at = 0u64;
     let mut pending = Pending::default();
@@ -425,9 +425,9 @@ fn resolve_links(entries: &mut [Entry]) {
 }
 
 #[cfg(test)]
-pub mod testing {
+pub(super) mod testing {
     /// A tar header block for `path`, of `kind`, `size` bytes, with a correct checksum.
-    pub fn header(path: &str, kind: u8, size: u64, link: &str) -> [u8; 512] {
+    pub(crate) fn header(path: &str, kind: u8, size: u64, link: &str) -> [u8; 512] {
         let mut block = [0u8; 512];
         block[..path.len().min(100)].copy_from_slice(&path.as_bytes()[..path.len().min(100)]);
         block[100..107].copy_from_slice(b"0000644");

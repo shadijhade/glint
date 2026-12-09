@@ -19,7 +19,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 /// A first read of an archive in progress (its whole stream, for a compressed tar): compressed bytes
 /// read of `total`, and Stop.
 #[derive(Debug)]
-pub struct Scan {
+pub(super) struct Scan {
     pub done: AtomicU64,
     pub total: u64,
     pub stop: AtomicBool,
@@ -28,7 +28,7 @@ pub struct Scan {
 }
 
 impl Scan {
-    pub fn new(total: u64) -> Scan {
+    pub(super) fn new(total: u64) -> Scan {
         Scan {
             done: AtomicU64::new(0),
             total,
@@ -39,7 +39,7 @@ impl Scan {
 }
 
 /// Stop, as an error. Not `ErrorKind::Interrupted`: `io::copy` would try again forever.
-pub fn stopped() -> io::Error {
+pub(super) fn stopped() -> io::Error {
     io::Error::other(CANCELLED)
 }
 
@@ -93,7 +93,7 @@ const BOMB: &str = "it expands more than a thousand times over";
 
 /// What a failed first read of a whole stream was: stopped, a bomb, the file unreadable, or (what
 /// the decompressor said) damage.
-pub fn scan_failure(e: Failure, scan: &Scan) -> Failure {
+pub(super) fn scan_failure(e: Failure, scan: &Scan) -> Failure {
     match e {
         _ if scan.stop.load(Ordering::Relaxed) => Failure::Cancelled,
         Failure::Io(text) | Failure::Damaged(text) if text.contains(BOMB) => Failure::Bomb(BOMB.into()),
@@ -119,7 +119,7 @@ fn io_failure(e: io::Error) -> Failure {
 }
 
 /// An archive that's one stream, ready to extract from.
-pub struct StreamSource {
+pub(super) struct StreamSource {
     codec: Codec,
     /// One compressed file, not a tar: its one entry is the whole stream.
     single: bool,
@@ -132,14 +132,14 @@ pub struct StreamSource {
 
 /// What a stream turned out to be, by its first bytes: a tar (compressed or not), or one compressed file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Kind {
+pub(super) enum Kind {
     Tar(Codec),
     Single(Codec),
 }
 
 /// Looks at the first bytes of `path`: its codec, and whether what it unpacks to starts with a tar
 /// header. None when it's neither a tar nor compressed with a codec Glint reads.
-pub fn kind_of(path: &Path) -> Option<Kind> {
+pub(super) fn kind_of(path: &Path) -> Option<Kind> {
     let mut file = File::open(path).ok()?;
     let mut head = Vec::with_capacity(4096);
     (&mut file).take(4096).read_to_end(&mut head).ok()?;
@@ -163,7 +163,7 @@ impl StreamSource {
     ///
     /// When the file can't be opened or read, isn't what `kind` says, has more than `max_entries` entries, or `scan`
     /// stops it.
-    pub fn open(
+    pub(super) fn open(
         path: &Path,
         kind: Kind,
         scan: &Scan,
@@ -279,7 +279,7 @@ impl StreamSource {
         self.codec != Codec::Plain
     }
 
-    pub fn cost(&self, item: usize, size: u64) -> u64 {
+    pub(super) fn cost(&self, item: usize, size: u64) -> u64 {
         match self.data.get(item) {
             Some(Data::At { offset, .. }) if self.compressed() => offset.saturating_add(size),
             _ => size,
@@ -287,13 +287,13 @@ impl StreamSource {
     }
 
     /// A compressed stream is one solid block; a plain tar has none.
-    pub fn block_of(&self, item: usize) -> Option<usize> {
+    pub(super) fn block_of(&self, item: usize) -> Option<usize> {
         matches!(self.data.get(item), Some(Data::At { .. }))
             .then_some(0)
             .filter(|_| self.compressed())
     }
 
-    pub fn ratio(&self) -> u64 {
+    pub(super) fn ratio(&self) -> u64 {
         if self.compressed() {
             self.total / self.packed.max(1)
         } else {
@@ -301,13 +301,13 @@ impl StreamSource {
         }
     }
 
-    pub fn problem(&self, item: usize) -> Option<Failure> {
+    pub(super) fn problem(&self, item: usize) -> Option<Failure> {
         self.problems.get(item).cloned().flatten()
     }
 
     /// Streams the entries in `items` out: links' targets from memory, the rest in the order they're
     /// stored, in one pass (two when hard links share data with an entry already passed).
-    pub fn read_each(
+    pub(super) fn read_each(
         &self,
         file: &Path,
         items: &[usize],
@@ -393,7 +393,7 @@ impl StreamSource {
 /// returning false. With `to_end`, an entry is read on to the stream's end. Returns whether to go
 /// on, and the entries not served: on a stop, every one left; otherwise those whose data comes before
 /// what was already passed (entries sharing bytes, as a tar's hard links do), for another pass.
-pub fn serve_in_order(
+pub(super) fn serve_in_order(
     stream: &mut dyn Read,
     wanted: &[(u64, u64, usize)],
     to_end: bool,
@@ -471,7 +471,7 @@ impl<R: Read> Read for CountedTake<R> {
 }
 
 /// Bytes read through, passed on to the progress callback, which stops the copy by returning false.
-pub struct Progress<'a> {
+pub(super) struct Progress<'a> {
     pub skipped: &'a mut dyn FnMut(u64) -> bool,
     pub stop: bool,
 }

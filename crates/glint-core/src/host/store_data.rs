@@ -25,7 +25,7 @@ const MAX_FOLDER_BYTES: u64 = 256 << 20;
 
 /// What a copy did.
 #[derive(Debug, Default, PartialEq, Eq)]
-pub struct Copied {
+pub(super) struct Copied {
     pub files: u32,
     /// Entries left out (too big, listed in [`NOT_COPIED`], links) or that couldn't be copied.
     pub left: u32,
@@ -34,7 +34,7 @@ pub struct Copied {
 /// Fills the Store copy's two folders from the shared ones, once, when `packaged` (anything else does nothing).
 /// `roaming` and `local` are `%APPDATA%` and `%LOCALAPPDATA%`. A failure is passed over: the copy runs again at
 /// the next start, and the app starts with what it has meanwhile.
-pub fn fill(packaged: bool, roaming: &Path, local: &Path) {
+pub(super) fn fill(packaged: bool, roaming: &Path, local: &Path) {
     if !packaged {
         return;
     }
@@ -70,7 +70,7 @@ pub fn fill(packaged: bool, roaming: &Path, local: &Path) {
 ///
 /// When `own` can't be made, `shared` exists but can't be read, or `own` can't be marked done. A file that can't be
 /// copied isn't an error here: it's left out.
-pub fn copy_shared_into(shared: &Path, own: &Path, skip: &[&str]) -> io::Result<Copied> {
+pub(super) fn copy_shared_into(shared: &Path, own: &Path, skip: &[&str]) -> io::Result<Copied> {
     let mut copied = Copied::default();
     if own.join(DONE).exists() {
         return Ok(copied);

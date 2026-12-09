@@ -18,7 +18,7 @@ use windows::Win32::Foundation::{
 /// # Errors
 ///
 /// `Error::NoProperties` when Windows can't show it.
-pub fn show_properties(owner: isize, path: &str) -> Result<(), Error> {
+pub(crate) fn show_properties(owner: isize, path: &str) -> Result<(), Error> {
     if open::properties(Some(Hwnd::from_raw(owner)), Path::new(path)) {
         Ok(())
     } else {
@@ -31,7 +31,7 @@ pub fn show_properties(owner: isize, path: &str) -> Result<(), Error> {
 /// # Errors
 ///
 /// When the thread for the dialog can't be made or the dialog fails.
-pub fn open_with(owner: isize, path: PathBuf) -> Result<(), Error> {
+pub(crate) fn open_with(owner: isize, path: PathBuf) -> Result<(), Error> {
     in_sta(move || pick_app(owner, &path))?
 }
 
@@ -53,7 +53,7 @@ fn pick_app(owner: isize, path: &Path) -> Result<(), Error> {
 /// # Errors
 ///
 /// When the thread for it can't be made, or Windows can't open the file.
-pub fn open_item(owner: isize, path: PathBuf) -> Result<Option<PathBuf>, Error> {
+pub(crate) fn open_item(owner: isize, path: PathBuf) -> Result<Option<PathBuf>, Error> {
     // `in_sta`'s thread is a single-threaded apartment, as the shell's verbs and the app picker need.
     in_sta(move || {
         if path
@@ -91,7 +91,7 @@ pub fn open_item(owner: isize, path: PathBuf) -> Result<Option<PathBuf>, Error> 
 /// # Errors
 ///
 /// When the thread for it can't be made, or Windows can't start it (declining the approval isn't an error).
-pub fn run_as_admin(owner: isize, path: PathBuf) -> Result<(), Error> {
+pub(crate) fn run_as_admin(owner: isize, path: PathBuf) -> Result<(), Error> {
     in_sta(move || {
         let folder = path.parent().unwrap_or_else(|| Path::new(""));
         match open::as_admin(Some(Hwnd::from_raw(owner)), &path, folder) {
@@ -116,7 +116,7 @@ fn shortcut_folder(path: &Path) -> Option<PathBuf> {
 /// # Errors
 ///
 /// When neither can be started.
-pub fn open_terminal(path: &Path) -> Result<(), Error> {
+pub(crate) fn open_terminal(path: &Path) -> Result<(), Error> {
     const CREATE_NEW_CONSOLE: u32 = 0x10;
     let text: &str = &path.to_string_lossy();
     // WSL2 path (`\\wsl.localhost\Ubuntu\...`): launch the Linux distribution directly at that folder.
@@ -156,7 +156,7 @@ pub fn open_terminal(path: &Path) -> Result<(), Error> {
 /// # Errors
 ///
 /// When the Share verb can't be found or run.
-pub fn windows_share(owner: isize, paths: &[PathBuf]) -> Result<(), Error> {
+pub(crate) fn windows_share(owner: isize, paths: &[PathBuf]) -> Result<(), Error> {
     // Share is asked for from the UI thread, a single-threaded apartment, as its window needs.
     context_verb(owner, paths, c"Windows.ModernShare", false)
 }

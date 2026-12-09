@@ -7,7 +7,7 @@ use windows::Win32::System::Services::{
 use windows::core::PCWSTR;
 
 /// Whether a service called `name` is registered with Windows, running or not.
-pub fn service_exists(name: &str) -> bool {
+pub(crate) fn service_exists(name: &str) -> bool {
     // SAFETY: both handles are closed here, once each, after their last use; the service's name ends in a NUL, and the
     // temporary that holds it lives until `OpenServiceW` has returned.
     unsafe {

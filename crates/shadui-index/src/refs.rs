@@ -35,7 +35,7 @@ const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
 
 /// A two-way map between 128-bit file ids and record numbers in the index.
 #[derive(Default)]
-pub struct Ids {
+pub(crate) struct Ids {
     numbers: HashMap<u128, u32>,
     /// Ids by record number minus `FIRST_USER_RECORD`. The root's id is kept separately.
     by_record: Vec<u128>,
@@ -56,7 +56,7 @@ impl Ids {
     }
 
     /// The record number for `id`, assigned if it has none yet.
-    pub fn number(&mut self, id: u128) -> u32 {
+    pub(crate) fn number(&mut self, id: u128) -> u32 {
         if id == self.root {
             return ROOT;
         }
@@ -97,7 +97,7 @@ impl Ids {
     /// # Errors
     ///
     /// Any error from writing the file, or from syncing and renaming it.
-    pub fn save(&self, path: &Path) -> io::Result<()> {
+    pub(crate) fn save(&self, path: &Path) -> io::Result<()> {
         let tmp = path.with_extension("ids.tmp");
         let mut out = io::BufWriter::new(fs::File::create(&tmp)?);
         out.write_all(b"GLINTIDS")?;
@@ -115,7 +115,7 @@ impl Ids {
     /// # Errors
     ///
     /// Any error from reading `path`, and `InvalidData` when it isn't a file of record ids.
-    pub fn load(path: &Path) -> io::Result<Ids> {
+    pub(crate) fn load(path: &Path) -> io::Result<Ids> {
         let mut bytes = Vec::new();
         fs::File::open(path)?.read_to_end(&mut bytes)?;
         Ids::decode(&bytes).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "not a file of record ids"))
@@ -276,7 +276,7 @@ pub(crate) fn entries(raw: &[u8], parent: u128, out: &mut Vec<Found>, subfolders
 /// # Errors
 ///
 /// As `walk`.
-pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Result<(Tree, Ids)> {
+pub(crate) fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Result<(Tree, Ids)> {
     walk(&format!(r"\\?\{letter}:\"), progress)
 }
 
@@ -401,7 +401,7 @@ fn walk(root_path: &str, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Re
 /// Rewrites a page of ReFS journal records (`USN_RECORD_V3`) in place into the NTFS form the index reads
 /// (`USN_RECORD_V2`, with 64-bit references built from the record numbers in `ids`), and notes each record's
 /// latest name and folder. Returns the page's new length.
-pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
+pub(crate) fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
     let len = len.min(page.len());
     // The next USN comes first, in 8 bytes. A page without even that has no records to rewrite, and stays as
     // short as it is.
@@ -497,7 +497,7 @@ pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
 /// Any error from opening the file by its id, other than that it is gone, from reading its attributes, or from asking
 /// the file system which folder it is in when the journal's name can't be used: the record is then left as it is,
 /// rather than taken out of its folder.
-pub fn record_state(volume: &Handle, ids: &mut Ids, number: u32) -> io::Result<Option<RecordState>> {
+pub(crate) fn record_state(volume: &Handle, ids: &mut Ids, number: u32) -> io::Result<Option<RecordState>> {
     state_with(volume, ids, number, place_of)
 }
 

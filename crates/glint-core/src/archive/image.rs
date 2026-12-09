@@ -13,15 +13,15 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 /// Extensions 7-Zip opens that Enter browses (Windows can't mount these).
-pub const BROWSED: &[&str] = &[
+pub(super) const BROWSED: &[&str] = &[
     "dmg", "wim", "esd", "swm", "vmdk", "qcow2", "qcow", "vdi", "squashfs", "sfs", "deb", "rpm", "cpio", "chm", "xar",
     "apfs", "hfs", "hfsx", "ext2", "ext3", "ext4", "lzh", "lha", "arj", "cramfs",
 ];
 /// Extensions 7-Zip opens that Enter does something else with (Windows mounts discs and disks, runs
 /// programs): "Open as archive" looks inside.
-pub const ON_REQUEST: &[&str] = &["iso", "img", "vhd", "vhdx", "exe"];
+pub(super) const ON_REQUEST: &[&str] = &["iso", "img", "vhd", "vhdx", "exe"];
 
-pub struct ImageSource {
+pub(super) struct ImageSource {
     path: PathBuf,
     /// Each entry's path as 7-Zip lists it (what extracting it asks for).
     names: Vec<String>,
@@ -113,7 +113,7 @@ fn parse_listing(text: &str, max_entries: usize) -> Result<(Vec<Item>, Vec<Strin
 /// # Errors
 ///
 /// When 7-Zip isn't installed or can't be run, or can't open the file as an archive.
-pub fn open(path: &Path, max_entries: usize) -> Result<(ImageSource, Vec<Item>), Failure> {
+pub(super) fn open(path: &Path, max_entries: usize) -> Result<(ImageSource, Vec<Item>), Failure> {
     let mut command = seven_zip()?;
     command
         .args(["l", "-slt", "-ba", "-sccUTF-8", "-p-", "--"])
@@ -148,12 +148,12 @@ pub fn open(path: &Path, max_entries: usize) -> Result<(ImageSource, Vec<Item>),
 }
 
 impl ImageSource {
-    pub fn problem(&self, item: ItemIndex) -> Option<Failure> {
+    pub(super) fn problem(&self, item: ItemIndex) -> Option<Failure> {
         (item >= self.names.len()).then_some(Failure::NotFound)
     }
 
     /// One entry streams out of 7-Zip; several are extracted together into a folder of their own, then read.
-    pub fn read_each(
+    pub(super) fn read_each(
         &self,
         items: &[ItemIndex],
         each: &mut dyn FnMut(ItemIndex, &mut dyn Read) -> bool,

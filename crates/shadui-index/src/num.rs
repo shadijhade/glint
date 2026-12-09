@@ -2,7 +2,7 @@
 
 #![forbid(unsafe_code)]
 
-pub use glint_query::num::{nearest_f64, size_u32, usize_from_u64};
+pub(crate) use glint_query::num::{nearest_f64, size_u32, usize_from_u64};
 
 /// A count or position in the index as a `u32`, which is how the index numbers its records, links and names.
 ///
@@ -11,7 +11,7 @@ pub use glint_query::num::{nearest_f64, size_u32, usize_from_u64};
 /// If `n` is 2^32 or more: the index can't number that many entries, and wrapping around would point into another
 /// one.
 #[must_use]
-pub fn index_u32(n: usize) -> u32 {
+pub(crate) fn index_u32(n: usize) -> u32 {
     u32::try_from(n).expect("the index holds fewer than 2^32 entries")
 }
 

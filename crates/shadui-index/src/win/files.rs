@@ -35,7 +35,7 @@ use windows::core::{PCWSTR, PWSTR};
 /// # Errors
 ///
 /// Any error from Windows for `class` on `file`.
-pub fn file_information(
+pub(crate) fn file_information(
     file: &Handle,
     class: FILE_INFO_BY_HANDLE_CLASS,
     buf: &mut AlignedBuf,
@@ -58,7 +58,7 @@ pub fn file_information(
 /// # Errors
 ///
 /// Any error from `OpenFileById`, such as that the file is gone.
-pub fn open_by_id(volume: &Handle, id: u128, access: u32) -> windows::core::Result<SyncHandle> {
+pub(crate) fn open_by_id(volume: &Handle, id: u128, access: u32) -> windows::core::Result<SyncHandle> {
     let descriptor = FILE_ID_DESCRIPTOR {
         dwSize: num::size_u32::<FILE_ID_DESCRIPTOR>(),
         Type: ExtendedFileIdType,
@@ -89,7 +89,7 @@ pub fn open_by_id(volume: &Handle, id: u128, access: u32) -> windows::core::Resu
 ///
 /// Any error from `NtCreateFile`, such as that the entry is gone, and `STATUS_NAME_TOO_LONG` for a name longer than
 /// a `UNICODE_STRING` holds.
-pub fn open_in(folder: &Handle, name: &OsStr) -> windows::core::Result<Handle> {
+pub(crate) fn open_in(folder: &Handle, name: &OsStr) -> windows::core::Result<Handle> {
     let mut units: Vec<u16> = name.encode_wide().collect();
     let bytes = u16::try_from(units.len() * 2).map_err(|_| windows::core::Error::from(STATUS_NAME_TOO_LONG))?;
     let object = UNICODE_STRING {
@@ -128,7 +128,7 @@ pub fn open_in(folder: &Handle, name: &OsStr) -> windows::core::Result<Handle> {
 }
 
 /// What `open_by_reference` gives back when the open itself works.
-pub enum ByReference {
+pub(crate) enum ByReference {
     File(Handle),
     /// Another program holds the file with an oplock, which Windows has started to break. The handle is closed
     /// rather than wait for the program to let go.
@@ -143,7 +143,7 @@ pub enum ByReference {
 /// # Errors
 ///
 /// Any error from `NtCreateFile`, such as that no file has the reference or that the caller may not open it.
-pub fn open_by_reference(root: &Handle, reference: u64, access: u32) -> windows::core::Result<ByReference> {
+pub(crate) fn open_by_reference(root: &Handle, reference: u64, access: u32) -> windows::core::Result<ByReference> {
     // The reference's 8 bytes are the name, as `FILE_OPEN_BY_FILE_ID` wants.
     let mut id = reference;
     let name = UNICODE_STRING {
@@ -191,18 +191,18 @@ pub fn open_by_reference(root: &Handle, reference: u64, access: u32) -> windows:
 }
 
 /// What `GetDriveTypeW` returns for a fixed drive and for a network drive.
-pub const DRIVE_FIXED: u32 = 3;
-pub const DRIVE_REMOTE: u32 = 4;
+pub(super) const DRIVE_FIXED: u32 = 3;
+pub(crate) const DRIVE_REMOTE: u32 = 4;
 
 /// The type of the drive whose root folder is `root`, such as `C:\`.
-pub fn drive_type(root: &str) -> u32 {
+pub(crate) fn drive_type(root: &str) -> u32 {
     let root = wide(root);
     // SAFETY: `root` ends in a NUL and outlives the call.
     unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) }
 }
 
 /// The letters of the fixed drives.
-pub fn fixed_drives() -> impl Iterator<Item = char> {
+pub(crate) fn fixed_drives() -> impl Iterator<Item = char> {
     // SAFETY: the call takes nothing and returns a bit mask.
     let letters = unsafe { GetLogicalDrives() };
     ('A'..='Z')
@@ -217,7 +217,7 @@ pub fn fixed_drives() -> impl Iterator<Item = char> {
 /// # Errors
 ///
 /// Any error from Windows for the volume `root`.
-pub fn volume_information(root: &str) -> io::Result<(u32, String)> {
+pub(crate) fn volume_information(root: &str) -> io::Result<(u32, String)> {
     let root = wide(root);
     let mut serial = 0;
     let mut name = [0u16; MAX_PATH as usize + 1];
@@ -238,7 +238,7 @@ pub fn volume_information(root: &str) -> io::Result<(u32, String)> {
 }
 
 /// Every volume's name (\\?\Volume{…}\).
-pub fn volume_names() -> Vec<String> {
+pub(crate) fn volume_names() -> Vec<String> {
     let mut out = Vec::new();
     let mut name = [0u16; 80];
     // SAFETY: the name buffer goes as a slice, with its length.
@@ -273,7 +273,7 @@ impl Drop for VolumeSearch {
 /// # Errors
 ///
 /// Any error from Windows for the volume, such as `ERROR_MORE_DATA` when its paths take more than 1024 characters.
-pub fn volume_mount_paths(volume: &str) -> windows::core::Result<Vec<String>> {
+pub(crate) fn volume_mount_paths(volume: &str) -> windows::core::Result<Vec<String>> {
     let mut paths = [0u16; 1024];
     let mut len = 0u32;
     let name = wide(volume);
@@ -292,7 +292,7 @@ pub fn volume_mount_paths(volume: &str) -> windows::core::Result<Vec<String>> {
 /// # Errors
 ///
 /// Any error from Windows for `path`, such as that nothing is there.
-pub fn file_attributes(path: &Path) -> io::Result<u32> {
+pub(crate) fn file_attributes(path: &Path) -> io::Result<u32> {
     let path = wide(path);
     // SAFETY: `path` ends in a NUL and outlives the call.
     let attributes = unsafe { GetFileAttributesW(PCWSTR(path.as_ptr())) };
@@ -303,7 +303,7 @@ pub fn file_attributes(path: &Path) -> io::Result<u32> {
 }
 
 /// `utc`, a Windows file time (100 ns ticks since 1601), in this PC's time zone; None when Windows can't convert it.
-pub fn local_file_time(utc: i64) -> Option<i64> {
+pub(crate) fn local_file_time(utc: i64) -> Option<i64> {
     let [l0, l1, l2, l3, h0, h1, h2, h3] = utc.to_le_bytes();
     let at = FILETIME {
         dwLowDateTime: u32::from_le_bytes([l0, l1, l2, l3]),
@@ -318,7 +318,7 @@ pub fn local_file_time(utc: i64) -> Option<i64> {
 /// A file held as a program that caches it holds it, with a read, write and handle oplock on an overlapped handle.
 /// The break that another open brings stays pending until this is dropped.
 #[cfg(test)]
-pub struct Oplock {
+pub(crate) struct Oplock {
     file: Option<Handle>,
     event: Handle,
     request: Option<Box<OplockRequest>>,
@@ -336,7 +336,7 @@ struct OplockRequest {
 impl Oplock {
     /// Opens the file at `path` and takes the oplock on it. `None` when the oplock isn't granted, as when another
     /// program has the file or the drive can't.
-    pub fn hold(path: &str) -> Option<Oplock> {
+    pub(crate) fn hold(path: &str) -> Option<Oplock> {
         use std::os::windows::fs::OpenOptionsExt;
         use windows::Win32::Foundation::ERROR_IO_PENDING;
         use windows::Win32::Storage::FileSystem::FILE_FLAG_OVERLAPPED;

@@ -247,7 +247,7 @@ mod imp {
         }))
     }
 
-    pub fn kinds() -> Vec<NewKind> {
+    pub(super) fn kinds() -> Vec<NewKind> {
         let mut names = HashSet::new();
         listed()
             .into_iter()
@@ -271,7 +271,7 @@ mod imp {
     ///
     /// When no kind has the extension, `folder` is a read-only archive or the name is invalid, no free name is left,
     /// or the file can't be made.
-    pub fn make(folder: &str, ext: &str) -> Result<Option<String>, Error> {
+    pub(super) fn make(folder: &str, ext: &str) -> Result<Option<String>, Error> {
         let entry = entry(ext).ok_or(Error::NoSuchKind)?;
         if crate::archive::is_read_only(folder) {
             return Err(fsx::Error::ReadOnlyArchive.into());

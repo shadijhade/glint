@@ -6,7 +6,7 @@ use windows::Win32::Storage::FileSystem::{BackupRead, BackupSeek};
 
 /// A file's streams, read in order with `BackupRead`: for each, a `WIN32_STREAM_ID` header, the stream's name and
 /// its data. Dropping it ends the read and frees what Windows keeps for it.
-pub struct BackupReader {
+pub(crate) struct BackupReader {
     file: Handle,
     /// What Windows keeps between calls on `file`, null until the first one.
     context: *mut c_void,
@@ -15,7 +15,7 @@ pub struct BackupReader {
 impl BackupReader {
     /// A reader of the streams of `file`, which needs read access for any of them to be read.
     #[must_use]
-    pub fn new(file: Handle) -> BackupReader {
+    pub(crate) fn new(file: Handle) -> BackupReader {
         BackupReader {
             file,
             context: std::ptr::null_mut(),
@@ -27,7 +27,7 @@ impl BackupReader {
     /// # Errors
     ///
     /// Any error from `BackupRead`, such as that the file wasn't opened to be read.
-    pub fn read(&mut self, buf: &mut [u8]) -> windows::core::Result<usize> {
+    pub(crate) fn read(&mut self, buf: &mut [u8]) -> windows::core::Result<usize> {
         let mut got = 0u32;
         // SAFETY: the file is open as long as `self` is, `buf` goes with its length, `got` is a local, and `context`
         // is null or what an earlier call on this file left in it.
@@ -37,7 +37,7 @@ impl BackupReader {
 
     /// Moves over up to `n` bytes, never out of the stream it is in: how many it moved, which is fewer at the
     /// stream's end and 0 when it can't move at all.
-    pub fn seek(&mut self, n: u64) -> u64 {
+    pub(crate) fn seek(&mut self, n: u64) -> u64 {
         let (mut low, mut high) = (0u32, 0u32);
         // It answers false when it moved less than asked, having set what it did move.
         // SAFETY: the file is open as long as `self` is, the two outputs are locals, and `context` is null or what an

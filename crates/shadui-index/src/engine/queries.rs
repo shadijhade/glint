@@ -31,7 +31,7 @@ impl Engine {
     }
 
     /// Every tag on the ready drives, with how many items have it, most used first.
-    pub fn tags(&self) -> Vec<(String, u64)> {
+    pub(crate) fn tags(&self) -> Vec<(String, u64)> {
         let _req = self.begin_request();
         merged(
             self.ready_slots()
@@ -51,7 +51,7 @@ impl Engine {
 
     /// Every label and tag on the ready drives with how many items have it, most used first, and how many items
     /// have a comment.
-    pub fn marks(&self) -> proto::MarkCounts {
+    pub(crate) fn marks(&self) -> proto::MarkCounts {
         let _req = self.begin_request();
         let slots = self.ready_slots();
         let trees: Vec<_> = slots
@@ -72,7 +72,7 @@ impl Engine {
     /// `NotLocal` when `path` isn't on a drive letter, `DriveNotIndexed` when its drive isn't ready, `NotThere` when
     /// it doesn't exist, `NotAFolder` when it isn't a folder, and `MarksPending` when some marks are still being
     /// read.
-    pub fn marks_in(&self, path: &str) -> Result<Vec<proto::MarkedChild>, FolderError> {
+    pub(crate) fn marks_in(&self, path: &str) -> Result<Vec<proto::MarkedChild>, FolderError> {
         let _req = self.begin_request();
         let (letter, rest) = split_drive(path.as_bytes()).ok_or(FolderError::NotLocal)?;
         let slot = self.ready_slot(letter).ok_or(FolderError::DriveNotIndexed)?;
@@ -110,7 +110,7 @@ impl Engine {
             .collect())
     }
 
-    pub fn status(&self) -> Status {
+    pub(crate) fn status(&self) -> Status {
         let slots = self.slots.read().unwrap_or_else(PoisonError::into_inner).clone();
         let volumes = slots
             .iter()
@@ -140,7 +140,7 @@ impl Engine {
     /// # Errors
     ///
     /// When writing to `out` fails, or with a broken-pipe error once `gone` says the client has gone.
-    pub fn search_until(
+    pub(crate) fn search_until(
         &self,
         request: &SearchRequest,
         wtf8: bool,
@@ -263,7 +263,7 @@ impl Engine {
     ///
     /// `NotLocal` when `path` isn't on a drive letter, `DriveNotIndexed` when its drive isn't ready, `NotThere` when
     /// it doesn't exist, and `NotAFolder` when it isn't a folder.
-    pub fn sizes(&self, path: &[u8], count: bool) -> Result<Sizes, FolderError> {
+    pub(crate) fn sizes(&self, path: &[u8], count: bool) -> Result<Sizes, FolderError> {
         let _req = self.begin_request();
         let started = Instant::now();
         let (letter, rest) = split_drive(path).ok_or(FolderError::NotLocal)?;
@@ -289,7 +289,7 @@ impl Engine {
     /// # Errors
     ///
     /// Any error from writing to `out`.
-    pub fn list(&self, path: &[u8], wtf8: bool, out: &mut dyn Write) -> io::Result<()> {
+    pub(crate) fn list(&self, path: &[u8], wtf8: bool, out: &mut dyn Write) -> io::Result<()> {
         let _req = self.begin_request();
         let started = Instant::now();
         let listed = (|| -> Result<(Vec<Vec<u8>>, usize), FolderError> {
@@ -332,7 +332,7 @@ impl Engine {
     /// # Errors
     ///
     /// Any error from writing to `out`.
-    pub fn usage(&self, request: &UsageRequest, wtf8: bool, out: &mut dyn Write) -> io::Result<()> {
+    pub(crate) fn usage(&self, request: &UsageRequest, wtf8: bool, out: &mut dyn Write) -> io::Result<()> {
         let _req = self.begin_request();
         match self.map(request, wtf8) {
             Ok((payload, earlier, summary)) => {
@@ -420,7 +420,7 @@ impl Engine {
 
     /// Renames, moves and deletions on every indexed drive, newest first, with the current location of each
     /// item that still exists.
-    pub fn history(&self, request: &HistoryRequest) -> HistoryAnswer {
+    pub(crate) fn history(&self, request: &HistoryRequest) -> HistoryAnswer {
         let _req = self.begin_request();
         let started = Instant::now();
         let max = (request.max as usize).clamp(1, MAX_HISTORY);

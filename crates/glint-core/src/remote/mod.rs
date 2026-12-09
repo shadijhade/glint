@@ -117,7 +117,7 @@ pub(crate) mod secrets {
     use glint_win::security::credentials;
 
     /// A connection's credential's name.
-    pub fn target(id: &str) -> String {
+    pub(crate) fn target(id: &str) -> String {
         format!("{}/remote/{id}", super::APP.get().map_or("Glint", String::as_str))
     }
 
@@ -126,11 +126,11 @@ pub(crate) mod secrets {
     /// # Errors
     ///
     /// When Credential Manager can't keep the secret.
-    pub fn write(id: &str, secret: &str) -> Result<(), WindowsError> {
+    pub(crate) fn write(id: &str, secret: &str) -> Result<(), WindowsError> {
         write_target(&target(id), secret)
     }
 
-    pub fn read(id: &str) -> Option<String> {
+    pub(crate) fn read(id: &str) -> Option<String> {
         read_target(&target(id))
     }
 
@@ -139,7 +139,7 @@ pub(crate) mod secrets {
     /// # Errors
     ///
     /// When Credential Manager can't delete the entry (it has none for `id`, say).
-    pub fn delete(id: &str) -> Result<(), WindowsError> {
+    pub(crate) fn delete(id: &str) -> Result<(), WindowsError> {
         delete_target(&target(id))
     }
 
@@ -148,12 +148,12 @@ pub(crate) mod secrets {
     /// # Errors
     ///
     /// When `secret` is too long for a credential, or Credential Manager can't keep it.
-    pub fn write_target(target: &str, secret: &str) -> Result<(), WindowsError> {
+    pub(crate) fn write_target(target: &str, secret: &str) -> Result<(), WindowsError> {
         let user = target.rsplit('/').next().unwrap_or(target);
         credentials::write(target, user, secret.as_bytes()).map_err(WindowsError::from)
     }
 
-    pub fn read_target(target: &str) -> Option<String> {
+    pub(crate) fn read_target(target: &str) -> Option<String> {
         String::from_utf8(credentials::read(target).ok()?).ok()
     }
 
@@ -162,7 +162,7 @@ pub(crate) mod secrets {
     /// # Errors
     ///
     /// When Credential Manager has no entry for `target`, or can't delete it.
-    pub fn delete_target(target: &str) -> Result<(), WindowsError> {
+    pub(crate) fn delete_target(target: &str) -> Result<(), WindowsError> {
         credentials::delete(target).map_err(WindowsError::from)
     }
 }

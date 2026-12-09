@@ -9,16 +9,16 @@ mod open;
 pub(super) mod pictures;
 
 use super::Error;
-pub use clipboard::{clear_clipboard, clipboard_content, clipboard_files, set_clipboard_files};
-pub use cloud::set_cloud_pin;
-pub use copy_engine::file_op;
-pub use drag::start_drag;
-pub use drives::{eject_drive, mount_disk_image, mounts_by_default};
+pub(super) use clipboard::{clear_clipboard, clipboard_content, clipboard_files, set_clipboard_files};
+pub(super) use cloud::set_cloud_pin;
+pub(super) use copy_engine::file_op;
+pub(super) use drag::start_drag;
+pub(super) use drives::{eject_drive, mount_disk_image, mounts_by_default};
 use glint_win::com::Sta;
 use glint_win::shell::{ContextMenu, ShellItems};
 use glint_win::window::Hwnd;
-pub use open::{open_item, open_terminal, open_with, run_as_admin, show_properties, windows_share};
-pub use pictures::{rotate_image, set_desktop_wallpaper};
+pub(super) use open::{open_item, open_terminal, open_with, run_as_admin, show_properties, windows_share};
+pub(super) use pictures::{rotate_image, set_desktop_wallpaper};
 use std::ffi::CStr;
 use std::path::PathBuf;
 

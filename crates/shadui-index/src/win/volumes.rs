@@ -18,7 +18,7 @@ use windows::Win32::System::Ioctl::{
 /// # Errors
 ///
 /// Any error from the read, such as `ERROR_HANDLE_EOF` from past the end.
-pub fn read_at(file: &SyncHandle, offset: u64, buf: &mut [u8]) -> io::Result<usize> {
+pub(crate) fn read_at(file: &SyncHandle, offset: u64, buf: &mut [u8]) -> io::Result<usize> {
     let mut overlapped = OVERLAPPED::default();
     let [l0, l1, l2, l3, h0, h1, h2, h3] = offset.to_le_bytes();
     overlapped.Anonymous.Anonymous.Offset = u32::from_le_bytes([l0, l1, l2, l3]);
@@ -69,7 +69,7 @@ unsafe fn control<I>(file: &SyncHandle, code: u32, input: Option<&I>, output: &m
 /// # Errors
 ///
 /// Any error from `FSCTL_GET_NTFS_VOLUME_DATA`, such as for a volume that isn't NTFS.
-pub fn ntfs_volume_data(volume: &SyncHandle) -> io::Result<NTFS_VOLUME_DATA_BUFFER> {
+pub(crate) fn ntfs_volume_data(volume: &SyncHandle) -> io::Result<NTFS_VOLUME_DATA_BUFFER> {
     let mut bytes = [0u8; size_of::<NTFS_VOLUME_DATA_BUFFER>()];
     // SAFETY: the code takes no input and writes only to `bytes`.
     unsafe { control(volume, FSCTL_GET_NTFS_VOLUME_DATA, NO_INPUT, &mut bytes) }?;
@@ -105,7 +105,7 @@ fn ntfs_volume_data_in(bytes: &[u8]) -> NTFS_VOLUME_DATA_BUFFER {
 /// # Errors
 ///
 /// Any error from `FSCTL_GET_NTFS_FILE_RECORD`.
-pub fn ntfs_file_record(volume: &SyncHandle, number: u64, out: &mut [u8]) -> io::Result<usize> {
+pub(crate) fn ntfs_file_record(volume: &SyncHandle, number: u64, out: &mut [u8]) -> io::Result<usize> {
     let input = NTFS_FILE_RECORD_INPUT_BUFFER {
         FileReferenceNumber: number.cast_signed(),
     };
@@ -118,7 +118,7 @@ pub fn ntfs_file_record(volume: &SyncHandle, number: u64, out: &mut [u8]) -> io:
 /// # Errors
 ///
 /// Any error from `FSCTL_QUERY_USN_JOURNAL`, such as `ERROR_JOURNAL_NOT_ACTIVE` for a volume without one.
-pub fn query_usn_journal(volume: &SyncHandle) -> io::Result<USN_JOURNAL_DATA_V0> {
+pub(crate) fn query_usn_journal(volume: &SyncHandle) -> io::Result<USN_JOURNAL_DATA_V0> {
     let mut bytes = [0u8; size_of::<USN_JOURNAL_DATA_V0>()];
     // SAFETY: the code takes no input and writes only to `bytes`.
     unsafe { control(volume, FSCTL_QUERY_USN_JOURNAL, NO_INPUT, &mut bytes) }?;
@@ -146,7 +146,7 @@ fn usn_journal_data_in(bytes: &[u8]) -> USN_JOURNAL_DATA_V0 {
 /// # Errors
 ///
 /// Any error from `FSCTL_CREATE_USN_JOURNAL`, such as for a handle without write access.
-pub fn create_usn_journal(volume: &SyncHandle, data: &CREATE_USN_JOURNAL_DATA) -> io::Result<()> {
+pub(crate) fn create_usn_journal(volume: &SyncHandle, data: &CREATE_USN_JOURNAL_DATA) -> io::Result<()> {
     // SAFETY: the code reads only `data`, two integers, and writes nothing.
     unsafe { control(volume, FSCTL_CREATE_USN_JOURNAL, Some(data), &mut []) }.map(|_| ())
 }
@@ -157,7 +157,11 @@ pub fn create_usn_journal(volume: &SyncHandle, data: &CREATE_USN_JOURNAL_DATA) -
 /// # Errors
 ///
 /// Any error from `FSCTL_READ_USN_JOURNAL`, such as `ERROR_JOURNAL_ENTRY_DELETED` when the records asked for are gone.
-pub fn read_usn_journal(volume: &SyncHandle, ask: &READ_USN_JOURNAL_DATA_V1, out: &mut [u8]) -> io::Result<usize> {
+pub(crate) fn read_usn_journal(
+    volume: &SyncHandle,
+    ask: &READ_USN_JOURNAL_DATA_V1,
+    out: &mut [u8],
+) -> io::Result<usize> {
     // SAFETY: the code reads only `ask`, a structure of integers, and writes only to `out`.
     unsafe { control(volume, FSCTL_READ_USN_JOURNAL, Some(ask), out) }
 }
@@ -168,14 +172,14 @@ pub fn read_usn_journal(volume: &SyncHandle, ask: &READ_USN_JOURNAL_DATA_V1, out
 /// # Errors
 ///
 /// Any error from `FSCTL_READ_FILE_USN_DATA`, such as for a handle that isn't a file's on a volume with a journal.
-pub fn read_file_usn_data(file: &SyncHandle, ask: READ_FILE_USN_DATA, out: &mut [u8]) -> io::Result<usize> {
+pub(crate) fn read_file_usn_data(file: &SyncHandle, ask: READ_FILE_USN_DATA, out: &mut [u8]) -> io::Result<usize> {
     // SAFETY: the code reads only `ask`, two integers, and writes only to `out`.
     unsafe { control(file, FSCTL_READ_FILE_USN_DATA, Some(&ask), out) }
 }
 
 /// Cancels every call of this process that waits on `file`, such as a [`read_usn_journal`] waiting for records on
 /// another thread. A call that hasn't begun yet isn't caught.
-pub fn cancel_io(file: &Handle) {
+pub(crate) fn cancel_io(file: &Handle) {
     // It fails when no call is waiting, which leaves nothing to cancel.
     // SAFETY: `file` is open as long as the reference lives, and with no `OVERLAPPED` every call on it is cancelled.
     let _ = unsafe { CancelIoEx(file.0, None) };

@@ -178,7 +178,7 @@ mod imp {
         }
 
         /// (menu, by default)
-        pub fn status(&self) -> (bool, bool) {
+        pub(super) fn status(&self) -> (bool, bool) {
             let menu = PLACES.iter().any(|place| registry::exists(&self.key(place)));
             (menu, menu && self.is_default())
         }
@@ -188,7 +188,7 @@ mod imp {
         /// # Errors
         ///
         /// When a registry entry can't be read, written or deleted.
-        pub fn set(&self, menu: bool, by_default: bool) -> io::Result<()> {
+        pub(super) fn set(&self, menu: bool, by_default: bool) -> io::Result<()> {
             if by_default {
                 self.add()?;
                 self.take_default()?;
@@ -366,7 +366,7 @@ mod imp {
                 .then_some(exe)
         }
 
-        pub fn is_win_e(&self) -> bool {
+        pub(super) fn is_win_e(&self) -> bool {
             self.win_e_exe()
                 .is_some_and(|exe| exe.eq_ignore_ascii_case(&self.exe.to_string_lossy()))
         }
@@ -376,7 +376,7 @@ mod imp {
         /// # Errors
         ///
         /// When a registry entry can't be written or deleted.
-        pub fn set_win_e(&self, enabled: bool) -> io::Result<()> {
+        pub(super) fn set_win_e(&self, enabled: bool) -> io::Result<()> {
             if enabled {
                 let cmd = self.win_e_command_key();
                 registry::set_string(&cmd, "", &format!(r#""{}" "this-pc:""#, self.exe.display()))?;
@@ -395,7 +395,7 @@ mod imp {
     }
 
     /// The folders' default verb is the app's: its name, as `Verbs::for_app` gives it (`AppHandle::package_info`).
-    pub fn folders_open_here() -> bool {
+    pub(super) fn folders_open_here() -> bool {
         opens_folders(CLASSES, "Glint")
     }
 
@@ -404,7 +404,7 @@ mod imp {
         registry::get_string(&format!(r"{classes}\{FOLDERS}"), "").is_some_and(|verb| verb.eq_ignore_ascii_case(name))
     }
 
-    pub fn status(app: &AppHandle) -> Integration {
+    pub(super) fn status(app: &AppHandle) -> Integration {
         let Some(verbs) = Verbs::for_app(app) else {
             return Integration::default();
         };
@@ -427,7 +427,7 @@ mod imp {
     ///
     /// [`Error::NotInstalled`] for a copy that isn't installed, [`Error::NoExe`] when the app can't be found, or when
     /// a registry entry can't be written.
-    pub fn set(app: &AppHandle, menu: bool, by_default: bool, win_e: Option<bool>) -> Result<(), Error> {
+    pub(super) fn set(app: &AppHandle, menu: bool, by_default: bool, win_e: Option<bool>) -> Result<(), Error> {
         if installed_exe().is_none() {
             return Err(Error::NotInstalled);
         }
@@ -441,7 +441,7 @@ mod imp {
         Ok(())
     }
 
-    pub fn repair(app: &AppHandle) {
+    pub(super) fn repair(app: &AppHandle) {
         let Some(verbs) = Verbs::for_app(app) else { return };
         let installed = installed_exe().is_some();
         if verbs.exes().iter().all(|exe| Path::new(exe).exists()) {

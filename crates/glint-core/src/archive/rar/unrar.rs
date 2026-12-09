@@ -16,10 +16,10 @@ use unrar_sys as codes;
 mod ffi {
     use std::ffi::c_void;
 
-    pub type Callback = extern "system" fn(msg: u32, user: isize, p1: isize, p2: isize) -> i32;
+    pub(super) type Callback = extern "system" fn(msg: u32, user: isize, p1: isize, p2: isize) -> i32;
 
     #[repr(C, packed)]
-    pub struct OpenData {
+    pub(super) struct OpenData {
         pub arc_name: *const u8,
         pub arc_name_w: *const u16,
         pub open_mode: u32,
@@ -37,7 +37,7 @@ mod ffi {
     }
 
     #[repr(C, packed)]
-    pub struct Header {
+    pub(super) struct Header {
         pub arc_name: [u8; 1024],
         pub arc_name_w: [u16; 1024],
         pub file_name: [u8; 1024],
@@ -82,13 +82,13 @@ mod ffi {
 
     unsafe extern "system" {
         #[link_name = "RAROpenArchiveEx"]
-        pub fn rar_open_archive_ex(data: *mut OpenData) -> *mut c_void;
+        pub(super) fn rar_open_archive_ex(data: *mut OpenData) -> *mut c_void;
         #[link_name = "RARCloseArchive"]
-        pub fn rar_close_archive(handle: *mut c_void) -> i32;
+        pub(super) fn rar_close_archive(handle: *mut c_void) -> i32;
         #[link_name = "RARReadHeaderEx"]
-        pub fn rar_read_header_ex(handle: *mut c_void, header: *mut Header) -> i32;
+        pub(super) fn rar_read_header_ex(handle: *mut c_void, header: *mut Header) -> i32;
         #[link_name = "RARProcessFileW"]
-        pub fn rar_process_file_w(
+        pub(super) fn rar_process_file_w(
             handle: *mut c_void,
             operation: i32,
             dest_path: *const u16,

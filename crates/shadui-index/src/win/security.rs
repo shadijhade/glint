@@ -40,7 +40,7 @@ fn process_token(access: TOKEN_ACCESS_MASK) -> io::Result<Handle> {
 ///
 /// When the process's token can't be opened, `name` isn't a privilege Windows knows, the token can't be adjusted,
 /// or the process doesn't hold the privilege (`ERROR_NOT_ALL_ASSIGNED`).
-pub fn enable_privilege(name: &str) -> io::Result<()> {
+pub(crate) fn enable_privilege(name: &str) -> io::Result<()> {
     let token = process_token(TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY)?;
     let name = wide(name);
     let mut privileges = TOKEN_PRIVILEGES {
@@ -64,7 +64,7 @@ pub fn enable_privilege(name: &str) -> io::Result<()> {
 }
 
 /// Whether this process runs with an administrator's full token (after the UAC prompt).
-pub fn is_elevated() -> bool {
+pub(crate) fn is_elevated() -> bool {
     let Ok(token) = process_token(TOKEN_QUERY) else {
         return false;
     };
@@ -113,7 +113,7 @@ struct TokenUserAndSid {
 /// # Errors
 ///
 /// When the process's token can't be opened or read.
-pub fn current_user_sid() -> io::Result<String> {
+pub(crate) fn current_user_sid() -> io::Result<String> {
     let token = process_token(TOKEN_QUERY)?;
     let mut info = TokenUserAndSid {
         user: TOKEN_USER::default(),
@@ -137,7 +137,7 @@ pub fn current_user_sid() -> io::Result<String> {
 }
 
 /// A SID converted from text.
-pub struct Sid(LocalMemory);
+pub(crate) struct Sid(LocalMemory);
 
 impl Sid {
     /// Converts `text`, such as "S-1-5-18". Anything but "S-1-", digits and dashes is refused, so `text` can't add
@@ -146,7 +146,7 @@ impl Sid {
     /// # Errors
     ///
     /// `InvalidInput` when `text` isn't a SID in the form above, and any error from Windows for converting it.
-    pub fn parse(text: &str) -> io::Result<Sid> {
+    pub(crate) fn parse(text: &str) -> io::Result<Sid> {
         if !text.starts_with("S-1-") || !text.bytes().skip(4).all(|b| b.is_ascii_digit() || b == b'-') {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, "not a user's SID"));
         }
@@ -158,13 +158,13 @@ impl Sid {
     }
 
     /// Valid while `self` lives.
-    pub fn as_psid(&self) -> PSID {
+    pub(crate) fn as_psid(&self) -> PSID {
         PSID(self.0.0)
     }
 }
 
 /// Whether `text` is a SID that Windows accepts.
-pub fn is_sid(text: &str) -> bool {
+pub(crate) fn is_sid(text: &str) -> bool {
     Sid::parse(text).is_ok()
 }
 
@@ -176,7 +176,7 @@ pub fn is_sid(text: &str) -> bool {
 ///
 /// Any error from Windows for reading or changing the folder's access list, such as `ERROR_ACCESS_DENIED` when
 /// the caller may not change it.
-pub fn grant_inherited_access(path: &Path, user: &Sid, access: u32) -> io::Result<()> {
+pub(crate) fn grant_inherited_access(path: &Path, user: &Sid, access: u32) -> io::Result<()> {
     let name = wide(path);
     let mut dacl: *mut ACL = std::ptr::null_mut();
     let mut sd = PSECURITY_DESCRIPTOR::default();
@@ -246,7 +246,7 @@ pub fn grant_inherited_access(path: &Path, user: &Sid, access: u32) -> io::Resul
 }
 
 /// A security descriptor built from SDDL, to create an object with.
-pub struct SecurityDescriptor(LocalMemory);
+pub(crate) struct SecurityDescriptor(LocalMemory);
 
 // SAFETY: the descriptor is memory this value alone owns, allocated by Windows and freed once when it drops.
 unsafe impl Send for SecurityDescriptor {}
@@ -259,7 +259,7 @@ impl SecurityDescriptor {
     /// # Errors
     ///
     /// Any error from Windows for `sddl`, such as one that isn't a security descriptor.
-    pub fn from_sddl(sddl: &str) -> io::Result<Self> {
+    pub(crate) fn from_sddl(sddl: &str) -> io::Result<Self> {
         let sddl = wide(sddl);
         let mut sd = PSECURITY_DESCRIPTOR::default();
         // SAFETY: `sddl` ends in a NUL and outlives the call, and `sd` is a local the call writes.
@@ -276,7 +276,7 @@ impl SecurityDescriptor {
     }
 
     /// Valid while `self` lives.
-    pub fn attributes(&self) -> SECURITY_ATTRIBUTES {
+    pub(crate) fn attributes(&self) -> SECURITY_ATTRIBUTES {
         SECURITY_ATTRIBUTES {
             nLength: num::size_u32::<SECURITY_ATTRIBUTES>(),
             lpSecurityDescriptor: self.0.0,
@@ -290,7 +290,7 @@ impl SecurityDescriptor {
 /// # Errors
 ///
 /// Any error from Windows for the object's security information, or when its owner can't be written out.
-pub fn owner_of(handle: HANDLE) -> io::Result<String> {
+pub(crate) fn owner_of(handle: HANDLE) -> io::Result<String> {
     let mut owner = PSID::default();
     let mut sd = PSECURITY_DESCRIPTOR::default();
     // SAFETY: the handle goes by value (one that is closed makes the call fail); `owner` and `sd` are locals the call

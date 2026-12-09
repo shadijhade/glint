@@ -186,7 +186,7 @@ const HIDDEN_ENTRY: u32 = 0x22;
 ///
 /// Any error from `compress_as` into a zip.
 #[cfg(test)]
-pub fn compress(
+pub(super) fn compress(
     paths: &[PathBuf],
     dest: &Path,
     cancel: &AtomicBool,
@@ -201,7 +201,7 @@ pub fn compress(
 ///
 /// When the archive can't be created or written, a file can't be read to its end, no file could be read, or `cancel` is
 /// set.
-pub fn compress_as(
+pub(super) fn compress_as(
     paths: &[PathBuf],
     dest: &Path,
     format: Format,

@@ -8,13 +8,13 @@ use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
 /// A line-per-event log in the data folder, echoed to the console when run there.
-pub struct Log {
+pub(crate) struct Log {
     pub(super) file: Mutex<Option<fs::File>>,
     pub(super) echo: bool,
 }
 
 impl Log {
-    pub fn open(path: &Path, echo: bool) -> Log {
+    pub(crate) fn open(path: &Path, echo: bool) -> Log {
         // Start over past 1 MiB, so the log stays bounded.
         let restarted = if fs::metadata(path).is_ok_and(|m| m.len() > 1 << 20) {
             fs::rename(path, path.with_extension("old.log"))
@@ -39,7 +39,7 @@ impl Log {
         log
     }
 
-    pub fn line(&self, text: &str) {
+    pub(crate) fn line(&self, text: &str) {
         let secs = now_ms() / 1000;
         let (days, rest) = (secs / 86_400, secs % 86_400);
         let line = format!(
@@ -61,7 +61,7 @@ impl Log {
     }
 
     /// Runs `work`. If it panics, this logs the panic and returns `None`, so the calling thread can continue.
-    pub fn catch<T>(&self, what: &str, work: impl FnOnce() -> T) -> Option<T> {
+    pub(crate) fn catch<T>(&self, what: &str, work: impl FnOnce() -> T) -> Option<T> {
         let panic = match catch_unwind(AssertUnwindSafe(work)) {
             Ok(done) => return Some(done),
             Err(panic) => panic,

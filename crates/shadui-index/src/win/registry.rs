@@ -11,7 +11,7 @@ use windows::core::PCWSTR;
 use windows_registry::LOCAL_MACHINE;
 
 /// An open HKLM key, closed when dropped.
-pub struct Key(windows_registry::Key);
+pub(crate) struct Key(windows_registry::Key);
 
 /// A registry status as a result.
 ///
@@ -32,7 +32,7 @@ impl Key {
     /// # Errors
     ///
     /// Any error from Windows for creating or opening the key.
-    pub fn create(path: &str, write: bool) -> io::Result<Key> {
+    pub(crate) fn create(path: &str, write: bool) -> io::Result<Key> {
         let mut options = LOCAL_MACHINE.options();
         options.read().create();
         if write {
@@ -79,7 +79,7 @@ impl Key {
     /// # Errors
     ///
     /// `NotFound` when the key has no such value, and any other error from reading it, as `get` gives.
-    pub fn string(&self, name: &str) -> io::Result<String> {
+    pub(crate) fn string(&self, name: &str) -> io::Result<String> {
         let buf = self.get(name, RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ)?;
         // Windows expands a value in place, which can leave characters of the original after the NUL.
         let text = buf.split(|&unit| unit == 0).next().unwrap_or_default();
@@ -91,7 +91,7 @@ impl Key {
     /// # Errors
     ///
     /// As `string`.
-    pub fn strings(&self, name: &str) -> io::Result<Vec<String>> {
+    pub(crate) fn strings(&self, name: &str) -> io::Result<Vec<String>> {
         let buf = self.get(name, RRF_RT_REG_MULTI_SZ)?;
         Ok(buf
             .split(|&u| u == 0)
@@ -105,7 +105,7 @@ impl Key {
     /// # Errors
     ///
     /// Any error from writing the value.
-    pub fn set_string(&self, name: &str, value: &str) -> io::Result<()> {
+    pub(crate) fn set_string(&self, name: &str, value: &str) -> io::Result<()> {
         self.0.set_string(name, value).map_err(os_error)
     }
 
@@ -114,7 +114,7 @@ impl Key {
     /// # Errors
     ///
     /// Any error from deleting the value other than that there is none.
-    pub fn delete(&self, name: &str) -> io::Result<bool> {
+    pub(crate) fn delete(&self, name: &str) -> io::Result<bool> {
         match self.0.remove_value(name).map_err(os_error) {
             Ok(()) => Ok(true),
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
@@ -127,7 +127,7 @@ impl Key {
     /// # Errors
     ///
     /// Any error from writing the value.
-    pub fn set_strings(&self, name: &str, values: &[String]) -> io::Result<()> {
+    pub(crate) fn set_strings(&self, name: &str, values: &[String]) -> io::Result<()> {
         self.0.set_multi_string(name.to_owned(), values).map_err(os_error)
     }
 }
@@ -138,7 +138,7 @@ impl Key {
 /// # Errors
 ///
 /// When LocalSystem's profile list can't be read.
-pub fn data_dir() -> io::Result<PathBuf> {
+pub(crate) fn data_dir() -> io::Result<PathBuf> {
     let profiles = Key::create(
         r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\S-1-5-18",
         false,
@@ -152,7 +152,7 @@ pub fn data_dir() -> io::Result<PathBuf> {
 
 /// Read from the registry, because `GetVersionEx` answers for compatibility and `ProductName` still says
 /// "Windows 10" on Windows 11.
-pub fn windows_version() -> String {
+pub(crate) fn windows_version() -> String {
     let Ok(key) = Key::create(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", false) else {
         return "Windows".into();
     };

@@ -10,7 +10,7 @@ use windows::core::HSTRING;
 /// # Errors
 ///
 /// When Windows doesn't take it.
-pub fn set_desktop_wallpaper(path: &Path) -> Result<(), Error> {
+pub(crate) fn set_desktop_wallpaper(path: &Path) -> Result<(), Error> {
     Ok(glint_win::desktop::set_wallpaper(path)?)
 }
 
@@ -21,7 +21,7 @@ pub fn set_desktop_wallpaper(path: &Path) -> Result<(), Error> {
 /// # Errors
 ///
 /// When the picture can't be opened, decoded, turned or written back.
-pub fn rotate_image(path: &Path, clockwise: bool) -> Result<(), Error> {
+pub(crate) fn rotate_image(path: &Path, clockwise: bool) -> Result<(), Error> {
     use windows::Foundation::{PropertyType, PropertyValue};
     use windows::Graphics::Imaging::{
         BitmapDecoder, BitmapEncoder, BitmapPropertySet, BitmapRotation, BitmapTypedValue,

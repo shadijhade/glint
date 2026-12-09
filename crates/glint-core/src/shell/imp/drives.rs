@@ -15,7 +15,7 @@ use std::time::Duration;
 /// # Errors
 ///
 /// When the drive can't be ejected: Windows says why (a file on it is open, say).
-pub fn eject_drive(owner: isize, path: &Path) -> Result<(), Error> {
+pub(crate) fn eject_drive(owner: isize, path: &Path) -> Result<(), Error> {
     let path = path.to_string_lossy();
     let letter = path
         .as_bytes()
@@ -38,7 +38,7 @@ pub fn eject_drive(owner: isize, path: &Path) -> Result<(), Error> {
 
 /// Whether Windows' own Mount is what opening `path` (a disc or disk image) does, rather than
 /// another app the user chose for it (7-Zip, a disc burner…).
-pub fn mounts_by_default(path: &Path) -> bool {
+pub(crate) fn mounts_by_default(path: &Path) -> bool {
     let Some(ext) = path.extension() else {
         return false;
     };
@@ -58,7 +58,7 @@ pub fn mounts_by_default(path: &Path) -> bool {
 /// # Errors
 ///
 /// When the image can't be attached or Windows can't mount it.
-pub fn mount_disk_image(owner: isize, path: &Path) -> Result<Option<String>, Error> {
+pub(crate) fn mount_disk_image(owner: isize, path: &Path) -> Result<Option<String>, Error> {
     let before = DriveLetters::now();
     let ext = path
         .extension()

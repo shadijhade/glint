@@ -12,27 +12,27 @@ mod shadow;
 mod shell;
 mod volumes;
 
-pub use backup::BackupReader;
+pub(crate) use backup::BackupReader;
 #[cfg(test)]
-pub use files::Oplock;
-pub use files::{
+pub(crate) use files::Oplock;
+pub(crate) use files::{
     ByReference, DRIVE_REMOTE, drive_type, file_attributes, file_information, fixed_drives, local_file_time,
     open_by_id, open_by_reference, open_in, volume_information, volume_mount_paths, volume_names,
 };
 #[cfg(test)]
-pub use pipes::TestPipe;
-pub use pipes::{pipe_available, wait_for_pipe};
-pub use process::{cancel_synchronous_io, high_qos, on_console_control, open_current_thread};
+pub(crate) use pipes::TestPipe;
+pub(crate) use pipes::{pipe_available, wait_for_pipe};
+pub(crate) use process::{cancel_synchronous_io, high_qos, on_console_control, open_current_thread};
 #[cfg(test)]
-pub use process::{process_cpu_time, set_process_affinity, set_process_eco};
-pub use registry::{Key, data_dir, windows_version};
-pub use security::{
+pub(crate) use process::{process_cpu_time, set_process_affinity, set_process_eco};
+pub(crate) use registry::{Key, data_dir, windows_version};
+pub(crate) use security::{
     SecurityDescriptor, Sid, current_user_sid, enable_privilege, grant_inherited_access, is_elevated, is_sid, owner_of,
 };
-pub use services::service_exists;
-pub use shadow::{Vss, object_directory};
-pub use shell::{ElevateError, known_folder, run_elevated};
-pub use volumes::{
+pub(crate) use services::service_exists;
+pub(crate) use shadow::{Vss, object_directory};
+pub(crate) use shell::{ElevateError, known_folder, run_elevated};
+pub(crate) use volumes::{
     cancel_io, create_usn_journal, ntfs_file_record, ntfs_volume_data, query_usn_journal, read_at, read_file_usn_data,
     read_usn_journal,
 };
@@ -51,13 +51,13 @@ use windows::Win32::Foundation::{CloseHandle, HANDLE, HLOCAL, LocalFree};
 use windows::Win32::Storage::FileSystem::FILE_FLAG_OVERLAPPED;
 
 /// A NUL-terminated UTF-16 copy of `text`.
-pub fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
+pub(crate) fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
     text.as_ref().encode_wide().chain(Some(0)).collect()
 }
 
 /// A windows-rs error as an `io::Error`. A Win32 code stays the OS error it is. Any other error, such as an
 /// NTSTATUS, reads as its message and keeps the windows-rs error as its source.
-pub fn os_error(e: impl Borrow<windows::core::Error>) -> io::Error {
+pub(crate) fn os_error(e: impl Borrow<windows::core::Error>) -> io::Error {
     let e = e.borrow();
     let code = e.code().0.cast_unsigned();
     if code & 0xFFFF_0000 == 0x8007_0000 {
@@ -146,7 +146,7 @@ impl From<SyncHandle> for Handle {
 }
 
 /// A zeroed buffer aligned to 4096 bytes. Unbuffered reads and the structures Windows fills need an aligned one.
-pub struct AlignedBuf {
+pub(crate) struct AlignedBuf {
     /// 4095 bytes longer than the buffer, which starts at the first aligned byte.
     memory: Vec<u8>,
     start: usize,
@@ -156,7 +156,7 @@ pub struct AlignedBuf {
 impl AlignedBuf {
     const ALIGN: usize = 4096;
 
-    pub fn new(len: usize) -> Self {
+    pub(crate) fn new(len: usize) -> Self {
         let memory = vec![0; len + Self::ALIGN - 1];
         let start = memory.as_ptr().align_offset(Self::ALIGN);
         AlignedBuf { memory, start, len }

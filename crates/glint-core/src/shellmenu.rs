@@ -32,7 +32,7 @@ mod imp {
     /// # Errors
     ///
     /// When the items can't be found, or Windows can't make or show the menu or run its command.
-    pub fn show(owner: isize, paths: &[PathBuf], x: i32, y: i32) -> Result<String, Error> {
+    pub(super) fn show(owner: isize, paths: &[PathBuf], x: i32, y: i32) -> Result<String, Error> {
         if paths.is_empty() {
             return Err(Error::ItemsNotFound);
         }

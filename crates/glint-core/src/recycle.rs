@@ -132,7 +132,7 @@ mod imp {
     /// # Errors
     ///
     /// When the shell can't list the Recycle Bin.
-    pub fn recycled() -> Result<Vec<PathBuf>, Error> {
+    pub(super) fn recycled() -> Result<Vec<PathBuf>, Error> {
         // On `in_sta`'s thread, where COM is initialized.
         in_sta(|| Ok(recycle_bin::items()?))?
     }
@@ -142,7 +142,7 @@ mod imp {
     /// # Errors
     ///
     /// When Windows can't empty it; declining is not an error.
-    pub fn empty(owner: isize) -> Result<bool, Error> {
+    pub(super) fn empty(owner: isize) -> Result<bool, Error> {
         in_sta(move || {
             let emptied = recycle_bin::empty(Some(Hwnd::from_raw(owner)));
             // An empty bin answers with an error of its own: what's left says how it went.

@@ -182,7 +182,7 @@ impl Worker {
     /// # Errors
     ///
     /// When the process can't be started or asked.
-    pub fn start(ask: &Ask) -> Result<Worker, Failure> {
+    pub(super) fn start(ask: &Ask) -> Result<Worker, Failure> {
         #[cfg(test)]
         if !tests::IN_A_PROCESS.get() {
             return Worker::thread(ask.clone()).map_err(|e| Failure::Io(e.to_string()));
@@ -248,7 +248,7 @@ impl Worker {
     /// # Errors
     ///
     /// When the worker has stopped, or what it said can't be read.
-    pub fn next(&mut self) -> Result<Frame, Failure> {
+    pub(super) fn next(&mut self) -> Result<Frame, Failure> {
         self.from
             .as_mut()
             .and_then(|from| read_frame(from).ok())

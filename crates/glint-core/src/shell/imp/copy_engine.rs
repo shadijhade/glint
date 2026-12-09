@@ -129,7 +129,7 @@ impl Asked {
 /// # Errors
 ///
 /// When an item can't be found, a folder can't be made, or the copy engine fails.
-pub fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
+pub(crate) fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
     // Marks kept beside the files or on this PC, and not in them, go where the items went (marks::carry). An
     // item in the Recycle Bin keeps its line where it was, for when it comes back.
     let moved = match &op {

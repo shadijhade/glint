@@ -10,7 +10,7 @@ use std::path::PathBuf;
 /// # Errors
 ///
 /// `Error::CloudFileNotFound` for a path that isn't there, and `CloudPin` when its attributes can't be set.
-pub fn set_cloud_pin(paths: &[PathBuf], state: &str) -> Result<(), Error> {
+pub(crate) fn set_cloud_pin(paths: &[PathBuf], state: &str) -> Result<(), Error> {
     const FILE_ATTRIBUTE_PINNED: u32 = 0x0008_0000;
     const FILE_ATTRIBUTE_UNPINNED: u32 = 0x0010_0000;
     let (set, clear) = match state {

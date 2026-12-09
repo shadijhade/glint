@@ -24,13 +24,13 @@ const RESERVE_PRESENT: u16 = 0x0004;
 const NAME_IS_UTF8: u16 = 0x0080;
 
 /// Whether `head` starts like a cabinet: "MSCF" and four zero bytes.
-pub fn is_cabinet(head: &[u8]) -> bool {
+pub(super) fn is_cabinet(head: &[u8]) -> bool {
     head.starts_with(b"MSCF\0\0\0\0")
 }
 
 /// How a folder is compressed: the low four bits of its type, and LZX's window in bits 8 to 12.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Method {
+pub(super) enum Method {
     Stored,
     MsZip,
     Quantum,
@@ -60,7 +60,7 @@ impl Method {
     }
 }
 
-pub struct Folder {
+pub(super) struct Folder {
     /// Where its first data block is, and how many it has.
     data_at: u64,
     blocks: u16,
@@ -71,14 +71,14 @@ pub struct Folder {
 }
 
 /// A file: what the tree shows of it, and where its bytes are in which folder's stream.
-pub struct CabFile {
+pub(super) struct CabFile {
     pub item: Item,
     pub folder: usize,
     pub offset: u64,
     pub problem: Option<Failure>,
 }
 
-pub struct Cabinet {
+pub(super) struct Cabinet {
     pub folders: Vec<Folder>,
     pub files: Vec<CabFile>,
     /// Bytes each data block keeps before its data, as the cabinet's header says.
@@ -282,7 +282,7 @@ fn sized_folders(spans: &[(u64, u16, Method)], files: &[CabFile], len: u64) -> V
 ///
 /// When the data isn't a cabinet of format version 1, lists more than `max_entries` files, is cut short, or can't be
 /// read.
-pub fn read(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Cabinet, Failure> {
+pub(super) fn read(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Cabinet, Failure> {
     let len = r.seek(SeekFrom::End(0))?;
     r.seek(SeekFrom::Start(0))?;
     let header = read_header(r, max_entries)?;
@@ -312,7 +312,7 @@ pub fn read(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Cabinet, F
 
 impl Cabinet {
     /// Where folder `folder`'s data starts, to read it from with `FolderReader`.
-    pub fn data_at(&self, folder: usize) -> u64 {
+    pub(super) fn data_at(&self, folder: usize) -> u64 {
         self.folders[folder].data_at
     }
 }
@@ -391,7 +391,7 @@ impl MsZip {
 
 /// A folder's stream, decompressed a block at a time as it's read. The source must start at the
 /// folder's first data block (`Cabinet::data_at`).
-pub struct FolderReader<R> {
+pub(super) struct FolderReader<R> {
     source: R,
     method: Method,
     blocks_left: u16,
@@ -404,7 +404,7 @@ pub struct FolderReader<R> {
 }
 
 impl<R: Read> FolderReader<R> {
-    pub fn new(source: R, cabinet: &Cabinet, folder: usize) -> FolderReader<R> {
+    pub(super) fn new(source: R, cabinet: &Cabinet, folder: usize) -> FolderReader<R> {
         let f = &cabinet.folders[folder];
         FolderReader {
             source,

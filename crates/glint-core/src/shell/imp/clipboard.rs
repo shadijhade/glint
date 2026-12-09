@@ -24,7 +24,7 @@ fn open_clipboard(owner: isize) -> Result<Clipboard, Error> {
 /// # Errors
 ///
 /// When the clipboard is busy or can't be written, or memory runs out.
-pub fn set_clipboard_files(owner: isize, paths: &[PathBuf], cut: bool) -> Result<(), Error> {
+pub(crate) fn set_clipboard_files(owner: isize, paths: &[PathBuf], cut: bool) -> Result<(), Error> {
     let effect = if cut {
         DROPEFFECT_MOVE.0
     } else {
@@ -43,7 +43,7 @@ pub fn set_clipboard_files(owner: isize, paths: &[PathBuf], cut: bool) -> Result
 /// # Errors
 ///
 /// When the clipboard is busy or can't be read.
-pub fn clipboard_files(owner: isize) -> Result<Option<ClipboardFiles>, Error> {
+pub(crate) fn clipboard_files(owner: isize) -> Result<Option<ClipboardFiles>, Error> {
     if !Format::FILES.is_available() {
         return Ok(None);
     }
@@ -58,7 +58,7 @@ pub fn clipboard_files(owner: isize) -> Result<Option<ClipboardFiles>, Error> {
 /// # Errors
 ///
 /// When the clipboard is busy or can't be read.
-pub fn clipboard_content(owner: isize) -> Result<Option<Clip>, Error> {
+pub(crate) fn clipboard_content(owner: isize) -> Result<Option<Clip>, Error> {
     // A name Windows can't register is one no data on the clipboard has.
     let png = Format::registered("PNG").ok();
     let kinds = [png, Some(Format::UNICODE_TEXT), Some(Format::DIBV5), Some(Format::DIB)];
@@ -121,7 +121,7 @@ fn read_clipboard_files(clipboard: &Clipboard) -> Result<ClipboardFiles, Error> 
 /// # Errors
 ///
 /// When the clipboard is busy or can't be emptied.
-pub fn clear_clipboard(owner: isize) -> Result<(), Error> {
+pub(crate) fn clear_clipboard(owner: isize) -> Result<(), Error> {
     let mut clipboard = open_clipboard(owner)?;
     Ok(clipboard.empty()?)
 }

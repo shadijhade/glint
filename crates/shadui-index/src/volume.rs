@@ -32,20 +32,20 @@ pub(crate) type Extent = (u64, u64, u64);
 
 /// Where the journal stands.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Journal {
+pub(crate) struct Journal {
     pub id: u64,
     pub first_usn: i64,
     pub next_usn: i64,
 }
 
 #[derive(Debug)]
-pub enum JournalError {
+pub(crate) enum JournalError {
     /// The needed records are gone because the journal wrapped past them or was deleted or recreated.
     Lost,
     Io(io::Error),
 }
 
-pub struct Volume {
+pub(crate) struct Volume {
     handle: SyncHandle,
     pub letter: char,
     pub geometry: Geometry,
@@ -57,7 +57,7 @@ pub struct Volume {
 }
 
 /// Local fixed drives the index reads, by letter: NTFS, and ReFS (Dev Drives).
-pub fn fixed_indexed_drives() -> Vec<char> {
+pub(crate) fn fixed_indexed_drives() -> Vec<char> {
     win::fixed_drives()
         .filter(|letter| {
             win::volume_information(&format!(r"{letter}:\"))
@@ -82,7 +82,7 @@ impl Volume {
     ///
     /// Any error from opening the volume or asking it for its data (unless it is ReFS), and an error when an NTFS
     /// volume's record or cluster size can't be right.
-    pub fn open(letter: char) -> io::Result<Volume> {
+    pub(crate) fn open(letter: char) -> io::Result<Volume> {
         let handle = open_volume(letter, GENERIC_READ.0, FILE_FLAG_NO_BUFFERING.0)?;
         let data = match win::ntfs_volume_data(&handle) {
             Ok(data) => data,
@@ -129,7 +129,7 @@ impl Volume {
     }
 
     /// Whether it's a ReFS volume (read by refs.rs).
-    pub fn is_refs(&self) -> bool {
+    pub(crate) fn is_refs(&self) -> bool {
         self.refs.is_some()
     }
 
@@ -138,7 +138,7 @@ impl Volume {
     /// # Errors
     ///
     /// Any error from writing the ids file; none for a volume that isn't ReFS.
-    pub fn save_ids(&self, path: &Path) -> io::Result<()> {
+    pub(crate) fn save_ids(&self, path: &Path) -> io::Result<()> {
         match &self.refs {
             Some(ids) => ids.lock().unwrap_or_else(PoisonError::into_inner).save(path),
             None => Ok(()),
@@ -147,7 +147,7 @@ impl Volume {
 
     /// Reads back a ReFS volume's record numbers with its snapshot; false when they aren't there (the
     /// snapshot can't be used without them).
-    pub fn load_ids(&self, path: &Path) -> bool {
+    pub(crate) fn load_ids(&self, path: &Path) -> bool {
         match (&self.refs, refs::Ids::load(path)) {
             (Some(ids), Ok(loaded)) => {
                 *ids.lock().unwrap_or_else(PoisonError::into_inner) = loaded;
@@ -332,7 +332,7 @@ impl Volume {
     /// # Errors
     ///
     /// Any error from reading the $MFT (or, for ReFS, the folders), and `Interrupted` when `progress` says to stop.
-    pub fn scan(&self, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Result<Tree> {
+    pub(crate) fn scan(&self, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Result<Tree> {
         if let Some(ids) = &self.refs {
             let (tree, found) = refs::scan(self.letter, progress)?;
             *ids.lock().unwrap_or_else(PoisonError::into_inner) = found;
@@ -428,7 +428,7 @@ impl Volume {
     }
 
     /// How a log names record `number`: by its number on NTFS, by its file id on ReFS.
-    pub fn record_label(&self, number: u32) -> String {
+    pub(crate) fn record_label(&self, number: u32) -> String {
         match &self.refs {
             Some(ids) => ids.lock().unwrap_or_else(PoisonError::into_inner).label(number),
             None => format!("record {number}"),
@@ -440,7 +440,7 @@ impl Volume {
     /// # Errors
     ///
     /// Any error from reading the record or the file's attributes, other than that the record is gone.
-    pub fn record_state(&self, number: u32) -> io::Result<Option<RecordState>> {
+    pub(crate) fn record_state(&self, number: u32) -> io::Result<Option<RecordState>> {
         if let Some(ids) = &self.refs {
             return refs::record_state(
                 &self.handle,
@@ -535,7 +535,7 @@ impl Volume {
     /// # Errors
     ///
     /// Any error from asking the volume for its journal, other than that it has none.
-    pub fn journal(&self) -> io::Result<Option<Journal>> {
+    pub(crate) fn journal(&self) -> io::Result<Option<Journal>> {
         match win::query_usn_journal(&self.handle) {
             Ok(data) => Ok(Some(Journal {
                 id: data.UsnJournalID,
@@ -560,7 +560,7 @@ impl Volume {
     /// # Errors
     ///
     /// Any error from opening the volume with write access or turning the journal on.
-    pub fn create_journal(&self) -> io::Result<()> {
+    pub(crate) fn create_journal(&self) -> io::Result<()> {
         let handle = open_volume(self.letter, GENERIC_READ.0 | GENERIC_WRITE.0, 0)?;
         let input = CREATE_USN_JOURNAL_DATA {
             MaximumSize: 32 << 20,
@@ -575,7 +575,7 @@ impl Volume {
     /// # Errors
     ///
     /// Any error from opening the volume a second time.
-    pub fn waiter(&self) -> io::Result<Waiter> {
+    pub(crate) fn waiter(&self) -> io::Result<Waiter> {
         let handle = open_volume(self.letter, GENERIC_READ.0, 0)?;
         Ok(Waiter { handle })
     }
@@ -587,7 +587,7 @@ impl Volume {
     ///
     /// `Lost` when the records at `start` are gone (the journal was deleted, or wrapped past them), and `Io` for any
     /// other error from reading it.
-    pub fn read_journal(&self, start: i64, id: u64, buf: &mut [u8]) -> Result<usize, JournalError> {
+    pub(crate) fn read_journal(&self, start: i64, id: u64, buf: &mut [u8]) -> Result<usize, JournalError> {
         let input = READ_USN_JOURNAL_DATA_V1 {
             StartUsn: start,
             ReasonMask: u32::MAX,
@@ -617,7 +617,7 @@ impl Volume {
 
 /// A volume handle that waits for the journal to have news and can be told from another thread to stop
 /// waiting.
-pub struct Waiter {
+pub(crate) struct Waiter {
     handle: SyncHandle,
 }
 
@@ -630,7 +630,7 @@ impl Waiter {
     ///
     /// When the journal went away, its records at `start` were deleted, the volume left, `cancel` was called, or the
     /// journal can't be read.
-    pub fn wait(&self, start: i64, id: u64, buf: &mut [u8]) -> io::Result<usize> {
+    pub(crate) fn wait(&self, start: i64, id: u64, buf: &mut [u8]) -> io::Result<usize> {
         let input = READ_USN_JOURNAL_DATA_V1 {
             StartUsn: start,
             ReasonMask: u32::MAX,
@@ -647,7 +647,7 @@ impl Waiter {
 
     /// Ends a `wait` in progress on another thread (its call fails with `ERROR_OPERATION_ABORTED`). One that
     /// hasn't begun yet isn't caught: the caller repeats it until the thread has stopped.
-    pub fn cancel(&self) {
+    pub(crate) fn cancel(&self) {
         win::cancel_io(&self.handle);
     }
 }

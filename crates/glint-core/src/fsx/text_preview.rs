@@ -57,7 +57,7 @@ pub async fn read_text_preview(path: String, max_bytes: usize, encoding: Option<
 
 #[must_use]
 #[cfg(test)]
-pub fn decode_text(bytes: &[u8], truncated: bool) -> TextPreview {
+pub(super) fn decode_text(bytes: &[u8], truncated: bool) -> TextPreview {
     decode_text_as(bytes, truncated, None)
 }
 

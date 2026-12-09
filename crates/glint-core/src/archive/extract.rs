@@ -19,7 +19,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
 
 /// Disk space left free on the drive an extraction writes to.
-pub const SPACE_MARGIN: u64 = 1 << 30;
+pub(crate) const SPACE_MARGIN: u64 = 1 << 30;
 
 #[cfg(not(test))]
 fn root() -> PathBuf {
@@ -95,7 +95,7 @@ fn lock_file(path: &Path) -> io::Result<File> {
 /// # Errors
 ///
 /// When this run's folder or the new folder can't be made.
-pub fn new_folder(kind: &str) -> Result<PathBuf, Failure> {
+pub(crate) fn new_folder(kind: &str) -> Result<PathBuf, Failure> {
     let n = SEQ.fetch_add(1, Ordering::Relaxed);
     let path = if kind == "out" {
         root().join("out").join(format!("{}-{n}", now_ms()))
@@ -107,14 +107,14 @@ pub fn new_folder(kind: &str) -> Result<PathBuf, Failure> {
 }
 
 /// Whether `path` is one of the folders extractions go to (or in one), so it may be deleted.
-pub fn is_ours(path: &Path) -> bool {
+pub(crate) fn is_ours(path: &Path) -> bool {
     let root = root();
     path.starts_with(&root) && path != root && !path.components().any(|c| matches!(c, Component::ParentDir))
 }
 
 /// Deletes a folder (or file) and everything in it, read-only copies included. What's in use
 /// elsewhere stays, to go another time.
-pub fn remove_tree(path: &Path) {
+pub(crate) fn remove_tree(path: &Path) {
     if fs::remove_dir_all(path).is_ok() || !path.exists() {
         return;
     }
@@ -136,7 +136,7 @@ pub fn remove_tree(path: &Path) {
 
 /// At start, off the UI's way: deletes what earlier runs left (those that aren't running any more),
 /// and copies handed to other apps that aren't on the clipboard.
-pub fn sweep(on_clipboard: &[String]) {
+pub(crate) fn sweep(on_clipboard: &[String]) {
     let root = root();
     let Ok(entries) = fs::read_dir(&root) else { return };
     let ours = SESSION.get().and_then(|s| s.as_ref().ok()).map(|s| s.path.as_path());
@@ -155,7 +155,7 @@ pub fn sweep(on_clipboard: &[String]) {
 }
 
 /// Deletes copies handed to other apps that are older than `age` and not on the clipboard.
-pub fn sweep_out(on_clipboard: &[String], age: Duration) {
+pub(crate) fn sweep_out(on_clipboard: &[String], age: Duration) {
     let Ok(entries) = fs::read_dir(root().join("out")) else {
         return;
     };
@@ -175,7 +175,7 @@ pub fn sweep_out(on_clipboard: &[String], age: Duration) {
 
 /// When the app closes: this run's copies go (what's still open in another app stays, for the next
 /// start to delete).
-pub fn finish() {
+pub(crate) fn finish() {
     if let Some(Ok(session)) = SESSION.get() {
         for entry in fs::read_dir(&session.path).into_iter().flatten().flatten() {
             if entry.file_name() != "lock" {
@@ -186,7 +186,7 @@ pub fn finish() {
 }
 
 /// Free space on the drive `dir` is on.
-pub fn free_space(dir: &Path) -> Option<u64> {
+pub(crate) fn free_space(dir: &Path) -> Option<u64> {
     glint_win::volumes::space(dir).ok().map(|space| space.available)
 }
 
@@ -195,7 +195,7 @@ pub fn free_space(dir: &Path) -> Option<u64> {
 /// # Errors
 ///
 /// `Failure::NoSpace` when `bytes` and a margin don't fit in the free space of the drive.
-pub fn check_space(dir: &Path, bytes: u64) -> Result<(), Failure> {
+pub(crate) fn check_space(dir: &Path, bytes: u64) -> Result<(), Failure> {
     match free_space(dir) {
         Some(free) if bytes.saturating_add(SPACE_MARGIN) > free => Err(Failure::NoSpace { need: bytes, free }),
         _ => Ok(()),
@@ -212,7 +212,7 @@ pub fn check_space(dir: &Path, bytes: u64) -> Result<(), Failure> {
 ///
 /// When `dest` can't be made or written, `reader` fails or gives more or fewer bytes than `declared`, or `progress`
 /// returns false (`Failure::Cancelled`).
-pub fn write_entry(
+pub(crate) fn write_entry(
     reader: &mut dyn Read,
     dest: &Path,
     declared: u64,
@@ -295,7 +295,7 @@ fn read_failure(e: &io::Error) -> Failure {
 /// # Errors
 ///
 /// When a name isn't a single plain file or folder name.
-pub fn inside(root: &Path, names: &[&str]) -> Result<PathBuf, Failure> {
+pub(crate) fn inside(root: &Path, names: &[&str]) -> Result<PathBuf, Failure> {
     let mut path = root.to_path_buf();
     for name in names {
         let part = Path::new(name);
@@ -309,7 +309,7 @@ pub fn inside(root: &Path, names: &[&str]) -> Result<PathBuf, Failure> {
 }
 
 #[cfg(test)]
-pub mod testing {
+pub(crate) mod testing {
     use super::{remove_tree, root};
     use std::path::{Path, PathBuf};
     use std::sync::{Mutex, PoisonError};
@@ -319,10 +319,10 @@ pub mod testing {
     static RUNNING: Mutex<usize> = Mutex::new(0);
 
     /// A fresh folder for one test, deleted when the test ends, pass or fail.
-    pub struct Scratch(PathBuf);
+    pub(crate) struct Scratch(PathBuf);
 
     impl Scratch {
-        pub fn new(name: &str) -> Scratch {
+        pub(crate) fn new(name: &str) -> Scratch {
             let mut running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
             let dir = std::env::temp_dir().join(format!("glint-archive-test-{name}-{}", std::process::id()));
             remove_tree(&dir);

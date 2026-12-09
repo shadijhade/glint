@@ -204,7 +204,7 @@ pub(super) mod inner {
     use std::path::{Path, PathBuf};
 
     /// A source's folders that hold marks of their own, by path under the source.
-    pub type Inside = Vec<(String, Vec<(PathBuf, Marks)>)>;
+    pub(crate) type Inside = Vec<(String, Vec<(PathBuf, Marks)>)>;
 
     /// The walk stops at this many folders a source.
     // Known limit: past 50,000 folders a source, the rest keep nothing. A background pass would reach them, if that
@@ -264,7 +264,7 @@ pub(super) mod inner {
     }
 
     /// The marks of the folders inside each of `roots` that is a folder (the roots' own are carried elsewhere).
-    pub fn read_inside(roots: &[&Path], read: &dyn Fn(&str) -> Marks) -> Inside {
+    pub(crate) fn read_inside(roots: &[&Path], read: &dyn Fn(&str) -> Marks) -> Inside {
         roots
             .iter()
             .filter(|r| r.is_dir())
@@ -275,7 +275,7 @@ pub(super) mod inner {
 
     /// A move's reading, before the engine runs: only the `(source, destination folder)` pairs on different
     /// volumes (on one a move is a rename and nothing is lost: it costs nothing there).
-    pub fn read_before_move(
+    pub(crate) fn read_before_move(
         moves: &[(&Path, &Path)],
         same_volume: &dyn Fn(&Path, &Path) -> bool,
         read: &dyn Fn(&str) -> Marks,
@@ -290,7 +290,7 @@ pub(super) mod inner {
 
     /// Gives each folder under a pair's destination, at the place it had under the source, the marks it had, where
     /// that folder is there and `read` finds it none (a folder merged into, or one that kept its streams).
-    pub fn give_inside(
+    pub(crate) fn give_inside(
         pairs: &[(String, String)],
         inside: &Inside,
         read: &dyn Fn(&str) -> Marks,
@@ -317,7 +317,7 @@ pub(super) mod inner {
     /// it isn't there yet). A handle is on the volume the path really leads to, so a mounted folder is on the
     /// volume mounted there; two shares are told apart by their serials (one share is one volume). When either
     /// can't be asked the answer is no: the folders are read, which costs a walk and loses nothing.
-    pub fn same_volume(a: &Path, b: &Path) -> bool {
+    pub(crate) fn same_volume(a: &Path, b: &Path) -> bool {
         use std::os::windows::fs::OpenOptionsExt;
         const FILE_READ_ATTRIBUTES: u32 = 0x80;
         const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;

@@ -7,30 +7,30 @@ use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 
 /// The archive's top folder.
-pub const ROOT: u32 = 0;
+pub(crate) const ROOT: u32 = 0;
 /// A folder no entry of the archive stands for: it's only on the way to the entries in it.
-pub const NO_ITEM: u32 = u32::MAX;
+pub(crate) const NO_ITEM: u32 = u32::MAX;
 
 /// A node or entry number as the `u32` the tree keeps. An archive can't hold 2^32 entries in the memory it is read
 /// into; a number that large would be out of range, not wrapped to another entry.
-pub fn number(n: usize) -> u32 {
+pub(crate) fn number(n: usize) -> u32 {
     u32::try_from(n).unwrap_or(NO_ITEM)
 }
 
 /// Attribute bits on entries inside an archive. Windows' own `FILE_ATTRIBUTE_ENCRYPTED` marks a
 /// password-protected entry; the two high bits aren't Windows attributes (it doesn't use them).
-pub const ENCRYPTED: u32 = 0x4000;
+pub(crate) const ENCRYPTED: u32 = 0x4000;
 /// Every entry of an archive: it's read-only, and opening it means extracting it.
-pub const IN_ARCHIVE: u32 = 0x4000_0000;
+pub(crate) const IN_ARCHIVE: u32 = 0x4000_0000;
 /// Compressed with a method Glint can't read.
-pub const UNREADABLE: u32 = 0x1000_0000;
+pub(crate) const UNREADABLE: u32 = 0x1000_0000;
 /// The attributes an archive may set on its entries (read-only, hidden, system); the rest of what
 /// it stores is left out, so nothing in an archive looks like an online-only file or a link.
-pub const KEPT_ATTRIBUTES: u32 = 0x1 | 0x2 | 0x4;
+pub(crate) const KEPT_ATTRIBUTES: u32 = 0x1 | 0x2 | 0x4;
 
 /// One entry as the archive lists it.
 #[derive(Debug, Clone, Default)]
-pub struct Item {
+pub(crate) struct Item {
     /// Its path in the archive as stored (decoded), with `/` or `\` between folders.
     pub path: String,
     pub dir: bool,
@@ -43,7 +43,7 @@ pub struct Item {
 }
 
 #[derive(Debug, Clone)]
-pub struct Node {
+pub(crate) struct Node {
     pub name: Box<str>,
     pub parent: u32,
     /// The archive's entry for it (its index in the archive), or `NO_ITEM` for a folder that's
@@ -60,7 +60,7 @@ pub struct Node {
 }
 
 #[derive(Debug)]
-pub struct Tree {
+pub(crate) struct Tree {
     pub nodes: Vec<Node>,
     /// (folder, lowercase name) → node.
     index: HashMap<(u32, Box<str>), u32>,
@@ -73,7 +73,7 @@ const DEVICES: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
 /// "..", nothing). Characters Windows doesn't allow become "_" (7-Zip does the same), trailing dots
 /// and spaces go (Windows drops them), device names get a "_" in front, and names longer than
 /// Windows allows are cut.
-pub fn clean_name(raw: &str) -> Option<String> {
+pub(crate) fn clean_name(raw: &str) -> Option<String> {
     let bad = |c: char| c < ' ' || matches!(c, '<' | '>' | ':' | '"' | '|' | '?' | '*');
     let mut name: String = if raw.contains(bad) {
         raw.chars().map(|c| if bad(c) { '_' } else { c }).collect()
@@ -117,7 +117,7 @@ fn fit(name: &mut String) {
 /// The folders on the way to an entry and its own name, each made safe; empty for a path that
 /// names nothing ("/", "../.."). Leading separators, "." and ".." are left out, so no entry can
 /// reach outside the archive's top folder however its path is written.
-pub fn clean_path(path: &str) -> Vec<String> {
+pub(crate) fn clean_path(path: &str) -> Vec<String> {
     path.split(['/', '\\']).filter_map(clean_name).collect()
 }
 
@@ -134,7 +134,7 @@ impl Tree {
     /// Builds the tree from the archive's entries, in the archive's order. Folders are made for every
     /// path that implies them. When names clash (ignoring case, as Windows does), a later file
     /// replaces an earlier one, as extracting them in order would, and a folder wins over a file.
-    pub fn build(items: &[Item]) -> Tree {
+    pub(crate) fn build(items: &[Item]) -> Tree {
         let mut tree = Tree {
             nodes: vec![Node {
                 name: "".into(),
@@ -303,17 +303,17 @@ impl Tree {
         }
     }
 
-    pub fn node(&self, node: u32) -> &Node {
+    pub(crate) fn node(&self, node: u32) -> &Node {
         &self.nodes[node as usize]
     }
 
     /// `name` in the folder `parent`, ignoring case.
-    pub fn child(&self, parent: u32, name: &str) -> Option<u32> {
+    pub(crate) fn child(&self, parent: u32, name: &str) -> Option<u32> {
         self.index.get(&(parent, fold(name))).copied()
     }
 
     /// The path of `node` below the archive's top, with "\" between folders.
-    pub fn path_of(&self, mut node: u32) -> String {
+    pub(crate) fn path_of(&self, mut node: u32) -> String {
         let mut parts = Vec::new();
         while node != ROOT {
             let n = self.node(node);
@@ -325,7 +325,7 @@ impl Tree {
     }
 
     /// Every file at or below `node` (itself, for a file), in tree order.
-    pub fn files_under(&self, node: u32) -> Vec<u32> {
+    pub(crate) fn files_under(&self, node: u32) -> Vec<u32> {
         let mut found = Vec::new();
         let mut stack = vec![node];
         while let Some(n) = stack.pop() {
@@ -340,7 +340,7 @@ impl Tree {
     }
 
     /// Every folder at or below `node`, parents first.
-    pub fn folders_under(&self, node: u32) -> Vec<u32> {
+    pub(crate) fn folders_under(&self, node: u32) -> Vec<u32> {
         let mut found = Vec::new();
         let mut stack = vec![node];
         while let Some(n) = stack.pop() {
@@ -354,7 +354,7 @@ impl Tree {
     }
 
     /// How many nodes (files and folders) the tree has, the top folder left out.
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.nodes.len() - 1
     }
 }
