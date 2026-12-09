@@ -22,9 +22,13 @@ pub enum Error {
     /// The path is a drive's root, which can't be marked.
     #[error("A drive itself can't be marked")]
     Drive,
-    /// The streams couldn't be read or written.
+    /// The streams couldn't be read or written. Those written before the one that failed were put back as they were.
     #[error(transparent)]
     Io(#[from] std::io::Error),
+    /// A stream couldn't be written, and those written before it couldn't all be put back as they were: the item
+    /// holds some of the new marks and some of the old.
+    #[error("Some of the marks changed and some didn't: {0}")]
+    Partly(std::io::Error),
 }
 
 impl From<Error> for glint_model::marks::NotMarked {
@@ -37,6 +41,10 @@ impl From<Error> for glint_model::marks::NotMarked {
             Error::Io(e) => Self::Streams {
                 kind: e.kind(),
                 message: e.to_string(),
+            },
+            Error::Partly(ref e) => Self::Streams {
+                kind: e.kind(),
+                message: error.to_string(),
             },
         }
     }
@@ -65,15 +73,15 @@ pub fn read(path: &Path) -> Option<Marks> {
     (!marks.is_empty()).then_some(marks)
 }
 
-/// Writes `marks` into `path`'s streams, each alone (an empty one's stream goes), with the file's dates kept.
+/// Writes `marks` into `path`'s streams, each alone (an empty one's stream goes), with the file's dates kept. When a
+/// stream can't be written, those written before it are put back as they were.
 ///
 /// # Errors
 ///
-/// `Error::LongLabel`, `TooManyTags` or `LongComment` when a mark is over its limit, `Drive` for a drive's root, and an
-/// I/O error when a stream can't be written.
+/// `Error::LongLabel`, `TooManyTags` or `LongComment` when a mark is over its limit, `Drive` for a drive's root, an I/O
+/// error when a stream can't be written, and `Partly` when the streams written before it can't all be put back.
 pub fn write(path: &Path, marks: &Marks) -> Result<(), Error> {
     use glint_model::marks::{COMMENT_CAP, LABEL_CAP, TAGS_CAP};
-    use std::io::Write;
     if marks.label.as_ref().is_some_and(|l| l.len() > LABEL_CAP) {
         return Err(Error::LongLabel);
     }
@@ -134,25 +142,92 @@ pub fn write(path: &Path, marks: &Marks) -> Result<(), Error> {
     }
     // The file's dates are taken once before the first stream is written and put back once after the last.
     let restore = crate::tags::keep_times(path);
-    let mut result = Ok(());
-    for (stream, text) in jobs {
-        let target = stream_of(path, stream);
-        let done = match text {
-            None => match std::fs::remove_file(&target) {
-                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
-                _ => Ok(()),
-            },
-            Some(text) => std::fs::File::create(&target).and_then(|mut f| f.write_all(text.as_bytes())),
-        };
-        if let Err(e) = done {
-            result = Err(e.into());
-            break;
-        }
-    }
+    let result = put_all(path, jobs);
     if let Some(restore) = restore {
         restore();
     }
     result
+}
+
+/// The most of a stream's bytes held to put it back: far past every mark's limit, so only a stream another program
+/// wrote can hold more.
+const HELD_MAX: u64 = 1 << 20;
+
+/// What a stream held before it was written.
+enum Was {
+    /// No such stream.
+    Nothing,
+    /// Its bytes.
+    Bytes(Vec<u8>),
+    /// More than `HELD_MAX` bytes, not held: it can't be put back.
+    TooLong,
+}
+
+/// Writes each of `jobs`' streams of `path` (`None`: the stream goes), one after the other. When one can't be
+/// written, those written before it are put back as they were.
+///
+/// # Errors
+///
+/// The error of the stream that couldn't be read or written, as `Error::Io` when the streams written before it were
+/// all put back and as `Error::Partly` when they weren't.
+fn put_all(path: &Path, jobs: Vec<(&str, Option<String>)>) -> Result<(), Error> {
+    let mut written: Vec<(PathBuf, Was)> = Vec::new();
+    for (stream, text) in jobs {
+        let target = stream_of(path, stream);
+        let done = held(&target).and_then(|was| put(&target, text.as_deref().map(str::as_bytes)).map(|()| was));
+        match done {
+            Ok(was) => written.push((target, was)),
+            Err(e) => {
+                let mut all_back = true;
+                for (target, was) in written.iter().rev() {
+                    all_back &= match was {
+                        Was::Nothing => put(target, None).is_ok(),
+                        Was::Bytes(bytes) => put(target, Some(bytes)).is_ok(),
+                        Was::TooLong => false,
+                    };
+                }
+                return Err(if all_back { Error::Io(e) } else { Error::Partly(e) });
+            }
+        }
+    }
+    Ok(())
+}
+
+/// What the stream `target` holds now, to put it back.
+///
+/// # Errors
+///
+/// When the stream is there but can't be read.
+fn held(target: &Path) -> std::io::Result<Was> {
+    use std::io::Read;
+    let file = match std::fs::File::open(target) {
+        Ok(file) => file,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Was::Nothing),
+        Err(e) => return Err(e),
+    };
+    let mut bytes = Vec::new();
+    file.take(HELD_MAX + 1).read_to_end(&mut bytes)?;
+    Ok(if bytes.len() as u64 > HELD_MAX {
+        Was::TooLong
+    } else {
+        Was::Bytes(bytes)
+    })
+}
+
+/// Makes the stream `target` hold `bytes`, or removes it for `None`.
+///
+/// # Errors
+///
+/// When the stream can't be written or removed.
+fn put(target: &Path, bytes: Option<&[u8]>) -> std::io::Result<()> {
+    use std::io::Write;
+    match bytes {
+        None => match std::fs::remove_file(target) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        },
+        Some(bytes) => std::fs::File::create(target).and_then(|mut file| file.write_all(bytes)),
+    }
 }
 
 use glint_model::marks::{STREAM_COMMENT, STREAM_LABEL, STREAM_TAGS};
@@ -327,6 +402,62 @@ mod tests {
         assert_eq!(stream(&path, "glint.tags").unwrap(), "Work\nRed\n");
         assert_eq!(stream(&path, "glint.label").unwrap(), "Important\n");
         assert_eq!(stream(&path, "glint.comment").unwrap(), "mode 4\nLACP rate fast\n");
+    }
+
+    /// The stream `target` opened as another program might, letting no one else open it while it is held.
+    fn hold(target: &str) -> fs::File {
+        use std::os::windows::fs::OpenOptionsExt;
+        fs::OpenOptions::new().read(true).share_mode(0).open(target).unwrap()
+    }
+
+    /// The label's stream is held by another program, so the tags are written and then the label can't be: the tags
+    /// are put back, and the error means the item's marks are as they were.
+    #[test]
+    fn a_write_that_fails_partway_puts_back_the_streams_written_before() {
+        let Some(s) = scratch() else { return };
+        let path = make(&s, "a.txt");
+        let before = Marks {
+            label: Some("Old".into()),
+            tags: vec!["Blue".into()],
+            comment: None,
+        };
+        write(Path::new(&path), &before).unwrap();
+        let held = hold(&format!("{path}:glint.label"));
+        let result = write(Path::new(&path), &all());
+        drop(held);
+        assert!(matches!(result, Err(Error::Io(_))), "{result:?}");
+        assert_eq!(read(Path::new(&path)), Some(before));
+        assert_eq!(stream(&path, "glint.tags").unwrap(), "Blue\n");
+    }
+
+    /// The tags another program wrote are longer than a write holds to put back, so once they are written and the
+    /// label can't be, the error says the item holds some of the new marks.
+    #[test]
+    fn a_write_that_fails_partway_and_cannot_put_back_says_so() {
+        let Some(s) = scratch() else { return };
+        let path = make(&s, "a.txt");
+        let old = Marks {
+            label: Some("Old".into()),
+            ..Marks::default()
+        };
+        write(Path::new(&path), &old).unwrap();
+        let long = "Blue\n".repeat(usize::try_from(HELD_MAX).unwrap() / 5 + 1);
+        fs::write(format!("{path}:glint.tags"), long).unwrap();
+        let held = hold(&format!("{path}:glint.label"));
+        let result = write(Path::new(&path), &all());
+        drop(held);
+        let Err(error @ Error::Partly(_)) = result else {
+            panic!("{result:?}");
+        };
+        let refused = glint_model::marks::NotMarked::from(error);
+        assert!(
+            refused
+                .to_string()
+                .starts_with("Some of the marks changed and some didn't: "),
+            "{refused}"
+        );
+        assert_eq!(stream(&path, "glint.tags").unwrap(), "Work\nRed\n");
+        assert_eq!(stream(&path, "glint.label").unwrap(), "Old\n");
     }
 
     #[test]
