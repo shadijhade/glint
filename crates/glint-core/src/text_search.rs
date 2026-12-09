@@ -1,0 +1,555 @@
+//! The search inside files: ripgrep's arguments built from what the window asks, its JSON read into matches in
+//! batches, and the Documents search beside it. One search runs at a time; starting one stops the one before.
+
+use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::host::{self, State, Window};
+use crate::proc::Slot;
+use crate::{AppState, doctext, fsx, proc, spawn_named};
+use glint_model::cut::Cut;
+use glint_model::num::nearest_f64;
+use glint_model::store::MatchOptions;
+use std::io::{self, BufRead, BufReader, Read};
+use std::process::Stdio;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
+
+/// One line a search inside files found.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TextMatch {
+    /// The file; empty when ripgrep gave its name as bytes.
+    pub path: String,
+    /// The line's text with its line end, or None when ripgrep gave it as bytes.
+    pub text: Option<String>,
+    /// The line's number, from 1.
+    pub line_number: Option<u64>,
+    /// The hits in the line: UTF-8 byte ranges of `text`.
+    pub hits: Vec<(usize, usize)>,
+    /// A Documents search's match: where it is in the document ("p. 3", "slide 2", "Sales, row 7"). None shows
+    /// the line by its number.
+    pub label: Option<String>,
+}
+
+/// What a search inside files says as it goes, in order.
+#[derive(Clone, Debug, PartialEq)]
+pub enum TextSaid {
+    /// Lines found.
+    Matches(Vec<TextMatch>),
+    /// The end-of-search summary: how long it took, in milliseconds.
+    Summary {
+        /// How long ripgrep ran, in milliseconds. None when its summary gave no time.
+        elapsed_ms: Option<f64>,
+    },
+    /// The search failed, with the tool's words.
+    Error(String),
+    /// The search is over.
+    Finished,
+}
+
+/// A search inside files' news: the search it belongs to, and what it said.
+#[derive(Clone, Debug)]
+pub struct SearchEvent {
+    /// The id the window gave the search when it started it.
+    pub id: String,
+    /// What the search reported.
+    pub said: TextSaid,
+}
+
+/// Text searches in the order they were asked for: one that took longer to start (its folder on a share
+/// slow to answer) mustn't replace a newer one, or start after Stop.
+pub static TEXT_SEARCH: AtomicU64 = AtomicU64::new(0);
+
+/// Whether text search `ticket` is still the one wanted: no newer search, and no Stop, since.
+pub fn text_current(ticket: u64) -> bool {
+    TEXT_SEARCH.load(Ordering::SeqCst) == ticket
+}
+
+/// Why a text or Documents search couldn't start.
+#[derive(Debug, thiserror::Error)]
+pub enum SearchError {
+    /// A newer search, or Stop, came first.
+    #[error("cancelled")]
+    Cancelled,
+    /// The folder to search isn't there. Holds its path as resolved.
+    #[error("Can't find “{0}”. Check the folder path and try again.")]
+    NotFound(String),
+    /// `rg.exe` was found but Windows couldn't start it.
+    #[error("Failed to start ripgrep: {0}")]
+    StartRipgrep(io::Error),
+    /// ripgrep started without a stdout pipe to read.
+    #[error("Failed to open stdout")]
+    NoStdout,
+    /// ripgrep started without a stderr pipe to read.
+    #[error("Failed to open stderr")]
+    NoStderr,
+    /// The thread that reads ripgrep's output couldn't be started.
+    #[error("Windows couldn't start the search's thread: {0}")]
+    Thread(io::Error),
+    /// The folder path couldn't be resolved.
+    #[error(transparent)]
+    Fsx(#[from] fsx::Error),
+    /// `rg.exe` isn't next to the app.
+    #[error(transparent)]
+    NoRipgrep(#[from] proc::Missing),
+    /// The query of a Documents search isn't a valid pattern.
+    #[error(transparent)]
+    Pattern(#[from] regex::Error),
+    /// The blocking task panicked or ended without an answer.
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
+/// The folder a text search runs in (absolute, with %VARS% and ~ expanded), once it's known to be
+/// there. Looking can take seconds on a sleeping share, so it's never done on the UI thread.
+///
+/// # Errors
+///
+/// When `path` can't be resolved or no folder is there ([`SearchError::NotFound`]).
+pub fn text_folder(path: &str) -> Result<String, SearchError> {
+    let folder = fsx::normalize(path)?;
+    if std::fs::metadata(&folder).is_err() {
+        return Err(SearchError::NotFound(folder));
+    }
+    Ok(folder)
+}
+
+/// Stops the text search and any Documents search. A search that is still starting finds [`text_current`] false and
+/// doesn't run.
+pub fn cancel_search(state: &State<'_, AppState>) {
+    TEXT_SEARCH.fetch_add(1, Ordering::SeqCst);
+    state.search.kill();
+    doctext::cancel();
+}
+
+/// A text search as the window asks for it. ripgrep's arguments are built here from these, never passed
+/// through (a flag like `--pre` would run a program).
+#[derive(Debug)]
+pub struct TextSearch {
+    /// The text to find. It is a regular expression only when `matching.regex` is set, and may span lines.
+    pub query: String,
+    /// The folder to search, as typed. [`text_folder`] resolves it.
+    pub path: String,
+    /// Case, whole-word and regular-expression switches.
+    pub matching: MatchOptions,
+    /// Globs of files and folders to leave out. Ignored when `everything` is set.
+    pub exclusions: Vec<String>,
+    /// Searching again, skipping nothing: hidden files, what .gitignore files list and the exclusions too.
+    pub everything: bool,
+}
+
+/// The arguments to ripgrep for `search` in `folder` (already resolved by [`text_folder`]), without the program name. The
+/// query follows `--`, so it is never read as a flag.
+pub fn rg_args(search: &TextSearch, folder: &str) -> Vec<String> {
+    // --no-messages hides per-file errors (e.g. Access Denied); pattern errors still reach stderr.
+    // The total result limit is enforced while reading (--max-count is per file).
+    // --crlf: $ also ends a line before CRLF, as most files on Windows have them.
+    let mut args: Vec<String> = ["--json", "--no-messages", "--stats", "--crlf"]
+        .map(String::from)
+        .into();
+    args.push(
+        if search.matching.case_sensitive {
+            "--case-sensitive"
+        } else {
+            "--smart-case"
+        }
+        .into(),
+    );
+    if search.matching.whole_word {
+        args.push("--word-regexp".into());
+    }
+    let mut query = search.query.clone();
+    if query.contains('\n') {
+        args.extend(["--multiline".into(), "--multiline-dotall".into()]);
+        // Textareas normalize to \n but files may use \r\n, so literal searches match both.
+        if !search.matching.regex {
+            let escaped: String = query
+                .chars()
+                .flat_map(|c| ".*+?^${}()|[]\\".contains(c).then_some('\\').into_iter().chain([c]))
+                .collect();
+            query = escaped.replace('\n', "\\r?\\n");
+        }
+    } else if !search.matching.regex {
+        args.push("--fixed-strings".into());
+    }
+    if search.everything {
+        args.extend(["--hidden".into(), "--no-ignore".into()]);
+    } else {
+        for exclusion in &search.exclusions {
+            args.extend(["--glob".into(), format!("!{exclusion}")]);
+        }
+    }
+    // "--" so queries starting with "-" aren't parsed as flags.
+    args.extend(["--".into(), query, folder.into()]);
+    args
+}
+
+/// Starts a text search; its results arrive as `search-event`s. Returns the folder as searched
+/// (absolute, with %VARS% and ~ expanded), which the results show their paths relative to.
+///
+/// # Errors
+///
+/// When the folder isn't there, ripgrep can't be found or started, the search is replaced by a newer one, or the task
+/// fails.
+pub async fn run_ripgrep_batched(
+    window: Window,
+    request: TextSearch,
+    search_id: String,
+    max_results: Option<usize>,
+    state: State<'_, AppState>,
+) -> Result<String, SearchError> {
+    let ticket = TEXT_SEARCH.fetch_add(1, Ordering::SeqCst) + 1;
+    let search = state.search.clone();
+    spawn_blocking(move || {
+        let folder = text_folder(&request.path)?;
+        let mut command = proc::tool("rg")?;
+        command
+            .args(rg_args(&request, &folder))
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+
+        let child = proc::spawn_tool(&mut command).map_err(SearchError::StartRipgrep)?;
+        stream_search(window, search_id, child, max_results, search, ticket)?;
+        Ok(folder)
+    })
+    .await?
+}
+
+/// One line of ripgrep's JSON, as far as it's read.
+#[derive(serde::Deserialize)]
+struct RgLine {
+    #[serde(rename = "type")]
+    kind: String,
+    #[serde(default)]
+    data: RgData,
+}
+
+#[derive(Default, serde::Deserialize)]
+struct RgData {
+    path: Option<RgText>,
+    lines: Option<RgText>,
+    line_number: Option<u64>,
+    #[serde(default)]
+    submatches: Vec<RgHit>,
+    elapsed_total: Option<RgElapsed>,
+}
+
+/// Text ripgrep gives as `{"text": …}`, or as `{"bytes": …}` when it isn't UTF-8 (then None).
+#[derive(serde::Deserialize)]
+struct RgText {
+    text: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+struct RgHit {
+    start: u64,
+    end: u64,
+}
+
+#[derive(serde::Deserialize)]
+struct RgElapsed {
+    #[serde(default)]
+    secs: u64,
+    #[serde(default)]
+    nanos: u64,
+}
+
+/// What one line of ripgrep's JSON says: a match (a long one cut around its first hit) or the summary. None for
+/// the begin, end and context lines, and for anything that isn't ripgrep's JSON.
+fn rg_said(line: &str) -> Option<TextSaid> {
+    // Most lines are told apart without parsing them: the JSON starts with the type field, except ripgrep 15's
+    // summary, which ends with it.
+    if !line.starts_with(r#"{"type":"match""#) && !is_rg_summary(line) {
+        return None;
+    }
+    let parsed: RgLine = serde_json::from_str(line).ok()?;
+    match parsed.kind.as_str() {
+        "match" => {
+            let data = parsed.data;
+            let mut found = TextMatch {
+                path: data.path.and_then(|p| p.text).unwrap_or_default(),
+                text: data.lines.and_then(|l| l.text),
+                line_number: data.line_number,
+                // Offsets that don't fit are dropped, not guessed.
+                hits: data
+                    .submatches
+                    .iter()
+                    .filter_map(|h| Some((usize::try_from(h.start).ok()?, usize::try_from(h.end).ok()?)))
+                    .collect(),
+                label: None,
+            };
+            cut_long(&mut found);
+            Some(TextSaid::Matches(vec![found]))
+        }
+        "summary" => Some(TextSaid::Summary {
+            elapsed_ms: parsed
+                .data
+                .elapsed_total
+                .map(|e| nearest_f64(e.secs) * 1000. + nearest_f64(e.nanos) / 1e6),
+        }),
+        _ => None,
+    }
+}
+
+/// ripgrep 15 writes the summary's fields in another order than the rest (`{"data":…,"type":"summary"}`).
+fn is_rg_summary(line: &str) -> bool {
+    line.starts_with(r#"{"type":"summary""#) || line.ends_with(r#""type":"summary"}"#)
+}
+
+/// The longest match line sent as ripgrep wrote it. Its JSON printer ignores --max-columns, so a hit in a
+/// minified file or a one-line log would carry the whole line, megabytes of it, to the window.
+const LONGEST_MATCH_LINE: usize = 4096;
+/// A cut line keeps this much before its first hit, and this much after where the hit starts.
+const CUT_BEFORE: usize = 200;
+const CUT_AFTER: usize = 1000;
+
+/// A match whose line is longer than `LONGEST_MATCH_LINE`, cut to a window around its first hit ("…" marks each
+/// cut end), with the hits' offsets moved to match and those outside dropped.
+fn cut_long(found: &mut TextMatch) {
+    let Some(text) = found.text.as_deref().filter(|text| text.len() > LONGEST_MATCH_LINE) else {
+        return;
+    };
+    let first = found.hits.first().map_or(0, |&(start, _)| start).min(text.len());
+    let from = text.floor_char_boundary(first.saturating_sub(CUT_BEFORE));
+    let to = text.floor_char_boundary(first.saturating_add(CUT_AFTER));
+    let head = if from > 0 { "…" } else { "" };
+    let tail = if to < text.len() { "…" } else { "" };
+    let shown = format!("{head}{}{tail}", text.cut(from..to));
+    found.hits.retain_mut(|(start, end)| {
+        if *start < from || *end > to {
+            return false;
+        }
+        (*start, *end) = (*start - from + head.len(), *end - from + head.len());
+        true
+    });
+    found.text = Some(shown);
+}
+
+/// A Documents search: PDFs', Office's, OpenDocument's and EPUBs' text, read by worker processes (doctext.rs).
+/// Its matches arrive as `Event::Search`es, each with a label ("p. 3"), then a summary and the end. Returns the
+/// folder as searched.
+///
+/// # Errors
+///
+/// When the folder isn't there, the query isn't a valid pattern, or the search is replaced by a newer one.
+pub async fn run_doc_search(
+    window: Window,
+    request: doctext::DocSearch,
+    search_id: String,
+    max_results: Option<usize>,
+    state: State<'_, AppState>,
+) -> Result<String, SearchError> {
+    let ticket = TEXT_SEARCH.fetch_add(1, Ordering::SeqCst) + 1;
+    let search = state.search.clone();
+    spawn_blocking(move || doc_search(window, request, search_id, max_results, &search, ticket)).await?
+}
+
+/// Searches the documents below the request's folder, on the calling thread; the folder as searched.
+///
+/// # Errors
+///
+/// When the folder isn't there, the query isn't a valid pattern, or the search is replaced by a newer one
+/// ([`SearchError::Cancelled`]).
+pub fn doc_search(
+    window: Window,
+    request: doctext::DocSearch,
+    search_id: String,
+    max_results: Option<usize>,
+    search: &Slot,
+    ticket: u64,
+) -> Result<String, SearchError> {
+    let folder = text_folder(&request.path)?;
+    let pattern = doctext::pattern(&request)?;
+    if !text_current(ticket) {
+        return Err(SearchError::Cancelled);
+    }
+    search.kill();
+    let run = doctext::begin();
+    let max = match max_results {
+        Some(0) | None => usize::MAX,
+        Some(n) => n,
+    };
+    let base = std::path::PathBuf::from(&folder);
+    spawn_named("glint-documents", move || {
+        let emit = |said: TextSaid| {
+            window.emit(host::Event::Search(SearchEvent {
+                id: search_id.clone(),
+                said,
+            }));
+        };
+        doctext::search(run, &base, &request, &pattern, max, emit);
+        emit(TextSaid::Finished);
+    })
+    .map_err(SearchError::Thread)?;
+    Ok(folder)
+}
+
+/// Sends what ripgrep finds to the window as `Event::Search`es: its matches in batches, until it ends or
+/// `max_results` matches came, then its summary, any error it gave, and the end. The search replaces the one
+/// before, and Documents' run, unless a newer one (or Stop) came while it started: then it's stopped instead.
+///
+/// # Errors
+///
+/// When ripgrep's output can't be taken, or a newer search (or Stop) came while it started
+/// ([`SearchError::Cancelled`]).
+pub fn stream_search(
+    window: Window,
+    search_id: String,
+    mut child: std::process::Child,
+    max_results: Option<usize>,
+    search: proc::Slot,
+    ticket: u64,
+) -> Result<(), SearchError> {
+    let stdout = child.stdout.take().ok_or(SearchError::NoStdout)?;
+    let mut stderr = child.stderr.take().ok_or(SearchError::NoStderr)?;
+    // Replaces (and stops) any search still running.
+    let pid = search
+        .replace_if(child, || text_current(ticket))
+        .ok_or(SearchError::Cancelled)?;
+    doctext::cancel();
+
+    // Drain stderr on its own thread so a chatty search can never block stdout.
+    let stopper = search.clone();
+    let stderr_reader = spawn_named("glint-search-errors", move || {
+        let mut text = String::new();
+        fsx::unreported(stderr.read_to_string(&mut text), fsx::Unreported::ChildMessages);
+        text
+    })
+    .map_err(|e| {
+        stopper.kill();
+        SearchError::Thread(e)
+    })?;
+
+    spawn_named("glint-search", move || {
+        let emit = |said: TextSaid| {
+            window.emit(host::Event::Search(SearchEvent {
+                id: search_id.clone(),
+                said,
+            }));
+        };
+        let reader = BufReader::new(stdout);
+        let mut batch: Vec<TextMatch> = Vec::new();
+        let mut last_emit = Instant::now();
+        let mut total_matches = 0;
+        let limit = match max_results {
+            Some(0) | None => usize::MAX,
+            Some(n) => n,
+        };
+        for line in reader.lines() {
+            let Ok(line) = line else { break };
+            match rg_said(&line) {
+                Some(TextSaid::Matches(mut found)) => {
+                    total_matches += found.len();
+                    batch.append(&mut found);
+                }
+                // The summary comes after every match it counts.
+                Some(said) => {
+                    if !batch.is_empty() {
+                        emit(TextSaid::Matches(std::mem::take(&mut batch)));
+                    }
+                    emit(said);
+                }
+                None => continue,
+            }
+            if !batch.is_empty() && (batch.len() >= 1000 || last_emit.elapsed() >= Duration::from_millis(50)) {
+                emit(TextSaid::Matches(std::mem::take(&mut batch)));
+                last_emit = Instant::now();
+            }
+            if total_matches >= limit {
+                // Limit reached: kill this search — but not a newer one that already replaced it.
+                search.kill_if(pid);
+                break;
+            }
+        }
+        if !batch.is_empty() {
+            emit(TextSaid::Matches(batch));
+        }
+
+        // Surface real failures (e.g. an invalid regex); per-file errors are silenced by --no-messages.
+        let errors = stderr_reader.join().unwrap_or_default();
+        let _ = search.finish(pid);
+        if total_matches == 0 && !errors.trim().is_empty() {
+            emit(TextSaid::Error(errors.trim().to_string()));
+        }
+        emit(TextSaid::Finished);
+    })
+    .map_err(|e| {
+        stopper.kill();
+        SearchError::Thread(e)
+    })?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn match_line(text: &str, hits: &[(usize, usize)]) -> String {
+        let submatches: Vec<serde_json::Value> = hits
+            .iter()
+            .map(|(s, e)| serde_json::json!({"match": {"text": text.cut(*s..*e)}, "start": s, "end": e}))
+            .collect();
+        format!(
+            r#"{{"type":"match","data":{}}}"#,
+            serde_json::json!({"path": {"text": "C:\\a.min.js"}, "lines": {"text": text}, "line_number": 1, "submatches": submatches})
+        )
+    }
+
+    fn one_match(said: Option<TextSaid>) -> TextMatch {
+        match said {
+            Some(TextSaid::Matches(mut found)) if found.len() == 1 => found.remove(0),
+            other => panic!("one match: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn ripgreps_matches_and_summary_are_read_and_the_rest_is_skipped() {
+        assert_eq!(rg_said(r#"{"type":"begin","data":{}}"#), None);
+        assert_eq!(rg_said(r#"{"type":"end","data":{}}"#), None);
+        assert_eq!(rg_said(""), None);
+        assert_eq!(rg_said("not json"), None);
+        let found = one_match(rg_said(&match_line("    the needle is here\n", &[(8, 14)])));
+        assert_eq!(
+            found,
+            TextMatch {
+                path: "C:\\a.min.js".into(),
+                text: Some("    the needle is here\n".into()),
+                line_number: Some(1),
+                hits: vec![(8, 14)],
+                label: None
+            }
+        );
+        assert_eq!(
+            rg_said(r#"{"type":"summary","data":{"elapsed_total":{"secs":1,"nanos":500000000}}}"#),
+            Some(TextSaid::Summary {
+                elapsed_ms: Some(1500.)
+            })
+        );
+        // ripgrep 15 writes the summary with its type last.
+        assert_eq!(
+            rg_said(r#"{"data":{"elapsed_total":{"secs":2,"nanos":0}},"type":"summary"}"#),
+            Some(TextSaid::Summary {
+                elapsed_ms: Some(2000.)
+            })
+        );
+        // A line given as bytes has no text, and still counts.
+        let bytes = one_match(rg_said(
+            r#"{"type":"match","data":{"path":{"text":"C:\\b.bin"},"lines":{"bytes":"/w=="},"line_number":3,"submatches":[]}}"#,
+        ));
+        assert_eq!((bytes.text, bytes.line_number), (None, Some(3)));
+    }
+
+    #[test]
+    fn a_long_match_line_is_cut_around_its_first_hit() {
+        let text = format!("{}needle{}é{}", "x".repeat(5000), "y".repeat(500), "z".repeat(5000));
+        let at = 5000;
+        let far = text.len() - 10;
+        let found = one_match(rg_said(&match_line(&text, &[(at, at + 6), (far, far + 4)])));
+        let shown = found.text.as_deref().unwrap();
+        assert!(shown.len() < LONGEST_MATCH_LINE);
+        assert!(shown.starts_with('…') && shown.ends_with('…'));
+        assert_eq!(found.hits.len(), 1, "a hit outside what's kept is dropped");
+        let (start, end) = found.hits[0];
+        assert_eq!(shown.cut(start..end), "needle");
+        assert_eq!(found.line_number, Some(1));
+    }
+}

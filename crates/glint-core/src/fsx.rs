@@ -11,6 +11,7 @@ mod sort;
 mod text_preview;
 mod unreported;
 mod win;
+mod write;
 
 use crate::archive;
 use crate::host::async_runtime::JoinError;
@@ -32,6 +33,8 @@ use std::time::Instant;
 pub use text_preview::{TextPreview, read_text_preview};
 pub use unreported::{Unreported, unreported};
 pub use win::{has_subfolder, probe, read_dir, stat, stat_sized};
+pub(crate) use write::through_temp;
+pub use write::{replace_contents, write_whole};
 
 /// A file or folder in a listing or a search result.
 #[derive(Clone, Debug)]
