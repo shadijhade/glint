@@ -5,9 +5,9 @@
 //! COM should be initialized on the calling thread first, as a single-threaded apartment for the verbs and windows
 //! that need one.
 
-use crate::abi::size_u32;
 use crate::error::{CallError, Named};
 use crate::window::Hwnd;
+use glint_num::size_u32;
 use std::ffi::OsStr;
 use std::path::Path;
 use windows::Win32::UI::Shell::{

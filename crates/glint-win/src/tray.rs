@@ -1,10 +1,10 @@
 //! The notification area: an icon there for a window of this process's own, and what clicks on it ask for.
 
-use crate::abi::size_u32;
 use crate::icon::SharedIcon;
 use crate::message::{AppMessage, Window};
 use crate::text::fill;
 use crate::window::{Hwnd, Point};
+use glint_num::size_u32;
 use windows::Win32::UI::Shell::{
     NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_SETVERSION, NIN_SELECT, NINF_KEY, NOTIFYICON_VERSION_4,
     NOTIFYICONDATAW, Shell_NotifyIconW,

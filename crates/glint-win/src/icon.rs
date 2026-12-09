@@ -1,9 +1,9 @@
 //! Icons that Windows loads once and shares, and icons drawn here or shown for a file type, which are destroyed when
 //! dropped, and their pixels.
 
-use crate::abi::size_u32;
 use crate::error::{CallError, Named};
 use crate::gdi::{Bitmap, Coverage, Pixels, Surface};
+use glint_num::size_u32;
 use std::ffi::{OsStr, c_void};
 use windows::Win32::Graphics::Gdi::CreateBitmap;
 use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;

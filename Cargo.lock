@@ -2772,6 +2772,7 @@ dependencies = [
 name = "glint-win"
 version = "0.21.0"
 dependencies = [
+ "glint-num",
  "thiserror 2.0.21",
  "windows 0.101.0",
  "windows-core 0.101.0",

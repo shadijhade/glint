@@ -1,8 +1,8 @@
 //! The NTFS streams of a file or folder, each with its name and size, and the names an open one lists.
 
 use super::FindHandle;
-use crate::abi::size_u32;
 use crate::text::wide_path;
+use glint_num::size_u32;
 use std::ffi::OsString;
 use std::io;
 use std::os::windows::ffi::OsStringExt;

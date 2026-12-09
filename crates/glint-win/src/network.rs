@@ -6,8 +6,8 @@ mod cost;
 
 pub use cost::{ConnectionCost, CostPlan, connection_cost};
 
-use crate::abi::size_u32;
 use crate::text::{until_zero, wide};
+use glint_num::size_u32;
 use std::ffi::OsString;
 use std::io;
 use std::net::Ipv4Addr;

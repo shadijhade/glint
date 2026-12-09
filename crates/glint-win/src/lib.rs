@@ -1,4 +1,5 @@
-//! Glint's calls into Windows, behind safe types. It depends on no other Glint crate, so that each of them can use it.
+//! Glint's calls into Windows, behind safe types. Of Glint's crates it depends only on glint-num, which depends on
+//! none, so that each of them can use it.
 //!
 //! The modules follow Windows' areas, such as COM, windows and their messages, the shell, and GDI.
 //!
@@ -10,7 +11,6 @@
 #![cfg_attr(test, expect(clippy::missing_panics_doc, reason = "tests panic when they fail"))]
 #![warn(missing_docs)]
 
-mod abi;
 pub mod clipboard;
 pub mod com;
 pub mod desktop;

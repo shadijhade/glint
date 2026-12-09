@@ -1,8 +1,8 @@
 //! Drawing in memory with GDI, for a glyph of an icon font as how much of each pixel it covers, and reading the pixels
 //! of a bitmap.
 
-use crate::abi::size_u32;
 use crate::error::{CallError, Named};
+use glint_num::size_u32;
 use std::cell::OnceCell;
 use std::ffi::c_void;
 use windows::Win32::Foundation::{COLORREF, RECT};

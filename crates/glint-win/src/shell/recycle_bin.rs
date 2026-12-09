@@ -1,9 +1,9 @@
 //! The Recycle Bin of every drive: what it holds, and emptying it as File Explorer does.
 
-use crate::abi::size_u32;
 use crate::error::{CallError, Named};
 use crate::shell::display_name;
 use crate::window::Hwnd;
+use glint_num::size_u32;
 use std::path::PathBuf;
 use windows::Win32::System::Com::IBindCtx;
 use windows::Win32::UI::Shell::{

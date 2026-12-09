@@ -5,8 +5,8 @@ pub mod credentials;
 pub mod cryptography;
 pub mod trust;
 
-use crate::abi::size_u32;
 use crate::error::{CallError, Named};
+use glint_num::size_u32;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::Security::{

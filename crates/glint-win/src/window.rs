@@ -2,9 +2,9 @@
 //! front, a hook that hears which one comes there, and which processes may bring windows there, the top-level windows
 //! in order, the monitors' work areas, and the classes of windows of our own and the files dropped on them.
 
-use crate::abi::size_u32;
 use crate::error::{CallError, Named};
 use crate::text::wide;
+use glint_num::size_u32;
 use std::any::TypeId;
 use std::cell::RefCell;
 use std::collections::BTreeMap;

@@ -1,11 +1,11 @@
 //! The shell's right-click menu of items: showing it, and running its verbs.
 
 use super::ShellItems;
-use crate::abi::size_u32;
 use crate::error::{CallError, Named};
 use crate::menu::PopupMenu;
 use crate::subclass::{self, Message, Next, Subclass};
 use crate::window::{Hwnd, Point};
+use glint_num::size_u32;
 use std::cell::RefCell;
 use std::ffi::CStr;
 use std::ops::BitOr;

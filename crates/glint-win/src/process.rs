@@ -1,10 +1,10 @@
 //! Processes: whether this one runs as administrator, the package it runs from and how long ago Windows made it, the
 //! processes running and the program another runs, starting one in a folder, and waiting for one to end.
 
-use crate::abi::size_u32;
 use crate::error::{CallError, Named};
 use crate::sync::wait;
 use crate::text::{until_zero, wide};
+use glint_num::size_u32;
 use std::ffi::{OsStr, OsString};
 use std::os::windows::ffi::OsStringExt;
 use std::os::windows::io::{AsHandle, AsRawHandle, BorrowedHandle, FromRawHandle, OwnedHandle};

@@ -2,8 +2,8 @@
 //! milliseconds, with or without a network. A file with no signature of its own may be signed in one of Windows'
 //! catalogs, found by the file's hash.
 
-use crate::abi::size_u32;
 use crate::text::wide;
+use glint_num::size_u32;
 use std::fmt::Write as _;
 use std::os::windows::io::AsRawHandle;
 use std::path::Path;

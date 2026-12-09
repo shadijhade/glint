@@ -11,6 +11,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+# Structure sizes as the u32 Windows reads them (size_u32).
+glint-num = { path = "../glint-num" }
 thiserror.workspace = true
 windows = { workspace = true, features = [
     "Win32_Graphics_Dwm",

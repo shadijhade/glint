@@ -4,9 +4,9 @@
 //! What is read from the clipboard is copied before the call returns, so no handle to its data outlives the call
 //! that got it.
 
-use crate::abi::size_u32;
 use crate::error::{CallError, Named};
 use crate::window::Hwnd;
+use glint_num::size_u32;
 use std::ffi::OsString;
 use std::marker::PhantomData;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};

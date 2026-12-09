@@ -1,7 +1,7 @@
 //! Job objects: processes held together, which Windows ends when their job is closed.
 
-use crate::abi::size_u32;
 use crate::error::{CallError, Named};
+use glint_num::size_u32;
 use std::os::windows::io::{AsHandle, AsRawHandle, FromRawHandle, OwnedHandle};
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::System::JobObjects::{

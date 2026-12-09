@@ -10,12 +10,12 @@ mod stand;
 
 pub use explorer::{SelectError, open_and_select};
 
-use crate::abi::size_u32;
 use crate::com::{OnThread, Sta, this_thread};
 use crate::error::{CallError, Named};
 use crate::message;
 use crate::shell::IdList;
 use crate::window::{Hwnd, OwnedWindow, register_class};
+use glint_num::size_u32;
 use stand::{Kept, Stand};
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};

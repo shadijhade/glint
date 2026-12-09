@@ -1,7 +1,7 @@
 //! How Windows schedules the calling thread: its priority, background mode, and the efficiency mode.
 
-use crate::abi::size_u32;
 use crate::error::{CallError, Named};
+use glint_num::size_u32;
 use std::marker::PhantomData;
 use windows::Win32::System::Threading::{
     GetCurrentThread, SetThreadInformation, SetThreadPriority, THREAD_MODE_BACKGROUND_BEGIN,

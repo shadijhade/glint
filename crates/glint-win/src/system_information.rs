@@ -1,7 +1,7 @@
 //! The Windows build this process runs on, and whether the session is ending.
 
-use crate::abi::size_u32;
 use crate::error::{CallError, Named};
+use glint_num::size_u32;
 use windows::Wdk::System::SystemServices::RtlGetVersion;
 use windows::Win32::System::SystemInformation::OSVERSIONINFOW;
 use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SHUTTINGDOWN};
