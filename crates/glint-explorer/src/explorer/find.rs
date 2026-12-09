@@ -119,6 +119,14 @@ fn starts_with_drive(text: &str) -> bool {
     )
 }
 
+/// Whether the path `typed` is `folder` or below it, by whole names: `d:\workshop` is not below `d:\work`. Both are
+/// lowercase, with `\` between names and none at the end.
+fn is_within(typed: &str, folder: &str) -> bool {
+    typed
+        .strip_prefix(folder)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('\\'))
+}
+
 /// Where a search from `location` looks: there, unless an absolute drive path typed outside it names another.
 pub(super) fn find_scope(query: &str, location: &Location) -> Location {
     if location.is_this_pc() {
@@ -131,7 +139,7 @@ pub(super) fn find_scope(query: &str, location: &Location) -> Location {
     let typed = term.replace('/', "\\").to_lowercase();
     // The typed path is text, so the folder is compared with it as text.
     let here = location.text().trim_end_matches(['\\', '/']).to_lowercase();
-    if typed.starts_with(&here) {
+    if is_within(&typed, &here) {
         return location.clone();
     }
     // The drive letter was checked above, so the first character is a letter.
@@ -898,6 +906,18 @@ mod tests {
             "C:\\Users",
             "only a Latin letter is a drive"
         );
+    }
+
+    #[test]
+    fn a_folder_whose_name_only_starts_like_the_tabs_folder_is_outside_it() {
+        assert_eq!(find_scope("D:\\Workshop\\*.txt", "D:\\Work"), "D:\\");
+        assert_eq!(find_scope("d:/work2/x", "D:\\Work"), "D:\\");
+        // The folder itself and what is below it stay.
+        assert_eq!(find_scope("d:\\work", "D:\\Work"), "D:\\Work");
+        assert_eq!(find_scope("d:\\work\\", "D:\\Work"), "D:\\Work");
+        assert_eq!(find_scope("D:\\Work\\notes\\*.md", "D:\\Work"), "D:\\Work");
+        // A drive's top holds every path on its drive.
+        assert_eq!(find_scope("d:\\workshop", "D:\\"), "D:\\");
     }
 
     #[test]
