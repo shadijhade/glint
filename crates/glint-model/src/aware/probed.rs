@@ -39,17 +39,29 @@ pub struct Probed {
 /// One answer about a file or folder.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Part {
+    /// The apps that have the file open, as [`Probed::locked_by`].
     LockedBy(Vec<String>),
+    /// Where a downloaded file came from, as [`Probed::origin`].
     Origin(Origin),
+    /// Who signed a program, as [`Probed::signer`].
     Signer(Signer),
+    /// A picture's size or a video's or song's length, as [`Probed::media`].
     Media(Media),
+    /// A text file's line count, as [`Probed::text`].
     Text(Text),
+    /// A PDF's page count, as [`Probed::pages`].
     Pages(u32),
+    /// The counts for a folder's contents, as [`Probed::inside`].
     Inside(Inside),
+    /// Other files with the same bytes, as [`Probed::twins`].
     Twins(Vec<String>),
+    /// What a shortcut points to, as [`Probed::target`].
     Target(String),
+    /// The name of the app that opens the file, as [`Probed::opens_with`].
     OpensWith(String),
+    /// The folder an archive was extracted to, or `None` when there is none, as [`Probed::extracted`].
     Extracted(Option<String>),
+    /// The checksums made of the file, as [`Probed::sums`].
     Sums(Sums),
 }
 
@@ -74,14 +86,18 @@ pub enum Signer {
 /// A picture's or a video's size in pixels, and a video's or a song's length. Zero for what isn't known.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Media {
+    /// The width in pixels, 0 when unknown.
     pub width: u32,
+    /// The height in pixels, 0 when unknown.
     pub height: u32,
+    /// The length in seconds, 0 when unknown.
     pub seconds: f64,
 }
 
 /// A text file's lines.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Text {
+    /// The number of lines.
     pub lines: u64,
     /// It isn't text after all (it holds zero bytes): `lines` says nothing.
     pub binary: bool,
@@ -108,16 +124,27 @@ pub struct Inside {
 /// One of the parts [`Want`] can ask for, named as [`Probed`]'s fields are (`sums` is the checksums' own: [`SumsWant`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
+    /// The apps that have the file open.
     LockedBy,
+    /// Where a downloaded file came from.
     Origin,
+    /// Who signed a program.
     Signer,
+    /// A picture's size or a video's or song's length.
     Media,
+    /// A text file's line count.
     Text,
+    /// A PDF's page count.
     Pages,
+    /// The counts for a folder's contents.
     Inside,
+    /// Other files with the same bytes.
     Twins,
+    /// What a shortcut points to.
     Target,
+    /// The app that opens the file.
     OpensWith,
+    /// The folder an archive was extracted to.
     Extracted,
 }
 
@@ -145,6 +172,7 @@ impl Kind {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Want {
     kinds: Bits,
+    /// Which checksums to make; the other parts are named by `Want`'s kinds.
     pub sums: SumsWant,
 }
 

@@ -1,6 +1,6 @@
-//! What is on the clipboard, as a file explorer cares about it.
+//! What is on the clipboard, as far as a paste can use it.
 
-/// What is on the clipboard, as far as a file explorer cares.
+/// What is on the clipboard that a paste can use.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Clip {
     /// Nothing a paste could use.

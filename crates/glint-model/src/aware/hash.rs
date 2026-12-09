@@ -13,10 +13,15 @@ pub const HASH_CAP: u64 = 512 * 1024 * 1024;
 /// A way of making a checksum.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Algo {
+    /// MD5, 128 bits, which download pages still list.
     Md5,
+    /// SHA-1, 160 bits.
     Sha1,
+    /// SHA-256, 256 bits, the usual one for downloads.
     Sha256,
+    /// SHA-512, 512 bits.
     Sha512,
+    /// BLAKE3, 256 bits.
     Blake3,
 }
 
@@ -135,13 +140,13 @@ impl SumsWant {
             .fold(self, |want, (algo, known)| if known { want.skip(algo) } else { want })
     }
 
-    /// What this wants that `asked` doesn't.
+    /// The algorithms in this set but not in `asked`.
     #[must_use]
     pub fn without(self, asked: SumsWant) -> SumsWant {
         SumsWant(self.0.minus(asked.0))
     }
 
-    /// Everything either wants.
+    /// The algorithms in either set.
     #[must_use]
     pub fn and(self, other: SumsWant) -> SumsWant {
         SumsWant(self.0.union(other.0))
@@ -161,10 +166,15 @@ impl SumsWant {
 /// The checksums made of one file, in lower-case hexadecimal.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Sums {
+    /// The MD5 checksum, 32 digits.
     pub md5: Option<String>,
+    /// The SHA-1 checksum, 40 digits.
     pub sha1: Option<String>,
+    /// The SHA-256 checksum, 64 digits.
     pub sha256: Option<String>,
+    /// The SHA-512 checksum, 128 digits.
     pub sha512: Option<String>,
+    /// The BLAKE3 checksum, 64 digits.
     pub blake3: Option<String>,
 }
 
