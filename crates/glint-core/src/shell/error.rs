@@ -30,10 +30,7 @@ impl From<windows::core::Error> for WindowsError {
 
 impl From<CallError> for WindowsError {
     fn from(e: CallError) -> Self {
-        Self {
-            code: e.code(),
-            message: e.message(),
-        }
+        windows::core::Error::from(e).into()
     }
 }
 
