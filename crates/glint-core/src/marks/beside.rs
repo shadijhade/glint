@@ -9,6 +9,8 @@ use std::collections::{HashMap, HashSet};
 use std::io::{self, Read};
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
+use std::thread;
+use std::time::Duration;
 
 /// Why marks couldn't be kept beside a folder's items, or moved into them.
 #[derive(Debug, thiserror::Error)]
@@ -187,13 +189,35 @@ pub fn change(folder: &Path, changes: &[(String, Marks)], at: i64) -> Result<(),
             _ => Ok(()),
         };
     }
-    // Hidden before it takes the name, and by rename: a reader finds the old sidecar or the new one, hidden, never
-    // none (it would take the folder for one without marks, and a writer would then write only its own lines).
+    // Hidden before it takes the name, so a reader finds the old sidecar or the new one, hidden. A reader that finds
+    // none takes the folder for one without marks, and a writer would then write only its own lines, so the move waits
+    // while a reader has the old one open. Windows' own replace can still leave none for a moment, rarely.
     crate::through_temp(&path, text.as_bytes(), |temp| {
         crate::actions::hide(temp);
-        std::fs::rename(temp, &path)
+        move_over(temp, &path)
     })?;
     Ok(())
+}
+
+/// Moves `temp` over the sidecar `path`, and asks again each millisecond, up to 50 times, while a reader that has the
+/// old sidecar open makes Windows refuse. `std::fs::rename` would take the name from under that reader by a POSIX
+/// rename, which leaves the folder without a sidecar for a moment.
+///
+/// # Errors
+///
+/// When the move is still refused after the last try, or fails another way.
+fn move_over(temp: &Path, path: &Path) -> io::Result<()> {
+    let mut refused = 0;
+    loop {
+        match glint_win::files::move_replacing(temp, path) {
+            // A reader holds the sidecar for microseconds.
+            Err(e) if e.kind() == io::ErrorKind::PermissionDenied && refused < 50 => {
+                refused += 1;
+                thread::sleep(Duration::from_millis(1));
+            }
+            moved => return moved,
+        }
+    }
 }
 
 /// How many items of `folder` have their marks in its `.glint-marks` though the drive keeps streams: what
@@ -391,14 +415,24 @@ mod tests {
         let mark = |name: &String| change(&dir, &[(name.clone(), marks("Red"))], 1);
         mark(&items[0]).unwrap();
         let done = std::sync::atomic::AtomicBool::new(false);
-        std::thread::scope(|s| {
-            // As a listing, or another copy of Glint about to write: a sidecar it doesn't find is a folder without marks.
+        thread::scope(|s| {
+            // As a listing, or another copy of Glint about to write, which takes a folder without a sidecar for one
+            // without marks. Windows' own replace can leave none for a moment under load, so the lister looks again
+            // after a miss, but the sidecar must be back within a second.
             let lister = s.spawn(|| {
                 let mut looks = 0;
                 while !done.load(Ordering::Relaxed) {
-                    assert!((1..=items.len()).contains(&read(&dir).unwrap().lines.len()));
-                    let seen = std::fs::metadata(dir.join(BESIDE_NAME)).unwrap().file_attributes();
-                    assert_ne!(seen & FILE_ATTRIBUTE_HIDDEN.0, 0);
+                    let (beside, seen) = (0..1000)
+                        .find_map(|_| {
+                            let found = read(&dir).zip(std::fs::metadata(dir.join(BESIDE_NAME)).ok());
+                            if found.is_none() {
+                                thread::sleep(Duration::from_millis(1));
+                            }
+                            found
+                        })
+                        .expect("the sidecar is back within a second");
+                    assert!((1..=items.len()).contains(&beside.lines.len()));
+                    assert_ne!(seen.file_attributes() & FILE_ATTRIBUTE_HIDDEN.0, 0);
                     looks += 1;
                 }
                 looks
@@ -414,6 +448,26 @@ mod tests {
             items.len() + 1,
             "no temp file is left"
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_sidecar_is_never_swapped_from_under_a_reader_that_has_it_open() {
+        let dir = folder();
+        for name in ["a.txt", "b.txt"] {
+            std::fs::write(dir.join(name), b"x").unwrap();
+        }
+        change(&dir, &[("a.txt".into(), marks("Red"))], 1).unwrap();
+        let reader = std::fs::File::open(dir.join(BESIDE_NAME)).unwrap();
+        assert!(matches!(
+            change(&dir, &[("b.txt".into(), marks("Red"))], 1),
+            Err(Error::Io(e)) if e.kind() == io::ErrorKind::PermissionDenied
+        ));
+        drop(reader);
+        assert_eq!(names(&dir), ["a.txt"]);
+        change(&dir, &[("b.txt".into(), marks("Red"))], 1).unwrap();
+        assert_eq!(names(&dir), ["a.txt", "b.txt"]);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 3, "no temp file is left");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

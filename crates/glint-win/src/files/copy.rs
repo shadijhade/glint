@@ -8,7 +8,8 @@ use std::path::Path;
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::Storage::FileSystem::{
     COPY_FILE_COPY_SYMLINK, COPYPROGRESSROUTINE_PROGRESS, CopyFileExW, LPPROGRESS_ROUTINE_CALLBACK_REASON,
-    MOVE_FILE_FLAGS, MoveFileExW, PROGRESS_CANCEL, PROGRESS_CONTINUE, REPLACEFILE_IGNORE_MERGE_ERRORS, ReplaceFileW,
+    MOVE_FILE_FLAGS, MOVEFILE_REPLACE_EXISTING, MoveFileExW, PROGRESS_CANCEL, PROGRESS_CONTINUE,
+    REPLACEFILE_IGNORE_MERGE_ERRORS, ReplaceFileW,
 };
 use windows::core::PCWSTR;
 
@@ -94,6 +95,21 @@ pub fn move_no_replace(from: &Path, to: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// Moves `from` over the file `to` on one volume, as `MoveFileExW` with `MOVEFILE_REPLACE_EXISTING` does.
+///
+/// `std::fs::rename` does this too, but while another handle has `to` open it falls back to a POSIX rename, which can
+/// take the old name away before `from` gets it. This fails instead.
+///
+/// # Errors
+///
+/// When Windows can't move it, as while `to` is open, which is a `PermissionDenied` error, or on another volume.
+pub fn move_replacing(from: &Path, to: &Path) -> io::Result<()> {
+    let (from, to) = (wide_path(from), wide_path(to));
+    // SAFETY: both paths end in a zero and outlive the call.
+    unsafe { MoveFileExW(PCWSTR(from.as_ptr()), PCWSTR(to.as_ptr()), MOVEFILE_REPLACE_EXISTING) }?;
+    Ok(())
+}
+
 /// Puts the file `replacement` in the place of the file `replaced`, as `ReplaceFileW` does. It takes the name of
 /// `replaced`, and what `replaced` had besides its bytes: its attributes, permissions, creation date and streams. No
 /// backup is kept.
@@ -168,6 +184,26 @@ mod tests {
         replace(&b, &c).expect("a replacement");
         assert_eq!(std::fs::read(&b).expect("the replaced file"), b"a");
         assert!(!c.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_replacing_move_is_refused_while_the_file_is_open() {
+        let dir = folder("replacing");
+        let (new, old) = (dir.join("new.txt"), dir.join("old.txt"));
+        std::fs::write(&new, b"new").expect("a file");
+        std::fs::write(&old, b"old").expect("a file");
+        // Opened as std opens a file to read it, sharing delete, which lets `std::fs::rename` take the name.
+        let reader = std::fs::File::open(&old).expect("the old file");
+        assert_eq!(
+            move_replacing(&new, &old).map_err(|e| e.kind()),
+            Err(io::ErrorKind::PermissionDenied)
+        );
+        assert_eq!(std::fs::read(&old).expect("the old file"), b"old");
+        drop(reader);
+        move_replacing(&new, &old).expect("a move over a closed file");
+        assert_eq!(std::fs::read(&old).expect("the new file"), b"new");
+        assert!(!new.exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

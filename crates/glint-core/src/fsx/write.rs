@@ -65,7 +65,7 @@ pub(crate) fn through_temp(path: &Path, content: &[u8], swap: impl Fn(&Path) -> 
     let written = file.write_all(content).and_then(|()| file.sync_all());
     drop(file);
     let written = written.and_then(|()| {
-        // A virus scanner, an indexer or another copy of Glint writing the file holds it for a moment.
+        // A virus scanner, an indexer or another copy of Glint reading or writing the file holds it for a moment.
         let mut failed = 0;
         loop {
             match swap(&temp) {

@@ -12,7 +12,7 @@ mod scan;
 mod streams;
 
 pub use attributes::{Dates, Identity, Metadata, attributes, dates, identity, metadata, set_attributes, set_dates};
-pub use copy::{copy, copy_reporting, move_no_replace, replace};
+pub use copy::{copy, copy_reporting, move_no_replace, move_replacing, replace};
 pub use placeholders::{ExposedPlaceholders, PlaceholderState, placeholder_state, unregister_sync_root};
 pub use scan::{Found, Scan, Wanted};
 pub use streams::{Stream, each_stream_name, streams};
