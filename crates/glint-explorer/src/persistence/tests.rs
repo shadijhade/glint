@@ -1,5 +1,5 @@
 use super::error::{SaveError, SettingsFileError, WriteError};
-use super::file::{STATE_FILE, is_saved_state, save_to};
+use super::file::{STATE_FILE, is_saved_state, save_to, scratch_name};
 use super::saver::DEBOUNCE;
 use super::*;
 use glint_model::location::Location;
@@ -174,6 +174,42 @@ fn a_corrupt_file_is_set_aside_with_its_text_and_never_deleted() {
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
+}
+
+#[test]
+fn a_corrupt_file_whose_name_is_not_valid_unicode_is_set_aside_under_that_name() {
+    let dir = temp_dir("corrupt-odd");
+    let stem = OsString::from_wide(&[u16::from(b's'), 0xD800]);
+    let mut name = stem.clone();
+    name.push(".json");
+    let path = dir.join(&name);
+    std::fs::write(&path, "{ not json").expect("writes");
+    let aside = load_from(&path).set_aside.expect("set aside");
+    let mut start = stem;
+    start.push(".corrupt-");
+    assert!(
+        aside
+            .file_name()
+            .is_some_and(|name| name.as_encoded_bytes().starts_with(start.as_encoded_bytes())),
+        "{}",
+        aside.display()
+    );
+    assert_eq!(std::fs::read_to_string(&aside).expect("kept"), "{ not json");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_file_whose_name_is_not_valid_unicode_is_written_through_a_scratch_file_of_that_name() {
+    let dir = temp_dir("scratch-odd");
+    let mut name = OsString::from_wide(&[u16::from(b's'), 0xDC00]);
+    name.push(".json");
+    let path = dir.join(&name);
+    let mut scratch = name;
+    scratch.push(format!(".{}.tmp", std::process::id()));
+    assert_eq!(scratch_name(&path), scratch);
+    write_atomic(&path, b"{}").expect("written");
+    assert_eq!(std::fs::read(&path).expect("read back"), b"{}");
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

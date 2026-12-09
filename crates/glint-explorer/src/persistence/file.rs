@@ -4,6 +4,7 @@ use super::error::{SaveError, WriteError};
 use glint_core::fsx::{Unreported, unreported};
 use glint_model::store::{AppState, load_persisted, persisted_json};
 use serde_json::Value;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -59,14 +60,15 @@ pub(super) fn unix_secs() -> u64 {
 /// Moves a file that isn't a saved state out of the way, keeping it. Returns where it went.
 pub(super) fn set_aside(path: &Path) -> Option<PathBuf> {
     let dir = path.parent()?;
-    let stem = path.file_stem()?.to_string_lossy().into_owned();
+    let stem = path.file_stem()?;
     let stamp = unix_secs();
     for n in 0..100u32 {
-        let name = if n == 0 {
-            format!("{stem}.corrupt-{stamp}.json")
+        let mut name = stem.to_os_string();
+        if n == 0 {
+            name.push(format!(".corrupt-{stamp}.json"));
         } else {
-            format!("{stem}.corrupt-{stamp}-{n}.json")
-        };
+            name.push(format!(".corrupt-{stamp}-{n}.json"));
+        }
         let target = dir.join(name);
         if target.exists() {
             continue;
@@ -133,6 +135,13 @@ pub fn load_from(path: &Path) -> Loaded {
     }
 }
 
+/// The name of the temp file [`write_atomic`] writes beside `path` before renaming it over `path`.
+pub(super) fn scratch_name(path: &Path) -> OsString {
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(format!(".{}.tmp", std::process::id()));
+    name
+}
+
 /// Writes `bytes` to `path` so a reader sees the old file or the new one, never half of it: a temp file in
 /// the same folder, flushed to disk, then renamed over. Tries a few times, since a virus scanner or an
 /// indexer may hold the target for a moment.
@@ -148,11 +157,7 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), WriteError> {
         folder: dir.to_path_buf(),
         source,
     })?;
-    let name = path
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let temp = dir.join(format!("{name}.{}.tmp", std::process::id()));
+    let temp = dir.join(scratch_name(path));
     let write = || -> std::io::Result<()> {
         let mut file = std::fs::File::create(&temp)?;
         file.write_all(bytes)?;
