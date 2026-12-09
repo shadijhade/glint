@@ -9,6 +9,7 @@
 use crate::fsx::{self, Entry};
 use crate::host::{AppHandle, Event};
 use meta::{F_DATE, Job, Meta, Records};
+use shadui_index::proto::HitOf;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
@@ -104,7 +105,7 @@ fn files(folders: &[String]) -> Vec<Entry> {
 }
 
 fn from_index(folders: &[String]) -> Option<Vec<Entry>> {
-    use shadui_index::client::{self, Event};
+    use shadui_index::client::{self, PathEvent};
     let query = format!("ext:{}", KINDS.join(";"));
     let request = shadui_index::proto::SearchRequest {
         query,
@@ -117,27 +118,22 @@ fn from_index(folders: &[String]) -> Option<Vec<Entry>> {
     };
     let mut found = Vec::new();
     let mut whole = true;
-    client::search(&request, |event| {
+    client::search_paths(&request, |event| {
         match event {
             // Every folder the index covers, or it's walked instead.
-            Event::Plan { skipped, .. } => whole = skipped.is_empty(),
-            Event::Hits(hits) => found.extend(hits.into_iter().filter(|h| !h.dir).map(|h| {
-                let name = h.path.rsplit('\\').next().unwrap_or(&h.path).into();
-                Entry {
-                    name,
-                    path: Some(h.path.into()),
-                    dir: false,
-                    size: h.size,
-                    modified: h.modified,
-                    attrs: h.attrs,
-                }
-            })),
-            Event::Done { .. } => {}
+            PathEvent::Plan { skipped, .. } => whole = skipped.is_empty(),
+            PathEvent::Hits(hits) => found.extend(files_of(hits)),
+            PathEvent::Done { .. } => {}
         }
         whole
     })
     .ok()?;
     whole.then_some(found)
+}
+
+/// The files among the index's hits, each at its path as the disk has it.
+fn files_of(hits: Vec<HitOf<PathBuf>>) -> impl Iterator<Item = Entry> {
+    hits.into_iter().filter(|hit| !hit.dir).map(Entry::from)
 }
 
 /// Every photo and video below the folders, walked (hidden and system folders, and links, left out).
@@ -253,5 +249,14 @@ mod tests {
         names.sort();
         assert_eq!(names, ["a.jpg", "b.MP4"]);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn files_from_the_index_keep_names_that_are_not_unicode() {
+        let file = crate::index::odd_path();
+        let folder = file.parent().unwrap().to_path_buf();
+        let hits = crate::index::answered(&[(folder, true), (file.clone(), false)]);
+        let found: Vec<_> = files_of(hits).map(|e| (e.name, e.path)).collect();
+        assert_eq!(found, [(file.file_name().unwrap().to_os_string(), Some(file))]);
     }
 }
