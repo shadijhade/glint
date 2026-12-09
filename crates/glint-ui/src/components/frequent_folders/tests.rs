@@ -11,6 +11,7 @@ use glint_model::store::{AppState, StartFolder};
 use gpui_kit::test::{ClickOptions, TestWindowExt};
 use gpui_kit::{Entity, MouseButton, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
+use std::rc::Rc;
 
 const DOCS: &str = "C:\\Users\\me\\Documents";
 const WORK: &str = "D:\\Work";

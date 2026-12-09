@@ -4,7 +4,6 @@ use super::{DriveTile, FOLDER_GROUP, KnownTile, ThisPc, ThisPcEvent, model};
 use crate::explorer::DriveKind;
 use crate::kit::prelude::*;
 use crate::{t, theme};
-use std::rc::Rc;
 
 impl ThisPc {
     /// A folder tile: a click opens it, a middle click opens it in a new tab, a right click asks for the menu.
@@ -24,7 +23,6 @@ impl ThisPc {
         let drag_path = tile.path.clone();
         let drop_path = tile.path.clone();
         let drag_name = tile.name.clone();
-        let lit = Rc::clone(&self.drop_over);
         let (primary, accent, ring) = (t.primary, t.accent, t.ring);
         // The folder's icon: a tinted square.
         let glyph = crate::art::known_folder(tile.id, (theme::rem_size(cx) * 2.5).round(), cx);
@@ -53,13 +51,7 @@ impl ThisPc {
             .cursor_pointer()
             .hover(|style| style.border_color(primary.opacity(0.4)).bg(accent))
             .active(|style| style.border_color(primary.opacity(0.65)))
-            .drag_over::<ExternalPaths>(move |style, _, _, _| {
-                if lit.get() == Some(index) {
-                    style.border_color(primary).bg(primary.opacity(0.15))
-                } else {
-                    style
-                }
-            })
+            .drag_over::<ExternalPaths>(self.drop_over.style(index, primary))
             .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<ExternalPaths>, _, cx| {
                 this.drag_over_tile(index, &drag_path, &drag_name, false, event, cx);
             }))
@@ -236,16 +228,9 @@ impl ThisPc {
         let drop_path = tile.path.clone();
         let drag_name = tile.title.clone();
         let disc = tile.kind == DriveKind::Cdrom;
-        let lit = Rc::clone(&self.drop_over);
         let primary = theme::tokens(cx).primary;
         tile_box
-            .drag_over::<ExternalPaths>(move |style, _, _, _| {
-                if lit.get() == Some(index) {
-                    style.border_color(primary).bg(primary.opacity(0.15))
-                } else {
-                    style
-                }
-            })
+            .drag_over::<ExternalPaths>(self.drop_over.style(index, primary))
             .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<ExternalPaths>, _, cx| {
                 this.drag_over_tile(index, &drag_path, &drag_name, disc, event, cx);
             }))

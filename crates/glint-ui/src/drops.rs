@@ -15,8 +15,13 @@
 
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent, Under};
 use crate::t;
-use gpui_kit::{App, DragMoveEvent, ExternalPaths, FileDropEvent, Global, PlatformInput, Window, point, px};
+use gpui_kit::{
+    App, Context, DragMoveEvent, ExternalPaths, FileDropEvent, Global, Hsla, PlatformInput, StyleRefinement, Styled,
+    Window, point, px,
+};
+use std::cell::Cell;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 /// The drag in progress over a window: what a drop would do, and where the views' answers go.
 struct Drops {
@@ -99,6 +104,55 @@ pub fn into_folder(name: impl Into<String>, always_move: bool) -> Under {
         copy: t!("Copy to %1").to_string(),
         moves: t!("Move to %1").to_string(),
         always_move,
+    }
+}
+
+/// The tile of a view that a drag is over and would drop into, so that tile lights. Clones share one value, for
+/// the closures that draw the tiles.
+#[derive(Clone, Default)]
+pub struct Lit(Rc<Cell<Option<usize>>>);
+
+impl Lit {
+    /// The tile lit, if any.
+    #[must_use]
+    pub fn get(&self) -> Option<usize> {
+        self.0.get()
+    }
+
+    /// Lights tile `index`, and redraws the view when that changed which tile is lit.
+    pub fn enter<V: 'static>(&self, index: usize, cx: &mut Context<V>) {
+        if self.0.replace(Some(index)) != Some(index) {
+            cx.notify();
+        }
+    }
+
+    /// Stops lighting tile `index` if it is lit, and redraws the view when it was.
+    pub fn leave<V: 'static>(&self, index: usize, cx: &mut Context<V>) {
+        if self.0.get() == Some(index) {
+            self.0.set(None);
+            cx.notify();
+        }
+    }
+
+    /// Lights no tile. The caller redraws.
+    pub fn clear(&self) {
+        self.0.set(None);
+    }
+
+    /// The `drag_over` style of tile `index`: `color`'s border and a wash of it while the tile is lit.
+    pub fn style(
+        &self,
+        index: usize,
+        color: Hsla,
+    ) -> impl Fn(StyleRefinement, &ExternalPaths, &mut Window, &mut App) -> StyleRefinement + 'static {
+        let lit = self.clone();
+        move |style, _, _, _| {
+            if lit.get() == Some(index) {
+                style.border_color(color).bg(color.opacity(0.15))
+            } else {
+                style
+            }
+        }
     }
 }
 

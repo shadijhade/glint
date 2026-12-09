@@ -106,7 +106,7 @@ pub struct ThisPc {
     drive_bounds: Rc<RefCell<Vec<Bounds<Pixels>>>>,
     /// The tile (by its index, folders first) that files dragged over would drop into, while a drop there is
     /// taken. The tiles light from it; it's shared with their paint closures.
-    drop_over: Rc<Cell<Option<usize>>>,
+    drop_over: drops::Lit,
     /// Instant search's state, for the card.
     index: Entity<IndexModel>,
     /// Turning on (or retrying) is under way: the card's button is disabled and spins.
@@ -140,7 +140,7 @@ impl ThisPc {
             scroll: ScrollHandle::new(),
             folder_bounds: Rc::new(RefCell::new(Vec::new())),
             drive_bounds: Rc::new(RefCell::new(Vec::new())),
-            drop_over: Rc::new(Cell::new(None)),
+            drop_over: drops::Lit::default(),
             index,
             enabling: false,
             _subscriptions: subscriptions,
@@ -449,33 +449,22 @@ impl ThisPc {
         cx: &mut Context<Self>,
     ) {
         if !event.bounds.contains(&event.event.position) {
-            self.leave_tile(index, cx);
+            self.drop_over.leave(index, cx);
             return;
         }
         if model::drop_accepted(drops::dragged(event), dest, disc) {
             drops::answer(cx, Answer::Accept(drops::into_folder(name, false)));
-            if self.drop_over.get() != Some(index) {
-                self.drop_over.set(Some(index));
-                cx.notify();
-            }
+            self.drop_over.enter(index, cx);
         } else {
             drops::answer(cx, Answer::Refuse);
-            self.leave_tile(index, cx);
-        }
-    }
-
-    /// The pointer left a tile, or the tile refuses the drag: it stops lighting.
-    fn leave_tile(&self, index: usize, cx: &mut Context<Self>) {
-        if self.drop_over.get() == Some(index) {
-            self.drop_over.set(None);
-            cx.notify();
+            self.drop_over.leave(index, cx);
         }
     }
 
     /// Files dropped on a tile go into its folder: copied, or moved when Shift was held (the drop's effect). The
     /// explorer says how it went.
     fn drop_on_tile(&mut self, dest: &str, disc: bool, dropped: &ExternalPaths, cx: &mut Context<Self>) {
-        self.drop_over.set(None);
+        self.drop_over.clear();
         cx.notify();
         if !model::drop_accepted(dropped.paths(), dest, disc) {
             return;

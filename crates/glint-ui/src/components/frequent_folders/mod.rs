@@ -20,9 +20,7 @@ use glint_model::format::now_ms;
 use glint_model::paths::{base_name, in_archive_path, is_folder_path, is_recent, parent_path};
 use glint_model::rank::{Visit, frecency};
 use glint_model::store::OrderedMap;
-use std::cell::Cell;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 
 /// The most folders shown.
 pub const MOST: usize = 8;
@@ -75,7 +73,7 @@ pub struct FrequentFolders {
     pane: usize,
     tiles: Vec<Tile>,
     /// The tile (by index) files dragged over would drop into, while the drop is taken; the tiles light from it.
-    drop_over: Rc<Cell<Option<usize>>>,
+    drop_over: drops::Lit,
     /// The visits ranked last ([`crate::explorer::Memory::visits_version`]): the explorer changes on every key
     /// press, its visits once per folder opened.
     ranked: Option<u64>,
@@ -91,7 +89,7 @@ impl FrequentFolders {
         let mut this = FrequentFolders {
             pane,
             tiles: Vec::new(),
-            drop_over: Rc::new(Cell::new(None)),
+            drop_over: drops::Lit::default(),
             ranked: None,
             _subscriptions: subscriptions,
         };
@@ -143,7 +141,7 @@ impl FrequentFolders {
                 }
             })
             .collect();
-        self.drop_over.set(None);
+        self.drop_over.clear();
         cx.notify();
     }
 
@@ -178,31 +176,21 @@ impl FrequentFolders {
             return;
         };
         if !event.bounds.contains(&event.event.position) {
-            self.leave_tile(index, cx);
+            self.drop_over.leave(index, cx);
             return;
         }
         if Self::drop_accepted(drops::dragged(event), &tile.path) {
             drops::answer(cx, Answer::Accept(drops::into_folder(tile.name.to_string(), false)));
-            if self.drop_over.get() != Some(index) {
-                self.drop_over.set(Some(index));
-                cx.notify();
-            }
+            self.drop_over.enter(index, cx);
         } else {
             drops::answer(cx, Answer::Refuse);
-            self.leave_tile(index, cx);
-        }
-    }
-
-    fn leave_tile(&self, index: usize, cx: &mut Context<Self>) {
-        if self.drop_over.get() == Some(index) {
-            self.drop_over.set(None);
-            cx.notify();
+            self.drop_over.leave(index, cx);
         }
     }
 
     /// Files dropped on a tile go into its folder: copied, or moved when Shift was held.
     fn drop_on_tile(&mut self, index: usize, dropped: &ExternalPaths, cx: &mut Context<Self>) {
-        self.drop_over.set(None);
+        self.drop_over.clear();
         cx.notify();
         let Some(dest) = self.tiles.get(index).map(|tile| tile.path.clone()) else {
             return;
@@ -253,7 +241,6 @@ impl FrequentFolders {
 
     fn tile(&self, index: usize, tile: &Tile, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
-        let lit = self.drop_over.clone();
         let folder = theme::tailwind("amber-500").unwrap_or(t.warning);
         let (open_path, middle_path, menu_path, tip) = (
             tile.path.clone(),
@@ -284,13 +271,7 @@ impl FrequentFolders {
             .border_color(gpui_kit::transparent_black())
             .cursor_pointer()
             .hover(|style| style.bg(t.accent))
-            .drag_over::<ExternalPaths>(move |style, _, _, _| {
-                if lit.get() == Some(index) {
-                    style.border_color(t.primary).bg(t.primary.opacity(0.15))
-                } else {
-                    style
-                }
-            })
+            .drag_over::<ExternalPaths>(self.drop_over.style(index, t.primary))
             .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<ExternalPaths>, _, cx| {
                 this.drag_over_tile(index, event, cx);
             }))
