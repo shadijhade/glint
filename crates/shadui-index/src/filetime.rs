@@ -6,10 +6,12 @@ const UNIX_EPOCH: i64 = 116_444_736_000_000_000;
 /// FILETIME ticks in a millisecond.
 const TICKS_PER_MS: i64 = 10_000;
 
-/// The Unix milliseconds of `filetime`, rounded toward zero, or `None` for 0 or less, which holds no time.
+/// The Unix milliseconds of `filetime`, rounded down, or `None` for 0 or less, which holds no time. Rounding down,
+/// as glint-win's `time::unix_ms` does, gives a time before 1970 that isn't a whole millisecond the same value in
+/// the service and in the app.
 #[must_use]
 pub(crate) fn to_unix_ms(filetime: i64) -> Option<i64> {
-    (filetime > 0).then(|| (filetime - UNIX_EPOCH) / TICKS_PER_MS)
+    (filetime > 0).then(|| (filetime - UNIX_EPOCH).div_euclid(TICKS_PER_MS))
 }
 
 /// The FILETIME of `ms`, in Unix milliseconds, saturating at `i64::MIN` or `i64::MAX` when it is out of range.
@@ -33,14 +35,14 @@ mod tests {
     }
 
     #[test]
-    fn filetimes_become_unix_ms_rounded_toward_zero() {
+    fn filetimes_become_unix_ms_rounded_down() {
         assert_eq!(to_unix_ms(UNIX_EPOCH), Some(0));
         assert_eq!(to_unix_ms(133_000_000_000_000_000), Some(1_655_526_400_000));
         assert_eq!(to_unix_ms(UNIX_EPOCH + 9_999), Some(0));
-        assert_eq!(to_unix_ms(UNIX_EPOCH - 9_999), Some(0));
+        assert_eq!(to_unix_ms(UNIX_EPOCH - 9_999), Some(-1));
         assert_eq!(to_unix_ms(UNIX_EPOCH - 10_000), Some(-1));
         // The first tick after 1601 began.
-        assert_eq!(to_unix_ms(1), Some(-11_644_473_599_999));
+        assert_eq!(to_unix_ms(1), Some(-11_644_473_600_000));
         assert_eq!(to_unix_ms(i64::MAX), Some(910_692_730_085_477));
     }
 

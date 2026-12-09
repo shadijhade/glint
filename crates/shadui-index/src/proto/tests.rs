@@ -721,5 +721,5 @@ fn converts_filetimes() {
     assert_eq!(unix_ms(133_000_000_000_000_000), 1_655_526_400_000);
     // A FILETIME that holds no time is sent as 0, and one before 1970 as a time before it.
     assert_eq!((unix_ms(0), unix_ms(-1), unix_ms(i64::MIN)), (0, 0, 0));
-    assert_eq!(unix_ms(1), -11_644_473_599_999);
+    assert_eq!(unix_ms(1), -11_644_473_600_000);
 }
