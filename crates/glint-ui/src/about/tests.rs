@@ -1,0 +1,367 @@
+//! Tests of Settings' About card: diagnostics, the settings file and updates.
+
+use super::About;
+use crate::components::settings::SettingsView;
+use crate::components::settings::tests::{
+    Fake, click, frame, go_to, has, label_of, lock, open_settings, reveal, settings, settle,
+};
+use crate::kit::prelude::*;
+use crate::testing;
+use crate::{persistence, state};
+use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{ClipboardItem, TestAppContext, VisualTestContext};
+use std::sync::Arc;
+
+fn text_of(item: Option<ClipboardItem>) -> Option<String> {
+    item.and_then(|item| item.text())
+}
+
+/// The About card of a Settings opened after `testing::init`, which fills its slot.
+fn about_of(view: &Entity<SettingsView>, cx: &App) -> Entity<About> {
+    view.read(cx)
+        .about
+        .clone()
+        .and_then(|about| about.downcast::<About>().ok())
+        .expect("Settings has the About card")
+}
+
+#[gpui_kit::test]
+fn the_settings_file_exports_everything_and_imports_the_parts_ticked(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    let dir = std::env::temp_dir().join(format!("glint-settings-file-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&dir);
+    let path = dir.join("out.json");
+    let _ = std::fs::remove_file(&path);
+    visual.update(|_, cx| {
+        state::update(cx, |s| s.show_hidden = true);
+        persistence::update_app(cx, |app| app.pinned.push("C:\\Projects".into()));
+    });
+    go_to(&mut visual, "about");
+    reveal(&mut visual, &view, "settings-button-transfer-export");
+    lock(&fake.picks).push_back(Some(path.display().to_string()));
+    click(&mut visual, "settings-button-transfer-export");
+    settle(&mut visual, |_| path.exists());
+    let name = fake
+        .calls()
+        .into_iter()
+        .find(|c| c.starts_with("save_settings_file "))
+        .unwrap_or_default();
+    assert!(
+        name.starts_with("save_settings_file Glint settings 20")
+            && std::path::Path::new(&name)
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("json")),
+        "{name}"
+    );
+    let written = std::fs::read_to_string(&path).unwrap_or_default();
+    assert!(
+        written.contains("\"glint\": \"settings\"") && written.contains("C:\\\\Projects"),
+        "{written}"
+    );
+
+    // Change things, then import: the pinned folder part only, replacing.
+    visual.update(|_, cx| {
+        state::update(cx, |s| s.show_hidden = false);
+        persistence::update_app(cx, |app| app.pinned = vec!["D:\\Else".into()]);
+    });
+    lock(&fake.picks).push_back(Some(path.display().to_string()));
+    reveal(&mut visual, &view, "settings-button-transfer-import");
+    click(&mut visual, "settings-button-transfer-import");
+    settle(&mut visual, |cx| label_of(cx, "settings-incoming").is_some());
+    assert_eq!(label_of(&mut visual, "settings-incoming").as_deref(), Some("out.json"));
+    // Everything in it is ticked except history and the folders Ctrl+K ranks (which it has none of).
+    let transfer = visual.update(|_, cx| about_of(&view, cx).read(cx).transfer().clone());
+    let ticked = visual.update(|_, cx| transfer.read(cx).ticked());
+    assert!(ticked.contains(&persistence::Part::Settings) && ticked.contains(&persistence::Part::Pinned));
+    // Take only the pinned folders: untick Settings.
+    reveal(&mut visual, &view, "settings-part-settings");
+    click(&mut visual, "settings-part-settings");
+    reveal(&mut visual, &view, "settings-button-transfer-replace");
+    click(&mut visual, "settings-button-transfer-replace");
+    settle(&mut visual, |cx| {
+        cx.update(|_, cx| persistence::app(cx).is_some_and(|a| a.pinned == vec!["C:\\Projects".to_string()]))
+    });
+    assert!(!settings(&mut visual).show_hidden, "the Settings part wasn't ticked");
+    // And a file that isn't one says so.
+    let bad = dir.join("bad.json");
+    std::fs::write(&bad, "{\"hello\": 1}").ok();
+    lock(&fake.picks).push_back(Some(bad.display().to_string()));
+    reveal(&mut visual, &view, "settings-button-transfer-import");
+    click(&mut visual, "settings-button-transfer-import");
+    settle(&mut visual, |_| lock(&fake.picks).is_empty());
+    visual.run_until_parked();
+    // Nothing is offered from a file that isn't one.
+    let offering = visual.update(|_, cx| about_of(&view, cx).read(cx).transfer().read(cx).offering());
+    assert!(!offering);
+    // Importing the whole thing, adding, brings the setting back.
+    lock(&fake.picks).push_back(Some(path.display().to_string()));
+    reveal(&mut visual, &view, "settings-button-transfer-import");
+    click(&mut visual, "settings-button-transfer-import");
+    settle(&mut visual, |cx| label_of(cx, "settings-incoming").is_some());
+    reveal(&mut visual, &view, "settings-button-transfer-add");
+    click(&mut visual, "settings-button-transfer-add");
+    settle(&mut visual, |cx| settings(cx).show_hidden);
+}
+
+#[gpui_kit::test]
+fn about_copies_diagnostics_and_closes_itself_for_the_shortcuts_sheet(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    go_to(&mut visual, "about");
+    reveal(&mut visual, &view, "settings-button-about-diagnostics");
+    click(&mut visual, "settings-button-about-diagnostics");
+    settle(&mut visual, |cx| {
+        text_of(cx.update(|_, cx| cx.read_from_clipboard())).as_deref() == Some("Glint 0.10.0\nrg 14")
+    });
+    // Without an update model (these windows are made without the app's start-up) the check is drawn, and waits.
+    assert_eq!(
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.find("settings-button-about-update").disabled()
+        }),
+        Some(true)
+    );
+    reveal(&mut visual, &view, "settings-button-about-shortcuts");
+    click(&mut visual, "settings-button-about-shortcuts");
+    visual.run_until_parked();
+    visual.update(|window, cx| assert!(!window.has_active_dialog(cx), "Settings goes first"));
+}
+
+/// The update model of `updater`'s tests, shared with the Settings that was already open.
+fn with_updates(
+    cx: &mut VisualTestContext,
+    policy: crate::updater::Policy,
+    current: &str,
+) -> crate::updater::tests::Rig {
+    cx.update(|_, cx| {
+        let rig = crate::updater::tests::build_rig(cx, policy, current, false);
+        crate::updater::set_shared(cx, rig.updater.clone());
+        rig
+    })
+}
+
+/// The hint under the row called `row` (what a screen reader reads after its name).
+fn hint_of(cx: &mut VisualTestContext, row: &str) -> Option<String> {
+    let id = SharedString::from(format!("settings-row-{row}"));
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.try_find(id).and_then(|e| e.description().map(str::to_string))
+    })
+}
+
+#[gpui_kit::test]
+fn about_checks_for_updates_and_says_how_it_went(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    let rig = with_updates(&mut visual, crate::updater::Policy::SelfUpdating, "0.9.5");
+    go_to(&mut visual, "about");
+    reveal(&mut visual, &view, "settings-button-about-update");
+    assert_eq!(hint_of(&mut visual, "Updates"), None);
+    // Nothing newer: it says so, and the button is there to ask again.
+    click(&mut visual, "settings-button-about-update");
+    // ... and when it last looked.
+    settle(&mut visual, |cx| {
+        hint_of(cx, "Updates").as_deref() == Some("You have the latest version · checked just now")
+    });
+    assert_ne!(
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.find("settings-button-about-update").disabled()
+        }),
+        Some(true)
+    );
+    // Offline it says that plainly, not in the library's words.
+    rig.fake.fail("error sending request for url (https://github.com/)");
+    click(&mut visual, "settings-button-about-update");
+    settle(&mut visual, |cx| {
+        hint_of(cx, "Updates").as_deref() == Some("Couldn't reach GitHub to check. Are you online?")
+    });
+    // Any other failure is said as it came.
+    rig.fake.fail("GitHub answered 403 Forbidden");
+    click(&mut visual, "settings-button-about-update");
+    settle(&mut visual, |cx| {
+        hint_of(cx, "Updates").as_deref() == Some("Couldn't check: GitHub answered 403 Forbidden")
+    });
+}
+
+#[gpui_kit::test]
+fn about_offers_a_newer_version_and_installs_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    let rig = with_updates(&mut visual, crate::updater::Policy::SelfUpdating, "0.9.5");
+    rig.fake.serve("0.99.0", crate::updater::tests::SIG_GOOD);
+    go_to(&mut visual, "about");
+    reveal(&mut visual, &view, "settings-button-about-update");
+    click(&mut visual, "settings-button-about-update");
+    settle(&mut visual, |cx| has(cx, "Version 0.99.0 is available"));
+    // The check has given way to What's new and Install, and the row says what installing does.
+    assert!(label_of(&mut visual, "settings-button-about-update").is_none());
+    assert_eq!(
+        label_of(&mut visual, "settings-button-about-install").as_deref(),
+        Some("Install")
+    );
+    assert!(label_of(&mut visual, "settings-button-about-whats-new").is_some());
+    assert_eq!(
+        hint_of(&mut visual, "Version 0.99.0 is available").as_deref(),
+        Some("Installing it restarts the app")
+    );
+    // Install downloads, checks the signature, and (the questions answered) runs it and quits.
+    click(&mut visual, "settings-button-about-install");
+    settle(&mut visual, |_| *rig.quit.borrow() == 1);
+}
+
+#[gpui_kit::test]
+fn about_says_plainly_when_an_update_was_refused(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    let rig = with_updates(&mut visual, crate::updater::Policy::SelfUpdating, "0.9.5");
+    // The file's signature is for another version than the feed announces.
+    rig.fake.serve("1.0.0", crate::updater::tests::SIG_GOOD);
+    go_to(&mut visual, "about");
+    reveal(&mut visual, &view, "settings-button-about-update");
+    click(&mut visual, "settings-button-about-update");
+    settle(&mut visual, |cx| has(cx, "Version 1.0.0 is available"));
+    click(&mut visual, "settings-button-about-install");
+    settle(&mut visual, |cx| {
+        hint_of(cx, "Version 1.0.0 is available").is_some_and(|hint| hint.starts_with("Couldn't install: "))
+    });
+    let hint = hint_of(&mut visual, "Version 1.0.0 is available").unwrap_or_default();
+    assert!(
+        hint.contains("signed as version 0.99.0 but announced as 1.0.0"),
+        "{hint}"
+    );
+    assert_eq!(*rig.quit.borrow(), 0);
+    // Install is there to try again.
+    assert_eq!(
+        label_of(&mut visual, "settings-button-about-install").as_deref(),
+        Some("Install")
+    );
+}
+
+#[gpui_kit::test]
+fn about_says_an_update_came_in_by_itself_and_restarts_into_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    let rig = visual.update(|_, cx| {
+        let rig = crate::updater::tests::build_auto_rig(cx, crate::updater::Policy::SelfUpdating, "0.9.5");
+        crate::updater::set_shared(cx, rig.updater.clone());
+        rig
+    });
+    rig.fake.serve("0.99.0", crate::updater::tests::SIG_GOOD);
+    go_to(&mut visual, "about");
+    // The switch is there (on by default), under the updates row.
+    assert!(
+        label_of(&mut visual, "settings-switch-auto-update").is_some()
+            || has(&mut visual, "Install updates automatically")
+    );
+    reveal(&mut visual, &view, "settings-button-about-update");
+    click(&mut visual, "settings-button-about-update");
+    settle(&mut visual, |cx| has(cx, "Version 0.99.0 is ready to install"));
+    assert_eq!(
+        hint_of(&mut visual, "Version 0.99.0 is ready to install").as_deref(),
+        Some("It installs when you quit Glint, or restart now")
+    );
+    assert_eq!(
+        label_of(&mut visual, "settings-button-about-install").as_deref(),
+        Some("Restart now")
+    );
+    click(&mut visual, "settings-button-about-install");
+    settle(&mut visual, |_| *rig.quit.borrow() == 1);
+    // Turned off from here, the setting says so.
+    click(&mut visual, "settings-switch-auto-update");
+    assert!(!visual.update(|_, cx| crate::state::settings(cx).app.auto_update));
+}
+
+#[gpui_kit::test]
+fn about_offers_a_scoop_copy_its_update_through_scoop(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    let rig = visual.update(|_, cx| {
+        let rig = crate::updater::tests::build_auto_rig(cx, crate::updater::Policy::Scoop, "0.9.5");
+        crate::updater::set_shared(cx, rig.updater.clone());
+        rig
+    });
+    rig.fake.serve("0.99.0", crate::updater::tests::SIG_GOOD);
+    go_to(&mut visual, "about");
+    reveal(&mut visual, &view, "settings-button-about-update");
+    click(&mut visual, "settings-button-about-update");
+    settle(&mut visual, |cx| has(cx, "Version 0.99.0 is available"));
+    assert_eq!(
+        hint_of(&mut visual, "Version 0.99.0 is available").as_deref(),
+        Some("Glint updates through Scoop, then starts again")
+    );
+    assert_eq!(
+        label_of(&mut visual, "settings-button-about-install").as_deref(),
+        Some("Update")
+    );
+    click(&mut visual, "settings-button-about-install");
+    settle(&mut visual, |_| *rig.quit.borrow() == 1);
+}
+
+/// About in a copy that never updates itself: the reason, and no check.
+fn about_without_updates(cx: &mut TestAppContext, policy: crate::updater::Policy, hint: &str) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, _) = open_settings(cx, &fake, None);
+    let rig = with_updates(&mut visual, policy, "0.9.5");
+    rig.fake.serve("0.99.0", crate::updater::tests::SIG_GOOD);
+    go_to(&mut visual, "about");
+    frame(&mut visual);
+    assert_eq!(hint_of(&mut visual, "Updates").as_deref(), Some(hint));
+    assert!(label_of(&mut visual, "settings-button-about-update").is_none());
+    assert_eq!(rig.fake.asked(), Vec::<String>::new());
+}
+
+#[gpui_kit::test]
+fn about_has_no_check_in_the_stores_copy(cx: &mut TestAppContext) {
+    about_without_updates(
+        cx,
+        crate::updater::Policy::Store,
+        "The Microsoft Store keeps Glint up to date",
+    );
+}
+
+#[gpui_kit::test]
+fn about_has_no_check_in_a_debug_build(cx: &mut TestAppContext) {
+    about_without_updates(cx, crate::updater::Policy::Off, "Updates are off in a debug build");
+}
+
+#[gpui_kit::test]
+fn about_updates_row_mirrors_in_arabic(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    let rig = with_updates(&mut visual, crate::updater::Policy::SelfUpdating, "0.9.5");
+    rig.fake.serve("0.99.0", crate::updater::tests::SIG_GOOD);
+    go_to(&mut visual, "about");
+    reveal(&mut visual, &view, "settings-button-about-update");
+    click(&mut visual, "settings-button-about-update");
+    settle(&mut visual, |cx| has(cx, "Version 0.99.0 is available"));
+    reveal(&mut visual, &view, "settings-button-about-install");
+    let place = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            let row = window.find("settings-row-Version 0.99.0 is available").bounds();
+            let button = window.find("settings-button-about-install").bounds();
+            (row.center().x, button.center().x)
+        })
+    };
+    let (row, button) = place(&mut visual);
+    assert!(button > row, "left to right: Install is at the end, on the right");
+    testing::set_rtl(true);
+    visual.update(|_, cx| cx.refresh_windows());
+    visual.run_until_parked();
+    reveal(&mut visual, &view, "settings-button-about-install");
+    let (row, button) = place(&mut visual);
+    assert!(button < row, "mirrored: Install is at the end, on the left");
+    assert!(label_of(&mut visual, "settings-button-about-install").is_some());
+    testing::set_rtl(false);
+}

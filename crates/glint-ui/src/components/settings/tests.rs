@@ -21,7 +21,7 @@ pub(super) fn ready<T: Send + 'static, E: Send + 'static>(value: Result<T, E>) -
     Box::pin(async move { value })
 }
 
-pub(super) fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+pub(crate) fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -258,11 +258,11 @@ pub(crate) fn settle(cx: &mut VisualTestContext, mut done: impl FnMut(&mut Visua
     panic!("Settings never reached the state the test waits for");
 }
 
-pub(super) fn frame(cx: &mut VisualTestContext) {
+pub(crate) fn frame(cx: &mut VisualTestContext) {
     cx.update(TestWindowExt::render_frame);
 }
 
-pub(super) fn has(cx: &mut VisualTestContext, label: &str) -> bool {
+pub(crate) fn has(cx: &mut VisualTestContext, label: &str) -> bool {
     cx.update(|window, cx| {
         window.render_frame(cx);
         !window.find_all_by_label(label).is_empty()
@@ -333,7 +333,7 @@ fn scroll_into_view(cx: &mut VisualTestContext, id: &str) {
 }
 
 /// Shows the page with the element `id` on it, and scrolls it down until the element can be clicked.
-pub(super) fn reveal(cx: &mut VisualTestContext, view: &Entity<SettingsView>, id: &str) {
+pub(crate) fn reveal(cx: &mut VisualTestContext, view: &Entity<SettingsView>, id: &str) {
     show_page_with(cx, id);
     for _ in 0..60 {
         let visible = cx.update(|window, cx| {
@@ -353,7 +353,7 @@ pub(super) fn reveal(cx: &mut VisualTestContext, view: &Entity<SettingsView>, id
     panic!("{id} never came into view");
 }
 
-pub(super) fn click(cx: &mut VisualTestContext, id: &str) {
+pub(crate) fn click(cx: &mut VisualTestContext, id: &str) {
     show_page_with(cx, id);
     scroll_into_view(cx, id);
     let id = SharedString::from(id.to_string());
@@ -366,7 +366,7 @@ pub(super) fn click(cx: &mut VisualTestContext, id: &str) {
 
 /// Opens the page with a section: by its name on the left, as a click does, or by the section's own id for one
 /// that shares a page (Text search skips is on Inside files).
-pub(super) fn go_to(cx: &mut VisualTestContext, slot: &str) {
+pub(crate) fn go_to(cx: &mut VisualTestContext, slot: &str) {
     // As the name's click does (the side list may be scrolled past it in a small test window).
     if let Some(view) = open_view(cx) {
         match Page::ALL.into_iter().find(|page| page.slot() == slot) {
@@ -379,8 +379,17 @@ pub(super) fn go_to(cx: &mut VisualTestContext, slot: &str) {
     frame(cx);
 }
 
-pub(super) fn settings(cx: &mut VisualTestContext) -> glint_model::store::Settings {
+pub(crate) fn settings(cx: &mut VisualTestContext) -> glint_model::store::Settings {
     cx.update(|_, cx| state::settings(cx).clone())
+}
+
+/// The accessible label of the element `id`, if it is drawn.
+pub(crate) fn label_of(cx: &mut VisualTestContext, id: &str) -> Option<String> {
+    let id = SharedString::from(id.to_string());
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.try_find(id).and_then(|e| e.label().map(str::to_string))
+    })
 }
 
 #[gpui_kit::test]

@@ -466,3 +466,6 @@ mod logo_tests {
         });
     }
 }
+
+#[cfg(test)]
+mod tests;
