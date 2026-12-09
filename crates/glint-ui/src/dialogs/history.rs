@@ -23,10 +23,6 @@ const DEBOUNCE: Duration = Duration::from_millis(250);
 /// The folder inside a drive's root that holds the Recycle Bin ("C:\$Recycle.Bin\"), in lower case.
 const BIN_DIR: &str = "$recycle.bin\\";
 
-/// What was renamed, moved and deleted, newest first: the service's own answer, as core hands it over.
-#[cfg(test)]
-pub use glint_core::index::{HistoryEvent, HistoryKind as Kind};
-
 mod chrome;
 mod list;
 mod model;
