@@ -186,6 +186,7 @@ mod tests {
     /// What reading a name costs, as it was and as it is, over 100,000 ASCII names and 100,000 accented ones. Prints the
     /// numbers.
     #[test]
+    #[ignore = "a measurement"]
     fn names_from_units_cost_little() {
         for (kind, names) in [
             (
