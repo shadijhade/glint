@@ -23,7 +23,7 @@ pub struct Hotkey {
 
 impl Hotkey {
     /// Registers the shortcut for the calling thread: Windows' `MOD_` flags in `modifiers`, and a virtual key. A key
-    /// held down counts as one press.
+    /// held down counts as one press. It handles none of the thread's messages, so a hook's callback may call it.
     ///
     /// # Errors
     ///
@@ -33,10 +33,6 @@ impl Hotkey {
         // SAFETY: no window, so the shortcut is the calling thread's. The rest are numbers.
         unsafe { RegisterHotKey(None, id, HOT_KEY_MODIFIERS(modifiers) | MOD_NOREPEAT, key) }
             .named("RegisterHotKey")?;
-        let mut message = MSG::default();
-        // SAFETY: a local the call writes. Peeking makes the thread's message queue, so a stop that comes before
-        // `listen` waits isn't lost.
-        let _ = unsafe { PeekMessageW(&raw mut message, None, WM_USER, WM_USER, PM_NOREMOVE) };
         Ok(Self {
             id,
             _thread: PhantomData,
@@ -46,6 +42,10 @@ impl Hotkey {
     /// What ends [`listen`](Self::listen), from any thread.
     #[must_use]
     pub fn stopper(&self) -> Stopper {
+        let mut message = MSG::default();
+        // SAFETY: a local the call writes. Peeking makes the thread's message queue, so a stop that comes before
+        // `listen` waits isn't lost.
+        let _ = unsafe { PeekMessageW(&raw mut message, None, WM_USER, WM_USER, PM_NOREMOVE) };
         // SAFETY: no arguments.
         Stopper(unsafe { GetCurrentThreadId() })
     }
