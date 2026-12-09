@@ -343,6 +343,26 @@ fn a_folder_windows_keeps_closed_opens_with_its_reason_and_get_access_opens_it(c
 }
 
 #[gpui_kit::test]
+fn a_closed_folder_whose_name_is_not_valid_unicode_keeps_every_unit(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    // The fake files its folders by their paths as text, and refuses this one by its text.
+    h.disk.deny("C:\\secret\u{FFFD}");
+    let odd = Location::from_path(path_with_unit("C:\\secret", 0xD800, ""));
+    let opening = h
+        .explorer
+        .update(cx, |e, cx| e.navigate_task(odd.clone(), NavOptions::default(), cx));
+    assert!(cx.foreground_executor().block_test(opening));
+    cx.run_until_parked();
+    h.read(cx, |e| {
+        let tab = e.active_tab().expect("a tab");
+        assert_eq!(tab.location, odd, "Get access and Properties act on the folder itself");
+        assert_eq!(tab.no_access(), Some(&NoAccess::default()));
+    });
+}
+
+#[gpui_kit::test]
 fn reloading_keeps_the_selection_and_a_vanished_folder_opens_its_parent(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);

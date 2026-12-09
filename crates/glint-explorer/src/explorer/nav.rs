@@ -357,7 +357,7 @@ impl Explorer {
             }
             Some(Err(failure)) => return self.navigation_failed(id, seq, target, options, failure, cx),
         };
-        let Some(arrival) = self.plan_arrival(id, seq, options, listing, denied.as_ref(), cx) else {
+        let Some(arrival) = self.plan_arrival(nav, listing, denied.as_ref(), cx) else {
             return Landed::Superseded;
         };
         self.apply_arrival(id, started, options, arrival, cx);
@@ -399,23 +399,37 @@ impl Explorer {
     /// leaves. Nothing if a newer navigation in this tab won, or the tab was closed meanwhile.
     fn plan_arrival(
         &mut self,
-        id: TabId,
-        seq: u64,
-        options: &NavOptions,
+        nav: &Navigation<'_>,
         listing: Option<Listed>,
         denied: Option<&ListError>,
         cx: &mut Context<Self>,
     ) -> Option<Arrival> {
+        let Navigation {
+            id,
+            seq,
+            target,
+            options,
+            ..
+        } = *nav;
         let state = self.tabs.get(&id).filter(|t| t.nav.seq == seq)?;
         // A place brought back from Back or Forward, as it was left.
         let restore = options.restore.as_deref();
 
         // The source names the folder it listed, which may not be the one asked for (a link it followed). A refusal
-        // names it as text.
+        // names the folder asked for as text, made absolute, so when that text is the target's own, the target is
+        // kept with every unit.
         let location = listing
             .as_ref()
             .map(|l| l.path.clone())
-            .or_else(|| denied.map(|d| Location::parse(&d.path)))
+            .or_else(|| {
+                denied.map(|d| {
+                    if target.text() == d.path {
+                        target.clone()
+                    } else {
+                        Location::parse(&d.path)
+                    }
+                })
+            })
             .unwrap_or_default();
         let same = state.ready && super::history::same_location(&location, &state.location);
         let closed = closed_off(denied, listing.as_ref());
