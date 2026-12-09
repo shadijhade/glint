@@ -13,6 +13,7 @@ mod session;
 
 pub use error::{EngineError, MediaError};
 
+use crate::error::CallError;
 use crate::media::{self, Startup};
 use session::Session;
 use std::path::Path;
@@ -99,6 +100,9 @@ impl Frame {
 /// What the engine says, in order.
 #[derive(Debug)]
 pub enum Event {
+    /// No Direct3D device could be made for a video's pictures, so it plays as sound alone, and [`Event::Loaded`]
+    /// says it has no video.
+    NoDevice(CallError),
     /// The file is open: its length and shape (`loadedmetadata`, `durationchange`).
     Loaded(Facts),
     /// Where it is, from the start (`timeupdate`; sent about twenty times a second while it plays, and at once

@@ -8,6 +8,7 @@
 //! Nothing here is called from a GPUI callback with a GPUI window in hand.
 
 use super::engine::{Command, Engine, Event, Facts, Frame, Kind, Opened, PlayError};
+use super::sources::WithSources;
 use glint_win::media::engine::{self as media_engine, Listener, Remote};
 use gpui_kit::RenderImage;
 use std::path::Path;
@@ -85,6 +86,10 @@ impl Link {
 impl Listener for Link {
     fn heard(&self, event: media_engine::Event) {
         match event {
+            // The view learns of it from `Loaded`, which says there is no video.
+            media_engine::Event::NoDevice(error) => {
+                glint_core::crash::note(format_args!("a video plays without pictures: {}", WithSources(&error)));
+            }
             media_engine::Event::Loaded(facts) => self.emit(Event::Loaded(facts_of(&facts))),
             media_engine::Event::Time(at) => self.emit(Event::Time(at.as_secs_f64())),
             media_engine::Event::Playing(playing) => self.emit(Event::Playing(playing)),

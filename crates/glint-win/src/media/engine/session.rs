@@ -67,8 +67,17 @@ impl<'a> Session<'a> {
         // and used on this thread.
         unsafe {
             let video = kind == Kind::Video;
-            // Without a device the file plays as sound alone, and `loaded` says it has no video.
-            let gpu = if video { Gpu::new().ok() } else { None };
+            let gpu = if video {
+                match Gpu::new() {
+                    Ok(gpu) => Some(gpu),
+                    Err(error) => {
+                        listener.heard(Event::NoDevice(error));
+                        None
+                    }
+                }
+            } else {
+                None
+            };
             let notify: IMFMediaEngineNotify = Notify {
                 inbox: Mutex::new(callbacks),
             }

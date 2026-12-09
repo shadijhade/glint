@@ -9,7 +9,7 @@ use windows::Win32::Media::MediaFoundation::{
 /// Why the media engine couldn't open or play a file.
 #[derive(Debug, thiserror::Error)]
 pub enum EngineError {
-    /// Media Foundation didn't start, or the engine, its device or its source couldn't be set up.
+    /// Media Foundation didn't start, or the engine or its source couldn't be set up.
     #[error(transparent)]
     Call(#[from] CallError),
     /// The engine stopped with an error (`MF_MEDIA_ENGINE_EVENT_ERROR`).
