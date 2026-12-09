@@ -7,7 +7,7 @@
 //! The window's coming to the front is heard without the workspace's code: [`install`] watches for the workspace
 //! being made (`observe_new`) and listens to its window's activation from there.
 
-use crate::dialogs::tags::{self, TagsChanged};
+use crate::explorer::tags::{self, TagsChanged};
 use crate::kit::prelude::*;
 use crate::{core_bridge, state, t};
 use glint_core::marks::Followed;

@@ -8,7 +8,7 @@
 //! search's results are shown. It emits nothing: it reads the explorer and sets the tab's filter itself.
 
 use crate::components::row_facts::{self, RowFacts};
-use crate::dialogs::tags::{self, TagsChanged};
+use crate::explorer::tags::{self, TagsChanged};
 use crate::explorer::{self, Explorer, Tab, TabId};
 use crate::kit::prelude::*;
 use crate::{t, theme};

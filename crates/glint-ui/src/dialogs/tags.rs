@@ -14,10 +14,7 @@
 //! (`glint_core::tags::tags_read`, a batch of the rows on screen) and subscribes to the [`TagsChanged`] event of
 //! [`hub`] to read the changed paths again.
 
-use crate::explorer::tags::has_tag;
-#[cfg(test)]
-pub use crate::explorer::tags::init_with;
-pub use crate::explorer::tags::{Backend, Fut, Tags, TagsChanged, hub};
+use crate::explorer::tags::{Backend, Fut, Tags, TagsChanged, has_tag, hub};
 use crate::explorer::{self, UndoAction, UndoId};
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};

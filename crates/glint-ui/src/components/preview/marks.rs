@@ -10,7 +10,8 @@
 
 use super::on_core::{self, TaskError};
 use crate::components::row_facts;
-use crate::dialogs::tags::{self, TagsChanged, set_marks, shared_tags, tag_color};
+use crate::dialogs::tags::{parse_typed, set_marks, shared_tags, tag_color};
+use crate::explorer::tags::{self, TagsChanged};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::kit::{Textarea, TextareaState};
@@ -322,7 +323,7 @@ impl MarksBlock {
 
     /// Adds what is typed in the tag box (Enter, or a comma in it) and empties the box.
     fn add_typed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let typed = tags::parse_typed(self.tag_box.read(cx).value().as_ref());
+        let typed = parse_typed(self.tag_box.read(cx).value().as_ref());
         self.tag_box.update(cx, |input, cx| input.set_value("", window, cx));
         let have = self.facts(cx).map(|facts| facts.tags).unwrap_or_default();
         let mut add: Vec<String> = Vec::new();
@@ -567,7 +568,7 @@ mod tests {
     use super::*;
     use crate::components::preview::quick_look;
     use crate::components::preview::tests::{Env as PaneEnv, setup as pane_setup};
-    use crate::dialogs::tags::{Backend, Fut};
+    use crate::explorer::tags::{Backend, Fut};
     use crate::testing::{self, marks as marked};
     use glint_model::marks::{NotMarked, Outcome};
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};

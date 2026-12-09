@@ -21,7 +21,7 @@ pub mod workspaces;
 
 use crate::components::tab_strip::menu as tab_menu;
 use crate::core_bridge;
-use crate::dialogs::tags;
+use crate::explorer::tags;
 use crate::explorer::{Explorer, explorer};
 use crate::kit::prelude::*;
 use crate::persistence::Persistence;

@@ -8,7 +8,7 @@
 
 use super::backend::{Fut, TaskError};
 use super::widgets;
-use crate::dialogs::tags::{self, TagsChanged};
+use crate::explorer::tags::{self, TagsChanged};
 use crate::kit::prelude::*;
 use crate::{core_bridge, i18n, state, t, theme};
 use glint_core::marks::LastImport;

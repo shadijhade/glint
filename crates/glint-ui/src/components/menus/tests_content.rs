@@ -552,7 +552,7 @@ fn typing_finds_rows_inside_more_and_ren_finds_rename_first() {
 #[gpui_kit::test]
 fn read_tags_fills_tags_marks_and_labels_from_what_the_rows_hold_and_reads_nothing_more(cx: &mut TestAppContext) {
     use crate::components::row_facts::{self, fake};
-    use crate::dialogs::tags::{self, Backend};
+    use crate::explorer::tags::{self, Backend};
     use glint_model::marks::Marks;
     use std::sync::Arc;
     let _guard = crate::testing::lock();

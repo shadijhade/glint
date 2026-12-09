@@ -1656,7 +1656,7 @@ fn a_tiles_spot_is_where_the_tile_is_drawn(cx: &mut TestAppContext) {
 mod marked_tiles {
     use super::*;
     use crate::components::row_facts::{self, fake};
-    use crate::dialogs::tags;
+    use crate::explorer::tags;
     use crate::testing::marks;
     use glint_model::marks::Marks;
     use std::sync::Arc;

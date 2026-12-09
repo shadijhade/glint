@@ -1077,8 +1077,8 @@ struct FakeMarks {
     gate: Arc<Mutex<Option<async_channel::Receiver<()>>>>,
 }
 
-impl crate::dialogs::tags::Backend for FakeMarks {
-    fn read(&self, paths: Vec<String>) -> crate::dialogs::tags::Fut<Vec<Vec<String>>> {
+impl crate::explorer::tags::Backend for FakeMarks {
+    fn read(&self, paths: Vec<String>) -> crate::explorer::tags::Fut<Vec<Vec<String>>> {
         Box::pin(async move { Ok(paths.iter().map(|_| Vec::new()).collect()) })
     }
 
@@ -1087,11 +1087,11 @@ impl crate::dialogs::tags::Backend for FakeMarks {
         _: Vec<String>,
         _: Vec<String>,
         _: Vec<String>,
-    ) -> crate::dialogs::tags::Fut<Vec<(String, glint_model::marks::NotMarked)>> {
+    ) -> crate::explorer::tags::Fut<Vec<(String, glint_model::marks::NotMarked)>> {
         Box::pin(async { Ok(Vec::new()) })
     }
 
-    fn read_marks(&self, paths: Vec<String>) -> crate::dialogs::tags::Fut<Vec<glint_model::marks::Marks>> {
+    fn read_marks(&self, paths: Vec<String>) -> crate::explorer::tags::Fut<Vec<glint_model::marks::Marks>> {
         self.asked.lock().unwrap().push(paths.clone());
         let known = self.known.lock().unwrap().clone();
         let wait = self.gate.lock().unwrap().clone();
@@ -1134,7 +1134,7 @@ fn marks_are_read_once_when_label_or_tags_first_appears_and_renaming_waits_for_t
     let (open_gate, gate) = async_channel::bounded::<()>(1);
     *backend.gate.lock().unwrap() = Some(gate);
     let shared = backend.clone();
-    visual.update(|_, cx| crate::dialogs::tags::init_with(cx, Arc::new(shared)));
+    visual.update(|_, cx| crate::explorer::tags::init_with(cx, Arc::new(shared)));
     let view = open_items(&mut visual, &Fake::default(), docs.clone(), &[]);
     let (pattern, model) = view.read_with(&visual, |v, _| (v.pattern.clone(), v.model.clone()));
     // A pattern without the tokens never reads marks.
@@ -1169,7 +1169,7 @@ fn a_tag_with_a_slash_stops_the_batch_in_the_dialog(cx: &mut TestAppContext) {
         .lock()
         .unwrap()
         .insert(docs[0].path.clone(), marks_of(None, &["a/b"]));
-    visual.update(|_, cx| crate::dialogs::tags::init_with(cx, Arc::new(backend)));
+    visual.update(|_, cx| crate::explorer::tags::init_with(cx, Arc::new(backend)));
     let view = open_items(&mut visual, &Fake::default(), docs, &[]);
     let (pattern, model) = view.read_with(&visual, |v, _| (v.pattern.clone(), v.model.clone()));
     type_into(&mut visual, &pattern, "{tags}");
@@ -1192,7 +1192,7 @@ fn arabic_label_and_tags_fill_the_pattern_in_the_mirrored_dialog(cx: &mut TestAp
         .lock()
         .unwrap()
         .insert(docs[0].path.clone(), marks_of(Some("مهم"), &["عمل"]));
-    visual.update(|_, cx| crate::dialogs::tags::init_with(cx, Arc::new(backend)));
+    visual.update(|_, cx| crate::explorer::tags::init_with(cx, Arc::new(backend)));
     let view = open_items(&mut visual, &Fake::default(), docs, &[]);
     let (pattern, model) = view.read_with(&visual, |v, _| (v.pattern.clone(), v.model.clone()));
     visual.update(|window, cx| pattern.update(cx, |p, cx| p.set_value("", window, cx)));

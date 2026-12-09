@@ -558,7 +558,7 @@ pub(super) async fn media_map(
 /// Reads the marks of `paths` through the tags hub's backend on core's runtime, in their order: none for a failed read,
 /// so `{label}` and `{tags}` are empty text.
 pub(super) fn marks_of(paths: Vec<String>, cx: &mut App) -> impl Future<Output = Vec<Marks>> + use<> {
-    let reading = crate::dialogs::tags::hub(cx).read(cx).backend().read_marks(paths);
+    let reading = crate::explorer::tags::hub(cx).read(cx).backend().read_marks(paths);
     async move {
         core_bridge::run(reading)
             .await

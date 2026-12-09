@@ -9,7 +9,7 @@
 //! Core is called through `core_bridge::run`, never on the UI thread. Tests give `init_with` fakes.
 
 use crate::core_bridge;
-use crate::dialogs::tags::{self, Backend, Fut, TagsChanged};
+use crate::explorer::tags::{self, Backend, Fut, TagsChanged};
 use crate::explorer::{self, ExplorerEvent, Tab};
 use crate::i18n;
 use crate::kit::prelude::*;
@@ -889,7 +889,7 @@ pub fn init_with(cx: &mut App, source: Arc<dyn MediaSource>) {
     }
 }
 
-/// The shared model, made on first use. The tags are read through the tags hub's backend (`dialogs::tags`).
+/// The shared model, made on first use. The tags are read through the tags hub's backend (`explorer::tags`).
 pub fn shared(cx: &mut App) -> Entity<RowFacts> {
     if let Some(shared) = cx.try_global::<SharedFacts>() {
         return shared.0.clone();

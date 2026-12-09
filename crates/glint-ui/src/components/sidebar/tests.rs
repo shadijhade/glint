@@ -4,6 +4,7 @@
 use super::tree::{Subfolder, key_of};
 use super::*;
 use crate::dialogs::action_run::CoreError;
+use crate::dialogs::tags::set_tags;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, NavOptions, init_with};
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
@@ -862,7 +863,7 @@ fn with_no_tags_from_instant_search_the_recent_ones_show_and_setting_a_tag_adds_
     assert!(!w.names().contains(&"# Tags".to_string()));
     // Tagging something makes the tag recent, and the sidebar lists it without a count.
     w.cx.update(|window, cx| {
-        tags::set_tags(
+        set_tags(
             window,
             cx,
             vec![format!("{HOME}\\readme.txt")],
@@ -877,7 +878,7 @@ fn with_no_tags_from_instant_search_the_recent_ones_show_and_setting_a_tag_adds_
     // Instant search answers now: its list wins, with counts.
     *w.fakes.tags.lock().unwrap() = Ok(vec![("Work".to_string(), 7), ("Home".to_string(), 2)]);
     w.cx.update(|window, cx| {
-        tags::set_tags(
+        set_tags(
             window,
             cx,
             vec![format!("{HOME}\\readme.txt")],
@@ -1278,7 +1279,7 @@ fn setting_a_tag_reads_the_counts_again_labels_included(cx: &mut TestAppContext)
     // Something was marked: the index now counts more, and TagsChanged makes the sidebar ask again.
     *w.fakes.marks.lock().unwrap() = Ok((vec![("Important".to_string(), 5)], vec![("Work".to_string(), 2)]));
     w.cx.update(|window, cx| {
-        tags::set_tags(
+        set_tags(
             window,
             cx,
             vec![FILE_A.to_string()],

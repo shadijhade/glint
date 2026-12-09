@@ -3,8 +3,9 @@
 
 use super::*;
 use crate::components::row_facts::{self, fake};
-use crate::dialogs::tags;
+use crate::dialogs::tags::set_tags;
 use crate::explorer::Wider;
+use crate::explorer::tags;
 use crate::i18n;
 use glint_model::entries::MediaFacts;
 use glint_model::format::format_date;
@@ -56,7 +57,7 @@ fn dots_show_for_tagged_rows_and_change_after_tags_are_set(cx: &mut TestAppConte
 
     // Set tags on alpha.txt: Work comes off, Green goes on; the dots follow without the folder being read again.
     ui.visual.update(|window, cx| {
-        tags::set_tags(
+        set_tags(
             window,
             cx,
             vec!["C:\\x\\alpha.txt".to_string()],
@@ -72,7 +73,7 @@ fn dots_show_for_tagged_rows_and_change_after_tags_are_set(cx: &mut TestAppConte
 
     // Taking the last tag off a row takes its dots away.
     ui.visual.update(|window, cx| {
-        tags::set_tags(
+        set_tags(
             window,
             cx,
             vec!["C:\\x\\docs".to_string()],

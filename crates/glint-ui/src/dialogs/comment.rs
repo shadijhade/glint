@@ -1,10 +1,11 @@
 //! Edit comment…: a box of several lines for the comment of one item or of several.
 //!
 //! The marks are read through the tags hub's backend (so tests give the hub a fake) and saved through
-//! [`tags::set_marks`] (Undo, [`tags::TagsChanged`], the words of a failure). `Enter` is a new line, `Ctrl+Enter` saves, `Escape`
+//! [`set_marks`] (Undo, [`tags::TagsChanged`], the words of a failure). `Enter` is a new line, `Ctrl+Enter` saves, `Escape`
 //! leaves without saving.
 
-use super::tags;
+use super::tags::set_marks;
+use crate::explorer::tags;
 use crate::kit::prelude::*;
 use crate::kit::{Textarea, TextareaState};
 use crate::{core_bridge, t, theme};
@@ -176,7 +177,7 @@ impl CommentDialog {
             return;
         }
         let change = if text.trim().is_empty() { None } else { Some(text) };
-        tags::set_marks(window, cx, paths, Change::Comment(change));
+        set_marks(window, cx, paths, Change::Comment(change));
     }
 }
 
@@ -309,7 +310,7 @@ pub fn open(window: &mut Window, cx: &mut App, paths: Vec<String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dialogs::tags::{Backend, Fut};
+    use crate::explorer::tags::{Backend, Fut};
     use crate::testing::{self, Host, has, press};
     use glint_model::marks::{Marks, NotMarked, Outcome};
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt};

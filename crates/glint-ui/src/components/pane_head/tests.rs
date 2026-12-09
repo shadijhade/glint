@@ -391,7 +391,7 @@ fn the_chips_are_there_on_the_first_frame_and_the_buttons_are_mirrored(cx: &mut 
 }
 
 use crate::components::row_facts::{self, fake as facts_fake};
-use crate::dialogs::tags::{self as tags_hub, TagsChanged};
+use crate::explorer::tags::{self as tags_hub, TagsChanged};
 use glint_core::marks::MarkedIn;
 use glint_model::marks::Label;
 use std::sync::Mutex;

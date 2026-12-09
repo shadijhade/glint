@@ -171,9 +171,9 @@ pub fn clear_marks(paths: Vec<String>, window: &mut Window, cx: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dialogs::tags::{Backend, Fut};
     use crate::explorer::NavOptions;
     use crate::explorer::fake::{FakeDisk, file, folder};
+    use crate::explorer::tags::{Backend, Fut, init_with};
     use crate::testing::{self, Host};
     use glint_model::marks::{Home, NotMarked, Outcome, default_labels};
     use std::collections::HashMap;
@@ -280,7 +280,7 @@ mod tests {
         cx.update(|cx| {
             state::update(cx, |s| s.labels = default_labels());
             let backend: Arc<dyn Backend> = fake.clone();
-            tags::init_with(cx, backend);
+            init_with(cx, backend);
         });
         let disk = FakeDisk::new();
         disk.folder("C:\\", vec![folder("C:\\", "a")]);

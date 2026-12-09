@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::components::row_facts::{self, fake};
-use crate::dialogs::tags;
+use crate::explorer::tags;
 use glint_model::paths::{GALLERY, RECENT};
 use gpui_kit::test::ClickOptions;
 use std::sync::Arc;

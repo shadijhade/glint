@@ -5,7 +5,7 @@ use super::backend::TaskError;
 use super::labels::{self, PALETTE, Source, TakeBackFailed};
 use super::tests::*;
 use super::*;
-use crate::dialogs::tags::{self, TagsChanged};
+use crate::explorer::tags::{self, TagsChanged};
 use crate::testing;
 use glint_core::marks::LastImport;
 use glint_model::marks::{Label, MAX_LABELS, default_labels};
