@@ -308,7 +308,7 @@ impl PlayerView {
                         this.phase = Phase::Playing;
                         this.start(&path, window, cx);
                     }
-                    Err(reason) => this.give_up(SharedString::from(reason), cx),
+                    Err(reason) => this.give_up(SharedString::from(reason.to_string()), cx),
                 })
                 .ok();
             }));

@@ -9,7 +9,7 @@ use super::mf;
 use super::scrub::{Frames, frames_of};
 use crate::components::preview::on_core::{self, TaskError};
 use crate::components::preview::picture::sniff;
-use crate::components::preview::sources::{Ask, Fut, sources};
+use crate::components::preview::sources::{ArchiveError, Ask, Fut, sources};
 use gpui_kit::{App, Global, Image, RenderImage};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -30,9 +30,8 @@ pub struct PlayerSources {
     pub peaks: Ask<Option<Vec<f32>>>,
     /// A song's cover, decoded.
     pub cover: Ask<Option<Arc<RenderImage>>>,
-    /// A file in an archive (or on a remote), copied out to a temp file to be played: its path, or why it wasn't, in
-    /// words.
-    pub extract: Ask<Result<PathBuf, String>>,
+    /// A file in an archive (or on a remote), copied out to a temp file to be played: its path, or why it wasn't.
+    pub extract: Ask<Result<PathBuf, ArchiveError>>,
     /// A video's scrub frames at a width in device pixels (`video_frames`).
     pub frames: FramesFn,
 }
@@ -62,11 +61,7 @@ impl PlayerSources {
     /// Media Foundation, glint-core, and `preview::sources`' extraction.
     pub fn core(cx: &mut App) -> Self {
         let renderer = cx.svg_renderer();
-        let copy = sources(cx).extract;
-        let extract: Ask<Result<PathBuf, String>> = Rc::new(move |path| {
-            let running = copy(path);
-            Box::pin(async move { running.await.map_err(|error| error.to_string()) })
-        });
+        let extract = sources(cx).extract;
         PlayerSources {
             open: Rc::new(mf::open),
             peaks: Rc::new(|path| {

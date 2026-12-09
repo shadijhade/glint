@@ -423,14 +423,14 @@ fn a_file_that_cannot_be_copied_out_says_why(cx: &mut TestAppContext) {
     let mut archived = entry("inside.mp4", 1000);
     archived.attrs |= attr::IN_ARCHIVE;
     let mut env = open_entry(cx, archived, Kind::Video, |answers| {
-        *answers.extracted.borrow_mut() = Some(Err("The archive is damaged".to_string()));
+        *answers.extracted.borrow_mut() = Some(Err(glint_core::archive::Failure::Damaged("bad header".to_string())));
     });
     assert!(env.opening.opened.borrow().is_empty());
     assert_eq!(
         env.read(|v| v.failure().map(str::to_string)).as_deref(),
-        Some("The archive is damaged")
+        Some("The archive is damaged: bad header.")
     );
-    assert!(env.has("The archive is damaged"));
+    assert!(env.has("The archive is damaged: bad header."));
 }
 
 #[gpui_kit::test]

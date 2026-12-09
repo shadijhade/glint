@@ -4,7 +4,8 @@
 use super::engine::{Command, Engine, Event, Facts, Frame, Kind, Opened};
 use super::scrub::Frames;
 use super::sources::PlayerSources;
-use crate::components::preview::sources::Fut;
+use crate::components::preview::sources::{ArchiveError, Fut};
+use glint_core::archive::Failure;
 use gpui_kit::RenderImage;
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -127,8 +128,8 @@ pub struct Answers {
     pub peaks: RefCell<Option<Vec<f32>>>,
     /// A song's cover.
     pub cover: RefCell<Option<Arc<RenderImage>>>,
-    /// The temp copy an archived file is extracted to.
-    pub extracted: RefCell<Option<Result<PathBuf, String>>>,
+    /// The temp copy an archived file is extracted to, or why it wasn't.
+    pub extracted: RefCell<Option<Result<PathBuf, Failure>>>,
     /// The frames a tile's scrub reads.
     pub frames: RefCell<Option<Arc<Frames>>>,
 }
@@ -160,12 +161,11 @@ pub fn sources(opening: &Rc<Opening>, answers: &Rc<Answers>) -> PlayerSources {
             let cover = cover.cover.borrow().clone();
             Box::pin(async move { cover })
         }),
-        extract: Rc::new(move |_| -> Fut<Result<PathBuf, String>> {
-            let made = extract
-                .extracted
-                .borrow()
-                .clone()
-                .unwrap_or_else(|| Err("no extractor".into()));
+        extract: Rc::new(move |_| -> Fut<Result<PathBuf, ArchiveError>> {
+            let made = match extract.extracted.borrow().clone() {
+                Some(answer) => answer.map_err(|failure| ArchiveError::Archive(failure.into())),
+                None => Err(ArchiveError::Archive(glint_core::archive::Error::NotInArchive)),
+            };
             Box::pin(async move { made })
         }),
         frames: Rc::new(move |_, _| {
