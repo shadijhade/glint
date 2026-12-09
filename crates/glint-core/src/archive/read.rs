@@ -494,9 +494,12 @@ fn directory_size(tail: &[u8]) -> Option<u64> {
 impl Read for ZipTail {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         if self.pos >= self.start {
-            let at = usize_from_u64(self.pos - self.start);
-            let n = buf.len().min(self.tail.len().saturating_sub(at));
-            buf[..n].copy_from_slice(&self.tail[at..at + n]);
+            // A seek may go past the end of the file, where a read finds nothing.
+            let Some(rest) = self.tail.get(usize_from_u64(self.pos - self.start)..) else {
+                return Ok(0);
+            };
+            let n = buf.len().min(rest.len());
+            buf[..n].copy_from_slice(&rest[..n]);
             self.pos += n as u64;
             return Ok(n);
         }
@@ -899,6 +902,22 @@ mod tests {
         assert_eq!(precise_time(&ut), Some(1_704_078_592_000));
         assert_eq!(precise_time(&[0x55, 0x54, 9, 0]), None);
         assert_eq!(precise_time(&[]), None);
+    }
+
+    #[test]
+    fn a_read_of_the_tail_at_or_past_the_end_of_the_file_finds_nothing() {
+        let path = std::env::temp_dir().join(format!("glint-zip-tail-{}.bin", std::process::id()));
+        std::fs::write(&path, b"0123456789").unwrap();
+        let mut tail = ZipTail::open(&path).unwrap();
+        let mut buf = [0u8; 4];
+        tail.seek(SeekFrom::Start(6)).unwrap();
+        assert_eq!((tail.read(&mut buf).unwrap(), &buf), (4, b"6789"));
+        // The zip crate seeks where a damaged ZIP64 record says the list of files starts.
+        for to in [SeekFrom::Start(10), SeekFrom::Start(11), SeekFrom::End(5)] {
+            tail.seek(to).unwrap();
+            assert_eq!(tail.read(&mut buf).unwrap(), 0, "{to:?}");
+        }
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]
