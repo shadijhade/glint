@@ -53,13 +53,6 @@ impl From<JoinError> for CoreError {
     }
 }
 
-/// For the callers that still carry a call's failure as text (the encoding menu's conversion).
-impl From<CoreError> for String {
-    fn from(error: CoreError) -> Self {
-        error.to_string()
-    }
-}
-
 /// A picker's answer as a call that fails with [`CoreError`], which reads as the picker's error does.
 pub fn prompted<T: Send + 'static>(picked: pickers::Fut<Result<T, PickerError>>) -> Fut<T, CoreError> {
     Box::pin(async move { picked.await.map_err(CoreError::failed) })
@@ -468,11 +461,5 @@ mod error_tests {
         let reason = error.to_string();
         assert_eq!(CoreError::from(error), CoreError::Lost(reason));
         assert_ne!(CoreError::failed("gone"), CoreError::Lost("gone".to_string()));
-    }
-
-    #[test]
-    fn callers_that_carry_text_get_the_reason() {
-        let text: String = CoreError::failed("denied").into();
-        assert_eq!(text, "denied");
     }
 }

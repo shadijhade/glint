@@ -1,23 +1,14 @@
 //! Work the previews run on glint-core's runtime, and why such work gave no answer.
 
-use crate::core_bridge;
-use glint_core::host::async_runtime::JoinError;
+use glint_core::host::async_runtime::{self, JoinError};
 use std::future::Future;
 
 /// A task on glint-core's runtime that panicked or was stopped before it answered.
-///
-/// `core_bridge::run` hands the reason over as text, and glint-core's own [`JoinError`] holds nothing more.
 #[derive(Debug, thiserror::Error)]
-#[error("{0}")]
-pub struct TaskError(String);
+#[error(transparent)]
+pub struct TaskError(#[from] JoinError);
 
-impl From<JoinError> for TaskError {
-    fn from(error: JoinError) -> Self {
-        TaskError(error.to_string())
-    }
-}
-
-/// Runs `future` on glint-core's runtime. It starts at once, as with [`core_bridge::run`], not when awaited.
+/// Runs `future` on glint-core's runtime. It starts at once, not when awaited.
 ///
 /// # Errors
 ///
@@ -25,7 +16,7 @@ impl From<JoinError> for TaskError {
 pub fn run<T: Send + 'static>(
     future: impl Future<Output = T> + Send + 'static,
 ) -> impl Future<Output = Result<T, TaskError>> + 'static {
-    let running = core_bridge::run(future);
+    let running = async_runtime::spawn(future);
     async move { running.await.map_err(TaskError) }
 }
 

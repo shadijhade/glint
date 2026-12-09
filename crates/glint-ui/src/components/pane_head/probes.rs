@@ -10,10 +10,7 @@ use std::sync::Arc;
 /// Why a question to core about a folder got no answer.
 #[derive(Debug, thiserror::Error)]
 pub enum ProbeError {
-    /// The task that waits for core panicked or was cancelled (the bridge says so as text).
-    #[error("{0}")]
-    Task(String),
-    /// Core's own task failed.
+    /// A task on core's runtime panicked or was cancelled.
     #[error(transparent)]
     Join(#[from] glint_core::host::async_runtime::JoinError),
     /// Moving the marks into the files failed.
@@ -29,9 +26,8 @@ pub enum ProbeError {
 async fn through_core<T: Send + 'static, E: Into<ProbeError> + Send + 'static>(
     question: impl Future<Output = Result<T, E>> + Send + 'static,
 ) -> Result<T, ProbeError> {
-    crate::core_bridge::run(question)
-        .await
-        .map_err(ProbeError::Task)?
+    glint_core::host::async_runtime::spawn(question)
+        .await?
         .map_err(Into::into)
 }
 

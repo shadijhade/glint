@@ -10,6 +10,7 @@
 use crate::explorer::tags::{self, TagsChanged};
 use crate::kit::prelude::*;
 use crate::{core_bridge, state, t};
+use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::marks::Followed;
 use glint_core::marks::apply::apply_labels;
 use glint_model::format::plural;
@@ -29,9 +30,9 @@ pub enum FollowError {
     /// Core's follow couldn't read what XYplorer left.
     #[error(transparent)]
     Plan(#[from] glint_core::marks::import::PlanError),
-    /// Core's task panicked or was cancelled (the bridge says so as text).
-    #[error("{0}")]
-    Task(String),
+    /// Core's task panicked or was cancelled.
+    #[error(transparent)]
+    Task(#[from] JoinError),
 }
 
 /// What answers "did the followed `tag.dat` change?", given Settings' labels as they are now: in the app core's
@@ -62,9 +63,8 @@ pub fn init(cx: &mut App) {
         cx,
         Rc::new(|have| {
             Box::pin(async {
-                core_bridge::run(glint_core::marks::apply::follow_with(have))
-                    .await
-                    .map_err(FollowError::Task)?
+                async_runtime::spawn(glint_core::marks::apply::follow_with(have))
+                    .await?
                     .map_err(FollowError::from)
             })
         }),
@@ -276,7 +276,7 @@ mod tests {
         let answers = vec![
             Ok(Some(followed)),
             Ok(None),
-            Err(FollowError::Task("tag.dat is locked".into())),
+            Err(FollowError::Task(crate::core_bridge::panicked("tag.dat is locked"))),
             Ok(Some(Followed::default())),
         ];
         let (mut visual, fake) = start(cx, false, false, answers);

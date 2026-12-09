@@ -10,7 +10,7 @@ use super::backend::Fut;
 use super::widgets;
 use crate::explorer::tags::{self, TagsChanged};
 use crate::kit::prelude::*;
-use crate::{core_bridge, i18n, state, t, theme};
+use crate::{i18n, state, t, theme};
 use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::marks::LastImport;
 use glint_core::marks::apply::TakeBackError;
@@ -197,8 +197,8 @@ pub trait Source: Send + Sync {
 #[derive(Debug, thiserror::Error)]
 pub enum TakeBackFailed {
     /// The task that puts it back panicked or was cancelled.
-    #[error("{0}")]
-    Task(String),
+    #[error(transparent)]
+    Task(#[from] JoinError),
     /// Core refused: no data folder, not a journal, or one that can't be read.
     #[error(transparent)]
     Core(#[from] TakeBackError),
@@ -214,9 +214,7 @@ impl Source for CoreSource {
 
     fn take_back(&self, journal: String) -> Fut<Vec<String>, TakeBackFailed> {
         Box::pin(async move {
-            let outcomes = core_bridge::run(glint_core::marks::import_take_back(journal))
-                .await
-                .map_err(TakeBackFailed::Task)??;
+            let outcomes = async_runtime::spawn(glint_core::marks::import_take_back(journal)).await??;
             Ok(outcomes
                 .into_iter()
                 .filter(|o| o.after.is_ok())

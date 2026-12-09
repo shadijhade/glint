@@ -602,6 +602,20 @@ fn several_files_are_one_undo_step_and_a_failure_is_not_one(cx: &mut TestAppCont
     );
 }
 
+#[gpui_kit::test]
+fn a_conversion_with_no_window_to_own_it_says_why_and_makes_nothing(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    cx.update(testing::init);
+    let (mut visual, _view) = testing::open_window(cx, |_, cx| cx.new(|_| Host));
+    let convert: Convert = Arc::new(|_, _| Box::pin(async { Err(ConvertError::Unavailable(CoreError::NoWindow)) }));
+    visual.update(|_, cx| init_convert_with(cx, convert));
+    let task = visual.update(|window, cx| convert_to_utf8(vec!["C:\\old\\a.txt".into()], None, window, cx));
+    assert!(!visual.foreground_executor().block_test(task));
+    visual.run_until_parked();
+    assert_eq!(visual.update(|window, cx| window.notifications(cx).len()), 1);
+}
+
 #[test]
 fn every_icon_the_previewer_draws_is_embedded() {
     use gpui_kit::AssetSource as _;

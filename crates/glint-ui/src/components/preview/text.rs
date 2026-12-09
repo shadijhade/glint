@@ -7,7 +7,7 @@ use super::hex::HexPreview;
 use super::more::{self, OpenMore};
 use super::on_core::{self, TaskError};
 use crate::components::menus::{Entry, Node};
-use crate::dialogs::action_run::{self, Fut};
+use crate::dialogs::action_run::{self, CoreError, Fut};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::kit::{Editor, EditorState};
@@ -297,9 +297,9 @@ pub type Convert = Arc<dyn Fn(Vec<String>, Option<String>) -> Fut<Report, Conver
 /// Why a conversion to UTF-8 made nothing.
 #[derive(Debug, thiserror::Error)]
 pub enum ConvertError {
-    /// There is no main window or no core to run it, in `action_run`'s words.
-    #[error("{0}")]
-    Unavailable(String),
+    /// There is no main window or no core to run it.
+    #[error(transparent)]
+    Unavailable(#[from] CoreError),
     #[error(transparent)]
     Task(#[from] TaskError),
     #[error(transparent)]
