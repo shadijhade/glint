@@ -2,6 +2,7 @@
 
 use crate::kit::prelude::*;
 use glint_core::marks::MarkedIn;
+use glint_model::location::Location;
 
 use std::future::Future;
 use std::pin::Pin;
@@ -33,7 +34,7 @@ async fn through_core<T: Send + 'static, E: Into<ProbeError> + Send + 'static>(
 
 /// A question to core about a folder, answered off the UI thread.
 pub(super) type Call<T> =
-    Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<T, ProbeError>> + Send>> + Send + Sync>;
+    Arc<dyn Fn(Location) -> Pin<Box<dyn Future<Output = Result<T, ProbeError>> + Send>> + Send + Sync>;
 
 /// How the head finds out what its smart buttons need to know off the UI thread. A test puts its own answers here.
 #[derive(Clone)]
@@ -45,19 +46,19 @@ pub struct Probes {
     /// Moves the marks beside the files of a folder into the files; how many moved.
     pub move_in: Call<u64>,
     /// Whether Time Machine would have something to scrub in this folder.
-    pub history: Arc<dyn Fn(String) -> bool + Send + Sync>,
+    pub history: Arc<dyn Fn(Location) -> bool + Send + Sync>,
 }
 
 impl Probes {
-    /// What `glint-core` answers.
+    /// What `glint-core` answers. It takes each folder as text.
     #[must_use]
     pub fn core() -> Self {
         use glint_core::marks;
         Probes {
-            marks_in: Arc::new(|folder| Box::pin(through_core(marks::marks_in(folder)))),
-            beside: Arc::new(|folder| Box::pin(through_core(marks::marks_beside(folder)))),
-            move_in: Arc::new(|folder| Box::pin(through_core(marks::marks_move_in(folder)))),
-            history: Arc::new(|folder| glint_core::lens::has_history(&folder)),
+            marks_in: Arc::new(|folder| Box::pin(through_core(marks::marks_in(folder.text().into_owned())))),
+            beside: Arc::new(|folder| Box::pin(through_core(marks::marks_beside(folder.text().into_owned())))),
+            move_in: Arc::new(|folder| Box::pin(through_core(marks::marks_move_in(folder.text().into_owned())))),
+            history: Arc::new(|folder| glint_core::lens::has_history(&folder.text())),
         }
     }
 

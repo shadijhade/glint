@@ -212,7 +212,7 @@ fn answer(asked: &Asked) -> Probes {
     Probes {
         history: Arc::new(move |folder| {
             history.fetch_add(1, Ordering::SeqCst);
-            folder == "C:\\Repo"
+            folder == Location::parse("C:\\Repo")
         }),
         ..Probes::quiet()
     }

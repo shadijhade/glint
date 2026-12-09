@@ -14,8 +14,9 @@ use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_core::marks::MarkedIn;
 use glint_model::format::plural;
+use glint_model::location::Location;
 use glint_model::marks::{Label, Marks};
-use glint_model::paths::into_text;
+use glint_model::paths::{into_text, parent_path, path_key};
 use lenses::Lens;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
@@ -66,15 +67,15 @@ pub struct PaneHead {
     /// Counts the places shown, so each arrival is its own animation.
     arrivals: usize,
     /// The place the head last said (it survives a search hiding the head): only a different one is an arrival.
-    last_place: Option<(TabId, String)>,
+    last_place: Option<(TabId, Location)>,
     /// What is to be worked out again.
     stale: Stale,
     /// How wide the chips' and buttons' place was when last drawn, in pixels (0 until it has been).
     room: Rc<Cell<f32>>,
     probes: Probes,
     /// Whether each folder has a history, and when that was learned.
-    history: HashMap<String, (bool, Instant)>,
-    history_asked: HashSet<String>,
+    history: HashMap<Location, (bool, Instant)>,
+    history_asked: HashSet<Location>,
     /// The buttons that came to be known after the place was drawn: they fade in (the others are just there).
     fresh: Vec<Lens>,
     /// Whether Time Machine's model is followed already.
@@ -82,11 +83,11 @@ pub struct PaneHead {
     /// The rows' marks, for a folder the index doesn't know (read in one go, up to [`MARKS_BY_ROWS` items).
     facts: Entity<RowFacts>,
     /// The place whose marks and beside-count were asked for.
-    asked: Option<(TabId, String)>,
-    /// What the index said of the head's folder (by path): Some(None) is "it doesn't know", no answer is None.
-    index: Option<(String, Option<Vec<MarkedIn>>)>,
+    asked: Option<(TabId, Location)>,
+    /// What the index said of the head's folder: Some(None) is "it doesn't know", no answer is None.
+    index: Option<(Location, Option<Vec<MarkedIn>>)>,
     /// How many marks are beside the files, by folder.
-    beside: HashMap<String, u64>,
+    beside: HashMap<Location, u64>,
     /// "Move them into the files" is running.
     moving: bool,
     /// The settings' labels the chips were counted with.
@@ -177,7 +178,7 @@ impl PaneHead {
             let mut head = Head::of(self.explorer.read(cx), self.pane);
             // An arrival is a different place, not a refresh, a sort or a selection of this one.
             if let Some(head) = head.as_mut() {
-                let place = (head.tab, head.path.clone());
+                let place = (head.tab, head.location.clone());
                 if self.last_place.as_ref() != Some(&place) {
                     self.arrivals += 1;
                     self.fresh.clear();
@@ -189,7 +190,7 @@ impl PaneHead {
                 match self
                     .head
                     .as_ref()
-                    .filter(|old| old.tab == head.tab && old.path == head.path)
+                    .filter(|old| old.tab == head.tab && old.location == head.location)
                 {
                     Some(old) => head.labels = old.labels.clone(),
                     None => self.stale.labels = true,
@@ -232,7 +233,7 @@ impl PaneHead {
             return Vec::new();
         };
         match &self.index {
-            Some((path, Some(items))) if *path == head.path => {
+            Some((folder, Some(items))) if *folder == head.location => {
                 let marks: Vec<Marks> = items
                     .iter()
                     .map(|item| Marks {
@@ -243,7 +244,7 @@ impl PaneHead {
                     .collect();
                 label_chips(&self.labels_seen, &marks)
             }
-            Some((path, None)) if *path == head.path => {
+            Some((folder, None)) if *folder == head.location => {
                 let Some(tab) = self.explorer.read(cx).tab(head.tab) else {
                     return Vec::new();
                 };
@@ -272,7 +273,7 @@ impl PaneHead {
         let Some(head) = self.head.as_ref().filter(|head| head.real) else {
             return;
         };
-        if !matches!(&self.index, Some((path, None)) if *path == head.path) {
+        if !matches!(&self.index, Some((folder, None)) if *folder == head.location) {
             return;
         }
         let Some(tab) = self.explorer.read(cx).tab(head.tab).filter(|tab| !tab.loading) else {
@@ -287,14 +288,14 @@ impl PaneHead {
         self.facts.update(cx, |facts, cx| facts.ask_all(&key, &entries, cx));
     }
 
-    /// Asks the index which items of `path` are marked.
-    fn ask_marks(&mut self, path: String, cx: &mut Context<Self>) {
+    /// Asks the index which items of `folder` are marked.
+    fn ask_marks(&mut self, folder: Location, cx: &mut Context<Self>) {
         let probe = self.probes.marks_in.clone();
         cx.spawn(async move |this, cx| {
-            let found = probe(path.clone()).await.ok().flatten();
+            let found = probe(folder.clone()).await.ok().flatten();
             this.update(cx, |this, cx| {
-                if this.head.as_ref().is_some_and(|head| head.path == path) {
-                    this.index = Some((path, found));
+                if this.head.as_ref().is_some_and(|head| head.location == folder) {
+                    this.index = Some((folder, found));
                     this.stale.labels = true;
                     this.ask_rows(cx);
                     cx.notify();
@@ -305,13 +306,13 @@ impl PaneHead {
         .detach();
     }
 
-    /// Asks how many marks of `path` are beside the files.
-    fn ask_beside(&mut self, path: String, cx: &mut Context<Self>) {
+    /// Asks how many marks of `folder` are beside the files.
+    fn ask_beside(&mut self, folder: Location, cx: &mut Context<Self>) {
         let probe = self.probes.beside.clone();
         cx.spawn(async move |this, cx| {
-            let n = probe(path.clone()).await.unwrap_or(0);
+            let n = probe(folder.clone()).await.unwrap_or(0);
             this.update(cx, |this, cx| {
-                this.beside.insert(path, n);
+                this.beside.insert(folder, n);
                 cx.notify();
             })
             .ok();
@@ -324,17 +325,13 @@ impl PaneHead {
         let Some(head) = self.head.as_ref().filter(|head| head.real) else {
             return;
         };
-        let folder = head.path.trim_end_matches(['\\', '/']).to_lowercase();
-        let inside = paths.iter().any(|path| {
-            glint_model::paths::parent_path(path)
-                .trim_end_matches(['\\', '/'])
-                .to_lowercase()
-                == folder
-        });
+        // Marks name their items by text.
+        let key = path_key(&head.location.text());
+        let inside = paths.iter().any(|path| path_key(&parent_path(path)) == key);
         if inside {
-            let path = head.path.clone();
-            self.ask_marks(path.clone(), cx);
-            self.ask_beside(path, cx);
+            let folder = head.location.clone();
+            self.ask_marks(folder.clone(), cx);
+            self.ask_beside(folder, cx);
         }
     }
 
@@ -345,7 +342,7 @@ impl PaneHead {
         let Some(head) = self.head.as_ref().filter(|head| head.real && !self.moving) else {
             return;
         };
-        let (tab, path) = (head.tab, head.path.clone());
+        let (tab, folder) = (head.tab, head.location.clone());
         let paths: Vec<String> = self
             .explorer
             .read(cx)
@@ -358,12 +355,12 @@ impl PaneHead {
         cx.notify();
         let probe = self.probes.move_in.clone();
         cx.spawn_in(window, async move |this, cx| {
-            let result = probe(path.clone()).await;
+            let result = probe(folder.clone()).await;
             this.update_in(cx, |this, window, cx| {
                 this.moving = false;
                 match result {
                     Ok(n) => {
-                        this.beside.insert(path, 0);
+                        this.beside.insert(folder, 0);
                         let n = usize::try_from(n).unwrap_or(usize::MAX);
                         window.push_notification(
                             Notification::success(t!("Moved the marks of {n} into the files", n = plural(n, "item"))),
@@ -391,17 +388,17 @@ impl PaneHead {
             return;
         }
         // The marks: once for a place, and again when marks in it change (`tags_changed`).
-        if head.real && self.asked.as_ref() != Some(&(head.tab, head.path.clone())) {
-            self.asked = Some((head.tab, head.path.clone()));
-            let path = head.path.clone();
-            self.ask_marks(path.clone(), cx);
-            self.ask_beside(path, cx);
+        if head.real && self.asked.as_ref() != Some(&(head.tab, head.location.clone())) {
+            self.asked = Some((head.tab, head.location.clone()));
+            let folder = head.location.clone();
+            self.ask_marks(folder.clone(), cx);
+            self.ask_beside(folder, cx);
         }
         self.ask_rows(cx);
         let Some(head) = self.head.as_ref() else {
             return;
         };
-        let (tab, path, is_folder) = (head.tab, head.path.clone(), head.is_folder);
+        let (tab, folder, is_folder) = (head.tab, head.location.clone(), head.is_folder);
         let listed = self
             .explorer
             .read(cx)
@@ -413,11 +410,11 @@ impl PaneHead {
         // History: once per folder, kept a minute.
         let known = self
             .history
-            .get(&path)
+            .get(&folder)
             .is_some_and(|(_, at)| at.elapsed() < lenses::HISTORY_KEPT);
-        if is_folder && !known && self.history_asked.insert(path.clone()) {
+        if is_folder && !known && self.history_asked.insert(folder.clone()) {
             let history = self.probes.history.clone();
-            let key = path;
+            let key = folder;
             cx.spawn(async move |this, cx| {
                 let folder = key.clone();
                 let has = cx.background_spawn(async move { history(folder) }).await;
@@ -458,7 +455,9 @@ impl PaneHead {
                 let open = open(lens);
                 let offered = on_disk
                     && match lens {
-                        Lens::History => head.is_folder && self.history.get(&head.path).is_some_and(|(has, _)| *has),
+                        Lens::History => {
+                            head.is_folder && self.history.get(&head.location).is_some_and(|(has, _)| *has)
+                        }
                     };
                 (offered || open).then_some((lens, open))
             })

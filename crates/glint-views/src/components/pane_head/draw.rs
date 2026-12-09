@@ -320,7 +320,11 @@ impl PaneHead {
 
     /// Under the chips, when marks are kept beside the files on a drive that could keep them in them.
     pub(super) fn beside_note(&self, head: &Head, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let n = self.beside.get(&head.path).copied().filter(|&n| n > 0 && head.real)?;
+        let n = self
+            .beside
+            .get(&head.location)
+            .copied()
+            .filter(|&n| n > 0 && head.real)?;
         Some(
             row_start()
                 .id("pane-head-beside")

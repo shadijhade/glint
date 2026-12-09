@@ -7,6 +7,7 @@ use crate::explorer::{Explorer, Tab, TabId};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::format::{format_count, format_size, plural};
+use glint_model::location::Location;
 use glint_model::marks::{Label, Marks, shown};
 
 use std::collections::HashMap;
@@ -15,8 +16,8 @@ use std::collections::HashMap;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Head {
     pub tab: TabId,
-    /// The folder's path: a different one is a different place (two folders can share a name).
-    pub path: String,
+    /// The folder: a different one is a different place (two folders can share a name).
+    pub location: Location,
     pub(super) glyph: Glyph,
     /// The place's name.
     pub title: SharedString,
@@ -155,8 +156,7 @@ impl Head {
             .unwrap_or_default();
         Some(Head {
             tab: tab.id,
-            // The head holds the folder as text.
-            path: tab.location.text().into_owned(),
+            location: tab.location.clone(),
             glyph: glyph_of(explorer, Some(tab)),
             title: name_of(explorer, Some(tab)).into(),
             facts: facts(tab, &kinds),
