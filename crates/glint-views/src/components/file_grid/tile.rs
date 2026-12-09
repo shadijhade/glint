@@ -392,12 +392,7 @@ fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement 
     // A folder read ahead says what it holds on the line where a file says its size: while the pointer is on its
     // tile, and on the tile the keyboard is on. One whose size was measured keeps saying that.
     let peek = (entry.dir && line.is_empty())
-        .then(|| {
-            frame
-                .peeks
-                .iter()
-                .find(|peek| entry.path.as_os_str() == peek.path.as_str())
-        })
+        .then(|| frame.peeks.iter().find(|peek| peek.is_for(&entry.path)))
         .flatten()
         .map(|peek| peek.words.clone());
 

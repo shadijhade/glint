@@ -597,12 +597,7 @@ impl FileList {
             .dir
             .then(|| shows_peek(frame, entry, row.focused))
             .filter(|&shows| shows)
-            .and_then(|_| {
-                frame
-                    .peeks
-                    .iter()
-                    .find(|peek| entry.path.as_os_str() == peek.path.as_str())
-            })
+            .and_then(|_| frame.peeks.iter().find(|peek| peek.is_for(&entry.path)))
         {
             name_cell = name_cell.child(div().flex_1().min_w_0()).child(peek_cell(i, peek, t));
         }

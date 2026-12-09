@@ -109,7 +109,7 @@ fn known(explorer: &Explorer, path: &str, show_hidden: bool) -> (Option<Facts>, 
         explorer
             .peeks()
             .into_iter()
-            .find(|(peeked, _)| same_path(peeked, path))
+            .find(|(peeked, _)| same_path(&peeked.text(), path))
             .map(|(_, listed)| listed)
     });
     (listed.map(|l| Facts::of(l, show_hidden)), known_id)

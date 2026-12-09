@@ -1721,7 +1721,7 @@ fn a_folder_read_ahead_can_be_peeked_at_and_stays_put_while_it_is_read_again(cx:
         h.read(cx, |e| {
             e.peeks()
                 .iter()
-                .map(|(path, listed)| (path.to_string(), listed.entries.len()))
+                .map(|(path, listed)| (path.text().into_owned(), listed.entries.len()))
                 .collect()
         })
     };

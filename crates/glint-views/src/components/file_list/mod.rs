@@ -349,8 +349,8 @@ pub(crate) struct Frame {
 /// it, or the keyboard did.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Peek {
-    /// The folder's path, as text: a folder is read ahead as a tab's folder is.
-    pub path: String,
+    /// The folder, as it was read ahead.
+    pub path: Location,
     /// "6 folders · 15 files · 12.6 MB".
     pub words: SharedString,
     /// Its make-up: each kind's color and share, commonest first (the head's band, small).
@@ -359,7 +359,7 @@ pub(crate) struct Peek {
 
 impl Peek {
     /// What `listed` holds, in the head's words and colors.
-    fn of(path: &str, listed: &explorer::Listed) -> Peek {
+    fn of(path: &Location, listed: &explorer::Listed) -> Peek {
         use crate::components::pane_head::{holds, shares};
         use crate::components::status_bar::summary::spectrum_sized;
         let kinds = spectrum_sized(&listed.entries, None);
@@ -372,10 +372,15 @@ impl Peek {
             })
             .collect();
         Peek {
-            path: path.to_string(),
+            path: path.clone(),
             words: holds(listed.entries.len(), &kinds),
             band,
         }
+    }
+
+    /// Whether this is what the row of `path` says, the folder read ahead under that very path.
+    pub(crate) fn is_for(&self, path: &Path) -> bool {
+        self.path.os_text() == path.as_os_str()
     }
 }
 
@@ -410,7 +415,7 @@ impl Peeks {
             .into_iter()
             .map(|(path, listed)| {
                 let at = Arc::as_ptr(&listed.entries).cast::<u8>() as usize;
-                let known = self.known.iter().find(|(seen, peek)| *seen == at && peek.path == path);
+                let known = self.known.iter().find(|(seen, peek)| *seen == at && peek.path == *path);
                 (
                     at,
                     known.map_or_else(|| Rc::new(Peek::of(path, listed)), |(_, peek)| peek.clone()),
@@ -427,7 +432,7 @@ impl Peeks {
 
     /// Whether a folder read ahead has something to say, as of the last read.
     fn has(&self, path: &Path) -> bool {
-        self.list.iter().any(|peek| path.as_os_str() == peek.path.as_str())
+        self.list.iter().any(|peek| peek.is_for(path))
     }
 }
 

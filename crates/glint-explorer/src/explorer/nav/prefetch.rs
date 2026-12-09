@@ -10,8 +10,8 @@ use std::time::Instant;
 
 /// A folder read ahead: the listing, once it's in, and the folder's own date from before it was read.
 pub(in crate::explorer) struct PrefetchEntry {
-    /// The folder, as it was asked for, in the text the peeks give.
-    path: String,
+    /// The folder, as it was asked for.
+    path: Location,
     at: Instant,
     stamp: Option<f64>,
     state: PrefetchState,
@@ -62,7 +62,7 @@ impl Explorer {
         self.prefetched.insert(
             key.clone(),
             PrefetchEntry {
-                path: folder.text().into_owned(),
+                path: folder.clone(),
                 at,
                 stamp: None,
                 state: PrefetchState::Pending(Vec::new()),
@@ -127,7 +127,7 @@ impl Explorer {
     /// pointer or the keyboard is on it, before it is opened. A few at most (`PREFETCH_MOST`), each as it was
     /// when the pointer last came to it.
     #[must_use]
-    pub fn peeks(&self) -> Vec<(&str, &Listed)> {
+    pub fn peeks(&self) -> Vec<(&Location, &Listed)> {
         let mut known: Vec<&PrefetchEntry> = self.prefetched.values().collect();
         known.sort_by_key(|entry| std::cmp::Reverse(entry.at));
         known
@@ -137,7 +137,7 @@ impl Explorer {
                     PrefetchState::Ready(listed) => listed.as_ref(),
                     PrefetchState::Pending(_) => entry.seen.as_ref(),
                 };
-                listed.map(|listed| (entry.path.as_str(), listed))
+                listed.map(|listed| (&entry.path, listed))
             })
             .collect()
     }

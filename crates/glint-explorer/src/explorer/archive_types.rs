@@ -5,6 +5,8 @@
 //! marking what goes in): the workspace says it with `t!`. `{what}` is a [`Subject`]: `“{name}”` for one item, else
 //! `plural(count, "item")` ("3 items"). A name is the last part of a path.
 
+use std::path::PathBuf;
+
 /// What Compress to writes: a zip (Deflate), a 7z (LZMA2) or a tar.zst (Zstandard).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CompressFormat {
@@ -253,9 +255,9 @@ pub enum ArchiveNotice {
     /// [`Explorer::show_extracted`](super::Explorer::show_extracted) with `folder` and `file`.
     Extracted {
         /// Path of the archive that was extracted.
-        archive: String,
+        archive: PathBuf,
         /// The extracted folder, or the extracted file's path when `file` is true.
-        folder: String,
+        folder: PathBuf,
         /// True when a single compressed file was written as the file itself.
         file: bool,
     },

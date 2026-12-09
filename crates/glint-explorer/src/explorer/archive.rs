@@ -428,9 +428,9 @@ impl Explorer {
                         Some(this.show_in(tab, folder, Some(vec![staged.folder.clone().into()]), cx))
                     } else {
                         cx.emit(ExplorerEvent::Archive(ArchiveNotice::Extracted {
-                            // The archive is only named.
-                            archive: into_text(path.as_path()),
-                            folder: staged.folder.clone(),
+                            archive: path.clone(),
+                            // glint-core names what it made as text.
+                            folder: PathBuf::from(&staged.folder),
                             file,
                         }));
                         None
@@ -447,11 +447,12 @@ impl Explorer {
     /// The Open / Show button of [`ArchiveNotice::Extracted`]: opens the extracted `folder`, or shows a single
     /// extracted file in its folder, selected. Resolves whether it opened.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn show_extracted(&mut self, folder: &str, file: bool, cx: &mut Context<Self>) -> Task<bool> {
+    pub fn show_extracted(&mut self, folder: &Path, file: bool, cx: &mut Context<Self>) -> Task<bool> {
+        let location = Location::from_path(folder);
         if file {
-            self.navigate_task(parent_path(folder), NavOptions::default().selecting(folder), cx)
+            self.navigate_task(location.parent(), NavOptions::default().selecting(folder), cx)
         } else {
-            self.navigate_task(folder, NavOptions::default(), cx)
+            self.navigate_task(location, NavOptions::default(), cx)
         }
     }
 }
@@ -641,7 +642,8 @@ impl Explorer {
                             name,
                             drive: drive.clone(),
                         }));
-                        drive.map(|drive| this.navigate_task(drive, NavOptions::in_tab(tab), cx))
+                        // glint-core names the drive it mounted as text.
+                        drive.map(|drive| this.navigate_task(Location::parse(&drive), NavOptions::in_tab(tab), cx))
                     });
                     if let Ok(Some(navigation)) = navigation {
                         navigation.await;

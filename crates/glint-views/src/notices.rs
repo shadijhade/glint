@@ -19,6 +19,7 @@ use glint_model::format::{format_count, plural};
 use glint_model::num::usize_from_u64;
 use glint_model::paths::{base_name, into_text};
 use std::ffi::OsStr;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -656,7 +657,7 @@ fn skipped(
 }
 
 /// What an extraction made: "Extracted “a.zip” into “a”", with a button that shows or opens the result.
-fn extracted(archive: &str, folder: &str, file: bool, window: &mut Window, cx: &mut App) {
+fn extracted(archive: &Path, folder: &Path, file: bool, window: &mut Window, cx: &mut App) {
     let message = if file {
         t!(
             "Extracted “{archive}” as “{folder}”",
@@ -670,7 +671,7 @@ fn extracted(archive: &str, folder: &str, file: bool, window: &mut Window, cx: &
             folder = name_of(folder)
         )
     };
-    let folder = folder.to_string();
+    let folder = folder.to_path_buf();
     let note = Notification::success(message).action(move |_, _, _| {
         let folder = folder.clone();
         Button::new("show-extracted")
@@ -1014,7 +1015,7 @@ mod service_tests {
     }
 
     /// A run of the app on the state file at `path`: the saved state is read again, as at a start.
-    fn restart(rig: &mut Rig, path: &std::path::Path) {
+    fn restart(rig: &mut Rig, path: &Path) {
         rig.window.update(|_, cx| {
             crate::persistence::init_at(cx, path);
             if cx.has_global::<ServiceChecked>() {

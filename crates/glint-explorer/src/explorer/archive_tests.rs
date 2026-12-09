@@ -499,9 +499,9 @@ fn extracting_where_the_archive_is_not_shown_offers_to_open_the_result(cx: &mut 
     assert_eq!(h.names(cx), ["b1.txt"], "the folder on screen is left alone");
 
     // Open opens the folder; Show shows the one file, selected, in its folder.
-    h.task(cx, |e, cx| e.show_extracted("C:\\a\\أرشيف", false, cx));
+    h.task(cx, |e, cx| e.show_extracted(Path::new("C:\\a\\أرشيف"), false, cx));
     assert_eq!(h.read(cx, |e| e.current_location().text().into_owned()), "C:\\a\\أرشيف");
-    h.task(cx, |e, cx| e.show_extracted("C:\\a\\notes.txt", true, cx));
+    h.task(cx, |e, cx| e.show_extracted(Path::new("C:\\a\\notes.txt"), true, cx));
     assert_eq!(h.read(cx, |e| e.current_location().text().into_owned()), "C:\\a");
     assert_eq!(h.selected(cx), ["C:\\a\\notes.txt"]);
 }
