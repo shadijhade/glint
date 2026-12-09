@@ -176,21 +176,42 @@ enum Answer {
     Both,
 }
 
+/// What a running job is told, kept under the lock that `Job::wake` waits with, so that a change can't fall between
+/// a wait's look and the wait.
+#[derive(Default)]
+struct Control {
+    paused: bool,
+    cancelled: bool,
+    /// The answer about the name taken that the job asks about, once there is one.
+    answer: Option<Answer>,
+}
+
 struct Job {
     view: Mutex<JobView>,
     /// Its `made` has been told: the first event that says it finished carries it, and only that one.
     made_told: AtomicBool,
-    paused: AtomicBool,
-    cancelled: AtomicBool,
+    control: Mutex<Control>,
+    /// Whether `control` says paused or cancelled. Written only under its lock, and read without it, so that a job
+    /// that's neither goes on without taking the lock.
+    interrupted: AtomicBool,
     /// The answer for every name taken from now on, once one's said "for the rest too".
     always: Mutex<Option<Answer>>,
-    answer: Mutex<Option<Answer>>,
-    /// Woken by Resume, Cancel and an answer.
+    /// Woken by every change to `control`.
     wake: Condvar,
-    woken: Mutex<()>,
 }
 
 impl Job {
+    fn new(view: JobView) -> Self {
+        Job {
+            view: Mutex::new(view),
+            made_told: AtomicBool::new(false),
+            control: Mutex::default(),
+            interrupted: AtomicBool::new(false),
+            always: Mutex::new(None),
+            wake: Condvar::new(),
+        }
+    }
+
     fn view(&self) -> MutexGuard<'_, JobView> {
         self.view.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -200,25 +221,49 @@ impl Job {
         tell(false);
     }
 
+    fn control(&self) -> MutexGuard<'_, Control> {
+        self.control.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Changes what the job is told, under the lock its waits look under, and wakes them to look again.
+    fn steer(&self, change: impl FnOnce(&mut Control)) {
+        let mut control = self.control();
+        change(&mut control);
+        self.interrupted
+            .store(control.paused || control.cancelled, Ordering::SeqCst);
+        drop(control);
+        self.wake.notify_all();
+    }
+
     /// Waits while it's paused (false once it's cancelled).
     fn hold(&self) -> bool {
-        // Not paused (nearly always): no lock to take.
-        if !self.paused.load(Ordering::SeqCst) {
-            return !self.cancelled.load(Ordering::SeqCst);
+        // Neither paused nor cancelled, nearly always: no lock to take. A pause or a cancel that lands after this look
+        // is seen at the next one. Only a look under the lock leads to a wait, so no wake-up is missed.
+        if !self.interrupted.load(Ordering::SeqCst) {
+            return true;
         }
-        let mut woken = self.woken.lock().unwrap_or_else(PoisonError::into_inner);
-        while self.paused.load(Ordering::SeqCst) && !self.cancelled.load(Ordering::SeqCst) {
-            woken = self
-                .wake
-                .wait_timeout(woken, Duration::from_millis(250))
-                .unwrap_or_else(PoisonError::into_inner)
-                .0;
-        }
-        !self.cancelled.load(Ordering::SeqCst)
+        let control = self
+            .wake
+            .wait_while(self.control(), |control| control.paused && !control.cancelled)
+            .unwrap_or_else(PoisonError::into_inner);
+        !control.cancelled
+    }
+
+    /// Waits for the answer about the name taken that it asks about (None once it's cancelled).
+    fn answer(&self) -> Option<Answer> {
+        let control = self
+            .wake
+            .wait_while(self.control(), |control| control.answer.is_none() && !control.cancelled)
+            .unwrap_or_else(PoisonError::into_inner);
+        if control.cancelled { None } else { control.answer }
+    }
+
+    fn paused(&self) -> bool {
+        self.interrupted.load(Ordering::SeqCst) && self.control().paused
     }
 
     fn stop(&self) -> bool {
-        self.cancelled.load(Ordering::SeqCst)
+        self.interrupted.load(Ordering::SeqCst) && self.control().cancelled
     }
 }
 
@@ -312,7 +357,7 @@ fn job(id: u64) -> Result<Arc<Job>, Error> {
 /// When there is no job with that id.
 pub fn queue_pause(id: u64) -> Result<(), Error> {
     let job = job(id)?;
-    job.paused.store(true, Ordering::SeqCst);
+    job.steer(|control| control.paused = true);
     job.set(|v| {
         if v.state == JobState::Copying || v.state == JobState::Waiting {
             v.state = JobState::Paused;
@@ -329,7 +374,7 @@ pub fn queue_pause(id: u64) -> Result<(), Error> {
 /// When there is no job with that id.
 pub fn queue_resume(id: u64) -> Result<(), Error> {
     let job = job(id)?;
-    job.paused.store(false, Ordering::SeqCst);
+    job.steer(|control| control.paused = false);
     job.set(|v| {
         if v.state == JobState::Paused {
             v.state = if v.started.is_some() {
@@ -339,7 +384,6 @@ pub fn queue_resume(id: u64) -> Result<(), Error> {
             };
         }
     });
-    job.wake.notify_all();
     tell(true);
     Ok(())
 }
@@ -351,8 +395,7 @@ pub fn queue_resume(id: u64) -> Result<(), Error> {
 /// When there is no job with that id.
 pub fn queue_cancel(id: u64) -> Result<(), Error> {
     let job = job(id)?;
-    job.cancelled.store(true, Ordering::SeqCst);
-    job.wake.notify_all();
+    job.steer(|control| control.cancelled = true);
     let waiting = {
         let mut q = queue();
         let before = q.waiting.len();
@@ -384,8 +427,7 @@ pub fn queue_answer(id: u64, answer: &str, all: bool) -> Result<(), Error> {
     if all {
         *job.always.lock().unwrap_or_else(PoisonError::into_inner) = Some(answer);
     }
-    *job.answer.lock().unwrap_or_else(PoisonError::into_inner) = Some(answer);
-    job.wake.notify_all();
+    job.steer(|control| control.answer = Some(answer));
     Ok(())
 }
 

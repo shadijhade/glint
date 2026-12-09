@@ -5,8 +5,7 @@ use crate::host::AppHandle;
 use crate::host::async_runtime::spawn_blocking;
 use std::io;
 use std::path::Path;
-use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::Arc;
 
 /// Adds a copy or a move of `sources` into `dest`: its id. It starts when the ones before it are done.
 /// Off the UI thread: a sleeping network share can take seconds to say it's a folder.
@@ -59,16 +58,7 @@ fn add(app: AppHandle, kind: JobKind, sources: Vec<String>, dest: String, verify
             state: JobState::Waiting,
             ..Default::default()
         };
-        q.jobs.push(Arc::new(Job {
-            view: Mutex::new(view),
-            made_told: AtomicBool::new(false),
-            paused: AtomicBool::new(false),
-            cancelled: AtomicBool::new(false),
-            always: Mutex::new(None),
-            answer: Mutex::new(None),
-            wake: Condvar::new(),
-            woken: Mutex::new(()),
-        }));
+        q.jobs.push(Arc::new(Job::new(view)));
         q.waiting.push_back(id);
         let start = !q.worker;
         q.worker = true;

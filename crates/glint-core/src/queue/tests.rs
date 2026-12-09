@@ -9,16 +9,73 @@ use std::path::Path;
 use std::sync::atomic::AtomicU64;
 
 fn quiet() -> Job {
-    Job {
-        view: Mutex::new(JobView::default()),
-        made_told: AtomicBool::new(false),
-        paused: AtomicBool::new(false),
-        cancelled: AtomicBool::new(false),
-        always: Mutex::new(None),
-        answer: Mutex::new(None),
-        wake: Condvar::new(),
-        woken: Mutex::new(()),
+    Job::new(JobView::default())
+}
+
+/// Runs `wait` with `job` on a thread of its own: what it returns, once it does.
+fn waiting<T: Send + 'static>(job: &Arc<Job>, wait: fn(&Job) -> T) -> std::sync::mpsc::Receiver<T> {
+    let (said, heard) = std::sync::mpsc::channel();
+    let job = Arc::clone(job);
+    std::thread::spawn(move || said.send(wait(&job)));
+    heard
+}
+
+/// Long enough for a thread just started to be waiting, and far shorter than the wait a job used to time out of.
+const SETTLE: Duration = Duration::from_millis(5);
+
+/// What "at once" may take on a busy machine, and less than the 250 ms that a missed wake-up used to cost.
+const AT_ONCE: Duration = Duration::from_millis(200);
+
+#[test]
+fn a_resume_or_a_cancel_reaches_a_held_job_at_once() {
+    let job = Arc::new(quiet());
+    for _ in 0..20 {
+        job.steer(|control| control.paused = true);
+        let held = waiting(&job, Job::hold);
+        std::thread::sleep(SETTLE);
+        job.steer(|control| control.paused = false);
+        assert_eq!(held.recv_timeout(AT_ONCE), Ok(true));
     }
+    job.steer(|control| control.paused = true);
+    let held = waiting(&job, Job::hold);
+    std::thread::sleep(SETTLE);
+    job.steer(|control| control.cancelled = true);
+    assert_eq!(held.recv_timeout(AT_ONCE), Ok(false));
+}
+
+#[test]
+fn a_resume_cant_fall_between_a_held_jobs_look_and_its_wait() {
+    let job = Arc::new(quiet());
+    job.steer(|control| control.paused = true);
+    // A held job looks at `control` and starts to wait without letting go of the lock in between.
+    let looked = job.control();
+    let resume = {
+        let job = Arc::clone(&job);
+        std::thread::spawn(move || job.steer(|control| control.paused = false))
+    };
+    std::thread::sleep(Duration::from_millis(50));
+    assert!(!resume.is_finished(), "a resume waits for the job to wait");
+    let (control, waited) = job
+        .wake
+        .wait_timeout_while(looked, Duration::from_secs(1), |control| control.paused)
+        .unwrap();
+    assert!(!waited.timed_out() && !control.paused);
+    drop(control);
+    resume.join().unwrap();
+}
+
+#[test]
+fn an_answer_or_a_cancel_reaches_a_job_that_asks_at_once() {
+    let job = Arc::new(quiet());
+    let asking = waiting(&job, Job::answer);
+    std::thread::sleep(SETTLE);
+    job.steer(|control| control.answer = Some(Answer::Skip));
+    assert_eq!(asking.recv_timeout(AT_ONCE), Ok(Some(Answer::Skip)));
+    job.steer(|control| control.answer = None);
+    let asking = waiting(&job, Job::answer);
+    std::thread::sleep(SETTLE);
+    job.steer(|control| control.cancelled = true);
+    assert_eq!(asking.recv_timeout(AT_ONCE), Ok(None));
 }
 
 #[test]
@@ -171,7 +228,7 @@ fn a_cancelled_job_stops_a_copy_and_its_check() {
     let (from, to) = (dir.join("from.bin"), dir.join("to.bin"));
     std::fs::write(&from, vec![7; 300_000]).unwrap();
     let job = quiet();
-    job.cancelled.store(true, Ordering::SeqCst);
+    job.steer(|control| control.cancelled = true);
     let copied = copy_file(&from, &to, &job, &AtomicU64::new(0), 0);
     assert!(matches!(copied, Err(FileError::Cancelled)), "{copied:?}");
     assert!(!to.exists());

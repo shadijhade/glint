@@ -43,7 +43,7 @@ pub(super) fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, bas
         done.store(base + transferred, Ordering::Relaxed);
         job.set(|v| v.bytes_done = done.load(Ordering::Relaxed));
         // Paused: the copy waits here, its files open, until it's resumed.
-        if job.paused.load(Ordering::SeqCst) {
+        if job.paused() {
             job.set(|v| v.state = JobState::Paused);
             if job.hold() {
                 job.set(|v| v.state = JobState::Copying);

@@ -4,7 +4,6 @@ use super::{Answer, Job, JobState, tell};
 use glint_model::paths::into_text;
 use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
-use std::time::Duration;
 
 /// "name (2).ext" and on: the first that isn't taken.
 pub(crate) fn free_name(path: &Path) -> PathBuf {
@@ -37,30 +36,16 @@ pub(super) fn ask(job: &Job, path: &Path) -> Option<Answer> {
     if let Some(always) = always {
         return Some(always);
     }
-    *job.answer.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    job.steer(|control| control.answer = None);
     job.set(|v| {
         v.state = JobState::Asking;
         v.conflict = Some(into_text(path));
     });
     tell(true);
-    let mut woken = job.woken.lock().unwrap_or_else(PoisonError::into_inner);
-    loop {
-        if job.stop() {
-            return None;
-        }
-        let answer = *job.answer.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(answer) = answer {
-            drop(woken);
-            job.set(|v| {
-                v.state = JobState::Copying;
-                v.conflict = None;
-            });
-            return Some(answer);
-        }
-        woken = job
-            .wake
-            .wait_timeout(woken, Duration::from_millis(250))
-            .unwrap_or_else(PoisonError::into_inner)
-            .0;
-    }
+    let answer = job.answer()?;
+    job.set(|v| {
+        v.state = JobState::Copying;
+        v.conflict = None;
+    });
+    Some(answer)
 }
