@@ -16,7 +16,7 @@ use crate::shell::drag::DropEffect;
 use std::cell::RefCell;
 use std::mem::{ManuallyDrop, size_of};
 use std::path::PathBuf;
-use windows::Win32::Foundation::{POINT, POINTL};
+use windows::Win32::Foundation::{HGLOBAL, POINT, POINTL};
 use windows::Win32::System::Com::{DVASPECT_CONTENT, FORMATETC, IDataObject, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL};
 use windows::Win32::System::Ole::{
     CF_HDROP, DROPEFFECT, DROPEFFECT_MOVE, DROPEFFECT_NONE, IDropTarget, IDropTarget_Impl, RegisterDragDrop,
@@ -334,19 +334,33 @@ fn keys_of(state: MODIFIERKEYS_FLAGS) -> Keys {
     }
 }
 
-/// The files `data` carries (`CF_HDROP`), as paths. Empty when it carries none.
+/// The files `data` carries (`CF_HDROP`), as paths. Empty when it carries none, or hands them over in anything but
+/// global memory.
 fn files(data: &IDataObject) -> Vec<PathBuf> {
     let format = in_memory(CF_HDROP.0);
     // SAFETY: a method of a live data object, given a format that lives until the call returns.
     let Ok(mut medium) = (unsafe { data.GetData(&raw const format) }) else {
         return Vec::new();
     };
-    // SAFETY: a CF_HDROP medium holds its block in `hGlobal`, an HDROP that stays valid until the medium is released
-    // below.
-    let paths = unsafe { dropped(HDROP(medium.u.hGlobal.0)) };
+    let paths = global_block(&medium).map_or_else(Vec::new, |block| {
+        // SAFETY: `global_block` checked that the medium is global memory and holds a block, the one GetData handed
+        // out for `CF_HDROP`, which stays valid until the medium is released below.
+        unsafe { dropped(HDROP(block.0)) }
+    });
     // SAFETY: the medium GetData handed out, released once.
     unsafe { ReleaseStgMedium(&raw mut medium) };
     paths
+}
+
+/// The memory block of a medium in global memory. `None` for a medium without one, or of another kind: a data object
+/// may answer with a stream or a file whatever kind it was asked for.
+fn global_block(medium: &STGMEDIUM) -> Option<HGLOBAL> {
+    if medium.tymed != TYMED_HGLOBAL.0 as u32 {
+        return None;
+    }
+    // SAFETY: the medium is global memory, checked above, so `hGlobal` is the member of the union that is set.
+    let block = unsafe { medium.u.hGlobal };
+    (!block.is_invalid()).then_some(block)
 }
 
 /// Format `format` of data in global memory, for its whole content.
@@ -414,19 +428,23 @@ fn put_words(data: &IDataObject, words: &Description) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::clipboard::{copy_of, files_block};
     use crate::message::{AppMessage, Procedure, Window};
     use crate::shell::ShellItems;
     use std::ffi::OsString;
     use std::os::windows::ffi::OsStringExt as _;
     use std::path::Path;
     use std::rc::Rc;
-    use windows::Win32::Foundation::DRAGDROP_E_NOTREGISTERED;
-    use windows::Win32::System::Com::IBindCtx;
-    use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+    use windows::Win32::Foundation::{DRAGDROP_E_NOTREGISTERED, E_NOTIMPL, E_OUTOFMEMORY};
+    use windows::Win32::System::Com::StructuredStorage::CreateStreamOnHGlobal;
+    use windows::Win32::System::Com::{
+        IAdviseSink, IBindCtx, IDataObject_Impl, IEnumFORMATETC, IEnumSTATDATA, TYMED_GDI,
+    };
     use windows::Win32::System::Ole::{DROPEFFECT_COPY, OleInitialize};
     use windows::Win32::UI::Shell::{
         BHID_DataObject, CFSTR_DROPDESCRIPTION, CFSTR_LOGICALPERFORMEDDROPEFFECT, CFSTR_PERFORMEDDROPEFFECT,
     };
+    use windows::core::{BOOL, HRESULT};
 
     /// A call the handler got.
     #[derive(Debug, PartialEq)]
@@ -520,15 +538,11 @@ mod tests {
         let format = in_memory(u16::try_from(Format::registered(name).ok()?.0).ok()?);
         // SAFETY: a method of a live data object, given a format that lives until the call returns.
         let mut medium = unsafe { data.GetData(&raw const format) }.ok()?;
-        // SAFETY: the medium holds its block in `hGlobal` until it is released below, and the block is read within its
-        // size while it is locked.
-        let bytes = unsafe {
-            let block = medium.u.hGlobal;
-            let at = GlobalLock(block).cast::<u8>();
-            let bytes = (!at.is_null()).then(|| std::slice::from_raw_parts(at, GlobalSize(block)).to_vec());
-            let _ = GlobalUnlock(block);
-            bytes
-        };
+        let bytes = global_block(&medium).and_then(|block| {
+            // SAFETY: `global_block` checked that the medium is global memory and holds a block, which stays valid
+            // until the medium is released below.
+            unsafe { copy_of(block) }
+        });
         // SAFETY: the medium GetData handed out, released once.
         unsafe { ReleaseStgMedium(&raw mut medium) };
         bytes
@@ -734,6 +748,95 @@ mod tests {
         .expect("DragEnter");
         assert_eq!(effect, DROPEFFECT_NONE);
         assert!(matches!(handler.take().as_slice(), [Call::Enter(files, _)] if files.is_empty()));
+    }
+
+    /// A data object that answers with a medium of kind `tymed` whose handle is a `CF_HDROP` block of `files`, or no
+    /// block for `None`.
+    #[implement(IDataObject)]
+    struct Answering {
+        tymed: u32,
+        files: Option<Vec<PathBuf>>,
+    }
+
+    impl IDataObject_Impl for Answering_Impl {
+        fn GetData(&self, _: *const FORMATETC) -> windows::core::Result<STGMEDIUM> {
+            let Some(files) = &self.files else {
+                return Ok(STGMEDIUM {
+                    tymed: self.tymed,
+                    u: STGMEDIUM_0 {
+                        hGlobal: HGLOBAL::default(),
+                    },
+                    pUnkForRelease: ManuallyDrop::new(None),
+                });
+            };
+            let block = global_copy(&files_block(files)).map_err(|_| windows::core::Error::from(E_OUTOFMEMORY))?;
+            // The stream frees the block when ReleaseStgMedium releases it, whatever the medium's kind.
+            // SAFETY: a movable block, which nothing else frees once the stream has it.
+            let owner = unsafe { CreateStreamOnHGlobal(*block, true) }?;
+            Ok(STGMEDIUM {
+                tymed: self.tymed,
+                u: STGMEDIUM_0 {
+                    hGlobal: Owned::into_raw(block),
+                },
+                pUnkForRelease: ManuallyDrop::new(Some(owner.into())),
+            })
+        }
+
+        fn GetDataHere(&self, _: *const FORMATETC, _: *mut STGMEDIUM) -> windows::core::Result<()> {
+            Err(E_NOTIMPL.into())
+        }
+
+        fn QueryGetData(&self, _: *const FORMATETC) -> HRESULT {
+            E_NOTIMPL
+        }
+
+        fn GetCanonicalFormatEtc(&self, _: *const FORMATETC, _: *mut FORMATETC) -> HRESULT {
+            E_NOTIMPL
+        }
+
+        fn SetData(&self, _: *const FORMATETC, _: *const STGMEDIUM, _: BOOL) -> windows::core::Result<()> {
+            Err(E_NOTIMPL.into())
+        }
+
+        fn EnumFormatEtc(&self, _: u32) -> windows::core::Result<IEnumFORMATETC> {
+            Err(E_NOTIMPL.into())
+        }
+
+        fn DAdvise(&self, _: *const FORMATETC, _: u32, _: Ref<IAdviseSink>) -> windows::core::Result<u32> {
+            Err(E_NOTIMPL.into())
+        }
+
+        fn DUnadvise(&self, _: u32) -> windows::core::Result<()> {
+            Err(E_NOTIMPL.into())
+        }
+
+        fn EnumDAdvise(&self) -> windows::core::Result<IEnumSTATDATA> {
+            Err(E_NOTIMPL.into())
+        }
+    }
+
+    #[test]
+    fn files_are_read_only_from_a_block_in_global_memory() {
+        let paths = vec![PathBuf::from(r"C:\Studio\dropped.txt")];
+        let global: IDataObject = Answering {
+            tymed: TYMED_HGLOBAL.0 as u32,
+            files: Some(paths.clone()),
+        }
+        .into();
+        assert_eq!(files(&global), paths);
+        // The same block in a medium that says it is GDI, which a reader that skipped the kind would list.
+        let other: IDataObject = Answering {
+            tymed: TYMED_GDI.0 as u32,
+            files: Some(paths),
+        }
+        .into();
+        assert_eq!(files(&other), Vec::<PathBuf>::new());
+        let empty: IDataObject = Answering {
+            tymed: TYMED_HGLOBAL.0 as u32,
+            files: None,
+        }
+        .into();
+        assert_eq!(files(&empty), Vec::<PathBuf>::new());
     }
 
     /// Takes no messages of its own.

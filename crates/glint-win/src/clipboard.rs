@@ -198,7 +198,7 @@ fn text(bytes: &[u8]) -> String {
 /// # Safety
 ///
 /// `block` must be a live memory block that nothing frees while this runs.
-unsafe fn copy_of(block: HGLOBAL) -> Option<Vec<u8>> {
+pub(crate) unsafe fn copy_of(block: HGLOBAL) -> Option<Vec<u8>> {
     // SAFETY: the caller vouches for the block.
     let at = unsafe { GlobalLock(block) }.cast::<u8>().cast_const();
     if at.is_null() {
@@ -235,7 +235,7 @@ pub(crate) fn global_copy(bytes: &[u8]) -> Result<Owned<HGLOBAL>, PutError> {
 
 /// Files as `CF_HDROP` carries them: a `DROPFILES` header, then each path in UTF-16 ending in a NUL, then one more
 /// NUL.
-fn files_block(paths: &[PathBuf]) -> Vec<u8> {
+pub(crate) fn files_block(paths: &[PathBuf]) -> Vec<u8> {
     let header = DROPFILES {
         pFiles: size_u32::<DROPFILES>(),
         pt: POINT::default(),
