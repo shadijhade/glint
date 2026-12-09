@@ -1,0 +1,266 @@
+use super::feed::parse_version;
+use super::model::{Marks, percent};
+use super::signature::verify_file;
+use super::source::Piece;
+use crate::persistence;
+use semver::Version;
+use serde::{Deserialize, Serialize};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+/// No Glint setup program is anywhere near this big; a longer download is cut off.
+const MAX_INSTALLER: u64 = 1 << 30;
+
+/// What versions before 0.14 called the folders of their downloads in %TEMP%, which [`sweep`] still clears away.
+const WORK_PREFIX: &str = "glint-update-";
+
+/// How old such a folder is before a start removes it.
+pub(super) const STALE_AFTER: Duration = Duration::from_hours(24);
+
+/// A download broken off is picked up again for this long; an older part is removed.
+const PART_KEPT: Duration = Duration::from_hours(72);
+
+/// The record of the checked setup program waiting in the updates folder.
+pub(super) const READY_FILE: &str = "ready.json";
+
+// ---- Files ------------------------------------------------------------------------------------------------
+
+/// The words of a download refused for its size (such a part isn't kept to be picked up).
+pub(super) const TOO_BIG: &str = "The update is bigger than any Glint installer";
+
+/// The checked setup program waiting in the updates folder (`ready.json`), so that a later start still has it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ReadyRecord {
+    pub(super) version: String,
+    /// Its file name in the updates folder (the name its address gives it: [`file_name`]).
+    pub(super) file: String,
+    pub(super) url: String,
+    pub(super) signature: String,
+}
+
+/// Where one download goes: `<name>.part` in the updates folder while it comes (kept when it breaks off, to be
+/// picked up from there), and how far it has come.
+pub(super) struct Target {
+    dir: PathBuf,
+    part: PathBuf,
+    file: Option<std::fs::File>,
+    received: u64,
+    total: Option<u64>,
+    last_step: Option<u64>,
+}
+
+impl Target {
+    pub(super) fn new(dir: &Path, name: &str) -> Self {
+        Self {
+            dir: dir.to_path_buf(),
+            part: dir.join(format!("{name}.part")),
+            file: None,
+            received: 0,
+            total: None,
+            last_step: None,
+        }
+    }
+
+    /// The bytes an earlier try left, where this one asks to start.
+    pub(super) fn kept(&self) -> u64 {
+        std::fs::metadata(&self.part)
+            .map(|meta| meta.len())
+            .ok()
+            .filter(|len| *len < MAX_INSTALLER)
+            .unwrap_or(0)
+    }
+
+    /// Applies one piece of the download to the part.
+    ///
+    /// # Errors
+    ///
+    /// When the download is too big, the folder or the part can't be made, the part isn't as long as the download takes
+    /// up from, bytes arrive before it starts, or they can't be written.
+    pub(super) fn take(
+        &mut self,
+        piece: Piece<'_>,
+        progress: &async_channel::Sender<(u64, Option<u64>)>,
+    ) -> Result<(), String> {
+        match piece {
+            Piece::Start { from, total } => {
+                if total.is_some_and(|total| total > MAX_INSTALLER) {
+                    return Err(TOO_BIG.into());
+                }
+                std::fs::create_dir_all(&self.dir).map_err(|e| format!("couldn't make a folder for it: {e}"))?;
+                let file = if from == 0 {
+                    std::fs::File::create(&self.part)
+                } else {
+                    std::fs::OpenOptions::new().append(true).open(&self.part)
+                }
+                .map_err(|e| format!("couldn't save it: {e}"))?;
+                // Taking up from `from` needs exactly that much kept.
+                if from > 0 && file.metadata().map(|meta| meta.len()).ok() != Some(from) {
+                    return Err("couldn't take up the download where it stopped".into());
+                }
+                self.file = Some(file);
+                self.received = from;
+                self.total = total;
+                self.report(progress);
+                Ok(())
+            }
+            Piece::Bytes(chunk) => {
+                let Some(file) = &mut self.file else {
+                    return Err("the download sent bytes before it started".into());
+                };
+                file.write_all(chunk).map_err(|e| format!("couldn't save it: {e}"))?;
+                self.received = self.received.saturating_add(chunk.len() as u64);
+                if self.received > MAX_INSTALLER {
+                    return Err(TOO_BIG.into());
+                }
+                self.report(progress);
+                Ok(())
+            }
+        }
+    }
+
+    /// Progress goes out when the percent changes (or about every megabyte when the size is unknown): at most a
+    /// hundred redraws for the whole download.
+    fn report(&mut self, progress: &async_channel::Sender<(u64, Option<u64>)>) {
+        let now = self.total.map(|total| percent(self.received, total));
+        let step = now.map(u64::from).or(Some(self.received >> 20));
+        if step != self.last_step {
+            self.last_step = step;
+            let _ = progress.try_send((self.received, self.total));
+        }
+    }
+
+    /// Closes the part, flushed to disk, and says where it is (none when nothing arrived).
+    pub(super) fn finish(&mut self) -> Option<PathBuf> {
+        let file = self.file.take()?;
+        let _ = file.sync_all();
+        drop(file);
+        if self.received == 0 {
+            let _ = std::fs::remove_file(&self.part);
+            return None;
+        }
+        Some(self.part.clone())
+    }
+}
+
+/// The setup program's file name from its address: letters, digits and `._-` only, always ending in `.exe`.
+pub(super) fn file_name(url: &str) -> String {
+    let last = url
+        .split(['?', '#'])
+        .next()
+        .unwrap_or("")
+        .rsplit('/')
+        .next()
+        .unwrap_or("");
+    let clean: String = last
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+        .collect();
+    // No leading dots: a name is never "." or "..", nor hidden.
+    let clean = clean.trim_start_matches('.').to_string();
+    match clean {
+        name if name.to_lowercase().ends_with(".exe") && name.len() > 4 => name,
+        name if name.is_empty() => "Glint-setup.exe".to_string(),
+        name => format!("{name}.exe"),
+    }
+}
+
+/// Removes a downloaded setup program (or a part of one).
+pub(super) fn remove_download(path: &Path) {
+    let _ = std::fs::remove_file(path);
+}
+
+/// Puts the checked download in its place (`<name>`, without `.part`) and writes `ready.json` beside it.
+///
+/// # Errors
+///
+/// When the part can't be moved into place or `ready.json` can't be written.
+pub(super) fn keep_ready(dir: &Path, part: &Path, record: &ReadyRecord) -> Result<PathBuf, String> {
+    let path = dir.join(&record.file);
+    let _ = std::fs::remove_file(&path);
+    std::fs::rename(part, &path).map_err(|e| format!("Couldn't keep the update: {e}"))?;
+    let text = serde_json::to_string_pretty(record).map_err(|e| e.to_string())?;
+    persistence::write_atomic(&dir.join(READY_FILE), text.as_bytes())
+        .map_err(|e| format!("Couldn't keep the update: {e}"))?;
+    Ok(path)
+}
+
+/// Forgets the waiting setup program's record (its file went, or a newer one takes its place).
+pub(super) fn forget_ready(dir: &Path) {
+    let _ = std::fs::remove_file(dir.join(READY_FILE));
+}
+
+/// The updates folder at start: the checked setup program of a newer version stays (checked again now), a download
+/// broken off lately stays to be picked up, the Scoop helper's files stay (it may still run), and everything else
+/// goes: the setup program just installed, a refused or abandoned file.
+pub(super) fn keep_or_clear(dir: &Path, current: &Version, key: &str) -> Option<(ReadyRecord, PathBuf)> {
+    let record: Option<ReadyRecord> = std::fs::read_to_string(dir.join(READY_FILE))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok());
+    let kept = record.and_then(|record| {
+        let newer = parse_version(&record.version).is_some_and(|version| version > *current);
+        // The file is named by its address; a record naming anything else isn't followed.
+        let path = dir.join(file_name(&record.url));
+        let named = file_name(&record.url) == record.file;
+        (newer && named && verify_file(&path, &record.signature, key, &record.version).is_ok())
+            .then_some((record, path))
+    });
+    if kept.is_none() {
+        forget_ready(dir);
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return kept;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let fresh = entry
+            .metadata()
+            .and_then(|meta| meta.modified())
+            .ok()
+            .and_then(|modified| modified.elapsed().ok())
+            .is_some_and(|age| age < PART_KEPT);
+        let keep = (name == READY_FILE && kept.is_some())
+            || kept.as_ref().is_some_and(|(_, ready)| *ready == path)
+            || name.starts_with("scoop-")
+            || (path.extension().is_some_and(|ext| ext == "part") && fresh);
+        if !keep && path.is_file() {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+    kept
+}
+
+/// Removes the folders of earlier downloads in `%TEMP%` (versions before 0.14 put them there) that are older than
+/// `older_than`. Only folders the updater made, by their name.
+pub(super) fn sweep(work_dir: &Path, older_than: Duration) {
+    let Ok(entries) = std::fs::read_dir(work_dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        if !name.to_string_lossy().starts_with(WORK_PREFIX) {
+            continue;
+        }
+        let old = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|modified| modified.elapsed().ok())
+            .is_some_and(|age| age >= older_than);
+        if old && entry.path().is_dir() {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
+pub(super) fn read_marks(path: &Path) -> Marks {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests;

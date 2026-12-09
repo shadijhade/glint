@@ -1,0 +1,265 @@
+use super::*;
+use crate::testing;
+use crate::updater::files::READY_FILE;
+use crate::updater::tests::{
+    Rig, SIG_GOOD, Setup, check, idle, install, lock, read, rig, rig_with, runs, settle, start, tick, turn_clock,
+};
+
+// ---- By itself
+
+#[gpui_kit::test]
+fn an_update_comes_in_by_itself_says_it_is_ready_and_restarts_on_a_click(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto());
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    check(cx, &rig, false);
+    settle(cx, |cx| read(cx, &rig, |u| *u.install_state() == Install::Ready));
+    // No progress notices for a download nobody asked for, and nothing runs until someone says so.
+    assert_eq!(
+        rig.events.borrow().as_slice(),
+        [UpdaterEvent::Ready {
+            version: "0.99.0".into(),
+            waiting: true
+        }]
+    );
+    assert_eq!(runs(&rig), Vec::<(PathBuf, String)>::new());
+    assert_eq!(*rig.quit.borrow(), 0);
+    install(cx, &rig);
+    settle(cx, |_| *rig.quit.borrow() == 1);
+    assert_eq!(runs(&rig)[0].1, "/P /UPDATE /R /ARGS");
+    assert_eq!(rig.fake.downloads(), 1, "not downloaded twice");
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
+fn turning_automatic_updates_on_fetches_an_update_already_known(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    check(cx, &rig, false);
+    assert_eq!(rig.fake.downloads(), 0, "off: it only says so");
+    cx.update(|cx| rig.updater.update(cx, |u, cx| u.set_auto(true, cx)));
+    settle(cx, |cx| read(cx, &rig, |u| *u.install_state() == Install::Ready));
+    assert_eq!(rig.fake.downloads(), 1);
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
+fn a_metered_connection_waits_for_a_click(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto());
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    *lock(&rig.fake.metered) = true;
+    check(cx, &rig, false);
+    idle(cx);
+    assert_eq!(rig.fake.downloads(), 0);
+    assert_eq!(
+        rig.events.borrow().as_slice(),
+        [UpdaterEvent::Found {
+            version: "0.99.0".into(),
+            offer: Offer::Install
+        }]
+    );
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
+fn a_download_by_itself_that_breaks_off_is_offered_and_tried_again_later(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto());
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    *lock(&rig.fake.download_error) = Some("connection reset".into());
+    check(cx, &rig, false);
+    settle(cx, |cx| read(cx, &rig, |u| u.install_error().is_some()));
+    // No error notice: the update is offered as it would have been.
+    assert_eq!(
+        rig.events.borrow().as_slice(),
+        [UpdaterEvent::Found {
+            version: "0.99.0".into(),
+            offer: Offer::Install
+        }]
+    );
+    *lock(&rig.fake.download_error) = None;
+    tick(cx, &rig);
+    assert_eq!(rig.fake.downloads(), 1, "not again within ten minutes");
+    turn_clock(RETRY_AFTER);
+    tick(cx, &rig);
+    settle(cx, |cx| read(cx, &rig, |u| *u.install_state() == Install::Ready));
+    assert_eq!(rig.fake.downloads(), 2);
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
+fn a_ready_update_installs_silently_when_glint_quits(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto());
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    check(cx, &rig, false);
+    settle(cx, |cx| read(cx, &rig, |u| *u.install_state() == Install::Ready));
+    assert!(cx.update(|cx| rig.updater.update(cx, |u, _| u.install_on_quit())));
+    let runs = runs(&rig);
+    assert_eq!(runs.len(), 1);
+    assert_eq!(runs[0].1, "/S /UPDATE", "silent, and nothing starts after it");
+    assert_eq!(*rig.quit.borrow(), 0, "Glint was quitting anyway");
+    assert_eq!(*rig.asked.borrow(), 0);
+    // Once is enough.
+    assert!(!cx.update(|cx| rig.updater.update(cx, |u, _| u.install_on_quit())));
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
+fn nothing_installs_on_the_way_out_when_it_should_not(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let quit_installs =
+        |cx: &mut TestAppContext, rig: &Rig| cx.update(|cx| rig.updater.update(cx, |u, _| u.install_on_quit()));
+    // Off: it waits for a click.
+    let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    rig.say_yes.set(false);
+    check(cx, &rig, true);
+    install(cx, &rig);
+    settle(cx, |cx| read(cx, &rig, |u| *u.install_state() == Install::Ready));
+    assert!(!quit_installs(cx, &rig));
+    // On, but Windows is signing out, or another process runs this Glint.exe.
+    cx.update(|cx| rig.updater.update(cx, |u, cx| u.set_auto(true, cx)));
+    *lock(&rig.recorded.ending) = true;
+    assert!(!quit_installs(cx, &rig));
+    *lock(&rig.recorded.ending) = false;
+    *lock(&rig.recorded.others) = true;
+    assert!(!quit_installs(cx, &rig));
+    assert_eq!(runs(&rig), Vec::<(PathBuf, String)>::new());
+    let _ = std::fs::remove_dir_all(&rig.dir);
+    // Nothing downloaded yet.
+    let rig = rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto());
+    *lock(&rig.fake.metered) = true;
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    check(cx, &rig, false);
+    assert!(!quit_installs(cx, &rig));
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
+fn a_checked_update_waits_through_a_restart_and_goes_once_installed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let first = rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto());
+    first.fake.serve("0.99.0", SIG_GOOD);
+    check(cx, &first, false);
+    settle(cx, |cx| read(cx, &first, |u| *u.install_state() == Install::Ready));
+    settle(cx, |_| {
+        std::fs::read_to_string(first.dir.join("updater.json")).is_ok_and(|t| t.contains("0.99.0"))
+    });
+    // Glint ends without installing it (the PC shut down); the next start has it, without the network.
+    let again = rig_with(
+        cx,
+        Setup {
+            dir: Some(first.dir.clone()),
+            ..Setup::new(Policy::SelfUpdating, "0.9.5").auto()
+        },
+    );
+    start(cx, &again);
+    settle(cx, |cx| {
+        read(cx, &again, |u| {
+            *u.install_state() == Install::Ready && *u.status() != Status::Checking
+        })
+    });
+    assert_eq!(again.fake.downloads(), 0);
+    assert_eq!(
+        read(cx, &again, |u| u.available().map(|a| a.version.clone())).as_deref(),
+        Some("0.99.0")
+    );
+    assert!(
+        again.events.borrow().is_empty(),
+        "told once already: {:?}",
+        again.events.borrow()
+    );
+    // Installed: the start of 0.99.0 clears it away.
+    let installed = rig_with(
+        cx,
+        Setup {
+            dir: Some(first.dir.clone()),
+            ..Setup::new(Policy::SelfUpdating, "0.99.0").auto()
+        },
+    );
+    start(cx, &installed);
+    settle(cx, |cx| read(cx, &installed, |u| *u.status() == Status::Latest));
+    let work = first.dir.join("work");
+    assert!(!work.join(READY_FILE).exists());
+    assert!(!work.join("Glint_0.99.0_x64-setup.exe").exists());
+    let _ = std::fs::remove_dir_all(&first.dir);
+}
+
+#[gpui_kit::test]
+fn after_a_start_in_the_tray_an_update_installs_before_anyone_looks(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig_with(
+        cx,
+        Setup {
+            in_tray: true,
+            ..Setup::new(Policy::SelfUpdating, "0.9.5").auto()
+        },
+    );
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    // Start-up has settled.
+    turn_clock(SETTLE);
+    check(cx, &rig, false);
+    settle(cx, |_| *rig.quit.borrow() == 1);
+    assert_eq!(
+        runs(&rig)[0].1,
+        "/S /UPDATE /R /ARGS --tray",
+        "silently, and back in the tray"
+    );
+    assert_eq!(*rig.asked.borrow(), 0, "nothing to ask: nobody is there");
+    assert!(
+        !rig.events
+            .borrow()
+            .iter()
+            .any(|e| matches!(e, UpdaterEvent::Ready { waiting: true, .. })),
+        "nobody to tell"
+    );
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
+fn an_update_waits_once_the_window_was_opened_or_while_something_goes_on(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let opened = rig_with(
+        cx,
+        Setup {
+            in_tray: true,
+            ..Setup::new(Policy::SelfUpdating, "0.9.5").auto()
+        },
+    );
+    opened.fake.serve("0.99.0", SIG_GOOD);
+    turn_clock(SETTLE);
+    cx.update(|cx| opened.updater.update(cx, Updater::window_shown));
+    check(cx, &opened, false);
+    settle(cx, |cx| read(cx, &opened, |u| *u.install_state() == Install::Ready));
+    idle(cx);
+    assert_eq!(runs(&opened), Vec::<(PathBuf, String)>::new());
+    assert!(opened.events.borrow().contains(&UpdaterEvent::Ready {
+        version: "0.99.0".into(),
+        waiting: true
+    }));
+    let _ = std::fs::remove_dir_all(&opened.dir);
+
+    let busy = rig_with(
+        cx,
+        Setup {
+            in_tray: true,
+            ..Setup::new(Policy::SelfUpdating, "0.9.5").auto()
+        },
+    );
+    busy.fake.serve("0.99.0", SIG_GOOD);
+    busy.busy.set(true);
+    turn_clock(SETTLE);
+    check(cx, &busy, false);
+    settle(cx, |cx| read(cx, &busy, |u| *u.install_state() == Install::Ready));
+    idle(cx);
+    assert!(runs(&busy).is_empty(), "a copy is running");
+    // The copy ends; the next tick installs it.
+    busy.busy.set(false);
+    tick(cx, &busy);
+    settle(cx, |_| *busy.quit.borrow() == 1);
+    assert_eq!(runs(&busy)[0].1, "/S /UPDATE /R /ARGS --tray");
+    let _ = std::fs::remove_dir_all(&busy.dir);
+}
