@@ -96,14 +96,14 @@ impl Request {
                     continue;
                 }
                 match target_with_mode(&path_arg, cwd, force_select) {
-                    Ok(t) => request.open.push(t),
-                    Err(other) => request.explorer.push(other),
+                    Goes::Here(t) => request.open.push(t),
+                    Goes::ToExplorer(other) => request.explorer.push(other),
                 }
                 continue;
             }
             match target(arg, cwd) {
-                Ok(target) => request.open.push(target),
-                Err(other) => request.explorer.push(other),
+                Goes::Here(target) => request.open.push(target),
+                Goes::ToExplorer(other) => request.explorer.push(other),
             }
         }
         request
@@ -153,26 +153,27 @@ fn parse_explorer_switch(
     Some((String::new(), force_select))
 }
 
-/// What the app opens for one argument, or else what File Explorer should get.
-///
-/// # Errors
-///
-/// The argument, or the path it resolves to, when Glint doesn't open it: a shell location, a path that doesn't exist, or one that is left to File Explorer.
-fn target(arg: &str, cwd: &Path) -> Result<Target, String> {
+/// Where one argument of a launch goes.
+enum Goes {
+    /// To this app, which opens it.
+    Here(Target),
+    /// To File Explorer, as this text (the argument, or the path it resolves to): a shell location, a path that
+    /// doesn't exist, or a folder left to File Explorer.
+    ToExplorer(String),
+}
+
+/// Where one argument goes: what the app opens, or else what File Explorer gets.
+fn target(arg: &str, cwd: &Path) -> Goes {
     target_with_mode(arg, cwd, false)
 }
 
 /// [`target`], where `force_select` (`/select`) highlights a folder or an archive file instead of opening it.
-///
-/// # Errors
-///
-/// The argument, or the path it resolves to, when Glint doesn't open it: a shell location, a path that doesn't exist, or one that is left to File Explorer.
-fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Result<Target, String> {
+fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Goes {
     // File Explorer passes a drive as "C:\" in quotes, which the command line reads as C:" since a
     // backslash before a quote escapes it.
     let arg = arg.trim_matches('"');
     if let Some(virtual_target) = resolve_virtual_location(arg) {
-        return Ok(virtual_target);
+        return Goes::Here(virtual_target);
     }
     let resolved_file_url = if arg
         .get(..7)
@@ -184,7 +185,7 @@ fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Result<Target,
     };
     let arg = resolved_file_url.as_deref().unwrap_or(arg);
     if is_shell_location(arg) {
-        return Err(arg.to_string());
+        return Goes::ToExplorer(arg.to_string());
     }
     let text = if Path::new(arg).is_absolute() || arg.starts_with(['~', '%']) {
         arg.to_string()
@@ -192,21 +193,21 @@ fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Result<Target,
         cwd.join(arg).to_string_lossy().into_owned()
     };
     let Ok(path) = fsx::normalize(&text) else {
-        return Err(arg.to_string());
+        return Goes::ToExplorer(arg.to_string());
     };
     let Some(info) = fsx::stat(Path::new(&path)) else {
-        return Err(path);
+        return Goes::ToExplorer(path);
     };
     if info.dir && !force_select {
         return if opens_here(&path) {
-            Ok(Target { path, select: None })
+            Goes::Here(Target { path, select: None })
         } else {
-            Err(path)
+            Goes::ToExplorer(path)
         };
     }
     // A zip or 7z archive opens like a folder (when it's opened with Glint), unless `/select` asked to highlight the archive file itself.
     if !info.dir && !force_select && archive::is_archive_name(&path) {
-        return Ok(Target { path, select: None });
+        return Goes::Here(Target { path, select: None });
     }
     // A file (or `/select,folder`): its parent folder, with the item selected.
     let folder = Path::new(&path)
@@ -214,12 +215,12 @@ fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Result<Target,
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_default();
     if !folder.is_empty() && opens_here(&folder) {
-        Ok(Target {
+        Goes::Here(Target {
             path: fsx::normalize(&folder).unwrap_or(folder),
             select: Some(path),
         })
     } else {
-        Err(path)
+        Goes::ToExplorer(path)
     }
 }
 
