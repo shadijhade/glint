@@ -25,7 +25,7 @@ use std::time::Duration;
 /// A boxed future, as core's functions are called.
 pub(super) type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 
-/// Why a batch wasn't renamed, or the details of the files weren't read.
+/// Why a batch wasn't renamed, or the files' details or marks weren't read.
 #[derive(Debug, thiserror::Error)]
 pub enum SourceError {
     #[error(transparent)]
@@ -148,8 +148,10 @@ enum MarksRead {
     Idle,
     /// Being read.
     Reading,
-    /// Read (or failed, which leaves the map empty): each item's label and tags as text, by path.
+    /// Read: each item's label and tags as text, by path.
     Ready(Arc<MarkText>),
+    /// Not read, and why: the two tokens are empty text, and the dialog says so under the preview.
+    Failed(Arc<SourceError>),
 }
 
 /// Whether the batch renamer builds names from explicit Find/Replace + Pattern rules or
@@ -302,7 +304,18 @@ impl BatchRename {
     pub fn reading(&self) -> bool {
         self.mode == RenameMode::Rules
             && ((wants_details(&self.rules.pattern) && !matches!(self.details, Details::Ready(_)))
-                || (wants_marks(&self.rules.pattern) && !matches!(self.marks, MarksRead::Ready(_))))
+                || (wants_marks(&self.rules.pattern) && matches!(self.marks, MarksRead::Idle | MarksRead::Reading)))
+    }
+
+    /// Why the items' labels and tags couldn't be read, while the pattern asks for them: the names leave them out.
+    #[must_use]
+    pub fn marks_failure(&self) -> Option<&SourceError> {
+        match &self.marks {
+            MarksRead::Failed(error) if self.mode == RenameMode::Rules && wants_marks(&self.rules.pattern) => {
+                Some(error)
+            }
+            _ => None,
+        }
     }
 
     /// Renaming is under way.
@@ -511,8 +524,8 @@ impl BatchRename {
     }
 
     /// Reads the items' marks through the tags hub's backend on core's runtime, once, and works out each
-    /// item's label and tags as text with the labels as they are when the marks land. A failure leaves the map
-    /// empty, so the two tokens are empty text.
+    /// item's label and tags as text with the labels as they are when the marks land. A failure is kept for the
+    /// dialog to say, and the two tokens are empty text.
     fn read_marks(&mut self, cx: &mut Context<Self>) {
         self.marks = MarksRead::Reading;
         let paths: Vec<String> = self.items.iter().map(|i| i.path.clone()).collect();
@@ -520,8 +533,10 @@ impl BatchRename {
         self.marks_task.hold(cx.spawn(async move |this, cx| {
             let found = reading.await;
             let _ = this.update(cx, |this, cx| {
-                let map = mark_map(paths, found, cx);
-                this.marks = MarksRead::Ready(Arc::new(map));
+                this.marks = match found {
+                    Ok(found) => MarksRead::Ready(Arc::new(mark_map(paths, found, cx))),
+                    Err(error) => MarksRead::Failed(Arc::new(error)),
+                };
                 this.resimulate();
                 cx.notify();
             });
@@ -563,11 +578,17 @@ pub(super) async fn media_map(
         .collect()
 }
 
-/// Reads the marks of `paths` through the tags hub's backend on core's runtime, in their order: none for a failed read,
-/// so `{label}` and `{tags}` are empty text.
-pub(super) fn marks_of(paths: Vec<String>, cx: &mut App) -> impl Future<Output = Vec<Marks>> + use<> {
+/// Reads the marks of `paths` through the tags hub's backend on core's runtime, in their order.
+///
+/// # Errors
+///
+/// When the read's task panics or is cancelled.
+pub(super) fn marks_of(
+    paths: Vec<String>,
+    cx: &mut App,
+) -> impl Future<Output = Result<Vec<Marks>, SourceError>> + use<> {
     let reading = crate::explorer::tags::hub(cx).read(cx).backend().read_marks(paths);
-    async move { core_bridge::call(reading).await.unwrap_or_default() }
+    async move { Ok(core_bridge::call(reading).await?) }
 }
 
 /// What `{label}` and `{tags}` stand for in each of `paths`, by path, from the marks [`marks_of`] found and the labels

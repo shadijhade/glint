@@ -226,6 +226,34 @@ fn a_quick_rename_with_a_clash_opens_the_dialog_with_its_pattern(cx: &mut TestAp
 }
 
 #[gpui_kit::test]
+fn a_quick_rename_by_marks_that_cant_be_read_renames_nothing_and_says_why(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let backend = FakeMarks {
+        fails: true,
+        ..FakeMarks::default()
+    };
+    visual.update(|_, cx| explorer::tags::init_with(cx, Arc::new(backend)));
+    let fake = Fake::default();
+    rename_as(
+        &mut visual,
+        &fake,
+        vec![item("C:\\Docs", "a.txt")],
+        &[],
+        "{tags}_{name}",
+    );
+
+    settle(&mut visual, "the notice", |cx| {
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            !window.find_all_by_role(Role::Alert).is_empty()
+        })
+    });
+    assert!(fake.batches().is_empty(), "no names without their tags");
+    assert!(!is_open(&mut visual));
+}
+
+#[gpui_kit::test]
 fn a_quick_rename_that_changes_nothing_says_so(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut visual = window(cx);

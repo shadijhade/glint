@@ -49,7 +49,8 @@ pub fn folder_name(template: &str, folder: &str, now: i64) -> Option<String> {
 /// Renames `items` by `pattern` at `now` in one go: the names the menu showed, all of them or none, with Undo after
 /// (`renamed`). A name that needs the person's eye (one that's taken, or that two items would share) opens the batch
 /// rename dialog with the pattern in it instead, rows marked. An item a program holds open stops the batch with
-/// nothing renamed, and core's error says which program.
+/// nothing renamed, and core's error says which program; so do labels and tags that the pattern asks for and that
+/// can't be read.
 ///
 /// The items are the menu's own, which named its rows by them. The names that are taken are the folder on screen's,
 /// when it lists the items; for another folder's items core says so itself.
@@ -86,7 +87,21 @@ pub(super) fn rename_as_with(
                 None => None,
             };
             let _ = cx.update(|window, cx| {
-                let marks = marks.map(|found| mark_map(item_paths, found, cx));
+                let marks = match marks.transpose() {
+                    Ok(found) => found.map(|found| mark_map(item_paths, found, cx)),
+                    // Without them the names would leave the labels and tags out, and nobody would see it.
+                    Err(error) => {
+                        window.push_notification(
+                            Notification::error(t!(
+                                "Couldn't read the items' labels and tags: {reason}",
+                                reason = error.to_string()
+                            ))
+                            .title(t!("Couldn't rename the items")),
+                            cx,
+                        );
+                        return;
+                    }
+                };
                 let rules = rules_of(&pattern);
                 let simulation = simulate(&items, &existing, &rules, media.as_ref(), marks.as_ref(), now);
                 if simulation.conflict_count > 0 {

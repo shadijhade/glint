@@ -8,7 +8,7 @@ use super::engine::{
 use super::model::{Applied, BatchRename, DiffCache, LastBatch, Source, SourceError, gather, remember, renamed};
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::kit::prelude::*;
-use crate::testing::{role_of, settle, window};
+use crate::testing::{has_id, role_of, settle, window};
 use crate::{explorer, testing};
 use glint_core::batch_rename::{self, BatchRenameResult, RenamePair};
 use glint_model::chardiff::Edit;
@@ -1070,12 +1070,13 @@ fn details_are_read_once_when_the_pattern_asks_and_renaming_waits_for_them(cx: &
 }
 
 /// A fake for the tags hub's backend: answers `read_marks` from a map, counts and remembers its calls, and
-/// waits at `gate` when there is one.
+/// waits at `gate` when there is one. With `fails`, the read's task panics instead.
 #[derive(Clone, Default)]
 struct FakeMarks {
     known: Arc<Mutex<HashMap<String, glint_model::marks::Marks>>>,
     asked: Arc<Mutex<Vec<Vec<String>>>>,
     gate: Arc<Mutex<Option<async_channel::Receiver<()>>>>,
+    fails: bool,
 }
 
 impl explorer::tags::Backend for FakeMarks {
@@ -1096,9 +1097,13 @@ impl explorer::tags::Backend for FakeMarks {
         self.asked.lock().unwrap().push(paths.clone());
         let known = self.known.lock().unwrap().clone();
         let wait = self.gate.lock().unwrap().clone();
+        let fails = self.fails;
         Box::pin(async move {
             if let Some(wait) = wait {
                 let _ = wait.recv().await;
+            }
+            if fails {
+                return glint_core::host::async_runtime::spawn(async { panic!("the marks store is gone") }).await;
             }
             Ok(paths
                 .iter()
@@ -1157,6 +1162,44 @@ fn marks_are_read_once_when_label_or_tags_first_appears_and_renaming_waits_for_t
     // More typing, and the other token, don't read again.
     type_into(&mut visual, &pattern, " {tags}");
     assert_eq!(backend.asked.lock().unwrap().len(), 1);
+}
+
+#[gpui_kit::test]
+fn marks_that_cant_be_read_are_said_under_the_preview_and_the_names_leave_them_out(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let backend = FakeMarks {
+        fails: true,
+        ..FakeMarks::default()
+    };
+    let docs = vec![item("C:\\Docs", "a.pdf")];
+    let shared = backend.clone();
+    visual.update(|_, cx| explorer::tags::init_with(cx, Arc::new(shared)));
+    let view = open_items(&mut visual, &Fake::default(), docs, &[]);
+    let (pattern, model) = view.read_with(&visual, |v, _| (v.pattern.clone(), v.model.clone()));
+    visual.update(|window, cx| pattern.update(cx, |p, cx| p.set_value("", window, cx)));
+    type_into(&mut visual, &pattern, "{tags}-{name}");
+    settle(&mut visual, "the marks", |cx| !model.read_with(cx, |m, _| m.reading()));
+
+    let reason = model
+        .read_with(&visual, |m, _| m.marks_failure().map(ToString::to_string))
+        .expect("the failure is kept");
+    let line = visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.try_find("batch-rename-marks-failed")
+    });
+    let line = line.expect("the failure is said under the preview");
+    assert_eq!(line.role(), Some(Role::Alert));
+    assert_eq!(
+        line.label(),
+        Some(format!("Couldn't read the items' labels and tags, so the names leave them out: {reason}").as_str())
+    );
+    assert_eq!(new_names(&mut visual, &model), ["-a.pdf"]);
+    // Without the tokens, nothing is missing and nothing is said.
+    visual.update(|window, cx| pattern.update(cx, |p, cx| p.set_value("", window, cx)));
+    type_into(&mut visual, &pattern, "{name}-x");
+    assert!(model.read_with(&visual, |m, _| m.marks_failure().is_none()));
+    assert!(!has_id(&mut visual, "batch-rename-marks-failed"));
 }
 
 #[gpui_kit::test]

@@ -350,7 +350,7 @@ impl Render for BatchRenameDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
         let mono = theme::mono_font(cx);
-        let (mode, rules, examples, synthesized, sim, reading, running, count, doubt) = {
+        let (mode, rules, examples, synthesized, sim, reading, running, count, doubt, marks_failed) = {
             let model = self.model.read(cx);
             (
                 model.mode(),
@@ -362,6 +362,7 @@ impl Render for BatchRenameDialog {
                 model.running(),
                 model.items().len(),
                 model.doubt().clone(),
+                model.marks_failure().map(|error| Self::marks_failed(error, &t)),
             )
         };
         let can_apply = self.model.read(cx).can_apply();
@@ -416,6 +417,7 @@ impl Render for BatchRenameDialog {
                     .children(cards),
             )
             .child(self.preview_box(preview, Self::list_height(window), &t))
+            .children(marks_failed)
             .child(footer)
     }
 }

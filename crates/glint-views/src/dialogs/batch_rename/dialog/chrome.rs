@@ -1,8 +1,9 @@
-//! The dialog's frame: the mode switch, the header, the footer and the status line.
+//! The dialog's frame: the mode switch, the header, the footer and the status line, and the line that says the
+//! items' marks couldn't be read.
 
 use super::BatchRenameDialog;
 use crate::dialogs::batch_rename::engine::Simulation;
-use crate::dialogs::batch_rename::model::{Applied, RenameMode, undo_batch};
+use crate::dialogs::batch_rename::model::{Applied, RenameMode, SourceError, undo_batch};
 use crate::explorer::UndoId;
 use crate::kit::prelude::*;
 use crate::{t, theme};
@@ -85,6 +86,22 @@ impl BatchRenameDialog {
                     .disabled(running)
                     .on_click(cx.listener(|this, _, window, cx| this.reset(window, cx))),
             )
+    }
+
+    /// The line under the preview when the items' labels and tags couldn't be read, and why.
+    pub(super) fn marks_failed(error: &SourceError, t: &theme::Tokens) -> impl IntoElement + use<> {
+        let said = t!(
+            "Couldn't read the items' labels and tags, so the names leave them out: {reason}",
+            reason = error.to_string()
+        );
+        div()
+            .id("batch-rename-marks-failed")
+            .role(Role::Alert)
+            .aria_label(said.clone())
+            .test_support()
+            .text_size(theme::size::XS)
+            .text_color(t.destructive)
+            .child(said)
     }
 
     /// The status line, Cancel and the Rename button.
