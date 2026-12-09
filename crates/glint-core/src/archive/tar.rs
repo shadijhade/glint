@@ -240,7 +240,9 @@ fn read_extended<R: Read>(
 /// (none for devices, FIFOs and volume labels), and how many bytes of data it stores.
 fn entry_of(block: &[u8; 512], kind: u8, size: u64, data_at: u64, pending: &mut Pending) -> (u64, Option<Entry>) {
     let ustar = block[257..263] == *b"ustar\0";
-    let path = pending.pax.path.take().or(pending.long_name.take()).unwrap_or_else(|| {
+    // Each pending name is taken even when another wins, so none is left over for the next entry.
+    let long_name = pending.long_name.take();
+    let path = pending.pax.path.take().or(long_name).unwrap_or_else(|| {
         let own = text(&block[..100]);
         // ustar's prefix holds the folders of a path too long for the name field.
         let prefix = if ustar { text(&block[345..500]) } else { &[] };
@@ -250,11 +252,12 @@ fn entry_of(block: &[u8; 512], kind: u8, size: u64, data_at: u64, pending: &mut 
             format!("{}/{}", name(prefix), name(own))
         }
     });
+    let long_link = pending.long_link.take();
     let link = pending
         .pax
         .link
         .take()
-        .or(pending.long_link.take())
+        .or(long_link)
         .unwrap_or_else(|| name(text(&block[157..257])));
     let size = pending.pax.size.take().unwrap_or(size);
     let modified = pending
