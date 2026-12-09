@@ -4,6 +4,7 @@
 use super::search::Collector;
 use super::source::{Fut, SourceError};
 use super::*;
+use crate::explorer::fake::path_with_unit;
 use crate::testing;
 use glint_model::entries::{RawEntry, with_details};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
@@ -15,7 +16,7 @@ use std::cell::RefCell;
 struct Log {
     asked: Vec<(Vec<String>, String, Options)>,
     cancelled: usize,
-    opened: Vec<String>,
+    opened: Vec<PathBuf>,
     jumped: Vec<String>,
     dragged: Vec<Vec<PathBuf>>,
 }
@@ -24,7 +25,7 @@ struct Log {
 struct FakeSource {
     drives: Vec<String>,
     corpus: Vec<FileEntry>,
-    open_answer: Result<Option<String>, SourceError>,
+    open_answer: Result<Option<PathBuf>, SourceError>,
     dialog: bool,
     jump_answer: bool,
     refuse: Option<String>,
@@ -92,7 +93,7 @@ impl Source for FakeSource {
         self.log.borrow_mut().cancelled += 1;
     }
 
-    fn open(&self, path: String) -> Fut<Result<Option<String>, SourceError>> {
+    fn open(&self, path: PathBuf) -> Fut<Result<Option<PathBuf>, SourceError>> {
         self.log.borrow_mut().opened.push(path);
         let answer = self.open_answer.clone();
         Box::pin(async move { answer })
@@ -376,7 +377,10 @@ fn enter_opens_a_file_with_its_app_and_puts_the_window_away(cx: &mut TestAppCont
     let mut rig = rig(cx, false, FakeSource::new());
     rig.search("report");
     rig.press("enter");
-    assert_eq!(rig.log.borrow().opened, [r"C:\Users\me\Documents\report.pdf"]);
+    assert_eq!(
+        rig.log.borrow().opened,
+        [PathBuf::from(r"C:\Users\me\Documents\report.pdf")]
+    );
     assert_eq!(rig.events(), [QuickSearchEvent::Hide]);
 }
 
@@ -408,6 +412,69 @@ fn a_shortcut_to_a_folder_opens_that_folder_in_glint_and_a_failure_shows_the_fil
             dir: false
         })
     );
+}
+
+#[gpui_kit::test]
+fn a_result_whose_name_is_not_valid_unicode_is_opened_and_shown_at_its_exact_path(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let odd = path_with_unit(r"C:\Users\me\odd", 0xD800, ".txt");
+    let odd_folder = path_with_unit(r"D:\Work\odd", 0xDC00, "");
+    let mut source = FakeSource::new();
+    source.corpus = vec![with_details(
+        RawEntry {
+            name: odd.file_name().unwrap_or_default().to_os_string(),
+            path: Some(odd.clone()),
+            ..Default::default()
+        },
+        "",
+    )];
+    // A shortcut to a folder that isn't valid Unicode either.
+    source.open_answer = Ok(Some(odd_folder.clone()));
+    let mut rig = rig(cx, false, source);
+    rig.search("odd");
+    rig.press("alt-enter");
+    assert_eq!(
+        rig.events(),
+        [QuickSearchEvent::Reveal {
+            path: odd.clone(),
+            dir: false
+        }]
+    );
+    rig.press("enter");
+    assert_eq!(rig.log.borrow().opened, [odd]);
+    assert_eq!(
+        rig.events().last(),
+        Some(&QuickSearchEvent::Reveal {
+            path: odd_folder,
+            dir: true
+        })
+    );
+}
+
+#[gpui_kit::test]
+fn a_used_folder_whose_name_is_not_valid_unicode_opens_at_its_exact_path(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, FakeSource::new());
+    let odd = path_with_unit(r"D:\Work\odd", 0xD800, "");
+    let saved = std::env::temp_dir().join(format!("glint-quick-search-odd-test-{}.json", std::process::id()));
+    let _ = std::fs::remove_file(&saved);
+    rig.visual.update(|window, cx| {
+        persistence::init_at(cx, &saved);
+        persistence::update_app(cx, |app| {
+            let visit = Visit {
+                count: 3,
+                last: glint_model::format::now_ms(),
+            };
+            app.visits
+                .insert(Location::from_path(odd.clone()).map_key().into_owned(), visit);
+        });
+        rig.view.update(cx, |quick, cx| quick.shown(window, cx));
+    });
+    rig.settle();
+    let _ = std::fs::remove_file(&saved);
+    assert_eq!(rig.rows(), ["odd\u{FFFD}"]);
+    rig.press("enter");
+    assert_eq!(rig.events(), [QuickSearchEvent::Reveal { path: odd, dir: true }]);
 }
 
 #[gpui_kit::test]
@@ -583,7 +650,10 @@ fn a_click_opens_a_result_and_an_alt_click_shows_it_in_glint(cx: &mut TestAppCon
         window.click(("quick-search-row", 2usize), cx);
     });
     rig.settle();
-    assert_eq!(rig.log.borrow().opened, [r"C:\Users\me\Documents\annual report.docx"]);
+    assert_eq!(
+        rig.log.borrow().opened,
+        [PathBuf::from(r"C:\Users\me\Documents\annual report.docx")]
+    );
     rig.visual.update(|window, cx| {
         window.render_frame(cx);
         window.click_with_modifiers(
@@ -655,7 +725,10 @@ fn arabic_names_are_found_marked_and_named_as_they_are(cx: &mut TestAppContext) 
     assert!(lead.origin.x > input.origin.x, "the icon is on the right in Arabic");
     // Enter on the Arabic file opens it by its path.
     rig.press("enter");
-    assert_eq!(rig.log.borrow().opened, ["C:\\مستندات\\تقرير الربع 1.pdf"]);
+    assert_eq!(
+        rig.log.borrow().opened,
+        [PathBuf::from("C:\\مستندات\\تقرير الربع 1.pdf")]
+    );
     testing::set_rtl(false);
 }
 

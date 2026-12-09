@@ -107,7 +107,7 @@ pub enum QuickSearchEvent {
     Hide,
     /// Show `path` in Glint: a folder (`dir`) opens in a new tab; a file's folder opens with the file selected. The
     /// window has been put away. Heard through the hub [`init`] returns.
-    Reveal { path: String, dir: bool },
+    Reveal { path: PathBuf, dir: bool },
 }
 
 /// A press on a result that may become a drag out of the window.
@@ -262,7 +262,7 @@ impl QuickSearch {
     }
 
     /// Shows `path` in Glint and puts the window away.
-    fn reveal(&mut self, path: String, dir: bool, cx: &mut Context<Self>) {
+    fn reveal(&mut self, path: PathBuf, dir: bool, cx: &mut Context<Self>) {
         self.was_active = false;
         cx.emit(QuickSearchEvent::Reveal { path, dir });
     }
@@ -272,22 +272,18 @@ impl QuickSearch {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
-        // A visit is kept under its folder's map key, and the rows name folders as text.
-        let visits: Vec<(String, Visit)> = persistence::app(cx)
+        // A visit is kept under its folder's map key.
+        let visits: Vec<(Location, Visit)> = persistence::app(cx)
             .map(|saved| {
                 saved
                     .visits
                     .iter()
-                    .map(|(key, visit)| (Location::from_map_key(key).text().into_owned(), *visit))
+                    .map(|(key, visit)| (Location::from_map_key(key), *visit))
                     .collect()
             })
             .unwrap_or_default();
-        let folders = used_folders(
-            visits.iter().map(|(path, visit)| (path.as_str(), *visit)),
-            USED_FOLDERS,
-            now,
-        );
-        let recent: Vec<FileEntry> = folders.iter().map(|path| folder_entry(path)).collect();
+        let folders = used_folders(visits.iter().map(|(folder, visit)| (folder, *visit)), USED_FOLDERS, now);
+        let recent: Vec<FileEntry> = folders.iter().map(folder_entry).collect();
         if recent != self.recent {
             self.recent = recent;
             cx.notify();
@@ -454,10 +450,10 @@ impl QuickSearch {
     /// Folders open in Glint (or, summoned over an Open or Save As dialog, in that dialog); files with their app,
     /// or in Glint with Alt.
     fn open(&mut self, entry: FileEntry, in_glint: bool, cx: &mut Context<Self>) {
-        // Each place the item goes (the dialog, Windows, a tab of Glint) takes its path as text.
-        let path = into_text(entry.path);
+        let path = entry.path;
         if entry.dir && !in_glint && self.over_dialog {
-            let jumping = self.source.jump(path.clone());
+            // The dialog is put in a folder by its text (glint-core's `quick_jump`).
+            let jumping = self.source.jump(into_text(&path));
             cx.spawn(async move |this, cx| {
                 let jumped = jumping.await;
                 this.update(cx, |this, cx| {

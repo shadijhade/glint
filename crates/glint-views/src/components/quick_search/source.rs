@@ -84,7 +84,7 @@ pub trait Source {
 
     /// Opens a file with its app, a program, a folder in File Explorer's way: `Some(folder)` when the item was a
     /// shortcut to a folder, for Glint to open.
-    fn open(&self, path: String) -> Fut<Result<Option<String>, SourceError>>;
+    fn open(&self, path: PathBuf) -> Fut<Result<Option<PathBuf>, SourceError>>;
 
     /// Whether Quick Search was summoned over an Open or Save As dialog (`quick_dialog`).
     fn over_dialog(&self) -> bool;
@@ -207,15 +207,12 @@ impl Source for CoreSource {
         });
     }
 
-    fn open(&self, path: String) -> Fut<Result<Option<String>, SourceError>> {
+    fn open(&self, path: PathBuf) -> Fut<Result<Option<PathBuf>, SourceError>> {
         let Some(window) = self.app.window(super::window::LABEL) else {
             return Box::pin(async { Err(SourceError::NoWindow) });
         };
-        let running = glint_core::host::async_runtime::spawn(glint_core::shell::open_item(window, path.into()));
-        Box::pin(async move {
-            let folder = running.await?.map_err(|e| SourceError::Refused(e.to_string()))?;
-            Ok(folder.map(glint_model::paths::into_text))
-        })
+        let running = glint_core::host::async_runtime::spawn(glint_core::shell::open_item(window, path));
+        Box::pin(async move { running.await?.map_err(|e| SourceError::Refused(e.to_string())) })
     }
 
     fn over_dialog(&self) -> bool {

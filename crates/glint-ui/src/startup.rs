@@ -638,16 +638,15 @@ fn start_quick_search(cx: &mut App) {
     let hub = quick_search::init(cx);
     cx.subscribe(&hub, |_, event: &quick_search::QuickSearchEvent, cx| {
         if let quick_search::QuickSearchEvent::Reveal { path, dir } = event {
-            // Quick Search names what it found as text.
             let target = if *dir {
                 explorer::LaunchTarget {
-                    path: Location::parse(path),
+                    path: Location::from_path(path.clone()),
                     select: None,
                 }
             } else {
                 explorer::LaunchTarget {
-                    path: Location::parse(&glint_model::paths::parent_path(path)),
-                    select: Some(PathBuf::from(path)),
+                    path: Location::from_path(path.clone()).parent(),
+                    select: Some(path.clone()),
                 }
             };
             explorer::explorer(cx).update(cx, |explorer, cx| explorer.open_requested(&[target], cx));

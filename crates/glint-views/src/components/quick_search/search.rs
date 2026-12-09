@@ -9,14 +9,15 @@
 use crate::t;
 use glint_model::entries::{FileEntry, is_hidden};
 use glint_model::format::{format_count, format_duration};
-use glint_model::paths::{base_name, into_text};
+use glint_model::location::Location;
+use glint_model::paths::into_text;
 use glint_model::rank::{Visit, frecency, typo_distance};
 use glint_model::text::is_space;
 use gpui_kit::SharedString;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::os::windows::ffi::OsStrExt as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The search lane core knows Quick Search's search by, so a newer query ends the older one and Stop can end it.
 pub const LANE: &str = "quick";
@@ -211,13 +212,17 @@ pub fn status_line(engine: &str, fuzzy: bool, count: usize, limited: bool, elaps
 /// under the last one.
 ///
 /// The command palette ranks the folders it offers the same way, with its own copy.
-pub fn used_folders<'a>(visits: impl IntoIterator<Item = (&'a str, Visit)>, limit: usize, now: i64) -> Vec<String> {
+pub fn used_folders<'a>(
+    visits: impl IntoIterator<Item = (&'a Location, Visit)>,
+    limit: usize,
+    now: i64,
+) -> Vec<Location> {
     // Lower-case spelling → place in `folders`.
     let mut place: HashMap<String, usize> = HashMap::new();
-    let mut folders: Vec<(&str, f64)> = Vec::new();
-    for (path, visit) in visits {
-        let folder = (path, frecency(&visit, now));
-        let at = *place.entry(path.to_lowercase()).or_insert(folders.len());
+    let mut folders: Vec<(&Location, f64)> = Vec::new();
+    for (location, visit) in visits {
+        let folder = (location, frecency(&visit, now));
+        let at = *place.entry(location.lower_key()).or_insert(folders.len());
         match folders.get_mut(at) {
             Some(slot) => *slot = folder,
             None => folders.push(folder),
@@ -228,25 +233,21 @@ pub fn used_folders<'a>(visits: impl IntoIterator<Item = (&'a str, Visit)>, limi
     folders
         .into_iter()
         .take(limit)
-        .map(|(path, _)| path.to_string())
+        .map(|(location, _)| location.clone())
         .collect()
 }
 
-/// A used folder as a result row: a folder, named by its last part (the whole path for a drive).
+/// A used folder as a result row: a folder at its exact path, named by its last part (the whole path for a drive).
 #[must_use]
-pub fn folder_entry(path: &str) -> FileEntry {
-    let name = match base_name(path) {
-        "" => path,
-        name => name,
-    };
+pub fn folder_entry(folder: &Location) -> FileEntry {
     FileEntry {
-        name: name.to_string(),
-        path: path.into(),
+        name: folder.base_name().into_owned(),
+        path: PathBuf::from(folder.os_text().into_owned()),
         dir: true,
         size: 0,
         modified: 0,
         attrs: 0,
-        lower: path.to_lowercase(),
+        lower: folder.text().to_lowercase(),
         ext_at: glint_model::entries::NO_EXT,
         origin: None,
     }
@@ -426,21 +427,27 @@ mod tests {
             (r"C:\Old", visit(1, day(30))),    // 0.25
             (r"c:\photos", visit(1, day(0))),  // 4 (opened within the hour)
         ];
-        assert_eq!(used_folders(visits, 8, now), [r"c:\photos", r"C:\Work", r"C:\Old"]);
-        assert_eq!(used_folders(visits, 1, now), [r"c:\photos"]);
+        let visits = visits.map(|(path, visit)| (Location::from_path(path), visit));
+        let ranked = |limit: usize| -> Vec<String> {
+            let folders = used_folders(visits.iter().map(|(folder, visit)| (folder, *visit)), limit, now);
+            folders.iter().map(|folder| folder.text().into_owned()).collect()
+        };
+        assert_eq!(ranked(8), [r"c:\photos", r"C:\Work", r"C:\Old"]);
+        assert_eq!(ranked(1), [r"c:\photos"]);
         // Ties keep the order the folders came in.
-        let tie = used_folders([(r"C:\A", Visit::default()), (r"C:\B", Visit::default())], 8, now);
-        assert_eq!(tie, [r"C:\A", r"C:\B"]);
+        let (a, b) = (Location::from_path(r"C:\A"), Location::from_path(r"C:\B"));
+        let tie = used_folders([(&a, Visit::default()), (&b, Visit::default())], 8, now);
+        assert_eq!(tie, [a, b]);
     }
 
     #[test]
     fn a_used_folder_row_is_a_folder_named_by_its_last_part() {
-        let row = folder_entry(r"C:\Users\me\Projects\");
+        let row = folder_entry(&Location::from_path(r"C:\Users\me\Projects\"));
         assert!(row.dir);
         assert_eq!(row.name, "Projects");
         assert_eq!(row.path, Path::new(r"C:\Users\me\Projects\"));
         // A drive is named as the path helper names it.
-        assert_eq!(folder_entry(r"C:\").name, "C:");
-        assert_eq!(folder_entry("").name, "");
+        assert_eq!(folder_entry(&Location::from_path(r"C:\")).name, "C:");
+        assert_eq!(folder_entry(&Location::default()).name, "");
     }
 }
