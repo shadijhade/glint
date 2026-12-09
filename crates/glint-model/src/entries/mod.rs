@@ -13,8 +13,6 @@ mod sort;
 #[cfg(test)]
 mod tests;
 
-#[cfg(test)]
-pub use filter::prop_test_now;
 pub use filter::{
     EntryTest, FactsTest, has_filter_or_path, has_marks_filter, has_prop_filter, matcher, matcher_at, matcher_marks,
     prop_test, terms,

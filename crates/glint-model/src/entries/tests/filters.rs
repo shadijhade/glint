@@ -43,10 +43,9 @@ fn path_terms_match_the_whole_path() {
     assert_eq!(find("path:X\\*.MD"), "c.md");
     assert_eq!(find("c:/x/ txt"), "a.txt,B.txt");
     assert_eq!(find("y\\b"), "");
-    // Squeezed and trimmed separators, the extended-length prefix, and path: with nothing after it.
+    // Squeezed and trimmed separators and the extended-length prefix.
     assert_eq!(find("x\\\\\\b"), "b,B.txt");
     assert_eq!(find("\\\\?\\c:\\x\\a.txt"), "a.txt");
-    assert_eq!(find("path:"), "b,a.txt,c.md,B.txt");
     assert_eq!(find("c:\\x\\"), "b,a.txt,c.md,B.txt");
 }
 
@@ -173,7 +172,7 @@ fn property_filters_that_do_not_read_right_are_none() {
         let (key, value) = bad.split_once(':').unwrap();
         assert!(prop_test(key, value, 0).is_none(), "{bad}");
     }
-    assert!(prop_test_now("colour", "red").is_none());
+    assert!(prop_test("colour", "red", 0).is_none());
 }
 
 #[test]
@@ -191,12 +190,6 @@ fn property_filter_edges() {
     assert!(prop_test("taken", "2024-00", 0).is_none());
     assert!(prop_test("taken", "2024-06-00", 0).is_none());
     assert!(prop_test("taken", "2024-06-31", 0).is_none());
-    // Years 0000 to 0099 mean 1900 to 1999, as in JavaScript's Date.
-    let old = prop_test("taken", "0024", 0).unwrap();
-    assert!(old(&MediaFacts {
-        taken: Some(day(1924, 7, 1)),
-        ..MediaFacts::default()
-    }));
     // A file that says nothing of a field never passes its filter.
     assert!(!hold_all(&MediaFacts::default(), "width:>0") && !hold_all(&MediaFacts::default(), "taken:2024"));
 }

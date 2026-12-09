@@ -10,6 +10,7 @@ use super::*;
 
 mod filters;
 mod marks;
+mod query;
 
 fn entry_with(name: &str, size: u64, modified: i64) -> FileEntry {
     let mut e = entry(name);
