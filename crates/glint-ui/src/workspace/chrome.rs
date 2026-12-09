@@ -13,12 +13,13 @@ use crate::components::palette;
 use crate::components::preview;
 use crate::components::tab_strip::menu as tab_menu;
 use crate::explorer;
-use crate::explorer::{Explorer, Tab};
+use crate::explorer::{Explorer, KnownFolder, Tab};
 use crate::kit::prelude::*;
 use crate::{actions, dialogs, state, t, theme};
 use glint_model::location::Location;
-use glint_model::paths::into_text;
+use glint_model::paths::{KnownId, into_text};
 use glint_model::store::ViewMode;
+use std::sync::Arc;
 use std::time::Instant;
 
 impl Workspace {
@@ -30,7 +31,7 @@ impl Workspace {
 
     /// The color of the place the active pane shows: a special place's own, the nearest known folder's it is in
     /// (Documents, and everything under it), else the accent.
-    pub(super) fn place_tone(cx: &App) -> Hsla {
+    pub(super) fn place_tone(&mut self, cx: &App) -> Hsla {
         use glint_model::location::Place;
         let explorer = explorer::explorer(cx).read(cx);
         let accent = theme::tokens(cx).primary;
@@ -43,26 +44,13 @@ impl Workspace {
             Location::Place(Place::Recent) => theme::Place::Recent,
             Location::Place(Place::Gallery) => theme::Place::Gallery,
             Location::Disk(_) | Location::Archive { .. } => {
-                return Self::known_tone(explorer, &tab.location, cx).unwrap_or(accent);
+                match self.known_place.of(&tab.location, explorer.known_folders()) {
+                    Some(id) => theme::Place::Known(id),
+                    None => return accent,
+                }
             }
         };
         theme::place_tone(place, cx)
-    }
-
-    /// The tone of the deepest known folder that `folder` is, or is in.
-    fn known_tone(explorer: &Explorer, folder: &Location, cx: &App) -> Option<Hsla> {
-        // The known folders are compared with the folder's text, in any case.
-        let lower = folder.text().to_lowercase();
-        explorer
-            .known_folders()
-            .iter()
-            .filter(|known| {
-                let base = into_text(&known.path).to_lowercase();
-                let base = base.trim_end_matches('\\');
-                lower == base || lower.strip_prefix(base).is_some_and(|rest| rest.starts_with('\\'))
-            })
-            .max_by_key(|known| known.path.as_os_str().len())
-            .map(|known| theme::place_tone(theme::Place::Known(known.id), cx))
     }
 
     /// The light behind the window: a wash of the place's color from the top, fullest over the rail, under
@@ -72,7 +60,7 @@ impl Workspace {
         use gpui_kit::{Animation, AnimationExt as _};
         crate::art::set_scale(window.scale_factor());
         let (dark, rtl) = (theme::tokens(cx).dark, crate::i18n::is_rtl());
-        let hue = Self::place_tone(cx).h;
+        let hue = self.place_tone(cx).h;
         match self.light.hue {
             // A few degrees is the same light (pictures are shared within 3°), wrapping cleanly across red (0 / 1).
             Some(now) => {
@@ -198,11 +186,11 @@ impl Workspace {
     fn mark(&self, cx: &mut Context<Self>) -> impl IntoElement {
         thread_local! {
             // The picture is built once and shared by every redraw of the bar.
-            static MARK: std::sync::Arc<Image> = {
+            static MARK: Arc<Image> = {
                 // The drawing is 1024 units square; asked for at 40 px it is sharp at 20 px on any screen.
                 let svg = include_str!("../../../glint/installer/logo.svg")
                     .replacen("width=\"1024\" height=\"1024\"", "width=\"40\" height=\"40\"", 1);
-                std::sync::Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into_bytes()))
+                Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into_bytes()))
             };
         }
         let open = self.mark_menu.is_some();
@@ -318,6 +306,46 @@ impl Render for Workspace {
             // Above all of it: hop mode's badges, while the mode is on.
             .child(self.hop.clone())
     }
+}
+
+/// The deepest known folder a folder is, or is in, kept until the folder or the list of known folders changes. The
+/// light asks on every frame, and each answer compares the folder with every known folder's path.
+#[derive(Default)]
+pub(super) struct KnownPlace {
+    /// The folder and the list the answer is for. Holding the list keeps its allocation from being reused by a
+    /// newer list, which would then look like this one.
+    asked: Option<(Location, Arc<[KnownFolder]>)>,
+    answer: Option<KnownId>,
+}
+
+impl KnownPlace {
+    /// The deepest of `known` that `folder` is, or is in.
+    pub(super) fn of(&mut self, folder: &Location, known: &Arc<[KnownFolder]>) -> Option<KnownId> {
+        let fresh = self
+            .asked
+            .as_ref()
+            .is_some_and(|(asked, list)| asked == folder && Arc::ptr_eq(list, known));
+        if !fresh {
+            self.answer = deepest_known(folder, known);
+            self.asked = Some((folder.clone(), Arc::clone(known)));
+        }
+        self.answer
+    }
+}
+
+/// The deepest of `known` that `folder` is, or is in.
+fn deepest_known(folder: &Location, known: &[KnownFolder]) -> Option<KnownId> {
+    // The known folders are compared with the folder's text, in any case.
+    let lower = folder.text().to_lowercase();
+    known
+        .iter()
+        .filter(|known| {
+            let base = into_text(&known.path).to_lowercase();
+            let base = base.trim_end_matches('\\');
+            lower == base || lower.strip_prefix(base).is_some_and(|rest| rest.starts_with('\\'))
+        })
+        .max_by_key(|known| known.path.as_os_str().len())
+        .map(|known| known.id)
 }
 
 /// What the menu under Glint's mark offers. A row carries its item's tag, which comes back when the row is chosen.

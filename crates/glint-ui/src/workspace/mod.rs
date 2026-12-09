@@ -177,6 +177,8 @@ pub(crate) struct Workspace {
     sidebar_drag: Option<(Pixels, Pixels)>,
     /// The light behind the window: the hue it has, and the one it is leaving.
     light: Light,
+    /// The known folder the active pane's folder is in, which colors the light.
+    known_place: chrome::KnownPlace,
     /// Whether the bar was last told folder sizes are being measured.
     sizing: bool,
     /// Each pane's README card above its files, with the README's path, while the folder has one.
@@ -267,6 +269,7 @@ impl Workspace {
             sidebar_width: SIDEBAR_START,
             sidebar_drag: None,
             light: Light::default(),
+            known_place: chrome::KnownPlace::default(),
             sizing: false,
             readmes: [None, None],
             readmes_found: [None, None],

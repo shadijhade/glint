@@ -1,6 +1,6 @@
 //! Tests of the main window.
 
-use super::chrome::{MarkItem, dragged_preview_width};
+use super::chrome::{KnownPlace, MarkItem, dragged_preview_width};
 use super::commands::unblock_failure;
 use super::{SIDEBAR, SIDEBAR_START, Shown, Workspace};
 use crate::components::disk_usage;
@@ -24,7 +24,7 @@ use crate::testing::{self, bounds_of, role_of};
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::path::{Path, PathBuf};
-use std::sync::PoisonError;
+use std::sync::{Arc, PoisonError};
 
 fn open(cx: &mut TestAppContext, rtl: bool) -> VisualTestContext {
     open_workspace(cx, rtl).0
@@ -149,6 +149,28 @@ fn the_window_holds_the_views_and_the_marks_menu_opens_the_shortcuts(cx: &mut Te
 }
 
 #[test]
+fn the_known_folder_of_a_folder_is_found_again_when_the_folder_or_the_known_folders_change() {
+    let documents = |path: &str| -> Arc<[explorer::KnownFolder]> {
+        Arc::from([explorer::KnownFolder {
+            id: explorer::KnownId::Documents,
+            name: "Documents",
+            path: path.into(),
+        }])
+    };
+    let mut place = KnownPlace::default();
+    let known = documents("C:\\Users\\Ann\\Documents");
+    let taxes = Location::parse("C:\\Users\\Ann\\documents\\Taxes");
+    assert_eq!(place.of(&taxes, &known), Some(explorer::KnownId::Documents));
+    assert_eq!(place.of(&taxes, &known), Some(explorer::KnownId::Documents));
+    // Documents moved: the same folder is looked up in the new list.
+    let moved = documents("D:\\Documents");
+    assert_eq!(place.of(&taxes, &moved), None);
+    // Another folder is looked up in the same list.
+    let moved_taxes = Location::parse("D:\\Documents\\Taxes");
+    assert_eq!(place.of(&moved_taxes, &moved), Some(explorer::KnownId::Documents));
+}
+
+#[test]
 fn each_row_of_the_marks_menu_comes_back_as_its_own_item() {
     for item in MarkItem::ALL {
         assert_eq!(MarkItem::of_tag(item.tag()), Some(item));
@@ -222,18 +244,19 @@ fn the_windows_light_is_the_color_of_the_place_shown_and_turns_when_the_place_ch
             theme::tokens(cx).primary,
         )
     });
+    let tone = |visual: &mut VisualTestContext| visual.update(|_, cx| workspace.update(cx, |w, cx| w.place_tone(cx)));
     go(&mut visual, "C:\\Work");
-    assert_eq!(visual.update(|_, cx| Workspace::place_tone(cx)), documents);
+    assert_eq!(tone(&mut visual), documents);
     let light = workspace.read_with(&visual, |workspace, _| workspace.light);
     assert_eq!(light.hue, Some(documents.h));
     let turns = light.turn;
     // A folder in Documents is lit as Documents is.
     go(&mut visual, "C:\\Work\\src");
-    assert_eq!(visual.update(|_, cx| Workspace::place_tone(cx)), documents);
+    assert_eq!(tone(&mut visual), documents);
     assert_eq!(workspace.read_with(&visual, |workspace, _| workspace.light.turn), turns);
     // This PC has the accent: the light turns to it from Documents' blue.
     go(&mut visual, glint_model::paths::THIS_PC);
-    assert_eq!(visual.update(|_, cx| Workspace::place_tone(cx)), accent);
+    assert_eq!(tone(&mut visual), accent);
     let light = workspace.read_with(&visual, |workspace, _| workspace.light);
     assert_eq!(
         (light.hue, light.from, light.turn),
@@ -1209,13 +1232,13 @@ fn the_sheet_is_part_of_the_window_and_runs_to_its_end_and_bottom_edges(cx: &mut
 }
 
 /// The windows the app's spawner was asked for, parsed.
-fn record_windows(visual: &mut VisualTestContext) -> std::sync::Arc<std::sync::Mutex<Vec<secondary::Spawn>>> {
-    let spawned = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+fn record_windows(visual: &mut VisualTestContext) -> Arc<std::sync::Mutex<Vec<secondary::Spawn>>> {
+    let spawned = Arc::new(std::sync::Mutex::new(Vec::new()));
     let seen = spawned.clone();
     visual.update(|_, cx| {
         secondary::use_spawner(
             cx,
-            std::sync::Arc::new(move |spawn: &secondary::Spawn| {
+            Arc::new(move |spawn: &secondary::Spawn| {
                 seen.lock().unwrap_or_else(PoisonError::into_inner).push(spawn.clone());
                 Ok(())
             }),
@@ -1296,12 +1319,12 @@ fn a_menu_command_chosen_in_the_palette_reaches_the_workspace_through_the_menus_
 fn settings_in_a_secondary_window_go_to_the_main_window(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, workspace) = open_workspace(cx, false);
-    let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let asked = Arc::new(std::sync::Mutex::new(Vec::new()));
     let seen = asked.clone();
     visual.update(|_, cx| {
         secondary::use_main_ask(
             cx,
-            std::sync::Arc::new(move |section: Option<String>| {
+            Arc::new(move |section: Option<String>| {
                 seen.lock().unwrap_or_else(PoisonError::into_inner).push(section);
                 true
             }),
