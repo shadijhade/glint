@@ -41,7 +41,23 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 BASE = 0x140000000
 # The standard library's crates: a symbol is credited to the first crate after these (the type it was made for).
 STD = {"core", "alloc", "std", "compiler_builtins", "std_detect", "panic_unwind", "hashbrown"}
-WORKSPACE = ("glint_ui", "glint_kit", "glint_core", "glint_model", "shadui_index")
+
+
+def workspace_crates():
+    """The workspace's own crates, as symbols spell them: each package under crates/."""
+    crates = os.path.join(REPO, "crates")
+    names = []
+    for folder in sorted(os.listdir(crates)):
+        manifest = os.path.join(crates, folder, "Cargo.toml")
+        if os.path.isfile(manifest):
+            with open(manifest, encoding="utf-8") as f:
+                found = re.search(r'^name\s*=\s*"([^"]+)"', f.read(), re.M)
+            if found:
+                names.append(found.group(1).replace("-", "_"))
+    return tuple(names)
+
+
+WORKSPACE = workspace_crates()
 # C and C++ symbols, by prefix: the -sys crates that compile them.
 C_PREFIXES = (
     ("sqlite3", "libsqlite3_sys"),
