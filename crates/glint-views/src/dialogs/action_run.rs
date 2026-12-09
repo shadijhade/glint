@@ -31,6 +31,9 @@ pub enum CoreError {
     /// The window core takes as the owner of its dialogs isn't open.
     #[error("{}", t!("Glint's window isn't open"))]
     NoWindow,
+    /// Core hasn't made its search state yet.
+    #[error("{}", t!("Glint's search isn't ready yet"))]
+    SearchNotReady,
     /// The task that made the call panicked or was dropped, with the reason.
     #[error("{0}")]
     Lost(String),
@@ -451,9 +454,11 @@ mod error_tests {
 
     #[test]
     fn a_failure_reads_as_the_reason_it_was_given() {
+        let _guard = crate::testing::lock();
         assert_eq!(CoreError::failed("access denied").to_string(), "access denied");
         assert_eq!(CoreError::NotRunning.to_string(), "Glint's core isn't running");
         assert_eq!(CoreError::NoWindow.to_string(), "Glint's window isn't open");
+        assert_eq!(CoreError::SearchNotReady.to_string(), "Glint's search isn't ready yet");
     }
 
     #[test]

@@ -33,9 +33,6 @@ pub(super) type MarksSource = Arc<
 pub(super) type TaggedSource =
     Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<Vec<String>, CoreError>> + Send>> + Send + Sync>;
 
-/// What a tag's menu says when core's search state isn't made yet.
-const SEARCH_NOT_READY: &str = "Glint's search isn't ready yet";
-
 /// The most paths a tag's menu works on.
 pub(super) const MOST_TAGGED: usize = 100_000;
 
@@ -81,7 +78,7 @@ impl Sources {
                 })
             }),
             // Needs the app handle, which `Sidebar::new` gives it ([`Sources::core_tagged`]).
-            tagged: Arc::new(|_| Box::pin(async { Err(CoreError::failed(SEARCH_NOT_READY)) })),
+            tagged: Arc::new(|_| Box::pin(async { Err(CoreError::SearchNotReady) })),
         }
     }
 
@@ -103,10 +100,10 @@ impl Sources {
                 use glint_core::host::Manager as _;
                 let state = app
                     .try_state::<glint_core::AppState>()
-                    .ok_or_else(|| CoreError::failed(SEARCH_NOT_READY))?;
+                    .ok_or(CoreError::SearchNotReady)?;
                 let roots: Vec<String> = glint_core::fsx::list_drives()
                     .await
-                    .map_err(|e| CoreError::Lost(e.to_string()))?
+                    .map_err(CoreError::failed)?
                     .into_iter()
                     .filter(|d| {
                         matches!(

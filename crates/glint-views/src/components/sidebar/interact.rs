@@ -12,6 +12,9 @@ use glint_model::paths::RECYCLE_BIN;
 use glint_model::store::SavedSearch;
 use std::path::Path;
 
+/// Names the notice that says why finding what has a tag failed: one per tag, so a second failure replaces it.
+pub(super) struct TagSearchFailed;
+
 impl Sidebar {
     /// What a click, Enter or Space on a row does.
     pub(super) fn activate(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -156,7 +159,7 @@ impl Sidebar {
     }
 
     /// A row of a tag's menu was chosen: finds what has the tag (off the UI thread), and asks, or says that nothing
-    /// is found.
+    /// is found or why the search failed.
     fn tag_chose(&mut self, what: &str, tag: String, window: &mut Window, cx: &mut Context<Self>) {
         let rename = match what {
             "rename" => true,
@@ -165,7 +168,7 @@ impl Sidebar {
         };
         let finding = (self.sources.tagged)(tag.clone());
         // The dialog opens at once and says it is finding what has the tag (long where the index doesn't cover a
-        // drive); what is found fills it in, or closes it with a notice when nothing is.
+        // drive); what is found fills it in, or closes it with a notice when nothing is or the search failed.
         let (rename_view, take_off_view) = if rename {
             (Some(open_rename_tag(tag.clone(), window, cx).downgrade()), None)
         } else {
@@ -174,26 +177,28 @@ impl Sidebar {
         cx.spawn_in(window, async move |this, cx| {
             let found = core_bridge::call(finding).await;
             let _ = this.update_in(cx, |_, window, cx| {
-                let found = found.ok().filter(|paths| !paths.is_empty());
                 // A dialog the person already closed is left alone, and so is whatever opened since.
                 let alive = rename_view.as_ref().is_some_and(|v| v.upgrade().is_some())
                     || take_off_view.as_ref().is_some_and(|v| v.upgrade().is_some());
                 if !alive {
                     return;
                 }
-                if let Some(paths) = found {
-                    if let Some(view) = rename_view.and_then(|v| v.upgrade()) {
-                        view.update(cx, |view, cx| view.found(paths, cx));
-                    } else if let Some(view) = take_off_view.and_then(|v| v.upgrade()) {
-                        view.update(cx, |view, cx| view.found(paths, cx));
+                let notice = match found {
+                    Ok(paths) if !paths.is_empty() => {
+                        if let Some(view) = rename_view.and_then(|v| v.upgrade()) {
+                            view.update(cx, |view, cx| view.found(paths, cx));
+                        } else if let Some(view) = take_off_view.and_then(|v| v.upgrade()) {
+                            view.update(cx, |view, cx| view.found(paths, cx));
+                        }
+                        return;
                     }
-                } else {
-                    window.close_dialog(cx);
-                    window.push_notification(
-                        Notification::info(t!("Nothing has the tag “{tag}” where Glint can search", tag = tag)),
-                        cx,
-                    );
-                }
+                    Ok(_) => Notification::info(t!("Nothing has the tag “{tag}” where Glint can search", tag = tag)),
+                    Err(error) => Notification::error(error.to_string())
+                        .title(t!("Couldn't find what has the tag “{tag}”", tag = isolate(tag.clone())))
+                        .id1::<TagSearchFailed>(tag),
+                };
+                window.close_dialog(cx);
+                window.push_notification(notice, cx);
             });
         })
         .detach();

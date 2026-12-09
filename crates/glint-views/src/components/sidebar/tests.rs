@@ -1279,23 +1279,52 @@ fn while_the_files_with_a_tag_are_being_found_both_dialogs_say_so_and_their_butt
     assert_eq!(w.sets(), Vec::<(Vec<String>, Vec<String>, Vec<String>)>::new());
 }
 
+impl World {
+    fn notices(&mut self) -> usize {
+        self.frame();
+        self.cx.update(|window, cx| window.notifications(cx).len())
+    }
+
+    /// Takes down the notices that say finding what has a tag failed, and says how many there were.
+    fn take_down_failures(&mut self) -> usize {
+        let before = self.notices();
+        self.cx
+            .update(WindowExt::remove_notification::<interact::TagSearchFailed>);
+        testing::settle_notifications(&mut self.cx);
+        before - self.notices()
+    }
+
+    /// Chooses `row` of the tag Work's menu, and waits for the notice that replaces its dialog.
+    fn choose_and_be_told(&mut self, row: &str) {
+        let before = self.notices();
+        self.open_tag_menu_by_key("Work");
+        self.click(row);
+        self.settle(|w| w.notices() == before + 1);
+        assert!(!self.dialog_open(), "{row} opened nothing");
+    }
+}
+
 #[gpui_kit::test]
 fn a_source_that_finds_nothing_says_so_and_opens_no_dialog(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world_with_work(cx, "tag-nothing");
-    let notices = |w: &mut World| {
-        w.frame();
-        w.cx.update(|window, cx| window.notifications(cx).len())
-    };
-    for found in [Ok(Vec::new()), Err(CoreError::failed("The index is off"))] {
-        *w.fakes.tagged.lock().unwrap() = found.clone();
+    *w.fakes.tagged.lock().unwrap() = Ok(Vec::new());
+    for row in ["Rename everywhere…", "Take off every file…"] {
+        w.choose_and_be_told(row);
+        assert_eq!(w.take_down_failures(), 0, "{row}: finding nothing is no failure");
+    }
+    assert_eq!(w.sets(), Vec::<(Vec<String>, Vec<String>, Vec<String>)>::new());
+}
+
+#[gpui_kit::test]
+fn a_search_that_fails_says_it_failed_and_not_that_nothing_has_the_tag(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world_with_work(cx, "tag-failed");
+    for failure in [CoreError::failed("The index is off"), CoreError::SearchNotReady] {
+        *w.fakes.tagged.lock().unwrap() = Err(failure.clone());
         for row in ["Rename everywhere…", "Take off every file…"] {
-            let before = notices(&mut w);
-            w.open_tag_menu_by_key("Work");
-            w.click(row);
-            // One notice more, and no dialog.
-            w.settle(|w| notices(w) == before + 1);
-            assert!(!w.dialog_open(), "{found:?}: {row} opened nothing");
+            w.choose_and_be_told(row);
+            assert_eq!(w.take_down_failures(), 1, "{failure:?}: {row} says the search failed");
         }
     }
     assert_eq!(w.sets(), Vec::<(Vec<String>, Vec<String>, Vec<String>)>::new());
