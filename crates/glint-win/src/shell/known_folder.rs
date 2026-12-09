@@ -4,9 +4,10 @@ use crate::com::CoTaskString;
 use crate::error::{CallError, Named};
 use std::path::PathBuf;
 use windows::Win32::UI::Shell::{
-    FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_LocalAppData, FOLDERID_Music, FOLDERID_Pictures,
-    FOLDERID_Profile, FOLDERID_ProgramFiles, FOLDERID_Recent, FOLDERID_RoamingAppData, FOLDERID_Startup,
-    FOLDERID_Videos, FOLDERID_Windows, KF_FLAG_DEFAULT, SHGetKnownFolderPath,
+    FOLDERID_CommonTemplates, FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_LocalAppData,
+    FOLDERID_Music, FOLDERID_Pictures, FOLDERID_Profile, FOLDERID_ProgramFiles, FOLDERID_Recent,
+    FOLDERID_RoamingAppData, FOLDERID_Startup, FOLDERID_Templates, FOLDERID_Videos, FOLDERID_Windows, KF_FLAG_DEFAULT,
+    SHGetKnownFolderPath,
 };
 use windows::core::GUID;
 
@@ -40,6 +41,10 @@ pub enum KnownFolder {
     ProgramFiles,
     /// The Windows folder.
     Windows,
+    /// The templates the user's New menu makes files from.
+    Templates,
+    /// The templates every user's New menu makes files from.
+    CommonTemplates,
 }
 
 impl KnownFolder {
@@ -59,6 +64,8 @@ impl KnownFolder {
             Self::Startup => FOLDERID_Startup,
             Self::ProgramFiles => FOLDERID_ProgramFiles,
             Self::Windows => FOLDERID_Windows,
+            Self::Templates => FOLDERID_Templates,
+            Self::CommonTemplates => FOLDERID_CommonTemplates,
         }
     }
 

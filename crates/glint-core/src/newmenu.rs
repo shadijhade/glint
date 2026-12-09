@@ -90,30 +90,17 @@ mod imp {
     use super::{Error, NewKind, with_path, without_access_key};
     use crate::fsx;
     use crate::thumbs::Pixels;
-    use glint_model::num::size_u32;
+    use glint_win::icon::Icon;
+    use glint_win::process::start_in;
     use glint_win::registry;
-    use glint_win::shell::{associations, indirect_string, known_folder};
+    use glint_win::shell::{KnownFolder, associations, indirect_string};
     use std::collections::HashSet;
     use std::ffi::OsStr;
     use std::io::Write;
     use std::path::{Path, PathBuf};
+    use std::sync::Arc;
     use std::time::{Duration, Instant};
-    use windows::Win32::Foundation::CloseHandle;
-    use windows::Win32::Graphics::Gdi::{
-        BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, GetDIBits,
-        GetObjectW, HBITMAP, HGDIOBJ,
-    };
-    use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;
     use windows::Win32::System::Registry::REG_BINARY;
-    use windows::Win32::System::Threading::{
-        CREATE_UNICODE_ENVIRONMENT, CreateProcessW, PROCESS_INFORMATION, STARTUPINFOW,
-    };
-    use windows::Win32::UI::Shell::{
-        FOLDERID_CommonTemplates, FOLDERID_Templates, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON,
-        SHGFI_USEFILEATTRIBUTES, SHGetFileInfoW,
-    };
-    use windows::Win32::UI::WindowsAndMessaging::{GetIconInfo, HICON, ICONINFO};
-    use windows::core::{HSTRING, Owned, PCWSTR, PWSTR};
     use windows_registry::{CLASSES_ROOT, CURRENT_USER, Key};
 
     /// What File Explorer keeps of its New menu after reading every file type, in its order.
@@ -197,13 +184,17 @@ mod imp {
         if named.is_absolute() {
             return named.is_file().then(|| named.to_path_buf());
         }
-        let known = |id| known_folder(id).ok();
+        let known = |folder: KnownFolder| folder.path().ok();
         let windows = std::env::var_os("SystemRoot").map(|r| PathBuf::from(r).join("ShellNew"));
-        [known(&FOLDERID_Templates), known(&FOLDERID_CommonTemplates), windows]
-            .into_iter()
-            .flatten()
-            .map(|dir| dir.join(named))
-            .find(|p| p.is_file())
+        [
+            known(KnownFolder::Templates),
+            known(KnownFolder::CommonTemplates),
+            windows,
+        ]
+        .into_iter()
+        .flatten()
+        .map(|dir| dir.join(named))
+        .find(|p| p.is_file())
     }
 
     /// What a file type's `ShellNew` key says; None for a kind a COM handler makes, or one whose template is gone.
@@ -241,122 +232,13 @@ mod imp {
     }
 
     /// A file type's icon, as File Explorer shows it.
-    fn icon(ext: &str) -> Option<std::sync::Arc<Pixels>> {
-        let mut info = SHFILEINFOW::default();
-        // SAFETY: the extension is a NUL-terminated `HSTRING` that lives until the call returns; `info` is a local of
-        // the size passed.
-        let found = unsafe {
-            SHGetFileInfoW(
-                &HSTRING::from(ext),
-                FILE_ATTRIBUTE_NORMAL,
-                Some(&raw mut info),
-                size_u32::<SHFILEINFOW>(),
-                SHGFI_ICON | SHGFI_LARGEICON | SHGFI_USEFILEATTRIBUTES,
-            )
-        };
-        if found == 0 || info.hIcon.is_invalid() {
-            return None;
-        }
-        // SAFETY: with `SHGFI_ICON` the icon is the caller's to destroy; this guard is the one place, and it destroys
-        // the icon after its last use below.
-        let icon = unsafe { Owned::new(info.hIcon) };
-        // SAFETY: `icon` is the icon `SHGetFileInfoW` just made (checked above), destroyed only when it drops.
-        let pixels = unsafe { icon_pixels(*icon) };
-        pixels.map(std::sync::Arc::new)
-    }
-
-    /// A bitmap's pixels, top-down 32-bit BGRA.
-    ///
-    /// # Safety
-    /// `bitmap` must be a bitmap that stays valid for the call, and `w` by `h` its size in pixels, small enough
-    /// that `w * h * 4` doesn't overflow (an icon's is 256 by 256 at most).
-    unsafe fn pixels(bitmap: HBITMAP, w: u32, h: u32) -> Option<Vec<u8>> {
-        // SAFETY: `bitmap` is a live bitmap of the caller's, and `bgra` has room for the `w` by `h` 32-bit pixels
-        // `info` asks GetDIBits for.
-        unsafe {
-            let mut info = BITMAPINFO {
-                bmiHeader: BITMAPINFOHEADER {
-                    biSize: size_u32::<BITMAPINFOHEADER>(),
-                    biWidth: w.cast_signed(),
-                    biHeight: -h.cast_signed(),
-                    biPlanes: 1,
-                    biBitCount: 32,
-                    biCompression: BI_RGB.0,
-                    ..Default::default()
-                },
-                ..Default::default()
-            };
-            let mut bgra = vec![0u8; w as usize * h as usize * 4];
-            let dc = CreateCompatibleDC(None);
-            let got = GetDIBits(
-                dc,
-                bitmap,
-                0,
-                h,
-                Some(bgra.as_mut_ptr().cast()),
-                &raw mut info,
-                DIB_RGB_COLORS,
-            );
-            let _ = DeleteDC(dc);
-            (got != 0).then_some(bgra)
-        }
-    }
-
-    /// An icon's pixels: its colors with their alpha, or (an old icon without one) its mask's.
-    ///
-    /// # Safety
-    /// `icon` must be an icon that stays valid for the call.
-    unsafe fn icon_pixels(icon: HICON) -> Option<Pixels> {
-        // SAFETY: `icon` is a live icon of the caller's; the two bitmaps GetIconInfo makes are deleted before this
-        // returns.
-        unsafe {
-            let mut info = ICONINFO::default();
-            GetIconInfo(icon, &raw mut info).ok()?;
-            let hbm_color = Owned::new(info.hbmColor);
-            let hbm_mask = Owned::new(info.hbmMask);
-            (|| {
-                let mut bm = BITMAP::default();
-                if GetObjectW(
-                    HGDIOBJ(hbm_color.0),
-                    size_u32::<BITMAP>().cast_signed(),
-                    Some((&raw mut bm).cast()),
-                ) == 0
-                {
-                    return None;
-                }
-                let (w, h) = (bm.bmWidth.unsigned_abs(), bm.bmHeight.unsigned_abs());
-                if w == 0 || h == 0 || w > 256 || h > 256 {
-                    return None;
-                }
-                let bgra = pixels(*hbm_color, w, h)?;
-                let mask = bgra
-                    .as_chunks::<4>()
-                    .0
-                    .iter()
-                    .all(|p| p[3] == 0)
-                    .then(|| pixels(*hbm_mask, w, h))
-                    .flatten();
-                let mut out = Vec::with_capacity(w as usize * h as usize * 4);
-                for (i, p) in bgra.as_chunks::<4>().0.iter().enumerate() {
-                    let alpha = match &mask {
-                        Some(mask) => {
-                            if mask[i * 4] == 0 {
-                                255
-                            } else {
-                                0
-                            }
-                        }
-                        None => p[3],
-                    };
-                    out.extend([p[0], p[1], p[2], alpha]);
-                }
-                Some(Pixels {
-                    width: w,
-                    height: h,
-                    bgra: out,
-                })
-            })()
-        }
+    fn icon(ext: &str) -> Option<Arc<Pixels>> {
+        let pixels = Icon::of_file_type(OsStr::new(ext))?.pixels()?;
+        Some(Arc::new(Pixels {
+            width: u32::try_from(pixels.width).ok()?,
+            height: u32::try_from(pixels.height).ok()?,
+            bgra: pixels.bgra,
+        }))
     }
 
     pub fn kinds() -> Vec<NewKind> {
@@ -456,36 +338,7 @@ mod imp {
     ///
     /// When the command can't be started.
     fn run(command: &str, folder: &str) -> Result<(), Error> {
-        let mut line: Vec<u16> = glint_win::text::wide(command);
-        let startup = STARTUPINFOW {
-            cb: size_u32::<STARTUPINFOW>(),
-            ..Default::default()
-        };
-        let mut process = PROCESS_INFORMATION::default();
-        // SAFETY: `line` is a NUL-terminated buffer of its own, which `CreateProcessW` may write to; the folder is a
-        // NUL-terminated `HSTRING`; `startup` has its size set and `process` is a local the call fills; all outlive the
-        // call.
-        unsafe {
-            CreateProcessW(
-                PCWSTR::null(),
-                Some(PWSTR(line.as_mut_ptr())),
-                None,
-                None,
-                false,
-                CREATE_UNICODE_ENVIRONMENT,
-                None,
-                &HSTRING::from(folder),
-                &raw const startup,
-                &raw mut process,
-            )
-        }
-        .map_err(|e| Error::StartApp(e.into()))?;
-        // SAFETY: `CreateProcessW` just gave this caller both handles; each is closed once.
-        unsafe {
-            let _ = CloseHandle(process.hThread);
-            let _ = CloseHandle(process.hProcess);
-        }
-        Ok(())
+        start_in(OsStr::new(command), Path::new(folder)).map_err(|e| Error::StartApp(e.into()))
     }
 }
 

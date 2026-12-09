@@ -1,18 +1,22 @@
-//! Processes: whether this one runs as administrator, the program another runs, and waiting for another to end.
+//! Processes: whether this one runs as administrator, the program another runs, starting one in a folder, and waiting
+//! for one to end.
 
+use crate::abi::size_u32;
 use crate::error::{CallError, Named};
 use crate::sync::wait;
-use std::ffi::OsString;
+use crate::text::wide;
+use std::ffi::{OsStr, OsString};
 use std::os::windows::ffi::OsStringExt;
 use std::os::windows::io::{AsHandle, AsRawHandle, FromRawHandle, OwnedHandle};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 use windows::Win32::Foundation::{ERROR_INVALID_PARAMETER, HANDLE};
 use windows::Win32::System::Threading::{
-    OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, QueryFullProcessImageNameW,
+    CREATE_UNICODE_ENVIRONMENT, CreateProcessW, OpenProcess, PROCESS_INFORMATION, PROCESS_NAME_WIN32,
+    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, QueryFullProcessImageNameW, STARTUPINFOW,
 };
 use windows::Win32::UI::Shell::IsUserAnAdmin;
-use windows::core::PWSTR;
+use windows::core::{HSTRING, PCWSTR, PWSTR};
 
 // At their old paths too, for callers outside this crate.
 pub use crate::locale::user_languages;
@@ -47,6 +51,48 @@ pub fn image_path(pid: u32) -> Option<PathBuf> {
     .ok()?;
     let path = path.get(..size as usize)?;
     (!path.is_empty()).then(|| PathBuf::from(OsString::from_wide(path)))
+}
+
+/// Starts the command line `command` in the folder `folder`, as File Explorer starts an app's command, and returns
+/// without waiting for it.
+///
+/// # Errors
+///
+/// When Windows can't start it.
+pub fn start_in(command: &OsStr, folder: &Path) -> Result<(), CallError> {
+    let mut line = wide(command);
+    let startup = STARTUPINFOW {
+        cb: size_u32::<STARTUPINFOW>(),
+        ..Default::default()
+    };
+    let mut process = PROCESS_INFORMATION::default();
+    // SAFETY: `line` is a NUL-terminated buffer of its own, which `CreateProcessW` may write to; the folder is a
+    // NUL-terminated `HSTRING`; `startup` has its size set and `process` is a local the call fills; all outlive the
+    // call.
+    unsafe {
+        CreateProcessW(
+            PCWSTR::null(),
+            Some(PWSTR(line.as_mut_ptr())),
+            None,
+            None,
+            false,
+            CREATE_UNICODE_ENVIRONMENT,
+            None,
+            &HSTRING::from(folder.as_os_str()),
+            &raw const startup,
+            &raw mut process,
+        )
+    }
+    .named("CreateProcessW")?;
+    // Closed in this order when dropped: the thread's handle, then the process's.
+    // SAFETY: `CreateProcessW` just gave this caller both handles, which nothing else owns or closes.
+    let _handles = unsafe {
+        (
+            OwnedHandle::from_raw_handle(process.hThread.0),
+            OwnedHandle::from_raw_handle(process.hProcess.0),
+        )
+    };
+    Ok(())
 }
 
 /// Why a process couldn't be opened.
@@ -122,6 +168,27 @@ mod tests {
         assert_eq!(found.file_name(), program.file_name());
         // Process ids are multiples of 4, so this one is never in use.
         assert_eq!(image_path(0x7FFF_FFFE), None);
+    }
+
+    #[test]
+    fn a_command_starts_in_its_folder() {
+        let folder = std::env::temp_dir().join(format!("glint-win-start-in-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("the folder is made");
+        start_in(OsStr::new("cmd /c echo started>here.txt"), &folder).expect("cmd starts");
+        let written = folder.join("here.txt");
+        let read = || {
+            std::fs::read_to_string(&written)
+                .ok()
+                .filter(|text| text.trim() == "started")
+        };
+        let deadline = std::time::Instant::now() + Duration::from_secs(30);
+        while read().is_none() && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let text = read();
+        let _ = std::fs::remove_dir_all(&folder);
+        assert!(text.is_some(), "the command wrote in its folder");
+        assert!(start_in(OsStr::new("glint-no-such-program.exe"), &std::env::temp_dir()).is_err());
     }
 
     #[test]

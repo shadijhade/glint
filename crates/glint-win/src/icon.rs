@@ -1,15 +1,22 @@
-//! Icons that Windows loads once and shares, and icons drawn here, which are destroyed when dropped.
+//! Icons that Windows loads once and shares, and icons drawn here or shown for a file type, which are destroyed when
+//! dropped, and their pixels.
 
+use crate::abi::size_u32;
 use crate::error::{CallError, Named};
-use crate::gdi::{Coverage, Surface};
-use std::ffi::c_void;
+use crate::gdi::{Bitmap, Coverage, Pixels, Surface};
+use std::ffi::{OsStr, c_void};
 use windows::Win32::Graphics::Gdi::CreateBitmap;
+use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::Shell::{SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGFI_USEFILEATTRIBUTES, SHGetFileInfoW};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateIconIndirect, GetSystemMetrics, HICON, ICONINFO, IDI_APPLICATION, IMAGE_ICON, LR_DEFAULTCOLOR, LR_SHARED,
-    LoadIconW, LoadImageW, SM_CXSMICON, SM_CYSMICON,
+    CreateIconIndirect, GetIconInfo, GetSystemMetrics, HICON, ICONINFO, IDI_APPLICATION, IMAGE_ICON, LR_DEFAULTCOLOR,
+    LR_SHARED, LoadIconW, LoadImageW, SM_CXSMICON, SM_CYSMICON,
 };
-use windows::core::{Owned, PCWSTR};
+use windows::core::{HSTRING, Owned, PCWSTR};
+
+/// The longest side of an icon, in pixels.
+const LARGEST_ICON: u32 = 256;
 
 /// An icon that Windows loads once and keeps for the rest of the run, so it is never destroyed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,7 +64,7 @@ impl SharedIcon {
     }
 }
 
-/// An icon made here, destroyed when dropped.
+/// An icon made here or shown for a file type, destroyed when dropped.
 #[derive(Debug)]
 pub struct Icon(Owned<HICON>);
 
@@ -100,10 +107,66 @@ impl Icon {
         Ok(Self(unsafe { Owned::new(icon) }))
     }
 
+    /// The large icon File Explorer shows for files with the extension `extension`, such as `.docx`. `None` when
+    /// Windows has none.
+    #[must_use]
+    pub fn of_file_type(extension: &OsStr) -> Option<Self> {
+        let mut info = SHFILEINFOW::default();
+        // SAFETY: the extension is a NUL-terminated `HSTRING` that lives until the call returns; `info` is a local of
+        // the size passed.
+        let found = unsafe {
+            SHGetFileInfoW(
+                &HSTRING::from(extension),
+                FILE_ATTRIBUTE_NORMAL,
+                Some(&raw mut info),
+                size_u32::<SHFILEINFOW>(),
+                SHGFI_ICON | SHGFI_LARGEICON | SHGFI_USEFILEATTRIBUTES,
+            )
+        };
+        if found == 0 || info.hIcon.is_invalid() {
+            return None;
+        }
+        // SAFETY: with `SHGFI_ICON` the icon is the caller's to destroy, and nothing else destroys it.
+        Some(Self(unsafe { Owned::new(info.hIcon) }))
+    }
+
+    /// The icon's pixels: its colors with their alpha, or for an old icon without alpha, with its mask's. `None` when
+    /// GDI can't read them, or for an icon larger than 256 pixels.
+    #[must_use]
+    pub fn pixels(&self) -> Option<Pixels> {
+        let mut info = ICONINFO::default();
+        // SAFETY: the icon is this value's, alive while it is borrowed, and `info` is a local the call writes.
+        unsafe { GetIconInfo(self.get(), &raw mut info) }.ok()?;
+        // SAFETY: GetIconInfo made both bitmaps for the caller to delete, and nothing else deletes them.
+        let (color, mask) = unsafe { (Bitmap::from_raw(info.hbmColor), Bitmap::from_raw(info.hbmMask)) };
+        let colors = color.pixels(LARGEST_ICON)?;
+        let mask = colors
+            .bgra
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|pixel| pixel[3] == 0)
+            .then(|| mask.pixels(LARGEST_ICON))
+            .flatten()
+            .filter(|mask| (mask.width, mask.height) == (colors.width, colors.height));
+        Some(with_mask(colors, mask.as_ref()))
+    }
+
     /// The icon as windows-rs takes it.
     pub(crate) fn get(&self) -> HICON {
         *self.0
     }
+}
+
+/// `colors` with their alpha, or where `mask` is given, opaque where the mask is black and clear elsewhere.
+fn with_mask(mut colors: Pixels, mask: Option<&Pixels>) -> Pixels {
+    if let Some(mask) = mask {
+        let masks = mask.bgra.as_chunks::<4>().0;
+        for (pixel, masked) in colors.bgra.as_chunks_mut::<4>().0.iter_mut().zip(masks) {
+            pixel[3] = if masked[0] == 0 { 255 } else { 0 };
+        }
+    }
+    colors
 }
 
 #[cfg(test)]
@@ -123,5 +186,40 @@ mod tests {
         let coverage = crate::gdi::tests::square(16);
         let icon = Icon::tinted(&coverage, 0x0012_3456).expect("an icon");
         assert!(!icon.get().is_invalid());
+        let pixels = icon.pixels().expect("the icon's pixels");
+        assert_eq!((pixels.width, pixels.height), (16, 16));
+        let expected: Vec<u8> = coverage
+            .alpha()
+            .iter()
+            .flat_map(|&alpha| [0x56, 0x34, 0x12, alpha])
+            .collect();
+        assert_eq!(pixels.bgra, expected);
+    }
+
+    #[test]
+    fn a_mask_makes_an_icon_without_alpha_opaque_where_it_is_black() {
+        let colors = Pixels {
+            width: 2,
+            height: 1,
+            bgra: vec![1, 2, 3, 0, 4, 5, 6, 0],
+        };
+        let mask = Pixels {
+            width: 2,
+            height: 1,
+            bgra: vec![0, 0, 0, 0, 255, 255, 255, 0],
+        };
+        assert_eq!(with_mask(colors.clone(), Some(&mask)).bgra, [1, 2, 3, 255, 4, 5, 6, 0]);
+        assert_eq!(with_mask(colors.clone(), None), colors);
+    }
+
+    #[test]
+    fn a_file_type_has_the_icon_file_explorer_shows() {
+        let icon = Icon::of_file_type(OsStr::new(".txt")).expect("a text file's icon");
+        let pixels = icon.pixels().expect("its pixels");
+        assert!(pixels.width == pixels.height && (16..=256).contains(&pixels.width));
+        assert!(
+            pixels.bgra.as_chunks::<4>().0.iter().any(|pixel| pixel[3] != 0),
+            "it shows something"
+        );
     }
 }
