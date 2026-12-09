@@ -3,6 +3,7 @@
 
 use super::search::current;
 use super::{Lines, read};
+use glint_model::paths::into_text;
 use glint_win::job_objects::Job;
 use serde::{Deserialize, Serialize};
 use std::ffi::OsStr;
@@ -149,7 +150,8 @@ impl Reader {
     /// [`WorkerError::Ended`] when the worker died, took too long or `run` stopped; [`WorkerError::Unread`] when it
     /// can't read the document.
     pub(super) fn read(&mut self, path: &Path, run: Option<u64>) -> Result<Lines, WorkerError> {
-        let mut line = path.to_string_lossy().into_owned();
+        // The worker reads a path per line of UTF-8.
+        let mut line = into_text(path);
         line.push('\n');
         self.stdin
             .write_all(line.as_bytes())

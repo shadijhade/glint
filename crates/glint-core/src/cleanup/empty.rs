@@ -2,6 +2,7 @@
 
 use super::search::{fd_paths, index_search};
 use super::{Engines, Error, Found, Report, Run, ms_of, off_limits, report};
+use glint_model::paths::into_text;
 use std::collections::HashSet;
 use std::path::Path;
 use std::time::Instant;
@@ -63,7 +64,8 @@ fn empty_from_index(root: &str, run: &Run) -> Option<(Vec<Dated>, Vec<String>)> 
     index_search(root, &["file: size:0".into()], true, &[], &run.stop, |hit| {
         // Every folder it's in holds something; once one is marked, so are those above it.
         for dir in Path::new(&hit.path.to_lowercase()).ancestors().skip(1) {
-            if !holding.insert(dir.to_string_lossy().into_owned()) {
+            // Made of the index's text, so the text loses nothing.
+            if !holding.insert(into_text(dir)) {
                 break;
             }
         }
@@ -87,7 +89,7 @@ fn empty_from_fd(roots: &[String], run: &Run) -> Result<Vec<Dated>, Error> {
     while !level.is_empty() {
         let mut parents: Vec<String> = level
             .iter()
-            .filter_map(|p| Path::new(p).parent().map(|p| p.to_string_lossy().into_owned()))
+            .filter_map(|p| Path::new(p).parent().and_then(Path::to_str).map(str::to_owned))
             .filter(|p| tops.iter().any(|top| below(top, &p.to_lowercase())))
             .collect();
         parents.sort_by_cached_key(|p| p.to_lowercase());
@@ -102,10 +104,11 @@ fn empty_from_fd(roots: &[String], run: &Run) -> Result<Vec<Dated>, Error> {
             let Ok(entries) = std::fs::read_dir(&parent) else {
                 continue;
             };
+            // Compared with the folders the index found, which it names as text.
             let only_empty = entries.into_iter().all(|e| {
                 e.is_ok_and(|e| {
                     e.file_type().is_ok_and(|k| k.is_dir() && !k.is_symlink())
-                        && empty.contains(&e.path().to_string_lossy().to_lowercase())
+                        && empty.contains(&into_text(e.path()).to_lowercase())
                 })
             });
             if only_empty {
@@ -155,7 +158,7 @@ pub(super) fn find_empty(root: &str, run: &Run, use_index: bool) -> Result<Repor
         if Path::new(&lower)
             .ancestors()
             .skip(1)
-            .any(|a| taken.contains(a.to_string_lossy().as_ref()))
+            .any(|a| a.to_str().is_some_and(|a| taken.contains(a)))
             || !holds_nothing(Path::new(&path))
         {
             continue;

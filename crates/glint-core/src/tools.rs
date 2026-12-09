@@ -125,8 +125,8 @@ pub enum Error {
 }
 
 /// Whether `name` ends in `.ext`, in any letter case.
-fn has_extension(name: &str, ext: &str) -> bool {
-    Path::new(name).extension().is_some_and(|e| e.eq_ignore_ascii_case(ext))
+fn has_extension(name: impl AsRef<Path>, ext: &str) -> bool {
+    name.as_ref().extension().is_some_and(|e| e.eq_ignore_ascii_case(ext))
 }
 
 fn joined(errors: &[Error]) -> String {

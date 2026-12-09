@@ -3,6 +3,7 @@
 
 use super::{Outcome, Pixels, from_smaller_size, straighten_alpha};
 use glint_model::num::{nearest_f32, saturating_u32};
+use glint_model::paths::into_text;
 use glint_win::CallError;
 use glint_win::shell::{PictureKind, ShellItem, ThumbnailCache, associations};
 use std::cell::OnceCell;
@@ -297,7 +298,8 @@ fn user_choice(ext: &str) -> Option<String> {
     if key.get_type("ProgId").ok()? != Type::String {
         return None;
     }
-    let text = key.get_hstring("ProgId").ok()?.to_string_lossy();
+    // A `ProgID` names registry keys, which are text here.
+    let text = into_text(key.get_hstring("ProgId").ok()?.to_os_string());
     (!text.is_empty()).then_some(text)
 }
 

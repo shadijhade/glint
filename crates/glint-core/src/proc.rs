@@ -1,6 +1,7 @@
 //! The bundled command-line tools (`rg`, `fd`) and the processes they run as. It finds them, starts them in a job that
 //! ends them with Glint, and stops them.
 
+use glint_model::paths::into_text;
 use glint_win::job_objects::Job;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -250,15 +251,17 @@ fn find(name: &str, package: &str, downloaded: Option<&std::path::Path>) -> Opti
     // Relative PATH entries would resolve against wherever the app was started from. A Store package's folder
     // (Program Files\WindowsApps\<package>) is skipped: Windows puts the Store Glint's there for any Glint.exe the
     // shell starts (its App Paths entry), and other processes may not run what is inside it (Access is denied).
-    let packaged = env("ProgramFiles").map(|d| d.join("WindowsApps").to_string_lossy().to_lowercase());
+    let packaged = env("ProgramFiles").map(|d| crate::fsx::lowercase(d.join("WindowsApps").as_os_str()));
     let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
         .map(|p| {
             std::env::split_paths(&p)
                 .filter(|d| d.is_absolute())
                 .filter(|d| {
-                    packaged
-                        .as_ref()
-                        .is_none_or(|apps| !d.to_string_lossy().to_lowercase().starts_with(apps.as_str()))
+                    packaged.as_ref().is_none_or(|apps| {
+                        !crate::fsx::lowercase(d.as_os_str())
+                            .as_encoded_bytes()
+                            .starts_with(apps.as_encoded_bytes())
+                    })
                 })
                 .collect()
         })
@@ -285,7 +288,8 @@ fn in_winget_packages(packages: &std::path::Path, package: &str, file: &str) -> 
     std::fs::read_dir(packages)
         .ok()?
         .flatten()
-        .filter(|p| p.file_name().to_string_lossy().to_ascii_lowercase().contains(package))
+        // A package's folder is found by its id, which is text.
+        .filter(|p| into_text(p.file_name()).to_ascii_lowercase().contains(package))
         .flat_map(|p| {
             std::iter::once(p.path()).chain(
                 std::fs::read_dir(p.path())
@@ -302,9 +306,7 @@ fn in_winget_packages(packages: &std::path::Path, package: &str, file: &str) -> 
 /// The command-line arguments without the program path. Invalid Unicode, which Windows allows in paths, becomes
 /// U+FFFD. `std::env::args` panics on it.
 pub fn args() -> impl Iterator<Item = String> {
-    std::env::args_os()
-        .skip(1)
-        .map(|arg| arg.to_string_lossy().into_owned())
+    std::env::args_os().skip(1).map(into_text)
 }
 
 pub(crate) fn no_window(command: &mut Command) {

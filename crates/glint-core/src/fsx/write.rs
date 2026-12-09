@@ -1,6 +1,7 @@
 //! Writing a whole file without leaving it half written: a temp file next to it, swapped in.
 
 use crate::{crash, fsx};
+use std::ffi::OsString;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -45,15 +46,15 @@ pub fn write_whole(path: &Path, content: &[u8]) -> io::Result<()> {
 /// As [`replace_contents`].
 pub(crate) fn through_temp(path: &Path, content: &[u8], swap: impl Fn(&Path) -> io::Result<()>) -> io::Result<()> {
     use std::io::Write;
-    let name = path
-        .file_name()
-        .ok_or_else(|| io::Error::other("not a file"))?
-        .to_string_lossy();
+    let name = path.file_name().ok_or_else(|| io::Error::other("not a file"))?;
     // The first name that is free: one left by a run that ended mid-write, or held by another write of this file,
     // is passed over.
     let mut taken = 0;
     let (temp, mut file) = loop {
-        let temp = path.with_file_name(format!(".{name}.{}.{taken}.glint-tmp", std::process::id()));
+        let mut temp = OsString::from(".");
+        temp.push(name);
+        temp.push(format!(".{}.{taken}.glint-tmp", std::process::id()));
+        let temp = path.with_file_name(temp);
         match fs::File::create_new(&temp) {
             Ok(file) => break (temp, file),
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists && taken < 99 => taken += 1,
@@ -110,6 +111,26 @@ mod tests {
         replace_contents(&file, b"two").unwrap();
         assert_eq!(fs::read(&file).unwrap(), b"two");
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 1, "no temp file is left");
+        let _ = fs::remove_dir_all(&top);
+    }
+
+    #[test]
+    fn a_temp_file_is_named_after_every_unit_of_the_file_name() {
+        let top = std::env::temp_dir().join(format!("glint-replace-surrogates-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&top);
+        fs::create_dir_all(&top).unwrap();
+        let file = top.join(crate::testing::name_with("a", 0xD800, "b.txt"));
+        let swapped = std::cell::RefCell::new(None);
+        through_temp(&file, b"one", |temp| {
+            *swapped.borrow_mut() = temp.file_name().map(OsString::from);
+            fs::rename(temp, &file)
+        })
+        .unwrap();
+        let mut temp = OsString::from(".");
+        temp.push(file.file_name().unwrap());
+        temp.push(format!(".{}.0.glint-tmp", std::process::id()));
+        assert_eq!(swapped.into_inner(), Some(temp));
+        assert_eq!(fs::read(&file).unwrap(), b"one");
         let _ = fs::remove_dir_all(&top);
     }
 

@@ -2,6 +2,7 @@
 
 use super::DOCUMENTS;
 use super::search::{DocSearch, current};
+use glint_model::paths::into_text;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::sync::{Mutex, PoisonError};
@@ -91,10 +92,7 @@ impl Skips {
 pub(super) fn walk(folder: &Path, search: &DocSearch, run: u64, paths: &mpsc::SyncSender<PathBuf>) {
     let skips = Skips::of(search);
     if folder.is_file() {
-        if folder
-            .file_name()
-            .is_some_and(|n| is_document(&n.to_string_lossy(), search))
-        {
+        if folder.file_name().is_some_and(|n| is_document(&into_text(n), search)) {
             let _ = paths.send(folder.to_path_buf());
         }
         return;
@@ -129,8 +127,8 @@ pub(super) fn walk(folder: &Path, search: &DocSearch, run: u64, paths: &mpsc::Sy
                     let mut subfolders = Vec::new();
                     for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
                         let Ok(kind) = entry.file_type() else { continue };
-                        let name = entry.file_name();
-                        let name = name.to_string_lossy();
+                        // Matched against the search's words, which are text.
+                        let name = into_text(entry.file_name());
                         let is_dir = kind.is_dir();
                         if kind.is_symlink() || (!is_dir && !is_document(&name, search)) || skips.skip(&name, is_dir) {
                             continue;

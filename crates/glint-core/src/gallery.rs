@@ -10,6 +10,7 @@ use crate::fsx::{self, Entry};
 use crate::host::{AppHandle, Event};
 use meta::{F_DATE, Job, Meta, Records};
 use shadui_index::proto::HitOf;
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
@@ -36,9 +37,12 @@ pub fn is_place(path: &str) -> bool {
     path.eq_ignore_ascii_case(PLACE)
 }
 
-fn is_media(name: &str) -> bool {
-    name.rsplit_once('.')
-        .is_some_and(|(_, ext)| KINDS.iter().any(|k| k.eq_ignore_ascii_case(ext)))
+fn is_media(name: &OsStr) -> bool {
+    let name = name.as_encoded_bytes();
+    name.iter()
+        .rposition(|&b| b == b'.')
+        .and_then(|dot| name.get(dot + 1..))
+        .is_some_and(|ext| KINDS.iter().any(|k| k.as_bytes().eq_ignore_ascii_case(ext)))
 }
 
 #[derive(Default)]
@@ -144,7 +148,7 @@ fn walk_capped(folders: &[String], limit: usize) -> Vec<Entry> {
                 if entry.attrs & 0x406 == 0 {
                     stack.push(path);
                 }
-            } else if entry.attrs & 0x6 == 0 && is_media(&entry.name.to_string_lossy()) {
+            } else if entry.attrs & 0x6 == 0 && is_media(&entry.name) {
                 found.push(Entry {
                     path: Some(path),
                     ..entry
@@ -225,8 +229,9 @@ mod tests {
     #[test]
     fn takes_photos_and_videos() {
         assert!(is_place("shell:gallery") && !is_place(r"C:\Gallery"));
-        assert!(is_media("IMG_0001.JPG") && is_media("clip.mov") && is_media("raw.cr3"));
-        assert!(!is_media("notes.txt") && !is_media("icon.ico") && !is_media("noext"));
+        let media = |name: &str| is_media(OsStr::new(name));
+        assert!(media("IMG_0001.JPG") && media("clip.mov") && media("raw.cr3"));
+        assert!(!media("notes.txt") && !media("icon.ico") && !media("noext"));
     }
 
     #[test]

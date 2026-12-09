@@ -7,6 +7,7 @@
 use crate::fsx::{self, Entry};
 use crate::host::async_runtime::spawn_blocking;
 use crate::shell;
+use glint_model::paths::into_text;
 use std::ffi::OsString;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
@@ -91,7 +92,7 @@ pub fn listing(started: Instant) -> Result<fsx::Listing, shell::Error> {
     items.sort_by_cached_key(|(e, _)| {
         (
             !e.dir,
-            fsx::natural_key(&e.name.to_string_lossy().to_lowercase()),
+            fsx::natural_key(&into_text(&e.name).to_lowercase()),
             e.name.clone(),
         )
     });

@@ -9,7 +9,8 @@ use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
 use crate::tools;
 use glint_model::num::nearest_f32;
-use std::ffi::OsString;
+use glint_model::paths::into_text;
+use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -134,7 +135,8 @@ pub fn probe(path: &Path) -> Result<Probe, Error> {
     }
     let ext = path
         .extension()
-        .map(|e| e.to_string_lossy().to_lowercase())
+        .and_then(OsStr::to_str)
+        .map(str::to_lowercase)
         .unwrap_or_default();
     Ok(read_probe(&String::from_utf8_lossy(&done.stdout), &ext))
 }
@@ -320,25 +322,14 @@ fn playable(path: &Path, part: &(dyn Fn(f32) + Sync)) -> Result<String, Error> {
     if info.video.is_empty() && info.audio.is_empty() {
         return Err(Error::NothingToPlay);
     }
-    let modified = meta
-        .modified()
-        .ok()
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0, |d| d.as_secs());
-    let key = format!(
-        "{:x}",
-        seahash(&format!(
-            "{}|{}|{modified}",
-            path.to_string_lossy().to_lowercase(),
-            meta.len()
-        ))
-    );
+    let key = copy_name(path, &meta);
     let dir = std::env::temp_dir().join("Glint").join("playable");
     fs::create_dir_all(&dir)?;
     let audio_only = info.video.is_empty();
     let out = dir.join(format!("{key}.{}", if audio_only { "m4a" } else { "mp4" }));
+    // The player takes the copy's path as text.
     if out.is_file() {
-        return Ok(out.to_string_lossy().into_owned());
+        return Ok(into_text(out));
     }
     let partial = dir.join(format!("{key}.part.{}", if audio_only { "m4a" } else { "mp4" }));
     let video_copies = info.video.is_empty() || PLAYS_VIDEO.contains(&info.video.as_str());
@@ -368,13 +359,27 @@ fn playable(path: &Path, part: &(dyn Fn(f32) + Sync)) -> Result<String, Error> {
         return Err(e.into());
     }
     fs::rename(&partial, &out)?;
-    Ok(out.to_string_lossy().into_owned())
+    Ok(into_text(out))
+}
+
+/// The name of `path`'s playable copy, from its path, size and date.
+fn copy_name(path: &Path, meta: &fs::Metadata) -> String {
+    let modified = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_secs());
+    // Every unit of the path counts. A path that is valid Unicode hashes the same bytes as its text did, so the
+    // copies made before are still found.
+    let mut key = crate::fsx::lowercase(path.as_os_str());
+    key.push(format!("|{}|{modified}", meta.len()));
+    format!("{:x}", seahash(key.as_encoded_bytes()))
 }
 
 /// A small, stable hash for cache names.
-pub(crate) fn seahash(text: &str) -> u64 {
+pub(crate) fn seahash(bytes: &[u8]) -> u64 {
     // FNV-1a: enough to name cache files.
-    text.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &b| {
         (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
     })
 }
@@ -382,6 +387,29 @@ pub(crate) fn seahash(text: &str) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn files_whose_names_differ_only_in_an_unpaired_surrogate_get_copies_of_their_own() {
+        let dir = std::env::temp_dir().join(format!("glint-media-tools-copies-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let (first, second) = crate::testing::surrogate_twins(&dir, ".mkv");
+        let name = |path: &Path| copy_name(path, &fs::metadata(path).unwrap());
+        assert_ne!(name(&first), name(&second));
+        // A path that is valid Unicode is named as its text was.
+        let plain = dir.join("Clip.mkv");
+        fs::write(&plain, "same").unwrap();
+        let secs = fs::metadata(&plain)
+            .unwrap()
+            .modified()
+            .unwrap()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let text = format!("{}|4|{secs}", plain.to_str().unwrap().to_lowercase());
+        assert_eq!(name(&plain), format!("{:x}", seahash(text.as_bytes())));
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn reads_what_ffprobe_says() {

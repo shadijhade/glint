@@ -12,6 +12,7 @@ use glint_query::{Prop, Taken};
 use lofty::prelude::*;
 use nom_exif::{EntryValue, ExifDateTime, ExifTag, MediaKind, MediaParser, MediaSource, TrackInfoTag};
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -108,18 +109,23 @@ pub async fn media_details(path: PathBuf) -> Result<Option<MediaDetails>, JoinEr
 static RECENT_SONGS: Mutex<Vec<(SongKey, Option<MediaDetails>)>> = Mutex::new(Vec::new());
 
 /// A song file as it is now: its path (lowercase), size and date.
-type SongKey = (String, u64, Option<std::time::SystemTime>);
+type SongKey = (OsString, u64, Option<std::time::SystemTime>);
+
+/// `path`'s key in [`RECENT_SONGS`].
+fn song_key(path: &Path) -> SongKey {
+    let meta = std::fs::metadata(path).ok();
+    (
+        crate::fsx::lowercase(path.as_os_str()),
+        meta.as_ref().map_or(0, Metadata::len),
+        meta.and_then(|m| m.modified().ok()),
+    )
+}
 
 fn details_kept(path: &Path) -> Option<MediaDetails> {
     if kind_of(path) != Some("song") {
         return details(path, true);
     }
-    let meta = std::fs::metadata(path).ok();
-    let key = (
-        path.to_string_lossy().to_lowercase(),
-        meta.as_ref().map_or(0, Metadata::len),
-        meta.and_then(|m| m.modified().ok()),
-    );
+    let key = song_key(path);
     if let Some((_, found)) = RECENT_SONGS
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -577,14 +583,14 @@ struct Facts {
     album: Option<String>,
 }
 
-type Read = HashMap<(String, u64, i64), Option<Arc<Facts>>>;
+type Read = HashMap<(OsString, u64, i64), Option<Arc<Facts>>>;
 /// Files read for property filters this session, by path, size and date, kept for the whole process so that a
 /// search narrowed again reads none twice. Emptied past `MAX_FACTS` entries.
 static FACTS: Mutex<Option<Read>> = Mutex::new(None);
 const MAX_FACTS: usize = 200_000;
 
-fn facts(path: &str, size: u64, modified: i64) -> Option<Arc<Facts>> {
-    let key = (path.to_lowercase(), size, modified);
+fn facts(path: &Path, size: u64, modified: i64) -> Option<Arc<Facts>> {
+    let key = (crate::fsx::lowercase(path.as_os_str()), size, modified);
     if let Some(known) = FACTS
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -594,7 +600,7 @@ fn facts(path: &str, size: u64, modified: i64) -> Option<Arc<Facts>> {
         return known.clone();
     }
     let lower = |s: Option<String>| s.map(|s| s.to_lowercase());
-    let found = details(Path::new(path), false).map(|d| {
+    let found = details(path, false).map(|d| {
         Arc::new(Facts {
             width: d.width,
             height: d.height,
@@ -643,7 +649,7 @@ fn holds(prop: &Prop, facts: &Facts, now: f64) -> bool {
 }
 
 /// Whether a file (this version of it) says all `props` hold: read once, then from memory.
-pub(crate) fn matches(path: &str, size: u64, modified: i64, props: &[Prop]) -> bool {
+pub(crate) fn matches(path: &Path, size: u64, modified: i64, props: &[Prop]) -> bool {
     let now = nearest_f64(Local::now().timestamp_millis());
     facts(path, size, modified).is_some_and(|facts| props.iter().all(|p| holds(p, &facts, now)))
 }
@@ -656,6 +662,35 @@ mod tests {
     /// A date with its offset, as the preview says it (a fixed offset converts without the PC's zone).
     fn aware(t: DateTime<FixedOffset>) -> (String, Option<f64>) {
         when(&ExifDateTime::Aware(t))
+    }
+
+    #[test]
+    fn songs_whose_names_differ_only_in_an_unpaired_surrogate_are_kept_apart() {
+        let dir = std::env::temp_dir().join(format!("glint-media-songs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (first, second) = crate::testing::surrogate_twins(&dir, ".mp3");
+        assert_ne!(song_key(&first), song_key(&second));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_property_filter_reads_a_picture_named_with_an_unpaired_surrogate() {
+        let dir = std::env::temp_dir().join(format!("glint-media-props-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let picture = dir.join(crate::testing::name_with("a", 0xD800, "b.gif"));
+        // A GIF's header, 16 by 32 pixels.
+        std::fs::write(&picture, b"GIF89a\x10\x00\x20\x00\x00\x00\x00;").unwrap();
+        let width = |n| {
+            Prop::Width(glint_query::Range {
+                min: Some(n),
+                max: Some(n),
+            })
+        };
+        assert!(matches(&picture, 14, 0, &[width(16)]));
+        assert!(!matches(&picture, 14, 0, &[width(32)]));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -787,7 +822,7 @@ mod tests {
         let found = details(&png, false).unwrap();
         assert_eq!((found.width, found.height), (Some(3), Some(2)));
         assert!(matches(
-            png.to_str().unwrap(),
+            &png,
             33,
             1,
             &glint_query::parse("width:3 height:<3").unwrap().1.props

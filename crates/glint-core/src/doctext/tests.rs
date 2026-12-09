@@ -278,3 +278,13 @@ fn walks_to_documents_only() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn documents_whose_names_differ_only_in_an_unpaired_surrogate_are_kept_apart() {
+    let dir = std::env::temp_dir().join(format!("glint-doctext-keys-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (first, second) = crate::testing::surrogate_twins(&dir, ".docx");
+    assert_ne!(cache::key_of(&first), cache::key_of(&second));
+    let _ = std::fs::remove_dir_all(&dir);
+}

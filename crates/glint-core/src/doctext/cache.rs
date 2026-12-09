@@ -2,13 +2,14 @@
 
 use super::Lines;
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::SystemTime;
 
 const CACHE_BUDGET: usize = 256 << 20;
 
-type Key = (String, u64, Option<SystemTime>);
+type Key = (OsString, u64, Option<SystemTime>);
 
 /// Texts read this session, by path, size and date, the least recently used dropped past the budget.
 struct Cache {
@@ -22,7 +23,11 @@ static CACHE: Mutex<Option<Cache>> = Mutex::new(None);
 
 pub(super) fn key_of(path: &Path) -> Option<Key> {
     let meta = std::fs::metadata(path).ok()?;
-    Some((path.to_string_lossy().to_lowercase(), meta.len(), meta.modified().ok()))
+    Some((
+        crate::fsx::lowercase(path.as_os_str()),
+        meta.len(),
+        meta.modified().ok(),
+    ))
 }
 
 fn weight(lines: &Lines) -> usize {

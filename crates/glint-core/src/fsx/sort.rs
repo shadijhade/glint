@@ -2,6 +2,7 @@
 
 use super::Entry;
 use glint_model::natural::{head, natural_key_into};
+use glint_model::paths::into_text;
 #[cfg(test)]
 use std::cmp::Ordering;
 
@@ -35,10 +36,10 @@ pub fn sort_entries(entries: &mut Vec<Entry>) {
             let start = keys.len();
             // natural_key lowercases ASCII itself: only other names need a lowercase copy first. A name that isn't
             // valid Unicode sorts by its text.
-            if let Some(name) = e.name.to_str().filter(|name| name.is_ascii()) {
-                natural_key_into(name, &mut keys);
-            } else {
-                natural_key_into(&e.name.to_string_lossy().to_lowercase(), &mut keys);
+            match e.name.to_str() {
+                Some(name) if name.is_ascii() => natural_key_into(name, &mut keys),
+                Some(name) => natural_key_into(&name.to_lowercase(), &mut keys),
+                None => natural_key_into(&into_text(&e.name).to_lowercase(), &mut keys),
             }
             let key = &keys[start..];
             let index = u32::try_from(block * BLOCK + i).expect("a folder has fewer than 2^32 entries");

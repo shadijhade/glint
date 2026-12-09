@@ -16,7 +16,7 @@ use glint_win::message::{self, ThreadMessage, ThreadTimer};
 use glint_win::process::image_path;
 use glint_win::window::{self, FrontHook, Hwnd, each_top_level};
 use std::cell::{Cell, RefCell};
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::ops::ControlFlow;
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::Duration;
@@ -141,13 +141,13 @@ fn folder() -> Option<String> {
 }
 
 /// This program's file name (`Glint.exe`), which tells another Glint's windows from other GPUI apps'.
-fn program() -> &'static str {
+fn program() -> &'static OsStr {
     // Read once, as the program's name doesn't change while it runs.
-    static NAME: OnceLock<String> = OnceLock::new();
+    static NAME: OnceLock<OsString> = OnceLock::new();
     NAME.get_or_init(|| {
         std::env::current_exe()
             .ok()
-            .and_then(|path| Some(path.file_name()?.to_string_lossy().into_owned()))
+            .and_then(|path| Some(path.file_name()?.to_owned()))
             .unwrap_or_default()
     })
 }
@@ -177,7 +177,7 @@ fn above(dialog: Hwnd) -> Vec<Above> {
 
 /// What `window` is to the keys: a shown window of this Glint, of another (a GPUI window whose program has this
 /// one's name) or of File Explorer; `None` for any other.
-fn kind(window: Hwnd, me: u32, program: &str) -> Option<Above> {
+fn kind(window: Hwnd, me: u32, program: &OsStr) -> Option<Above> {
     if !window.is_visible() {
         return None;
     }
@@ -198,8 +198,8 @@ fn kind(window: Hwnd, me: u32, program: &str) -> Option<Above> {
 }
 
 /// The file name of process `pid`'s program, when Windows lets it be read.
-fn program_name(pid: u32) -> Option<String> {
-    Some(image_path(pid)?.file_name()?.to_string_lossy().into_owned())
+fn program_name(pid: u32) -> Option<OsString> {
+    Some(image_path(pid)?.file_name()?.to_owned())
 }
 
 /// Puts `dialog` in `folder`, then gives its file name box back what it held.
@@ -355,8 +355,34 @@ mod tests {
         let name = super::program_name(std::process::id()).expect("this test's own program");
         assert!(
             name.eq_ignore_ascii_case(super::program()),
-            "{name} vs {}",
-            super::program()
+            "{} vs {}",
+            name.display(),
+            super::program().display()
         );
+    }
+
+    #[test]
+    fn a_program_named_with_an_unpaired_surrogate_is_read_whole() {
+        use std::process::{Command, Stdio};
+        let dir = std::env::temp_dir().join(format!("glint-dialogs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let name = crate::testing::name_with("c", 0xD800, "md.exe");
+        let system = std::path::PathBuf::from(std::env::var_os("SystemRoot").expect("SystemRoot is set"));
+        std::fs::copy(system.join(r"System32\cmd.exe"), dir.join(&name)).unwrap();
+        // It waits for commands on its input, which stays open until it is killed.
+        let mut command = Command::new(dir.join(&name));
+        command
+            .args(["/d", "/k"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        crate::proc::no_window(&mut command);
+        let mut child = command.spawn().unwrap();
+        let found = super::program_name(child.id());
+        let _ = child.kill();
+        let _ = child.wait();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(found, Some(name));
     }
 }

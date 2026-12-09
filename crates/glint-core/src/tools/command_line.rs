@@ -8,6 +8,7 @@ use crate::host::identifier;
 use crate::host::ipc::Channel;
 use crate::proc;
 use glint_model::num::nearest_f64;
+use glint_model::paths::into_text;
 use glint_win::window::Hwnd;
 use std::ffi::OsStr;
 use std::io::Write;
@@ -184,11 +185,7 @@ impl StatusLine {
         }
         let text = window.first_child_of_class("#32770")?.dialog_item(1006)?;
         // What the installer put there, or nothing when it doesn't answer.
-        let prefix = text
-            .text_within(511, INSTALLER_ANSWERS_WITHIN)
-            .unwrap_or_default()
-            .to_string_lossy()
-            .into_owned();
+        let prefix = into_text(text.text_within(511, INSTALLER_ANSWERS_WITHIN).unwrap_or_default());
         Some(StatusLine {
             text,
             prefix: prefix.trim_end_matches(['…', '.', ' ']).to_string(),

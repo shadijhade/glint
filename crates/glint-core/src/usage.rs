@@ -8,6 +8,7 @@ use crate::host::State;
 use crate::host::async_runtime::spawn_blocking;
 use crate::sizes::{self, Node};
 use glint_model::num::{nearest_f32, saturating_i64};
+use glint_model::paths::into_text;
 use glint_model::usage::UsageEngine;
 pub use shadui_index::proto::{GrowthSummary, NEW, NO_PARENT, UsageNode, WRITTEN};
 use std::collections::VecDeque;
@@ -58,7 +59,8 @@ fn index_usage(path: &str, depth: u32, max_items: u32, since: Option<i64>) -> In
         return Indexed::No;
     };
     match usage(&UsageRequest {
-        path: real.to_string_lossy().into_owned(),
+        // The service's requests are text.
+        path: into_text(real),
         depth,
         max_items,
         since,
@@ -193,7 +195,8 @@ fn pdu_nodes(root: Node, top: &str) -> Vec<(UsageNode, String)> {
         let dir = parent == NO_PARENT || !children.is_empty();
         let at = u32::try_from(nodes.len()).expect("a listing has at most `max_items` nodes");
         queue.extend(children.into_iter().map(|c| {
-            let below = Path::new(&path).join(&c.name).to_string_lossy().into_owned();
+            // Made of the service's text, so the text loses nothing.
+            let below = into_text(Path::new(&path).join(&c.name));
             (c, at, below)
         }));
         nodes.push((

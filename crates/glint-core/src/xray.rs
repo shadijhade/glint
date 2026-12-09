@@ -262,7 +262,7 @@ pub fn analyze_file(path: &Path, full: bool, cancel: &AtomicBool) -> Result<File
         }
     }
     Ok(FileXRayReport {
-        path: path.to_string_lossy().into_owned(),
+        path: path.display().to_string(),
         sha256: hex(&sha256.finalize()),
         blake3: blake3.finalize().to_hex().to_string(),
         crc32: format!("{:08x}", crc32.finalize()),

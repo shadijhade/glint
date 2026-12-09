@@ -104,7 +104,7 @@ pub fn sweep() {
 pub(super) fn sweep_in(dir: &Path, settled: Duration) {
     let Ok(entries) = fs::read_dir(dir) else { return };
     for entry in entries.flatten() {
-        let name = entry.file_name().to_string_lossy().to_string();
+        let name = entry.file_name();
         let path = entry.path();
         let old_enough = || {
             entry
@@ -116,7 +116,10 @@ pub(super) fn sweep_in(dir: &Path, settled: Duration) {
         };
         if has_extension(&name, "old") || (has_extension(&name, "new") && old_enough()) {
             tidy(fs::remove_dir_all(&path));
-        } else if name.starts_with('.') && name.ends_with(".download") && old_enough() {
+        } else if name.as_encoded_bytes().starts_with(b".")
+            && name.as_encoded_bytes().ends_with(b".download")
+            && old_enough()
+        {
             tidy(fs::remove_file(&path));
         }
     }

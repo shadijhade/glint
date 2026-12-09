@@ -3,7 +3,9 @@
 
 use super::search::{fd_paths, index_search, sizes};
 use super::{Engines, Error, Found, Report, Run, ms_of, report};
+use glint_model::paths::into_text;
 use std::collections::{HashMap, HashSet};
+use std::ffi::OsString;
 use std::num::NonZero;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
@@ -188,10 +190,10 @@ fn holds(marker: Marker, dir: &Path) -> bool {
 
 /// The rule a folder at `path` falls under, if any: its name, then what's beside it.
 fn rule_for(path: &Path) -> Option<&'static Rule> {
-    let name = path.file_name()?.to_string_lossy();
+    let name = path.file_name()?;
     RULES
         .iter()
-        .find(|r| r.names.iter().any(|n| n.eq_ignore_ascii_case(&name)) && holds(r.marker, path))
+        .find(|r| r.names.iter().any(|n| name.eq_ignore_ascii_case(n)) && holds(r.marker, path))
 }
 
 /// Whether the folder at `path` is developer junk by the rules above. Aware counts a folder's junk with it, so
@@ -218,7 +220,7 @@ pub(super) fn keep_junk(mut candidates: Vec<Candidate>) -> Vec<(Candidate, &'sta
         let inside = Path::new(&lower)
             .ancestors()
             .skip(1)
-            .any(|a| taken.contains(a.to_string_lossy().as_ref()));
+            .any(|a| a.to_str().is_some_and(|a| taken.contains(a)));
         // A link (a worktree's node_modules, a junction to the main checkout's) frees nothing, and
         // what it points at is found on its own.
         if inside || std::fs::symlink_metadata(&candidate.path).is_ok_and(|m| m.file_type().is_symlink()) {
@@ -260,9 +262,8 @@ pub(super) fn last_changed(project: &Path, skip: &HashSet<String>, stop: &Atomic
             }
             if kind.is_dir() {
                 let path = entry.path();
-                if entry.file_name().eq_ignore_ascii_case(".git")
-                    || skip.contains(&path.to_string_lossy().to_lowercase())
-                {
+                // The folders kept are text, as the index and fd name them.
+                if entry.file_name().eq_ignore_ascii_case(".git") || skip.contains(&into_text(&path).to_lowercase()) {
                     continue;
                 }
                 pending.push(path);
@@ -370,13 +371,13 @@ pub(super) fn find_junk(root: &str, run: &Run, use_index: bool) -> Result<Report
     let skip: HashSet<String> = kept.iter().map(|(c, _)| c.path.to_lowercase()).collect();
     let project_of = |path: &str| Path::new(path).parent().map(Path::to_path_buf);
     let mut projects: Vec<PathBuf> = kept.iter().filter_map(|(c, _)| project_of(&c.path)).collect();
-    projects.sort_by_cached_key(|p| p.to_string_lossy().to_lowercase());
-    projects.dedup_by(|a, b| a.to_string_lossy().eq_ignore_ascii_case(&b.to_string_lossy()));
+    projects.sort_by_cached_key(|p| crate::fsx::lowercase(p.as_os_str()));
+    projects.dedup_by(|a, b| a.as_os_str().eq_ignore_ascii_case(b.as_os_str()));
     let dates = projects_changed(&projects, &skip, &run.stop);
     run.stopped()?;
-    let changed: HashMap<String, i64> = projects
+    let changed: HashMap<OsString, i64> = projects
         .iter()
-        .map(|p| p.to_string_lossy().to_lowercase())
+        .map(|p| crate::fsx::lowercase(p.as_os_str()))
         .zip(dates)
         .collect();
     let items = kept
@@ -387,7 +388,7 @@ pub(super) fn find_junk(root: &str, run: &Run, use_index: bool) -> Result<Report
                 .or_else(|| measured.get(&c.path.to_lowercase()).copied())
                 .unwrap_or(0);
             let date = project_of(&c.path)
-                .and_then(|p| changed.get(&p.to_string_lossy().to_lowercase()).copied())
+                .and_then(|p| changed.get(&crate::fsx::lowercase(p.as_os_str())).copied())
                 .unwrap_or(0);
             Found::new(c.path, size, date, kind)
         })

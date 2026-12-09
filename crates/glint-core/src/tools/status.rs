@@ -4,6 +4,7 @@ use super::{TOOLS, Tool};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::proc::{self, Origin};
 use std::collections::HashMap;
+use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -135,11 +136,8 @@ pub fn version_of(path: &Path) -> Option<String> {
     {
         return Some(version.clone());
     }
-    let exe = path
-        .file_stem()
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_default();
-    let version = ask_version(path, version_args(&exe))?;
+    let exe = path.file_stem().and_then(OsStr::to_str).unwrap_or_default();
+    let version = ask_version(path, version_args(exe))?;
     SEEN.lock()
         .unwrap_or_else(PoisonError::into_inner)
         .insert(path.to_path_buf(), (stamp.0, stamp.1, version.clone()));

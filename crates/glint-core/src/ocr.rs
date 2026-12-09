@@ -6,6 +6,7 @@
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::shell::WindowsError;
 use glint_model::num::saturating_u32;
+use glint_model::paths::into_text;
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::E_FAIL;
 use windows::core::HSTRING;
@@ -75,7 +76,7 @@ pub fn lines(path: &Path) -> Result<Vec<String>, Error> {
                         .Lines()?
                         .into_iter()
                         .filter_map(|line| line.Text().ok())
-                        .map(|text| text.to_string_lossy())
+                        .map(|text| into_text(text.to_os_string()))
                         .filter(|text| !text.trim().is_empty())
                         .collect(),
                 ))

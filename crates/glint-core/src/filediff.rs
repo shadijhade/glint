@@ -482,7 +482,7 @@ fn by_difftastic(left: &Path, right: &Path, compare: &mut TextCompare) -> bool {
 /// When `path` can't be opened.
 fn open(path: &Path) -> Result<File, Error> {
     File::open(path).map_err(|error| Error::Open {
-        path: path.to_string_lossy().into_owned(),
+        path: path.display().to_string(),
         error,
     })
 }

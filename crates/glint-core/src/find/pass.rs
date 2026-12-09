@@ -7,7 +7,7 @@ use super::{Engine, FindEvent, FindOptions, IndexCancel, Out, Run, tell};
 use crate::fsx::Entry;
 use crate::host::ipc::Channel;
 use crate::proc::Slot;
-use glint_model::paths::path_key;
+use glint_model::paths::{into_text, path_key};
 use glint_query::Prop;
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -62,14 +62,18 @@ impl Checker<'_> {
             if self.stop.load(Ordering::SeqCst) {
                 continue;
             }
-            let text = entry.path.as_ref().map(|path| path.to_string_lossy());
-            let path = text.as_deref();
             if !self.props.is_empty()
-                && !path.is_some_and(|path| crate::media::matches(path, entry.size, entry.modified, self.props))
+                && !entry
+                    .path
+                    .as_deref()
+                    .is_some_and(|path| crate::media::matches(path, entry.size, entry.modified, self.props))
             {
                 continue;
             }
             if let Some(marked) = self.marked {
+                // Marks know a path by its text.
+                let text = entry.path.as_deref().map(into_text);
+                let path = text.as_deref();
                 if marks_too && !path.is_some_and(|path| marked.accepts(path)) {
                     continue;
                 }
@@ -233,7 +237,7 @@ impl Pass<'_> {
             self.props.is_empty()
                 || e.path
                     .as_ref()
-                    .is_some_and(|p| crate::media::matches(&p.to_string_lossy(), e.size, e.modified, self.props))
+                    .is_some_and(|p| crate::media::matches(p, e.size, e.modified, self.props))
         });
         let room = self.wanted.map_or(usize::MAX, |w| w.saturating_sub(count));
         limited |= more.len() > room;

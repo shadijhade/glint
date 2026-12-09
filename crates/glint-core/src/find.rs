@@ -15,6 +15,7 @@ use crate::host::ipc::Channel;
 use crate::proc::{self, Slot};
 use fd::fd_side;
 use glint_model::marks::Wanted;
+use glint_model::paths::into_text;
 use glint_query::{Filters, MarksFilter, Prop, QueryError, parse, without_props};
 pub(crate) use index::same_service;
 use index::service_reads;
@@ -261,7 +262,8 @@ impl<'a> Out<'a> {
     /// An entry the index found, with how (0: by its name).
     fn push_hit(&mut self, entry: Entry, by: u8) {
         if let Some(path) = entry.path.as_ref().filter(|_| by != 0) {
-            self.marked.push((path.to_string_lossy().into_owned(), by));
+            // The window matches marked hits by path, as text.
+            self.marked.push((into_text(path), by));
         }
         self.push(entry);
     }

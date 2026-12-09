@@ -4,6 +4,7 @@ use super::Error;
 use super::win::stat;
 use crate::archive;
 use crate::host::async_runtime::spawn_blocking;
+use glint_model::paths::into_text;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
@@ -85,14 +86,15 @@ pub fn normalize(input: &str) -> Result<String, Error> {
         && (below.is_empty() || below.starts_with(['/', '\\']))
         && let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))
     {
-        text = format!("{}{below}", home.to_string_lossy());
+        // What was typed is text, so the home folder joins it as text.
+        text = format!("{}{below}", into_text(home));
     }
     text = text.replace('/', "\\");
     // "C:" alone means "the current folder on C:", but people mean the drive.
     if text.len() == 2 && text.ends_with(':') {
         text.push('\\');
     }
-    Ok(glint_model::paths::into_text(normalize_path(Path::new(&text))?))
+    Ok(into_text(normalize_path(Path::new(&text))?))
 }
 
 /// A path made absolute, with no trailing separator except on a drive root and the drive's letter in upper case. Every

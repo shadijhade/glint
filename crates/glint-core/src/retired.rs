@@ -189,8 +189,8 @@ fn sweep_list(list: &str, parent: &str) {
 /// anything can edit: a path anywhere else is never deleted.
 fn is_sync_root_folder(mount_path: &str, root: &Path) -> bool {
     let path = Path::new(mount_path);
-    let same = |a: &Path, b: &Path| a.to_string_lossy().eq_ignore_ascii_case(&b.to_string_lossy());
-    path.parent().is_some_and(|parent| same(parent, root))
+    path.parent()
+        .is_some_and(|parent| parent.as_os_str().eq_ignore_ascii_case(root))
         && path.file_name().is_some_and(|name| name != "." && name != "..")
 }
 
@@ -326,6 +326,15 @@ mod tests {
         assert!(!is_sync_root_folder("C:\\Users\\me\\Glint portals\\..", root));
         assert!(!is_sync_root_folder("C:\\", root));
         assert!(!is_sync_root_folder("", root));
+        // Under a profile named with an unpaired surrogate, a folder in the one named with U+FFFD in its place is
+        // another person's.
+        let root = Path::new("C:\\Users")
+            .join(crate::testing::name_with("a", 0xD800, "b"))
+            .join("Glint portals");
+        assert!(!is_sync_root_folder(
+            "C:\\Users\\a\u{FFFD}b\\Glint portals\\Repo",
+            &root
+        ));
     }
 
     #[test]

@@ -7,6 +7,7 @@
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::shell;
 use glint_model::cut::after_prefix;
+use glint_model::paths::into_text;
 use shadui_index::shadow::{DEVICES, Snapshot};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -216,7 +217,8 @@ pub async fn restore_version(
             }
         }
         copy_tree(Path::new(&from), &target).map_err(Error::Restore)?;
-        Ok(target.to_string_lossy().into_owned())
+        // The window gets where it went as text.
+        Ok(into_text(target))
     })
     .await?
 }
@@ -229,7 +231,8 @@ pub async fn restore_version(
 /// When `path` isn't in a shadow copy ([`Error::NotAVersion`]) or has no name, or the copy can't be made.
 pub async fn version_copy(path: PathBuf) -> Result<String, Error> {
     spawn_blocking(move || {
-        let text = path.to_string_lossy();
+        // Only the shadow copy's device and folder are read as text.
+        let text = into_text(&path);
         if !is_shadow(&text) {
             return Err(Error::NotAVersion);
         }
@@ -254,7 +257,8 @@ pub async fn version_copy(path: PathBuf) -> Result<String, Error> {
                 crate::crash::note(format_args!("couldn't make {} read-only: {error}", copy.display()));
             }
         }
-        Ok(copy.to_string_lossy().into_owned())
+        // The window opens the copy by its path as text.
+        Ok(into_text(copy))
     })
     .await?
 }
@@ -279,13 +283,13 @@ pub fn copy_out(sources: &[PathBuf], dest: &Path) -> Result<shell::Performed, sh
     for source in sources {
         let name = source
             .file_name()
-            .ok_or_else(|| shell::Error::NoName(source.to_string_lossy().into_owned()))?;
+            .ok_or_else(|| shell::Error::NoName(source.display().to_string()))?;
         let mut target = dest.join(name);
         if std::fs::symlink_metadata(&target).is_ok() {
             target = crate::queue::free_name(&target);
         }
         copy_tree(source, &target).map_err(|error| shell::Error::CopyOut {
-            name: name.to_string_lossy().into_owned(),
+            name: name.display().to_string(),
             error,
         })?;
         items.push(shell::Done {

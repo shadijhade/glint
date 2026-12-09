@@ -10,10 +10,11 @@
 use crate::fsx;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::format::now_ms;
+use glint_model::paths::into_text;
 use shadui_index::client::{self, Cancel, Event};
 use shadui_index::proto::{Hit, SearchAnswer, SearchMatching, SearchRequest};
 use std::collections::{HashMap, VecDeque};
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -138,7 +139,8 @@ pub fn record_notify_event(event: &notify::Event) {
     // few shown are sized when Recent changes opens (`live_events`).
     let mut log = FLIGHT_RECORDER.lock().unwrap_or_else(PoisonError::into_inner);
     for p in &event.paths {
-        let path_str = p.to_string_lossy().into_owned();
+        // Recent changes are the window's, which shows and matches them as text.
+        let path_str = into_text(p);
         // Coalesce consecutive identical events on the same path within 500 ms.
         if let Some(front) = log.front_mut()
             && front.path.eq_ignore_ascii_case(&path_str)
@@ -151,9 +153,7 @@ pub fn record_notify_event(event: &notify::Event) {
         if log.len() >= MAX_LIVE_EVENTS {
             log.pop_back();
         }
-        let name = p
-            .file_name()
-            .map_or_else(|| path_str.clone(), |n| n.to_string_lossy().into_owned());
+        let name = p.file_name().map_or_else(|| path_str.clone(), into_text);
         log.push_front(LiveFsEvent {
             path: path_str,
             name,
@@ -233,7 +233,7 @@ fn timeline(root: &Path, window_ms: i64, cancel: &AtomicBool, index: &Cancel) ->
 /// The folder to start from, without a separator at its end. A drive's root keeps its own: `C:` alone is the drive's
 /// current folder.
 fn first_folder(root: &Path) -> String {
-    glint_model::paths::into_text(first_path(root))
+    into_text(first_path(root))
 }
 
 /// [`first_folder`] with every unit of its name, even an unpaired surrogate.
@@ -296,17 +296,11 @@ fn walk(root: &Path, window_ms: i64, cancel: &AtomicBool, cap: usize, start: Ins
                 files_scanned += 1;
                 if item.modified >= cutoff {
                     let (text, key) = folder.get_or_insert_with(|| {
-                        let text = glint_model::paths::into_text(dir.clone());
+                        let text = into_text(dir.clone());
                         let key = text.to_lowercase();
                         (text, key)
                     });
-                    tally.add(
-                        key,
-                        text,
-                        glint_model::paths::into_text(item.name),
-                        item.size,
-                        item.modified,
-                    );
+                    tally.add(key, text, into_text(item.name), item.size, item.modified);
                 }
             }
         }
@@ -371,7 +365,8 @@ impl Tally {
         keep_newest(&mut self.entries);
         self.entries.sort_unstable_by(newest_first);
         TimelineReport {
-            root: root.to_string_lossy().into_owned(),
+            // The report is the window's, which holds paths as text.
+            root: into_text(root),
             window_ms,
             entries: self.entries,
             hot_folders: hot_folders(self.by_folder),
@@ -410,7 +405,8 @@ fn hot_folders(by_folder: HashMap<String, (String, u64, usize)>) -> Vec<HotSubfo
         .map(|(path, bytes_changed, files_changed)| {
             let name = Path::new(&path)
                 .file_name()
-                .map_or_else(|| path.clone(), |n| n.to_string_lossy().into_owned());
+                .and_then(OsStr::to_str)
+                .map_or_else(|| path.clone(), str::to_owned);
             HotSubfolder {
                 path,
                 name,
@@ -691,7 +687,8 @@ impl Links {
                     .map(|list| {
                         list.into_iter()
                             .filter(|item| item.attrs & REPARSE_POINT != 0)
-                            .map(|item| item.name.to_string_lossy().to_lowercase())
+                            // The index names its hits as text.
+                            .map(|item| into_text(item.name).to_lowercase())
                             .collect()
                     })
                     .unwrap_or_default()

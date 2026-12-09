@@ -9,6 +9,7 @@
 //! is run `--runs` times (after one warm-up run), and its median and best are reported, in ms.
 
 use crate::fsx::{Unreported, unreported};
+use glint_model::paths::into_text;
 use serde::Serialize;
 use std::io::Write;
 use std::num::NonZero;
@@ -264,7 +265,8 @@ fn generated(runs: usize, count: usize, add: &mut impl FnMut(String, (f64, f64, 
     let Ok(listed) = crate::fsx::read_dir(&folder) else {
         return;
     };
-    let entries = file_entries(listed, &folder.to_string_lossy());
+    // A listing holds its folder as text.
+    let entries = file_entries(listed, &into_text(&folder));
     for query in FILTERS {
         add(
             format!("filter {label}: {query}"),

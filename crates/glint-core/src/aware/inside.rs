@@ -66,11 +66,13 @@ fn from_index(path: &Path) -> Option<Inside> {
 /// The files below `path` by a search of the index, for a service from before `Sizes` counted them: None when
 /// the index doesn't cover the folder, 0 when there are more than `MOST_FILES_FROM_INDEX`.
 fn files_by_search(path: &Path) -> Option<u64> {
+    use glint_model::paths::into_text;
     use shadui_index::client::{self, Event};
     use shadui_index::proto::SearchRequest;
     let request = SearchRequest {
         query: "file:".into(),
-        roots: vec![path.to_string_lossy().into_owned()],
+        // The service's requests are text.
+        roots: vec![into_text(path)],
         hidden: true,
         exclude: Vec::new(),
         max_results: Some(MOST_FILES_FROM_INDEX),

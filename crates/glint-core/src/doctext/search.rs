@@ -5,6 +5,7 @@ use super::Lines;
 use super::cache::{cached, key_of, remember};
 use super::walk::walk;
 use super::worker::{Reader, WorkerError};
+use glint_model::paths::into_text;
 use glint_model::store::MatchOptions;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -155,7 +156,8 @@ pub(super) fn text_match(
     spans: &[(usize, usize)],
 ) -> crate::TextMatch {
     crate::TextMatch {
-        path: path.to_string_lossy().into_owned(),
+        // A match is the window's, which holds its path as text.
+        path: into_text(path),
         text: Some(format!("{text}\n")),
         line_number: Some(line as u64),
         hits: spans.to_vec(),

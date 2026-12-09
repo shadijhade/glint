@@ -6,10 +6,12 @@
 //! temporary names on the same volume, the entire batch succeeds or rolls back cleanly.
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use glint_model::paths::into_text;
 // Not std's rename, which replaces what is at `to`: if something appeared there after the checks, the batch rolls back
 // instead of overwriting it.
 use glint_win::files::move_no_replace;
 use std::collections::HashSet;
+use std::ffi::OsStr;
 use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -123,12 +125,7 @@ impl fmt::Display for Left {
         if self.0.is_empty() {
             return Ok(());
         }
-        let name = |path: &Path| {
-            path.file_name()
-                .unwrap_or(path.as_os_str())
-                .to_string_lossy()
-                .into_owned()
-        };
+        let name = |path: &Path| path.file_name().unwrap_or(path.as_os_str()).display().to_string();
         let named: Vec<String> = self
             .0
             .iter()
@@ -147,7 +144,8 @@ impl fmt::Display for Left {
 fn file_name(path: &str) -> String {
     Path::new(path)
         .file_name()
-        .map_or_else(|| path.to_string(), |name| name.to_string_lossy().into_owned())
+        .and_then(OsStr::to_str)
+        .map_or_else(|| path.to_string(), str::to_owned)
 }
 
 /// Whether Windows refused to move an item because a program has it open: a sharing or lock violation, or access
@@ -276,9 +274,10 @@ pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, E
     let renamed = rename_staged(&staged)?;
     let undo_ops = staged
         .into_iter()
+        // Undo is the window's, and takes the pairs as text.
         .map(|(orig, _, dst)| RenamePair {
-            from: dst.to_string_lossy().into_owned(),
-            to: orig.to_string_lossy().into_owned(),
+            from: into_text(dst),
+            to: into_text(orig),
         })
         .collect();
 
@@ -311,7 +310,7 @@ fn check(active: &[RenamePair]) -> Result<(), Error> {
             .ok_or_else(|| Error::BadDestination(pair.to.clone()))?;
         validate_filename(to_name)?;
         // A rename, not a move: every item stays in its folder.
-        let folder = |p: &Path| p.parent().map(|f| f.to_string_lossy().to_lowercase());
+        let folder = |p: &Path| p.parent().and_then(Path::to_str).map(str::to_lowercase);
         if folder(from_path).is_none() || folder(from_path) != folder(to_path) {
             return Err(Error::OtherFolder(to_name.into()));
         }

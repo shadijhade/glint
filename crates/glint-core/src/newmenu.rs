@@ -96,13 +96,15 @@ mod imp {
     use super::{Error, NewKind, with_path, without_access_key};
     use crate::fsx;
     use crate::thumbs::Pixels;
+    use glint_model::paths::into_text;
     use glint_win::icon::Icon;
     use glint_win::process::start_in;
     use glint_win::registry;
     use glint_win::shell::{KnownFolder, associations, indirect_string};
     use std::collections::HashSet;
-    use std::ffi::OsStr;
+    use std::ffi::{OsStr, OsString};
     use std::io::Write;
+    use std::os::windows::ffi::OsStringExt;
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
     use std::time::{Duration, Instant};
@@ -116,9 +118,15 @@ mod imp {
         data.as_chunks::<2>().0.iter().map(|b| u16::from_le_bytes(*b)).collect()
     }
 
-    fn text(data: &[u8]) -> String {
+    /// A registry string's units, up to its first NUL.
+    fn wide(data: &[u8]) -> OsString {
         let units = utf16(data);
-        String::from_utf16_lossy(&units[..units.iter().position(|&u| u == 0).unwrap_or(units.len())])
+        OsString::from_wide(&units[..units.iter().position(|&u| u == 0).unwrap_or(units.len())])
+    }
+
+    /// A registry string as text: a `ProgID`, a command, a menu's words or a new file's contents.
+    fn text(data: &[u8]) -> String {
+        into_text(wide(data))
     }
 
     fn string(root: &Key, key: &str, name: &str) -> Option<String> {
@@ -138,13 +146,13 @@ mod imp {
     }
 
     /// Where a file type's New menu entry is: under the type its extension names (`.docx\Word.Document.12\ShellNew`), or the extension's own.
-    fn shell_new(ext: &str) -> Option<String> {
-        let progid = string(CLASSES_ROOT, ext, "").filter(|p| !p.is_empty() && !p.contains('\\'));
+    fn shell_new(classes: &Key, ext: &str) -> Option<String> {
+        let progid = string(classes, ext, "").filter(|p| !p.is_empty() && !p.contains('\\'));
         progid
             .map(|p| format!(r"{ext}\{p}\ShellNew"))
             .into_iter()
             .chain([format!(r"{ext}\ShellNew")])
-            .find(|key| exists(CLASSES_ROOT, key))
+            .find(|key| exists(classes, key))
     }
 
     /// The extensions File Explorer's New menu lists: its own list, or (before File Explorer has made
@@ -154,7 +162,8 @@ mod imp {
             let names: Vec<String> = utf16(&value.data)
                 .split(|&u| u == 0)
                 .filter(|s| !s.is_empty())
-                .map(String::from_utf16_lossy)
+                // Extensions name registry keys, which are text here.
+                .map(|name| into_text(OsString::from_wide(name)))
                 .collect();
             if !names.is_empty() {
                 return names;
@@ -164,7 +173,7 @@ mod imp {
             .keys()
             .into_iter()
             .flatten()
-            .filter(|ext| ext.starts_with('.') && shell_new(ext).is_some())
+            .filter(|ext| ext.starts_with('.') && shell_new(CLASSES_ROOT, ext).is_some())
             .collect()
     }
 
@@ -185,7 +194,7 @@ mod imp {
 
     /// A template named in a `ShellNew` key: as it is when it's a full path, else in this account's
     /// Templates folder, all accounts', or Windows' `ShellNew` folder.
-    fn template(file: &str) -> Option<PathBuf> {
+    fn template(file: &OsStr) -> Option<PathBuf> {
         let named = Path::new(file);
         if named.is_absolute() {
             return named.is_file().then(|| named.to_path_buf());
@@ -205,12 +214,17 @@ mod imp {
 
     /// What a file type's `ShellNew` key says; None for a kind a COM handler makes, or one whose template is gone.
     fn entry(ext: &str) -> Option<Entry> {
-        let key = shell_new(ext)?;
-        let get = |name: &str| registry::get_expanded(CLASSES_ROOT, &key, name);
+        entry_in(CLASSES_ROOT, ext)
+    }
+
+    /// [`entry`], with `classes` for `HKEY_CLASSES_ROOT`.
+    fn entry_in(classes: &Key, ext: &str) -> Option<Entry> {
+        let key = shell_new(classes, ext)?;
+        let get = |name: &str| registry::get_expanded(classes, &key, name);
         if get("Handler").is_some() {
             return None;
         }
-        let how = if let Some(command) = string(CLASSES_ROOT, &key, "Command").filter(|c| !c.trim().is_empty()) {
+        let how = if let Some(command) = string(classes, &key, "Command").filter(|c| !c.trim().is_empty()) {
             How::Run(command)
         } else if let Some(registry::Value { kind, data }) = get("Data") {
             How::Bytes(if kind == REG_BINARY {
@@ -218,7 +232,7 @@ mod imp {
             } else {
                 text(&data).into_bytes()
             })
-        } else if let Some(file) = string(CLASSES_ROOT, &key, "FileName").filter(|f| !f.is_empty()) {
+        } else if let Some(file) = get("FileName").map(|value| wide(&value.data)).filter(|f| !f.is_empty()) {
             How::Copy(template(&file)?)
         } else if get("NullFile").is_some() {
             How::Empty
@@ -226,7 +240,7 @@ mod imp {
             return None;
         };
         let read = |name: &str| {
-            string(CLASSES_ROOT, &key, name)
+            string(classes, &key, name)
                 .and_then(|t| indirect(&t))
                 .map(|t| without_access_key(&t))
                 .filter(|t| !t.trim().is_empty())
@@ -291,7 +305,8 @@ mod imp {
                     .map(|n| Path::new(folder).join(fsx::numbered(&name, false, n)))
                     .find(|p| !p.exists())
                     .ok_or(fsx::Error::NoFreeName)?;
-                let path = path.to_string_lossy().into_owned();
+                // A command line is text, and the path is made of text.
+                let path = into_text(path);
                 run(&with_path(&command, &path), folder)?;
                 // Its app makes it, in its own time.
                 let until = Instant::now() + Duration::from_secs(4);
@@ -324,7 +339,8 @@ mod imp {
                     let filled = fill(&mut created);
                     drop(created);
                     return match filled {
-                        Ok(()) => Ok(Some(path.to_string_lossy().into_owned())),
+                        // Made of text, so the text loses nothing.
+                        Ok(()) => Ok(Some(into_text(path))),
                         Err(e) => {
                             fsx::tidy(std::fs::remove_file(&path));
                             Err(e.into())
@@ -345,6 +361,40 @@ mod imp {
     /// When the command can't be started.
     fn run(command: &str, folder: &str) -> Result<(), Error> {
         start_in(OsStr::new(command), Path::new(folder)).map_err(|e| Error::StartApp(e.into()))
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use std::os::windows::ffi::OsStrExt;
+        use windows::Win32::System::Registry::REG_SZ;
+
+        #[test]
+        fn a_template_named_with_an_unpaired_surrogate_is_found_whole() {
+            let dir = std::env::temp_dir().join(format!("glint-newmenu-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let template = dir.join(crate::testing::name_with("t", 0xD800, ".glintnew"));
+            std::fs::write(&template, "from the template").unwrap();
+            let base = format!(r"Software\GlintNewMenuTest-{}", std::process::id());
+            let key = format!(r"{base}\.glintnew\ShellNew");
+            registry::set_string(&key, "MenuText", "Glint test").unwrap();
+            let data = template
+                .as_os_str()
+                .encode_wide()
+                .chain([0])
+                .flat_map(u16::to_le_bytes)
+                .collect();
+            registry::set(&key, "FileName", &registry::Value { kind: REG_SZ, data }).unwrap();
+            let how = CURRENT_USER
+                .open(&base)
+                .ok()
+                .and_then(|classes| entry_in(&classes, ".glintnew"))
+                .map(|entry| entry.how);
+            registry::delete_tree(&base).unwrap();
+            let _ = std::fs::remove_dir_all(&dir);
+            assert!(matches!(how, Some(How::Copy(ref found)) if *found == template));
+        }
     }
 }
 

@@ -8,6 +8,7 @@ use super::{Answer, Ask, Lane, Media, Part, file, inside, pool, twins};
 use crate::host::ipc::Channel;
 use glint_model::aware::Kind;
 use glint_win::files::ring;
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -136,8 +137,8 @@ fn locked_by(paths: &[String], lane: Lane, stop: &Arc<AtomicBool>, out: &Channel
 fn is_picture(path: &str) -> bool {
     Path::new(path)
         .extension()
-        .map(|e| e.to_string_lossy().to_lowercase())
-        .is_some_and(|e| PICTURES.contains(&e.as_str()))
+        .and_then(OsStr::to_str)
+        .is_some_and(|e| PICTURES.contains(&e.to_lowercase().as_str()))
 }
 
 /// Sends one answer; a send that fails means the window is gone, and nobody is told.

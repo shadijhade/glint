@@ -114,7 +114,7 @@ pub fn bench_first_folder(app: &crate::host::AppHandle) {
     if let Err(error) = std::fs::write(&file, text) {
         crate::crash::note(format_args!(
             "couldn't write the start time to {}: {error}",
-            file.to_string_lossy()
+            file.display()
         ));
     }
     app.exit(0);

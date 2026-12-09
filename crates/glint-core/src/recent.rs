@@ -8,6 +8,7 @@
 use crate::fsx::{self, Entry, expand_vars_os};
 use crate::host::async_runtime::spawn_blocking;
 use crate::shell;
+use glint_model::paths::into_text;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -111,7 +112,7 @@ pub async fn recent_forget(paths: Vec<String>) -> Result<(), shell::Error> {
 }
 
 mod imp {
-    use super::{Entry, MOST, OsString};
+    use super::{Entry, MOST, OsString, into_text};
     use glint_win::shell::Shortcut;
     use std::collections::HashSet;
     use std::path::{Path, PathBuf};
@@ -140,7 +141,7 @@ mod imp {
         for (shortcut, _) in shortcuts {
             let target = target_with(&link, shortcut);
             // The paths wanted come as text.
-            if target.is_some_and(|t| wanted.contains(&t.to_string_lossy().to_lowercase()))
+            if target.is_some_and(|t| wanted.contains(&into_text(t).to_lowercase()))
                 && let Err(error) = std::fs::remove_file(shortcut)
             {
                 crate::crash::note(format_args!(
@@ -206,7 +207,7 @@ mod imp {
 /// shares are left out, as asking one that's gone can take half a minute).
 fn reachable(path: &Path) -> bool {
     // Only its drive or its share is read as text.
-    let path = path.to_string_lossy();
+    let path = into_text(path);
     if path.starts_with(r"\\") || fsx::on_other_computer(&path) {
         return false;
     }

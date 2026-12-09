@@ -99,7 +99,7 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
 /// The way a sums file's name says its checksums were made: by its extension. None for what can't be checked here.
 #[must_use]
 pub fn algo_of(sums_file: &Path) -> Option<Algo> {
-    let ext = sums_file.extension()?.to_string_lossy().to_lowercase();
+    let ext = sums_file.extension()?.to_str()?.to_lowercase();
     match ext.as_str() {
         "md5" | "md5sum" => Some(Algo::Md5),
         "sha1" | "sha1sum" => Some(Algo::Sha1),

@@ -8,9 +8,10 @@ use super::{Media, Origin, Signer, Text};
 use crate::sign::State;
 use glint_model::aware::{Sums, SumsWant};
 use glint_model::num::usize_from_u64;
+use glint_model::paths::into_text;
 use glint_win::shell::associations;
 use std::collections::HashMap;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -82,19 +83,14 @@ pub fn sums(path: &Path, want: SumsWant, most: u64, stop: &AtomicBool) -> Option
 /// path with no name or no folder to look in.
 #[must_use]
 pub fn extracted(path: &Path) -> Option<Option<String>> {
-    let (parent, stem) = (path.parent()?, path.file_stem()?.to_string_lossy());
-    let stem = match stem
-        .len()
-        .checked_sub(4)
-        .and_then(|cut| stem.get(cut..).map(|tail| (cut, tail)))
-    {
-        Some((cut, tail)) if tail.eq_ignore_ascii_case(".tar") && cut > 0 => {
-            stem.get(..cut).unwrap_or(&stem).to_string()
-        }
-        _ => stem.to_string(),
+    let (parent, stem) = (path.parent()?, Path::new(path.file_stem()?));
+    let stem = match stem.extension() {
+        Some(tar) if tar.eq_ignore_ascii_case("tar") => stem.file_stem().map_or(stem, Path::new),
+        _ => stem,
     };
     let folder = parent.join(stem);
-    Some(folder.is_dir().then(|| folder.to_string_lossy().into_owned()))
+    // The window opens the folder by its path as text.
+    Some(folder.is_dir().then(|| into_text(folder)))
 }
 
 /// A picture's or video's size and a video's or song's length, as the media reader has them (zero for what it
@@ -223,7 +219,7 @@ fn count_pages(path: &windows::core::HSTRING) -> windows::core::Result<Option<u3
 pub fn target(path: &Path) -> Option<String> {
     crate::recent::link_target(path)
         .filter(|t| !t.as_os_str().is_empty())
-        .map(glint_model::paths::into_text)
+        .map(into_text)
 }
 
 /// How long the app Windows named for an extension is reused for other files of that kind. A whole selection costs
@@ -240,18 +236,18 @@ struct Named {
 
 /// The apps Windows named lately, by extension.
 #[derive(Default)]
-struct Apps(HashMap<String, Named>);
+struct Apps(HashMap<OsString, Named>);
 
 impl Apps {
     /// What Windows named for `ext`, if it was asked less than [`APP_FRESH`] before `now`.
-    fn fresh(&self, ext: &str, now: Instant) -> Option<&Named> {
+    fn fresh(&self, ext: &OsStr, now: Instant) -> Option<&Named> {
         self.0
             .get(ext)
             .filter(|named| now.saturating_duration_since(named.at) < APP_FRESH)
     }
 
     /// Keeps what Windows named for `ext` at `now`, and lets go of the stale answers.
-    fn keep(&mut self, ext: String, now: Instant, app: Option<String>) {
+    fn keep(&mut self, ext: OsString, now: Instant, app: Option<String>) {
         self.0
             .retain(|_, named| now.saturating_duration_since(named.at) < APP_FRESH);
         self.0.insert(ext, Named { at: now, app });
@@ -265,7 +261,12 @@ static OPENS_WITH: LazyLock<Mutex<Apps>> = LazyLock::new(|| Mutex::new(Apps::def
 /// the extension is `APP_FRESH` old.
 #[must_use]
 pub fn opens_with(path: &Path) -> Option<String> {
-    let ext = path.extension()?.to_string_lossy().to_lowercase();
+    opens_with_by(path, friendly_name)
+}
+
+/// [`opens_with`], with `ask` as what asks Windows.
+fn opens_with_by(path: &Path, ask: impl FnOnce(&OsStr) -> Option<String>) -> Option<String> {
+    let ext = crate::fsx::lowercase(path.extension()?);
     if ext.is_empty() {
         return None;
     }
@@ -274,7 +275,7 @@ pub fn opens_with(path: &Path) -> Option<String> {
     if let Some(named) = apps().fresh(&ext, Instant::now()) {
         return named.app.clone();
     }
-    let app = friendly_name(&ext);
+    let app = ask(&ext);
     apps().keep(ext, Instant::now(), app.clone());
     app
 }
@@ -286,8 +287,9 @@ pub fn forget_apps() {
 }
 
 /// What Windows calls the app that opens files with the extension `ext`, or `None` when no app does.
-fn friendly_name(ext: &str) -> Option<String> {
-    let dotted = OsString::from(format!(".{ext}"));
+fn friendly_name(ext: &OsStr) -> Option<String> {
+    let mut dotted = OsString::from(".");
+    dotted.push(ext);
     // Windows answers a kind no app opens with its app picker. Asking it to ignore unknown kinds instead
     // (ASSOCF_INIT_IGNOREUNKNOWN) names Notepad for text no app is set for, which opening such a file doesn't run.
     if associations::executable(&dotted)
@@ -351,6 +353,35 @@ mod tests {
         let dir = Scratch::new();
         let path = dir.write("t.txt", bytes);
         text(&path, &AtomicBool::new(false))
+    }
+
+    #[test]
+    fn an_archive_named_with_an_unpaired_surrogate_finds_the_folder_it_was_extracted_to() {
+        let dir = Scratch::new();
+        for (archive, folder) in [("a", "b.zip"), ("c", "d.tar.gz")].map(|(before, after)| {
+            let archive = dir.0.join(crate::testing::name_with(before, 0xD800, after));
+            let stem = after.split_once('.').map_or(after, |(stem, _)| stem);
+            (archive, dir.0.join(crate::testing::name_with(before, 0xD800, stem)))
+        }) {
+            std::fs::write(&archive, b"PK").unwrap();
+            assert_eq!(extracted(&archive), Some(None));
+            std::fs::create_dir(&folder).unwrap();
+            assert_eq!(extracted(&archive), Some(Some(into_text(folder))));
+        }
+    }
+
+    #[test]
+    fn windows_is_asked_about_an_extension_with_its_unpaired_surrogate() {
+        let dir = Scratch::new();
+        let file = dir.0.join(crate::testing::name_with("a.X", 0xD800, "Y"));
+        std::fs::write(&file, b"x").unwrap();
+        let mut asked = None;
+        let app = opens_with_by(&file, |ext| {
+            asked = Some(ext.to_owned());
+            Some("App".into())
+        });
+        assert_eq!(app.as_deref(), Some("App"));
+        assert_eq!(asked, Some(crate::testing::name_with("x", 0xD800, "y")));
     }
 
     #[test]
@@ -553,15 +584,15 @@ startxref
 
     #[test]
     fn a_kind_of_file_no_app_opens_has_no_app_and_none_is_named_after_the_app_picker() {
-        assert_eq!(friendly_name("glint-no-app-opens-this"), None);
+        assert_eq!(friendly_name(OsStr::new("glint-no-app-opens-this")), None);
         // Which kinds have an app differs by machine (GitHub's Windows runners have none for text or consoles), so
         // these are only checked never to be named after the picker, which is what Windows names for a kind no app
         // opens.
-        let picker = associations::app_name(std::ffi::OsStr::new(".glint-no-app-opens-this"))
+        let picker = associations::app_name(OsStr::new(".glint-no-app-opens-this"))
             .as_deref()
             .and_then(trimmed);
         for ext in ["txt", "msc"] {
-            let name = friendly_name(ext);
+            let name = friendly_name(OsStr::new(ext));
             assert!(
                 name.is_none() || name != picker,
                 "{ext} is named after the app picker: {name:?}"
@@ -572,7 +603,7 @@ startxref
     #[test]
     #[ignore = "needs a machine where an app opens text; GitHub's Windows runners have none"]
     fn a_kind_of_file_an_app_opens_is_named_after_it() {
-        assert!(friendly_name("txt").is_some(), "Notepad opens text");
+        assert!(friendly_name(OsStr::new("txt")).is_some(), "Notepad opens text");
     }
 
     #[test]
@@ -588,7 +619,7 @@ startxref
     fn an_app_windows_named_is_used_until_it_is_stale_and_then_asked_for_again() {
         let mut apps = Apps::default();
         let start = Instant::now();
-        let app = |apps: &Apps, ext, now| apps.fresh(ext, now).map(|named| named.app.clone());
+        let app = |apps: &Apps, ext: &str, now| apps.fresh(OsStr::new(ext), now).map(|named| named.app.clone());
         assert_eq!(app(&apps, "txt", start), None, "never asked");
         apps.keep("txt".into(), start, Some("Notepad".into()));
         apps.keep("xyz".into(), start, None);
@@ -603,7 +634,10 @@ startxref
     fn forgotten_apps_are_asked_for_again() {
         let apps = || OPENS_WITH.lock().unwrap_or_else(PoisonError::into_inner);
         // Kept as if asked an hour from now, so that it isn't let go of as stale when another test keeps an answer.
-        let (ext, now) = ("glint-forget-test", Instant::now() + Duration::from_secs(3600));
+        let (ext, now) = (
+            OsStr::new("glint-forget-test"),
+            Instant::now() + Duration::from_secs(3600),
+        );
         apps().keep(ext.into(), now, Some("Notepad".into()));
         assert!(apps().fresh(ext, now).is_some());
         forget_apps();

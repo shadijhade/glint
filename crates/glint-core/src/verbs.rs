@@ -106,6 +106,7 @@ pub fn folders_open_here() -> bool {
 mod imp {
     use super::{Entries, Error, Integration};
     use crate::host::AppHandle;
+    use glint_model::paths::into_text;
     use glint_win::registry;
     use std::io;
     use std::path::{Path, PathBuf};
@@ -359,16 +360,18 @@ mod imp {
         fn own_exe(&self, key: &str) -> Option<String> {
             let command = registry::get_string(key, "")?;
             let exe = command.strip_prefix('"')?.split('"').next()?.to_string();
-            let name = self.exe.file_name()?.to_string_lossy().into_owned();
+            // The command holds this exe as `display` wrote it.
+            let name = into_text(self.exe.file_name()?);
             Path::new(&exe)
                 .file_name()
-                .is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(&name))
+                .is_some_and(|n| n.eq_ignore_ascii_case(&name))
                 .then_some(exe)
         }
 
         pub(super) fn is_win_e(&self) -> bool {
+            // The command holds this exe as `display` wrote it.
             self.win_e_exe()
-                .is_some_and(|exe| exe.eq_ignore_ascii_case(&self.exe.to_string_lossy()))
+                .is_some_and(|exe| exe.eq_ignore_ascii_case(&into_text(&self.exe)))
         }
 
         /// Turns the Win+E takeover on or off.

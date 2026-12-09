@@ -2,7 +2,7 @@
 
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The name `before`, the UTF-16 `unit`, then `after`. With a lone surrogate for `unit`, it is a name that Windows
 /// allows and a `String` can't hold.
@@ -22,4 +22,23 @@ pub(crate) fn surrogate_names(dir: &Path) -> (OsString, OsString) {
     std::fs::write(dir.join(&file), "kept").unwrap();
     std::fs::create_dir(dir.join(&folder)).unwrap();
     (file, folder)
+}
+
+/// Makes two files in `dir` with one size and one date, named alike but for an unpaired surrogate (`a\u{D800}` and
+/// `a\u{DBFF}`, then `after`), and gives their paths.
+pub(crate) fn surrogate_twins(dir: &Path, after: &str) -> (PathBuf, PathBuf) {
+    let (first, second) = (
+        dir.join(name_with("a", 0xD800, after)),
+        dir.join(name_with("a", 0xDBFF, after)),
+    );
+    std::fs::write(&first, "same").unwrap();
+    std::fs::write(&second, "same").unwrap();
+    let when = std::fs::metadata(&first).unwrap().modified().unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(&second)
+        .unwrap()
+        .set_modified(when)
+        .unwrap();
+    (first, second)
 }
