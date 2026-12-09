@@ -46,6 +46,21 @@ fn a_size_below_0_bytes_is_refused_rather_than_read_as_empty_files() {
 }
 
 #[test]
+fn only_the_first_part_of_a_length_has_more_than_two_digits() {
+    for bad in ["duration:0:120", "duration:00:00:300", "duration:1:120"] {
+        assert_eq!(parse(bad), Err(QueryError::Duration(bad.into())), "{bad}");
+    }
+    let exactly = |n| {
+        Prop::Duration(Range {
+            min: Some(n),
+            max: Some(n),
+        })
+    };
+    assert_eq!(parse("duration:120:00").unwrap().1.props, [exactly(7200)]);
+    assert_eq!(parse("duration:0:59").unwrap().1.props, [exactly(59)]);
+}
+
+#[test]
 fn reads_what_photos_videos_and_songs_say() {
     let props = |query: &str| parse(query).unwrap().1.props;
     let range = |min, max| Range { min, max };
