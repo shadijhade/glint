@@ -753,8 +753,12 @@ pub(crate) unsafe fn register_class<Owner: 'static>(class: &HSTRING, procedure: 
     // SAFETY: no arguments. The handle of the program's own module is never released.
     let module = unsafe { GetModuleHandleW(None) }.named("GetModuleHandleW")?;
     let mut owners = OWNERS.lock().unwrap_or_else(PoisonError::into_inner);
-    let name: &[u16] = class;
-    if owners.get(name) == Some(&TypeId::of::<Owner>()) {
+    // Windows ignores case in class names. Glint's are ASCII, so folding ASCII case is enough.
+    let name: Vec<u16> = class
+        .iter()
+        .map(|&unit| u8::try_from(unit).map_or(unit, |byte| u16::from(byte.to_ascii_lowercase())))
+        .collect();
+    if owners.get(&name) == Some(&TypeId::of::<Owner>()) {
         return Ok(module);
     }
     // SAFETY: a cursor of the system's, which is never released. Without it the pointer keeps the shape it had.
@@ -770,7 +774,7 @@ pub(crate) unsafe fn register_class<Owner: 'static>(class: &HSTRING, procedure: 
     if unsafe { RegisterClassW(&raw const definition) } == 0 {
         return Err(CallError::last("RegisterClassW"));
     }
-    owners.insert(name.to_vec(), TypeId::of::<Owner>());
+    owners.insert(name, TypeId::of::<Owner>());
     Ok(module)
 }
 
