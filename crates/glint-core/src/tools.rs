@@ -30,12 +30,16 @@ use std::sync::OnceLock;
 /// Why something in this module failed. The window shows the text, and so does the installer ([`cli`]).
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// No tool in [`TOOLS`] has this id.
     #[error("No tool is called {0}")]
     Unknown(String),
+    /// The tool isn't anywhere [`proc::locate`] looks.
     #[error("{0} isn't installed. Settings → Tools installs it.")]
     NotInstalled(&'static str),
+    /// An install finished, but the tool still isn't where [`proc::locate`] looks.
     #[error("{0} was installed, but Glint can't find it yet (restarting Glint may help)")]
     NotFound(&'static str),
+    /// The tab or the window stopped the install.
     #[error("cancelled")]
     Cancelled,
     /// Why each way to install a tool failed, in the order they were tried.
@@ -44,44 +48,78 @@ pub enum Error {
     /// What winget said last, or why it didn't run.
     #[error("winget: {0}")]
     Winget(String),
+    /// Glint has no data folder to put the tool in.
     #[error("Glint's data folder isn't available")]
     NoDataFolder,
     /// The server couldn't be reached.
     #[error("Couldn't download {name}: {error}")]
-    Unreachable { name: &'static str, error: reqwest::Error },
+    Unreachable {
+        /// The tool's name.
+        name: &'static str,
+        /// What the HTTP client reported.
+        error: reqwest::Error,
+    },
     /// The server answered with an error.
     #[error("Couldn't download {name}: {error}")]
-    Refused { name: &'static str, error: reqwest::Error },
+    Refused {
+        /// The tool's name.
+        name: &'static str,
+        /// What the HTTP client reported, with the status.
+        error: reqwest::Error,
+    },
+    /// The connection ended before the whole download arrived.
     #[error("The download of {name} broke off: {error}")]
-    BrokeOff { name: &'static str, error: reqwest::Error },
+    BrokeOff {
+        /// The tool's name.
+        name: &'static str,
+        /// What the HTTP client reported.
+        error: reqwest::Error,
+    },
     /// The server said how big it is.
     #[error("{0}'s download is bigger than expected, so it wasn't downloaded")]
     TooBig(&'static str),
+    /// The download went past the size the server announced.
     #[error("{0}'s download is bigger than expected, so it was stopped")]
     GrewTooBig(&'static str),
+    /// The download's SHA-256 isn't the one in [`Release`]. The file is deleted.
     #[error("The download didn't match {0}'s published checksum, so it was thrown away")]
     WrongChecksum(&'static str),
+    /// No 7z archive was found in the download.
     #[error("The download holds no 7z archive Glint can open")]
     NoArchive,
+    /// The archive has no entry with this name.
     #[error("{0} isn't in the download")]
     NotInDownload(String),
+    /// The entry is over the size Glint unpacks.
     #[error("{0} is too big")]
     FileTooBig(String),
+    /// The copy being replaced is open in a running process. Holds Windows' error.
     #[error("The copy there now is in use, so it can't be replaced yet ({0})")]
     InUse(io::Error),
+    /// The copy isn't one Glint downloaded, so removing or updating it is refused.
     #[error("Glint didn't download {0}, so it leaves it alone")]
     NotDownloaded(&'static str),
+    /// The file or folder couldn't be deleted.
     #[error("Couldn't remove {name} (is it running?): {error}")]
-    NotRemoved { name: &'static str, error: io::Error },
+    NotRemoved {
+        /// The tool's name.
+        name: &'static str,
+        /// What Windows answered.
+        error: io::Error,
+    },
     /// The HTTP client couldn't be made.
     #[error(transparent)]
     Client(reqwest::Error),
+    /// The zip couldn't be read.
     #[error(transparent)]
     Zip(#[from] zip::result::ZipError),
+    /// The tar couldn't be read.
     #[error(transparent)]
     Tar(#[from] archive::MemberError),
+    /// A file couldn't be read or written.
     #[error(transparent)]
     Io(#[from] io::Error),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }
@@ -100,7 +138,9 @@ fn joined(errors: &[Error]) -> String {
 /// (so it's on PATH, where terminals find it too), else the tool's own release, so every tool installs on
 /// every PC, with or without winget.
 pub struct Tool {
+    /// The tool's identifier.
     pub id: &'static str,
+    /// The tool's name as the window shows it.
     pub name: &'static str,
     /// Its file name, without `.exe`.
     pub exe: &'static str,
@@ -121,10 +161,15 @@ pub struct Tool {
 /// A release on GitHub: the version it holds, its address and SHA-256, the program's path in the zip or
 /// tarball ("" when the download is the program itself), and any other file it needs beside it.
 pub struct Release {
+    /// The version the release holds.
     pub version: &'static str,
+    /// The download's address.
     pub url: &'static str,
+    /// The download's SHA-256, as lowercase hex.
     pub sha256: &'static str,
+    /// The program's path inside the zip or tarball. Empty when the download is the program itself.
     pub member: &'static str,
+    /// The other files in the download that the program needs beside it.
     pub with: &'static [&'static str],
 }
 
@@ -238,11 +283,13 @@ pub static TOOLS: &[Tool] = &[
     },
 ];
 
+/// The tool in [`TOOLS`] with this `id`. None when there is none.
 #[must_use]
 pub fn get(id: &str) -> Option<&'static Tool> {
     TOOLS.iter().find(|t| t.id == id)
 }
 
+/// The tool in [`TOOLS`] whose exe name is `exe` (without `.exe`), ignoring case. None when there is none.
 #[must_use]
 pub fn by_exe(exe: &str) -> Option<&'static Tool> {
     TOOLS.iter().find(|t| t.exe.eq_ignore_ascii_case(exe))
@@ -252,6 +299,7 @@ pub fn by_exe(exe: &str) -> Option<&'static Tool> {
 /// Process-wide, as every tool's path is read from it.
 static DIR: OnceLock<PathBuf> = OnceLock::new();
 
+/// Sets Glint's tools folder, once at start. A second call changes nothing.
 pub fn set_dir(dir: PathBuf) {
     let _ = DIR.set(dir);
 }
