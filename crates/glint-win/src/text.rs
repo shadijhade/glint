@@ -15,7 +15,8 @@ pub fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
 }
 
 /// `path` as [`wide`] gives it, with the `\\?\` prefix (`\\?\UNC\` for a share) when it is long. This process isn't
-/// long-path aware, so Windows' calls take a path past `MAX_PATH` only with the prefix.
+/// long-path aware, so Windows' calls take a path past `MAX_PATH` only with the prefix. A device path (`\\.\`) keeps
+/// its own.
 #[must_use]
 pub fn wide_path(path: &Path) -> Vec<u16> {
     let units: Vec<u16> = path.as_os_str().encode_wide().collect();
@@ -30,9 +31,11 @@ pub fn wide_path(path: &Path) -> Vec<u16> {
     }
 }
 
-/// A path's `units` ending in a zero, with the `\\?\` prefix when they are long. A long path given here is absolute.
+/// A path's `units` ending in a zero, with the `\\?\` prefix when they are long and have no prefix of their own. A long
+/// path given here is absolute.
 fn prefixed(units: Vec<u16>) -> Vec<u16> {
-    let mut wide: Vec<u16> = if units.len() < LONG_PATH || starts_with(&units, r"\\?\") {
+    let has_prefix = starts_with(&units, r"\\?\") || starts_with(&units, r"\\.\");
+    let mut wide: Vec<u16> = if units.len() < LONG_PATH || has_prefix {
         units
     } else if starts_with(&units, r"\\") {
         r"\\?\UNC".encode_utf16().chain(units.into_iter().skip(1)).collect()
@@ -183,6 +186,12 @@ mod tests {
         assert_eq!(wide_path(Path::new(&share)), wide(format!(r"\\?\UNC\{tail}")));
         let prefixed = format!(r"\\?\C:\{}", "a".repeat(LONG_PATH));
         assert_eq!(wide_path(Path::new(&prefixed)), wide(&prefixed));
+    }
+
+    #[test]
+    fn a_long_device_path_keeps_its_own_prefix() {
+        let device = format!(r"\\.\C:\{}", "a".repeat(LONG_PATH));
+        assert_eq!(wide_path(Path::new(&device)), wide(&device));
     }
 
     #[test]
