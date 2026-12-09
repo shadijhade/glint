@@ -450,7 +450,8 @@ pub(super) fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing:
         _ => None,
     };
     let (in_folder, read_only) = (f.folder.in_folder, f.access.read_only);
-    let folder = f.path.clone();
+    // The window's events name the folder as text.
+    let folder = f.location.text().into_owned();
     // A row that can't apply here is left out, not greyed.
     let ask = |label: SharedString, icon: IconName, event: MenuEvent, applies: bool| {
         applies.then(|| Node::Item(Entry::ask(label, icon, event)))
@@ -460,7 +461,7 @@ pub(super) fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing:
         nodes.push(Node::Item(Entry::new(
             t!("Open in Terminal"),
             IconName::SquareTerminal,
-            Run::Do(Task::OpenTerminal(folder.clone())),
+            Run::Do(Task::OpenTerminal(f.location.clone())),
         )));
     }
     nodes.push(Node::Heading(t!("Inspect")));

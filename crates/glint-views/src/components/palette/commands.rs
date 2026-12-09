@@ -110,12 +110,12 @@ pub enum Run {
         /// Its name, for the message when it fails.
         name: String,
         /// The folder.
-        path: String,
+        path: PathBuf,
     },
     /// A terminal in this folder (`terminal`).
-    Terminal(String),
+    Terminal(Location),
     /// File Explorer's own window on this folder.
-    FileExplorer(String),
+    FileExplorer(Location),
     /// The dialog that adds a remote connection.
     AddRemote,
     /// Named workspaces: saving the layout, switching to one, renaming, deleting (`sidebar::workspaces`).

@@ -10,6 +10,7 @@ use crate::t;
 use glint_model::entries::{FileEntry, is_archive_file, is_archived};
 use glint_model::file_types::PreviewKind;
 use glint_model::paths::into_text;
+use std::path::PathBuf;
 
 /// Whether "Convert the selected text files to UTF-8" is offered: a selection of text files, none a folder or inside an
 /// archive.
@@ -249,8 +250,7 @@ pub(super) fn to_the_other_pane(inputs: &Inputs, place: &Place) -> Vec<Command> 
 /// Terminal, editors, File Explorer.
 pub(super) fn tools(inputs: &Inputs, place: &Place) -> Vec<Command> {
     use IconName as I;
-    // The terminal, the openers and File Explorer are handed the folder as text.
-    let path = inputs.path.text();
+    let folder = &inputs.path;
     let mut out: Vec<Command> = Vec::new();
     if place.writable() && !place.shut() {
         out.push(Command::new(
@@ -258,7 +258,7 @@ pub(super) fn tools(inputs: &Inputs, place: &Place) -> Vec<Command> {
             t!("Open in Terminal"),
             I::SquareTerminal,
             Kind::Action,
-            Run::Terminal(path.to_string()),
+            Run::Terminal(folder.clone()),
         ));
     }
     if place.writable() && !place.shut() {
@@ -271,7 +271,7 @@ pub(super) fn tools(inputs: &Inputs, place: &Place) -> Vec<Command> {
                 Run::OpenIn {
                     opener: opener.id.to_string(),
                     name: opener.name.to_string(),
-                    path: path.to_string(),
+                    path: PathBuf::from(folder.os_text().into_owned()),
                 },
             ));
         }
@@ -292,7 +292,7 @@ pub(super) fn tools(inputs: &Inputs, place: &Place) -> Vec<Command> {
             t!("Open in File Explorer"),
             I::FolderSearch,
             Kind::Action,
-            Run::FileExplorer(path.to_string()),
+            Run::FileExplorer(folder.clone()),
         ));
     }
     out

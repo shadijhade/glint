@@ -250,7 +250,7 @@ impl Facts<'_> {
                 Entry::task(
                     t!("Open in Terminal"),
                     IconName::SquareTerminal,
-                    Task::OpenTerminal(path_text(e)),
+                    Task::OpenTerminal(Location::from_path(&e.path)),
                 )
                 .node(),
             ));
@@ -376,7 +376,7 @@ impl Facts<'_> {
                 Entry::task(
                     t!("Run as administrator"),
                     IconName::ShieldCheck,
-                    Task::RunAsAdmin(path_text(e)),
+                    Task::RunAsAdmin(e.path.clone()),
                 )
                 .node()
             }),

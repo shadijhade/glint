@@ -9,20 +9,17 @@
 //! The same module keeps count of the menus it has open, so that the rows the menus open over (a tab, a place, a
 //! breadcrumb) show no tooltip while one is up: `tip` is the tooltip builder those rows use.
 
-use crate::components::menus::{Entry, MenuView, MenuViewEvent, Node, Run, Task, tooltip_under};
+use crate::components::menus::{Entry, MenuView, MenuViewEvent, Node, Run, tooltip_under};
 use crate::kit::prelude::*;
 use gpui_kit::AnyView;
 
-/// What a chrome row's [`Run`] is marked with, so that it can't be taken for anything a menu host does.
-const OPENER: &str = "chrome";
+/// What a chrome row's [`Run`] starts with, so that it can't be taken for another menu's choice.
+const SCHEME: &str = "chrome:";
 
-/// The run of a chrome row: `tag` says what to do, `arg` which tab or workspace it is for.
+/// The run of a chrome row: `tag` says what to do, `arg` which tab or workspace it is for. A tag has no line break,
+/// so the first one ends it.
 pub(crate) fn pick(tag: &str, arg: impl Into<String>) -> Run {
-    Run::Do(Task::OpenIn {
-        opener: OPENER.to_string(),
-        name: tag.to_string(),
-        path: arg.into(),
-    })
+    Run::Pick(format!("{SCHEME}{tag}\n{}", arg.into()))
 }
 
 /// A row that does `pick(tag, arg)`.
@@ -40,13 +37,14 @@ pub struct Chose {
 impl Chose {
     /// What `run` says, when it is a chrome row's.
     pub(crate) fn of(run: &Run) -> Option<Chose> {
-        match run {
-            Run::Do(Task::OpenIn { opener, name, path }) if opener == OPENER => Some(Chose {
-                tag: name.clone(),
-                arg: path.clone(),
-            }),
-            _ => None,
-        }
+        let Run::Pick(text) = run else {
+            return None;
+        };
+        let (tag, arg) = text.strip_prefix(SCHEME)?.split_once('\n')?;
+        Some(Chose {
+            tag: tag.to_string(),
+            arg: arg.to_string(),
+        })
     }
 }
 

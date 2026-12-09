@@ -230,12 +230,12 @@ fn pin_entry(pinned: bool, place: &Location) -> Entry {
 }
 
 /// A pinned place's own name in the sidebar: from the place's menu (in the rail, or a tile), not the folder's.
-fn name_pin_row(pinned: bool, current: bool, folder: &str) -> Option<Node> {
+fn name_pin_row(pinned: bool, current: bool, place: &Location) -> Option<Node> {
     when(pinned && !current, || {
         Node::Item(Entry::task(
             t!("Rename in sidebar…"),
             IconName::PenLine,
-            Task::NamePin(folder.to_string()),
+            Task::NamePin(place.clone()),
         ))
     })
 }
@@ -374,7 +374,7 @@ impl Facts<'_> {
             when(can_get, || Node::Separator),
             when(!current, || Node::Item(open_entry(place))),
             when(!current, || Node::Item(open_in_new_tab_entry(place))),
-            name_pin_row(pinned, current, folder),
+            name_pin_row(pinned, current, place),
             connection_row(c, t!("Edit the connection…"), IconName::PlugZap, |id| {
                 MenuEvent::EditConnection { id }
             }),
@@ -404,14 +404,18 @@ impl Facts<'_> {
     /// The rows after the view menus: Terminal, Search here, Folder sizes.
     fn place_rows(&self, m: &mut Vec<Option<Node>>) {
         let Facts {
-            folder, current, find, ..
+            place,
+            folder,
+            current,
+            find,
+            ..
         } = *self;
         let (unlisted, reads) = (self.unlisted(), self.reads());
         m.push(when(reads, || {
             Node::Item(Entry::task(
                 t!("Open in Terminal"),
                 IconName::SquareTerminal,
-                Task::OpenTerminal(folder.to_string()),
+                Task::OpenTerminal(place.clone()),
             ))
         }));
         m.push(when(reads, || {
@@ -435,6 +439,7 @@ impl Facts<'_> {
     /// What the More submenu holds.
     fn more_rows(&self) -> Vec<Option<Node>> {
         let Facts {
+            place,
             folder,
             current,
             c,
@@ -457,7 +462,7 @@ impl Facts<'_> {
                     None => Entry::task(
                         t!("Open in File Explorer"),
                         IconName::FolderSearch,
-                        Task::OpenInFileExplorer(folder.to_string()),
+                        Task::OpenInFileExplorer(place.clone()),
                     ),
                 }
                 .node(),
@@ -465,7 +470,7 @@ impl Facts<'_> {
             Some(separator()),
         ];
         more.push(when(reads && !c.data.openers.is_empty(), || {
-            open_in_menu(folder, &c.data)
+            open_in_menu(Path::new(&*place.os_text()), &c.data)
         }));
         more.push(Some(separator()));
         more.push(when(current, || {

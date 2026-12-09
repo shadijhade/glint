@@ -8,6 +8,7 @@ use crate::components::menus::{Entry, Task};
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{NavOptions, TabId};
 use crate::testing;
+use glint_model::location::Location;
 use glint_model::num::saturating_i32;
 use glint_model::paths::into_text;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
@@ -739,7 +740,7 @@ fn the_new_menu_lists_a_folder_a_text_document_and_the_kinds_windows_makes() {
 fn folder_facts() -> Facts {
     let mut f = Facts::none();
     f.tab = Some(TabId(1));
-    f.path = "C:\\Work".into();
+    f.location = Location::parse("C:\\Work");
     f.folder.in_folder = true;
     f.folder.can_flat = true;
     f.folder.has_folders = true;

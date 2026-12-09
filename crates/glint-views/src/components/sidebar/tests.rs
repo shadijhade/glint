@@ -522,7 +522,7 @@ fn a_pinned_share_sits_below_the_recycle_bin_and_takes_a_name_from_the_rename_bo
     );
 
     // Rename in sidebar…: the box shows the path and the share's own name; Enter keeps the name typed.
-    w.cx.update(|window, cx| pins::ask_name(window, cx, share.to_string()));
+    w.cx.update(|window, cx| pins::ask_name(window, cx, Location::parse(share)));
     w.frame();
     assert!(w.has("Name in the sidebar"));
     w.press("ctrl-a");
@@ -560,7 +560,7 @@ fn a_pinned_share_sits_below_the_recycle_bin_and_takes_a_name_from_the_rename_bo
     );
 
     // The share's own name typed back, through the button: no name of its own any more.
-    w.cx.update(|window, cx| pins::ask_name(window, cx, share.to_string()));
+    w.cx.update(|window, cx| pins::ask_name(window, cx, Location::parse(share)));
     w.frame();
     w.press("ctrl-a");
     w.cx.update(|window, cx| window.input(r"share (\\192.168.1.6)", cx));

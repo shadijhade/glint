@@ -27,6 +27,7 @@ use glint_model::paths::into_text;
 use gpui_kit::{HighlightStyle, ScrollStrategy, StyledText, Task, UniformListScrollHandle};
 use std::future::Future;
 use std::ops::Range;
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -523,19 +524,19 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
         }
         Run::OpenIn { opener, name, path } => report(
             t!("Couldn't open it in {name}", name = name),
-            glint_core::openers::open_in(opener, path.into()),
+            glint_core::openers::open_in(opener, path),
             window,
             cx,
         ),
         Run::Terminal(folder) => report(
             t!("Couldn't open a terminal"),
-            glint_core::shell::open_terminal(folder.into()),
+            glint_core::shell::open_terminal(PathBuf::from(folder.os_text().into_owned())),
             window,
             cx,
         ),
         Run::FileExplorer(folder) => {
             // File Explorer's own "open" verb can take a moment: off the UI thread.
-            cx.background_spawn(async move { crate::platform::launch::hand_to_explorer(&[folder]) })
+            cx.background_spawn(async move { crate::platform::launch::hand_to_explorer(&[folder.os_text()]) })
                 .detach();
         }
         Run::Properties(path) => crate::components::menus::show_properties(&path, window, cx),

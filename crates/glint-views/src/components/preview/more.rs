@@ -4,31 +4,27 @@
 //! the id they carry ([`pick`]): the owner that opened the menu is the one that hears the choice, so nothing
 //! here goes through the menus' host.
 
-use crate::components::menus::{Entry, MenuView, MenuViewEvent, Node, Run, Task, visible_items};
+use crate::components::menus::{Entry, MenuView, MenuViewEvent, Node, Run, visible_items};
 use crate::components::preview::cover;
 use crate::kit::prelude::*;
 use gpui_kit::{Anchor, Subscription, anchored, deferred};
 
-/// The opener of the rows made here: no host matches on it, the owner of the menu reads the id.
-const OWNER: &str = "preview";
+/// What the rows made here start with: the owner of the menu reads the id after it.
+const SCHEME: &str = "preview:";
 
 /// What a row of an owner's menu does: `id` says which.
 #[must_use]
 pub fn pick(id: &str) -> Run {
-    Run::Do(Task::OpenIn {
-        opener: OWNER.into(),
-        name: id.into(),
-        path: String::new(),
-    })
+    Run::Pick(format!("{SCHEME}{id}"))
 }
 
 /// The id a chosen row carries.
 #[must_use]
 pub fn id_of(run: &Run) -> Option<&str> {
-    match run {
-        Run::Do(Task::OpenIn { opener, name, .. }) if opener == OWNER => Some(name),
-        _ => None,
-    }
+    let Run::Pick(text) = run else {
+        return None;
+    };
+    text.strip_prefix(SCHEME)
 }
 
 /// A row of such a menu.

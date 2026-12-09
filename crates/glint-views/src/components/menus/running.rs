@@ -109,7 +109,7 @@ impl MenuHost {
                 );
             }
             Task::TogglePin(place) => persistence::update_app(cx, |app| app.toggle_pin(&place)),
-            Task::NamePin(path) => crate::components::sidebar::pins::ask_name(window, cx, path),
+            Task::NamePin(place) => crate::components::sidebar::pins::ask_name(window, cx, place),
             Task::RefreshDrives => {
                 if let Some(explorer) = explorer {
                     explorer.update(cx, |e, cx| e.refresh_drives(cx).detach());
@@ -121,8 +121,8 @@ impl MenuHost {
                 }
             }
             Task::WindowsMenu { paths } => self.show_windows_menu(paths, at, window, cx),
-            Task::OpenTerminal(path) => {
-                let work = glint_core::shell::open_terminal(path.into());
+            Task::OpenTerminal(folder) => {
+                let work = glint_core::shell::open_terminal(PathBuf::from(folder.os_text().into_owned()));
                 report(t!("Couldn't open a terminal"), work, window, cx);
             }
             Task::OpenWith(path) => match main_window(cx) {
@@ -131,14 +131,14 @@ impl MenuHost {
             },
             Task::RunAsAdmin(path) => match main_window(cx) {
                 Some(main) => {
-                    let work = glint_core::shell::run_as_admin(main, path.into());
+                    let work = glint_core::shell::run_as_admin(main, path);
                     report(t!("Couldn't run it as administrator"), work, window, cx);
                 }
                 None => unanswered(t!("Couldn't run it as administrator"), window, cx),
             },
             Task::ShowProperties(path) => show_properties(&path, window, cx),
             Task::OpenIn { opener, name, path } => {
-                let work = glint_core::openers::open_in(opener, path.into());
+                let work = glint_core::openers::open_in(opener, path);
                 report(t!("Couldn't open it in {name}", name = name), work, window, cx);
             }
             Task::SortBy(key) => Self::sort_by(explorer, key, cx),
@@ -154,9 +154,9 @@ impl MenuHost {
                     explorer.update(cx, |e, cx| e.set_view(glint_model::store::ViewMode::Grid, None, cx));
                 }
             }
-            Task::OpenInFileExplorer(path) => {
+            Task::OpenInFileExplorer(folder) => {
                 // Shown by File Explorer's own "open" verb, which can take a moment: off the UI thread.
-                cx.background_spawn(async move { crate::platform::launch::hand_to_explorer(&[path]) })
+                cx.background_spawn(async move { crate::platform::launch::hand_to_explorer(&[folder.os_text()]) })
                     .detach();
             }
         }

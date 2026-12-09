@@ -409,26 +409,30 @@ pub enum Task {
     /// Pins a folder to the sidebar, or unpins it.
     TogglePin(Location),
     /// Asks what a pinned place is called in the sidebar ("Rename in sidebar…"), and keeps it.
-    NamePin(String),
+    NamePin(Location),
     /// Reads the drives again: This PC's Refresh.
     RefreshDrives,
     /// Windows' "Continue": asks for access to a folder that is closed.
     GetAccess(Option<crate::explorer::TabId>),
     /// "Show more options": Windows' own menu for these paths, at the point the menu opened.
-    WindowsMenu { paths: Vec<String> },
+    WindowsMenu { paths: Vec<PathBuf> },
     /// A terminal in a folder.
-    OpenTerminal(String),
+    OpenTerminal(Location),
     /// Windows' "Open with" picker.
     OpenWith(PathBuf),
     /// Runs a program or script as administrator.
-    RunAsAdmin(String),
+    RunAsAdmin(PathBuf),
     /// Windows' Properties window.
     ShowProperties(PathBuf),
     /// Opens a file or folder in an editor or terminal found on this PC: its id, its name for the message when it
     /// fails, and the path.
-    OpenIn { opener: String, name: String, path: String },
+    OpenIn {
+        opener: String,
+        name: String,
+        path: PathBuf,
+    },
     /// File Explorer's own window on a folder.
-    OpenInFileExplorer(String),
+    OpenInFileExplorer(Location),
     /// Opens the folder an archive was extracted to, in the active tab: as [`Task::Navigate`], and a row of its
     /// own for Suggested to put forward.
     OpenExtracted(Location),

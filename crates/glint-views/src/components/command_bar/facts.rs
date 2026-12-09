@@ -75,8 +75,8 @@ pub struct Panes {
 pub struct Facts {
     /// The active tab.
     pub tab: Option<TabId>,
-    /// Its folder (`""` is This PC).
-    pub path: String,
+    /// Its folder or place.
+    pub location: Location,
     /// What it shows.
     pub shows: Shows,
     /// What its folder is.
@@ -107,7 +107,7 @@ impl Facts {
     pub fn none() -> Facts {
         Facts {
             tab: None,
-            path: String::new(),
+            location: Location::default(),
             shows: Shows::default(),
             folder: FolderFacts::default(),
             view: ViewMode::List,
@@ -134,8 +134,7 @@ impl Facts {
         let closed = tab.is_closed();
         Facts {
             tab: Some(tab.id),
-            // The command bar names the folder as text.
-            path: tab.location.text().into_owned(),
+            location: tab.location.clone(),
             shows: Shows {
                 find: tab.find.is_some(),
                 flat: explorer.is_flat(tab.id),

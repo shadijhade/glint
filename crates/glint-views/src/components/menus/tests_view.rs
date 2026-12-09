@@ -15,11 +15,15 @@ use std::rc::Rc;
 
 /// A row that does something of its own (so no two rows are the same thing), named `label`.
 pub(super) fn entry(label: &str) -> Entry {
-    Entry::task(
-        label.to_string().into(),
-        IconName::File,
-        Task::OpenTerminal(label.to_string()),
-    )
+    Entry::task(label.to_string().into(), IconName::File, copies(label))
+}
+
+/// A task of its own for each `label`.
+fn copies(label: &str) -> Task {
+    Task::CopyText {
+        text: label.to_string(),
+        paths: 0,
+    }
 }
 
 pub(super) fn item(label: &str) -> Node {
@@ -28,7 +32,7 @@ pub(super) fn item(label: &str) -> Node {
 
 /// What choosing the row `label` says.
 pub(super) fn chose(label: &str) -> MenuViewEvent {
-    MenuViewEvent::Chose(Run::Do(Task::OpenTerminal(label.to_string())))
+    MenuViewEvent::Chose(Run::Do(copies(label)))
 }
 
 pub(super) fn badge(label: &str, tone: Tone, run: Run) -> Badge {
@@ -243,7 +247,7 @@ fn exactly_three_badges_are_all_drawn_with_no_plus(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_badge_with_something_behind_it_is_a_button_and_the_others_are_text(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let run = Run::Do(Task::OpenTerminal("locks".into()));
+    let run = Run::Do(copies("locks"));
     let badges = vec![
         badge("In use by Word", Tone::Warn, run.clone()),
         badge("Hidden", Tone::Plain, Run::Nothing),

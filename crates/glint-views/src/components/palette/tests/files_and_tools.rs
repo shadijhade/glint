@@ -9,7 +9,7 @@ use glint_core::openers::Opener;
 use glint_model::location::Location;
 use glint_model::paths::into_text;
 use glint_model::store::SavedSearch;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const HERE: &str = "C:\\work";
 
@@ -192,13 +192,14 @@ fn tools_inputs() -> Inputs {
 #[test]
 fn the_tools_of_a_folder_you_can_change_are_offered() {
     let commands = actions(&tools_inputs());
-    assert!(matches!(&find(&commands, "terminal").unwrap().run, Run::Terminal(p) if p == HERE));
-    assert!(matches!(&find(&commands, "explorer").unwrap().run, Run::FileExplorer(p) if p == HERE));
+    let here = Location::parse(HERE);
+    assert!(matches!(&find(&commands, "terminal").unwrap().run, Run::Terminal(p) if *p == here));
+    assert!(matches!(&find(&commands, "explorer").unwrap().run, Run::FileExplorer(p) if *p == here));
     let editor = find(&commands, "open-in-vscode").unwrap();
     assert_eq!(editor.label.as_ref(), "Open this folder in VS Code");
     assert!(matches!(
         &editor.run,
-        Run::OpenIn { opener, name, path } if opener == "vscode" && name == "VS Code" && path == HERE
+        Run::OpenIn { opener, name, path } if opener == "vscode" && name == "VS Code" && *path == Path::new(HERE)
     ));
     assert!(find(&commands, "open-in-wt").is_some());
 }

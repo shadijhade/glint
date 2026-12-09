@@ -321,12 +321,12 @@ fn is_shell_location(arg: &str) -> bool {
 
 /// Opens what the app can't in File Explorer, with its own "open" (which stays File Explorer's even
 /// when folders open here by default, so this can't come back here).
-pub fn hand_to_explorer(items: &[String]) {
+pub fn hand_to_explorer<S: AsRef<OsStr>>(items: &[S]) {
     // File Explorer's "open" is a COM verb. A thread already in the multithreaded apartment stays in it.
     let _apartment = Sta::enter().ok();
     for item in items {
         // Windows tells the user itself what it can't open.
-        let _ = shell::open::with_open_verb(OsStr::new(item));
+        let _ = shell::open::with_open_verb(item.as_ref());
     }
 }
 

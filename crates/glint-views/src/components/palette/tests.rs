@@ -386,7 +386,7 @@ struct World {
     got: Rc<RefCell<Vec<&'static str>>>,
 }
 
-fn state_file(name: &str) -> std::path::PathBuf {
+fn state_file(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("glint-palette-test-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("a temp folder");
     let file = dir.join(format!("{name}.json"));

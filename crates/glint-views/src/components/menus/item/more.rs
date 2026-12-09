@@ -140,7 +140,7 @@ impl Facts<'_> {
             ..
         } = *self;
         if let Some(e) = one.filter(|_| !fixed && !c.data.openers.is_empty()) {
-            more.push(Some(open_in_menu(&path_text(e), &c.data)));
+            more.push(Some(open_in_menu(&e.path, &c.data)));
         }
         if !fixed {
             more.push(Some(marks_menu(paths, &c.data)));
@@ -217,7 +217,6 @@ impl Facts<'_> {
         let Facts {
             targets,
             one,
-            ref paths,
             ref archived,
             closed,
             ..
@@ -232,7 +231,9 @@ impl Facts<'_> {
                 Entry::task(
                     t!("Show more options"),
                     IconName::Ellipsis,
-                    Task::WindowsMenu { paths: paths.clone() },
+                    Task::WindowsMenu {
+                        paths: self.target_paths(),
+                    },
                 )
                 .hinted("Shift+right-click")
                 .node(),

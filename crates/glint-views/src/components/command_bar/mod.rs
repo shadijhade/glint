@@ -33,6 +33,7 @@ use crate::{aware, i18n, state, t};
 use glint_model::aware::Clip;
 use glint_model::format::now_ms;
 use glint_model::grid::{TileSize, zoom_tiles};
+use glint_model::location::Location;
 use glint_model::num::saturating_u32;
 use glint_model::paths::into_text;
 use glint_model::store::ViewMode;
@@ -40,6 +41,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::future::Future;
 use std::hash::{Hash, Hasher};
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -83,7 +85,7 @@ type Fut<T> = Pin<Box<dyn Future<Output = Result<T, CoreError>> + Send>>;
 #[derive(Clone)]
 pub struct Sources {
     /// Opens a terminal window in a folder.
-    pub terminal: Rc<dyn Fn(String) -> Fut<()>>,
+    pub terminal: Rc<dyn Fn(Location) -> Fut<()>>,
 }
 
 impl Sources {
@@ -93,7 +95,7 @@ impl Sources {
         Sources {
             terminal: Rc::new(|folder| {
                 Box::pin(async move {
-                    glint_core::shell::open_terminal(folder.into())
+                    glint_core::shell::open_terminal(PathBuf::from(folder.os_text().into_owned()))
                         .await
                         .map_err(CoreError::failed)
                 })
@@ -419,7 +421,7 @@ impl CommandBar {
     }
 
     /// A terminal window in the folder shown ("Open in Terminal"), telling the person if it can't.
-    fn open_terminal(&self, folder: String, window: &mut Window, cx: &mut Context<Self>) {
+    fn open_terminal(&self, folder: Location, window: &mut Window, cx: &mut Context<Self>) {
         let opening = (self.sources.terminal)(folder);
         crate::notices::report(t!("Couldn't open a terminal"), opening, window, cx);
     }

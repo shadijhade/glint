@@ -10,12 +10,11 @@ use crate::kit::prelude::*;
 use crate::{persistence, t, theme};
 use glint_model::location::Location;
 
-/// "Rename in sidebar…": asks what the pinned place `path` is called in the sidebar. Nothing, or the place's own
+/// "Rename in sidebar…": asks what the pinned place `place` is called in the sidebar. Nothing, or the place's own
 /// name, gives it back its own.
-pub fn ask_name(window: &mut Window, cx: &mut App, path: String) {
-    // The place's menu names it as text.
-    let given = persistence::app(cx).and_then(|app| app.pin_name(&Location::parse(&path)).map(str::to_string));
-    let view = cx.new(|cx| PinName::new(path, given, window, cx));
+pub fn ask_name(window: &mut Window, cx: &mut App, place: Location) {
+    let given = persistence::app(cx).and_then(|app| app.pin_name(&place).map(str::to_string));
+    let view = cx.new(|cx| PinName::new(place, given, window, cx));
     let input = view.read(cx).input.clone();
     crate::dialogs::show(window, cx, t!("Rename in sidebar"), px(420.), view);
     window.focus(&input.focus_handle(cx), cx);
@@ -23,7 +22,7 @@ pub fn ask_name(window: &mut Window, cx: &mut App, path: String) {
 
 /// The box that asks for the name.
 struct PinName {
-    path: String,
+    place: Location,
     /// What the place is called without a name of its own.
     own: String,
     input: Entity<InputState>,
@@ -31,8 +30,9 @@ struct PinName {
 }
 
 impl PinName {
-    fn new(path: String, given: Option<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let own = rows::own_name(&path);
+    fn new(place: Location, given: Option<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // A place's own name is read from its path's text.
+        let own = rows::own_name(&place.text());
         let shown = given.unwrap_or_else(|| own.clone());
         let placeholder = own.clone();
         let input = cx.new(|cx| {
@@ -47,7 +47,7 @@ impl PinName {
             }
         });
         PinName {
-            path,
+            place,
             own,
             input,
             _subscription: subscription,
@@ -58,10 +58,10 @@ impl PinName {
     fn accept(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let typed = glint_model::store::clean_pin_name(&self.input.read(cx).value());
         let name = if typed == self.own { String::new() } else { typed };
-        let path = self.path.clone();
+        let place = self.place.clone();
         window.close_dialog(cx);
         persistence::update_app(cx, |app| {
-            app.name_pin(&Location::parse(&path), &name);
+            app.name_pin(&place, &name);
         });
     }
 }
@@ -85,7 +85,7 @@ impl Render for PinName {
                     .text_size(theme::size::XS)
                     .text_color(t.muted_foreground)
                     .truncate()
-                    .child(crate::kit::ltr_unit(self.path.clone())),
+                    .child(crate::kit::ltr_unit(self.place.text().into_owned())),
             )
             .child(Input::new(&self.input).aria_label(t!("Name in the sidebar")))
             .child(

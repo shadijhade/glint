@@ -75,7 +75,7 @@ const EDGE: f32 = 8.;
 
 /// A call that would have shown Windows' own menu: the paths and the point (tests).
 #[cfg(any(test, feature = "test-support"))]
-pub(crate) type ShellCall = (Vec<String>, Point<Pixels>);
+pub(crate) type ShellCall = (Vec<PathBuf>, Point<Pixels>);
 
 /// A menu on screen: where it is, what it is made of, and what had the keyboard before it.
 struct Open {

@@ -321,7 +321,7 @@ fn entry_node(entry: Entry) -> Node {
     Node::Item(entry)
 }
 
-/// The path of `entry` for the events and tasks, which carry paths as text.
+/// The path of `entry` for the events, which carry paths as text.
 fn path_text(entry: &FileEntry) -> String {
     into_text(entry.path.clone())
 }

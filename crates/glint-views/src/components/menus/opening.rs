@@ -10,8 +10,7 @@ use crate::{aware, persistence, state, t};
 use glint_model::aware::Kind;
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
-use glint_model::paths::into_text;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 impl MenuHost {
     /// Where a menu asked for with no point goes: the middle of the window, a third of the way down.
@@ -47,8 +46,7 @@ impl MenuHost {
         }
         // Shift+right-click: Windows' own menu at once.
         if shift && shell_menu_fits(&chosen) {
-            // Windows' own menu is asked for with the paths as text.
-            let paths = chosen.iter().map(|e| into_text(e.path.clone())).collect();
+            let paths = chosen.iter().map(|e| e.path.clone()).collect();
             return self.show_windows_menu(paths, at, window, cx);
         }
         // What the menu says from what is found out and isn't known yet is asked for at once ([`Self::look`]),
@@ -403,7 +401,7 @@ impl MenuHost {
     /// Rename and Delete come back and run as Glint's own commands.
     pub fn show_windows_menu(
         &mut self,
-        paths: Vec<String>,
+        paths: Vec<PathBuf>,
         at: Point<Pixels>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -426,13 +424,7 @@ impl MenuHost {
         let (x, y) = (f64::from(f32::from(at.x)), f64::from(f32::from(at.y)));
         let many = paths.len() > 1;
         cx.spawn_in(window, async move |_, cx| {
-            let verb = core_bridge::call(glint_core::shellmenu::shell_menu(
-                main,
-                paths.into_iter().map(std::path::PathBuf::from).collect(),
-                x,
-                y,
-            ))
-            .await;
+            let verb = core_bridge::call(glint_core::shellmenu::shell_menu(main, paths, x, y)).await;
             let _ = cx.update(|window, cx| match verb {
                 // Rename and Delete are Glint's own, with Undo.
                 Ok(verb) if verb == "rename" || verb == "delete" => {

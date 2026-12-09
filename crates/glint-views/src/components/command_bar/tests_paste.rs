@@ -116,7 +116,7 @@ struct Rig {
     cx: VisualTestContext,
     bar: Entity<CommandBar>,
     board: Board,
-    dir: std::path::PathBuf,
+    dir: PathBuf,
 }
 
 impl Drop for Rig {

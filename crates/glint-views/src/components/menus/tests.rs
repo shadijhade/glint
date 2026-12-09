@@ -2,7 +2,7 @@
 //! opening one at a point, the keyboard, choosing, submenus, Windows' own menu and the Arabic interface.
 
 use super::*;
-use crate::explorer::fake::{FakeDisk, file, folder};
+use crate::explorer::fake::{FakeDisk, file, folder, path_with_unit};
 use crate::explorer::{self, NavOptions, NoAccess};
 use crate::t;
 use crate::{actions, testing};
@@ -886,7 +886,7 @@ fn a_pinned_places_menu_renames_it_in_the_sidebar_and_no_other_menu_does() {
     );
     assert_eq!(
         find(&menu, "Rename in sidebar…").map(|e| e.run.clone()),
-        Some(Run::Do(Task::NamePin(share.into())))
+        Some(Run::Do(Task::NamePin(Location::parse(share))))
     );
     // Not pinned, or the folder open in a pane (its empty space): nothing to name in the sidebar.
     assert!(
@@ -899,6 +899,21 @@ fn a_pinned_places_menu_renames_it_in_the_sidebar_and_no_other_menu_does() {
     let mut open = shown_folder();
     open.pinned = vec![share.into()];
     assert!(find(&folder_menu(&share.into(), true, &open), "Rename in sidebar…").is_none());
+}
+
+#[test]
+fn a_folder_whose_path_is_not_valid_unicode_goes_to_the_terminal_and_file_explorer_as_it_is() {
+    let _guard = english();
+    let odd = Location::from_path(path_with_unit("C:\\x\\a", 0xD800, ""));
+    let menu = folder_menu(&odd, false, &FolderCtx::default());
+    assert_eq!(
+        find(&menu, "Open in Terminal").map(|e| e.run.clone()),
+        Some(Run::Do(Task::OpenTerminal(odd.clone())))
+    );
+    assert_eq!(
+        find(&menu, "Open in File Explorer").map(|e| e.run.clone()),
+        Some(Run::Do(Task::OpenInFileExplorer(odd)))
+    );
 }
 
 #[test]
@@ -1643,14 +1658,14 @@ fn shift_right_click_shows_windows_own_menu_at_once_and_show_more_options_does_t
     ui.open_menu(Some(ALPHA), Some(at(210., 40.)), true);
     assert!(!ui.is_open(), "no menu of ours");
     let calls = ui.menus.read_with(&ui.visual, |m, _| m.shell_calls.borrow().clone());
-    assert_eq!(calls, [(vec![ALPHA.to_string()], at(210., 40.))]);
+    assert_eq!(calls, [(vec![PathBuf::from(ALPHA)], at(210., 40.))]);
     // From the menu: the same, at the point the menu was opened.
     ui.open_menu(Some(ALPHA), Some(at(120., 30.)), false);
     ui.click("Show more options");
     assert!(!ui.is_open());
     let calls = ui.menus.read_with(&ui.visual, |m, _| m.shell_calls.borrow().clone());
     assert_eq!(calls.len(), 2);
-    assert_eq!(calls[1], (vec![ALPHA.to_string()], at(120., 30.)));
+    assert_eq!(calls[1], (vec![PathBuf::from(ALPHA)], at(120., 30.)));
     // A zip on disk is an ordinary file for Windows.
     ui.select(&["C:\\x\\pack.zip"]);
     ui.open_menu(Some("C:\\x\\pack.zip"), Some(at(10., 10.)), true);
