@@ -1,10 +1,10 @@
 use glint_win::process;
 use glint_win::shell::open::{self, ProgramError};
 use glint_win::system_information;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::io;
 use std::os::windows::ffi::OsStringExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// NSIS reads `/x` as its own switch, so an argument with a slash, space or tab is quoted, and the rest follows the
 /// C runtime's quoting rules.
@@ -169,7 +169,7 @@ fn other_glints() -> bool {
     let Ok(exe) = std::env::current_exe() else {
         return false;
     };
-    let Some(name) = exe.file_name().map(|name| name.to_string_lossy().to_lowercase()) else {
+    let Some(name) = exe.file_name() else {
         return false;
     };
     let Ok(processes) = process::running() else {
@@ -177,22 +177,30 @@ fn other_glints() -> bool {
     };
     let me = std::process::id();
     processes.iter().any(|process| {
-        process.exe_file.to_string_lossy().to_lowercase() == name
-            && process.id != me
-            && process.parent_id != me
-            && runs(process.id, &exe)
+        same_name(&process.exe_file, name) && process.id != me && process.parent_id != me && runs(process.id, &exe)
     })
+}
+
+/// Whether two program names are equal ignoring case, compared with `str::to_lowercase` when both are valid Unicode. A
+/// name with an unpaired surrogate isn't text, so only ASCII case is ignored in it.
+fn same_name(a: &OsStr, b: &OsStr) -> bool {
+    match (a.to_str(), b.to_str()) {
+        (Some(a), Some(b)) => a.to_lowercase() == b.to_lowercase(),
+        _ => a.eq_ignore_ascii_case(b),
+    }
 }
 
 /// Whether process `pid` runs the program at `exe`.
 fn runs(pid: u32, exe: &Path) -> bool {
-    let Some(theirs) = process::image_path(pid) else {
-        return false;
-    };
-    let theirs = PathBuf::from(theirs.to_string_lossy().into_owned());
-    match (std::fs::canonicalize(&theirs), std::fs::canonicalize(exe)) {
+    process::image_path(pid).is_some_and(|theirs| same_program(&theirs, exe))
+}
+
+/// Whether two paths name the same file once resolved, or, when either can't be resolved, are equal ignoring ASCII
+/// case.
+fn same_program(a: &Path, b: &Path) -> bool {
+    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
         (Ok(a), Ok(b)) => a == b,
-        _ => theirs.to_string_lossy().eq_ignore_ascii_case(&exe.to_string_lossy()),
+        _ => a.as_os_str().eq_ignore_ascii_case(b.as_os_str()),
     }
 }
 

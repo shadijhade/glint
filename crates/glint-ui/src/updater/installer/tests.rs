@@ -1,7 +1,14 @@
 use super::*;
 use crate::updater::scoop;
 use crate::updater::tests::temp_dir;
+use std::path::PathBuf;
 use std::time::Duration;
+
+/// The name `head`, then the unpaired surrogate `unit`, then `tail`, which Windows allows and a `String` can't hold.
+fn name_with(head: &str, unit: u16, tail: &str) -> OsString {
+    let units: Vec<u16> = head.encode_utf16().chain([unit]).chain(tail.encode_utf16()).collect();
+    OsString::from_wide(&units)
+}
 
 fn parameters(relaunch: Relaunch) -> String {
     String::from_utf16(&installer_parameters(relaunch)).expect("utf-16")
@@ -44,6 +51,48 @@ fn a_process_is_matched_by_the_program_it_runs() {
     assert!(!runs(u32::MAX - 1, &exe), "no such process");
     // Nothing else runs this test program.
     assert!(!other_glints());
+}
+
+#[test]
+fn program_names_are_the_same_in_any_case() {
+    assert!(same_name(OsStr::new("Glint.exe"), OsStr::new("GLINT.EXE")));
+    assert!(same_name(OsStr::new("Ünïcode.exe"), OsStr::new("üNÏCODE.EXE")));
+    assert!(!same_name(OsStr::new("Glint.exe"), OsStr::new("Glint2.exe")));
+    assert!(same_name(
+        &name_with("glint", 0xD800, ".exe"),
+        &name_with("GLINT", 0xD800, ".EXE")
+    ));
+}
+
+#[test]
+fn program_names_that_differ_in_an_unpaired_surrogate_are_two() {
+    // As text, each holds U+FFFD in place of its surrogate, and they would be one name.
+    let name = name_with("glint", 0xD800, ".exe");
+    assert!(!same_name(&name, &name_with("glint", 0xDC00, ".exe")));
+    assert!(!same_name(&name, OsStr::new("glint\u{FFFD}.exe")));
+}
+
+#[test]
+fn a_program_is_the_same_file_whatever_the_case_of_its_path() {
+    let dir = temp_dir("same-program");
+    let file = dir.join("Glint.exe");
+    std::fs::write(&file, b"MZ").expect("write");
+    let same = same_program(&file, &dir.join("GLINT.EXE"));
+    let other = same_program(&file, &dir.join("Other.exe"));
+    let _ = std::fs::remove_dir_all(dir);
+    assert!(same);
+    assert!(!other);
+}
+
+#[test]
+fn paths_that_cant_be_resolved_differ_in_every_unit_but_the_case_of_ascii_letters() {
+    let missing = std::env::temp_dir().join(format!("glint-updater-no-such-folder-{}", std::process::id()));
+    assert!(same_program(&missing.join("Glint.exe"), &missing.join("GLINT.EXE")));
+    // As text, each holds U+FFFD in place of its surrogate, and they would be one path.
+    let one = missing.join(name_with("glint", 0xD800, ".exe"));
+    let other = missing.join(name_with("glint", 0xDC00, ".exe"));
+    assert!(!same_program(&one, &other));
+    assert!(!same_program(&one, &PathBuf::from(one.to_string_lossy().into_owned())));
 }
 
 #[test]
