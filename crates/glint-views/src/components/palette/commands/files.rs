@@ -201,7 +201,7 @@ pub(super) fn marks_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
         // Marks are kept by the path as text.
         let folder = match inputs.chosen_entries.as_slice() {
             [only] if only.dir && !is_archived(only) => into_text(only.path.clone()),
-            _ => inputs.path.clone(),
+            _ => inputs.path.text().into_owned(),
         };
         let mut export = menu(
             "export-marks",
@@ -249,7 +249,8 @@ pub(super) fn to_the_other_pane(inputs: &Inputs, place: &Place) -> Vec<Command> 
 /// Terminal, editors, File Explorer.
 pub(super) fn tools(inputs: &Inputs, place: &Place) -> Vec<Command> {
     use IconName as I;
-    let path = inputs.path.as_str();
+    // The terminal, the openers and File Explorer are handed the folder as text.
+    let path = inputs.path.text();
     let mut out: Vec<Command> = Vec::new();
     if place.writable() && !place.shut() {
         out.push(Command::new(
@@ -300,7 +301,8 @@ pub(super) fn tools(inputs: &Inputs, place: &Place) -> Vec<Command> {
 /// X-Ray, comparing, the folder's history and cleaning up.
 pub(super) fn inspect_and_clean(inputs: &Inputs, place: &Place) -> Vec<Command> {
     use IconName as I;
-    let folder = inputs.path.clone();
+    // The dialogs are handed the folder as text.
+    let folder = inputs.path.text().into_owned();
     let on_disk_only = !inputs.listing.in_archive;
     let here = place.writable() && !place.shut();
     let mut out: Vec<Command> = Vec::new();

@@ -16,7 +16,8 @@ use glint_model::entries::FileEntry;
 use glint_model::grid::TileSize;
 use glint_model::groups::GroupBy;
 use glint_model::i18n::Language;
-use glint_model::paths::{base_name, is_folder_path, is_recycle_bin};
+use glint_model::location::Location;
+use glint_model::paths::base_name;
 use glint_model::rank::{Visit, frecency, fuzzy_indices, fuzzy_score};
 use glint_model::store::{RemoteConnection, SavedSearch, Theme};
 use glint_model::text::trim;
@@ -56,9 +57,9 @@ pub enum Change {
     /// A second tab of this folder.
     Duplicate(TabId),
     /// Show the folder in the other pane (opening the second pane first).
-    SideBySide(String),
+    SideBySide(Location),
     /// Pin the folder to the sidebar, or take it off.
-    TogglePin(String),
+    TogglePin(Location),
     /// Group the list by this.
     Group(GroupBy),
     /// Tiles of this size, in the grid.
@@ -92,7 +93,7 @@ pub enum WorkspaceDo {
 #[derive(Clone, Debug)]
 pub enum Run {
     /// Open this folder in the active tab.
-    Navigate(String),
+    Navigate(Location),
     /// Open what was typed (a path, "~", "%APPDATA%"…) in the active tab.
     GoTo(String),
     /// Run an action, as its key would.
@@ -181,8 +182,8 @@ impl Command {
         Command::new(id, label, icon, Kind::Action, Run::Change(change))
     }
 
-    fn go(id: impl Into<String>, label: impl Into<SharedString>, icon: IconName, path: &str) -> Self {
-        Command::new(id, label, icon, Kind::Action, Run::Navigate(path.to_string()))
+    fn go(id: impl Into<String>, label: impl Into<SharedString>, icon: IconName, place: Location) -> Self {
+        Command::new(id, label, icon, Kind::Action, Run::Navigate(place))
     }
 }
 
@@ -292,8 +293,8 @@ pub struct Look {
 /// The state the list is built from, read once when the palette opens.
 #[derive(Clone, Debug, Default)]
 pub struct Inputs {
-    /// The active tab's folder (`""` is This PC).
-    pub path: String,
+    /// The active tab's place.
+    pub path: Location,
     /// What the tab lists.
     pub listing: Listing,
     /// How the tab's folder is shown.
@@ -313,15 +314,15 @@ pub struct Inputs {
     /// The settings that change what is offered.
     pub look: Look,
     /// Pinned folders, in the sidebar's order.
-    pub pinned: Vec<String>,
+    pub pinned: Vec<Location>,
     /// Home, Documents… with their paths.
-    pub known: Vec<(KnownId, String)>,
+    pub known: Vec<(KnownId, PathBuf)>,
     /// The drives.
     pub drives: Vec<Drive>,
     /// Remote connections.
     pub remotes: Vec<RemoteConnection>,
     /// How often and how lately folders were opened.
-    pub visits: Vec<(String, Visit)>,
+    pub visits: Vec<(Location, Visit)>,
     /// The grid's tile size now.
     pub tile_size: Option<TileSize>,
     /// Now, in Unix milliseconds (for frecency).
@@ -333,7 +334,7 @@ pub struct Inputs {
     /// The item the keyboard is on (`t.focus`), as text.
     pub focus_path: Option<String>,
     /// The folder open in the other pane, when things can be copied or moved into it.
-    pub other_pane: Option<String>,
+    pub other_pane: Option<Location>,
     /// What Undo would take back, in a few words.
     pub undo: Option<String>,
     /// Files or folders are on the clipboard: Paste as link is offered.
@@ -366,33 +367,32 @@ pub struct ArchiveTop {
 
 /// The frecency of each folder visited. Made once per list, because looking through every visit for each folder offered
 /// is slow with thousands of them.
-struct UsedScores<'a>(HashMap<&'a str, f64>);
+struct UsedScores<'a>(HashMap<&'a Location, f64>);
 
 impl<'a> UsedScores<'a> {
     fn new(inputs: &'a Inputs) -> Self {
         let mut scores = HashMap::with_capacity(inputs.visits.len());
         for (path, visit) in &inputs.visits {
             // The first visit of each exact path counts.
-            scores
-                .entry(path.as_str())
-                .or_insert_with(|| frecency(visit, inputs.now));
+            scores.entry(path).or_insert_with(|| frecency(visit, inputs.now));
         }
         UsedScores(scores)
     }
 
-    fn of(&self, path: &str) -> f64 {
-        self.0.get(path).copied().unwrap_or(0.)
+    fn of(&self, place: &Location) -> f64 {
+        self.0.get(place).copied().unwrap_or(0.)
     }
 }
 
 /// The folders used most, best first.
-fn used_folders(inputs: &Inputs, scores: &UsedScores, limit: usize) -> Vec<String> {
+fn used_folders(inputs: &Inputs, scores: &UsedScores, limit: usize) -> Vec<Location> {
     let mut seen = HashSet::new();
-    let mut ranked: Vec<(f64, &String)> = inputs
+    let mut ranked: Vec<(f64, &Location)> = inputs
         .visits
         .iter()
         .map(|(path, _)| path)
-        .filter(|path| seen.insert(path.to_lowercase()))
+        // A folder counts once, whatever the case of its text.
+        .filter(|path| seen.insert(path.text().to_lowercase()))
         .map(|path| (scores.of(path), path))
         .collect();
     // A stable sort, best first.
@@ -406,8 +406,10 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
     let scores = UsedScores::new(inputs);
     let mut seen: HashSet<String> = HashSet::new();
     let mut out: Vec<Command> = Vec::new();
-    let mut add = |path: &str, label: SharedString, icon: IconName, weight: f64, tone: Option<&'static str>| {
-        let key = path.to_lowercase();
+    let mut add = |place: &Location, label: SharedString, icon: IconName, weight: f64, tone: Option<&'static str>| {
+        // A folder is offered once whatever the case of its text, which also names its row and is shown under it.
+        let text = place.text();
+        let key = text.to_lowercase();
         if !seen.insert(key.clone()) {
             return;
         }
@@ -416,23 +418,35 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
             label,
             icon,
             Kind::Folder,
-            Run::Navigate(path.to_string()),
+            Run::Navigate(place.clone()),
         );
-        command.detail = Some(path.to_string().into());
+        command.detail = Some(text.into_owned().into());
         command.tone = tone;
-        command.weight = weight + (1. + scores.of(path)).log2();
+        command.weight = weight + (1. + scores.of(place)).log2();
         out.push(command);
     };
-    for path in &inputs.pinned {
-        add(path, base_name(path).to_string().into(), IconName::Pin, 1.5, None);
+    for place in &inputs.pinned {
+        add(
+            place,
+            base_name(&place.text()).to_string().into(),
+            IconName::Pin,
+            1.5,
+            None,
+        );
     }
     for (id, path) in &inputs.known {
-        add(path, i18n::translate(id.name()), known_icon(*id), 0.5, None);
-    }
-    for path in used_folders(inputs, &scores, USED_FOLDERS) {
         add(
-            &path,
-            base_name(&path).to_string().into(),
+            &Location::from_path(path),
+            i18n::translate(id.name()),
+            known_icon(*id),
+            0.5,
+            None,
+        );
+    }
+    for place in used_folders(inputs, &scores, USED_FOLDERS) {
+        add(
+            &place,
+            base_name(&place.text()).to_string().into(),
             IconName::Folder,
             0.,
             Some("amber-500"),
@@ -440,7 +454,8 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
     }
     for drive in &inputs.drives {
         add(
-            &drive.path,
+            // glint-core names a drive by its text.
+            &Location::parse(&drive.path),
             crate::explorer::drive_name(drive).into(),
             drive_icon(drive.kind),
             0.,
@@ -448,9 +463,9 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
         );
     }
     for remote in &inputs.remotes {
-        // A Windows share, at its own path.
+        // A Windows share, at its own path, which the connection keeps as text.
         add(
-            &remote.endpoint,
+            &Location::parse(&remote.endpoint),
             remote.name.clone().into(),
             IconName::Server,
             0.5,
@@ -493,10 +508,9 @@ pub fn actions(inputs: &Inputs) -> Vec<Command> {
 /// Files → Labels, in their order (`Label: Red`…).
 #[must_use]
 pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
-    let path = inputs.path.as_str();
     // The Recycle Bin is a place, not a folder: what's done to folders isn't done to it.
-    let bin = is_recycle_bin(path) && !inputs.listing.finding;
-    let in_folder = is_folder_path(path);
+    let bin = inputs.path.is_recycle_bin() && !inputs.listing.finding;
+    let in_folder = inputs.path.is_folder_path();
     let writable = in_folder && !inputs.listing.in_archive;
     let can_grid = in_folder || bin || inputs.listing.finding;
     let grid = can_grid && inputs.view.grid;
@@ -516,11 +530,11 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
     find_and_view(inputs, bin, in_folder, shape, &mut push);
     tile_commands(inputs, can_grid, grid, &mut push);
     toggles_and_navigation(inputs, in_folder, &mut push);
-    places_and_windows(inputs, path, bin, &mut push);
+    places_and_windows(inputs, bin, &mut push);
     tab_commands(inputs, &mut push);
     pane_commands(inputs, in_folder, &place, &mut push);
     file_commands(inputs, in_folder, &place, labels, &mut push);
-    edit_commands(inputs, path, in_folder, writable, &mut push);
+    edit_commands(inputs, in_folder, writable, &mut push);
     basket_and_properties(inputs, writable, &place, &mut push);
     app_commands(inputs, &mut push);
     out

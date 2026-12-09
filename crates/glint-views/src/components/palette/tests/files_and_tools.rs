@@ -157,7 +157,7 @@ fn the_other_pane_gets_copies_and_moves_of_the_selection() {
             moving: true
         }
     );
-    assert!(matches!(&find(&commands, "open-here").unwrap().run, Run::Navigate(p) if p == "D:\\Elsewhere"));
+    assert!(matches!(&find(&commands, "open-here").unwrap().run, Run::Navigate(p) if p.text() == "D:\\Elsewhere"));
     // Nothing is moved out of an archive or a closed folder.
     inputs.listing.in_archive = true;
     let commands = actions(&inputs);

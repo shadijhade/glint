@@ -146,7 +146,8 @@ impl Palette {
 
     /// Reads the editors (each time the palette opens) and adds their commands to the list.
     fn ask_tools(&self, cx: &mut Context<Self>) -> Task<()> {
-        let asking = (self.sources.tools)(self.inputs.path.clone());
+        // The editors are looked for with the folder's text.
+        let asking = (self.sources.tools)(self.inputs.path.text().into_owned());
         cx.spawn(async move |this, cx| {
             let Ok(tools) = glint_core::host::async_runtime::spawn(asking).await else {
                 return;
@@ -566,10 +567,9 @@ fn apply(change: commands::Change, cx: &mut App) {
             explorer(cx).update(cx, |e, cx| e.duplicate_tab(tab, cx));
         }
         C::SideBySide(path) => {
-            explorer(cx).update(cx, |e, cx| e.open_in_other_pane(&path, None, cx).detach());
+            explorer(cx).update(cx, |e, cx| e.open_in_other_pane(path, None, cx).detach());
         }
-        // The palette names the folder as text.
-        C::TogglePin(path) => persistence::update_app(cx, |app| app.toggle_pin(&Location::parse(&path))),
+        C::TogglePin(place) => persistence::update_app(cx, |app| app.toggle_pin(&place)),
         C::Group(by) => {
             state::update(cx, |settings| settings.group_by = by);
         }
@@ -608,8 +608,7 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
     let app = persistence::app(cx);
     let settings = state::settings(cx);
     Inputs {
-        // The palette holds folders as text.
-        path: tab.map(|t| t.location.text().into_owned()).unwrap_or_default(),
+        path: tab.map(|t| t.location.clone()).unwrap_or_default(),
         listing: Listing {
             finding: tab.is_some_and(|t| t.find.is_some()),
             in_archive: tab.is_some_and(|t| t.archive().is_some()),
@@ -640,11 +639,8 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
             chosen: tab.is_some_and(|t| !t.selection.is_empty()),
             focused: tab.is_some_and(|t| t.selection.focus().is_some()),
         },
-        // The palette's folder entries are text.
-        pinned: app
-            .map(|a| a.pinned.iter().map(|p| p.text().into_owned()).collect())
-            .unwrap_or_default(),
-        known: e.known_folders().iter().map(|k| (k.id, into_text(&k.path))).collect(),
+        pinned: app.map(|a| a.pinned.clone()).unwrap_or_default(),
+        known: e.known_folders().iter().map(|k| (k.id, k.path.clone())).collect(),
         drives: e.drives().to_vec(),
         remotes: app.map(|a| a.remotes.clone()).unwrap_or_default(),
         visits: app
@@ -652,7 +648,7 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
                 // A visit is kept under its folder's map key, which holds the units of a name that isn't valid Unicode.
                 a.visits
                     .iter()
-                    .map(|(key, visit)| (Location::from_map_key(key).text().into_owned(), *visit))
+                    .map(|(key, visit)| (Location::from_map_key(key), *visit))
                     .collect()
             })
             .unwrap_or_default(),
@@ -674,7 +670,7 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
             .unwrap_or_default(),
         // The commands' events carry the focused item's path as text.
         focus_path: tab.and_then(|t| t.selection.focus().map(into_text)),
-        other_pane: e.other_pane_folder().map(|(_, folder)| into_text(folder)),
+        other_pane: e.other_pane_folder().map(|(_, folder)| Location::from_path(folder)),
         undo: e.next_undo().map(|(_, label)| label.to_string()),
         files_on_clipboard: crate::aware::try_shared(cx)
             .is_some_and(|aware| matches!(aware.read(cx).clip(), glint_model::aware::Clip::Files { .. })),
@@ -690,9 +686,8 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
         openers: Vec::new(),
         archive_top: tab.and_then(|t| {
             let archive = t.archive()?;
-            // Compared in lower case, with closing separators kept.
-            let top = archive.path.lower_key();
-            (t.location.lower_key() == top && Location::from_path(&archive.outer).lower_key() == top).then(|| {
+            // At the top of an archive on disk, not of one inside another.
+            (t.location.same(&archive.path) && archive.path.same(&Location::from_path(&archive.outer))).then(|| {
                 commands::ArchiveTop {
                     outer: archive.outer.clone(),
                     single_file: glint_model::archives::SINGLE_FILE.contains(&archive.format),

@@ -10,9 +10,8 @@ use crate::{i18n, t};
 use glint_model::entries::is_closed;
 use glint_model::grid::{TILE_SIZES, TileSize, zoom_tiles};
 use glint_model::groups::{GROUP_BYS, GroupBy};
-use glint_model::paths::{
-    GALLERY, RECENT, RECYCLE_BIN, THIS_PC, into_text, is_folder_path, is_gallery, is_recent, is_recycle_bin,
-};
+use glint_model::location::{self, Location};
+use glint_model::paths::into_text;
 use glint_model::store::Theme;
 use std::path::PathBuf;
 
@@ -176,7 +175,7 @@ pub(super) fn toggles_and_navigation(inputs: &Inputs, in_folder: bool, push: &mu
         ),
     );
     push(
-        inputs.tab.is_some() && !inputs.listing.finding && !inputs.listing.in_archive && !inputs.path.is_empty(),
+        inputs.tab.is_some() && !inputs.listing.finding && !inputs.listing.in_archive && !inputs.path.is_this_pc(),
         Command::action(
             "freeze-order",
             t!("Freeze order: keep this folder's list where it is while files change, or sort it again"),
@@ -229,25 +228,39 @@ pub(super) fn toggles_and_navigation(inputs: &Inputs, in_folder: bool, push: &mu
 }
 
 /// The places to go to, then a new tab and a new window.
-pub(super) fn places_and_windows(inputs: &Inputs, path: &str, bin: bool, push: &mut impl FnMut(bool, Command)) {
+pub(super) fn places_and_windows(inputs: &Inputs, bin: bool, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
-    push(true, Command::go("this-pc", t!("This PC"), I::Monitor, THIS_PC));
+    use location::Place as Spot;
     push(
-        !is_recent(path),
-        Command::go("recent", t!("Recent: the files opened lately"), I::Clock, RECENT),
+        true,
+        Command::go("this-pc", t!("This PC"), I::Monitor, Location::Place(Spot::ThisPc)),
     );
     push(
-        !is_gallery(path),
+        !inputs.path.is_recent(),
+        Command::go(
+            "recent",
+            t!("Recent: the files opened lately"),
+            I::Clock,
+            Location::Place(Spot::Recent),
+        ),
+    );
+    push(
+        !inputs.path.is_gallery(),
         Command::go(
             "gallery",
             t!("Gallery: your photos and videos, by month"),
             I::Images,
-            GALLERY,
+            Location::Place(Spot::Gallery),
         ),
     );
     push(
         !bin,
-        Command::go("recycle-bin", t!("Recycle Bin"), I::Trash, RECYCLE_BIN),
+        Command::go(
+            "recycle-bin",
+            t!("Recycle Bin"),
+            I::Trash,
+            Location::Place(Spot::RecycleBin),
+        ),
     );
     push(
         true,
@@ -269,7 +282,8 @@ pub(super) fn places_and_windows(inputs: &Inputs, path: &str, bin: bool, push: &
             t!("New window"),
             I::AppWindow,
             MenuEvent::OpenInNewWindow {
-                path: inputs.path.clone(),
+                // A new window is handed its folder as text.
+                path: inputs.path.text().into_owned(),
             },
         );
         command.shortcut = shortcut_of(|| Box::new(actions::NewWindow));
@@ -465,15 +479,9 @@ pub(super) fn file_commands(
 }
 
 /// Pin, select, rename and what New makes.
-pub(super) fn edit_commands(
-    inputs: &Inputs,
-    path: &str,
-    in_folder: bool,
-    writable: bool,
-    push: &mut impl FnMut(bool, Command),
-) {
+pub(super) fn edit_commands(inputs: &Inputs, in_folder: bool, writable: bool, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
-    let pinned = inputs.pinned.iter().any(|p| p == path);
+    let pinned = inputs.pinned.contains(&inputs.path);
     push(
         in_folder,
         Command::change(
@@ -544,7 +552,7 @@ pub(super) fn edit_commands(
             I::ClipboardPaste,
             Kind::Action,
             Run::Menu(MenuEvent::PasteQueued {
-                folder: PathBuf::from(&inputs.path),
+                folder: PathBuf::from(inputs.path.os_text().into_owned()),
             }),
         ),
     );
@@ -588,7 +596,7 @@ pub(super) fn basket_and_properties(
             I::Link,
             Kind::Action,
             Run::Menu(MenuEvent::PasteAsLink {
-                folder: PathBuf::from(&inputs.path),
+                folder: PathBuf::from(inputs.path.os_text().into_owned()),
             }),
         ),
     );
@@ -723,15 +731,14 @@ pub(super) struct Place {
     /// Whether Windows keeps this account out of the folder.
     pub(super) closed: Closed,
     /// The other pane's folder, when things can go into it.
-    pub(super) other: Option<String>,
+    pub(super) other: Option<Location>,
 }
 
 impl Place {
     pub(super) fn of(inputs: &Inputs) -> Place {
-        let path = inputs.path.as_str();
         Place {
-            bin: is_recycle_bin(path) && !inputs.listing.finding,
-            in_folder: is_folder_path(path),
+            bin: inputs.path.is_recycle_bin() && !inputs.listing.finding,
+            in_folder: inputs.path.is_folder_path(),
             closed_items: inputs.chosen_entries.iter().any(is_closed),
             listing: inputs.listing,
             closed: inputs.closed,

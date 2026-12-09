@@ -6,6 +6,7 @@ use super::super::commands::{ArchiveTop, Change, Command, Inputs, Listing, Run, 
 use crate::actions as keys;
 use crate::components::menus::MenuEvent;
 use crate::explorer::TabId;
+use glint_model::location::Location;
 use gpui_kit::Action;
 
 const HERE: &str = "C:\\work";
@@ -83,7 +84,7 @@ fn new_text_document_and_each_kind_are_offered_in_a_writable_folder() {
         ("a search", |i| i.listing.finding = true),
         ("a closed folder", |i| i.closed.shut = true),
         ("an archive", |i| i.listing.in_archive = true),
-        ("This PC", |i| i.path.clear()),
+        ("This PC", |i| i.path = Location::default()),
     ];
     for (name, adjust) in places {
         let mut inputs = inputs.clone();
@@ -171,7 +172,7 @@ fn invert_selection_is_for_folders_and_searches() {
         Change::InvertSelection
     ));
     let search = Inputs {
-        path: String::new(),
+        path: Location::default(),
         listing: Listing {
             finding: true,
             ..Listing::default()
