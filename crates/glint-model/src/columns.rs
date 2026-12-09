@@ -12,13 +12,21 @@ use crate::store::{Column, ViewMode};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ColumnId {
+    /// The modified date and time.
     Modified,
+    /// The date a photo or video was taken.
     Taken,
+    /// The file type's name.
     Type,
+    /// The size in bytes, shown in the unit that fits.
     Size,
+    /// The pixel size of pictures and videos.
     Dimensions,
+    /// The length of audio and video.
     Duration,
+    /// The artist from an audio file's tags.
     Artist,
+    /// The album from an audio file's tags.
     Album,
     /// The item's label, as a pill with its name.
     Label,
@@ -66,9 +74,11 @@ pub enum DropAt {
 /// One column's definition.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ColumnDef {
+    /// The column's header text, translated by the window.
     pub label: &'static str,
     /// Its width, dragged in the header (settings.columns).
     pub width: Column,
+    /// The sort key that clicking the header applies.
     pub sort: SortKey,
     /// Left out first in a narrow list, or only in a narrow pane.
     pub drop: Option<DropAt>,
@@ -265,21 +275,32 @@ pub fn in_order<S: AsRef<str>>(columns: &[S]) -> Vec<ColumnId> {
 /// Kinds of folder, each with the columns (and sort) it opens with until it's given its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FolderKind {
+    /// Any folder not matched by another kind.
     General,
+    /// A folder mostly of pictures.
     Pictures,
+    /// A folder mostly of videos.
     Videos,
+    /// A folder mostly of songs.
     Music,
+    /// The Downloads folder.
     Downloads,
+    /// The Recent files page.
     Recent,
+    /// The gallery of photos and videos.
     Gallery,
 }
 
 /// What a kind of folder opens with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct KindDef {
+    /// The kind's name, translated by the window.
     pub label: &'static str,
+    /// The columns shown, in order.
     pub columns: &'static [ColumnId],
+    /// The sort the kind opens with, or `None` for the default sort.
     pub sort: Option<Sort>,
+    /// The view the kind opens in, or `None` for the default view.
     pub view: Option<ViewMode>,
 }
 
@@ -372,8 +393,11 @@ impl FolderKind {
 /// Places that decide a folder's kind by where they are (the `place` argument of `folder_kind`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FolderPlace {
+    /// The Recent files page.
     Recent,
+    /// The gallery of photos and videos.
     Gallery,
+    /// The Downloads folder.
     Downloads,
 }
 
