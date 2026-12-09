@@ -58,6 +58,7 @@ pub struct Builder {
 }
 
 impl Builder {
+    /// A builder for a volume of `records` MFT records, with the root folder in place.
     #[must_use]
     pub fn new(records: usize) -> Self {
         // About 25 bytes of name per record on a typical system drive.
@@ -143,6 +144,7 @@ impl Builder {
         self.pending.push((n, parent, at, len, flags));
     }
 
+    /// Links every name to its folder and returns the tree.
     #[must_use]
     pub fn finish(mut self) -> Tree {
         let mut tree = std::mem::take(&mut self.tree);

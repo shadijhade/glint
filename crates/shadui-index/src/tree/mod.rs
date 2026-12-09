@@ -3,6 +3,7 @@
 //! total size below every folder, all kept current as changes arrive.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 use crate::growth::{ABSENT, Growth, RecordHasher};
 use crate::num;
@@ -40,8 +41,10 @@ pub const FIRST_USER_RECORD: u32 = 16;
 /// A parent chain deeper than this means corruption, such as a cycle. NTFS paths end far sooner.
 const MAX_DEPTH: usize = 4096;
 
+/// Flag of a record that holds a file or folder.
 pub const REC_USED: u16 = 1;
 
+/// Flag of a record that is a folder.
 pub const REC_DIR: u16 = 2;
 
 /// The largest size a record holds, 256 TiB. A file size or folder total above it is clamped to it.
@@ -51,11 +54,13 @@ pub const MAX_SIZE: u64 = (1 << 48) - 1;
 /// flags.
 const ATTRS: u32 = (1 << 30) - 1;
 
+/// Flag of a link that is a live name, not a free slot.
 pub const LINK_USED: u16 = 1;
 
 /// The name isn't ASCII, so its lowercase form follows it in the arena after a u16 length.
 pub const LINK_FOLDED: u16 = 2;
 
+/// The attribute bit of folders (`FILE_ATTRIBUTE_DIRECTORY`).
 pub const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
 
 /// A file record. There is one per MFT record, used or not, which is millions on a system drive, so it is
@@ -85,6 +90,7 @@ impl Default for Rec {
 }
 
 impl Rec {
+    /// A record with every field set. `flags` are `REC_USED` and `REC_DIR`.
     #[must_use]
     pub fn new(size: u64, modified: i64, attrs: u32, first_link: u32, seq: u16, flags: u16) -> Rec {
         let mut rec = Rec {
@@ -98,10 +104,12 @@ impl Rec {
         rec.set_flags(flags);
         rec
     }
+    /// Whether the record holds a file or folder.
     #[must_use]
     pub fn used(&self) -> bool {
         self.flags() & REC_USED != 0
     }
+    /// Whether the record is a folder.
     #[must_use]
     pub fn dir(&self) -> bool {
         self.flags() & REC_DIR != 0
@@ -112,6 +120,7 @@ impl Rec {
     pub fn size(&self) -> u64 {
         self.size_seq & MAX_SIZE
     }
+    /// Sets the size, clamped to `MAX_SIZE`.
     pub fn set_size(&mut self, size: u64) {
         self.size_seq = self.size_seq & !MAX_SIZE | size.min(MAX_SIZE);
     }
@@ -120,6 +129,7 @@ impl Rec {
     pub fn seq(&self) -> u16 {
         (self.size_seq >> 48) as u16
     }
+    /// Sets the sequence number.
     pub fn set_seq(&mut self, seq: u16) {
         self.size_seq = (self.size_seq & MAX_SIZE) | (u64::from(seq) << 48);
     }
@@ -128,6 +138,7 @@ impl Rec {
     pub fn attrs(&self) -> u32 {
         self.attrs_flags & ATTRS
     }
+    /// Sets the attribute bits, dropping the two the flags use.
     pub fn set_attrs(&mut self, attrs: u32) {
         self.attrs_flags = self.attrs_flags & !ATTRS | attrs & ATTRS;
     }
@@ -136,6 +147,7 @@ impl Rec {
     pub fn flags(&self) -> u16 {
         (self.attrs_flags >> 30) as u16
     }
+    /// Sets the flags, dropping any bit other than `REC_USED` and `REC_DIR`.
     pub fn set_flags(&mut self, flags: u16) {
         self.attrs_flags = (self.attrs_flags & ATTRS) | ((u32::from(flags) & 3) << 30);
     }
@@ -145,12 +157,15 @@ impl Rec {
 /// the successor of each name that isn't last is kept in a side table (`Tree::next_name`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Link {
+    /// The record the name belongs to.
     pub rec: u32,
+    /// The record number of the folder the name is in, `NONE` when it has none.
     pub parent: u32,
     /// Where the name starts in the arena.
     pub name: u32,
     /// Its length in bytes (WTF-8).
     pub len: u16,
+    /// `LINK_USED` and `LINK_FOLDED`.
     pub flags: u16,
 }
 
@@ -160,9 +175,13 @@ pub(crate) type IdMap = HashMap<u32, u32, BuildHasherDefault<RecordHasher>>;
 /// The state of a file record, read from the MFT or re-read after the journal reports a change.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct RecordState {
+    /// The record's sequence number.
     pub seq: u16,
+    /// Whether it is a folder.
     pub dir: bool,
+    /// `FILE_ATTRIBUTE`_* bits.
     pub attrs: u32,
+    /// Last write time as a FILETIME.
     pub modified: i64,
     /// The unnamed data stream's size. Ignored for folders, whose size is the total below them.
     pub size: u64,
@@ -184,11 +203,13 @@ pub fn split_ref(reference: u64) -> (u64, u16) {
     (reference & 0xFFFF_FFFF_FFFF, (reference >> 48) as u16)
 }
 
+/// A file reference of record `number` with sequence number `seq`, the inverse of `split_ref`.
 #[must_use]
 pub fn make_ref(number: u32, seq: u16) -> u64 {
     u64::from(number) | (u64::from(seq) << 48)
 }
 
+/// The index of one volume.
 #[derive(Default)]
 pub struct Tree {
     pub(crate) recs: Vec<Rec>,
@@ -240,7 +261,6 @@ pub(crate) fn marks_of(label: &str, tags: &str, comment: &str) -> Marked {
     }
 }
 
-/// A name search over one volume.
 /// A match's place in a ranked search (`Tree::rank`): lower is better.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Rank {
@@ -248,18 +268,23 @@ pub struct Rank {
     pub score: u32,
     /// The path's length. Among equal matches the shorter path ranks first.
     pub len: u32,
+    /// The link of the matching name.
     pub id: u32,
 }
 
+/// A name search over one volume.
 pub struct Search<'a> {
+    /// The terms a name must match.
     pub matcher: &'a NameMatcher,
     /// ext:, size:, dm:, file: and folder:, with `now` (a FILETIME) the time ages count from.
     pub filters: &'a Filters,
+    /// The time ages count from, as a FILETIME.
     pub now: i64,
     /// The folder to search below; ROOT for the whole volume.
     pub scope: u32,
     /// Include hidden files and folders (and everything inside hidden folders).
     pub hidden: bool,
+    /// The names and paths to skip.
     pub excludes: &'a Excludes,
 }
 
@@ -272,15 +297,21 @@ pub struct UsageItem {
     pub parent: u32,
     /// Files: their size. Folders: everything below them.
     pub size: u64,
+    /// Whether it is a folder.
     pub dir: bool,
 }
 
+/// The size of a tree.
 #[derive(Debug, Default, Clone, Copy, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TreeStats {
+    /// Files with a name.
     pub files: u64,
+    /// Folders with a name.
     pub folders: u64,
+    /// Names, each hard link counted.
     pub names: u64,
+    /// Bytes of memory the tree holds, an estimate.
     pub memory: u64,
 }
 
@@ -343,16 +374,19 @@ impl Tree {
         }
     }
 
+    /// The record `n`, `None` past the last one.
     #[must_use]
     pub fn rec(&self, n: u32) -> Option<&Rec> {
         self.recs.get(n as usize)
     }
 
+    /// The link `id`, which must be below the number of links. Panics otherwise.
     #[must_use]
     pub fn link(&self, id: u32) -> &Link {
         &self.links[id as usize]
     }
 
+    /// How many records there are, in use or not.
     #[must_use]
     pub fn record_count(&self) -> usize {
         self.recs.len()
@@ -790,6 +824,7 @@ impl Tree {
         depths
     }
 
+    /// The counts and memory of the tree.
     #[must_use]
     pub fn stats(&self) -> TreeStats {
         TreeStats {
