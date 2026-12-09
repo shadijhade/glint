@@ -83,9 +83,13 @@ use std::time::{Duration, Instant};
 /// sizing worker (pdu's engine, sizes.rs) measuring folder sizes or a disk-usage map.
 #[derive(Default)]
 pub struct AppState {
+    /// The running ripgrep process of the text search; starting a search stops the previous one.
     pub search: Slot,
+    /// The file searches in flight, one lane per tab.
     pub finds: find::Finds,
+    /// The folder-size workers, one lane per tab.
     pub sizes: Lanes,
+    /// The disk-usage-map workers, one lane per tab.
     pub usage: Lanes,
 }
 
@@ -317,6 +321,7 @@ pub enum TextSaid {
     /// Lines found.
     Matches(Vec<TextMatch>),
     /// The end-of-search summary: how long it took, in milliseconds.
+    /// How long ripgrep ran, in milliseconds. None when its summary gave no time.
     Summary { elapsed_ms: Option<f64> },
     /// The search failed, with the tool's words.
     Error(String),
@@ -327,7 +332,9 @@ pub enum TextSaid {
 /// A search inside files' news: the search it belongs to, and what it said.
 #[derive(Clone, Debug)]
 pub struct SearchEvent {
+    /// The id the window gave the search when it started it.
     pub id: String,
+    /// What the search reported.
     pub said: TextSaid,
 }
 
@@ -346,23 +353,31 @@ pub enum SearchError {
     /// A newer search, or Stop, came first.
     #[error("cancelled")]
     Cancelled,
+    /// The folder to search isn't there. Holds its path as resolved.
     #[error("Can't find “{0}”. Check the folder path and try again.")]
     NotFound(String),
+    /// `rg.exe` was found but Windows couldn't start it.
     #[error("Failed to start ripgrep: {0}")]
     StartRipgrep(io::Error),
+    /// ripgrep started without a stdout pipe to read.
     #[error("Failed to open stdout")]
     NoStdout,
+    /// ripgrep started without a stderr pipe to read.
     #[error("Failed to open stderr")]
     NoStderr,
+    /// The thread that reads ripgrep's output couldn't be started.
     #[error("Windows couldn't start the search's thread: {0}")]
     Thread(io::Error),
+    /// The folder path couldn't be resolved.
     #[error(transparent)]
     Fsx(#[from] fsx::Error),
+    /// `rg.exe` isn't next to the app.
     #[error(transparent)]
     NoRipgrep(#[from] proc::Missing),
     /// The query of a Documents search isn't a valid pattern.
     #[error(transparent)]
     Pattern(#[from] regex::Error),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }
@@ -381,6 +396,8 @@ pub fn text_folder(path: &str) -> Result<String, SearchError> {
     Ok(folder)
 }
 
+/// Stops the text search and any Documents search. A search that is still starting finds [`text_current`] false and
+/// doesn't run.
 pub fn cancel_search(state: &State<'_, AppState>) {
     TEXT_SEARCH.fetch_add(1, Ordering::SeqCst);
     state.search.kill();
@@ -412,14 +429,20 @@ pub async fn stop_tools(state: State<'_, AppState>) -> Result<(), String> {
 /// through (a flag like `--pre` would run a program).
 #[derive(Debug)]
 pub struct TextSearch {
+    /// The text to find. It is a regular expression only when `matching.regex` is set, and may span lines.
     pub query: String,
+    /// The folder to search, as typed. [`text_folder`] resolves it.
     pub path: String,
+    /// Case, whole-word and regular-expression switches.
     pub matching: MatchOptions,
+    /// Globs of files and folders to leave out. Ignored when `everything` is set.
     pub exclusions: Vec<String>,
     /// Searching again, skipping nothing: hidden files, what .gitignore files list and the exclusions too.
     pub everything: bool,
 }
 
+/// The arguments to ripgrep for `search` in `folder` (already resolved by [`text_folder`]), without the program name. The
+/// query follows `--`, so it is never read as a flag.
 pub fn rg_args(search: &TextSearch, folder: &str) -> Vec<String> {
     // --no-messages hides per-file errors (e.g. Access Denied); pattern errors still reach stderr.
     // The total result limit is enforced while reading (--max-count is per file).
@@ -776,6 +799,7 @@ pub fn installed_by_setup() -> bool {
 #[expect(unsafe_code, reason = "GetCurrentPackageFamilyName has no wrapper in glint-win yet")]
 pub fn package_family() -> Option<&'static str> {
     use windows::Win32::{Foundation::ERROR_SUCCESS, Storage::Packaging::Appx::GetCurrentPackageFamilyName};
+    // Process-wide because the package is the same for the whole run, and the call needs only one answer.
     static FAMILY: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
     FAMILY
         .get_or_init(|| {
@@ -790,6 +814,7 @@ pub fn package_family() -> Option<&'static str> {
         .as_deref()
 }
 
+/// Whether this copy runs from an MSIX package.
 #[must_use]
 pub fn packaged() -> bool {
     package_family().is_some()

@@ -12,10 +12,13 @@ use std::path::Path;
 /// Why access couldn't be given.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The folder path couldn't be resolved.
     #[error(transparent)]
     Fsx(#[from] fsx::Error),
+    /// The helper that grants access failed or was declined.
     #[error(transparent)]
     Failed(#[from] Failure),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }

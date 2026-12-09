@@ -121,6 +121,7 @@ fn hold_key(key: &mut Option<Hotkey>, modifiers: u32, wanted: bool) {
 /// Why a file dialog couldn't be put in a folder.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// No control for the file name was found in the dialog.
     #[error("That dialog has no file name box")]
     NoNameBox,
     /// The dialog couldn't be sent Enter.

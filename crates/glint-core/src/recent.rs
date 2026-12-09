@@ -18,6 +18,7 @@ pub const PLACE: &str = "shell:Recent";
 /// The most it lists: the latest.
 const MOST: usize = 300;
 
+/// Whether `path` names the Recent files place ([`PLACE`]), ignoring case.
 #[must_use]
 pub fn is_place(path: &str) -> bool {
     path.eq_ignore_ascii_case(PLACE)

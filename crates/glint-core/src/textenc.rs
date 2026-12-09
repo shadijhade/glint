@@ -13,6 +13,7 @@ use std::sync::atomic::AtomicBool;
 
 /// Text, and what it was read as.
 pub struct Decoded {
+    /// The decoded text. Empty when `binary` is set.
     pub text: String,
     /// `encoding_rs`'s name ("UTF-8", "UTF-16LE", "windows-1256"…).
     pub encoding: &'static str,
@@ -154,8 +155,10 @@ fn region_hint() -> Option<&'static [u8]> {
 /// Why a conversion to UTF-8 couldn't start.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The action that runs the conversion refused its input.
     #[error(transparent)]
     Action(#[from] actions::Error),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }

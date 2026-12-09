@@ -24,8 +24,10 @@ impl std::fmt::Debug for FolderWatcher {
 /// Why a folder can't be watched.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The OS refused to watch the folder.
     #[error(transparent)]
     Watch(#[from] notify::Error),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }

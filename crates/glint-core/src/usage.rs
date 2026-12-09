@@ -19,11 +19,13 @@ use std::time::Instant;
 /// A folder mapped: its biggest items a few levels down, who measured them, and how.
 #[derive(Debug)]
 pub struct Measured {
+    /// The folder that was mapped.
     pub path: String,
     /// The folder first, then every item after the folder it's in, biggest first.
     pub nodes: Vec<UsageNode>,
     /// Milliseconds spent: the index's answer, pdu's whole run, or reading the archive's list.
     pub elapsed: f64,
+    /// Which source gave the map.
     pub engine: UsageEngine,
     /// Smaller items were left out; they still count in their folders' sizes.
     pub limited: bool,

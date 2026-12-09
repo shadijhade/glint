@@ -13,10 +13,13 @@ use windows::core::HSTRING;
 /// Why the text in a picture couldn't be read.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// No OCR language is installed for the user's profile.
     #[error("Windows has no OCR language installed: Settings → Time & language → Language adds one with a language")]
     NoLanguage,
+    /// Windows' OCR engine couldn't read the picture.
     #[error("Windows couldn't read this picture: {0}")]
     Unreadable(WindowsError),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }

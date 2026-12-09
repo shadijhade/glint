@@ -8,6 +8,7 @@ use shadui_index::client::ElevatedError;
 /// An error that can mean the work was stopped, newer work replaced it, or Windows' prompt was declined. The window
 /// shows nothing then.
 pub trait Cancellable: std::error::Error {
+    /// Whether the work was stopped, replaced or declined rather than failed.
     fn is_cancelled(&self) -> bool;
 }
 
