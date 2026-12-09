@@ -5,7 +5,7 @@ name: CI
 #   fmt      cargo fmt --check
 #   check     clippy with warnings denied, with and without the tests, and the tests of glint-model, glint-query, glint-win,
 #             glint-core and shadui-index
-#   ui-tests  the tests of glint-kit, glint-explorer and glint-ui
+#   ui-tests  the tests of glint-kit, glint-explorer, glint-views and glint-ui
 #   imports   a release build, then the check that it imports only what Windows 10 1809 has
 #   docs      cargo doc with warnings denied, for every crate but glint-ui and glint
 #   deny      cargo-deny (advisories, licenses, sources) and the third-party notices
@@ -92,7 +92,7 @@ jobs:
         run: cargo test -p glint-model -p glint-query -p glint-win -p glint-core -p shadui-index --locked --no-fail-fast
 
   ui-tests:
-    name: glint-ui tests
+    name: window tests
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
@@ -117,8 +117,8 @@ jobs:
         with:
           workspaces: ". -> target/ui"
 
-      - name: Tests (glint-kit, glint-explorer, glint-ui)
-        run: cargo test -p glint-kit -p glint-explorer -p glint-ui --locked --no-fail-fast
+      - name: Tests (glint-kit, glint-explorer, glint-views, glint-ui)
+        run: cargo test -p glint-kit -p glint-explorer -p glint-views -p glint-ui --locked --no-fail-fast
 
   imports:
     name: Windows 10 imports

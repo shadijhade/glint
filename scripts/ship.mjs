@@ -15,7 +15,7 @@
 //   --draft            stop before publishing: the draft release is there to read and try
 //   --run <id>         take the build from this run of the Release workflow (one started before later commits)
 //   --local            build and sign on this PC instead (npm run release: it asks for the update key's password)
-//   --full             run glint-ui's tests and the end-to-end checks first (they take the mouse and keyboard)
+//   --full             run the window's tests and the end-to-end checks first (they take the mouse and keyboard)
 //   --notes-as-drafted take git-cliff's draft of the notes as they are, when no notes were written
 //   --no-scoop, --no-winget, --no-store   leave that one out
 //   --listing          the Store's screenshots and words too (by itself when they changed since the last release)
@@ -168,9 +168,9 @@ const steps = {
         }
     },
 
-    /** The crates' checks and the signing's own test; with --full, glint-ui's tests and the end-to-end checks. */
+    /** The crates' checks and the signing's own test; with --full, the window's tests and the end-to-end checks. */
     checks() {
-        if (dry) return would("cargo deny check, the notices check, the signing test" + (flag("--full") ? ", glint-ui's tests and the end-to-end checks" : ""));
+        if (dry) return would("cargo deny check, the notices check, the signing test" + (flag("--full") ? ", the window's tests and the end-to-end checks" : ""));
         if (has("cargo", ["deny", "--version"])) {
             run("cargo", ["deny", "check"]);
             done("cargo deny: advisories, bans, licenses, sources");
@@ -182,8 +182,8 @@ const steps = {
         run("node", ["scripts/lib/minisign-compare.test.mjs"]);
         done("the update signature is what the app verifies");
         if (flag("--full")) {
-            say("glint-kit's, glint-explorer's and glint-ui's tests (a few minutes)…");
-            run("cargo", ["test", "-p", "glint-kit", "-p", "glint-explorer", "-p", "glint-ui", "--lib"], { stdio: "inherit" });
+            say("glint-kit's, glint-explorer's, glint-views' and glint-ui's tests (a few minutes)…");
+            run("cargo", ["test", "-p", "glint-kit", "-p", "glint-explorer", "-p", "glint-views", "-p", "glint-ui", "--lib"], { stdio: "inherit" });
             say("The end-to-end checks: leave the mouse and keyboard alone…");
             run("cargo", ["build", "-p", "glint"], { stdio: "inherit" });
             run("powershell", ["-STA", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "tests\\e2e\\run.ps1"], { stdio: "inherit" });
