@@ -16,7 +16,7 @@ use crate::explorer;
 use crate::explorer::{Explorer, Tab};
 use crate::kit::prelude::*;
 use crate::{actions, dialogs, state, t, theme};
-use glint_model::paths::{into_text, same_path};
+use glint_model::paths::into_text;
 use glint_model::store::ViewMode;
 use std::time::Instant;
 
@@ -30,28 +30,27 @@ impl Workspace {
     /// The color of the place the active pane shows: a special place's own, the nearest known folder's it is in
     /// (Documents, and everything under it), else the accent.
     pub(super) fn place_tone(cx: &App) -> Hsla {
-        use glint_model::paths::{GALLERY, RECENT, is_recycle_bin};
+        use glint_model::location::{Location, Place};
         let explorer = explorer::explorer(cx).read(cx);
         let accent = theme::tokens(cx).primary;
         let Some(tab) = explorer.active_tab() else {
             return accent;
         };
-        // The accent is told from the folder's text.
-        let text = tab.location.text();
-        let path = text.as_ref();
-        if tab.is_this_pc() {
-            return accent;
-        }
-        if is_recycle_bin(path) {
-            return theme::place_tone(theme::Place::RecycleBin, cx);
-        }
-        if same_path(path, RECENT) {
-            return theme::place_tone(theme::Place::Recent, cx);
-        }
-        if same_path(path, GALLERY) {
-            return theme::place_tone(theme::Place::Gallery, cx);
-        }
-        // The deepest known folder the path is, or is in.
+        let place = match &tab.location {
+            Location::Place(Place::ThisPc) => return accent,
+            Location::Place(Place::RecycleBin) => theme::Place::RecycleBin,
+            Location::Place(Place::Recent) => theme::Place::Recent,
+            Location::Place(Place::Gallery) => theme::Place::Gallery,
+            Location::Disk(_) | Location::Archive { .. } => {
+                return Self::known_tone(explorer, &tab.location.text(), cx).unwrap_or(accent);
+            }
+        };
+        theme::place_tone(place, cx)
+    }
+
+    /// The tone of the deepest known folder the folder at `path` is, or is in.
+    fn known_tone(explorer: &Explorer, path: &str, cx: &App) -> Option<Hsla> {
+        // The known folders are compared with the folder's text, in any case.
         let lower = path.to_lowercase();
         explorer
             .known_folders()
@@ -62,7 +61,7 @@ impl Workspace {
                 lower == base || lower.strip_prefix(base).is_some_and(|rest| rest.starts_with('\\'))
             })
             .max_by_key(|known| known.path.as_os_str().len())
-            .map_or(accent, |known| theme::place_tone(theme::Place::Known(known.id), cx))
+            .map(|known| theme::place_tone(theme::Place::Known(known.id), cx))
     }
 
     /// The light behind the window: a wash of the place's color from the top, fullest over the rail, under

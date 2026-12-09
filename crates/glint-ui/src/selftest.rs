@@ -12,7 +12,7 @@
 use crate::explorer::{self, Explorer, NavOptions, Wider};
 use crate::kit::prelude::*;
 use crate::{actions, startup};
-use glint_model::location::Location;
+use glint_model::location::{Location, Place};
 use glint_model::paths::into_text;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -42,7 +42,8 @@ pub(crate) fn start(cx: &mut App) {
 
 /// `show:<file>`: the file's folder with it selected and the preview pane on, left open for a look.
 fn show_file(file: &str, cx: &mut App) {
-    let folder = glint_model::paths::parent_path(file);
+    // The script names the file as text.
+    let folder = Location::parse(file).parent();
     let options = NavOptions {
         select: Some(vec![file.into()]),
         ..Default::default()
@@ -58,7 +59,9 @@ fn look_at_window_or_search(rest: &str, cx: &mut App) {
     let what = parts.first().cloned().unwrap_or_default();
     let folder = parts.get(1).cloned().unwrap_or_default();
     let query = parts.get(2).cloned().unwrap_or_default();
-    explorer::explorer(cx).update(cx, |e, cx| e.navigate(folder.clone(), NavOptions::default(), cx));
+    // The script names the folder as text.
+    let target = Location::parse(&folder);
+    explorer::explorer(cx).update(cx, |e, cx| e.navigate(target, NavOptions::default(), cx));
     cx.spawn(async move |cx| {
         cx.background_executor().timer(Duration::from_millis(900)).await;
         cx.update(|cx| {
@@ -73,7 +76,8 @@ fn look_at_window_or_search(rest: &str, cx: &mut App) {
 
 /// `map:<folder>`: the folder's disk usage map, left open for a look.
 fn show_disk_map(folder: &str, cx: &mut App) {
-    let folder = folder.to_string();
+    // The script names the folder as text.
+    let folder = Location::parse(folder);
     explorer::explorer(cx).update(cx, |e, cx| e.navigate(folder, NavOptions::default(), cx));
     cx.spawn(async move |cx| {
         cx.background_executor().timer(Duration::from_millis(800)).await;
@@ -85,7 +89,8 @@ fn show_disk_map(folder: &str, cx: &mut App) {
 /// `text:<folder>|<query>`: the folder searched for the query (names, and inside the files), left open for a look.
 fn search_text(rest: &str, cx: &mut App) {
     let (folder, query) = rest.split_once('|').unwrap_or((rest, "needle"));
-    let (target, query) = (folder.to_string(), query.to_string());
+    // The script names the folder as text.
+    let (target, query) = (Location::parse(folder), query.to_string());
     explorer::explorer(cx).update(cx, |e, cx| e.navigate(target, NavOptions::default(), cx));
     cx.spawn(async move |cx| {
         cx.background_executor().timer(Duration::from_millis(800)).await;
@@ -116,7 +121,9 @@ fn fly(rest: &str, cx: &mut App) {
         .ok()
         .and_then(|ms| ms.parse().ok())
         .map_or(Duration::from_millis(1200), Duration::from_millis);
-    explorer::explorer(cx).update(cx, |e, cx| e.navigate(folder.to_string(), NavOptions::default(), cx));
+    // The script names the folder as text.
+    let target = Location::parse(folder);
+    explorer::explorer(cx).update(cx, |e, cx| e.navigate(target, NavOptions::default(), cx));
     cx.spawn(async move |cx| {
         for step in steps {
             cx.background_executor().timer(pause).await;
@@ -320,7 +327,7 @@ fn fly_explorer_step(step: &str, cx: &mut App) {
             "up" => e.go_up(cx).detach(),
             "back" => e.go_back(cx).detach(),
             "forward" => e.go_forward(cx).detach(),
-            "thispc" => e.navigate(glint_model::paths::THIS_PC, NavOptions::default(), cx),
+            "thispc" => e.navigate(Location::Place(Place::ThisPc), NavOptions::default(), cx),
             "grid" => e.set_view(ViewMode::Grid, None, cx),
             "list" => e.set_view(ViewMode::List, None, cx),
             "bigger" => Explorer::zoom_grid(1, cx),
