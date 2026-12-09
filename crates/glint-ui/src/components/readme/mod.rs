@@ -62,18 +62,12 @@ struct Read {
 }
 
 /// Where a README is read: the folder's text source in the app, a fake in tests.
-fn core_source() -> TextSource {
-    Arc::new(|path, encoding| {
-        Box::pin(async move {
-            glint_core::fsx::read_text_preview(path, README_BYTES, encoding)
-                .await
-                .map_err(|e| e.to_string())
-        })
-    })
+fn core_source() -> TextSource<glint_core::fsx::Error> {
+    Arc::new(|path, encoding| Box::pin(glint_core::fsx::read_text_preview(path, README_BYTES, encoding)))
 }
 
 /// A source that hands back what was already read, so the Markdown view doesn't read the file twice.
-fn once_read(read: &Read) -> TextSource {
+fn once_read(read: &Read) -> TextSource<glint_core::fsx::Error> {
     let (text, truncated, encoding, guessed) = (read.text.clone(), read.truncated, read.encoding.clone(), read.guessed);
     Arc::new(move |_, _| {
         let answer = Ok(TextRead {
@@ -104,7 +98,7 @@ enum Load {
 /// or folded stays from folder to folder (`settings.readme_open`).
 pub struct ReadmeCard {
     entry: FileEntry,
-    source: TextSource,
+    source: TextSource<glint_core::fsx::Error>,
     load: Load,
     generation: u64,
     reading: Keep<Task<()>>,
@@ -117,7 +111,12 @@ impl ReadmeCard {
     }
 
     /// [`ReadmeCard::new`] reading through `source` (tests pass fakes).
-    pub fn with_source(entry: FileEntry, source: TextSource, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn with_source(
+        entry: FileEntry,
+        source: TextSource<glint_core::fsx::Error>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let mut this = Self {
             entry,
             source,
@@ -168,13 +167,17 @@ impl ReadmeCard {
         // The text is read through glint-core, which takes the path as text.
         let asked = (self.source)(into_text(self.entry.path.clone()), None);
         self.reading.hold(cx.spawn_in(window, async move |this, cx| {
-            let result = crate::core_bridge::run(asked).await.and_then(|inner| inner);
+            // A read that failed, or whose task panicked, shows no card.
+            let result = glint_core::host::async_runtime::spawn(asked)
+                .await
+                .ok()
+                .and_then(Result::ok);
             this.update_in(cx, |this, _, cx| {
                 if this.generation != generation {
                     return;
                 }
                 this.load = match result {
-                    Ok(read) if !read.binary && !read.text.is_empty() => Load::Shown {
+                    Some(read) if !read.binary && !read.text.is_empty() => Load::Shown {
                         title: markdown_title(&read.text),
                         read: Read {
                             text: read.text,

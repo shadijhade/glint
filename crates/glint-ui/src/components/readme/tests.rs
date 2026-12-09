@@ -49,7 +49,8 @@ impl Env {
     }
 }
 
-fn text_source(read: Result<TextRead, String>) -> TextSource {
+/// A source answering with `read` (a failure made afresh for each read).
+fn text_source(read: Result<TextRead, fn() -> glint_core::fsx::Error>) -> TextSource<glint_core::fsx::Error> {
     Arc::new(move |_, _| {
         let answer = match &read {
             Ok(r) => Ok(TextRead {
@@ -59,7 +60,7 @@ fn text_source(read: Result<TextRead, String>) -> TextSource {
                 encoding: r.encoding.clone(),
                 guessed: r.guessed,
             }),
-            Err(e) => Err(e.clone()),
+            Err(failure) => Err(failure()),
         };
         Box::pin(async move { answer })
     })
@@ -76,7 +77,11 @@ impl Render for Host {
     }
 }
 
-fn with_readme(cx: &mut TestAppContext, rtl: bool, read: Result<TextRead, String>) -> (Env, Entity<ReadmeCard>) {
+fn with_readme(
+    cx: &mut TestAppContext,
+    rtl: bool,
+    read: Result<TextRead, fn() -> glint_core::fsx::Error>,
+) -> (Env, Entity<ReadmeCard>) {
     cx.update(testing::init);
     testing::set_rtl(rtl);
     cx.update(|cx| explorer::init_with(cx, FakeDisk::new().source()));
@@ -148,6 +153,11 @@ fn a_readme_in_arabic_shows_its_title_and_its_text(cx: &mut TestAppContext) {
     assert_eq!(env.role_of("README"), Some(Role::Group));
 }
 
+/// The error a read of a file that went away gives.
+fn gone() -> glint_core::fsx::Error {
+    std::io::Error::from(std::io::ErrorKind::NotFound).into()
+}
+
 #[gpui_kit::test]
 fn a_readme_that_cannot_be_shown_draws_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -157,7 +167,7 @@ fn a_readme_that_cannot_be_shown_draws_nothing(cx: &mut TestAppContext) {
             binary: true,
             ..read_of("\u{0}\u{1}")
         }),
-        Err("gone".to_string()),
+        Err(gone as fn() -> glint_core::fsx::Error),
     ] {
         let (mut env, card) = with_readme(cx, false, read);
         env.settle_until("hidden", |env| card.read_with(&env.visual, |c, _| !c.is_shown()));

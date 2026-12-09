@@ -264,8 +264,8 @@ pub(super) fn big_icon(path: &str, note: Option<SharedString>, cx: &App) -> AnyE
 }
 
 /// A read of a file's start as text: the path and the encoding to read it as (None: as detected). `E` is why a read
-/// failed, glint-core's error or the words of the README card's sources.
-pub type TextSource<E = String> =
+/// failed.
+pub type TextSource<E> =
     Arc<dyn Fn(String, Option<String>) -> Pin<Box<dyn Future<Output = Result<TextRead, E>> + Send>> + Send + Sync>;
 
 /// Why a file's text couldn't be read.
@@ -275,15 +275,6 @@ pub enum TextError {
     Task(#[from] TaskError),
     #[error(transparent)]
     Read(#[from] glint_core::fsx::Error),
-    /// A source that says why in words.
-    #[error("{0}")]
-    Told(String),
-}
-
-impl From<String> for TextError {
-    fn from(reason: String) -> Self {
-        TextError::Told(reason)
-    }
 }
 
 /// `source` with its failures as [`TextError`]s.
