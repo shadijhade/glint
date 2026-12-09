@@ -165,7 +165,8 @@ pub fn cancel_timeline() {
 ///
 /// # Errors
 ///
-/// Any error from [`build_timeline`], or from the task that runs it.
+/// [`Error::NotFound`] when `root` doesn't exist, [`Error::Cancelled`] when the scan is cancelled, and
+/// [`Error::Task`] when the task that runs it fails.
 pub async fn scan_timeline(root: PathBuf, window_ms: i64) -> Result<TimelineReport, Error> {
     CANCEL.store(false, Ordering::Relaxed);
     let index = Arc::new(Cancel::default());
@@ -178,7 +179,7 @@ pub async fn scan_timeline(root: PathBuf, window_ms: i64) -> Result<TimelineRepo
 ///
 /// # Errors
 ///
-/// Any error from [`build_timeline`], and [`Error::Cancelled`] when `cancel` is set while the index is searched.
+/// As [`walk`], and [`Error::Cancelled`] when `cancel` is set while the index is searched.
 fn timeline(root: &Path, window_ms: i64, cancel: &AtomicBool, index: &Cancel) -> Result<TimelineReport, Error> {
     // A walk after the index couldn't answer reports the time the two took together.
     let start = Instant::now();
@@ -215,17 +216,8 @@ fn first_path(root: &Path) -> PathBuf {
     OsString::from_wide(&units).into()
 }
 
-/// Lists what changed below `root` within `window_ms`, and the folders with the most change, by walking it.
-///
-/// # Errors
-///
-/// When `root` doesn't exist ([`Error::NotFound`]) or `cancel` is set ([`Error::Cancelled`]).
-pub fn build_timeline(root: &Path, window_ms: i64, cancel: &AtomicBool) -> Result<TimelineReport, Error> {
-    walk(root, window_ms, cancel, MAX_SCAN_FILES, Instant::now())
-}
-
-/// [`build_timeline`], which reads no further folder once it has looked at `cap` files, and whose report counts its
-/// time from `start`.
+/// Lists what changed below `root` within `window_ms`, and the folders with the most change, by walking it. It reads
+/// no further folder once it has looked at `cap` files, and its report counts its time from `start`.
 ///
 /// # Errors
 ///
@@ -723,14 +715,14 @@ mod tests {
         std::fs::create_dir_all(&sub).unwrap();
         std::fs::write(sub.join("app.log"), vec![b'x'; 4096]).unwrap();
 
-        let report = build_timeline(&dir, 3_600_000, &AtomicBool::new(false)).unwrap();
+        let report = walk(&dir, 3_600_000, &AtomicBool::new(false), MAX_SCAN_FILES, Instant::now()).unwrap();
         assert_eq!(report.total_files_changed, 1);
         assert_eq!(report.total_bytes_changed, 4096);
         assert_eq!(report.entries[0].name, "app.log");
         assert_eq!(report.hot_folders.len(), 1);
         assert!(!report.from_index);
 
-        let stopped = build_timeline(&dir, 3_600_000, &AtomicBool::new(true));
+        let stopped = walk(&dir, 3_600_000, &AtomicBool::new(true), MAX_SCAN_FILES, Instant::now());
         assert!(matches!(stopped, Err(Error::Cancelled)));
 
         let _ = std::fs::remove_dir_all(&dir);
@@ -944,7 +936,7 @@ mod tests {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(&path, vec![b'x'; size]).unwrap();
         }
-        let walked = build_timeline(&dir, HOUR, &AtomicBool::new(false)).unwrap();
+        let walked = walk(&dir, HOUR, &AtomicBool::new(false), MAX_SCAN_FILES, Instant::now()).unwrap();
 
         // The index has every file below the folder, including those the walk doesn't look at.
         let first = first_folder(&dir);
@@ -1262,7 +1254,14 @@ mod tests {
         )
         .unwrap()
         .expect("the running service answers for the folder");
-        let walked = build_timeline(Path::new(&root), window, &AtomicBool::new(false)).unwrap();
+        let walked = walk(
+            Path::new(&root),
+            window,
+            &AtomicBool::new(false),
+            MAX_SCAN_FILES,
+            Instant::now(),
+        )
+        .unwrap();
         for (how, report) in [("index", &indexed), ("walk", &walked)] {
             println!(
                 "{how}: {} files changed ({} bytes) of {} looked at, {} busy folders, {:.1} ms{}",
