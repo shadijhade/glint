@@ -18,14 +18,19 @@ use std::time::{Duration, Instant};
 /// Why an import couldn't be planned.
 #[derive(Debug, thiserror::Error)]
 pub enum PlanError {
+    /// The file couldn't be read.
     #[error("Couldn't read this file: {0}")]
     Unreadable(std::io::Error),
+    /// The file is over the size limit.
     #[error("This file is too big to be a tag database (64 MB at most)")]
     TooBig,
+    /// The file isn't a Glint export.
     #[error(transparent)]
     Export(#[from] NotAnExport),
+    /// The file isn't an XYplorer tag database Glint reads.
     #[error(transparent)]
     Xyplorer(#[from] XyError),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }
@@ -52,6 +57,7 @@ pub enum At {
     /// Where the source says.
     Here,
     /// Not there, but the index's history says where it went (`now`).
+    /// The item's new path.
     Moved { now: String },
     /// On a drive that isn't connected: it waits in the ledger.
     Away,
@@ -64,6 +70,7 @@ pub enum At {
 pub struct Planned {
     /// As the source has it, made whole.
     pub path: String,
+    /// Where the item is.
     pub at: At,
     /// What it gets from the source.
     pub gets: Marks,
@@ -74,6 +81,7 @@ pub struct Planned {
 /// One of the source's labels and what it becomes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LabelPlan {
+    /// The label's name in the source.
     pub name: String,
     /// `0xRRGGBB`.
     pub color: u32,
@@ -90,15 +98,19 @@ pub struct LabelPlan {
 /// What an import would do, for the preview; applied as it is.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ImportPlan {
+    /// The path of the source file.
     pub source: String,
     /// The source's format version (0 for a Glint export).
     pub version: u32,
     /// When the source last changed, Unix ms.
     pub changed: i64,
+    /// What the person chose.
     pub options: ImportOptions,
+    /// The source's labels and what each becomes.
     pub labels: Vec<LabelPlan>,
     /// XYplorer's extra columns.
     pub extras: Vec<XyExtra>,
+    /// The items the source marks.
     pub items: Vec<Planned>,
     /// Storage 1 or 2 and Glint couldn't tell where XYplorer is: the preview asks for its folder once, and plans
     /// again with `options.base`.
@@ -108,16 +120,20 @@ pub struct ImportPlan {
 /// How far an import is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Progress {
+    /// Items handled so far.
     pub done: u64,
+    /// Items to handle.
     pub total: u64,
 }
 
 /// What an import did.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ImportReport {
+    /// Items that were marked.
     pub marked: u64,
     /// In the ledger, waiting for their drive or their file.
     pub waiting: u64,
+    /// Items that weren't found, whose marks wait in the ledger.
     pub missing: u64,
     /// Items whose own, different comment was kept (fill what is empty).
     pub kept_comments: u64,

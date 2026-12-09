@@ -25,6 +25,7 @@ mod store_data;
 /// reads a data folder before it has what the copy had under the shared name.
 pub fn identifier() -> &'static str {
     if crate::packaged() {
+        // Process-wide: the folders are filled once, by whichever call comes first, and later calls skip it.
         static FILLED: std::sync::Once = std::sync::Once::new();
         FILLED.call_once(|| {
             if let (Some(roaming), Some(local)) = (std::env::var_os("APPDATA"), std::env::var_os("LOCALAPPDATA")) {
@@ -54,6 +55,7 @@ impl From<&'static str> for Error {
     }
 }
 
+/// A result with this module's [`Error`].
 pub type Result<T> = std::result::Result<T, Error>;
 
 /// What the engine tells the window as it happens, from any thread ([`AppHandle::emit`]). The window gets each,
@@ -119,6 +121,7 @@ impl AppHandle {
         }
     }
 
+    /// Forgets the window registered as `label`. Does nothing when there is none.
     pub fn unregister_window(&self, label: &str) {
         if let Ok(mut windows) = self.0.windows.write() {
             windows.remove(label);
@@ -183,12 +186,15 @@ impl PathResolver {
 /// The app's name and version.
 #[derive(Debug)]
 pub struct PackageInfo {
+    /// The app's name, "Glint".
     pub name: String,
+    /// The app's version, from the crate's `Cargo.toml`.
     pub version: String,
 }
 
 /// What modules ask of the app handle: its states, windows, folders and name.
 pub trait Manager {
+    /// The handle the other methods read from.
     fn app_handle(&self) -> &AppHandle;
 
     /// Registers `value` for `state::<T>()`; false if one was already there.
@@ -203,6 +209,7 @@ pub trait Manager {
         true
     }
 
+    /// The registered `T`, or None when none was registered with `manage`.
     fn try_state<T: Send + Sync + 'static>(&self) -> Option<State<'_, T>> {
         let states = self.app_handle().0.states.read().ok()?;
         let value = states.get(&TypeId::of::<T>())?.clone();
@@ -224,6 +231,7 @@ pub trait Manager {
         self.app_handle().0.windows.read().ok()?.get(label).cloned()
     }
 
+    /// A copy of every registered window, by label.
     fn windows(&self) -> HashMap<String, Window> {
         self.app_handle()
             .0
@@ -233,10 +241,12 @@ pub trait Manager {
             .unwrap_or_default()
     }
 
+    /// The app's folders.
     fn path(&self) -> PathResolver {
         PathResolver
     }
 
+    /// The app's name and version.
     fn package_info(&self) -> PackageInfo {
         PackageInfo {
             name: "Glint".into(),
@@ -254,6 +264,7 @@ pub trait Manager {
         Ok(())
     }
 
+    /// Ends the app with exit code `code`, through the hook given to [`AppHandle::new`].
     fn exit(&self, code: i32) {
         (self.app_handle().0.exit)(code);
     }
@@ -267,15 +278,18 @@ impl Manager for AppHandle {
 
 // On the handle itself too, so modules call them without importing a trait.
 impl AppHandle {
+    /// The app's name and version.
     #[must_use]
     pub fn package_info(&self) -> PackageInfo {
         Manager::package_info(self)
     }
 
+    /// Ends the app with exit code `code`.
     pub fn exit(&self, code: i32) {
         Manager::exit(self, code);
     }
 
+    /// The app's folders.
     #[must_use]
     pub fn path(&self) -> PathResolver {
         PathResolver
@@ -394,6 +408,7 @@ pub mod ipc {
     }
 
     impl<T> Channel<T> {
+        /// A channel that gives each message to `on_message`, on the thread that sends it.
         pub fn new(on_message: impl Fn(T) -> Result<()> + Send + Sync + 'static) -> Self {
             Self(Arc::new(on_message))
         }
@@ -481,6 +496,7 @@ pub mod async_runtime {
         }
     }
 
+    /// Runs `future` on the engine's runtime. The handle gives its output, or a [`JoinError`] when the task panicked.
     pub fn spawn<F>(future: F) -> JoinHandle<F::Output>
     where
         F: Future + Send + 'static,
@@ -496,6 +512,8 @@ pub mod async_runtime {
         }
     }
 
+    /// Runs `run` on a thread of the engine's runtime that may block. The handle gives its output, or a [`JoinError`]
+    /// when `run` panicked.
     pub fn spawn_blocking<F, R>(run: F) -> JoinHandle<R>
     where
         F: FnOnce() -> R + Send + 'static,

@@ -11,41 +11,59 @@ use std::time::Instant;
 /// What a column's cells read as.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ColumnKind {
+    /// Cells that are all numbers.
     Number,
+    /// Cells that are all `true` or `false`.
     Boolean,
+    /// Any other cells.
     Text,
 }
 
+/// A column of a table.
 #[derive(Clone, Debug)]
 pub struct TableColumn {
+    /// The column's name.
     pub name: String,
+    /// What the column's cells read as.
     pub kind: ColumnKind,
 }
 
+/// A table read from the start of a file.
 #[derive(Clone, Debug)]
 pub struct TablePreview {
     /** "CSV", "TSV", "DSV", or "JSONL". */
     pub format: String,
+    /// The delimiter: "TAB", the character, or `
+    /// ` for JSON lines.
     pub delimiter: String,
+    /// The columns, in order.
     pub columns: Vec<TableColumn>,
+    /// The rows read, each with a cell per column.
     pub rows: Vec<Vec<String>>,
+    /// The number of rows in `rows`.
     pub total_rows_sampled: usize,
+    /// Whether the file goes on past what was read.
     pub truncated: bool,
+    /// How long reading took, in milliseconds.
     pub elapsed_ms: f64,
 }
 
 /// Why a file can't be shown as a table.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The file has no content.
     #[error("File is empty")]
     Empty,
+    /// No line of a JSON-lines file is a JSON object.
     #[error("No valid JSON objects found")]
     NoObjects,
     /// The file couldn't be opened.
     #[error(transparent)]
     Open(#[from] fsx::Error),
+    /// The file couldn't be read.
     #[error(transparent)]
     Read(#[from] io::Error),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }

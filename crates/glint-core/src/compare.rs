@@ -19,34 +19,50 @@ const SAME_TIME_MS: i64 = 2000;
 /// Past this many files it stops: the panes keep the top-level comparison.
 const MAX_FILES: usize = 1_000_000;
 
+/// An item to copy to the other side.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Copy {
+    /// The item to copy.
     pub path: String,
+    /// The folder it goes into, on the other side.
     pub folder: String,
 }
 
+/// What differs between two folders.
 #[derive(Default, Debug)]
 pub struct FolderDiff {
     /// Each item at the top of the left folder (by lowercase name): unique, newer, older, differ or same.
     pub left: HashMap<String, &'static str>,
+    /// Each item at the top of the right folder, by lowercase name, with the same words as `left`.
     pub right: HashMap<String, &'static str>,
     /// What Sync copies to the right (and to the left), each into the folder it goes in.
     pub to_right: Vec<Copy>,
+    /// What Sync copies to the left, each into the folder it goes in.
     pub to_left: Vec<Copy>,
+    /// The number of files compared.
     pub files: usize,
+    /// How long the comparison took, in milliseconds.
     pub elapsed_ms: f64,
 }
 
 /// Why two folders couldn't be compared.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// A newer comparison, or closing compare panes, stopped it.
     #[error("cancelled")]
     Cancelled,
+    /// The folders hold more files than the comparison reads.
     #[error("stopped after {} files", MAX_FILES)]
     TooManyFiles,
     /// A folder couldn't be listed.
     #[error("{}: {error}", .folder.display())]
-    Folder { folder: PathBuf, error: io::Error },
+    Folder {
+        /// The folder.
+        folder: PathBuf,
+        /// Why it couldn't be listed.
+        error: io::Error,
+    },
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }
@@ -55,6 +71,7 @@ pub enum Error {
 /// process because a window runs one comparison at a time.
 static LATEST: AtomicU64 = AtomicU64::new(0);
 
+/// Stops the comparison that is running, if any.
 pub fn cancel_compare() {
     LATEST.fetch_add(1, Ordering::Relaxed);
 }
@@ -87,9 +104,13 @@ pub async fn compare_folders(
     .await?
 }
 
+/// What a folder comparison covers.
 pub struct Options<'a> {
+    /// Compare the folders inside too.
     pub subfolders: bool,
+    /// Compare files with the same name by content and not by date and size alone.
     pub contents: bool,
+    /// Include hidden and system items.
     pub hidden: bool,
     /// Folder and file names to leave out (lowercase), as Find files skips them.
     pub exclude: Vec<String>,

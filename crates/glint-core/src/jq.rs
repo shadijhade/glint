@@ -36,31 +36,48 @@ pub enum Error {
     /// Stop, or a newer query.
     #[error("stopped")]
     Stopped,
+    /// The format isn't one of "json", "yaml" or "toml".
     #[error("Not a format a tree is shown for: {0}")]
     UnknownFormat(String),
+    /// The file is over the size limit.
     #[error("This file is over {} MB, too big for the tree.", MAX_INPUT >> 20)]
     TooBig,
+    /// The file isn't UTF-8 text.
     #[error("This file isn't valid UTF-8 text.")]
     NotUtf8,
+    /// The file isn't UTF-16 text.
     #[error("This file isn't valid UTF-16 text.")]
     NotUtf16,
     /// The error is jaq's, which has a type for each format.
     #[error("This file can't be read as {format}: {error}")]
-    Unreadable { format: String, error: String },
+    Unreadable {
+        /// The format the file was read as.
+        format: String,
+        /// The reader's message.
+        error: String,
+    },
+    /// Reading the file went over the memory limit.
     #[error("This file needs more memory than a preview has (1 GB), or is nested too deep.")]
     FileMemory,
+    /// The filter went over the memory limit.
     #[error("The filter needed more memory than a preview has (1 GB), or went too deep.")]
     FilterMemory,
+    /// The filter ran out of time.
     #[error("The filter was stopped after {} seconds.", DEADLINE.as_secs())]
     TooSlow,
+    /// The `jaq` tool can't be run.
     #[error(transparent)]
     Jaq(#[from] crate::tools::Error),
+    /// The Windows job that limits the worker couldn't be set up.
     #[error(transparent)]
     Job(#[from] windows::core::Error),
+    /// Text that should be JSON isn't, such as the request to the worker.
     #[error(transparent)]
     Json(#[from] serde_json::Error),
+    /// The file couldn't be read.
     #[error(transparent)]
     Io(#[from] io::Error),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }
@@ -82,7 +99,9 @@ pub struct Queried {
     /// The file couldn't be read as its format, the filter didn't compile, or it stopped with an
     /// error (after the values before it).
     pub error: Option<String>,
+    /// How long the query took, in milliseconds.
     pub elapsed: f64,
+    /// The values as a JSON array, in UTF-8.
     pub values: Vec<u8>,
 }
 

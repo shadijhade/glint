@@ -15,48 +15,73 @@ use std::time::Instant;
 /// whole file is hashed.
 const MAX_HASH_BYTES: u64 = 256 * 1024 * 1024;
 
+/// An NTFS alternate data stream of a file.
 #[derive(Clone, Debug)]
 pub struct NtfsStream {
     /** Stream name such as ":Zone.Identifier:$DATA" */
     pub name: String,
     /** Clean stream identifier without ":$DATA", e.g. "Zone.Identifier" */
     pub clean_name: String,
+    /// The stream's size in bytes.
     pub size: u64,
     /** Text preview if the stream is small UTF-8 text (e.g. Zone.Identifier). */
     pub preview: Option<String>,
 }
 
+/// The `ZoneIdentifier` stream of a downloaded file, parsed.
 #[derive(Clone, Debug)]
 pub struct ZoneIdentifier {
+    /// The URL security zone: 0 My Computer, 1 Local intranet, 2 Trusted sites, 3 Internet, 4 Restricted sites.
     pub zone_id: u32,
+    /// The zone's name as the window shows it.
     pub zone_label: String,
+    /// The address the file was downloaded from, when the stream has one.
     pub host_url: Option<String>,
+    /// The page that linked to it, when the stream has one.
     pub referrer_url: Option<String>,
 }
 
+/// A file's hashes.
 #[derive(Clone, Debug)]
 pub struct FileXRayReport {
+    /// The file's path.
     pub path: String,
+    /// SHA-256 as lowercase hex.
     pub sha256: String,
+    /// BLAKE3 as lowercase hex.
     pub blake3: String,
+    /// CRC32 as eight lowercase hex digits.
     pub crc32: String,
+    /// Whether the hashes cover the whole file. False when it was cut at the limit for a quick look.
     pub hashes_complete: bool,
+    /// How long hashing took, in milliseconds.
     pub elapsed_ms: f64,
 }
 
 /// Why a file couldn't be hashed, or a stream couldn't be removed.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The hashing was stopped.
     #[error("cancelled")]
     Cancelled,
+    /// The stream name has a character that can't be part of one.
     #[error("Invalid NTFS stream name.")]
     BadName,
+    /// The file has no stream of this name.
     #[error("This file has no “:{0}” stream.")]
     NoStream(String),
+    /// Windows refused to remove the stream.
     #[error("Couldn't remove stream “:{name}”: {error}")]
-    Remove { name: String, error: io::Error },
+    Remove {
+        /// The stream's name.
+        name: String,
+        /// Why it couldn't be removed.
+        error: io::Error,
+    },
+    /// The file couldn't be read or the stream couldn't be listed.
     #[error(transparent)]
     Io(#[from] io::Error),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }

@@ -24,10 +24,18 @@ const DIFFTASTIC_OUTPUT: usize = 8 << 20;
 /// Why a file couldn't be read, to compare it or show its bytes.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// A file couldn't be opened.
     #[error("Couldn't open {path}: {error}")]
-    Open { path: String, error: io::Error },
+    Open {
+        /// The file's path.
+        path: String,
+        /// Why it couldn't be opened.
+        error: io::Error,
+    },
+    /// A file couldn't be read.
     #[error(transparent)]
     Io(#[from] io::Error),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }
@@ -44,13 +52,16 @@ pub enum TextEngine {
 /// Two files side by side, as text.
 #[derive(Debug, Default)]
 pub struct TextCompare {
+    /// The left file's lines, without line ends.
     pub left: Vec<String>,
+    /// The right file's lines, without line ends.
     pub right: Vec<String>,
     /// The rows side by side, by line (from 0) on each side; None where only the other side has one.
     pub rows: Vec<[Option<u32>; 2]>,
     /// The changed lines on each side, with what changed in them: [start, end) in UTF-16 units of the
     /// line; none listed means the whole line.
     pub left_changes: HashMap<u32, Vec<[u32; 2]>>,
+    /// The same as `left_changes`, for the right file.
     pub right_changes: HashMap<u32, Vec<[u32; 2]>>,
     /// Who compared them; None when they weren't compared as text (binary, or too big).
     pub engine: Option<TextEngine>,
@@ -60,21 +71,30 @@ pub struct TextCompare {
     pub binary: bool,
     /// Either is over `TEXT_BYTES`.
     pub too_big: bool,
+    /// How long the comparison took, in milliseconds.
     pub elapsed: f64,
 }
 
+/// Which whitespace differences a comparison ignores.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum IgnoreWhitespace {
+    /// None: every difference counts.
     #[default]
     None,
+    /// Whitespace at the end of a line.
     Trailing,
+    /// All whitespace.
     All,
 }
 
+/// How two files are compared as text.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct CompareOptions {
+    /// Which whitespace differences are ignored.
     pub ignore_whitespace: IgnoreWhitespace,
+    /// Whether letter case is ignored.
     pub ignore_case: bool,
+    /// Compare line by line, without Difftastic.
     pub line_mode: bool,
 }
 
@@ -544,9 +564,13 @@ fn read_at(path: &Path, offset: u64, len: usize) -> Result<(u64, Vec<u8>), Error
 /// A window of both files' bytes: their sizes, and their bytes from the same offset.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BytesWindow {
+    /// The left file's size in bytes.
     pub left_size: u64,
+    /// The right file's size in bytes.
     pub right_size: u64,
+    /// The left file's bytes from the offset. Fewer than asked for at the end of the file.
     pub left: Vec<u8>,
+    /// The right file's bytes from the offset.
     pub right: Vec<u8>,
 }
 

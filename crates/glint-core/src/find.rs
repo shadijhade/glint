@@ -29,20 +29,27 @@ use std::time::{Duration, Instant};
 /// Why a search couldn't run. A failure after it starts is sent as [`FindEvent::Error`].
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The query is empty.
     #[error("Type part of a file name to search for")]
     NoQuery,
+    /// No file can match every filter, because they apply to different kinds of file.
     #[error(
         "No file is all of that: width:, height:, taken: and camera: go with photos and videos, artist: and album: with songs, duration: with videos and songs."
     )]
     NoSuchFiles,
+    /// The query isn't valid.
     #[error(transparent)]
     Query(#[from] QueryError),
+    /// `fd.exe` isn't next to the app.
     #[error(transparent)]
     NoFd(#[from] proc::Missing),
+    /// `fd.exe` was found but Windows couldn't start it.
     #[error("Failed to start fd: {0}")]
     StartFd(io::Error),
+    /// fd started without a stdout pipe to read.
     #[error("Failed to open fd's output")]
     NoOutput,
+    /// fd started without a stderr pipe to read.
     #[error("Failed to open fd's errors")]
     NoErrors,
     /// What fd printed.
@@ -67,6 +74,7 @@ pub struct IndexOptions {
     pub marks: bool,
 }
 
+/// What a file search is asked besides the query.
 #[derive(Debug, Clone)]
 pub struct FindOptions {
     /// Include hidden and system files.
@@ -75,7 +83,9 @@ pub struct FindOptions {
     pub respect_ignore: bool,
     /// Names or globs to skip, e.g. `node_modules`.
     pub exclude: Vec<String>,
+    /// The most results to send. None sends them all.
     pub max_results: Option<usize>,
+    /// What is asked of the index.
     pub index: IndexOptions,
 }
 
@@ -107,9 +117,12 @@ impl std::fmt::Display for Engine {
 /// What a search sends as it goes: who answers, what it found (in batches, each with its own path), how it ended.
 #[derive(Clone, Debug)]
 pub enum FindEvent {
+    /// The search began.
     Started {
+        /// Who answers it.
         engine: Engine,
     },
+    /// A batch of results.
     Found(Vec<Entry>),
     /// The paths of a batch found by a comment or a tag, with their bits ([`HIT_BY_COMMENT`], [`HIT_BY_TAG`]), sent
     /// right before the `Found` batch that holds them (with property filters, before the checked ones follow).
@@ -118,14 +131,20 @@ pub enum FindEvent {
     /// [`HIT_BY_COMMENT`]: shadui_index::proto::HIT_BY_COMMENT
     /// [`HIT_BY_TAG`]: shadui_index::proto::HIT_BY_TAG
     Marked(Vec<(String, u8)>),
+    /// The search failed.
     Error {
+        /// What went wrong, as a sentence.
         message: String,
     },
     /// `fuzzy`: nothing matched as typed, and the index found these close matches.
     Finished {
+        /// The number of results sent.
         count: usize,
+        /// How long the search took, in milliseconds.
         elapsed: f64,
+        /// Whether results were left out at `max_results`.
         limited: bool,
+        /// Whether the results are close matches, because nothing matched as typed.
         fuzzy: bool,
     },
 }
