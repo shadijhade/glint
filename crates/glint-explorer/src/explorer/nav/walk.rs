@@ -25,7 +25,7 @@ pub(in crate::explorer) struct Walking {
 
 impl Walking {
     /// Waits for it.
-    pub async fn finish(self, this: &WeakEntity<Explorer>, cx: &mut AsyncApp) -> Walk {
+    pub(crate) async fn finish(self, this: &WeakEntity<Explorer>, cx: &mut AsyncApp) -> Walk {
         if self.task.await {
             return Walk::Opened;
         }

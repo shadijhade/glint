@@ -82,7 +82,7 @@ pub(super) fn label_query(name: &str) -> String {
 
 /// The line under the name: how many folders and files and how much they weigh; while the box narrows the list,
 /// how many of them are shown; for a folder too large to count by kind, how many items.
-pub fn facts(tab: &Tab, kinds: &[Category]) -> SharedString {
+pub(super) fn facts(tab: &Tab, kinds: &[Category]) -> SharedString {
     // What the list shows: the items "Show hidden items" leaves out aren't counted.
     let entries = tab.entries().len().saturating_sub(tab.rows.hidden);
     if tab.is_closed() && tab.listing.is_none() {

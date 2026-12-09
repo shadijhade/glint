@@ -92,7 +92,7 @@ pub struct FolderCtx {
 }
 
 /// "Undo", saying what it takes back.
-pub fn undo_label(data: &MenuData) -> SharedString {
+pub(super) fn undo_label(data: &MenuData) -> SharedString {
     match &data.undo {
         Some(step) => t!("Undo the {step}", step = step),
         None => t!("Undo"),

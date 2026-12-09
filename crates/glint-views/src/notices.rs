@@ -785,8 +785,8 @@ pub fn report<E: ToString + Send + 'static>(
 #[cfg(test)]
 mod service_tests {
     use super::*;
-    use crate::components::settings::IndexState;
     use crate::testing;
+    use glint_core::index::IndexState;
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::Mutex;
 

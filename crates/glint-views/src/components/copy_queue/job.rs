@@ -18,7 +18,7 @@ pub fn finished(job: &JobView) -> bool {
 }
 
 /// `STATES[job.state]`: the state in words.
-pub fn state_text(state: JobState) -> SharedString {
+pub(super) fn state_text(state: JobState) -> SharedString {
     match state {
         JobState::Waiting => t!("Waiting its turn"),
         JobState::Planning => t!("Looking at what's to copy…"),
@@ -33,7 +33,7 @@ pub fn state_text(state: JobState) -> SharedString {
 }
 
 /// "2 min left", "8 s left"; empty when there is no speed yet or nothing is left (`left`).
-pub fn left(job: &JobView) -> String {
+pub(super) fn left(job: &JobView) -> String {
     if job.speed <= 0.0 || job.speed.is_nan() || job.bytes_done >= job.bytes {
         return String::new();
     }
@@ -53,7 +53,7 @@ pub fn left(job: &JobView) -> String {
 }
 
 /// How long a finished job took: "12 s", "3 min" (`took`); empty before it has started or finished.
-pub fn took(job: &JobView) -> String {
+pub(super) fn took(job: &JobView) -> String {
     let (Some(started), Some(finished)) = (job.started.filter(|&s| s != 0), job.finished.filter(|&f| f != 0)) else {
         return String::new();
     };
@@ -183,7 +183,7 @@ pub fn taskbar(jobs: &[JobView]) -> (ProgressState, u64, u64) {
 
 /// What changed about the taskbar bar: the same string means the same bar, which keeps it from being set again for
 /// every event (it moves in steps of half a percent).
-pub fn taskbar_key(state: ProgressState, done: u64, total: u64) -> String {
+pub(super) fn taskbar_key(state: ProgressState, done: u64, total: u64) -> String {
     let steps = saturating_u64(
         (glint_model::num::nearest_f64(done) / glint_model::num::nearest_f64(total.max(1)) * 200.0).round(),
     );

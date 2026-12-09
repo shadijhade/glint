@@ -30,7 +30,7 @@ use look::ARRIVE;
 pub use look::{Drawn, Look, fit, kind_icon_filled, thumbnail_square};
 use lru::Lru;
 #[cfg(test)]
-pub use source::Fut;
+pub(crate) use source::Fut;
 pub use source::{Ask, CoreThumbs, NoThumbs, Origin, ThumbSource, Thumbnail};
 
 /// A decoded picture's budget: about 1,100 tiles' worth at the grid's medium size and 150 at its biggest, ten

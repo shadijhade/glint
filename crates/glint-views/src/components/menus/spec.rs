@@ -264,12 +264,12 @@ impl Entry {
 }
 
 /// `Some(node)` when `condition`, for an item a menu has only sometimes.
-pub fn when(condition: bool, node: impl FnOnce() -> Node) -> Option<Node> {
+pub(super) fn when(condition: bool, node: impl FnOnce() -> Node) -> Option<Node> {
     condition.then(node)
 }
 
 /// A line between sections, for a menu's array.
-pub fn separator() -> Node {
+pub(super) fn separator() -> Node {
     Node::Separator
 }
 
@@ -500,7 +500,7 @@ pub fn visible_items(items: Vec<Node>) -> Vec<Node> {
 }
 
 /// This PC's own menu is one row.
-pub fn is_this_pc(folder: &str) -> bool {
+pub(super) fn is_this_pc(folder: &str) -> bool {
     folder == THIS_PC
 }
 

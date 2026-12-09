@@ -10,7 +10,7 @@ mod more;
 mod rows;
 mod submenus;
 
-pub use submenus::open_in_menu;
+pub(super) use submenus::open_in_menu;
 use submenus::{marks_menu, recycled_menu, swatches};
 
 use super::data::MenuData;
@@ -271,7 +271,7 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
 }
 
 /// The row a marks file's menu is given after the rows it leads with: Import marks… from that file.
-pub fn import_marks_row(path: &str, name: &str) -> Option<Node> {
+pub(super) fn import_marks_row(path: &str, name: &str) -> Option<Node> {
     if !super::kinds::is_marks_file(name) {
         return None;
     }
@@ -286,12 +286,12 @@ pub fn import_marks_row(path: &str, name: &str) -> Option<Node> {
 }
 
 /// The note that ends a menu in an archive: why what changes things is greyed out.
-pub fn read_only_note() -> Node {
+pub(super) fn read_only_note() -> Node {
     Entry::note(t!("Read-only: inside an archive"), IconName::PencilOff).node()
 }
 
 /// In a folder listed from the index: why nothing opens or changes.
-pub fn closed_note() -> Node {
+pub(super) fn closed_note() -> Node {
     Entry::note(t!("Read-only: Windows keeps this folder closed"), IconName::FolderLock).node()
 }
 

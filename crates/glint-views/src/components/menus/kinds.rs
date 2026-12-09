@@ -27,7 +27,7 @@ pub fn on_disk(e: &FileEntry) -> bool {
 }
 
 /// A path that starts with a drive letter, a colon and a backslash.
-pub fn on_a_drive(path: &Path) -> bool {
+pub(crate) fn on_a_drive(path: &Path) -> bool {
     matches!(
         path.as_os_str().as_encoded_bytes(),
         [letter, b':', b'\\', ..] if letter.is_ascii_alphabetic()
@@ -40,23 +40,23 @@ fn readable(e: &FileEntry) -> bool {
 }
 
 /// A picture, there to be read.
-pub fn is_picture_file(e: &FileEntry) -> bool {
+pub(crate) fn is_picture_file(e: &FileEntry) -> bool {
     !e.dir && has(PICTURES, e.ext()) && readable(e)
 }
 
 /// A picture Windows can set as the desktop background.
-pub fn can_wallpaper(e: &FileEntry) -> bool {
+pub(crate) fn can_wallpaper(e: &FileEntry) -> bool {
     !e.dir && on_disk(e) && has(WALLPAPER, e.ext())
 }
 
 /// A picture Glint turns in place.
-pub fn can_rotate(e: &FileEntry) -> bool {
+pub(crate) fn can_rotate(e: &FileEntry) -> bool {
     !e.dir && on_disk(e) && has(ROTATE, e.ext())
 }
 
 /// Whether a file is one marks come in from, by its name alone (a menu reads nothing): XYplorer's `tag.dat` or
 /// `XYplorerTag.dat`, or what Export marks… names its file (`*.glint-marks.jsonl`).
-pub fn is_marks_file(name: &str) -> bool {
+pub(crate) fn is_marks_file(name: &str) -> bool {
     let name = name.to_lowercase();
     name == "tag.dat" || name == "xyplorertag.dat" || name.ends_with(".glint-marks.jsonl")
 }

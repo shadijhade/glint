@@ -142,7 +142,7 @@ impl CompareDialog {
 
     /// The text view, when that is the view shown.
     #[cfg(test)]
-    pub fn text_pane(&self) -> Option<&Entity<TextPane>> {
+    pub(super) fn text_pane(&self) -> Option<&Entity<TextPane>> {
         match &self.body {
             Body::Text(pane) => Some(pane),
             _ => None,
@@ -151,7 +151,7 @@ impl CompareDialog {
 
     /// The bytes view, when that is the view shown.
     #[cfg(test)]
-    pub fn bytes_pane(&self) -> Option<&Entity<BytesPane>> {
+    pub(super) fn bytes_pane(&self) -> Option<&Entity<BytesPane>> {
         match &self.body {
             Body::Bytes(pane) => Some(pane),
             _ => None,
@@ -160,7 +160,7 @@ impl CompareDialog {
 
     /// The pictures view, when that is the view shown.
     #[cfg(test)]
-    pub fn pictures_pane(&self) -> Option<&Entity<PicturesPane>> {
+    pub(super) fn pictures_pane(&self) -> Option<&Entity<PicturesPane>> {
         match &self.body {
             Body::Pictures(pane) => Some(pane),
             _ => None,

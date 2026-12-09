@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// The saved state's file name, in the app data folder.
-pub const STATE_FILE: &str = "state.json";
+pub(super) const STATE_FILE: &str = "state.json";
 
 /// Where the state is saved: `%APPDATA%\com.shado.shadui-ripgrep\state.json`.
 #[must_use]
@@ -186,7 +186,7 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), WriteError> {
 /// # Errors
 ///
 /// When `state` can't be encoded or the file can't be written: see [`write_atomic`].
-pub fn save_to(path: &Path, state: &AppState) -> Result<(), SaveError> {
+pub(super) fn save_to(path: &Path, state: &AppState) -> Result<(), SaveError> {
     let json = persisted_json(state).map_err(SaveError::Encode)?;
     Ok(write_atomic(path, json.as_bytes())?)
 }

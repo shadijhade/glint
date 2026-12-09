@@ -620,7 +620,7 @@ mod imp {
     /// # Errors
     ///
     /// When Glint's own path can't be found, or the Jump List can't be built or saved.
-    pub fn sync_jump_list(pinned: &[String], frequent: &[String]) -> Result<(), JumpListError> {
+    pub(super) fn sync_jump_list(pinned: &[String], frequent: &[String]) -> Result<(), JumpListError> {
         // What its entries start (a Microsoft Store copy's alias), and the exe whose icon they show.
         let exe = launch_exe().ok_or(JumpListError::NoLauncher)?;
         let icon = std::env::current_exe().map_err(JumpListError::NoIcon)?;
@@ -667,7 +667,7 @@ mod imp {
         Ok(())
     }
 
-    pub fn taskbar_progress(hwnd: HWND, state: ProgressState, completed: Option<u64>, total: Option<u64>) {
+    pub(super) fn taskbar_progress(hwnd: HWND, state: ProgressState, completed: Option<u64>, total: Option<u64>) {
         let Some(bar) = taskbar() else {
             return;
         };
@@ -704,7 +704,7 @@ mod imp {
     /// The fonts the glyphs come from, Windows 11's icon font and then Windows 10's.
     pub(super) const ICON_FONTS: [&str; 2] = ["Segoe Fluent Icons", "Segoe MDL2 Assets"];
 
-    pub fn thumb_buttons(hwnd: HWND, enabled: [bool; 3]) {
+    pub(super) fn thumb_buttons(hwnd: HWND, enabled: [bool; 3]) {
         let window = Hwnd::from(hwnd);
         let first = THUMBS.with_borrow_mut(|t| {
             t.enabled = enabled;

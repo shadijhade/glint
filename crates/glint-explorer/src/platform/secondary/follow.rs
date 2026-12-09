@@ -87,7 +87,7 @@ fn watch_folder(
 
 /// Why a process can't be watched.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum WatchError {
+pub(super) enum WatchError {
     /// There is no such process (it has already ended).
     Gone,
     /// Windows wouldn't let it be watched.
@@ -95,7 +95,7 @@ pub enum WatchError {
 }
 
 /// A running [`watch_process`]; dropping it ends the watching without calling anything.
-pub struct ProcessWatch {
+pub(super) struct ProcessWatch {
     stop: Arc<AtomicBool>,
 }
 
@@ -111,7 +111,7 @@ impl Drop for ProcessWatch {
 /// # Errors
 ///
 /// [`WatchError::Gone`] when there is no such process; [`WatchError::Other`] when Windows won't let it be watched.
-pub fn watch_process(pid: u32, gone: impl FnOnce() + Send + 'static) -> Result<ProcessWatch, WatchError> {
+pub(super) fn watch_process(pid: u32, gone: impl FnOnce() + Send + 'static) -> Result<ProcessWatch, WatchError> {
     let process = Process::open_to_wait(pid).map_err(|error| match error {
         OpenError::NoSuchProcess => WatchError::Gone,
         OpenError::Call(error) => WatchError::Other(error.message()),
@@ -160,7 +160,7 @@ pub fn follow_main_process(cx: &mut App, quit: impl Fn(&mut App) + 'static) {
 }
 
 /// [`follow_main_process`] for process `pid`.
-pub fn follow_process(cx: &mut App, pid: u32, quit: impl Fn(&mut App) + 'static) {
+pub(super) fn follow_process(cx: &mut App, pid: u32, quit: impl Fn(&mut App) + 'static) {
     let (ended_in, ended) = async_channel::bounded::<()>(1);
     let ended_in = Arc::new(ended_in);
     let weak = Arc::downgrade(&ended_in);

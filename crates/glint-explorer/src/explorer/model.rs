@@ -122,7 +122,7 @@ impl Prefs {
         }
     }
 
-    pub fn read(cx: &App) -> Prefs {
+    pub(super) fn read(cx: &App) -> Prefs {
         match cx.try_global::<UiState>() {
             Some(ui) => Prefs::of(&ui.settings),
             None => Prefs::of(&Settings::default()),
@@ -130,7 +130,7 @@ impl Prefs {
     }
 
     /// One setting, read without copying the others ([`Prefs::read`] copies the column and exclusion lists).
-    pub fn one<T>(cx: &App, pick: impl FnOnce(&Settings) -> T) -> T {
+    pub(super) fn one<T>(cx: &App, pick: impl FnOnce(&Settings) -> T) -> T {
         match cx.try_global::<UiState>() {
             Some(ui) => pick(&ui.settings),
             None => pick(&Settings::default()),

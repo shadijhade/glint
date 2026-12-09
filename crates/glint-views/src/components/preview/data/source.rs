@@ -29,14 +29,14 @@ pub struct JqAnswer {
 }
 
 /// A query: the path, the file's format and the jq filter (`.` for the file as it is).
-pub type QuerySource = Arc<
+pub(super) type QuerySource = Arc<
     dyn Fn(String, DataFormat, String) -> Pin<Box<dyn Future<Output = Result<JqAnswer, QueryError>> + Send>>
         + Send
         + Sync,
 >;
 
 /// A delimited file's first rows.
-pub type TableSource = Arc<
+pub(super) type TableSource = Arc<
     dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<TablePreview, glint_core::data_lens::Error>> + Send>>
         + Send
         + Sync,
@@ -77,7 +77,7 @@ impl QueryError {
 
 /// Why a delimited file's rows couldn't be read.
 #[derive(Debug, thiserror::Error)]
-pub enum TableError {
+pub(super) enum TableError {
     #[error(transparent)]
     Task(#[from] TaskError),
     #[error(transparent)]
@@ -85,7 +85,7 @@ pub enum TableError {
 }
 
 /// Makes the tools model (none without core).
-pub type ToolsSource = Arc<dyn Fn(&mut App) -> Option<Entity<Tools>> + Send + Sync>;
+pub(super) type ToolsSource = Arc<dyn Fn(&mut App) -> Option<Entity<Tools>> + Send + Sync>;
 
 /// What the data previewers read from: glint-core in the app, fakes in tests.
 #[derive(Clone)]
@@ -116,7 +116,7 @@ fn format_word(format: DataFormat) -> &'static str {
 /// # Errors
 ///
 /// When the worker's values aren't UTF-8 or aren't JSON.
-pub fn parse_answer(queried: glint_core::jq::Queried) -> Result<JqAnswer, AnswerError> {
+pub(super) fn parse_answer(queried: glint_core::jq::Queried) -> Result<JqAnswer, AnswerError> {
     let text = std::str::from_utf8(&queried.values)?;
     // Numbers stay as written: a big integer or 1.50 isn't turned into a float and back.
     let values = match parse_json(text)? {

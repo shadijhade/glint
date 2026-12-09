@@ -103,7 +103,7 @@ fn kind_letters(kind: &Category) -> usize {
 
 /// How many of the first chips fit `room` pixels. A chip's width is reckoned from its words, a little over what it
 /// draws at, so one that is counted in is whole on screen (and the row hides any that still doesn't fit).
-pub fn fitting(kinds: &[Category], room: f32, rem: f32) -> usize {
+pub(super) fn fitting(kinds: &[Category], room: f32, rem: f32) -> usize {
     let mut used = 0.;
     for (i, kind) in kinds.iter().take(CHIPS).enumerate() {
         used += chip_width(kind_letters(kind), i == 0, rem);
@@ -116,7 +116,7 @@ pub fn fitting(kinds: &[Category], room: f32, rem: f32) -> usize {
 
 /// How many kinds' chips and then how many labels' chips fit `room`: the kinds first, and the labels only take
 /// what is left once every kind that gets a chip has it.
-pub fn split_room(kinds: &[Category], labels: &[LabelChip], room: f32, rem: f32) -> (usize, usize) {
+pub(super) fn split_room(kinds: &[Category], labels: &[LabelChip], room: f32, rem: f32) -> (usize, usize) {
     let kinds_fit = fitting(kinds, room, rem);
     if kinds_fit < kinds.len().min(CHIPS) {
         return (kinds_fit, 0);

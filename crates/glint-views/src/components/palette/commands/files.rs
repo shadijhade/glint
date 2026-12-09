@@ -13,7 +13,7 @@ use glint_model::paths::into_text;
 
 /// Whether "Convert the selected text files to UTF-8" is offered: a selection of text files, none a folder or inside an
 /// archive.
-pub fn converts_to_utf8(entries: &[FileEntry]) -> bool {
+pub(super) fn converts_to_utf8(entries: &[FileEntry]) -> bool {
     !entries.is_empty()
         && entries.iter().all(|e| {
             !e.dir && !is_archived(e) && glint_model::file_types::kind_of(e).preview == Some(PreviewKind::Text)

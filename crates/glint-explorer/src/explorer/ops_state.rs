@@ -49,7 +49,7 @@ pub(super) struct OpsState {
 }
 
 impl OpsState {
-    pub fn new() -> Self {
+    pub(super) fn new() -> Self {
         OpsState {
             cut: Arc::new(HashSet::new()),
             undo: Vec::new(),

@@ -72,7 +72,7 @@ impl MenuData {
 }
 
 /// A boxed async read.
-pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, CoreError>> + Send>>;
+pub(super) type Fut<T> = Pin<Box<dyn Future<Output = Result<T, CoreError>> + Send>>;
 
 /// Where the two lists come from: glint-core in the app, fakes in tests.
 #[derive(Clone)]

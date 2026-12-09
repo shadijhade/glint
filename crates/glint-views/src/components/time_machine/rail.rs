@@ -10,16 +10,16 @@ use glint_model::time_machine::{Moment, MomentSource};
 /// The closest two neighbouring stops are drawn, as a fraction of the rail's width, when time alone would put
 /// them on top of each other (many snapshots in one afternoon). The rail knows its real width only after it
 /// has been drawn, so the first frame uses this and later ones use ten pixels' worth.
-pub const MIN_GAP: f32 = 0.012;
+pub(super) const MIN_GAP: f32 = 0.012;
 
 /// How many bars the sparkline has.
-pub const BARS: usize = 48;
+pub(super) const BARS: usize = 48;
 
 /// Where each stop sits along the rail, from 0 (the start edge) to 1, for `times` (Unix milliseconds, oldest
 /// first, as the model keeps them). Stops sit where their time puts them, between the oldest and the newest,
 /// pushed apart just enough that no two are closer than `min_gap`. A lone stop, or stops all at one time, are
 /// spread evenly, and so are stops too many to fit at `min_gap`.
-pub fn positions(times: &[i64], min_gap: f32) -> Vec<f32> {
+pub(super) fn positions(times: &[i64], min_gap: f32) -> Vec<f32> {
     let n = times.len();
     match n {
         0 => return Vec::new(),
@@ -55,7 +55,7 @@ pub fn positions(times: &[i64], min_gap: f32) -> Vec<f32> {
 }
 
 /// The stop nearest to `at` (a fraction of the rail), by index into `positions`.
-pub fn nearest(positions: &[f32], at: f32) -> Option<usize> {
+pub(super) fn nearest(positions: &[f32], at: f32) -> Option<usize> {
     positions
         .iter()
         .enumerate()
@@ -65,7 +65,7 @@ pub fn nearest(positions: &[f32], at: f32) -> Option<usize> {
 
 /// How many stops sit in each of [`BARS`] equal slices of the time the rail covers, smoothed a little and
 /// scaled so the busiest slice is 1. All zero when there are no stops.
-pub fn density(times: &[i64]) -> [f32; BARS] {
+pub(super) fn density(times: &[i64]) -> [f32; BARS] {
     let mut bars = [0f32; BARS];
     let floor = times.iter().copied().filter(|&t| t > 0).min().unwrap_or(0);
     let ceil = times.iter().copied().max().unwrap_or(0);
@@ -96,7 +96,7 @@ pub fn density(times: &[i64]) -> [f32; BARS] {
 
 /// A stop's color on the rail: Windows Restore purple, the journal the muted gray. The purple is one of the
 /// hues Glint's places use (`theme::place_tone`), which read on both themes.
-pub fn source_color(source: MomentSource, t: &theme::Tokens) -> Hsla {
+pub(super) fn source_color(source: MomentSource, t: &theme::Tokens) -> Hsla {
     match source {
         MomentSource::VssShadow => rgb(0x008b_5cf6).into(),
         MomentSource::UsnActivity => t.muted_foreground,
@@ -104,10 +104,10 @@ pub fn source_color(source: MomentSource, t: &theme::Tokens) -> Hsla {
 }
 
 /// The order the sources are listed in (chips and the like): the ones with the most to say first.
-pub const SOURCES: [MomentSource; 2] = [MomentSource::VssShadow, MomentSource::UsnActivity];
+pub(super) const SOURCES: [MomentSource; 2] = [MomentSource::VssShadow, MomentSource::UsnActivity];
 
 /// "just now", "2 hours ago", "3 days ago"…, for something that happened `ms_ago` milliseconds back.
-pub fn age_phrase(ms_ago: i64) -> SharedString {
+pub(super) fn age_phrase(ms_ago: i64) -> SharedString {
     const MINUTE: i64 = 60_000;
     const HOUR: i64 = 60 * MINUTE;
     const DAY: i64 = 24 * HOUR;
@@ -143,7 +143,7 @@ pub fn age_phrase(ms_ago: i64) -> SharedString {
 }
 
 /// What a screen reader says of a stop: "Windows restore point of C:, 2 hours ago".
-pub fn stop_name(m: &Moment, now_ms: i64) -> SharedString {
+pub(super) fn stop_name(m: &Moment, now_ms: i64) -> SharedString {
     let age = if m.timestamp_ms > 0 {
         age_phrase(now_ms.saturating_sub(m.timestamp_ms))
     } else {

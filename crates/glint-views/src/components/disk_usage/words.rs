@@ -12,7 +12,7 @@ use glint_model::usage::{UsageMap, WAS_NOT_THERE, WRITTEN_SINCE, is_folder};
 use gpui_kit::SharedString;
 
 /// An item's share of the whole, as people read it: "42%", "3.1%", "<0.1%" (`share`).
-pub fn share(bytes: f64, total: f64) -> String {
+pub(super) fn share(bytes: f64, total: f64) -> String {
     if total <= 0. || total.is_nan() {
         return "0%".to_string();
     }
@@ -28,14 +28,14 @@ pub fn share(bytes: f64, total: f64) -> String {
 }
 
 /// A size change with its sign: "+1.2 GB", "−340 MB" (`signed`).
-pub fn signed(bytes: f64) -> String {
+pub(super) fn signed(bytes: f64) -> String {
     let sign = if bytes < 0. { '−' } else { '+' };
     format!("{sign}{}", format_size(saturating_u64(bytes.abs())))
 }
 
 /// When a mark was taken, as the app writes dates elsewhere: "Today 9:02 AM", "Yesterday 12:00 AM", "Oct 16, 2026
 /// 9:02 AM". The second is whether it reads as a day word, which "on" doesn't go before.
-pub fn mark_date(ms: f64) -> (String, bool) {
+pub(super) fn mark_date(ms: f64) -> (String, bool) {
     let language = i18n::language();
     let text = format_date(saturating_i64(ms), None, language);
     let day_word = [translate(language, "Today"), translate(language, "Yesterday")]
@@ -45,7 +45,7 @@ pub fn mark_date(ms: f64) -> (String, bool) {
 }
 
 /// What an item was at the mark, against what it is. Only for a map that has growth.
-pub fn growth_line(map: &UsageMap, i: usize) -> Option<String> {
+pub(super) fn growth_line(map: &UsageMap, i: usize) -> Option<String> {
     let growth = map.growth.as_ref()?;
     let then = growth.previous.get(i).copied()?;
     let (when, day_word) = mark_date(growth.since);
@@ -77,7 +77,7 @@ pub fn growth_line(map: &UsageMap, i: usize) -> Option<String> {
 }
 
 /// The growth strip's headline: "Downloads grew 1.2 GB since Today 9:02 AM".
-pub fn growth_headline(title: &str, grew: f64, since: f64) -> String {
+pub(super) fn growth_headline(title: &str, grew: f64, since: f64) -> String {
     let (when, _) = mark_date(since);
     let change = if grew > 0. {
         t!("grew {size}", size = format_size(saturating_u64(grew)))
@@ -96,7 +96,7 @@ pub fn growth_headline(title: &str, grew: f64, since: f64) -> String {
 }
 
 /// A folder's path under the folder mapped, as the strip names it: the last two parts (`relative`).
-pub fn relative_to(root: &str, path: &str) -> String {
+pub(super) fn relative_to(root: &str, path: &str) -> String {
     let root = root.trim_end_matches('\\');
     let rest = path.get(root.len() + 1..).unwrap_or("");
     let parts: Vec<&str> = rest.split('\\').collect();
@@ -105,14 +105,14 @@ pub fn relative_to(root: &str, path: &str) -> String {
 
 /// One line of a tooltip, and how it is set.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Line {
+pub(super) struct Line {
     pub text: SharedString,
     pub style: Style,
 }
 
 /// How a tooltip line is drawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Style {
+pub(super) enum Style {
     /// The name: medium weight.
     Title,
     /// A path or a hint: muted.
@@ -130,7 +130,13 @@ fn line(style: Style, text: impl Into<SharedString>) -> Line {
 
 /// What the tooltip over a node says (`Tooltip`): the name, where it is, how big, how much of the whole, what
 /// it was at the mark (with growth colors), when it changed, and what a click does.
-pub fn tooltip_lines(map: &UsageMap, entry: Option<&FileEntry>, node: usize, rest: bool, growing: bool) -> Vec<Line> {
+pub(super) fn tooltip_lines(
+    map: &UsageMap,
+    entry: Option<&FileEntry>,
+    node: usize,
+    rest: bool,
+    growing: bool,
+) -> Vec<Line> {
     let total = map.size.first().copied().unwrap_or(0.);
     let path = map.paths.get(node).cloned().unwrap_or_default();
     if rest {
@@ -199,7 +205,7 @@ pub fn tooltip_lines(map: &UsageMap, entry: Option<&FileEntry>, node: usize, res
 }
 
 /// The map's accessible name: where it is and its first five items (`aria-label`).
-pub fn map_label(title: &str, map: Option<&UsageMap>) -> SharedString {
+pub(super) fn map_label(title: &str, map: Option<&UsageMap>) -> SharedString {
     let Some(map) = map else {
         return t!("Disk usage of {title}", title = title);
     };

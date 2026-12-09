@@ -60,7 +60,7 @@ pub fn selection_end(name: &str, dir: bool) -> usize {
 }
 
 /// The rename box of the row being renamed.
-pub struct RenameBox {
+pub(super) struct RenameBox {
     /// The item being renamed.
     pub path: PathBuf,
     /// What is typed.

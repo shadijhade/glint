@@ -109,15 +109,15 @@ fn zip_facts() -> ArchiveFacts {
 }
 
 impl Fake {
-    pub fn logged(&self) -> Vec<String> {
+    pub(super) fn logged(&self) -> Vec<String> {
         self.log.borrow().clone()
     }
 
-    pub fn count(&self, what: &str) -> usize {
+    pub(super) fn count(&self, what: &str) -> usize {
         self.log.borrow().iter().filter(|line| line.starts_with(what)).count()
     }
 
-    pub fn sources(self: &Rc<Self>) -> Sources {
+    pub(super) fn sources(self: &Rc<Self>) -> Sources {
         let fake = self.clone();
         Sources {
             probe: {
@@ -284,12 +284,12 @@ static FOLDERS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize:
 
 impl Env {
     /// The path of a file in the folder.
-    pub fn path(&self, name: &str) -> String {
+    pub(super) fn path(&self, name: &str) -> String {
         format!("{}\\{name}", self.folder)
     }
 
     /// Selects one item, as a click would, and lets the pane settle on it.
-    pub fn select(&mut self, name: &str) {
+    pub(super) fn select(&mut self, name: &str) {
         let path = self.path(name);
         self.explorer
             .update(&mut self.visual, |e, cx| e.select_only(Some(Path::new(&path)), cx));
@@ -297,7 +297,7 @@ impl Env {
     }
 
     /// Lets 100 ms pass (the pane's 70 ms rest) and everything that was asked of the background finish.
-    pub fn settle(&mut self) {
+    pub(super) fn settle(&mut self) {
         for _ in 0..3 {
             self.executor.advance_clock(Duration::from_millis(100));
             for _ in 0..40 {
@@ -310,7 +310,7 @@ impl Env {
     }
 
     /// Runs `check` after letting things settle, again and again, until it holds.
-    pub fn until(&mut self, what: &str, mut check: impl FnMut(&mut Env) -> bool) {
+    pub(super) fn until(&mut self, what: &str, mut check: impl FnMut(&mut Env) -> bool) {
         for _ in 0..200 {
             self.executor.advance_clock(Duration::from_millis(100));
             self.visual.run_until_parked();
@@ -323,20 +323,20 @@ impl Env {
         panic!("never happened: {what}");
     }
 
-    pub fn has(&mut self, label: &str) -> bool {
+    pub(super) fn has(&mut self, label: &str) -> bool {
         testing::has(&mut self.visual, label)
     }
 
-    pub fn has_id(&mut self, id: &'static str) -> bool {
+    pub(super) fn has_id(&mut self, id: &'static str) -> bool {
         testing::has_id(&mut self.visual, id)
     }
 
-    pub fn click(&mut self, id: impl Into<ElementId>) {
+    pub(super) fn click(&mut self, id: impl Into<ElementId>) {
         testing::click(&mut self.visual, id);
     }
 
     /// The rows of the header's "…" menu for the item shown (opened, read, and closed again).
-    pub fn more_rows(&mut self) -> Vec<String> {
+    pub(super) fn more_rows(&mut self) -> Vec<String> {
         let Some(view) = self.entry_view() else {
             return Vec::new();
         };
@@ -350,35 +350,35 @@ impl Env {
         rows
     }
 
-    pub fn press(&mut self, key: &str) {
+    pub(super) fn press(&mut self, key: &str) {
         testing::press(&mut self.visual, key);
     }
 
-    pub fn entry_view(&mut self) -> Option<Entity<EntryView>> {
+    pub(super) fn entry_view(&mut self) -> Option<Entity<EntryView>> {
         self.pane.read_with(&self.visual, |pane, _| pane.entry_view().cloned())
     }
 
-    pub fn body(&mut self) -> Option<Body> {
+    pub(super) fn body(&mut self) -> Option<Body> {
         self.entry_view()
             .and_then(|view| view.read_with(&self.visual, |v, _| v.body()))
     }
 
-    pub fn shown(&mut self) -> Shown {
+    pub(super) fn shown(&mut self) -> Shown {
         self.pane.read_with(&self.visual, |pane, _| pane.shown().clone())
     }
 
     /// The previewer's view, as a view of type `T`.
-    pub fn body_as<T: 'static + Render>(&mut self) -> Option<Entity<T>> {
+    pub(super) fn body_as<T: 'static + Render>(&mut self) -> Option<Entity<T>> {
         let view = self.entry_view()?;
         let body = view.read_with(&self.visual, |v, _| v.body_view().cloned())?;
         body.downcast::<T>().ok()
     }
 
-    pub fn picture(&mut self) -> Entity<PictureView> {
+    pub(super) fn picture(&mut self) -> Entity<PictureView> {
         self.body_as::<PictureView>().expect("a picture is shown")
     }
 
-    pub fn dialog_open(&mut self) -> bool {
+    pub(super) fn dialog_open(&mut self) -> bool {
         self.visual.update(WindowExt::has_active_dialog)
     }
 }

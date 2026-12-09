@@ -6,7 +6,7 @@
 //! while the overlay is open.
 
 /// The letters hints are spelled with, in the order they are handed out: the home row, then the rest.
-pub const ALPHABET: &str = "asdfghjklqwertyuiopzxcvbnm";
+pub(super) const ALPHABET: &str = "asdfghjklqwertyuiopzxcvbnm";
 
 /// `count` hints, one per target in order: prefix-free, the shortest and the most reachable ones first.
 ///
@@ -57,7 +57,7 @@ pub fn type_into(hints: &[String], typed: &str) -> Typed {
 }
 
 /// Whether `hint` still begins with what has been typed.
-pub fn still_matches(hint: &str, typed: &str) -> bool {
+pub(super) fn still_matches(hint: &str, typed: &str) -> bool {
     hint.starts_with(&typed.to_lowercase())
 }
 

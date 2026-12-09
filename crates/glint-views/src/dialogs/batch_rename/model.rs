@@ -23,7 +23,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 /// A boxed future, as core's functions are called.
-pub type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
+pub(super) type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 
 /// Why a batch wasn't renamed, or the details of the files weren't read.
 #[derive(Debug, thiserror::Error)]
@@ -45,9 +45,9 @@ pub(super) async fn run<T: Send + 'static>(call: Fut<Result<T, SourceError>>) ->
 }
 
 /// Renames the pairs, all or none.
-pub type RenameFn = dyn Fn(Vec<RenamePair>) -> Fut<Result<BatchRenameResult, SourceError>> + Send + Sync;
+pub(super) type RenameFn = dyn Fn(Vec<RenamePair>) -> Fut<Result<BatchRenameResult, SourceError>> + Send + Sync;
 /// Reads the details of the files at these paths.
-pub type DetailsFn = dyn Fn(Vec<String>) -> Fut<Result<Vec<Option<Media>>, SourceError>> + Send + Sync;
+pub(super) type DetailsFn = dyn Fn(Vec<String>) -> Fut<Result<Vec<Option<Media>>, SourceError>> + Send + Sync;
 
 /// Where renaming and the files' details come from: glint-core in the app, a fake in tests.
 #[derive(Clone)]
@@ -75,7 +75,7 @@ pub fn core_source() -> Source {
 
 /// What a finished batch left: enough to take it back.
 #[derive(Clone, Debug)]
-pub struct Applied {
+pub(super) struct Applied {
     pub renamed: usize,
     pub elapsed_ms: f64,
     /// The pairs that put every name back.
@@ -109,7 +109,7 @@ impl Applied {
     }
 
     /// What the success notification says: "Renamed 3 items in 1.2 ms".
-    pub fn message(&self) -> SharedString {
+    pub(super) fn message(&self) -> SharedString {
         t!(
             "Renamed {what} in {ms} ms",
             what = self.what(),
@@ -118,7 +118,7 @@ impl Applied {
     }
 
     /// What Undo calls it: "rename of 3 items", as in "Undid the rename of 3 items".
-    pub fn label(&self) -> String {
+    pub(super) fn label(&self) -> String {
         t!("rename of {what}", what = self.what()).to_string()
     }
 }
@@ -126,7 +126,7 @@ impl Applied {
 /// The last batch, while Undo can still take it back: the dialog's "Undo last batch". It has its `step` set; the button
 /// is only drawn while the explorer still holds that step (Ctrl+Z may have used it).
 #[derive(Default)]
-pub struct LastBatch(pub Option<Applied>);
+pub(super) struct LastBatch(pub Option<Applied>);
 
 impl Global for LastBatch {}
 
@@ -687,7 +687,7 @@ pub(super) fn remember(applied: &Applied, cx: &mut App) -> Option<UndoId> {
 
 /// Says a batch was done (`Renamed 3 items in 1.2 ms`) with an Undo button, keeps it for Ctrl+Z and for "Undo
 /// last batch", and reads the folders again.
-pub fn renamed(mut applied: Applied, window: &mut Window, cx: &mut App) {
+pub(super) fn renamed(mut applied: Applied, window: &mut Window, cx: &mut App) {
     reload_folders(&applied.folders, cx);
     applied.step = remember(&applied, cx);
     cx.set_global(LastBatch(applied.step.map(|_| applied.clone())));
@@ -715,7 +715,7 @@ pub fn renamed(mut applied: Applied, window: &mut Window, cx: &mut App) {
 
 /// Puts the names of a batch back, as Ctrl+Z would: the explorer runs the step, says how it went and reads the folders
 /// again. The batch is used up whatever comes of it.
-pub fn undo_batch(step: UndoId, cx: &mut App) {
+pub(super) fn undo_batch(step: UndoId, cx: &mut App) {
     cx.set_global(LastBatch(None));
     if let Some(explorer) = try_explorer(cx) {
         explorer.update(cx, |explorer, cx| explorer.undo(Some(step), cx).detach());

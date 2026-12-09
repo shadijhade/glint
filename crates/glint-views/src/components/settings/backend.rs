@@ -13,7 +13,7 @@ use crate::core_bridge::{self, CallError};
 use crate::platform::pickers::{self, Filter, Options, PickerError};
 use glint_core::host::async_runtime::JoinError;
 use glint_core::host::{self, Manager as _};
-pub use glint_core::proc::Origin;
+pub(super) use glint_core::proc::Origin;
 use glint_core::{openers, verbs};
 use std::future::Future;
 use std::pin::Pin;
@@ -41,7 +41,7 @@ pub struct Fetch {
 }
 
 /// Where instant search stands (`IndexInfo.state`).
-pub use glint_core::index::IndexState;
+pub(super) use glint_core::index::IndexState;
 
 /// One drive of the index as the service reports it.
 #[derive(Clone, Debug, Default, PartialEq)]

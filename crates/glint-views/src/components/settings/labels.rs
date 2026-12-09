@@ -45,7 +45,7 @@ const MAX_NAME: usize = 64;
 
 /// The twelve colors a label can be given: today's seven (Tailwind's 500s, as the color tags are) and five more.
 /// A fixed palette: there is no free color.
-pub const PALETTE: [u32; 12] = [
+pub(super) const PALETTE: [u32; 12] = [
     0x00ef_4444,
     0x00f9_7316,
     0x00ea_b308,
@@ -61,7 +61,7 @@ pub const PALETTE: [u32; 12] = [
 ];
 
 /// What a palette color is called, for the button that chooses it.
-pub fn color_name(color: u32) -> SharedString {
+pub(super) fn color_name(color: u32) -> SharedString {
     match color {
         0x00ef_4444 => t!("Red"),
         0x00f9_7316 => t!("Orange"),
@@ -86,7 +86,7 @@ pub fn color_name(color: u32) -> SharedString {
 /// # Errors
 ///
 /// When `name` is empty, longer than 64 characters, has a line break, or is a name another label has or had.
-pub fn rename(labels: &[Label], at: usize, name: &str) -> Result<Vec<Label>, SharedString> {
+pub(super) fn rename(labels: &[Label], at: usize, name: &str) -> Result<Vec<Label>, SharedString> {
     let name = name.trim();
     if name.is_empty() {
         return Err(t!("Give the label a name"));
@@ -124,7 +124,7 @@ pub fn rename(labels: &[Label], at: usize, name: &str) -> Result<Vec<Label>, Sha
 }
 
 /// Label `at` in `color`.
-pub fn recolor(labels: &[Label], at: usize, color: u32) -> Vec<Label> {
+pub(super) fn recolor(labels: &[Label], at: usize, color: u32) -> Vec<Label> {
     let mut next = labels.to_vec();
     if let Some(label) = next.get_mut(at) {
         label.color = color;
@@ -138,7 +138,7 @@ pub fn recolor(labels: &[Label], at: usize, color: u32) -> Vec<Label> {
 /// # Errors
 ///
 /// When there are [`MAX_LABELS`] labels already.
-pub fn add(labels: &[Label]) -> Result<Vec<Label>, SharedString> {
+pub(super) fn add(labels: &[Label]) -> Result<Vec<Label>, SharedString> {
     if labels.len() >= MAX_LABELS {
         return Err(t!("32 labels at most"));
     }
@@ -165,7 +165,7 @@ pub fn add(labels: &[Label]) -> Result<Vec<Label>, SharedString> {
 }
 
 /// Label `at` one place earlier (-1) or later (1); at the ends nothing changes.
-pub fn move_by(labels: &[Label], at: usize, by: i32) -> Vec<Label> {
+pub(super) fn move_by(labels: &[Label], at: usize, by: i32) -> Vec<Label> {
     let mut next = labels.to_vec();
     let to = if by < 0 { at.checked_sub(1) } else { at.checked_add(1) };
     if let Some(to) = to.filter(|to| *to < next.len() && at < next.len()) {
@@ -176,7 +176,7 @@ pub fn move_by(labels: &[Label], at: usize, by: i32) -> Vec<Label> {
 
 /// The list without label `at`. The items that carry it keep its name and are drawn as a tag's color is: nothing is
 /// rewritten.
-pub fn remove(labels: &[Label], at: usize) -> Vec<Label> {
+pub(super) fn remove(labels: &[Label], at: usize) -> Vec<Label> {
     let mut next = labels.to_vec();
     if at < next.len() {
         next.remove(at);
@@ -186,7 +186,7 @@ pub fn remove(labels: &[Label], at: usize) -> Vec<Label> {
 
 /// What the Marks section asks of the PC: the last import that can be taken back, and taking it back. Tests give
 /// the section a fake (the real one is [`CoreSource`]).
-pub trait Source: Send + Sync {
+pub(super) trait Source: Send + Sync {
     /// The last import whose journal is still kept.
     fn last_import(&self) -> Fut<Option<LastImport>, JoinError>;
     /// Puts back what the import with this journal changed; answers the paths whose marks changed.
@@ -195,7 +195,7 @@ pub trait Source: Send + Sync {
 
 /// Why an import couldn't be taken back.
 #[derive(Debug, thiserror::Error)]
-pub enum TakeBackFailed {
+pub(super) enum TakeBackFailed {
     /// The task that puts it back panicked or was cancelled.
     #[error(transparent)]
     Task(#[from] JoinError),
@@ -230,7 +230,7 @@ impl Global for Sourced {}
 
 /// Replaces the source the Marks section asks.
 #[cfg(test)]
-pub fn set_source(cx: &mut App, source: Arc<dyn Source>) {
+pub(super) fn set_source(cx: &mut App, source: Arc<dyn Source>) {
     cx.set_global(Sourced(source));
 }
 
@@ -294,7 +294,7 @@ fn apply(window: &mut Window, cx: &mut App, before: Vec<Label>, after: Vec<Label
 }
 
 /// Settings → Files → Labels: a row a label.
-pub struct LabelRows {
+pub(super) struct LabelRows {
     /// A name box a label, in the labels' order; each with what it is subscribed to and the name it was made for.
     boxes: Vec<(Entity<InputState>, Subscription, String)>,
     /// The words of the last refusal, under the box of the label at its place.
@@ -569,7 +569,7 @@ impl Render for LabelRows {
 }
 
 /// Settings → Files → Marks: following XYplorer, and taking back the last import.
-pub struct MarksRows {
+pub(super) struct MarksRows {
     /// The last import that can be taken back; None until asked, or when there is none.
     last: Option<LastImport>,
     /// Whether the source has answered (until then the row says nothing).

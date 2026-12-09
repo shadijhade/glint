@@ -34,8 +34,6 @@ mod tests_labels;
 #[cfg(test)]
 mod tests_services;
 
-#[cfg(test)]
-pub use backend::IndexState;
 pub use backend::{Backend, CoreBackend, Fetch, Fut, IndexInfo};
 pub use pages::Page;
 

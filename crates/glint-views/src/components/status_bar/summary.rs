@@ -29,14 +29,14 @@ use std::sync::Arc;
 
 /// The folders' color on the breakdown. Folders aren't a kind of file, so they get their own group, with a hue and
 /// saturation of their own.
-pub const FOLDERS: TypeGroup = TypeGroup {
+pub(crate) const FOLDERS: TypeGroup = TypeGroup {
     name: "Folders",
     hue: 38,
     sat: 82,
 };
 
 /// How many entries the breakdown looks at: enough to say what a folder is made of, with no wait on a huge one.
-pub const SAMPLE: usize = 4000;
+pub(crate) const SAMPLE: usize = 4000;
 
 /// One kind's share of the folder: what the breakdown's bar and chips show.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -53,18 +53,22 @@ pub struct Category {
 /// The breakdown of a folder's first [`SAMPLE`] entries, most common kind first. Ties keep the order the kinds first
 /// appeared in (the sort is stable).
 #[cfg(test)]
-pub fn spectrum(entries: &[FileEntry]) -> Vec<Category> {
+pub(crate) fn spectrum(entries: &[FileEntry]) -> Vec<Category> {
     spectrum_sized(entries, None)
 }
 
 /// `spectrum`, with the folder sizes measured for the folder: a folder weighs what was measured for it, or nothing
 /// (`sizes?.sizes.get(e.name) ?? 0`).
-pub fn spectrum_sized(entries: &[FileEntry], sizes: Option<&SizeRun>) -> Vec<Category> {
+pub(crate) fn spectrum_sized(entries: &[FileEntry], sizes: Option<&SizeRun>) -> Vec<Category> {
     spectrum_sized_filtered(entries, sizes, false)
 }
 
 /// [`spectrum_sized`], optionally skipping hidden entries inline without cloning the listing.
-pub fn spectrum_sized_filtered(entries: &[FileEntry], sizes: Option<&SizeRun>, skip_hidden: bool) -> Vec<Category> {
+pub(crate) fn spectrum_sized_filtered(
+    entries: &[FileEntry],
+    sizes: Option<&SizeRun>,
+    skip_hidden: bool,
+) -> Vec<Category> {
     let mut out: Vec<Category> = Vec::new();
     for entry in entries
         .iter()
@@ -336,12 +340,16 @@ thread_local! {
 
 /// [`spectrum_sized`] of a listing, worked out once for it and its folder sizes: the bar and each pane's head ask
 /// on every change of the explorer (an arrow key), and the listing is nearly always the one asked about before.
-pub fn spectrum_of(entries: &Arc<[FileEntry]>, sizes: Option<&SizeRun>) -> Vec<Category> {
+pub(crate) fn spectrum_of(entries: &Arc<[FileEntry]>, sizes: Option<&SizeRun>) -> Vec<Category> {
     spectrum_of_shown(entries, sizes, false)
 }
 
 /// [`spectrum_of`], optionally skipping hidden entries inline without cloning the listing.
-pub fn spectrum_of_shown(entries: &Arc<[FileEntry]>, sizes: Option<&SizeRun>, skip_hidden: bool) -> Vec<Category> {
+pub(crate) fn spectrum_of_shown(
+    entries: &Arc<[FileEntry]>,
+    sizes: Option<&SizeRun>,
+    skip_hidden: bool,
+) -> Vec<Category> {
     let entries_ptr = Arc::as_ptr(entries);
     let sized_ptr = sizes.map(|run| (Arc::as_ptr(&run.sizes), run.version));
     let same_sizes = |kept: &SizedBy| match (kept, sized_ptr) {
@@ -370,17 +378,17 @@ pub fn spectrum_of_shown(entries: &Arc<[FileEntry]>, sizes: Option<&SizeRun>, sk
 
 /// "1 item" or "12 items", counted in the user's grouping: through `plural`, so a language with more forms for a count
 /// says each as it should ("17 عنصرًا").
-pub fn items(n: usize) -> SharedString {
+pub(crate) fn items(n: usize) -> SharedString {
     plural(n, "item").into()
 }
 
 /// "1 drive" or "3 drives" (the This PC line).
-pub fn drives(n: usize) -> SharedString {
+pub(crate) fn drives(n: usize) -> SharedString {
     plural(n, "drive").into()
 }
 
 /// The counts on the left: items, hidden, selected, and the selection's size.
-pub fn counts(s: &Summary) -> SharedString {
+pub(crate) fn counts(s: &Summary) -> SharedString {
     let mut text = if s.rights.no_access && !s.has_listing && s.find.is_none() {
         t!("No access").to_string()
     } else {
@@ -399,7 +407,7 @@ pub fn counts(s: &Summary) -> SharedString {
 }
 
 /// What the bar says about a search that is running or finished.
-pub fn search_text(find: &FindInfo) -> SharedString {
+pub(crate) fn search_text(find: &FindInfo) -> SharedString {
     let engine = find.engine.map_or_else(String::new, |engine| format!("{engine} · "));
     let fuzzy = if find.fuzzy {
         format!("{} · ", t!("fuzzy"))
@@ -430,7 +438,7 @@ pub fn search_text(find: &FindInfo) -> SharedString {
 
 /// One stretch of the time the folder took to show, for the popover's "How long it took".
 #[derive(Clone, Debug, PartialEq)]
-pub struct Stage {
+pub(crate) struct Stage {
     pub label: SharedString,
     pub detail: SharedString,
     pub ms: f64,
@@ -438,7 +446,7 @@ pub struct Stage {
 
 /// The stages of showing the folder: reading it, getting it on screen, and measuring its folders. The bar adds the
 /// thumbnails' ([`thumbs_stage`]) after these.
-pub fn stages(s: &Summary) -> Vec<Stage> {
+pub(crate) fn stages(s: &Summary) -> Vec<Stage> {
     let mut out = Vec::new();
     if let (Some(ms), Some(engine)) = (s.read_ms, s.engine) {
         let detail = match engine {
@@ -472,7 +480,7 @@ pub fn stages(s: &Summary) -> Vec<Stage> {
 /// The thumbnails of the items on screen, as the status bar reads them from the file grid's burst for the tab
 /// (`ThumbRun`). A plain copy: the run keeps its own id, and the words and the stage are worked out from these.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Thumbs {
+pub(crate) struct Thumbs {
     /// Thumbnails that came.
     pub found: usize,
     /// Some are still on their way.
@@ -489,7 +497,7 @@ pub struct Thumbs {
 
 impl Thumbs {
     /// The status bar's view of a burst.
-    pub fn of(run: &ThumbRun) -> Thumbs {
+    pub(crate) fn of(run: &ThumbRun) -> Thumbs {
         Thumbs {
             found: run.found,
             pending: run.pending > 0,
@@ -503,7 +511,7 @@ impl Thumbs {
 }
 
 /// "12 thumbnails in 3.2 ms", or "12 thumbnails…" while more are on their way.
-pub fn thumbs_line(th: &Thumbs) -> SharedString {
+pub(crate) fn thumbs_line(th: &Thumbs) -> SharedString {
     let count = format_count(th.found);
     match (th.pending, th.found == 1) {
         (true, true) => t!("{count} thumbnail…", count = count),
@@ -522,7 +530,7 @@ pub fn thumbs_line(th: &Thumbs) -> SharedString {
 }
 
 /// The thumbnails' hover text: how long the burst took, how fast, and from where.
-pub fn thumbs_title(th: &Thumbs) -> SharedString {
+pub(crate) fn thumbs_title(th: &Thumbs) -> SharedString {
     let elapsed = format_duration(th.elapsed_ms);
     // Math.round of the rate, halves up; no rate when no time has passed.
     let rate = if th.elapsed_ms > 0.0 {
@@ -569,7 +577,7 @@ pub fn thumbs_title(th: &Thumbs) -> SharedString {
 
 /// The thumbnails' stage in "How long it took": its time, and how many came from the cache. None while some are still
 /// on their way.
-pub fn thumbs_stage(th: &Thumbs) -> Option<Stage> {
+pub(crate) fn thumbs_stage(th: &Thumbs) -> Option<Stage> {
     if th.pending {
         return None;
     }
@@ -582,7 +590,7 @@ pub fn thumbs_stage(th: &Thumbs) -> Option<Stage> {
 
 /// The bar's right side for a folder: the text, and what it says when hovered.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Work {
+pub(crate) enum Work {
     /// Nothing to say: no listing yet, or This PC (which says how many drives there are instead).
     Nothing,
     /// A search, running or finished.
@@ -611,7 +619,7 @@ pub enum Work {
 
 impl Work {
     /// The work line for `s`. `lead` is the part a narrow bar leaves out (it says how long reading took).
-    pub fn of(s: &Summary) -> Work {
+    pub(crate) fn of(s: &Summary) -> Work {
         if let Some(find) = &s.find {
             return Work::Search {
                 running: find.running,
@@ -698,7 +706,7 @@ impl Work {
 }
 
 /// The breakdown segment's hover text: its name, count and size ("Folders: 3 (click to filter)").
-pub fn segment_title(category: &Category) -> SharedString {
+pub(crate) fn segment_title(category: &Category) -> SharedString {
     let name = t!(category.group.name);
     let count = format_count(category.count);
     if category.bytes > 0 {
@@ -714,7 +722,7 @@ pub fn segment_title(category: &Category) -> SharedString {
 }
 
 /// A chip's hover text: what clicking it does, or just its name when it can't filter.
-pub fn chip_title(category: &Category) -> SharedString {
+pub(crate) fn chip_title(category: &Category) -> SharedString {
     if category.query.is_empty() {
         t!(category.group.name)
     } else {
@@ -723,7 +731,7 @@ pub fn chip_title(category: &Category) -> SharedString {
 }
 
 /// Whether the search box already shows `category` (so clicking it clears the filter).
-pub fn chip_active(category: &Category, filter: &str) -> bool {
+pub(crate) fn chip_active(category: &Category, filter: &str) -> bool {
     !category.query.is_empty() && filter.trim() == category.query
 }
 

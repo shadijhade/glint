@@ -8,11 +8,11 @@ use glint_model::paths::parent_path;
 use glint_model::store::{Column, ColumnWidths};
 
 /// The narrowest and widest a column can be dragged.
-pub const MIN_WIDTH: f32 = 40.;
-pub const MAX_WIDTH: f32 = 480.;
+pub(super) const MIN_WIDTH: f32 = 40.;
+pub(super) const MAX_WIDTH: f32 = 480.;
 
 /// A column's width when nobody dragged it, in rems.
-pub fn default_rems(width: Column) -> f32 {
+pub(super) fn default_rems(width: Column) -> f32 {
     match width {
         Column::Date | Column::Taken => 9.5,
         Column::Type => 8.,
@@ -26,7 +26,7 @@ pub fn default_rems(width: Column) -> f32 {
 }
 
 /// The width dragged for a column, in pixels, if there is one (`settings.columns[column]`).
-pub fn saved_width(widths: &ColumnWidths, width: Column) -> Option<f64> {
+pub(super) fn saved_width(widths: &ColumnWidths, width: Column) -> Option<f64> {
     match width {
         Column::Date => widths.date,
         Column::Type => widths.r#type,
@@ -43,7 +43,7 @@ pub fn saved_width(widths: &ColumnWidths, width: Column) -> Option<f64> {
 }
 
 /// Stores a dragged width, or forgets it with `None` (a double-click on the edge: "as it was").
-pub fn set_saved_width(widths: &mut ColumnWidths, width: Column, value: Option<f64>) {
+pub(super) fn set_saved_width(widths: &mut ColumnWidths, width: Column, value: Option<f64>) {
     let slot = match width {
         Column::Date => &mut widths.date,
         Column::Type => &mut widths.r#type,
@@ -61,14 +61,14 @@ pub fn set_saved_width(widths: &mut ColumnWidths, width: Column, value: Option<f
 }
 
 /// A dragged width kept between the limits, in whole pixels (`Math.round(Math.min(480, Math.max(40, w)))`).
-pub fn clamp_width(width: f32) -> f32 {
+pub(super) fn clamp_width(width: f32) -> f32 {
     // Math.round rounds halves up; the limits are whole, so the clamp can come first.
     (width.clamp(MIN_WIDTH, MAX_WIDTH) + 0.5).floor()
 }
 
 /// The tracks of a row for a list this wide, in rems: all of them, the narrow list's (under 42rem), a narrow pane's
 /// (under 26rem) or just the names (under 15rem). The limits are inclusive.
-pub fn tracks_for(columns: &[ColumnId], located: bool, width_in_rems: f32) -> Vec<GridTrack> {
+pub(super) fn tracks_for(columns: &[ColumnId], located: bool, width_in_rems: f32) -> Vec<GridTrack> {
     let tracks = grid_tracks(columns, located);
     if width_in_rems <= 15. {
         vec![GridTrack::Name]
@@ -82,13 +82,13 @@ pub fn tracks_for(columns: &[ColumnId], located: bool, width_in_rems: f32) -> Ve
 }
 
 /// The least room the name keeps, in rems: past it, columns go (`leave_room`).
-pub const NAME_ROOM: f32 = 14.;
+pub(super) const NAME_ROOM: f32 = 14.;
 
 /// Takes columns out of `tracks` while those left would give the name less than `room` of `total` (in the unit
 /// `width_of` answers): the last that a narrow list leaves out first, then the last that a narrow pane does. A
 /// column no list leaves out stays. The breakpoints of [`tracks_for`] alone let the marks' wide columns squeeze
 /// the name to nothing.
-pub fn leave_room(tracks: &mut Vec<GridTrack>, width_of: impl Fn(ColumnId) -> f32, total: f32, room: f32) {
+pub(super) fn leave_room(tracks: &mut Vec<GridTrack>, width_of: impl Fn(ColumnId) -> f32, total: f32, room: f32) {
     use glint_model::columns::DropAt;
     let fixed = |tracks: &[GridTrack]| -> f32 {
         tracks
@@ -118,7 +118,7 @@ pub fn leave_room(tracks: &mut Vec<GridTrack>, width_of: impl Fn(ColumnId) -> f3
 }
 
 /// Where a search result is, below the folder that was searched ("" when right in it).
-pub fn relative_to(scope: &str) -> impl Fn(&str) -> String + use<> {
+pub(super) fn relative_to(scope: &str) -> impl Fn(&str) -> String + use<> {
     let scope = scope.to_string();
     let base = scope.trim_end_matches(['\\', '/']).to_lowercase();
     move |path: &str| {

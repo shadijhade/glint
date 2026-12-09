@@ -91,7 +91,7 @@ pub struct Wider {
 }
 
 /// What a flat view asks the engine: every file (the index answers a filter alone, fd lists every name).
-pub const FLAT_QUERY: &str = "files:";
+pub(super) const FLAT_QUERY: &str = "files:";
 
 impl Wider {
     /// The same search again where it was run (F5, "Search again").

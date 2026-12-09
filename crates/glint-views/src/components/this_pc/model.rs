@@ -11,18 +11,18 @@ use std::path::{Path, PathBuf};
 
 /// The folders' cards are at least 10.5rem wide, with the same gap between them as the drives' (every card of a
 /// section the same width, the row shared out between them, the last row left-aligned: see [`card_width`]).
-pub const FOLDER_TILE_REM: f32 = 10.5;
+pub(super) const FOLDER_TILE_REM: f32 = 10.5;
 /// See [`FOLDER_TILE_REM`].
-pub const FOLDER_GAP_REM: f32 = 0.75;
+pub(super) const FOLDER_GAP_REM: f32 = 0.75;
 /// The drives' cards are at least 21rem wide (room for a name, NTFS, the temperature and the percent on one line)
 /// with `gap-3` between them.
-pub const DRIVE_TILE_REM: f32 = 21.;
+pub(super) const DRIVE_TILE_REM: f32 = 21.;
 /// See [`DRIVE_TILE_REM`].
-pub const DRIVE_GAP_REM: f32 = 0.75;
+pub(super) const DRIVE_GAP_REM: f32 = 0.75;
 
 /// How much of a drive is used, as a whole percentage (`Math.round(((total - free) / total) * 100)`). A drive
 /// with no size reads 0. Free space above the size (which Windows never reports) counts as nothing used.
-pub fn used_percent(total: u64, free: u64) -> u32 {
+pub(super) fn used_percent(total: u64, free: u64) -> u32 {
     if total == 0 {
         return 0;
     }
@@ -33,13 +33,13 @@ pub fn used_percent(total: u64, free: u64) -> u32 {
 }
 
 /// A drive nearly full: its tile and its percentage turn red.
-pub fn nearly_full(percent: u32) -> bool {
+pub(super) fn nearly_full(percent: u32) -> bool {
     percent >= 90
 }
 
 /// The summary over the drives that have a size.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Totals {
+pub(super) struct Totals {
     /// All the capacity of the drives that have a size, in bytes.
     pub capacity: u64,
     /// Their free space, in bytes.
@@ -51,7 +51,7 @@ pub struct Totals {
 }
 
 /// The summary for the drives, or None when none of them has a size (nothing shows then).
-pub fn totals(drives: &[Drive]) -> Option<Totals> {
+pub(super) fn totals(drives: &[Drive]) -> Option<Totals> {
     let ready = drives.iter().filter(|d| d.total > 0);
     let capacity = ready.clone().fold(0u64, |sum, d| sum.saturating_add(d.total));
     let free = ready.fold(0u64, |sum, d| sum.saturating_add(d.free));
@@ -68,31 +68,31 @@ pub fn totals(drives: &[Drive]) -> Option<Totals> {
 }
 
 /// A drive's path without its trailing separator: "C:" for "C:\".
-pub fn letters(path: &str) -> &str {
+pub(super) fn letters(path: &str) -> &str {
     path.strip_suffix('\\').unwrap_or(path)
 }
 
 /// Whether a drive's tile offers the quick actions: a drive with a size, or a removable or disc drive (which
 /// can be ejected even when it's empty).
-pub fn has_actions(kind: DriveKind, total: u64) -> bool {
+pub(super) fn has_actions(kind: DriveKind, total: u64) -> bool {
     total > 0 || is_ejectable(kind)
 }
 
 /// Removable drives and discs get the eject button.
-pub fn is_ejectable(kind: DriveKind) -> bool {
+pub(super) fn is_ejectable(kind: DriveKind) -> bool {
     matches!(kind, DriveKind::Removable | DriveKind::Cdrom)
 }
 
 /// Whether a drop of `paths` on the tile at `dest` is taken. Not on a CD or DVD drive (`disc`: its disc is read-only),
 /// not into an archive (read-only), and not where every file already is, so the tile doesn't light for them.
-pub fn drop_accepted(paths: &[PathBuf], dest: &str, disc: bool) -> bool {
+pub(super) fn drop_accepted(paths: &[PathBuf], dest: &str, disc: bool) -> bool {
     !disc && !in_archive_path(dest) && paths.iter().any(|path| droppable(path, Path::new(dest)))
 }
 
 /// Where the focus goes from a tile. The view maps the arrow keys to these, reversing left and right in
 /// Arabic.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Step {
+pub(super) enum Step {
     /// The next tile in reading order.
     Next,
     /// The previous tile in reading order.
@@ -109,7 +109,7 @@ pub enum Step {
 
 /// How many columns a grid of tiles `min` wide (with `gap` between them) has in `width`: what
 /// `repeat(auto-fill, minmax(min, 1fr))` gives. Never less than one.
-pub fn grid_columns(width: f32, min: f32, gap: f32) -> usize {
+pub(super) fn grid_columns(width: f32, min: f32, gap: f32) -> usize {
     if width.is_nan() || width <= 0. || min + gap <= 0. {
         return 1;
     }
@@ -120,7 +120,7 @@ pub fn grid_columns(width: f32, min: f32, gap: f32) -> usize {
 
 /// The width of one card in a grid of cards at least `min` wide with `gap` between them, in a row `width` wide:
 /// the row shared out between as many columns as fit. None until the row has been measured.
-pub fn card_width(width: f32, min: f32, gap: f32) -> Option<f32> {
+pub(super) fn card_width(width: f32, min: f32, gap: f32) -> Option<f32> {
     if width.is_nan() || width <= 0. {
         return None;
     }
@@ -130,7 +130,7 @@ pub fn card_width(width: f32, min: f32, gap: f32) -> Option<f32> {
 
 /// The tile a step from `index` lands on. The folders are tiles `0..known` and the drives follow them; each
 /// grid has its own columns. None when the step leaves the tiles (or there are none).
-pub fn step(
+pub(super) fn step(
     index: usize,
     step: Step,
     known: usize,
@@ -180,7 +180,7 @@ pub fn step(
 
 /// What the instant search card says, before it is translated.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Words {
+pub(super) enum Words {
     /// The service isn't running: the offer to turn it on.
     Offer,
     /// It runs, but lists no drive yet: "Instant search is starting…".
@@ -195,7 +195,7 @@ pub enum Words {
 /// The card shown above the drives while instant search is off, starting, reading a drive or has a drive that
 /// failed.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Card {
+pub(super) struct Card {
     pub words: Words,
     /// A spinner instead of the bolt: the service runs and is starting or reading a drive.
     pub busy: bool,
@@ -205,14 +205,14 @@ pub struct Card {
 
 /// The card's button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Button {
+pub(super) enum Button {
     TurnOn,
     Retry,
 }
 
 /// The card for what the service said, or None when there is nothing to offer or say: the service wasn't asked
 /// yet, Settings explains the states a click can't fix (another account's service, an impostor), or all is well.
-pub fn card(index: Option<&Index>) -> Option<Card> {
+pub(super) fn card(index: Option<&Index>) -> Option<Card> {
     let index = index?;
     if matches!(index.state, IndexState::NoAccess | IndexState::Untrusted) {
         return None;

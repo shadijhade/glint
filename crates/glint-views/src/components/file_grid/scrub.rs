@@ -28,7 +28,7 @@ impl ScrubSlot {
     /// The pointer came onto the tile of the video at `path`, whose thumbnail is `thumb` logical pixels across on
     /// a screen of `scale`: an overlay is made for it (the one for another tile is dropped). Whether the grid needs
     /// drawing again is for the caller to say.
-    pub fn enter(&mut self, path: &Path, thumb: f32, scale: f32, cx: &mut Context<super::FileGrid>) {
+    pub(super) fn enter(&mut self, path: &Path, thumb: f32, scale: f32, cx: &mut Context<super::FileGrid>) {
         if self.current.as_ref().is_some_and(|(p, _)| p == path) {
             return;
         }
@@ -39,7 +39,7 @@ impl ScrubSlot {
 
     /// The pointer left the tile of `path`: its overlay is dropped (not another tile's, which may have been entered
     /// already). Whether anything changed.
-    pub fn leave(&mut self, path: &Path) -> bool {
+    pub(super) fn leave(&mut self, path: &Path) -> bool {
         if self.current.as_ref().is_some_and(|(p, _)| p == path) {
             self.current = None;
             return true;
@@ -48,18 +48,18 @@ impl ScrubSlot {
     }
 
     /// Drops whatever overlay there is.
-    pub fn clear(&mut self) {
+    pub(super) fn clear(&mut self) {
         self.current = None;
     }
 
     /// The path the overlay is over.
     #[cfg(test)]
-    pub fn path(&self) -> Option<&Path> {
+    pub(super) fn path(&self) -> Option<&Path> {
         self.current.as_ref().map(|(p, _)| p.as_path())
     }
 
     /// The overlay and the path it is over, for a frame.
-    pub fn current(&self) -> Option<(PathBuf, Entity<Scrub>)> {
+    pub(super) fn current(&self) -> Option<(PathBuf, Entity<Scrub>)> {
         self.current.clone()
     }
 }

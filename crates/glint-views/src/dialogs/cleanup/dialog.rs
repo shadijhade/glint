@@ -328,11 +328,12 @@ pub fn open(window: &mut Window, cx: &mut App, root: &str) {
 }
 
 /// [`open`] on `kind`, or the one picked last.
-pub fn open_kind(window: &mut Window, cx: &mut App, root: &str, kind: Option<Kind>) {
+pub(super) fn open_kind(window: &mut Window, cx: &mut App, root: &str, kind: Option<Kind>) {
     open_with(window, cx, root, kind, core_source());
 }
 
-/// [`open_kind`] with a [`Source`] of your own (tests pass fakes). Returns the dialog's view.
+/// [`open`] on `kind`, or the one picked last, with a [`Source`] of your own (tests pass fakes). Returns the dialog's
+/// view.
 pub fn open_with(
     window: &mut Window,
     cx: &mut App,

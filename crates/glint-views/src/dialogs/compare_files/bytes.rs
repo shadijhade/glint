@@ -23,7 +23,7 @@ enum Slot {
 
 /// Where the first difference between the files is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum First {
+pub(super) enum First {
     /// Still looking.
     Looking,
     /// The files are the same.
@@ -44,7 +44,7 @@ impl First {
 
 /// Both files' bytes side by side in hex, 16 to a row, with the next and previous place they
 /// differ. The bytes are read 64 KB at a time as rows are drawn.
-pub struct BytesPane {
+pub(super) struct BytesPane {
     backend: Arc<dyn Backend>,
     left: String,
     right: String,
@@ -73,7 +73,7 @@ struct BytesFrame {
 
 impl BytesPane {
     /// The bytes of `left` and `right`; the first window and the first difference are asked for at once.
-    pub fn new(
+    pub(super) fn new(
         backend: Arc<dyn Backend>,
         left: &Side,
         right: &Side,
@@ -122,13 +122,13 @@ impl BytesPane {
 
     /// The difference the list is at.
     #[cfg(test)]
-    pub fn shown_offset(&self) -> Option<u64> {
+    pub(super) fn shown_offset(&self) -> Option<u64> {
         self.shown
     }
 
     /// Where the first difference is.
     #[cfg(test)]
-    pub fn first_difference(&self) -> First {
+    pub(super) fn first_difference(&self) -> First {
         self.first
     }
 
@@ -184,7 +184,7 @@ impl BytesPane {
     }
 
     /// Shows the difference at `offset`: the page it is on, scrolled to its row.
-    pub fn show(&mut self, offset: u64, cx: &mut Context<Self>) {
+    pub(super) fn show(&mut self, offset: u64, cx: &mut Context<Self>) {
         self.shown = Some(offset);
         let row = offset / BYTES_ROW;
         self.page = row / PAGE_ROWS;
@@ -194,7 +194,7 @@ impl BytesPane {
     }
 
     /// The next difference after the row the list is at (`next`).
-    pub fn next(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn next(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.busy {
             return;
         }
@@ -221,7 +221,7 @@ impl BytesPane {
     }
 
     /// The last difference before the row the list is at (`prev`).
-    pub fn prev(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn prev(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let shown = self.shown.unwrap_or(0);
         if self.busy || shown == 0 {
             return;
@@ -273,7 +273,7 @@ impl BytesPane {
     }
 
     /// Page Up and Page Down on the list.
-    pub fn page(&mut self, down: bool) -> bool {
+    pub(super) fn page(&mut self, down: bool) -> bool {
         page_list(&self.scroll, down)
     }
 

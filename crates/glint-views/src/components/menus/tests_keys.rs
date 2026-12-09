@@ -213,7 +213,7 @@ fn walk<'a>(nodes: &'a [Node], menus: &mut Vec<&'a str>, found: Found<'a, '_>) -
 }
 
 /// The key of every row of `nodes` that can be chosen, in the menu's order, each once.
-pub fn keys(nodes: &[Node]) -> Vec<String> {
+pub(super) fn keys(nodes: &[Node]) -> Vec<String> {
     let mut all: Vec<String> = Vec::new();
     walk(nodes, &mut Vec::new(), &mut |_, entry| {
         if let Some(key) = entry.run.key()
@@ -227,7 +227,7 @@ pub fn keys(nodes: &[Node]) -> Vec<String> {
 }
 
 /// How many rows a menu's top level has: rows and submenus (not the strip's buttons, headings or lines).
-pub fn top_rows(nodes: &[Node]) -> usize {
+pub(super) fn top_rows(nodes: &[Node]) -> usize {
     nodes
         .iter()
         .filter(|node| matches!(node, Node::Item(_) | Node::Menu { .. }))

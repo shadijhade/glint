@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 /// How two pictures are shown (`PictureMode`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PictureMode {
+pub(super) enum PictureMode {
     Side,
     Swipe,
     Onion,
@@ -74,7 +74,7 @@ pub(super) fn bmp_of(width: u32, height: u32, bgra: &[u8]) -> Vec<u8> {
 /// Compares two pictures' pixels: pixels that differ by more than `tolerance` percent in any channel are red, the rest
 /// a faint gray of the first picture. Works at most [`DIFF_SIDE`] pixels on a side. Returns the BMP of it with its
 /// size, and how many pixels differ of how many.
-pub fn pixel_diff(a: &RenderImage, b: &RenderImage, tolerance: u32) -> Option<(Vec<u8>, u32, u32, u64, u64)> {
+pub(super) fn pixel_diff(a: &RenderImage, b: &RenderImage, tolerance: u32) -> Option<(Vec<u8>, u32, u32, u64, u64)> {
     let ((aw, ah), (bw, bh)) = (pixels_of(a), pixels_of(b));
     if aw == 0 || ah == 0 || bw == 0 || bh == 0 {
         return None;
@@ -132,7 +132,7 @@ pub fn pixel_diff(a: &RenderImage, b: &RenderImage, tolerance: u32) -> Option<(V
 }
 
 /// Two pictures side by side, swiped, blended or compared pixel by pixel.
-pub struct PicturesPane {
+pub(super) struct PicturesPane {
     sides: [Side; 2],
     pictures: [Loaded; 2],
     mode: PictureMode,
@@ -153,7 +153,7 @@ pub struct PicturesPane {
 
 impl PicturesPane {
     /// The two pictures; both are read and decoded in the background at once.
-    pub fn new(left: &Side, right: &Side, focus: FocusHandle, cx: &mut Context<Self>) -> Self {
+    pub(super) fn new(left: &Side, right: &Side, focus: FocusHandle, cx: &mut Context<Self>) -> Self {
         let pane = Self {
             sides: [left.clone(), right.clone()],
             pictures: [Loaded::Loading, Loaded::Loading],
@@ -192,12 +192,12 @@ impl PicturesPane {
 
     /// The mode shown.
     #[cfg(test)]
-    pub fn mode(&self) -> PictureMode {
+    pub(super) fn mode(&self) -> PictureMode {
         self.mode
     }
 
     /// The two pictures' sizes once decoded.
-    pub fn dimensions(&self) -> [Option<(u32, u32)>; 2] {
+    pub(super) fn dimensions(&self) -> [Option<(u32, u32)>; 2] {
         [0, 1].map(|n| match &self.pictures[n] {
             Loaded::Ready(image) => Some(pixels_of(image)),
             _ => None,
@@ -206,12 +206,12 @@ impl PicturesPane {
 
     /// How many pixels differ of how many, once worked out.
     #[cfg(test)]
-    pub fn difference(&self) -> Option<(u64, u64)> {
+    pub(super) fn difference(&self) -> Option<(u64, u64)> {
         self.diff.as_ref().map(|d| (d.changed, d.total))
     }
 
     /// Lets the pictures go of the GPU's atlas; call before the pane is dropped.
-    pub fn release(&mut self, window: &mut Window) {
+    pub(super) fn release(&mut self, window: &mut Window) {
         for picture in &mut self.pictures {
             if let Loaded::Ready(image) = std::mem::replace(picture, Loaded::Loading) {
                 window.drop_image(image).ok();

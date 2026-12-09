@@ -8,7 +8,7 @@ use std::ops::Range;
 
 /// A contiguous run of changed rows, with the lines each side holds in it (`ChangeBlock`).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ChangeBlock {
+pub(super) struct ChangeBlock {
     /// Rows `[start_row, end_row)` of the comparison.
     pub start_row: usize,
     pub end_row: usize,
@@ -21,7 +21,7 @@ pub struct ChangeBlock {
 /// A comparison with what is worked out from it once, in the background: the change blocks and which block
 /// each row is in.
 #[derive(Debug)]
-pub struct Analysis {
+pub(super) struct Analysis {
     pub compare: TextCompare,
     pub blocks: Vec<ChangeBlock>,
     /// The block of each row, `u32::MAX` for an unchanged row.
@@ -33,7 +33,7 @@ pub struct Analysis {
 
 impl Analysis {
     /// Works out the blocks of `compare`.
-    pub fn of(compare: TextCompare) -> Self {
+    pub(super) fn of(compare: TextCompare) -> Self {
         let blocks = change_blocks(&compare);
         let mut row_block = vec![u32::MAX; compare.rows.len()];
         for (index, block) in blocks.iter().enumerate() {
@@ -52,7 +52,7 @@ impl Analysis {
     }
 
     /// The block row `row` is in, if it is a changed row.
-    pub fn block_of(&self, row: usize) -> Option<usize> {
+    pub(super) fn block_of(&self, row: usize) -> Option<usize> {
         self.row_block
             .get(row)
             .copied()
@@ -61,7 +61,7 @@ impl Analysis {
     }
 
     /// The lines of one side (0 left, 1 right).
-    pub fn lines(&self, side: usize) -> &[String] {
+    pub(super) fn lines(&self, side: usize) -> &[String] {
         if side == 0 {
             &self.compare.left
         } else {
@@ -71,7 +71,7 @@ impl Analysis {
 
     /// What changed in line `line` of `side`, as UTF-16 ranges; `None` when the line is unchanged and an empty
     /// list when the whole line is.
-    pub fn changes(&self, side: usize, line: usize) -> Option<&Vec<[u32; 2]>> {
+    pub(super) fn changes(&self, side: usize, line: usize) -> Option<&Vec<[u32; 2]>> {
         let line = u32::try_from(line).ok()?;
         if side == 0 {
             self.compare.left_changes.get(&line)
@@ -98,7 +98,7 @@ fn insertion_point(rows: &[[Option<u32>; 2]], start_row: usize, side: usize) -> 
 }
 
 /// The contiguous changed blocks with their line ranges on each side (`blocks`).
-pub fn change_blocks(compare: &TextCompare) -> Vec<ChangeBlock> {
+pub(super) fn change_blocks(compare: &TextCompare) -> Vec<ChangeBlock> {
     let rows = &compare.rows;
     let mut list = Vec::new();
     let mut i = 0;
@@ -136,7 +136,7 @@ pub fn change_blocks(compare: &TextCompare) -> Vec<ChangeBlock> {
 
 /// Which rows are shown (`RowFilter`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RowFilter {
+pub(super) enum RowFilter {
     All,
     /// The changes with three lines around each.
     Context,
@@ -146,13 +146,13 @@ pub enum RowFilter {
 
 /// A line of the list: a row, or a fold of unchanged rows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Item {
+pub(super) enum Item {
     Row { row: usize, block: Option<usize> },
     Fold { start: usize, end: usize, count: usize },
 }
 
 /// The list's lines for `filter`, with the folds in `expanded` (keyed by their first row) opened.
-pub fn visible_items(analysis: &Analysis, filter: RowFilter, expanded: &HashSet<usize>) -> Vec<Item> {
+pub(super) fn visible_items(analysis: &Analysis, filter: RowFilter, expanded: &HashSet<usize>) -> Vec<Item> {
     let total = analysis.compare.rows.len();
     let row_item = |row: usize| Item::Row {
         row,
@@ -198,7 +198,7 @@ pub fn visible_items(analysis: &Analysis, filter: RowFilter, expanded: &HashSet<
 }
 
 /// The index in `items` of the row `row`, if it is shown.
-pub fn visible_index_of(items: &[Item], row: usize) -> Option<usize> {
+pub(super) fn visible_index_of(items: &[Item], row: usize) -> Option<usize> {
     let first = |item: &Item| match *item {
         Item::Row { row, .. } => row,
         Item::Fold { start, .. } => start,
@@ -211,7 +211,7 @@ pub fn visible_index_of(items: &[Item], row: usize) -> Option<usize> {
 }
 
 /// The rows where either side has `query` in its line, ignoring case.
-pub fn matching_rows(compare: &TextCompare, query: &str) -> Vec<usize> {
+pub(super) fn matching_rows(compare: &TextCompare, query: &str) -> Vec<usize> {
     if query.is_empty() {
         return Vec::new();
     }
@@ -230,7 +230,7 @@ pub fn matching_rows(compare: &TextCompare, query: &str) -> Vec<usize> {
 }
 
 /// Where `query` is in `text`, ignoring case: UTF-8 byte ranges in `text`, in order and not overlapping.
-pub fn find_spans_in_line(text: &str, query: &str) -> Vec<Range<usize>> {
+pub(super) fn find_spans_in_line(text: &str, query: &str) -> Vec<Range<usize>> {
     let needle: Vec<char> = query.to_lowercase().chars().collect();
     if needle.is_empty() {
         return Vec::new();
@@ -266,7 +266,7 @@ pub fn find_spans_in_line(text: &str, query: &str) -> Vec<Range<usize>> {
 /// A line ready to draw: tabs spread to tab stops of four, a very long line cut, and the way from the positions the
 /// comparison gives (UTF-16 units) and the ones the search gives (bytes of the original) to bytes of what is drawn,
 /// which is what GPUI's text runs count.
-pub struct Shaped {
+pub(super) struct Shaped {
     pub text: String,
     /// At every character boundary of the original: its UTF-16 offset, its byte offset, its byte offset drawn.
     bounds: Vec<(u32, usize, usize)>,
@@ -276,7 +276,7 @@ pub struct Shaped {
 
 impl Shaped {
     /// Shapes `text`.
-    pub fn new(text: &str) -> Self {
+    pub(super) fn new(text: &str) -> Self {
         let mut out = String::with_capacity(text.len());
         let mut bounds = Vec::with_capacity(text.len() + 1);
         let (mut utf16, mut column) = (0u32, 0usize);
@@ -312,13 +312,13 @@ impl Shaped {
     }
 
     /// The drawn byte of the first character boundary at or after UTF-16 offset `at`.
-    pub fn offset_from_utf16(&self, at: u32) -> usize {
+    pub(super) fn offset_from_utf16(&self, at: u32) -> usize {
         let i = self.bounds.partition_point(|b| b.0 < at);
         self.bounds.get(i).map_or(self.limit, |b| b.2.min(self.limit))
     }
 
     /// The drawn byte of the first character boundary at or after byte `at` of the original.
-    pub fn offset_from_byte(&self, at: usize) -> usize {
+    pub(super) fn offset_from_byte(&self, at: usize) -> usize {
         let i = self.bounds.partition_point(|b| b.1 < at);
         self.bounds.get(i).map_or(self.limit, |b| b.2.min(self.limit))
     }
@@ -326,7 +326,7 @@ impl Shaped {
 
 /// How a run of a line is marked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Mark {
+pub(super) enum Mark {
     /// What changed in the line.
     Change,
     /// A hit of the find box (drawn over a change).
@@ -336,7 +336,7 @@ pub enum Mark {
 /// The marked runs of a drawn line, in order and not overlapping: `changes` (UTF-16 ranges from the comparison; an end
 /// before its start or past the line is cut to it) and `finds` (byte ranges of the original), where a find wins over a
 /// change.
-pub fn marks(shaped: &Shaped, changes: &[[u32; 2]], finds: &[Range<usize>]) -> Vec<(Range<usize>, Mark)> {
+pub(super) fn marks(shaped: &Shaped, changes: &[[u32; 2]], finds: &[Range<usize>]) -> Vec<(Range<usize>, Mark)> {
     let change_ranges: Vec<Range<usize>> = changes
         .iter()
         .map(|[s, e]| shaped.offset_from_utf16(*s)..shaped.offset_from_utf16(*e))
@@ -375,7 +375,7 @@ pub fn marks(shaped: &Shaped, changes: &[[u32; 2]], finds: &[Range<usize>]) -> V
 
 /// One side of a row of bytes: the hex cells (a space between, and one more after the eighth) and the
 /// characters, each with its byte's range in them, and whether it differs from the other side.
-pub struct ByteRow {
+pub(super) struct ByteRow {
     pub cells: String,
     pub cell_ranges: Vec<Range<usize>>,
     pub chars: String,
@@ -383,7 +383,7 @@ pub struct ByteRow {
 }
 
 /// The text of `row` (the bytes there are, up to 16) for one side; missing bytes are blanks.
-pub fn byte_row(row: &[u8]) -> ByteRow {
+pub(super) fn byte_row(row: &[u8]) -> ByteRow {
     let mut cells = String::new();
     let mut cell_ranges = Vec::new();
     let mut chars = String::new();
@@ -418,7 +418,7 @@ pub fn byte_row(row: &[u8]) -> ByteRow {
 
 /// Which bytes of `mine` differ from `other` at the same place (`differs`): all of them where the other side
 /// has none.
-pub fn differing(mine: &[u8], other: &[u8]) -> Vec<bool> {
+pub(super) fn differing(mine: &[u8], other: &[u8]) -> Vec<bool> {
     mine.iter()
         .enumerate()
         .map(|(k, byte)| other.get(k).is_none_or(|o| o != byte))

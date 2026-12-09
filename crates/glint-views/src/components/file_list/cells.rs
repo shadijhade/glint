@@ -48,12 +48,12 @@ const HOT_FOR_MS: i64 = 3_600_000;
 /// A size bar only shows where it says something: 40% of the biggest here or more.
 const BAR_FROM: f64 = 40.;
 /// How many rows the biggest size is looked for in (`Math.min(rows.length, 4000)`).
-pub const BIGGEST_OF: usize = 4000;
+pub(super) const BIGGEST_OF: usize = 4000;
 
 /// A folder's size: the index's total for a search result (or the Recycle Bin's, with `located`), else its size
 /// measured here (`sizes`: the subfolders of the open folder, by name, from `Explorer::size_run`). A folder nobody has
 /// measured has none.
-pub fn size_of(entry: &FileEntry, located: bool, sizes: Option<&HashMap<String, u64>>) -> Option<u64> {
+pub(super) fn size_of(entry: &FileEntry, located: bool, sizes: Option<&HashMap<String, u64>>) -> Option<u64> {
     if entry.dir {
         if located {
             (entry.size > 0).then_some(entry.size)
@@ -66,7 +66,7 @@ pub fn size_of(entry: &FileEntry, located: bool, sizes: Option<&HashMap<String, 
 }
 
 /// What the Size column says: the size, or "…" for a folder whose size is still being measured, else nothing.
-pub fn size_words(entry: &FileEntry, size: Option<u64>, measuring: bool) -> String {
+pub(super) fn size_words(entry: &FileEntry, size: Option<u64>, measuring: bool) -> String {
     match size {
         Some(size) => format_size(size),
         None if entry.dir && measuring => "…".to_string(),
@@ -82,7 +82,7 @@ pub fn drop_path(entry: &FileEntry) -> Option<&Path> {
 }
 
 /// Why an item in an archive can't be opened, for its lock mark.
-pub fn lock_reason(entry: &FileEntry) -> SharedString {
+pub(super) fn lock_reason(entry: &FileEntry) -> SharedString {
     if entry.attrs & attr::ENCRYPTED != 0 {
         t!("Password-protected")
     } else {
@@ -91,7 +91,7 @@ pub fn lock_reason(entry: &FileEntry) -> SharedString {
 }
 
 /// The size bar's share: whole percent of the biggest, or 0 below 40%.
-pub fn size_percent(size: Option<u64>, max: u64) -> u32 {
+pub(super) fn size_percent(size: Option<u64>, max: u64) -> u32 {
     let Some(size) = size.filter(|&s| s > 0) else { return 0 };
     if max == 0 {
         return 0;
@@ -106,7 +106,7 @@ pub fn size_percent(size: Option<u64>, max: u64) -> u32 {
 }
 
 /// The biggest size among the first rows, which the bars are shares of.
-pub fn biggest(rows: &crate::explorer::Rows, located: bool, sizes: Option<&HashMap<String, u64>>) -> u64 {
+pub(super) fn biggest(rows: &crate::explorer::Rows, located: bool, sizes: Option<&HashMap<String, u64>>) -> u64 {
     (0..rows.len().min(BIGGEST_OF))
         .filter_map(|i| rows.get(i).and_then(|e| size_of(e, located, sizes)))
         .max()

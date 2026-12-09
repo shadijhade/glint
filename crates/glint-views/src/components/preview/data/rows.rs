@@ -51,7 +51,7 @@ pub(super) struct Row {
 }
 
 /// A key as the tree writes it (`keyText`): a plain word as it is, anything else in quotes.
-pub fn key_text(key: &str) -> String {
+pub(super) fn key_text(key: &str) -> String {
     let mut chars = key.chars();
     let plain = matches!(chars.next(), Some(c) if c.is_ascii_alphabetic() || c == '_' || c == '$')
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$' || c == '-');
@@ -138,7 +138,7 @@ pub(super) fn value_at<'a>(values: &'a [JsonValue], root: usize, steps: &[usize]
 }
 
 /// A value as `JSON.stringify(value, null, 2)` writes it (numbers as they were written).
-pub fn pretty_json(value: &JsonValue) -> String {
+pub(super) fn pretty_json(value: &JsonValue) -> String {
     fn write(value: &JsonValue, indent: usize, out: &mut String) {
         match value {
             JsonValue::Array(items) if !items.is_empty() => {

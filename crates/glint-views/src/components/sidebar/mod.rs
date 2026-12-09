@@ -39,7 +39,6 @@ use std::sync::Arc;
 use theme::{KindTone, Tokens};
 
 /// What a press on a label or a tag runs (the window's tests run it as the sidebar would).
-#[cfg(any(test, feature = "test-support"))]
 pub use rows::{label_search, tag_search};
 pub use sources::Sources;
 pub use tree::{Tree, reveal_chain};

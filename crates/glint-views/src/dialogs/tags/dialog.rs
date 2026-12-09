@@ -11,7 +11,7 @@ use glint_model::paths::base_name;
 
 /// Where reading the items' tags stands.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum State {
+pub(super) enum State {
     /// Reading them.
     Loading,
     /// Read: `shared` holds what every item has.
@@ -21,10 +21,10 @@ pub enum State {
 }
 
 /// Every tag in use, each with how many items have it (core's `marks_all`).
-pub type Known = Vec<(String, u64)>;
+pub(super) type Known = Vec<(String, u64)>;
 
 /// Where the known tags come from: a boxed async fn, so tests inject one.
-pub type Source = Box<dyn Fn() -> Fut<Known> + Send + Sync>;
+pub(super) type Source = Box<dyn Fn() -> Fut<Known> + Send + Sync>;
 
 actions!(tags_dialog, [TakeSuggestion]);
 
@@ -48,7 +48,7 @@ const MOST_SUGGESTED: usize = 8;
 const MOST_ROWS_LOOKED_AT: usize = 2000;
 
 /// The app's source: every tag in use on this PC, from the index and the ledger.
-pub fn core_source() -> Source {
+pub(super) fn core_source() -> Source {
     Box::new(|| {
         Box::pin(async {
             let counts = glint_core::marks::marks_all().await?;
@@ -91,7 +91,7 @@ pub(super) fn split_typing(text: &str) -> (Vec<String>, &str) {
 /// The tags to suggest for the tag being typed in `text`: those that start with it, then those that contain it
 /// (any case); within each, those `here` (lower case) first, then the most used first. Tags in `have` (what the items
 /// have) and tags already typed are left out; at most [`MOST_SUGGESTED`]. Nothing typed, nothing suggested.
-pub fn suggestions(
+pub(super) fn suggestions(
     text: &str,
     known: &[(String, u64)],
     here: &std::collections::HashSet<String>,
@@ -132,7 +132,7 @@ pub(super) fn with_chosen(text: &str, tag: &str) -> String {
 }
 
 /// The tags of the items being edited, read from the files.
-pub struct TagsEdit {
+pub(super) struct TagsEdit {
     paths: Vec<String>,
     shared: Vec<String>,
     /// Every tag any of the items has.
@@ -148,12 +148,12 @@ pub struct TagsEdit {
 impl TagsEdit {
     /// Reads the tags of `paths` through `backend`, on core's runtime. It suggests the recent tags.
     #[cfg(test)]
-    pub fn new(paths: Vec<String>, backend: &dyn Backend, cx: &mut Context<Self>) -> Self {
+    pub(super) fn new(paths: Vec<String>, backend: &dyn Backend, cx: &mut Context<Self>) -> Self {
         Self::start(paths, backend, None, std::collections::HashSet::default(), cx)
     }
 
     /// `new`, asking `source` once for the tags in use; `here` are the ones this folder uses (lower case).
-    pub fn with_source(
+    pub(super) fn with_source(
         paths: Vec<String>,
         backend: &dyn Backend,
         source: Source,
@@ -212,23 +212,23 @@ impl TagsEdit {
     }
 
     /// The items being edited.
-    pub fn paths(&self) -> &[String] {
+    pub(super) fn paths(&self) -> &[String] {
         &self.paths
     }
 
     /// The tags every item has (empty until read).
-    pub fn shared(&self) -> &[String] {
+    pub(super) fn shared(&self) -> &[String] {
         &self.shared
     }
 
     /// Where reading stands.
-    pub fn state(&self) -> &State {
+    pub(super) fn state(&self) -> &State {
         &self.state
     }
 
     /// The tags to suggest for what is typed in the box: from what is in memory, nothing is asked. `recent` stand
     /// in while the tags in use are not known.
-    pub fn suggest(&self, text: &str, recent: &[String]) -> Vec<String> {
+    pub(super) fn suggest(&self, text: &str, recent: &[String]) -> Vec<String> {
         if let Some(known) = &self.known {
             suggestions(text, known, &self.here, &self.have)
         } else {
@@ -240,7 +240,7 @@ impl TagsEdit {
 
 /// "Edit tags…": the tags the items share, as text to change (commas between them), with the color tags and
 /// the ones used lately a click away. What is taken off comes off every item; what is added goes on all.
-pub struct TagsDialog {
+pub(super) struct TagsDialog {
     model: Entity<TagsEdit>,
     tags: Entity<Tags>,
     input: Entity<InputState>,
@@ -253,7 +253,12 @@ pub struct TagsDialog {
 
 impl TagsDialog {
     /// A dialog for the items `model` reads.
-    pub fn new(model: Entity<TagsEdit>, tags: Entity<Tags>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(super) fn new(
+        model: Entity<TagsEdit>,
+        tags: Entity<Tags>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         bind_suggest_keys(cx);
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Work, Taxes 2026, Red")));
         let on_input = cx.subscribe_in(&input, window, |this, _, event: &InputEvent, window, cx| match event {
@@ -298,7 +303,7 @@ impl TagsDialog {
     }
 
     /// The box's focus handle, so [`open`] can start typing at once.
-    pub fn input(&self) -> &Entity<InputState> {
+    pub(super) fn input(&self) -> &Entity<InputState> {
         &self.input
     }
 
@@ -546,7 +551,7 @@ impl Render for TagsDialog {
 }
 
 /// The dialog's title: `Tags of “name”` for one item, `Tags of 3 items` for more.
-pub fn title(paths: &[String]) -> SharedString {
+pub(super) fn title(paths: &[String]) -> SharedString {
     match paths {
         [one] => t!("Tags of “{name}”", name = isolate(base_name(one).to_string())),
         _ => t!("Tags of {n} items", n = glint_model::format::format_count(paths.len())),

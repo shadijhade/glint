@@ -477,10 +477,7 @@ pub fn open(window: &mut Window, cx: &mut App, paths: &[String]) {
 }
 
 /// [`open`] for given items and a given [`Source`] (tests pass fakes). Returns the dialog's view.
-#[cfg_attr(
-    any(test, feature = "test-support"),
-    expect(clippy::implicit_hasher, reason = "the model keeps the folder's names in a std set")
-)]
+#[expect(clippy::implicit_hasher, reason = "the model keeps the folder's names in a std set")]
 pub fn open_with(
     window: &mut Window,
     cx: &mut App,
@@ -497,7 +494,7 @@ pub fn open_with(
 
 /// [`open_with`] with `pattern` in the Pattern box and `{now}` standing for `now` (Unix milliseconds): where a quick
 /// rename goes on when a name needs the person's eye (one that's taken, or that two items would share).
-pub fn open_with_pattern(
+pub(super) fn open_with_pattern(
     window: &mut Window,
     cx: &mut App,
     items: Vec<Item>,

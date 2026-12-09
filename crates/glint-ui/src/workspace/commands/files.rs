@@ -154,7 +154,7 @@ impl Workspace {
 
     /// Settings scrolled to `section` ("about"; a secondary window asks the main one for it). A secondary window has
     /// none of its own: it asks the main window.
-    pub fn open_settings_at(section: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn open_settings_at(section: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
         if settings::handed_to_main(window, cx, section) {
             return;
         }

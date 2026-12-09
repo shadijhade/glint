@@ -179,7 +179,6 @@ pub use open::is_disk_image;
 pub use ops::{droppable, is_bin};
 pub use ops_types::*;
 pub use rows::{HitLine, Line, RowFileMarks, RowFileMedia, Rows};
-#[cfg(any(test, feature = "test-support"))]
 pub use rows::{RowSpec, build_rows};
 pub use source::{Fut, Source};
 pub use tab::{Selection, Tab};

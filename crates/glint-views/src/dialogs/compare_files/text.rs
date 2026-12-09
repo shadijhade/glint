@@ -19,11 +19,11 @@ mod model;
 mod toolbar;
 
 pub(super) use helpers::{pill, side_tone};
-pub use model::{State, TextEvent, TextModel};
+pub(super) use model::{State, TextEvent, TextModel};
 
 /// What the text pane asks of the dialog around it.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum PaneEvent {
+pub(super) enum PaneEvent {
     /// "Compare their bytes": the files aren't text (or are too big to be).
     ShowBytes,
 }
@@ -52,7 +52,7 @@ struct Frame {
 }
 
 /// The side-by-side text of two files with its toolbar, find box and minimap (`TextView`).
-pub struct TextPane {
+pub(super) struct TextPane {
     model: Entity<TextModel>,
     tools: Option<Entity<Tools>>,
     /// The dialog's focus: where the keyboard goes when a row or a button is used, so Alt+Down works.
@@ -75,7 +75,7 @@ impl EventEmitter<PaneEvent> for TextPane {}
 
 impl TextPane {
     /// A pane showing `model`, which it asks to compare. `tools` is the Difftastic install button's model.
-    pub fn new(
+    pub(super) fn new(
         model: Entity<TextModel>,
         tools: Option<Entity<Tools>>,
         focus: FocusHandle,
@@ -120,19 +120,19 @@ impl TextPane {
     }
 
     #[cfg(test)]
-    pub fn model(&self) -> &Entity<TextModel> {
+    pub(super) fn model(&self) -> &Entity<TextModel> {
         &self.model
     }
 
     /// The current change, 0-based.
     #[cfg(test)]
-    pub fn current_change(&self) -> Option<usize> {
+    pub(super) fn current_change(&self) -> Option<usize> {
         self.at
     }
 
     /// The rows the list shows (a fold is one).
     #[cfg(test)]
-    pub fn shown(&self) -> &[Item] {
+    pub(super) fn shown(&self) -> &[Item] {
         &self.items
     }
 
@@ -198,7 +198,7 @@ impl TextPane {
     }
 
     /// Makes change `block` (clamped) the current one and shows it.
-    pub fn select_block(&mut self, block: usize, cx: &mut Context<Self>) {
+    pub(super) fn select_block(&mut self, block: usize, cx: &mut Context<Self>) {
         let count = self.block_count();
         if count == 0 {
             self.at = None;
@@ -211,7 +211,7 @@ impl TextPane {
     }
 
     /// The next (`1`) or previous (`-1`) change (`go`).
-    pub fn go(&mut self, step: isize, cx: &mut Context<Self>) {
+    pub(super) fn go(&mut self, step: isize, cx: &mut Context<Self>) {
         if self.block_count() == 0 {
             return;
         }
@@ -236,7 +236,7 @@ impl TextPane {
     }
 
     /// Opens the find box and puts the keyboard in it (Ctrl+F).
-    pub fn open_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn open_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.find.open = true;
         let input = self.find.input.clone();
         cx.defer_in(window, move |_, window, cx| {
@@ -246,7 +246,7 @@ impl TextPane {
     }
 
     /// Closes the find box and clears its query.
-    pub fn close_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn close_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.find.open = false;
         self.find.query.clear();
         self.find.matches = Arc::new(Vec::new());

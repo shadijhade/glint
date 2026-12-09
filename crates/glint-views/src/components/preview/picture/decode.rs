@@ -56,7 +56,7 @@ pub(super) fn with_alpha(image: Arc<RenderImage>) -> (Arc<RenderImage>, bool) {
 }
 
 /// Whether any pixel of `bgra` (four bytes each) is not fully opaque.
-pub fn has_alpha(bgra: &[u8]) -> bool {
+pub(crate) fn has_alpha(bgra: &[u8]) -> bool {
     bgra.as_chunks::<4>().0.iter().any(|pixel| pixel[3] != 255)
 }
 

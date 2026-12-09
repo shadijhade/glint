@@ -20,17 +20,17 @@ use crate::updater::{self, Available, Install, Policy, Status, Updater};
 use std::time::SystemTime;
 
 /// Glint's page, for the GitHub button (`REPO_URL`).
-pub const REPO_URL: &str = "https://github.com/shadijhade/glint";
+pub(crate) const REPO_URL: &str = "https://github.com/shadijhade/glint";
 
 /// Puts this card in Settings, through its [`AboutSlot`].
-pub fn init(cx: &mut App) {
+pub(crate) fn init(cx: &mut App) {
     cx.set_global(AboutSlot(|backend, store, cx| {
         cx.new(|cx| About::new(backend, store, cx)).into()
     }));
 }
 
 /// The About card.
-pub struct About {
+pub(crate) struct About {
     backend: Arc<dyn Backend>,
     transfer: Entity<Transfer>,
     version: SharedString,
@@ -44,7 +44,7 @@ pub struct About {
 
 impl About {
     /// The card; `store` is whether this is the Microsoft Store's copy.
-    pub fn new(backend: Arc<dyn Backend>, store: bool, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(backend: Arc<dyn Backend>, store: bool, cx: &mut Context<Self>) -> Self {
         let transfer = cx.new(|_| Transfer::new(backend.clone()));
         // Only the updater feature changes it.
         let mut about = Self {
@@ -72,7 +72,7 @@ impl About {
 
     /// The settings file's row, for tests to drive.
     #[cfg(test)]
-    pub fn transfer(&self) -> &Entity<Transfer> {
+    pub(crate) fn transfer(&self) -> &Entity<Transfer> {
         &self.transfer
     }
 

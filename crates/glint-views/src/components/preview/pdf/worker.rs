@@ -92,7 +92,7 @@ impl PdfText for CoreText {
 }
 
 /// The lines of a document ("p. 3", the line) as one string a page. The labels are the reader's.
-pub fn pages_of(lines: &[(String, String)]) -> Vec<String> {
+pub(super) fn pages_of(lines: &[(String, String)]) -> Vec<String> {
     let mut pages: Vec<String> = Vec::new();
     for (label, text) in lines {
         let Some(page) = label

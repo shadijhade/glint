@@ -452,12 +452,12 @@ pub(super) mod layout_rows {
     use super::Rows;
 
     /// How many lines the list has: its rows, and a header for each group.
-    pub fn line_count(rows: &Rows) -> usize {
+    pub(crate) fn line_count(rows: &Rows) -> usize {
         rows.groups().map_or(rows.len(), |groups| groups.lines.len())
     }
 
     /// The row on line `line`, or None on a group's header (and past the end).
-    pub fn row_of_line(rows: &Rows, line: usize) -> Option<usize> {
+    pub(crate) fn row_of_line(rows: &Rows, line: usize) -> Option<usize> {
         match rows.groups() {
             Some(groups) => groups.lines.get(line).copied().and_then(|at| usize::try_from(at).ok()),
             None => (line < rows.len()).then_some(line),
@@ -465,7 +465,7 @@ pub(super) mod layout_rows {
     }
 
     /// The line a row is on.
-    pub fn line_of_row(rows: &Rows, row: usize) -> usize {
+    pub(crate) fn line_of_row(rows: &Rows, row: usize) -> usize {
         match rows.groups() {
             Some(groups) => groups
                 .line_of

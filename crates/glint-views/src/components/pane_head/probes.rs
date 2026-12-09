@@ -32,7 +32,8 @@ async fn through_core<T: Send + 'static, E: Into<ProbeError> + Send + 'static>(
 }
 
 /// A question to core about a folder, answered off the UI thread.
-pub type Call<T> = Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<T, ProbeError>> + Send>> + Send + Sync>;
+pub(super) type Call<T> =
+    Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<T, ProbeError>> + Send>> + Send + Sync>;
 
 /// How the head finds out what its smart buttons need to know off the UI thread. A test puts its own answers here.
 #[derive(Clone)]

@@ -102,7 +102,7 @@ fn is_word(term: &str) -> bool {
 /// The words of a search that are looked for inside files, as one phrase: its terms that are neither filters
 /// (`ext:pdf`), paths (`src\lib`) nor wildcards (`*.rs`). Empty when there is nothing to look for: no such term,
 /// one letter, or a search for folders alone.
-pub fn inside_words(query: &str) -> String {
+pub(super) fn inside_words(query: &str) -> String {
     let all = terms(query);
     let folders_only = all.iter().any(|t| {
         let t = t.to_ascii_lowercase();
@@ -121,7 +121,7 @@ pub fn inside_words(query: &str) -> String {
 
 /// The filters of a search (`ext:pdf size:>1mb dm:7d`), which narrow the files found by their contents as they
 /// narrow the ones found by name. Paths and wildcards are about names, so they aren't among them.
-pub fn inside_filters(query: &str) -> String {
+pub(super) fn inside_filters(query: &str) -> String {
     terms(query)
         .into_iter()
         .filter(|t| !is_word(t) && !t.contains(['\\', '/', '*', '?']))
@@ -135,18 +135,18 @@ pub fn inside_filters(query: &str) -> String {
 
 /// Whether what is inside the files of `scope` can be searched: a folder on disk (not This PC, an archive or the
 /// Recycle Bin).
-pub fn can_search_inside(scope: &str) -> bool {
+pub(super) fn can_search_inside(scope: &str) -> bool {
     scope != THIS_PC && is_folder_path(scope) && !is_recycle_bin(scope) && !in_archive_path(scope)
 }
 
 /// Whether a search from `scope` looks inside the files without being asked: any folder but a drive's top, whose
 /// every file would be read.
-pub fn inside_unasked(scope: &str) -> bool {
+pub(super) fn inside_unasked(scope: &str) -> bool {
     can_search_inside(scope) && !is_root(scope)
 }
 
 /// What core's search inside files said, and the search it belongs to.
-pub use glint_core::{SearchEvent, TextMatch as Match, TextSaid as Said};
+pub(super) use glint_core::{SearchEvent, TextMatch as Match, TextSaid as Said};
 
 /// Adds the lines of a batch to the files' hits, leaving out the files the filters refused. How many lines were
 /// added.
@@ -175,7 +175,7 @@ fn add_hits(hits: &mut Hits, found: &[Match], refused: &HashSet<String>) -> usiz
 }
 
 /// A match as a row shows it: trimmed, in plain and matching parts.
-pub fn hit_of(found: &Match) -> Hit {
+pub(super) fn hit_of(found: &Match) -> Hit {
     let rg = RgMatch {
         lines_text: found.text.clone(),
         submatches: found.hits.iter().map(|&(start, end)| Submatch { start, end }).collect(),

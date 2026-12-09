@@ -57,7 +57,7 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::time::Instant;
 
-pub use crate::core_bridge::MAIN;
+pub(crate) use crate::core_bridge::MAIN;
 
 /// The sidebar's width: what it starts at, and how far it can be dragged.
 const SIDEBAR: Range<Pixels> = px(160.)..px(420.);
@@ -151,7 +151,7 @@ enum Shown {
 /// A pane's README as last looked for, with the listing it was looked for in (Weak so `let_go` frees it off-thread).
 type ReadmeFound = Option<(std::sync::Weak<[FileEntry]>, Option<FileEntry>)>;
 
-pub struct Workspace {
+pub(crate) struct Workspace {
     focus: FocusHandle,
     tabs: Entity<TabStrip>,
     address: Entity<AddressBar>,
@@ -208,7 +208,7 @@ pub struct Workspace {
 
 impl Workspace {
     /// Builds the window's views, their wiring, and the window's place in core's window list.
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut subscriptions = Vec::new();
         // Windows switched between light and dark: the "System" theme follows it.
         subscriptions.push(window.observe_window_appearance(|_, cx| theme::on_appearance_changed(cx)));
@@ -446,7 +446,7 @@ impl Workspace {
     }
 
     /// Whether the copy queue still has a copy or move going (quitting asks first).
-    pub fn copy_queue_running(&self, cx: &App) -> bool {
+    pub(crate) fn copy_queue_running(&self, cx: &App) -> bool {
         self.queue.read(cx).running()
     }
 
@@ -691,7 +691,7 @@ impl Workspace {
 /// # Errors
 ///
 /// Any error from GPUI opening the window.
-pub fn open_main_window(cx: &mut App) -> gpui_kit::Result<(AnyWindowHandle, Entity<Workspace>)> {
+pub(crate) fn open_main_window(cx: &mut App) -> Result<(AnyWindowHandle, Entity<Workspace>)> {
     let bounds = Bounds::centered(None, size(px(1240.), px(780.)), cx);
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),

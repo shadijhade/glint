@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 /// GPUI's key names for the keys that move the cursor, in the DOM's names (`grid_move` speaks those: "`ArrowLeft`",
 /// "`PageUp`"…). Left and Right swap in a right-to-left interface, where the next tile is on the left.
-pub fn move_key(key: &str, rtl: bool) -> Option<&'static str> {
+pub(super) fn move_key(key: &str, rtl: bool) -> Option<&'static str> {
     Some(match (key, rtl) {
         ("left", false) | ("right", true) => "ArrowLeft",
         ("right", false) | ("left", true) => "ArrowRight",
@@ -25,7 +25,7 @@ pub fn move_key(key: &str, rtl: bool) -> Option<&'static str> {
 
 /// Whether the rename box refuses this key: a character no Windows name can hold (`\ / : * ? " < > |`; with
 /// Ctrl it is a shortcut, not a character).
-pub fn refuses_in_name(keystroke: &Keystroke) -> bool {
+pub(super) fn refuses_in_name(keystroke: &Keystroke) -> bool {
     let mut chars = keystroke.key_char.as_deref().unwrap_or("").chars();
     match (chars.next(), chars.next()) {
         (Some(c), None) => INVALID_NAME_CHARS.contains(&c) && !keystroke.modifiers.control,
@@ -38,7 +38,7 @@ const TYPE_AHEAD_PAUSE: Duration = Duration::from_millis(900);
 
 /// Type-ahead: the text typed so far and when.
 #[derive(Default)]
-pub struct TypeAhead {
+pub(super) struct TypeAhead {
     text: String,
     at: Option<Instant>,
 }
@@ -47,7 +47,7 @@ impl TypeAhead {
     /// The next item (after row `at`, or -1 for none) whose lowercase name starts with what has been typed, going
     /// round the end: one letter repeated cycles through the names starting with it. `typed` is one character, as
     /// the keyboard produced it.
-    pub fn find(&mut self, typed: &str, now: Instant, at: i64, rows: &Rows) -> Option<usize> {
+    pub(super) fn find(&mut self, typed: &str, now: Instant, at: i64, rows: &Rows) -> Option<usize> {
         let key = typed.to_lowercase();
         let paused = self.at.is_none_or(|last| now.duration_since(last) > TYPE_AHEAD_PAUSE);
         if paused {
@@ -73,7 +73,7 @@ impl TypeAhead {
     }
 
     /// Forgets what was typed (the folder changed).
-    pub fn reset(&mut self) {
+    pub(super) fn reset(&mut self) {
         self.text.clear();
         self.at = None;
     }

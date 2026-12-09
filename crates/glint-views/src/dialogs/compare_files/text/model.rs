@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 /// Where the comparison stands.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum State {
+pub(crate) enum State {
     /// Asked; waiting for glint-core.
     Loading,
     /// The last attempt failed, with why.
@@ -19,13 +19,13 @@ pub enum State {
 
 /// What the model emits to the pane, for what drawing can't show.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum TextEvent {
+pub(crate) enum TextEvent {
     /// A new comparison arrived: the blocks, the rows and the matches of the find box are new.
     Compared,
 }
 
 /// Two files as text: the comparison (`TextView`'s state), made again in the background when the options change.
-pub struct TextModel {
+pub(crate) struct TextModel {
     backend: Arc<dyn Backend>,
     sides: [Side; 2],
     options: CompareOptions,
@@ -42,7 +42,7 @@ impl EventEmitter<TextEvent> for TextModel {}
 
 impl TextModel {
     /// A model for `left` and `right`. It compares nothing until [`TextModel::run`].
-    pub fn new(backend: Arc<dyn Backend>, left: Side, right: Side) -> Self {
+    pub(crate) fn new(backend: Arc<dyn Backend>, left: Side, right: Side) -> Self {
         Self {
             backend,
             sides: [left, right],
@@ -55,32 +55,32 @@ impl TextModel {
         }
     }
 
-    pub fn state(&self) -> &State {
+    pub(crate) fn state(&self) -> &State {
         &self.state
     }
 
     /// The last comparison.
-    pub fn analysis(&self) -> Option<Arc<Analysis>> {
+    pub(crate) fn analysis(&self) -> Option<Arc<Analysis>> {
         self.analysis.clone()
     }
 
-    pub fn options(&self) -> CompareOptions {
+    pub(crate) fn options(&self) -> CompareOptions {
         self.options
     }
 
-    pub fn side(&self, side: usize) -> &Side {
+    pub(crate) fn side(&self, side: usize) -> &Side {
         &self.sides[side.min(1)]
     }
 
     /// Whether a comparison is under way (what is shown is the one before).
     #[cfg(test)]
-    pub fn running(&self) -> bool {
+    pub(crate) fn running(&self) -> bool {
         self.running
     }
 
     /// Compares the two files in the background (`run`). The comparison already shown stays until the new one
     /// arrives.
-    pub fn run(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn run(&mut self, cx: &mut Context<Self>) {
         self.generation += 1;
         let generation = self.generation;
         self.running = true;
@@ -126,7 +126,7 @@ impl TextModel {
     }
 
     /// Changes how the files are compared (whitespace, case, line mode) and compares again.
-    pub fn set_options(&mut self, options: CompareOptions, cx: &mut Context<Self>) {
+    pub(crate) fn set_options(&mut self, options: CompareOptions, cx: &mut Context<Self>) {
         if options != self.options {
             self.options = options;
             self.run(cx);
@@ -134,7 +134,7 @@ impl TextModel {
     }
 
     /// Difftastic is there now: compare again with it, once, unless the options rule it out.
-    pub fn difftastic_installed(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn difftastic_installed(&mut self, cx: &mut Context<Self>) {
         let lines = self
             .analysis
             .as_ref()

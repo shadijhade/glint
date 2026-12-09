@@ -22,7 +22,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
 
 /// How many of a file's matching lines are shown under its row; the rest are counted on one more line.
-pub const HITS_SHOWN: usize = 3;
+pub(super) const HITS_SHOWN: usize = 3;
 /// Where the codes of the lines under rows start in [`GroupLayout::lines`]: line `j` of
 /// [`GroupLayout::hit_lines`] is `HIT_BASE - j`. Far below any header's code (-1 - i).
 const HIT_BASE: i32 = -1_000_000_000;
@@ -152,8 +152,9 @@ pub struct RowSpec {
     /// The entries' marks, set only while the filter holds a marks key or the sort or the group is by a mark, and
     /// once every row's marks are read.
     pub marked: Option<RowFileMarks>,
-    /// What the files say of themselves, set only while the sort is by it ([`reads_media`]), and once every row's
-    /// is read. Until then those sorts go by the date modified, or keep the names' order.
+    /// What the files say of themselves, set only while the sort is by it (one of
+    /// [`glint_model::columns::MEDIA_SORTS`]), and once every row's is read. Until then those sorts go by the date
+    /// modified, or keep the names' order.
     pub media: Option<RowFileMedia>,
 }
 
@@ -458,7 +459,7 @@ impl Rows {
 
 /// Whether a filter, a sort or a grouping reads the entries' marks (`tag:`… in the box, a sort by label, tags or
 /// comment, Group by Label): only then are the marks read and handed to the rows.
-pub fn reads_marks(filter: &str, sort: Sort, group: GroupBy) -> bool {
+pub(super) fn reads_marks(filter: &str, sort: Sort, group: GroupBy) -> bool {
     group == GroupBy::Label
         || glint_model::columns::MARK_SORTS.contains(&sort.key)
         || glint_model::entries::has_marks_filter(filter)
@@ -466,7 +467,7 @@ pub fn reads_marks(filter: &str, sort: Sort, group: GroupBy) -> bool {
 
 /// Whether a sort goes by what files say of themselves (date taken, dimensions, duration, artist, album): only then
 /// is every row's read and handed to the rows.
-pub fn reads_media(sort: Sort) -> bool {
+pub(super) fn reads_media(sort: Sort) -> bool {
     glint_model::columns::MEDIA_SORTS.contains(&sort.key)
 }
 
@@ -486,7 +487,12 @@ pub fn build_rows(entries: &Arc<[FileEntry]>, spec: &RowSpec, now: i64) -> Rows 
 /// [`build_rows`] for as long as `wanted` says so: a big folder's rows are made on a background thread, and the box
 /// has other text before a slow build is done (every key typed starts one). Asked every few thousand entries and
 /// before the sort; once it says no, what comes back is the listing as it is, to be thrown away.
-pub fn build_rows_while(entries: &Arc<[FileEntry]>, spec: &RowSpec, now: i64, wanted: &dyn Fn() -> bool) -> Rows {
+pub(super) fn build_rows_while(
+    entries: &Arc<[FileEntry]>,
+    spec: &RowSpec,
+    now: i64,
+    wanted: &dyn Fn() -> bool,
+) -> Rows {
     let by_default = spec.presorted && spec.folders_first && spec.sort.key == SortKey::Name && !spec.sort.desc;
     // `matcher` is `None` for text that filters nothing (empty, or asking the models).
     let of = spec.marked.as_ref().map(|m| marks_reader(&m.marks));

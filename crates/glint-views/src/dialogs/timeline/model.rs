@@ -17,7 +17,7 @@ pub(super) const HOUR: i64 = 60 * MINUTE;
 const DAY: i64 = 24 * HOUR;
 
 /// The time horizons offered: short label, long name, milliseconds.
-pub fn windows() -> [(&'static str, SharedString, i64); 6] {
+pub(super) fn windows() -> [(&'static str, SharedString, i64); 6] {
     [
         ("15m", t!("Last 15 minutes"), 15 * MINUTE),
         ("1h", t!("Last hour"), HOUR),
@@ -241,7 +241,7 @@ pub fn filter_live(events: &[LiveFsEvent], query: &str) -> Vec<usize> {
 }
 
 /// A folder as the list shows it: from the root down (`sub\deeper`), "." for the root itself, else whole.
-pub fn relative_folder(root: &str, folder: &str) -> String {
+pub(super) fn relative_folder(root: &str, folder: &str) -> String {
     if folder.starts_with(root) {
         let rest: String = folder.chars().skip(root.chars().count()).collect();
         let rest = rest.trim_start_matches('\\');
@@ -256,7 +256,7 @@ pub fn relative_folder(root: &str, folder: &str) -> String {
 }
 
 /// The width of a hot folder's bar, in percent of the busiest's, at least 4.
-pub fn bar_percent(bytes: u64, busiest: u64) -> f32 {
+pub(super) fn bar_percent(bytes: u64, busiest: u64) -> f32 {
     let busiest = busiest.max(1);
     let pct = (glint_model::num::nearest_f64(bytes) / glint_model::num::nearest_f64(busiest) * 100.0).round();
     glint_model::num::nearest_f32(pct.clamp(4.0, 100.0))

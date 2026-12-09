@@ -3,7 +3,7 @@
 use super::{CallError, Future, Pin, Result, nearest_f64};
 
 /// A boxed future, as the explorer's `Fut`.
-pub type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
+pub(crate) type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 
 /// One thumbnail asked of the source.
 #[derive(Clone, Debug, PartialEq, Eq)]

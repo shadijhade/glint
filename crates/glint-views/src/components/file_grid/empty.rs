@@ -66,7 +66,7 @@ pub(super) enum Empty {
 impl Empty {
     /// What a search says when it has nothing to draw, or `None` when its tiles speak for themselves. A failure
     /// speaks over the tiles; the others only when there are none (`find?.error`, `find?.running && !rows.length`).
-    pub fn of_search(search: &Search, rows_empty: bool, show_hidden: bool) -> Option<Empty> {
+    pub(super) fn of_search(search: &Search, rows_empty: bool, show_hidden: bool) -> Option<Empty> {
         if !search.error.is_empty() {
             Some(Empty::SearchFailed {
                 query: search.query.clone(),
@@ -89,7 +89,7 @@ impl Empty {
 
     /// The state for a listing that made no rows, from what the tab shows. `listed` is how many entries the
     /// listing has before hiding and filtering.
-    pub fn of(filter: &str, bin: bool, listed: usize, archive: bool, diff_same: usize, place: Place) -> Empty {
+    pub(super) fn of(filter: &str, bin: bool, listed: usize, archive: bool, diff_same: usize, place: Place) -> Empty {
         if !filter.is_empty() {
             Empty::NoMatch {
                 filter: filter.to_string(),

@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 
 /// What the tests see of the engine the view opened.
 #[derive(Default)]
-pub struct Opening {
+pub(super) struct Opening {
     /// Every command sent, in order.
     pub commands: Mutex<Vec<Command>>,
     /// The picture [`Engine::take_frame`] gives next.
@@ -30,14 +30,14 @@ pub struct Opening {
 
 impl Opening {
     /// Speaks for the engine.
-    pub fn say(&self, event: Event) {
+    pub(super) fn say(&self, event: Event) {
         if let Some(events) = self.events.borrow().as_ref() {
             events.try_send(event).ok();
         }
     }
 
     /// Hands the view a picture and says there is one.
-    pub fn show(&self, image: Arc<RenderImage>, width: u32, height: u32) {
+    pub(super) fn show(&self, image: Arc<RenderImage>, width: u32, height: u32) {
         if let Ok(mut slot) = self.frame.lock() {
             *slot = Some(Frame { image, width, height });
         }
@@ -45,22 +45,22 @@ impl Opening {
     }
 
     /// The commands sent so far.
-    pub fn sent(&self) -> Vec<Command> {
+    pub(super) fn sent(&self) -> Vec<Command> {
         self.commands.lock().map(|c| c.clone()).unwrap_or_default()
     }
 
     /// Whether this command was ever sent.
-    pub fn was_sent(&self, command: &Command) -> bool {
+    pub(super) fn was_sent(&self, command: &Command) -> bool {
         self.sent().contains(command)
     }
 
     /// The last command of a kind, tested by `pick`.
-    pub fn last<T>(&self, pick: impl Fn(&Command) -> Option<T>) -> Option<T> {
+    pub(super) fn last<T>(&self, pick: impl Fn(&Command) -> Option<T>) -> Option<T> {
         self.sent().iter().rev().find_map(pick)
     }
 
     /// Whether the engine has been let go of.
-    pub fn is_dropped(&self) -> bool {
+    pub(super) fn is_dropped(&self) -> bool {
         self.dropped.lock().is_ok_and(|d| *d)
     }
 }
@@ -90,7 +90,7 @@ impl Drop for Fake {
 }
 
 /// A picture of one colour, for a frame.
-pub fn picture(width: u32, height: u32, bgra: [u8; 4]) -> Arc<RenderImage> {
+pub(super) fn picture(width: u32, height: u32, bgra: [u8; 4]) -> Arc<RenderImage> {
     let bytes: Vec<u8> = bgra
         .iter()
         .copied()
@@ -101,7 +101,7 @@ pub fn picture(width: u32, height: u32, bgra: [u8; 4]) -> Arc<RenderImage> {
 }
 
 /// A song's facts.
-pub fn song(duration: f64) -> Facts {
+pub(super) fn song(duration: f64) -> Facts {
     Facts {
         duration,
         width: 0,
@@ -112,7 +112,7 @@ pub fn song(duration: f64) -> Facts {
 }
 
 /// A video's facts.
-pub fn film(duration: f64, width: u32, height: u32) -> Facts {
+pub(super) fn film(duration: f64, width: u32, height: u32) -> Facts {
     Facts {
         duration,
         width,
@@ -123,13 +123,13 @@ pub fn film(duration: f64, width: u32, height: u32) -> Facts {
 }
 
 /// The engine stopping with `error`, as Windows' does on a file it can't play.
-pub fn stopped(error: MediaError) -> Event {
+pub(super) fn stopped(error: MediaError) -> Event {
     Event::Failed(PlayError::Engine(EngineError::Stopped { error, code: None }))
 }
 
 /// What the fake sources answer.
 #[derive(Default)]
-pub struct Answers {
+pub(super) struct Answers {
     /// The waveform's bars.
     pub peaks: RefCell<Option<Vec<f32>>>,
     /// A song's cover.
@@ -141,7 +141,7 @@ pub struct Answers {
 }
 
 /// Fake sources that open [`Opening`]s and answer from [`Answers`].
-pub fn sources(opening: &Rc<Opening>, answers: &Rc<Answers>) -> PlayerSources {
+pub(super) fn sources(opening: &Rc<Opening>, answers: &Rc<Answers>) -> PlayerSources {
     let open_in = opening.clone();
     let (peaks, cover, extract, frames) = (answers.clone(), answers.clone(), answers.clone(), answers.clone());
     PlayerSources {

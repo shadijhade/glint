@@ -32,11 +32,11 @@ pub enum Kids {
 
 /// Where the subfolders come from: glint-core in the app, a fake in tests. Takes the folder and whether hidden
 /// folders are wanted.
-pub type SubfolderSource =
+pub(super) type SubfolderSource =
     Arc<dyn Fn(String, bool) -> Pin<Box<dyn Future<Output = Result<Vec<Subfolder>, CoreError>> + Send>> + Send + Sync>;
 
 /// glint-core's `list_subfolders`, as a [`SubfolderSource`].
-pub fn core_subfolders() -> SubfolderSource {
+pub(super) fn core_subfolders() -> SubfolderSource {
     Arc::new(|path, hidden| {
         Box::pin(async move {
             let found = glint_core::fsx::list_subfolders(path, hidden)
@@ -54,7 +54,7 @@ pub fn core_subfolders() -> SubfolderSource {
 }
 
 /// A path as the tree keys it: lower case, a drive as `c:\` and no other trailing separator.
-pub fn key_of(path: &str) -> String {
+pub(super) fn key_of(path: &str) -> String {
     let lower = path.to_lowercase();
     let bytes = lower.as_bytes();
     let drive_only = matches!(bytes, [d, b':'] | [d, b':', b'\\'] if d.is_ascii_lowercase());

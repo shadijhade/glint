@@ -114,7 +114,7 @@ impl Workspace {
 
     /// Runs what the menus' host tells the window, from its menus and from
     /// [`menus::run`](crate::components::menus::run) (the Ctrl+K palette, the preview's Unblock).
-    pub fn menu_command(event: &MenuEvent, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn menu_command(event: &MenuEvent, window: &mut Window, cx: &mut Context<Self>) {
         match event {
             // A menu covers the preview pane: Windows' previewer (a window of its own) steps aside meanwhile.
             MenuEvent::Shown => preview::cover(cx),

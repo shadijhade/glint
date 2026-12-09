@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 /// How many items a saved search finds now, as text ("1,000+"), from instant search: the query and the folders
 /// searched. `None` where the index cannot say.
-pub type SavedCountSource = Arc<
+pub(super) type SavedCountSource = Arc<
     dyn Fn(String, Vec<String>) -> Pin<Box<dyn Future<Output = Result<Option<String>, CoreError>> + Send>>
         + Send
         + Sync,
@@ -17,27 +17,27 @@ pub type SavedCountSource = Arc<
 
 /// Every tag on the drives instant search covers, with how many items have it, most used first (`tags_all`); an
 /// error where instant search is off or from before tags.
-pub type TagsSource =
+pub(super) type TagsSource =
     Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Result<Vec<(String, u64)>, CoreError>> + Send>> + Send + Sync>;
 
 /// Every label and every tag in use, each with how many items have it (glint-core's `marks_all`: the index's counts
 /// with the ledger's), most used first: `(labels, tags)`. An error where marks can't be counted; the tags are asked
 /// of [`TagsSource`] then.
-pub type MarksSource = Arc<
+pub(super) type MarksSource = Arc<
     dyn Fn() -> Pin<Box<dyn Future<Output = Result<(Vec<(String, u64)>, Vec<(String, u64)>), CoreError>> + Send>>
         + Send
         + Sync,
 >;
 
 /// The paths that have a tag, on every drive that can be searched (at most [`MOST_TAGGED`]).
-pub type TaggedSource =
+pub(super) type TaggedSource =
     Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<Vec<String>, CoreError>> + Send>> + Send + Sync>;
 
 /// What a tag's menu says when core's search state isn't made yet.
 const SEARCH_NOT_READY: &str = "Glint's search isn't ready yet";
 
 /// The most paths a tag's menu works on.
-pub const MOST_TAGGED: usize = 100_000;
+pub(super) const MOST_TAGGED: usize = 100_000;
 
 /// Where the sidebar reads what is not in the explorer or the saved state: glint-core in the app, fakes in tests.
 #[derive(Clone)]

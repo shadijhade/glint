@@ -48,7 +48,7 @@ pub(super) struct Grid {
 }
 
 impl Grid {
-    pub fn new(table: Arc<TablePreview>, rem: Pixels) -> Self {
+    pub(super) fn new(table: Arc<TablePreview>, rem: Pixels) -> Self {
         // A column is as wide as its widest cell in the first rows (and its name and icon), between 3 and 16 rems.
         let widths = table
             .columns

@@ -8,14 +8,14 @@ use std::ops::Range;
 use std::sync::Arc;
 
 /// Every item of an import with what happened to it, in a list that draws only the rows on screen.
-pub struct WhatHappened {
+pub(super) struct WhatHappened {
     items: Arc<Vec<(String, String)>>,
     scroll: UniformListScrollHandle,
 }
 
 impl WhatHappened {
     /// The list for `items` (path, outcome).
-    pub fn new(items: Arc<Vec<(String, String)>>) -> Self {
+    pub(super) fn new(items: Arc<Vec<(String, String)>>) -> Self {
         Self {
             items,
             scroll: UniformListScrollHandle::new(),
@@ -23,7 +23,7 @@ impl WhatHappened {
     }
 
     /// The lines Copy puts on the clipboard: path, a tab, the outcome.
-    pub fn lines(&self) -> String {
+    pub(super) fn lines(&self) -> String {
         self.items
             .iter()
             .map(|(path, outcome)| format!("{path}\t{outcome}"))
@@ -121,7 +121,7 @@ impl Render for WhatHappened {
 }
 
 /// Opens What happened for `items`.
-pub fn open_what_happened(window: &mut Window, cx: &mut App, items: Arc<Vec<(String, String)>>) {
+pub(super) fn open_what_happened(window: &mut Window, cx: &mut App, items: Arc<Vec<(String, String)>>) {
     let view = cx.new(|_| WhatHappened::new(items));
     super::show(window, cx, t!("What happened"), px(WIDTH), view);
 }

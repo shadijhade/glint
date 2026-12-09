@@ -17,10 +17,10 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 /// A question to the PC, answered later.
-pub type Fut<T, E> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
+pub(super) type Fut<T, E> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
 
 /// Which of the paths given are gone now. Only a task that panicked or was stopped gives no answer.
-pub type Missing = Arc<dyn Fn(Vec<String>) -> Fut<Vec<String>, JoinError> + Send + Sync>;
+pub(super) type Missing = Arc<dyn Fn(Vec<String>) -> Fut<Vec<String>, JoinError> + Send + Sync>;
 
 /// What a scan found (glint-core's `Report`, which isn't `Clone`).
 #[derive(Clone, Debug, Default)]
@@ -64,7 +64,7 @@ pub struct Source {
 }
 
 /// glint-core, as a [`Source`].
-pub fn core_source() -> Source {
+pub(super) fn core_source() -> Source {
     Source {
         scan: Arc::new(|root, mode, lane| {
             Box::pin(async move {
@@ -274,7 +274,7 @@ fn unchanged_for(items: &[Item], now: i64, days: i64) -> Vec<usize> {
 }
 
 /// Big files' sizes to pick from: 100 MB to 10 GB (`SIZES`).
-pub const SIZES: [u64; 5] = [
+pub(super) const SIZES: [u64; 5] = [
     100 * 1024 * 1024,
     500 * 1024 * 1024,
     1024 * 1024 * 1024,
@@ -306,7 +306,7 @@ impl Default for Options {
 }
 
 /// What to ask glint-core for `kind` with these options.
-pub fn request_for(kind: Kind, options: Options) -> Mode {
+pub(super) fn request_for(kind: Kind, options: Options) -> Mode {
     match kind {
         Kind::Junk => Mode::Junk,
         Kind::Empty => Mode::Empty,
@@ -318,7 +318,7 @@ pub fn request_for(kind: Kind, options: Options) -> Mode {
 }
 
 /// "index + fd + pdu" as "the index, fd and pdu".
-pub fn engine_text(engine: &str) -> String {
+pub(super) fn engine_text(engine: &str) -> String {
     let parts: Vec<&str> = engine
         .split(" + ")
         .map(|part| match part {
@@ -339,7 +339,7 @@ pub fn engine_text(engine: &str) -> String {
 
 /// A path from the folder scanned (`web\node_modules`), so the project's name isn't what gets cut
 /// off.
-pub fn in_root(root: &str, path: &str) -> String {
+pub(super) fn in_root(root: &str, path: &str) -> String {
     let base = root.trim_end_matches(['\\', '/']);
     let inside = path
         .get(..base.len())
@@ -350,7 +350,7 @@ pub fn in_root(root: &str, path: &str) -> String {
 }
 
 /// The summary line under the results (`summary`), for the kind's own report.
-pub fn summary(kind: Kind, scan: &Scan) -> String {
+pub(super) fn summary(kind: Kind, scan: &Scan) -> String {
     let mut parts = vec![kind.count(scan.items.len() + scan.more)];
     if !kind.folders() || kind == Kind::Junk {
         parts.push(format_size(scan.total));
@@ -406,7 +406,7 @@ pub struct Group {
 }
 
 /// Grouped by what it is (big files by type), biggest group first (empty folders in one).
-pub fn groups_of(kind: Kind, items: &[Item]) -> Vec<Group> {
+pub(super) fn groups_of(kind: Kind, items: &[Item]) -> Vec<Group> {
     // Groups in the order they first appear. A group's heading is core's own word for it (`kind`), or one of ours
     // (translated).
     let mut order: Vec<(String, Option<&'static str>, Vec<usize>)> = Vec::new();

@@ -227,7 +227,7 @@ fn has_folders(tab: &crate::explorer::Tab) -> bool {
 }
 
 /// The selected items of the active tab, in the order the rows show them.
-pub fn selected_entries(explorer: &Explorer) -> Vec<FileEntry> {
+pub(super) fn selected_entries(explorer: &Explorer) -> Vec<FileEntry> {
     let Some(tab) = explorer.active_tab() else {
         return Vec::new();
     };
@@ -291,7 +291,7 @@ fn compare_pair(explorer: &Explorer) -> Option<Pair> {
 }
 
 /// The most the bar folds: see [`Folding`]. Fold 6 (the most) is the last resort and is never measured.
-pub const MOST: usize = 6;
+pub(super) const MOST: usize = 6;
 
 /// How far the bar folds to fit. 0 shows every label; 1 hides the labels that go first (icons and tooltips stay); 2
 /// hides them all; 3 also puts the view toggles in a menu; 4 puts Disk usage, Folder sizes and Search text in the Tools

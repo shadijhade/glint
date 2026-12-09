@@ -13,7 +13,7 @@ use glint_win::window::{Hwnd, Show, foreground};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The label core knows this window by (`window("quick")`), for `open_item`'s owner and drag-out.
-pub const LABEL: &str = "quick";
+pub(super) const LABEL: &str = "quick";
 /// The window's size in logical pixels (`inner_size(640.0, 440.0)`).
 const WIDTH: f32 = 640.;
 const HEIGHT: f32 = 440.;
@@ -58,7 +58,7 @@ pub fn init(cx: &mut App) -> Entity<QuickSearchHub> {
 
 /// Makes the window now, hidden, if it isn't there: the first press of the shortcut then shows a window that
 /// already exists. Does nothing when it is there. Say why on failure; the shortcut then tries again.
-pub fn prepare(cx: &mut App) {
+pub(super) fn prepare(cx: &mut App) {
     if cx.has_global::<QuickWindow>() {
         return;
     }
@@ -174,7 +174,7 @@ fn make(cx: &mut App) -> Result<QuickWindow, MakeError> {
 ///
 /// Call it from the tray's and the shortcut's callbacks and a `--quick-search` launch. Not from inside a
 /// callback of Quick Search's own window.
-pub fn summon(cx: &mut App) {
+pub(super) fn summon(cx: &mut App) {
     prepare(cx);
     let Some((handle, view, hwnd)) = cx
         .try_global::<QuickWindow>()
@@ -204,7 +204,7 @@ pub fn toggle(cx: &mut App) {
 }
 
 /// Puts the window away (it stays, hidden). Safe anywhere, including inside GPUI callbacks.
-pub fn hide(cx: &mut App) {
+pub(super) fn hide(cx: &mut App) {
     SHOWN.store(false, Ordering::SeqCst);
     if let Some(hwnd) = cx.try_global::<QuickWindow>().map(|w| w.hwnd) {
         core_bridge::post_to_ui(move || hwnd.show(Show::Hidden));

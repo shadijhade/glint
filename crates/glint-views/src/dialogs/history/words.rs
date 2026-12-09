@@ -35,7 +35,7 @@ pub(super) fn more_text(items: u32) -> String {
 
 /// The name and the place a change is shown with: "report.docx → final.docx" and the folder, or the file and "from →
 /// to". Text is translated; the paths are as Windows gives them.
-pub fn describe(e: &HistoryEvent) -> (String, String) {
+pub(super) fn describe(e: &HistoryEvent) -> (String, String) {
     let in_it = if e.dir && e.items > 0 {
         format!(" {}", items_in_text(e.items))
     } else {
@@ -90,7 +90,7 @@ pub fn describe(e: &HistoryEvent) -> (String, String) {
 
 /// The folder to open for something no longer there: the one it was in (for a burst, the folder it went from). None for
 /// an emptied item whose old place isn't known.
-pub fn old_folder(e: &HistoryEvent) -> Option<String> {
+pub(super) fn old_folder(e: &HistoryEvent) -> Option<String> {
     if e.burst {
         return Some(e.path.clone());
     }

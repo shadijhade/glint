@@ -98,7 +98,7 @@ impl Comparison {
 
 /// [`compare_listings_deep`] without a deeper comparison.
 #[cfg(test)]
-pub fn compare_listings(
+pub(super) fn compare_listings(
     own: &[FileEntry],
     other: &[FileEntry],
     show_hidden: bool,
@@ -112,7 +112,7 @@ pub fn compare_listings(
 /// folders' sizes "Folder sizes" measured, by name, which decide whether two folders of the same name differ.
 /// Hidden items are left out of both unless `show_hidden`. `deep` has the deeper comparison's statuses for this pane
 /// (by lowercase name): an item it covers takes its status; any other is compared by name, kind, date and size.
-pub fn compare_listings_deep(
+pub(super) fn compare_listings_deep(
     own: &[FileEntry],
     other: &[FileEntry],
     show_hidden: bool,
@@ -529,7 +529,7 @@ impl Job {
 
 /// What the deeper comparison is asked: the arguments of `compare_folders`.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DeepRequest {
+pub(super) struct DeepRequest {
     /// The left pane's folder.
     pub left: String,
     /// The right pane's folder.
@@ -546,7 +546,7 @@ pub struct DeepRequest {
 
 impl DeepRequest {
     /// The folders with the options that change the answer: an answer is for that key only.
-    pub fn key(&self) -> String {
+    pub(super) fn key(&self) -> String {
         // Debug quotes each name, so no two requests share a key.
         format!(
             "{:?}",
@@ -564,7 +564,7 @@ impl DeepRequest {
 
 /// Core's answer to a deeper comparison (`FolderDiff`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct DeepAnswer {
+pub(super) struct DeepAnswer {
     /// How each item at the top of the left folder compares, by lowercase name. An item not here (a folder, while
     /// Subfolders is off) is compared by name, kind, date and size as usual.
     pub left: Arc<HashMap<String, DiffStatus>>,
@@ -619,7 +619,7 @@ impl From<glint_core::compare::FolderDiff> for DeepAnswer {
 
 /// How the deeper comparison reaches glint-core: the real one in the app, a fake in tests.
 #[derive(Clone)]
-pub struct DeepCore {
+pub(super) struct DeepCore {
     /// Compares the folders. `Err(CallError::Cancelled)` when a newer ask or a stop overtook it.
     pub compare: Rc<dyn Fn(DeepRequest) -> Fut<Result<DeepAnswer, CallError>>>,
     /// Stops the comparison running, if any.

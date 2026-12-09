@@ -11,7 +11,7 @@ const KEEP: Duration = Duration::from_millis(900);
 
 /// What has been typed lately.
 #[derive(Debug, Default)]
-pub struct TypeAhead {
+pub(super) struct TypeAhead {
     text: String,
     at: Option<Instant>,
 }
@@ -20,7 +20,7 @@ impl TypeAhead {
     /// A letter typed at `now`: the index of the row to jump to, if any name starts with what's typed.
     /// `key` is the character lowercased, `focus` the focused row (None when nothing is), and `lower` the
     /// lowercased name of row `i` (None past the end), for `count` rows.
-    pub fn press<'a>(
+    pub(super) fn press<'a>(
         &mut self,
         key: &str,
         now: Instant,
@@ -55,7 +55,7 @@ impl TypeAhead {
     }
 
     /// Forgets what was typed (another folder is shown).
-    pub fn clear(&mut self) {
+    pub(super) fn clear(&mut self) {
         self.text.clear();
         self.at = None;
     }

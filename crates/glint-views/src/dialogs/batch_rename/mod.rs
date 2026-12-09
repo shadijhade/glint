@@ -31,10 +31,6 @@ pub mod quick;
 #[cfg(test)]
 mod tests;
 
-#[cfg(any(test, feature = "test-support"))]
-pub use dialog::open_with;
-pub use dialog::{BatchRenameDialog, open};
+pub use dialog::{BatchRenameDialog, open, open_with};
 pub use engine::Item;
-pub use model::{BatchRename, core_source, gather};
-#[cfg(any(test, feature = "test-support"))]
-pub use model::{Source, SourceError};
+pub use model::{BatchRename, Source, SourceError, core_source, gather};

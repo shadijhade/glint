@@ -17,7 +17,7 @@ use std::collections::{BTreeMap, HashMap};
 
 /// What a place's icon is. The view maps it to an icon and a color.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Glyph {
+pub(super) enum Glyph {
     Recent,
     Gallery,
     Known(KnownId),
@@ -29,21 +29,21 @@ pub enum Glyph {
 
 /// A place's name: one of Glint's own (translated when drawn) or a folder's or connection's (as it is).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Label {
+pub(super) enum Label {
     Fixed(&'static str),
     Plain(SharedString),
 }
 
 /// A place the folder tree can open the folders of.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Opens {
+pub(super) struct Opens {
     pub open: bool,
     pub loading: bool,
 }
 
 /// A place: a known folder, a pinned one, a drive, the Recycle Bin, a connection.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Place {
+pub(super) struct Place {
     pub glyph: Glyph,
     pub label: Label,
     pub path: String,
@@ -67,7 +67,7 @@ pub struct Place {
 
 /// A folder in the tree below a place.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Folder {
+pub(super) struct Folder {
     pub path: String,
     pub name: SharedString,
     /// Whether it has folders of its own (`None`: not known yet).
@@ -83,7 +83,7 @@ pub struct Folder {
 
 /// A saved search, in the sidebar.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Search {
+pub(super) struct Search {
     pub query: String,
     pub folder: String,
     /// Found now, by instant search ("1,000+"); where the index can say.
@@ -92,20 +92,20 @@ pub struct Search {
 
 /// A tag, in the sidebar: a click finds what has it on every drive.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Tag {
+pub(super) struct Tag {
     pub name: String,
     /// How many items have it, where instant search can say (the tags it lists); the recent ones show none.
     pub count: Option<u64>,
 }
 
 /// The most tags listed by instant search the sidebar shows.
-pub const MOST_INDEXED_TAGS: usize = 12;
+pub(super) const MOST_INDEXED_TAGS: usize = 12;
 /// The most recent tags it shows when instant search lists none.
-pub const MOST_RECENT_TAGS: usize = 8;
+pub(super) const MOST_RECENT_TAGS: usize = 8;
 
 /// The tags to show: every tag on the drives instant search covers, with how many items have it, most used first (the
 /// first twelve), else the ones used here lately (the first eight), without counts.
-pub fn shown_tags(indexed: &[(String, u64)], recent: &[String]) -> Vec<Tag> {
+pub(super) fn shown_tags(indexed: &[(String, u64)], recent: &[String]) -> Vec<Tag> {
     if !indexed.is_empty() {
         return indexed
             .iter()
@@ -137,7 +137,7 @@ pub fn tag_search(name: &str) -> SavedSearch {
 
 /// A label of Settings, in the sidebar: a click finds what has it on every drive.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LabelRow {
+pub(super) struct LabelRow {
     pub name: String,
     /// `0xRRGGBB`: the label's own color, for its dot.
     pub color: u32,
@@ -147,7 +147,7 @@ pub struct LabelRow {
 
 /// The labels to show: every one of Settings, in its order. Its count is its own, the counts of its `was` names, and
 /// a tag of its name (a 0.16 color tag is that label); `labels` and `tags` are what `marks_all` counted.
-pub fn shown_labels(
+pub(super) fn shown_labels(
     labels: &[MarkLabel],
     counted_labels: &[(String, u64)],
     counted_tags: &[(String, u64)],
@@ -171,7 +171,7 @@ pub fn shown_labels(
 }
 
 /// Whether `tag` is a label's name (or one it `was`): such a tag is listed under Labels, not Tags.
-pub fn is_label(labels: &[MarkLabel], tag: &str) -> bool {
+pub(super) fn is_label(labels: &[MarkLabel], tag: &str) -> bool {
     label_of(labels, tag).is_some()
 }
 
@@ -186,7 +186,7 @@ pub fn label_search(name: &str) -> SavedSearch {
 
 /// One row of the sidebar.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Row {
+pub(super) enum Row {
     /// A section's title; with a path it is a button that opens it (This PC's).
     Heading {
         title: &'static str,
@@ -218,7 +218,7 @@ pub enum Row {
 impl Row {
     /// What the keyboard can land on: places, the tree's folders, searches, the add button, and the titles that
     /// open something or fold their section (Left folds one, Right opens it again, as a folder of the tree).
-    pub fn focusable(&self) -> bool {
+    pub(super) fn focusable(&self) -> bool {
         match self {
             Row::Heading { link, folded, .. } => link.is_some() || folded.is_some(),
             Row::Note { .. } => false,
@@ -227,7 +227,7 @@ impl Row {
     }
 
     /// An identity for the row, to find it again after the list is rebuilt (the keyboard's place in it).
-    pub fn key(&self) -> String {
+    pub(super) fn key(&self) -> String {
         match self {
             Row::Heading { title, .. } => format!("h:{title}"),
             Row::Place(p) => format!("p:{}", p.path),
@@ -241,7 +241,7 @@ impl Row {
     }
 
     /// The folder this row opens in the tree, if it is one the tree can open (`data-tree-path`/`data-nav-tree`).
-    pub fn tree_path(&self) -> Option<&str> {
+    pub(super) fn tree_path(&self) -> Option<&str> {
         match self {
             Row::Place(p) if p.tree.is_some() => Some(&p.path),
             Row::Folder(f) => Some(&f.path),
@@ -250,7 +250,7 @@ impl Row {
     }
 
     /// Whether the tree has it open.
-    pub fn is_open(&self) -> bool {
+    pub(super) fn is_open(&self) -> bool {
         match self {
             Row::Place(p) => p.tree.is_some_and(|t| t.open),
             Row::Folder(f) => f.open,
@@ -259,12 +259,12 @@ impl Row {
     }
 
     /// Whether it is known to hold no folders (no arrow, nothing to open).
-    pub fn is_leaf(&self) -> bool {
+    pub(super) fn is_leaf(&self) -> bool {
         matches!(self, Row::Folder(f) if f.has == Some(false))
     }
 
     /// The path a click on the row opens.
-    pub fn target(&self) -> Option<&str> {
+    pub(super) fn target(&self) -> Option<&str> {
         match self {
             Row::Place(p) => Some(&p.path),
             Row::Folder(f) => Some(&f.path),
@@ -275,7 +275,7 @@ impl Row {
 }
 
 /// Everything the list is made from.
-pub struct Inputs<'a> {
+pub(super) struct Inputs<'a> {
     /// The folder shown (`""` for This PC).
     pub path: &'a str,
     pub known: &'a [KnownFolder],
@@ -302,7 +302,7 @@ pub struct Inputs<'a> {
 
 /// What a pinned place is called when it wasn't given a name: a share as File Explorer calls one ("share
 /// (\\192.168.1.6)"), anything else by its own name.
-pub fn own_name(path: &str) -> String {
+pub(super) fn own_name(path: &str) -> String {
     match share_root(path) {
         Some((server, share)) => format!("{share} (\\\\{server})"),
         None => base_name(path).to_string(),
@@ -310,7 +310,7 @@ pub fn own_name(path: &str) -> String {
 }
 
 /// What a pinned place is called in the sidebar: the name it was given there, else its own ([`own_name`]).
-pub fn pinned_name(path: &str, names: &BTreeMap<String, String>) -> String {
+pub(super) fn pinned_name(path: &str, names: &BTreeMap<String, String>) -> String {
     names
         .get(path)
         .filter(|name| !name.trim().is_empty())
@@ -319,12 +319,12 @@ pub fn pinned_name(path: &str, names: &BTreeMap<String, String>) -> String {
 }
 
 /// Where a saved search's count is kept.
-pub fn count_key(search: &SavedSearch) -> String {
+pub(super) fn count_key(search: &SavedSearch) -> String {
     format!("{}\n{}", search.folder, search.query)
 }
 
 /// A place the folder tree can open: a folder on a drive or a share, not in an archive (`opens`).
-pub fn opens(path: &str) -> bool {
+pub(super) fn opens(path: &str) -> bool {
     let b = path.as_bytes();
     let drive = b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'\\';
     (drive || path.starts_with("\\\\")) && !in_archive_path(path)
@@ -332,7 +332,7 @@ pub fn opens(path: &str) -> bool {
 
 /// Whether a search's filters read the files, which the index can't count. `tag:` and `label:` are not among them: the
 /// index answers marks itself.
-pub fn reads_files(query: &str) -> bool {
+pub(super) fn reads_files(query: &str) -> bool {
     let lower = query.to_lowercase();
     [
         "width:",
@@ -350,7 +350,7 @@ pub fn reads_files(query: &str) -> bool {
 /// The rows, top to bottom: where you go first (Quick access, the pinned folders, the drives and the shares pinned
 /// below them), then what finds things (the labels, the tags, the saved searches), then what is mounted and
 /// connected. A folded section is its title.
-pub fn build_rows(i: &Inputs) -> Vec<Row> {
+pub(super) fn build_rows(i: &Inputs) -> Vec<Row> {
     let mut rows: Vec<Row> = Vec::new();
     push_quick_access(&mut rows, i);
 
@@ -618,7 +618,7 @@ fn push_finders(rows: &mut Vec<Row>, i: &Inputs) {
 /// One line of the sidebar's list: the rows it draws, by their places in the rows. Most rows are a line each;
 /// tiles go two to a line, the labels are one line of dots after their title, and the tags are chips after theirs.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Line {
+pub(super) enum Line {
     One(usize),
     /// Two tiles side by side; a last odd one has the line's first half to itself.
     Pair(usize, Option<usize>),
@@ -638,7 +638,7 @@ pub enum Line {
 
 impl Line {
     /// The rows the line draws, in order.
-    pub fn rows(&self) -> Vec<usize> {
+    pub(super) fn rows(&self) -> Vec<usize> {
         match self {
             Line::One(ix) => vec![*ix],
             Line::Pair(a, b) => std::iter::once(*a).chain(*b).collect(),
@@ -649,7 +649,7 @@ impl Line {
     }
 
     /// Whether row `ix` is drawn in this line.
-    pub fn holds(&self, ix: usize) -> bool {
+    pub(super) fn holds(&self, ix: usize) -> bool {
         match self {
             Line::One(a) => *a == ix,
             Line::Pair(a, b) => *a == ix || *b == Some(ix),
@@ -661,7 +661,7 @@ impl Line {
 }
 
 /// The lines `rows` are drawn in, top to bottom.
-pub fn lines(rows: &[Row]) -> Vec<Line> {
+pub(super) fn lines(rows: &[Row]) -> Vec<Line> {
     let mut out = Vec::new();
     let mut ix = 0;
     while ix < rows.len() {

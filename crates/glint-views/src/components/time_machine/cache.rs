@@ -20,7 +20,7 @@ const TRUST: Duration = Duration::from_secs(60);
 
 /// A stop of a folder's timeline.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct Key {
+pub(super) struct Key {
     folder: String,
     source: MomentSource,
     id: String,
@@ -28,7 +28,7 @@ pub struct Key {
 
 impl Key {
     /// The key of `moment` in `folder` (Windows paths compare without case).
-    pub fn new(folder: &str, moment: &Moment) -> Self {
+    pub(super) fn new(folder: &str, moment: &Moment) -> Self {
         Key {
             folder: folder.to_lowercase(),
             source: moment.source,
@@ -45,7 +45,7 @@ struct Slot {
 
 /// One tab's results, and the reads that are on their way.
 #[derive(Default)]
-pub struct ScrubCache {
+pub(super) struct ScrubCache {
     slots: HashMap<Key, Slot>,
     rows: usize,
     tick: u64,
@@ -54,7 +54,7 @@ pub struct ScrubCache {
 
 impl ScrubCache {
     /// The kept result for `key`, which counts as used now. A result older than the trust time is dropped.
-    pub fn get(&mut self, key: &Key) -> Option<Arc<Vec<TimeEntry>>> {
+    pub(super) fn get(&mut self, key: &Key) -> Option<Arc<Vec<TimeEntry>>> {
         self.tick += 1;
         let tick = self.tick;
         let slot = self.slots.get_mut(key)?;
@@ -67,13 +67,13 @@ impl ScrubCache {
     }
 
     /// Whether `key` is kept (without counting as a use).
-    pub fn has(&self, key: &Key) -> bool {
+    pub(super) fn has(&self, key: &Key) -> bool {
         self.slots.get(key).is_some_and(|s| s.read_at.elapsed() <= TRUST)
     }
 
     /// Keeps `entries` for `key`, letting the least recently used go until the bounds hold. A result that is
     /// bigger than the whole row bound isn't kept.
-    pub fn insert(&mut self, key: Key, entries: Arc<Vec<TimeEntry>>) {
+    pub(super) fn insert(&mut self, key: Key, entries: Arc<Vec<TimeEntry>>) {
         if entries.len() > MAX_ROWS {
             return;
         }
@@ -104,24 +104,24 @@ impl ScrubCache {
 
     /// Says a read of `key` is on its way. False when one already is (or the result is already kept), so each
     /// stop is read ahead once.
-    pub fn begin_read(&mut self, key: &Key) -> bool {
+    pub(super) fn begin_read(&mut self, key: &Key) -> bool {
         !self.has(key) && self.in_flight.insert(key.clone())
     }
 
     /// Says the read of `key` is over, kept or not.
-    pub fn end_read(&mut self, key: &Key) {
+    pub(super) fn end_read(&mut self, key: &Key) {
         self.in_flight.remove(key);
     }
 
     /// How many stops are kept.
     #[cfg(test)]
-    pub fn len(&self) -> usize {
+    pub(super) fn len(&self) -> usize {
         self.slots.len()
     }
 
     /// How many rows the kept stops hold.
     #[cfg(test)]
-    pub fn rows(&self) -> usize {
+    pub(super) fn rows(&self) -> usize {
         self.rows
     }
 }

@@ -68,7 +68,7 @@ impl EventRig for Harness {
 
 impl Harness {
     /// What the menu actions told the person, in order.
-    pub fn said(&self) -> Vec<ActionNotice> {
+    pub(super) fn said(&self) -> Vec<ActionNotice> {
         self.events()
             .into_iter()
             .filter_map(|e| match e {
@@ -78,7 +78,7 @@ impl Harness {
             .collect()
     }
 
-    pub fn requests(&self) -> Vec<Request> {
+    pub(super) fn requests(&self) -> Vec<Request> {
         self.events()
             .into_iter()
             .filter_map(|e| match e {
@@ -89,7 +89,7 @@ impl Harness {
     }
 
     /// How many times a folder was listed from the disk.
-    pub fn listed(&self, path: &str) -> usize {
+    pub(super) fn listed(&self, path: &str) -> usize {
         self.disk.listed().iter().filter(|p| p.as_str() == path).count()
     }
 }

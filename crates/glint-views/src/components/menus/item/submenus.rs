@@ -72,7 +72,7 @@ pub(super) fn recycled_menu(targets: &[FileEntry]) -> Vec<Option<Node>> {
 }
 
 /// "Open in": each editor, and each terminal (a file's folder in it).
-pub fn open_in_menu(path: &str, data: &MenuData) -> Node {
+pub(crate) fn open_in_menu(path: &str, data: &MenuData) -> Node {
     Node::menu(
         t!("Open in"),
         IconName::AppWindow,

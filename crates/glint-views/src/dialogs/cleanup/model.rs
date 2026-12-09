@@ -31,7 +31,7 @@ pub enum CleanupEvent {
 
 /// The kind last picked, while the app runs.
 #[derive(Clone, Copy)]
-pub struct LastKind(pub Kind);
+pub(super) struct LastKind(pub Kind);
 
 impl Global for LastKind {}
 

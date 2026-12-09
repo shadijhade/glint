@@ -52,7 +52,7 @@ pub enum CompareError {
 }
 
 /// A boxed answer from glint-core (or a fake).
-pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, CompareError>> + Send>>;
+pub(super) type Fut<T> = Pin<Box<dyn Future<Output = Result<T, CompareError>> + Send>>;
 
 /// Runs `call` on core's runtime, so the window's thread doesn't wait.
 ///
@@ -64,7 +64,7 @@ pub(super) async fn run<T: Send + 'static>(call: Fut<T>) -> Result<T, CompareErr
 }
 
 /// A window of both files' bytes: their sizes and the bytes from the same offset.
-pub use glint_core::filediff::BytesWindow;
+pub(super) use glint_core::filediff::BytesWindow;
 
 /// What the dialog asks of glint-core: glint-core in the app ([`CoreBackend`]), a fake in tests.
 pub trait Backend: Send + Sync + 'static {

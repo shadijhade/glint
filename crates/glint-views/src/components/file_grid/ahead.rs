@@ -55,7 +55,7 @@ pub(super) struct ScrollAhead {
 impl ScrollAhead {
     /// Called once a frame with the grid's place: asks for the next screenful in the direction of travel when the
     /// grid has moved, and drops what was asked for when the direction reverses or `context` changed.
-    pub fn follow(&mut self, thumbs: &Entity<Thumbnails>, at: Scrolled, cx: &mut App) {
+    pub(super) fn follow(&mut self, thumbs: &Entity<Thumbnails>, at: Scrolled, cx: &mut App) {
         let Scrolled {
             lane,
             context,
@@ -139,7 +139,7 @@ impl ScrollAhead {
     }
 
     /// The grid is swapped out: nothing asked ahead stays, and the direction is forgotten.
-    pub fn release(&mut self, thumbs: &Entity<Thumbnails>, cx: &mut App) {
+    pub(super) fn release(&mut self, thumbs: &Entity<Thumbnails>, cx: &mut App) {
         self.forget(thumbs, cx);
         self.dir = 0;
         self.context = 0;

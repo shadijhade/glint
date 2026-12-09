@@ -16,12 +16,12 @@ use gpui_kit::{Context, Task};
 use std::path::{Path, PathBuf};
 
 /// The characters no Windows file name can contain.
-pub const INVALID_NAME_CHARS: [char; 9] = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
+pub(super) const INVALID_NAME_CHARS: [char; 9] = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
 
 /// What a typed name comes to, or `None` when there is nothing to rename to: Windows drops trailing dots and
 /// spaces itself, so they go here too (`name.trim().replace(/[. ]+$/, "")`). `Err(())` for a name with a
 /// character no Windows name can hold.
-pub fn clean_name(name: &str) -> Option<Result<&str, ()>> {
+pub(super) fn clean_name(name: &str) -> Option<Result<&str, ()>> {
     let trimmed = trim(name).trim_end_matches(['.', ' ']);
     if trimmed.is_empty() {
         return None;

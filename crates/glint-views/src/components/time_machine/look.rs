@@ -25,7 +25,7 @@ const MAXIMIZED_MARGIN: f32 = 10.;
 
 /// Whether a row's version can be looked at: a file, and one whose content still exists somewhere (a moved
 /// file the journal only remembers has none).
-pub fn can_look(entry: &TimeEntry) -> bool {
+pub(super) fn can_look(entry: &TimeEntry) -> bool {
     !entry.dir && !matches!(entry.restore, RestoreSource::UsnMoved { now_path: None, .. })
 }
 
@@ -86,7 +86,7 @@ impl Render for HistoricLook {
 }
 
 /// Shows the staged file `staged`, which is `entry`'s historical version, in Quick Look over Time Machine.
-pub fn open(entry: &TimeEntry, staged: PathBuf, window: &mut Window, cx: &mut App) {
+pub(super) fn open(entry: &TimeEntry, staged: PathBuf, window: &mut Window, cx: &mut App) {
     let file = with_details(
         RawEntry {
             name: entry.name.clone().into(),

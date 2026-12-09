@@ -22,11 +22,11 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 /// Not asked again within this long of the last answer (coming to the front twice is not two questions).
-pub const QUIET: Duration = Duration::from_secs(5);
+pub(crate) const QUIET: Duration = Duration::from_secs(5);
 
 /// Why "did the followed `tag.dat` change?" got no answer.
 #[derive(Debug, thiserror::Error)]
-pub enum FollowError {
+pub(crate) enum FollowError {
     /// Core's follow couldn't read what XYplorer left.
     #[error(transparent)]
     Plan(#[from] glint_core::marks::import::PlanError),
@@ -37,7 +37,7 @@ pub enum FollowError {
 
 /// What answers "did the followed `tag.dat` change?", given Settings' labels as they are now: in the app core's
 /// `marks::apply::follow_with`, in a test a fake.
-pub type Source = Rc<dyn Fn(Vec<Label>) -> Pin<Box<dyn Future<Output = Result<Option<Followed>, FollowError>>>>>;
+pub(crate) type Source = Rc<dyn Fn(Vec<Label>) -> Pin<Box<dyn Future<Output = Result<Option<Followed>, FollowError>>>>>;
 
 struct Follow {
     source: Source,
@@ -55,7 +55,7 @@ struct Follow {
 impl Global for Follow {}
 
 /// Starts following, for the main window's process. Does nothing while the setting is off.
-pub fn init(cx: &mut App) {
+pub(crate) fn init(cx: &mut App) {
     if crate::platform::secondary::is_secondary() || !cx.has_global::<core_bridge::Core>() {
         return;
     }
@@ -72,7 +72,7 @@ pub fn init(cx: &mut App) {
 }
 
 /// [`init`] with another source (tests).
-pub fn init_with(cx: &mut App, source: Source) {
+pub(crate) fn init_with(cx: &mut App, source: Source) {
     install::<crate::workspace::Workspace>(cx, source, Rc::new(Instant::now));
 }
 

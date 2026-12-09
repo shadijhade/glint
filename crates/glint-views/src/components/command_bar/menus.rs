@@ -149,7 +149,7 @@ impl Pick {
 /// What New makes in the open folder: a folder, the quick folders (`quick`, the rows of `menus::quick::folder_rows`), a
 /// text document, and the kinds of file Windows' New menu has (Word, Excel, a zip…). Each kind shows its own icon, as
 /// in the folder's New menu.
-pub fn new_menu(kinds: &[NewKind], quick: Vec<Node>) -> Vec<Node> {
+pub(super) fn new_menu(kinds: &[NewKind], quick: Vec<Node>) -> Vec<Node> {
     let mut items = vec![Node::Item(Entry::command(
         t!("Folder"),
         IconName::FolderPlus,
@@ -181,7 +181,7 @@ pub fn new_menu(kinds: &[NewKind], quick: Vec<Node>) -> Vec<Node> {
 }
 
 /// The grid's tile sizes, under the arrow by the view buttons: larger, smaller, then each size.
-pub fn sizes_menu(tile: TileSize) -> Vec<Node> {
+pub(super) fn sizes_menu(tile: TileSize) -> Vec<Node> {
     let bigger = zoom_tiles(tile.as_str(), 1);
     let smaller = zoom_tiles(tile.as_str(), -1);
     let mut nodes = Vec::new();
@@ -229,7 +229,7 @@ fn tile_rows(tile: TileSize) -> Vec<Node> {
 
 /// When even the icons don't fit, the view toggles in a menu (and narrower still, list or grid
 /// too).
-pub fn view_menu(f: &Facts, fold: usize) -> Vec<Node> {
+pub(super) fn view_menu(f: &Facts, fold: usize) -> Vec<Node> {
     let mut nodes = Vec::new();
     // Where views can't be chosen (This PC) they are not offered.
     if fold >= 5 && f.can_view() {
@@ -327,7 +327,7 @@ fn compare_row(pair: Option<&Pair>) -> Option<Node> {
 
 /// Narrowest: what is done to the selection, in a menu by New folder. What can't apply here is not listed; a read-only
 /// place keeps its rows greyed (the note beside the island says why).
-pub fn edits_menu(f: &Facts) -> Vec<Node> {
+pub(super) fn edits_menu(f: &Facts) -> Vec<Node> {
     let some = f.selected > 0;
     let mut nodes = Vec::new();
     if some {
@@ -442,7 +442,7 @@ fn without_empty_headings(nodes: &[Node]) -> Vec<Node> {
 
 /// The tools for this folder or the selection, in one menu so the bar fits beside the preview pane. `selected` is the
 /// selection in row order; `sizing` says folder sizes are being measured.
-pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) -> Vec<Node> {
+pub(super) fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) -> Vec<Node> {
     // The menus' events carry paths as text.
     let paths: Vec<String> = selected.iter().map(|e| into_text(e.path.clone())).collect();
     let file = match selected {
@@ -510,7 +510,7 @@ const BASKET_LISTED: usize = 12;
 
 /// The basket's menu: Move here, Copy here, Zip and Batch rename for what it holds, the list of what it holds (each
 /// row takes its item out), and Empty. Move and Copy need a folder that can take them.
-pub fn basket_menu(items: &[String], f: &Facts) -> Vec<Node> {
+pub(super) fn basket_menu(items: &[String], f: &Facts) -> Vec<Node> {
     if items.is_empty() {
         return Vec::new();
     }

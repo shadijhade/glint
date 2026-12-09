@@ -142,7 +142,7 @@ impl From<glint_core::media::MediaDetails> for Media {
 
 /// The tokens a pattern can hold, in the order the dialog offers them (`TOKENS`). `{date}`, `{now}` and `{taken}`
 /// also take a format after a colon: `{now:yyyyMMdd_HHmm}` ([`format_moment`]).
-pub const TOKENS: [&str; 16] = [
+pub(super) const TOKENS: [&str; 16] = [
     "{name}", "{ext}", "{n}", "{nn}", "{nnn}", "{date}", "{now}", "{parent}", "{label}", "{tags}", "{taken}",
     "{camera}", "{artist}", "{album}", "{title}", "{track}",
 ];
@@ -151,25 +151,25 @@ pub const TOKENS: [&str; 16] = [
 const MARK_TOKENS: [&str; 2] = ["{label}", "{tags}"];
 
 /// Whether a pattern asks for an item's label or tags.
-pub fn wants_marks(pattern: &str) -> bool {
+pub(super) fn wants_marks(pattern: &str) -> bool {
     MARK_TOKENS.iter().any(|token| pattern.contains(token))
 }
 
 /// An item's label as it is shown (a 0.16 color tag reads as its label, a renamed label by its new name) and its
 /// tags with a space between, less the one shown as the label.
-pub fn mark_text(labels: &[glint_model::marks::Label], marks: &glint_model::marks::Marks) -> (String, String) {
+pub(super) fn mark_text(labels: &[glint_model::marks::Label], marks: &glint_model::marks::Marks) -> (String, String) {
     let shown = glint_model::marks::shown(labels, marks);
     (shown.label.unwrap_or_default(), shown.tags.join(" "))
 }
 
 /// What `{label}` and `{tags}` stand for, by path: the label as shown, and the tags with a space between.
-pub type MarkText = HashMap<String, (String, String)>;
+pub(super) type MarkText = HashMap<String, (String, String)>;
 
 /// The tokens that are read from inside the files (EXIF, songs' tags): asking for them reads the files once.
 const DETAIL_TOKENS: [&str; 6] = ["{taken}", "{camera}", "{artist}", "{album}", "{title}", "{track}"];
 
 /// Whether a pattern asks for something read from inside the files (`DETAILS.test(pattern)`).
-pub fn wants_details(pattern: &str) -> bool {
+pub(super) fn wants_details(pattern: &str) -> bool {
     // `{taken}` also comes with a format: `{taken:yyyyMMdd}`.
     pattern.contains("{taken:") || DETAIL_TOKENS.iter().any(|token| pattern.contains(token))
 }
@@ -273,7 +273,7 @@ impl Simulation {
 
 /// A file's name split into the part the rules work on and its extension: folders have no extension, and a dot at the
 /// very start (".gitignore") starts the name rather than an extension.
-pub fn split_stem_ext(name: &str, dir: bool) -> (&str, &str) {
+pub(super) fn split_stem_ext(name: &str, dir: bool) -> (&str, &str) {
     glint_model::paths::split_extension(name, dir)
 }
 
@@ -297,7 +297,7 @@ pub(super) fn words(text: &str) -> Vec<String> {
 }
 
 /// `text` in the chosen case.
-pub fn transform_case(text: &str, mode: CaseMode) -> String {
+pub(super) fn transform_case(text: &str, mode: CaseMode) -> String {
     if mode == CaseMode::None || text.is_empty() {
         return text.to_string();
     }
@@ -328,7 +328,7 @@ pub fn transform_case(text: &str, mode: CaseMode) -> String {
 
 /// A moment as a calendar and a clock show it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Moment {
+pub(super) struct Moment {
     pub year: i64,
     /// 1-12.
     pub month: u32,
@@ -343,7 +343,7 @@ pub struct Moment {
 impl Moment {
     /// `ms` (Unix milliseconds) in local time, by Windows' own time zone rules. 0 ("unknown") is the epoch itself,
     /// and a moment Windows can't convert is in UTC.
-    pub fn local(ms: i64) -> Moment {
+    pub(super) fn local(ms: i64) -> Moment {
         if ms == 0 {
             return Moment::utc(0);
         }
@@ -361,7 +361,7 @@ impl Moment {
     }
 
     /// `ms` (Unix milliseconds) in UTC.
-    pub fn utc(ms: i64) -> Moment {
+    pub(super) fn utc(ms: i64) -> Moment {
         let (year, month, day) = civil_from_days(ms.div_euclid(86_400_000));
         // Below a day's 86,400 seconds, so every part fits.
         let seconds = u32::try_from(ms.rem_euclid(86_400_000) / 1000).unwrap_or(0);
@@ -378,7 +378,7 @@ impl Moment {
 
 /// `YYYY-MM-DD` of a moment in local time; 0 ("unknown") is 1970-01-01. A moment Windows can't convert is read in
 /// UTC.
-pub fn iso_date(ms: i64) -> String {
+pub(super) fn iso_date(ms: i64) -> String {
     let at = Moment::local(ms);
     format!("{}-{:02}-{:02}", at.year, at.month, at.day)
 }
@@ -387,7 +387,7 @@ pub fn iso_date(ms: i64) -> String {
 /// year (`yy` its last two digits), `MM` the month, `dd` the day, `HH` the hour of 24, `mm` the minute and `ss` the
 /// second, each in two digits; a single `M`, `d`, `H`, `m` or `s` leaves out the leading zero. Anything else stays as
 /// it is: `yyyy年MM月dd日` is `2026年12月05日`.
-pub fn format_moment(at: Moment, format: &str) -> String {
+pub(super) fn format_moment(at: Moment, format: &str) -> String {
     let mut out = String::with_capacity(format.len() + 4);
     let mut chars = format.chars().peekable();
     while let Some(c) = chars.next() {
@@ -420,7 +420,7 @@ pub fn format_moment(at: Moment, format: &str) -> String {
 /// What an item's dates stand for, Unix milliseconds: `{date}` its last change, `{taken}` when a photo or video was
 /// taken (else its last change) and `{now}` the moment the names are worked out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Moments {
+pub(super) struct Moments {
     pub date: i64,
     pub taken: i64,
     pub now: i64,
@@ -428,7 +428,7 @@ pub struct Moments {
 
 /// `text` with each `{date}`, `{taken}` and `{now}` in it as a local date (`YYYY-MM-DD`), or in a format of its own
 /// after a colon (`{date:yyyyMMdd_HHmm}`, see [`format_moment`]). Any other brace is left as it is.
-pub fn put_moments(text: &str, moments: Moments) -> String {
+pub(super) fn put_moments(text: &str, moments: Moments) -> String {
     let words = [("date", moments.date), ("taken", moments.taken), ("now", moments.now)];
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -475,7 +475,7 @@ fn is_invalid_name_char(c: char) -> bool {
 }
 
 /// Why `name` can't be a Windows file name, if it can't.
-pub fn validate_target_name(name: &str) -> Option<Conflict> {
+pub(super) fn validate_target_name(name: &str) -> Option<Conflict> {
     if name.is_empty() || name == "." || name == ".." {
         return Some(Conflict::Empty);
     }
@@ -633,7 +633,7 @@ fn rows_of(drafts: Vec<(&Item, String, String)>, existing: &HashSet<String>) -> 
 /// `existing` holds the lower-cased names already in the folder that aren't among the items. `media` holds
 /// the items' details by path, once read (`None` while they are being read or not wanted). `now` (Unix milliseconds)
 /// is what `{now}` stands for.
-pub fn simulate(
+pub(super) fn simulate(
     items: &[Item],
     existing: &HashSet<String>,
     rules: &Rules,

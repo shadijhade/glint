@@ -32,10 +32,7 @@ mod rules;
 #[cfg(test)]
 mod tests;
 
-pub use dialog::open;
-#[cfg(any(test, feature = "test-support"))]
-pub use dialog::open_with;
-#[cfg(any(test, feature = "test-support"))]
+pub use dialog::{open, open_with};
 pub use rules::{Kind, Scan, Source};
 
 /// What Clean up finds: glint-core's `Found` (path, size, date, kind).

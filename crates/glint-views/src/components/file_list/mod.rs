@@ -239,11 +239,11 @@ pub(crate) enum Source {
 
 impl Source {
     /// The rows are items from many folders: each says where it is.
-    pub fn located(self) -> bool {
+    pub(crate) fn located(self) -> bool {
         self != Source::Folder
     }
 
-    pub fn recycled(self) -> bool {
+    pub(crate) fn recycled(self) -> bool {
         self == Source::RecycleBin
     }
 }

@@ -18,14 +18,14 @@ pub enum TimeError {
 }
 
 /// Boxed future used by [`Source`].
-pub type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
+pub(super) type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 /// Receives a batch of stops as soon as one source has them (any thread).
 pub type MomentsSink = Arc<dyn Fn(Vec<Moment>) + Send + Sync>;
 /// Asks every source for the stops of a folder, giving each batch to the sink; done when all have answered.
-pub type MomentsFn = Arc<dyn Fn(String, MomentsSink) -> Fut<Result<(), TimeError>> + Send + Sync>;
-pub type InspectFn = Arc<dyn Fn(String, Moment) -> Fut<Result<Vec<TimeEntry>, TimeError>> + Send + Sync>;
-pub type RestoreFn = Arc<dyn Fn(String, TimeEntry) -> Fut<Result<String, TimeError>> + Send + Sync>;
-pub type StageFn = Arc<dyn Fn(TimeEntry) -> Fut<Result<PathBuf, TimeError>> + Send + Sync>;
+pub(super) type MomentsFn = Arc<dyn Fn(String, MomentsSink) -> Fut<Result<(), TimeError>> + Send + Sync>;
+pub(super) type InspectFn = Arc<dyn Fn(String, Moment) -> Fut<Result<Vec<TimeEntry>, TimeError>> + Send + Sync>;
+pub(super) type RestoreFn = Arc<dyn Fn(String, TimeEntry) -> Fut<Result<String, TimeError>> + Send + Sync>;
+pub(super) type StageFn = Arc<dyn Fn(TimeEntry) -> Fut<Result<PathBuf, TimeError>> + Send + Sync>;
 
 /// Backend data source for [`super::TimeMachineModel`]: `glint-core` in production, a fake in tests.
 #[derive(Clone)]

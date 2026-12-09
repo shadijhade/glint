@@ -16,7 +16,7 @@ thread_local! {
 
 /// Fixes how many chips stay in the row (tests).
 #[cfg(test)]
-pub fn force_inline(count: Option<usize>) {
+pub(crate) fn force_inline(count: Option<usize>) {
     FORCE_INLINE.with(|f| f.set(count));
 }
 

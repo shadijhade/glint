@@ -31,15 +31,15 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 /// The most files whose marks one search reads: the rest stay under their header with no line.
-pub const MOST_READ: usize = 2_000;
+pub(super) const MOST_READ: usize = 2_000;
 
 /// A hit found by its comment (the index's `HIT_BY_COMMENT`).
-pub const BY_COMMENT: u8 = 2;
+pub(super) const BY_COMMENT: u8 = 2;
 /// A hit found by a tag (the index's `HIT_BY_TAG`).
-pub const BY_TAG: u8 = 4;
+pub(super) const BY_TAG: u8 = 4;
 
 /// What marks a path in `inside.only` as found by a comment or a tag, apart from its own entry there.
-pub fn key(path: &str) -> String {
+pub(super) fn key(path: &str) -> String {
     format!("\u{1}{path}")
 }
 
@@ -53,7 +53,7 @@ pub(super) struct Flagged {
 impl Flagged {
     /// Takes a batch of what the index flagged; gives back what is to be read now (each once, up to [`MOST_READ`] in
     /// all a search).
-    pub fn note(&mut self, batch: Vec<(String, u8)>) -> Vec<(String, u8)> {
+    pub(super) fn note(&mut self, batch: Vec<(String, u8)>) -> Vec<(String, u8)> {
         let mut read = Vec::new();
         for (path, by) in batch {
             if by & (BY_COMMENT | BY_TAG) == 0 || !self.paths.insert(path.clone()) {
@@ -68,7 +68,7 @@ impl Flagged {
     }
 
     /// Whether the index flagged `path`.
-    pub fn has(&self, path: &str) -> bool {
+    pub(super) fn has(&self, path: &str) -> bool {
         self.paths.contains(path)
     }
 }
@@ -114,7 +114,7 @@ fn hit_of(line: &str, words: &[String]) -> Hit {
 /// The line to show under a file found by its marks: for a comment, the first of its lines that holds one of the
 /// words; for tags, `tags: a, b`. Whichever the index found it by comes first. `None` when its marks no longer
 /// hold any of the words.
-pub fn line_of(marks: &Marks, by: u8, phrase: &str) -> Option<Hit> {
+pub(super) fn line_of(marks: &Marks, by: u8, phrase: &str) -> Option<Hit> {
     let words = words_of(phrase);
     let holds = |text: &str| {
         let lower = text.to_lowercase();

@@ -10,14 +10,14 @@ use crate::t;
 use gpui_kit::SharedString;
 
 /// The presets of the segmented choice, in order.
-pub const PRESETS: [&str; 3] = ["Ctrl+Alt+F", "Ctrl+Alt+Space", "Ctrl+Shift+Space"];
+pub(crate) const PRESETS: [&str; 3] = ["Ctrl+Alt+F", "Ctrl+Alt+Space", "Ctrl+Shift+Space"];
 
 /// Why `typed` can't be the shortcut, or the shortcut written the way the settings keep it ("Ctrl+Alt+Space").
 ///
 /// # Errors
 ///
 /// When the tray can't read `typed` as modifiers and a key: the message names `typed`.
-pub fn check(typed: &str) -> Result<String, SharedString> {
+pub(super) fn check(typed: &str) -> Result<String, SharedString> {
     let typed = typed.trim();
     match tray::parse(typed) {
         Some((modifiers, key)) => Ok(canonical(modifiers, key)),
@@ -42,7 +42,7 @@ fn canonical(modifiers: u32, key: u32) -> String {
 }
 
 /// What the Shortcut row says under its label: that another app holds the shortcut, when it does.
-pub fn hint(taken: Option<&str>, current: Option<&str>) -> SharedString {
+pub(super) fn hint(taken: Option<&str>, current: Option<&str>) -> SharedString {
     match (taken, current) {
         (Some(taken), Some(current)) if taken == current => t!(
             "Another app already uses {shortcut}, so it doesn't open quick search: pick another",

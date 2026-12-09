@@ -67,8 +67,5 @@ const PAGE_ROWS: u64 = 1 << 18;
 /// Windows of the bytes view kept (3 MB for both files).
 const KEPT_WINDOWS: usize = 24;
 
-#[cfg(any(test, feature = "test-support"))]
 pub use backend::{CoreBackend, Side};
-pub use dialog::open;
-#[cfg(any(test, feature = "test-support"))]
-pub use dialog::open_with;
+pub use dialog::{open, open_with};

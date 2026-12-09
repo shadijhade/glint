@@ -21,31 +21,31 @@ use std::time::Instant;
 /// Opening several files uses the order. Paths match by their exact units, as the listing spells them, so two
 /// names that differ only in case or in an unpaired surrogate are two items.
 #[derive(Clone, Debug, Default)]
-pub struct PathSet {
+pub(super) struct PathSet {
     order: Vec<Arc<OsStr>>,
     set: HashSet<Arc<OsStr>>,
 }
 
 impl PathSet {
-    pub fn len(&self) -> usize {
+    pub(super) fn len(&self) -> usize {
         self.order.len()
     }
 
-    pub fn is_empty(&self) -> bool {
+    pub(super) fn is_empty(&self) -> bool {
         self.order.is_empty()
     }
 
-    pub fn contains(&self, path: &Path) -> bool {
+    pub(super) fn contains(&self, path: &Path) -> bool {
         self.set.contains(path.as_os_str())
     }
 
     /// In the order they were selected.
-    pub fn iter(&self) -> impl Iterator<Item = &Path> + '_ {
+    pub(super) fn iter(&self) -> impl Iterator<Item = &Path> + '_ {
         self.order.iter().map(Path::new)
     }
 
     /// Adds a path (nothing if it's there already). Returns whether it was new.
-    pub fn insert(&mut self, path: &Path) -> bool {
+    pub(super) fn insert(&mut self, path: &Path) -> bool {
         if self.contains(path) {
             return false;
         }
@@ -56,7 +56,7 @@ impl PathSet {
     }
 
     /// Removes a path. Returns whether it was there.
-    pub fn remove(&mut self, path: &Path) -> bool {
+    pub(super) fn remove(&mut self, path: &Path) -> bool {
         let Some(gone) = self.set.take(path.as_os_str()) else {
             return false;
         };
@@ -70,7 +70,7 @@ impl PathSet {
 
     /// The last path added.
     #[cfg(test)]
-    pub fn last(&self) -> Option<&Path> {
+    pub(super) fn last(&self) -> Option<&Path> {
         self.order.last().map(Path::new)
     }
 }

@@ -19,17 +19,17 @@ use std::sync::Arc;
 use std::time::Duration;
 
 /// A file written this recently (ms) is being written now.
-pub const WRITTEN_WITHIN: i64 = 12_000;
+pub(super) const WRITTEN_WITHIN: i64 = 12_000;
 /// The most files the popover lists; the rest are counted.
-pub const MOST: usize = 12;
+pub(super) const MOST: usize = 12;
 /// How often the open popover looks again.
-pub const EVERY: Duration = Duration::from_millis(400);
+pub(super) const EVERY: Duration = Duration::from_millis(400);
 
 /// Asks Windows for a file's size and last write date (ms since the epoch), apart from the folder's listing.
-pub type Stat = Arc<dyn Fn(&Path) -> Option<(u64, i64)> + Send + Sync>;
+pub(super) type Stat = Arc<dyn Fn(&Path) -> Option<(u64, i64)> + Send + Sync>;
 
 /// The real thing: the file's own handle is asked, which is what keeps a size growing.
-pub fn real_stat() -> Stat {
+pub(super) fn real_stat() -> Stat {
     Arc::new(|path| {
         let meta = std::fs::metadata(path).ok()?;
         let modified = meta.modified().ok()?;
@@ -40,7 +40,7 @@ pub fn real_stat() -> Stat {
 
 /// One file being written.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Written {
+pub(super) struct Written {
     pub path: PathBuf,
     pub name: String,
     /// The folder it is in, from the folder shown ("" for a file right in it).
@@ -54,7 +54,7 @@ pub struct Written {
 
 /// The paths of the files of `entries` written within [`WRITTEN_WITHIN`] of `now`, newest first, and how many
 /// there are in all.
-pub fn candidates(entries: &[FileEntry], now: i64) -> (Vec<PathBuf>, usize) {
+pub(super) fn candidates(entries: &[FileEntry], now: i64) -> (Vec<PathBuf>, usize) {
     let since = now.saturating_sub(WRITTEN_WITHIN);
     let mut recent: Vec<&FileEntry> = entries
         .iter()
@@ -82,7 +82,7 @@ fn inside_of(path: &str, folder: &str) -> String {
 
 /// The popover's list: the `paths` found in `entries`, with the size and date Windows gave (`stats`) where it did,
 /// newest first, and which of them grew since `before`.
-pub fn written(
+pub(super) fn written(
     entries: &[FileEntry],
     paths: &[PathBuf],
     stats: &HashMap<PathBuf, (u64, i64)>,
@@ -115,7 +115,7 @@ pub fn written(
 }
 
 /// How long ago `modified` was, in a few words.
-pub fn ago(now: i64, modified: i64) -> SharedString {
+pub(super) fn ago(now: i64, modified: i64) -> SharedString {
     let seconds = now.saturating_sub(modified).max(0) / 1000;
     match seconds {
         0..=1 => t!("just now"),
@@ -125,7 +125,7 @@ pub fn ago(now: i64, modified: i64) -> SharedString {
 }
 
 /// What the status bar keeps of the popover.
-pub struct Feed {
+pub(super) struct Feed {
     pub open: bool,
     pub items: Vec<Written>,
     /// Files written lately that don't fit in the list.
@@ -142,7 +142,7 @@ pub struct Feed {
 }
 
 impl Feed {
-    pub fn new(cx: &mut Context<StatusBar>) -> Self {
+    pub(super) fn new(cx: &mut Context<StatusBar>) -> Self {
         Feed {
             open: false,
             items: Vec::new(),
@@ -156,7 +156,7 @@ impl Feed {
     }
 
     /// Closes the popover and stops looking.
-    pub fn close(&mut self) {
+    pub(super) fn close(&mut self) {
         self.open = false;
         self.poll = None;
         self.items.clear();
