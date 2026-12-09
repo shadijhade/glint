@@ -293,27 +293,30 @@ fn an_update_waits_for_a_file_operation_to_end_and_says_so(cx: &mut TestAppConte
     cx.update(|cx| when_operations_done(cx, Box::new(move |_| again.set(again.get() + 1))));
     assert_eq!(ran.get(), 1);
 
-    // A paste under way: it waits, and the notice says why.
+    // A paste under way: what is asked for meanwhile waits, and the notice says why.
     let gate = disk.hold_ops();
     disk.set_clipboard(&["C:\\a\\one.txt"], false);
     let pasting = cx.update(|cx| explorer::explorer(cx).update(cx, |e, cx| e.paste(None, cx)));
     window.run_until_parked();
     assert_eq!(cx.update(|cx| explorer::explorer(cx).read(cx).busy_count()), 1);
-    let again = ran.clone();
-    cx.update(|cx| when_operations_done(cx, Box::new(move |_| again.set(again.get() + 1))));
+    for _ in 0..2 {
+        let again = ran.clone();
+        cx.update(|cx| when_operations_done(cx, Box::new(move |_| again.set(again.get() + 1))));
+    }
     window.run_until_parked();
     assert_eq!(ran.get(), 1, "waiting");
     let said = window.update(|window, cx| window.notifications(cx).len());
     assert_eq!(said, 1, "a notice says what it waits for");
 
-    // The paste ends: the update goes ahead, once, and the notice goes.
+    // The paste ends: each goes ahead once, the notice goes, and nothing listens to the explorer for them any more.
     gate.close();
     window.foreground_executor().block_test(pasting);
     for _ in 0..40 {
         window.run_until_parked();
         std::thread::sleep(Duration::from_millis(2));
     }
-    assert_eq!(ran.get(), 2, "ran once the operation ended");
+    assert_eq!(ran.get(), 3, "each ran once the operation ended");
+    assert!(cx.update(|cx| !cx.has_global::<OperationsWait>()), "the wait is over");
     // The notice leaves once its exit has played.
     window.executor().advance_clock(Duration::from_millis(500));
     window.run_until_parked();

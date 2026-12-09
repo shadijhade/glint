@@ -436,9 +436,21 @@ fn quit_now(window: &mut Window, cx: &mut App) {
 /// The notice that an update waits for a file operation to end.
 struct UpdateWaitingToast;
 
+/// What runs once no file operation is running.
+type AfterOperations = Box<dyn FnOnce(&mut App)>;
+
+/// What waits in [`when_operations_done`] for the file operations to end, and the subscription that hears them end.
+/// It is removed as it runs, which drops the subscription.
+struct OperationsWait {
+    then: Vec<AfterOperations>,
+    _ended: Subscription,
+}
+
+impl Global for OperationsWait {}
+
 /// Runs `then` once no file operation is running: at once when none is, else after the last one ends, with a notice
 /// saying so. Closing the app would cut a copy or move short.
-fn when_operations_done(cx: &mut App, then: Box<dyn FnOnce(&mut App)>) {
+fn when_operations_done(cx: &mut App, then: AfterOperations) {
     let Some(explorer) = explorer::try_explorer(cx).filter(|e| e.read(cx).busy_count() > 0) else {
         return then(cx);
     };
@@ -448,19 +460,26 @@ fn when_operations_done(cx: &mut App, then: Box<dyn FnOnce(&mut App)>) {
             .id::<UpdateWaitingToast>()
             .autohide(false),
     );
-    let waiting = Rc::new(std::cell::RefCell::new(Some(then)));
-    cx.subscribe(&explorer, move |explorer, _: &explorer::ExplorerEvent, cx| {
-        if explorer.read(cx).busy_count() != 0 {
+    if cx.has_global::<OperationsWait>() {
+        cx.global_mut::<OperationsWait>().then.push(then);
+        return;
+    }
+    let ended = cx.subscribe(&explorer, |explorer, _: &explorer::ExplorerEvent, cx| {
+        if explorer.read(cx).busy_count() != 0 || !cx.has_global::<OperationsWait>() {
             return;
         }
-        if let Some(then) = waiting.borrow_mut().take() {
-            if let Some(main) = main_window(cx) {
-                let _ = main.update(cx, |_, window, cx| window.remove_notification::<UpdateWaitingToast>(cx));
-            }
+        let wait = cx.remove_global::<OperationsWait>();
+        if let Some(main) = main_window(cx) {
+            let _ = main.update(cx, |_, window, cx| window.remove_notification::<UpdateWaitingToast>(cx));
+        }
+        for then in wait.then {
             then(cx);
         }
-    })
-    .detach();
+    });
+    cx.set_global(OperationsWait {
+        then: vec![then],
+        _ended: ended,
+    });
 }
 
 /// The updater's question before it quits to install: file operations end first, then the questions before quitting,
