@@ -3,9 +3,11 @@
 //! The index finds the files of exactly the same size, BLAKE3 proves which of them
 //! are the same bytes.
 
+use glint_model::paths::into_text;
 use rayon::prelude::*;
+use shadui_index::proto::HitOf;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -24,6 +26,14 @@ pub fn twins(path: &Path, size: u64, stop: &AtomicBool) -> Option<Vec<String>> {
         return None;
     }
     let candidates = same_size(path, size)?;
+    let found = proved(path, size, candidates, stop)?;
+    // `Probed::twins` holds text, which the window shows and opens.
+    Some(found.into_iter().map(into_text).collect())
+}
+
+/// The `candidates` whose bytes are exactly those of the file at `path`, `size` bytes long; None when stopped or
+/// when that file can't be read.
+fn proved(path: &Path, size: u64, candidates: Vec<PathBuf>, stop: &AtomicBool) -> Option<Vec<PathBuf>> {
     if candidates.is_empty() {
         return Some(Vec::new());
     }
@@ -33,14 +43,11 @@ pub fn twins(path: &Path, size: u64, stop: &AtomicBool) -> Option<Vec<String>> {
         let Sampled::Sample(mine_edges) = sample_edges(path, size, stop) else {
             return None;
         };
-        let checked: Vec<Sampled> = candidates
-            .par_iter()
-            .map(|c| sample_edges(Path::new(c), size, stop))
-            .collect();
+        let checked: Vec<Sampled> = candidates.par_iter().map(|c| sample_edges(c, size, stop)).collect();
         if checked.iter().any(|s| matches!(s, Sampled::Stopped)) {
             return None;
         }
-        let filtered: Vec<String> = candidates
+        let filtered: Vec<PathBuf> = candidates
             .into_iter()
             .zip(checked)
             .filter(|(_, s)| matches!(s, Sampled::Sample(edges) if *edges == mine_edges))
@@ -56,10 +63,7 @@ pub fn twins(path: &Path, size: u64, stop: &AtomicBool) -> Option<Vec<String>> {
     let Hashed::Hash(mine) = hash_file(path, size, stop) else {
         return None;
     };
-    let theirs: Vec<Hashed> = candidates
-        .par_iter()
-        .map(|c| hash_file(Path::new(c), size, stop))
-        .collect();
+    let theirs: Vec<Hashed> = candidates.par_iter().map(|c| hash_file(c, size, stop)).collect();
     if theirs.iter().any(|h| matches!(h, Hashed::Stopped)) {
         return None;
     }
@@ -118,12 +122,11 @@ fn ready_roots() -> Option<Vec<String>> {
 }
 
 /// The index's files of exactly `size` bytes other than `path`, in its order; None when it can't say.
-fn same_size(path: &Path, size: u64) -> Option<Vec<String>> {
-    use shadui_index::client::{self, Event};
+fn same_size(path: &Path, size: u64) -> Option<Vec<PathBuf>> {
+    use shadui_index::client::{self, PathEvent};
     use shadui_index::proto::SearchRequest;
     // Shared by every probe in the app, so that the service is asked once in `ROOTS_FRESH`, not once a file.
     static KNOWN: KnownRoots = std::sync::Mutex::new(None);
-    let text = path.to_string_lossy();
     let roots = roots_cached(&KNOWN, std::time::Instant::now(), ready_roots)?;
     let request = SearchRequest {
         query: format!("file: size:{size}"),
@@ -137,18 +140,14 @@ fn same_size(path: &Path, size: u64) -> Option<Vec<String>> {
     let mut found = Vec::new();
     let mut limited = false;
     let mut done = false;
-    let asked = client::search(&request, |event| {
+    let asked = client::search_paths(&request, |event| {
         match event {
-            Event::Hits(hits) => found.extend(
-                hits.into_iter()
-                    .filter(|hit| !hit.dir && !hit.path.eq_ignore_ascii_case(&text))
-                    .map(|hit| hit.path),
-            ),
-            Event::Done { limited: more, .. } => {
+            PathEvent::Hits(hits) => found.extend(others(hits, path)),
+            PathEvent::Done { limited: more, .. } => {
                 limited = more;
                 done = true;
             }
-            Event::Plan { .. } => {}
+            PathEvent::Plan { .. } => {}
         }
         true
     });
@@ -156,6 +155,13 @@ fn same_size(path: &Path, size: u64) -> Option<Vec<String>> {
         return None;
     }
     Some(found)
+}
+
+/// The files among the index's hits other than the one at `path`, which a search by its size finds too.
+fn others(hits: Vec<HitOf<PathBuf>>, path: &Path) -> impl Iterator<Item = PathBuf> {
+    hits.into_iter()
+        .filter(move |hit| !hit.dir && !hit.path.as_os_str().eq_ignore_ascii_case(path))
+        .map(|hit| hit.path)
 }
 
 enum Sampled {
@@ -260,7 +266,6 @@ fn same_bytes(a: &Path, b: &Path, size: u64, stop: &AtomicBool) -> Option<bool> 
 mod tests {
     use super::*;
     use std::fs;
-    use std::path::PathBuf;
 
     fn scratch(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("glint-aware-twins-{}-{name}", std::process::id()));
@@ -304,6 +309,27 @@ mod tests {
         let stop = AtomicBool::new(false);
         assert_eq!(same_bytes(&a, &dir.join("gone.bin"), 5000, &stop), Some(false));
         assert_eq!(same_bytes(&a, &a, 4999, &stop), Some(false));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_twin_from_the_index_whose_name_is_not_unicode_is_proved_and_told_from_the_file() {
+        use std::ffi::OsString;
+        use std::os::windows::ffi::OsStringExt;
+        let dir = scratch("surrogates");
+        // Each name holds a different unpaired surrogate, so both read as "\u{FFFD}.bin" in text.
+        let named = |unit: u16| {
+            let wide: Vec<u16> = std::iter::once(unit).chain(".bin".encode_utf16()).collect();
+            dir.join(OsString::from_wide(&wide))
+        };
+        let (mine, twin) = (named(0xD800), named(0xDC00));
+        fs::write(&mine, vec![7u8; 5000]).unwrap();
+        fs::write(&twin, vec![7u8; 5000]).unwrap();
+        let hits = crate::index::answered(&[(dir.clone(), true), (mine.clone(), false), (twin.clone(), false)]);
+        let candidates: Vec<PathBuf> = others(hits, &mine).collect();
+        assert_eq!(candidates, std::slice::from_ref(&twin));
+        let stop = AtomicBool::new(false);
+        assert_eq!(proved(&mine, 5000, candidates, &stop), Some(vec![twin]));
         let _ = fs::remove_dir_all(&dir);
     }
 
