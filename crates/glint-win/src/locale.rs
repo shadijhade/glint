@@ -248,16 +248,21 @@ impl Locale {
     ///
     /// # Errors
     ///
-    /// When Windows doesn't know the locale.
-    pub fn compare_base_numeric(&self, a: &str, b: &str) -> Result<Ordering, CallError> {
+    /// [`LocaleError::TooLong`] for text longer than Windows takes, and [`LocaleError::Call`] when Windows doesn't
+    /// know the locale.
+    pub fn compare_base_numeric(&self, a: &str, b: &str) -> Result<Ordering, LocaleError> {
         let (a, b): (Vec<u16>, Vec<u16>) = (a.encode_utf16().collect(), b.encode_utf16().collect());
+        // The `windows` crate's wrapper passes each length as an i32 and panics past it.
+        if i32::try_from(a.len()).is_err() || i32::try_from(b.len()).is_err() {
+            return Err(LocaleError::TooLong);
+        }
         // SAFETY: both strings go as slices with their lengths, the name is null or a string ending in a zero that
         // `self` keeps alive, and the reserved parameters are null as documented.
         match unsafe { CompareStringEx(self.name(), BASE_NUMERIC, &a, &b, None, None, None) } {
             CSTR_LESS_THAN => Ok(Ordering::Less),
             CSTR_EQUAL => Ok(Ordering::Equal),
             CSTR_GREATER_THAN => Ok(Ordering::Greater),
-            _ => Err(CallError::last("CompareStringEx")),
+            _ => Err(CallError::last("CompareStringEx").into()),
         }
     }
 
