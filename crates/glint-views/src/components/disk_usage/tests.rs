@@ -985,7 +985,7 @@ fn right_click_where_no_item_is_asks_for_the_folder_s_menu(cx: &mut TestAppConte
     });
     let events = env.events.borrow().clone();
     assert!(
-        matches!(events.as_slice(), [DiskUsageEvent::FolderMenu { folder, .. }] if folder == "C:\\data"),
+        matches!(events.as_slice(), [DiskUsageEvent::FolderMenu { folder, .. }] if folder.text() == "C:\\data"),
         "{events:?}"
     );
     // A left click there clears the selection rather than mapping anything.

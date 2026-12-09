@@ -8,6 +8,7 @@ use crate::explorer::{Explorer, NavOptions};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect};
 use crate::{core_bridge, drops, persistence, t};
+use glint_model::location::Location;
 use glint_model::paths::RECYCLE_BIN;
 use glint_model::store::SavedSearch;
 use std::path::Path;
@@ -120,7 +121,8 @@ impl Sidebar {
             .and_then(Row::target)
         {
             cx.emit(SidebarRequest::ContextMenu {
-                path: path.to_string(),
+                // The sidebar keeps its rows' places as text.
+                path: Location::parse(path),
                 position,
             });
         }

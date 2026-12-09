@@ -10,14 +10,15 @@ use super::event::MenuEvent;
 use super::item::{closed_note, open_in_menu, read_only_note};
 use super::kinds::on_a_drive;
 use super::quick;
-use super::spec::{Command, Entry, Node, Task, is_this_pc, separator, visible_items, when};
+use super::spec::{Command, Entry, Node, Task, separator, visible_items, when};
 use crate::explorer::{NoAccess, TabId};
 use crate::kit::prelude::*;
 use crate::{i18n, t};
 use glint_model::entries::{InArchive, Sort, SortKey};
 use glint_model::grid::{TILE_SIZES, TileSize};
 use glint_model::groups::{GROUP_BYS, GroupBy};
-use glint_model::paths::{in_archive_path, is_folder_path, is_recycle_bin};
+use glint_model::location::Location;
+use glint_model::paths::is_folder_path;
 use glint_model::store::ViewMode;
 use std::path::{Path, PathBuf};
 
@@ -80,7 +81,7 @@ pub struct Connection {
 #[derive(Clone, Debug, Default)]
 pub struct FolderCtx {
     /// The pinned folders.
-    pub pinned: Vec<String>,
+    pub pinned: Vec<Location>,
     /// The folder is open in a pane (`current`), with what is known of it.
     pub view: Option<FolderView>,
     /// The connection, when the folder is a remote's top.
@@ -101,6 +102,7 @@ pub(super) fn undo_label(data: &MenuData) -> SharedString {
 
 /// What the parts of a folder's menu share: the folder and what was worked out about where it is.
 struct Facts<'a> {
+    place: &'a Location,
     folder: &'a str,
     current: bool,
     c: &'a FolderCtx,
@@ -123,7 +125,13 @@ struct Shut {
 
 impl<'a> Facts<'a> {
     /// Works out what the menu's parts share about the folder, given the folder's view if it is the open one.
-    fn new(folder: &'a str, current: bool, c: &'a FolderCtx, view: Option<&'a FolderView>) -> Self {
+    fn new(
+        place: &'a Location,
+        folder: &'a str,
+        current: bool,
+        c: &'a FolderCtx,
+        view: Option<&'a FolderView>,
+    ) -> Self {
         let find = view.is_some_and(|v| v.find);
         let archive = view.and_then(|v| v.archive.clone());
         let shut = view.and_then(|v| v.no_access).map(|no_access| Shut {
@@ -131,8 +139,9 @@ impl<'a> Facts<'a> {
             can_get: !no_access.remote && !no_access.refused,
         });
         // A pinned folder can be inside an archive too.
-        let in_archive = archive.is_some() || in_archive_path(folder);
+        let in_archive = archive.is_some() || place.in_archive_path();
         Facts {
+            place,
             folder,
             current,
             c,
@@ -145,7 +154,7 @@ impl<'a> Facts<'a> {
     }
 
     fn pinned(&self) -> bool {
-        self.c.pinned.iter().any(|p| p == self.folder)
+        self.c.pinned.contains(self.place)
     }
 
     fn is_shut(&self) -> bool {
@@ -169,9 +178,9 @@ impl<'a> Facts<'a> {
 /// The menu of `folder`. `current` is the folder open in a pane (right-click on empty space) rather than a
 /// place or a tile.
 #[must_use]
-pub fn folder_menu(folder: &str, current: bool, c: &FolderCtx) -> Vec<Node> {
+pub fn folder_menu(place: &Location, current: bool, c: &FolderCtx) -> Vec<Node> {
     let view = c.view.as_ref().filter(|_| current);
-    if is_this_pc(folder) {
+    if place.is_this_pc() {
         return vec![
             Entry::task(t!("Refresh"), IconName::RotateCw, Task::RefreshDrives)
                 .hint_of(Command::Refresh)
@@ -179,11 +188,13 @@ pub fn folder_menu(folder: &str, current: bool, c: &FolderCtx) -> Vec<Node> {
         ];
     }
     // The Recycle Bin: its items go back, or for good.
-    if is_recycle_bin(folder) {
-        return recycle_bin_menu(folder, current, c, view);
+    // The rows name the folder by its text.
+    let folder = place.text();
+    if place.is_recycle_bin() {
+        return recycle_bin_menu(&folder, current, c, view);
     }
 
-    let f = Facts::new(folder, current, c, view);
+    let f = Facts::new(place, &folder, current, c, view);
 
     let strip = f.strip_entries();
     let mut m: Vec<Option<Node>> = f.top_rows(strip);
@@ -205,7 +216,7 @@ pub fn folder_menu(folder: &str, current: bool, c: &FolderCtx) -> Vec<Node> {
 }
 
 /// Pin to sidebar, or Unpin when it is pinned.
-fn pin_entry(pinned: bool, folder: &str) -> Entry {
+fn pin_entry(pinned: bool, place: &Location) -> Entry {
     Entry::task(
         if pinned {
             t!("Unpin from sidebar")
@@ -213,7 +224,7 @@ fn pin_entry(pinned: bool, folder: &str) -> Entry {
             t!("Pin to sidebar")
         },
         if pinned { IconName::PinOff } else { IconName::Pin },
-        Task::TogglePin(folder.to_string()),
+        Task::TogglePin(place.clone()),
     )
     .active(pinned)
 }
@@ -323,7 +334,7 @@ impl Facts<'_> {
         strip.push(copy_path_entry(folder));
         // A Windows share's connection is in the sidebar already: its top has no pin.
         if c.remote.is_none() {
-            strip.push(pin_entry(pinned, folder));
+            strip.push(pin_entry(pinned, self.place));
         }
         if current {
             strip.push(refresh_entry());

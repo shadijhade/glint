@@ -19,7 +19,8 @@ impl ThisPc {
         let open_path = tile.path.clone();
         let middle_path = tile.path.clone();
         let menu_path = tile.path.clone();
-        let tip = SharedString::from(tile.path.clone());
+        // The tooltip shows the folder's text.
+        let tip = SharedString::from(tile.path.text().into_owned());
         let drag_path = tile.path.clone();
         let drop_path = tile.path.clone();
         let drag_name = tile.name.clone();
@@ -31,7 +32,7 @@ impl ThisPc {
             .id(("this-pc-folder", index))
             .role(Role::Button)
             .aria_label(tile.name.clone())
-            .aria_description(SharedString::from(tile.path.clone()))
+            .aria_description(tip.clone())
             .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
             .test_support()
             .track_focus(&tile.focus)
@@ -371,7 +372,8 @@ impl ThisPc {
                 .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
                     cx.stop_propagation();
                     cx.emit(ThisPcEvent::RecentChanges {
-                        path: recent_path.clone(),
+                        // The timeline reads a drive by its text.
+                        path: recent_path.text().into_owned(),
                     });
                 }));
             (Some(map), Some(recent))

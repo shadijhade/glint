@@ -7,7 +7,6 @@ use crate::explorer::{Explorer, NavOptions, try_explorer};
 use crate::kit::prelude::*;
 use crate::notices::report;
 use crate::{aware, persistence, state, t};
-use glint_model::location::Location;
 use glint_model::paths::into_text;
 use std::path::PathBuf;
 
@@ -109,8 +108,7 @@ impl MenuHost {
                     cx,
                 );
             }
-            // The menus name the folder as text.
-            Task::TogglePin(path) => persistence::update_app(cx, |app| app.toggle_pin(&Location::parse(&path))),
+            Task::TogglePin(place) => persistence::update_app(cx, |app| app.toggle_pin(&place)),
             Task::NamePin(path) => crate::components::sidebar::pins::ask_name(window, cx, path),
             Task::RefreshDrives => {
                 if let Some(explorer) = explorer {

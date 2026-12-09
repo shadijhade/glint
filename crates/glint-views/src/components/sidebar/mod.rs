@@ -81,7 +81,7 @@ pub enum SidebarRequest {
     /// The menu of a place or a tree folder, from a right-click or from the menu key or Shift+F10 on the row the
     /// keyboard is on. `position` is in the window: the pointer, or the row's bottom-start corner. The window opens
     /// `components::menus::MenuHost::open_folder_menu(&path, position, ..)`.
-    ContextMenu { path: String, position: Point<Pixels> },
+    ContextMenu { path: Location, position: Point<Pixels> },
 }
 
 /// The settings that change what the tree shows.

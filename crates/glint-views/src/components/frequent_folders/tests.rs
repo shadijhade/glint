@@ -56,7 +56,7 @@ fn the_most_frecent_folders_come_first_and_only_folders_count() {
         ("shell:RecycleBinFolder", visit(99, NOW)),
     ]);
     assert_eq!(
-        frequent(remembered(map).visits(), NOW),
+        texts(frequent(remembered(map).visits(), NOW)),
         ["C:\\hot", "C:\\new", "C:\\old"]
     );
 }
@@ -65,14 +65,14 @@ fn the_most_frecent_folders_come_first_and_only_folders_count() {
 fn only_eight_show_and_ties_keep_the_order_the_visits_are_kept_in() {
     let paths: Vec<String> = (0..12).map(|i| format!("C:\\f{i}")).collect();
     let list: Vec<(&str, Visit)> = paths.iter().map(|p| (p.as_str(), visit(2, NOW))).collect();
-    let shown = frequent(remembered(visits(&list)).visits(), NOW);
+    let shown = texts(frequent(remembered(visits(&list)).visits(), NOW));
     assert_eq!(shown.len(), MOST);
     assert_eq!(
         shown,
         paths[..MOST],
         "equal ranks stay in their order, like a stable sort"
     );
-    assert_eq!(frequent(Memory::new().visits(), NOW), Vec::<String>::new());
+    assert_eq!(texts(frequent(Memory::new().visits(), NOW)), Vec::<String>::new());
 }
 
 fn setup(
@@ -149,7 +149,7 @@ fn the_tiles_are_named_buttons_best_first_with_an_arabic_name(cx: &mut TestAppCo
     let _guard = testing::lock();
     let (mut visual, view, _explorer, _disk) = setup(cx, recent_visits(), false);
     // The Arabic folder was opened most, then Documents, then Work.
-    assert_eq!(view.read_with(&visual, |v, _| v.paths()), [ARABIC, DOCS, WORK]);
+    assert_eq!(texts(view.read_with(&visual, |v, _| v.paths())), [ARABIC, DOCS, WORK]);
     assert_eq!(role_of(&mut visual, "Frequent folders"), Some(Role::Group));
     assert_eq!(role_of(&mut visual, "التقارير"), Some(Role::Button));
     assert_eq!(role_of(&mut visual, "Documents"), Some(Role::Button));
@@ -161,7 +161,7 @@ fn a_root_is_named_by_its_drive_and_shows_its_whole_path_for_parent(cx: &mut Tes
     let _guard = testing::lock();
     let (mut visual, view, _explorer, _disk) = setup(cx, visits(&[("C:\\", visit(3, now_ms()))]), false);
     frame(&mut visual);
-    assert_eq!(view.read_with(&visual, |v, _| v.paths()), ["C:\\"]);
+    assert_eq!(texts(view.read_with(&visual, |v, _| v.paths())), ["C:\\"]);
     assert_eq!(role_of(&mut visual, "C:"), Some(Role::Button));
     let (name, parent) = view.read_with(&visual, |v, _| (v.tiles[0].name.clone(), v.tiles[0].parent.clone()));
     assert_eq!(
@@ -235,7 +235,7 @@ fn a_right_click_asks_for_the_folders_menu_and_opens_nothing(cx: &mut TestAppCon
     visual.update(|window, cx| window.right_click(("frequent-folder", 0usize), cx));
     settle(&mut visual);
     let raised = events.borrow();
-    assert!(matches!(raised.as_slice(), [FrequentFoldersEvent::ContextMenu { path, .. }] if path == ARABIC));
+    assert!(matches!(raised.as_slice(), [FrequentFoldersEvent::ContextMenu { path, .. }] if path.text() == ARABIC));
     assert_eq!(path(&mut visual, &explorer), before);
 }
 
@@ -285,7 +285,7 @@ fn in_arabic_the_first_tile_is_at_the_right_and_the_arrows_follow_the_reading_di
 fn the_ranking_is_redone_when_the_visits_change(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, view, explorer, _disk) = setup(cx, recent_visits(), false);
-    assert_eq!(view.read_with(&visual, |v, _| v.paths()).len(), 3);
+    assert_eq!(texts(view.read_with(&visual, |v, _| v.paths())).len(), 3);
     visual.update(|_, cx| {
         explorer.update(cx, |e, cx| {
             let mut app = e.memory().app().clone();
@@ -295,7 +295,7 @@ fn the_ranking_is_redone_when_the_visits_change(cx: &mut TestAppContext) {
     });
     settle(&mut visual);
     assert_eq!(
-        view.read_with(&visual, |v, _| v.paths())[0],
+        texts(view.read_with(&visual, |v, _| v.paths()))[0],
         WORK,
         "Work was opened a hundred times"
     );
@@ -315,4 +315,9 @@ fn it_is_for_recent_without_a_search(cx: &mut TestAppContext) {
     visual.update(|_, cx| explorer.update(cx, |e, cx| e.navigate(DOCS, NavOptions::default(), cx)));
     settle(&mut visual);
     explorer.read_with(&visual, |e, _| assert!(!shown_for(e.pane_tab(0).expect("a tab"))));
+}
+
+/// The places' texts, to compare with the folders the tests write.
+fn texts(places: impl IntoIterator<Item = Location>) -> Vec<String> {
+    places.into_iter().map(|place| place.text().into_owned()).collect()
 }

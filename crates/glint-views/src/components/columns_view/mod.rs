@@ -519,6 +519,8 @@ impl ColumnsView {
         let Some(host) = menus::host(cx) else {
             return;
         };
+        // The columns keep their folders as text.
+        let folder = Location::parse(&folder);
         host.update(cx, |menus, cx| menus.open_folder_menu(&folder, at, window, cx));
     }
 

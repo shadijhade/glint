@@ -222,7 +222,7 @@ fn a_right_click_asks_for_the_menu_of_the_tile(cx: &mut TestAppContext) {
     settle(&mut visual);
     let raised = events.borrow();
     assert!(
-        matches!(raised.as_slice(), [ThisPcEvent::ContextMenu { path, .. }] if path == HOME),
+        matches!(raised.as_slice(), [ThisPcEvent::ContextMenu { path, .. }] if path.text() == HOME),
         "the folder's menu was asked for"
     );
     // The menu doesn't open the folder.

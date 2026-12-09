@@ -13,11 +13,6 @@ use glint_model::location::Location;
 use glint_model::paths::into_text;
 use std::path::Path;
 
-/// The pinned folders as the menus name them, as text.
-fn pinned_text(pinned: &[Location]) -> Vec<String> {
-    pinned.iter().map(|p| p.text().into_owned()).collect()
-}
-
 impl MenuHost {
     /// Where a menu asked for with no point goes: the middle of the window, a third of the way down.
     // The file list and grid pass the focused row's place as `at` for the keyboard's menu; this fallback is for
@@ -327,9 +322,9 @@ impl MenuHost {
                 preview: settings.preview.show_preview_pane,
                 tile: settings.tile_size,
             };
-            // The folder menu is made for the folder's text.
-            let folder = tab.location.text().into_owned();
-            let title = Self::folder_title(&folder, cx);
+            let folder = tab.location.clone();
+            // The title names the folder by its text.
+            let title = Self::folder_title(&folder.text(), cx);
             (
                 folder,
                 FolderView {
@@ -376,11 +371,18 @@ impl MenuHost {
     }
 
     /// The menu of a folder that isn't the one shown: a tile of This PC, a place in the sidebar.
-    pub fn open_folder_menu(&mut self, folder: &str, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn open_folder_menu(
+        &mut self,
+        folder: &Location,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let pane = try_explorer(cx).map_or(0, |e| e.read(cx).active_pane());
         let ctx = self.folder_ctx(folder, cx);
         let nodes = folder_menu(folder, false, &ctx);
-        let nodes = Self::folder_nodes(nodes, Self::folder_title(folder, cx), None, None, cx);
+        // The title names the folder by its text.
+        let nodes = Self::folder_nodes(nodes, Self::folder_title(&folder.text(), cx), None, None, cx);
         let label = t!("Folder menu");
         self.show(
             Shown {
@@ -490,7 +492,7 @@ impl MenuHost {
         ctx.editor_name = editor_name(&ctx.editor_path);
         ctx.data.read_quick(cx);
         if let Some(app) = persistence::app(cx) {
-            ctx.pinned = pinned_text(&app.pinned);
+            ctx.pinned.clone_from(&app.pinned);
         }
         let Some(explorer) = try_explorer(cx) else { return ctx };
         let ex = explorer.read(cx);
@@ -543,7 +545,7 @@ impl MenuHost {
     }
 
     /// The facts about `folder` that decide the folder menu's items (not its view, which only a pane has).
-    fn folder_ctx(&self, folder: &str, cx: &App) -> FolderCtx {
+    fn folder_ctx(&self, folder: &Location, cx: &App) -> FolderCtx {
         let mut ctx = FolderCtx {
             data: self.data.clone(),
             ..FolderCtx::default()
@@ -554,12 +556,13 @@ impl MenuHost {
         ctx.data.undo = try_explorer(cx).and_then(|e| e.read(cx).next_undo().map(|(_, label)| label.to_string()));
         ctx.data.read_quick(cx);
         if let Some(app) = persistence::app(cx) {
-            ctx.pinned = pinned_text(&app.pinned);
+            ctx.pinned.clone_from(&app.pinned);
             // The top of a Windows share's connection (its own path) can be edited and removed.
             ctx.remote = app
                 .remotes
                 .iter()
-                .find(|r| glint_model::paths::same_path(&r.endpoint, folder))
+                // A connection keeps its share's path as text.
+                .find(|r| glint_model::paths::same_path(&r.endpoint, &folder.text()))
                 .map(|r| Connection {
                     id: r.id.clone(),
                     name: r.name.clone(),

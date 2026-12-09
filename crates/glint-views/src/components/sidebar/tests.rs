@@ -488,7 +488,7 @@ fn pinned_folders_show_with_their_names_and_the_menu_pins_and_unpins(cx: &mut Te
     let id = w.id_of("تقارير 2024");
     w.cx.update(|window, cx| window.right_click(id, cx));
     assert!(
-        matches!(w.requests.borrow().last(), Some(SidebarRequest::ContextMenu { path, .. }) if path == r"D:\Work\تقارير 2024"),
+        matches!(w.requests.borrow().last(), Some(SidebarRequest::ContextMenu { path, .. }) if path.text() == r"D:\Work\تقارير 2024"),
         "{:?}",
         w.requests.borrow()
     );
@@ -554,7 +554,7 @@ fn a_pinned_share_sits_below_the_recycle_bin_and_takes_a_name_from_the_rename_bo
     let id = w.id_of("nShare");
     w.cx.update(|window, cx| window.right_click(id, cx));
     assert!(
-        matches!(w.requests.borrow().last(), Some(SidebarRequest::ContextMenu { path, .. }) if path == share),
+        matches!(w.requests.borrow().last(), Some(SidebarRequest::ContextMenu { path, .. }) if path.text() == share),
         "{:?}",
         w.requests.borrow()
     );
@@ -1313,7 +1313,7 @@ fn a_shares_connection_is_listed_with_the_drives_and_the_add_button_asks_for_the
     let id = w.id_of("NAS");
     w.cx.update(|window, cx| window.right_click(id, cx));
     assert!(
-        matches!(w.requests.borrow().last(), Some(SidebarRequest::ContextMenu { path, .. }) if path == "\\\\nas\\photos"),
+        matches!(w.requests.borrow().last(), Some(SidebarRequest::ContextMenu { path, .. }) if path.text() == "\\\\nas\\photos"),
         "{:?}",
         w.requests.borrow()
     );
@@ -1415,7 +1415,7 @@ fn the_menu_key_and_shift_f10_ask_for_the_menu_at_the_rows_bottom_start_corner(c
     let first = asked(&w);
     assert_eq!(first.len(), 1, "{first:?}");
     let SidebarRequest::ContextMenu { path, position } = first[0].clone();
-    assert_eq!(path, HOME);
+    assert_eq!(path.text(), HOME);
     assert!(
         (f32::from(position.x) - f32::from(row.left())).abs() < 1.5,
         "the start edge"
@@ -1439,7 +1439,7 @@ fn the_menu_key_and_shift_f10_ask_for_the_menu_at_the_rows_bottom_start_corner(c
     w.press("menu");
     let last = asked(&w).pop().expect("a request");
     let SidebarRequest::ContextMenu { path, position } = last;
-    assert!(path.starts_with(HOME), "{path}");
+    assert!(path.text().starts_with(HOME), "{path:?}");
     assert!(
         (f32::from(position.x) - f32::from(row.right())).abs() < 1.5,
         "the right edge in Arabic"

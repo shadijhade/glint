@@ -18,7 +18,7 @@ use crate::{drops, theme};
 use crate::{i18n, t};
 use glint_model::format::now_ms;
 use glint_model::location::Location;
-use glint_model::paths::{base_name, in_archive_path, parent_path};
+use glint_model::paths::{base_name, parent_path};
 use glint_model::rank::{Visit, frecency};
 use std::path::{Path, PathBuf};
 
@@ -29,7 +29,7 @@ pub const MOST: usize = 8;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FrequentFoldersEvent {
     /// A right click on a folder: the window's place menu for `path`, at `position` in the window.
-    ContextMenu { path: String, position: Point<Pixels> },
+    ContextMenu { path: Location, position: Point<Pixels> },
 }
 
 impl EventEmitter<FrequentFoldersEvent> for FrequentFolders {}
@@ -43,7 +43,7 @@ pub fn shown_for(tab: &Tab) -> bool {
 /// The folders opened most, and most lately: the folders among `visits`, best frecency first (ties keep the order the
 /// visits are kept in: the sort is stable), at most [`MOST`]. `now` is Unix milliseconds.
 #[must_use]
-pub fn frequent<'a>(visits: impl IntoIterator<Item = (Location, &'a Visit)>, now: i64) -> Vec<String> {
+pub fn frequent<'a>(visits: impl IntoIterator<Item = (Location, &'a Visit)>, now: i64) -> Vec<Location> {
     let mut ranked: Vec<(Location, f64)> = visits
         .into_iter()
         .filter(|(folder, _)| folder.is_folder_path())
@@ -52,17 +52,12 @@ pub fn frequent<'a>(visits: impl IntoIterator<Item = (Location, &'a Visit)>, now
     // `sort_by` is stable. A NaN can't come out of frecency (a count times a constant), so `Equal` is only a
     // fallback that keeps the sort total.
     ranked.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
-    ranked
-        .into_iter()
-        .take(MOST)
-        // The tiles keep their folders as text.
-        .map(|(folder, _)| folder.text().into_owned())
-        .collect()
+    ranked.into_iter().take(MOST).map(|(folder, _)| folder).collect()
 }
 
 /// A tile's text, made when the visits change and not per frame.
 struct Tile {
-    path: String,
+    path: Location,
     /// The folder's name, or the whole path for a root ("C:\").
     name: SharedString,
     /// The folder it is in, or the path again for a root.
@@ -108,7 +103,7 @@ impl FrequentFolders {
 
     /// The paths of the folders shown, best first.
     #[must_use]
-    pub fn paths(&self) -> Vec<String> {
+    pub fn paths(&self) -> Vec<Location> {
         self.tiles.iter().map(|tile| tile.path.clone()).collect()
     }
 
@@ -129,12 +124,14 @@ impl FrequentFolders {
             .into_iter()
             .enumerate()
             .map(|(i, path)| {
-                let name = match base_name(&path) {
-                    "" => path.clone(),
+                // A tile shows the folder's name and the folder it is in by their text.
+                let text = path.text().into_owned();
+                let name = match base_name(&text) {
+                    "" => text.clone(),
                     name => name.to_string(),
                 };
-                let parent = match parent_path(&path) {
-                    parent if parent.is_empty() => path.clone(),
+                let parent = match parent_path(&text) {
+                    parent if parent.is_empty() => text,
                     parent => parent,
                 };
                 Tile {
@@ -150,28 +147,28 @@ impl FrequentFolders {
     }
 
     /// Opens a folder in this pane's tab (`navigate(path)`).
-    fn open(&self, path: &str, cx: &mut Context<Self>) {
+    fn open(&self, path: &Location, cx: &mut Context<Self>) {
         let pane = self.pane;
         explorer(cx).update(cx, |explorer, cx| {
             explorer.focus_pane(pane, cx);
             let tab = explorer.pane_tab_id(pane);
-            explorer.navigate(path, NavOptions::in_tab(tab), cx);
+            explorer.navigate(path.clone(), NavOptions::in_tab(tab), cx);
         });
     }
 
     /// A middle click: the folder opens in a new tab beside this pane's.
-    fn open_in_new_tab(&self, path: &str, cx: &mut Context<Self>) {
+    fn open_in_new_tab(&self, path: &Location, cx: &mut Context<Self>) {
         let pane = self.pane;
         explorer(cx).update(cx, |explorer, cx| {
             explorer.focus_pane(pane, cx);
-            explorer.open_in_new_tab(path, cx);
+            explorer.open_in_new_tab(path.clone(), cx);
         });
     }
 
     /// Whether a drop of `paths` on the folder is taken: not into an archive (read-only), and not where every file
     /// already is.
-    fn drop_accepted(paths: &[PathBuf], dest: &str) -> bool {
-        !in_archive_path(dest) && paths.iter().any(|path| droppable(path, Path::new(dest)))
+    fn drop_accepted(paths: &[PathBuf], dest: &Location) -> bool {
+        !dest.in_archive_path() && paths.iter().any(|path| droppable(path, Path::new(&*dest.os_text())))
     }
 
     /// Files dragged over tile `index`: says what a drop would do, and lights the tile while it is taken.
@@ -205,7 +202,7 @@ impl FrequentFolders {
         let paths = dropped.paths().to_vec();
         let moves = drops::effect(cx) == DropEffect::Move;
         explorer(cx).update(cx, |_, cx| {
-            Explorer::drop_files(paths, Path::new(&dest), moves, cx).detach();
+            Explorer::drop_files(paths, Path::new(&*dest.os_text()), moves, cx).detach();
         });
     }
 
@@ -250,13 +247,14 @@ impl FrequentFolders {
             tile.path.clone(),
             tile.path.clone(),
             tile.path.clone(),
-            SharedString::from(tile.path.clone()),
+            // The tooltip shows the folder's text.
+            SharedString::from(tile.path.text().into_owned()),
         );
         div()
             .id(("frequent-folder", index))
             .role(Role::Button)
             .aria_label(tile.name.clone())
-            .aria_description(SharedString::from(tile.path.clone()))
+            .aria_description(tip.clone())
             .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
             .test_support()
             .track_focus(&tile.focus)

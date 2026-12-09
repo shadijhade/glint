@@ -10,7 +10,6 @@ use crate::explorer::{Explorer, TabId, Wider};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::location::Location;
-use glint_model::paths::THIS_PC;
 
 /// A special place the tab shows, which has a message of its own when it has nothing in it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -303,7 +302,14 @@ fn nothing_found(centered: Centered, t: &theme::Tokens, tab: TabId, found: &Foun
             .small()
             .icon(IconName::HardDrive)
             .label(t!("Search every drive"))
-            .on_click(move |_, _, cx| search_again(tab, &query, Wider::in_scope(THIS_PC), cx))
+            .on_click(move |_, _, cx| {
+                search_again(
+                    tab,
+                    &query,
+                    Wider::in_scope(Location::Place(glint_model::location::Place::ThisPc)),
+                    cx,
+                );
+            })
     });
     centered
         .aria_label(heading.clone())

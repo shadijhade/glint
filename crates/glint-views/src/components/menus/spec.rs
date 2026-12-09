@@ -12,7 +12,7 @@ use super::event::MenuEvent;
 use crate::actions::{self, BINDINGS};
 use crate::kit::prelude::*;
 use glint_model::file_types::Kind;
-use glint_model::paths::THIS_PC;
+use glint_model::location::Location;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -405,7 +405,7 @@ pub enum Task {
     /// Puts text on the clipboard and says "Copied path" or "Copied paths".
     CopyText { text: String, paths: usize },
     /// Pins a folder to the sidebar, or unpins it.
-    TogglePin(String),
+    TogglePin(Location),
     /// Asks what a pinned place is called in the sidebar ("Rename in sidebar…"), and keeps it.
     NamePin(String),
     /// Reads the drives again: This PC's Refresh.
@@ -497,11 +497,6 @@ pub fn visible_items(items: Vec<Node>) -> Vec<Node> {
         lined.pop();
     }
     lined
-}
-
-/// This PC's own menu is one row.
-pub(super) fn is_this_pc(folder: &str) -> bool {
-    folder == THIS_PC
 }
 
 #[cfg(test)]

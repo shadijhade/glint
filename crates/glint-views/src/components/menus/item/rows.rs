@@ -8,6 +8,7 @@ use crate::explorer::is_disk_image;
 use crate::kit::prelude::*;
 use crate::t;
 use glint_model::entries::{FileEntry, is_archive_file, is_online_only, is_recycled};
+use glint_model::location::Location;
 use glint_model::paths::{is_gallery, is_recent, is_recycle_bin};
 use std::path::PathBuf;
 
@@ -68,7 +69,7 @@ impl Facts<'_> {
                         t!("Pin to sidebar")
                     },
                     if pinned { IconName::PinOff } else { IconName::Pin },
-                    Task::TogglePin(path_text(e)),
+                    Task::TogglePin(Location::from_path(&e.path)),
                 )
                 .active(pinned),
             );

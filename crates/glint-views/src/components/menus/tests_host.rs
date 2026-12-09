@@ -817,14 +817,14 @@ fn a_dual_panes_rows_say_what_the_other_pane_cannot_do() {
 #[test]
 fn a_folder_that_cannot_undo_says_so() {
     let _guard = english();
-    let menu = folder_menu("C:\\x", true, &FolderCtx::default());
+    let menu = folder_menu(&"C:\\x".into(), true, &FolderCtx::default());
     assert_eq!(
         find(&menu, "Undo").and_then(|e| e.why_not.as_deref()),
         Some("Nothing to undo")
     );
     let mut c = FolderCtx::default();
     c.data.undo = Some("copy of 2 items".into());
-    let menu = folder_menu("C:\\x", true, &c);
+    let menu = folder_menu(&"C:\\x".into(), true, &c);
     assert_eq!(
         find(&menu, "Undo the copy of 2 items").map(|e| (e.disabled, e.why_not.clone())),
         Some((false, None))
@@ -841,7 +841,7 @@ fn a_folder_menu_in_a_search_or_an_archive_says_why_its_changes_are_off() {
         }),
         ..FolderCtx::default()
     };
-    let menu = folder_menu("C:\\x", true, &c);
+    let menu = folder_menu(&"C:\\x".into(), true, &c);
     assert_eq!(
         find(&menu, "New folder").and_then(|e| e.why_not.as_deref()),
         Some("Not while a search's results are shown")
@@ -850,7 +850,7 @@ fn a_folder_menu_in_a_search_or_an_archive_says_why_its_changes_are_off() {
         archive: Some(an_archive()),
         ..FolderView::default()
     });
-    let menu = folder_menu("C:\\x", true, &c);
+    let menu = folder_menu(&"C:\\x".into(), true, &c);
     assert_eq!(
         find(&menu, "New folder").and_then(|e| e.why_not.as_deref()),
         Some("Nothing changes inside an archive")

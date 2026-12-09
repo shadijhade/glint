@@ -161,7 +161,7 @@ pub enum DiskUsageEvent {
         position: Point<Pixels>,
     },
     /// A right-click on the folder mapped itself, where none of its items is: the folder's own menu.
-    FolderMenu { folder: String, position: Point<Pixels> },
+    FolderMenu { folder: Location, position: Point<Pixels> },
     /// "Free up space": Clean up for the folder mapped.
     FreeUpSpace { folder: String },
     /// "Update instant search" or "Turn on instant search" (Windows asks for administrator approval).
@@ -458,7 +458,8 @@ impl DiskUsage {
                 position,
             });
         } else {
-            let folder = drawn.shown.map.path.clone();
+            // The map names its folder by its text.
+            let folder = Location::parse(&drawn.shown.map.path);
             cx.emit(DiskUsageEvent::FolderMenu {
                 folder,
                 position: body.origin,
@@ -484,18 +485,21 @@ impl DiskUsage {
         let Some(path) = map.paths.get(node).cloned() else {
             return;
         };
+        // The scan names each item as text.
         if hover.rest || glint_model::usage::is_folder(map, node) {
-            self.explorer
-                .update(cx, |e, cx| e.navigate(path, NavOptions::in_tab(tab), cx));
+            self.explorer.update(cx, |e, cx| {
+                e.navigate(Location::parse(&path), NavOptions::in_tab(tab), cx);
+            });
         } else {
             let folder = map.parent.get(node).copied().unwrap_or(0) as usize;
             if folder == 0 {
                 self.picked = Some(path.clone());
                 self.explorer
                     .update(cx, |e, cx| e.select_only(Some(Path::new(&path)), cx));
-            } else if let Some(folder_path) = map.paths.get(folder).cloned() {
+            } else if let Some(folder_path) = map.paths.get(folder) {
+                let folder = Location::parse(folder_path);
                 self.explorer.update(cx, |e, cx| {
-                    e.navigate(folder_path, NavOptions::in_tab(tab).selecting(path.clone()), cx);
+                    e.navigate(folder, NavOptions::in_tab(tab).selecting(path.clone()), cx);
                 });
             }
         }
@@ -519,7 +523,8 @@ impl DiskUsage {
         self.take_pane(cx);
         if hover.node == 0 {
             cx.emit(DiskUsageEvent::FolderMenu {
-                folder: shown.map.path.clone(),
+                // The map names its folder by its text.
+                folder: Location::parse(&shown.map.path),
                 position,
             });
             return;

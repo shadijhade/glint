@@ -27,6 +27,7 @@ use glint_model::entries::{
     CloudState, FileEntry, InArchive, attr, cloud_state, is_archive_file, is_archived, is_browsable, is_closed,
     is_cloud_file, is_recycled,
 };
+use glint_model::location::Location;
 use glint_model::paths::{into_text, same_path};
 use std::path::PathBuf;
 
@@ -54,7 +55,7 @@ pub struct ItemCtx {
     /// The other pane's folder and the files in it, when it has no search or archive shown.
     pub other_listing: Option<(String, std::sync::Arc<[FileEntry]>)>,
     /// The pinned folders (`pinned`).
-    pub pinned: Vec<String>,
+    pub pinned: Vec<Location>,
     /// The editor Settings names (`editorPath`), empty when none is named.
     pub editor_path: PathBuf,
     /// What the editor is called ("Code" for `...\Code.exe`).
@@ -226,7 +227,8 @@ impl<'a> Facts<'a> {
 
     /// The one item is pinned to the sidebar.
     fn pinned(&self) -> bool {
-        self.one.is_some_and(|e| self.c.pinned.iter().any(|p| p == &e.path))
+        self.one
+            .is_some_and(|e| self.c.pinned.contains(&Location::from_path(&e.path)))
     }
 }
 

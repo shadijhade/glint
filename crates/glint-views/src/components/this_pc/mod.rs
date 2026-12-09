@@ -19,7 +19,7 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect};
 use crate::{drops, i18n, t, theme};
 use glint_model::format::format_size;
-use glint_model::paths::into_text;
+use glint_model::location::Location;
 use model::Step;
 use std::cell::{Cell, RefCell};
 use std::path::Path;
@@ -29,7 +29,7 @@ use std::rc::Rc;
 #[derive(Clone, Debug)]
 pub enum ThisPcEvent {
     /// A right click on a folder or drive tile: the window's menu for `path`, at `position` in the window.
-    ContextMenu { path: String, position: Point<Pixels> },
+    ContextMenu { path: Location, position: Point<Pixels> },
     /// "Recent changes" on a drive: its timeline.
     RecentChanges { path: String },
     /// "Map disk usage" on a drive: the drive was opened in `tab`; show that tab's usage map, unless it's on.
@@ -42,13 +42,13 @@ impl EventEmitter<ThisPcEvent> for ThisPc {}
 struct KnownTile {
     id: KnownId,
     name: SharedString,
-    path: String,
+    path: Location,
     focus: FocusHandle,
 }
 
 /// A drive's tile, with what its numbers say. Built when the drives change, not per frame.
 struct DriveTile {
-    path: String,
+    path: Location,
     kind: DriveKind,
     title: SharedString,
     /// The free space and size as text, or the path for a WSL distribution, or the file system, or "Not ready".
@@ -77,7 +77,8 @@ impl DriveTile {
             }
         };
         DriveTile {
-            path: drive.path.clone(),
+            // glint-core names a drive by its text.
+            path: Location::parse(&drive.path),
             kind: drive.kind,
             title: drive_title(drive).into(),
             subtitle,
@@ -165,8 +166,7 @@ impl ThisPc {
             .map(|(i, k)| KnownTile {
                 id: k.id,
                 name: known_name(k.id),
-                // The tiles keep their folders as text.
-                path: into_text(&k.path),
+                path: Location::from_path(&k.path),
                 focus: old_known
                     .get(i)
                     .cloned()
@@ -225,18 +225,16 @@ impl ThisPc {
     /// begins and one out of it ends ([`crate::stage`]).
     #[must_use]
     pub fn spot_of(&self, path: &Path) -> Option<Bounds<Pixels>> {
-        use glint_model::paths::same_path;
-        // The tiles are drives and known folders, named by text.
-        let path = path.to_str()?;
-        if let Some(index) = self.known.iter().position(|tile| same_path(&tile.path, path)) {
+        let path = Location::from_path(path);
+        if let Some(index) = self.known.iter().position(|tile| tile.path.same(&path)) {
             return self.folder_bounds.borrow().get(index).copied();
         }
-        let index = self.drives.iter().position(|tile| same_path(&tile.path, path))?;
+        let index = self.drives.iter().position(|tile| tile.path.same(&path))?;
         self.drive_bounds.borrow().get(index).copied()
     }
 
     /// The path a tile opens, by its index (folders first).
-    fn path_at(&self, index: usize) -> Option<String> {
+    fn path_at(&self, index: usize) -> Option<Location> {
         let known = self.known.len();
         if index < known {
             self.known.get(index).map(|k| k.path.clone())
@@ -257,28 +255,28 @@ impl ThisPc {
 
     /// Opens a folder or drive in this pane (`navigate`): the pane is made the active one first, as a click in
     /// it does.
-    fn open(&self, path: &str, cx: &mut Context<Self>) {
+    fn open(&self, path: &Location, cx: &mut Context<Self>) {
         let pane = self.pane;
         let explorer = crate::explorer::explorer(cx);
         explorer.update(cx, |explorer, cx| {
             explorer.focus_pane(pane, cx);
             let tab = explorer.pane_tab_id(pane);
-            explorer.navigate(path, NavOptions::in_tab(tab), cx);
+            explorer.navigate(path.clone(), NavOptions::in_tab(tab), cx);
         });
     }
 
     /// A middle click: the folder opens in a new tab beside this pane's.
-    fn open_in_new_tab(&self, path: &str, cx: &mut Context<Self>) {
+    fn open_in_new_tab(&self, path: &Location, cx: &mut Context<Self>) {
         let pane = self.pane;
         let explorer = crate::explorer::explorer(cx);
         explorer.update(cx, |explorer, cx| {
             explorer.focus_pane(pane, cx);
-            explorer.open_in_new_tab(path, cx);
+            explorer.open_in_new_tab(path.clone(), cx);
         });
     }
 
     /// "Map disk usage": opens the drive in this pane's tab, then asks the window to show its usage map.
-    fn map_usage(&self, path: String, cx: &mut Context<Self>) {
+    fn map_usage(&self, path: Location, cx: &mut Context<Self>) {
         let pane = self.pane;
         let explorer = crate::explorer::explorer(cx);
         let tab = explorer.update(cx, |explorer, cx| {
@@ -292,9 +290,10 @@ impl ThisPc {
 
     /// "Safely eject": Windows ejects the drive through the explorer (`Explorer::eject`). On success the drives are
     /// read again and a notice says so; on failure the notice says why.
-    fn eject(path: &str, name: SharedString, window: &mut Window, cx: &mut Context<Self>) {
+    fn eject(path: &Location, name: SharedString, window: &mut Window, cx: &mut Context<Self>) {
         let explorer = crate::explorer::explorer(cx);
-        let ejecting = explorer.update(cx, |explorer, cx| explorer.eject(path, cx));
+        // A drive is ejected by its text.
+        let ejecting = explorer.update(cx, |explorer, cx| explorer.eject(&path.text(), cx));
         cx.spawn_in(window, async move |this, cx| {
             let result = ejecting.await;
             let ejected = result.is_ok();
@@ -446,7 +445,7 @@ impl ThisPc {
     fn drag_over_tile(
         &mut self,
         index: usize,
-        dest: &str,
+        dest: &Location,
         name: &str,
         disc: bool,
         event: &DragMoveEvent<ExternalPaths>,
@@ -467,7 +466,7 @@ impl ThisPc {
 
     /// Files dropped on a tile go into its folder: copied, or moved when Shift was held (the drop's effect). The
     /// explorer says how it went.
-    fn drop_on_tile(&mut self, dest: &str, disc: bool, dropped: &ExternalPaths, cx: &mut Context<Self>) {
+    fn drop_on_tile(&mut self, dest: &Location, disc: bool, dropped: &ExternalPaths, cx: &mut Context<Self>) {
         self.drop_over.clear();
         cx.notify();
         if !model::drop_accepted(dropped.paths(), dest, disc) {
@@ -477,7 +476,7 @@ impl ThisPc {
         let moves = drops::effect(cx) == DropEffect::Move;
         let explorer = crate::explorer::explorer(cx);
         explorer.update(cx, |_, cx| {
-            Explorer::drop_files(paths, Path::new(dest), moves, cx).detach();
+            Explorer::drop_files(paths, Path::new(&*dest.os_text()), moves, cx).detach();
         });
     }
 

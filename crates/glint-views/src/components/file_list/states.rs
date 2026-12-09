@@ -6,7 +6,8 @@ use crate::kit::prelude::*;
 use crate::theme::Tokens;
 use crate::{state, t, theme};
 use glint_core::remote::smb::Trouble;
-use glint_model::paths::{THIS_PC, base_name};
+use glint_model::location::{Location, Place};
+use glint_model::paths::base_name;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -156,7 +157,8 @@ impl FileList {
                             .icon(IconName::HardDrive)
                             .label(t!("Search every drive"))
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                this.search_again(tab, &query, &Wider::in_scope(THIS_PC), cx);
+                                let every_drive = Wider::in_scope(Location::Place(Place::ThisPc));
+                                this.search_again(tab, &query, &every_drive, cx);
                             }))
                     })),
             )
