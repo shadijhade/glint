@@ -75,18 +75,6 @@ pub enum HotkeyError {
     },
 }
 
-/// Why [`configure`] couldn't set everything.
-#[cfg(test)]
-#[derive(Debug, thiserror::Error)]
-pub enum ConfigureError {
-    /// The tray icon failed.
-    #[error(transparent)]
-    Tray(#[from] TrayError),
-    /// The shortcut failed.
-    #[error(transparent)]
-    Hotkey(#[from] HotkeyError),
-}
-
 /// Why Start with Windows couldn't be changed.
 #[derive(Debug, thiserror::Error)]
 pub enum StartupError {
@@ -297,7 +285,7 @@ pub fn set_tray(on: bool) -> Result<(), TrayError> {
     Ok(())
 }
 
-/// Whether closing the main window hides it in the tray (set by `configure`).
+/// Whether closing the main window hides it in the tray (set by [`set_keep_running`]).
 pub fn keep_running() -> bool {
     !crate::platform::secondary::is_secondary() && KEEP_RUNNING.load(Ordering::SeqCst)
 }
@@ -312,8 +300,8 @@ pub fn set_keep_running(on: bool) {
 
 /// The thread listening for the shortcut, and what stops it.
 type Listener = (Stopper, std::thread::JoinHandle<()>);
-/// The process's one shortcut listener. `configure` replaces it and `shutdown` ends it, from any thread, so it sits
-/// behind a lock.
+/// The process's one shortcut listener. [`set_hotkey`] replaces it and [`shutdown`] ends it, from any thread, so it
+/// sits behind a lock.
 static LISTENER: Mutex<Option<Listener>> = Mutex::new(None);
 
 /// "Ctrl+Alt+Space" as `RegisterHotKey`'s modifiers and virtual key. A key alone is refused (it would be swallowed
@@ -406,23 +394,6 @@ pub fn set_hotkey(shortcut: Option<&str>) -> Result<(), HotkeyError> {
         source,
     })?;
     *listener = Some(started);
-    Ok(())
-}
-
-/// Settings → Quick search: keeps running in the tray as `tray_icon` says, and the shortcut (`None`: off). The tray
-/// goes first; an error from the shortcut still leaves the tray set. UI thread.
-///
-/// # Errors
-///
-/// Any error from [`set_tray`] or [`set_hotkey`].
-#[cfg(test)]
-pub fn configure(shortcut: Option<&str>, tray_icon: bool) -> Result<(), ConfigureError> {
-    if crate::platform::secondary::is_secondary() {
-        return Ok(());
-    }
-    KEEP_RUNNING.store(tray_icon, Ordering::SeqCst);
-    set_tray(tray_icon)?;
-    set_hotkey(shortcut)?;
     Ok(())
 }
 
@@ -618,6 +589,7 @@ mod tests {
 
     #[test]
     fn a_secondary_window_has_no_tray_no_shortcut_and_closes_when_asked() {
+        let _guard = crate::testing::lock();
         let _secondary = crate::platform::secondary::as_secondary(crate::platform::secondary::window_on("C:\\"));
         let callbacks = Callbacks {
             open_main: Arc::new(|| {}),
@@ -631,7 +603,6 @@ mod tests {
         assert!(!TRAY_WANTED.load(Ordering::SeqCst));
         set_hotkey(Some("Ctrl+Alt+Space")).expect("no shortcut to fail");
         assert!(lock(&LISTENER).is_none(), "no listener thread for the shortcut");
-        configure(Some("Ctrl+Alt+Space"), true).expect("nothing to configure");
         set_start_with_windows(true).expect("nothing starts with Windows");
         set_keep_running(true);
         assert!(!keep_running(), "closing the window closes it");
@@ -639,10 +610,29 @@ mod tests {
 
     #[test]
     fn keep_running_follows_the_setting() {
+        let _guard = crate::testing::lock();
         set_keep_running(true);
         assert!(keep_running());
         set_keep_running(false);
         assert!(!keep_running());
+    }
+
+    #[test]
+    fn the_tray_follows_settings_as_the_app_applies_them() {
+        let _guard = crate::testing::lock();
+        // As startup/tray_settings.rs applies Settings → Quick search: what closing the window does, the icon, then
+        // the shortcut. Before the tray's window is made, the icon can't be shown, and closing still keeps Glint.
+        set_keep_running(true);
+        let early = set_tray(true);
+        assert!(matches!(early, Err(TrayError::NotReady)), "{early:?}");
+        assert!(keep_running());
+        // Turned off: closing quits, Explorer restarting doesn't bring the icon back, and the shortcut lets go.
+        set_keep_running(false);
+        set_tray(false).expect("nothing to take away");
+        set_hotkey(None).expect("no shortcut is off");
+        assert!(!keep_running());
+        assert!(!TRAY_WANTED.load(Ordering::SeqCst));
+        assert!(lock(&LISTENER).is_none());
     }
 
     /// A key of our own under HKCU, removed at the end, so the real Run key is never touched.
