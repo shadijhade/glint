@@ -10,6 +10,7 @@ use crate::explorer::{self, Visit};
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
 use glint_model::entries::{FileEntry, is_archive_file, is_hidden};
+use glint_model::location::Location;
 use glint_model::num::saturating_usize;
 use glint_model::paths::{THIS_PC, into_text, is_gallery, is_recent, is_recycle_bin, same_path};
 use std::ops::Range;
@@ -273,7 +274,8 @@ impl AddressBar {
                 folder_items(&entries, show_hidden)
             } else {
                 loading = true;
-                reading = Some(self.source.list(folder));
+                // The address bar keeps its folders as text.
+                reading = Some(self.source.list(&Location::parse(folder)));
                 Vec::new()
             }
         };

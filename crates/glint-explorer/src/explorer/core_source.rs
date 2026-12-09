@@ -110,8 +110,9 @@ fn shape(listing: glint_core::fsx::Listing) -> Listed {
 }
 
 impl Source for CoreSource {
-    fn list(&self, path: &str) -> Fut<Result<Listed, ListError>> {
-        let path = path.to_string();
+    fn list(&self, location: &Location) -> Fut<Result<Listed, ListError>> {
+        // glint-core lists a folder, a folder in an archive or a place by its path as text.
+        let path = location.text().into_owned();
         let job = async move {
             // Read and made into rows on one blocking thread: one trip there and back.
             glint_core::fsx::list_folder(path, shape).await
@@ -125,8 +126,9 @@ impl Source for CoreSource {
         })
     }
 
-    fn stamp(&self, path: &str) -> Fut<Option<f64>> {
-        let path = path.to_string();
+    fn stamp(&self, location: &Location) -> Fut<Option<f64>> {
+        // glint-core reads a folder's date by its path as text.
+        let path = location.text().into_owned();
         let running = async_runtime::spawn(async move { glint_core::fsx::folder_stamp(&path).ok() });
         Box::pin(async move { running.await.ok().flatten() })
     }
@@ -145,9 +147,11 @@ impl Source for CoreSource {
         let running = async_runtime::spawn(glint_core::fsx::resolve_path(text.to_string()));
         Box::pin(async move {
             let found = running.await??;
-            Ok(Resolved {
-                path: found.path,
-                dir: found.dir,
+            // glint-core names what it found as text.
+            Ok(if found.dir {
+                Resolved::Folder(Location::parse(&found.path))
+            } else {
+                Resolved::File(PathBuf::from(found.path))
             })
         })
     }
@@ -160,11 +164,12 @@ impl Source for CoreSource {
         Box::pin(async move { Ok(running.await??) })
     }
 
-    fn grant_access(&self, path: &str) -> Fut<Result<Access, AccessError>> {
+    fn grant_access(&self, folder: &Path) -> Fut<Result<Access, AccessError>> {
         let Some(window) = self.window() else {
             return Box::pin(async { Err(AccessError::NoWindow) });
         };
-        let running = async_runtime::spawn(glint_core::access::grant_access(window, path.to_string()));
+        // glint-core asks for a folder named as text.
+        let running = async_runtime::spawn(glint_core::access::grant_access(window, into_text(folder)));
         Box::pin(async move {
             Ok(match running.await?? {
                 "granted" => Access::Granted,
@@ -174,11 +179,13 @@ impl Source for CoreSource {
         })
     }
 
-    fn watch(&self, folders: Vec<String>) -> bool {
+    fn watch(&self, folders: Vec<PathBuf>) -> bool {
         let Some(window) = self.window() else {
             return false;
         };
         let app = self.app.clone();
+        // glint-core watches folders named as text.
+        let folders = folders.into_iter().map(into_text).collect();
         // Fire and forget: the watchers are core's; a failure to watch one folder only means no live refresh.
         async_runtime::spawn(async move {
             if let Some(state) = app.try_state::<glint_core::watch::FolderWatcher>() {

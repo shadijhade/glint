@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::testing;
-use glint_model::paths::into_text;
+use glint_model::location::Location;
 use gpui_kit::TestAppContext;
 use std::cell::RefCell;
 use std::ffi::{OsStr, OsString};
@@ -75,8 +75,8 @@ fn names_with_an_unpaired_surrogate_are_listed_and_changed_by_their_exact_paths(
     ));
     let source = CoreSource::new(app.clone());
 
-    // A tab's folder is text, and the temporary folder's path is valid Unicode.
-    let listed = answer(cx, source.list(&into_text(root.as_path()))).expect("the folder lists");
+    // glint-core lists a folder by its path as text, and the temporary folder's path is valid Unicode.
+    let listed = answer(cx, source.list(&Location::from_path(&root))).expect("the folder lists");
     let paths: Vec<&Path> = listed.entries.iter().map(|entry| entry.path.as_path()).collect();
     assert!(
         paths.contains(&root.join(&file).as_path()),

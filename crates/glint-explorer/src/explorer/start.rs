@@ -16,6 +16,7 @@ use glint_model::paths::{THIS_PC, into_text};
 use glint_model::store::{Session, SessionPane, StartFolder};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::time::Duration;
 
 /// The folders shown are told to the next start this long after they last changed.
@@ -220,7 +221,7 @@ impl Explorer {
     /// shown. A folder changing raises core's "dir-changed", which `reload_folder` answers.
     pub(super) fn sync_watches(&mut self) {
         let _span = crate::perf::span("sync watches");
-        let mut folders: Vec<(String, String)> = Vec::new();
+        let mut folders: Vec<(String, PathBuf)> = Vec::new();
         for id in self.visible_tabs() {
             let Some(tab) = self.tabs.get(&id) else {
                 continue;
@@ -228,8 +229,9 @@ impl Explorer {
             if tab.listing.is_some()
                 && let Some(folder) = tab.watched_folder()
             {
-                let folder = into_text(folder);
-                let key = folder.to_lowercase();
+                // Two panes on one folder, in any case, share a watcher.
+                let key = into_text(folder).to_lowercase();
+                let folder = folder.to_path_buf();
                 // A repeated key keeps its place and takes the later value.
                 match folders.iter_mut().find(|(k, _)| *k == key) {
                     Some(slot) => slot.1 = folder,

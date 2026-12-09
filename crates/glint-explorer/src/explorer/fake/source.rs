@@ -31,9 +31,11 @@ use std::sync::Arc;
 use windows::Win32::Foundation::E_FAIL;
 
 impl Source for FakeDisk {
-    fn list(&self, path: &str) -> Fut<Result<Listed, ListError>> {
+    fn list(&self, location: &Location) -> Fut<Result<Listed, ListError>> {
         let state = self.state.clone();
-        let path = path.to_string();
+        let location = location.clone();
+        // The fake files its folders, and notes what was listed, by their paths as text.
+        let path = location.text().into_owned();
         Box::pin(async move {
             let gate = state.borrow().gates.get(&key(&path)).cloned();
             if let Some(gate) = gate {
@@ -57,8 +59,7 @@ impl Source for FakeDisk {
                     remote: false,
                 }),
                 Some(folder) => Ok(Listed {
-                    // Named by the text it was asked for, as glint-core names a folder it listed.
-                    path: Location::parse(&path),
+                    path: location,
                     entries: Arc::from(folder.entries.clone()),
                     elapsed: 1.5,
                     archive: folder.archive.clone(),
@@ -69,9 +70,9 @@ impl Source for FakeDisk {
         })
     }
 
-    fn stamp(&self, path: &str) -> Fut<Option<f64>> {
+    fn stamp(&self, location: &Location) -> Fut<Option<f64>> {
         let state = self.state.clone();
-        let path = path.to_string();
+        let path = location.text().into_owned();
         Box::pin(async move { state.borrow().folders.get(&key(&path)).map(|f| f.stamp) })
     }
 
@@ -96,9 +97,9 @@ impl Source for FakeDisk {
         Box::pin(async move { found.ok_or_else(|| OpenError::Shell(core_error("no app opens it".to_string()))) })
     }
 
-    fn grant_access(&self, path: &str) -> Fut<Result<Access, AccessError>> {
+    fn grant_access(&self, folder: &Path) -> Fut<Result<Access, AccessError>> {
         let state = self.state.clone();
-        let path = path.to_string();
+        let path = folder.to_path_buf();
         Box::pin(async move {
             // Granting makes the folder open.
             if let Some(folder) = state.borrow_mut().folders.get_mut(&key(&path)) {
@@ -108,7 +109,7 @@ impl Source for FakeDisk {
         })
     }
 
-    fn watch(&self, folders: Vec<String>) -> bool {
+    fn watch(&self, folders: Vec<PathBuf>) -> bool {
         let mut state = self.state.borrow_mut();
         if !state.window {
             return false;

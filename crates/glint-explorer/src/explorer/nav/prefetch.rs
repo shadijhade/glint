@@ -4,14 +4,13 @@ use super::{HOVER_FOR, PREFETCH_FRESH, PREFETCH_MOST};
 use crate::explorer::model::Explorer;
 use crate::explorer::types::{ExplorerEvent, ListError, Listed};
 use glint_model::location::Location;
-use glint_model::paths::{in_archive_path, into_text, is_folder_path};
 use gpui_kit::Context;
 use std::path::Path;
 use std::time::Instant;
 
 /// A folder read ahead: the listing, once it's in, and the folder's own date from before it was read.
 pub(in crate::explorer) struct PrefetchEntry {
-    /// The folder, as it was asked for.
+    /// The folder, as it was asked for, in the text the peeks give.
     path: String,
     at: Instant,
     stamp: Option<f64>,
@@ -39,13 +38,12 @@ impl Explorer {
     /// as it's fresh: under two seconds old, and the folder's own date (which every add, delete and rename
     /// in it changes) as it was.
     pub fn prefetch_folder(&mut self, folder: impl AsRef<Path>, cx: &mut Context<Self>) {
-        // A folder read ahead is listed as a tab's folder is, by its path as text.
-        let text = into_text(folder.as_ref());
-        let path = text.as_str();
-        if !is_folder_path(path) || in_archive_path(path) {
+        let folder = Location::from_path(folder.as_ref());
+        // Only a folder on disk is read ahead: not a place, nor a folder in an archive.
+        if !matches!(folder, Location::Disk(_)) {
             return;
         }
-        let key = path.to_lowercase();
+        let key = folder.lower_key();
         if self
             .prefetched
             .get(&key)
@@ -63,7 +61,7 @@ impl Explorer {
         self.prefetched.insert(
             key.clone(),
             PrefetchEntry {
-                path: path.to_string(),
+                path: folder.text().into_owned(),
                 at,
                 stamp: None,
                 state: PrefetchState::Pending(Vec::new()),
@@ -87,16 +85,15 @@ impl Explorer {
             }
         }
         let source = self.source.clone();
-        let path = path.to_string();
         cx.spawn(async move |this, cx| {
-            let stamp = source.stamp(&path).await;
+            let stamp = source.stamp(&folder).await;
             this.update(cx, |this, _| {
                 if let Some(entry) = this.prefetched.get_mut(&key).filter(|e| e.at == at) {
                     entry.stamp = stamp;
                 }
             })
             .ok();
-            let listed = source.list(&path).await.ok();
+            let listed = source.list(&folder).await.ok();
             this.update(cx, |this, cx| {
                 this.prefetch_gen = this.prefetch_gen.wrapping_add(1);
                 let Some(entry) = this.prefetched.get_mut(&key).filter(|e| e.at == at) else {
@@ -203,7 +200,6 @@ pub(super) async fn read_folder(
     target: &Location,
     claim: Option<Claim>,
 ) -> Result<Listed, ListError> {
-    let target = &target.text();
     if let Some(claim) = claim {
         let (stamp, listed) = match claim {
             Claim::Ready(stamp, listed) => (stamp, listed),

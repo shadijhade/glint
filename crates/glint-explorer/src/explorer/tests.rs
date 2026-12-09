@@ -1467,7 +1467,7 @@ fn only_the_folders_on_screen_are_watched_and_a_missing_window_is_retried(cx: &m
     assert!(h.go(cx, "C:\\b"));
     assert_eq!(
         h.disk.watched(),
-        ["C:\\b"],
+        [Path::new("C:\\b")],
         "asked again at the next change, with what is on screen now"
     );
     // A second pane is watched too; a tab out of sight isn't.
@@ -1475,11 +1475,11 @@ fn only_the_folders_on_screen_are_watched_and_a_missing_window_is_retried(cx: &m
     cx.run_until_parked();
     let mut watched = h.disk.watched();
     watched.sort();
-    assert_eq!(watched, ["C:\\b"], "both panes show C:\\b: one watcher");
+    assert_eq!(watched, [Path::new("C:\\b")], "both panes show C:\\b: one watcher");
     assert!(h.go(cx, "C:\\a"));
     let mut watched = h.disk.watched();
     watched.sort();
-    assert_eq!(watched, ["C:\\a", "C:\\b"]);
+    assert_eq!(watched, [Path::new("C:\\a"), Path::new("C:\\b")]);
     let calls = h.disk.watch_calls();
     h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\notes.md")), cx));
     assert_eq!(h.disk.watch_calls(), calls, "nothing changed: nothing re-asked");

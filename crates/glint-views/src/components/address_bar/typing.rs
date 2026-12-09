@@ -4,6 +4,7 @@ use super::completion::{self, Ask};
 use super::{AddressBar, AddressBarEvent, RANK_IN_BACKGROUND};
 use crate::kit::prelude::*;
 use crate::state;
+use glint_model::location::Location;
 use glint_model::paths::{THIS_PC, is_gallery, is_recent, is_recycle_bin};
 use std::rc::Rc;
 
@@ -140,7 +141,7 @@ impl AddressBar {
 
     /// Reads the typed folder without waiting for it.
     fn list_folder(&mut self, dir: &str, key: String, cx: &mut Context<Self>) {
-        let reading = self.source.list(dir);
+        let reading = self.source.list(&Location::parse(dir));
         let asked = key.clone();
         let task = cx.spawn(async move |this, cx| {
             let result = reading.await;

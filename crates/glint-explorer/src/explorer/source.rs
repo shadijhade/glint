@@ -18,6 +18,7 @@ use super::ops_types::{ClipboardFiles, FileOp, JobKind, NewKind, Performed};
 use super::types::{Drive, KnownFolder, ListError, Listed};
 use glint_core::host::async_runtime::JoinError;
 use glint_core::links;
+use glint_model::location::Location;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -27,9 +28,11 @@ pub type Fut<T> = Pin<Box<dyn Future<Output = T>>>;
 
 /// A typed location, checked: a file resolves too, so its folder can be opened with it selected.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Resolved {
-    pub path: String,
-    pub dir: bool,
+pub enum Resolved {
+    /// A folder or a place, which opens as it is. An archive and the folders in it count.
+    Folder(Location),
+    /// A file, whose folder opens with it selected.
+    File(PathBuf),
 }
 
 /// What Get access came to.
@@ -58,9 +61,9 @@ pub enum Effect {
 /// Everything the explorer reads from or tells to the outside world.
 pub trait Source {
     /// A folder (or archive, remote, Recycle Bin, Recent, Gallery) listed and decoded. Never called for This PC.
-    fn list(&self, path: &str) -> Fut<Result<Listed, ListError>>;
+    fn list(&self, location: &Location) -> Fut<Result<Listed, ListError>>;
     /// The folder's own last-write time in ms: a prefetched listing is good while it's the same.
-    fn stamp(&self, path: &str) -> Fut<Option<f64>>;
+    fn stamp(&self, location: &Location) -> Fut<Option<f64>>;
     /// The drives and WSL distributions. It fails only when core's task gave no answer.
     fn drives(&self) -> Fut<Result<Vec<Drive>, JoinError>>;
     /// Home, Desktop, Documents… with their paths (the ones this PC has).
@@ -70,10 +73,10 @@ pub trait Source {
     /// Opens a file as a double-click in File Explorer does; a shortcut to a folder comes back as that folder.
     fn open_item(&self, path: &Path) -> Fut<Result<Option<PathBuf>, OpenError>>;
     /// Get access to a folder Windows keeps closed. `Err(AccessError::Cancelled)` when the approval was declined.
-    fn grant_access(&self, path: &str) -> Fut<Result<Access, AccessError>>;
+    fn grant_access(&self, folder: &Path) -> Fut<Result<Access, AccessError>>;
     /// Watches exactly these folders; each change raises core's "dir-changed". Returns whether it took (false when
     /// there is no window yet to watch for: the model asks again at its next change).
-    fn watch(&self, folders: Vec<String>) -> bool;
+    fn watch(&self, folders: Vec<PathBuf>) -> bool;
     /// Fire and forget.
     fn effect(&self, effect: Effect);
 

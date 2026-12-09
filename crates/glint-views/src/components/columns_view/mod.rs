@@ -173,7 +173,8 @@ impl ColumnsView {
         let lister: Lister = match cx.try_global::<crate::core_bridge::Core>() {
             Some(core) => {
                 let source = CoreSource::new(core.app.clone());
-                Rc::new(move |path: &str| source.list(path))
+                // The columns keep their folders as text.
+                Rc::new(move |path: &str| source.list(&Location::parse(path)))
             }
             None => Rc::new(|path: &str| {
                 let failure = ListError::other(path, "Glint's engine isn't running");
@@ -186,7 +187,12 @@ impl ColumnsView {
     /// The columns listing folders from `source` (tests, tools).
     #[cfg(test)]
     pub fn with_source(pane: usize, source: Rc<dyn Source>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::with_lister(pane, Rc::new(move |path: &str| source.list(path)), window, cx)
+        Self::with_lister(
+            pane,
+            Rc::new(move |path: &str| source.list(&Location::parse(path))),
+            window,
+            cx,
+        )
     }
 
     /// The columns listing folders with `lister`.

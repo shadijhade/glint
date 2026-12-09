@@ -6,11 +6,11 @@
 
 use super::errors::{AccessError, ResolveError};
 use super::model::Explorer;
-use super::source::Access;
+use super::source::{Access, Resolved};
 use super::types::{ExplorerEvent, Handoff, LoadState, NavOptions, Notice, TabId};
 use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_recycled};
 use glint_model::location::{Location, Place};
-use glint_model::paths::{into_text, is_gallery, is_recent, is_recycle_bin, is_shadow_path, parent_path};
+use glint_model::paths::{into_text, is_gallery, is_recent, is_recycle_bin, is_shadow_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::fmt::Display;
 use std::path::Path;
@@ -144,12 +144,13 @@ impl Explorer {
         cx.spawn(async move |this, cx| match resolving.await {
             Ok(target) => {
                 let options = NavOptions::in_tab(id);
-                let navigation = if target.dir {
-                    this.update(cx, |this, cx| this.navigate_task(target.path, options, cx))
-                } else {
-                    let folder = parent_path(&target.path);
-                    let options = options.selecting(target.path);
-                    this.update(cx, |this, cx| this.navigate_task(folder, options, cx))
+                let navigation = match target {
+                    Resolved::Folder(folder) => this.update(cx, |this, cx| this.navigate_task(folder, options, cx)),
+                    Resolved::File(file) => {
+                        let folder = Location::from_path(&file).parent();
+                        let options = options.selecting(file);
+                        this.update(cx, |this, cx| this.navigate_task(folder, options, cx))
+                    }
                 };
                 match navigation {
                     Ok(navigation) => navigation.await,
@@ -177,7 +178,7 @@ impl Explorer {
             return Task::ready(());
         };
         let location = t.location.clone();
-        let asking = self.source.grant_access(&location.text());
+        let asking = self.source.grant_access(Path::new(&location.os_text()));
         cx.spawn(async move |this, cx| {
             let result = asking.await;
             // The tab may have closed or moved on while Windows asked.

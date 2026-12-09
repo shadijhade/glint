@@ -4,6 +4,7 @@ use super::{BIN_STORE, FakeDisk, Folder, empty_folder, key};
 use crate::explorer::source::{Effect, Resolved, Source};
 use crate::explorer::types::{Drive, KnownFolder};
 use glint_model::entries::{FileEntry, Sort, SortKey, sort_entries};
+use glint_model::location::Location;
 use glint_model::paths::RECYCLE_BIN;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -150,13 +151,12 @@ impl FakeDisk {
 
     /// Makes resolving the typed `text` answer `path`, a folder when `dir` is true.
     pub fn on_resolve(&self, text: &str, path: &str, dir: bool) {
-        self.state.borrow_mut().resolves.insert(
-            text.to_string(),
-            Resolved {
-                path: path.to_string(),
-                dir,
-            },
-        );
+        let found = if dir {
+            Resolved::Folder(Location::parse(path))
+        } else {
+            Resolved::File(PathBuf::from(path))
+        };
+        self.state.borrow_mut().resolves.insert(text.to_string(), found);
     }
 
     /// Makes opening `path` succeed. `folder` is the folder it turns out to be (a shortcut's target), or `None` when
@@ -181,7 +181,7 @@ impl FakeDisk {
 
     /// The last set of watched folders.
     #[must_use]
-    pub fn watched(&self) -> Vec<String> {
+    pub fn watched(&self) -> Vec<PathBuf> {
         self.state.borrow().watched.last().cloned().unwrap_or_default()
     }
 

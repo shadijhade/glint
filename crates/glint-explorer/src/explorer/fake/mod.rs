@@ -130,7 +130,7 @@ struct State {
     known: Vec<KnownFolder>,
     resolves: HashMap<String, Resolved>,
     opens: HashMap<PathBuf, Option<PathBuf>>,
-    watched: Vec<Vec<String>>,
+    watched: Vec<Vec<PathBuf>>,
     effects: Vec<Effect>,
     listed: Vec<String>,
     window: bool,
