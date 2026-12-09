@@ -243,7 +243,7 @@ impl StandWindow {
     fn new() -> Result<Self, CallError> {
         let class = HSTRING::from(CLASS);
         // SAFETY: `procedure` answers any message for a window of the class.
-        let module = unsafe { register_class(&class, Some(procedure)) }?;
+        let module = unsafe { register_class::<Self>(&class, Some(procedure)) }?;
         // SAFETY: a registered class, names that live until the call returns, and no creation data.
         let handle = unsafe {
             CreateWindowExW(

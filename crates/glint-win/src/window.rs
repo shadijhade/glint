@@ -4,9 +4,12 @@
 
 use crate::abi::size_u32;
 use crate::error::{CallError, Named};
+use std::any::TypeId;
+use std::collections::BTreeMap;
 use std::ffi::c_void;
 use std::ops::ControlFlow;
-use windows::Win32::Foundation::{ERROR_CLASS_ALREADY_EXISTS, HMODULE, HWND, LPARAM, POINT, RECT};
+use std::sync::{Mutex, PoisonError};
+use windows::Win32::Foundation::{HMODULE, HWND, LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Dwm::{
     DWM_WINDOW_CORNER_PREFERENCE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
 };
@@ -461,19 +464,27 @@ pub fn foreground() -> Option<Hwnd> {
     (!window.0.is_null()).then(|| window.into())
 }
 
-/// Registers window class `class` in the program's module, for windows with `procedure` and the arrow cursor, and
-/// returns the module. A class that is registered already is left as it is.
+/// Registers window class `class` in the program's module for the windows of `Owner`, with `procedure` and the arrow
+/// cursor, and returns the module. A class registered for `Owner` before is left as it is.
 ///
 /// # Errors
 ///
-/// When Windows won't register the class.
+/// When Windows won't register the class, as `ERROR_CLASS_ALREADY_EXISTS` when the class was registered for another
+/// type or by other code.
 ///
 /// # Safety
 ///
 /// `procedure` must be sound for Windows to call with any message for a window of the class.
-pub(crate) unsafe fn register_class(class: &HSTRING, procedure: WNDPROC) -> Result<HMODULE, CallError> {
+pub(crate) unsafe fn register_class<Owner: 'static>(class: &HSTRING, procedure: WNDPROC) -> Result<HMODULE, CallError> {
+    // Each class registered here, with the type it was registered for. Process-wide, as the module's classes are.
+    static OWNERS: Mutex<BTreeMap<Vec<u16>, TypeId>> = Mutex::new(BTreeMap::new());
     // SAFETY: no arguments. The handle of the program's own module is never released.
     let module = unsafe { GetModuleHandleW(None) }.named("GetModuleHandleW")?;
+    let mut owners = OWNERS.lock().unwrap_or_else(PoisonError::into_inner);
+    let name: &[u16] = class;
+    if owners.get(name) == Some(&TypeId::of::<Owner>()) {
+        return Ok(module);
+    }
     // SAFETY: a cursor of the system's, which is never released. Without it the pointer keeps the shape it had.
     let cursor = unsafe { LoadCursorW(None, IDC_ARROW) }.unwrap_or_default();
     let definition = WNDCLASSW {
@@ -485,11 +496,9 @@ pub(crate) unsafe fn register_class(class: &HSTRING, procedure: WNDPROC) -> Resu
     };
     // SAFETY: a whole class definition, whose name lives until the call returns. The caller vouches for the procedure.
     if unsafe { RegisterClassW(&raw const definition) } == 0 {
-        let error = CallError::last("RegisterClassW");
-        if error.code() != ERROR_CLASS_ALREADY_EXISTS.to_hresult() {
-            return Err(error);
-        }
+        return Err(CallError::last("RegisterClassW"));
     }
+    owners.insert(name.to_vec(), TypeId::of::<Owner>());
     Ok(module)
 }
 

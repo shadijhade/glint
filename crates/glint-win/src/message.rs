@@ -60,7 +60,7 @@ impl AppMessage {
 }
 
 /// What a [`Window`] does with the app messages it gets, with the bytes other programs copy to it, and as it ends.
-pub trait Procedure {
+pub trait Procedure: 'static {
     /// What `window` answers `message`, sent or posted with `wparam` and `lparam`, or `None` to leave the message to
     /// Windows, which answers 0. A panic here ends the process, as it can't unwind through Windows.
     fn handle(window: Hwnd, message: AppMessage, wparam: usize, lparam: isize) -> Option<isize>;
@@ -126,7 +126,7 @@ pub struct Window {
 
 impl Window {
     /// Makes a top-level window that is never shown, with window class `class`, which is registered for `P` the first
-    /// time. Give each procedure a class of its own: a class keeps the procedure it was registered with.
+    /// time. A class serves one procedure, so a class registered for another one is an error.
     ///
     /// Only top-level windows get the messages sent to every window, such as Explorer's `TaskbarCreated`.
     ///
@@ -161,7 +161,7 @@ impl Window {
         let class = HSTRING::from(class);
         // SAFETY: `procedure::<P>` is sound for any message: it gives safe code numbers and bytes it checked, and the
         // rest to Windows.
-        let module = unsafe { register_class(&class, Some(procedure::<P>)) }?;
+        let module = unsafe { register_class::<P>(&class, Some(procedure::<P>)) }?;
         // SAFETY: a registered class, strings that live until the call returns, and no creation data.
         let handle = unsafe {
             CreateWindowExW(
@@ -376,6 +376,7 @@ mod tests {
     use std::cell::{Cell, RefCell};
     use std::sync::Arc;
     use std::sync::atomic::AtomicBool;
+    use windows::Win32::Foundation::ERROR_CLASS_ALREADY_EXISTS;
     use windows::Win32::UI::WindowsAndMessaging::{GA_PARENT, GetAncestor, GetDesktopWindow};
 
     const ECHO: AppMessage = AppMessage::app(1);
@@ -424,6 +425,24 @@ mod tests {
         let again = Window::hidden::<Echo>("GlintWinTestEcho", "echo again").expect("a second window");
         assert_eq!(again.send(ECHO, 1, -1), 0);
         assert_eq!(heard(), vec![(ECHO.id(), 1, -1)]);
+    }
+
+    #[test]
+    fn a_class_serves_the_procedure_it_was_registered_for_alone() {
+        let window = Window::hidden::<Echo>("GlintWinTestOneProcedure", "echo").expect("a hidden window");
+        let again = Window::hidden::<Echo>("GlintWinTestOneProcedure", "again").expect("another window of the class");
+        let refused =
+            Window::message_only::<Mailbox>("GlintWinTestOneProcedure", "mailbox").expect_err("the class is Echo's");
+        assert_eq!(
+            (refused.call(), refused.code()),
+            ("RegisterClassW", ERROR_CLASS_ALREADY_EXISTS.to_hresult())
+        );
+        assert_eq!(
+            again.send(ECHO, 1, 2),
+            3,
+            "the windows of the class keep Echo's procedure"
+        );
+        drop(window);
     }
 
     #[test]

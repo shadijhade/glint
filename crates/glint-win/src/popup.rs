@@ -35,7 +35,7 @@ impl Popup {
     pub fn new(owner: Option<Hwnd>, at: Rect, background: u32) -> Result<Self, CallError> {
         let class = HSTRING::from(CLASS);
         // SAFETY: `procedure` answers any message for a window of the class.
-        let module = unsafe { register_class(&class, Some(procedure)) }?;
+        let module = unsafe { register_class::<Self>(&class, Some(procedure)) }?;
         let size = |length: i64| i32::try_from(length.max(1)).unwrap_or(i32::MAX);
         // SAFETY: a registered class, a name that lives until the call returns, and no creation data. Windows checks
         // the owner's handle.
