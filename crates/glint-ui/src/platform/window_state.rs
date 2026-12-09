@@ -460,6 +460,23 @@ fn thumb_channel() -> &'static (async_channel::Sender<ThumbButton>, async_channe
     CHANNEL.get_or_init(async_channel::unbounded)
 }
 
+/// Why the Jump List couldn't be rebuilt.
+#[derive(Debug, thiserror::Error)]
+pub enum JumpListError {
+    /// No program was found for its entries to start.
+    #[error("Couldn't tell where Glint is")]
+    NoLauncher,
+    /// This program's own path, whose icon the entries show, is unknown.
+    #[error(transparent)]
+    NoIcon(std::io::Error),
+    /// The thread the list is built on couldn't enter its COM apartment, or panicked.
+    #[error(transparent)]
+    Apartment(#[from] glint_core::shell::Error),
+    /// Windows couldn't begin or save the list. It reads as Windows' description of the error.
+    #[error("{}", .0.message())]
+    List(#[from] glint_win::CallError),
+}
+
 /// The most recent Jump List sync is remembered so two syncs don't run at once (the second waits).
 static SYNC: Mutex<()> = Mutex::new(());
 
@@ -469,8 +486,8 @@ static SYNC: Mutex<()> = Mutex::new(());
 ///
 /// # Errors
 ///
-/// The message of the failure to build or save the Jump List.
-pub fn sync_jump_list(pinned: &[String], frequent: &[String]) -> Result<(), String> {
+/// When Glint's own path can't be found, or the Jump List can't be built or saved.
+pub fn sync_jump_list(pinned: &[String], frequent: &[String]) -> Result<(), JumpListError> {
     // The Jump List is the main window's.
     if crate::platform::secondary::is_secondary() {
         return Ok(());
@@ -509,9 +526,10 @@ pub fn set_thumb_buttons_hwnd(hwnd: windows::Win32::Foundation::HWND, back: bool
 
 mod imp {
     use super::{
-        BUTTONS, FIRST_ID, LinkSpec, ProgressState, clicked_button, folder_links, progress_value, system32, task_links,
-        thumb_channel,
+        BUTTONS, FIRST_ID, JumpListError, LinkSpec, ProgressState, clicked_button, folder_links, progress_value,
+        system32, task_links, thumb_channel,
     };
+    use glint_win::CallError;
     use glint_win::icon::Icon;
     use glint_win::jump_list::{JumpList, Link, Links};
     use glint_win::message::AppMessage;
@@ -590,12 +608,12 @@ mod imp {
     /// # Errors
     ///
     /// When Glint's own path can't be found, or the Jump List can't be built or saved.
-    pub fn sync_jump_list(pinned: &[String], frequent: &[String]) -> Result<(), String> {
+    pub fn sync_jump_list(pinned: &[String], frequent: &[String]) -> Result<(), JumpListError> {
         // What its entries start (a Microsoft Store copy's alias), and the exe whose icon they show.
-        let exe = launch_exe().ok_or("Couldn't tell where Glint is")?;
-        let icon = std::env::current_exe().map_err(|e| e.to_string())?;
+        let exe = launch_exe().ok_or(JumpListError::NoLauncher)?;
+        let icon = std::env::current_exe().map_err(JumpListError::NoIcon)?;
         let (pinned, frequent, recent) = (pinned.to_vec(), frequent.to_vec(), shows_recent());
-        in_sta(move || {
+        in_sta(move || -> Result<(), CallError> {
             let icon_str = icon.to_string_lossy().into_owned();
             let sys = system32("");
             let sys = sys
@@ -604,7 +622,7 @@ mod imp {
                 .trim_end_matches('\\')
                 .to_string();
             let system_dir = format!(r"{sys}\System32");
-            let mut list = JumpList::begin().map_err(|e| e.message())?;
+            let mut list = JumpList::begin()?;
 
             // A link that can't be made is left out, as a list without it is still worth saving.
             if let Ok(mut tasks) = Links::new() {
@@ -632,9 +650,9 @@ mod imp {
                     let _ = list.add_category("Folders", &places);
                 }
             }
-            list.commit().map_err(|e| e.message())
-        })
-        .map_err(|e| e.to_string())?
+            list.commit()
+        })??;
+        Ok(())
     }
 
     pub fn taskbar_progress(hwnd: HWND, state: ProgressState, completed: Option<u64>, total: Option<u64>) {
@@ -831,7 +849,7 @@ mod tests {
         assert!(FILE.get().is_none(), "the place file was never even named");
         save_hwnd(nowhere);
         // The real Jump List would be rebuilt here; a secondary window leaves it to the main one.
-        assert_eq!(sync_jump_list(&[r"C:\Pinned".into()], &[]), Ok(()));
+        sync_jump_list(&[r"C:\Pinned".into()], &[]).expect("a secondary window builds no Jump List");
         sync_jump_list_in_background(vec![r"C:\Pinned".into()], vec![]);
         set_thumb_buttons_hwnd(nowhere, true, true, true);
     }
