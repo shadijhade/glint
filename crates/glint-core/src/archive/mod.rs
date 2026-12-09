@@ -9,6 +9,8 @@
 //! Safety: names are kept inside the folder they're extracted to (no "zip slip"), each entry is cut off at its declared
 //! size, bombs and extractions that wouldn't fit are refused, and a damaged archive is an error, never a crash.
 
+mod add;
+pub use add::Error as AddError;
 mod cab;
 mod codec;
 mod compress;
@@ -33,7 +35,8 @@ mod sizes;
 pub use sizes::{Sizes, Usage, folder_sizes, usage};
 mod staging;
 pub use staging::{
-    Skipped, Staged, archive_compress, archive_extract_here, archive_stage, archive_unstage, cancel_archive_stage,
+    Skipped, Staged, archive_add, archive_compress, archive_extract_here, archive_stage, archive_unstage,
+    cancel_archive_stage,
 };
 mod stream;
 mod tar;
@@ -204,6 +207,9 @@ pub enum Error {
     /// A new archive couldn't be made.
     #[error(transparent)]
     Compress(#[from] CompressError),
+    /// Files couldn't be added to an archive.
+    #[error(transparent)]
+    Add(#[from] AddError),
 }
 
 /// Why `tar_gz_member` couldn't read a file from a tool's release.

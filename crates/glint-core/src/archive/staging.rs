@@ -1,12 +1,12 @@
 //! What a tab runs in its lane, with progress and Cancel: a selection staged out of archives for Windows' file engine
-//! to copy from, Compress, and Extract here.
+//! to copy from, Compress, Pack archive, and Extract here.
 
 use super::copies::check_ratio;
 use super::open::spot;
 use super::read::ItemIndex;
 use super::tree::{ROOT, Tree};
 use super::{
-    Error, Failure, Format, Opened, StageProgress, compress, extract, guarded, is_inside, is_read_only, state,
+    Error, Failure, Format, Opened, StageProgress, add, compress, extract, guarded, is_inside, is_read_only, state,
 };
 use crate::fsx;
 use crate::host::async_runtime::spawn_blocking;
@@ -28,14 +28,14 @@ pub struct Skipped {
     pub reason: String,
 }
 
-/// What a staging, a compression or an extraction made.
+/// What a staging, a compression, an addition to an archive or an extraction made.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Staged {
     /// The folder they're in, to delete once they're copied. After Extract here, the folder made (or the one file,
-    /// for a single compressed file).
+    /// for a single compressed file). After Pack archive, the archive's folder.
     pub folder: String,
     /// The copy of each item asked for (in that order) that could be made, folders with what they hold. After
-    /// Compress, the archive is `paths[0]`.
+    /// Compress or Pack archive, the archive is `paths[0]`.
     pub paths: Vec<String>,
     /// Files that couldn't be extracted, and why.
     pub skipped: Vec<Skipped>,
@@ -148,6 +148,36 @@ pub async fn archive_compress(
                 Err(e.into())
             }
         }
+    })
+    .await
+}
+
+/// Pack archive: `paths` (files and folders on disk) added at the top of the zip `archive`, with progress, a name
+/// already there numbered ("report (2).pdf"). The new archive is written next to it and takes its place only once it
+/// reads back as written, so Cancel (the tab `lane`) or a failure leaves the archive as it was. Files that can't be
+/// read are left out and reported. The archive is `paths[0]` of what comes back.
+///
+/// # Errors
+///
+/// When the archive can't be added to (see [`AddError`](super::AddError)) or read, a path is inside another archive,
+/// nothing could be read, the new archive can't be written or take the old one's place, or the tab cancels.
+pub async fn archive_add(
+    paths: Vec<PathBuf>,
+    archive: PathBuf,
+    lane: String,
+    on_progress: Channel<StageProgress>,
+) -> Result<Staged, Error> {
+    in_lane(lane, move |cancel| {
+        let (bytes, skipped) = add::add_to(&paths, &archive, cancel, &|done, total| {
+            let _ = on_progress.send(StageProgress { done, total });
+        })?;
+        // The window takes paths as text.
+        Ok(Staged {
+            folder: into_text(archive.parent().unwrap_or(&archive)),
+            paths: vec![into_text(&archive)],
+            skipped,
+            bytes,
+        })
     })
     .await
 }

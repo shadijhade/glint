@@ -1,0 +1,822 @@
+//! Adding files and folders to an existing zip. A new archive is written next to it under a temp name: the original's
+//! entries copied as they are stored, then the new items packed as Compress packs them, with the archive's top
+//! `.glint-marks` merged. Only once the new archive reads back as written does `ReplaceFileW` put it in the
+//! original's place, so a failure or Cancel leaves the archive as it was.
+
+use super::compress::{Error as CompressError, zip_items, zip_marks};
+use super::pack::{Counted, Item, Tally, check_read, items_of, marks_entries, marks_entry, marks_lines};
+use super::read::{Format, MAX_ENTRIES, zip_failure, zip_name};
+use super::tree::clean_path;
+use super::{Failure, Skipped, is_inside, locate};
+use crate::fsx;
+use glint_model::marks::BESIDE_NAME;
+use glint_model::marks::lines::{BESIDE_MAX_BYTES, Beside, Line, read_beside};
+use glint_model::paths::into_text;
+use std::collections::{BTreeMap, HashSet};
+use std::fs::{self, File};
+use std::io::{self, BufReader, BufWriter, IntoInnerError, Read, Seek, SeekFrom};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
+use zip::read::ZipFileEntry;
+use zip::result::ZipError;
+use zip::{ZipArchive, ZipWriter};
+
+/// Why files couldn't be added to an archive. An archive that can't be read fails with a [`Failure`] instead, and a
+/// new archive that can't be written with a [`CompressError`].
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// The archive is in a format Glint reads but doesn't add to.
+    #[error("Glint can add files only to a zip or a 7z archive")]
+    Unsupported(Format),
+    /// An entry of the archive, or a 7z's list of files, is password-protected, which the new archive couldn't keep.
+    #[error("Files can't be added to a password-protected archive")]
+    Encrypted,
+    /// The archive file is read-only.
+    #[error("The archive is read-only")]
+    ReadOnly,
+    /// A path to add is the archive, a folder that holds it, or something in it.
+    #[error("An archive can't be added to itself")]
+    Itself,
+    /// The zip lists two entries under one name, and a copy would keep only one of them.
+    #[error("The archive lists two files under one name, so adding to it would lose one")]
+    SameNames,
+    /// The new archive didn't read back as it was written.
+    #[error("The new archive didn't read back as it was written, so the archive was left as it was")]
+    Mismatch,
+    /// The new archive couldn't take the original's place.
+    #[error("The new archive couldn't take the old one's place: {0}")]
+    Swap(io::Error),
+}
+
+/// What writing the new archive into its temp file failed with, until it becomes a [`super::Error`].
+#[derive(Debug)]
+enum WriteError {
+    /// The new archive couldn't be written, or the tab cancelled.
+    Pack(CompressError),
+    /// The new archive didn't read back as written, or couldn't be swapped in.
+    Add(Error),
+}
+
+impl From<CompressError> for WriteError {
+    fn from(e: CompressError) -> Self {
+        WriteError::Pack(e)
+    }
+}
+
+impl From<io::Error> for WriteError {
+    fn from(e: io::Error) -> Self {
+        WriteError::Pack(CompressError::Io(e))
+    }
+}
+
+impl From<WriteError> for super::Error {
+    fn from(e: WriteError) -> Self {
+        match e {
+            WriteError::Pack(e) => e.into(),
+            WriteError::Add(e) => e.into(),
+        }
+    }
+}
+
+/// Adds `paths` (files and folders on disk) at the top of the zip `archive`, reporting (bytes read, bytes in all) as it
+/// goes and stopping when `cancel` is set. Returns the bytes of the files added, and the files left out because they
+/// couldn't be read.
+///
+/// # Errors
+///
+/// When the archive can't be added to (see [`Error`]) or read, a path is inside another archive, nothing in `paths`
+/// could be read, the new archive can't be written, or `cancel` is set. The archive is then as it was.
+pub(super) fn add_to(
+    paths: &[PathBuf],
+    archive: &Path,
+    cancel: &AtomicBool,
+    progress: &dyn Fn(u64, u64),
+) -> Result<(u64, Vec<Skipped>), super::Error> {
+    refuse(paths, archive)?;
+    let format = format_of(archive)?;
+    if format != Format::Zip {
+        return Err(Error::Unsupported(format).into());
+    }
+    let (tops, skipped) = gather(paths);
+    if tops.iter().all(Vec::is_empty) {
+        return Err(skipped
+            .first()
+            .cloned()
+            .map_or(CompressError::NothingRead, CompressError::NoneRead)
+            .into());
+    }
+    let bytes = tops.iter().flatten().map(|i| i.size).sum();
+    // What is read of the original can pass its length a little, as parts of it are read twice.
+    let progress = |done: u64, total: u64| progress(done.min(total), total);
+    let skipped = add_to_zip(archive, tops, skipped, cancel, &progress)?;
+    Ok((bytes, skipped))
+}
+
+/// Refuses an archive inside another one or read-only, and a path to add that is the archive, holds it, or is inside
+/// an archive.
+///
+/// # Errors
+///
+/// [`fsx::Error::ReadOnlyArchive`] for an archive inside another or a path inside another archive, [`Error::ReadOnly`],
+/// [`Error::Itself`], or a failure to find the archive.
+fn refuse(paths: &[PathBuf], archive: &Path) -> Result<(), super::Error> {
+    // Paths into archives are text.
+    if is_inside(&into_text(archive)) {
+        return Err(fsx::Error::ReadOnlyArchive.into());
+    }
+    if fs::metadata(archive).map_err(Failure::from)?.permissions().readonly() {
+        return Err(Error::ReadOnly.into());
+    }
+    // Real paths, so that another spelling of the archive's (a short name, a link on the way) is found too.
+    let real = fs::canonicalize(archive).map_err(Failure::from)?;
+    for path in paths {
+        if let Some(found) = locate(&into_text(path))
+            && !found.inner.is_empty()
+        {
+            let ours = fs::canonicalize(&found.outer).is_ok_and(|outer| outer == real);
+            return Err(if ours {
+                Error::Itself.into()
+            } else {
+                fsx::Error::ReadOnlyArchive.into()
+            });
+        }
+        if fs::canonicalize(path).is_ok_and(|path| real.starts_with(path)) {
+            return Err(Error::Itself.into());
+        }
+    }
+    Ok(())
+}
+
+/// The archive's format, by its first bytes.
+///
+/// # Errors
+///
+/// When it can't be read, or isn't an archive Glint reads.
+fn format_of(archive: &Path) -> Result<Format, super::Error> {
+    let mut head = Vec::with_capacity(4096);
+    File::open(archive)
+        .and_then(|f| f.take(4096).read_to_end(&mut head))
+        .map_err(Failure::from)?;
+    Format::detect(&head).ok_or(super::Error::NotAnArchive)
+}
+
+/// Each of `paths` with everything under it, gathered as Compress gathers them: one list per path, the path's own item
+/// first, and an empty list for a path left out, a link to a folder, or a `.glint-marks`.
+fn gather(paths: &[PathBuf]) -> (Vec<Vec<Item>>, Vec<Skipped>) {
+    let mut skipped = Vec::new();
+    let tops = paths
+        .iter()
+        .map(|path| {
+            let (items, left) = items_of(std::slice::from_ref(path));
+            skipped.extend(left);
+            items
+        })
+        .collect();
+    (tops, skipped)
+}
+
+/// The new items under the names they take at the archive's top. A name taken there (`taken`, in lowercase) gets the
+/// next free number, as a new file on disk does ("report (2).pdf"), and what a folder holds moves with it.
+///
+/// # Errors
+///
+/// [`fsx::Error::NoFreeName`] when every number is taken.
+fn named(tops: Vec<Vec<Item>>, mut taken: HashSet<String>) -> Result<Vec<Item>, fsx::Error> {
+    let mut items = Vec::new();
+    for mut top in tops {
+        let Some(first) = top.first() else { continue };
+        let name = first.name.trim_end_matches('/').to_string();
+        let free = (1..10_000)
+            // Numbering a name that is text keeps it text.
+            .map(|n| into_text(fsx::numbered(&name, first.dir, n)))
+            .find(|free| !taken.contains(&free.to_lowercase()))
+            .ok_or(fsx::Error::NoFreeName)?;
+        taken.insert(free.to_lowercase());
+        if free != name {
+            for item in &mut top {
+                if let Some(rest) = item.name.strip_prefix(name.as_str()) {
+                    item.name = format!("{free}{rest}");
+                }
+            }
+        }
+        items.append(&mut top);
+    }
+    Ok(items)
+}
+
+/// The lowercase names at the top of an archive whose entries have `paths`, as its tree shows them.
+fn top_names<'a>(paths: impl IntoIterator<Item = &'a str>) -> HashSet<String> {
+    paths
+        .into_iter()
+        .filter_map(|path| clean_path(path).into_iter().next())
+        .map(|name| name.to_lowercase())
+        .collect()
+}
+
+/// Whether an entry at `path` is the archive's top `.glint-marks`.
+fn is_top_marks(path: &str) -> bool {
+    matches!(clean_path(path).as_slice(), [name] if name.eq_ignore_ascii_case(BESIDE_NAME))
+}
+
+/// The lines of the archive's top `.glint-marks` entries, from their `texts`. None when it has none.
+fn read_top_marks(texts: Vec<Vec<u8>>) -> Option<Beside> {
+    let mut read = texts
+        .into_iter()
+        .map(|text| read_beside(&String::from_utf8_lossy(&text)));
+    let mut beside = read.next()?;
+    for more in read {
+        beside.lines.extend(more.lines);
+    }
+    Some(beside)
+}
+
+/// The `.glint-marks` entries the new `items` bring, from their `lines` ([`marks_lines`]), the top one merged with the
+/// original's `top`, and whether the original's top entries give way to it. A line of the original for a name a new
+/// item takes goes, as it would mark that item.
+fn merged_marks(
+    mut lines: BTreeMap<&str, Vec<Line>>,
+    top: Option<Beside>,
+    items: &[Item],
+) -> (Vec<(String, Vec<u8>)>, bool) {
+    let added = lines.remove("").unwrap_or_default();
+    let taken = top_names(items.iter().map(|i| i.name.as_str()));
+    let mut beside = top.unwrap_or_default();
+    let before = beside.lines.len();
+    beside.lines.retain(|line| !taken.contains(&line.name.to_lowercase()));
+    let replaced = !added.is_empty() || beside.lines.len() != before;
+    beside.lines.extend(added);
+    let mut entries = marks_entries(lines);
+    if replaced && !beside.lines.is_empty() {
+        entries.insert(0, marks_entry("", &beside));
+    }
+    (entries, replaced)
+}
+
+/// Runs `write`, turning a panic in an archive writer into an error, so that the temp file is removed all the same.
+///
+/// # Errors
+///
+/// What `write` fails with, or [`CompressError::CompressorPanicked`] when it panics.
+fn unpanicked(write: impl FnOnce() -> Result<(), WriteError>) -> Result<(), WriteError> {
+    catch_unwind(AssertUnwindSafe(write)).unwrap_or_else(|_| Err(CompressError::CompressorPanicked.into()))
+}
+
+/// The zip `archive` with `tops` added: its entries copied as they are stored but for a top `.glint-marks` that
+/// changes, then the new items and their marks. Returns what was left out.
+///
+/// # Errors
+///
+/// As [`add_to`].
+fn add_to_zip(
+    archive: &Path,
+    tops: Vec<Vec<Item>>,
+    mut skipped: Vec<Skipped>,
+    cancel: &AtomicBool,
+    progress: &dyn Fn(u64, u64),
+) -> Result<Vec<Skipped>, super::Error> {
+    let file = File::open(archive).map_err(Failure::from)?;
+    let added: u64 = tops.iter().flatten().map(|i| i.size).sum();
+    let tally = Tally::new(file.metadata().map_err(Failure::from)?.len() + added, cancel, progress);
+    let failed = |e: ZipError| -> super::Error {
+        if tally.stopped() {
+            CompressError::Cancelled.into()
+        } else {
+            zip_failure(e).into()
+        }
+    };
+    let reader = Counted {
+        inner: BufReader::new(file),
+        tally: &tally,
+    };
+    let mut original = ZipArchive::new(reader).map_err(failed)?;
+    if original.len() > MAX_ENTRIES {
+        return Err(Failure::TooManyEntries(original.len()).into());
+    }
+    let mut names = Vec::with_capacity(original.len());
+    for i in 0..original.len() {
+        let entry = original.by_index_data(i).map_err(failed)?;
+        if entry.encrypted() {
+            return Err(Error::Encrypted.into());
+        }
+        names.push(zip_name(entry.name_raw(), entry.flags().as_u16() & 0x800 != 0));
+    }
+    if original.has_duplicate_names() {
+        return Err(Error::SameNames.into());
+    }
+    if original.has_overlapping_files().map_err(failed)? {
+        // A copy of each would store the bytes they share twice, and one that runs into the list of files is cut short.
+        return Err(Failure::Damaged("its entries overlap each other or its list of files".into()).into());
+    }
+    let items = named(tops, top_names(names.iter().map(String::as_str)))?;
+    let marks_at: Vec<usize> = (0..names.len())
+        .filter(|&i| is_top_marks(&names[i]) && original.by_index_data(i).is_ok_and(|e| !e.is_dir()))
+        .collect();
+    let mut texts = Vec::with_capacity(marks_at.len());
+    for &i in &marks_at {
+        let mut text = Vec::new();
+        let read = original
+            .by_index(i)
+            .map_err(failed)?
+            .take(BESIDE_MAX_BYTES as u64)
+            .read_to_end(&mut text);
+        read.map_err(|e| failed(e.into()))?;
+        texts.push(text);
+    }
+    let (marks, replaced) = merged_marks(marks_lines(&items), read_top_marks(texts), &items);
+    let dropped = if replaced { marks_at } else { Vec::new() };
+    fsx::through_temp(
+        archive,
+        |file: &mut File| unpanicked(|| write_zip(file, original, &dropped, &items, marks, &tally, &mut skipped)),
+        |temp| glint_win::files::replace(archive, temp).map_err(|e| WriteError::Add(Error::Swap(e))),
+    )?;
+    tally.finish();
+    Ok(skipped)
+}
+
+/// What a copied zip entry must still be in the new zip.
+#[derive(PartialEq, Eq)]
+struct Kept {
+    name: Vec<u8>,
+    crc32: u32,
+    size: u64,
+    compressed: u64,
+}
+
+impl Kept {
+    fn of(entry: &ZipFileEntry<'_>) -> Kept {
+        Kept {
+            name: entry.name_raw().to_vec(),
+            crc32: entry.crc32(),
+            size: entry.size(),
+            compressed: entry.compressed_size(),
+        }
+    }
+}
+
+/// Writes the new zip into `file`: `original`'s entries as they are stored but those `dropped`, then `items` and
+/// `marks`. Then reads it back.
+///
+/// # Errors
+///
+/// When the zip can't be written, a file can't be read to its end, nothing could be read, the tab cancels, or the new
+/// zip doesn't read back as written.
+fn write_zip<R: Read + Seek>(
+    file: &mut File,
+    mut original: ZipArchive<R>,
+    dropped: &[usize],
+    items: &[Item],
+    marks: Vec<(String, Vec<u8>)>,
+    tally: &Tally,
+    skipped: &mut Vec<Skipped>,
+) -> Result<(), WriteError> {
+    let mut zip = ZipWriter::new(BufWriter::new(&mut *file));
+    zip.set_raw_comment(original.comment().into())
+        .map_err(CompressError::from)?;
+    let mut kept = Vec::with_capacity(original.len());
+    for i in (0..original.len()).filter(|i| !dropped.contains(i)) {
+        kept.push(Kept::of(&original.by_index_data(i).map_err(CompressError::from)?));
+        let entry = original.by_index_raw(i).map_err(|e| tally.cancelled_or(e))?;
+        zip.raw_copy_file(entry).map_err(|e| tally.cancelled_or(e))?;
+    }
+    // Closed before the swap, which replaces it.
+    drop(original);
+    let written = zip_items(&mut zip, items, None, tally, skipped)?;
+    check_read(written, items, skipped)?;
+    let count = kept.len() + items.iter().filter(|i| i.dir).count() + written + marks.len();
+    zip_marks(&mut zip, marks, None)?;
+    let file = zip
+        .finish()
+        .map_err(CompressError::from)?
+        .into_inner()
+        .map_err(IntoInnerError::into_error)?;
+    file.seek(SeekFrom::Start(0))?;
+    let mut copy = ZipArchive::new(BufReader::new(file)).map_err(|_| WriteError::Add(Error::Mismatch))?;
+    let same = copy.len() == count
+        && kept
+            .iter()
+            .enumerate()
+            .all(|(i, kept)| copy.by_index_data(i).is_ok_and(|entry| Kept::of(&entry) == *kept))
+        && copy.has_overlapping_files().is_ok_and(|overlap| !overlap);
+    if same {
+        Ok(())
+    } else {
+        Err(WriteError::Add(Error::Mismatch))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::archive::compress::testing::{lines_of, mark, zip_text};
+    use crate::archive::compress::{Format as CompressFormat, compress_as};
+    use crate::archive::extract::testing::Scratch;
+    use crate::archive::pack::zip_time;
+    use crate::archive::{Error as ArchiveError, Staged, archive_add};
+    use crate::host::ipc::Channel;
+    use glint_model::marks::Marks;
+    use glint_model::marks::lines::write_beside;
+    use std::cell::Cell;
+    use std::io::Write;
+    use std::sync::atomic::Ordering;
+    use zip::write::SimpleFileOptions;
+    use zip::{CompressionMethod, DateTime};
+
+    /// Adds `paths` to `archive`, with no Cancel and no progress.
+    ///
+    /// # Errors
+    ///
+    /// As [`add_to`].
+    fn add(paths: &[&Path], archive: &Path) -> Result<(u64, Vec<Skipped>), ArchiveError> {
+        let paths: Vec<PathBuf> = paths.iter().map(|p| p.to_path_buf()).collect();
+        add_to(&paths, archive, &AtomicBool::new(false), &|_, _| {})
+    }
+
+    /// A zip at `path` holding `entries` as (name, bytes), a name ending in `/` a folder, the rest deflated, all dated
+    /// 2 January 2020, and with a comment.
+    fn write_zip(path: &Path, entries: &[(&str, &[u8])]) {
+        let mut zip = ZipWriter::new(File::create(path).unwrap());
+        zip.set_raw_comment(b"made for a test".to_vec().into()).unwrap();
+        let options = SimpleFileOptions::default()
+            .compression_method(CompressionMethod::Deflated)
+            .last_modified_time(DateTime::from_date_and_time(2020, 1, 2, 3, 4, 6).unwrap());
+        for &(name, bytes) in entries {
+            if name.ends_with('/') {
+                zip.add_directory(name, options).unwrap();
+            } else {
+                zip.start_file(name, options).unwrap();
+                zip.write_all(bytes).unwrap();
+            }
+        }
+        zip.finish().unwrap();
+    }
+
+    /// Each entry of the zip in the order it lists them: its name, its bytes as stored, and its date.
+    fn stored(zip: &Path) -> Vec<(String, Vec<u8>, Option<DateTime>)> {
+        let mut zip = ZipArchive::new(File::open(zip).unwrap()).unwrap();
+        (0..zip.len())
+            .map(|i| {
+                let mut entry = zip.by_index_raw(i).unwrap();
+                let mut bytes = Vec::new();
+                entry.read_to_end(&mut bytes).unwrap();
+                (entry.name().unwrap().into_owned(), bytes, entry.last_modified())
+            })
+            .collect()
+    }
+
+    fn names(entries: &[(String, Vec<u8>, Option<DateTime>)]) -> Vec<&str> {
+        entries.iter().map(|(name, ..)| name.as_str()).collect()
+    }
+
+    fn fixture(name: &str, dir: &Path) -> PathBuf {
+        let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("src")
+            .join("archive")
+            .join("fixtures")
+            .join(name);
+        let dest = dir.join(name);
+        fs::copy(source, &dest).unwrap();
+        dest
+    }
+
+    fn marks(label: Option<&str>, tags: &[&str]) -> Marks {
+        Marks {
+            label: label.map(Into::into),
+            tags: tags.iter().map(ToString::to_string).collect(),
+            comment: None,
+        }
+    }
+
+    #[test]
+    fn files_and_a_folder_go_after_the_zips_entries_which_are_copied_as_they_were_stored() {
+        let dir = Scratch::new("add-zip");
+        let zip = dir.join("bundle.zip");
+        write_zip(
+            &zip,
+            &[("a.txt", b"alpha alpha alpha"), ("dir/", b""), ("dir/b.txt", b"beta")],
+        );
+        let before = stored(&zip);
+        let new = dir.join("new.txt");
+        fs::write(&new, "new").unwrap();
+        let photos = dir.join("photos");
+        fs::create_dir_all(photos.join("empty")).unwrap();
+        fs::write(photos.join("p.jpg"), "jpg").unwrap();
+        let missing = dir.join("missing.txt");
+        let (bytes, skipped) = add(&[&new, &photos, &missing], &zip).unwrap();
+        assert_eq!(bytes, 6);
+        assert_eq!(
+            skipped.iter().map(|s| s.path.as_str()).collect::<Vec<_>>(),
+            [into_text(&missing)]
+        );
+        let after = stored(&zip);
+        assert_eq!(after[..3], before[..], "names, bytes and dates as they were");
+        assert_eq!(
+            names(&after),
+            [
+                "a.txt",
+                "dir/",
+                "dir/b.txt",
+                "new.txt",
+                "photos/",
+                "photos/empty/",
+                "photos/p.jpg"
+            ]
+        );
+        assert_eq!(zip_text(&zip, "new.txt").as_deref(), Some("new"));
+        assert_eq!(zip_text(&zip, "photos/p.jpg").as_deref(), Some("jpg"));
+        assert_eq!(zip_text(&zip, "a.txt").as_deref(), Some("alpha alpha alpha"));
+        let modified = fs::metadata(&new).unwrap().modified().unwrap();
+        assert_eq!(after[3].2, zip_time(modified), "dated as Compress dates a file");
+        assert_eq!(
+            ZipArchive::new(File::open(&zip).unwrap()).unwrap().comment(),
+            b"made for a test"
+        );
+        assert_eq!(fs::read_dir(&*dir).unwrap().count(), 3, "no temp file is left");
+    }
+
+    #[test]
+    fn pack_archive_adds_in_the_tabs_lane_and_gives_the_archive_as_its_first_path() {
+        let dir = Scratch::new("add-zip-staged");
+        let zip = dir.join("bundle.zip");
+        write_zip(&zip, &[("a.txt", b"a")]);
+        let new = dir.join("new.txt");
+        fs::write(&new, "new").unwrap();
+        let staged = crate::host::async_runtime::block_on(archive_add(
+            vec![new],
+            zip.clone(),
+            "add".into(),
+            Channel::new(|_| Ok(())),
+        ))
+        .unwrap();
+        let expected = Staged {
+            folder: into_text(&*dir),
+            paths: vec![into_text(&zip)],
+            skipped: Vec::new(),
+            bytes: 3,
+        };
+        assert_eq!(staged, expected);
+        assert_eq!(names(&stored(&zip)), ["a.txt", "new.txt"]);
+    }
+
+    #[test]
+    fn a_name_taken_at_the_top_is_numbered_and_the_old_entry_is_kept_byte_for_byte() {
+        let dir = Scratch::new("add-zip-names");
+        let zip = dir.join("bundle.zip");
+        write_zip(
+            &zip,
+            &[
+                ("report.pdf", b"old report"),
+                ("Photos/x.jpg", b"x"),
+                ("NOTES.TXT", b"old notes"),
+            ],
+        );
+        let before = stored(&zip);
+        let new = dir.join("new");
+        fs::create_dir_all(new.join("photos")).unwrap();
+        fs::write(new.join("report.pdf"), "new report").unwrap();
+        fs::write(new.join("photos").join("y.jpg"), "y").unwrap();
+        fs::write(new.join("notes.txt"), "new notes").unwrap();
+        add(
+            &[&new.join("report.pdf"), &new.join("photos"), &new.join("notes.txt")],
+            &zip,
+        )
+        .unwrap();
+        let after = stored(&zip);
+        assert_eq!(after[..3], before[..]);
+        assert_eq!(
+            names(&after)[3..],
+            ["report (2).pdf", "photos (2)/", "photos (2)/y.jpg", "notes (2).txt"]
+        );
+        assert_eq!(zip_text(&zip, "report (2).pdf").as_deref(), Some("new report"));
+        assert_eq!(zip_text(&zip, "photos (2)/y.jpg").as_deref(), Some("y"));
+        assert_eq!(zip_text(&zip, "notes (2).txt").as_deref(), Some("new notes"));
+        add(&[&new.join("report.pdf")], &zip).unwrap();
+        assert_eq!(names(&stored(&zip)).last(), Some(&"report (3).pdf"));
+        assert_eq!(stored(&zip)[..3], before[..]);
+    }
+
+    #[test]
+    fn the_new_items_marks_join_the_zips_and_a_line_for_a_name_they_take_goes() {
+        let dir = Scratch::new("add-zip-marks");
+        let zip = dir.join("bundle.zip");
+        let line = |name: &str, marks: Marks| Line {
+            name: name.into(),
+            marks,
+            ..Default::default()
+        };
+        // b.txt and c.txt have lines but no entries, as an older tool may leave them.
+        let top = write_beside(&Beside {
+            version: 1,
+            lines: vec![
+                line("a.txt", marks(Some("Red"), &[])),
+                line("b.txt", marks(Some("Blue"), &[])),
+                line("C.txt", marks(None, &["old"])),
+            ],
+            ..Default::default()
+        });
+        write_zip(&zip, &[("a.txt", b"a"), (".glint-marks", top.as_bytes())]);
+        let new = dir.join("new");
+        fs::create_dir_all(new.join("f")).unwrap();
+        fs::write(new.join("b.txt"), "b").unwrap();
+        fs::write(new.join("c.txt"), "c").unwrap();
+        fs::write(new.join("f").join("g.txt"), "g").unwrap();
+        mark(&new.join("b.txt"), None, &["x"], None);
+        mark(&new.join("f").join("g.txt"), Some("Green"), &[], None);
+        // A sidecar on disk is the disk's, not the archive's.
+        let other = dir.join("other");
+        fs::create_dir_all(&other).unwrap();
+        fs::write(other.join(".glint-marks"), "glint-marks 1\n").unwrap();
+        let paths = [
+            new.join("b.txt"),
+            new.join("c.txt"),
+            new.join("f"),
+            other.join(".glint-marks"),
+        ];
+        add(&paths.iter().map(PathBuf::as_path).collect::<Vec<_>>(), &zip).unwrap();
+        assert_eq!(
+            lines_of(&zip_text(&zip, ".glint-marks").unwrap()),
+            [
+                ("a.txt".to_string(), marks(Some("Red"), &[])),
+                ("b.txt".to_string(), marks(None, &["x"]))
+            ]
+        );
+        assert_eq!(
+            lines_of(&zip_text(&zip, "f/.glint-marks").unwrap()),
+            [("g.txt".to_string(), marks(Some("Green"), &[]))]
+        );
+        let after = stored(&zip);
+        assert_eq!(
+            names(&after),
+            [
+                "a.txt",
+                "b.txt",
+                "c.txt",
+                "f/",
+                "f/g.txt",
+                ".glint-marks",
+                "f/.glint-marks"
+            ]
+        );
+        // Unmarked items that take no name with a line leave the zip's marks as they are stored.
+        fs::write(new.join("d.txt"), "d").unwrap();
+        add(&[&new.join("d.txt")], &zip).unwrap();
+        let again = stored(&zip);
+        assert_eq!(again[..after.len()], after[..]);
+        assert_eq!(names(&again).last(), Some(&"d.txt"));
+    }
+
+    #[test]
+    fn a_zip_with_a_password_protected_entry_is_refused_and_left_as_it_was() {
+        let dir = Scratch::new("add-zip-encrypted");
+        let new = dir.join("new.txt");
+        fs::write(&new, "new").unwrap();
+        for name in ["aes.zip", "zipcrypto.zip"] {
+            let zip = fixture(name, &dir);
+            let before = fs::read(&zip).unwrap();
+            let result = add(&[&new], &zip);
+            assert!(
+                matches!(result, Err(ArchiveError::Add(Error::Encrypted))),
+                "{name}: {result:?}"
+            );
+            assert_eq!(fs::read(&zip).unwrap(), before, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_tar_and_a_file_that_is_no_archive_are_refused() {
+        let dir = Scratch::new("add-zip-tar");
+        let new = dir.join("new.txt");
+        fs::write(&new, "new").unwrap();
+        let tar = dir.join("bundle.tar.zst");
+        compress_as(
+            std::slice::from_ref(&new),
+            &tar,
+            CompressFormat::TarZst,
+            None,
+            &AtomicBool::new(false),
+            &|_, _| {},
+        )
+        .unwrap();
+        let before = fs::read(&tar).unwrap();
+        let result = add(&[&new], &tar);
+        assert!(
+            matches!(result, Err(ArchiveError::Add(Error::Unsupported(_)))),
+            "{result:?}"
+        );
+        assert_eq!(fs::read(&tar).unwrap(), before);
+        let text = dir.join("notes.zip");
+        fs::write(&text, "not a zip at all").unwrap();
+        let result = add(&[&new], &text);
+        assert!(matches!(result, Err(ArchiveError::NotAnArchive)), "{result:?}");
+        assert_eq!(fs::read(&text).unwrap(), b"not a zip at all");
+    }
+
+    #[test]
+    fn a_cancel_part_way_leaves_the_zip_as_it_was_and_no_temp_file() {
+        let dir = Scratch::new("add-zip-cancel");
+        let zip = dir.join("bundle.zip");
+        write_zip(&zip, &[("a.txt", b"a")]);
+        let before = fs::read(&zip).unwrap();
+        // Noise doesn't compress, so deflating it takes long enough for progress to be reported on the way.
+        let mut seed = 0x9E37_79B9_u32;
+        let noise: Vec<u8> = (0..32 << 20)
+            .map(|_| {
+                seed ^= seed << 13;
+                seed ^= seed >> 17;
+                seed ^= seed << 5;
+                seed.to_le_bytes()[0]
+            })
+            .collect();
+        let big = dir.join("big.bin");
+        fs::write(&big, noise).unwrap();
+        let cancel = AtomicBool::new(false);
+        let reported = Cell::new(0);
+        let result = add_to(std::slice::from_ref(&big), &zip, &cancel, &|done, total| {
+            if done < total {
+                reported.set(done);
+                cancel.store(true, Ordering::Relaxed);
+            }
+        });
+        assert!(
+            matches!(result, Err(ArchiveError::Compress(CompressError::Cancelled))),
+            "{result:?}"
+        );
+        assert!(reported.get() > 0, "it was cancelled part way");
+        assert_eq!(fs::read(&zip).unwrap(), before);
+        assert_eq!(fs::read_dir(&*dir).unwrap().count(), 2, "no temp file is left");
+    }
+
+    #[test]
+    fn a_damaged_zip_or_one_with_two_entries_under_one_name_is_refused() {
+        let dir = Scratch::new("add-zip-damaged");
+        let new = dir.join("new.txt");
+        fs::write(&new, "new").unwrap();
+        let zip = dir.join("bundle.zip");
+        write_zip(&zip, &[("a.txt", b"a"), ("b.txt", b"b")]);
+        let whole = fs::read(&zip).unwrap();
+        // Its list of files, at its end, cut short.
+        let cut = &whole[..whole.len() - 60];
+        fs::write(&zip, cut).unwrap();
+        let result = add(&[&new], &zip);
+        assert!(
+            matches!(result, Err(ArchiveError::Failure(Failure::Damaged(_)))),
+            "{result:?}"
+        );
+        assert_eq!(fs::read(&zip).unwrap(), cut);
+        // Both names, in its headers and its list, made the same.
+        let mut twins = whole.clone();
+        for at in 0..twins.len() - 4 {
+            if &twins[at..at + 5] == b"b.txt" {
+                twins[at] = b'a';
+            }
+        }
+        fs::write(&zip, &twins).unwrap();
+        let result = add(&[&new], &zip);
+        assert!(matches!(result, Err(ArchiveError::Add(Error::SameNames))), "{result:?}");
+        assert_eq!(fs::read(&zip).unwrap(), twins);
+    }
+
+    #[test]
+    fn the_archive_a_folder_holding_it_or_something_in_it_is_not_added_to_it() {
+        let dir = Scratch::new("add-zip-itself");
+        let zip = dir.join("bundle.zip");
+        write_zip(&zip, &[("a.txt", b"a")]);
+        let other = dir.join("other.zip");
+        write_zip(&other, &[("b.txt", b"b")]);
+        let before = fs::read(&zip).unwrap();
+        for path in [zip.clone(), dir.to_path_buf(), zip.join("a.txt")] {
+            let result = add(&[&path], &zip);
+            assert!(
+                matches!(result, Err(ArchiveError::Add(Error::Itself))),
+                "{path:?}: {result:?}"
+            );
+        }
+        let result = add(&[&other.join("b.txt")], &zip);
+        assert!(
+            matches!(result, Err(ArchiveError::Fsx(fsx::Error::ReadOnlyArchive))),
+            "{result:?}"
+        );
+        assert_eq!(fs::read(&zip).unwrap(), before);
+    }
+
+    #[test]
+    fn an_archive_inside_an_archive_or_a_read_only_one_is_refused() {
+        let dir = Scratch::new("add-zip-read-only");
+        let new = dir.join("new.txt");
+        fs::write(&new, "new").unwrap();
+        let zip = dir.join("bundle.zip");
+        write_zip(&zip, &[("inner.zip", b"PK\x05\x06")]);
+        let result = add(&[&new], &zip.join("inner.zip"));
+        assert!(
+            matches!(result, Err(ArchiveError::Fsx(fsx::Error::ReadOnlyArchive))),
+            "{result:?}"
+        );
+        let before = fs::read(&zip).unwrap();
+        let mut permissions = fs::metadata(&zip).unwrap().permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&zip, permissions).unwrap();
+        let result = add(&[&new], &zip);
+        assert!(matches!(result, Err(ArchiveError::Add(Error::ReadOnly))), "{result:?}");
+        assert_eq!(fs::read(&zip).unwrap(), before);
+    }
+}

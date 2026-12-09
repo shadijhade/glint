@@ -626,7 +626,8 @@ fn open_zip(path: &Path, password: Option<&str>) -> Result<(Source, Vec<Item>), 
     ))
 }
 
-fn zip_failure(e: zip::result::ZipError) -> Failure {
+/// The failure for a zip that the zip crate couldn't read.
+pub(super) fn zip_failure(e: zip::result::ZipError) -> Failure {
     use zip::result::ZipError;
     match e {
         ZipError::Io(e) => Failure::from(e),
