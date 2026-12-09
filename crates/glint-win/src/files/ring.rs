@@ -369,18 +369,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// This Windows' build number, from `ver` ("Microsoft Windows [Version 10.0.26100.1]").
     fn windows_build() -> u32 {
-        let out = std::process::Command::new("cmd")
-            .args(["/c", "ver"])
-            .output()
-            .expect("ver");
-        let text = String::from_utf8_lossy(&out.stdout);
-        let version = text.rsplit("Version ").next().unwrap_or_default();
-        version
-            .split('.')
-            .nth(2)
-            .and_then(|b| b.trim_end_matches(|c: char| !c.is_ascii_digit()).parse().ok())
-            .expect("a build number")
+        crate::system_information::windows_build().expect("Windows says its build")
     }
 }
