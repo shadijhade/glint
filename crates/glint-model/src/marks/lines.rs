@@ -26,6 +26,7 @@ pub const LEDGER_MAX_BYTES: usize = 64 << 20;
 pub struct Line {
     /// Beside: the item's name in its folder. The ledger: its full path. An export: its path under the folder.
     pub name: String,
+    /// The item's label, tags and comment.
     pub marks: Marks,
     /// When they were set, in Unix seconds (`"at"`; 0 when the line doesn't say).
     pub at: i64,

@@ -17,6 +17,7 @@ pub const XY_MAX_BYTES: usize = 64 << 20;
 /// One of XYplorer's labels: `Red|000000|FC7268` is its name, its text's color and its color.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct XyLabel {
+    /// The label's name.
     pub name: String,
     /// `0xRRGGBB`.
     pub text: u32,
@@ -27,17 +28,25 @@ pub struct XyLabel {
 /// What an extra field holds (its `TypeID`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum XyKind {
+    /// Free text.
     Text,
+    /// A number.
     Number,
+    /// A date.
     Date,
     /// Empty is off, anything else on.
     Checkbox,
     /// 1 to 5.
     Rating,
+    /// A value chosen from a list.
     List,
+    /// A file or folder path.
     Location,
+    /// An icon file or icon index.
     Icon,
+    /// An image path.
     Image,
+    /// A script to run.
     Script,
     /// A type this reader doesn't know, by its number.
     Other(u32),
@@ -46,7 +55,9 @@ pub enum XyKind {
 /// One extra field's definition (a line of `Extra Tags:`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct XyExtra {
+    /// The field's caption.
     pub caption: String,
+    /// What the field holds.
     pub kind: XyKind,
 }
 
@@ -57,6 +68,7 @@ pub struct XyItem {
     pub path: String,
     /// 0 for none, else the label's place in the list, from 1.
     pub label: u32,
+    /// The item's tags, in file order.
     pub tags: Vec<String>,
     /// The extra fields' values, one per definition.
     pub extras: Vec<String>,
@@ -69,11 +81,14 @@ pub struct XyItem {
 pub struct XyFile {
     /// From `XYplorer File Tags v5`.
     pub version: u32,
+    /// The labels, in the order their IDs count from 1.
     pub labels: Vec<XyLabel>,
+    /// The extra field definitions, in column order.
     pub extras: Vec<XyExtra>,
     /// How paths are written (`Storage: 0`): 0 absolute, 1 `?:` for XYplorer's drive, 2 relative to XYplorer's
     /// folder, 3 relative to the file's folder, 4 a volume's serial for the drive.
     pub storage: u32,
+    /// The data lines.
     pub items: Vec<XyItem>,
 }
 

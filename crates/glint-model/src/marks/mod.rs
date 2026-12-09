@@ -48,6 +48,8 @@ pub struct Marks {
     pub label: Option<String>,
     /// One of each, in the order they were given.
     pub tags: Vec<String>,
+    /// The comment's text, with lines ended by `
+    /// `.
     pub comment: Option<String>,
 }
 
@@ -65,7 +67,12 @@ pub enum Change {
     /// The label, or none.
     Label(Option<String>),
     /// Tags added and taken off (any case).
-    Tags { add: Vec<String>, remove: Vec<String> },
+    Tags {
+        /// The tags to add.
+        add: Vec<String>,
+        /// The tags to take off.
+        remove: Vec<String>,
+    },
     /// The comment, or none.
     Comment(Option<String>),
     /// All three at once: undo, a file made in another's place, import, and nothing else.
@@ -165,16 +172,22 @@ pub fn tidy(marks: &Marks) -> Marks {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Home {
+    /// The item's own alternate data streams.
     Stream,
+    /// The `.glint-marks` file beside the items, for a drive without streams.
     Beside,
+    /// The ledger on this PC.
     Ledger,
 }
 
 /// What a change did to one item: its marks before, and after with where they are now, or why not.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Outcome {
+    /// The item's path.
     pub path: String,
+    /// The item's marks before the change.
     pub before: Marks,
+    /// The marks after the change and where they are kept, or why they weren't changed.
     pub after: Result<(Marks, Home), NotMarked>,
 }
 
@@ -195,10 +208,20 @@ pub enum NotMarked {
     LongComment,
     /// Windows refused the write to the item's own streams.
     #[error("{message}")]
-    Streams { kind: std::io::ErrorKind, message: String },
+    Streams {
+        /// The kind of the error Windows returned.
+        kind: std::io::ErrorKind,
+        /// The error's text.
+        message: String,
+    },
     /// The ledger on this PC couldn't be saved.
     #[error("Couldn't keep the marks on this PC: {message}")]
-    Ledger { kind: std::io::ErrorKind, message: String },
+    Ledger {
+        /// The kind of the error the save failed with.
+        kind: std::io::ErrorKind,
+        /// The error's text.
+        message: String,
+    },
 }
 
 /// How an import meets the marks an item already has in Glint.

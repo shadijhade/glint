@@ -8,9 +8,11 @@ use serde::{Deserialize, Serialize};
 /// so a file that still says one of them is drawn as this label and found by its new name.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Label {
+    /// The label's name, as files carry it.
     pub name: String,
     /// `0xRRGGBB`, the same in both themes.
     pub color: u32,
+    /// The names the label had before it was renamed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub was: Vec<String>,
 }
