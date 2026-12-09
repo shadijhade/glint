@@ -35,12 +35,16 @@ pub fn folder_modified(path: &str) -> Result<std::time::SystemTime, Error> {
 /// What a folder holds, counted: its folders, its files and their bytes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DirCounts {
+    /// The folders directly inside.
     pub folders: usize,
+    /// The files directly inside.
     pub files: usize,
+    /// The size of those files, in bytes.
     pub bytes: u64,
 }
 
 impl DirCounts {
+    /// Counts one item: a folder adds to `folders`, and a file adds to `files` and its `size` to `bytes`.
     pub fn add(&mut self, dir: bool, size: u64) {
         if dir {
             self.folders += 1;
@@ -70,7 +74,9 @@ pub async fn count_dir(path: String) -> Result<Option<DirCounts>, JoinError> {
 /// or too much in it to tell quickly).
 #[derive(Debug)]
 pub struct Subfolder {
+    /// The folder's name.
     pub name: OsString,
+    /// Whether it has folders of its own. None when it wasn't looked at in time.
     pub children: Option<bool>,
 }
 

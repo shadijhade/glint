@@ -9,14 +9,19 @@ use std::path::{Path, PathBuf};
 /// Why marks couldn't be written into a file's streams.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The label is over its limit.
     #[error("A label's name can be 256 bytes at most")]
     LongLabel,
+    /// The tags together are over their limit.
     #[error("These are more tags than a file can hold (4 KB)")]
     TooManyTags,
+    /// The comment is over its limit.
     #[error("A comment can be 64 KB at most")]
     LongComment,
+    /// The path is a drive's root, which can't be marked.
     #[error("A drive itself can't be marked")]
     Drive,
+    /// The streams couldn't be read or written.
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }

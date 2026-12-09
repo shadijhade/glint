@@ -24,28 +24,36 @@ pub enum Error {
     /// Only the index was asked, and it couldn't answer.
     #[error("not indexed")]
     NotIndexed,
+    /// Glint's own exe, which runs the measuring worker, couldn't be found.
     #[error("Glint can't find its own program to measure with: {0}")]
     NoProgram(io::Error),
+    /// The measuring worker couldn't be started.
     #[error("Couldn't start measuring: {0}")]
     Start(io::Error),
+    /// The worker started without a stdout pipe to read.
     #[error("Couldn't read the sizes")]
     NoOutput,
+    /// The worker's output isn't the tree it should write.
     #[error("Unexpected sizes from the worker: {0}")]
     Unexpected(serde_json::Error),
     /// A folder in an archive.
     #[error(transparent)]
     Archive(#[from] Failure),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }
 
+/// A folder's size, and the sizes of what is directly in it.
 #[derive(Debug)]
 pub struct FolderSizes {
+    /// The folder that was measured.
     pub path: String,
     /// Everything in the folder, files included, in bytes.
     pub total: u64,
     /// Subfolder name → bytes.
     pub sizes: Vec<(String, u64)>,
+    /// How long the measuring took, in milliseconds.
     pub elapsed: f64,
     /// "index" or "pdu", or the archive's format ("zip", "7z") for a folder in one.
     pub engine: &'static str,

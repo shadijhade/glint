@@ -9,26 +9,33 @@ use std::path::Path;
 /// Whether a signature holds, as Windows answered.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum State {
+    /// The signature holds.
     Valid,
+    /// The file has no signature.
     Unsigned,
     /// Changed since it was signed, or a damaged signature.
     Invalid,
     /// By a certificate Windows doesn't trust.
     Untrusted,
+    /// The certificate has expired.
     Expired,
+    /// The certificate was revoked.
     Revoked,
     /// Any other answer.
     #[default]
     Unknown,
 }
 
+/// What Windows says about a file's signature.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Signature {
+    /// Whether it holds, and if not why.
     pub state: State,
     /// Signed in a Windows catalog rather than in the file itself.
     pub catalog: bool,
     /// Who signed it (its certificate's name), and who issued that certificate.
     pub signer: Option<String>,
+    /// The certificate's issuer.
     pub issuer: Option<String>,
     /// When it was signed, by its timestamp (ms), when it has one.
     pub signed_at: Option<i64>,
@@ -66,6 +73,8 @@ fn state_of(status: i32) -> State {
     }
 }
 
+/// Checks the signature of the file at `path`. A file with none of its own gets its catalog signature when one covers it,
+/// except files over 100 MB. Blocks while Windows reads the file.
 #[must_use]
 pub fn verify(path: &Path) -> Signature {
     let own = signature(trust::verify_file(path), false);

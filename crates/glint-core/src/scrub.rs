@@ -13,10 +13,13 @@ use windows::Win32::Media::MediaFoundation::{
 
 /// A video's frames for scrubbing, evenly spaced: each `width` x `height` pixels of opaque BGRA rows.
 pub struct VideoFrames {
+    /// The width of each frame, in pixels.
     pub width: u32,
+    /// The height of each frame, in pixels.
     pub height: u32,
     /// The video's length in seconds, 0 when it doesn't say.
     pub seconds: f64,
+    /// The frames in order, each `width * height * 4` bytes of BGRA.
     pub frames: Vec<Vec<u8>>,
 }
 
@@ -36,10 +39,18 @@ impl std::fmt::Debug for VideoFrames {
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// `what` says what failed.
+    /// A Media Foundation call failed.
     #[error("{what}: {error}")]
-    Windows { what: &'static str, error: WindowsError },
+    Windows {
+        /// The call that failed, as a phrase.
+        what: &'static str,
+        /// What Windows answered.
+        error: WindowsError,
+    },
+    /// The video has no picture stream, or none that decodes.
     #[error("The video has no picture")]
     NoPicture,
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }

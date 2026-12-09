@@ -12,16 +12,22 @@ use std::io;
 /// Why the kinds couldn't be listed, or a new file couldn't be made.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The kind's entry has gone from the registry since the menu listed it.
     #[error("Windows doesn't make this kind of file any more")]
     NoSuchKind,
+    /// The app that makes this kind couldn't be started.
     #[error("Its app didn't start: {0}")]
     StartApp(WindowsError),
+    /// The folder couldn't be used, or the file couldn't be made in it.
     #[error(transparent)]
     File(#[from] fsx::Error),
+    /// A shell call failed.
     #[error(transparent)]
     Shell(#[from] shell::Error),
+    /// A file couldn't be made.
     #[error(transparent)]
     Io(#[from] io::Error),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }

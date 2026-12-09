@@ -15,7 +15,9 @@ use std::time::Instant;
 /// Why a folder couldn't be listed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListError {
+    /// What the failure calls for.
     pub kind: ListKind,
+    /// The failure as a sentence for the tab.
     pub message: String,
     /// The folder as asked for, made absolute.
     pub path: String,
@@ -37,6 +39,7 @@ pub enum ListKind {
     Password,
     /// A disk image or an installer before 7-Zip is installed: the tab offers to install it, then opens it.
     NoSevenZip,
+    /// Any other failure, which `message` says in words.
     Other,
 }
 
@@ -87,9 +90,11 @@ pub enum Listing {
     Items {
         /// The place listed (`recycle::PLACE`…).
         location: String,
+        /// The items, each with its own path.
         entries: Vec<Entry>,
         /// Where each item came from, one per entry, or none: the folder each was deleted from (the Recycle Bin).
         origins: Vec<PathBuf>,
+        /// How long the listing took, in milliseconds.
         elapsed: f64,
     },
 }
@@ -268,5 +273,6 @@ pub struct InArchive {
     pub entries: u32,
     /// Its list of entries was already in memory; otherwise it took `read_ms` to read.
     pub cached: bool,
+    /// How long the list of entries took to read, in milliseconds. 0 when it was `cached`.
     pub read_ms: f64,
 }

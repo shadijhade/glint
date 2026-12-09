@@ -4,26 +4,34 @@
 use glint_win::CallError;
 use std::path::PathBuf;
 
+/// A process that has a file open.
 #[derive(Clone, Debug)]
 pub struct LockingProcess {
+    /// The process id.
     pub pid: u32,
+    /// The name for a menu: the program's own name, or its exe's file name when it has none.
     pub name: String,
     /** "app", "service", "explorer", "console", or "critical". */
     pub kind: String,
 }
 
+/// Who has files open.
 #[derive(Clone, Debug)]
 pub struct LockReport {
+    /// One entry per process other than this one, apps first and then by name.
     pub processes: Vec<LockingProcess>,
 }
 
 /// Why Windows' Restart Manager didn't say who has the files open.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// A Restart Manager session couldn't be started.
     #[error("Couldn't start Windows Restart Manager session")]
     Start(#[source] CallError),
+    /// The files couldn't be registered with the session.
     #[error("Couldn't register resources with Restart Manager")]
     Register(#[source] CallError),
+    /// The session couldn't list the processes using them.
     #[error("Couldn't query locking processes")]
     List(#[source] CallError),
 }

@@ -36,12 +36,16 @@ const MAX_READ: u64 = 64 << 20;
 /// Why an import couldn't be taken back.
 #[derive(Debug, thiserror::Error)]
 pub enum TakeBackError {
+    /// Glint has no data folder to look for journals in.
     #[error("Glint's data folder isn't available")]
     NoDataFolder,
+    /// The file isn't a journal Glint wrote.
     #[error("That is not one of Glint's import journals")]
     NotAJournal,
+    /// The journal couldn't be read.
     #[error("The journal can't be read")]
     Unreadable,
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }

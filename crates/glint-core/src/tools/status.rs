@@ -10,17 +10,23 @@ use std::process::{Command, Stdio};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+/// Where a bundled tool stands: whether it is installed, which copy runs and which version.
 #[derive(Clone, Debug)]
 pub struct ToolStatus {
+    /// The tool's identifier.
     pub id: &'static str,
+    /// The tool's name as the window shows it.
     pub name: &'static str,
+    /// What the tool is used for, as the window says it.
     pub used_for: &'static str,
     /// What Install tries first: always "release", the tool's own pinned download (winget only when that
     /// can't be had; see `install`). Kept for the window's hint.
     pub source: &'static str,
     /// Where the copy that runs came from; None when it's missing.
     pub origin: Option<Origin>,
+    /// The path of the copy that runs. None when the tool is missing.
     pub path: Option<String>,
+    /// The version of that copy. None when it is missing or doesn't say.
     pub version: Option<String>,
     /// The version its release download gets.
     pub pinned: Option<&'static str>,

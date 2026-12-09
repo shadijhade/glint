@@ -12,10 +12,13 @@ use std::sync::{Mutex, PoisonError};
 /// Why marks couldn't be kept beside a folder's items, or moved into them.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The path isn't a folder.
     #[error("This folder can't keep marks beside its items")]
     NotAFolder,
+    /// The marks file couldn't be read or written.
     #[error(transparent)]
     Io(#[from] io::Error),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }
@@ -31,6 +34,7 @@ pub struct IndexedBeside {
 }
 
 impl IndexedBeside {
+    /// Indexes `beside`'s lines by lowercase name.
     #[must_use]
     pub fn from_beside(beside: Beside) -> Self {
         let mut index = HashMap::with_capacity(beside.lines.len());

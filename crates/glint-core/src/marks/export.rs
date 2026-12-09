@@ -24,15 +24,19 @@ pub enum Format {
 /// Why an export couldn't be written.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The export was stopped.
     #[error("Stopped")]
     Stopped,
+    /// The file's name is XYplorer's own data file.
     #[error("Glint never writes XYplorer's own tag.dat: choose another name, and load it there with tagload")]
     TagDat,
     /// The file would be outside the folder to export (named here) and every folder above it.
     #[error("Keep the file in “{0}” or a folder above it: the paths in it are written from where it is")]
     Outside(String),
+    /// The file couldn't be written.
     #[error(transparent)]
     Io(#[from] std::io::Error),
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }

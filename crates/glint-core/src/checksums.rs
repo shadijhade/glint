@@ -119,7 +119,9 @@ pub fn is_sums_file(name: &str) -> bool {
 /// One line of a sums file: a checksum, and the file it is for (relative to the sums file's folder).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Line {
+    /// The checksum in lowercase hex.
     pub hex: String,
+    /// The file's name, relative to the sums file's folder.
     pub name: String,
 }
 
@@ -238,12 +240,16 @@ enum Outcome {
 /// Why a checksum file couldn't be checked at all.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The file's name doesn't say which algorithm its sums use.
     #[error("Glint can't check this kind of checksum file")]
     UnknownKind,
+    /// The sums file couldn't be read.
     #[error("Couldn't read the checksum file: {0}")]
     Read(io::Error),
+    /// The check was stopped.
     #[error("Stopped")]
     Stopped,
+    /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
 }
