@@ -5,6 +5,7 @@ use crate::core_bridge::CallError;
 use crate::kit::prelude::*;
 use crate::{i18n, t};
 use glint_core::cleanup::{Mode, Report};
+use glint_core::host::async_runtime::JoinError;
 use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::file_types::kind_of;
 use glint_model::format::{format_count, format_duration, format_size, plural};
@@ -16,7 +17,10 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 /// A question to the PC, answered later.
-pub type Fut<T, E = String> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
+pub type Fut<T, E> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
+
+/// Which of the paths given are gone now. Only a task that panicked or was stopped gives no answer.
+pub type Missing = Arc<dyn Fn(Vec<String>) -> Fut<Vec<String>, JoinError> + Send + Sync>;
 
 /// What a scan found (glint-core's `Report`, which isn't `Clone`).
 #[derive(Clone, Debug, Default)]
@@ -56,7 +60,7 @@ pub struct Source {
     /// Stops the scan running in a lane. Never waits.
     pub cancel: Arc<dyn Fn(String) + Send + Sync>,
     /// Which of these paths are gone now.
-    pub missing: Arc<dyn Fn(Vec<String>) -> Fut<Vec<String>> + Send + Sync>,
+    pub missing: Missing,
 }
 
 /// glint-core, as a [`Source`].

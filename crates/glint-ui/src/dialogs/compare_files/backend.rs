@@ -3,6 +3,7 @@
 use crate::core_bridge;
 use crate::kit::prelude::*;
 use glint_core::filediff::{self, CompareOptions, TextCompare};
+use glint_core::host::async_runtime::JoinError;
 use glint_model::file_types::{PreviewKind, kind_of};
 use glint_model::paths::base_name;
 use std::future::Future;
@@ -44,9 +45,9 @@ pub(super) fn is_picture(path: &str) -> bool {
 pub enum CompareError {
     #[error(transparent)]
     Read(#[from] filediff::Error),
-    /// The call on core's runtime gave no answer.
-    #[error("{0}")]
-    Task(String),
+    /// The call on core's runtime panicked or was stopped.
+    #[error(transparent)]
+    Task(#[from] JoinError),
 }
 
 /// A boxed answer from glint-core (or a fake).
@@ -58,7 +59,7 @@ pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, CompareError>> + Send>>;
 ///
 /// When the call fails, or the task that runs it panics or is cancelled.
 pub(super) async fn run<T: Send + 'static>(call: Fut<T>) -> Result<T, CompareError> {
-    core_bridge::run(call).await.map_err(CompareError::Task)?
+    core_bridge::call(call).await
 }
 
 /// A window of both files' bytes: their sizes and the bytes from the same offset.

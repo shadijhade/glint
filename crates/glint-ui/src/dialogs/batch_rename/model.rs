@@ -30,12 +30,9 @@ pub type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 pub enum SourceError {
     #[error(transparent)]
     Rename(#[from] glint_core::batch_rename::Error),
-    /// The call on core's runtime gave no answer.
+    /// The task that runs the call panicked or was cancelled.
     #[error(transparent)]
     Task(#[from] glint_core::host::async_runtime::JoinError),
-    /// The task that runs the call panicked or was cancelled.
-    #[error("{0}")]
-    Lost(String),
 }
 
 /// Runs `call` on core's runtime, so the window's thread doesn't wait.
@@ -44,7 +41,7 @@ pub enum SourceError {
 ///
 /// When the call fails, or the task that runs it panics or is cancelled.
 pub(super) async fn run<T: Send + 'static>(call: Fut<Result<T, SourceError>>) -> Result<T, SourceError> {
-    core_bridge::run(call).await.map_err(SourceError::Lost)?
+    core_bridge::call(call).await
 }
 
 /// Renames the pairs, all or none.

@@ -324,10 +324,7 @@ impl Cleanup {
                 });
             }
             // Cancelled in Windows' dialog partway, some went and some didn't.
-            let gone = core_bridge::run(missing(going))
-                .await
-                .and_then(|inner| inner)
-                .unwrap_or_default();
+            let gone = core_bridge::call(missing(going)).await.unwrap_or_default();
             let _ = this.update(cx, |this, cx| {
                 this.drop_items(at, &gone.into_iter().collect(), cx);
                 this.busy = false;

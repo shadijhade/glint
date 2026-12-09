@@ -21,6 +21,7 @@
 
 use crate::kit::prelude::*;
 use crate::{core_bridge, explorer, t, theme};
+use glint_core::host::async_runtime::JoinError;
 use glint_model::paths::base_name;
 use std::future::Future;
 use std::path::PathBuf;
@@ -33,9 +34,9 @@ use std::sync::Arc;
 pub enum UnlockError {
     #[error(transparent)]
     Archive(#[from] glint_core::archive::Error),
-    /// The call on core's runtime gave no answer.
-    #[error("{0}")]
-    Task(String),
+    /// The call on core's runtime panicked or was stopped.
+    #[error(transparent)]
+    Task(#[from] JoinError),
 }
 
 /// A boxed core call.
@@ -157,10 +158,7 @@ impl PasswordForm {
         cx.notify();
         let call = self.unlocks.read(cx).backend.unlock(self.path.clone(), password);
         cx.spawn_in(window, async move |this, cx| {
-            let result = core_bridge::run(call)
-                .await
-                .map_err(UnlockError::Task)
-                .and_then(|inner| inner);
+            let result = core_bridge::call(call).await;
             let _ = this.update_in(cx, |this, window, cx| match result {
                 Ok(()) => {
                     this.unlocks.update(cx, |unlocks, cx| {
