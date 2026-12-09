@@ -84,12 +84,12 @@ pub enum OpenHow {
     /// With its app, as a double-click in File Explorer does.
     Default,
     /// With this program (the editor in Settings).
-    Editor(String),
+    Editor(PathBuf),
     /// With that program, at a line of the file (from 1), as far as the program takes one
     /// ([`glint_model::editor::editor_args`]): a search's matching line, double-clicked.
     EditorAt {
         /// The program to run.
-        editor: String,
+        editor: PathBuf,
         /// The line to open at, counted from 1.
         line: u64,
     },

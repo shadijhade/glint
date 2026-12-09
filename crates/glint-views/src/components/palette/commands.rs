@@ -121,7 +121,7 @@ pub enum Run {
     /// Named workspaces: saving the layout, switching to one, renaming, deleting (`sidebar::workspaces`).
     Workspace(WorkspaceDo),
     /// Windows' own Properties dialog for this path (`properties`).
-    Properties(String),
+    Properties(PathBuf),
     /// These text files rewritten as UTF-8, each read as detected, the originals recycled.
     ToUtf8(Vec<String>),
 }

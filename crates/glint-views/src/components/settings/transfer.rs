@@ -8,7 +8,7 @@ use crate::kit::prelude::*;
 use crate::persistence::{self, ALL_PARTS, Part, SettingsFile};
 use crate::{core_bridge, t, theme};
 use glint_model::format::{format_count, format_date};
-use glint_model::paths::base_name;
+use glint_model::paths::{base_name, into_text};
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -84,7 +84,7 @@ pub fn parse_iso_ms(text: &str) -> Option<i64> {
 
 /// A file chosen for Import, and the parts ticked.
 struct Incoming {
-    path: String,
+    path: PathBuf,
     file: SettingsFile,
     parts: HashSet<Part>,
 }
@@ -133,18 +133,24 @@ impl Transfer {
             .save_settings_file(format!("Glint settings {day}.json"), owner);
         cx.spawn_in(window, async move |this, cx| {
             let Ok(Some(path)) = picked.await else { return };
+            // The picker names the file as text.
+            let path = PathBuf::from(path);
             let Ok(state) = this.update(cx, |_, cx| persistence::app(cx).cloned()) else {
                 return;
             };
             let Some(state) = state else { return };
             let target = path.clone();
             let written = cx
-                .background_spawn(async move {
-                    persistence::write_settings_file(&PathBuf::from(&target), &state, &ALL_PARTS)
-                })
+                .background_spawn(async move { persistence::write_settings_file(&target, &state, &ALL_PARTS) })
                 .await;
             this.update_in(cx, |_, window, cx| match written {
-                Ok(()) => good(window, cx, t!("Exported Glint's settings"), Some(path.into())),
+                // The notice names the file by its text.
+                Ok(()) => good(
+                    window,
+                    cx,
+                    t!("Exported Glint's settings"),
+                    Some(into_text(&path).into()),
+                ),
                 Err(reason) => bad(window, cx, t!("Couldn't export the settings"), reason.to_string()),
             })
             .ok();
@@ -158,9 +164,11 @@ impl Transfer {
         let picked = self.backend.pick_settings_file(owner);
         cx.spawn_in(window, async move |this, cx| {
             let Ok(Some(path)) = picked.await else { return };
+            // The picker names the file as text.
+            let path = PathBuf::from(path);
             let target = path.clone();
             let read = cx
-                .background_spawn(async move { persistence::read_settings_file(&PathBuf::from(&target)) })
+                .background_spawn(async move { persistence::read_settings_file(&target) })
                 .await;
             this.update_in(cx, |this, window, cx| {
                 match read {
@@ -175,7 +183,7 @@ impl Transfer {
     }
 
     /// Offers a file read: everything in it is ticked except the history and the folders Ctrl+K ranks.
-    pub fn offer(&mut self, path: String, file: SettingsFile) {
+    pub fn offer(&mut self, path: PathBuf, file: SettingsFile) {
         let parts = ALL_PARTS
             .into_iter()
             .filter(|p| file.count_of(*p) > 0 && !matches!(p, Part::History | Part::Visits))
@@ -310,6 +318,8 @@ impl Transfer {
             None,
             crate::i18n::language(),
         );
+        // The file is named by its text.
+        let name = base_name(&into_text(&incoming.path)).to_string();
         let from = match incoming.file.app() {
             Some(app) => t!("Glint {app}, {date}", app = app, date = when),
             None => when.into(),
@@ -317,7 +327,7 @@ impl Transfer {
         col()
             .id("settings-incoming")
             .role(Role::Group)
-            .aria_label(base_name(&incoming.path).to_string())
+            .aria_label(name.clone())
             .aria_description(from.clone())
             .test_support()
             .gap(space(2.))
@@ -329,11 +339,7 @@ impl Transfer {
             .child(
                 div()
                     .text_start()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(isolate(base_name(&incoming.path).to_string())),
-                    )
+                    .child(div().font_weight(FontWeight::MEDIUM).child(isolate(name)))
                     .child(div().text_color(t.muted_foreground).child(from)),
             )
             .when(offered.is_empty(), |this| {

@@ -486,9 +486,7 @@ impl MenuHost {
             data: self.data.clone(),
             ..ItemCtx::default()
         };
-        let settings = state::settings(cx);
-        // The menus name the editor as text.
-        ctx.editor_path = settings.editor_path.to_string_lossy().into_owned();
+        ctx.editor_path = state::editor(cx).unwrap_or_default();
         ctx.editor_name = editor_name(&ctx.editor_path);
         ctx.data.read_quick(cx);
         if let Some(app) = persistence::app(cx) {

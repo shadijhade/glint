@@ -7,6 +7,7 @@ use crate::theme::Tokens;
 use crate::{state, t, theme};
 use glint_core::remote::smb::Trouble;
 use glint_model::paths::{THIS_PC, base_name};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use super::asks::{add_gallery_folder, recent_is_off};
@@ -401,7 +402,8 @@ impl FileList {
         t: &Tokens,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let path = view.path.clone();
+        // The folder is named, and handed to File Explorer, by its text.
+        let path = view.path.text().into_owned();
         let name = {
             let base = base_name(&path);
             if base.is_empty() {
@@ -422,13 +424,16 @@ impl FileList {
                 }))
         };
         let properties = {
+            let location = view.path.clone();
             Button::new("file-list-properties")
                 .outline()
                 .small()
                 .icon(IconName::Info)
                 .label(t!("Properties"))
                 .on_click(cx.listener(move |_, _, _, cx| {
-                    cx.emit(FileListEvent::ShowProperties { path: path.clone() });
+                    cx.emit(FileListEvent::ShowProperties {
+                        path: PathBuf::from(location.os_text().into_owned()),
+                    });
                 }))
         };
         if let Some(trouble) = info.share {
@@ -492,11 +497,10 @@ impl FileList {
     /// A Windows share Windows won't open, for a reason Glint can help with (glint-core's remote/smb.rs): why, in
     /// words for this Windows, and what fits: signing in right here, or waking its server.
     fn share_view(view: &TabView, trouble: Trouble, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let (server, share) = share_names(&view.path);
-        let buttons = ShareButtons {
-            path: view.path.clone(),
-            tab: view.id,
-        };
+        // A share is named, and signed in to, by its text.
+        let path = view.path.text().into_owned();
+        let (server, share) = share_names(&path);
+        let buttons = ShareButtons { path, tab: view.id };
         let ShareStory {
             icon_name,
             heading,

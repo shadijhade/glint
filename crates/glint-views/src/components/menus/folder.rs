@@ -17,7 +17,7 @@ use crate::{i18n, t};
 use glint_model::entries::{InArchive, Sort, SortKey};
 use glint_model::grid::{TILE_SIZES, TileSize};
 use glint_model::groups::{GROUP_BYS, GroupBy};
-use glint_model::paths::{in_archive_path, into_text, is_folder_path, is_recycle_bin};
+use glint_model::paths::{in_archive_path, is_folder_path, is_recycle_bin};
 use glint_model::store::ViewMode;
 use std::path::{Path, PathBuf};
 
@@ -561,13 +561,13 @@ impl Facts<'_> {
                     t!("Archive properties"),
                     IconName::Info,
                     // glint-core shows the properties of a path given as text.
-                    Task::ShowProperties(into_text(&archive.outer)),
+                    Task::ShowProperties(archive.outer.clone()),
                 )
             } else {
                 let entry = Entry::task(
                     t!("Properties"),
                     IconName::Info,
-                    Task::ShowProperties(folder.to_string()),
+                    Task::ShowProperties(PathBuf::from(folder)),
                 );
                 if current {
                     entry.hint_of(Command::Properties)

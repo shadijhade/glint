@@ -1763,7 +1763,7 @@ fn properties_without_a_window_to_own_them_say_so_from_every_caller(cx: &mut Tes
     let mut ui = open(cx, &disk(), "C:\\x");
     assert_eq!(ui.visual.update(|window, cx| window.notifications(cx).len()), 0);
     ui.visual
-        .update(|window, cx| show_properties(ALPHA.to_string(), window, cx));
+        .update(|window, cx| show_properties(std::path::Path::new(ALPHA), window, cx));
     assert_eq!(
         ui.visual.update(|window, cx| window.notifications(cx).len()),
         1,

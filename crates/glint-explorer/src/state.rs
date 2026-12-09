@@ -19,6 +19,7 @@
 use crate::theme::{self, Looks};
 use glint_model::store::Settings;
 use gpui_kit::{App, Global};
+use std::path::PathBuf;
 
 /// The settings in use, shared by every window.
 pub struct UiState {
@@ -49,6 +50,17 @@ pub fn init(cx: &mut App) {
 /// The settings now.
 pub fn settings(cx: &App) -> &Settings {
     &cx.global::<UiState>().settings
+}
+
+/// The editor Settings names, without the spaces typed around it, or `None` when none is named. A path that isn't
+/// valid Unicode is taken as it is.
+#[must_use]
+pub fn editor(cx: &App) -> Option<PathBuf> {
+    let named = &settings(cx).editor_path;
+    let editor = named
+        .to_str()
+        .map_or_else(|| named.clone(), |text| PathBuf::from(text.trim()));
+    (!editor.as_os_str().is_empty()).then_some(editor)
 }
 
 /// The settings if initialized (safe inside isolated unit tests).

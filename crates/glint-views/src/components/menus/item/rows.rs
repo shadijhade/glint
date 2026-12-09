@@ -273,7 +273,7 @@ impl Facts<'_> {
                     IconName::Code,
                     MenuEvent::OpenWithEditor {
                         path: e.path.clone(),
-                        editor: c.editor_path.trim().to_string(),
+                        editor: c.editor_path.clone(),
                         extract_first: archived.is_some(),
                     },
                 )

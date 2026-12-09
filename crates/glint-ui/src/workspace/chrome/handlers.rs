@@ -185,12 +185,16 @@ impl Workspace {
         } else if in_bin {
             Self::explorer(cx, |_, cx| Explorer::recycled_notice(cx));
         } else {
-            // Windows' Properties is asked for by the path as text.
-            let path = Self::selection(cx).into_iter().next().map_or_else(
-                || explorer::explorer(cx).read(cx).current_location().text().into_owned(),
-                into_text,
-            );
-            menus::show_properties(path, window, cx);
+            let path = Self::selection(cx).into_iter().next().unwrap_or_else(|| {
+                std::path::PathBuf::from(
+                    explorer::explorer(cx)
+                        .read(cx)
+                        .current_location()
+                        .os_text()
+                        .into_owned(),
+                )
+            });
+            menus::show_properties(&path, window, cx);
         }
     }
 }

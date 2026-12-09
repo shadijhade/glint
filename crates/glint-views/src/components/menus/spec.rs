@@ -421,7 +421,7 @@ pub enum Task {
     /// Runs a program or script as administrator.
     RunAsAdmin(String),
     /// Windows' Properties window.
-    ShowProperties(String),
+    ShowProperties(PathBuf),
     /// Opens a file or folder in an editor or terminal found on this PC: its id, its name for the message when it
     /// fails, and the path.
     OpenIn { opener: String, name: String, path: String },

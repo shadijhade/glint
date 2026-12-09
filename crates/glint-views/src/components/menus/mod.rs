@@ -58,9 +58,9 @@ use crate::{aware, i18n};
 use glint_model::aware::Probed;
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
-use glint_model::paths::base_name;
+use glint_model::paths::{base_name, into_text};
 use gpui_kit::{Anchor, anchored, deferred};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// How long the lists read from glint-core are reused: a menu opened sooner doesn't read them again.
@@ -465,9 +465,11 @@ fn apps_changed(cx: &mut App) {
 }
 
 /// An editor's name for "Open with `<name>`": its file's name without ".exe".
-fn editor_name(editor_path: &str) -> String {
-    let name = base_name(editor_path.trim());
-    if std::path::Path::new(name)
+fn editor_name(editor_path: &Path) -> String {
+    // The name is only shown.
+    let path = into_text(editor_path);
+    let name = base_name(&path);
+    if Path::new(name)
         .extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("exe"))
     {

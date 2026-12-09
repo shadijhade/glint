@@ -73,7 +73,7 @@ pub enum MenuEvent {
     /// "Open with `<editor>`"; `extract_first` for a file in an archive or on a remote.
     OpenWithEditor {
         path: PathBuf,
-        editor: String,
+        editor: PathBuf,
         extract_first: bool,
     },
     /// "Open with…" on a file in an archive: extract it, then show Windows' picker.

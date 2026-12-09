@@ -55,8 +55,8 @@ pub struct ItemCtx {
     pub other_listing: Option<(String, std::sync::Arc<[FileEntry]>)>,
     /// The pinned folders (`pinned`).
     pub pinned: Vec<String>,
-    /// The editor Settings names (`editorPath`), and its name for the menu.
-    pub editor_path: String,
+    /// The editor Settings names (`editorPath`), empty when none is named.
+    pub editor_path: PathBuf,
     /// What the editor is called ("Code" for `...\Code.exe`).
     pub editor_name: String,
     /// The lists from [`MenuData`].

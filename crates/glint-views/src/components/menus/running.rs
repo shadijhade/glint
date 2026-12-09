@@ -8,6 +8,7 @@ use crate::kit::prelude::*;
 use crate::notices::report;
 use crate::{aware, persistence, state, t};
 use glint_model::location::Location;
+use glint_model::paths::into_text;
 use std::path::PathBuf;
 
 impl MenuHost {
@@ -137,7 +138,7 @@ impl MenuHost {
                 }
                 None => unanswered(t!("Couldn't run it as administrator"), window, cx),
             },
-            Task::ShowProperties(path) => show_properties(path, window, cx),
+            Task::ShowProperties(path) => show_properties(&path, window, cx),
             Task::OpenIn { opener, name, path } => {
                 let work = glint_core::openers::open_in(opener, path.into());
                 report(t!("Couldn't open it in {name}", name = name), work, window, cx);
@@ -215,11 +216,12 @@ impl MenuHost {
 }
 
 /// "Properties" on an item: Windows' own dialog, which runs beside the window. A failure is shown in `window`.
-pub fn show_properties(path: String, window: &mut Window, cx: &mut App) {
+pub fn show_properties(path: &std::path::Path, window: &mut Window, cx: &mut App) {
     match main_window(cx) {
         Some(main) => report(
             t!("Couldn't show the properties"),
-            glint_core::shell::show_properties(main, path),
+            // glint-core names the item as text.
+            glint_core::shell::show_properties(main, into_text(path)),
             window,
             cx,
         ),

@@ -213,7 +213,7 @@ fn extract_all_and_archive_properties_are_for_the_archive_shown() {
     );
     assert!(matches!(
         run_of(&inputs, "archive-properties"),
-        Some(Run::Properties(path)) if path == "C:\\a\\pack.zip"
+        Some(Run::Properties(path)) if path == std::path::Path::new("C:\\a\\pack.zip")
     ));
     // A single-file format words it differently.
     inputs.archive_top = Some(ArchiveTop {

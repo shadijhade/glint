@@ -101,7 +101,7 @@ pub enum FileListEvent {
     /// "Open in File Explorer" on a folder Windows keeps closed.
     OpenInFileExplorer { path: String },
     /// "Properties" on a folder Windows keeps closed.
-    ShowProperties { path: String },
+    ShowProperties { path: PathBuf },
     /// "Sign in…" on a Windows share that wants a user name and password (or another one): the connection's
     /// dialog, made for the share or the one it has.
     SignInToShare { path: String },
@@ -194,7 +194,7 @@ pub(crate) struct TabView {
     pub facts_key: String,
     /// Where this list's scroll is kept: the folder or search, in the list.
     pub place: String,
-    pub path: String,
+    pub path: Location,
     pub rows: Rows,
     pub selection: Selection,
     pub columns: Vec<ColumnId>,
@@ -785,8 +785,7 @@ impl FileList {
             facts_key: tab.view_key(),
             // The grid keeps its own place in the same folder, so the key says which view it is for.
             place: format!("{}:list", tab.view_key()),
-            // The list's states name the folder as text.
-            path: tab.location.text().into_owned(),
+            path: tab.location.clone(),
             rows: tab.rows.clone(),
             selection: tab.selection.clone(),
             columns: tab.columns.clone(),

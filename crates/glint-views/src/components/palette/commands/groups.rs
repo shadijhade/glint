@@ -603,8 +603,7 @@ pub(super) fn basket_and_properties(
                 t!("Archive properties"),
                 I::Info,
                 Kind::Action,
-                // glint-core shows the properties of a path given as text.
-                Run::Properties(into_text(outer)),
+                Run::Properties(outer.clone()),
             ),
         );
     }
