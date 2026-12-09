@@ -730,36 +730,21 @@ fn core_op(op: FileOp) -> glint_core::shell::FileOp {
 /// Home, Desktop, Documents, Downloads, Pictures, Music and Videos as Windows has them for this account, those that
 /// exist, without a trailing separator.
 fn known_folders() -> Vec<KnownFolder> {
-    use windows::Win32::System::Com::CoTaskMemFree;
-    use windows::Win32::UI::Shell::{
-        FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Music, FOLDERID_Pictures, FOLDERID_Profile,
-        FOLDERID_Videos, KF_FLAG_DEFAULT, SHGetKnownFolderPath,
-    };
-    use windows::core::GUID;
-    let ask = |id: &GUID| -> Option<String> {
-        // SAFETY: `id` is a valid known-folder id; on success the shell returns a NUL-terminated string it
-        // allocated, which is read once and then freed with `CoTaskMemFree` as the API requires.
-        unsafe {
-            let path = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?;
-            let text = path.to_string().ok();
-            CoTaskMemFree(Some(path.0 as *const _));
-            text
-        }
-    };
+    use glint_win::shell::KnownFolder as Windows;
     let wanted = [
-        (KnownId::Home, &FOLDERID_Profile),
-        (KnownId::Desktop, &FOLDERID_Desktop),
-        (KnownId::Documents, &FOLDERID_Documents),
-        (KnownId::Downloads, &FOLDERID_Downloads),
-        (KnownId::Pictures, &FOLDERID_Pictures),
-        (KnownId::Music, &FOLDERID_Music),
-        (KnownId::Videos, &FOLDERID_Videos),
+        (KnownId::Home, Windows::Profile),
+        (KnownId::Desktop, Windows::Desktop),
+        (KnownId::Documents, Windows::Documents),
+        (KnownId::Downloads, Windows::Downloads),
+        (KnownId::Pictures, Windows::Pictures),
+        (KnownId::Music, Windows::Music),
+        (KnownId::Videos, Windows::Videos),
     ];
     wanted
         .into_iter()
         .filter_map(|(id, folder)| {
-            let path = ask(folder)?;
-            let path = path.trim_end_matches(['\\', '/']).to_string();
+            let path = folder.path().ok()?;
+            let path = path.to_str()?.trim_end_matches(['\\', '/']).to_string();
             (!path.is_empty()).then_some(KnownFolder {
                 id,
                 name: id.name(),
