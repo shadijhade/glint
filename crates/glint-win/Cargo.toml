@@ -70,6 +70,8 @@ windows = { workspace = true, features = [
     "Win32_NetworkManagement_IpHelper",
     # Jobs that end the processes Glint starts with it (job_objects.rs), which glint-core made before.
     "Win32_System_JobObjects",
+    # Which window comes to the front (window.rs: FrontHook), which glint-core's file dialog keys heard before.
+    "Win32_UI_Accessibility",
 ] }
 windows-core = "0.101"
 windows-registry.workspace = true

@@ -1,10 +1,12 @@
-//! Windows' file pickers.
+//! Windows' file pickers: the ones this process shows, and telling another app's Open and Save As dialogs by their
+//! windows.
 
 use crate::com::Sta;
 use crate::error::{CallError, Named};
 use crate::shell::{ShellItem, display_name};
 use crate::window::Hwnd;
 use std::ffi::OsStr;
+use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::ERROR_CANCELLED;
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
@@ -239,11 +241,124 @@ fn path_of(item: &IShellItem) -> Option<PathBuf> {
     display_name(item, SIGDN_FILESYSPATH).map(PathBuf::from)
 }
 
+/// The window class of dialog boxes, which Open and Save As dialogs are.
+const DIALOG_BOX: &str = "#32770";
+
+/// Whether `window` is a dialog box, as another app's Open or Save As dialog is.
+#[must_use]
+pub fn is_dialog_box(window: Hwnd) -> bool {
+    window.class_name() == DIALOG_BOX
+}
+
+/// Whether `window` is another app's Open or Save As dialog: a dialog box with a folder view and a file name box.
+#[must_use]
+pub fn is_file_dialog(window: Hwnd) -> bool {
+    if !is_dialog_box(window) {
+        return false;
+    }
+    let mut folder_view = false;
+    window.each_child(|child| {
+        folder_view = matches!(child.class_name().to_str(), Some("SHELLDLL_DefView" | "DirectUIHWND"));
+        if folder_view {
+            ControlFlow::Break(())
+        } else {
+            ControlFlow::Continue(())
+        }
+    });
+    folder_view && file_name_box(window).is_some()
+}
+
+/// The file name box of the file dialog `dialog`: a shown edit field inside a combo box.
+#[must_use]
+pub fn file_name_box(dialog: Hwnd) -> Option<Hwnd> {
+    let mut found = None;
+    dialog.each_child(|child| {
+        let in_combo_box = || {
+            child
+                .parent()
+                .is_some_and(|parent| matches!(parent.class_name().to_str(), Some("ComboBox" | "ComboBoxEx32")))
+        };
+        if child.class_name() == "Edit" && child.is_visible() && in_combo_box() {
+            found = Some(child);
+            return ControlFlow::Break(());
+        }
+        ControlFlow::Continue(())
+    });
+    found
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::com::CoTaskString;
     use std::os::windows::ffi::OsStringExt;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CBS_DROPDOWN, CreateWindowExW, DestroyWindow, WINDOW_EX_STYLE, WINDOW_STYLE, WS_CHILD, WS_POPUP, WS_VISIBLE,
+    };
+    use windows::core::w;
+
+    /// A window that is never shown, of a system class, destroyed at the end of the test.
+    struct Made(Hwnd);
+
+    impl Made {
+        fn new(class: PCWSTR, style: WINDOW_STYLE, parent: Option<Hwnd>) -> Self {
+            // SAFETY: a window of a system class, with static strings and no creation data, in a window of this thread
+            // when it has a parent.
+            let window = unsafe {
+                CreateWindowExW(
+                    WINDOW_EX_STYLE::default(),
+                    class,
+                    w!(""),
+                    style,
+                    0,
+                    0,
+                    200,
+                    200,
+                    parent.map(Hwnd::get),
+                    None,
+                    None,
+                    None,
+                )
+            }
+            .expect("Windows makes the window");
+            Self(window.into())
+        }
+    }
+
+    impl Drop for Made {
+        fn drop(&mut self) {
+            // SAFETY: the window was made on this thread by `new`.
+            let _ = unsafe { DestroyWindow(self.0.get()) };
+        }
+    }
+
+    #[test]
+    fn a_dialog_box_without_a_folder_view_is_no_file_dialog() {
+        let window = Made::new(w!("STATIC"), WS_POPUP, None);
+        assert!(!is_dialog_box(window.0));
+        assert!(!is_file_dialog(window.0));
+        let dialog = Made::new(w!("#32770"), WS_POPUP, None);
+        assert!(is_dialog_box(dialog.0));
+        assert!(!is_file_dialog(dialog.0));
+    }
+
+    #[test]
+    fn a_file_name_box_is_an_edit_field_in_a_combo_box_that_is_shown() {
+        let dialog = Made::new(w!("#32770"), WS_POPUP, None);
+        // A drop-down combo box makes its own edit field.
+        let combo_box = Made::new(
+            w!("COMBOBOX"),
+            WS_CHILD | WS_VISIBLE | WINDOW_STYLE(CBS_DROPDOWN.cast_unsigned()),
+            Some(dialog.0),
+        );
+        let mut fields = Vec::new();
+        combo_box.0.each_child(|child| {
+            fields.push(child.class_name());
+            ControlFlow::Continue(())
+        });
+        assert_eq!(fields, ["Edit"]);
+        assert_eq!(file_name_box(dialog.0), None, "the dialog isn't shown");
+    }
 
     fn options(prepared: &Prepared) -> FILEOPENDIALOGOPTIONS {
         // SAFETY: a method of a picker the test made.

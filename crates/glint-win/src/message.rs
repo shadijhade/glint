@@ -1,5 +1,6 @@
 //! Messages: hidden windows of this process's own, which get the messages an app defines and the bytes other programs
-//! copy to them, posting messages and jobs to such windows and sending to them, and handling a thread's messages.
+//! copy to them, posting messages and jobs to such windows and sending to them, posting Enter to any window, a
+//! thread's timers, and handling a thread's messages.
 
 use crate::error::{CallError, Named};
 use crate::window::{Hwnd, register_class};
@@ -10,11 +11,12 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
+use windows::Win32::UI::Input::KeyboardAndMouse::VK_RETURN;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, FindWindowExW, GetMessageW, HWND_MESSAGE, MSG,
-    PM_REMOVE, PeekMessageW, PostMessageW, PostQuitMessage, RegisterWindowMessageW, SMTO_ABORTIFHUNG,
-    SendMessageTimeoutW, SendMessageW, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_COPYDATA,
-    WM_DESTROY, WS_POPUP,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, FindWindowExW, GetMessageW, HWND_MESSAGE,
+    KillTimer, MSG, PM_REMOVE, PeekMessageW, PostMessageW, PostQuitMessage, RegisterWindowMessageW, SMTO_ABORTIFHUNG,
+    SendMessageTimeoutW, SendMessageW, SetTimer, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_COPYDATA,
+    WM_DESTROY, WM_HOTKEY, WM_KEYDOWN, WM_KEYUP, WM_TIMER, WS_POPUP,
 };
 use windows::core::HSTRING;
 
@@ -364,10 +366,99 @@ pub fn run() {
     }
 }
 
-/// Makes the calling thread's [`run`] return, once it has handled the messages posted before.
+/// Makes the calling thread's [`run`] or [`run_with`] return, once it has handled the messages posted before.
 pub fn quit() {
     // SAFETY: a number only.
     unsafe { PostQuitMessage(0) };
+}
+
+/// A message posted to a thread itself rather than to one of its windows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ThreadMessage {
+    /// A shortcut the thread registered, a [`Hotkey`](crate::hotkey::Hotkey), was pressed.
+    Hotkey,
+    /// A [`ThreadTimer`] of the thread's went off.
+    Timer,
+    /// Any other message.
+    Other,
+}
+
+/// Handles the calling thread's messages as [`run`] does, until [`quit`] is called on the thread, and calls `each` with
+/// each message posted to the thread itself. Windows calls the thread's hooks, such as a
+/// [`FrontHook`](crate::window::FrontHook)'s, while this waits.
+pub fn run_with(mut each: impl FnMut(ThreadMessage)) {
+    let mut message = MSG::default();
+    loop {
+        // SAFETY: `message` is a local the call writes, for the calling thread's own queue.
+        let got = unsafe { GetMessageW(&raw mut message, None, 0, 0) };
+        // GetMessageW gives 0 for WM_QUIT, and -1 for an error.
+        if got.0 <= 0 {
+            return;
+        }
+        if message.hwnd.0.is_null() {
+            each(match message.message {
+                WM_HOTKEY => ThreadMessage::Hotkey,
+                WM_TIMER => ThreadMessage::Timer,
+                _ => ThreadMessage::Other,
+            });
+        } else {
+            // SAFETY: `message` is the message GetMessageW wrote, for a window of this thread.
+            unsafe {
+                let _ = TranslateMessage(&raw const message);
+                DispatchMessageW(&raw const message);
+            }
+        }
+    }
+}
+
+/// A timer of the calling thread's, which posts [`ThreadMessage::Timer`] to the thread every so often until it is
+/// dropped. Only that thread can stop it, so this stays there: it isn't `Send`.
+#[derive(Debug)]
+pub struct ThreadTimer {
+    id: usize,
+    _thread: PhantomData<*const ()>,
+}
+
+impl ThreadTimer {
+    /// Starts a timer that goes off every `every`, in whole milliseconds. Windows makes a shorter time 10 ms.
+    ///
+    /// # Errors
+    ///
+    /// When Windows has no timer for it.
+    pub fn start(every: Duration) -> Result<Self, CallError> {
+        let every = u32::try_from(every.as_millis()).unwrap_or(u32::MAX);
+        // SAFETY: no window and no callback, so Windows posts WM_TIMER to this thread until the timer is killed, on
+        // this thread, when this is dropped.
+        let id = unsafe { SetTimer(None, 0, every, None) };
+        if id == 0 {
+            return Err(CallError::last("SetTimer"));
+        }
+        Ok(Self {
+            id,
+            _thread: PhantomData,
+        })
+    }
+}
+
+impl Drop for ThreadTimer {
+    fn drop(&mut self) {
+        // SAFETY: the timer is this thread's (the value isn't `Send`), and is killed once, here.
+        let _ = unsafe { KillTimer(None, self.id) };
+    }
+}
+
+/// Posts to `window` the messages a press of Enter sends the window with the keyboard focus: a key-down and a key-up.
+///
+/// # Errors
+///
+/// When the handle has no window, or the window's queue is full.
+pub fn post_enter(window: Hwnd) -> Result<(), CallError> {
+    let enter = WPARAM(usize::from(VK_RETURN.0));
+    // SAFETY: Windows checks the handle, and the message carries no pointers.
+    unsafe { PostMessageW(Some(window.get()), WM_KEYDOWN, enter, LPARAM(0)) }.named("PostMessageW")?;
+    // A key-up has a repeat count of 1, and its previous-state and transition bits set.
+    // SAFETY: Windows checks the handle, and the message carries no pointers.
+    unsafe { PostMessageW(Some(window.get()), WM_KEYUP, enter, LPARAM(0xC000_0001)) }.named("PostMessageW")
 }
 
 #[cfg(test)]
@@ -377,7 +468,8 @@ mod tests {
     use std::sync::Arc;
     use std::sync::atomic::AtomicBool;
     use windows::Win32::Foundation::ERROR_CLASS_ALREADY_EXISTS;
-    use windows::Win32::UI::WindowsAndMessaging::{GA_PARENT, GetAncestor, GetDesktopWindow};
+    use windows::Win32::System::Threading::GetCurrentThreadId;
+    use windows::Win32::UI::WindowsAndMessaging::{GA_PARENT, GetAncestor, GetDesktopWindow, PostThreadMessageW};
 
     const ECHO: AppMessage = AppMessage::app(1);
     const IGNORED: AppMessage = AppMessage::app(2);
@@ -461,6 +553,53 @@ mod tests {
         assert!(
             Poster(gone).post(ECHO, 0, 0).is_err(),
             "a destroyed window gets nothing"
+        );
+    }
+
+    #[test]
+    fn a_thread_hears_its_timer_and_what_is_posted_to_it() {
+        let timer = ThreadTimer::start(Duration::from_millis(10)).expect("a timer");
+        // SAFETY: no arguments.
+        let thread = unsafe { GetCurrentThreadId() };
+        // SAFETY: the message carries numbers only.
+        unsafe { PostThreadMessageW(thread, WM_HOTKEY, WPARAM(0), LPARAM(0)) }.expect("the message is posted");
+        let mut heard = Vec::new();
+        run_with(|message| {
+            heard.push(message);
+            if message == ThreadMessage::Timer {
+                quit();
+            }
+        });
+        drop(timer);
+        assert!(heard.contains(&ThreadMessage::Hotkey));
+        assert_eq!(heard.last(), Some(&ThreadMessage::Timer));
+    }
+
+    #[test]
+    fn enter_is_posted_as_its_key_down_and_key_up() {
+        let window = Window::hidden::<Echo>("GlintWinTestEcho", "enter").expect("a hidden window");
+        post_enter(window.handle()).expect("the keys are posted");
+        let mut message = MSG::default();
+        let mut posted = Vec::new();
+        // SAFETY: a local the call writes, with the messages of a window of this thread.
+        while unsafe {
+            PeekMessageW(
+                &raw mut message,
+                Some(window.handle().get()),
+                WM_KEYDOWN,
+                WM_KEYUP,
+                PM_REMOVE,
+            )
+        }
+        .as_bool()
+        {
+            posted.push((message.message, message.wParam.0, message.lParam.0));
+        }
+        let enter = usize::from(VK_RETURN.0);
+        assert_eq!(posted, [(WM_KEYDOWN, enter, 0), (WM_KEYUP, enter, 0xC000_0001)]);
+        assert!(
+            post_enter(Hwnd::from_raw(0x7FFF_0000)).is_err(),
+            "a handle without a window"
         );
     }
 

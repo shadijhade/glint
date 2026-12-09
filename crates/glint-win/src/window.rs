@@ -1,15 +1,19 @@
-//! Windows: a handle to any window, its place, corners and how it shows, the window in front and which processes may
-//! bring windows there, the top-level windows in order, the monitors' work areas, and the classes of windows of our own
-//! and the files dropped on them.
+//! Windows: a handle to any window, its class, parent, children, text, place, corners and how it shows, the window in
+//! front, a hook that hears which one comes there, and which processes may bring windows there, the top-level windows
+//! in order, the monitors' work areas, and the classes of windows of our own and the files dropped on them.
 
 use crate::abi::size_u32;
 use crate::error::{CallError, Named};
+use crate::text::wide;
 use std::any::TypeId;
+use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::ffi::c_void;
+use std::ffi::{OsStr, OsString, c_void};
+use std::marker::PhantomData;
 use std::ops::ControlFlow;
+use std::os::windows::ffi::OsStringExt;
 use std::sync::{Mutex, PoisonError};
-use windows::Win32::Foundation::{HMODULE, HWND, LPARAM, POINT, RECT};
+use windows::Win32::Foundation::{HMODULE, HWND, LPARAM, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{
     DWM_WINDOW_CORNER_PREFERENCE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
 };
@@ -19,14 +23,17 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::WindowsAndMessaging::{
-    AllowSetForegroundWindow, EnumWindows, GetForegroundWindow, GetWindowPlacement, GetWindowRect,
-    GetWindowThreadProcessId, IDC_ARROW, IsIconic, IsWindow, IsWindowVisible, LoadCursorW, MONITORINFOF_PRIMARY,
-    RegisterClassW, SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED,
-    SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SetForegroundWindow,
-    SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WNDCLASSW, WNDPROC, WPF_RESTORETOMAXIMIZED,
+    AllowSetForegroundWindow, EVENT_SYSTEM_FOREGROUND, EnumChildWindows, EnumWindows, GA_PARENT, GetAncestor,
+    GetClassNameW, GetForegroundWindow, GetWindowPlacement, GetWindowRect, GetWindowThreadProcessId, IDC_ARROW,
+    IsIconic, IsWindow, IsWindowVisible, LoadCursorW, MONITORINFOF_PRIMARY, OBJID_WINDOW, RegisterClassW,
+    SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED,
+    SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SendMessageW, SetForegroundWindow,
+    SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WM_GETTEXT, WM_GETTEXTLENGTH,
+    WM_SETTEXT, WNDCLASSW, WNDPROC, WPF_RESTORETOMAXIMIZED,
 };
 use windows::core::{BOOL, HSTRING, PCWSTR};
 
@@ -35,6 +42,9 @@ pub mod drop;
 // At their old paths too, for callers outside this crate.
 pub use crate::clipboard::clipboard_sequence;
 pub use crate::desktop::animation_effects;
+
+/// The most units of a window's text read, more than any path has.
+pub const LONGEST_TEXT: usize = 0x1_0000;
 
 /// A handle to a window of this process or of another.
 ///
@@ -340,6 +350,69 @@ impl Hwnd {
         unsafe { GetWindowThreadProcessId(self.get(), Some(&raw mut process)) };
         process
     }
+
+    /// The name of the window's class, such as `#32770` for a dialog box. Empty for a handle with no window.
+    #[must_use]
+    pub fn class_name(self) -> OsString {
+        // A class name has at most 256 units, and the call adds a zero.
+        let mut name = [0u16; 257];
+        // SAFETY: Windows checks the handle, and the buffer goes as a slice with its length.
+        let length = unsafe { GetClassNameW(self.get(), &mut name) };
+        OsString::from_wide(name.get(..usize::try_from(length).unwrap_or(0)).unwrap_or_default())
+    }
+
+    /// The window's parent, which is the desktop window for a top-level window. `None` for a handle with no window.
+    #[must_use]
+    pub fn parent(self) -> Option<Hwnd> {
+        // SAFETY: Windows checks the handle, and the flag is a number.
+        let parent = unsafe { GetAncestor(self.get(), GA_PARENT) };
+        (!parent.0.is_null()).then(|| parent.into())
+    }
+
+    /// Calls `each` with every child of the window, and the children of those, until it breaks.
+    pub fn each_child<F: FnMut(Hwnd) -> ControlFlow<()>>(self, mut each: F) {
+        // The call's result means nothing.
+        // SAFETY: `visit::<F>` is given the address of `each`, which outlives the call, and nothing else uses it
+        // meanwhile.
+        let _ = unsafe { EnumChildWindows(Some(self.get()), Some(visit::<F>), LPARAM(&raw mut each as isize)) };
+    }
+
+    /// The window's text, such as its title or what an edit field holds, up to [`LONGEST_TEXT`] units of it. Empty for
+    /// a handle with no window.
+    ///
+    /// The window's thread answers, and this waits for it however long that takes.
+    #[must_use]
+    pub fn text(self) -> OsString {
+        // SAFETY: Windows checks the handle, and the message carries no pointer.
+        let length = unsafe { SendMessageW(self.get(), WM_GETTEXTLENGTH, None, None) }
+            .0
+            .max(0)
+            .cast_unsigned()
+            .min(LONGEST_TEXT);
+        let mut text = vec![0u16; length + 1];
+        // SAFETY: Windows checks the handle, and `text` has the units the message says and lives until the call
+        // returns. Windows copies the text across for a window of another process.
+        let copied = unsafe {
+            SendMessageW(
+                self.get(),
+                WM_GETTEXT,
+                Some(WPARAM(text.len())),
+                Some(LPARAM(text.as_mut_ptr() as isize)),
+            )
+        };
+        text.truncate(usize::try_from(copied.0).unwrap_or(0).min(length));
+        OsString::from_wide(&text)
+    }
+
+    /// Sets the window's text, such as its title or what an edit field holds.
+    ///
+    /// The window's thread takes it, and this waits for it however long that takes.
+    pub fn set_text(self, text: &OsStr) {
+        let text = wide(text);
+        // SAFETY: Windows checks the handle, and `text` ends in a zero and lives until the call returns. Windows copies
+        // it across for a window of another process.
+        unsafe { SendMessageW(self.get(), WM_SETTEXT, None, Some(LPARAM(text.as_ptr() as isize))) };
+    }
 }
 
 impl From<HWND> for Hwnd {
@@ -464,6 +537,104 @@ pub fn foreground() -> Option<Hwnd> {
     (!window.0.is_null()).then(|| window.into())
 }
 
+/// Hears which window comes to the front while it lives: Windows calls the function it was made with for each one, on
+/// the thread that made it, while that thread waits for its messages. Only that thread can let the hook go, so this
+/// stays there: it isn't `Send`.
+#[derive(Debug)]
+pub struct FrontHook {
+    hook: HWINEVENTHOOK,
+    _thread: PhantomData<*const ()>,
+}
+
+/// A front hook of this thread, and the function it calls.
+struct FrontListener {
+    /// The hook's handle, as an address.
+    hook: usize,
+    changed: fn(Hwnd),
+}
+
+thread_local! {
+    /// The front hooks this thread has set.
+    static FRONT_HOOKS: RefCell<Vec<FrontListener>> = const { RefCell::new(Vec::new()) };
+}
+
+impl FrontHook {
+    /// Calls `changed` with each window that comes to the front, until this is dropped. `None` when Windows won't set
+    /// the hook.
+    #[must_use]
+    pub fn new(changed: fn(Hwnd)) -> Option<Self> {
+        // SAFETY: an out-of-context hook loads nothing into other processes. Windows calls `front_changed` on this
+        // thread, while it waits for messages, until the hook is let go, on this thread too.
+        let hook = unsafe {
+            SetWinEventHook(
+                EVENT_SYSTEM_FOREGROUND,
+                EVENT_SYSTEM_FOREGROUND,
+                None,
+                Some(front_changed),
+                0,
+                0,
+                WINEVENT_OUTOFCONTEXT,
+            )
+        };
+        if hook.0.is_null() {
+            return None;
+        }
+        FRONT_HOOKS.with(|hooks| {
+            hooks.borrow_mut().push(FrontListener {
+                hook: hook.0.addr(),
+                changed,
+            });
+        });
+        Some(Self {
+            hook,
+            _thread: PhantomData,
+        })
+    }
+}
+
+impl Drop for FrontHook {
+    fn drop(&mut self) {
+        // SAFETY: the hook was set on this thread (the value isn't `Send`), and is let go once, here.
+        let _ = unsafe { UnhookWinEvent(self.hook) };
+        // On a thread that is ending, the list may be gone already.
+        let _ = FRONT_HOOKS.try_with(|hooks| hooks.borrow_mut().retain(|each| each.hook != self.hook.0.addr()));
+    }
+}
+
+/// Calls the function of `hook` with the window that came to the front. Windows calls this on the thread that set the
+/// hook, while that thread waits for messages.
+///
+/// # Safety
+///
+/// Nothing beyond the call's: it reads its arguments by value.
+unsafe extern "system" fn front_changed(
+    hook: HWINEVENTHOOK,
+    _event: u32,
+    window: HWND,
+    object: i32,
+    _child: i32,
+    _thread: u32,
+    _time: u32,
+) {
+    if object != OBJID_WINDOW.0 {
+        return;
+    }
+    let changed = FRONT_HOOKS
+        .try_with(|hooks| {
+            let hooks = hooks.borrow();
+            hooks
+                .iter()
+                .find(|each| each.hook == hook.0.addr())
+                .map(|each| each.changed)
+        })
+        .ok()
+        .flatten();
+    // Called once the list is let go, as `changed` may make or drop a hook.
+    if let Some(changed) = changed {
+        changed(window.into());
+    }
+}
+
 /// Registers window class `class` in the program's module for the windows of `Owner`, with `procedure` and the arrow
 /// cursor, and returns the module. A class registered for `Owner` before is left as it is.
 ///
@@ -566,7 +737,9 @@ mod tests {
     use super::*;
     use windows::Win32::Foundation::POINT;
     use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTOPRIMARY, MonitorFromPoint};
-    use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WS_EX_TOOLWINDOW, WS_POPUP};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DestroyWindow, GetDesktopWindow, WINDOW_EX_STYLE, WS_CHILD, WS_EX_TOOLWINDOW, WS_POPUP,
+    };
     use windows::core::w;
 
     /// A top-level window that is never shown, destroyed at the end of the test.
@@ -592,6 +765,30 @@ mod tests {
                 )
             }
             .expect("Windows makes a hidden window");
+            Self(hwnd.into())
+        }
+
+        /// A child window of `parent`, of the same class.
+        fn child_of(parent: Hwnd) -> Self {
+            // SAFETY: a window of a system class, with static strings and no creation data, in a window of this
+            // thread.
+            let hwnd = unsafe {
+                CreateWindowExW(
+                    WINDOW_EX_STYLE::default(),
+                    w!("STATIC"),
+                    w!(""),
+                    WS_CHILD,
+                    0,
+                    0,
+                    10,
+                    10,
+                    Some(parent.get()),
+                    None,
+                    None,
+                    None,
+                )
+            }
+            .expect("Windows makes a child window");
             Self(hwnd.into())
         }
     }
@@ -730,6 +927,59 @@ mod tests {
         nothing.show(Show::Hidden);
         nothing.focus();
         nothing.bring_to_front();
+        assert_eq!(nothing.class_name(), "");
+        assert_eq!(nothing.parent(), None);
+        assert_eq!(nothing.text(), "");
+        nothing.set_text(OsStr::new("nothing"));
+    }
+
+    #[test]
+    fn a_window_has_its_class_its_parent_its_children_and_its_text() {
+        let window = Hidden::new();
+        assert!(window.0.class_name().eq_ignore_ascii_case("Static"));
+        // SAFETY: no arguments.
+        let desktop = Hwnd::from(unsafe { GetDesktopWindow() });
+        assert_eq!(window.0.parent(), Some(desktop), "a top-level window");
+        assert_eq!(window.0.text(), "");
+        window.0.set_text(OsStr::new("held"));
+        assert_eq!(window.0.text(), "held");
+
+        let child = Hidden::child_of(window.0);
+        assert_eq!(child.0.parent(), Some(window.0));
+        let mut children = Vec::new();
+        window.0.each_child(|each| {
+            children.push(each);
+            ControlFlow::Continue(())
+        });
+        assert_eq!(children, [child.0]);
+        let mut seen = 0;
+        desktop.each_child(|_| {
+            seen += 1;
+            ControlFlow::Break(())
+        });
+        assert_eq!(seen, 1, "the walk stops where it breaks");
+    }
+
+    thread_local! {
+        /// The windows this thread's test hook heard of.
+        static CAME_TO_FRONT: RefCell<Vec<Hwnd>> = const { RefCell::new(Vec::new()) };
+    }
+
+    #[test]
+    fn a_front_hook_calls_its_function_with_each_window_until_it_is_dropped() {
+        let hook =
+            FrontHook::new(|window| CAME_TO_FRONT.with(|heard| heard.borrow_mut().push(window))).expect("a hook");
+        let raw = hook.hook;
+        let window = Hwnd::from_raw(0x1234);
+        // SAFETY: the function takes its arguments by value.
+        unsafe { front_changed(raw, EVENT_SYSTEM_FOREGROUND, window.get(), OBJID_WINDOW.0, 0, 0, 0) };
+        // SAFETY: as above. An object other than the window itself, such as its system menu, is left out.
+        unsafe { front_changed(raw, EVENT_SYSTEM_FOREGROUND, window.get(), OBJID_WINDOW.0 - 1, 0, 0, 0) };
+        assert_eq!(CAME_TO_FRONT.with(RefCell::take), [window]);
+        drop(hook);
+        // SAFETY: as above.
+        unsafe { front_changed(raw, EVENT_SYSTEM_FOREGROUND, window.get(), OBJID_WINDOW.0, 0, 0, 0) };
+        assert_eq!(CAME_TO_FRONT.with(RefCell::take), [], "a hook let go calls nothing");
     }
 
     #[test]
