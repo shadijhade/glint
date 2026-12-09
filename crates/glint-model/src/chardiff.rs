@@ -22,7 +22,9 @@ pub enum Edit {
 /// A run of text and what happens to it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Piece {
+    /// The run's text.
     pub text: String,
+    /// What the rename does to the run.
     pub edit: Edit,
 }
 
@@ -30,7 +32,9 @@ pub struct Piece {
 /// `new` the [`Edit::Same`] and [`Edit::Inserted`] ones and reads as the new name.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CharDiff {
+    /// The old name's runs.
     pub old: Vec<Piece>,
+    /// The new name's runs.
     pub new: Vec<Piece>,
 }
 

@@ -57,12 +57,19 @@ pub fn is_gallery(path: &str) -> bool {
 /// A Windows known folder, such as Home or Downloads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum KnownId {
+    /// The user's profile folder.
     Home,
+    /// The user's Desktop folder.
     Desktop,
+    /// The user's Documents folder.
     Documents,
+    /// The user's Downloads folder.
     Downloads,
+    /// The user's Pictures folder.
     Pictures,
+    /// The user's Music folder.
     Music,
+    /// The user's Videos folder.
     Videos,
 }
 

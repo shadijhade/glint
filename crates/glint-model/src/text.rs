@@ -33,7 +33,9 @@ pub fn is_line_break(c: char) -> bool {
 /// One hit inside a match line: the byte range rg reported for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Submatch {
+    /// The byte offset of the hit's first byte in the line.
     pub start: usize,
+    /// The byte offset just past the hit's last byte in the line.
     pub end: usize,
 }
 
@@ -49,7 +51,9 @@ pub struct RgMatch {
 /// A piece of a match line: plain text, or a hit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Segment {
+    /// The piece's text.
     pub text: String,
+    /// Whether the piece is a hit rather than plain text.
     pub hit: bool,
 }
 

@@ -10,17 +10,38 @@ use crate::paths::{base_name, is_gallery, is_recent, is_recycle_bin, is_shadow_p
 /// Deterministic action proposed when dropping file(s) onto another file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LegoAction {
-    CompareFiles { left: String, right: String },
-    VerifyChecksum { file: String, sums_file: String },
-    PackArchive { files: Vec<String>, target_archive: String },
+    /// Open the two files side by side, or as a pixel comparison for pictures.
+    CompareFiles {
+        /// The file dropped onto.
+        left: String,
+        /// The file dropped.
+        right: String,
+    },
+    /// Check a file against a checksum file.
+    VerifyChecksum {
+        /// The file to check.
+        file: String,
+        /// The checksum file that lists its checksum.
+        sums_file: String,
+    },
+    /// Add the files to a `.zip` or `.7z` archive.
+    PackArchive {
+        /// The files dropped.
+        files: Vec<String>,
+        /// The archive dropped onto.
+        target_archive: String,
+    },
 }
 
 /// A matched drop recipe with short verb and user-facing description (used on the drag picture
 /// and hover pill).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LegoRecipe {
+    /// What dropping does.
     pub action: LegoAction,
+    /// The action's name in English, for the drag picture.
     pub verb: &'static str,
+    /// A sentence in English naming the files involved, for the hover pill.
     pub summary: String,
 }
 
