@@ -12,7 +12,9 @@ use crate::entries::FileEntry;
 /// A color on the disk-usage map, shared by related kinds of files.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TypeGroup {
+    /// The group's name, as the disk-usage map's legend shows it.
     pub name: &'static str,
+    /// The color's hue, in degrees.
     pub hue: u32,
     /// Saturation, in percent.
     pub sat: u32,
@@ -21,17 +23,29 @@ pub struct TypeGroup {
 /// Every group, by its key (`TYPE_GROUPS.images`...).
 #[derive(Debug)]
 pub struct TypeGroups {
+    /// Pictures, including camera raw formats.
     pub images: TypeGroup,
+    /// Video files and terminal recordings.
     pub video: TypeGroup,
+    /// Audio files.
     pub audio: TypeGroup,
+    /// Compressed archives.
     pub archives: TypeGroup,
+    /// Office documents, PDFs and e-books.
     pub documents: TypeGroup,
+    /// Source code, data files and plain text.
     pub code: TypeGroup,
+    /// Executables and installers.
     pub programs: TypeGroup,
+    /// Libraries and drivers.
     pub system: TypeGroup,
+    /// Disk images.
     pub disks: TypeGroup,
+    /// Database files.
     pub data: TypeGroup,
+    /// Font files.
     pub fonts: TypeGroup,
+    /// Anything else, including shortcuts, keys and unknown extensions.
     pub other: TypeGroup,
 }
 
@@ -58,53 +72,84 @@ pub static TYPE_GROUPS: TypeGroups = TypeGroups {
 /// The icon a kind of file gets. The names are lucide's, which the old UI used; the UI layer maps each to its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Icon {
+    /// Executables and installers.
     AppWindow,
+    /// E-books and comic archives.
     BookOpen,
+    /// Database files.
     Database,
+    /// Disk images.
     Disc,
+    /// A file of no known kind.
     File,
+    /// Compressed archives.
     FileArchive,
+    /// Audio files.
     FileAudio,
+    /// Source code and markup.
     FileCode,
+    /// Libraries and drivers.
     FileCog,
+    /// Pictures.
     FileImage,
+    /// JSON and related formats.
     FileJson,
+    /// Certificates and keys.
     FileLock,
+    /// Spreadsheets and CSV files.
     FileSpreadsheet,
+    /// Documents and plain text.
     FileText,
+    /// Fonts.
     FileType,
+    /// Video files.
     FileVideo,
+    /// Folders.
     Folder,
+    /// Shortcuts.
     Link,
+    /// Slide decks.
     Presentation,
+    /// Terminal recordings.
     SquareTerminal,
 }
 
 /// What the preview pane can show for a file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PreviewKind {
+    /// A picture shown in the pane.
     Image,
+    /// A video played in the pane.
     Video,
+    /// Audio played in the pane.
     Audio,
+    /// Text shown in the pane.
     Text,
+    /// A PDF shown page by page.
     Pdf,
 }
 
 /// JSON, YAML or TOML.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DataFormat {
+    /// `.json`, `.geojson`, `.webmanifest` and `.har` files.
     Json,
+    /// `.yaml` and `.yml` files.
     Yaml,
+    /// `.toml` files.
     Toml,
 }
 
 /// One kind of file: its icon, label, preview and color group.
 #[derive(Debug)]
 pub struct Kind {
+    /// The icon name the window maps to its own icon.
     pub icon: Icon,
     /// Type column text; `%` is the uppercased extension.
     pub label: &'static str,
+    /// What the preview pane shows for the file, or `None` when it can't preview it.
     pub preview: Option<PreviewKind>,
+    /// The disk-usage map's color group.
     pub group: &'static TypeGroup,
     /// The icon's color as Tailwind classes ("text-sky-500", "text-blue-600 dark:text-blue-400",
     /// the folder's fill): the UI maps them to its theme (`theme::kind_tone`).
