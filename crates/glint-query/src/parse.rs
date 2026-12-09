@@ -75,18 +75,15 @@ pub fn parse(query: &str) -> Result<Query, QueryError> {
                     .filter(|e| !e.is_empty()),
             ),
             Key::Size => {
-                // A later bound replaces an earlier one on the same side.
                 let range = range(value, size).ok_or_else(|| QueryError::Size(term.clone()))?;
-                filters.size.min = range.min.or(filters.size.min);
-                filters.size.max = range.max.or(filters.size.max);
+                filters.size = filters.size.and(range);
             }
             Key::Modified => {
-                // A later bound replaces an earlier one on the same side.
                 let range = age(value).ok_or_else(|| QueryError::Modified(term.clone()))?;
-                filters.age.min = range.min.or(filters.age.min);
-                filters.age.max = range.max.or(filters.age.max);
+                filters.age = filters.age.and(range);
             }
-            Key::Kind(kind) => filters.kind = Some(kind),
+            Key::Kind(Kind::File) => filters.only_files = true,
+            Key::Kind(Kind::Folder) => filters.only_folders = true,
             Key::Path => {
                 let v = value.trim();
                 if v.is_empty() {

@@ -77,20 +77,15 @@ fn every_ext_term_adds_extensions() {
 }
 
 #[test]
-fn a_later_filter_of_the_same_bound_replaces_the_earlier_one() {
-    let filters = |q: &str| parse(q).unwrap().filters;
-    let sizes = filters("size:10 size:<25").size();
-    assert_eq!((sizes.min, sizes.max), (Some(10), Some(24)));
+fn every_filter_term_of_the_same_key_must_hold() {
     let listing = the_listing();
-    assert_eq!(kept(&listing, "size:10 size:<25"), "c.md,B.txt");
-    assert_eq!(kept(&listing, "size:30 size:20"), "B.txt");
-    let kinds = filters("file: folder:");
-    assert_eq!((kinds.keeps(Kind::File), kinds.keeps(Kind::Folder)), (false, true));
-    assert_eq!(kept(&listing, "file: folder:"), "b");
-    assert_eq!(kept(&listing, "folder: file:"), "a.txt,c.md,B.txt");
+    assert_eq!(kept(&listing, "size:10 size:<25"), "c.md");
+    assert_eq!(kept(&listing, "size:30 size:20"), "");
+    assert_eq!(kept(&listing, "file: folder:"), "");
+    assert_eq!(kept(&listing, "folder: file:"), "");
     let now = 100 * DAY;
-    assert_eq!(filters("dm:1d dm:2w").age().max, Some(14 * 86_400 - 1));
-    assert_eq!(kept_at(&[entry_with("x", 1, now - 3 * DAY)], "dm:1d dm:2w", now), "x");
+    assert_eq!(kept_at(&[entry_with("x", 1, now - 3 * DAY)], "dm:1d dm:2w", now), "");
+    assert_eq!(kept_at(&[entry_with("x", 1, now - 3 * DAY)], "dm:2w dm:1d", now), "");
 }
 
 #[test]

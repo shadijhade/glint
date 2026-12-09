@@ -74,13 +74,7 @@ fn reads_filters_and_applies_them() {
         "not filters: names"
     );
     assert!(parse("size:big").is_err() && parse("dm:7").is_err() && parse("size:").is_err());
-    assert_eq!(
-        parse("ext: file:").unwrap().filters,
-        Filters {
-            kind: Some(Kind::File),
-            ..Default::default()
-        }
-    );
+    assert_eq!(parse("ext: file:"), parse("file:"), "an empty ext: adds nothing");
 }
 
 #[test]
@@ -155,6 +149,34 @@ fn a_size_takes_only_the_operators_it_names() {
     }
     let size = |query: &str| parse(query).unwrap().filters.size();
     assert_eq!(size("size:=5kb"), size("size:5kb"));
+}
+
+#[test]
+fn every_size_dm_file_and_folder_term_holds() {
+    let f = |query: &str| parse(query).unwrap().filters;
+    assert_eq!(f("size:>2mb size:>1mb").size(), above(2 << 20));
+    assert_eq!(f("size:>1mb size:>2mb").size(), above(2 << 20));
+    let exactly = |n| Range {
+        min: Some(n),
+        max: Some(n),
+    };
+    assert_eq!(f("size:10 size:<25").size(), exactly(10));
+    let apart = f("size:30 size:20");
+    assert!(!apart.accepts(file(b"a", 20, 0)) && !apart.accepts(file(b"a", 30, 0)));
+    assert_eq!(f("dm:1d dm:2w").age(), below(86_400));
+    assert_eq!(f("dm:2w dm:1d").age(), below(86_400));
+    assert_eq!(
+        f("dm:>1d dm:<2w").age(),
+        Range {
+            min: Some(86_401),
+            max: Some(14 * 86_400 - 1)
+        }
+    );
+    for both in ["file: folder:", "folder: file:"] {
+        let both = f(both);
+        assert!(!both.keeps(Kind::File) && !both.keeps(Kind::Folder));
+    }
+    assert_eq!(f("ext:txt ext:md").exts(), ["txt", "md"], "ext: terms add extensions");
 }
 
 #[test]

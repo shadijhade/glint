@@ -6,6 +6,8 @@ use crate::marks::MarksFilter;
 /// (`>`, `>=`, `<`, `<=` or exactly; b, kb, mb, gb, tb in 1024s, as Explorer counts), `dm:7d` (modified
 /// in the last 7 days; h, d, w, y) or `dm:>1y` (before that), `file:` or `folder:`, the properties of photos,
 /// videos and songs, and the marks. `parse` reads them from a query, and `Filters::default()` keeps everything.
+/// Every term must hold, so `size:>1mb size:<5mb` is between the two and `file: folder:` keeps nothing, but each
+/// `ext:` term adds extensions.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Filters {
     /// Lowercase, without the dot.
@@ -14,8 +16,10 @@ pub struct Filters {
     pub(crate) size: Range,
     /// In whole seconds.
     pub(crate) age: Range,
-    /// `file:` or `folder:`.
-    pub(crate) kind: Option<Kind>,
+    /// `file:`.
+    pub(crate) only_files: bool,
+    /// `folder:`.
+    pub(crate) only_folders: bool,
     pub(crate) props: Vec<Prop>,
     pub(crate) marks: MarksFilter,
 }
@@ -87,6 +91,17 @@ impl Range {
     #[must_use]
     pub fn holds(&self, n: u64) -> bool {
         self.min.is_none_or(|min| n >= min) && self.max.is_none_or(|max| n <= max)
+    }
+
+    /// The numbers both ranges hold.
+    pub(crate) fn and(self, other: Range) -> Range {
+        Range {
+            min: self.min.max(other.min),
+            max: match (self.max, other.max) {
+                (Some(a), Some(b)) => Some(a.min(b)),
+                (a, b) => a.or(b),
+            },
+        }
     }
 
     /// Whether an age of `age_secs` whole seconds is in the range. A negative age, a time after now, is newer
@@ -223,8 +238,8 @@ impl Filters {
     #[must_use]
     pub fn keeps(&self, kind: Kind) -> bool {
         match kind {
-            Kind::File => self.kind != Some(Kind::Folder),
-            Kind::Folder => self.kind != Some(Kind::File) && self.size == Range::default() && self.props.is_empty(),
+            Kind::File => !self.only_folders,
+            Kind::Folder => !self.only_files && self.size == Range::default() && self.props.is_empty(),
         }
     }
 
@@ -250,7 +265,11 @@ impl Filters {
     /// Whether a filter that `is_filter_term` names is set: `ext:`, `size:`, `dm:`, `file:` or `folder:`.
     #[must_use]
     pub fn has_filter_terms(&self) -> bool {
-        !self.exts.is_empty() || self.size != Range::default() || self.age != Range::default() || self.kind.is_some()
+        !self.exts.is_empty()
+            || self.size != Range::default()
+            || self.age != Range::default()
+            || self.only_files
+            || self.only_folders
     }
 
     /// Whether the query has no filter.
