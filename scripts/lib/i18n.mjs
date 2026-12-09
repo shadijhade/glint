@@ -3,12 +3,13 @@
 // scripts/i18n.mjs is the command; docs/translating.md is the guide.
 //
 // What counts as interface text (the xgettext "keywords" of this code base):
-//   t!("…")                       the window's text, translated where it's written (glint-ui's i18n.rs)
+//   t!("…")                       the window's text, translated where it's written (glint-kit's i18n.rs)
 //   english!("…")                 text in a table, translated where it's shown (glint-model's i18n.rs)
 //   keyed("…"), keyed_with("…")   a menu's text with its shortcut's place in it, "Cut ({0})" (command_bar/menus.rs)
 //   bind!(keys, context, action, "…")  what a key does, as the shortcuts sheet says it (actions.rs)
 //   plural(n, "file")             a count: two texts, "{n} file" for one and "{n} files" for any other count
-// Code under #[cfg(test)] and #[test] is left out, and so are the test modules it declares (`mod tests;`).
+// Code under #[cfg(test)], #[cfg(any(test, feature = "test-support"))] and #[test] is left out, and so are the
+// test modules it declares (`mod tests;`).
 // A comment that starts "For translators:" on the lines just above a text goes to the translators with it;
 // just above an item (a static table, a fn), it goes with every text in the item.
 
@@ -185,13 +186,21 @@ function readString(src, start, line) {
 
 const ITEM_WORDS = new Set(["fn", "mod", "impl", "struct", "enum", "trait", "const", "static", "type", "use", "macro_rules", "union", "extern"]);
 
-/** The length of a `#[test]` or `#[cfg(test)]` attribute at `i`, or 0. */
+/** `cfg(any(test, feature = "test-support"))]` as tokens. */
+const TEST_SUPPORT = [
+    ["ident", "cfg"], ["punct", "("], ["ident", "any"], ["punct", "("], ["ident", "test"], ["punct", ","],
+    ["ident", "feature"], ["punct", "="], ["str", "test-support"], ["punct", ")"], ["punct", ")"], ["punct", "]"],
+];
+
+/** The length of a `#[test]`, `#[cfg(test)]` or `#[cfg(any(test, feature = "test-support"))]` attribute at `i`, or 0. */
 function testAttribute(tokens, i) {
     const is = (k, kind, value) => tokens[k]?.kind === kind && (value === undefined || tokens[k].value === value);
     if (!is(i, "punct", "#") || !is(i + 1, "punct", "[")) return 0;
     if (is(i + 2, "ident", "test") && is(i + 3, "punct", "]")) return 4;
     if (is(i + 2, "ident", "cfg") && is(i + 3, "punct", "(") && is(i + 4, "ident", "test") && is(i + 5, "punct", ")") && is(i + 6, "punct", "]")) return 7;
-    return 0;
+    // A lower crate's test helpers, which the tests of the crates above it build through the feature.
+    const support = TEST_SUPPORT.every(([kind, value], k) => is(i + 2 + k, kind, value));
+    return support ? 2 + TEST_SUPPORT.length : 0;
 }
 
 /** Where the item after a test attribute ends (the index after it), noting a `mod name;` it declares. */
@@ -259,7 +268,7 @@ function callArguments(tokens, open) {
 
 /**
  * The interface text in one Rust file: `{ texts, testModules, variables }`. Each text is `{ text, line, note }`;
- * `testModules` are the modules it declares under #[cfg(test)]; `variables` are the calls that translate text
+ * `testModules` are the modules it declares under a test attribute; `variables` are the calls that translate text
  * from a variable (`{ line, call }`), whose text needs `english!("…")` where it's written.
  */
 export function extractFromRust(source) {

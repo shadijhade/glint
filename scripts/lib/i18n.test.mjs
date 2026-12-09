@@ -103,6 +103,18 @@ const AFTER: &str = english!("After the table");
     // A test item's commas don't end it early; a field under cfg(test) ends at its comma.
     assert.deepEqual(texts(`#[cfg(test)]\nfn f<A, B>() where A: X, B: Y { t!("test"); }\nfn g() { t!("kept"); }`), ["kept"]);
     assert.deepEqual(texts(`struct S { #[cfg(test)] probe: u8, label: &'static str }\nfn g() { t!("kept"); }`), ["kept"]);
+    // A lower crate's test helpers, built for the tests of the crates above through test-support, are test code
+    // too, and so is a module declared under that cfg. Code under another feature isn't.
+    const support = extractFromRust(String.raw`
+#[cfg(any(test, feature = "test-support"))]
+pub fn set_mirror(rtl: bool) { t!("a test helper's text"); }
+#[cfg(any(test, feature = "test-support"))]
+pub mod testing;
+#[cfg(any(test, feature = "speech"))]
+fn speak() { t!("kept"); }
+`);
+    assert.deepEqual(support.texts.map((t) => t.text), ["kept"]);
+    assert.deepEqual(support.testModules, ["testing"]);
     assert.equal(tokenize("a\r\nb").find((t) => t.value === "b").line, 2, "Windows line ends");
 }
 
