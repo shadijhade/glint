@@ -43,7 +43,7 @@ closes itself), `/UPDATE` (install over the running version without asking, keep
 `/D=<folder>` (install folder), `/TOOLS=jaq,uv` and `/INSTANTSEARCH` (tools.nsh). tauri-plugin-updater's
 passive mode passes `/P /UPDATE /R /ARGS <the arguments Glint was started with>` (checked against
 `tauri-plugin-updater` 2.14's `updater_parameters`: the install mode's `/P`, then `/UPDATE`, then, when it restarts
-the app, `/R` and `/ARGS`, in that order); `updater.rs` builds and tests the same line, and `installer.nsi` reads each of the
+the app, `/R` and `/ARGS`, in that order); the app's `updater/installer.rs` builds and tests the same line, and `installer.nsi` reads each of the
 flags with `GetOptions`, so it finds them wherever they are. `/S` is NSIS's own silent switch (winget's `Silent`; `/P` is
 its `SilentWithProgress`). Nothing else has to agree.
 
