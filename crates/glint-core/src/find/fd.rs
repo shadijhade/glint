@@ -97,7 +97,8 @@ fn full_path_regex(term: &str) -> String {
 /// What a query asks of fd, and of the marks: the query without its marks terms (fd reads names; "*" when
 /// nothing else is left), and the filter its marks terms make (glint-model's, which agrees with the index's).
 pub(super) fn fd_side(query: &str) -> (String, Wanted) {
-    let (wanted, _) = Wanted::parse(&glint_model::entries::terms(&query.to_lowercase()));
+    // Each term folds on its own, as the index folds it.
+    let (wanted, _) = Wanted::parse(&glint_model::entries::terms(query));
     if wanted.is_empty() {
         return (query.to_string(), wanted);
     }

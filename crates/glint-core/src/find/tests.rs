@@ -138,6 +138,17 @@ fn a_querys_marks_terms_are_taken_out_of_what_fd_is_asked_and_kept_as_the_filter
 }
 
 #[test]
+fn a_marks_term_folds_as_the_index_folds_it() {
+    // Folded with the rest of the query, the Σ before the quote would become a final sigma (ς).
+    let (_, wanted) = fd_side("label:ΑΣ\"Β\"");
+    let labeled = |label: &str| Marks {
+        label: Some(label.into()),
+        ..Marks::default()
+    };
+    assert!(wanted.accepts(&labeled("ΑΣΒ")) && wanted.accepts(&labeled("ασβ")));
+}
+
+#[test]
 fn the_request_says_marks_only_when_asked_to() {
     let roots = vec![r"C:\".to_string()];
     let plain = index_request(&roots, "lacp", &options(), false);
