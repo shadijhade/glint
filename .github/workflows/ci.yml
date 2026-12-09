@@ -3,8 +3,8 @@ name: CI
 # Runs on every push to master and on every pull request.
 #
 #   fmt      cargo fmt --check
-#   check     clippy with warnings denied, with and without the tests, and the tests of glint-model, glint-query, glint-win,
-#             glint-core and shadui-index
+#   check     clippy with warnings denied, with and without the tests, and the tests of glint-model, glint-query, glint-num,
+#             glint-win, glint-core and shadui-index
 #   ui-tests  the tests of glint-kit, glint-explorer, glint-views and glint-ui
 #   imports   a release build, then the check that it imports only what Windows 10 1809 has
 #   docs      cargo doc with warnings denied, for every crate
@@ -88,8 +88,8 @@ jobs:
       - name: The index as the fuzz targets build it
         run: cargo rustc -p shadui-index --lib --profile check --locked -- --cfg fuzzing -D warnings
 
-      - name: Tests (glint-model, glint-query, glint-win, glint-core, shadui-index)
-        run: cargo test -p glint-model -p glint-query -p glint-win -p glint-core -p shadui-index --locked --no-fail-fast
+      - name: Tests (glint-model, glint-query, glint-num, glint-win, glint-core, shadui-index)
+        run: cargo test -p glint-model -p glint-query -p glint-num -p glint-win -p glint-core -p shadui-index --locked --no-fail-fast
 
   ui-tests:
     name: window tests

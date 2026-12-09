@@ -1,8 +1,14 @@
-//! Number conversions that `From` can't make, shared by the index and glint-model. Each documents what it does
-//! with a value that doesn't fit, so call sites don't have to.
+//! Number conversions that `From` can't make, for every Glint crate that needs one, the service and glint-win
+//! included. Each says what it does with a value that doesn't fit, so call sites don't have to.
 //!
 //! The `saturating_` functions convert a float as `as` does. The fraction is dropped, a value past either end
 //! becomes that end, and NaN becomes 0. They accept anything that widens to an `f64` without loss.
+
+#![forbid(unsafe_code)]
+#![warn(missing_docs)]
+// A test panics when it fails. clippy.toml's check-private-items also makes missing_panics_doc ask every test
+// function for a section saying so.
+#![cfg_attr(test, expect(clippy::missing_panics_doc, reason = "tests panic when they fail"))]
 
 use num_traits::{Bounded, FromPrimitive, ToPrimitive};
 
@@ -42,7 +48,7 @@ pub fn nearest_f64(n: impl ToPrimitive + Copy) -> f64 {
     n.to_f64().unwrap_or(f64::INFINITY)
 }
 
-/// `x` as a `T`, saturating (see the module's notes).
+/// `x` as a `T`, saturating (see the crate's notes).
 fn saturate<T: FromPrimitive + Bounded + Default>(x: f64) -> T {
     T::from_f64(x).unwrap_or_else(|| {
         if x > 0.0 {
@@ -55,43 +61,43 @@ fn saturate<T: FromPrimitive + Bounded + Default>(x: f64) -> T {
     })
 }
 
-/// `x` as a `u8`, saturating (see the module's notes).
+/// `x` as a `u8`, saturating (see the crate's notes).
 #[must_use]
 pub fn saturating_u8(x: impl Into<f64>) -> u8 {
     saturate(x.into())
 }
 
-/// `x` as a `u16`, saturating (see the module's notes).
+/// `x` as a `u16`, saturating (see the crate's notes).
 #[must_use]
 pub fn saturating_u16(x: impl Into<f64>) -> u16 {
     saturate(x.into())
 }
 
-/// `x` as a `u32`, saturating (see the module's notes).
+/// `x` as a `u32`, saturating (see the crate's notes).
 #[must_use]
 pub fn saturating_u32(x: impl Into<f64>) -> u32 {
     saturate(x.into())
 }
 
-/// `x` as a `u64`, saturating (see the module's notes).
+/// `x` as a `u64`, saturating (see the crate's notes).
 #[must_use]
 pub fn saturating_u64(x: impl Into<f64>) -> u64 {
     saturate(x.into())
 }
 
-/// `x` as a `usize`, saturating (see the module's notes).
+/// `x` as a `usize`, saturating (see the crate's notes).
 #[must_use]
 pub fn saturating_usize(x: impl Into<f64>) -> usize {
     saturate(x.into())
 }
 
-/// `x` as an `i32`, saturating (see the module's notes).
+/// `x` as an `i32`, saturating (see the crate's notes).
 #[must_use]
 pub fn saturating_i32(x: impl Into<f64>) -> i32 {
     saturate(x.into())
 }
 
-/// `x` as an `i64`, saturating (see the module's notes).
+/// `x` as an `i64`, saturating (see the crate's notes).
 #[must_use]
 pub fn saturating_i64(x: impl Into<f64>) -> i64 {
     saturate(x.into())

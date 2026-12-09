@@ -2706,6 +2706,7 @@ name = "glint-model"
 version = "0.21.0"
 dependencies = [
  "chrono",
+ "glint-num",
  "glint-query",
  "glint-win",
  "proptest",
@@ -2716,10 +2717,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "glint-query"
+name = "glint-num"
 version = "0.21.0"
 dependencies = [
  "num-traits",
+]
+
+[[package]]
+name = "glint-query"
+version = "0.21.0"
+dependencies = [
+ "glint-num",
  "thiserror 2.0.21",
 ]
 
@@ -7655,6 +7663,7 @@ name = "shadui-index"
 version = "0.21.0"
 dependencies = [
  "base64 0.22.1",
+ "glint-num",
  "glint-query",
  "memchr",
  "minisign-verify",

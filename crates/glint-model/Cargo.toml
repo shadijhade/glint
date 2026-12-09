@@ -17,6 +17,8 @@ regex.workspace = true
 chrono.workspace = true
 thiserror.workspace = true
 glint-query = { path = "../glint-query" }
+# Number conversions that `From` can't make (num.rs re-exports them).
+glint-num = { path = "../glint-num" }
 # The locale's dates, times, digit groups and text order (format.rs, collate.rs).
 glint-win = { path = "../glint-win" }
 

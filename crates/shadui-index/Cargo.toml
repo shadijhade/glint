@@ -25,6 +25,8 @@ rayon.workspace = true
 thiserror.workspace = true
 # The search syntax, read once for the service and the app (query.rs re-exports it).
 glint-query = { path = "../glint-query" }
+# Number conversions that `From` can't make (num.rs).
+glint-num = { path = "../glint-num" }
 # Checking a newer service against the update key and this one's version before it replaces it (update.rs).
 base64 = "0.22"
 minisign-verify = "0.3"

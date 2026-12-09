@@ -15,7 +15,6 @@
 
 mod filters;
 mod marks;
-pub mod num;
 mod parse;
 mod terms;
 #[cfg(test)]

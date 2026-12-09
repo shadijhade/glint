@@ -1,7 +1,7 @@
 //! Parsing of filter values: numbers with units, ranges, durations and dates.
 
 use crate::filters::{Day, Range, Taken};
-use crate::num;
+use glint_num::{nearest_f64, saturating_u64};
 
 /// `>1920`, `<=1080` or `1080` (exactly), each number read by `number`.
 pub(crate) fn range(value: &str, number: impl Fn(&str) -> Option<u64>) -> Option<Range> {
@@ -59,7 +59,7 @@ pub(crate) fn seconds(text: &str) -> Option<u64> {
         "h" | "hr" => 3600.0,
         _ => return None,
     };
-    Some(num::saturating_u64((number * unit).round()))
+    Some(saturating_u64((number * unit).round()))
 }
 
 fn days_in(year: i32, month: u32) -> u32 {
@@ -156,7 +156,7 @@ pub(crate) fn size(text: &str) -> Option<u64> {
         "t" | "tb" => 1 << 40,
         _ => return None,
     };
-    Some(num::saturating_u64(number * num::nearest_f64(unit)))
+    Some(saturating_u64(number * nearest_f64(unit)))
 }
 
 /// "12h", "7d", "2w" or "1y", in seconds.

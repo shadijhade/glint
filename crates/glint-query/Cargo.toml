@@ -11,5 +11,5 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-num-traits.workspace = true
+glint-num = { path = "../glint-num" }
 thiserror.workspace = true

@@ -2,7 +2,7 @@
 
 #![forbid(unsafe_code)]
 
-pub(crate) use glint_query::num::{nearest_f64, size_u32, usize_from_u64};
+pub(crate) use glint_num::{nearest_f64, size_u32, usize_from_u64};
 
 /// A count or position in the index as a `u32`, which is how the index numbers its records, links and names.
 ///
