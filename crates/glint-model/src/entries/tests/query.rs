@@ -147,16 +147,15 @@ fn a_property_or_marks_filter_that_glint_query_refuses_keeps_nothing_without_a_r
 }
 
 #[test]
-fn a_plus_sign_is_read_where_glint_query_reads_it() {
-    let clip = MediaFacts {
-        width: Some(5),
-        duration: Some(65.0),
-        ..MediaFacts::default()
-    };
-    let holds = |key, value| prop_test(key, value, 0).is_some_and(|t| t(&clip));
-    assert!(holds("width", "+5") && holds("width", ">=+5"));
-    assert!(holds("duration", "1:+5"));
-    assert!(prop_test("duration", "+5", 0).is_none());
+fn a_plus_sign_is_refused_as_glint_query_refuses_it() {
+    for (key, value) in [
+        ("width", "+5"),
+        ("width", ">=+5"),
+        ("duration", "1:+5"),
+        ("duration", "+5"),
+    ] {
+        assert!(prop_test(key, value, 0).is_none(), "{key}:{value}");
+    }
 }
 
 #[test]

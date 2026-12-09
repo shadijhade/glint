@@ -180,6 +180,24 @@ fn every_size_dm_file_and_folder_term_holds() {
 }
 
 #[test]
+fn a_number_takes_no_sign() {
+    for bad in [
+        "width:+5",
+        "width:>=+5",
+        "height:+1080",
+        "duration:1:+5",
+        "duration:+1:30",
+        "duration:+5",
+        "size:+5",
+        "dm:+7d",
+        "taken:+7d",
+        "taken:+2024",
+    ] {
+        assert!(parse(bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
 fn the_filters_say_which_kinds_of_item_can_pass() {
     let keeps = |query: &str| {
         let f = parse(query).unwrap().filters;

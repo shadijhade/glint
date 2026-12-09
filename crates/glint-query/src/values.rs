@@ -54,9 +54,17 @@ fn bound(op: &str, n: u64) -> Option<Range> {
     })
 }
 
-/// A width or height in pixels, parsed as a Rust whole number. A leading `+` is accepted.
+/// A width or height in pixels.
 pub(crate) fn whole(text: &str) -> Option<u64> {
-    text.parse().ok()
+    digits(text)
+}
+
+/// A number written in ASCII digits alone, without a sign, or `None` past `u64::MAX`.
+fn digits(text: &str) -> Option<u64> {
+    text.bytes()
+        .all(|b| b.is_ascii_digit())
+        .then(|| text.parse().ok())
+        .flatten()
 }
 
 /// "90" or "90s", "5m", "1.5h", "1:30" or "1:02:03", in seconds, or `None` past `u64::MAX` seconds.
@@ -65,7 +73,7 @@ pub(crate) fn seconds(text: &str) -> Option<u64> {
         // The first part, minutes or hours, may have more than two digits.
         return text.split(':').enumerate().try_fold(0u64, |total, (i, part)| {
             (i == 0 || part.len() <= 2)
-                .then(|| part.parse::<u64>().ok())
+                .then(|| digits(part))
                 .flatten()
                 .and_then(|n| total.checked_mul(60)?.checked_add(n))
         });

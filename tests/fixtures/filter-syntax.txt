@@ -60,7 +60,7 @@ range | whole | >abc | none
 range | whole | 5x | none
 range | whole | -5 | none
 range | whole | > 5 | none
-range | whole | +5 | 5..5
+range | whole | +5 | none
 range | whole | 18446744073709551616 | none
 # range: seconds
 range | seconds | 90 | 90..90
@@ -79,8 +79,8 @@ range | seconds | 10x | none
 range | seconds | >5d | none
 range | seconds | 1:234 | none
 range | seconds | 0:234 | none
-range | seconds | 1:+5 | 65..65
-range | seconds | +1:30 | 90..90
+range | seconds | 1:+5 | none
+range | seconds | +1:30 | none
 range | seconds | +5 | none
 range | seconds | :30 | none
 range | seconds | 1: | none
@@ -101,6 +101,7 @@ range | size | <>5 | none
 range | size | ==5 | none
 range | size | >>5 | none
 range | size | 5x | none
+range | size | +5 | none
 range | size | | none
 # range: age, in whole seconds
 range | age | 7d | -..604799
@@ -122,6 +123,7 @@ range | age | =>7d | none
 range | age | 7 | none
 range | age | 1.5d | none
 range | age | 7x | none
+range | age | +7d | none
 
 # holds: both ends included, open ends
 holds | - | - | 0 | yes
