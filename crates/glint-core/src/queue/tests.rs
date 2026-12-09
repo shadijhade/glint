@@ -5,6 +5,7 @@ use super::plan::{clones_blocks, plan};
 use super::run::{FORCE_WORKERS, SMALL_FILE};
 use super::verify::same;
 use super::*;
+use crate::testing::icacls;
 use glint_model::num::{nearest_f64, usize_from_u64};
 use std::path::Path;
 use std::sync::atomic::AtomicU64;
@@ -105,16 +106,6 @@ fn what_a_job_made_is_told_once_when_it_has_finished() {
     assert_eq!(told(&job).made.len(), 1, "the first word that it's done");
     assert!(told(&job).made.is_empty(), "and never again");
     assert_eq!(told(&job).state, JobState::Done);
-}
-
-/// Changes who may do what with `path`, for the test below and to tidy up after it.
-fn icacls(path: &Path, args: &[&str]) {
-    let run = std::process::Command::new("icacls")
-        .arg(path)
-        .args(args)
-        .output()
-        .unwrap();
-    assert!(run.status.success(), "{run:?}");
 }
 
 #[test]

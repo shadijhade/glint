@@ -24,6 +24,16 @@ pub(crate) fn surrogate_names(dir: &Path) -> (OsString, OsString) {
     (file, folder)
 }
 
+/// Changes who may do what with `path`, for a test and to tidy up after it.
+pub(crate) fn icacls(path: &Path, args: &[&str]) {
+    let run = std::process::Command::new("icacls")
+        .arg(path)
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(run.status.success(), "{run:?}");
+}
+
 /// Makes two files in `dir` with one size and one date, named alike but for an unpaired surrogate (`a\u{D800}` and
 /// `a\u{DBFF}`, then `after`), and gives their paths.
 pub(crate) fn surrogate_twins(dir: &Path, after: &str) -> (PathBuf, PathBuf) {
