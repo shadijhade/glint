@@ -56,12 +56,10 @@ windows = { workspace = true, features = [
     "Win32_UI_Shell_Common",
     "Win32_UI_Shell_PropertiesSystem",
     "Win32_UI_Input_KeyboardAndMouse",
-    "Storage_Streams",
-    "Foundation_Collections",
     # The batch rename dialog's local dates.
     "Win32_System_Time",
-    # The native previews: PDF pages (Windows.Data.Pdf), video and audio (Media Foundation's media engine,
-    # frames copied through a Direct3D 11 texture), WinRT buffers. glint-core already builds most of these.
+    # The native previews: PDF pages (Windows.Data.Pdf), a sound's waveform (Media Foundation's source reader),
+    # WinRT buffers. glint-core already builds most of these; the player's engine is glint-win's.
     "Data_Pdf",
     "Storage",
     "Storage_Streams",
@@ -70,10 +68,6 @@ windows = { workspace = true, features = [
     "Win32_System_WinRT",
     "Win32_System_Variant",
     "Win32_Media_MediaFoundation",
-    "Win32_Graphics_Direct3D",
-    "Win32_Graphics_Direct3D11",
-    "Win32_Graphics_Dxgi",
-    "Win32_Graphics_Dxgi_Common",
     "Win32_Graphics_Imaging",
     # The updater: other Glint processes on the way out (a process snapshot), and whether the connection is metered.
     "Win32_System_Diagnostics_ToolHelp",
