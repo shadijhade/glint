@@ -13,14 +13,23 @@ use std::rc::Rc;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SortKey {
+    /// By name in natural order.
     Name,
+    /// By last write time.
     Modified,
+    /// By the date a photo or video was taken, falling back to the last write time.
     Taken,
+    /// By file type.
     Type,
+    /// By size, with folders by their calculated size when known.
     Size,
+    /// By pixel area of pictures and videos.
     Dimensions,
+    /// By the length of audio and video.
     Duration,
+    /// By the artist from audio tags.
     Artist,
+    /// By the album from audio tags.
     Album,
     /// By label, in the labels' order, no label last.
     Label,
@@ -34,7 +43,9 @@ pub enum SortKey {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Sort {
+    /// What the list is sorted by.
     pub key: SortKey,
+    /// Whether the order is reversed, so descending.
     pub desc: bool,
 }
 
@@ -101,7 +112,9 @@ pub type MarksOf<'f> = dyn Fn(&FileEntry) -> Option<&'f Marks> + 'f;
 /// the order labels sort and group in, and a 0.16 color tag reads as its label: `marks::shown`).
 #[derive(Clone, Copy)]
 pub struct MarkReads<'a, 'f> {
+    /// Reads each entry's marks.
     pub of: &'a MarksOf<'f>,
+    /// The labels, in the order they sort and group in.
     pub labels: &'a [Label],
 }
 
@@ -158,6 +171,7 @@ pub(super) fn entry_itself(entry: &FileEntry) -> &FileEntry {
 /// What a sort reads about an entry besides the entry itself.
 #[derive(Clone, Copy)]
 pub struct Reads<'a, 'f> {
+    /// Reads a folder's calculated size, for sorting folders by size.
     pub size_of: Option<&'a SizeOf<'a>>,
     /// For a sort by date taken; without it, and for a row it says nothing of, the date modified counts.
     pub taken_of: Option<&'a TakenOf<'a>>,

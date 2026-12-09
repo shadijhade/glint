@@ -23,22 +23,29 @@ pub use sort::{
     natural_compare, sort_entries,
 };
 
-/// Windows `FILE_ATTRIBUTE_*` bits the explorer cares about, and some of Glint's own (Windows doesn't use them).
+/// Windows `FILE_ATTRIBUTE_*` bits that Glint reads, and some of Glint's own (Windows doesn't use them).
 pub mod attr {
+    /// `FILE_ATTRIBUTE_READONLY`.
     pub const READONLY: u32 = 0x1;
+    /// `FILE_ATTRIBUTE_HIDDEN`.
     pub const HIDDEN: u32 = 0x2;
+    /// `FILE_ATTRIBUTE_SYSTEM`.
     pub const SYSTEM: u32 = 0x4;
     /// The directory bit the listings set on every folder.
     pub const DIRECTORY: u32 = 0x10;
+    /// `FILE_ATTRIBUTE_REPARSE_POINT`, set on symbolic links, junctions and cloud placeholders.
     pub const REPARSE_POINT: u32 = 0x400;
+    /// `FILE_ATTRIBUTE_OFFLINE`, set when the data isn't available locally.
     pub const OFFLINE: u32 = 0x1000;
     /// In an archive: password-protected.
     pub const ENCRYPTED: u32 = 0x4000;
+    /// `FILE_ATTRIBUTE_RECALL_ON_OPEN`, set when opening the file downloads it.
     pub const RECALL_ON_OPEN: u32 = 0x40000;
     /// Cloud files (OneDrive...): always kept on this device.
     pub const PINNED: u32 = 0x80000;
     /// Cloud files: only online, their space freed up.
     pub const UNPINNED: u32 = 0x0010_0000;
+    /// `FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS`, set when reading the file's data downloads it.
     pub const RECALL_ON_DATA_ACCESS: u32 = 0x40_0000;
     /// Glint's: a cloud file (OneDrive...) that's synced, or on its way (fsx.rs).
     pub const CLOUD: u32 = 0x0080_0000;
@@ -61,13 +68,17 @@ pub mod attr {
 pub struct MediaFacts {
     /// Milliseconds since the Unix epoch.
     pub taken: Option<i64>,
+    /// The width in pixels.
     pub width: Option<u32>,
+    /// The height in pixels.
     pub height: Option<u32>,
     /// Seconds.
     pub duration: Option<f64>,
     /// As the file has them (filters compare them in lower case).
     pub camera: Option<String>,
+    /// The artist from the file's tags.
     pub artist: Option<String>,
+    /// The album from the file's tags.
     pub album: Option<String>,
 }
 
@@ -91,11 +102,13 @@ pub struct FileEntry {
     pub name: String,
     /// The path as Windows has it, unpaired surrogates included.
     pub path: PathBuf,
+    /// Whether the entry is a folder.
     pub dir: bool,
     /// Bytes.
     pub size: u64,
     /// Last write time, ms since the Unix epoch (0 when unknown).
     pub modified: i64,
+    /// The `FILE_ATTRIBUTE_*` bits, with Glint's own from [`attr`].
     pub attrs: u32,
     /// Lowercased name, for sorting and filtering.
     pub lower: String,
@@ -118,11 +131,17 @@ impl FileEntry {
 pub struct RawEntry {
     /// The name as Windows has it.
     pub name: OsString,
+    /// The full path, or `None` in a listing, which leaves it out.
     pub path: Option<PathBuf>,
+    /// Whether the entry is a folder.
     pub dir: bool,
+    /// Bytes.
     pub size: u64,
+    /// Last write time in milliseconds since the Unix epoch, 0 when unknown.
     pub modified: i64,
+    /// The `FILE_ATTRIBUTE_*` bits, with Glint's own from [`attr`].
     pub attrs: u32,
+    /// In the Recycle Bin, the folder the item was deleted from.
     pub origin: Option<PathBuf>,
 }
 
@@ -195,6 +214,7 @@ pub struct InArchive {
     pub entries: u32,
     /// Its list of entries was already in memory; otherwise it took `read_ms` to read.
     pub cached: bool,
+    /// Milliseconds the read took, when it wasn't cached.
     pub read_ms: f64,
 }
 
@@ -251,9 +271,13 @@ pub fn is_online_only(e: &FileEntry) -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum CloudState {
+    /// Changed here and not uploaded yet, or on its way to this device.
     Pending,
+    /// Only online, its space freed.
     Online,
+    /// Always kept on this device.
     Kept,
+    /// Synced and on this device.
     Local,
 }
 
@@ -287,10 +311,15 @@ pub fn is_cloud_file(e: &FileEntry) -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DiffStatus {
+    /// Has no match of the same kind in the other pane.
     Unique,
+    /// Modified later than the match in the other pane.
     Newer,
+    /// Modified earlier than the match in the other pane.
     Older,
+    /// Has the same date as the match but a different size, or is a folder of a different size.
     Differ,
+    /// Matches the other pane's item in date and size.
     Same,
 }
 
