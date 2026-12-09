@@ -2,6 +2,7 @@
 
 use super::{Handle, os_error, wide};
 use crate::num;
+use std::ffi::OsStr;
 use std::io;
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::{ERROR_CANCELLED, HWND};
@@ -30,7 +31,7 @@ pub enum ElevateError {
 /// # Errors
 ///
 /// `Cancelled` when the prompt is declined, and `Io` when `exe` can't be started or its exit code can't be read.
-pub(crate) fn run_elevated(exe: &Path, args: &str, owner: Option<isize>) -> Result<u32, ElevateError> {
+pub(crate) fn run_elevated(exe: &Path, args: &OsStr, owner: Option<isize>) -> Result<u32, ElevateError> {
     let verb = wide("runas");
     let file = wide(exe);
     let params = wide(args);

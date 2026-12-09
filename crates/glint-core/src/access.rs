@@ -36,7 +36,7 @@ pub async fn grant_access(window: Window, path: String) -> Result<&'static str, 
     spawn_blocking(move || {
         let path = fsx::normalize(&path)?;
         let bundled = || crate::index::bundled().map_err(std::io::Error::other);
-        match access::request(bundled, &path, owner) {
+        match access::request(bundled, Path::new(&path), owner) {
             Ok(()) => Ok(if fsx::probe(Path::new(&path)).is_ok() {
                 "granted"
             } else {

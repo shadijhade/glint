@@ -9,7 +9,9 @@
 
 use crate::client::{ElevatedError, run_elevated};
 use crate::win::{self, Sid};
+use std::ffi::{OsStr, OsString};
 use std::io;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::ERROR_ACCESS_DENIED;
 use windows::Win32::Storage::FileSystem::{
@@ -76,17 +78,24 @@ fn failure(error: io::Error) -> Failure {
 ///
 /// `NotAFolder` when `path` isn't a folder on a drive of this PC, or is a link; `Other` when its attributes can't be
 /// read.
-fn local_folder(path: &str) -> Result<(), Failure> {
-    let a_root = |root: &&str| root.starts_with(|c: char| c.is_ascii_alphabetic()) && root.ends_with(":\\");
-    let root = path.get(..3).filter(a_root).ok_or(Failure::NotAFolder)?;
-    if win::drive_type(root) == win::DRIVE_REMOTE {
+fn local_folder(path: &Path) -> Result<(), Failure> {
+    let root = drive_root(path).ok_or(Failure::NotAFolder)?;
+    if win::drive_type(&root) == win::DRIVE_REMOTE {
         return Err(Failure::NotAFolder);
     }
-    let attrs = win::file_attributes(Path::new(path))?;
+    let attrs = win::file_attributes(path)?;
     if attrs & FILE_ATTRIBUTE_DIRECTORY.0 == 0 || attrs & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 {
         return Err(Failure::NotAFolder);
     }
     Ok(())
+}
+
+/// The drive root `path` starts with, such as "C:\", or `None` when it starts with anything else.
+fn drive_root(path: &Path) -> Option<String> {
+    match path.as_os_str().as_encoded_bytes() {
+        [letter, b':', b'\\', ..] if letter.is_ascii_alphabetic() => Some(format!("{}:\\", char::from(*letter))),
+        _ => None,
+    }
 }
 
 /// Gives the account `sid` read access to the folder `path` and everything in it. The rest of its permissions
@@ -96,30 +105,36 @@ fn local_folder(path: &str) -> Result<(), Failure> {
 ///
 /// `NotAFolder` when `path` isn't a local folder; `Refused` when Windows won't let its permissions change; `Other`
 /// when `sid` isn't a SID or Windows fails any other way.
-pub fn grant(path: &str, sid: &str) -> Result<(), Failure> {
+pub fn grant(path: &Path, sid: &str) -> Result<(), Failure> {
     let user = Sid::parse(sid)?;
     local_folder(path)?;
-    win::grant_inherited_access(Path::new(path), &user, READ_AND_EXECUTE).map_err(failure)
+    win::grant_inherited_access(path, &user, READ_AND_EXECUTE).map_err(failure)
 }
 
 /// Quotes one command-line argument so the C runtime's rules, which Rust's `args` follow, read it back
-/// unchanged. Backslashes before a quote, or before the closing quote, are doubled ("C:\").
-pub(crate) fn quote(arg: &str) -> String {
-    let mut out = String::from("\"");
+/// unchanged. Backslashes before a quote, or before the closing quote, are doubled ("C:\"). It reads UTF-16 units,
+/// so a name that isn't valid Unicode stays whole.
+pub(crate) fn quote(arg: &OsStr) -> OsString {
+    let (backslash, quote_mark) = (u16::from(b'\\'), u16::from(b'"'));
+    let mut out = vec![quote_mark];
     let mut backslashes = 0;
-    for c in arg.chars() {
-        if c == '\\' {
+    for unit in arg.encode_wide() {
+        if unit == backslash {
             backslashes += 1;
             continue;
         }
-        let escaped = if c == '"' { backslashes * 2 + 1 } else { backslashes };
-        out.extend(std::iter::repeat_n('\\', escaped));
-        out.push(c);
+        let escaped = if unit == quote_mark {
+            backslashes * 2 + 1
+        } else {
+            backslashes
+        };
+        out.extend(std::iter::repeat_n(backslash, escaped));
+        out.push(unit);
         backslashes = 0;
     }
-    out.extend(std::iter::repeat_n('\\', backslashes * 2));
-    out.push('"');
-    out
+    out.extend(std::iter::repeat_n(backslash, backslashes * 2));
+    out.push(quote_mark);
+    OsString::from_wide(&out)
 }
 
 /// Gets the user running the app into the folder: as themselves when they may change its
@@ -131,14 +146,20 @@ pub(crate) fn quote(arg: &str) -> String {
 /// Any error from `grant` but `Refused`, which is tried again elevated: then `Cancelled` when the administrator
 /// approval is declined, what the elevated run failed with (`NotAFolder`, `Refused` or `Other`), and `Other` when the
 /// user's SID or the bundled executable can't be had or the run can't start.
-pub fn request(bundled: impl FnOnce() -> io::Result<PathBuf>, path: &str, owner: Option<isize>) -> Result<(), Failure> {
+pub fn request(
+    bundled: impl FnOnce() -> io::Result<PathBuf>,
+    path: &Path,
+    owner: Option<isize>,
+) -> Result<(), Failure> {
     let sid = win::current_user_sid()?;
     match grant(path, &sid) {
         Err(Failure::Refused) => {}
         done => return done,
     }
     let exe = bundled()?;
-    match run_elevated(&exe, &format!("grant {sid} {}", quote(path)), owner) {
+    let mut args = OsString::from(format!("grant {sid} "));
+    args.push(quote(path.as_os_str()));
+    match run_elevated(&exe, &args, owner) {
         Ok(0) => Ok(()),
         Ok(code) => Err(Failure::from_exit_code(code)),
         Err(ElevatedError::Cancelled) => Err(Failure::Cancelled),
@@ -168,10 +189,45 @@ mod tests {
 
     #[test]
     fn quotes_arguments_as_the_runtime_reads_them() {
-        assert_eq!(quote(r"C:\PerfLogs"), r#""C:\PerfLogs""#);
-        assert_eq!(quote(r"C:\"), r#""C:\\""#);
-        assert_eq!(quote(r"C:\My Folder\sub\"), r#""C:\My Folder\sub\\""#);
-        assert_eq!(quote(r#"a\"b"#), r#""a\\\"b""#);
+        let quoted = |arg: &str| quote(OsStr::new(arg));
+        assert_eq!(quoted(r"C:\PerfLogs"), r#""C:\PerfLogs""#);
+        assert_eq!(quoted(r"C:\"), r#""C:\\""#);
+        assert_eq!(quoted(r"C:\My Folder\sub\"), r#""C:\My Folder\sub\\""#);
+        assert_eq!(quoted(r#"a\"b"#), r#""a\\\"b""#);
+        // "C:\a\u{D800}\", with an unpaired surrogate, which stays as it is.
+        let arg = OsString::from_wide(&[0x43, 0x3A, 0x5C, 0x61, 0xD800, 0x5C]);
+        let units: Vec<u16> = quote(&arg).encode_wide().collect();
+        assert_eq!(units, [0x22, 0x43, 0x3A, 0x5C, 0x61, 0xD800, 0x5C, 0x5C, 0x22]);
+    }
+
+    #[test]
+    fn a_local_folder_starts_with_a_drive_letter() {
+        assert_eq!(drive_root(Path::new(r"C:\PerfLogs")).as_deref(), Some(r"C:\"));
+        assert_eq!(drive_root(Path::new(r"d:\")).as_deref(), Some(r"d:\"));
+        for path in [
+            r"\\server\share",
+            r"\\?\C:\PerfLogs",
+            "C:",
+            "C:PerfLogs",
+            r"1:\PerfLogs",
+            "PerfLogs",
+        ] {
+            assert_eq!(drive_root(Path::new(path)), None, "{path}");
+        }
+    }
+
+    #[test]
+    fn opens_a_folder_whose_name_isnt_valid_unicode() {
+        // "glint-access-<pid>-\u{D800}", with an unpaired surrogate. The test owns it, so it may change who opens it.
+        let mut name: Vec<u16> = format!("glint-access-{}-", std::process::id()).encode_utf16().collect();
+        name.push(0xD800);
+        let dir = std::env::temp_dir().join(OsString::from_wide(&name));
+        crate::remove_test_files(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let me = win::current_user_sid().unwrap();
+        let result = grant(&dir, &me);
+        crate::remove_test_files(&dir);
+        result.unwrap();
     }
 
     fn icacls(path: &Path, args: &[&str]) -> String {
@@ -203,7 +259,7 @@ mod tests {
             assert!(std::fs::read_dir(&dir).is_err(), "the folder starts out locked");
         }
 
-        let result = grant(&dir.to_string_lossy(), &me);
+        let result = grant(&dir, &me);
         let acl = icacls(&dir, &[]);
         let inside = std::fs::read_to_string(dir.join("sub").join("notes.txt"));
         // Restored before anything can fail, so the folder can be deleted.
@@ -227,11 +283,14 @@ mod tests {
         let file = dir.join("a.txt");
         std::fs::write(&file, "x").unwrap();
         let me = win::current_user_sid().unwrap();
-        let file_result = grant(&file.to_string_lossy(), &me);
-        let bad_sid = grant(&dir.to_string_lossy(), "S-1-5-21)(A;;GA;;;WD");
+        let file_result = grant(&file, &me);
+        let bad_sid = grant(&dir, "S-1-5-21)(A;;GA;;;WD");
         crate::remove_test_files(&dir);
         assert!(matches!(file_result, Err(Failure::NotAFolder)));
-        assert!(matches!(grant(r"\\server\share\folder", &me), Err(Failure::NotAFolder)));
+        assert!(matches!(
+            grant(Path::new(r"\\server\share\folder"), &me),
+            Err(Failure::NotAFolder)
+        ));
         assert!(matches!(bad_sid, Err(Failure::Other(_))));
     }
 }

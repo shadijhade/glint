@@ -2,6 +2,7 @@
 
 use crate::install::StepError;
 use crate::win;
+use std::ffi::OsStr;
 use std::io;
 use std::path::Path;
 
@@ -40,7 +41,7 @@ impl From<win::ElevateError> for ElevatedError {
 /// # Errors
 ///
 /// `Cancelled` when the UAC prompt is declined, and `Io` when `exe` can't be started, or its exit code can't be read.
-pub(crate) fn run_elevated(exe: &Path, args: &str, owner: Option<isize>) -> Result<u32, ElevatedError> {
+pub(crate) fn run_elevated(exe: &Path, args: &OsStr, owner: Option<isize>) -> Result<u32, ElevatedError> {
     Ok(win::run_elevated(exe, args, owner)?)
 }
 
@@ -53,7 +54,7 @@ pub(crate) fn run_elevated(exe: &Path, args: &str, owner: Option<isize>) -> Resu
 /// declined, and `Step` when the installer fails at a step.
 pub fn enable(bundled: &Path, owner: Option<isize>, package: Option<&str>) -> Result<(), ElevatedError> {
     let sid = win::current_user_sid()?;
-    match run_elevated(bundled, &install_args(&sid, package), owner)? {
+    match run_elevated(bundled, OsStr::new(&install_args(&sid, package)), owner)? {
         0 => Ok(()),
         code => Err(StepError::from_exit_code(code).into()),
     }
@@ -70,7 +71,7 @@ pub(super) fn install_args(sid: &str, package: Option<&str>) -> String {
 ///
 /// As `enable`.
 pub fn disable(bundled: &Path, owner: Option<isize>) -> Result<(), ElevatedError> {
-    match run_elevated(bundled, "uninstall", owner)? {
+    match run_elevated(bundled, OsStr::new("uninstall"), owner)? {
         0 => Ok(()),
         code => Err(StepError::from_exit_code(code).into()),
     }

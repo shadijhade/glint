@@ -8,7 +8,7 @@ use crate::tree::{ROOT, Rec, Search, Tree};
 use crate::volume::Volume;
 use crate::{access, install, proto, service, snapshot, update, win};
 use glint_query::Filters;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -63,8 +63,14 @@ fn ms(since: Instant) -> f64 {
 /// Runs the command line; returns the process exit code.
 pub fn main() -> i32 {
     let raw: Vec<OsString> = std::env::args_os().skip(1).collect();
-    // Commands and flags are matched as text. The update commands open their files by the paths in `raw`, which
-    // keep names that aren't valid Unicode whole.
+    if let Some(arg) = refused_argument(&raw) {
+        return fail(&format!(
+            "{}: not valid Unicode, which this command can't take",
+            arg.display()
+        ));
+    }
+    // Commands and flags are matched as text. After `refused_argument`, every argument is valid Unicode except the
+    // paths that `grant` and the update commands take from `raw`.
     let args: Vec<String> = raw.iter().map(|arg| arg.to_string_lossy().into_owned()).collect();
     let rest = args.get(1..).unwrap_or_default();
     let raw_rest = raw.get(1..).unwrap_or_default();
@@ -99,7 +105,7 @@ pub fn main() -> i32 {
                 failure.exit_code()
             }
         },
-        Some("grant") if rest.len() == 2 => match access::grant(&rest[1], &rest[0]) {
+        Some("grant") if rest.len() == 2 => match access::grant(Path::new(&raw_rest[1]), &rest[0]) {
             Ok(()) => 0,
             Err(failure) => {
                 eprintln!("{failure}");
@@ -158,13 +164,34 @@ pub fn main() -> i32 {
     }
 }
 
+/// The first argument that isn't valid Unicode, when the command takes its arguments as text. `grant` and the
+/// update commands don't: they open their paths as given, so a name that isn't valid Unicode stays whole.
+fn refused_argument(raw: &[OsString]) -> Option<&OsStr> {
+    let keeps_paths = matches!(
+        raw.first().and_then(|command| command.to_str()),
+        Some("grant" | "verify-update" | "update")
+    );
+    if keeps_paths {
+        return None;
+    }
+    raw.iter().find(|arg| arg.to_str().is_none()).map(OsString::as_os_str)
+}
+
+/// A file `read_signed` couldn't read, the update or its signature.
+#[derive(Debug, thiserror::Error)]
+#[error("{}: {source}", .path.display())]
+struct Unreadable {
+    path: PathBuf,
+    source: std::io::Error,
+}
+
 /// Reads FILE and its signature for the arguments `FILE [SIG]`. Without SIG, the signature is FILE's path with
 /// `.sig` added.
 ///
 /// # Errors
 ///
-/// The message to print when either can't be read, naming the one that can't.
-fn read_signed(args: &[OsString]) -> Result<(Vec<u8>, String), String> {
+/// When either can't be read, naming the one that can't.
+fn read_signed(args: &[OsString]) -> Result<(Vec<u8>, String), Unreadable> {
     let file = Path::new(&args[0]);
     let signature_path = args.get(1).map_or_else(
         || {
@@ -174,11 +201,15 @@ fn read_signed(args: &[OsString]) -> Result<(Vec<u8>, String), String> {
         },
         PathBuf::from,
     );
-    match (std::fs::read(file), std::fs::read_to_string(&signature_path)) {
-        (Ok(exe), Ok(signature)) => Ok((exe, signature)),
-        (Err(e), _) => Err(format!("{}: {e}", file.display())),
-        (_, Err(e)) => Err(format!("{}: {e}", signature_path.display())),
-    }
+    let exe = std::fs::read(file).map_err(|source| Unreadable {
+        path: file.to_owned(),
+        source,
+    })?;
+    let signature = std::fs::read_to_string(&signature_path).map_err(|source| Unreadable {
+        path: signature_path.clone(),
+        source,
+    })?;
+    Ok((exe, signature))
 }
 
 /// For a release (scripts/sign-service.mjs): FILE must be this very version of the service, signed with
@@ -186,7 +217,7 @@ fn read_signed(args: &[OsString]) -> Result<(Vec<u8>, String), String> {
 fn verify_update(args: &[OsString]) -> i32 {
     let (exe, signature) = match read_signed(args) {
         Ok(read) => read,
-        Err(message) => return fail(&message),
+        Err(unreadable) => return fail(&unreadable.to_string()),
     };
     let Some(key) = update::update_key() else {
         return fail("This build has no update key (update-pubkey.txt)");
@@ -216,7 +247,7 @@ fn verify_update(args: &[OsString]) -> i32 {
 fn send_update(args: &[OsString]) -> i32 {
     let (exe, signature) = match read_signed(args) {
         Ok(read) => read,
-        Err(message) => return fail(&message),
+        Err(unreadable) => return fail(&unreadable.to_string()),
     };
     let started = Instant::now();
     match client::update(&exe, &signature) {
@@ -674,6 +705,38 @@ mod tests {
     use std::os::windows::ffi::OsStringExt;
 
     #[test]
+    fn only_grant_and_the_update_commands_take_arguments_that_arent_valid_unicode() {
+        // "C:\\\u{D800}", with an unpaired surrogate.
+        let path = OsString::from_wide(&[0x43, 0x3A, 0x5C, 0xD800]);
+        let line = |args: &[&str]| -> Vec<OsString> {
+            args.iter()
+                .map(|arg| {
+                    if *arg == "PATH" {
+                        path.clone()
+                    } else {
+                        OsString::from(arg)
+                    }
+                })
+                .collect()
+        };
+        for refused in [
+            &["sizes", "PATH"][..],
+            &["search", "x", "--in", "PATH"],
+            &["usage", "PATH"],
+        ] {
+            assert_eq!(refused_argument(&line(refused)), Some(path.as_os_str()), "{refused:?}");
+        }
+        for taken in [
+            &["grant", "S-1-5-18", "PATH"][..],
+            &["update", "PATH"],
+            &["verify-update", "PATH"],
+            &["sizes", "C:\\"],
+        ] {
+            assert_eq!(refused_argument(&line(taken)), None, "{taken:?}");
+        }
+    }
+
+    #[test]
     fn the_update_commands_read_files_whose_names_are_not_valid_unicode() {
         let dir = std::env::temp_dir().join(format!("shadui-index-cli-{}", std::process::id()));
         crate::remove_test_files(&dir);
@@ -685,11 +748,13 @@ mod tests {
         std::fs::write(&file, b"MZ").unwrap();
         std::fs::write(&signature, "signed").unwrap();
         let read = (b"MZ".to_vec(), "signed".to_string());
-        assert_eq!(read_signed(&[file.clone().into_os_string()]), Ok(read.clone()));
-        assert_eq!(read_signed(&[file.into_os_string(), signature]), Ok(read));
+        assert_eq!(read_signed(&[file.clone().into_os_string()]).unwrap(), read);
+        assert_eq!(read_signed(&[file.into_os_string(), signature]).unwrap(), read);
         // A file that isn't there is named as before, with U+FFFD for the surrogate.
         let missing = dir.join(OsString::from_wide(&[0x62, 0xD800]));
-        let message = read_signed(&[missing.clone().into_os_string()]).unwrap_err();
+        let message = read_signed(&[missing.clone().into_os_string()])
+            .unwrap_err()
+            .to_string();
         assert!(
             message.starts_with(&format!("{}: ", missing.to_string_lossy())),
             "{message}"
