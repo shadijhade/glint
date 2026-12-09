@@ -1070,7 +1070,7 @@ impl Updater {
         // Settings, the history and the rest are written now, before anything can end the process.
         persistence::save_now(cx);
         let app = cx.try_global::<core_bridge::Core>().map(|core| core.app.clone());
-        let stopping = core_bridge::run(async move {
+        let stopping = glint_core::host::async_runtime::spawn(async move {
             use glint_core::host::Manager;
             if let Some(state) = app.as_ref().and_then(Manager::try_state::<glint_core::AppState>) {
                 let _ = glint_core::stop_tools(state).await;
