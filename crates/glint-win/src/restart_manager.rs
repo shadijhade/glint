@@ -4,14 +4,9 @@ use crate::error::{CallError, Named};
 use crate::text::{until_zero, wide};
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
-use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::{Path, PathBuf};
 use std::ptr;
-use windows::Win32::Foundation::{ERROR_MORE_DATA, FILETIME, HANDLE, WIN32_ERROR};
-use windows::Win32::System::Threading::{
-    OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
-};
-use windows::core::PWSTR;
+use windows::Win32::Foundation::{ERROR_MORE_DATA, FILETIME, WIN32_ERROR};
 
 const CCH_RM_SESSION_KEY: usize = 32;
 const CCH_RM_MAX_APP_NAME: usize = 255;
@@ -179,25 +174,7 @@ impl Process {
     /// The path of the program the process runs. `None` when the process has ended or Windows won't say.
     #[must_use]
     pub fn image_path(&self) -> Option<PathBuf> {
-        // SAFETY: no pointers. The handle it gives is owned below.
-        let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, self.id) }.ok()?;
-        // SAFETY: a handle just opened, which nothing else owns or closes.
-        let process = unsafe { OwnedHandle::from_raw_handle(process.0) };
-        let mut path = [0u16; 1024];
-        let mut size = u32::try_from(path.len()).unwrap_or(u32::MAX);
-        // SAFETY: the handle is open until `process` is dropped, after the call; `path` has the `size` units the call is
-        // told of.
-        unsafe {
-            QueryFullProcessImageNameW(
-                HANDLE(process.as_raw_handle()),
-                PROCESS_NAME_WIN32,
-                PWSTR(path.as_mut_ptr()),
-                &raw mut size,
-            )
-        }
-        .ok()?;
-        let path = path.get(..size as usize)?;
-        (!path.is_empty()).then(|| PathBuf::from(OsString::from_wide(path)))
+        crate::process::image_path(self.id)
     }
 }
 
