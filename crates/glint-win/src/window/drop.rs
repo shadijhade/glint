@@ -43,8 +43,11 @@ const LOGICAL_PERFORMED_DROP_EFFECT: &str = "Logical Performed DropEffect";
 /// The modifier keys held during a drag.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Keys {
+    /// Shift.
     pub shift: bool,
+    /// Ctrl.
     pub control: bool,
+    /// Alt.
     pub alt: bool,
 }
 
@@ -53,6 +56,7 @@ pub struct Keys {
 pub struct Drag {
     /// The pointer, on the screen.
     pub at: Point,
+    /// The modifier keys held.
     pub keys: Keys,
     /// What the source lets a drop do.
     pub allowed: DropEffect,
@@ -66,7 +70,9 @@ pub enum DropIcon {
     Source,
     /// Nothing can be dropped here.
     None,
+    /// The items are copied.
     Copy,
+    /// The items are moved.
     Move,
     /// A shortcut is made.
     Link,
@@ -87,6 +93,7 @@ impl DropIcon {
 /// What the dragged picture says a drop does: words beside an icon.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Description {
+    /// The icon beside the words.
     pub icon: DropIcon,
     /// The words, with `%1` standing for `insert`. Windows shows the first 259 UTF-16 units of each.
     pub message: String,
@@ -97,7 +104,9 @@ pub struct Description {
 /// What a drop would do now, and what the dragged picture says about it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Reply {
+    /// What a drop would do.
     pub effect: DropEffect,
+    /// What the dragged picture says.
     pub description: Description,
 }
 

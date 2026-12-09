@@ -11,7 +11,9 @@ use windows::core::PCWSTR;
 /// A hash that CNG makes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Algorithm {
+    /// MD5.
     Md5,
+    /// SHA-1.
     Sha1,
 }
 

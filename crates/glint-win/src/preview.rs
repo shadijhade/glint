@@ -54,7 +54,9 @@ impl Previewer {
 /// The colors a previewer that takes them draws with, as `0x00BBGGRR`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Colors {
+    /// What it fills its area with.
     pub background: u32,
+    /// What it writes text in.
     pub text: u32,
 }
 

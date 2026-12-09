@@ -22,15 +22,18 @@ use windows::Win32::Storage::FileSystem::{
 };
 use windows::core::PCWSTR;
 
-/// One file's slices: (offset, length) each.
+/// One file's slices to read.
 #[derive(Debug)]
 pub struct Ask<'a> {
+    /// The file.
     pub path: &'a Path,
+    /// Each slice's offset and length, in bytes.
     pub slices: Vec<(u64, u32)>,
 }
 
-/// What came back for one file: each slice's bytes (shorter at the end of the file); None when it couldn't be opened.
+/// What came back for one file that could be opened.
 pub struct Got {
+    /// Each slice's bytes, in the order asked for, shorter at the end of the file.
     pub slices: Vec<Vec<u8>>,
 }
 

@@ -525,9 +525,13 @@ impl From<HWND> for Hwnd {
 /// A rectangle in pixels: its left and top edges, and the right and bottom ones just past it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Rect {
+    /// The left edge.
     pub left: i32,
+    /// The top edge.
     pub top: i32,
+    /// The right edge, just past the last column.
     pub right: i32,
+    /// The bottom edge, just past the last row.
     pub bottom: i32,
 }
 
@@ -570,19 +574,21 @@ impl From<Rect> for RECT {
 /// A point in pixels.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Point {
+    /// Pixels from the left.
     pub x: i32,
+    /// Pixels from the top.
     pub y: i32,
 }
 
 impl From<POINT> for Point {
-    fn from(point: POINT) -> Self {
-        Self { x: point.x, y: point.y }
+    fn from(POINT { x, y }: POINT) -> Self {
+        Self { x, y }
     }
 }
 
 impl From<Point> for POINT {
-    fn from(point: Point) -> Self {
-        Self { x: point.x, y: point.y }
+    fn from(Point { x, y }: Point) -> Self {
+        Self { x, y }
     }
 }
 

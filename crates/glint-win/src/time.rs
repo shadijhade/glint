@@ -15,6 +15,7 @@ pub enum TimeError {
     /// The time is before 1601, or too late for a `FILETIME`.
     #[error("the time is outside the range of a FILETIME")]
     OutOfRange,
+    /// A call to Windows failed.
     #[error(transparent)]
     Call(#[from] CallError),
 }

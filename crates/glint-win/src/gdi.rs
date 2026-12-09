@@ -334,7 +334,9 @@ pub(crate) unsafe fn read(bitmap: HBITMAP, max_side: u32) -> Option<Pixels> {
 /// A picture's pixels.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pixels {
+    /// Width in pixels.
     pub width: usize,
+    /// Height in pixels.
     pub height: usize,
     /// Each pixel as blue, green, red and alpha, row by row from the top, as GDI gives them.
     pub bgra: Vec<u8>,

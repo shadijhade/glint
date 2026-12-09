@@ -8,6 +8,7 @@
 // A test panics when it fails. clippy.toml's check-private-items, there so that private unsafe functions document
 // their safety, also makes missing_panics_doc ask every test function for a section saying so.
 #![cfg_attr(test, expect(clippy::missing_panics_doc, reason = "tests panic when they fail"))]
+#![warn(missing_docs)]
 
 mod abi;
 pub mod clipboard;

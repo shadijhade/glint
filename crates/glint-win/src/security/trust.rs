@@ -28,8 +28,9 @@ use windows::core::{HRESULT, PCWSTR, w};
 pub struct Verdict {
     /// Success when the signature holds, or why it doesn't.
     pub status: HRESULT,
-    /// Who signed it (its certificate's name), and who issued that certificate.
+    /// Who signed it: its certificate's name.
     pub signer: Option<String>,
+    /// Who issued the signer's certificate.
     pub issuer: Option<String>,
     /// When it was signed, by its timestamp, in a `FILETIME`'s 100 ns ticks, when it has one.
     pub signed_at: Option<i64>,

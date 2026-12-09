@@ -21,14 +21,25 @@ use windows::core::{HSTRING, Interface as _, PCWSTR, create_instance};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pick<'a> {
     /// Existing files, of the kinds in `types` (the first selected, every file when there are none).
-    Files { multiple: bool, types: &'a [FileType<'a>] },
+    Files {
+        /// More than one may be picked.
+        multiple: bool,
+        /// The kinds of file the list offers.
+        types: &'a [FileType<'a>],
+    },
     /// Existing folders.
-    Folders { multiple: bool },
+    Folders {
+        /// More than one may be picked.
+        multiple: bool,
+    },
     /// Where to save a file, suggesting `file_name`. The picker asks before it replaces a file, and a name typed
     /// without an extension gets `default_extension`.
     Save {
+        /// The name it suggests.
         file_name: &'a OsStr,
+        /// The kinds of file the list offers.
         types: &'a [FileType<'a>],
+        /// The extension, without its dot (`csv`), that a name typed without one gets.
         default_extension: Option<&'a str>,
     },
 }
@@ -45,6 +56,7 @@ pub struct FileType<'a> {
 /// A picker to show.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Picker<'a> {
+    /// What it picks.
     pub pick: Pick<'a>,
     /// The title. Windows' own when `None`.
     pub title: Option<&'a str>,

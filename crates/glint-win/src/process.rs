@@ -132,6 +132,7 @@ pub enum OpenError {
     /// No process has that id: it has ended, or never ran.
     #[error("there is no such process")]
     NoSuchProcess,
+    /// A call to Windows failed.
     #[error(transparent)]
     Call(#[from] CallError),
 }

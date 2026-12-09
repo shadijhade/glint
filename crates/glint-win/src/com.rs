@@ -21,6 +21,7 @@ use windows::core::PWSTR;
 /// never joins an apartment of its own uses it as the implicit MTA. A thread already in a single-threaded apartment
 /// stays in it.
 pub fn mta() {
+    // The process has one MTA, so one call makes it for every thread.
     static MADE: Once = Once::new();
     MADE.call_once(|| {
         // It fails only when COM can't start at all, and then every COM call says so itself.

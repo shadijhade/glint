@@ -47,6 +47,7 @@ pub enum LocaleError {
     /// Windows' answer isn't valid UTF-16.
     #[error("Windows' answer isn't valid UTF-16")]
     NotUtf16,
+    /// A call to Windows failed.
     #[error(transparent)]
     Call(#[from] CallError),
 }
@@ -65,13 +66,16 @@ pub enum Setting {
 /// Whether a time of day is written with its seconds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Seconds {
+    /// With its seconds.
     Shown,
+    /// Without them.
     Hidden,
 }
 
 /// A calendar date and a time of day, for a locale to write.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Moment {
+    /// The year, as 2026.
     pub year: u16,
     /// 1 for January.
     pub month: u16,
@@ -79,8 +83,11 @@ pub struct Moment {
     pub day_of_week: u16,
     /// 1 for the first of the month.
     pub day: u16,
+    /// 0 to 23.
     pub hour: u16,
+    /// 0 to 59.
     pub minute: u16,
+    /// 0 to 59.
     pub second: u16,
 }
 
