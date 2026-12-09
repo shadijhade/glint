@@ -28,10 +28,6 @@ pub mod find;
 pub mod fsx;
 pub mod gallery;
 pub mod host;
-#[expect(
-    unused_qualifications,
-    reason = "two paths in the update functions, which change only with the user's word"
-)]
 pub mod index;
 pub mod jq;
 pub mod lens;

@@ -232,7 +232,7 @@ fn listed(hit: HitOf<PathBuf>) -> Entry {
 /// # Errors
 ///
 /// When this program's own path can't be read, or the service's executable isn't next to it.
-pub(crate) fn bundled() -> Result<std::path::PathBuf, String> {
+pub(crate) fn bundled() -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let service = exe.with_file_name(shadui_index::SERVICE_EXE);
     if service.exists() {
@@ -265,7 +265,7 @@ pub(crate) fn bundled() -> Result<std::path::PathBuf, String> {
 fn update_quietly() -> Result<(), String> {
     use shadui_index::{client, update};
     let running = client::status().map_err(|e| e.to_string())?.version;
-    if !update::newer(shadui_index::VERSION, &running) {
+    if !newer(shadui_index::VERSION, &running) {
         return Err(format!(
             "the service runs {running}, which this app ({}) doesn't update",
             shadui_index::VERSION
