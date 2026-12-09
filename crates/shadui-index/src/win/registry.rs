@@ -1,7 +1,9 @@
 //! The registry, and the values the service reads there.
 
 use super::{os_error, wide};
+use std::ffi::OsString;
 use std::io;
+use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
 use windows::Win32::Foundation::ERROR_SUCCESS;
 use windows::Win32::System::Registry::{
@@ -74,16 +76,36 @@ impl Key {
         Ok(buf)
     }
 
-    /// A `REG_SZ` or `REG_EXPAND_SZ` value (expanded).
+    /// A `REG_SZ` or `REG_EXPAND_SZ` value (expanded), up to its first NUL.
     ///
     /// # Errors
     ///
     /// `NotFound` when the key has no such value, and any other error from reading it, as `get` gives.
-    pub(crate) fn string(&self, name: &str) -> io::Result<String> {
-        let buf = self.get(name, RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ)?;
+    fn units(&self, name: &str) -> io::Result<Vec<u16>> {
+        let mut buf = self.get(name, RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ)?;
         // Windows expands a value in place, which can leave characters of the original after the NUL.
-        let text = buf.split(|&unit| unit == 0).next().unwrap_or_default();
-        Ok(String::from_utf16_lossy(text))
+        let end = buf.iter().position(|&unit| unit == 0).unwrap_or(buf.len());
+        buf.truncate(end);
+        Ok(buf)
+    }
+
+    /// A `REG_SZ` or `REG_EXPAND_SZ` value (expanded), as text.
+    ///
+    /// # Errors
+    ///
+    /// As `units`.
+    pub(crate) fn string(&self, name: &str) -> io::Result<String> {
+        // For values that are names or versions. A path is read whole by `path`.
+        self.units(name).map(|units| String::from_utf16_lossy(&units))
+    }
+
+    /// A `REG_SZ` or `REG_EXPAND_SZ` value (expanded) that is a path, with every unit of its names.
+    ///
+    /// # Errors
+    ///
+    /// As `units`.
+    pub(crate) fn path(&self, name: &str) -> io::Result<PathBuf> {
+        self.units(name).map(|units| PathBuf::from(OsString::from_wide(&units)))
     }
 
     /// A `REG_MULTI_SZ` value's strings.
@@ -93,6 +115,7 @@ impl Key {
     /// As `string`.
     pub(crate) fn strings(&self, name: &str) -> io::Result<Vec<String>> {
         let buf = self.get(name, RRF_RT_REG_MULTI_SZ)?;
+        // For values that list names, such as accounts' SIDs.
         Ok(buf
             .split(|&u| u == 0)
             .filter(|s| !s.is_empty())
@@ -143,7 +166,8 @@ pub(crate) fn data_dir() -> io::Result<PathBuf> {
         r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\S-1-5-18",
         false,
     )?;
-    Ok(PathBuf::from(profiles.string("ProfileImagePath")?)
+    Ok(profiles
+        .path("ProfileImagePath")?
         .join("AppData")
         .join("Local")
         .join("ShadUI Ripgrep")
@@ -173,13 +197,14 @@ pub(crate) fn windows_version() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::windows::ffi::OsStrExt;
+    use std::path::Path;
     use windows::Win32::System::Registry::{KEY_READ, KEY_WRITE, REG_PROCESS_APPKEY, RegLoadAppKeyW};
+    use windows::core::HSTRING;
 
-    #[test]
-    fn writes_and_reads_registry_values() {
-        // A hive loaded from a file, so nothing is written to this PC's registry.
-        let dir = std::env::temp_dir().join(format!("shadui-index-registry-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+    /// The root of a hive loaded from a file in `dir`, so nothing is written to this PC's registry.
+    fn app_hive(dir: &Path) -> Key {
+        std::fs::create_dir_all(dir).unwrap();
         let file = wide(dir.join("hive"));
         let mut hive = HKEY::default();
         // SAFETY: `file` ends in a NUL and outlives the call, and `hive` is a local.
@@ -194,7 +219,13 @@ mod tests {
         })
         .unwrap();
         // SAFETY: `RegLoadAppKeyW` just opened `hive`; nothing else owns or closes it.
-        let key = Key(unsafe { windows_registry::Key::from_raw(hive.0) });
+        Key(unsafe { windows_registry::Key::from_raw(hive.0) })
+    }
+
+    #[test]
+    fn writes_and_reads_registry_values() {
+        let dir = std::env::temp_dir().join(format!("shadui-index-registry-{}", std::process::id()));
+        let key = app_hive(&dir);
         assert_eq!(key.string("Package").unwrap_err().kind(), io::ErrorKind::NotFound);
         assert!(!key.delete("Package").unwrap());
         for text in ["Glint.Tést_4cqh9yg7jc6m4", ""] {
@@ -218,6 +249,19 @@ mod tests {
         assert_eq!(key.string("Profile").unwrap(), expanded);
         assert!(key.delete("Package").unwrap());
         assert!(key.string("Package").is_err());
+        drop(key);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_path_keeps_every_unit_of_a_folder_named_with_an_unpaired_surrogate() {
+        let dir = std::env::temp_dir().join(format!("shadui-index-registry-path-{}", std::process::id()));
+        let folder = dir.join(OsString::from_wide(&[0x0061, 0xD800, 0x0062]));
+        std::fs::create_dir_all(&folder).unwrap();
+        let key = app_hive(&dir);
+        let units: Vec<u16> = folder.as_os_str().encode_wide().collect();
+        key.0.set_hstring("Profile", &HSTRING::from_wide(&units)).unwrap();
+        assert!(key.path("Profile").unwrap().is_dir());
         drop(key);
         std::fs::remove_dir_all(&dir).unwrap();
     }

@@ -70,6 +70,8 @@ fn parse_record(r: &[u8]) -> Option<UsnRecord> {
         attrs: u32_at(r, rest + 28)?,
         file,
         parent,
+        // Only the history reads the name, and it answers with paths as text. The index reads each changed file's
+        // name whole from its record.
         name: String::from_utf16_lossy(&units),
     })
 }

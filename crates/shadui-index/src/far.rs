@@ -99,6 +99,7 @@ fn listing(file: &Handle) -> Option<[bool; 3]> {
 /// The name of a stream from its UTF-16LE bytes (a stray byte or a lone surrogate is a replacement character).
 fn stream_name(raw: &[u8]) -> String {
     let units: Vec<u16> = raw.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
+    // Only compared with the marks' ASCII names, which a replacement character matches none of.
     String::from_utf16_lossy(&units)
 }
 

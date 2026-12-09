@@ -234,6 +234,7 @@ pub(crate) fn volume_information(root: &str) -> io::Result<(u32, String)> {
     }
     .map_err(os_error)?;
     let name = name.split(|&unit| unit == 0).next().unwrap_or_default();
+    // A volume's label is text to show.
     Ok((serial, String::from_utf16_lossy(name)))
 }
 
@@ -246,6 +247,7 @@ pub(crate) fn volume_names() -> Vec<String> {
         return out;
     };
     loop {
+        // A volume's name is `\\?\Volume{…}\`, which is text.
         out.push(String::from_utf16_lossy(
             &name[..name.iter().position(|&c| c == 0).unwrap_or(name.len())],
         ));
@@ -279,7 +281,7 @@ pub(crate) fn volume_mount_paths(volume: &str) -> windows::core::Result<Vec<Stri
     let name = wide(volume);
     // SAFETY: `name` ends in a NUL and outlives the call; the buffer goes as a slice and `len` is a local.
     unsafe { GetVolumePathNamesForVolumeNameW(PCWSTR(name.as_ptr()), Some(&mut paths), &raw mut len) }?;
-    // Zero-ended paths, then an empty one.
+    // Zero-ended paths, then an empty one. Only a drive's, such as `C:\`, is looked for among them, and it is text.
     Ok(paths
         .split(|&c| c == 0)
         .filter(|path| !path.is_empty())
