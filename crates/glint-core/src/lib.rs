@@ -82,7 +82,9 @@ pub(crate) use threads::spawn_or_note;
 pub use threads::{named_thread, spawn_named};
 
 use crate::host::State;
+use glint_model::paths::into_text;
 use proc::{Lanes, Slot};
+use std::path::Path;
 use text_search::text_ticket;
 
 /// The work in flight: the ripgrep text search, and each tab's file search (fd and the index) and
@@ -142,21 +144,14 @@ pub fn installed_by_setup() -> bool {
 /// package: the Microsoft Store's, which Windows keeps up to date. Windows keeps such a copy's writes
 /// to the current user's registry to itself, so File Explorer's entries and the Run key can't be set
 /// from it.
-#[expect(unsafe_code, reason = "GetCurrentPackageFamilyName has no wrapper in glint-win yet")]
+#[must_use]
 pub fn package_family() -> Option<&'static str> {
-    use windows::Win32::{Foundation::ERROR_SUCCESS, Storage::Packaging::Appx::GetCurrentPackageFamilyName};
     // Process-wide because the package is the same for the whole run, and the call needs only one answer.
     static FAMILY: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
     FAMILY
-        .get_or_init(|| {
-            let mut name = [0u16; 256];
-            let mut len = u32::try_from(name.len()).unwrap_or(u32::MAX);
-            // APPMODEL_ERROR_NO_PACKAGE when it isn't one.
-            // SAFETY: `name` is 256 units long and `len` says so.
-            (unsafe { GetCurrentPackageFamilyName(&raw mut len, Some(windows::core::PWSTR(name.as_mut_ptr()))) }
-                == ERROR_SUCCESS)
-                .then(|| String::from_utf16_lossy(&name[..(len as usize).saturating_sub(1)]))
-        })
+        // Windows allows only ASCII letters, digits, dots and dashes in a package's name, and its publisher id is
+        // base 32, so the text is the family name whole.
+        .get_or_init(|| glint_win::process::package_family_name().map(into_text))
         .as_deref()
 }
 
@@ -173,12 +168,20 @@ pub fn packaged() -> bool {
 #[must_use]
 pub fn store_package() -> Option<&'static str> {
     let family = package_family()?;
-    let apps = std::path::Path::new(&std::env::var_os("ProgramFiles")?).join("WindowsApps");
+    let apps = Path::new(&std::env::var_os("ProgramFiles")?).join("WindowsApps");
     let exe = std::env::current_exe().ok()?;
-    exe.to_string_lossy()
-        .to_lowercase()
-        .starts_with(&apps.to_string_lossy().to_lowercase())
-        .then_some(family)
+    is_within(&exe, &apps).then_some(family)
+}
+
+/// Whether `path` is `folder` or inside it, part by part and with the case of ASCII letters ignored, as Windows
+/// ignores it in the names of these folders.
+fn is_within(path: &Path, folder: &Path) -> bool {
+    let mut parts = path.components();
+    folder.components().all(|part| {
+        parts
+            .next()
+            .is_some_and(|own| own.as_os_str().eq_ignore_ascii_case(part.as_os_str()))
+    })
 }
 
 /// Whether the Microsoft Store keeps this copy up to date (see `package_family`): then the app doesn't
@@ -200,4 +203,34 @@ pub fn worker() -> Option<i32> {
         .or_else(archive::rar::worker)
         .or_else(tools::cli)
         .or_else(retired::cli)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::name_with;
+    use std::path::PathBuf;
+
+    #[test]
+    fn a_path_is_within_a_folder_part_by_part_whatever_the_case_of_its_letters() {
+        let apps = Path::new(r"C:\Program Files\WindowsApps");
+        let exe = Path::new(r"c:\program files\windowsapps\Glint_1.0.0.0_x64__abc\Glint.exe");
+        assert!(is_within(exe, apps));
+        assert!(is_within(apps, apps));
+        assert!(!is_within(
+            Path::new(r"C:\Program Files\WindowsAppsOld\Glint.exe"),
+            apps
+        ));
+        assert!(!is_within(Path::new(r"C:\Program Files"), apps));
+        assert!(!is_within(Path::new(r"D:\Glint\Glint.exe"), apps));
+    }
+
+    #[test]
+    fn folders_whose_names_differ_in_an_unpaired_surrogate_are_two() {
+        let folder = PathBuf::from(name_with(r"C:\Apps\x", 0xD800, "y"));
+        let other = PathBuf::from(name_with(r"C:\Apps\x", 0xDC00, "y"));
+        assert!(is_within(&folder.join("Glint.exe"), &folder));
+        // As text, each holds U+FFFD in place of its surrogate, and one would seem to be inside the other.
+        assert!(!is_within(&other.join("Glint.exe"), &folder));
+    }
 }

@@ -1,5 +1,5 @@
-//! Processes: whether this one runs as administrator and how long ago Windows made it, the program another runs,
-//! starting one in a folder, and waiting for one to end.
+//! Processes: whether this one runs as administrator, the package it runs from and how long ago Windows made it, the
+//! program another runs, starting one in a folder, and waiting for one to end.
 
 use crate::abi::size_u32;
 use crate::error::{CallError, Named};
@@ -10,7 +10,8 @@ use std::os::windows::ffi::OsStringExt;
 use std::os::windows::io::{AsHandle, AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use windows::Win32::Foundation::{ERROR_INVALID_PARAMETER, FILETIME, HANDLE};
+use windows::Win32::Foundation::{ERROR_INVALID_PARAMETER, ERROR_SUCCESS, FILETIME, HANDLE};
+use windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFamilyName;
 use windows::Win32::System::SystemInformation::GetSystemTimePreciseAsFileTime;
 use windows::Win32::System::Threading::{
     CREATE_UNICODE_ENVIRONMENT, CreateProcessW, GetCurrentProcess, GetProcessTimes, OpenProcess, PROCESS_INFORMATION,
@@ -29,6 +30,20 @@ pub use crate::system_information::windows_build;
 pub fn is_admin() -> bool {
     // SAFETY: no arguments.
     unsafe { IsUserAnAdmin() }.as_bool()
+}
+
+/// The family name (`Name_PublisherId`) of the MSIX package this process runs from. `None` when it runs from none.
+#[must_use]
+pub fn package_family_name() -> Option<OsString> {
+    let mut name = [0u16; 256];
+    let mut len = u32::try_from(name.len()).unwrap_or(u32::MAX);
+    // SAFETY: `name` has the `len` units the call is told of, and both outlive the call.
+    let status = unsafe { GetCurrentPackageFamilyName(&raw mut len, Some(PWSTR(name.as_mut_ptr()))) };
+    // APPMODEL_ERROR_NO_PACKAGE when it runs from none. `len` counts the closing null.
+    if status != ERROR_SUCCESS {
+        return None;
+    }
+    name.get(..(len as usize).saturating_sub(1)).map(OsString::from_wide)
 }
 
 /// The path of the program process `pid` runs. `None` when the process has ended or Windows won't say.
@@ -175,6 +190,11 @@ impl Process {
 mod tests {
     use super::*;
     use std::process::{Command, Stdio};
+
+    #[test]
+    fn a_test_runs_from_no_package() {
+        assert_eq!(package_family_name(), None);
+    }
 
     #[test]
     fn a_process_is_waited_for_until_it_ends() {
