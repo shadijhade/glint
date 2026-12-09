@@ -173,6 +173,7 @@ pub fn shadow_root_of(path: &str) -> String {
 /// What shadow copies' tops are called ("C: on 2 Nov 2026, 14:20"), as Glint learned them. Keys are a
 /// shadow top in lower case with its closing backslash.
 fn shadow_names_map() -> &'static Mutex<HashMap<String, String>> {
+    // One table for the whole process, because a shadow copy's name is the same for every caller.
     static NAMES: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
     NAMES.get_or_init(|| Mutex::new(HashMap::new()))
 }

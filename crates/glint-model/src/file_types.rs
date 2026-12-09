@@ -432,6 +432,7 @@ static KINDS: &[(&str, Kind)] = &[
     ),
 ];
 
+// Built once from the constant `KINDS` table, which every lookup shares.
 static BY_EXT: LazyLock<HashMap<&'static str, &'static Kind>> = LazyLock::new(|| {
     let mut map = HashMap::new();
     for (exts, kind) in KINDS {
@@ -442,6 +443,7 @@ static BY_EXT: LazyLock<HashMap<&'static str, &'static Kind>> = LazyLock::new(||
     map
 });
 
+// Fixed kinds that every lookup returns by reference, so they live for the whole process.
 static FOLDER: Kind = kind(
     Icon::Folder,
     crate::english!("File folder"),

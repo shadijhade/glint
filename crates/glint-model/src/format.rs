@@ -198,6 +198,7 @@ pub fn format_date_shared(ms: i64, now: i64, language: Language) -> Arc<str> {
 }
 
 fn empty_text() -> Arc<str> {
+    // One shared empty string, so each empty cell clones a pointer instead of allocating.
     static EMPTY: OnceLock<Arc<str>> = OnceLock::new();
     EMPTY.get_or_init(|| Arc::from("")).clone()
 }
@@ -460,6 +461,7 @@ impl DigitGroups {
 
     /// The user's grouping, read once per run. A change to the region settings shows from Glint's next start.
     fn user() -> &'static DigitGroups {
+        // Windows reports the region settings once per run, so one value serves every call.
         static USER: OnceLock<DigitGroups> = OnceLock::new();
         USER.get_or_init(|| DigitGroups::read(None))
     }
@@ -553,6 +555,7 @@ fn short_picture_of(locale: &Locale) -> DatePicture {
 /// call and a pass over the picture for every uncached date. A change to the region settings shows from Glint's
 /// next start.
 fn user_short_picture() -> &'static DatePicture {
+    // Windows reports the region settings once per run, so one value serves every call.
     static USER: OnceLock<DatePicture> = OnceLock::new();
     USER.get_or_init(|| short_picture_of(&Locale::default()))
 }

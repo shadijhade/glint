@@ -77,6 +77,7 @@ pub fn safe_href(href: &str) -> Option<&str> {
 
 /// A line of Markdown as plain text: links as their text, without pictures, emphasis, code marks or HTML tags.
 fn plain(line: &str) -> String {
+    // Patterns are compiled once, because every line shares them.
     static IMAGE: LazyLock<Regex> = LazyLock::new(|| compile(r"!\[[^\]]*\]\([^)]*\)"));
     static LINK: LazyLock<Regex> = LazyLock::new(|| compile(r"\[([^\]]*)\]\([^)]*\)"));
     static TAG: LazyLock<Regex> = LazyLock::new(|| compile("<[^>]*>"));
@@ -95,6 +96,7 @@ fn plain(line: &str) -> String {
 /// An ATX heading of level one, `# Title`, with up to three spaces before the mark (`^ {0,3}#\s+(.*)$`).
 /// Returns the text after the mark, untrimmed.
 fn atx_h1(line: &str) -> Option<&str> {
+    // Compiled once, because every line shares the pattern.
     static ATX_H1: LazyLock<Regex> = LazyLock::new(|| compile(&format!("^ {{0,3}}#[{JS_SPACE}]+({JS_DOT}*)$")));
     ATX_H1.captures(line)?.get(1).map(|m| m.as_str())
 }
@@ -102,6 +104,7 @@ fn atx_h1(line: &str) -> Option<&str> {
 /// A level-one heading written as HTML: `<h1 ...>Title</h1>`. The close tag may be missing at the end of
 /// the line, and the `\b` after `h1` keeps `<h10>` from matching. Returns the text inside the tags.
 fn html_h1(line: &str) -> Option<&str> {
+    // Compiled once, because every line shares the pattern.
     static HTML_H1: LazyLock<Regex> =
         LazyLock::new(|| compile(&format!(r"(?i)<h1(?-u:\b)[^>]*>({JS_DOT}*?)(?:</h1>|$)")));
     HTML_H1.captures(line)?.get(1).map(|m| m.as_str())
@@ -109,6 +112,7 @@ fn html_h1(line: &str) -> Option<&str> {
 
 /// A setext underline under a title: up to three spaces, then one or more `=` (`^ {0,3}=+\s*$`).
 fn is_setext_underline(line: &str) -> bool {
+    // Compiled once, because every line shares the pattern.
     static SETEXT: LazyLock<Regex> = LazyLock::new(|| compile(&format!("^ {{0,3}}=+[{JS_SPACE}]*$")));
     SETEXT.is_match(line)
 }
@@ -116,6 +120,7 @@ fn is_setext_underline(line: &str) -> bool {
 /// Removes a leading block marker (a heading mark, `>`, a bullet or a number) and the space after it,
 /// so the text of a list item or quote can be a title too.
 fn strip_block_marker(line: &str) -> String {
+    // Compiled once, because every line shares the pattern.
     static BLOCK_MARKER: LazyLock<Regex> =
         LazyLock::new(|| compile(&format!("^ {{0,3}}(?:#{{1,6}}|>|[-*+]|[0-9]+[.)])[{JS_SPACE}]+")));
     BLOCK_MARKER.replace(line, "").into_owned()
@@ -124,6 +129,7 @@ fn strip_block_marker(line: &str) -> String {
 /// A Markdown document's title: its first top heading (`# Title`, `Title` over `===`, or `<h1>`), else the first line
 /// of text that has a letter in it. Only the first 300 lines are read.
 pub fn markdown_title(text: &str) -> String {
+    // Patterns are compiled once, because every line shares them.
     static LETTER: LazyLock<Regex> = LazyLock::new(|| compile(r"\p{L}"));
     static ONLY_SEPARATORS: LazyLock<Regex> = LazyLock::new(|| compile(&format!("^[-=|:{JS_SPACE}]+$")));
 

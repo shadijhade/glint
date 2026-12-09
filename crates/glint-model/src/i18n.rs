@@ -349,6 +349,7 @@ pub fn t<'a>(language: Language, text: &'a str, vars: &[(&str, &str)]) -> Cow<'a
 
 /// The pseudo-language's `text`, built once and cached, because the window requests the same texts every frame.
 fn pseudo(text: &str) -> &'static str {
+    // Process-wide so each text is made and leaked once, whichever thread asks for it.
     static MADE: LazyLock<Mutex<HashMap<String, &'static str>>> = LazyLock::new(Default::default);
     let mut made = MADE.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some(&done) = made.get(text) {
