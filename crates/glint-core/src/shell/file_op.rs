@@ -10,48 +10,68 @@ use std::path::{Path, PathBuf};
 /// Paths and names as Windows has them: they may hold an unpaired surrogate, which a String can't.
 #[derive(Debug)]
 pub enum FileOp {
+    /// Copies `sources` into the folder `dest`.
     Copy {
+        /// The items to copy.
         sources: Vec<PathBuf>,
+        /// The folder they go into.
         dest: PathBuf,
     },
+    /// Moves `sources` into the folder `dest`.
     Move {
+        /// The items to move.
         sources: Vec<PathBuf>,
+        /// The folder they go into.
         dest: PathBuf,
     },
+    /// Deletes `paths`, to the Recycle Bin unless `permanent` is set.
     Delete {
+        /// The items to delete.
         paths: Vec<PathBuf>,
+        /// Delete for good, without the Recycle Bin.
         permanent: bool,
+        /// Show Windows' confirmation. Without it, items are recycled silently, and Windows warns about any that can't be.
         confirm: bool,
     },
     /// The new name may come from the disk too: undoing a rename gives the old one back.
     Rename {
+        /// The item to rename.
         path: PathBuf,
+        /// Its new name.
         name: OsString,
     },
     /// Undoing a move: each item back into `folder` as `name`.
     MoveBack {
+        /// The items to move back.
         items: Vec<Back>,
     },
     /// Undoing a delete, or Restore in the Recycle Bin: its items (as [`Done::to`] names them) back
     /// where they came from, into their folder made again if it's gone.
     Restore {
+        /// The items to restore.
         items: Vec<Back>,
     },
     /// Delete for good in the Recycle Bin: its items, by their `$R` paths, with their `$I` records
     /// (the app has asked first, naming them as they were).
     Purge {
+        /// The `$R` paths of the items.
         paths: Vec<PathBuf>,
     },
     /// Sync in compare panes: each item copied into `folder` as `name`, each to a folder of its own.
     CopyInto {
+        /// The items to copy.
         items: Vec<Back>,
     },
 }
 
+/// An item and where it goes.
 #[derive(Debug)]
 pub struct Back {
+    /// The item as it is now.
     pub path: PathBuf,
+    /// The folder it goes into.
     pub folder: PathBuf,
+    /// The name it takes there.
     pub name: OsString,
 }
 
@@ -59,7 +79,9 @@ pub struct Back {
 /// or its Recycle Bin entry); None when it's gone for good or was skipped.
 #[derive(Debug)]
 pub struct Done {
+    /// The item as it was asked for.
     pub from: PathBuf,
+    /// Where it is now. None when it is gone for good or was skipped.
     pub to: Option<PathBuf>,
 }
 
@@ -69,10 +91,12 @@ fn text(path: &Path) -> Cow<'_, str> {
     path.to_string_lossy()
 }
 
+/// What a file operation did.
 #[derive(Debug)]
 pub struct Performed {
     /// False when the person cancelled in one of Windows' dialogs; what was done before stays done.
     pub completed: bool,
+    /// What became of each item asked for.
     pub items: Vec<Done>,
 }
 
