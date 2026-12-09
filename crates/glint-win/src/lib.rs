@@ -35,7 +35,7 @@ pub mod security;
 pub mod shell;
 pub mod shell_windows;
 pub mod subclass;
-mod sync;
+pub mod sync;
 pub mod system_information;
 pub mod taskbar;
 pub mod text;

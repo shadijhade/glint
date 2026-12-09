@@ -31,6 +31,7 @@ use glint_model::paths::percent_decode;
 use glint_win::com::Sta;
 use glint_win::message::{self, AppMessage, Poster, Procedure, Window as MessageWindow};
 use glint_win::shell::{self, KnownFolder};
+use glint_win::sync::NamedMutex;
 use glint_win::window::{Hwnd, Show, allow_to_front};
 use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Global, Window};
 use serde::{Deserialize, Serialize};
@@ -587,7 +588,8 @@ struct ListenerSync {
 
 /// The first copy's claim on its name: the mutex and the thread that owns the listener window.
 struct Endpoint {
-    mutex: isize,
+    /// Closed when the endpoint is dropped, after the listener thread has ended.
+    _mutex: NamedMutex,
     sync: std::sync::Arc<(Mutex<ListenerSync>, std::sync::Condvar)>,
     thread: Option<std::thread::JoinHandle<()>>,
     incoming: async_channel::Receiver<Request>,
@@ -608,7 +610,6 @@ impl Endpoint {
 
 impl Drop for Endpoint {
     fn drop(&mut self) {
-        use windows::Win32::Foundation::{CloseHandle, HANDLE};
         let listener = {
             let (lock, cv) = &*self.sync;
             let mut guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
@@ -628,26 +629,14 @@ impl Drop for Endpoint {
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
-        // SAFETY: `mutex` is the handle CreateMutexW gave `claim`, closed exactly once, here.
-        let _ = unsafe { CloseHandle(HANDLE(self.mutex as *mut _)) };
     }
 }
 
 /// Takes the name: the first caller gets the endpoint, later ones (in this or another process) `Later`.
 /// `None` when Windows refuses.
 fn claim(name: &str) -> Option<Claim> {
-    use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
-    use windows::Win32::System::Threading::CreateMutexW;
-    use windows::core::{HSTRING, Owned};
-
-    let mutex_name = HSTRING::from(mutex_name(name));
-    // SAFETY: a plain named-mutex creation; `mutex_name` outlives the call.
-    let mutex = unsafe { CreateMutexW(None, false, &mutex_name) }.ok()?;
-    // SAFETY: reads this thread's last error straight after the call that set it, before anything can change it.
-    let existed = unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
-    // SAFETY: the handle was just returned to us, and nothing else holds it.
-    let mutex = unsafe { Owned::new(mutex) };
-    if existed {
+    let mutex = NamedMutex::create(&mutex_name(name)).ok()?;
+    if mutex.existed() {
         return Some(Claim::Later);
     }
     let (incoming_in, incoming) = async_channel::unbounded();
@@ -668,8 +657,7 @@ fn claim(name: &str) -> Option<Claim> {
         .spawn(move || listen(&title, incoming_in, &sync_for_thread))
     {
         Some(Claim::First(Endpoint {
-            // The endpoint closes it when it is dropped.
-            mutex: Owned::into_raw(mutex).0 as isize,
+            _mutex: mutex,
             sync,
             thread: Some(thread),
             incoming,
