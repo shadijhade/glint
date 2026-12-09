@@ -424,6 +424,28 @@ fn a_file_of_ids_whose_count_cannot_be_right_is_refused() {
 }
 
 #[test]
+fn a_file_of_ids_that_gives_an_id_twice_is_refused() {
+    let file = |root: u128, ids: &[u128]| {
+        let mut bytes = b"GLINTIDS".to_vec();
+        bytes.extend((ids.len() as u64).to_le_bytes());
+        bytes.extend(root.to_le_bytes());
+        bytes.extend(ids.iter().flat_map(|id| id.to_le_bytes()));
+        bytes
+    };
+    let read = Ids::decode(&file(1, &[7, 8, 9])).expect("a file of ids");
+    assert_eq!(
+        [7, 8, 9].map(|id| read.numbers.get(&id).copied()),
+        [16, 17, 18].map(Some)
+    );
+    // A damaged file would give 9 the number 17, which is 8's in the snapshot.
+    assert!(Ids::decode(&file(1, &[7, 7, 9])).is_none());
+    assert!(
+        Ids::decode(&file(1, &[7, 1, 9])).is_none(),
+        "the root's id among the records'"
+    );
+}
+
+#[test]
 fn a_page_shorter_than_its_head_stays_as_short() {
     // The `refs_journal` fuzz target's first find: no bytes at all came back as a page of 8, which the
     // index would have read out of what the buffer held before.

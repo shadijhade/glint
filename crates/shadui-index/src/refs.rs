@@ -121,7 +121,8 @@ impl Ids {
         Ids::decode(&bytes).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "not a file of record ids"))
     }
 
-    /// Decodes what `save` wrote. `None` for anything else, including a count the bytes can't hold.
+    /// Decodes what `save` wrote. `None` for anything else, including a count the bytes can't hold and an id
+    /// given twice.
     pub(crate) fn decode(bytes: &[u8]) -> Option<Ids> {
         if bytes.get(..8) != Some(b"GLINTIDS") {
             return None;
@@ -132,7 +133,13 @@ impl Ids {
         }
         let mut ids = Ids::with_root(le::u128_at(bytes, 16)?);
         for chunk in bytes.get(32..)?.as_chunks::<16>().0 {
+            let numbered = ids.by_record.len();
             ids.number(u128::from_le_bytes(*chunk));
+            // Each id is the next record's. One given before, or the root's, would take no number of its own and
+            // give every id after it the number before its own, so names would go to the wrong files.
+            if ids.by_record.len() == numbered {
+                return None;
+            }
         }
         Some(ids)
     }
