@@ -24,8 +24,8 @@ use std::path::Path;
 use std::time::Duration;
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::Storage::FileSystem::{
-    FILE_NOTIFY_CHANGE_FILE_NAME, FILE_NOTIFY_CHANGE_LAST_WRITE, FILE_NOTIFY_CHANGE_SIZE, FindCloseChangeNotification,
-    FindFirstChangeNotificationW, FindNextChangeNotification,
+    FILE_NOTIFY_CHANGE_FILE_NAME, FILE_NOTIFY_CHANGE_LAST_WRITE, FILE_NOTIFY_CHANGE_SIZE, FindClose,
+    FindCloseChangeNotification, FindFirstChangeNotificationW, FindNextChangeNotification,
 };
 use windows::core::HSTRING;
 
@@ -77,6 +77,18 @@ impl Drop for FolderChanges {
     fn drop(&mut self) {
         // SAFETY: the handle came from FindFirstChangeNotificationW and is closed once, here.
         let _ = unsafe { FindCloseChangeNotification(self.0) };
+    }
+}
+
+/// A search handle from `FindFirstFileExW` or `FindFirstStreamW`, closed when dropped.
+#[derive(Debug)]
+struct FindHandle(HANDLE);
+
+impl Drop for FindHandle {
+    fn drop(&mut self) {
+        // SAFETY: the handle came from `FindFirstFileExW` or `FindFirstStreamW`, both closed by `FindClose`, and is
+        // closed once, here.
+        let _ = unsafe { FindClose(self.0) };
     }
 }
 

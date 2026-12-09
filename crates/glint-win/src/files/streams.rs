@@ -1,5 +1,6 @@
 //! The NTFS streams of a file or folder, each with its name and size, and the names an open one lists.
 
+use super::FindHandle;
 use crate::abi::size_u32;
 use crate::text::wide_path;
 use std::ffi::OsString;
@@ -9,7 +10,7 @@ use std::os::windows::io::{AsHandle, AsRawHandle};
 use std::path::Path;
 use windows::Win32::Foundation::{ERROR_HANDLE_EOF, ERROR_MORE_DATA, HANDLE};
 use windows::Win32::Storage::FileSystem::{
-    FileStreamInfo, FindClose, FindFirstStreamW, FindNextStreamW, FindStreamInfoStandard, GetFileInformationByHandleEx,
+    FileStreamInfo, FindFirstStreamW, FindNextStreamW, FindStreamInfoStandard, GetFileInformationByHandleEx,
     WIN32_FIND_STREAM_DATA,
 };
 use windows::core::PCWSTR;
@@ -24,16 +25,6 @@ pub struct Stream {
     pub name: OsString,
     /// Its size in bytes.
     pub size: u64,
-}
-
-/// A search for streams, closed when dropped.
-struct Search(HANDLE);
-
-impl Drop for Search {
-    fn drop(&mut self) {
-        // SAFETY: the handle came from `FindFirstStreamW` and is closed once, here.
-        let _ = unsafe { FindClose(self.0) };
-    }
 }
 
 /// The streams of the file or folder at `path`, as far as Windows lists them; none for a folder that has none.
@@ -54,7 +45,7 @@ pub fn streams(path: &Path) -> io::Result<Vec<Stream>> {
         )
     };
     let search = match first {
-        Ok(handle) => Search(handle),
+        Ok(handle) => FindHandle(handle),
         Err(e) if e.code() == ERROR_HANDLE_EOF.to_hresult() => return Ok(Vec::new()),
         Err(e) => return Err(e.into()),
     };

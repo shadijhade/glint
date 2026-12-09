@@ -1,14 +1,14 @@
 //! A folder's entries, listed with `FindFirstFileExW` without their 8.3 names.
 
+use super::FindHandle;
 use crate::text::{from_wide, until_zero, wide_path};
 use std::ffi::OsString;
 use std::io;
 use std::path::Path;
-use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES, HANDLE};
+use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES};
 use windows::Win32::Storage::FileSystem::{
-    FILE_ATTRIBUTE_DIRECTORY, FIND_FIRST_EX_FLAGS, FIND_FIRST_EX_LARGE_FETCH, FINDEX_SEARCH_OPS, FindClose,
-    FindExInfoBasic, FindExSearchLimitToDirectories, FindExSearchNameMatch, FindFirstFileExW, FindNextFileW,
-    WIN32_FIND_DATAW,
+    FILE_ATTRIBUTE_DIRECTORY, FIND_FIRST_EX_FLAGS, FIND_FIRST_EX_LARGE_FETCH, FINDEX_SEARCH_OPS, FindExInfoBasic,
+    FindExSearchLimitToDirectories, FindExSearchNameMatch, FindFirstFileExW, FindNextFileW, WIN32_FIND_DATAW,
 };
 use windows::core::PCWSTR;
 
@@ -106,17 +106,6 @@ impl Scan {
         }
         self.pending = false;
         Some(Ok(Found(&self.data)))
-    }
-}
-
-/// A search handle from `FindFirstFileExW`, closed when dropped.
-#[derive(Debug)]
-struct FindHandle(HANDLE);
-
-impl Drop for FindHandle {
-    fn drop(&mut self) {
-        // SAFETY: the handle came from `FindFirstFileExW` and is closed once, here.
-        let _ = unsafe { FindClose(self.0) };
     }
 }
 
