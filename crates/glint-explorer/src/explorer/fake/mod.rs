@@ -7,7 +7,7 @@ use super::archive_types::{OpenHow, StagePurpose};
 use super::find_types::{FindOptions, Found, SearchIndex};
 use super::ops_types::{ClipboardFiles, FileOp, JobKind, NewKind};
 use super::source::{CompressRequest, Effect, Resolved};
-use super::types::{Drive, KnownFolder};
+use super::types::{Drive, KnownFolder, ListKind};
 use glint_model::entries::{FileEntry, InArchive, RawEntry, Sort, SortKey, attr, sort_entries, with_details};
 use glint_model::paths::into_text;
 use std::cell::RefCell;
@@ -106,6 +106,8 @@ struct Folder {
     from_index: bool,
     /// A Windows share Windows won't open, and why (glint-core's remote/smb.rs).
     trouble: Option<glint_core::remote::smb::Trouble>,
+    /// Listing it fails for this kind, saying this.
+    failure: Option<(ListKind, String)>,
 }
 
 /// What a test makes the file operations do.
@@ -299,6 +301,7 @@ fn empty_folder() -> Folder {
         archive: None,
         from_index: false,
         trouble: None,
+        failure: None,
     }
 }
 

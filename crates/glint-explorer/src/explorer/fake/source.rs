@@ -46,6 +46,15 @@ impl Source for FakeDisk {
             state.listed.push(path.clone());
             match state.folders.get(&key(&path)) {
                 Some(Folder {
+                    failure: Some((kind, message)),
+                    ..
+                }) => Err(ListError {
+                    kind: *kind,
+                    message: message.clone(),
+                    path: path.clone(),
+                    remote: false,
+                }),
+                Some(Folder {
                     trouble: Some(trouble), ..
                 }) => Err(ListError {
                     kind: ListKind::Share(*trouble),

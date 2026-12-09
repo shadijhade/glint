@@ -1,10 +1,10 @@
 //! Reading a folder again, and the places that need watching.
 
 use super::walk::{Walk, navigate_in};
-use super::{REREAD_PAUSE_MAX, REREAD_SLOW, Refresh};
+use super::{Landed, REREAD_PAUSE_MAX, REREAD_SLOW, Refresh, failure_notice};
 use crate::explorer::model::Explorer;
 use crate::explorer::tab::Rereading;
-use crate::explorer::types::{ExplorerEvent, NavOptions, Notice, TabId};
+use crate::explorer::types::{ExplorerEvent, ListKind, NavOptions, Notice, TabId};
 use glint_model::location::{Location, Place};
 use glint_model::paths::{into_text, same_path};
 use gpui_kit::AppContext as _;
@@ -14,8 +14,9 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 impl Explorer {
-    /// Re-reads a tab's folder in place; if it's gone, opens its parent (`reload`). The tab is the active
-    /// one's by default.
+    /// Re-reads a tab's folder in place (`reload`); the tab is the active one's by default. A folder that may be gone
+    /// leaves the tab for the nearest folder above it, saying so; any other failure keeps the tab where it is and says
+    /// what it calls for.
     #[must_use = "dropping the task cancels the reload; `.detach()` it to let it run"]
     pub fn reload(&mut self, tab: Option<TabId>, cx: &mut Context<Self>) -> Task<()> {
         let id = tab.unwrap_or_else(|| self.active_tab_id());
@@ -34,9 +35,9 @@ impl Explorer {
             return Task::ready(());
         }
         let (location, was_archive) = (t.location.clone(), t.archive().is_some());
-        // A false result from a navigation that was overtaken by a newer one isn't a missing folder.
+        // The re-read's own navigation number: a newer navigation that takes the tab over meanwhile wins.
         let seq = t.nav.seq + 1;
-        let navigation = self.navigate_task(
+        let landing = self.navigate_landing(
             location.clone(),
             NavOptions {
                 no_history: true,
@@ -48,13 +49,26 @@ impl Explorer {
             cx,
         );
         cx.spawn(async move |this, cx| {
-            if navigation.await {
-                return;
-            }
+            let (kind, message) = match landing.await {
+                Landed::Opened | Landed::Superseded => return,
+                Landed::Failed(kind, message) => (kind, message),
+            };
             let still_there = this
                 .update(cx, |this, _| this.tabs.get(&id).is_some_and(|t| t.nav.seq == seq))
                 .unwrap_or(false);
             if !still_there {
+                return;
+            }
+            // Core lists a folder that isn't there as `Other`, with every failure it has no kind of its own for, so
+            // only that leaves the folder. A read that was stopped, or an archive that now wants its password or
+            // 7-Zip, keeps the tab here.
+            if kind != ListKind::Other {
+                this.update(cx, |_, cx| {
+                    if let Some(notice) = failure_notice(kind, &message, &location, id, None) {
+                        cx.emit(ExplorerEvent::Notice(notice));
+                    }
+                })
+                .ok();
                 return;
             }
             this.update(cx, |_, cx| {

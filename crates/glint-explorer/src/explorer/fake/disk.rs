@@ -2,7 +2,7 @@
 
 use super::{BIN_STORE, FakeDisk, Folder, empty_folder, key};
 use crate::explorer::source::{Effect, Resolved, Source};
-use crate::explorer::types::{Drive, KnownFolder};
+use crate::explorer::types::{Drive, KnownFolder, ListKind};
 use glint_model::entries::{FileEntry, Sort, SortKey, sort_entries};
 use glint_model::location::Location;
 use glint_model::paths::RECYCLE_BIN;
@@ -49,6 +49,7 @@ impl FakeDisk {
                 archive: None,
                 from_index: false,
                 trouble: None,
+                failure: None,
             },
         );
         self
@@ -103,11 +104,25 @@ impl FakeDisk {
                         archive: None,
                         from_index: false,
                         trouble: None,
+                        failure: None,
                     },
                 );
             }
         }
         drop(state);
+        self
+    }
+
+    /// Makes listing a folder fail for `kind`, saying `message`: a read that was stopped, an archive that wants its
+    /// password. Making it again with [`FakeDisk::folder`] lists it.
+    #[expect(clippy::must_use_candidate, reason = "changes the disk and returns it for chaining")]
+    pub fn fail_listing(&self, path: &str, kind: ListKind, message: &str) -> &Self {
+        if !self.state.borrow().folders.contains_key(&key(path)) {
+            self.folder(path, Vec::new());
+        }
+        if let Some(folder) = self.state.borrow_mut().folders.get_mut(&key(path)) {
+            folder.failure = Some((kind, message.to_string()));
+        }
         self
     }
 

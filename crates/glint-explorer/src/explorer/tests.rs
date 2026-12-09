@@ -404,6 +404,43 @@ fn reloading_keeps_the_selection_and_a_vanished_folder_opens_its_parent(cx: &mut
 }
 
 #[gpui_kit::test]
+fn a_reread_that_fails_for_a_reason_other_than_a_gone_folder_stays_and_says_what_it_calls_for(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    assert!(h.go(cx, "C:\\a"));
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\notes.md")), cx));
+    let reread = |cx: &mut TestAppContext| {
+        let reload = h.explorer.update(cx, |e, cx| e.reload(None, cx));
+        cx.foreground_executor().block_test(reload);
+        cx.run_until_parked();
+    };
+
+    // An archive that now wants its password asks for it, here.
+    h.disk
+        .fail_listing("C:\\a", ListKind::Password, "This archive is password-protected.");
+    reread(cx);
+    assert_eq!(h.path(cx), "C:\\a");
+    assert_eq!(h.selected(cx), ["notes.md"]);
+    let notices = h.notices();
+    assert!(
+        notices.iter().any(|n| matches!(n, Notice::ArchivePassword { .. })),
+        "{notices:?}"
+    );
+    assert!(
+        !notices.iter().any(|n| matches!(n, Notice::NoLongerAvailable { .. })),
+        "{notices:?}"
+    );
+
+    // A read that was stopped says nothing more.
+    h.disk.fail_listing("C:\\a", ListKind::Cancelled, "cancelled");
+    reread(cx);
+    assert_eq!(h.path(cx), "C:\\a");
+    assert_eq!(h.selected(cx), ["notes.md"]);
+    assert_eq!(h.notices().len(), notices.len());
+}
+
+#[gpui_kit::test]
 fn core_dir_changed_rereads_the_tabs_showing_that_folder(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
