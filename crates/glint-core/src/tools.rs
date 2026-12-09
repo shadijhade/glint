@@ -138,6 +138,7 @@ const fn release(version: &'static str, url: &'static str, sha256: &'static str,
     }
 }
 
+/// Every optional tool Glint can install. installer/tools.nsh lists the same rows, which a test checks.
 pub static TOOLS: &[Tool] = &[
     Tool {
         id: "ripgrep",

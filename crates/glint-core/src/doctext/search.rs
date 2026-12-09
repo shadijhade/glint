@@ -48,7 +48,8 @@ pub fn pattern(search: &DocSearch) -> Result<regex::Regex, regex::Error> {
         .build()
 }
 
-/// Bumped by each Documents search and Stop: an older search's workers stop.
+/// Bumped by each Documents search and Stop: an older search's workers stop. One serves the process because a
+/// window runs one Documents search at a time.
 static RUN: AtomicU64 = AtomicU64::new(0);
 
 /// Starts a Documents search: the one before stops.

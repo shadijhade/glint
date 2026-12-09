@@ -51,7 +51,8 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
-/// Each comparison's number: a newer one, or closing compare panes, stops the one running.
+/// Each comparison's number: a newer one, or closing compare panes, stops the one running. One serves the
+/// process because a window runs one comparison at a time.
 static LATEST: AtomicU64 = AtomicU64::new(0);
 
 pub fn cancel_compare() {

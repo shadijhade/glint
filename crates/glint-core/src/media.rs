@@ -571,9 +571,9 @@ struct Facts {
     album: Option<String>,
 }
 
-/// Files read for property filters this session, by path, size and date: a search narrowed again reads
-/// none twice. Emptied past this many.
 type Read = HashMap<(String, u64, i64), Option<Arc<Facts>>>;
+/// Files read for property filters this session, by path, size and date, kept for the whole process so that a
+/// search narrowed again reads none twice. Emptied past `MAX_FACTS` entries.
 static FACTS: Mutex<Option<Read>> = Mutex::new(None);
 const MAX_FACTS: usize = 200_000;
 

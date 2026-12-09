@@ -213,7 +213,8 @@ fn json_safe(line: &str) -> std::borrow::Cow<'_, str> {
     out.into()
 }
 
-/// The query running, which a newer one (or Stop) ends by dropping its job.
+/// The query running, which a newer one (or Stop) ends by dropping its job. One serves the process because a
+/// window runs one query at a time.
 static RUNNING: Mutex<Option<(u64, Job)>> = Mutex::new(None);
 /// Numbers the queries, so that a query can tell whether `RUNNING` still holds its job.
 static QUERIES: AtomicU64 = AtomicU64::new(0);
