@@ -13,6 +13,7 @@ use glint_core::versions::Version;
 use glint_model::format::{format_full_date, format_size};
 use glint_model::location::Location;
 use glint_model::paths::{base_name, set_shadow_name};
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -27,7 +28,7 @@ pub struct Source {
     /// A version file copied to a temp folder, for its app to open.
     pub version_copy: Arc<dyn Fn(String) -> Fut<String, CoreError> + Send + Sync>,
     /// Opens a file as a double-click does.
-    pub open_item: Arc<dyn Fn(String) -> Fut<(), CoreError> + Send + Sync>,
+    pub open_item: Arc<dyn Fn(PathBuf) -> Fut<(), CoreError> + Send + Sync>,
 }
 
 /// glint-core's functions, as a [`Source`]. The ones that need a window for shell dialogs use the main one;
@@ -62,7 +63,7 @@ pub fn core_source(cx: &App) -> Source {
         open_item: Arc::new(move |path| {
             let window = h2();
             Box::pin(async move {
-                glint_core::shell::open_item(window?, path.into())
+                glint_core::shell::open_item(window?, path)
                     .await
                     .map(drop)
                     .map_err(CoreError::failed)
@@ -214,7 +215,7 @@ impl Versions {
         cx.spawn(async move |this, cx| {
             let result = core_bridge::call(async move {
                 let copy = (source.version_copy)(version_path).await?;
-                (source.open_item)(copy).await
+                (source.open_item)(PathBuf::from(copy)).await
             })
             .await;
             if let Err(reason) = result {
@@ -231,7 +232,7 @@ impl Versions {
 
     /// Opens Windows' System Protection settings (the empty state's button).
     pub fn open_system_protection(&mut self, cx: &mut Context<Self>) {
-        let work = (self.source.open_item)("C:\\Windows\\System32\\SystemPropertiesProtection.exe".to_string());
+        let work = (self.source.open_item)(system_protection(std::env::var_os("SystemRoot")));
         cx.spawn(async move |this, cx| {
             if let Err(reason) = core_bridge::call(work).await {
                 let _ = this.update(cx, |_, cx| {
@@ -244,6 +245,14 @@ impl Versions {
         })
         .detach();
     }
+}
+
+/// Windows' System Protection settings, in the Windows folder `windows` (`SystemRoot`), or in `C:\Windows` when that
+/// isn't set. A full path: a bare program name is looked for in the current folder first.
+fn system_protection(windows: Option<OsString>) -> PathBuf {
+    windows
+        .map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from)
+        .join(r"System32\SystemPropertiesProtection.exe")
 }
 
 /// What the shadow copy is called in tabs and crumbs: `C: on Oct 3, 2026 4:15:00 PM`.
@@ -795,7 +804,7 @@ mod tests {
     #[derive(Default)]
     struct Calls {
         restores: Vec<(String, String, bool)>,
-        opened: Vec<String>,
+        opened: Vec<PathBuf>,
         copies: Vec<String>,
     }
 
@@ -977,7 +986,7 @@ mod tests {
         // A file opens as a read-only copy, done here; a folder opens in a new tab, done by the explorer.
         click(&mut visual, ("versions-open", 0));
         settle(&mut visual, "the copy being opened", |_| {
-            calls.lock().unwrap().opened == vec!["C:\\Temp\\report.docx".to_string()]
+            calls.lock().unwrap().opened == [PathBuf::from("C:\\Temp\\report.docx")]
         });
         assert_eq!(calls.lock().unwrap().copies, vec![file.path.clone()]);
         click(&mut visual, ("versions-open", 1));
@@ -1017,7 +1026,19 @@ mod tests {
         });
         assert_eq!(
             calls.lock().unwrap().opened,
-            vec!["C:\\Windows\\System32\\SystemPropertiesProtection.exe".to_string()]
+            [system_protection(std::env::var_os("SystemRoot"))]
+        );
+    }
+
+    #[test]
+    fn system_protection_is_opened_from_the_windows_folder() {
+        assert_eq!(
+            system_protection(Some("D:\\Win".into())),
+            PathBuf::from("D:\\Win\\System32\\SystemPropertiesProtection.exe")
+        );
+        assert_eq!(
+            system_protection(None),
+            PathBuf::from("C:\\Windows\\System32\\SystemPropertiesProtection.exe")
         );
     }
 
