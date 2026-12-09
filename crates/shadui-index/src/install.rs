@@ -490,7 +490,9 @@ pub fn uninstall() -> Result<(), StepError> {
             }
             thread::sleep(Duration::from_millis(100));
         }
-        let _ = fs::remove_dir(&dir);
+        if let Err(e) = remove_if_empty(&dir) {
+            eprintln!("Couldn't delete {}: {e}", dir.display());
+        }
     }
     Ok(())
 }
@@ -505,15 +507,23 @@ fn remove_data() -> io::Result<()> {
     let Ok(data) = win::data_dir() else {
         return Ok(());
     };
-    let removed = match fs::remove_dir_all(&data) {
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
-        other => other,
-    };
-    if let Some(parent) = data.parent() {
-        // Fails, as it should, while anything else is in it.
-        let _ = fs::remove_dir(parent);
+    match fs::remove_dir_all(&data) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        other => other?,
     }
-    removed
+    data.parent().map_or(Ok(()), remove_if_empty)
+}
+
+/// Deletes `dir` if nothing is left in it. A folder that still holds something stays, and that isn't a failure.
+///
+/// # Errors
+///
+/// When `dir` can't be deleted for any other reason, as when access to it is denied.
+fn remove_if_empty(dir: &Path) -> io::Result<()> {
+    match fs::remove_dir(dir) {
+        Err(e) if !matches!(e.kind(), io::ErrorKind::DirectoryNotEmpty | io::ErrorKind::NotFound) => Err(e),
+        _ => Ok(()),
+    }
 }
 
 /// Removes the service from inside it, once the Microsoft Store package that installed it is gone
@@ -577,5 +587,21 @@ mod tests {
             StepError::from_exit_code(0xC000_0000).to_string(),
             "Something went wrong"
         );
+    }
+
+    #[test]
+    fn a_folder_goes_only_when_it_is_empty_and_one_that_isnt_is_no_failure() {
+        let dir = std::env::temp_dir().join(format!("shadui-index-install-{}", std::process::id()));
+        crate::remove_test_files(&dir);
+        fs::create_dir_all(dir.join("inner")).unwrap();
+        fs::write(dir.join("inner").join("kept.txt"), b"x").unwrap();
+        remove_if_empty(&dir).unwrap();
+        assert!(dir.join("inner").join("kept.txt").exists());
+        fs::remove_file(dir.join("inner").join("kept.txt")).unwrap();
+        remove_if_empty(&dir.join("inner")).unwrap();
+        remove_if_empty(&dir).unwrap();
+        assert!(!dir.exists());
+        // A folder that is gone already is no failure either.
+        remove_if_empty(&dir).unwrap();
     }
 }
