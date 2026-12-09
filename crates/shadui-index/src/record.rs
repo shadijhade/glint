@@ -7,6 +7,7 @@
 //! a malformed record is skipped, never trusted.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 #![deny(clippy::indexing_slicing)]
 #![cfg_attr(
     not(test),
@@ -16,19 +17,26 @@
 use crate::le::{i64_at, u16_at, u32_at, u64_at};
 use crate::wtf8::Wtf8Buf;
 
+/// Type code of the `$STANDARD_INFORMATION` attribute.
 pub const ATTR_STANDARD_INFORMATION: u32 = 0x10;
+/// Type code of the `$ATTRIBUTE_LIST` attribute.
 pub const ATTR_ATTRIBUTE_LIST: u32 = 0x20;
+/// Type code of the `$FILE_NAME` attribute.
 pub const ATTR_FILE_NAME: u32 = 0x30;
+/// Type code of the `$DATA` attribute.
 pub const ATTR_DATA: u32 = 0x80;
 const ATTR_END: u32 = 0xFFFF_FFFF;
 
 const RECORD_IN_USE: u16 = 0x1;
 const RECORD_IS_DIRECTORY: u16 = 0x2;
 
-/// $`FILE_NAME` namespaces: a DOS name is only an 8.3 alias of another name.
+/// A `$FILE_NAME` in the POSIX namespace, which allows names Win32 and DOS don't.
 pub const NAMESPACE_POSIX: u8 = 0;
+/// A `$FILE_NAME` in the Win32 namespace, a long name Windows accepts.
 pub const NAMESPACE_WIN32: u8 = 1;
+/// A `$FILE_NAME` in the DOS namespace, an 8.3 alias of another name.
 pub const NAMESPACE_DOS: u8 = 2;
+/// A `$FILE_NAME` in both the Win32 and DOS namespaces, so it has no separate alias.
 pub const NAMESPACE_WIN32_AND_DOS: u8 = 3;
 
 /// Bits $`STANDARD_INFORMATION` keeps that Windows never reports as file attributes: 0x40000 marks
@@ -42,32 +50,43 @@ const FIXUP_STRIDE: usize = 512;
 /// A volume's layout, as `FSCTL_GET_NTFS_VOLUME_DATA` gives it (volume.rs).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Geometry {
+    /// Bytes per sector.
     pub bytes_per_sector: u32,
+    /// Bytes per cluster.
     pub bytes_per_cluster: u32,
+    /// Bytes per file record in the `$MFT`.
     pub record_size: u32,
     /// First cluster of the $MFT.
     pub mft_lcn: u64,
+    /// Sectors on the volume.
     pub total_sectors: u64,
 }
 
 /// A run of clusters: `lcn` is None for a sparse run (no clusters on disk).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Run {
+    /// The run's first cluster, as a logical cluster number.
     pub lcn: Option<u64>,
+    /// How many clusters the run covers.
     pub clusters: u64,
 }
 
 /// Why an attribute's mapping pairs don't decode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum RunsError {
+    /// A run's header or fields are cut short or out of range.
     #[error("malformed data run")]
     Malformed,
+    /// A run starts past the end of any volume.
     #[error("data run past any volume's end")]
     PastEnd,
+    /// A run starts before the start of the volume.
     #[error("data run before the volume start")]
     BeforeStart,
+    /// A run has no clusters.
     #[error("empty data run")]
     Empty,
+    /// The runs end without their terminating zero byte.
     #[error("unterminated data runs")]
     Unterminated,
 }
@@ -154,11 +173,13 @@ pub fn apply_fixups(record: &mut [u8], strict: bool) -> bool {
 /// One attribute's header and where its value lies.
 #[derive(Debug, Clone, Copy)]
 pub struct Attribute<'a> {
+    /// The attribute's type code (`ATTR_*`).
     pub kind: u32,
     /// Length of the attribute's own name in UTF-16 units (0 for the default $DATA stream).
     pub name_len: u8,
     /// The name itself, as UTF-16LE bytes.
     pub name: &'a [u8],
+    /// Where the attribute's value is.
     pub body: Body<'a>,
 }
 
@@ -223,12 +244,18 @@ pub fn tags_text(value: &[u8]) -> Option<String> {
     (!tags.is_empty()).then(|| tags.join("\n"))
 }
 
+/// The value of an attribute.
 #[derive(Debug, Clone, Copy)]
 pub enum Body<'a> {
+    /// The value is in the record itself.
     Resident(&'a [u8]),
+    /// The value is in clusters outside the record.
     NonResident {
+        /// The first virtual cluster number the runs map.
         lowest_vcn: u64,
+        /// The value's real size in bytes.
         data_size: u64,
+        /// The mapping pairs that locate the clusters, not yet decoded (`parse_runs`).
         runs: &'a [u8],
     },
 }
@@ -236,7 +263,9 @@ pub enum Body<'a> {
 /// The fixed part of a file record.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Header {
+    /// The record's sequence number, which NTFS bumps when it reuses the record.
     pub seq: u16,
+    /// `RECORD_IN_USE` and `RECORD_IS_DIRECTORY` bits.
     pub flags: u16,
     /// Reference to the base record when this is an extension record, else 0.
     pub base: u64,
@@ -245,10 +274,12 @@ pub struct Header {
 }
 
 impl Header {
+    /// Whether the record holds a file or folder.
     #[must_use]
     pub fn in_use(&self) -> bool {
         self.flags & RECORD_IN_USE != 0
     }
+    /// Whether the record is a folder.
     #[must_use]
     pub fn dir(&self) -> bool {
         self.flags & RECORD_IS_DIRECTORY != 0
@@ -310,8 +341,11 @@ pub fn attributes<'a>(record: &'a [u8], header: &Header) -> impl Iterator<Item =
 /// One $`FILE_NAME`: a name of the file in folder `parent` (a file reference).
 #[derive(Debug, Clone, PartialEq)]
 pub struct FileName {
+    /// File reference of the folder the name is in.
     pub parent: u64,
+    /// The name's namespace (`NAMESPACE_*`).
     pub namespace: u8,
+    /// The name, unpaired surrogates included.
     pub name: Wtf8Buf,
 }
 
@@ -343,25 +377,37 @@ pub fn file_name(value: &[u8]) -> Option<FileName> {
 /// Where a non-resident attribute list's bytes are, when they don't fit in the base record.
 #[derive(Debug, Clone, PartialEq)]
 pub enum AttributeList {
+    /// The list is in the record, as these bytes.
     Resident(Vec<u8>),
-    NonResident { runs: Vec<Run>, size: u64 },
+    /// The list is in clusters outside the record.
+    NonResident {
+        /// The clusters that hold the list.
+        runs: Vec<Run>,
+        /// The list's size in bytes.
+        size: u64,
+    },
 }
 
 /// What the index takes from one record.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Parsed {
+    /// The record's sequence number.
     pub seq: u16,
+    /// Whether the record is in use.
     pub in_use: bool,
+    /// Whether it is a folder.
     pub dir: bool,
     /// Base record reference for an extension record, else 0.
     pub base: u64,
     /// From $`STANDARD_INFORMATION`: last write time and attributes (base records only).
     pub modified: Option<i64>,
+    /// `FILE_ATTRIBUTE`_* bits from `$STANDARD_INFORMATION`, without the ones Windows never reports.
     pub attrs: u32,
     /// Names, DOS 8.3 aliases left out.
     pub names: Vec<FileName>,
     /// Size of the unnamed data stream, from its first extent.
     pub size: Option<u64>,
+    /// Where the attribute list is, for a record that has one.
     pub attribute_list: Option<AttributeList>,
     /// Glint's tags, from a resident `glint.tags` stream (one per line).
     pub tags: Option<String>,
