@@ -181,7 +181,7 @@ impl<'a> Standing<'a> {
             name: name.to_owned(),
             kept: OnThread::new(Kept {
                 window: window.handle(),
-                timers: timers.unwrap_or(window.handle()),
+                timers: timers.unwrap_or_else(|| window.handle()),
                 id_list,
                 told: Cell::new(false),
             }),
