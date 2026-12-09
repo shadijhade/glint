@@ -5,10 +5,6 @@
 #[must_use]
 pub fn has_streams(path: &std::path::Path) -> bool {
     use std::os::windows::fs::OpenOptionsExt;
-    use std::os::windows::io::AsRawHandle;
-    use windows::Win32::Foundation::HANDLE;
-    use windows::Win32::Storage::FileSystem::GetVolumeInformationByHandleW;
-    const FILE_NAMED_STREAMS: u32 = 0x0004_0000;
     const FILE_READ_ATTRIBUTES: u32 = 0x80;
     const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
 
@@ -28,19 +24,7 @@ pub fn has_streams(path: &std::path::Path) -> bool {
     let Some(file) = path.ancestors().take(2).find_map(open) else {
         return false;
     };
-    let mut flags = 0u32;
-    // SAFETY: the handle is open for the call and the flags are a live local.
-    let asked = unsafe {
-        GetVolumeInformationByHandleW(
-            HANDLE(file.as_raw_handle()),
-            None,
-            None,
-            None,
-            Some(&raw mut flags),
-            None,
-        )
-    };
-    asked.is_ok() && flags & FILE_NAMED_STREAMS != 0
+    glint_win::volumes::keeps_named_streams(&file).unwrap_or(false)
 }
 
 #[cfg(test)]

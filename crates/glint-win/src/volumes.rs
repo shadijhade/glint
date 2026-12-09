@@ -1,5 +1,5 @@
-//! Drives and their volumes: the letters in use, what kind of drive each is, a volume's names and space, and disc
-//! images attached as drives.
+//! Drives and their volumes: the letters in use, what kind of drive each is, a volume's names, serial, space and
+//! whether it keeps named streams, and disc images attached as drives.
 //!
 //! A call that reads a volume fails with an `io::Error`, as the file calls do.
 
@@ -9,11 +9,11 @@ use std::ffi::OsString;
 use std::io;
 use std::marker::PhantomData;
 use std::os::windows::ffi::OsStringExt;
-use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+use std::os::windows::io::{AsHandle, AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::Path;
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::Storage::FileSystem::{
-    GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW,
+    GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationByHandleW, GetVolumeInformationW,
 };
 use windows::Win32::Storage::Vhd::{
     ATTACH_VIRTUAL_DISK_FLAG_PERMANENT_LIFETIME, ATTACH_VIRTUAL_DISK_FLAG_READ_ONLY, ATTACH_VIRTUAL_DISK_PARAMETERS,
@@ -133,6 +133,43 @@ pub fn volume_names(root: &Path) -> io::Result<VolumeNames> {
         label: OsString::from_wide(until_zero(&label)),
         file_system: OsString::from_wide(until_zero(&file_system)),
     })
+}
+
+/// The serial number of the volume at `root`, such as `D:\`.
+///
+/// # Errors
+///
+/// When no volume can be read there, as when a card reader is empty.
+pub fn volume_serial(root: &Path) -> io::Result<u32> {
+    let root = wide_path(root);
+    let mut serial = 0;
+    // SAFETY: `root` ends in a zero and outlives the call, and `serial` is a local the call writes.
+    unsafe { GetVolumeInformationW(PCWSTR(root.as_ptr()), None, Some(&raw mut serial), None, None, None) }?;
+    Ok(serial)
+}
+
+/// Whether the volume that the open file or folder `file` is on keeps named streams, as NTFS does.
+///
+/// # Errors
+///
+/// When Windows can't ask the volume.
+pub fn keeps_named_streams(file: &impl AsHandle) -> io::Result<bool> {
+    // winnt.h's flag for a file system with named streams.
+    const FILE_NAMED_STREAMS: u32 = 0x0004_0000;
+    let mut flags = 0;
+    // SAFETY: the handle is open while `file` is borrowed, which lasts through the call, and `flags` is a local the
+    // call writes.
+    unsafe {
+        GetVolumeInformationByHandleW(
+            HANDLE(file.as_handle().as_raw_handle()),
+            None,
+            None,
+            None,
+            Some(&raw mut flags),
+            None,
+        )
+    }?;
+    Ok(flags & FILE_NAMED_STREAMS != 0)
 }
 
 /// Whether a volume can be read at `root`, as when a disc is in the drive or a card in the reader.
@@ -316,5 +353,23 @@ mod tests {
             (error.call(), error.code()),
             ("OpenVirtualDisk", ERROR_FILE_NOT_FOUND.to_hresult())
         );
+    }
+
+    #[test]
+    fn a_files_volume_has_its_serial_and_keeps_named_streams() {
+        let dir = std::env::temp_dir().join(format!("glint-win-volume-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("a test folder");
+        let path = dir.join("file.txt");
+        std::fs::write(&path, b"x").expect("a file");
+        let file = std::fs::File::open(&path).expect("the file opens");
+        let root = dir.ancestors().last().expect("the temp folder's root");
+        let serial = volume_serial(root).expect("its volume's serial");
+        let streams = keeps_named_streams(&file);
+        let identity = crate::files::identity(&file).expect("the file's identity");
+        drop(file);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(serial, identity.volume_serial, "the serial its files report");
+        assert!(streams.expect("the volume is asked"), "the temp folder is on NTFS");
+        assert!(volume_serial(Path::new("glint-no-such-root")).is_err());
     }
 }

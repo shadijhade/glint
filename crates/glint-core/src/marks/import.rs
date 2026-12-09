@@ -9,6 +9,7 @@ use crate::host::ipc::Channel;
 use glint_model::marks::lines::{NotAnExport, read_export};
 use glint_model::marks::xyplorer::{self, XY_MAX_BYTES, XyError};
 use glint_model::marks::{Label, MAX_LABELS, Marks, Meet, XyExtra, default_labels, label_of, tidy};
+use glint_win::volumes::{DriveLetters, DriveType, NoDiskDialogs, drive_type, volume_serial};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError, mpsc};
@@ -376,17 +377,14 @@ fn whole(raw: &str, c: &Ctx) -> Made {
 
 /// The local drives' letters (fixed, removable, RAM): where a `?:` path is looked for.
 fn local_drives() -> Vec<char> {
-    use windows::Win32::Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives};
-    use windows::core::PCWSTR;
-    // SAFETY: reads the bitmask of logical drives.
-    let mask = unsafe { GetLogicalDrives() };
-    (0..26u8)
-        .filter(|i| mask & (1 << i) != 0)
-        .map(|i| char::from(b'A' + i))
+    DriveLetters::now()
+        .iter()
         .filter(|letter| {
-            let root: Vec<u16> = glint_model::paths::nul_terminated(format!("{letter}:\\"));
-            // SAFETY: `root` is NUL-terminated.
-            matches!(unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) }, 2 | 3 | 6)
+            let root = format!("{letter}:\\");
+            matches!(
+                drive_type(Path::new(&root)),
+                DriveType::Removable | DriveType::Fixed | DriveType::RamDisk
+            )
         })
         .collect()
 }
@@ -394,27 +392,10 @@ fn local_drives() -> Vec<char> {
 /// The root (`D:\`) of the local drive whose volume serial number is `serial`. XYplorer's storage 4 names drives
 /// by it.
 fn serial_root(serial: u32) -> Option<String> {
-    use windows::Win32::Storage::FileSystem::GetVolumeInformationW;
-    use windows::core::HSTRING;
     local_drives()
         .into_iter()
         .map(|letter| format!("{letter}:\\"))
-        .find(|root| {
-            let mut found = 0;
-            // SAFETY: the root is a NUL-terminated `HSTRING` that lives until the call returns, and `found` is a
-            // local the call writes.
-            let read = unsafe {
-                GetVolumeInformationW(
-                    &HSTRING::from(root.as_str()),
-                    None,
-                    Some(&raw mut found),
-                    None,
-                    None,
-                    None,
-                )
-            };
-            read.is_ok() && found == serial
-        })
+        .find(|root| volume_serial(Path::new(root)).is_ok_and(|found| found == serial))
 }
 
 /// The drive or the server's share a path is on, as a root (`C:\`, `\\server\share\`); None for a path that is on neither.
@@ -464,9 +445,7 @@ fn roots_up(roots: &[String], check: impl Fn(&str) -> bool + Send + Sync + 'stat
 
 /// Whether a root is there: no "no disk in the drive" box for an empty card reader.
 fn root_answers(root: &str) -> bool {
-    use windows::Win32::System::Diagnostics::Debug::{SEM_FAILCRITICALERRORS, SetThreadErrorMode};
-    // SAFETY: sets this thread's error mode and nothing else.
-    let _ = unsafe { SetThreadErrorMode(SEM_FAILCRITICALERRORS, None) };
+    let _no_dialogs = NoDiskDialogs::on_this_thread();
     std::fs::metadata(root).is_ok()
 }
 
