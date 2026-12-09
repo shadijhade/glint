@@ -1,5 +1,6 @@
 use super::drives::ask_each;
 use super::listing::{link_target, read_listing};
+use super::lossy::resolve;
 use super::network::{server_of, shares};
 use super::paths::normalize_path;
 use super::sort::natural_cmp;
@@ -28,12 +29,21 @@ fn names(list: &[&str]) -> Vec<String> {
     entries.into_iter().map(|e| e.name.into_string().unwrap()).collect()
 }
 
+/// The name `before`, the UTF-16 `unit`, then `after`.
+fn name_with(before: &str, unit: u16, after: &str) -> OsString {
+    let units: Vec<u16> = before
+        .encode_utf16()
+        .chain([unit])
+        .chain(after.encode_utf16())
+        .collect();
+    OsString::from_wide(&units)
+}
+
 /// Makes a file `a\u{D800}b.txt` holding "kept" and a folder `dir\u{DC00}x` in `dir`, and gives their names. Windows
 /// allows an unpaired surrogate in a name, and a `String` can't hold one.
 fn surrogate_names(dir: &Path) -> (OsString, OsString) {
-    let units = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
-    let file = OsString::from_wide(&[units("a"), vec![0xD800], units("b.txt")].concat());
-    let folder = OsString::from_wide(&[units("dir"), vec![0xDC00], units("x")].concat());
+    let file = name_with("a", 0xD800, "b.txt");
+    let folder = name_with("dir", 0xDC00, "x");
     std::fs::write(dir.join(&file), "kept").unwrap();
     std::fs::create_dir(dir.join(&folder)).unwrap();
     (file, folder)
@@ -113,6 +123,113 @@ fn variables_in_a_path_are_expanded_and_every_unit_kept() {
     let expanded = OsString::from_wide(&[units(&root), units(r"\a"), vec![0xD800], units("b %NOPE_NOT_SET%")].concat());
     assert_eq!(expand_vars_os(&path), expanded);
     assert_eq!(expand_vars_os(OsStr::new("100% done %%")), "100% done %%");
+}
+
+/// An empty folder for one test of [`real_paths`], with `surrogate_names`' two items in it.
+fn lossy_scratch(test: &str) -> (PathBuf, OsString, OsString) {
+    let dir = std::env::temp_dir().join(format!("glint-lossy-{test}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (file, folder) = surrogate_names(&dir);
+    (dir, file, folder)
+}
+
+/// `name` as text, with U+FFFD for each unpaired surrogate, as ripgrep and JSON give it.
+fn lossy_text(name: &OsStr) -> String {
+    glint_model::paths::into_text(name)
+}
+
+#[test]
+fn a_path_that_exists_is_its_own_real_path() {
+    let (dir, file, _) = lossy_scratch("exists");
+    std::fs::write(dir.join("plain.txt"), "").unwrap();
+    assert_eq!(real_paths(&dir.join("plain.txt")), [dir.join("plain.txt")]);
+    assert_eq!(real_paths(&dir.join(&file)), [dir.join(&file)]);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_name_given_with_u_fffd_finds_the_name_on_the_disk() {
+    let (dir, file, folder) = lossy_scratch("one");
+    assert_eq!(real_paths(&dir.join(lossy_text(&file))), [dir.join(&file)]);
+    assert_eq!(real_paths(&dir.join(lossy_text(&folder))), [dir.join(&folder)]);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_folder_and_a_file_in_it_given_with_u_fffd_are_both_found() {
+    let (dir, file, folder) = lossy_scratch("two");
+    std::fs::write(dir.join(&folder).join(&file), "inside").unwrap();
+    let given = dir.join(lossy_text(&folder)).join(lossy_text(&file));
+    assert_eq!(real_paths(&given), [dir.join(&folder).join(&file)]);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_name_below_a_found_folder_is_kept_as_given() {
+    let (dir, _, folder) = lossy_scratch("below");
+    std::fs::write(dir.join(&folder).join("plain.txt"), "").unwrap();
+    let given = dir.join(lossy_text(&folder)).join("plain.txt");
+    assert_eq!(real_paths(&given), [dir.join(&folder).join("plain.txt")]);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn names_that_differ_only_in_an_unpaired_surrogate_are_all_found_in_order() {
+    let (dir, file, _) = lossy_scratch("twins");
+    let twin = name_with("a", 0xDBFF, "b.txt");
+    std::fs::write(dir.join(&twin), "twin").unwrap();
+    assert_eq!(lossy_text(&twin), lossy_text(&file));
+    assert_eq!(
+        real_paths(&dir.join(lossy_text(&file))),
+        [dir.join(&file), dir.join(&twin)]
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_name_that_matches_nothing_finds_nothing() {
+    let (dir, file, folder) = lossy_scratch("none");
+    assert_eq!(real_paths(&dir.join("z\u{FFFD}.txt")), Vec::<PathBuf>::new());
+    assert_eq!(
+        real_paths(&dir.join("nowhere").join(lossy_text(&file))),
+        Vec::<PathBuf>::new()
+    );
+    let below_nothing = dir.join("z\u{FFFD}").join(lossy_text(&folder));
+    assert_eq!(real_paths(&below_nothing), Vec::<PathBuf>::new());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_name_that_holds_a_real_u_fffd_is_not_looked_up() {
+    let (dir, _, _) = lossy_scratch("real");
+    let (real, lookalike) = (OsString::from("r\u{FFFD}.txt"), name_with("r", 0xD800, ".txt"));
+    std::fs::write(dir.join(&real), "real").unwrap();
+    std::fs::write(dir.join(&lookalike), "lookalike").unwrap();
+    assert_eq!(real_paths(&dir.join(&real)), [dir.join(&real)]);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn only_the_folders_of_names_with_u_fffd_are_listed() {
+    let (dir, file, folder) = lossy_scratch("listed");
+    std::fs::create_dir(dir.join(&folder).join("sub")).unwrap();
+    std::fs::write(dir.join(&folder).join("sub").join(&file), "deep").unwrap();
+    let resolved = |given: &Path| {
+        let mut listed = Vec::new();
+        let found = resolve(given, |folder| {
+            listed.push(folder.to_path_buf());
+            Ok(read_dir(folder)?.into_iter().map(|entry| entry.name).collect())
+        });
+        (found, listed)
+    };
+    let (found, listed) = resolved(&dir.join(lossy_text(&folder)).join("sub").join(lossy_text(&file)));
+    assert_eq!(found, [dir.join(&folder).join("sub").join(&file)]);
+    assert_eq!(listed, [dir.clone(), dir.join(&folder).join("sub")]);
+    // Nothing is listed after a name that matches nothing.
+    let (found, listed) = resolved(&dir.join("z\u{FFFD}").join(lossy_text(&file)));
+    assert_eq!((found, listed), (Vec::new(), vec![dir.clone()]));
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 /// Reading folders for real (FOLDERS=a;b), and a made-up one of 100,000 files when MAKE=1. Prints the best of 9.
