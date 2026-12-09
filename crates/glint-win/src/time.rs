@@ -78,7 +78,7 @@ mod tests {
     use super::*;
 
     fn ticks(time: FILETIME) -> u64 {
-        u64::from(time.dwHighDateTime) << 32 | u64::from(time.dwLowDateTime)
+        (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime)
     }
 
     #[test]
