@@ -123,7 +123,7 @@ pub fn process_cpu_time() -> windows::core::Result<u64> {
     let [created, exited, kernel, user] = &mut times;
     // SAFETY: the process's own pseudo-handle, and the four times are locals the call fills.
     unsafe { GetProcessTimes(GetCurrentProcess(), created, exited, kernel, user) }?;
-    let ticks = |time: &FILETIME| u64::from(time.dwHighDateTime) << 32 | u64::from(time.dwLowDateTime);
+    let ticks = |time: &FILETIME| (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime);
     Ok(ticks(kernel) + ticks(user))
 }
 

@@ -254,6 +254,6 @@ mod tests {
         // Every account's packages are an administrator's to read: unelevated, it can't tell (which
         // keeps the service), never that it's gone.
         let nothing = registered("Glint.NotInstalled_0000000000000");
-        assert_eq!(nothing, if win::is_elevated() { Some(false) } else { None });
+        assert_eq!(nothing, win::is_elevated().then_some(false));
     }
 }

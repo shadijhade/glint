@@ -121,7 +121,7 @@ impl Rec {
         (self.size_seq >> 48) as u16
     }
     pub fn set_seq(&mut self, seq: u16) {
-        self.size_seq = self.size_seq & MAX_SIZE | u64::from(seq) << 48;
+        self.size_seq = (self.size_seq & MAX_SIZE) | (u64::from(seq) << 48);
     }
     /// `FILE_ATTRIBUTE`_* bits; folders always carry `FILE_ATTRIBUTE_DIRECTORY`.
     #[must_use]
@@ -137,7 +137,7 @@ impl Rec {
         (self.attrs_flags >> 30) as u16
     }
     pub fn set_flags(&mut self, flags: u16) {
-        self.attrs_flags = self.attrs_flags & ATTRS | (u32::from(flags) & 3) << 30;
+        self.attrs_flags = (self.attrs_flags & ATTRS) | ((u32::from(flags) & 3) << 30);
     }
 }
 
@@ -186,7 +186,7 @@ pub fn split_ref(reference: u64) -> (u64, u16) {
 
 #[must_use]
 pub fn make_ref(number: u32, seq: u16) -> u64 {
-    u64::from(number) | u64::from(seq) << 48
+    u64::from(number) | (u64::from(seq) << 48)
 }
 
 #[derive(Default)]

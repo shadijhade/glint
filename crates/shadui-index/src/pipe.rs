@@ -179,11 +179,11 @@ impl Read for OverlappedPipe<'_> {
         };
         // SAFETY: the event is this value's own, open as long as it is.
         let _ = unsafe { ResetEvent(self.event.0) };
+        let mut transferred = 0u32;
         // SAFETY: `ov` and `buf` outlive the read: when it is left pending, every path below waits for it to finish (or
         // cancels it and then waits) before either goes.
         match unsafe { ReadFile(self.pipe.0, Some(&mut buf[..len]), None, Some(&raw mut ov)) } {
             Ok(()) => {
-                let mut transferred = 0u32;
                 // SAFETY: `ov` is the structure this read was started with, and with `true` the call returns only once
                 // the read is over; `transferred` is a local.
                 match unsafe { GetOverlappedResult(self.pipe.0, &raw const ov, &raw mut transferred, true) } {
@@ -199,7 +199,6 @@ impl Read for OverlappedPipe<'_> {
                 // SAFETY: both handles are open events, passed as a slice.
                 let wait = unsafe { WaitForMultipleObjects(&handles, false, timeout_ms) };
                 if wait == WAIT_OBJECT_0 {
-                    let mut transferred = 0u32;
                     // SAFETY: `ov` is the structure this read was started with, and with `true` the call returns only
                     // once the read is over; `transferred` is a local.
                     match unsafe { GetOverlappedResult(self.pipe.0, &raw const ov, &raw mut transferred, true) } {
@@ -209,7 +208,6 @@ impl Read for OverlappedPipe<'_> {
                     }
                 } else {
                     // Cancel pending IRP and wait for completion before `ov` and `buf` leave scope.
-                    let mut transferred = 0u32;
                     // SAFETY: the read is cancelled by its own `ov`, and with `true` `GetOverlappedResult` returns only
                     // once it is over (done or cancelled): after this nothing can write to `buf` or `ov`.
                     let res = unsafe {
@@ -242,11 +240,11 @@ impl Write for OverlappedPipe<'_> {
         };
         // SAFETY: the event is this value's own, open as long as it is.
         let _ = unsafe { ResetEvent(self.event.0) };
+        let mut transferred = 0u32;
         // SAFETY: `ov` and `buf` outlive the write: when it is left pending, every path below waits for it to finish
         // (or cancels it and then waits) before either goes.
         match unsafe { WriteFile(self.pipe.0, Some(&buf[..len]), None, Some(&raw mut ov)) } {
             Ok(()) => {
-                let mut transferred = 0u32;
                 // SAFETY: `ov` is the structure this write was started with, and with `true` the call returns only once
                 // the write is over; `transferred` is a local.
                 unsafe { GetOverlappedResult(self.pipe.0, &raw const ov, &raw mut transferred, true) }
@@ -261,14 +259,12 @@ impl Write for OverlappedPipe<'_> {
                 // SAFETY: both handles are open events, passed as a slice.
                 let wait = unsafe { WaitForMultipleObjects(&handles, false, timeout_ms) };
                 if wait == WAIT_OBJECT_0 {
-                    let mut transferred = 0u32;
                     // SAFETY: `ov` is the structure this write was started with, and with `true` the call returns only
                     // once the write is over; `transferred` is a local.
                     unsafe { GetOverlappedResult(self.pipe.0, &raw const ov, &raw mut transferred, true) }
                         .map_err(os_error)?;
                     Ok(transferred as usize)
                 } else {
-                    let mut transferred = 0u32;
                     // SAFETY: the write is cancelled by its own `ov`, and with `true` `GetOverlappedResult` returns
                     // only once it is over (done or cancelled): after this nothing can read `buf` or write `ov`.
                     let res = unsafe {

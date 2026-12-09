@@ -312,7 +312,7 @@ pub fn local_file_time(utc: i64) -> Option<i64> {
     let mut local = FILETIME::default();
     // SAFETY: the call reads one local structure and writes another.
     unsafe { FileTimeToLocalFileTime(&raw const at, &raw mut local) }.ok()?;
-    Some(i64::from(local.dwHighDateTime) << 32 | i64::from(local.dwLowDateTime))
+    Some((i64::from(local.dwHighDateTime) << 32) | i64::from(local.dwLowDateTime))
 }
 
 /// A file held as a program that caches it holds it, with a read, write and handle oplock on an overlapped handle.

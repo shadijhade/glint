@@ -456,7 +456,7 @@ mod tests {
     const IN_USE: u16 = 1;
     const DIRECTORY: u16 = 2;
     const WIN32: u8 = 1;
-    const ROOT_REF: u64 = 0x5 | 5 << 48;
+    const ROOT_REF: u64 = 0x5 | (5 << 48);
 
     /// A reference to [`mft_scan`]'s `i`th record, sequence 1.
     fn scanned(i: usize) -> u64 {
@@ -494,7 +494,7 @@ mod tests {
                 .std_info(1, 0)
                 .file_name(scanned(1), WIN32, "listed.bin")
                 .far_stream("glint.comment", 9000)
-                .attribute_list(&[(0x10, 50), (0x30, 0x3d | 1 << 48), (0x80, 62), (0x30, 50)])
+                .attribute_list(&[(0x10, 50), (0x30, 0x3d | (1 << 48)), (0x80, 62), (0x30, 50)])
                 .build(),
             // An extension record: a name and a later extent of record 2's.
             RecordBuilder::new(1024, 3, IN_USE, scanned(2))
@@ -541,7 +541,7 @@ mod tests {
         name[0x41] = WIN32;
         name.extend("né.txt".encode_utf16().take(5).flat_map(u16::to_le_bytes));
         let mut list = Vec::new();
-        for (kind, reference) in [(0x30u32, 0x3du64 | 1 << 48), (0x80, 62), (0x10, 50)] {
+        for (kind, reference) in [(0x30u32, 0x3du64 | (1 << 48)), (0x80, 62), (0x10, 50)] {
             let mut entry = [0u8; 0x20];
             entry[0..4].copy_from_slice(&kind.to_le_bytes());
             entry[4..6].copy_from_slice(&0x20u16.to_le_bytes());
@@ -645,7 +645,7 @@ mod tests {
         let mut mixed = 5i64.to_le_bytes().to_vec();
         mixed.extend(crate::usn::tests::record(
             1,
-            0x28 | 1 << 48,
+            0x28 | (1 << 48),
             ROOT_REF,
             usn::REASON_FILE_CREATE,
             "v2.txt",

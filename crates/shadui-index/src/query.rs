@@ -241,7 +241,7 @@ impl ByteTable {
     /// anything but a letter or digit, between letters and digits, and at a capital after a small letter.
     /// Before a name's first character, `previous` is 0 (as after a space): the first starts one.
     fn starts_word(&self, previous: u8, class: u8) -> bool {
-        self.starts[usize::from(previous) << 5 | usize::from(class)]
+        self.starts[(usize::from(previous) << 5) | usize::from(class)]
     }
 }
 
@@ -268,7 +268,7 @@ static BYTES: std::sync::LazyLock<ByteTable> = std::sync::LazyLock::new(|| {
     }
     for p in 0..32u8 {
         for class in 0..32u8 {
-            table.starts[usize::from(p) << 5 | usize::from(class)] = p & ALNUM == 0
+            table.starts[(usize::from(p) << 5) | usize::from(class)] = p & ALNUM == 0
                 || (p & ALPHA != 0 && class & NUMERIC != 0)
                 || (p & NUMERIC != 0 && class & ALPHA != 0)
                 || (p & LOWER != 0 && class & UPPER != 0);

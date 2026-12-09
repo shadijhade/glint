@@ -548,7 +548,7 @@ mod tests {
         assert_eq!(read_ref(&root, 0), None);
         assert_eq!(read_ref(&root, u64::MAX), None);
         // The right number with a sequence that is not its own.
-        let other = (reference & 0xFFFF_FFFF_FFFF) | (reference >> 48 ^ 0x55) << 48;
+        let other = (reference & 0xFFFF_FFFF_FFFF) | (((reference >> 48) ^ 0x55) << 48);
         assert_eq!(read_ref(&root, other), None);
     }
 
@@ -864,13 +864,11 @@ mod tests {
         tree.write().unwrap().set_marks(30, marks_of("Old", "", ""));
         tree.write().unwrap().far.insert(30);
         let reader = |reference: u64| {
-            if reference == make_ref(31, 1) {
+            (reference == make_ref(31, 1)).then(|| {
                 // Gone while it was read.
                 tree.write().unwrap().remove_record(31);
-                Some(marks_of("Ghost", "", ""))
-            } else {
-                None
-            }
+                marks_of("Ghost", "", "")
+            })
         };
         assert_eq!(drain_with(&tree, &never, &reader), 2);
         let tree = tree.read().unwrap();

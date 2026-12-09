@@ -52,7 +52,7 @@ impl BackupReader {
                 &raw mut self.context,
             )
         };
-        u64::from(high) << 32 | u64::from(low)
+        (u64::from(high) << 32) | u64::from(low)
     }
 }
 

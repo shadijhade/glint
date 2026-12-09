@@ -61,8 +61,9 @@ fn lock_waits() -> MutexGuard<'static, Waits> {
     WAITS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The watchdog thread. It cancels each overdue call, repeating until the call's thread has left it.
-fn watch() {
+/// The watchdog thread. It cancels each overdue call, repeating until the call's thread has left it, for as long as
+/// the process runs.
+fn watch() -> ! {
     let mut waits = lock_waits();
     loop {
         let now = Instant::now();

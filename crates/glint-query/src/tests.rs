@@ -246,10 +246,13 @@ fn the_filter_syntax_fixture_is_answered_as_the_app_answers_it() {
                     "seconds" => range(f[2], seconds),
                     other => panic!("{at}: number {other}"),
                 };
-                let got = got.map_or("none".to_string(), |r| {
-                    let show = |n: Option<u64>| n.map_or("-".to_string(), |n| n.to_string());
-                    format!("{}..{}", show(r.min), show(r.max))
-                });
+                let got = got.map_or_else(
+                    || "none".to_string(),
+                    |r| {
+                        let show = |n: Option<u64>| n.map_or_else(|| "-".to_string(), |n| n.to_string());
+                        format!("{}..{}", show(r.min), show(r.max))
+                    },
+                );
                 assert_eq!(got, f[3], "{at}");
             }
             "holds" => {

@@ -44,7 +44,7 @@ fn allocations_during<T>(work: impl FnOnce() -> T) -> (T, usize) {
 fn name_value(namespace: u8, name: &str) -> Vec<u8> {
     let units: Vec<u16> = name.encode_utf16().collect();
     let mut value = vec![0u8; 0x42 + 2 * units.len()];
-    value[0..8].copy_from_slice(&(0x5u64 | 5 << 48).to_le_bytes());
+    value[0..8].copy_from_slice(&(0x5u64 | (5 << 48)).to_le_bytes());
     value[0x40] = u8::try_from(units.len()).expect("a test name has at most 255 UTF-16 units");
     value[0x41] = namespace;
     for (i, u) in units.iter().enumerate() {

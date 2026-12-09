@@ -178,8 +178,7 @@ impl Engine {
         };
         let (mut count, mut limited) = run.send(&matcher, &filters, words.as_deref(), out)?;
         // No match as typed. A tag or label nothing has is replaced by the nearest one that something has.
-        let mut nearer = None;
-        if count == 0
+        let nearer = if count == 0
             && request.matching.fuzzy
             && !filters.marks.is_empty()
             && let Some(marks) = nearest_marks(&targets, &filters)
@@ -190,8 +189,10 @@ impl Engine {
                 ..filters.clone()
             };
             (count, limited) = run.send(&matcher, &swapped, words.as_deref(), out)?;
-            nearer = Some(swapped);
-        }
+            Some(swapped)
+        } else {
+            None
+        };
         let fuzzy_marks = count > 0 && nearer.is_some();
         // Still no match. Try close name matches, when requested and a word is long enough to contain a typo.
         let near = if count == 0 && request.matching.fuzzy {

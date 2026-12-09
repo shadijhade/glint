@@ -1481,9 +1481,9 @@ fn plain_search_conditions() {
     let mut report = format!(
         "{} names; QOS={} THREAD_QOS={} MASK={} THREADS={} GAP_MS={} RUNS={runs}\n",
         names.len(),
-        env_var("QOS").unwrap_or("-".into()),
-        env_var("THREAD_QOS").unwrap_or("-".into()),
-        env_var("MASK").unwrap_or("-".into()),
+        env_var("QOS").unwrap_or_else(|| "-".into()),
+        env_var("THREAD_QOS").unwrap_or_else(|| "-".into()),
+        env_var("MASK").unwrap_or_else(|| "-".into()),
         pool.current_num_threads(),
         gap.as_millis()
     );

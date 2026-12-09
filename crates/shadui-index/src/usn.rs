@@ -135,28 +135,28 @@ pub(crate) mod tests {
         let mut page = 9000i64.to_le_bytes().to_vec();
         page.extend(record(
             100,
-            0xc8 | 1 << 48,
-            0x1e | 1 << 48,
+            0xc8 | (1 << 48),
+            0x1e | (1 << 48),
             REASON_FILE_CREATE,
             "new folder",
         ));
         page.extend(record(
             110,
-            0xc9 | 1 << 48,
-            0xc8 | 1 << 48,
+            0xc9 | (1 << 48),
+            0xc8 | (1 << 48),
             REASON_FILE_CREATE | REASON_CLOSE,
             "notes.txt",
         ));
-        page.extend(record(120, 0xc9 | 1 << 48, 0xc8 | 1 << 48, 0x2, "notes.txt")); // data extended
+        page.extend(record(120, 0xc9 | (1 << 48), 0xc8 | (1 << 48), 0x2, "notes.txt")); // data extended
         page.extend(record(130, 7, 5, 0x2, "$Bitmap")); // NTFS metadata
-        page.extend(record(140, 0xca | 3 << 48, 31, REASON_RENAME_OLD_NAME, "été.txt"));
+        page.extend(record(140, 0xca | (3 << 48), 31, REASON_RENAME_OLD_NAME, "été.txt"));
         page.extend([0u8; 4]); // trailing garbage shorter than a record
         let (next, records) = parse_page(&page).unwrap();
         assert_eq!(next, 9000);
         assert_eq!(records.len(), 5);
         assert_eq!(
             (records[1].usn, records[1].file, records[1].name.as_str()),
-            (110, 0xc9 | 1 << 48, "notes.txt")
+            (110, 0xc9 | (1 << 48), "notes.txt")
         );
         assert_eq!((records[0].attrs, records[1].attrs), (0x10, 0x20));
         assert_eq!(records[4].name, "été.txt");

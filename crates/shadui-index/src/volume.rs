@@ -818,7 +818,7 @@ mod tests {
 
     #[test]
     fn scans_a_fragmented_mft() {
-        const ROOT: u64 = 5 | 5 << 48;
+        const ROOT: u64 = 5 | (5 << 48);
         const RECORDS: u64 = 9_000; // more than one read of `CHUNK`
         // When the tests run elevated, NTFS might accept `FSCTL_GET_NTFS_FILE_RECORD` on this file and return a
         // record of the real drive. Records 16 to 23 are normally unused there, so neither of these is found.
@@ -833,7 +833,7 @@ mod tests {
         };
         let record = |number: u64| match number {
             0 => RecordBuilder::new(1024, 1, 1, 0)
-                .attribute_list(&[(record::ATTR_DATA, 0), (record::ATTR_DATA, EXTENSION | 1 << 48)])
+                .attribute_list(&[(record::ATTR_DATA, 0), (record::ATTR_DATA, EXTENSION | (1 << 48))])
                 .file_name(ROOT, 3, "$MFT")
                 .data_runs("", 0, RECORDS * 1024, &runs(0, 2))
                 .build(),
@@ -892,7 +892,7 @@ mod tests {
     /// What `FSCTL_GET_NTFS_FILE_RECORD` writes: the record's number with its sequence number on top, the record's
     /// length, the record, and the padding after it.
     fn file_record_output(number: u64, record: &[u8]) -> Vec<u8> {
-        let mut out = (number | 7 << 48).to_le_bytes().to_vec();
+        let mut out = (number | (7 << 48)).to_le_bytes().to_vec();
         out.extend(u32::try_from(record.len()).unwrap().to_le_bytes());
         out.extend(record);
         out.extend([0; 4]);
