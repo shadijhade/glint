@@ -545,7 +545,7 @@ fn several_items_show_a_deck_and_their_totals(cx: &mut TestAppContext) {
     assert!(many.writable);
     assert_eq!(many.deck.len(), 3);
     assert!(env.has("3 items selected"));
-    assert!(env.has("1 folder, 2 files · 500 B"));
+    assert!(env.has("1 folder and 2 files · 500 B"));
     // Rename is offered for items on disk.
     assert!(env.has_id("preview-rename"));
 }
@@ -556,7 +556,7 @@ fn a_folder_shows_what_is_directly_inside_it(cx: &mut TestAppContext) {
     let mut env = setup(cx);
     env.select("sub");
     assert_eq!(env.body(), Some(Body::Folder));
-    assert!(env.has("1 folder, 2 files"));
+    assert!(env.has("1 folder and 2 files"));
     assert!(env.has("2.9 KB in files directly inside"));
     // A folder that can't be listed says why.
     *env.fake.counts.borrow_mut() = Some(Err(|| {

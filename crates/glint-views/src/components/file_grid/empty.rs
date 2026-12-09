@@ -264,7 +264,7 @@ fn nothing_found(centered: Centered, t: &theme::Tokens, tab: TabId, found: &Foun
     };
     let mut hint = String::new();
     if !skipped.is_empty() {
-        hint.push_str(&t!("Skipped: {names}. ", names = skipped.join(", ")));
+        hint.push_str(&t!("Skipped: {names}. ", names = crate::i18n::list(skipped)));
     }
     if !show_hidden {
         hint.push_str(&t!("Hidden files weren't searched. "));

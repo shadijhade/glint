@@ -13,15 +13,17 @@ mod job;
 mod tests;
 
 use crate::components::panel_header::{Header, header_row, tool_button};
+use crate::i18n::{PART, put_part};
 use crate::kit::prelude::*;
 use crate::platform::window_state::taskbar_progress;
 use crate::{core_bridge, t, theme};
 use glint_core::queue::{JobKind, JobState, JobView};
 use glint_model::format::format_count;
 use glint_model::num::{nearest_f32, saturating_u64};
-use gpui_kit::{Animation, AnimationExt as _, FocusHandle, KeyDownEvent};
+use gpui_kit::{Animation, AnimationExt as _, FocusHandle, HighlightStyle, KeyDownEvent, StyledText};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
+use std::ops::Range;
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -283,6 +285,12 @@ fn job_key(id: u64) -> usize {
 /// The last name of a path, whichever slash it uses (`path.split(/[\\/]/).pop()`).
 fn last_name(path: &str) -> &str {
     path.rsplit(['\\', '/']).next().unwrap_or(path)
+}
+
+/// The question of a name that is taken as one sentence, with the name where the language puts it, and the name's
+/// range (drawn in bold).
+fn question_words(name: &str) -> (String, Range<usize>) {
+    put_part(&t!("“{name}” is there already.", name = PART), name)
 }
 
 impl CopyQueue {
@@ -592,11 +600,12 @@ impl CopyQueue {
     fn question(&self, id: u64, conflict: &str, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let key = job_key(id);
         let all = self.all.contains(&id);
-        let name = last_name(conflict).to_string();
+        let name = last_name(conflict);
+        let (said, bold) = question_words(&isolate(name.to_string()));
         col()
             .id(("copy-queue-question", key))
             .role(Role::Group)
-            .aria_label(t!("“{name}” is there already.", name = name))
+            .aria_label(question_words(name).0)
             .test_support()
             .gap(space(1.5))
             .p(space(2.))
@@ -605,17 +614,13 @@ impl CopyQueue {
             .border_color(t.warning.opacity(0.4))
             .bg(t.warning.opacity(0.1))
             .text_size(theme::size::XS)
-            .child(
-                row_start()
-                    .flex_wrap()
-                    .gap_x(space(1.))
-                    .child(
-                        div()
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(isolate(format!("“{name}”"))),
-                    )
-                    .child(t!("is there already.")),
-            )
+            .child(StyledText::new(said).with_highlights(vec![(
+                bold,
+                HighlightStyle {
+                    font_weight: Some(FontWeight::MEDIUM),
+                    ..Default::default()
+                },
+            )]))
             .child(
                 row_start()
                     .flex_wrap()

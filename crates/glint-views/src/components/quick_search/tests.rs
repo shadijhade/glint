@@ -606,7 +606,7 @@ fn plain_words_offer_filters_that_tab_or_a_click_takes(cx: &mut TestAppContext) 
     let mut rig = rig(cx, false, FakeSource::new());
     rig.type_text("invoice pdfs");
     let chips = glint_model::plain::plain_query("invoice pdfs")
-        .map(|p| p.chips.join(", "))
+        .map(|p| crate::i18n::list(&p.chips))
         .unwrap_or_default();
     assert_ne!(chips, "");
     assert_eq!(rig.role(&format!("Use these filters: {chips}")), Some(Role::Button));

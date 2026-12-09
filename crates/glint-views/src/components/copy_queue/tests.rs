@@ -68,11 +68,26 @@ fn time_left_and_time_taken_round() {
 }
 
 #[test]
+fn the_question_of_a_taken_name_is_one_sentence_with_the_name_in_bold() {
+    let _guard = testing::lock();
+    let (said, bold) = question_words("notes.txt");
+    assert_eq!(said, "“notes.txt” is there already.");
+    assert_eq!(said.get(bold), Some("notes.txt"));
+    // The name goes where a language puts it, in its own quotes.
+    let (said, bold) = glint_model::i18n::speaking(glint_model::i18n::Language::De, || question_words("a.txt"));
+    assert_eq!(said, "„a.txt“ ist bereits vorhanden.");
+    assert_eq!(said.get(bold), Some("a.txt"));
+}
+
+#[test]
 fn how_titles_and_status_lines_read() {
     let _guard = testing::lock();
     let mut j = job(1, JobState::Copying);
     assert_eq!(job_title(&j), "Copying 2 items to “Backup”");
     assert_eq!(job_from(&j), "C:\\Photos");
+    j.sources.push("D:\\Inbox\\a.txt".into());
+    j.sources.push("C:\\Work\\b.txt".into());
+    assert_eq!(job_from(&j), "C:\\Photos, D:\\Inbox and C:\\Work");
     j.sources = vec!["C:\\Photos\\trip.jpg".into()];
     j.kind = JobKind::Move;
     assert_eq!(job_title(&j), "Moving “trip.jpg” to “Backup”");

@@ -13,6 +13,7 @@ mod tests;
 
 use crate::components::pane_head::pill::pill;
 use crate::explorer::{Explorer, Tab, TabId, Wider, explorer};
+use crate::i18n::{PART, put_part};
 use crate::kit::prelude::*;
 use crate::persistence::{self, Persistence};
 use crate::state::UiState;
@@ -149,9 +150,6 @@ pub fn bar_of(explorer: &Explorer, pane: usize, saved: &[SavedSearch], max_resul
     }
 }
 
-/// A character no search text contains, standing where the query goes while the sentence is worded.
-const MARK: char = '\u{E000}';
-
 /// The search bar's sentence, and the byte range of the query in it (the part drawn in bold). With `display` the
 /// query and the folder's name are isolated so an Arabic name keeps its own direction inside the sentence; without
 /// it (the accessible name) they are plain.
@@ -161,35 +159,28 @@ pub fn search_words(info: &SearchInfo, display: bool) -> (String, Range<usize>) 
         // The folder's name is what's in bold, where the words of a search are.
         let name = info.scope_name();
         let name = if display { isolate(name).to_string() } else { name };
-        let template = t!("Every file in {scope} and its subfolders", scope = MARK);
-        let at = template.find(MARK).unwrap_or(0);
-        let text = template.replacen(MARK, &name, 1);
-        let end = (at + name.len()).min(text.len());
-        return (text, at..end);
+        return put_part(&t!("Every file in {scope} and its subfolders", scope = PART), &name);
     }
     let quoted = format!("“{}”", info.query);
     let scope = info.scope_name();
     let scope = if display { isolate(scope).to_string() } else { scope };
     let all = info.scope.is_this_pc();
     let template = match (info.outcome.fuzzy, all) {
-        (false, true) => t!("Results for {query} in {scope}", query = MARK, scope = scope),
+        (false, true) => t!("Results for {query} in {scope}", query = PART, scope = scope),
         (false, false) => t!(
             "Results for {query} in {scope} and its subfolders",
-            query = MARK,
+            query = PART,
             scope = scope
         ),
-        (true, true) => t!("Close matches for {query} in {scope}", query = MARK, scope = scope),
+        (true, true) => t!("Close matches for {query} in {scope}", query = PART, scope = scope),
         (true, false) => t!(
             "Close matches for {query} in {scope} and its subfolders",
-            query = MARK,
+            query = PART,
             scope = scope
         ),
     };
     let quoted = if display { isolate(quoted).to_string() } else { quoted };
-    let at = template.find(MARK).unwrap_or(0);
-    let text = template.replacen(MARK, &quoted, 1);
-    let end = (at + quoted.len()).min(text.len());
-    (text, at..end)
+    put_part(&template, &quoted)
 }
 
 /// The bars over one pane. Draws nothing unless the pane needs one ([`bar_of`]).

@@ -183,7 +183,7 @@ impl ImportDialog {
                 "marks-import-away",
                 digest.away,
                 t!("On a drive that is not connected: they wait"),
-                Some(digest.drives.join(", ")),
+                Some(crate::i18n::list(&digest.drives)),
             ));
         }
         if digest.missing > 0 {

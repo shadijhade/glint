@@ -820,7 +820,7 @@ fn many_totals(many: &Many) -> (String, Option<String>) {
     if many.files > 0 {
         kinds.push(plural(many.files, "file"));
     }
-    let mut sub = kinds.join(", ");
+    let mut sub = crate::i18n::list(&kinds);
     if many.files > 0 {
         let _ = write!(sub, " · {}", format_size(many.bytes));
     }

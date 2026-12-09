@@ -167,7 +167,7 @@ impl Render for FolderCard {
                     if counts.files > 0 {
                         parts.push(glint_model::format::plural(counts.files, "file"));
                     }
-                    parts.join(", ")
+                    crate::i18n::list(&parts)
                 };
                 card = card.child(
                     col()

@@ -236,7 +236,7 @@ impl MenuView {
                 label: format!("+{}", hidden.len()).into(),
                 icon: IconName::Ellipsis,
                 tone: Tone::Plain,
-                tip: Some(names.join(", ").into()),
+                tip: Some(i18n::list(&names).into()),
                 run: Run::Nothing,
             });
             shown

@@ -191,7 +191,7 @@ fn many(targets: &[FileEntry]) -> Head {
     if folders > 0 {
         counts.push(folders_word(folders as u64).to_string());
     }
-    let mut line = counts.join(", ");
+    let mut line = i18n::list(&counts);
     if files > 0 {
         line = format!("{line} · {}", format_size(bytes));
     }
@@ -218,13 +218,7 @@ fn badge(label: SharedString, icon: IconName, tone: Tone, tip: Option<SharedStri
 /// whether it is the one whose checksum was copied.
 fn trust_badges(path: &Path, probed: &Probed, extras: &Extras, all: &mut Vec<Badge>) {
     if let Some(first) = probed.locked_by.as_ref().and_then(|names| names.first()) {
-        let names = probed
-            .locked_by
-            .iter()
-            .flatten()
-            .cloned()
-            .collect::<Vec<_>>()
-            .join(", ");
+        let names = i18n::list(probed.locked_by.as_deref().unwrap_or_default());
         all.push(badge(
             t!("In use by {app}", app = first),
             IconName::Lock,

@@ -1808,7 +1808,7 @@ mod marked_tiles {
         env.settle(|env| env.tile_names().iter().any(|name| name.starts_with("b.txt,")));
         let names = env.tile_names();
         assert!(
-            names.contains(&"b.txt, label Red, tags Work, Q3, comment: see the totals".to_string()),
+            names.contains(&"b.txt, label Red, tags Work and Q3, comment: see the totals".to_string()),
             "{names:?}"
         );
         assert!(names.contains(&"a.jpg".to_string()), "{names:?}");

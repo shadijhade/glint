@@ -727,7 +727,7 @@ impl QuickSearch {
             row_start()
                 .id("quick-search-plain")
                 .role(Role::Button)
-                .aria_label(t!("Use these filters: {filters}", filters = chips.join(", ")))
+                .aria_label(t!("Use these filters: {filters}", filters = crate::i18n::list(&chips)))
                 .test_support()
                 .flex_none()
                 .gap(space(2.))

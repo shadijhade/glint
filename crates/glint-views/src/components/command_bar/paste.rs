@@ -47,10 +47,7 @@ pub fn paste_tip(clip: &Clip, keys: &str) -> SharedString {
             _ => t!("Paste ({keys})", keys = keys),
         };
     };
-    let mut listed = names.iter().take(NAMES).cloned().collect::<Vec<_>>().join(", ");
-    if *count > NAMES {
-        listed = t!("{names} and {n} more", names = listed, n = format_count(count - NAMES)).to_string();
-    }
+    let listed = crate::i18n::list_with_more(&names[..names.len().min(NAMES)], *count);
     // A drive's root has no name of its own besides its letter: it is said whole ("C:\\").
     let folder = from.as_deref().map(|from| match base_name(from) {
         name if name.ends_with(':') => from,

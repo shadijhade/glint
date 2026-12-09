@@ -51,7 +51,7 @@ fn the_paste_tooltip_names_the_files_and_where_they_are_from() {
     let from = Some("C:\\Users\\me\\Downloads");
     assert_eq!(
         tip(&files(2, false, from, &["a.txt", "b.txt"])),
-        "Paste (Ctrl+V): a.txt, b.txt, from Downloads"
+        "Paste (Ctrl+V): a.txt and b.txt, from Downloads"
     );
     // Five files name three, and say how many more.
     assert_eq!(
@@ -61,7 +61,7 @@ fn the_paste_tooltip_names_the_files_and_where_they_are_from() {
     // A cut says it moves.
     assert_eq!(
         tip(&files(2, true, from, &["a.txt", "b.txt"])),
-        "Move here (Ctrl+V): a.txt, b.txt, from Downloads"
+        "Move here (Ctrl+V): a.txt and b.txt, from Downloads"
     );
     // Without a folder, there is nothing to say about where from.
     assert_eq!(tip(&files(1, false, None, &["a.txt"])), "Paste (Ctrl+V): a.txt");

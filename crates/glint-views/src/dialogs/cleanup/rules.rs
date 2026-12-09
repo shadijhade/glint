@@ -319,22 +319,14 @@ pub(super) fn request_for(kind: Kind, options: Options) -> Mode {
 
 /// "index + fd + pdu" as "the index, fd and pdu".
 pub(super) fn engine_text(engine: &str) -> String {
-    let parts: Vec<&str> = engine
+    let parts: Vec<SharedString> = engine
         .split(" + ")
         .map(|part| match part {
-            "index" => "the index",
-            "fd" => "fd",
-            "pdu" => "pdu",
-            other => other,
+            "index" => t!("the index"),
+            other => SharedString::from(other.to_owned()),
         })
         .collect();
-    match parts.split_last() {
-        Some((last, rest)) if !rest.is_empty() => {
-            t!("{list} and {last}", list = rest.join(", "), last = last).to_string()
-        }
-        Some((only, _)) => (*only).to_string(),
-        None => String::new(),
-    }
+    i18n::list(&parts)
 }
 
 /// A path from the folder scanned (`web\node_modules`), so the project's name isn't what gets cut

@@ -571,7 +571,7 @@ pub(crate) fn thumbs_title(th: &Thumbs) -> SharedString {
         "Thumbnails of the items on screen, {time} from the first request to the last{rate}: {from}.",
         time = elapsed,
         rate = rate_text,
-        from = from.join(", ")
+        from = crate::i18n::list(&from)
     )
 }
 

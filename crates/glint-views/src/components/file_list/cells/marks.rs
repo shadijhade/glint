@@ -52,7 +52,7 @@ pub(in crate::components::file_list) fn describe_marked(
             say(t!("label {name}", name = label.name));
         }
         if !marked.tags.is_empty() {
-            say(t!("tags {list}", list = marked.tags.join(", ")));
+            say(t!("tags {list}", list = crate::i18n::list(&marked.tags)));
         }
         if let Some(first) = marked
             .comment
@@ -221,7 +221,7 @@ pub(super) fn tags_cell(i: usize, width: Pixels, marked: Option<&RowMarks>, rem:
     };
     let tags = &marked.tags;
     let fit = chips_fit(tags, f32::from(width), rem);
-    let all = SharedString::from(tags.join(", "));
+    let all = SharedString::from(crate::i18n::list(tags));
     let tip = all.clone();
     let more = tags.len() - fit;
     row_start()

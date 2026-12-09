@@ -61,13 +61,7 @@ pub fn open(window: &mut Window, cx: &mut App, path: String) {
 
 /// The first few names, then how many more.
 fn names(all: &[String]) -> String {
-    let shown: Vec<&str> = all.iter().take(NAMES).map(String::as_str).collect();
-    let rest = all.len().saturating_sub(NAMES);
-    if rest == 0 {
-        shown.join(", ")
-    } else {
-        format!("{}, {}", shown.join(", "), t!("and {n} more", n = format_count(rest)))
-    }
+    crate::i18n::list_with_more(&all[..all.len().min(NAMES)], all.len())
 }
 
 /// What to tell the person about `report`, for the checksum file called `sums`.
@@ -215,7 +209,7 @@ mod tests {
         assert_eq!(said.title.as_ref(), "Checksums don't all match");
         assert_eq!(
             said.message.as_ref(),
-            "2 files don't match: b.iso, c.zip\n1 file is missing: gone.txt\n1 file couldn't be read: locked.bin\n2 files match"
+            "2 files don't match: b.iso and c.zip\n1 file is missing: gone.txt\n1 file couldn't be read: locked.bin\n2 files match"
         );
     }
 
@@ -230,7 +224,7 @@ mod tests {
         let said = words(&r, "x.sha256");
         assert!(
             said.message
-                .starts_with("7 files don't match: f1, f2, f3, f4, and 3 more\n"),
+                .starts_with("7 files don't match: f1, f2, f3, f4 and 3 more\n"),
             "{}",
             said.message
         );

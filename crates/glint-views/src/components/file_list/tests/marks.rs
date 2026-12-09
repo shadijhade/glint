@@ -268,7 +268,10 @@ fn a_row_is_described_with_its_label_tags_and_comment_and_nothing_more_without_t
             .description()
             .unwrap_or_default()
             .to_string();
-        assert!(said.ends_with(", label Red, tags Work, Home, comment: first"), "{said}");
+        assert!(
+            said.ends_with(", label Red, tags Work and Home, comment: first"),
+            "{said}"
+        );
         let plain = window
             .find(("file-row", 2usize))
             .description()

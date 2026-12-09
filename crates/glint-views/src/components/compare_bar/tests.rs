@@ -501,7 +501,10 @@ fn the_options_menu_has_the_three_rows_with_their_check_marks(cx: &mut TestAppCo
     assert_eq!(
         rows,
         [
-            ("Subfolders too (skipping node_modules, .git)".to_string(), Some(false)),
+            (
+                "Subfolders too (skipping node_modules and .git)".to_string(),
+                Some(false)
+            ),
             ("File contents, not only sizes and dates".to_string(), Some(false)),
             ("Only the differences".to_string(), Some(false)),
         ]

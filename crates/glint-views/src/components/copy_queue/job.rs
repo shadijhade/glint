@@ -158,7 +158,7 @@ pub fn job_from(job: &JobView) -> String {
             seen.push(parent);
         }
     }
-    seen.join(", ")
+    crate::i18n::list(&seen)
 }
 
 /// How the taskbar button's bar should look for these jobs: no bar with nothing running, yellow when all running jobs

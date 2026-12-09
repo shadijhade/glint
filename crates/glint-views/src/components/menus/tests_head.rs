@@ -146,7 +146,7 @@ fn each_badge_alone_has_its_label_tone_and_run() {
         (b[0].label.as_ref(), b[0].icon, b[0].tone),
         ("In use by Word", IconName::Lock, Tone::Warn)
     );
-    assert_eq!(b[0].tip.as_deref(), Some("Word, Excel"));
+    assert_eq!(b[0].tip.as_deref(), Some("Word and Excel"));
     assert_eq!(b[0].run, Run::Nothing);
     assert!(
         badge_of(&entry, locked(&[])).is_empty(),
@@ -342,7 +342,7 @@ fn several_items_are_counted_and_weighed_by_their_files() {
     ];
     let head = head_of(&targets, None, &none);
     assert_eq!(head.title, "4 items");
-    assert_eq!(line(&head), "3 files, 1 folder · 4.0 KB");
+    assert_eq!(line(&head), "3 files and 1 folder · 4.0 KB");
     assert_eq!(head.picture, HeadPicture::Several);
     assert!(head.badges.is_empty() && head.changed.is_none());
     let two = head_of(&[folder("C:\\x", "a"), folder("C:\\x", "b")], None, &none);

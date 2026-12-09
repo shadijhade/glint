@@ -9,8 +9,10 @@
 //! overrides it ([`init`]): a language tag, `qps-ploc`, or the path of a catalog file. Views ask [`is_rtl`] where the
 //! start and end helpers are not enough; the tests turn the mirror on (`set_mirror`) to keep layouts direction-neutral.
 
+use glint_model::format::format_count;
 use glint_model::i18n::{self as model, Language};
 use gpui_kit::SharedString;
+use std::ops::Range;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The layout mirrored as for a right-to-left language whatever the language: only ever set by tests.
@@ -107,13 +109,44 @@ pub fn list<S: AsRef<str>>(items: &[S]) -> String {
     let Some((last, rest)) = items.split_last() else {
         return String::new();
     };
-    let Some((first, middle)) = rest.split_first() else {
+    if rest.is_empty() {
         return last.as_ref().to_owned();
+    }
+    t!("{list} and {last}", list = commas(rest), last = last.as_ref()).to_string()
+}
+
+/// The first `shown` of a list of `total` as one phrase: [`list`]'s when that is all of them, else joined by the
+/// catalog's comma with how many more after them, "a, b, c and 2 more".
+#[must_use]
+pub fn list_with_more<S: AsRef<str>>(shown: &[S], total: usize) -> String {
+    match total.saturating_sub(shown.len()) {
+        0 => list(shown),
+        more => t!("{names} and {n} more", names = commas(shown), n = format_count(more)).to_string(),
+    }
+}
+
+/// `items` joined by the catalog's comma, "{list}, {item}".
+fn commas<S: AsRef<str>>(items: &[S]) -> String {
+    let Some((first, rest)) = items.split_first() else {
+        return String::new();
     };
-    let joined = middle.iter().fold(first.as_ref().to_owned(), |list, item| {
+    rest.iter().fold(first.as_ref().to_owned(), |list, item| {
         t!("{list}, {item}", list = list, item = item.as_ref()).to_string()
-    });
-    t!("{list} and {last}", list = joined, last = last.as_ref()).to_string()
+    })
+}
+
+/// Stands for the part of a sentence drawn apart from the rest (in bold, say) while the sentence is worded, as in
+/// `t!("Results for {query}", query = PART)`; [`put_part`] then puts the part where the language put it.
+pub const PART: char = '\u{E000}';
+
+/// `worded` with `part` in [`PART`]'s place, and the byte range `part` has in it: empty when the words have no place
+/// for it.
+#[must_use]
+pub fn put_part(worded: &str, part: &str) -> (String, Range<usize>) {
+    match worded.find(PART) {
+        Some(at) => (worded.replacen(PART, part, 1), at..at + part.len()),
+        None => (worded.to_owned(), 0..0),
+    }
 }
 
 #[cfg(test)]
@@ -132,6 +165,27 @@ mod tests {
         assert_eq!(in_(Language::De, &["a", "b", "c"]), "a, b und c");
         assert_eq!(in_(Language::ZhHans, &["a", "b", "c"]), "a、b 和 c");
         assert_eq!(in_(Language::Ar, &["a", "b", "c"]), "a، b وc");
+    }
+
+    #[test]
+    fn a_long_list_names_its_first_items_and_counts_the_rest() {
+        let _guard = crate::testing::lock();
+        assert_eq!(list_with_more(&["a", "b"], 2), "a and b");
+        assert_eq!(list_with_more(&["a", "b", "c"], 5), "a, b, c and 2 more");
+        assert_eq!(list_with_more(&["a"], 1_001), "a and 1,000 more");
+        let in_ = |language, shown: &[&str], total| model::speaking(language, || list_with_more(shown, total));
+        assert_eq!(in_(Language::De, &["a", "b"], 4), "a, b und 2 weitere");
+        assert_eq!(in_(Language::ZhHans, &["a", "b"], 3), "a、b 以及另外 1 个");
+    }
+
+    #[test]
+    fn a_part_goes_where_the_words_put_it() {
+        let worded = format!("Results for {PART} in Downloads");
+        let (text, at) = put_part(&worded, "“report”");
+        assert_eq!(text, "Results for “report” in Downloads");
+        assert_eq!(text.get(at), Some("“report”"));
+        // Words that lost their place for it keep the part out.
+        assert_eq!(put_part("Results", "“report”"), ("Results".to_string(), 0..0));
     }
 
     #[test]

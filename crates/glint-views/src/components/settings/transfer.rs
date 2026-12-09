@@ -212,7 +212,7 @@ impl Transfer {
             } else {
                 t!("Added from the file")
             },
-            Some(did.join(", ").into()),
+            Some(crate::i18n::list(&did).into()),
         );
         cx.notify();
     }

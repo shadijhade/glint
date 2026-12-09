@@ -769,7 +769,7 @@ fn marked_name(name: &str, seen: Option<&Shown>, comment: Option<&str>) -> Strin
         said = format!("{said}, {}", t!("label {name}", name = label));
     }
     if let Some(seen) = seen.filter(|seen| !seen.tags.is_empty()) {
-        said = format!("{said}, {}", t!("tags {list}", list = seen.tags.join(", ")));
+        said = format!("{said}, {}", t!("tags {list}", list = i18n::list(&seen.tags)));
     }
     if let Some(first) = comment.and_then(|c| c.lines().map(str::trim).find(|l| !l.is_empty())) {
         said = format!("{said}, {}", t!("comment: {first}", first = first));

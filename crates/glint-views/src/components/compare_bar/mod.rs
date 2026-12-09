@@ -301,7 +301,7 @@ pub fn options_menu(options: &Options) -> Vec<Node> {
     } else {
         t!(
             "Subfolders too (skipping {names})",
-            names = options.exclusions.join(", ")
+            names = i18n::list(&options.exclusions)
         )
     };
     let row = |label: SharedString, pick: Pick, on: bool| {
