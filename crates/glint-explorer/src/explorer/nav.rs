@@ -238,12 +238,7 @@ impl Explorer {
     ///
     /// Failures are not shown here: unless `silent`, a [`Notice`] event says what to tell the person.
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
-    pub fn navigate_task(
-        &mut self,
-        target: impl Into<Location>,
-        options: NavOptions,
-        cx: &mut Context<Self>,
-    ) -> Task<bool> {
+    pub fn navigate_task(&mut self, target: Location, options: NavOptions, cx: &mut Context<Self>) -> Task<bool> {
         let landing = self.navigate_landing(target, options, cx);
         cx.spawn(async move |_, _| landing.await == Landed::Opened)
     }
@@ -252,11 +247,10 @@ impl Explorer {
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
     pub(super) fn navigate_landing(
         &mut self,
-        target: impl Into<Location>,
+        target: Location,
         options: NavOptions,
         cx: &mut Context<Self>,
     ) -> Task<Landed> {
-        let target: Location = target.into();
         let id = options.tab.unwrap_or_else(|| self.active_tab_id());
         let Some(tab) = self.tabs.get_mut(&id) else {
             return Task::ready(Landed::Superseded);
@@ -335,7 +329,7 @@ impl Explorer {
     }
 
     /// [`Explorer::navigate_task`], detached: opens the folder and doesn't wait.
-    pub fn navigate(&mut self, target: impl Into<Location>, options: NavOptions, cx: &mut Context<Self>) {
+    pub fn navigate(&mut self, target: Location, options: NavOptions, cx: &mut Context<Self>) {
         self.navigate_task(target, options, cx).detach();
     }
 

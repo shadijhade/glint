@@ -96,17 +96,19 @@ pub(super) const FLAT_QUERY: &str = "files:";
 
 impl Wider {
     /// The same search again where it was run (F5, "Search again").
-    pub fn in_scope(scope: impl Into<Location>) -> Wider {
+    #[must_use]
+    pub fn in_scope(scope: Location) -> Wider {
         Wider {
-            scope: Some(scope.into()),
+            scope: Some(scope),
             ..Default::default()
         }
     }
 
     /// The flat view of `scope`: every file below it.
-    pub fn flat_in(scope: impl Into<Location>) -> Wider {
+    #[must_use]
+    pub fn flat_in(scope: Location) -> Wider {
         Wider {
-            scope: Some(scope.into()),
+            scope: Some(scope),
             flat: true,
             ..Default::default()
         }

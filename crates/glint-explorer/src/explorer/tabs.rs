@@ -144,7 +144,7 @@ impl Explorer {
 
     /// Middle-click on a folder: a new tab for it next to the current one, staying where you are.
     /// Several in a row go after each other, as in a browser.
-    pub fn open_in_new_tab(&mut self, location: impl Into<Location>, cx: &mut Context<Self>) {
+    pub fn open_in_new_tab(&mut self, location: Location, cx: &mut Context<Self>) {
         let pane = self.active_pane;
         let Some(from) = self.panes.get(pane).map(|p| p.active) else {
             return;
@@ -155,7 +155,7 @@ impl Explorer {
             }
             _ => from,
         };
-        let added = self.add_tab(location.into(), pane, Some(after), None, None);
+        let added = self.add_tab(location, pane, Some(after), None, None);
         self.opened_from = Some((from, added));
         cx.emit(ExplorerEvent::TabsChanged);
         self.changed(cx);
@@ -476,7 +476,7 @@ impl Explorer {
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
     pub fn open_in_other_pane(
         &mut self,
-        location: impl Into<Location>,
+        location: Location,
         from: Option<usize>,
         cx: &mut Context<Self>,
     ) -> Task<bool> {
