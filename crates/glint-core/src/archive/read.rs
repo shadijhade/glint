@@ -325,6 +325,15 @@ impl Source {
         }
     }
 
+    /// A 7z's blocks and entries as sevenz-rust2 lists them, for its blocks to be copied as they are packed. None for
+    /// any other format.
+    pub(super) fn seven_z(&self) -> Option<&SevenZ> {
+        match self {
+            Source::SevenZ(s) => Some(&s.archive),
+            _ => None,
+        }
+    }
+
     /// The solid block `item` is in: a 7z block, a compressed tar's one stream, or a cabinet's folder
     /// (None in a zip, a plain tar, or for an empty 7z file).
     pub(super) fn block_of(&self, item: ItemIndex) -> Option<usize> {

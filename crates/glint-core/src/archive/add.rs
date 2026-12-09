@@ -1,7 +1,9 @@
-//! Adding files and folders to an existing zip. A new archive is written next to it under a temp name: the original's
-//! entries copied as they are stored, then the new items packed as Compress packs them, with the archive's top
-//! `.glint-marks` merged. Only once the new archive reads back as written does `ReplaceFileW` put it in the
-//! original's place, so a failure or Cancel leaves the archive as it was.
+//! Adding files and folders to an existing zip or 7z. A new archive is written next to it under a temp name, with the
+//! original's entries copied as they are stored, then the new items packed as Compress packs them, and the archive's
+//! top `.glint-marks` merged with theirs. Only once the new archive reads back as written does `ReplaceFileW` put it
+//! in the original's place, so a failure or Cancel leaves the archive as it was.
+
+mod sevenz;
 
 use super::compress::{Error as CompressError, zip_items, zip_marks};
 use super::pack::{Counted, Item, Tally, check_read, items_of, marks_entries, marks_entry, marks_lines};
@@ -54,6 +56,8 @@ pub enum Error {
 enum WriteError {
     /// The new archive couldn't be written, or the tab cancelled.
     Pack(CompressError),
+    /// The original couldn't be read while it was copied.
+    Source(Failure),
     /// The new archive didn't read back as written, or couldn't be swapped in.
     Add(Error),
 }
@@ -74,14 +78,15 @@ impl From<WriteError> for super::Error {
     fn from(e: WriteError) -> Self {
         match e {
             WriteError::Pack(e) => e.into(),
+            WriteError::Source(e) => e.into(),
             WriteError::Add(e) => e.into(),
         }
     }
 }
 
-/// Adds `paths` (files and folders on disk) at the top of the zip `archive`, reporting (bytes read, bytes in all) as it
-/// goes and stopping when `cancel` is set. Returns the bytes of the files added, and the files left out because they
-/// couldn't be read.
+/// Adds `paths` (files and folders on disk) at the top of the zip or 7z `archive`, reporting (bytes read, bytes in
+/// all) as it goes and stopping when `cancel` is set. Returns the bytes of the files added, and the files left out
+/// because they couldn't be read.
 ///
 /// # Errors
 ///
@@ -95,7 +100,7 @@ pub(super) fn add_to(
 ) -> Result<(u64, Vec<Skipped>), super::Error> {
     refuse(paths, archive)?;
     let format = format_of(archive)?;
-    if format != Format::Zip {
+    if !matches!(format, Format::Zip | Format::SevenZ) {
         return Err(Error::Unsupported(format).into());
     }
     let (tops, skipped) = gather(paths);
@@ -109,7 +114,11 @@ pub(super) fn add_to(
     let bytes = tops.iter().flatten().map(|i| i.size).sum();
     // What is read of the original can pass its length a little, as parts of it are read twice.
     let progress = |done: u64, total: u64| progress(done.min(total), total);
-    let skipped = add_to_zip(archive, tops, skipped, cancel, &progress)?;
+    let skipped = if format == Format::Zip {
+        add_to_zip(archive, tops, skipped, cancel, &progress)
+    } else {
+        sevenz::add_to_7z(archive, tops, skipped, cancel, &progress)
+    }?;
     Ok((bytes, skipped))
 }
 
@@ -253,13 +262,23 @@ fn merged_marks(
     (entries, replaced)
 }
 
-/// Runs `write`, turning a panic in an archive writer into an error, so that the temp file is removed all the same.
+/// Writes the new archive into a temp file next to `archive` with `write`, then swaps it into `archive`'s place. A
+/// panic in an archive writer fails like an error, so the temp file is removed all the same.
 ///
 /// # Errors
 ///
-/// What `write` fails with, or [`CompressError::CompressorPanicked`] when it panics.
-fn unpanicked(write: impl FnOnce() -> Result<(), WriteError>) -> Result<(), WriteError> {
-    catch_unwind(AssertUnwindSafe(write)).unwrap_or_else(|_| Err(CompressError::CompressorPanicked.into()))
+/// What `write` fails with, [`CompressError::CompressorPanicked`] when it panics, or [`Error::Swap`] when the new
+/// archive can't take the original's place.
+fn rewrite(archive: &Path, write: impl FnOnce(&mut File) -> Result<(), WriteError>) -> Result<(), super::Error> {
+    fsx::through_temp(
+        archive,
+        |file: &mut File| {
+            catch_unwind(AssertUnwindSafe(|| write(file)))
+                .unwrap_or_else(|_| Err(CompressError::CompressorPanicked.into()))
+        },
+        |temp| glint_win::files::replace(archive, temp).map_err(|e| WriteError::Add(Error::Swap(e))),
+    )?;
+    Ok(())
 }
 
 /// The zip `archive` with `tops` added: its entries copied as they are stored but for a top `.glint-marks` that
@@ -325,11 +344,9 @@ fn add_to_zip(
     }
     let (marks, replaced) = merged_marks(marks_lines(&items), read_top_marks(texts), &items);
     let dropped = if replaced { marks_at } else { Vec::new() };
-    fsx::through_temp(
-        archive,
-        |file: &mut File| unpanicked(|| write_zip(file, original, &dropped, &items, marks, &tally, &mut skipped)),
-        |temp| glint_win::files::replace(archive, temp).map_err(|e| WriteError::Add(Error::Swap(e))),
-    )?;
+    rewrite(archive, |file| {
+        write_zip(file, original, &dropped, &items, marks, &tally, &mut skipped)
+    })?;
     tally.finish();
     Ok(skipped)
 }
@@ -406,7 +423,62 @@ fn write_zip<R: Read + Seek>(
 }
 
 #[cfg(test)]
+mod testing {
+    use super::add_to;
+    use crate::archive::{Error as ArchiveError, Skipped};
+    use glint_model::marks::Marks;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+    use std::sync::atomic::AtomicBool;
+
+    /// Adds `paths` to `archive`, with no Cancel and no progress.
+    ///
+    /// # Errors
+    ///
+    /// As [`add_to`].
+    pub(super) fn add(paths: &[&Path], archive: &Path) -> Result<(u64, Vec<Skipped>), ArchiveError> {
+        let paths: Vec<PathBuf> = paths.iter().map(|p| p.to_path_buf()).collect();
+        add_to(&paths, archive, &AtomicBool::new(false), &|_, _| {})
+    }
+
+    /// A copy in `dir` of the test archive `name`.
+    pub(super) fn fixture(name: &str, dir: &Path) -> PathBuf {
+        let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("src")
+            .join("archive")
+            .join("fixtures")
+            .join(name);
+        let dest = dir.join(name);
+        fs::copy(source, &dest).unwrap();
+        dest
+    }
+
+    /// A label and tags, with no comment.
+    pub(super) fn marks(label: Option<&str>, tags: &[&str]) -> Marks {
+        Marks {
+            label: label.map(Into::into),
+            tags: tags.iter().map(ToString::to_string).collect(),
+            comment: None,
+        }
+    }
+
+    /// `len` bytes of noise, which doesn't compress, so packing it takes long enough for progress to be reported.
+    pub(super) fn noise(len: usize) -> Vec<u8> {
+        let mut seed = 0x9E37_79B9_u32;
+        (0..len)
+            .map(|_| {
+                seed ^= seed << 13;
+                seed ^= seed >> 17;
+                seed ^= seed << 5;
+                seed.to_le_bytes()[0]
+            })
+            .collect()
+    }
+}
+
+#[cfg(test)]
 mod tests {
+    use super::testing::{add, fixture, marks, noise};
     use super::*;
     use crate::archive::compress::testing::{lines_of, mark, zip_text};
     use crate::archive::compress::{Format as CompressFormat, compress_as};
@@ -421,16 +493,6 @@ mod tests {
     use std::sync::atomic::Ordering;
     use zip::write::SimpleFileOptions;
     use zip::{CompressionMethod, DateTime};
-
-    /// Adds `paths` to `archive`, with no Cancel and no progress.
-    ///
-    /// # Errors
-    ///
-    /// As [`add_to`].
-    fn add(paths: &[&Path], archive: &Path) -> Result<(u64, Vec<Skipped>), ArchiveError> {
-        let paths: Vec<PathBuf> = paths.iter().map(|p| p.to_path_buf()).collect();
-        add_to(&paths, archive, &AtomicBool::new(false), &|_, _| {})
-    }
 
     /// A zip at `path` holding `entries` as (name, bytes), a name ending in `/` a folder, the rest deflated, all dated
     /// 2 January 2020, and with a comment.
@@ -466,25 +528,6 @@ mod tests {
 
     fn names(entries: &[(String, Vec<u8>, Option<DateTime>)]) -> Vec<&str> {
         entries.iter().map(|(name, ..)| name.as_str()).collect()
-    }
-
-    fn fixture(name: &str, dir: &Path) -> PathBuf {
-        let source = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("src")
-            .join("archive")
-            .join("fixtures")
-            .join(name);
-        let dest = dir.join(name);
-        fs::copy(source, &dest).unwrap();
-        dest
-    }
-
-    fn marks(label: Option<&str>, tags: &[&str]) -> Marks {
-        Marks {
-            label: label.map(Into::into),
-            tags: tags.iter().map(ToString::to_string).collect(),
-            comment: None,
-        }
     }
 
     #[test]
@@ -717,18 +760,8 @@ mod tests {
         let zip = dir.join("bundle.zip");
         write_zip(&zip, &[("a.txt", b"a")]);
         let before = fs::read(&zip).unwrap();
-        // Noise doesn't compress, so deflating it takes long enough for progress to be reported on the way.
-        let mut seed = 0x9E37_79B9_u32;
-        let noise: Vec<u8> = (0..32 << 20)
-            .map(|_| {
-                seed ^= seed << 13;
-                seed ^= seed >> 17;
-                seed ^= seed << 5;
-                seed.to_le_bytes()[0]
-            })
-            .collect();
         let big = dir.join("big.bin");
-        fs::write(&big, noise).unwrap();
+        fs::write(&big, noise(32 << 20)).unwrap();
         let cancel = AtomicBool::new(false);
         let reported = Cell::new(0);
         let result = add_to(std::slice::from_ref(&big), &zip, &cancel, &|done, total| {

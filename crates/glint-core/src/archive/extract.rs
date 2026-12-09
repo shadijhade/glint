@@ -269,7 +269,7 @@ pub(crate) fn write_entry(
 }
 
 /// A read error from a decompressor: a checksum that doesn't match means the data is damaged.
-fn read_failure(e: &io::Error) -> Failure {
+pub(super) fn read_failure(e: &io::Error) -> Failure {
     let text = e.to_string();
     let lower = text.to_lowercase();
     if lower.contains("checksum") || lower.contains("crc") {

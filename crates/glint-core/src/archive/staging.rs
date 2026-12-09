@@ -152,10 +152,10 @@ pub async fn archive_compress(
     .await
 }
 
-/// Pack archive: `paths` (files and folders on disk) added at the top of the zip `archive`, with progress, a name
-/// already there numbered ("report (2).pdf"). The new archive is written next to it and takes its place only once it
-/// reads back as written, so Cancel (the tab `lane`) or a failure leaves the archive as it was. Files that can't be
-/// read are left out and reported. The archive is `paths[0]` of what comes back.
+/// Adds `paths` (files and folders on disk) at the top of the zip or 7z `archive` for Pack archive, numbering a name
+/// already there ("report (2).pdf") and reporting progress. The new archive is written next to it and takes its place
+/// only once it reads back as written, so Cancel (the tab `lane`) or a failure leaves the archive as it was. Files
+/// that can't be read are left out and reported. The archive is `paths[0]` of what comes back.
 ///
 /// # Errors
 ///
