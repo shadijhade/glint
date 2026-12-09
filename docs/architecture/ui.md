@@ -37,7 +37,7 @@ Glint's window is drawn in-process by Rust on [GPUI](https://www.gpui.rs/). Ther
 
 **Icons:**
 - The app embeds `gpui_kit::assets::AllAssets`, the full Lucide set. A missing icon draws nothing and raises no error.
-- Add every `IconName` a view uses to the test list in kit.rs (`every_icon_the_skeleton_draws_is_in_the_embedded_assets`).
+- Add every `IconName` a view uses to the test list in glint-kit's `kit/tests.rs` (`every_icon_the_skeleton_draws_is_in_the_embedded_assets`).
 
 **Accessibility:**
 - `.role(..)`, `.aria_label(..)` and `.aria_description(..)` exist only after `.id(..)`.
