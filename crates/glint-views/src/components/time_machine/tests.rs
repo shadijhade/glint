@@ -39,11 +39,13 @@ fn entry_of(m: &Moment, name: &str, delta: EntryDelta) -> TimeEntry {
 }
 
 /// A source whose moments come in two batches (the second after `gate` fires, so a test can look at the first
-/// alone), counting every read, and staging into `staged`.
+/// alone), counting every read, and staging into `staged`. It keeps the sink it was given last in `given`, so a test
+/// can hand over a batch as a source still at work would.
 struct Fake {
     first: Vec<Moment>,
     later: Vec<Moment>,
     gate: Option<async_channel::Receiver<()>>,
+    given: Arc<Mutex<Option<MomentsSink>>>,
     reads: Arc<AtomicUsize>,
     staged: Arc<Mutex<Vec<String>>>,
     stage_to: Option<String>,
@@ -56,6 +58,7 @@ impl Fake {
             first,
             later: Vec::new(),
             gate: None,
+            given: Arc::default(),
             reads: Arc::default(),
             staged: Arc::default(),
             stage_to: None,
@@ -68,6 +71,7 @@ impl Fake {
             first,
             later,
             gate,
+            given,
             reads,
             staged,
             stage_to,
@@ -76,13 +80,14 @@ impl Fake {
         Source {
             moments: Arc::new(move |_folder, sink| {
                 let (first, later, gate) = (first.clone(), later.clone(), gate.clone());
+                *given.lock().unwrap() = Some(sink.clone());
                 Box::pin(async move {
-                    sink(first);
+                    let _ = sink(first);
                     if let Some(gate) = gate {
                         let _ = gate.recv().await;
                     }
                     if !later.is_empty() {
-                        sink(later);
+                        let _ = sink(later);
                     }
                     Ok(())
                 })
@@ -267,6 +272,46 @@ fn the_first_stops_show_while_slower_sources_are_still_asked_and_the_selection_s
         selected_id(&mut visual, tab),
         "vss-b",
         "the stop on screen stays selected"
+    );
+}
+
+#[gpui_kit::test]
+fn a_source_still_at_work_is_told_nobody_listens_once_time_machine_is_off_or_elsewhere(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    // The second batch waits, so the read is still at work when Time Machine goes.
+    let (_open_gate, gate) = async_channel::bounded::<()>(1);
+    let mut fake = Fake::new(vec![moment("vss-b", 2_000_000_000_000, MomentSource::VssShadow)]);
+    fake.gate = Some(gate);
+    let given = fake.given.clone();
+    let (_view, mut visual, tab, _) = open(cx, fake.source());
+    let late = || vec![moment("usn-late", 2_100_000_000_000, MomentSource::UsnActivity)];
+    let sink = given.lock().unwrap().clone().expect("the read was given a sink");
+    assert_eq!(
+        sink(late()),
+        ControlFlow::Continue(()),
+        "taken while Time Machine is on"
+    );
+    // Taken in: nothing is left on its way that could wake the read.
+    visual.run_until_parked();
+
+    visual.update(|_, cx| toggle(cx, tab));
+    visual.run_until_parked();
+    assert_eq!(sink(late()), ControlFlow::Break(()), "nobody listens once it is off");
+
+    // On again, then on another folder: the first folder's read is told nobody listens.
+    visual.update(|_, cx| toggle(cx, tab));
+    visual.run_until_parked();
+    let sink = given.lock().unwrap().clone().expect("a read of its own");
+    assert_eq!(sink(late()), ControlFlow::Continue(()));
+    visual.run_until_parked();
+    model(&mut visual).update(&mut visual, |model, cx| {
+        model.set(tab, true, Some("C:\\Other".into()), cx);
+    });
+    visual.run_until_parked();
+    assert_eq!(
+        sink(late()),
+        ControlFlow::Break(()),
+        "nobody listens once the tab shows another folder"
     );
 }
 

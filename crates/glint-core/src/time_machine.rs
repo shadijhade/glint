@@ -11,8 +11,10 @@ use glint_model::paths::{into_text, join_path};
 use glint_model::time_machine::{Moment, MomentSource, RestoreSource, TimeEntry, diff_entries};
 use std::collections::HashMap;
 use std::io;
+use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Why a folder couldn't be looked at as it was, or an item couldn't be restored or opened.
 #[derive(Debug, thiserror::Error)]
@@ -124,13 +126,15 @@ fn usn_moments(folder: &str) -> Vec<Moment> {
         .collect()
 }
 
-/// Receives a batch of moments as soon as one source has them. Batches arrive in whatever order the sources
-/// finish, possibly from several threads at once; the receiver merges them with glint-model's
-/// `merge_moments`, whose order depends only on the moments, so the timeline reads the same whichever came first.
-pub type MomentSink = Arc<dyn Fn(Vec<Moment>) + Send + Sync>;
+/// Receives a batch of moments as soon as one source has them, and answers whether anyone still wants them:
+/// `Break` once nobody does, which stops the sources still at work. Batches arrive in whatever order the sources
+/// finish, possibly from several threads at once; the receiver merges them with glint-model's `merge_moments`, whose
+/// order depends only on the moments, so the timeline reads the same whichever came first.
+pub type MomentSink = Arc<dyn Fn(Vec<Moment>) -> ControlFlow<()> + Send + Sync>;
 
 /// Streams every historical moment available for `folder` to `sink`: Windows shadow copies and the NTFS USN
-/// journal, each reported the moment it is known. Returns when both have answered.
+/// journal, each reported the moment it is known. Returns when both have answered; once `sink` refuses a batch, the
+/// shadow copies not looked at yet are left.
 ///
 /// # Errors
 ///
@@ -139,8 +143,9 @@ pub async fn stream_moments(folder: String, sink: MomentSink) -> Result<(), Join
     spawn_blocking(move || stream_local_moments(&folder, &*sink)).await
 }
 
-/// Windows shadow copies of the drive that hold `folder` (non-admin via shadui-index or a device probe).
-fn vss_moments(folder: &str) -> Vec<Moment> {
+/// Windows shadow copies of the drive that hold `folder` (non-admin via shadui-index or a device probe). Stops, with
+/// what it found, once `unwanted` is set.
+fn vss_moments(folder: &str, unwanted: &AtomicBool) -> Vec<Moment> {
     let mut moments = Vec::new();
     if let Ok(norm) = fsx::normalize(folder)
         && let Some((drive, rest)) = norm.split_at_checked(2).filter(|(drive, _)| drive.ends_with(':'))
@@ -150,6 +155,9 @@ fn vss_moments(folder: &str) -> Vec<Moment> {
             .into_iter()
             .filter(|s| s.drive.eq_ignore_ascii_case(drive))
         {
+            if unwanted.load(Ordering::Relaxed) {
+                break;
+            }
             let at = format!("{}{rest}", snap.root);
             if fsx::stat(Path::new(&at)).is_some_and(|s| s.dir) {
                 moments.push(Moment {
@@ -172,15 +180,26 @@ fn vss_moments(folder: &str) -> Vec<Moment> {
 
 /// Asks shadow copies and the USN journal at the same time, and hands `sink` each one's moments as it finishes.
 /// Returns when both have.
-fn stream_local_moments(folder: &str, sink: &(dyn Fn(Vec<Moment>) + Sync)) {
+fn stream_local_moments(folder: &str, sink: &(dyn Fn(Vec<Moment>) -> ControlFlow<()> + Sync)) {
+    ask_both(|unwanted| vss_moments(folder, unwanted), || usn_moments(folder), sink);
+}
+
+/// Runs `slow` on a thread of its own and `quick` on this one, and hands `sink` each one's moments as it finishes.
+/// Once `sink` refuses a batch, `slow` is told through the flag it is given. Returns when both have.
+fn ask_both(
+    slow: impl FnOnce(&AtomicBool) -> Vec<Moment> + Send,
+    quick: impl FnOnce() -> Vec<Moment>,
+    sink: &(dyn Fn(Vec<Moment>) -> ControlFlow<()> + Sync),
+) {
+    let unwanted = AtomicBool::new(false);
     let report = |moments: Vec<Moment>| {
-        if !moments.is_empty() {
-            sink(moments);
+        if !moments.is_empty() && sink(moments).is_break() {
+            unwanted.store(true, Ordering::Relaxed);
         }
     };
     std::thread::scope(|scope| {
-        scope.spawn(|| report(vss_moments(folder)));
-        report(usn_moments(folder));
+        scope.spawn(|| report(slow(&unwanted)));
+        report(quick());
     });
 }
 
@@ -344,6 +363,52 @@ pub async fn stage_item(item: TimeEntry) -> Result<PathBuf, Error> {
 mod tests {
     use super::*;
     use glint_model::time_machine::EntryDelta;
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+
+    fn activity(id: &str) -> Moment {
+        Moment {
+            id: id.into(),
+            timestamp_ms: 0,
+            label: "Activity".into(),
+            detail: String::new(),
+            source: MomentSource::UsnActivity,
+            shadow_path: None,
+        }
+    }
+
+    #[test]
+    fn both_sources_hand_over_their_moments_while_someone_listens() {
+        let got = Mutex::new(Vec::new());
+        let take = |batch: Vec<Moment>| {
+            got.lock().unwrap().extend(batch.into_iter().map(|m| m.id));
+            ControlFlow::Continue(())
+        };
+        ask_both(|_| vec![activity("slow")], || vec![activity("quick")], &take);
+        let mut got = got.into_inner().unwrap();
+        got.sort();
+        assert_eq!(got, ["quick", "slow"]);
+    }
+
+    #[test]
+    fn the_slow_source_stops_once_nobody_wants_the_moments() {
+        let stopped = AtomicBool::new(false);
+        let refuse = |_: Vec<Moment>| ControlFlow::Break(());
+        ask_both(
+            |unwanted| {
+                // Goes on looking, as a walk of many shadow copies would, until it is told nobody listens.
+                let start = Instant::now();
+                while !unwanted.load(Ordering::Relaxed) && start.elapsed() < Duration::from_secs(10) {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+                stopped.store(unwanted.load(Ordering::Relaxed), Ordering::Relaxed);
+                vec![activity("slow")]
+            },
+            || vec![activity("quick")],
+            &refuse,
+        );
+        assert!(stopped.into_inner(), "the slow source was told nobody listens");
+    }
 
     #[test]
     fn a_shadow_copys_folder_is_compared_with_the_folder_now() {

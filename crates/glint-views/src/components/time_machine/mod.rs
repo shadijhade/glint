@@ -29,13 +29,13 @@ use glint_model::time_machine::{
 };
 use gpui_kit::{
     App, AppContext as _, Bounds, Context, Entity, EventEmitter, FocusHandle, Global, KeyDownEvent, MouseButton,
-    MouseDownEvent, MouseMoveEvent, Pixels, Render, Subscription, UniformListScrollHandle, Window, canvas, relative,
-    uniform_list,
+    MouseDownEvent, MouseMoveEvent, Pixels, Render, Subscription, Task, UniformListScrollHandle, Window, canvas,
+    relative, uniform_list,
 };
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
-use std::ops::Range;
+use std::ops::{ControlFlow, Range};
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::rc::Rc;
@@ -87,10 +87,13 @@ struct TabState {
     source_filter: Option<MomentSource>,
     moments_serial: u64,
     inspect_serial: u64,
+    /// Reads the stops from the sources. Dropping the state (another folder, Time Machine turned off, the tab closed)
+    /// drops it, and the sources still at work are told nobody listens. The copies a frame draws from share it.
+    _reading: Rc<Task<()>>,
 }
 
 impl TabState {
-    fn new(folder: String) -> Self {
+    fn new(folder: String, reading: Task<()>) -> Self {
         Self {
             folder,
             loading: Loading {
@@ -108,6 +111,7 @@ impl TabState {
             source_filter: None,
             moments_serial: 0,
             inspect_serial: 0,
+            _reading: Rc::new(reading),
         }
     }
 
@@ -257,7 +261,8 @@ impl TimeMachineModel {
 
     fn load_folder(&mut self, tab: TabId, folder: String, cx: &mut Context<Self>) {
         let serial = self.next_serial();
-        let mut state = TabState::new(folder.clone());
+        let reading = self.read_moments(tab, serial, folder.clone(), cx);
+        let mut state = TabState::new(folder, reading);
         // The filters stay with the tab while it lives, whatever folder it goes to.
         if let Some(old) = self.tabs.get(&tab) {
             state.filter = old.filter;
@@ -267,22 +272,31 @@ impl TimeMachineModel {
         self.tabs.insert(tab, state);
         self.caches.insert(tab, ScrubCache::default());
         cx.notify();
+    }
 
-        // Every source is asked at once; what each finds comes through the channel, in whatever order.
+    /// Asks every source for the stops of `folder` at once; what each finds comes through a channel, in whatever
+    /// order. The task that reads it holds the channel's end: once the task is dropped, the sink answers the sources
+    /// that nobody listens.
+    fn read_moments(&self, tab: TabId, serial: u64, folder: String, cx: &mut Context<Self>) -> Task<()> {
         let (tx, rx) = async_channel::unbounded::<Feed>();
         let sink: MomentsSink = {
             let tx = tx.clone();
             Arc::new(move |batch| {
-                let _ = tx.try_send(Feed::Batch(batch));
+                if tx.try_send(Feed::Batch(batch)).is_ok() {
+                    ControlFlow::Continue(())
+                } else {
+                    ControlFlow::Break(())
+                }
             })
         };
         let fetch = (self.source.moments)(folder, sink);
-        cx.background_spawn(async move {
+        let fetching = cx.background_spawn(async move {
             let res = fetch.await;
+            // Refused only when nobody listens any more, and then nobody is waiting for the end either.
             let _ = tx.try_send(Feed::Done(res));
-        })
-        .detach();
+        });
         cx.spawn(async move |this, cx| {
+            let _fetching = fetching;
             while let Ok(feed) = rx.recv().await {
                 let more = this
                     .update(cx, |this, cx| this.on_feed(tab, serial, feed, cx))
@@ -292,7 +306,6 @@ impl TimeMachineModel {
                 }
             }
         })
-        .detach();
     }
 
     /// One thing the sources found. Returns whether the read is still wanted.

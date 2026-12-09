@@ -3,6 +3,7 @@
 use super::{App, Arc, Future, Moment, PathBuf, Pin, Result, TimeEntry, core_bridge};
 use glint_core::host;
 use glint_core::time_machine;
+use std::ops::ControlFlow;
 
 /// Why the stops of a folder weren't read, or an entry wasn't compared, restored or staged.
 #[derive(Debug, thiserror::Error)]
@@ -19,8 +20,9 @@ pub enum TimeError {
 
 /// Boxed future used by [`Source`].
 pub(super) type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
-/// Receives a batch of stops as soon as one source has them (any thread).
-pub type MomentsSink = Arc<dyn Fn(Vec<Moment>) + Send + Sync>;
+/// Receives a batch of stops as soon as one source has them (any thread), and answers whether anyone still listens:
+/// `Break` once nobody does, so the sources stop.
+pub type MomentsSink = Arc<dyn Fn(Vec<Moment>) -> ControlFlow<()> + Send + Sync>;
 /// Asks every source for the stops of a folder, giving each batch to the sink; done when all have answered.
 pub(super) type MomentsFn = Arc<dyn Fn(String, MomentsSink) -> Fut<Result<(), TimeError>> + Send + Sync>;
 pub(super) type InspectFn = Arc<dyn Fn(String, Moment) -> Fut<Result<Vec<TimeEntry>, TimeError>> + Send + Sync>;
