@@ -74,6 +74,9 @@ windows = { workspace = true, features = [
     "Win32_System_JobObjects",
     # Which window comes to the front (window.rs: FrontHook), which glint-core's file dialog keys heard before.
     "Win32_UI_Accessibility",
+    # What the internet connection costs (network/cost.rs) and the processes running (process.rs).
+    "Networking_Connectivity",
+    "Win32_System_Diagnostics_ToolHelp",
 ] }
 windows-core = "0.101"
 windows-registry.workspace = true

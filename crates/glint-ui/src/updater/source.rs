@@ -3,6 +3,7 @@ use super::files::PartError;
 use super::model::Policy;
 use super::{LATEST_RELEASE_API, MANIFEST_URL};
 use glint_core::host::async_runtime::JoinError;
+use glint_win::network::{self, ConnectionCost};
 use reqwest::StatusCode;
 use semver::Version;
 use std::future::Future;
@@ -279,34 +280,10 @@ impl Source for HttpSource {
         })
     }
 
+    /// A connection whose cost Windows can't read counts as not metered.
     fn metered(&self) -> bool {
-        metered_connection()
+        network::connection_cost().is_some_and(ConnectionCost::is_metered)
     }
-}
-
-/// Windows' word on the internet connection's cost (`NetworkInformation`): a fixed or variable plan, roaming, or
-/// over or near its limit counts as metered. Asked on a thread of its own, in the Windows Runtime's
-/// multithreaded apartment; anything that can't be read counts as not metered.
-fn metered_connection() -> bool {
-    std::thread::spawn(|| {
-        use windows::Networking::Connectivity::{NetworkCostType, NetworkInformation};
-        use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize};
-        // SAFETY: initialises the Windows Runtime for this short-lived thread only.
-        let _ = unsafe { RoInitialize(RO_INIT_MULTITHREADED) };
-        let Ok(profile) = NetworkInformation::GetInternetConnectionProfile() else {
-            return false;
-        };
-        let Ok(cost) = profile.GetConnectionCost() else {
-            return false;
-        };
-        let plan = cost.NetworkCostType().unwrap_or(NetworkCostType::Unknown);
-        matches!(plan, NetworkCostType::Fixed | NetworkCostType::Variable)
-            || cost.Roaming().unwrap_or(false)
-            || cost.OverDataLimit().unwrap_or(false)
-            || cost.ApproachingDataLimit().unwrap_or(false)
-    })
-    .join()
-    .unwrap_or(false)
 }
 
 /// The real source, for [`init`](super::init).

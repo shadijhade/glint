@@ -30,17 +30,8 @@ minisign-verify = "0.3"
 semver = { workspace = true }
 thiserror = { workspace = true }
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "system-proxy", "stream"] }
-windows = { workspace = true, features = [
-    # The updater: the installer started through the shell, the window's state and Windows shutting down, other
-    # Glint processes on the way out (a process snapshot), and whether the connection is metered (asked of the
-    # Windows Runtime).
-    "Win32_UI_Shell",
-    "Win32_UI_WindowsAndMessaging",
-    "Win32_System_Threading",
-    "Win32_System_Diagnostics_ToolHelp",
-    "Win32_System_WinRT",
-    "Networking_Connectivity",
-] }
+# HWND in startup.rs, which needs no features beyond the workspace's.
+windows = { workspace = true }
 
 # Headless window tests (gpui-kit's test module) need gpui-kit's test-support feature. It is a dev-dependency
 # only: the app itself is built without it.

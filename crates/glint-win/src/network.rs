@@ -1,5 +1,10 @@
 //! Network shares: the folders a server shares, the share a drive letter is mapped to, and signing in to a share and
-//! out of it. Also the network card that answers for an address on this PC's network.
+//! out of it. Also the network card that answers for an address on this PC's network, and what the internet
+//! connection costs.
+
+mod cost;
+
+pub use cost::{ConnectionCost, CostPlan, connection_cost};
 
 use crate::abi::size_u32;
 use crate::text::{until_zero, wide};

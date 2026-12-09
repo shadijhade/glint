@@ -158,7 +158,7 @@ fn when_both_fail_the_check_fails_with_githubs_reason() {
 #[test]
 fn windows_answers_whether_the_connection_is_metered_without_falling_over() {
     // Either answer is right on some PC; what matters is that the Windows Runtime call returns.
-    let _ = metered_connection();
+    let _ = HttpSource::new(|| {}).metered();
     assert!(
         !Windows.session_ending(),
         "this test isn't running while Windows signs out"

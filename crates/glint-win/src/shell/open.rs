@@ -1,6 +1,6 @@
 //! Opening items as File Explorer does: by their default action, with their "open" verb, as administrator, or with an
 //! app the user picks.
-//! Also an item's Properties window, and Windows' recent items.
+//! Also starting a program with parameters, an item's Properties window, and Windows' recent items.
 //!
 //! COM should be initialized on the calling thread first, as a single-threaded apartment for the verbs and windows
 //! that need one.
@@ -13,9 +13,9 @@ use std::path::Path;
 use windows::Win32::UI::Shell::{
     OAIF_ALLOW_REGISTRATION, OAIF_EXEC, OAIF_REGISTER_EXT, OPENASINFO, SEE_MASK_FLAG_NO_UI, SEE_MASK_INVOKEIDLIST,
     SEE_MASK_NOASYNC, SHARD_PATHW, SHAddToRecentDocs, SHELLEXECUTEINFOW, SHOP_FILEPATH, SHObjectProperties,
-    SHOpenWithDialog, ShellExecuteExW,
+    SHOpenWithDialog, ShellExecuteExW, ShellExecuteW,
 };
-use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+use windows::Win32::UI::WindowsAndMessaging::{SW_SHOW, SW_SHOWNORMAL};
 use windows::core::{HSTRING, PCWSTR, w};
 
 /// Runs `path`'s default action, as a double-click in File Explorer does, and returns once it has started. Windows
@@ -87,6 +87,50 @@ pub fn as_admin(owner: Option<Hwnd>, path: &Path, folder: &Path) -> Result<(), C
     unsafe { ShellExecuteExW(&raw mut info) }.named("ShellExecuteExW")
 }
 
+/// Why [`program`] didn't start a program, from `ShellExecuteW`'s answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum ProgramError {
+    /// The program, or a folder on its path, isn't there (`SE_ERR_FNF` or `SE_ERR_PNF`).
+    #[error("the program isn't there")]
+    NotFound,
+    /// Windows denied access (`SE_ERR_ACCESSDENIED`), as when the user declines the administrator prompt.
+    #[error("access to the program was denied")]
+    AccessDenied,
+    /// Another failure, with `ShellExecuteW`'s answer, which is 32 or less.
+    #[error("the program didn't start (code {0})")]
+    Other(isize),
+}
+
+/// Starts the program at `path` with `parameters` through `ShellExecuteW`, with the "open" verb and `SW_SHOW`, and
+/// returns once Windows has started it. Windows shows the administrator prompt first when the program needs elevation.
+///
+/// # Errors
+///
+/// When Windows doesn't start it.
+pub fn program(path: &Path, parameters: &OsStr) -> Result<(), ProgramError> {
+    let file = HSTRING::from(path.as_os_str());
+    let parameters = HSTRING::from(parameters);
+    // SAFETY: the verb is a NUL-terminated literal, and `file` and `parameters` are NUL-terminated `HSTRING`s that
+    // outlive the call. No window and no folder are passed.
+    let answer = unsafe { ShellExecuteW(None, w!("open"), &file, &parameters, PCWSTR::null(), SW_SHOW) };
+    started(answer.0 as isize)
+}
+
+/// Converts `answer`, the value that `ShellExecuteW` returns, which is above 32 when the program started and an error
+/// code otherwise.
+///
+/// # Errors
+///
+/// When `answer` is 32 or less.
+fn started(answer: isize) -> Result<(), ProgramError> {
+    match answer {
+        33.. => Ok(()),
+        2 | 3 => Err(ProgramError::NotFound),
+        5 => Err(ProgramError::AccessDenied),
+        code => Err(ProgramError::Other(code)),
+    }
+}
+
 /// Shows the app picker for `path`, which opens the file with the app picked and can make that app the default.
 ///
 /// # Errors
@@ -117,4 +161,36 @@ pub fn add_to_recent(path: &Path) {
     let file = HSTRING::from(path.as_os_str());
     // SAFETY: with `SHARD_PATHW` the item is a NUL-terminated UTF-16 path, which `file` is, and it outlives the call.
     unsafe { SHAddToRecentDocs(SHARD_PATHW.0.cast_unsigned(), Some(file.as_ptr().cast())) };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::com::Sta;
+
+    #[test]
+    fn an_answer_above_32_is_a_start_and_any_other_a_failure() {
+        assert_eq!(started(42), Ok(()));
+        assert_eq!(started(33), Ok(()));
+        assert_eq!(started(2), Err(ProgramError::NotFound));
+        assert_eq!(started(3), Err(ProgramError::NotFound));
+        assert_eq!(started(5), Err(ProgramError::AccessDenied));
+        // Out of memory, SE_ERR_NOASSOC and SE_ERR_DLLNOTFOUND.
+        assert_eq!(started(0), Err(ProgramError::Other(0)));
+        assert_eq!(started(31), Err(ProgramError::Other(31)));
+        assert_eq!(started(32), Err(ProgramError::Other(32)));
+    }
+
+    #[test]
+    fn a_program_that_isnt_there_is_not_found() {
+        std::thread::spawn(|| {
+            let _apartment = Sta::enter().expect("a new thread enters an apartment");
+            let missing = std::env::temp_dir()
+                .join(format!("glint-win-no-such-folder-{}", std::process::id()))
+                .join("setup.exe");
+            assert_eq!(program(&missing, OsStr::new("/S")), Err(ProgramError::NotFound));
+        })
+        .join()
+        .expect("the thread finishes");
+    }
 }

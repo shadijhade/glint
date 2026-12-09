@@ -1,17 +1,20 @@
 //! Processes: whether this one runs as administrator, the package it runs from and how long ago Windows made it, the
-//! program another runs, starting one in a folder, and waiting for one to end.
+//! processes running and the program another runs, starting one in a folder, and waiting for one to end.
 
 use crate::abi::size_u32;
 use crate::error::{CallError, Named};
 use crate::sync::wait;
-use crate::text::wide;
+use crate::text::{until_zero, wide};
 use std::ffi::{OsStr, OsString};
 use std::os::windows::ffi::OsStringExt;
-use std::os::windows::io::{AsHandle, AsRawHandle, FromRawHandle, OwnedHandle};
+use std::os::windows::io::{AsHandle, AsRawHandle, BorrowedHandle, FromRawHandle, OwnedHandle};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use windows::Win32::Foundation::{ERROR_INVALID_PARAMETER, ERROR_SUCCESS, FILETIME, HANDLE};
+use windows::Win32::Foundation::{ERROR_INVALID_PARAMETER, ERROR_NO_MORE_FILES, ERROR_SUCCESS, FILETIME, HANDLE};
 use windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFamilyName;
+use windows::Win32::System::Diagnostics::ToolHelp::{
+    CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
+};
 use windows::Win32::System::SystemInformation::GetSystemTimePreciseAsFileTime;
 use windows::Win32::System::Threading::{
     CREATE_UNICODE_ENVIRONMENT, CreateProcessW, GetCurrentProcess, GetProcessTimes, OpenProcess, PROCESS_INFORMATION,
@@ -68,6 +71,73 @@ pub fn image_path(pid: u32) -> Option<PathBuf> {
     .ok()?;
     let path = path.get(..size as usize)?;
     (!path.is_empty()).then(|| PathBuf::from(OsString::from_wide(path)))
+}
+
+/// A process that ran when [`running`] listed them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RunningProcess {
+    /// The process id.
+    pub id: u32,
+    /// The id of the process that started it, which may have ended since. Another process may have that id now.
+    pub parent_id: u32,
+    /// The file name of the program it runs, such as `Glint.exe`, without its folder.
+    pub exe_file: OsString,
+}
+
+impl RunningProcess {
+    /// The process that `entry` describes, with its program name kept whole.
+    fn from_entry(entry: &PROCESSENTRY32W) -> Self {
+        Self {
+            id: entry.th32ProcessID,
+            parent_id: entry.th32ParentProcessID,
+            exe_file: OsString::from_wide(until_zero(&entry.szExeFile)),
+        }
+    }
+}
+
+/// The processes running now, read from a snapshot that is closed before this returns.
+///
+/// # Errors
+///
+/// When Windows can't take the snapshot or read it.
+pub fn running() -> Result<Vec<RunningProcess>, CallError> {
+    // SAFETY: no pointers. The handle it gives is owned below.
+    let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) }.named("CreateToolhelp32Snapshot")?;
+    // SAFETY: a handle just made, which nothing else owns or closes.
+    let snapshot = unsafe { OwnedHandle::from_raw_handle(snapshot.0) };
+    let mut entry = PROCESSENTRY32W {
+        dwSize: size_u32::<PROCESSENTRY32W>(),
+        ..Default::default()
+    };
+    let mut processes = Vec::new();
+    let mut first = true;
+    while next_entry(snapshot.as_handle(), &mut entry, first)? {
+        processes.push(RunningProcess::from_entry(&entry));
+        first = false;
+    }
+    Ok(processes)
+}
+
+/// Reads the next entry of a process `snapshot` into `entry`, or the first one when `first`, and returns whether there
+/// was one.
+///
+/// # Errors
+///
+/// When Windows can't read the snapshot.
+fn next_entry(snapshot: BorrowedHandle<'_>, entry: &mut PROCESSENTRY32W, first: bool) -> Result<bool, CallError> {
+    let snapshot = HANDLE(snapshot.as_raw_handle());
+    let read = if first {
+        // SAFETY: the snapshot is open while it is borrowed, and `entry` has its size set, which the call requires.
+        unsafe { Process32FirstW(snapshot, entry) }.named("Process32FirstW")
+    } else {
+        // SAFETY: the snapshot is open while it is borrowed, and `entry` has its size set, which the call requires.
+        unsafe { Process32NextW(snapshot, entry) }.named("Process32NextW")
+    };
+    match read {
+        Ok(()) => Ok(true),
+        Err(error) if error.code() == ERROR_NO_MORE_FILES.to_hresult() => Ok(false),
+        Err(error) => Err(error),
+    }
 }
 
 /// How long ago Windows made this process. `None` when Windows won't say.
@@ -211,6 +281,60 @@ mod tests {
             "and then it ends"
         );
         let _ = child.wait();
+    }
+
+    #[test]
+    fn a_snapshot_entry_keeps_every_unit_of_the_program_name() {
+        let mut entry = PROCESSENTRY32W {
+            th32ProcessID: 8,
+            th32ParentProcessID: 4,
+            ..Default::default()
+        };
+        let name = [0x0061, 0xD800, 0x002E, 0x0065, 0x0078, 0x0065];
+        entry.szExeFile[..name.len()].copy_from_slice(&name);
+        // What follows the zero isn't part of the name.
+        entry.szExeFile[name.len() + 1] = 0x007A;
+        assert_eq!(
+            RunningProcess::from_entry(&entry),
+            RunningProcess {
+                id: 8,
+                parent_id: 4,
+                exe_file: OsString::from_wide(&name),
+            }
+        );
+        entry.szExeFile = [0x0078; 260];
+        assert_eq!(
+            RunningProcess::from_entry(&entry).exe_file,
+            OsString::from("x".repeat(260)),
+            "a name that fills the buffer has no zero"
+        );
+    }
+
+    #[test]
+    fn this_process_and_a_child_are_listed_with_their_programs() {
+        // Until its input closes, cmd waits for commands.
+        let mut child = Command::new("cmd")
+            .arg("/q")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .spawn()
+            .expect("cmd starts");
+        let listed = running();
+        drop(child.stdin.take());
+        let _ = child.wait();
+        let listed = listed.expect("the processes running");
+        let me = listed
+            .iter()
+            .find(|process| process.id == std::process::id())
+            .expect("this process is listed");
+        let program = std::env::current_exe().expect("this program's path");
+        assert_eq!(Some(me.exe_file.as_os_str()), program.file_name());
+        let cmd = listed
+            .iter()
+            .find(|process| process.id == child.id())
+            .expect("the child is listed");
+        assert_eq!(cmd.parent_id, std::process::id());
+        assert!(cmd.exe_file.eq_ignore_ascii_case("cmd.exe"), "{:?}", cmd.exe_file);
     }
 
     #[test]
