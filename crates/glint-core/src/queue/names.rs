@@ -1,6 +1,7 @@
 //! A name that's taken where a file goes. The job asks what to do, and Keep both and Replace act on the answer.
 
 use super::{Answer, Job, JobState, tell};
+use glint_model::paths::into_text;
 use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
 use std::time::Duration;
@@ -10,9 +11,8 @@ pub(crate) fn free_name(path: &Path) -> PathBuf {
     let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
         return path.to_path_buf();
     };
-    let name = name.to_string_lossy();
     (2..10_000)
-        .map(|n| parent.join(crate::fsx::numbered(&name, false, n)))
+        .map(|n| parent.join(crate::fsx::numbered(name, false, n)))
         .find(|p| !p.exists())
         .unwrap_or_else(|| path.to_path_buf())
 }
@@ -40,7 +40,7 @@ pub(super) fn ask(job: &Job, path: &Path) -> Option<Answer> {
     *job.answer.lock().unwrap_or_else(PoisonError::into_inner) = None;
     job.set(|v| {
         v.state = JobState::Asking;
-        v.conflict = Some(path.to_string_lossy().into_owned());
+        v.conflict = Some(into_text(path));
     });
     tell(true);
     let mut woken = job.woken.lock().unwrap_or_else(PoisonError::into_inner);

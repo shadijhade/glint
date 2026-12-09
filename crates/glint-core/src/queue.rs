@@ -70,7 +70,7 @@ enum FileError {
 /// What went wrong with one file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Failure {
-    /// The file's path.
+    /// The file's path, as the window shows it.
     pub path: String,
     /// What went wrong, as a sentence.
     pub error: String,

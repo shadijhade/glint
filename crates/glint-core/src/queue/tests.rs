@@ -153,6 +153,17 @@ fn plans_copies_and_checks_them() {
 }
 
 #[test]
+fn keep_both_numbers_a_name_with_every_unit_kept() {
+    let dir = std::env::temp_dir().join(format!("glint-queue-surrogates-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (file, _) = crate::testing::surrogate_names(&dir);
+    let numbered = crate::testing::name_with("a", 0xD800, "b (2).txt");
+    assert_eq!(free_name(&dir.join(&file)), dir.join(numbered));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn a_cancelled_job_stops_a_copy_and_its_check() {
     let dir = std::env::temp_dir().join(format!("glint-queue-cancelled-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

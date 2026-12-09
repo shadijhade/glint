@@ -2,7 +2,9 @@
 
 use super::Error;
 use crate::host::async_runtime::spawn_blocking;
+use std::ffi::{OsStr, OsString};
 use std::io;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::Path;
 
 /// Creates a folder or an empty file in `parent`, numbering the name like Explorer ("New folder (2)") if it's taken.
@@ -47,14 +49,20 @@ pub fn create_numbered(parent: &str, name: &str, dir: bool) -> Result<String, Er
     Err(Error::NoFreeName)
 }
 
-/// `name`, or its `n`th form: "name (2).txt" (a folder's whole name is its stem).
-pub(crate) fn numbered(name: &str, dir: bool, n: u32) -> String {
+/// `name`, or its `n`th form: "name (2).txt" (a folder's whole name is its stem). Every unit of `name` is kept.
+pub(crate) fn numbered(name: impl AsRef<OsStr>, dir: bool, n: u32) -> OsString {
+    let name = name.as_ref();
     if n == 1 {
-        return name.to_string();
+        return name.to_os_string();
     }
-    let (stem, ext) = match name.rfind('.') {
-        Some(dot) if !dir && dot > 0 => name.split_at(dot),
-        _ => (name, ""),
-    };
-    format!("{stem} ({n}){ext}")
+    let units: Vec<u16> = name.encode_wide().collect();
+    let dot = units
+        .iter()
+        .rposition(|&unit| unit == u16::from(b'.'))
+        .filter(|&dot| !dir && dot > 0);
+    let (stem, ext) = units.split_at(dot.unwrap_or(units.len()));
+    let mut numbered = OsString::from_wide(stem);
+    numbered.push(format!(" ({n})"));
+    numbered.push(OsString::from_wide(ext));
+    numbered
 }

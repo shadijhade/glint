@@ -8,6 +8,7 @@ use super::verify::same;
 use super::{Answer, Failure, FileError, Job, JobKind, JobState, Made, Step, finish};
 use glint_model::format::now_ms;
 use glint_model::num::nearest_f64;
+use glint_model::paths::into_text;
 use std::num::NonZero;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -49,11 +50,12 @@ pub(super) fn run(job: &Job) {
     // what went into a folder that was there already, is taken back file by file (never what was there).
     let fresh: Vec<bool> = sources.iter().map(|s| !item_root(&dest, s).exists()).collect();
     // Skip per-file `to.exists()` checks for items going into a newly created destination root when all roots are distinct.
+    // The roots are made of the job's sources and destination, which are text (`JobView`).
     let distinct_roots = {
         let mut seen = std::collections::HashSet::with_capacity(sources.len());
         sources
             .iter()
-            .all(|s| seen.insert(item_root(&dest, s).to_string_lossy().to_lowercase()))
+            .all(|s| seen.insert(into_text(item_root(&dest, s)).to_lowercase()))
     };
     let created: Vec<Vec<(PathBuf, PathBuf)>> = vec![Vec::new(); sources.len()];
     // The originals copied (and checked) whole, with their copies: a move's to delete.
@@ -77,7 +79,7 @@ pub(super) fn run(job: &Job) {
         if let Err(e) = std::fs::create_dir_all(folder) {
             job.set(|v| {
                 v.errors.push(Failure {
-                    path: folder.to_string_lossy().into_owned(),
+                    path: into_text(folder),
                     error: crate::fsx::describe(&e),
                 });
             });
@@ -218,7 +220,7 @@ impl Work<'_> {
                             Ok(false) => {
                                 job.set(|v| {
                                     v.errors.push(Failure {
-                                        path: to.to_string_lossy().into_owned(),
+                                        path: into_text(to),
                                         error:
                                             "It differs from its original after copying: the copy is kept, to look at"
                                                 .into(),
@@ -233,7 +235,7 @@ impl Work<'_> {
                             Err(e) => {
                                 job.set(|v| {
                                     v.errors.push(Failure {
-                                        path: to.to_string_lossy().into_owned(),
+                                        path: into_text(to),
                                         error: format!("Couldn't check it: {e}"),
                                     });
                                 });
@@ -244,7 +246,7 @@ impl Work<'_> {
                 }
                 Err(e) => job.set(|v| {
                     v.errors.push(Failure {
-                        path: step.from.to_string_lossy().into_owned(),
+                        path: into_text(&step.from),
                         error: crate::fsx::file_error(&e),
                     });
                 }),
@@ -266,7 +268,7 @@ impl Work<'_> {
             if !job.hold() {
                 return false;
             }
-            job.set(|v| v.current = Some(step.from.to_string_lossy().into_owned()));
+            job.set(|v| v.current = Some(into_text(&step.from)));
             let base = done.load(Ordering::Relaxed);
             let result = copy_file(&step.from, &to, job, done, base);
             match result {
@@ -289,7 +291,7 @@ impl Work<'_> {
                             Ok(false) => {
                                 job.set(|v| {
                                     v.errors.push(Failure {
-                                        path: to.to_string_lossy().into_owned(),
+                                        path: into_text(&to),
                                         error:
                                             "It differs from its original after copying: the copy is kept, to look at"
                                                 .into(),
@@ -301,7 +303,7 @@ impl Work<'_> {
                             Err(e) => {
                                 job.set(|v| {
                                     v.errors.push(Failure {
-                                        path: to.to_string_lossy().into_owned(),
+                                        path: into_text(&to),
                                         error: format!("Couldn't check it: {e}"),
                                     });
                                 });
@@ -321,7 +323,7 @@ impl Work<'_> {
                     done.store(base + step.size, Ordering::Relaxed);
                     job.set(|v| {
                         v.errors.push(Failure {
-                            path: step.from.to_string_lossy().into_owned(),
+                            path: into_text(&step.from),
                             error: e.to_string(),
                         });
                     });
@@ -347,11 +349,11 @@ impl Work<'_> {
     fn list_made_and_remove_originals(&self) {
         let (job, copies, dest) = (self.job, &self.copies, &self.dest);
         // A folder's own marks: no copy takes a folder's streams, so they are read and written (marks::carry), before
-        // a move takes the originals away.
+        // a move takes the originals away. Marks take a path as text.
         let made_folders: Vec<(String, String)> = self
             .folders
             .iter()
-            .map(|(from, to)| (from.to_string_lossy().into_owned(), to.to_string_lossy().into_owned()))
+            .map(|(from, to)| (into_text(from), into_text(to)))
             .collect();
         crate::marks::carry::carry(&made_folders, false);
         // Undo's list: a new folder whole, else each file made (with where it came from).
@@ -360,14 +362,14 @@ impl Work<'_> {
             let made: Vec<Made> = if self.fresh[i] && Path::new(source).is_dir() && root.exists() {
                 vec![Made {
                     from: source.clone(),
-                    to: root.to_string_lossy().into_owned(),
+                    to: into_text(&root),
                 }]
             } else {
                 self.created[i]
                     .iter()
                     .map(|(from, to)| Made {
-                        from: from.to_string_lossy().into_owned(),
-                        to: to.to_string_lossy().into_owned(),
+                        from: into_text(from),
+                        to: into_text(to),
                     })
                     .collect()
             };
@@ -382,10 +384,10 @@ impl Work<'_> {
                 let mut gone = Vec::new();
                 for (from, to) in &self.copied_from[i] {
                     match std::fs::remove_file(from) {
-                        Ok(()) => gone.push((from.to_string_lossy().into_owned(), to.to_string_lossy().into_owned())),
+                        Ok(()) => gone.push((into_text(from), into_text(to))),
                         Err(e) => job.set(|v| {
                             v.errors.push(Failure {
-                                path: from.to_string_lossy().into_owned(),
+                                path: into_text(from),
                                 error: format!("Copied, but the original couldn't go: {e}"),
                             });
                         }),
@@ -440,7 +442,7 @@ impl<'a> SmallProgress<'a> {
             v.bytes_done = bytes;
             v.speed = speed;
             if let Some(current) = current {
-                v.current = Some(current.to_string_lossy().into_owned());
+                v.current = Some(into_text(current));
             }
         });
     }
@@ -463,7 +465,7 @@ impl<'a> SmallProgress<'a> {
 
 /// The copies a job made, whose marks follow them where they are kept beside the files or on this PC and not in
 /// them (`marks::carry`): some hundreds at a time, and when the job ends however it ends. One file at a time
-/// would write a folder's `.glint-marks` again for every file in it.
+/// would write a folder's `.glint-marks` again for every file in it. The pairs are text, which marks take.
 #[derive(Default)]
 struct Copies(Mutex<Vec<(String, String)>>);
 
@@ -473,7 +475,7 @@ impl Copies {
     fn add(&self, from: &Path, to: &Path) {
         let full = {
             let mut pairs = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-            pairs.push((from.to_string_lossy().into_owned(), to.to_string_lossy().into_owned()));
+            pairs.push((into_text(from), into_text(to)));
             (pairs.len() >= Self::AT_ONCE).then(|| std::mem::take(&mut *pairs))
         };
         if let Some(pairs) = full {

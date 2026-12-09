@@ -61,6 +61,8 @@ pub mod sign;
 pub mod sizes;
 pub mod startup;
 pub mod tags;
+#[cfg(test)]
+mod testing;
 mod text_search;
 pub mod textenc;
 mod threads;

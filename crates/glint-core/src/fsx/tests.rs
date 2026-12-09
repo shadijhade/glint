@@ -6,6 +6,7 @@ use super::paths::normalize_path;
 use super::sort::natural_cmp;
 use super::text_preview::decode_text;
 use super::*;
+use crate::testing::{name_with, surrogate_names};
 use glint_model::natural::natural_key_into;
 use glint_model::num::usize_from_u64;
 use std::cmp::Ordering;
@@ -27,26 +28,6 @@ fn names(list: &[&str]) -> Vec<String> {
         .collect();
     sort_entries(&mut entries);
     entries.into_iter().map(|e| e.name.into_string().unwrap()).collect()
-}
-
-/// The name `before`, the UTF-16 `unit`, then `after`.
-fn name_with(before: &str, unit: u16, after: &str) -> OsString {
-    let units: Vec<u16> = before
-        .encode_utf16()
-        .chain([unit])
-        .chain(after.encode_utf16())
-        .collect();
-    OsString::from_wide(&units)
-}
-
-/// Makes a file `a\u{D800}b.txt` holding "kept" and a folder `dir\u{DC00}x` in `dir`, and gives their names. Windows
-/// allows an unpaired surrogate in a name, and a `String` can't hold one.
-fn surrogate_names(dir: &Path) -> (OsString, OsString) {
-    let file = name_with("a", 0xD800, "b.txt");
-    let folder = name_with("dir", 0xDC00, "x");
-    std::fs::write(dir.join(&file), "kept").unwrap();
-    std::fs::create_dir(dir.join(&folder)).unwrap();
-    (file, folder)
 }
 
 #[test]

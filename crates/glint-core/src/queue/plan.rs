@@ -3,6 +3,7 @@
 
 use super::{Failure, Job, Made, Step};
 use glint_model::format::format_size;
+use glint_model::paths::into_text;
 use std::path::{Path, PathBuf};
 
 /// What's in the items to copy: their files (and the folders to make, each with the one it is a copy of), under
@@ -30,7 +31,7 @@ pub(super) fn plan(
                                 if e.dir && e.attrs & 0x400 != 0 {
                                     // A link to another folder: what it points to isn't copied here.
                                     failures.push(Failure {
-                                        path: a.to_string_lossy().into_owned(),
+                                        path: into_text(&a),
                                         error: "A link to another folder: left out".into(),
                                     });
                                 } else if e.dir {
@@ -47,7 +48,7 @@ pub(super) fn plan(
                             }
                         }
                         Err(e) => failures.push(Failure {
-                            path: dir.to_string_lossy().into_owned(),
+                            path: into_text(&dir),
                             error: e.to_string(),
                         }),
                     }
@@ -83,13 +84,10 @@ pub(super) fn move_within_drive(job: &Job, sources: Vec<String>, dest: &Path) ->
         // Not MOVEFILE_COPY_ALLOWED: across drives it fails, and the queue copies instead.
         match glint_win::files::move_no_replace(Path::new(&source), &to) {
             Ok(()) => {
-                crate::marks::carry::carry_one(&source, &to.to_string_lossy(), true);
-                job.set(|v| {
-                    v.made.push(Made {
-                        from: source.clone(),
-                        to: to.to_string_lossy().into_owned(),
-                    });
-                });
+                // Undo's list and marks both take a path as text.
+                let to = into_text(to);
+                crate::marks::carry::carry_one(&source, &to, true);
+                job.set(|v| v.made.push(Made { from: source, to }));
             }
             Err(_) => left.push(source),
         }
@@ -105,7 +103,7 @@ pub(super) fn enough_room(job: &Job, sources: &[String], dest: &Path, total: u64
         if free < total && !clones_blocks(sources, dest) {
             job.set(|v| {
                 v.errors.push(Failure {
-                    path: dest.to_string_lossy().into_owned(),
+                    path: into_text(dest),
                     error: format!(
                         "Not enough space there: it needs {}, and has {}",
                         format_size(total),
