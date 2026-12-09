@@ -17,10 +17,15 @@ use crate::marks::{Marks, shown};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum GroupBy {
+    /// No headers.
     None,
+    /// By the disk-usage map's color groups, folders first.
     Kind,
+    /// By how long ago the item was modified.
     Date,
+    /// By size band, with folders by their calculated size when it is known.
     Size,
+    /// By the type name that the Type column shows.
     Type,
     /// By label, in the labels' order, *No label* last. One nameless group until the rows' marks
     /// are handed in (`group_order_marked`).
@@ -30,7 +35,9 @@ pub enum GroupBy {
 /// One choice of the Group by menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GroupByOption {
+    /// The grouping the choice applies.
     pub by: GroupBy,
+    /// The choice's name in English, which the window translates.
     pub label: &'static str,
 }
 
@@ -65,7 +72,9 @@ pub const GROUP_BYS: [GroupByOption; 6] = [
 /// A group's place among the others and its header.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Group {
+    /// The group's place among the others, lowest first.
     pub rank: i64,
+    /// The header text. Fixed English text is translated when it is shown.
     pub label: Cow<'static, str>,
 }
 
@@ -288,8 +297,11 @@ pub fn group_of(entry: &FileEntry, by: GroupBy, now: i64, size_of: Option<&SizeO
 /// A header: its label, how many items it has and their size, and where its first row is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GroupHeader {
+    /// The header text, in the interface's language.
     pub label: String,
+    /// The number of items in the group.
     pub count: usize,
+    /// Their total size in bytes.
     pub size: u64,
     /// Index into `Grouped::rows` of the group's first row.
     pub first: usize,
@@ -299,7 +311,9 @@ pub struct GroupHeader {
 #[cfg(test)]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Grouped {
+    /// The rows, ordered group by group.
     pub rows: Vec<FileEntry>,
+    /// The group headers, in order.
     pub headers: Vec<GroupHeader>,
     /// Each list line: a row's index, or (as -1 - i) header i.
     pub lines: Vec<i32>,
@@ -341,7 +355,9 @@ pub fn group_rows(rows: &[FileEntry], by: GroupBy, now: i64, size_of: Option<&Si
 /// copying an entry.
 #[derive(Debug)]
 pub struct GroupedOrder {
+    /// The rows' indexes, ordered group by group.
     pub order: Vec<usize>,
+    /// The group headers, in order.
     pub headers: Vec<GroupHeader>,
     /// Each list line: a row's place in `order`, or (as -1 - i) header i.
     pub lines: Vec<i32>,
@@ -356,7 +372,7 @@ struct Bucket {
     size: u64,
 }
 
-/// What `group_order_marked` remembers between rows, so each label is made once.
+/// What `group_order_marked` keeps between rows, so each label is made once.
 #[derive(Default)]
 struct GroupLabels<'a> {
     /// Type labels by extension: 100k `.jpg` rows format their label once.
@@ -666,7 +682,7 @@ mod tests {
         assert_eq!(headers, vec![("Today", 2), ("Yesterday", 1), ("2025", 1)]);
         let names: Vec<&str> = by_date.rows.iter().map(|r| r.name.as_str()).collect();
         assert_eq!(names, vec!["today.png", "b.png", "docs", "old.txt"]);
-        // Lines: header, row, row, header, row, header, row; each row knows its line.
+        // Lines: header, row, row, header, row, header, row; each row has its own line.
         assert_eq!(by_date.lines, vec![-1, 0, 1, -2, 2, -3, 3]);
         assert_eq!(by_date.line_of, vec![1, 2, 4, 6]);
         let by_kind = group_rows(&rows, GroupBy::Kind, now, None);
