@@ -964,7 +964,7 @@ fn a_pick_survives_being_carried_in_a_run() {
     }
     // A folder a menu would open is not a pick.
     assert_eq!(Pick::of(&Run::Do(Task::Navigate("C:\\Work".into()))), None);
-    assert_eq!(Pick::of(&Run::Do(Task::Navigate("command-bar:nonsense".into()))), None);
+    assert_eq!(Pick::of(&Run::Pick("command-bar:nonsense".into())), None);
     assert_eq!(Pick::of(&Run::Nothing), None);
 }
 

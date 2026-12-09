@@ -494,7 +494,7 @@ impl CommandBar {
             Run::Command(command) => self.dispatch(command.action(), window, cx),
             Run::Do(MenuTask::OpenTerminal(folder)) => self.open_terminal(folder, window, cx),
             Run::Ask(event) => cx.emit(CommandBarEvent::Menu(event)),
-            Run::Do(_) | Run::Nothing => {}
+            Run::Do(_) | Run::Pick(_) | Run::Nothing => {}
         }
     }
 

@@ -2,7 +2,7 @@
 //! right-click.
 
 use super::{FileList, FileListEvent, Frame, Resize, Source, TabView, Track, layout};
-use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, Run, Task, visible_items};
+use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, Run, visible_items};
 use crate::explorer::Explorer;
 use crate::kit::prelude::*;
 use crate::theme::{self, Tokens};
@@ -402,12 +402,12 @@ const SCHEME: &str = "file-list-header:";
 impl HeaderPick {
     /// The row that carries pick number `n`.
     fn run(n: usize) -> Run {
-        Run::Do(Task::Navigate(format!("{SCHEME}{n}")))
+        Run::Pick(format!("{SCHEME}{n}"))
     }
 
     /// The number of the pick a chosen row carries.
     fn of(run: &Run) -> Option<usize> {
-        let Run::Do(Task::Navigate(text)) = run else {
+        let Run::Pick(text) = run else {
             return None;
         };
         text.strip_prefix(SCHEME)?.parse().ok()

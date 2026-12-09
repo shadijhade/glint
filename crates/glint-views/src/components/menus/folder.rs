@@ -191,7 +191,7 @@ pub fn folder_menu(place: &Location, current: bool, c: &FolderCtx) -> Vec<Node> 
     // The rows name the folder by its text.
     let folder = place.text();
     if place.is_recycle_bin() {
-        return recycle_bin_menu(&folder, current, c, view);
+        return recycle_bin_menu(place, current, c, view);
     }
 
     let f = Facts::new(place, &folder, current, c, view);
@@ -273,10 +273,10 @@ fn connection_row(c: &FolderCtx, label: SharedString, icon: IconName, event: fn(
 }
 
 /// The Recycle Bin's menu: its items go back, or for good.
-fn recycle_bin_menu(folder: &str, current: bool, c: &FolderCtx, view: Option<&FolderView>) -> Vec<Node> {
+fn recycle_bin_menu(place: &Location, current: bool, c: &FolderCtx, view: Option<&FolderView>) -> Vec<Node> {
     let m: Vec<Option<Node>> = vec![
-        when(!current, || Node::Item(open_entry(folder))),
-        when(!current, || Node::Item(open_in_new_tab_entry(folder))),
+        when(!current, || Node::Item(open_entry(place))),
+        when(!current, || Node::Item(open_in_new_tab_entry(place))),
         view.and_then(|v| v.restore_shown.as_ref()).map(|(label, paths)| {
             Entry::ask(
                 label.clone(),
@@ -345,6 +345,7 @@ impl Facts<'_> {
     /// The rows before the first line: the strip, access, Open, the connection, New, Paste and Select all.
     fn top_rows(&self, strip: Vec<Entry>) -> Vec<Option<Node>> {
         let Facts {
+            place,
             folder,
             current,
             c,
@@ -371,8 +372,8 @@ impl Facts<'_> {
                 ))
             }),
             when(can_get, || Node::Separator),
-            when(!current, || Node::Item(open_entry(folder))),
-            when(!current, || Node::Item(open_in_new_tab_entry(folder))),
+            when(!current, || Node::Item(open_entry(place))),
+            when(!current, || Node::Item(open_in_new_tab_entry(place))),
             name_pin_row(pinned, current, folder),
             connection_row(c, t!("Edit the connection…"), IconName::PlugZap, |id| {
                 MenuEvent::EditConnection { id }
@@ -699,15 +700,15 @@ fn why_not(in_archive: bool, closed: bool, find: bool) -> Option<SharedString> {
     }
 }
 
-fn open_entry(folder: &str) -> Entry {
-    Entry::task(t!("Open"), IconName::FolderOpen, Task::Navigate(folder.to_string()))
+fn open_entry(place: &Location) -> Entry {
+    Entry::task(t!("Open"), IconName::FolderOpen, Task::Navigate(place.clone()))
 }
 
-fn open_in_new_tab_entry(folder: &str) -> Entry {
+fn open_in_new_tab_entry(place: &Location) -> Entry {
     Entry::task(
         t!("Open in new tab"),
         IconName::SquarePlus,
-        Task::OpenInNewTabs(vec![folder.to_string()]),
+        Task::OpenInNewTabs(vec![place.clone()]),
     )
 }
 

@@ -283,6 +283,8 @@ pub enum Run {
     Do(Task),
     /// Told to the window as a [`MenuEvent`], for the part that does it.
     Ask(MenuEvent),
+    /// A choice the part that showed the menu reads back itself, by its id. Nothing anywhere else.
+    Pick(String),
     /// Nothing: a note.
     Nothing,
 }
@@ -397,11 +399,11 @@ pub fn key_text(keys: &str) -> String {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Task {
     /// Opens a folder (or an archive) in the active tab (`navigate`).
-    Navigate(String),
+    Navigate(Location),
     /// Opens each in a new tab.
-    OpenInNewTabs(Vec<String>),
+    OpenInNewTabs(Vec<Location>),
     /// Opens a folder in the pane beside the one the menu is for, turning on two panes if need be.
-    OpenInOtherPane { path: String, from: usize },
+    OpenInOtherPane { path: Location, from: usize },
     /// Puts text on the clipboard and says "Copied path" or "Copied paths".
     CopyText { text: String, paths: usize },
     /// Pins a folder to the sidebar, or unpins it.
@@ -429,7 +431,7 @@ pub enum Task {
     OpenInFileExplorer(String),
     /// Opens the folder an archive was extracted to, in the active tab: as [`Task::Navigate`], and a row of its
     /// own for Suggested to put forward.
-    OpenExtracted(String),
+    OpenExtracted(Location),
     /// Sorts the list by this column, the way a click on its header does: the biggest, longest or newest first
     /// where that is wanted. Nothing when it already is.
     SortBy(glint_model::entries::SortKey),

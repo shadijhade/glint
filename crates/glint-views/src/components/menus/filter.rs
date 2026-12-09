@@ -99,11 +99,7 @@ mod tests {
 
     /// A row that does something of its own: `which` makes its `run` differ from the others'.
     fn row(label: &str, which: &str) -> Entry {
-        Entry::task(
-            label.to_string().into(),
-            IconName::File,
-            Task::Navigate(which.to_string()),
-        )
+        Entry::task(label.to_string().into(), IconName::File, Task::Navigate(which.into()))
     }
 
     fn item(label: &str, which: &str) -> Node {

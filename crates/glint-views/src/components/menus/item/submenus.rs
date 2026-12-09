@@ -5,6 +5,7 @@ use crate::components::menus::{MenuData, MenuEvent};
 use crate::kit::prelude::*;
 use crate::t;
 use glint_model::entries::FileEntry;
+use glint_model::location::Location;
 use glint_model::marks::shown;
 use glint_model::paths::into_text;
 use std::path::Path;
@@ -41,8 +42,7 @@ pub(super) fn recycled_menu(targets: &[FileEntry]) -> Vec<Option<Node>> {
             Entry::task(
                 t!("Open the folder it was deleted from"),
                 IconName::FolderOpen,
-                // The menus' tasks name folders as text.
-                Task::Navigate(into_text(origin)),
+                Task::Navigate(Location::from_path(origin)),
             )
             .node()
         }),

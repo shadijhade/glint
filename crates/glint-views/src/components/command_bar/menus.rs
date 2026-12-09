@@ -91,7 +91,7 @@ impl Pick {
     /// The row's `Run`.
     #[must_use]
     pub fn run(&self) -> Run {
-        Run::Do(Task::Navigate(format!("{SCHEME}{}", self.id())))
+        Run::Pick(format!("{SCHEME}{}", self.id()))
     }
 
     fn id(&self) -> String {
@@ -118,7 +118,7 @@ impl Pick {
     /// The `Pick` a chosen `Run` carries, if it carries one.
     #[must_use]
     pub fn of(run: &Run) -> Option<Pick> {
-        let Run::Do(Task::Navigate(text)) = run else {
+        let Run::Pick(text) = run else {
             return None;
         };
         let id = text.strip_prefix(SCHEME)?;

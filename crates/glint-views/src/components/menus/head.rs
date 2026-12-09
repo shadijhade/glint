@@ -11,6 +11,7 @@ use glint_model::aware::{Inside, Probed, Signer, Verdict};
 use glint_model::entries::{CloudState, FileEntry, attr, cloud_state, is_hidden};
 use glint_model::file_types::{kind_of, type_label};
 use glint_model::format::{format_count, format_date, format_size};
+use glint_model::location::Location;
 use glint_model::num::usize_from_u64;
 use glint_model::paths::{base_name, into_text};
 use std::path::{Path, PathBuf};
@@ -300,7 +301,8 @@ fn copy_badges(probed: &Probed, all: &mut Vec<Badge>) {
             IconName::FolderOpen,
             Tone::Good,
             Some(folder.clone().into()),
-            Run::Do(Task::OpenExtracted(folder.clone())),
+            // The probe names the folder it was extracted to as text.
+            Run::Do(Task::OpenExtracted(Location::parse(folder))),
         ));
     }
     if let Some(first) = probed.twins.as_ref().and_then(|twins| twins.first()) {

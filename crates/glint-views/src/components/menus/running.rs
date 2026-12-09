@@ -71,7 +71,7 @@ impl MenuHost {
             Run::Command(command) => window.dispatch_action(command.action(), cx),
             Run::Do(task) => self.perform(task, pane, at, window, cx),
             Run::Ask(event) => cx.emit(event),
-            Run::Nothing => {}
+            Run::Pick(_) | Run::Nothing => {}
         }
     }
 
@@ -86,7 +86,7 @@ impl MenuHost {
             Task::OpenInNewTabs(paths) => {
                 if let Some(explorer) = explorer {
                     explorer.update(cx, |e, cx| {
-                        for path in &paths {
+                        for path in paths {
                             e.open_in_new_tab(path, cx);
                         }
                     });
@@ -94,7 +94,7 @@ impl MenuHost {
             }
             Task::OpenInOtherPane { path, from } => {
                 if let Some(explorer) = explorer {
-                    explorer.update(cx, |e, cx| e.open_in_other_pane(&path, Some(from), cx).detach());
+                    explorer.update(cx, |e, cx| e.open_in_other_pane(path, Some(from), cx).detach());
                 }
             }
             Task::CopyText { text, paths } => {

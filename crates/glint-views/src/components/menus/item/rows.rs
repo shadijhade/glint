@@ -147,7 +147,7 @@ impl Facts<'_> {
                         t!("Open in new tab")
                     },
                     IconName::SquarePlus,
-                    Task::OpenInNewTabs(folders.iter().map(|f| path_text(f)).collect()),
+                    Task::OpenInNewTabs(folders.iter().map(|f| Location::from_path(&f.path)).collect()),
                 )
                 .hint_of(Command::OpenInNewTab)
                 .node(),
@@ -175,7 +175,8 @@ impl Facts<'_> {
                 Entry::task(
                     t!("Open extracted folder"),
                     IconName::FolderOpen,
-                    Task::OpenExtracted(folder),
+                    // The probe names the folder it was extracted to as text.
+                    Task::OpenExtracted(Location::parse(&folder)),
                 )
                 .node(),
             ));
@@ -221,7 +222,7 @@ impl Facts<'_> {
                 Entry::task(
                     t!("Open in new tab"),
                     IconName::SquarePlus,
-                    Task::OpenInNewTabs(vec![path_text(e)]),
+                    Task::OpenInNewTabs(vec![Location::from_path(&e.path)]),
                 )
                 .hint_of(Command::OpenInNewTab)
                 .node(),
@@ -237,7 +238,7 @@ impl Facts<'_> {
                     },
                     IconName::Columns2,
                     Task::OpenInOtherPane {
-                        path: path_text(e),
+                        path: Location::from_path(&e.path),
                         from: c.pane,
                     },
                 )

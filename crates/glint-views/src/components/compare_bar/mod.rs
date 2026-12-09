@@ -37,7 +37,7 @@ mod tests;
 
 use crate::actions;
 use crate::components::command_bar::keyed;
-use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, Run, Task, on_disk};
+use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, Run, on_disk};
 use crate::components::pane_bars::end_group;
 use crate::explorer::{Comparison, Explorer, explorer, same_item};
 use crate::kit::prelude::*;
@@ -275,13 +275,13 @@ impl Pick {
             Pick::Contents => "contents",
             Pick::DiffOnly => "diff-only",
         };
-        Run::Do(Task::Navigate(format!("{SCHEME}{id}")))
+        Run::Pick(format!("{SCHEME}{id}"))
     }
 
     /// The pick a chosen row carries.
     #[must_use]
     pub fn of(run: &Run) -> Option<Pick> {
-        let Run::Do(Task::Navigate(text)) = run else {
+        let Run::Pick(text) = run else {
             return None;
         };
         match text.strip_prefix(SCHEME)? {

@@ -443,7 +443,7 @@ fn an_archive_that_was_extracted_says_so_in_its_head_and_the_badge_opens_the_fol
         .iter()
         .find(|b| b.label == "Already extracted")
         .expect("a badge");
-    assert_eq!(badge.run, Run::Do(Task::OpenExtracted(folder.clone())));
+    assert_eq!(badge.run, Run::Do(Task::OpenExtracted(folder.clone().into())));
     assert_eq!(badge.tip.as_deref(), Some(folder.as_str()));
     assert_eq!(
         head_of(std::slice::from_ref(&zip), Some(&known(None)), &extras).badges,

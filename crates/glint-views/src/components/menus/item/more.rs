@@ -4,6 +4,7 @@ use super::{
     Command, Entry, Facts, IconName, MenuEvent, Node, Task, closed_note, is_archive_file, is_browsable, is_recycled,
     marks_menu, on_a_drive, open_in_menu, path_text, quick, read_only_note, separator, shell_menu_fits, t,
 };
+use glint_model::location::Location;
 
 impl Facts<'_> {
     /// The first rows of More: what belongs to this kind of item, and where to see it.
@@ -29,7 +30,7 @@ impl Facts<'_> {
                 Entry::task(
                     t!("Open in new tab"),
                     IconName::SquarePlus,
-                    Task::OpenInNewTabs(vec![path_text(e)]),
+                    Task::OpenInNewTabs(vec![Location::from_path(&e.path)]),
                 )
                 .hint_of(Command::OpenInNewTab)
                 .node(),
@@ -53,7 +54,7 @@ impl Facts<'_> {
                 Entry::task(
                     t!("Open as archive"),
                     IconName::FileArchive,
-                    Task::Navigate(path_text(e)),
+                    Task::Navigate(Location::from_path(&e.path)),
                 )
                 .node(),
             ));
