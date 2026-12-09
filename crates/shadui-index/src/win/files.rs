@@ -129,7 +129,7 @@ pub(crate) fn open_in(folder: &Handle, name: &OsStr) -> windows::core::Result<Ha
 
 /// What `open_by_reference` gives back when the open itself works.
 pub(crate) enum ByReference {
-    File(Handle),
+    File(SyncHandle),
     /// Another program holds the file with an oplock, which Windows has started to break. The handle is closed
     /// rather than wait for the program to let go.
     OplockBreaking,
@@ -161,7 +161,7 @@ pub(crate) fn open_by_reference(root: &Handle, reference: u64, access: u32) -> w
     let mut handle = HANDLE::default();
     let mut status_block = IO_STATUS_BLOCK::default();
     // SAFETY: `id`, `name` and `attributes` live through the call, `root` is an open handle, and the two outputs are
-    // ours.
+    // ours. `FILE_SYNCHRONOUS_IO_NONALERT` with `SYNCHRONIZE` access makes the new handle synchronous.
     let status = unsafe {
         NtCreateFile(
             &raw mut handle,
@@ -183,7 +183,7 @@ pub(crate) fn open_by_reference(root: &Handle, reference: u64, access: u32) -> w
         )
     };
     status.ok()?;
-    let handle = Handle(handle);
+    let handle = SyncHandle(Handle(handle));
     if status == STATUS_OPLOCK_BREAK_IN_PROGRESS {
         return Ok(ByReference::OplockBreaking);
     }

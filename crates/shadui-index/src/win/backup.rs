@@ -1,13 +1,15 @@
 //! A file's streams, read the way backup programs read them.
 
-use super::Handle;
+use super::SyncHandle;
 use std::ffi::c_void;
 use windows::Win32::Storage::FileSystem::{BackupRead, BackupSeek};
 
 /// A file's streams, read in order with `BackupRead`: for each, a `WIN32_STREAM_ID` header, the stream's name and
 /// its data. Dropping it ends the read and frees what Windows keeps for it.
 pub(crate) struct BackupReader {
-    file: Handle,
+    /// Synchronous, because on an overlapped handle Windows could write to a buffer after `BackupRead` or `BackupSeek`
+    /// returned.
+    file: SyncHandle,
     /// What Windows keeps between calls on `file`, null until the first one.
     context: *mut c_void,
 }
@@ -15,7 +17,7 @@ pub(crate) struct BackupReader {
 impl BackupReader {
     /// A reader of the streams of `file`, which needs read access for any of them to be read.
     #[must_use]
-    pub(crate) fn new(file: Handle) -> BackupReader {
+    pub(crate) fn new(file: SyncHandle) -> BackupReader {
         BackupReader {
             file,
             context: std::ptr::null_mut(),
@@ -29,9 +31,10 @@ impl BackupReader {
     /// Any error from `BackupRead`, such as that the file wasn't opened to be read.
     pub(crate) fn read(&mut self, buf: &mut [u8]) -> windows::core::Result<usize> {
         let mut got = 0u32;
-        // SAFETY: the file is open as long as `self` is, `buf` goes with its length, `got` is a local, and `context`
-        // is null or what an earlier call on this file left in it.
-        unsafe { BackupRead(self.file.0, buf, &raw mut got, false, false, &raw mut self.context) }?;
+        // SAFETY: the file is open as long as `self` is, and synchronous, so Windows writes nothing to `buf` or `got`
+        // after the call returns. `buf` goes with its length, `got` is a local, and `context` is null or what an
+        // earlier call on this file left in it.
+        unsafe { BackupRead(self.file.0.0, buf, &raw mut got, false, false, &raw mut self.context) }?;
         Ok((got as usize).min(buf.len()))
     }
 
@@ -40,11 +43,12 @@ impl BackupReader {
     pub(crate) fn seek(&mut self, n: u64) -> u64 {
         let (mut low, mut high) = (0u32, 0u32);
         // It answers false when it moved less than asked, having set what it did move.
-        // SAFETY: the file is open as long as `self` is, the two outputs are locals, and `context` is null or what an
-        // earlier call on this file left in it.
+        // SAFETY: the file is open as long as `self` is, and synchronous, so Windows writes nothing to the two outputs
+        // after the call returns. They are locals, and `context` is null or what an earlier call on this file left in
+        // it.
         let _ = unsafe {
             BackupSeek(
-                self.file.0,
+                self.file.0.0,
                 u32::try_from(n & 0xFFFF_FFFF).unwrap_or(0),
                 u32::try_from(n >> 32).unwrap_or(0),
                 &raw mut low,
@@ -62,7 +66,7 @@ impl Drop for BackupReader {
             let mut got = 0u32;
             // An abort that fails leaves nothing to undo, as the file is closed next.
             // SAFETY: the abort frees the context the earlier calls made, and nothing is read into the empty buffer.
-            let _ = unsafe { BackupRead(self.file.0, &mut [], &raw mut got, true, false, &raw mut self.context) };
+            let _ = unsafe { BackupRead(self.file.0.0, &mut [], &raw mut got, true, false, &raw mut self.context) };
         }
     }
 }
@@ -70,19 +74,15 @@ impl Drop for BackupReader {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::os::windows::fs::OpenOptionsExt;
+    use windows::Win32::Foundation::GENERIC_READ;
     use windows::Win32::Storage::FileSystem::{FILE_FLAG_BACKUP_SEMANTICS, FILE_READ_ATTRIBUTES};
 
     #[test]
     fn reads_a_files_data_stream_and_moves_over_it() {
         let path = std::env::temp_dir().join(format!("glint-backup-read-{}.txt", std::process::id()));
         std::fs::write(&path, b"abcdef").unwrap();
-        let file = std::fs::OpenOptions::new()
-            .read(true)
-            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0)
-            .open(&path)
-            .unwrap();
-        let mut reader = BackupReader::new(Handle::from(file));
+        let file = SyncHandle::open(&path, GENERIC_READ.0, FILE_FLAG_BACKUP_SEMANTICS.0).unwrap();
+        let mut reader = BackupReader::new(file);
         // The data stream's header: `BACKUP_DATA` (1), its attributes, its size (8 bytes) and an empty name.
         let mut header = [0u8; 20];
         assert_eq!(reader.read(&mut header).unwrap(), 20);
@@ -103,12 +103,8 @@ mod tests {
     fn data_of_a_file_opened_for_its_attributes_alone_is_an_error() {
         let path = std::env::temp_dir().join(format!("glint-backup-refused-{}.txt", std::process::id()));
         std::fs::write(&path, b"abc").unwrap();
-        let file = std::fs::OpenOptions::new()
-            .access_mode(FILE_READ_ATTRIBUTES.0)
-            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0)
-            .open(&path)
-            .unwrap();
-        let mut reader = BackupReader::new(Handle::from(file));
+        let file = SyncHandle::open(&path, FILE_READ_ATTRIBUTES.0, FILE_FLAG_BACKUP_SEMANTICS.0).unwrap();
+        let mut reader = BackupReader::new(file);
         // The header holds what the file's attributes say, which such a handle may read.
         assert_eq!(reader.read(&mut [0u8; 20]).unwrap(), 20);
         assert!(reader.read(&mut [0u8; 8]).is_err());

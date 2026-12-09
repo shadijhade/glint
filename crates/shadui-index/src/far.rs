@@ -15,7 +15,7 @@
 use crate::le;
 use crate::record::{COMMENT_KEPT, comment_text, label_text, tags_text};
 use crate::tree::{Marked, Rec, Tree, make_ref};
-use crate::win::{self, AlignedBuf, Handle};
+use crate::win::{self, AlignedBuf, Handle, SyncHandle};
 use std::os::windows::fs::OpenOptionsExt;
 use std::sync::{PoisonError, RwLock};
 use windows::Win32::Foundation::{ERROR_HANDLE_EOF, ERROR_MORE_DATA};
@@ -52,7 +52,7 @@ enum Opened {
     Gone,
     /// Another program holds it with an oplock. It is not waited for and is retried next round.
     Busy,
-    File(Handle),
+    File(SyncHandle),
 }
 
 // The access of every open [`open_ref`] made, per thread (for the tests: how many opens a read made, and for what).
