@@ -1,4 +1,4 @@
-//! Glint's pure logic.
+//! Glint's logic that needs neither the window nor the engine.
 //!
 //! No GPUI and no window: everything here is plain Rust that the interface and the engine call, each module
 //! with its own tests. Only `collate` and `format` call Windows, through glint-win.
