@@ -1,9 +1,9 @@
 //! One pass of a search: an archive's list, or the index then fd, with the threads that check what they find.
 
 use super::fd::{fd_side, search_fd};
-use super::index::search_index;
+use super::index::{Ask, search_index};
 use super::marks::MarkedBy;
-use super::{Engine, FindEvent, FindOptions, IndexCancel, Out, Run, tell};
+use super::{Engine, Error, FindEvent, FindOptions, IndexCancel, Out, Run, tell};
 use crate::fsx::Entry;
 use crate::host::ipc::Channel;
 use crate::proc::Slot;
@@ -112,18 +112,26 @@ pub(super) struct Pass<'a> {
     pub(super) wanted: Option<usize>,
     pub(super) run: &'a Run,
     pub(super) on_event: &'a Channel<FindEvent>,
+    /// How the index service is asked.
+    pub(super) ask: Ask,
 }
 
 impl Pass<'_> {
     /// Searches the archive's list, or the index then fd, with four threads reading what is found when `checkers`
-    /// is given: the count, whether the limit was hit, and whether the index looked again with typos allowed.
+    /// is given: the count, whether the limit was hit, and whether the index looked again with typos allowed. The
+    /// threads are done when it returns.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::IndexStopped`] when the index fails once it has taken on some of the roots. What was found is sent;
+    /// fd isn't asked for the rest.
     pub(super) fn find(
         &self,
         options: FindOptions,
         index_reads: bool,
         marks: bool,
         checkers: Option<(Checker<'_>, mpsc::SyncSender<(Entry, bool)>)>,
-    ) -> (usize, bool, bool) {
+    ) -> Result<(usize, bool, bool), Error> {
         let checking = !self.props.is_empty();
         thread::scope(|scope| {
             let to_check = checkers.map(|(checker, to_check)| {
@@ -138,11 +146,12 @@ impl Pass<'_> {
             if let [root] = self.roots
                 && let Some(limited) = self.archive(root, &options, checking, &mut out)
             {
-                return (out.count, limited, false);
+                return Ok((out.count, limited, false));
             }
-            let (limited, fuzzy) = self.index_then_fd(options, index_reads, marks, &mut out);
+            let searched = self.index_then_fd(options, index_reads, marks, &mut out);
             out.flush();
-            (out.count, limited, fuzzy)
+            let (limited, fuzzy) = searched?;
+            Ok((out.count, limited, fuzzy))
         })
     }
 
@@ -186,14 +195,25 @@ impl Pass<'_> {
 
     /// Asks the index, then fd for what it left. Whether it hit the limit, and whether the index looked again
     /// with typos allowed.
-    fn index_then_fd(&self, options: FindOptions, index_reads: bool, marks: bool, out: &mut Out<'_>) -> (bool, bool) {
+    ///
+    /// # Errors
+    ///
+    /// [`Error::IndexStopped`] when the index fails once it has taken on some of the roots; fd isn't asked then.
+    fn index_then_fd(
+        &self,
+        options: FindOptions,
+        index_reads: bool,
+        marks: bool,
+        out: &mut Out<'_>,
+    ) -> Result<(bool, bool), Error> {
         let (stop, slot) = (&self.run.stop, &self.run.fd);
         let mut fd_roots = self.roots.to_vec();
         let (mut limited, mut fuzzy) = (false, false);
         // .gitignore rules are fd's alone; anything else goes to the index first.
         if !options.respect_ignore
             && index_reads
-            && let Some(answered) = search_index(self.roots, self.query, &options, stop, &self.run.index, out)
+            && let Some(answered) =
+                search_index(self.roots, self.query, &options, stop, self.ask, &self.run.index, out)?
         {
             (fd_roots, limited, fuzzy) = (answered.skipped, answered.limited, answered.fuzzy);
         }
@@ -220,7 +240,7 @@ impl Pass<'_> {
         } else if !fd_roots.is_empty() {
             limited = true;
         }
-        (limited, fuzzy)
+        Ok((limited, fuzzy))
     }
 
     /// Adds what the ledger knows of to the count; the count and whether the limit was hit, after it.

@@ -1,9 +1,10 @@
 //! The index service's part of a search, and whether the running service reads all of a query.
 
-use super::{Engine, FindOptions, IndexCancel, Out};
+use super::{Engine, Error, FindOptions, IndexCancel, Out};
 use crate::fsx::Entry;
 use glint_query::Filters;
-use shadui_index::proto::HitOf;
+use shadui_index::client::{self, PathEvent};
+use shadui_index::proto::{HitOf, SearchRequest};
 use std::path::PathBuf;
 use std::sync::PoisonError;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -16,20 +17,42 @@ pub(super) struct Answered {
     pub(super) fuzzy: bool,
 }
 
-/// Asks the index service. None when it isn't running, isn't allowed, or covers none of `roots`.
+/// How a search asks the index service: it passes each event of the search for the request to `on` until `on`
+/// returns false. [`ask_service`] asks the running service; a test answers in its place.
+pub(super) type Ask = fn(&SearchRequest, &IndexCancel, &mut dyn FnMut(PathEvent) -> bool) -> Result<(), client::Error>;
+
+/// Asks the running service.
+///
+/// # Errors
+///
+/// As [`client::search_paths_until`].
+pub(super) fn ask_service(
+    request: &SearchRequest,
+    cancel: &IndexCancel,
+    on: &mut dyn FnMut(PathEvent) -> bool,
+) -> Result<(), client::Error> {
+    client::search_paths_until(request, cancel, on)
+}
+
+/// Asks the index service through `ask`. None when it isn't running, isn't allowed, covers none of `roots`, or
+/// fails before it says which it covers: fd then searches them all.
+///
+/// # Errors
+///
+/// [`Error::IndexStopped`] when the service fails once it has taken on some of `roots` (its pipe breaks, it stops
+/// answering, or it answers with an error). They are off fd's list by then, so what came is not all there is.
 pub(super) fn search_index(
     roots: &[String],
     query: &str,
     options: &FindOptions,
     stop: &AtomicBool,
+    ask: Ask,
     cancel: &IndexCancel,
     out: &mut Out<'_>,
-) -> Option<Answered> {
-    use shadui_index::client::{self, PathEvent};
+) -> Result<Option<Answered>, Error> {
     let request = index_request(roots, query, options, options.index.marks && same_service());
     let mut answered = None;
-    // A failure halfway keeps what arrived; one before the plan leaves everything to fd.
-    let _ = client::search_paths_until(&request, cancel, |event| {
+    let asked = ask(&request, cancel, &mut |event| {
         if stop.load(Ordering::SeqCst) {
             return false;
         }
@@ -58,17 +81,17 @@ pub(super) fn search_index(
         }
         true
     });
-    answered
+    match asked {
+        // A search that was stopped ends quietly.
+        Err(e) if answered.is_some() && !stop.load(Ordering::SeqCst) => Err(Error::IndexStopped(e)),
+        // A failure before the plan leaves everything to fd.
+        _ => Ok(answered),
+    }
 }
 
 /// The request for the index. `marks` is whether the service is known to read it.
-pub(super) fn index_request(
-    roots: &[String],
-    query: &str,
-    options: &FindOptions,
-    marks: bool,
-) -> shadui_index::proto::SearchRequest {
-    shadui_index::proto::SearchRequest {
+pub(super) fn index_request(roots: &[String], query: &str, options: &FindOptions, marks: bool) -> SearchRequest {
+    SearchRequest {
         query: query.to_string(),
         roots: roots.to_vec(),
         hidden: options.hidden,
@@ -105,7 +128,7 @@ pub(crate) fn same_service() -> bool {
     {
         return same;
     }
-    let Ok(status) = shadui_index::client::status() else {
+    let Ok(status) = client::status() else {
         return false;
     };
     let same = status.version == shadui_index::VERSION;

@@ -1,11 +1,12 @@
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::fd::fd_args;
-use super::index::{add_hits, any_service_reads, index_request};
+use super::index::{Answered, Ask, add_hits, any_service_reads, index_request, search_index};
 use super::*;
 use glint_model::marks::{Line, Marks};
 use glint_model::paths::path_key;
-use shadui_index::proto::HitOf;
-use std::path::PathBuf;
+use shadui_index::client::{self, PathEvent};
+use shadui_index::proto::{HitOf, SearchRequest};
+use std::path::{Path, PathBuf};
 use std::thread;
 
 fn options() -> FindOptions {
@@ -390,6 +391,117 @@ fn hit(path: &str, by: u8) -> HitOf<PathBuf> {
         attrs: 0,
         by,
     }
+}
+
+/// Stands in for a service whose pipe breaks after its plan and a first batch: it takes on the first root and leaves
+/// the rest to fd.
+///
+/// # Errors
+///
+/// Always: the broken pipe.
+fn breaks_after_its_plan(
+    request: &SearchRequest,
+    _: &IndexCancel,
+    on: &mut dyn FnMut(PathEvent) -> bool,
+) -> Result<(), client::Error> {
+    let (indexed, skipped) = request.roots.split_at(1);
+    on(PathEvent::Plan {
+        indexed: indexed.to_vec(),
+        skipped: skipped.to_vec(),
+    });
+    on(PathEvent::Hits(vec![hit(&format!(r"{}\report.txt", indexed[0]), 0)]));
+    Err(client::Error::Io(io::ErrorKind::BrokenPipe.into()))
+}
+
+/// Stands in for a service whose pipe breaks before it answers, as an older one's does at a request it doesn't know.
+///
+/// # Errors
+///
+/// Always: the broken pipe.
+fn breaks_before_its_plan(
+    _: &SearchRequest,
+    _: &IndexCancel,
+    _: &mut dyn FnMut(PathEvent) -> bool,
+) -> Result<(), client::Error> {
+    Err(client::Error::Io(io::ErrorKind::BrokenPipe.into()))
+}
+
+/// What stops the search that [`breaks_once_stopped`] answers.
+static STOPPED_AFTER_THE_PLAN: AtomicBool = AtomicBool::new(false);
+
+/// Stands in for a service whose pipe breaks after its plan, once the search was stopped.
+///
+/// # Errors
+///
+/// Always: the broken pipe.
+fn breaks_once_stopped(
+    request: &SearchRequest,
+    cancel: &IndexCancel,
+    on: &mut dyn FnMut(PathEvent) -> bool,
+) -> Result<(), client::Error> {
+    on(PathEvent::Plan {
+        indexed: request.roots.clone(),
+        skipped: Vec::new(),
+    });
+    STOPPED_AFTER_THE_PLAN.store(true, Ordering::SeqCst);
+    breaks_before_its_plan(request, cancel, on)
+}
+
+#[test]
+fn an_index_that_fails_after_its_plan_fails_the_search_and_one_that_fails_before_leaves_it_to_fd() {
+    let (channel, _) = listener();
+    let mut out = Out::new(&channel, None);
+    let roots = [r"C:\indexed".to_string(), r"D:\not-indexed".to_string()];
+    let mut ask = |ask: Ask, stop: &AtomicBool| {
+        search_index(
+            &roots,
+            "report",
+            &options(),
+            stop,
+            ask,
+            &IndexCancel::default(),
+            &mut out,
+        )
+    };
+    let going = AtomicBool::new(false);
+    assert!(matches!(ask(breaks_before_its_plan, &going), Ok(None)));
+    assert!(matches!(
+        ask(breaks_after_its_plan, &going),
+        Err(Error::IndexStopped(_))
+    ));
+    // A search that was stopped ends quietly, with what came.
+    assert!(matches!(
+        ask(breaks_once_stopped, &STOPPED_AFTER_THE_PLAN),
+        Ok(Some(Answered { skipped, .. })) if skipped.is_empty()
+    ));
+}
+
+#[test]
+fn a_search_whose_index_breaks_after_its_plan_says_so_after_what_came_and_nothing_follows() {
+    // fd would find the file here, were it asked for the root the index left to it.
+    let dir = std::env::temp_dir().join(format!("glint-find-broken-index-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("report.txt"), b"x").unwrap();
+    let roots = vec![r"C:\indexed".to_string(), dir.to_string_lossy().into_owned()];
+    let (channel, events) = listener();
+    let mut search = Search::new(roots, "report".into(), options()).unwrap();
+    search.ask = breaks_after_its_plan;
+    search.run(&Run::default(), &channel);
+    let events = events();
+    let [
+        FindEvent::Started {
+            engine: Engine::IndexAndFd,
+        },
+        FindEvent::Found(found),
+        FindEvent::Error { message },
+    ] = events.as_slice()
+    else {
+        panic!("{events:?}")
+    };
+    assert_eq!(found[0].path.as_deref(), Some(Path::new(r"C:\indexed\report.txt")));
+    assert!(message.starts_with("The search stopped partway"), "{message}");
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

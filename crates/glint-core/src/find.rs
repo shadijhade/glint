@@ -18,7 +18,7 @@ use glint_model::marks::Wanted;
 use glint_model::paths::into_text;
 use glint_query::{Filters, Prop, Query, QueryError, parse, without_props};
 pub(crate) use index::same_service;
-use index::service_reads;
+use index::{Ask, service_reads};
 use marks::MarkedBy;
 use pass::{Checker, Pass};
 use std::collections::{HashMap, HashSet};
@@ -56,6 +56,10 @@ pub enum Error {
     /// What fd printed.
     #[error("{0}")]
     Fd(String),
+    /// The index service failed once it had taken on some of the folders: its pipe broke, it stopped answering, or it
+    /// answered with an error. What the search found is not all there is.
+    #[error("The search stopped partway because instant search failed: {0}")]
+    IndexStopped(shadui_index::client::Error),
     /// The search's thread panicked; `panics.log` has what it said.
     #[error("Glint's search stopped on an error of its own (see panics.log)")]
     Panicked,
@@ -132,7 +136,8 @@ pub enum FindEvent {
     /// [`HIT_BY_COMMENT`]: shadui_index::proto::HIT_BY_COMMENT
     /// [`HIT_BY_TAG`]: shadui_index::proto::HIT_BY_TAG
     Marked(Vec<(String, u8)>),
-    /// The search failed.
+    /// The search failed. Nothing follows it when the search can't go on: the index failed partway, or the search
+    /// panicked.
     Error {
         /// What went wrong, as a sentence.
         message: String,
@@ -350,6 +355,8 @@ struct Search {
     wanted_marks: Wanted,
     marks_only: bool,
     options: FindOptions,
+    /// How the index service is asked.
+    ask: Ask,
 }
 
 impl Search {
@@ -381,10 +388,12 @@ impl Search {
             wanted_marks,
             marks_only,
             options,
+            ask: index::ask_service,
         })
     }
 
-    /// Runs the search on this thread, then adds what only this PC knows of and sends `Finished`.
+    /// Runs the search on this thread, then adds what only this PC knows of and sends `Finished`. One that fails partway
+    /// sends the error last instead, as one that panics does.
     fn run(self, run: &Run, on_event: &Channel<FindEvent>) {
         let Search {
             roots,
@@ -395,6 +404,7 @@ impl Search {
             wanted_marks,
             marks_only,
             options,
+            ask,
         } = self;
         // Until an older service is updated, fd answers queries with filters or paths. Asking it can wait
         // on its pipe, so it's asked here.
@@ -427,6 +437,7 @@ impl Search {
             wanted,
             run,
             on_event,
+            ask,
         };
         let checker = Checker {
             checks: &checks,
@@ -441,7 +452,15 @@ impl Search {
             marks_only,
         };
         let checkers = threaded.then_some((checker, to_check));
-        let (count, limited, fuzzy) = pass.find(options, index_reads, marked.is_some(), checkers);
+        let (count, limited, fuzzy) = match pass.find(options, index_reads, marked.is_some(), checkers) {
+            Ok(found) => found,
+            Err(e) => {
+                // The threads that check what was found are done, so this comes after all of it, and nothing follows:
+                // the window then drops what came, and Finished would say it was all there is.
+                tell(on_event, FindEvent::Error { message: e.to_string() });
+                return;
+            }
+        };
         // Checked: as many as held, up to the limit.
         let (mut count, mut limited) = if threaded {
             let held = held.into_inner();
