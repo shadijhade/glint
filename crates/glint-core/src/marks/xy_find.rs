@@ -45,34 +45,21 @@ pub(crate) fn modified_ms(path: &Path) -> i64 {
 /// The folders where Windows says an `XYplorer.exe` is (App Paths and the uninstall entries), each with the
 /// program in it. Registry reads only.
 fn programs() -> Vec<PathBuf> {
-    use windows::Win32::Foundation::ERROR_SUCCESS;
-    use windows::Win32::System::Registry::{HKEY, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ, RegGetValueW};
-    use windows::core::HSTRING;
+    use glint_win::registry;
+    use windows::Win32::System::Registry::{REG_EXPAND_SZ, REG_SZ};
     use windows_registry::{CURRENT_USER, Key, LOCAL_MACHINE};
 
     /// A string value (environment variables filled in) of `key` under `root`; the key's own when `name` is empty.
     fn string(root: &Key, key: &str, name: &str) -> Option<String> {
-        let key = root.open(key).ok()?;
-        let name = HSTRING::from(name);
-        let mut buf = vec![0u16; 1024];
-        let mut size = u32::try_from(buf.len() * 2).unwrap_or(u32::MAX);
-        // SAFETY: `key` is open until the call returns; `buf` holds `size` bytes, the call writes at most that many
-        // and says how many it wrote.
-        let got = unsafe {
-            RegGetValueW(
-                HKEY(key.as_raw()),
-                None,
-                &name,
-                RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ,
-                None,
-                Some(buf.as_mut_ptr().cast()),
-                Some(&raw mut size),
-            )
-        };
-        if got != ERROR_SUCCESS {
-            return None;
-        }
-        let units = buf.get(..(size as usize / 2))?;
+        let value =
+            registry::get_expanded(root, key, name).filter(|value| [REG_SZ, REG_EXPAND_SZ].contains(&value.kind))?;
+        let units: Vec<u16> = value
+            .data
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|b| u16::from_le_bytes(*b))
+            .collect();
         let text = String::from_utf16_lossy(&units[..units.iter().position(|&u| u == 0).unwrap_or(units.len())]);
         Some(text).filter(|t| !t.trim().is_empty())
     }
