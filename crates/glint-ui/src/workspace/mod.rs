@@ -248,36 +248,7 @@ impl Workspace {
             Self::menu_command(event, window, cx);
         }));
         subscriptions.push(cx.subscribe_in(&queue, window, Self::on_queue_event));
-        // The Update button follows the updater (none in tests, which start no updater).
-        if let Some(updater) = crate::updater::try_shared(cx) {
-            subscriptions.push(cx.observe(&updater, |_, _, cx| cx.notify()));
-        }
-        // A tab's map or Time Machine turned on or off changes what its pane shows.
-        let usage = disk_usage::shared(cx);
-        subscriptions.push(cx.observe_in(&usage, window, |this, _, window, cx| this.follow_panes(window, cx)));
-        let tm = time_machine::shared(cx);
-        subscriptions.push(cx.observe_in(&tm, window, |this, _, window, cx| this.follow_panes(window, cx)));
-        // Back in front: Windows' "Animation effects" and "Always show scrollbars" switches are read again (someone
-        // who turns animations off in Settings comes back to a Glint that has stopped moving).
-        subscriptions.push(cx.observe_window_activation(window, |_, window, cx| {
-            if window.is_window_active() {
-                theme::motion::sync_with_windows(cx);
-                theme::sync_scrollbars_with_windows(cx);
-            }
-            // Someone is looking: the updater hears it, and notices that waited while the window was hidden show.
-            crate::updater::window_active(window, cx);
-            // The light behind the window dims while another window is in front.
-            cx.notify();
-        }));
-        // The explorer decides what each pane shows; the keyboard follows the active pane when it moves.
-        let explorer = explorer::explorer(cx);
-        subscriptions.push(cx.observe_in(&explorer, window, |this, _, window, cx| this.follow_panes(window, cx)));
-        // The preview pane comes and goes with its setting (Alt+P) and the folder shown; dual split follows settings.
-        subscriptions.push(cx.observe_global_in::<state::UiState>(window, |this, window, cx| {
-            this.sync_preview(window, cx);
-            this.sync_dual_split(cx);
-        }));
-        subscriptions.push(cx.subscribe_in(&explorer, window, Self::on_explorer_event));
+        subscriptions.extend(Self::follow_shared_state(window, cx));
         // The file view has the keyboard from the start, so the arrows work at once.
         cx.defer_in(window, Workspace::focus_files);
 
@@ -315,6 +286,43 @@ impl Workspace {
             this.ensure_pane(1, window, cx);
         }
         this
+    }
+
+    /// Redraws or re-lays out the window when state that other parts of the app own changes: the updater, the
+    /// disk map, Time Machine, the window's focus, the explorer and the settings.
+    fn follow_shared_state(window: &mut Window, cx: &mut Context<Self>) -> Vec<Subscription> {
+        let mut subscriptions = Vec::new();
+        // The Update button follows the updater (none in tests, which start no updater).
+        if let Some(updater) = crate::updater::try_shared(cx) {
+            subscriptions.push(cx.observe(&updater, |_, _, cx| cx.notify()));
+        }
+        // A tab's map or Time Machine turned on or off changes what its pane shows.
+        let usage = disk_usage::shared(cx);
+        subscriptions.push(cx.observe_in(&usage, window, |this, _, window, cx| this.follow_panes(window, cx)));
+        let tm = time_machine::shared(cx);
+        subscriptions.push(cx.observe_in(&tm, window, |this, _, window, cx| this.follow_panes(window, cx)));
+        // Back in front: Windows' "Animation effects" and "Always show scrollbars" switches are read again (someone
+        // who turns animations off in Settings comes back to a Glint that has stopped moving).
+        subscriptions.push(cx.observe_window_activation(window, |_, window, cx| {
+            if window.is_window_active() {
+                theme::motion::sync_with_windows(cx);
+                theme::sync_scrollbars_with_windows(cx);
+            }
+            // Someone is looking: the updater hears it, and notices that waited while the window was hidden show.
+            crate::updater::window_active(window, cx);
+            // The light behind the window dims while another window is in front.
+            cx.notify();
+        }));
+        // The explorer decides what each pane shows; the keyboard follows the active pane when it moves.
+        let explorer = explorer::explorer(cx);
+        subscriptions.push(cx.observe_in(&explorer, window, |this, _, window, cx| this.follow_panes(window, cx)));
+        // The preview pane comes and goes with its setting (Alt+P) and the folder shown; dual split follows settings.
+        subscriptions.push(cx.observe_global_in::<state::UiState>(window, |this, window, cx| {
+            this.sync_preview(window, cx);
+            this.sync_dual_split(cx);
+        }));
+        subscriptions.push(cx.subscribe_in(&explorer, window, Self::on_explorer_event));
+        subscriptions
     }
 
     /// What the explorer tells the window.
