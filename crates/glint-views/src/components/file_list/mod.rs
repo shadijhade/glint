@@ -93,7 +93,7 @@ pub enum FileListEvent {
     /// Enter on more than ten files: ask "Open N files?" and, if yes, `Explorer::open_entry` each.
     ConfirmOpenMany { paths: Vec<PathBuf> },
     /// The header's menu chose these columns for the folder (the folder's own view if folders keep their own, else
-    /// Settings' `listColumns`). The explorer has no method for it yet.
+    /// Settings' `listColumns`).
     SetColumns { columns: Vec<ColumnId> },
     /// The header's menu: this folder is "like other folders again".
     ResetFolderView,
@@ -119,12 +119,8 @@ pub enum FileListEvent {
 impl EventEmitter<FileListEvent> for FileList {}
 
 /// The selection was dragged out of the window, and it is in an archive: extract it first (the archive part's work),
-/// then drag the copies out with `platform::dragdrop::drag_out(.., copy_only: true)`. Items on disk are dragged out by
-/// the list itself.
-///
-/// A type of its own, not a [`FileListEvent`] variant, so the workspace's exhaustive `match` on that enum keeps
-/// compiling until it subscribes to this one: `cx.subscribe(&list, |.., event: &DragFromArchive, ..| ..)`. (It can
-/// be folded into the enum as `FileListEvent::DragFromArchive { paths }` with one new arm.)
+/// then drag the copies out offering only a copy ([`Offer::CopyOnly`](crate::platform::dragdrop::Offer)). Items on
+/// disk are dragged out by the list itself.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DragFromArchive {
     /// The items dragged, as the explorer names them (inside the archive), in the list's order.
