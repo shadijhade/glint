@@ -557,6 +557,20 @@ fn a_new_entry_is_the_folder_or_empty_file_asked_for_numbered_when_taken() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+#[test]
+fn a_taken_name_is_numbered_before_a_files_extension_and_after_a_folders_whole_name() {
+    let name = |text: &str, item, n| numbered(text, item, n).into_string().unwrap();
+    assert_eq!(name("notes.txt", NewItem::File, 1), "notes.txt");
+    assert_eq!(name("notes.txt", NewItem::File, 2), "notes (2).txt");
+    assert_eq!(name("v1.2", NewItem::Folder, 2), "v1.2 (2)");
+    assert_eq!(name("New folder", NewItem::Folder, 3), "New folder (3)");
+    // A name's first character starts no extension, and a name without one is numbered at its end.
+    assert_eq!(name(".gitignore", NewItem::File, 2), ".gitignore (2)");
+    assert_eq!(name("README", NewItem::File, 2), "README (2)");
+    let small = before_extension(OsStr::new("photo.jpg"), "-small");
+    assert_eq!(small.to_str(), Some("photo-small.jpg"));
+}
+
 /// `describe` and `file_error` read the kind and code of a failed call, so an error from Windows keeps its code, even
 /// one that isn't a Win32 error.
 #[test]

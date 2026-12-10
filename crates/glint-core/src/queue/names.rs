@@ -11,7 +11,7 @@ pub(crate) fn free_name(path: &Path) -> PathBuf {
         return path.to_path_buf();
     };
     (2..10_000)
-        .map(|n| parent.join(crate::fsx::numbered(name, false, n)))
+        .map(|n| parent.join(crate::fsx::numbered(name, crate::fsx::NewItem::File, n)))
         .find(|p| !p.exists())
         .unwrap_or_else(|| path.to_path_buf())
 }

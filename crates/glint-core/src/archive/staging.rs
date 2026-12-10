@@ -133,7 +133,7 @@ pub async fn archive_compress(
         return Err(Error::TarPassword);
     }
     in_lane(lane, move |cancel| {
-        let zip = fsx::create_numbered(&folder, &name, false)?;
+        let zip = fsx::create_numbered(&folder, &name, fsx::NewItem::File)?;
         let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
         match compress::compress_as(
             &paths,
@@ -238,7 +238,7 @@ pub(crate) fn extract_beside(
         .map(|&c| (format!("{path}\\{}", tree.node(c).name), &*tree.node(c).name))
         .collect();
     if let (Format::Single(_), [(top, name)]) = (spot.archive.format, tops.as_slice()) {
-        let file = fsx::create_numbered(parent, name, false)?;
+        let file = fsx::create_numbered(parent, name, fsx::NewItem::File)?;
         let named = Path::new(&file)
             .file_name()
             .and_then(OsStr::to_str)
@@ -271,7 +271,7 @@ pub(crate) fn extract_beside(
         };
     }
     let tops: Vec<String> = tops.into_iter().map(|(top, _)| top).collect();
-    let folder = fsx::create_numbered(parent, without_tar(stem), true)?;
+    let folder = fsx::create_numbered(parent, without_tar(stem), fsx::NewItem::Folder)?;
     match guarded(|| stage_into(Path::new(&folder), &tops, None, cancel, on_progress)) {
         Ok(staged) if !staged.paths.is_empty() => Ok(Staged { folder, ..staged }),
         other => {

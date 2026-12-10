@@ -178,7 +178,7 @@ pub async fn clipboard_paste_file(window: Window, folder: String) -> Result<Opti
             },
             Clip::Text(text) => (format!("Pasted text {stamp}.txt"), text.into_bytes()),
         };
-        let path = fsx::create_numbered(&folder, &name, false)?;
+        let path = fsx::create_numbered(&folder, &name, fsx::NewItem::File)?;
         if let Err(e) = std::fs::write(&path, &bytes) {
             fsx::tidy(std::fs::remove_file(&path));
             return Err(fsx::Error::File(e).into());

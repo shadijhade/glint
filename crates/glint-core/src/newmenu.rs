@@ -297,14 +297,14 @@ mod imp {
             return Err(fsx::Error::BadName.into());
         }
         match entry.how {
-            How::Empty => Ok(Some(fsx::create_numbered(folder, &name, false)?)),
+            How::Empty => Ok(Some(fsx::create_numbered(folder, &name, fsx::NewItem::File)?)),
             How::Copy(template) => written(folder, &name, |file| {
                 std::io::copy(&mut std::fs::File::open(&template)?, file).map(|_| ())
             }),
             How::Bytes(bytes) => written(folder, &name, |file| file.write_all(&bytes)),
             How::Run(command) => {
                 let path = (1..10_000)
-                    .map(|n| Path::new(folder).join(fsx::numbered(&name, false, n)))
+                    .map(|n| Path::new(folder).join(fsx::numbered(&name, fsx::NewItem::File, n)))
                     .find(|p| !p.exists())
                     .ok_or(fsx::Error::NoFreeName)?;
                 // A command line is text, and the path is made of text.
@@ -335,7 +335,7 @@ mod imp {
         fill: impl Fn(&mut std::fs::File) -> std::io::Result<()>,
     ) -> Result<Option<String>, Error> {
         for n in 1..10_000 {
-            let path = Path::new(folder).join(fsx::numbered(name, false, n));
+            let path = Path::new(folder).join(fsx::numbered(name, fsx::NewItem::File, n));
             match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
                 Ok(mut created) => {
                     let filled = fill(&mut created);

@@ -233,9 +233,14 @@ fn named(tops: Vec<Vec<Item>>, mut taken: HashSet<String>) -> Result<Vec<Item>, 
     for mut top in tops {
         let Some(first) = top.first() else { continue };
         let name = first.name.trim_end_matches('/').to_string();
+        let item = if first.dir {
+            fsx::NewItem::Folder
+        } else {
+            fsx::NewItem::File
+        };
         let free = (1..10_000)
             // Numbering a name that is text keeps it text.
-            .map(|n| into_text(fsx::numbered(&name, first.dir, n)))
+            .map(|n| into_text(fsx::numbered(&name, item, n)))
             .find(|free| !taken.contains(&free.to_lowercase()))
             .ok_or(fsx::Error::NoFreeName)?;
         taken.insert(free.to_lowercase());

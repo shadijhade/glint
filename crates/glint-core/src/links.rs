@@ -9,9 +9,10 @@
 //! which on a junction removes the link only and on a real folder with anything in it fails; a folder that is not a
 //! reparse point is refused outright. A clone may have changed since it was made, so the app recycles it instead.
 
+use crate::fsx::{self, NewItem};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::said;
 use crate::shell::{self, WindowsError};
-use crate::{fsx, said};
 use glint_model::english;
 use glint_model::paths::into_text;
 use glint_win::shell::Shortcut;
@@ -156,14 +157,15 @@ fn same_drive(a: &Path, b: &Path) -> bool {
     local(a).is_some_and(|letter| local(b) == Some(letter))
 }
 
-/// The first name in `dest` for `name` that nothing (not even a broken link) has.
+/// The first name in `dest` for `name`, numbered for `item` when it is taken, that nothing (not even a broken link)
+/// has.
 ///
 /// # Errors
 ///
 /// When the folder can't be read or no free name is left.
-fn free_in(dest: &Path, name: &OsStr, dir: bool) -> Result<PathBuf, fsx::Error> {
+fn free_in(dest: &Path, name: &OsStr, item: NewItem) -> Result<PathBuf, fsx::Error> {
     (1..10_000)
-        .map(|n| dest.join(fsx::numbered(name, dir, n)))
+        .map(|n| dest.join(fsx::numbered(name, item, n)))
         .find(|candidate| std::fs::symlink_metadata(candidate).is_err())
         .ok_or(fsx::Error::NoFreeName)
 }
@@ -187,16 +189,16 @@ fn make_link(source: &Path, dest: &Path) -> Result<Made, Error> {
     if meta.is_dir() {
         // A junction points at a local folder; a folder on a share can only be reached by a shortcut.
         if local(source).is_none() {
-            let link = free_in(dest, &shortcut_name, false)?;
+            let link = free_in(dest, &shortcut_name, NewItem::File)?;
             shortcut(source, &link)?;
             return Ok(made(&link, Kind::Shortcut));
         }
-        let link = free_in(dest, name, true)?;
+        let link = free_in(dest, name, NewItem::Folder)?;
         junction(source, &link)?;
         return Ok(made(&link, Kind::Junction));
     }
     if same_drive(source, dest) {
-        let link = free_in(dest, name, false)?;
+        let link = free_in(dest, name, NewItem::File)?;
         match std::fs::hard_link(source, &link) {
             Ok(()) => return Ok(made(&link, Kind::Hardlink)),
             // A drive that keeps no hardlinks clones the file where it can, else takes a shortcut (FAT, exFAT);
@@ -210,7 +212,7 @@ fn make_link(source: &Path, dest: &Path) -> Result<Made, Error> {
             Err(e) => return Err(Error::item(source)(e)),
         }
     }
-    let link = free_in(dest, &shortcut_name, false)?;
+    let link = free_in(dest, &shortcut_name, NewItem::File)?;
     shortcut(source, &link)?;
     Ok(made(&link, Kind::Shortcut))
 }

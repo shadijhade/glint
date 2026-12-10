@@ -214,7 +214,7 @@ pub fn destination(first: &Path, made: &Path, output: &Output) -> (PathBuf, OsSt
     let folder = first.parent().map(Path::to_path_buf).unwrap_or_default();
     let name = made.file_name().unwrap_or_default();
     match output {
-        Output::Beside { suffix } if !suffix.is_empty() => (folder, fsx::before_extension(name, suffix, false)),
+        Output::Beside { suffix } if !suffix.is_empty() => (folder, fsx::before_extension(name, suffix)),
         Output::Beside { .. } | Output::Replace => (folder, name.to_os_string()),
         Output::Folder { name: sub } => (folder.join(sub), name.to_os_string()),
     }
@@ -231,7 +231,7 @@ pub fn place(made: &Path, folder: &Path, name: &OsStr) -> Result<PathBuf, PlaceE
         error,
     })?;
     // A file of the name, made new (so nothing's overwritten), that the rename then replaces.
-    let to = fsx::create_numbered_in(folder, name, false)?;
+    let to = fsx::create_numbered_in(folder, name, fsx::NewItem::File)?;
     if let Err(e) = fs::rename(made, &to) {
         fsx::tidy(fs::remove_file(&to));
         // Another drive than the work folder's (it never is, but a link may say so): copy instead.

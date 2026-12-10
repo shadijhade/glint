@@ -205,7 +205,7 @@ impl Source for FakeDisk {
             let Some(name) = state.paste_file.take() else {
                 return Ok(None);
             };
-            make_numbered(&mut state, &folder, &name, false)
+            make_numbered(&mut state, &folder, &name, NewItem::File)
                 .map(Some)
                 .map_err(|why| ClipboardError::Shell(core_error(why)))
         })
@@ -232,7 +232,7 @@ impl Source for FakeDisk {
                     continue;
                 }
                 let name = glint_model::paths::base_name(&target).to_string();
-                match make_numbered(&mut state, &dest, &name, false) {
+                match make_numbered(&mut state, &dest, &name, NewItem::File) {
                     Ok(path) => report.made.push(glint_core::links::Made {
                         path: into_text(path),
                         target,
@@ -264,13 +264,12 @@ impl Source for FakeDisk {
     fn create_entry(&self, parent: &Path, name: &str, item: NewItem) -> Fut<Result<PathBuf, CreateError>> {
         let state = self.state.clone();
         let (parent, name) = (parent.to_path_buf(), name.to_string());
-        let dir = item == NewItem::Folder;
         Box::pin(async move {
             let mut state = state.borrow_mut();
             if let Some(message) = state.fail.take() {
                 return Err(CreateError::Disk(core_error(message)));
             }
-            make_numbered(&mut state, &parent, &name, dir).map_err(|why| CreateError::Disk(core_error(why)))
+            make_numbered(&mut state, &parent, &name, item).map_err(|why| CreateError::Disk(core_error(why)))
         })
     }
 
@@ -299,7 +298,7 @@ impl Source for FakeDisk {
             if state.answers.new_pending {
                 return Ok(None);
             }
-            make_numbered(&mut state, &folder, &format!("New {kind}{ext}"), false)
+            make_numbered(&mut state, &folder, &format!("New {kind}{ext}"), NewItem::File)
                 .map(Some)
                 .map_err(|why| NewMenuError::NewMenu(core_error(why)))
         })
@@ -396,7 +395,8 @@ impl Source for FakeDisk {
                     return Err(archive_failure(format!("Can't find “{path}”")));
                 }
             }
-            let archive = make_numbered(&mut state, &request.folder, &request.name, false).map_err(archive_failure)?;
+            let archive =
+                make_numbered(&mut state, &request.folder, &request.name, NewItem::File).map_err(archive_failure)?;
             Ok(Staged {
                 folder: request.folder,
                 paths: vec![into_text(archive)],
@@ -439,8 +439,9 @@ impl Source for FakeDisk {
                     return Err(archive_failure(format!("Can't find “{}”", into_text(path))));
                 };
                 // A name already at the top is numbered, as core numbers it.
+                let item = if entry.dir { NewItem::Folder } else { NewItem::File };
                 let free = (1..10_000)
-                    .map(|n| numbered(&entry.name, entry.dir, n))
+                    .map(|n| numbered(&entry.name, item, n))
                     .find(|candidate| !held.iter().any(|(taken, _)| taken.eq_ignore_ascii_case(candidate)))
                     .ok_or_else(|| archive_failure(format!("No free name for “{}”", entry.name)))?;
                 held.push((free, entry.size));
@@ -470,7 +471,8 @@ impl Source for FakeDisk {
             }
             let parent = parent_path(&path);
             if let Some(inner) = state.arch.single.get(&key(&path)).cloned() {
-                let file = into_text(make_numbered(&mut state, &parent, &inner, false).map_err(archive_failure)?);
+                let file =
+                    into_text(make_numbered(&mut state, &parent, &inner, NewItem::File).map_err(archive_failure)?);
                 return Ok(Staged {
                     folder: file.clone(),
                     paths: vec![file],
@@ -480,11 +482,12 @@ impl Source for FakeDisk {
             }
             let name = path.rsplit('\\').next().unwrap_or(&path);
             let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem).to_string();
-            let folder = into_text(make_numbered(&mut state, &parent, &stem, true).map_err(archive_failure)?);
+            let folder =
+                into_text(make_numbered(&mut state, &parent, &stem, NewItem::Folder).map_err(archive_failure)?);
             let files = contents_of(&state.arch, &path);
             let mut made = Vec::new();
             for (name, size) in files {
-                let made_path = make_numbered(&mut state, &folder, &name, false).map_err(archive_failure)?;
+                let made_path = make_numbered(&mut state, &folder, &name, NewItem::File).map_err(archive_failure)?;
                 if let Some(entry) = state
                     .folders
                     .get_mut(&key(&folder))

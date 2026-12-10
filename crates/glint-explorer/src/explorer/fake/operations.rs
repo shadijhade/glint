@@ -3,7 +3,7 @@
 use super::{BIN_STORE, FakeDisk, State, empty_folder, key, sorted};
 use crate::explorer::nav::same_item;
 use crate::explorer::ops_types::{
-    ClipboardFiles, ClipboardMode, Deleting, FileOp, ItemResult, JobKind, MoveItem, NewKind, Performed,
+    ClipboardFiles, ClipboardMode, Deleting, FileOp, ItemResult, JobKind, MoveItem, NewItem, NewKind, Performed,
 };
 use glint_model::cut::Cut;
 use glint_model::entries::{FileEntry, RawEntry, attr, with_details};
@@ -188,18 +188,19 @@ pub(super) fn remove_tree(state: &mut State, path: &Path) {
     state.folders.retain(|k, _| *k != own && !k.starts_with(&below));
 }
 
-/// "name (2).ext", the way Explorer numbers a name that is taken ("New folder (2)" for a folder).
-pub(super) fn numbered(name: &str, dir: bool, n: u32) -> String {
+/// "name (2).ext", the way Explorer numbers a name that is taken, and "v1.2 (2)" for a folder, whose whole name is
+/// its stem.
+pub(super) fn numbered(name: &str, item: NewItem, n: u32) -> String {
     if n == 1 {
         return name.to_string();
     }
-    match name.rfind('.') {
-        Some(dot) if !dir && dot > 0 => format!("{} ({n}){}", name.cut(..dot), name.cut(dot..)),
+    match (item, name.rfind('.')) {
+        (NewItem::File, Some(dot)) if dot > 0 => format!("{} ({n}){}", name.cut(..dot), name.cut(dot..)),
         _ => format!("{name} ({n})"),
     }
 }
 
-/// Makes a file or folder in `folder` under the first free numbered name.
+/// Makes a file or folder in `folder`, as `item` says, under the first free numbered name.
 ///
 /// # Errors
 ///
@@ -208,14 +209,15 @@ pub(super) fn make_numbered(
     state: &mut State,
     folder: impl AsRef<Path>,
     name: &str,
-    dir: bool,
+    item: NewItem,
 ) -> Result<PathBuf, DiskError> {
     let folder = folder.as_ref();
     if !state.folders.contains_key(&key(folder)) {
         return Err(DiskError::NoFolder);
     }
+    let dir = item == NewItem::Folder;
     let free = (1..10_000)
-        .map(|n| numbered(name, dir, n))
+        .map(|n| numbered(name, item, n))
         .find(|candidate| !taken(state, folder, OsStr::new(candidate)))
         .ok_or(DiskError::NoFreeName)?;
     let made = with_details(
