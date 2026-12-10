@@ -55,6 +55,9 @@ pub struct Beside {
     pub lines: Vec<Line>,
     /// Lines left out: not JSON, cut off, past the caps, or a name with `\`, `/` or `..`.
     pub refused: usize,
+    /// The lines left out within the caps, as the file has them. Written back ahead of `lines`, so that nothing in the
+    /// file is lost and a line Glint writes for an item still comes after them, and wins.
+    pub unread: Vec<String>,
     /// Whether the file goes past `BESIDE_MAX_BYTES` or `BESIDE_MAX_LINES`. Written back, it would lose what is past
     /// them.
     pub past_caps: bool,
@@ -169,12 +172,12 @@ fn version_in(line: &str, key: &str) -> Option<u32> {
 }
 
 /// Item lines read, the later of two for the same item standing.
-fn read_items<'a>(lines: impl Iterator<Item = &'a str>, kind: Kind, refused: &mut usize) -> Vec<Line> {
+fn read_items<'a>(lines: impl Iterator<Item = &'a str>, kind: Kind, refused: &mut Vec<&'a str>) -> Vec<Line> {
     let mut slots: Vec<Option<Line>> = Vec::new();
     let mut at: HashMap<String, usize> = HashMap::new();
     for l in lines {
         match parse_line(l, kind) {
-            Err(()) => *refused += 1,
+            Err(()) => refused.push(l),
             Ok((k, line)) => {
                 if let Some(&i) = at.get(&k) {
                     slots[i] = line;
@@ -191,20 +194,21 @@ fn read_items<'a>(lines: impl Iterator<Item = &'a str>, kind: Kind, refused: &mu
 /// A .glint-marks's text, read as far as it can be.
 #[must_use]
 pub fn read_beside(text: &str) -> Beside {
-    let (text, mut refused) = capped(text, BESIDE_MAX_BYTES);
-    let past_bytes = refused > 0;
+    let (text, cut) = capped(text, BESIDE_MAX_BYTES);
     let mut it = nonempty(text).peekable();
     let version = it.peek().and_then(|l| version_in(l, "glint-marks"));
     if version.is_some() {
         it.next();
     }
-    let lines = read_items(it.by_ref().take(BESIDE_MAX_LINES), Kind::Beside, &mut refused);
+    let mut unread = Vec::new();
+    let lines = read_items(it.by_ref().take(BESIDE_MAX_LINES), Kind::Beside, &mut unread);
     let past_lines = it.count();
     Beside {
         version: version.unwrap_or(0),
         lines,
-        refused: refused + past_lines,
-        past_caps: past_bytes || past_lines > 0,
+        refused: cut + unread.len() + past_lines,
+        unread: unread.into_iter().map(str::to_owned).collect(),
+        past_caps: cut > 0 || past_lines > 0,
     }
 }
 
@@ -258,25 +262,32 @@ fn lines_text(lines: &[Line], key: &str) -> String {
     text
 }
 
-/// The text of a .glint-marks: the first line, then the lines sorted by name.
+/// The text of a .glint-marks: the first line, the lines it couldn't read as the file had them, then the lines sorted
+/// by name. Empty when there is nothing to keep.
 #[must_use]
 pub fn write_beside(b: &Beside) -> String {
     let body = lines_text(&b.lines, "name");
-    if body.is_empty() {
+    if body.is_empty() && b.unread.is_empty() {
         return body;
     }
-    format!("{{\"glint-marks\":{}}}\n{body}", b.version.max(1))
+    let mut text = format!("{{\"glint-marks\":{}}}\n", b.version.max(1));
+    for line in &b.unread {
+        text.push_str(line);
+        text.push('\n');
+    }
+    text.push_str(&body);
+    text
 }
 
 /// The ledger's text, read as far as it can be.
 #[must_use]
 pub fn read_ledger(text: &str) -> Vec<Line> {
-    let (text, mut refused) = capped(text, LEDGER_MAX_BYTES);
+    let (text, _) = capped(text, LEDGER_MAX_BYTES);
     let mut it = nonempty(text).peekable();
     if it.peek().is_some_and(|l| version_in(l, "glint-ledger").is_some()) {
         it.next();
     }
-    read_items(it, Kind::Ledger, &mut refused)
+    read_items(it, Kind::Ledger, &mut Vec::new())
 }
 
 /// The ledger's text: one line per item, by path.
@@ -300,7 +311,7 @@ pub struct NotAnExport;
 ///
 /// When `text` is empty, or its first line isn't the header of a Glint export.
 pub fn read_export(text: &str) -> Result<Export, NotAnExport> {
-    let (text, mut refused) = capped(text, LEDGER_MAX_BYTES);
+    let (text, _) = capped(text, LEDGER_MAX_BYTES);
     let mut it = nonempty(text);
     let first = it.next().ok_or(NotAnExport)?;
     let Ok(Value::Object(o)) = serde_json::from_str::<Value>(first) else {
@@ -318,7 +329,7 @@ pub fn read_export(text: &str) -> Result<Export, NotAnExport> {
             .collect(),
         _ => Vec::new(),
     };
-    let lines = read_items(it, Kind::Export, &mut refused);
+    let lines = read_items(it, Kind::Export, &mut Vec::new());
     Ok(Export { labels, lines })
 }
 
@@ -418,6 +429,33 @@ mod tests {
     fn names_that_leave_the_folder_are_refused() {
         let b = read_beside(&fixture("leaves-folder.glint-marks"));
         assert_eq!((names(&b.lines), b.refused), (vec!["ok.txt"], 6));
+    }
+
+    /// A line Glint can't read is kept as it is, ahead of the lines it writes, so a later Glint that reads it loses
+    /// nothing and still sees this one's line for the same item last.
+    #[test]
+    fn a_line_it_cannot_read_is_written_back_as_it_was() {
+        let text = "{\"glint-marks\":1}\n{\"name\":\"a.txt\",\"label\":\"Red\"}\n{\"name\":\"b.txt\",\"label\":\n{\"name\":\"../up.txt\"}\n";
+        let mut b = read_beside(text);
+        assert_eq!(b.unread, ["{\"name\":\"b.txt\",\"label\":", "{\"name\":\"../up.txt\"}"]);
+        assert_eq!(b.refused, 2);
+        b.lines[0].marks.label = Some("Blue".into());
+        let again = write_beside(&b);
+        assert_eq!(
+            again,
+            "{\"glint-marks\":1}\n{\"name\":\"b.txt\",\"label\":\n{\"name\":\"../up.txt\"}\n{\"name\":\"a.txt\",\"label\":\"Blue\"}\n"
+        );
+        assert_eq!(
+            read_beside(&again).unread,
+            b.unread,
+            "and they stay through the next write"
+        );
+        // With no item left, the lines it can't read still keep the file.
+        b.lines.clear();
+        assert_eq!(
+            write_beside(&b),
+            "{\"glint-marks\":1}\n{\"name\":\"b.txt\",\"label\":\n{\"name\":\"../up.txt\"}\n"
+        );
     }
 
     #[test]

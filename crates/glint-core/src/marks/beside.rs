@@ -95,12 +95,15 @@ pub fn read(folder: &Path) -> Option<Beside> {
 /// # Errors
 ///
 /// [`Error::Unreadable`] when it is there but can't be read, since a file written without its lines would lose
-/// them, or [`Error::TooBig`] when it goes past the caps.
+/// them, as it is when it isn't UTF-8 text (which Glint always writes), since written back as read its other bytes
+/// would change. [`Error::TooBig`] when it goes past the caps.
 fn read_whole(folder: &Path) -> Result<Option<Beside>, Error> {
     let Some(bytes) = bytes_in(folder).map_err(Error::Unreadable)? else {
         return Ok(None);
     };
-    let beside = read_beside(&String::from_utf8_lossy(&bytes));
+    let text = String::from_utf8(bytes)
+        .map_err(|_| Error::Unreadable(io::Error::new(io::ErrorKind::InvalidData, "it isn't UTF-8 text")))?;
+    let beside = read_beside(&text);
     if beside.past_caps {
         return Err(Error::TooBig);
     }
@@ -141,12 +144,14 @@ pub fn line<'a>(beside: &'a Beside, name: &str) -> Option<&'a Line> {
     beside.lines.iter().find(|l| same_name(&l.name, name))
 }
 
-/// Gives each named item of `folder` these marks, in one read and one write: empty marks take the line away.
+/// Gives each named item of `folder` these marks, in one read and one write: empty marks take the line away. The lines
+/// it can't read are written back as they were, and the line of an item that is gone is dropped on the way.
 ///
 /// # Errors
 ///
 /// `Error::NotAFolder` when `folder` isn't a folder, `Error::TooBig` when its `.glint-marks` goes past the caps, or
-/// the error from reading or writing that file. A file that is there but can't be read is left as it is.
+/// the error from reading or writing that file. A file that is there but can't be read, or isn't UTF-8 text, is left
+/// as it is.
 pub fn change(folder: &Path, changes: &[(String, Marks)], at: i64) -> Result<(), Error> {
     if !folder.is_dir() {
         return Err(Error::NotAFolder);
@@ -218,12 +223,10 @@ pub fn change(folder: &Path, changes: &[(String, Marks)], at: i64) -> Result<(),
             let present: HashSet<String> = entries.into_iter().map(|e| into_text(e.name).to_lowercase()).collect();
             now.lines.retain(|l| present.contains(&l.name.to_lowercase()));
         } else {
-            now.lines
-                .retain(|l| std::fs::symlink_metadata(folder.join(&l.name)).is_ok());
+            now.lines.retain(|l| !gone(folder, &l.name));
         }
     } else {
-        now.lines
-            .retain(|l| std::fs::symlink_metadata(folder.join(&l.name)).is_ok());
+        now.lines.retain(|l| !gone(folder, &l.name));
     }
     if now == was {
         return Ok(());
@@ -244,6 +247,13 @@ pub fn change(folder: &Path, changes: &[(String, Marks)], at: i64) -> Result<(),
         move_over(temp, &path)
     })?;
     Ok(())
+}
+
+/// Whether the item named `name` is known to be gone from `folder`: it isn't there, or no item can have the name. One
+/// whose check fails another way (a read refused, a connection dropped) may still be there, and keeps its line.
+fn gone(folder: &Path, name: &str) -> bool {
+    std::fs::symlink_metadata(folder.join(name))
+        .is_err_and(|e| matches!(e.kind(), io::ErrorKind::NotFound | io::ErrorKind::InvalidFilename))
 }
 
 /// Moves `temp` over the sidecar `path`, and asks again each millisecond, up to 50 times, while a reader that has the
@@ -529,6 +539,94 @@ mod tests {
         read(dir)
             .map(|b| b.lines.into_iter().map(|l| (l.name, l.marks.label)).collect())
             .unwrap_or_default()
+    }
+
+    /// A line the sidecar holds that Glint can't read (another tool's, or a hand edit's) survives a change to the
+    /// folder's marks.
+    #[test]
+    fn a_change_keeps_the_lines_it_cannot_read() {
+        let dir = folder();
+        for name in ["a.txt", "b.txt"] {
+            std::fs::write(dir.join(name), b"x").unwrap();
+        }
+        let sidecar = dir.join(BESIDE_NAME);
+        std::fs::write(
+            &sidecar,
+            "{\"glint-marks\":1}\n{\"name\":\"a.txt\",\"label\":\"Red\"}\n{\"name\":\"b.txt\",\"label\":\"Bl\n",
+        )
+        .unwrap();
+        change(&dir, &[("b.txt".into(), marks("Green"))], 2).unwrap();
+        let text = std::fs::read_to_string(&sidecar).unwrap();
+        assert!(text.contains("{\"name\":\"b.txt\",\"label\":\"Bl\n"), "{text}");
+        assert_eq!(
+            labels(&dir),
+            [
+                ("a.txt".to_string(), Some("Red".to_string())),
+                ("b.txt".to_string(), Some("Green".to_string()))
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A sidecar that isn't UTF-8 text isn't Glint's to rewrite: written back as read, its other bytes would change.
+    #[test]
+    fn a_sidecar_that_isnt_text_is_left_as_it_was() {
+        let dir = folder();
+        for name in ["a.txt", "b.txt"] {
+            std::fs::write(dir.join(name), b"x").unwrap();
+        }
+        let sidecar = dir.join(BESIDE_NAME);
+        // A comment saved in another code page: 0xE9 is "é" in Windows-1252, and not UTF-8.
+        let was = b"{\"glint-marks\":1}\n{\"name\":\"a.txt\",\"comment\":\"caf\xE9\"}\n".to_vec();
+        std::fs::write(&sidecar, &was).unwrap();
+        let changed = change(&dir, &[("b.txt".into(), marks("Green"))], 2);
+        assert!(
+            matches!(&changed, Err(Error::Unreadable(e)) if e.kind() == io::ErrorKind::InvalidData),
+            "{changed:?}"
+        );
+        assert_eq!(std::fs::read(&sidecar).unwrap(), was);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// An item that can't be checked may still be there, so its line stays: only a line whose item is gone is dropped.
+    #[test]
+    fn an_item_that_cannot_be_checked_keeps_its_line() {
+        let dir = folder();
+        for name in ["kept.txt", "b.txt", "gone.txt"] {
+            std::fs::write(dir.join(name), b"x").unwrap();
+        }
+        change(
+            &dir,
+            &[("kept.txt".into(), marks("Red")), ("gone.txt".into(), marks("Blue"))],
+            1,
+        )
+        .unwrap();
+        std::fs::remove_file(dir.join("gone.txt")).unwrap();
+        // Everyone (S-1-1-0) may neither list the folder nor read the attributes of kept.txt, so checking it fails.
+        let kept = dir.join("kept.txt");
+        icacls(&dir, &["/deny", "*S-1-1-0:(RD)"]);
+        icacls(&kept, &["/deny", "*S-1-1-0:(RA)"]);
+        let checked = std::fs::symlink_metadata(&kept).map(|_| ());
+        let changed = change(&dir, &[("b.txt".into(), marks("Green"))], 2);
+        // The folder first: until it may be listed again, the file's own rights can't be read to be changed.
+        icacls(&dir, &["/remove:d", "*S-1-1-0"]);
+        icacls(&kept, &["/remove:d", "*S-1-1-0"]);
+        assert!(
+            checked
+                .as_ref()
+                .is_err_and(|e| e.kind() == io::ErrorKind::PermissionDenied),
+            "{checked:?}"
+        );
+        changed.unwrap();
+        // gone.txt's line went with it.
+        assert_eq!(
+            labels(&dir),
+            [
+                ("b.txt".to_string(), Some("Green".to_string())),
+                ("kept.txt".to_string(), Some("Red".to_string()))
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
