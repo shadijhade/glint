@@ -6,7 +6,9 @@
 //! crate makes, are made by Windows' own CNG (`bcrypt.dll`).
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::said;
 use glint_model::aware::{Algo, Sums, SumsWant};
+use glint_model::english;
 use glint_win::security::cryptography;
 use rayon::prelude::*;
 use sha2::{Digest, Sha256, Sha512};
@@ -241,12 +243,12 @@ enum Outcome {
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// The file's name doesn't say which algorithm its sums use.
-    #[error("Glint can't check this kind of checksum file")]
+    #[error("{}", said(english!("Glint can't check this kind of checksum file."), &[]))]
     UnknownKind,
     /// The sums file couldn't be read.
-    #[error("Couldn't read the checksum file: {0}")]
+    #[error("{}", said(english!("Couldn't read the checksum file: {error}"), &[("error", &.0.to_string())]))]
     Read(io::Error),
-    /// The check was stopped.
+    /// The check was stopped. Only a caller that stops it sees this, and the window never does.
     #[error("Stopped")]
     Stopped,
     /// The blocking task panicked or ended without an answer.
@@ -519,5 +521,19 @@ mod tests {
         assert!(matches!(gone, Err(Error::Read(_))), "{gone:?}");
         let sums = dir.write("s.sha256", format!("{SHA256_ABC}  abc.txt\n").as_bytes());
         assert!(matches!(check(&sums, &AtomicBool::new(true)), Err(Error::Stopped)));
+    }
+
+    /// Why a sums file's files couldn't be checked is said in the interface's language; Windows' words go in as
+    /// Windows gives them.
+    #[test]
+    fn why_the_files_were_not_checked_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let said = speaking(Language::Pseudo, || {
+            [Error::UnknownKind, Error::Read(io::Error::other("Access is denied."))].map(|error| error.to_string())
+        });
+        for text in &said {
+            assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+        }
+        assert!(said[1].contains("Access is denied."), "{}", said[1]);
     }
 }

@@ -1,9 +1,10 @@
 //! Engine actions for contextual file-on-file drops ("File Lego"): single-file checksum verification
 //! against a sums sidecar file.
 
-use crate::checksums;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::{checksums, said};
 use glint_model::aware::{Algo, SumsWant};
+use glint_model::english;
 use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -22,19 +23,22 @@ pub struct SingleCheckResult {
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// The path isn't a file.
-    #[error("Target item is not a file")]
+    #[error("{}", said(english!("Only a file has a checksum, and this item isn't one."), &[]))]
     NotAFile,
     /// The sums file's name doesn't say which algorithm it uses.
-    #[error("Unsupported checksum file format")]
+    #[error("{}", said(english!("Glint can't check this kind of checksum file."), &[]))]
     UnknownKind,
     /// The sums file couldn't be read.
-    #[error("Couldn't read checksum file: {0}")]
+    #[error("{}", said(english!("Couldn't read the checksum file: {error}"), &[("error", &.0.to_string())]))]
     ReadSums(io::Error),
     /// The sums file has no usable line.
-    #[error("No valid checksum entries found in this file")]
+    #[error("{}", said(english!("This checksum file has no checksum Glint can read."), &[]))]
     NoEntries,
     /// The sums file doesn't list the file.
-    #[error("“{}” is not listed in this {} file", .name.display(), .algo.name())]
+    #[error(
+        "{}",
+        said(english!("“{name}” isn't listed in this {kind} file."), &[("name", &.name.display().to_string()), ("kind", .algo.name())])
+    )]
     NotListed {
         /// The file's name.
         name: OsString,
@@ -42,10 +46,10 @@ pub enum Error {
         algo: Algo,
     },
     /// The file couldn't be read to compute its checksum.
-    #[error("Couldn't read the file to compute its checksum")]
+    #[error("{}", said(english!("Couldn't read the file to compute its checksum."), &[]))]
     ReadFile,
     /// The checksum's kind.
-    #[error("Couldn't compute {}", .0.name())]
+    #[error("{}", said(english!("Couldn't compute the file's {kind} checksum."), &[("kind", .0.name())]))]
     NoDigest(Algo),
     /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
@@ -176,5 +180,36 @@ mod tests {
         );
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Why a file couldn't be checked against its sums file is said in the interface's language; Windows' words and
+    /// the file's name go in as they are.
+    #[test]
+    fn why_a_file_was_not_checked_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let said = speaking(Language::Pseudo, || {
+            [
+                Error::NotAFile,
+                Error::UnknownKind,
+                Error::ReadSums(io::Error::other("Access is denied.")),
+                Error::NoEntries,
+                Error::NotListed {
+                    name: "setup.exe".into(),
+                    algo: Algo::Sha256,
+                },
+                Error::ReadFile,
+                Error::NoDigest(Algo::Sha256),
+            ]
+            .map(|error| error.to_string())
+        });
+        for text in &said {
+            assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+        }
+        assert!(said[2].contains("Access is denied."), "{}", said[2]);
+        assert!(
+            said[4].contains("“setup.exe”") && said[4].contains("SHA-256"),
+            "{}",
+            said[4]
+        );
     }
 }
