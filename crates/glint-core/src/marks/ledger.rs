@@ -137,6 +137,9 @@ pub struct Ledger {
     max: usize,
     /// The file holds more than is read of it: writing it would lose what wasn't read.
     cut: bool,
+    /// Lines set aside while their marks go to their items ([`set_aside`](Ledger::set_aside)), by key: no read sees
+    /// them, but each save still writes them, so one made meanwhile can't lose a line whose item then isn't marked.
+    aside: HashMap<String, Line>,
 }
 
 /// A line this process changed since its last save.
@@ -182,6 +185,7 @@ impl Ledger {
             reads: 0,
             max,
             cut: false,
+            aside: HashMap::new(),
         };
         ledger.reload();
         ledger
@@ -208,6 +212,10 @@ impl Ledger {
                     self.lines.remove(k);
                 }
             }
+        }
+        // The file holds the lines set aside, as each save writes them; they stay out of sight.
+        for k in self.aside.keys() {
+            self.lines.remove(k);
         }
         self.recount();
     }
@@ -397,6 +405,52 @@ impl Ledger {
         line
     }
 
+    /// Takes `path`'s line out of sight, as [`take`](Ledger::take) does, but keeps writing it at each save until
+    /// [`drop_aside`](Ledger::drop_aside) drops it or [`restore_aside`](Ledger::restore_aside) puts it back. A save made
+    /// meanwhile, by a write its marks go to, then can't lose the line, nor can the process ending before either.
+    pub(super) fn set_aside(&mut self, path: &str) -> Option<Line> {
+        let k = path_key(path);
+        let line = self.lines.remove(&k)?;
+        if is_away(&line) {
+            self.tally(path, false);
+        }
+        self.aside.insert(k, line.clone());
+        self.sync();
+        Some(line)
+    }
+
+    /// Drops the line set aside for `path` for good: the next save writes the file without it, unless `path` was
+    /// given a line of its own since, which takes its place.
+    pub(super) fn drop_aside(&mut self, path: &str) {
+        let k = path_key(path);
+        let Some(line) = self.aside.remove(&k) else {
+            return;
+        };
+        if !self.lines.contains_key(&k) {
+            self.touched.entry(k).or_insert_with(|| Touched {
+                was: Some(line),
+                now: None,
+            });
+            self.changed = true;
+        }
+    }
+
+    /// Puts the line set aside for `path` back where reads see it, as the file still holds it, unless `path` was given
+    /// a line of its own since.
+    pub(super) fn restore_aside(&mut self, path: &str) {
+        let k = path_key(path);
+        let Some(line) = self.aside.remove(&k) else {
+            return;
+        };
+        if !self.lines.contains_key(&k) {
+            if is_away(&line) {
+                self.tally(path, true);
+            }
+            self.lines.insert(k, line);
+            self.sync();
+        }
+    }
+
     /// The lines in the ledger, in no set order.
     pub fn lines(&self) -> impl Iterator<Item = &Line> {
         self.lines.values()
@@ -443,7 +497,8 @@ impl Ledger {
     ///
     /// [`save`](Ledger::save)'s, before anything is forgotten.
     fn write(&self, path: &Path) -> Result<(), Error> {
-        let lines: Vec<Line> = self.lines.values().cloned().collect();
+        let aside = self.aside.iter().filter(|(k, _)| !self.lines.contains_key(*k));
+        let lines: Vec<Line> = self.lines.values().chain(aside.map(|(_, l)| l)).cloned().collect();
         let text = write_ledger(&lines);
         // A file that can't be read back whole would lose its last lines at the next read and save.
         if self.cut || text.len() > self.max {

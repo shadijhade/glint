@@ -97,16 +97,7 @@ fn wake_in(folder: &str, ledger: &Mutex<Ledger>, streams: fn(&Path) -> bool) -> 
         empty: None,
         now,
     };
-    // Taken out first: the homes read the ledger last, and a line left in it would be what "has" says.
-    let waiting: Vec<(String, Marks)> = {
-        let mut l = w.ledger();
-        l.away_in(folder)
-            .into_iter()
-            .map(|x| x.name)
-            .filter(|p| std::fs::symlink_metadata(p).is_ok())
-            .filter_map(|p| l.take(&p).map(|line| (p, line.marks)))
-            .collect()
-    };
+    let waiting = set_aside_waiting(&mut w.ledger(), folder);
     if waiting.is_empty() {
         return 0;
     }
@@ -127,17 +118,30 @@ fn wake_in(folder: &str, ledger: &Mutex<Ledger>, streams: fn(&Path) -> bool) -> 
             .filter(|o| o.after.is_ok())
             .map(|o| o.path.as_str())
             .collect();
-        for (p, marks) in &waiting {
+        for (p, _) in &waiting {
             if given.contains(p.as_str()) {
                 woke += 1;
+                l.drop_aside(p);
             } else {
                 // It wasn't given its marks: it waits on, as it did.
-                l.put(p, marks, glint_model::marks::Why::Away, w.now);
+                l.restore_aside(p);
             }
         }
         l.save_or_note();
     }
     woke
+}
+
+/// The waiting lines of `folder` whose item is there now, as (path, marks), set aside in the ledger: out of sight,
+/// since the homes read the ledger last and a line left in it would be what "has" says, but still written by each save
+/// until the wake drops or restores it.
+fn set_aside_waiting(l: &mut Ledger, folder: &str) -> Vec<(String, Marks)> {
+    l.away_in(folder)
+        .into_iter()
+        .map(|x| x.name)
+        .filter(|p| std::fs::symlink_metadata(p).is_ok())
+        .filter_map(|p| l.set_aside(&p).map(|line| (p, line.marks)))
+        .collect()
 }
 
 #[cfg(test)]
@@ -221,6 +225,36 @@ mod tests {
         assert!(g.get(&missing).is_some() && g.get(&other).is_some());
         assert_eq!(g.away(), 2);
         drop(g);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The lines a wake takes out of sight stay in the file while their marks go to their items: a save made meanwhile,
+    /// as a write to the ledger makes, followed by the process ending, loses none of them.
+    #[test]
+    fn a_save_while_waking_keeps_the_waiting_lines_in_the_file() {
+        let d = folder("aside");
+        let there = d.join("there.txt");
+        std::fs::write(&there, b"x").unwrap();
+        let here = there.to_string_lossy().into_owned();
+        let file = d.join("marks.jsonl");
+        let mut l = Ledger::open(Some(file.clone()));
+        l.put(&here, &red(), Why::Away, 1);
+        l.save().unwrap();
+        let waiting = set_aside_waiting(&mut l, &d.to_string_lossy());
+        assert_eq!(waiting, [(here.clone(), red())]);
+        assert!(l.get(&here).is_none() && l.away() == 0, "out of sight");
+        // Another item's marks go to the ledger, and it is saved; then the process ends.
+        l.put("C:\\shut\\b.txt", &red(), Why::Shut, 2);
+        l.save().unwrap();
+        let after = Ledger::open(Some(file.clone()));
+        assert_eq!(after.get(&here).map(|line| line.marks.clone()), Some(red()));
+        // Put back, it is seen again; dropped, it goes at the next save.
+        l.restore_aside(&here);
+        assert!(l.get(&here).is_some() && l.away() == 1);
+        set_aside_waiting(&mut l, &d.to_string_lossy());
+        l.drop_aside(&here);
+        l.save().unwrap();
+        assert!(Ledger::open(Some(file)).get(&here).is_none());
         let _ = std::fs::remove_dir_all(&d);
     }
 
