@@ -31,7 +31,6 @@ use std::borrow::BorrowMut;
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
-use windows::Win32::Foundation::HWND;
 
 /// What a drop does.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -256,15 +255,14 @@ impl DragEnd {
     }
 }
 
-/// Takes over drops on the GPUI window `hwnd` (get it with `core_bridge::hwnd_of(window)`): revokes GPUI's
+/// Takes over drops on a GPUI window, by its handle (what `core_bridge::hwnd_of` gives for it): revokes GPUI's
 /// target and registers Glint's. Call on the UI thread, once per window, after its first frame. OLE must be
 /// initialized there (GPUI does it).
 ///
 /// # Errors
 ///
-/// When Windows refuses to register the drop target on `hwnd`.
-pub fn register(hwnd: HWND) -> Result<DropTarget, RegisterError> {
-    let window = Hwnd::from(hwnd);
+/// When Windows refuses to register the drop target on `window`.
+pub fn register(window: Hwnd) -> Result<DropTarget, RegisterError> {
     let (handler, events, answers) = handler(window);
     let registration = Registration::register(window, handler)?;
     Ok(DropTarget {

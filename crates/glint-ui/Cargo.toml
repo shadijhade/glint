@@ -30,8 +30,6 @@ minisign-verify = "0.3"
 semver = { workspace = true }
 thiserror = { workspace = true }
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "system-proxy", "stream"] }
-# HWND in startup.rs, which needs no features beyond the workspace's.
-windows = { workspace = true }
 
 # Headless window tests (gpui-kit's test module) need gpui-kit's test-support feature. It is a dev-dependency
 # only: the app itself is built without it.

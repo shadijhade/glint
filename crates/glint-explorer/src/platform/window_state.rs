@@ -202,20 +202,19 @@ static FILE: OnceLock<PathBuf> = OnceLock::new();
 static MAXIMIZE: AtomicBool = AtomicBool::new(false);
 
 /// `restore_window` for a bare handle.
-pub fn restore_hwnd(hwnd: windows::Win32::Foundation::HWND, data: &Path) {
+pub fn restore_hwnd(hwnd: Hwnd, data: &Path) {
     // A secondary window isn't put where the main window was.
     if crate::platform::secondary::is_secondary() {
         return;
     }
     let file = FILE.get_or_init(|| placement_file(data));
-    restore(hwnd.into(), load(file));
+    restore(hwnd, load(file));
 }
 
 /// Puts a secondary window (hidden, as it opens) where its command line says, or centred, in the size it says
 /// (the size it opened with when none) (see [`secondary_rect`]). Only the window's own place is set: nothing is
 /// kept for next time.
-pub fn place_secondary(hwnd: windows::Win32::Foundation::HWND, size: Option<(i32, i32)>, at: Option<(i32, i32)>) {
-    let window = Hwnd::from(hwnd);
+pub fn place_secondary(window: Hwnd, size: Option<(i32, i32)>, at: Option<(i32, i32)>) {
     let size = size.or_else(|| {
         let rect = window.rect().ok()?;
         Some((
@@ -238,23 +237,23 @@ pub fn place_secondary(hwnd: windows::Win32::Foundation::HWND, size: Option<(i32
 }
 
 /// `show_window` for a bare handle.
-pub fn show_hwnd(hwnd: windows::Win32::Foundation::HWND) {
+pub fn show_hwnd(hwnd: Hwnd) {
     let show = if MAXIMIZE.swap(false, Ordering::SeqCst) {
         Show::Maximized
     } else {
         Show::AsItWas
     };
-    Hwnd::from(hwnd).show(show);
+    hwnd.show(show);
 }
 
 /// `save_window` for a bare handle (the quit path may only have the handle).
-pub fn save_hwnd(hwnd: windows::Win32::Foundation::HWND) {
+pub fn save_hwnd(hwnd: Hwnd) {
     // The place is the main window's to keep.
     if crate::platform::secondary::is_secondary() {
         return;
     }
     let Some(file) = FILE.get() else { return };
-    if let Some(placement) = placement(hwnd.into()) {
+    if let Some(placement) = placement(hwnd) {
         store(file, &placement);
     }
 }
@@ -525,12 +524,12 @@ pub fn sync_jump_list_in_background(pinned: Vec<String>, frequent: Vec<String>) 
 /// Sets the taskbar button's progress bar for `window`. Best effort. Call on the UI thread.
 pub fn taskbar_progress(window: &gpui_kit::Window, state: ProgressState, completed: Option<u64>, total: Option<u64>) {
     if let Some(hwnd) = crate::core_bridge::hwnd_of(window) {
-        imp::taskbar_progress(hwnd, state, completed, total);
+        imp::taskbar_progress(Hwnd::from(hwnd), state, completed, total);
     }
 }
 
 /// `set_thumb_buttons` for a bare handle (the start-up glue posts it, outside GPUI's callbacks).
-pub fn set_thumb_buttons_hwnd(hwnd: windows::Win32::Foundation::HWND, back: bool, forward: bool, up: bool) {
+pub fn set_thumb_buttons_hwnd(hwnd: Hwnd, back: bool, forward: bool, up: bool) {
     if crate::platform::secondary::is_secondary() {
         return;
     }
@@ -552,7 +551,6 @@ mod imp {
     use glint_win::window::Hwnd;
     use std::path::Path;
     use std::rc::Rc;
-    use windows::Win32::Foundation::HWND;
     use windows::Win32::System::Registry::KEY_QUERY_VALUE;
     use windows::Win32::UI::WindowsAndMessaging::{WM_COMMAND, WM_SETTINGCHANGE};
     use windows_registry::{CURRENT_USER, Type};
@@ -668,11 +666,10 @@ mod imp {
         Ok(())
     }
 
-    pub(super) fn taskbar_progress(hwnd: HWND, state: ProgressState, completed: Option<u64>, total: Option<u64>) {
+    pub(super) fn taskbar_progress(window: Hwnd, state: ProgressState, completed: Option<u64>, total: Option<u64>) {
         let Some(bar) = taskbar() else {
             return;
         };
-        let window = Hwnd::from(hwnd);
         // A window without a taskbar button has no bar to show, which is no failure of what the user is doing.
         let _ = bar.set_progress_state(window, state);
         if let Some((done, all)) = progress_value(state, completed, total) {
@@ -705,8 +702,7 @@ mod imp {
     /// The fonts the glyphs come from, Windows 11's icon font and then Windows 10's.
     pub(super) const ICON_FONTS: [&str; 2] = ["Segoe Fluent Icons", "Segoe MDL2 Assets"];
 
-    pub(super) fn thumb_buttons(hwnd: HWND, enabled: [bool; 3]) {
-        let window = Hwnd::from(hwnd);
+    pub(super) fn thumb_buttons(window: Hwnd, enabled: [bool; 3]) {
         let first = THUMBS.with_borrow_mut(|t| {
             t.enabled = enabled;
             !std::mem::replace(&mut t.subclassed, true)
@@ -859,7 +855,7 @@ mod tests {
     #[test]
     fn a_secondary_window_keeps_no_place_and_builds_no_jump_list() {
         let _secondary = crate::platform::secondary::as_secondary(crate::platform::secondary::window_on("C:\\"));
-        let nowhere = windows::Win32::Foundation::HWND(std::ptr::null_mut());
+        let nowhere = Hwnd::from_raw(0);
         restore_hwnd(nowhere, Path::new(r"C:\glint-no-such-data-folder"));
         assert!(FILE.get().is_none(), "the place file was never even named");
         save_hwnd(nowhere);

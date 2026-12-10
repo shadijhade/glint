@@ -21,8 +21,7 @@ use glint_win::window::{Hwnd, Show};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicIsize, Ordering};
-use windows::Win32::Foundation::HWND;
+use std::sync::OnceLock;
 
 mod jump_list;
 mod toasts;
@@ -37,14 +36,11 @@ const SHOWN_EMPTY_AFTER: std::time::Duration = std::time::Duration::from_millis(
 /// The engine's background work starts this long after the first folder, clear of the first frames.
 const BACKGROUND_AFTER: std::time::Duration = std::time::Duration::from_secs(1);
 
-/// The main window's handle, 0 until it exists: posted jobs and the tray's callbacks can't hold a `Window`.
-static MAIN_HWND: AtomicIsize = AtomicIsize::new(0);
+/// The main window's handle, once it exists: posted jobs and the tray's callbacks can't hold a `Window`.
+static MAIN_HWND: OnceLock<Hwnd> = OnceLock::new();
 
-fn main_hwnd() -> Option<HWND> {
-    match MAIN_HWND.load(Ordering::Acquire) {
-        0 => None,
-        raw => Some(HWND(raw as *mut _)),
-    }
+fn main_hwnd() -> Option<Hwnd> {
+    MAIN_HWND.get().copied()
 }
 
 /// The main window, for notices raised outside it (the explorer's, the tray's, start-up's).
@@ -162,7 +158,7 @@ fn open_window(cx: &mut App, secondary_window: Option<&secondary::SecondaryWindo
         .update(cx, |_, window, cx| {
             launch::set_main_window(window);
             if let Some(hwnd) = core_bridge::hwnd_of(window) {
-                MAIN_HWND.store(hwnd.0 as isize, Ordering::Release);
+                MAIN_HWND.get_or_init(|| Hwnd::from(hwnd));
             }
             close_to_tray(window, cx);
         })
@@ -423,7 +419,7 @@ pub(crate) fn reveal_main() {
 /// copy or move short; hidden in the tray, nothing stops.
 fn close_to_tray(window: &mut Window, cx: &mut App) {
     window.on_window_should_close(cx, |window, cx| {
-        let Some(hwnd) = core_bridge::hwnd_of(window) else {
+        let Some(hwnd) = core_bridge::hwnd_of(window).map(Hwnd::from) else {
             return true;
         };
         // GetWindowPlacement sends the window nothing, so this is safe inside the callback.
@@ -437,8 +433,7 @@ fn close_to_tray(window: &mut Window, cx: &mut App) {
             quick_search::close(cx);
             return true;
         }
-        let main = Hwnd::from(hwnd);
-        core_bridge::post_to_ui(move || main.show(Show::Hidden));
+        core_bridge::post_to_ui(move || hwnd.show(Show::Hidden));
         false
     });
 }
