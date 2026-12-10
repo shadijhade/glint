@@ -165,7 +165,9 @@ impl Target {
         let step = now.map(u64::from).or(Some(self.received >> 20));
         if step != self.last_step {
             self.last_step = step;
-            let _ = progress.try_send((self.received, self.total));
+            // The download's channel is unbounded, so it refuses only once the model that shows the progress is gone,
+            // and the download goes on without it.
+            progress.try_send((self.received, self.total)).ok();
         }
     }
 

@@ -914,7 +914,7 @@ impl Updater {
         let finding = core_bridge::call(async move { find(&*source, policy, &current).await });
         cx.spawn(async move |this, cx| {
             let result = finding.await;
-            let _ = this.update(cx, |this, cx| this.found(result, manual, cx));
+            this.update(cx, |this, cx| this.found(result, manual, cx)).ok();
         })
         .detach();
     }
@@ -1151,10 +1151,10 @@ impl Updater {
             };
             let downloaded = core_bridge::call(source.download(url, from, sink)).await;
             if downloaded.is_ok() {
-                let _ = this.update(cx, |this, cx| this.checking(job.ticket, cx));
+                this.update(cx, |this, cx| this.checking(job.ticket, cx)).ok();
             }
             let ended = cx.background_spawn(async move { ending.end(downloaded) }).await;
-            let _ = this.update(cx, |this, cx| this.fetched(job.ticket, ended, cx));
+            this.update(cx, |this, cx| this.fetched(job.ticket, ended, cx)).ok();
         })
         .detach();
     }
@@ -1290,11 +1290,12 @@ impl Updater {
             confirm(
                 cx,
                 Box::new(move |cx| {
-                    let _ = me.update(cx, |this, cx| {
+                    me.update(cx, |this, cx| {
                         if let Err(error) = this.launch(relaunch, cx) {
                             this.failed(error, false, cx);
                         }
-                    });
+                    })
+                    .ok();
                     // Answered: from now on a newer version may take the offer's place.
                     drop(asking);
                 }),
@@ -1353,11 +1354,13 @@ impl Updater {
                     cx.update(|cx| quit(cx));
                 }
                 Err(error) => {
-                    let _ = this.update(cx, |this, cx| {
-                        // Glint keeps running, and the notice says why.
+                    // Glint keeps running, and the notice says why. Without the model Glint is closing, and the
+                    // installing mark left on disk keeps the next start from installing this version unattended.
+                    this.update(cx, |this, cx| {
                         this.not_started(&error, before);
                         this.failed(error, false, cx);
-                    });
+                    })
+                    .ok();
                 }
             }
         })
@@ -1521,12 +1524,13 @@ impl Updater {
                 let wait = SETTLE.saturating_sub(since_start);
                 cx.spawn(async move |this, cx| {
                     cx.background_executor().timer(wait).await;
-                    let _ = this.update(cx, |this, cx| {
+                    this.update(cx, |this, cx| {
                         this.tray.install_later = false;
                         if !this.install_if_untouched(cx) {
                             this.announce(cx);
                         }
-                    });
+                    })
+                    .ok();
                 })
                 .detach();
             }
