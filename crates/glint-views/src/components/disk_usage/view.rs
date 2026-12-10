@@ -10,7 +10,7 @@ use crate::actions;
 use crate::components::file_list::calm::centered;
 use crate::explorer::TabId;
 use crate::kit::prelude::*;
-use crate::{state, t, theme};
+use crate::{i18n, state, t, theme};
 use glint_model::format::format_size;
 use glint_model::num::saturating_u64;
 use glint_model::usage::{UsageEngine, UsageMap, growth_leaders};
@@ -211,7 +211,7 @@ impl DiskUsage {
             .iter()
             .enumerate()
             .map(|(i, (group, bytes))| {
-                let name = t!(group.name);
+                let name = i18n::translate(group.name);
                 let tip = t!(
                     "{name}: {size} among the {things} shown — hover or click to spotlight on map",
                     name = name,
@@ -721,7 +721,7 @@ impl DiskUsage {
 
     /// The tooltip by the pointer: what the node is, where, how big, and what a click does.
     fn tooltip(lines: Vec<words::Line>, at: Point<Pixels>, t: &theme::Tokens) -> AnyElement {
-        let rtl = crate::i18n::is_rtl();
+        let rtl = i18n::is_rtl();
         let label = lines.iter().map(|l| l.text.to_string()).collect::<Vec<_>>().join(". ");
         let (anchor, dx) = if rtl {
             (Anchor::TopRight, -16.)

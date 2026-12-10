@@ -36,7 +36,7 @@ use std::time::Duration;
 /// The folders' color on the breakdown. Folders aren't a kind of file, so they get their own group, with a hue and
 /// saturation of their own.
 pub(crate) const FOLDERS: TypeGroup = TypeGroup {
-    name: "Folders",
+    name: glint_model::english!("Folders"),
     hue: 38,
     sat: 82,
 };

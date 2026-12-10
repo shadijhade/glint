@@ -39,37 +39,37 @@ impl ColorMode {
 
 /// New since the mark.
 pub const GROWTH_NEW: TypeGroup = TypeGroup {
-    name: "New",
+    name: glint_model::english!("New"),
     hue: 286,
     sat: 58,
 };
 /// At least doubled (and by a megabyte or more).
 pub const GROWTH_DOUBLED: TypeGroup = TypeGroup {
-    name: "Doubled or more",
+    name: glint_model::english!("Doubled or more"),
     hue: 0,
     sat: 74,
 };
 /// Bigger than at the mark.
 pub const GROWTH_GREW: TypeGroup = TypeGroup {
-    name: "Grew",
+    name: glint_model::english!("Grew"),
     hue: 24,
     sat: 82,
 };
 /// A file written to since the mark (what it held isn't kept).
 pub const GROWTH_WRITTEN: TypeGroup = TypeGroup {
-    name: "Written to",
+    name: glint_model::english!("Written to"),
     hue: 46,
     sat: 80,
 };
 /// As big as at the mark.
 pub const GROWTH_SAME: TypeGroup = TypeGroup {
-    name: "Same",
+    name: glint_model::english!("Same"),
     hue: 220,
     sat: 7,
 };
 /// Smaller than at the mark.
 pub const GROWTH_SHRANK: TypeGroup = TypeGroup {
-    name: "Shrank",
+    name: glint_model::english!("Shrank"),
     hue: 198,
     sat: 62,
 };
@@ -126,7 +126,7 @@ pub struct AgeBand {
 pub const AGE_BANDS: [AgeBand; 6] = [
     AgeBand {
         group: TypeGroup {
-            name: "Hot (<24h)",
+            name: glint_model::english!("Hot (<24h)"),
             hue: 8,
             sat: 84,
         },
@@ -134,7 +134,7 @@ pub const AGE_BANDS: [AgeBand; 6] = [
     },
     AgeBand {
         group: TypeGroup {
-            name: "Recent (≤7d)",
+            name: glint_model::english!("Recent (≤7d)"),
             hue: 26,
             sat: 82,
         },
@@ -142,7 +142,7 @@ pub const AGE_BANDS: [AgeBand; 6] = [
     },
     AgeBand {
         group: TypeGroup {
-            name: "Warm (≤30d)",
+            name: glint_model::english!("Warm (≤30d)"),
             hue: 44,
             sat: 76,
         },
@@ -150,7 +150,7 @@ pub const AGE_BANDS: [AgeBand; 6] = [
     },
     AgeBand {
         group: TypeGroup {
-            name: "Cool (≤6m)",
+            name: glint_model::english!("Cool (≤6m)"),
             hue: 172,
             sat: 54,
         },
@@ -158,7 +158,7 @@ pub const AGE_BANDS: [AgeBand; 6] = [
     },
     AgeBand {
         group: TypeGroup {
-            name: "Cold (≤1y)",
+            name: glint_model::english!("Cold (≤1y)"),
             hue: 204,
             sat: 58,
         },
@@ -166,7 +166,7 @@ pub const AGE_BANDS: [AgeBand; 6] = [
     },
     AgeBand {
         group: TypeGroup {
-            name: "Frozen (>1y)",
+            name: glint_model::english!("Frozen (>1y)"),
             hue: 226,
             sat: 42,
         },
