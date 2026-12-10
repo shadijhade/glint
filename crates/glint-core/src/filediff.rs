@@ -27,7 +27,7 @@ const DIFFTASTIC_OUTPUT: usize = 8 << 20;
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// A file couldn't be opened.
-    #[error("{}", said(english!("Couldn't open {path}: {error}"), &[("path", .path.as_str()), ("error", &.error.to_string())]))]
+    #[error("{}", said(english!("Couldn't open “{path}”: {error}"), &[("path", .path.as_str()), ("error", &.error.to_string())]))]
     Open {
         /// The file's path.
         path: String,
@@ -839,7 +839,7 @@ mod tests {
             assert!(
                 error
                     .to_string()
-                    .starts_with(&format!("Couldn't open {missing_text}: ")),
+                    .starts_with(&format!("Couldn't open “{missing_text}”: ")),
                 "{error}"
             );
         }

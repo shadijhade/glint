@@ -912,10 +912,10 @@ fn a_comparison_that_fails_says_why(cx: &mut TestAppContext) {
         Side::new("C:\\w\\missing.txt"),
     );
     settle(&mut visual, "the error", |cx| {
-        has(cx, "Couldn't open C:\\w\\missing.txt: not found")
+        has(cx, "Couldn't open “C:\\w\\missing.txt”: not found")
     });
     assert_eq!(
-        role_of(&mut visual, "Couldn't open C:\\w\\missing.txt: not found"),
+        role_of(&mut visual, "Couldn't open “C:\\w\\missing.txt”: not found"),
         Some(Role::Alert)
     );
 }
