@@ -161,7 +161,7 @@ impl FileList {
     }
 
     /// Files were dropped on the list: executes a ready File Lego recipe if hovering a matching
-    /// file row, or copies/moves into the folder under the pointer.
+    /// file row, or copies, moves or links them into the folder under the pointer.
     pub(super) fn take_drop(&mut self, dropped: &ExternalPaths, window: &mut Window, cx: &mut Context<Self>) {
         let lego = match self.drop_at.take() {
             Some(DropAt::Lego { path, recipe }) => Some((path, recipe)),

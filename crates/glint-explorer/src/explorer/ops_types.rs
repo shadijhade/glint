@@ -510,6 +510,11 @@ pub enum Failing {
     Paste,
     /// `Couldn't paste as a link`
     Link,
+    /// `Couldn't link {what}` (a drop with Alt or Ctrl+Shift)
+    LinkItems {
+        /// How many items weren't linked.
+        count: usize,
+    },
 }
 
 /// What the file operations tell the person. Carried by [`ExplorerEvent::Operation`](super::ExplorerEvent):

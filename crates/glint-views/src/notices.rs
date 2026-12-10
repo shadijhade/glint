@@ -229,6 +229,7 @@ fn failing(what: &Failing) -> SharedString {
         Failing::ReadClipboard => t!("Couldn't read the clipboard"),
         Failing::Paste => t!("Couldn't paste"),
         Failing::Link => t!("Couldn't paste as a link"),
+        Failing::LinkItems { count } => t!("Couldn't link {what}", what = items(*count)),
     }
 }
 

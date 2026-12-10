@@ -278,8 +278,8 @@ impl Sidebar {
         }
     }
 
-    /// Files dropped on row `ix`: copied or moved into the folder (the Recycle Bin recycles them), or sent to a
-    /// paired PC. Done by the explorer.
+    /// Files dropped on row `ix`: copied, moved or linked into the folder by the explorer (the Recycle Bin recycles
+    /// them).
     pub(super) fn drop_on(&mut self, ix: usize, files: &ExternalPaths, cx: &mut Context<Self>) {
         self.drop_hover = None;
         cx.notify();
@@ -290,7 +290,6 @@ impl Sidebar {
         if paths.is_empty() {
             return;
         }
-        // A link (Alt) is copied: the explorer makes no shortcuts.
         let Some(action) = drops::action(cx) else {
             return;
         };

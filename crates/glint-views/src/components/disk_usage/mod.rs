@@ -617,8 +617,7 @@ impl DiskUsage {
         }
     }
 
-    /// Files were dropped on the map: copied into the folder mapped, or moved when the drop moves (Shift). A link
-    /// copies.
+    /// Files were dropped on the map: copied, moved or linked into the folder mapped, as the drop says.
     fn files_dropped(&mut self, drop: &ExternalPaths, cx: &mut Context<Self>) {
         self.drop_over = false;
         cx.notify();

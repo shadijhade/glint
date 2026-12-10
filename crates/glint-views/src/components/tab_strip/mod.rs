@@ -695,7 +695,7 @@ impl TabStrip {
         }));
     }
 
-    /// Files dropped on a tab go into its folder: copied, or moved when the drop moves.
+    /// Files dropped on a tab go into its folder: copied, moved or linked, as the drop says.
     fn drop_files_on(&mut self, dest: Option<&Path>, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
         self.spring_to(None, cx);
         let Some(dest) = dest else {

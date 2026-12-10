@@ -466,8 +466,8 @@ impl ThisPc {
         }
     }
 
-    /// Files dropped on a tile go into its folder: copied, or moved when Shift was held (the drop's effect). The
-    /// explorer says how it went.
+    /// Files dropped on a tile go into its folder: copied, moved or linked, as the drop says. The explorer says how
+    /// it went.
     fn drop_on_tile(&mut self, dest: &Location, disc: bool, dropped: &ExternalPaths, cx: &mut Context<Self>) {
         self.drop_over.clear();
         cx.notify();

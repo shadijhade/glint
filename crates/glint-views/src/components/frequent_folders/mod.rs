@@ -2,7 +2,7 @@
 //!
 //! [`MOST`] and [`frequent`] rank the visits (pure, tested). [`FrequentFolders`] is the view, one per pane, placed
 //! above the list or grid where [`shown_for`] says so. A click opens the folder in the pane's tab, a middle click in
-//! a new tab, and each tile takes dropped files (copy, Shift moves). A right-click emits
+//! a new tab, and each tile takes dropped files (copy, Shift moves, Alt links). A right-click emits
 //! [`FrequentFoldersEvent::ContextMenu`] for the shared place menu.
 //!
 //! The visits come from the explorer's memory, and the view rebuilds whenever the explorer changes. The tiles are tab
@@ -189,7 +189,7 @@ impl FrequentFolders {
         }
     }
 
-    /// Files dropped on a tile go into its folder: copied, or moved when Shift was held.
+    /// Files dropped on a tile go into its folder: copied, moved or linked, as the drop says.
     fn drop_on_tile(&mut self, index: usize, dropped: &ExternalPaths, cx: &mut Context<Self>) {
         self.drop_over.clear();
         cx.notify();

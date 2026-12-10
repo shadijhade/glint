@@ -154,8 +154,8 @@ impl ColumnsView {
         }
     }
 
-    /// Files were dropped on a column: copied into the folder under the pointer, or moved with Shift (as the drag's
-    /// picture said); on the Recycle Bin, recycled.
+    /// Files were dropped on a column: copied, moved or linked into the folder under the pointer, as the drag's
+    /// picture said; on the Recycle Bin, recycled.
     pub(super) fn files_dropped(
         &mut self,
         which: Which,

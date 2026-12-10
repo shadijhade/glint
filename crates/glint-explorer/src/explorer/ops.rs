@@ -7,6 +7,7 @@
 //! done the model offers Undo, reads the folder again and selects what arrived. Every method returns a `Task` that
 //! resolves when all that is done; detach it to let it run (dropping it stops waiting, not Windows).
 
+use super::clipboard::link_into;
 use super::errors::FileOpError;
 use super::model::{Explorer, Prefs};
 use super::nav::same_item;
@@ -405,13 +406,12 @@ impl Explorer {
         })
     }
 
-    /// Files dropped on a folder (from File Explorer, the desktop, another pane or tab): copied, or moved when
-    /// `action` is a move (Shift was held, as the drag's picture said); a link is copied. On the Recycle Bin they
-    /// are recycled, whatever `action` is. Which folder is under the pointer, and the drag's picture, are the drag
-    /// and drop part's.
+    /// Files dropped on a folder (from File Explorer, the desktop, another pane or tab): copied, moved or linked, as
+    /// `action` says (and the drag's picture said), links made as [`Explorer::paste_as_links`] makes them. On the
+    /// Recycle Bin they are recycled, whatever `action` is. Which folder is under the pointer, and the drag's
+    /// picture, are the drag and drop part's.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn drop_files(paths: Vec<PathBuf>, dest: &Path, action: DropAction, cx: &mut Context<Self>) -> Task<()> {
-        let move_ = action == DropAction::Move;
         let dest = dest.to_path_buf();
         if is_bin(&dest) {
             let count = paths.len();
@@ -431,6 +431,11 @@ impl Explorer {
         if sources.is_empty() {
             return Task::ready(());
         }
+        let move_ = match action {
+            DropAction::Copy => false,
+            DropAction::Move => true,
+            DropAction::Link => return Self::link_dropped(sources, dest, cx),
+        };
         let count = sources.len();
         cx.spawn(async move |this, cx| {
             let select: Vec<PathBuf> = sources
@@ -458,10 +463,9 @@ impl Explorer {
                 Ok(true) => {
                     let shown = this
                         .update(cx, |this, cx| {
-                            let showing = this.visible_tabs().into_iter().find(|&id| {
-                                this.tabs.get(&id).is_some_and(|t| !t.is_this_pc()) && this.shows(id, &dest)
-                            });
-                            let shown = showing.and_then(|tab| this.show_again(tab, &dest, select, cx));
+                            let shown = this
+                                .showing(&dest)
+                                .and_then(|tab| this.show_again(tab, &dest, select, cx));
                             // A move said so already, with Undo.
                             if shown.is_none() && !move_ {
                                 cx.emit(ExplorerEvent::Operation(OpNotice::Copied {
@@ -481,6 +485,34 @@ impl Explorer {
                 Err(error) => notify_failed(&this, cx, Failing::CopyOrMove { moving: move_, count }, error),
             }
         })
+    }
+
+    /// [`Explorer::drop_files`] with Alt or Ctrl+Shift: `sources` linked into `dest`, the links selected where a
+    /// tab on screen shows it.
+    fn link_dropped(sources: Vec<PathBuf>, dest: PathBuf, cx: &mut Context<Self>) -> Task<()> {
+        cx.spawn(async move |this, cx| {
+            let links = link_into(&this, cx, sources, &dest, |count| Failing::LinkItems { count }).await;
+            if links.is_empty() {
+                return;
+            }
+            let shown = this
+                .update(cx, |this, cx| {
+                    this.showing(&dest)
+                        .and_then(|tab| this.show_again(tab, &dest, links, cx))
+                })
+                .ok()
+                .flatten();
+            if let Some(navigation) = shown {
+                navigation.await;
+            }
+        })
+    }
+
+    /// The tab on screen that shows the folder `dest` itself, where what a drop made there can be selected.
+    fn showing(&self, dest: &Path) -> Option<TabId> {
+        self.visible_tabs()
+            .into_iter()
+            .find(|&id| self.tabs.get(&id).is_some_and(|t| !t.is_this_pc()) && self.shows(id, dest))
     }
 
     /// Moves to the Recycle Bin or deletes for good, as `how` says, then selects `next` like Explorer does. Windows asks

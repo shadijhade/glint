@@ -131,7 +131,7 @@ impl FileGrid {
     }
 
     /// Files were dropped at `at`: executes a ready File Lego recipe if hovering a matching file
-    /// tile, or copies/moves into the folder under the pointer.
+    /// tile, or copies, moves or links them into the folder under the pointer.
     pub(super) fn files_dropped(&mut self, drop: &ExternalPaths, at: Point<Pixels>, cx: &mut Context<Self>) {
         let lego = match self.drop_over.take() {
             Some(DropOver::Lego { path, .. }) => Some(path),

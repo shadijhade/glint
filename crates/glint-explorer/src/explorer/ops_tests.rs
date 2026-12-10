@@ -1034,8 +1034,81 @@ fn a_drop_that_would_do_nothing_does_nothing(cx: &mut TestAppContext) {
     h.task(cx, |_, cx| {
         Explorer::drop_files(vec!["C:\\a".into()], Path::new("C:\\a\\sub"), DropAction::Move, cx)
     });
+    h.task(cx, |_, cx| {
+        Explorer::drop_files(vec!["C:\\a".into()], Path::new("C:\\a\\sub"), DropAction::Link, cx)
+    });
     assert_eq!(h.disk.ops(), []);
+    assert_eq!(h.disk.linked(), []);
     assert_eq!(h.said(), []);
+}
+
+/// Bug: an Alt or Ctrl+Shift drop showed the link cursor but copied the files.
+#[gpui_kit::test]
+fn a_link_drop_makes_links_not_copies(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let runner = cx.update(FakeUndoRunner::install);
+    assert!(h.go(cx, "C:\\b"));
+    h.task(cx, |_, cx| {
+        Explorer::drop_files(vec!["C:\\a\\one.txt".into()], Path::new("C:\\b"), DropAction::Link, cx)
+    });
+    assert_eq!(
+        h.disk.linked(),
+        [(vec![PathBuf::from("C:\\a\\one.txt")], PathBuf::from("C:\\b"))]
+    );
+    assert_eq!(h.disk.ops(), [], "nothing was copied");
+    // As Paste as link says it: one link, with its Undo on the notice, selected where it was made.
+    assert!(h.said().iter().any(|n| matches!(
+        n,
+        OpNotice::Linked {
+            count: 1,
+            undo: Some(_),
+            ..
+        }
+    )));
+    assert_eq!(h.selected(cx), ["one.txt"]);
+    // Ctrl+Z takes the link away and nothing else.
+    h.task(cx, |e, cx| e.undo(None, cx));
+    assert_eq!(runner.links_removed(), [vec![PathBuf::from("C:\\b\\one.txt")]]);
+    assert_eq!(h.next_undo(cx), None);
+}
+
+#[gpui_kit::test]
+fn a_link_drop_that_fails_is_told_by_its_count_and_leaves_no_undo_step(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\b"));
+    h.disk.fail_next("This drive can't hold a junction");
+    h.task(cx, |_, cx| {
+        Explorer::drop_files(
+            vec!["C:\\a\\one.txt".into(), "C:\\a\\sub".into()],
+            Path::new("C:\\b"),
+            DropAction::Link,
+            cx,
+        )
+    });
+    assert!(h.said().contains(&OpNotice::Failed {
+        what: Failing::LinkItems { count: 2 },
+        message: "This drive can't hold a junction\nThis drive can't hold a junction".into()
+    }));
+    assert_eq!(h.disk.ops(), []);
+    assert_eq!(h.next_undo(cx), None);
+}
+
+#[gpui_kit::test]
+fn a_link_drop_on_the_recycle_bin_recycles(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    h.task(cx, |_, cx| {
+        Explorer::drop_files(
+            vec!["C:\\a\\two.txt".into()],
+            Path::new(glint_model::paths::RECYCLE_BIN),
+            DropAction::Link,
+            cx,
+        )
+    });
+    assert_eq!(h.disk.linked(), []);
+    assert_eq!(h.disk.bin_names(), ["two.txt"]);
 }
 
 #[test]

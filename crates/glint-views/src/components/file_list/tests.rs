@@ -1992,6 +1992,30 @@ fn a_drop_copies_or_moves_into_the_folder_under_the_pointer(cx: &mut TestAppCont
     assert_eq!(disk.ops().len(), before);
 }
 
+/// Bug: a drop with Alt or Ctrl+Shift showed Windows' link cursor, then copied the files.
+#[gpui_kit::test]
+fn a_link_drop_makes_links_not_copies(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = small_disk();
+    let mut ui = open(cx, &disk, "C:\\x");
+    let answers = DropAnswers::default();
+    let files = vec![PathBuf::from("D:\\Work\\report.docx")];
+    let docs = ui.row_at(0).center();
+    ui.over(&answers, &files, docs, DropEffect::Link);
+    ui.dispatch(
+        &answers,
+        DropEvent::Drop {
+            paths: files.clone(),
+            x: f32::from(docs.x),
+            y: f32::from(docs.y),
+            effect: DropEffect::Link,
+        },
+    );
+    ui.frame();
+    assert_eq!(disk.linked(), [(files, PathBuf::from("C:\\x\\docs"))]);
+    assert_eq!(disk.ops(), [], "nothing was copied");
+}
+
 #[gpui_kit::test]
 fn a_dropped_name_with_an_unpaired_surrogate_reaches_the_copy_as_it_is(cx: &mut TestAppContext) {
     let _guard = testing::lock();

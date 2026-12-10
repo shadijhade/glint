@@ -258,53 +258,12 @@ impl Explorer {
                 .ok();
                 return;
             };
-            let Ok(linking) = this.update(cx, |this, _| this.source.paste_as_links(files.paths, dest.clone())) else {
+            let links = link_into(&this, cx, files.paths, &dest, |_| Failing::Link).await;
+            if links.is_empty() {
                 return;
-            };
-            let report = match linking.await {
-                Ok(report) => report,
-                Err(error) => return notify_failed(&this, cx, Failing::Link, error),
-            };
+            }
             let navigation = this
-                .update(cx, |this, cx| {
-                    // glint-core names the links it made as text.
-                    let links: Vec<PathBuf> = report.made.iter().map(|made| PathBuf::from(&made.path)).collect();
-                    let mut last = None;
-                    for (made, link) in report.made.iter().zip(&links) {
-                        // A clone is a file of its own that may have been changed since: back to the Recycle Bin, as
-                        // a pasted copy goes. A link is only taken away (see glint_core::links).
-                        let undo = match made.kind {
-                            glint_core::links::Kind::Clone => UndoAction::Recycle(vec![link.clone()]),
-                            _ => UndoAction::RemoveLinks(vec![link.clone()]),
-                        };
-                        last = Some(this.remember_undo(format!("link “{}”", base_name(&made.path)), undo, cx));
-                    }
-                    if !report.made.is_empty() {
-                        cx.emit(ExplorerEvent::Operation(OpNotice::Linked {
-                            count: report.made.len(),
-                            dest: dest.clone(),
-                            undo: last.filter(|_| report.made.len() == 1),
-                        }));
-                    }
-                    if !report.failed.is_empty() {
-                        // Up to three reasons, as the copy queue's errors do.
-                        let detail = report
-                            .failed
-                            .iter()
-                            .take(3)
-                            .map(|(_, why)| why.as_str())
-                            .collect::<Vec<_>>();
-                        cx.emit(ExplorerEvent::Operation(OpNotice::Failed {
-                            what: Failing::Link,
-                            message: detail.join("\n"),
-                        }));
-                    }
-                    if links.is_empty() {
-                        None
-                    } else {
-                        this.show_again(tab, &dest, links, cx)
-                    }
-                })
+                .update(cx, |this, cx| this.show_again(tab, &dest, links, cx))
                 .ok()
                 .flatten();
             if let Some(navigation) = navigation {
@@ -312,6 +271,64 @@ impl Explorer {
             }
         })
     }
+}
+
+/// Links `sources` into `dest`, each link a step of its own for Ctrl+Z, and tells what was linked and what wasn't,
+/// `failing` naming the failure from how many items weren't linked. Returns the links made.
+pub(super) async fn link_into(
+    this: &WeakEntity<Explorer>,
+    cx: &mut AsyncApp,
+    sources: Vec<PathBuf>,
+    dest: &Path,
+    failing: impl FnOnce(usize) -> Failing,
+) -> Vec<PathBuf> {
+    let count = sources.len();
+    let Ok(linking) = this.update(cx, |this, _| this.source.paste_as_links(sources, dest.to_path_buf())) else {
+        return Vec::new();
+    };
+    let report = match linking.await {
+        Ok(report) => report,
+        Err(error) => {
+            notify_failed(this, cx, failing(count), error);
+            return Vec::new();
+        }
+    };
+    this.update(cx, |this, cx| {
+        // glint-core names the links it made as text.
+        let links: Vec<PathBuf> = report.made.iter().map(|made| PathBuf::from(&made.path)).collect();
+        let mut last = None;
+        for (made, link) in report.made.iter().zip(&links) {
+            // A clone is a file of its own that may have been changed since: back to the Recycle Bin, as a pasted
+            // copy goes. A link is only taken away (see glint_core::links).
+            let undo = match made.kind {
+                glint_core::links::Kind::Clone => UndoAction::Recycle(vec![link.clone()]),
+                _ => UndoAction::RemoveLinks(vec![link.clone()]),
+            };
+            last = Some(this.remember_undo(format!("link “{}”", base_name(&made.path)), undo, cx));
+        }
+        if !report.made.is_empty() {
+            cx.emit(ExplorerEvent::Operation(OpNotice::Linked {
+                count: report.made.len(),
+                dest: dest.to_path_buf(),
+                undo: last.filter(|_| report.made.len() == 1),
+            }));
+        }
+        if !report.failed.is_empty() {
+            // Up to three reasons, as the copy queue's errors do.
+            let detail = report
+                .failed
+                .iter()
+                .take(3)
+                .map(|(_, why)| why.as_str())
+                .collect::<Vec<_>>();
+            cx.emit(ExplorerEvent::Operation(OpNotice::Failed {
+                what: failing(report.failed.len()),
+                message: detail.join("\n"),
+            }));
+        }
+        links
+    })
+    .unwrap_or_default()
 }
 
 /// Whether files can be pasted into `dest`: any folder, but none of Glint's places (This PC, the Recycle Bin, Recent,

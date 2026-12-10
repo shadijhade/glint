@@ -13,7 +13,7 @@ use std::path::PathBuf;
 /// Where a drop on a row goes.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Target {
-    /// Into this folder: copied, or moved with Shift.
+    /// Into this folder: copied, moved or linked, as the drop says.
     Folder(PathBuf),
     /// The Recycle Bin: the files are recycled, whatever the keys.
     Bin,
