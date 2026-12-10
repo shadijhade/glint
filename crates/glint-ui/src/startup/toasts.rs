@@ -263,8 +263,8 @@ fn reading_notice(target: &str, archive: &str, done: u64, total: u64) -> Notific
     })
 }
 
-/// Stop on the archive-reading notice: the read is stopped (its folder then says "cancelled", which says nothing),
-/// and the notice goes. Called from the button, so inside an update of the window.
+/// Stop on the archive-reading notice: the read is stopped, and the notice goes. Called from the button, so inside an
+/// update of the window.
 fn stop_reading(window: &mut Window, cx: &mut App, target: &str) {
     if let Some(explorer) = explorer::try_explorer(cx) {
         explorer.update(cx, |_, cx| Explorer::stop_archive_reading(target, cx));

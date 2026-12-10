@@ -281,6 +281,23 @@ fn a_superseded_navigation_is_dropped(cx: &mut TestAppContext) {
     h.read(cx, |e| assert!(!e.active_tab().expect("a tab").loading));
 }
 
+/// Bug: a tab whose first read was stopped (Stop on the notice of an archive being read) showed "Can't open this
+/// folder" with "cancelled" as the reason, in English. A stop isn't a failure, so the tab is left as never listed.
+#[gpui_kit::test]
+fn a_first_read_that_was_stopped_leaves_the_tab_unlisted_and_says_nothing(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    h.disk.fail_listing("C:\\a", ListKind::Cancelled, "cancelled");
+    assert!(!h.go(cx, "C:\\a"));
+    h.read(cx, |e| {
+        let tab = e.active_tab().expect("a tab");
+        assert_eq!(tab.load, LoadState::Idle);
+        assert!(!tab.loading && !tab.ready);
+    });
+    assert!(h.notices().is_empty(), "{:?}", h.notices());
+}
+
 #[gpui_kit::test]
 fn a_failed_navigation_leaves_the_tab_alone_and_says_why_unless_silent(cx: &mut TestAppContext) {
     let _guard = testing::lock();

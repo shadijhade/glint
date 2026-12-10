@@ -381,7 +381,11 @@ impl Explorer {
             t.loading = false;
             t.nav.walking = None;
             if !t.ready {
-                t.load = LoadState::Failed(failure.message.clone());
+                // A stopped read is no failure, so a tab with no folder yet goes back to having none.
+                t.load = match failure.kind {
+                    ListKind::Cancelled => LoadState::Idle,
+                    _ => LoadState::Failed(failure.message.clone()),
+                };
             }
         });
         if !options.silent
