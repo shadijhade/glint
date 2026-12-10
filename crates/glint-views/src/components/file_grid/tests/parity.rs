@@ -49,7 +49,7 @@ fn shift_and_a_right_click_asks_for_windows_own_menu_and_a_plain_one_does_not(cx
     assert_eq!(shifts, [false, true]);
 }
 
-/// The names of the dots drawn on the tiles ("Tags: Red, Work"), sorted.
+/// The names of the dots drawn on the tiles ("Tags: Red and Work"), sorted.
 fn dots(env: &mut Env) -> Vec<String> {
     env.visual.update(|window, cx| {
         window.render_frame(cx);

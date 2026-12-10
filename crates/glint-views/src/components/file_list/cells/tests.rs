@@ -125,6 +125,11 @@ fn a_row_is_described_by_what_it_has() {
         "File folder, Today 9:31 PM"
     );
     assert_eq!(describe_row(&folder("C:\\x", "docs"), "", "", &none), "File folder");
+    // The facts are set apart by the catalog's comma, which the pseudo-language brackets with them.
+    let pseudo = glint_model::i18n::speaking(glint_model::i18n::Language::Pseudo, || {
+        describe_row(&folder("C:\\x", "docs"), "", "Today", &none)
+    });
+    assert!(pseudo.ends_with(", Today ·]"), "{pseudo}");
 }
 
 #[test]

@@ -5,7 +5,7 @@
 //! copies, worded and ordered the same.
 
 use crate::components::file_list::asks::add_gallery_folder;
-use crate::components::file_list::calm;
+use crate::components::file_list::{calm, nothing_found_hint};
 use crate::explorer::{Explorer, TabId, Wider};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
@@ -262,16 +262,7 @@ fn nothing_found(centered: Centered, t: &theme::Tokens, tab: TabId, found: &Foun
     } else {
         t!("Nothing named like “{query}”", query = query.to_owned())
     };
-    let mut hint = String::new();
-    if !skipped.is_empty() {
-        hint.push_str(&t!("Skipped: {names}. ", names = crate::i18n::list(skipped)));
-    }
-    if !show_hidden {
-        hint.push_str(&t!("Hidden files weren't searched. "));
-    }
-    if !flat {
-        hint.push_str(&t!("Filters work too: ext:pdf, size:>10mb, dm:7d."));
-    }
+    let hint = nothing_found_hint(skipped, show_hidden, flat);
     let hidden = (!show_hidden).then(|| {
         let (scope, query) = (scope.to_owned(), query.to_owned());
         Button::new("file-grid-search-hidden")

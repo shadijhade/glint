@@ -4,7 +4,7 @@
 //! All of it is pure (numbers in, numbers out) so it is tested without a window; `mod.rs` draws it.
 
 use crate::kit::prelude::*;
-use crate::{t, theme};
+use crate::{i18n, t, theme};
 use glint_model::time_machine::{Moment, MomentSource};
 
 /// The closest two neighbouring stops are drawn, as a fraction of the rail's width, when time alone would put
@@ -149,20 +149,15 @@ pub(super) fn stop_name(m: &Moment, now_ms: i64) -> SharedString {
     } else {
         SharedString::default()
     };
-    let mut name = match m.source {
+    let what = match m.source {
         MomentSource::VssShadow => t!(
             "Windows {kind} of {drive}",
             kind = m.label.to_lowercase(),
             drive = m.detail.clone()
         ),
         MomentSource::UsnActivity => t!("Journal activity, {changes}", changes = m.detail.clone()),
-    }
-    .to_string();
-    if !age.is_empty() {
-        name.push_str(", ");
-        name.push_str(&age);
-    }
-    name.into()
+    };
+    i18n::join(&[what, age], i18n::Separator::Comma).into()
 }
 
 #[cfg(test)]

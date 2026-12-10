@@ -217,7 +217,7 @@ impl MenuView {
         if let Some(changed) = &head.changed {
             parts.push(changed.to_string());
         }
-        parts.join(" · ").into()
+        i18n::join(&parts, i18n::Separator::Dot).into()
     }
 
     /// A menu's head: the picture, the name, a line of facts, and the badges when there are any.

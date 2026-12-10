@@ -764,17 +764,22 @@ fn peek_line(i: usize, shown_focus: bool, peek: Option<SharedString>, line: Stri
 
 /// What a screen reader says of a tile: its name, then its label, tags and the comment's first line, when it has them.
 fn marked_name(name: &str, seen: Option<&Shown>, comment: Option<&str>) -> String {
-    let mut said = name.to_string();
-    if let Some(label) = seen.and_then(|seen| seen.label.as_deref()) {
-        said = format!("{said}, {}", t!("label {name}", name = label));
-    }
-    if let Some(seen) = seen.filter(|seen| !seen.tags.is_empty()) {
-        said = format!("{said}, {}", t!("tags {list}", list = i18n::list(&seen.tags)));
-    }
-    if let Some(first) = comment.and_then(|c| c.lines().map(str::trim).find(|l| !l.is_empty())) {
-        said = format!("{said}, {}", t!("comment: {first}", first = first));
-    }
-    said
+    let label = seen
+        .and_then(|seen| seen.label.as_deref())
+        .map(|label| t!("label {name}", name = label));
+    let tags = seen
+        .filter(|seen| !seen.tags.is_empty())
+        .map(|seen| t!("tags {list}", list = i18n::list(&seen.tags)));
+    let comment = comment
+        .and_then(|c| c.lines().map(str::trim).find(|l| !l.is_empty()))
+        .map(|first| t!("comment: {first}", first = first));
+    let parts = [
+        name,
+        label.as_deref().unwrap_or_default(),
+        tags.as_deref().unwrap_or_default(),
+        comment.as_deref().unwrap_or_default(),
+    ];
+    i18n::join(&parts, i18n::Separator::Comma)
 }
 
 /// The fill of a label's pill: the label's own color washed by `theme::label_wash`, or for a label this PC lacks the

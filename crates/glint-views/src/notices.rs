@@ -242,18 +242,12 @@ pub fn busy(event: &BusyEvent, window: &mut Window, cx: &mut App) {
 pub fn ask(question: &Ask, window: &mut Window, cx: &mut App) {
     match question {
         Ask::Purge(purge) => {
-            let count = purge.paths.len();
-            let what = match purge.names.as_slice() {
-                [one] => format!("“{one}”"),
-                _ => items(count),
-            };
-            let message = if count == 1 {
-                t!("Delete {what} for good? It can't be restored afterwards.", what = what)
-            } else {
-                t!(
+            let message = match purge.names.as_slice() {
+                [one] => t!("Delete “{name}” for good? It can't be restored afterwards.", name = one),
+                _ => t!(
                     "Delete {what} for good? They can't be restored afterwards.",
-                    what = what
-                )
+                    what = items(purge.paths.len())
+                ),
             };
             let purge = purge.clone();
             dialogs::confirm(
@@ -501,23 +495,46 @@ struct DragReadyToast;
 /// What archive work skipped (one at a time: a newer one replaces it).
 struct SkippedToast;
 
-/// `“name”` for one item, else "3 items".
-fn subject(what: &Subject) -> String {
+/// What archive work is doing, as its notice says it ("Extracting “photos.zip”"): one sentence for one item, the
+/// quotes in it, and another for several.
+fn doing(what: &Doing) -> SharedString {
     match what {
-        Subject::One(name) => format!("“{name}”"),
-        Subject::Many(count) => items(*count),
+        Doing::Compressing(Subject::One(name)) => t!("Compressing “{name}”", name = name),
+        Doing::Compressing(Subject::Many(count)) => t!("Compressing {what}", what = items(*count)),
+        Doing::Extracting(Subject::One(name)) | Doing::ExtractingFile(name) => t!("Extracting “{name}”", name = name),
+        Doing::Extracting(Subject::Many(count)) => t!("Extracting {what}", what = items(*count)),
+        Doing::ExtractingFromArchive(Subject::One(name)) => {
+            t!("Extracting “{name}” from the archive", name = name)
+        }
+        Doing::ExtractingFromArchive(Subject::Many(count)) => {
+            t!("Extracting {what} from the archive", what = items(*count))
+        }
+        Doing::Mounting(name) => t!("Mounting “{name}”", name = name),
+        Doing::CopyingOut(name) => t!("Copying out “{name}”", name = name),
     }
 }
 
-/// What archive work is doing, as its notice says it ("Extracting “photos.zip”").
-fn doing(what: &Doing) -> SharedString {
+/// The title of failed archive work: one sentence for one item, the quotes in it, and another for several.
+fn failed_title(what: &ArchiveFailure) -> SharedString {
     match what {
-        Doing::Compressing(what) => t!("Compressing {what}", what = subject(what)),
-        Doing::Extracting(what) => t!("Extracting {what}", what = subject(what)),
-        Doing::ExtractingFromArchive(what) => t!("Extracting {what} from the archive", what = subject(what)),
-        Doing::ExtractingFile(name) => t!("Extracting “{name}”", name = name.clone()),
-        Doing::Mounting(name) => t!("Mounting “{name}”", name = name.clone()),
-        Doing::CopyingOut(name) => t!("Copying out “{name}”", name = name.clone()),
+        ArchiveFailure::Compress(Subject::One(name)) => t!("Couldn't compress “{name}”", name = name),
+        ArchiveFailure::Compress(Subject::Many(count)) => t!("Couldn't compress {what}", what = items(*count)),
+        ArchiveFailure::Extract(Subject::One(name)) => t!("Couldn't extract “{name}”", name = name),
+        ArchiveFailure::Extract(Subject::Many(count)) => t!("Couldn't extract {what}", what = items(*count)),
+        ArchiveFailure::Drag => t!("Couldn't drag these items"),
+        ArchiveFailure::Mount(name) => t!("Couldn't mount “{name}”", name = name),
+    }
+}
+
+/// What a finished Compress to says.
+fn compressed(what: &Subject, zip: &str) -> SharedString {
+    match what {
+        Subject::One(name) => t!("Compressed “{name}” into “{zip}”", name = name, zip = name_of(zip)),
+        Subject::Many(count) => t!(
+            "Compressed {what} into “{zip}”",
+            what = items(*count),
+            zip = name_of(zip)
+        ),
     }
 }
 
@@ -582,22 +599,11 @@ pub fn archive(notice: &ArchiveNotice, window: &mut Window, cx: &mut App) {
             verb,
         } => skipped(*count, names, *more, reason, *verb, window, cx),
         ArchiveNotice::Failed { what, message } => {
-            let title = match what {
-                ArchiveFailure::Compress(what) => t!("Couldn't compress {what}", what = subject(what)),
-                ArchiveFailure::Extract(what) => t!("Couldn't extract {what}", what = subject(what)),
-                ArchiveFailure::Drag => t!("Couldn't drag these items"),
-                ArchiveFailure::Mount(name) => t!("Couldn't mount “{name}”", name = name.clone()),
-            };
-            window.push_notification(Notification::error(message.clone()).title(title), cx);
+            window.push_notification(Notification::error(message.clone()).title(failed_title(what)), cx);
         }
-        ArchiveNotice::Compressed { what, zip } => window.push_notification(
-            Notification::success(t!(
-                "Compressed {what} into “{zip}”",
-                what = subject(what),
-                zip = name_of(zip)
-            )),
-            cx,
-        ),
+        ArchiveNotice::Compressed { what, zip } => {
+            window.push_notification(Notification::success(compressed(what, zip)), cx);
+        }
         ArchiveNotice::Extracted { archive, folder, file } => extracted(archive, folder, *file, window, cx),
         ArchiveNotice::ReadyToDrag => window.push_notification(
             Notification::info(t!("They took a moment to extract: drag them again."))
@@ -686,20 +692,19 @@ fn extracted(archive: &Path, folder: &Path, file: bool, window: &mut Window, cx:
     window.push_notification(note, cx);
 }
 
-/// "“name”" for one path, else "3 items".
-fn paths_subject(paths: &[String]) -> String {
-    match paths {
-        [one] => format!("“{}”", name_of(one)),
-        _ => items(paths.len()),
-    }
-}
-
-/// The first letter in capitals ("“a” …" keeps its quote first).
-fn capitalized(text: String) -> String {
-    let mut chars = text.chars();
-    match chars.next() {
-        Some(first) => first.to_uppercase().chain(chars).collect(),
-        None => text,
+/// What changing what's kept on this device says: one sentence for one item, the quotes in it, and another for
+/// several.
+fn kept_words(state: PinState, paths: &[String]) -> SharedString {
+    match (state, paths) {
+        (PinState::Keep, [one]) => t!("Keeping “{name}” on this device", name = name_of(one)),
+        (PinState::Keep, _) => t!("Keeping {items} on this device", items = items(paths.len())),
+        (PinState::Free, [one]) => t!("Freeing up space from “{name}”", name = name_of(one)),
+        (PinState::Free, _) => t!("Freeing up space from {items}", items = items(paths.len())),
+        (PinState::Auto, [one]) => t!("“{name}” no longer always kept on this device", name = name_of(one)),
+        (PinState::Auto, _) => t!(
+            "{items} no longer always kept on this device",
+            items = items(paths.len())
+        ),
     }
 }
 
@@ -748,15 +753,7 @@ pub fn action(notice: &ActionNotice, window: &mut Window, cx: &mut App) {
             remove_after::<RecentToast>(Duration::from_millis(2500), window, cx);
             return;
         }
-        ActionNotice::CloudPinned { state, paths } => {
-            let what = paths_subject(paths);
-            let message = match state {
-                PinState::Keep => t!("Keeping {items} on this device", items = what),
-                PinState::Free => t!("Freeing up space from {items}", items = what),
-                PinState::Auto => t!("{items} no longer always kept on this device", items = what),
-            };
-            Notification::success(capitalized(message.to_string()))
-        }
+        ActionNotice::CloudPinned { state, paths } => Notification::success(kept_words(*state, paths)),
     };
     window.push_notification(note, cx);
 }
@@ -786,9 +783,44 @@ pub fn report<E: ToString + Send + 'static>(
 
 #[cfg(test)]
 mod skipped_tests {
-    use super::skipped_words;
+    use super::{ArchiveFailure, Doing, PinState, Subject, compressed, doing, failed_title, kept_words, skipped_words};
     use crate::testing;
     use glint_model::i18n::{Language, speaking};
+
+    #[test]
+    fn archive_and_kept_notices_quote_one_name_and_count_several() {
+        let _guard = testing::lock();
+        speaking(Language::En, || {
+            let one = || Subject::One("a.txt".into());
+            let paths = |n: usize| vec![r"C:\x\a.txt".to_string(); n];
+            assert_eq!(doing(&Doing::Compressing(one())), "Compressing “a.txt”");
+            assert_eq!(doing(&Doing::Compressing(Subject::Many(3))), "Compressing 3 items");
+            assert_eq!(doing(&Doing::Extracting(one())), "Extracting “a.txt”");
+            assert_eq!(
+                doing(&Doing::ExtractingFromArchive(one())),
+                "Extracting “a.txt” from the archive"
+            );
+            assert_eq!(
+                doing(&Doing::ExtractingFromArchive(Subject::Many(2))),
+                "Extracting 2 items from the archive"
+            );
+            assert_eq!(
+                failed_title(&ArchiveFailure::Extract(one())),
+                "Couldn't extract “a.txt”"
+            );
+            assert_eq!(
+                failed_title(&ArchiveFailure::Compress(Subject::Many(2))),
+                "Couldn't compress 2 items"
+            );
+            assert_eq!(compressed(&one(), r"C:\x\a.zip"), "Compressed “a.txt” into “a.zip”");
+            assert_eq!(kept_words(PinState::Keep, &paths(1)), "Keeping “a.txt” on this device");
+            assert_eq!(kept_words(PinState::Free, &paths(2)), "Freeing up space from 2 items");
+            assert_eq!(
+                kept_words(PinState::Auto, &paths(1)),
+                "“a.txt” no longer always kept on this device"
+            );
+        });
+    }
 
     #[test]
     fn skipped_files_are_named_in_one_list_in_the_interfaces_language() {

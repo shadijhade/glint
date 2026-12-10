@@ -77,21 +77,22 @@ pub fn words(report: &Report, sums: &str) -> Words {
         };
     }
     if report.all_good() {
-        let mut message = match report.listed {
-            1 => t!("The file matches {name}", name = sums),
-            n => t!("All {n} files match {name}", n = format_count(n), name = sums),
-        }
-        .to_string();
-        if report.skipped > 0 {
-            message = format!(
-                "{message}. {}",
-                t!("{n} lines weren't checked", n = format_count(report.skipped))
-            );
-        }
+        // On its own the sentence ends without a period, as every one-line message does; followed by another, with.
+        let matched = match (report.listed, report.skipped) {
+            (1, 0) => t!("The file matches {name}", name = sums),
+            (n, 0) => t!("All {n} files match {name}", n = format_count(n), name = sums),
+            (1, _) => t!("The file matches {name}.", name = sums),
+            (n, _) => t!("All {n} files match {name}.", n = format_count(n), name = sums),
+        };
+        let unchecked = match report.skipped {
+            0 => SharedString::default(),
+            1 => t!("1 line wasn't checked"),
+            n => t!("{n} lines weren't checked", n = format_count(n)),
+        };
         return Words {
             good: true,
             title: t!("Checksums match"),
-            message: message.into(),
+            message: crate::i18n::join(&[matched, unchecked], crate::i18n::Separator::Sentence).into(),
         };
     }
     let mut lines: Vec<String> = Vec::new();
@@ -195,6 +196,20 @@ mod tests {
             words(&skipped, "a.sha256").message.as_ref(),
             "All 3 files match a.sha256. 2 lines weren't checked"
         );
+        let one_line = Report {
+            skipped: 1,
+            ..report(1, 1)
+        };
+        assert_eq!(
+            words(&one_line, "a.sha256").message.as_ref(),
+            "The file matches a.sha256. 1 line wasn't checked"
+        );
+        // Two whole sentences, set apart by the catalog's words: nothing is glued on outside them.
+        let pseudo = glint_model::i18n::speaking(glint_model::i18n::Language::Pseudo, || {
+            words(&skipped, "a.sha256").message.to_string()
+        });
+        assert!(!pseudo.contains("]. ["), "{pseudo}");
+        assert!(pseudo.ends_with("·]"), "{pseudo}");
     }
 
     #[test]

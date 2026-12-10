@@ -593,7 +593,7 @@ fn a_rows_dots_are_a_named_group_of_at_most_five(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     cx.update(testing::init);
     let (mut visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| Dots));
-    assert_eq!(role_of(&mut visual, "Tags: Red, مهم, c, d, e, f"), Some(Role::Group));
+    assert_eq!(role_of(&mut visual, "Tags: Red, مهم, c, d, e and f"), Some(Role::Group));
 }
 
 #[test]

@@ -150,5 +150,5 @@ pub(super) fn notice_words(report: &ImportReport) -> SharedString {
     if parts.is_empty() {
         return t!("Nothing to bring in: everything is marked already");
     }
-    parts.join(" · ").into()
+    crate::i18n::join(&parts, crate::i18n::Separator::Dot).into()
 }

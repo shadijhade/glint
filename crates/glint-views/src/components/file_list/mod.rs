@@ -30,6 +30,7 @@ pub use rename::{
     ensure_bound as ensure_rename_keys_bound, selection_end,
 };
 pub(crate) use rename::{Finish, Step, finish_in as finish_rename_in, step_in as step_rename_in, without_line_breaks};
+pub(crate) use states::nothing_found_hint;
 
 use crate::actions;
 use crate::components::autoscroll::{self, Autoscroll};

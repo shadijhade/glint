@@ -1766,7 +1766,7 @@ mod marked_tiles {
         env.settle(|env| pill_of(env, 1).is_some());
         env.visual.update(|window, _| {
             assert!(window.try_find_by_label("Tags: Work").is_some(), "one dot, for Work");
-            assert!(window.try_find_by_label("Tags: Work, Red").is_none());
+            assert!(window.try_find_by_label("Tags: Work and Red").is_none());
             assert!(window.try_find_by_label("Tags: Red").is_none());
         });
     }

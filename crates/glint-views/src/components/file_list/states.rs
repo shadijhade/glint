@@ -757,8 +757,8 @@ fn share_names(path: &str) -> (String, String) {
 }
 
 /// What a search that found nothing says under its title, in whole sentences: what it left out, that hidden files
-/// weren't searched (unless they were) and, for a search by name, that filters work too.
-fn nothing_found_hint(skipped: &[String], show_hidden: bool, flat: bool) -> String {
+/// weren't searched (unless they were) and, for a search by name, that filters work too. The grid says the same.
+pub(crate) fn nothing_found_hint(skipped: &[String], show_hidden: bool, flat: bool) -> String {
     let mut hint = Vec::new();
     if !skipped.is_empty() {
         hint.push(t!("Skipped: {names}.", names = i18n::list(skipped)));
@@ -769,7 +769,7 @@ fn nothing_found_hint(skipped: &[String], show_hidden: bool, flat: bool) -> Stri
     if !flat {
         hint.push(t!("Filters work too: ext:pdf, size:>10mb, dm:7d."));
     }
-    hint.join(" ")
+    i18n::join(&hint, i18n::Separator::Sentence)
 }
 
 /// How long "Waking…" shows after Wake was pressed: a NAS takes a minute or two to come up.

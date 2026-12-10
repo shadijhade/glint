@@ -23,9 +23,21 @@ pub(in crate::components::file_list) fn describe_marked(
     media: &MediaCells,
     marked: Option<&RowMarks>,
 ) -> SharedString {
-    let mut out = String::with_capacity(64);
-    push_type_label(entry, &mut out);
-    for part in [
+    let mut kind = String::with_capacity(16);
+    push_type_label(entry, &mut kind);
+    let label = marked
+        .and_then(|marked| marked.label.as_ref())
+        .map(|label| t!("label {name}", name = label.name));
+    let tags = marked
+        .filter(|marked| !marked.tags.is_empty())
+        .map(|marked| t!("tags {list}", list = crate::i18n::list(&marked.tags)));
+    let comment = marked
+        .and_then(|marked| marked.comment.as_deref())
+        .map(first_line)
+        .filter(|first| !first.is_empty())
+        .map(|first| t!("comment: {first}", first = first));
+    let parts = [
+        kind.as_str(),
         size,
         date,
         media.taken.as_str(),
@@ -33,37 +45,11 @@ pub(in crate::components::file_list) fn describe_marked(
         media.duration.as_str(),
         media.artist.as_str(),
         media.album.as_str(),
-    ] {
-        if !part.is_empty() {
-            if !out.is_empty() {
-                out.push_str(", ");
-            }
-            out.push_str(part);
-        }
-    }
-    if let Some(marked) = marked {
-        let mut say = |words: SharedString| {
-            if !out.is_empty() {
-                out.push_str(", ");
-            }
-            out.push_str(&words);
-        };
-        if let Some(label) = &marked.label {
-            say(t!("label {name}", name = label.name));
-        }
-        if !marked.tags.is_empty() {
-            say(t!("tags {list}", list = crate::i18n::list(&marked.tags)));
-        }
-        if let Some(first) = marked
-            .comment
-            .as_deref()
-            .map(first_line)
-            .filter(|first| !first.is_empty())
-        {
-            say(t!("comment: {first}", first = first));
-        }
-    }
-    out.into()
+        label.as_deref().unwrap_or_default(),
+        tags.as_deref().unwrap_or_default(),
+        comment.as_deref().unwrap_or_default(),
+    ];
+    crate::i18n::join(&parts, crate::i18n::Separator::Comma).into()
 }
 
 /// The most chips the Tags column draws, whatever the width.

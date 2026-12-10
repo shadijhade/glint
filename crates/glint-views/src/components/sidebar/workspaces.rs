@@ -476,11 +476,11 @@ impl Sidebar {
                     1
                 };
                 let tabs: usize = ws.session.panes.iter().take(panes).map(|p| p.paths.len()).sum();
-                SharedString::from(format!(
-                    "{} · {}",
+                let facts = [
                     glint_model::format::plural(tabs, "tab"),
-                    glint_model::format::plural(panes, "pane")
-                ))
+                    glint_model::format::plural(panes, "pane"),
+                ];
+                SharedString::from(crate::i18n::join(&facts, crate::i18n::Separator::Dot))
             });
             nodes.push(Some(row.checked(w.current).node()));
         }

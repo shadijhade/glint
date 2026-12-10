@@ -27,7 +27,7 @@ fn open_faked(
     open(cx, disk, path)
 }
 
-/// The names of the dots drawn after rows' names ("Tags: Red, Work"), sorted.
+/// The names of the dots drawn after rows' names ("Tags: Red and Work"), sorted.
 fn dots(ui: &mut Ui) -> Vec<String> {
     ui.visual.update(|window, cx| {
         window.render_frame(cx);
@@ -50,8 +50,8 @@ fn dots_show_for_tagged_rows_and_change_after_tags_are_set(cx: &mut TestAppConte
     let mut ui = open_faked(cx, &small_disk(), "C:\\x", &tags, &media);
     // Unread rows show nothing; once read, the tagged ones have their dots, named for a screen reader.
     until(&mut ui, "the dots", |ui| dots(ui).len() == 2);
-    assert_eq!(dots(&mut ui), ["Tags: Docs", "Tags: Plan, Work"]);
-    assert_eq!(ui.role_of("Tags: Plan, Work"), Some(Role::Group));
+    assert_eq!(dots(&mut ui), ["Tags: Docs", "Tags: Plan and Work"]);
+    assert_eq!(ui.role_of("Tags: Plan and Work"), Some(Role::Group));
     assert_eq!(tags.calls().len(), 1, "the four rows were read together");
     assert_eq!(tags.paths_read(), 4);
 
@@ -66,9 +66,9 @@ fn dots_show_for_tagged_rows_and_change_after_tags_are_set(cx: &mut TestAppConte
         );
     });
     until(&mut ui, "the new dots", |ui| {
-        dots(ui).contains(&"Tags: Plan, Misc".to_string())
+        dots(ui).contains(&"Tags: Plan and Misc".to_string())
     });
-    assert_eq!(dots(&mut ui), ["Tags: Docs", "Tags: Plan, Misc"]);
+    assert_eq!(dots(&mut ui), ["Tags: Docs", "Tags: Plan and Misc"]);
     assert_eq!(tags.paths_read(), 5, "only the tagged path was read again");
 
     // Taking the last tag off a row takes its dots away.
@@ -81,7 +81,9 @@ fn dots_show_for_tagged_rows_and_change_after_tags_are_set(cx: &mut TestAppConte
             vec!["docs".to_string()],
         );
     });
-    until(&mut ui, "no dots on the folder", |ui| dots(ui) == ["Tags: Plan, Misc"]);
+    until(&mut ui, "no dots on the folder", |ui| {
+        dots(ui) == ["Tags: Plan and Misc"]
+    });
 }
 
 #[gpui_kit::test]

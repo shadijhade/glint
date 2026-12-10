@@ -346,7 +346,7 @@ impl PeekHost {
         let mut parts = vec![shown.target.name.to_string(), shown.target.location.text().into_owned()];
         parts.extend(shown.facts.iter().map(|facts| facts.words.to_string()));
         parts.extend(shown.target.hint.iter().map(ToString::to_string));
-        parts.join(", ")
+        i18n::join(&parts, i18n::Separator::Comma)
     }
 }
 
