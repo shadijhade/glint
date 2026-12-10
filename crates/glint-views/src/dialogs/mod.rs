@@ -1,7 +1,7 @@
 //! Dialogs: one file each, all built the way [`timeline`] is. Read that file first.
 //!
 //! 1. A model entity holds the data and its state (loading, failed, ready), and calls glint-core through
-//!    `core_bridge::run`, so the UI thread never waits. A model other views share is kept in a global.
+//!    `core_bridge::call`, so the UI thread never waits. A model other views share is kept in a global.
 //! 2. A view renders the model with kit controls, theme tokens and `t!`, mirrored for right to left, with an
 //!    accessibility role and name on everything that has meaning.
 //! 3. `open(window, cx)` shows the view in the window's dialog layer with [`show`].

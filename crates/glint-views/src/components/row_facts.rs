@@ -6,7 +6,7 @@
 //! a sort, group or filter by what rows hold needs every row's, which [`super::marked`] reads whole.
 //! A few folders are kept, each up to [`MOST_PER_FOLDER`] reads. A listing or a tag change reads the rows on screen
 //! again while the old dots keep showing, and a failed read says nothing until the folder is listed again.
-//! Core is called through `core_bridge::run`, never on the UI thread. Tests give `init_with` fakes.
+//! Core is called through `core_bridge::call`, never on the UI thread. Tests give `init_with` fakes.
 
 use crate::core_bridge;
 use crate::explorer::tags::{self, Backend, Fut, TagsChanged};
