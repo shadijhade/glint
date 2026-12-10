@@ -887,6 +887,61 @@ fn an_unblock_whose_window_closes_before_it_ends_still_has_the_previews_asked_fo
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Makes the preview's OCR read `lines` in every picture.
+fn reads_in_pictures(visual: &mut VisualTestContext, lines: &'static [&'static str]) {
+    visual.update(|_, cx| {
+        let mut sources = preview::sources::Sources::core(cx);
+        sources.ocr =
+            std::rc::Rc::new(move |_| Box::pin(async move { Ok(lines.iter().map(ToString::to_string).collect()) }));
+        preview::sources::init_with(cx, sources);
+    });
+}
+
+#[gpui_kit::test]
+fn copy_the_text_in_a_picture_puts_its_lines_on_the_clipboard_or_says_why_not(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    reads_in_pictures(&mut visual, &["Invoice 42", "Total 9.99"]);
+    let event = MenuEvent::CopyTextIn {
+        path: "C:\\Work\\scan.png".to_string(),
+    };
+    visual.update(|window, cx| workspace.update(cx, |_, cx| Workspace::menu_command(&event, window, cx)));
+    visual.run_until_parked();
+    assert_eq!(
+        testing::clipboard_text(&mut visual).as_deref(),
+        Some("Invoice 42\r\nTotal 9.99")
+    );
+    assert!(!testing::take_down_not_copied(&mut visual));
+    // With the clipboard held by another program, nothing is copied and a notice says so.
+    let _held = testing::held_clipboard(&mut visual, "before");
+    visual.update(|window, cx| workspace.update(cx, |_, cx| Workspace::menu_command(&event, window, cx)));
+    visual.run_until_parked();
+    assert_eq!(testing::clipboard_text(&mut visual).as_deref(), Some("before"));
+    assert!(testing::take_down_not_copied(&mut visual));
+}
+
+#[gpui_kit::test]
+fn the_text_in_a_picture_reaches_the_clipboard_after_its_window_closes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    reads_in_pictures(&mut visual, &["Invoice 42"]);
+    visual.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string("before".to_string())));
+    let event = MenuEvent::CopyTextIn {
+        path: "C:\\Work\\scan.png".to_string(),
+    };
+    // The window goes before the read's task first runs, so it is gone when the text is read.
+    visual.update(|window, cx| {
+        workspace.update(cx, |_, cx| Workspace::menu_command(&event, window, cx));
+        window.remove_window();
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        cx.update(|cx| cx.read_from_clipboard().and_then(|item| item.text()))
+            .as_deref(),
+        Some("Invoice 42")
+    );
+}
+
 #[gpui_kit::test]
 fn the_window_actions_reach_the_explorer(cx: &mut TestAppContext) {
     let _guard = testing::lock();

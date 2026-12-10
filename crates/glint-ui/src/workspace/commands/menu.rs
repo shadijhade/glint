@@ -198,7 +198,7 @@ impl Workspace {
             MenuEvent::FolderSizes => Self::explorer(cx, toggle_sizes),
             MenuEvent::Share { paths } => Self::windows_share(paths.clone(), window, cx),
             MenuEvent::Unblock { paths } => Self::unblock(paths.clone(), window, cx),
-            MenuEvent::CopyTextIn { path } => Self::copy_text_in(path.clone(), window, cx),
+            MenuEvent::CopyTextIn { path } => Self::copy_text_in(path, window, cx),
             MenuEvent::SetWallpaper { path } => Self::explorer(cx, |e, cx| e.set_wallpaper(path, cx).detach()),
             MenuEvent::Rotate { paths, clockwise } => {
                 Self::explorer(cx, |e, cx| e.rotate_pictures(paths.clone(), *clockwise, cx).detach());
@@ -268,26 +268,24 @@ impl Workspace {
         .detach();
     }
 
-    /// "Copy the text in it": what Windows reads in the picture, on the clipboard.
-    fn copy_text_in(path: String, window: &mut Window, cx: &mut Context<Self>) {
+    /// "Copy the text in it": what Windows reads in the picture, through the preview's OCR, on the clipboard. The
+    /// text goes there even if this window closed to the tray meanwhile, as only the words need the window.
+    fn copy_text_in(path: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let reading = (preview::sources::sources(cx).ocr)(Path::new(path));
         cx.spawn_in(window, async move |_, cx| {
-            let lines = core_bridge::call(glint_core::ocr::ocr_text(path.into())).await;
-            cx.update(|window, cx| {
-                let notice = match lines {
-                    Ok(lines) if lines.iter().any(|line| !line.trim().is_empty()) => {
-                        match clipboard::copy_text(cx, lines.join("\r\n")) {
-                            Ok(()) => Notification::success(t!("Copied the text in the picture")),
-                            Err(clipboard::NotCopied) => {
-                                clipboard::not_copied(t!("Couldn't copy the text in the picture"))
-                            }
-                        }
+            let lines = reading.await;
+            let notice = AsyncApp::update(cx, |cx| match lines {
+                Ok(lines) if lines.iter().any(|line| !line.trim().is_empty()) => {
+                    match clipboard::copy_text(cx, lines.join("\r\n")) {
+                        Ok(()) => Notification::success(t!("Copied the text in the picture")),
+                        Err(clipboard::NotCopied) => clipboard::not_copied(t!("Couldn't copy the text in the picture")),
                     }
-                    Ok(_) => Notification::info(t!("Windows found no text in the picture")),
-                    Err(reason) => Notification::error(reason.to_string()).title(t!("Couldn't read the picture")),
-                };
-                window.push_notification(notice, cx);
-            })
-            .ok();
+                }
+                Ok(_) => Notification::info(t!("Windows found no text in the picture")),
+                Err(reason) => Notification::error(reason.to_string()).title(t!("Couldn't read the picture")),
+            });
+            // A window closed meanwhile has no one to tell.
+            cx.update(|window, cx| window.push_notification(notice, cx)).ok();
         })
         .detach();
     }
