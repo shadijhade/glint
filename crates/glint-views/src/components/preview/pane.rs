@@ -38,7 +38,7 @@ const SETTLE: Duration = Duration::from_millis(70);
 const HOLD: Duration = Duration::from_millis(150);
 /// The deck shows this many items.
 const DECK: usize = 3;
-/// A card in the deck, and its thumbnail (`size-18`, `size-14`), in pixels at the usual text size.
+/// A card in the deck, and its thumbnail, in pixels at the usual text size.
 const CARD: f32 = 72.;
 const THUMB: f32 = 56.;
 
@@ -93,7 +93,7 @@ impl Summary {
 /// The most items the pane's Marks block is about (it reads each one's marks, and draws what they share).
 const MARKS_FOR: usize = 1000;
 
-/// Several items selected: their totals and the first few for the deck (`selected.length > 1`).
+/// Two or more items selected: their totals and the first few for the deck.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Many {
     pub count: usize,
@@ -849,7 +849,7 @@ fn zip(_window: &mut Window, cx: &mut App, paths: Vec<PathBuf>) {
 }
 
 /// Whether the pane is on screen: the setting is on, and the tab is a folder (This PC has nothing to preview,
-/// unless it shows a search) (`showPreviewPane && (path !== THIS_PC || find)`).
+/// unless it shows a search).
 pub fn should_show(cx: &App) -> bool {
     if !state::settings(cx).preview.show_preview_pane {
         return false;

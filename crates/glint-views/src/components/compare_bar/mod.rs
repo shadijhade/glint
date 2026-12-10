@@ -542,7 +542,7 @@ impl CompareBar {
     }
 }
 
-/// A pill of text with a tinted fill (`rounded-[4px] bg-*/15 px-1.5 py-0.5 font-medium`).
+/// A pill of text with a tinted fill.
 fn badge(id: &'static str, pane: usize, text: SharedString, fill: Hsla, ink: Hsla) -> impl IntoElement {
     div()
         .id((id, pane))
@@ -559,7 +559,7 @@ fn badge(id: &'static str, pane: usize, text: SharedString, fill: Hsla, ink: Hsl
         .child(text)
 }
 
-/// A button of the bar: a tinted one (`bg-primary/15 text-primary`) or a plain one that lights on hover.
+/// A button of the bar: one tinted with the accent, or a plain one that lights on hover.
 fn pill(cx: &App, t: &theme::Tokens, id: (&'static str, usize), tinted: bool) -> Button {
     let clear = hsla(0., 0., 0., 0.);
     Button::new(id)
@@ -573,8 +573,7 @@ fn pill(cx: &App, t: &theme::Tokens, id: (&'static str, usize), tinted: bool) ->
         .xsmall()
 }
 
-/// The bar's frame: a wrapping row over a primary tint (`flex min-h-8 flex-wrap items-center gap-1.5 border-b
-/// bg-primary/5 px-2.5 py-1 text-xs`).
+/// The bar's frame: a wrapping row of small text over a faint accent tint, with a line under it.
 fn frame(
     id: &'static str,
     pane: usize,

@@ -7,8 +7,8 @@ use crate::{t, theme};
 use glint_core::data_lens::{ColumnKind, TablePreview};
 use std::sync::Arc;
 
-/// `Number(text)`: the number a cell reads as, with `Number("")` being zero as in JavaScript.
-fn js_number(text: &str) -> Option<f64> {
+/// The number a cell reads as: zero for an empty or blank one, none for text that isn't a number.
+fn cell_number(text: &str) -> Option<f64> {
     let trimmed = text.trim();
     if trimmed.is_empty() {
         return Some(0.);
@@ -27,7 +27,7 @@ pub(super) fn shown_rows(table: &TablePreview, query: &str, sort: Option<(usize,
         let numeric = table.columns.get(column).is_some_and(|c| c.kind == ColumnKind::Number);
         let cell = |row: usize| table.rows[row].get(column).map_or("", String::as_str);
         rows.sort_by(|&a, &b| {
-            let ordering = match (numeric, js_number(cell(a)), js_number(cell(b))) {
+            let ordering = match (numeric, cell_number(cell(a)), cell_number(cell(b))) {
                 (true, Some(x), Some(y)) => x.partial_cmp(&y).unwrap_or(std::cmp::Ordering::Equal),
                 _ => glint_model::collate::compare_base_numeric(cell(a), cell(b)),
             };

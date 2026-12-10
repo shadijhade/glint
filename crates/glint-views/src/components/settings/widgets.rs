@@ -165,7 +165,7 @@ pub fn setting_row(
         .into_any_element()
 }
 
-/// A paragraph of fine print inside a card (`px-4 py-3 text-xs text-muted-foreground`).
+/// A paragraph of fine print inside a card.
 pub fn note(text: impl Into<SharedString>, t: &theme::Tokens) -> Div {
     div()
         .px(space(4.))

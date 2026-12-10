@@ -17,7 +17,7 @@ use std::ops::Range;
 /// A menu with more items than this has a box to filter them.
 const FILTER_FROM: usize = 8;
 
-/// Most rows a menu shows before it scrolls (`max-h-72`).
+/// Most rows a menu shows before it scrolls.
 const MOST_ROWS: usize = 10;
 
 /// Where a menu hangs: under which chevron or button.

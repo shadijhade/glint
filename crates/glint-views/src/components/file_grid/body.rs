@@ -103,7 +103,7 @@ impl FileGrid {
         // Kept to the body, so it neither draws over the header nor grows past the window.
         let (left, right) = (left.clamp(0.0, width), right.clamp(0.0, width));
         let (top, bottom) = (top.clamp(0.0, height), bottom.clamp(0.0, height));
-        // `border border-primary/80 bg-primary/15 rounded-[4px]`, a faint ring around.
+        // An accent outline over a faint accent fill.
         let mark = div()
             .id("file-grid-marquee")
             .test_support()

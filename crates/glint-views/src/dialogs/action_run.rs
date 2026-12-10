@@ -341,7 +341,7 @@ impl Tooling {
         Some(cx.observe(tools, move |this, _, cx| on_change(this, cx)))
     }
 
-    /// Whether the tool `id` is there (`!!tool?.origin`); false until the tools are known.
+    /// Whether the tool `id` is there; false until the tools are known.
     pub fn ready(&self, id: &str, cx: &App) -> bool {
         match &self.tools {
             // With no tools model at all, every tool counts as there (a dialog started without core's tools, as in

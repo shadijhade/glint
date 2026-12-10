@@ -563,7 +563,7 @@ fn indexing_text(volume: &Volume) -> SharedString {
     }
 }
 
-/// The Tailwind-style "bg-primary/10" tint of the instant search button and the active chip.
+/// `color` at `alpha`: the tint of the instant search button and the active chip.
 fn tint(color: Hsla, alpha: f32) -> Hsla {
     color.opacity(alpha)
 }

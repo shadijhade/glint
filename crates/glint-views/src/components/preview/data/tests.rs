@@ -243,7 +243,7 @@ fn rows_know_where_their_values_are() {
     }
     assert_eq!(rows[5].steps, [1, 2]);
     assert_eq!(rows[7].steps, [3]);
-    // Copy gives JSON as JSON.stringify(value, null, 2) writes it.
+    // Copy gives the value as indented JSON, two spaces a level.
     assert_eq!(
         pretty_json(&values[0]),
         "{\n  \"name\": \"glint\",\n  \"tags\": [\n    \"fast\",\n    2,\n    null\n  ],\n  \"empty\": [],\n  \"ok\": true\n}"
@@ -308,7 +308,7 @@ fn rows_are_filtered_by_any_cell_and_sorted_by_value_or_by_language() {
     let by_name = shown_rows(&table, "", Some((0, false)));
     let names: Vec<_> = by_name.iter().map(|&i| table.rows[i][0].as_str()).collect();
     assert_eq!(&names[..4], ["a2", "a10", "B1", "b10"]);
-    // Numbers by value (9 before 100), an empty cell counting as zero as JavaScript's Number("") does.
+    // Numbers by value (9 before 100), an empty cell counting as zero.
     let by_size = shown_rows(&table, "", Some((1, false)));
     assert_eq!(by_size[0], 3, "the empty cell is 0");
     assert_eq!(&by_size[1..3], &[1, 0]);

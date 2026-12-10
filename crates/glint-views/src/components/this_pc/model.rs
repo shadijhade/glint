@@ -15,13 +15,12 @@ pub(super) const FOLDER_TILE_REM: f32 = 10.5;
 /// See [`FOLDER_TILE_REM`].
 pub(super) const FOLDER_GAP_REM: f32 = 0.75;
 /// The drives' cards are at least 21rem wide (room for a name, NTFS, the temperature and the percent on one line)
-/// with `gap-3` between them.
+/// with [`DRIVE_GAP_REM`] between them.
 pub(super) const DRIVE_TILE_REM: f32 = 21.;
 /// See [`DRIVE_TILE_REM`].
 pub(super) const DRIVE_GAP_REM: f32 = 0.75;
 
-/// How much of a drive is used, as a whole percentage (`Math.round(((total - free) / total) * 100)`). A drive
-/// with no size reads 0. Free space above the size (which Windows never reports) counts as nothing used.
+/// How much of a drive is used, as a whole percentage (halves up). A drive with no size reads 0. Free space above the size (which Windows never reports) counts as nothing used.
 pub(super) fn used_percent(total: u64, free: u64) -> u32 {
     if total == 0 {
         return 0;
@@ -278,7 +277,7 @@ mod tests {
         assert_eq!(used_percent(0, 0), 0);
         assert_eq!(used_percent(100, 100), 0);
         assert_eq!(used_percent(100, 0), 100);
-        // 1 of 8 is 12.5%: Math.round gives 13.
+        // 1 of 8 is 12.5%: halves round up, to 13.
         assert_eq!(used_percent(8, 7), 13);
         // 1 of 3 is 33.33%: 33.
         assert_eq!(used_percent(3, 2), 33);

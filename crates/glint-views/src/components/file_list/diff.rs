@@ -47,8 +47,8 @@ pub fn diff_badge(status: DiffStatus) -> Option<DiffBadge> {
     Some(DiffBadge { label, title, tone })
 }
 
-/// The tint behind the badge and the color of its word (`bg-emerald-500/15 text-emerald-700 dark:text-emerald-300`;
-/// "Older" is `bg-muted text-muted-foreground`).
+/// The tint behind the badge and the color of its word: the badge's tone, or the muted colors for one without
+/// ("Older").
 #[must_use]
 pub fn colors(badge: &DiffBadge, t: &Tokens) -> (Hsla, Hsla) {
     match badge.tone {

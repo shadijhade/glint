@@ -71,8 +71,7 @@ pub(super) fn replace_placeholder(regex: bool) -> SharedString {
     }
 }
 
-/// A whole number as typed (`Number(text) || fallback`): nothing, or nothing readable, is `fallback`; a
-/// fraction loses its fraction.
+/// A whole number as typed: nothing, or nothing readable, is `fallback`; a fraction loses its fraction ("2.5" is 2).
 pub(in super::super) fn whole_number(text: &str, fallback: i64) -> i64 {
     let text = trim(text);
     if let Ok(n) = text.parse::<i64>() {

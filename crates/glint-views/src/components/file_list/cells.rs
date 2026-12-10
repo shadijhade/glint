@@ -47,7 +47,7 @@ pub(super) const PICTURE_AT: Pixels = px(12.);
 const HOT_FOR_MS: i64 = 3_600_000;
 /// A size bar only shows where it says something: 40% of the biggest here or more.
 const BAR_FROM: f64 = 40.;
-/// How many rows the biggest size is looked for in (`Math.min(rows.length, 4000)`).
+/// How many rows, from the first, the biggest size is looked for in.
 pub(super) const BIGGEST_OF: usize = 4000;
 
 /// A folder's size: the index's total for a search result (or the Recycle Bin's, with `located`), else its size
@@ -98,7 +98,7 @@ pub(super) fn size_percent(size: Option<u64>, max: u64) -> u32 {
     }
     let share = nearest_f64(size) / nearest_f64(max) * 100.;
     if share >= BAR_FROM {
-        // Math.round for positive values.
+        // To the nearest whole percent, halves up.
         saturating_u32((share + 0.5).floor())
     } else {
         0
@@ -891,7 +891,7 @@ fn peek_cell(i: usize, peek: &super::Peek, t: &Tokens) -> impl IntoElement {
         .test_support()
 }
 
-/// How long a flash lasts (`glint-flash`'s 1.15 s).
+/// How long a flash lasts.
 pub(super) const FLASH: std::time::Duration = std::time::Duration::from_millis(1150);
 
 /// How strong the flash's ring is `delta` (0 to 1) of the way through [`FLASH`]: full until a fifth of the way,

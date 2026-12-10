@@ -70,7 +70,7 @@ fn a_bar_shows_only_from_forty_percent_of_the_biggest() {
     assert_eq!(size_percent(Some(0), 100), 0);
     assert_eq!(size_percent(None, 100), 0);
     assert_eq!(size_percent(Some(5), 0), 0);
-    // Halves round up, as Math.round does.
+    // Halves round up.
     assert_eq!(size_percent(Some(405), 1000), 41);
 }
 

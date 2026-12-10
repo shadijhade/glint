@@ -983,7 +983,7 @@ pub struct MediaCells {
     pub album: String,
 }
 
-/// "1920 × 1080", or nothing when either is missing or 0 (`facts?.width && facts.height`).
+/// "1920 × 1080", or nothing when either is missing or 0.
 #[must_use]
 pub fn dimensions_text(facts: &MediaFacts) -> String {
     match (facts.width, facts.height) {

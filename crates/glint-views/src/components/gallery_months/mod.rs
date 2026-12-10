@@ -38,17 +38,17 @@ use std::path::PathBuf;
 /// Rows above this many are grouped into months on a background thread.
 const BACKGROUND_ABOVE: usize = 5_000;
 
-/// The narrowest window the months show in: Tailwind's `md` (48 rem).
+/// The narrowest window the months show in, in rems.
 const MIN_WIDTH_REM: f32 = 48.;
 
-/// A line of the list is this tall (`py-1` and `text-xs`, and a year's heading made the same height).
+/// A line of the list is this tall, a year's heading as well as a month.
 const LINE_HEIGHT_REM: f32 = 1.75;
 
 /// A month photos and videos were taken in.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Month {
     pub year: i64,
-    /// 0 for January, as JavaScript counts.
+    /// 0 for January to 11 for December.
     pub index: u32,
     pub count: usize,
     /// Its first photo or video, in the order shown (the path).
@@ -77,8 +77,8 @@ pub fn months_of(rows: &Rows) -> Vec<Month> {
     months
 }
 
-/// The local year and month (0 to 11) of a time in Unix milliseconds, from Windows' own time zone rules (what JS's
-/// `getFullYear()` and `getMonth()` read). A time Windows can't convert falls back to UTC.
+/// The local year and month (0 to 11) of a time in Unix milliseconds, by Windows' own time zone rules. A time
+/// Windows can't convert falls back to UTC.
 #[must_use]
 pub fn local_month(ms: i64) -> (i64, u32) {
     local_system_time(ms).map_or_else(
@@ -121,7 +121,7 @@ enum Line {
     Month(usize),
 }
 
-/// The years and months, with a heading before the first month of each year (`i === 0 || previous year differs`).
+/// The years and months, with a heading before the first month of each year.
 fn lines_of(months: &[Month]) -> Vec<Line> {
     let mut lines = Vec::with_capacity(months.len() + months.len() / 6 + 1);
     for (i, month) in months.iter().enumerate() {
@@ -365,7 +365,7 @@ impl GalleryMonths {
 
 impl Render for GalleryMonths {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // `hidden md:block`, and `if (months.length < 2) return null`.
+        // Only in a wide enough window, and only with two months or more to go to.
         let wide = window.viewport_size().width >= window.rem_size() * MIN_WIDTH_REM;
         if !self.is_shown() || !wide {
             return div().into_any_element();
@@ -401,7 +401,7 @@ impl Render for GalleryMonths {
             .border_color(t.border)
             .child(list)
             .vertical_scrollbar(&self.scroll);
-        // `border-s`: the left edge in English, the right in Arabic.
+        // A line on the edge the reading starts from: the left in English, the right in Arabic.
         if crate::i18n::is_rtl() {
             frame.border_r_1()
         } else {

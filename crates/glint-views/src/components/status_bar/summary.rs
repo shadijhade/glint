@@ -57,8 +57,7 @@ pub(crate) fn spectrum(entries: &[FileEntry]) -> Vec<Category> {
     spectrum_sized(entries, None)
 }
 
-/// `spectrum`, with the folder sizes measured for the folder: a folder weighs what was measured for it, or nothing
-/// (`sizes?.sizes.get(e.name) ?? 0`).
+/// `spectrum`, with the folder sizes measured for the folder: a folder weighs what was measured for it, or nothing.
 pub(crate) fn spectrum_sized(entries: &[FileEntry], sizes: Option<&SizeRun>) -> Vec<Category> {
     spectrum_sized_filtered(entries, sizes, false)
 }
@@ -532,7 +531,7 @@ pub(crate) fn thumbs_line(th: &Thumbs) -> SharedString {
 /// The thumbnails' hover text: how long the burst took, how fast, and from where.
 pub(crate) fn thumbs_title(th: &Thumbs) -> SharedString {
     let elapsed = format_duration(th.elapsed_ms);
-    // Math.round of the rate, halves up; no rate when no time has passed.
+    // The rate to the nearest whole, halves up; no rate when no time has passed.
     let rate = if th.elapsed_ms > 0.0 {
         (glint_model::num::nearest_f64(th.found) / (th.elapsed_ms / 1000.0) + 0.5).floor()
     } else {

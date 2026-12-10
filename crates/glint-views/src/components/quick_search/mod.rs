@@ -54,7 +54,7 @@ fn pause_for(text: &str, instant: bool) -> Duration {
 const COPIED_FOR: Duration = Duration::from_millis(1400);
 /// How far the pointer moves with the button down on a result before it is dragged out, in pixels.
 const DRAG_AFTER: f32 = 6.;
-/// `text-lg`: the query's size. The type scale in `theme::size` stops at `BASE`.
+/// The query's text size, larger than any in the type scale (`theme::size` stops at `SM`).
 const LG: Rems = rems(1.125);
 
 actions!(

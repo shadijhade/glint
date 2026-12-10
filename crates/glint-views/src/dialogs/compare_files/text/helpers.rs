@@ -29,7 +29,7 @@ pub(super) fn clipped(text: &str, max: usize) -> String {
     }
 }
 
-/// A pill-shaped group of options in the toolbar (`bg-foreground/[0.05] p-0.5`).
+/// A pill-shaped group of options in the toolbar, on a faint fill.
 pub(in super::super) fn pill(t: &theme::Tokens) -> Div {
     row()
         .gap(space(0.5))

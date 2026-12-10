@@ -166,7 +166,7 @@ impl PlayerView {
             .into_any_element()
     }
 
-    /// A song's cover (`size-44 rounded-md object-cover shadow-md`), or its kind's icon.
+    /// A song's cover, or its kind's icon.
     fn cover_view(&mut self, _t: &theme::Tokens, _window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         if let Some(cover) = self.cover.clone() {
             return div()

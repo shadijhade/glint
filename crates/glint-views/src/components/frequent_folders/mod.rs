@@ -317,7 +317,7 @@ impl FrequentFolders {
 impl Render for FrequentFolders {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.tiles.is_empty() {
-            // `return null`: nothing at all.
+            // Nothing at all.
             return div().into_any_element();
         }
         let t = theme::tokens(cx).clone();

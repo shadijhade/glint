@@ -658,7 +658,7 @@ impl Render for FileGrid {
             .child(self.header(sort, scope, cx))
             .child(body)
             .children((drop_over == Some(DropOver::Pane) && !scope.in_search).then(|| {
-                // `bg-primary/5 outline-2 outline-dashed outline-primary/60`
+                // A dashed accent outline over a faint accent fill.
                 div()
                     .id("file-grid-drop")
                     .test_support()

@@ -45,7 +45,7 @@ const RADIUS: i32 = 11;
 const CELL: f32 = 4.;
 /// The checks behind a transparent picture: a cell's size (a 16 px tile is 2 x 2 of these).
 const CHECK: f32 = 8.;
-/// `bg-zinc-950` and `bg-white`: what shows through a picture when the checks are off. (Not theme tokens: the
+/// Near black and white: what shows through a picture when the checks are off. (Not theme tokens: the
 /// backdrop is a choice about the picture, not about the app.)
 const DARK_BACKDROP: u32 = 0x09_09_0b;
 const LIGHT_BACKDROP: u32 = 0xff_ff_ff;
@@ -529,8 +529,8 @@ impl Drop for PictureView {
     }
 }
 
-/// The size a picture of `natural` pixels is drawn at in `area`: its own size, or smaller to fit (`max-h-full
-/// max-w-full`, never enlarged).
+/// The size a picture of `natural` pixels is drawn at in `area`: its own size, or smaller to fit, never
+/// enlarged.
 #[must_use]
 pub fn fit(natural: (f32, f32), area: (f32, f32)) -> (f32, f32) {
     let (w, h) = natural;

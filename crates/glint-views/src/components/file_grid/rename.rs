@@ -195,7 +195,6 @@ pub(super) fn box_element(view: &RenameView, t: &theme::Tokens) -> AnyElement {
         .w_full()
         .min_w_0()
         .flex_none()
-        // `rounded-sm border border-ring bg-background px-1`
         .rounded(theme::size::RADIUS_SM)
         .border_1()
         .border_color(t.ring)

@@ -2,8 +2,7 @@
 //! the window, a press on the empty part that turns into a rectangle selecting the rows it crosses, and the middle
 //! button's scrolling (`crate::components::autoscroll`).
 //!
-//! The web listened on `window` for both. Here a canvas under the list registers window-level mouse listeners
-//! while a press or a marquee is under way ([`FileList::tracking`] says so), so the drag follows the pointer
+//! A canvas under the list registers window-level mouse listeners while a press or a marquee is under way ([`FileList::tracking`] says so), so the drag follows the pointer
 //! wherever it goes in the window, and the button going up anywhere ends it.
 
 use super::{DragFromArchive, FileList, FileListEvent, Press, ROW_HEIGHT};
@@ -25,7 +24,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// A press that moves this far (pixels) with the button down is a drag (`Math.hypot(…) >= 6`).
+/// A press that moves this far (pixels, in a straight line) with the button down is a drag.
 pub(crate) const DRAG_AFTER: f32 = 6.;
 /// A marquee shows only once the pointer has moved this far on either axis (`< 4` on both: nothing yet).
 const MARQUEE_AFTER: f32 = 4.;

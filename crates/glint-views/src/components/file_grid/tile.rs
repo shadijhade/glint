@@ -330,7 +330,7 @@ impl Paint {
         let background = if easing {
             hsla(0., 0., 0., 0.)
         } else if dropping {
-            // `bg-primary/20 outline-primary`: the folder the files would go into.
+            // The folder the files would go into.
             t.primary.opacity(0.20)
         } else if selected {
             // Tinted with the accent; a quiet gray in the pane the keyboard isn't in.
@@ -340,7 +340,7 @@ impl Paint {
                 t.selected
             }
         } else if frame.flashed.contains(&entry.path) {
-            // `glint-flash`: just arrived (created, pasted, dropped, renamed).
+            // Just arrived (created, pasted, dropped, renamed).
             t.primary.opacity(0.25)
         } else {
             hsla(0., 0., 0., 0.)
@@ -893,7 +893,7 @@ fn top_badge(pill: impl IntoElement, t: &theme::Tokens) -> Div {
     }
 }
 
-/// A small mark on the thumbnail's bottom corner at the reading direction's end (`absolute bottom-0.5 end-0.5 size-4`).
+/// A small mark on the thumbnail's bottom corner at the reading direction's end.
 fn corner_mark(i: usize, what: &'static str, mark: Mark, _cx: &App) -> impl IntoElement {
     let corner = div()
         .id((SharedString::from(format!("file-grid-{what}")), i))

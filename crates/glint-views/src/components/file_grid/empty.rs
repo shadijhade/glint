@@ -65,7 +65,7 @@ pub(super) enum Empty {
 
 impl Empty {
     /// What a search says when it has nothing to draw, or `None` when its tiles speak for themselves. A failure
-    /// speaks over the tiles; the others only when there are none (`find?.error`, `find?.running && !rows.length`).
+    /// speaks over the tiles; the others only when there are none.
     pub(super) fn of_search(search: &Search, rows_empty: bool, show_hidden: bool) -> Option<Empty> {
         if !search.error.is_empty() {
             Some(Empty::SearchFailed {

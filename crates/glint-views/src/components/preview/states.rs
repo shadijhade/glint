@@ -9,7 +9,7 @@ use std::time::Duration;
 /// A spinner shows only for what takes a moment.
 const SPINNER_AFTER: Duration = Duration::from_millis(300);
 
-/// The middle of the pane: a column, centred, muted, `text-sm` (`Centered`). The caller adds the children.
+/// The middle of the pane: a column, centred, in small muted text. The caller adds the children.
 pub fn centered(cx: &App) -> Div {
     let t = theme::tokens(cx);
     col()
@@ -33,7 +33,7 @@ pub fn empty(cx: &App) -> impl IntoElement {
         .child(t!("This file is empty."))
 }
 
-/// A line of the pane's own words, in the middle of it, wrapped (`<p className="max-w-sm">`).
+/// A line of the pane's own words, in the middle of it, wrapped at 24 rem.
 pub fn sentence(text: impl Into<SharedString>) -> Div {
     div().max_w(rems(24.)).min_w_0().child(text.into())
 }

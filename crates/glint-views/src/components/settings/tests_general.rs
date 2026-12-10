@@ -281,7 +281,7 @@ fn history_counts_clear_and_come_back_with_undo(cx: &mut TestAppContext) {
     );
     // The notice has Undo, which brings it back.
     assert!(has(&mut visual, "Undo"));
-    // PORT NOTE: pressing the toast's Undo button never reached its handler under the headless pointer, in this
+    // Pressing the toast's Undo button never reached its handler under the headless pointer, in this
     // window's dialog layer, so what it does is driven here: it puts back exactly what was cleared.
     visual.update(|_, cx| {
         general::restore(

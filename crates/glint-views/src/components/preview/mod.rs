@@ -53,13 +53,13 @@ pub fn spot(cx: &mut gpui_kit::App, path: &str, line: u64) {
     });
 }
 
-/// The narrowest the resize handle drags the pane (`Math.max(256, …)`).
+/// The narrowest the resize handle drags the pane, in pixels.
 pub const MIN_WIDTH: f32 = 256.;
 
-/// The pane's width in pixels: the saved width, else `min(28%, 28rem)` of `container`, kept between
+/// The pane's width in pixels: the saved width, else 28% of `container` up to 28 rem, kept between
 /// `min(16rem, container - the list's share)` and `min(60%, container - the list's share)` so the list keeps
-/// 16 rem beside the sidebar (3 rem as a rail, 14 rem from `md`): `19rem` of the container, `30rem` when
-/// `medium`. As in CSS, the minimum wins over the maximum.
+/// 16 rem beside the sidebar (3 rem as a rail, 14 rem when `medium`): the list's share is 19 rem, 30 rem when
+/// `medium`. Where the two limits cross, the lower one wins.
 pub fn pane_width(saved: Option<f64>, container: f32, rem: f32, medium: bool) -> f32 {
     let list = if medium { 30. } else { 19. } * rem;
     let min = (16. * rem).min(container - list).max(0.);

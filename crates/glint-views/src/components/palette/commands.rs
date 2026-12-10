@@ -275,7 +275,7 @@ pub struct Selection {
 pub struct Panes {
     /// Two panes are showing.
     pub dual: bool,
-    /// The panes aren't of equal width (`dualSplit !== null`).
+    /// The panes aren't of equal width.
     pub uneven: bool,
 }
 

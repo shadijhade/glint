@@ -1,7 +1,6 @@
 //! The details view's columns as pixels: which ones fit, how wide each is, where a search result is.
 //!
-//! The web drew each row as a CSS grid; GPUI has no grid, so a row is a flex row whose cells have these widths (the
-//! name takes what's left). Everything here is pure, so it is easy to test.
+//! A row is a flex row whose cells have these widths (the name takes what's left). Everything here is pure, so it is easy to test.
 
 use glint_model::columns::{ColumnId, GridTrack, grid_tracks};
 use glint_model::paths::parent_path;
@@ -60,9 +59,9 @@ pub(super) fn set_saved_width(widths: &mut ColumnWidths, width: Column, value: O
     *slot = value;
 }
 
-/// A dragged width kept between the limits, in whole pixels (`Math.round(Math.min(480, Math.max(40, w)))`).
+/// A dragged width kept between [`MIN_WIDTH`] and [`MAX_WIDTH`], to the nearest whole pixel (halves up).
 pub(super) fn clamp_width(width: f32) -> f32 {
-    // Math.round rounds halves up; the limits are whole, so the clamp can come first.
+    // The limits are whole, so rounding after the clamp gives what rounding before it would.
     (width.clamp(MIN_WIDTH, MAX_WIDTH) + 0.5).floor()
 }
 
@@ -131,7 +130,8 @@ pub(super) fn relative_to(scope: &str) -> impl Fn(&str) -> String + use<> {
             return String::new();
         }
         if lower.starts_with(&format!("{base}\\")) || lower.starts_with(&format!("{base}/")) {
-            // `folder.slice(base.length + 1)` counted UTF-16 units; characters are what a folder name has.
+            // Counted in characters, not bytes: `base` is lowercased, and lowercasing can change a character's
+            // length in bytes.
             return folder.chars().skip(base.chars().count() + 1).collect();
         }
         folder
@@ -147,7 +147,7 @@ mod tests {
         assert_eq!(clamp_width(10.), 40.);
         assert_eq!(clamp_width(900.), 480.);
         assert_eq!(clamp_width(123.4), 123.);
-        // Halves round up, as Math.round does.
+        // Halves round up.
         assert_eq!(clamp_width(123.5), 124.);
     }
 

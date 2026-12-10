@@ -62,7 +62,7 @@ const SEEK_SMALL: f64 = 5.;
 const SEEK_BIG: f64 = 10.;
 /// How much the volume keys change the volume.
 const VOLUME_STEP: f64 = 0.1;
-/// The width of a recording's controls and waveform (`max-w-sm`).
+/// The width of a recording's controls and waveform, in `space` steps (24 rem).
 const NARROW: f32 = 96.;
 
 struct Bound;

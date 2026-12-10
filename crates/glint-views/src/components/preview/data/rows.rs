@@ -137,7 +137,7 @@ pub(super) fn value_at<'a>(values: &'a [JsonValue], root: usize, steps: &[usize]
     Some(value)
 }
 
-/// A value as `JSON.stringify(value, null, 2)` writes it (numbers as they were written).
+/// A value as indented JSON, two spaces a level (numbers as they were written).
 pub(super) fn pretty_json(value: &JsonValue) -> String {
     fn write(value: &JsonValue, indent: usize, out: &mut String) {
         match value {
