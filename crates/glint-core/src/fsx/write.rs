@@ -11,14 +11,14 @@ use std::time::Duration;
 
 /// Writes a temp file next to `path` and swaps it in (`ReplaceFileW` keeps the original's attributes,
 /// permissions and streams), so a write cut short by a full disk or a dropped share leaves the file
-/// as it was. A folder that doesn't allow a new file gets a plain write. The swap is tried five times.
-/// While it swaps, a reader can find no file, or be refused it, for a moment: Glint's own files go through
-/// [`write_whole`].
+/// as it was. A folder that doesn't allow a new file gets a plain write. A swap refused while another program holds
+/// the file is tried again, five tries in all. While it swaps, a reader can find no file, or be refused it, for a
+/// moment: Glint's own files go through [`write_whole`].
 ///
 /// # Errors
 ///
-/// When the temp file can't be made, or swapped in after five tries, or `path` isn't a file; a folder that refuses a
-/// new file gets a plain write, whose error is returned.
+/// When the temp file can't be made or swapped in, or `path` isn't a file; a folder that refuses a new file gets a
+/// plain write, whose error is returned.
 pub fn replace_contents(path: &Path, content: &[u8]) -> io::Result<()> {
     through_temp(path, content, |temp| {
         // A new file: there's nothing to replace (ReplaceFileW would fail), so the copy takes its name.
@@ -43,7 +43,7 @@ pub fn write_whole(path: &Path, content: &[u8]) -> io::Result<()> {
 /// What [`through_temp`] writes into the temp file, which is bytes or a function that writes them.
 pub(crate) trait Contents {
     /// What a write fails with.
-    type Error: From<io::Error>;
+    type Error: From<io::Error> + Transient;
 
     /// Writes the contents into the temp file, which is open to read too.
     ///
@@ -73,7 +73,7 @@ impl Contents for &[u8] {
 impl<F, E> Contents for F
 where
     F: FnOnce(&mut fs::File) -> Result<(), E>,
-    E: From<io::Error>,
+    E: From<io::Error> + Transient,
 {
     type Error = E;
 
@@ -86,9 +86,37 @@ where
     }
 }
 
-/// Writes `content` into a temp file next to `path`, then makes five tries of `swap`, which is given that file.
-/// A temp file that isn't written in full or swapped in is removed, unless a failed swap took away the file at
-/// `path`, as `ReplaceFileW` can, and then the temp file takes its place.
+/// An error that trying again may get past.
+pub(crate) trait Transient {
+    /// Whether trying again may get past it.
+    fn is_transient(&self) -> bool;
+}
+
+/// A file that another program holds for a moment: a virus scanner, an indexer or another copy of Glint reading or
+/// writing it.
+impl Transient for io::Error {
+    fn is_transient(&self) -> bool {
+        use windows::Win32::Foundation::{
+            ERROR_ACCESS_DENIED, ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION, ERROR_UNABLE_TO_REMOVE_REPLACED,
+            ERROR_USER_MAPPED_FILE,
+        };
+        // A file open without sharing its deletion makes a move over it fail as denied.
+        let held = [
+            ERROR_SHARING_VIOLATION,
+            ERROR_LOCK_VIOLATION,
+            ERROR_ACCESS_DENIED,
+            ERROR_UNABLE_TO_REMOVE_REPLACED,
+            ERROR_USER_MAPPED_FILE,
+        ];
+        self.raw_os_error()
+            .is_some_and(|code| held.iter().any(|held| held.0.cast_signed() == code))
+    }
+}
+
+/// Writes `content` into a temp file next to `path`, then tries `swap`, which is given that file, up to five times
+/// while it fails in a way that trying again may get past ([`Transient`]). A temp file that isn't written in full or
+/// swapped in is removed, unless a failed swap took away the file at `path`, as `ReplaceFileW` can, and then the temp
+/// file takes its place.
 ///
 /// The swap is the caller's, because files differ in what they must keep:
 ///
@@ -132,11 +160,10 @@ pub(crate) fn through_temp<C: Contents>(
     }
     // A file that is gone before the swap was moved or deleted by another program, not taken by a failed swap.
     let existed = path.exists();
-    // A virus scanner, an indexer or another copy of Glint reading or writing the file holds it for a moment.
     let mut failed = 0;
     let swapped = loop {
         match swap(&temp) {
-            Err(_) if failed < 4 => {
+            Err(e) if e.is_transient() && failed < 4 => {
                 failed += 1;
                 thread::sleep(Duration::from_millis(20 * failed));
             }
@@ -315,6 +342,36 @@ mod tests {
         assert!(swapped.is_err());
         assert!(!file.exists(), "the file moved away isn't brought back");
         assert_eq!(fs::read(&moved).unwrap(), b"old");
+        assert_eq!(fs::read_dir(&top).unwrap().count(), 1, "no temp file is left");
+        let _ = fs::remove_dir_all(&top);
+    }
+
+    /// A swap is tried again only while another program may hold the file. A failure another try can't get past is
+    /// given back at once.
+    #[test]
+    fn only_a_swap_refused_for_a_held_file_is_tried_again() {
+        use windows::Win32::Foundation::ERROR_SHARING_VIOLATION;
+        let top = std::env::temp_dir().join(format!("glint-replace-tries-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&top);
+        fs::create_dir_all(&top).unwrap();
+        let file = top.join("f.txt");
+        fs::write(&file, b"old").unwrap();
+        let tries = std::cell::Cell::new(0);
+        let failing = |error: fn() -> io::Error| {
+            tries.set(0);
+            let swapped = through_temp(&file, b"new".as_slice(), |_| {
+                tries.set(tries.get() + 1);
+                Err(error())
+            });
+            assert!(swapped.is_err());
+            tries.get()
+        };
+        assert_eq!(
+            failing(|| io::Error::from_raw_os_error(ERROR_SHARING_VIOLATION.0.cast_signed())),
+            5
+        );
+        assert_eq!(failing(|| io::ErrorKind::InvalidData.into()), 1);
+        assert_eq!(fs::read(&file).unwrap(), b"old");
         assert_eq!(fs::read_dir(&top).unwrap().count(), 1, "no temp file is left");
         let _ = fs::remove_dir_all(&top);
     }

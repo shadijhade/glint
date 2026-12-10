@@ -12,7 +12,7 @@ use super::pack::{Counted, Item, Tally, check_read, items_of, marks_entries, mar
 use super::read::{Format, MAX_ENTRIES, zip_failure, zip_name};
 use super::tree::clean_path;
 use super::{Failure, Skipped, is_inside, locate};
-use crate::fsx;
+use crate::fsx::{self, Transient};
 use glint_model::marks::BESIDE_NAME;
 use glint_model::marks::lines::{BESIDE_MAX_BYTES, Beside, Line, read_beside};
 use glint_model::paths::into_text;
@@ -70,6 +70,14 @@ enum WriteError {
     Source(Failure),
     /// The new archive didn't read back as written, or couldn't be swapped in.
     Add(Error),
+}
+
+/// Only a swap refused while another program holds the archive may get through when tried again. An archive that
+/// changed stays changed.
+impl Transient for WriteError {
+    fn is_transient(&self) -> bool {
+        matches!(self, WriteError::Add(Error::Swap(e)) if e.is_transient())
+    }
 }
 
 impl From<CompressError> for WriteError {
@@ -901,6 +909,16 @@ mod tests {
         assert!(matches!(result, Err(ArchiveError::Add(Error::Changed))), "{result:?}");
         assert!(fs::read(&zip).unwrap().ends_with(b"more"), "the other write is kept");
         assert_eq!(fs::read_dir(&*dir).unwrap().count(), 1, "no temp file is left");
+    }
+
+    /// The swap is tried again only while another program may hold the archive: one that changed stays changed.
+    #[test]
+    fn only_a_swap_refused_for_a_held_archive_is_tried_again() {
+        use windows::Win32::Foundation::ERROR_SHARING_VIOLATION;
+        let held = io::Error::from_raw_os_error(ERROR_SHARING_VIOLATION.0.cast_signed());
+        assert!(WriteError::Add(Error::Swap(held)).is_transient());
+        assert!(!WriteError::Add(Error::Changed).is_transient());
+        assert!(!WriteError::Add(Error::Swap(io::ErrorKind::NotFound.into())).is_transient());
     }
 
     #[test]
