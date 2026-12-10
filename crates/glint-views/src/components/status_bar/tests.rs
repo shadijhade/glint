@@ -273,11 +273,30 @@ fn the_details_name_how_the_folder_was_read_and_its_kinds(cx: &mut TestAppContex
     assert_eq!(role_of(&mut setup.visual, "What's in this folder"), Some(Role::Group));
     // The fake disk reads a folder in 1.5 ms, from the drive.
     assert_eq!(
-        role_of(&mut setup.visual, "Folder read · from the drive: 1.5 ms"),
+        role_of(&mut setup.visual, "Folder read · from the drive, 1.5 ms"),
         Some(Role::Group)
     );
     // The folder's kinds: a segment per kind, named with its count.
     assert!(has(&mut setup.visual, "Folders: 1 (click to filter)"));
+}
+
+#[gpui_kit::test]
+fn a_stage_of_the_details_is_said_with_the_languages_separators(cx: &mut TestAppContext) {
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
+    go(&mut setup, "C:\\a");
+    click(&mut setup, "status-bar-details");
+    let (label, role) = speaking(Language::Pseudo, || {
+        let stages = summary::stages(&bar_summary(&setup));
+        let read = stages.first().expect("the folder was read");
+        // The pseudo-language words the catalog's "{line} · {part}" as "[{line} · {part} ·]", and its
+        // "{line}, {part}" as "[{line}, {part} ·]".
+        let label = format!("[[{} · {} ·], {} ·]", read.label, read.detail, format_duration(read.ms));
+        let role = role_of(&mut setup.visual, &label);
+        (label, role)
+    });
+    assert_eq!(role, Some(Role::Group), "{label}");
 }
 
 #[gpui_kit::test]
@@ -480,7 +499,7 @@ fn the_thumbnails_of_the_grid_show_in_the_bar_once_they_come(cx: &mut TestAppCon
     assert_eq!(role_of(&mut setup.visual, &counted), Some(Role::Status));
     click(&mut setup, "status-bar-details");
     let stage = summary::thumbs_stage(&burst).expect("done thumbnails have a stage");
-    let row = format!("{} · {}: {}", stage.label, stage.detail, format_duration(stage.ms));
+    let row = format!("{} · {}, {}", stage.label, stage.detail, format_duration(stage.ms));
     assert_eq!(role_of(&mut setup.visual, &row), Some(Role::Group));
 
     // In the list there is no grid, so the bar says nothing about thumbnails.
@@ -531,7 +550,7 @@ fn the_details_time_the_folder_sizes_after_reading_the_folder(cx: &mut TestAppCo
             .elements()
             .iter()
             .filter_map(|element| element.label())
-            .filter(|label| label.contains(" · ") && label.contains(": "))
+            .filter(|label| label.contains(" · ") && label.contains(", "))
             .map(str::to_string)
             .collect()
     });

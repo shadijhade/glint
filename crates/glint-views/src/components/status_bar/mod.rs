@@ -22,7 +22,7 @@ mod tests_aware;
 use crate::components::file_grid::thumbnail::{self, Thumbnails};
 use crate::explorer::{self, Explorer};
 use crate::kit::prelude::*;
-use crate::{clipboard, t, theme};
+use crate::{clipboard, i18n, t, theme};
 use glint_model::entries::FileEntry;
 use glint_model::format::plural;
 use glint_model::paths::into_text;
@@ -519,13 +519,13 @@ fn timing_block(s: &Summary, thumbs: Option<&Thumbs>, t: &theme::Tokens) -> Opti
                     .child(t!("How long it took")),
             )
             .children(stage_rows.iter().enumerate().map(|(i, stage)| {
-                let line = format!("{} · {}", stage.label, stage.detail);
+                let line = i18n::join(&[&stage.label, &stage.detail], i18n::Separator::Dot);
                 let time = glint_model::format::format_duration(stage.ms);
                 let fraction = glint_model::num::nearest_f32((stage.ms / max_ms).clamp(0.06, 1.0));
                 col()
                     .id(("status-stage", i))
                     .role(Role::Group)
-                    .aria_label(format!("{line}: {time}"))
+                    .aria_label(i18n::join(&[&line, &time], i18n::Separator::Comma))
                     .test_support()
                     .gap(space(0.5))
                     .child(
