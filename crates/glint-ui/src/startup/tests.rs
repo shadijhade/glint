@@ -338,26 +338,48 @@ fn the_archive_reading_notice_comes_with_stop_follows_the_read_and_goes_when_it_
     assert_eq!(w.notifications(), 0);
 }
 
+/// The explorer in `C:\b` on a fake disk, with the stand-in main window: what [`Paste::start`] pastes into.
+struct Paste {
+    window: VisualTestContext,
+    disk: FakeDisk,
+}
+
+impl Paste {
+    fn open(cx: &mut TestAppContext) -> Paste {
+        cx.update(testing::init);
+        let disk = FakeDisk::new();
+        disk.folder("C:\\", vec![]);
+        disk.folder("C:\\a", vec![file("C:\\a", "one.txt", 1, 1)]);
+        disk.folder("C:\\b", vec![]);
+        cx.update(|cx| init_with(cx, disk.source()));
+        let (mut window, _) = testing::open_window(cx, |_, cx| cx.new(|_| Blank));
+        window.update(|window, cx| cx.set_global(MainWindow(window.window_handle())));
+        let opened = cx.update(|cx| explorer::explorer(cx).update(cx, |e, cx| e.init_explorer(Vec::new(), cx)));
+        window.foreground_executor().block_test(opened);
+        let went = cx.update(|cx| {
+            explorer::explorer(cx).update(cx, |e, cx| {
+                e.navigate_task(Location::from_path("C:\\b"), explorer::NavOptions::default(), cx)
+            })
+        });
+        window.foreground_executor().block_test(went);
+        Paste { window, disk }
+    }
+
+    /// Starts pasting `C:\a\one.txt`, which stays under way until the gate given back closes.
+    fn start(&mut self, cx: &mut TestAppContext) -> (async_channel::Sender<()>, Task<()>) {
+        let gate = self.disk.hold_ops();
+        self.disk.set_clipboard(&["C:\\a\\one.txt"], false);
+        let pasting = cx.update(|cx| explorer::explorer(cx).update(cx, |e, cx| e.paste(None, cx)));
+        self.window.run_until_parked();
+        assert_eq!(cx.update(|cx| explorer::explorer(cx).read(cx).busy_count()), 1);
+        (gate, pasting)
+    }
+}
+
 #[gpui_kit::test]
 fn an_update_waits_for_a_file_operation_to_end_and_says_so(cx: &mut TestAppContext) {
-    use crate::explorer::fake::FakeDisk;
     let _guard = testing::lock();
-    cx.update(testing::init);
-    let disk = FakeDisk::new();
-    disk.folder("C:\\", vec![]);
-    disk.folder("C:\\a", vec![file("C:\\a", "one.txt", 1, 1)]);
-    disk.folder("C:\\b", vec![]);
-    cx.update(|cx| init_with(cx, disk.source()));
-    let (mut window, _) = testing::open_window(cx, |_, cx| cx.new(|_| Blank));
-    window.update(|window, cx| cx.set_global(MainWindow(window.window_handle())));
-    let opened = cx.update(|cx| explorer::explorer(cx).update(cx, |e, cx| e.init_explorer(Vec::new(), cx)));
-    window.foreground_executor().block_test(opened);
-    let went = cx.update(|cx| {
-        explorer::explorer(cx).update(cx, |e, cx| {
-            e.navigate_task(Location::from_path("C:\\b"), explorer::NavOptions::default(), cx)
-        })
-    });
-    window.foreground_executor().block_test(went);
+    let mut paste = Paste::open(cx);
 
     // Nothing running: it goes ahead at once, with no notice.
     let ran = Rc::new(std::cell::Cell::new(0));
@@ -366,11 +388,8 @@ fn an_update_waits_for_a_file_operation_to_end_and_says_so(cx: &mut TestAppConte
     assert_eq!(ran.get(), 1);
 
     // A paste under way: what is asked for meanwhile waits, and the notice says why.
-    let gate = disk.hold_ops();
-    disk.set_clipboard(&["C:\\a\\one.txt"], false);
-    let pasting = cx.update(|cx| explorer::explorer(cx).update(cx, |e, cx| e.paste(None, cx)));
-    window.run_until_parked();
-    assert_eq!(cx.update(|cx| explorer::explorer(cx).read(cx).busy_count()), 1);
+    let (gate, pasting) = paste.start(cx);
+    let window = &mut paste.window;
     for _ in 0..2 {
         let again = ran.clone();
         cx.update(|cx| when_operations_done(cx, Box::new(move |_| again.set(again.get() + 1))));
@@ -383,9 +402,7 @@ fn an_update_waits_for_a_file_operation_to_end_and_says_so(cx: &mut TestAppConte
     // The paste ends: each goes ahead once, the notice goes, and nothing listens to the explorer for them any more.
     gate.close();
     window.foreground_executor().block_test(pasting);
-    testing::settle(&mut window, "each wait ran once the operation ended", |_| {
-        ran.get() == 3
-    });
+    testing::settle(window, "each wait ran once the operation ended", |_| ran.get() == 3);
     assert_eq!(ran.get(), 3, "each ran once, not more");
     assert!(cx.update(|cx| !cx.has_global::<OperationsWait>()), "the wait is over");
     // The notice leaves once its exit has played.
@@ -393,6 +410,38 @@ fn an_update_waits_for_a_file_operation_to_end_and_says_so(cx: &mut TestAppConte
     window.run_until_parked();
     let said = window.update(|window, cx| window.notifications(cx).len());
     assert_eq!(said, 0, "the notice is gone");
+}
+
+#[gpui_kit::test]
+fn restart_now_pressed_twice_during_a_file_operation_asks_once(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut paste = Paste::open(cx);
+    let (gate, pasting) = paste.start(cx);
+    // Each go-ahead says when it runs, and holds a token that tells when it was let go.
+    let went = Rc::new(RefCell::new(Vec::new()));
+    let first = Rc::new(());
+    for (press, token) in [(1, first.clone()), (2, Rc::new(()))] {
+        let went = went.clone();
+        let go = move |_: &mut App| {
+            drop(token);
+            went.borrow_mut().push(press);
+        };
+        cx.update(|cx| confirm_quit_for_update(cx, Box::new(go)));
+    }
+    assert_eq!(
+        Rc::strong_count(&first),
+        1,
+        "the second press took the first one's place"
+    );
+    gate.close();
+    paste.window.foreground_executor().block_test(pasting);
+    testing::settle(&mut paste.window, "the operation ended", |_| !went.borrow().is_empty());
+    paste.window.run_until_parked();
+    assert_eq!(*went.borrow(), [2], "the questions came once, for the last press");
+    assert!(
+        cx.update(|cx| !cx.has_global::<UpdateWaiting>()),
+        "nothing waits any more"
+    );
 }
 
 #[test]

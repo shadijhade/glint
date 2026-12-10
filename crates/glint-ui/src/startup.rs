@@ -528,10 +528,29 @@ fn when_operations_done(cx: &mut App, then: AfterOperations) {
     });
 }
 
+/// The updater's go-ahead while it waits for the file operations to end ([`confirm_quit_for_update`]).
+struct UpdateWaiting(Box<dyn FnOnce(&mut App)>);
+
+impl Global for UpdateWaiting {}
+
 /// The updater's question before it quits to install: file operations end first, then the questions before quitting,
-/// then `go` only on yes (at once when nothing is in the way).
+/// then `go` only on yes (at once when nothing is in the way). Asked again while the operations run (Restart now
+/// pressed twice), `go` takes the waiting one's place, so the questions come once.
 fn confirm_quit_for_update(cx: &mut App, go: Box<dyn FnOnce(&mut App)>) {
-    when_operations_done(cx, Box::new(move |cx| ask_quit_for_update(cx, go)));
+    let waiting = cx.has_global::<UpdateWaiting>();
+    cx.set_global(UpdateWaiting(go));
+    if waiting {
+        return;
+    }
+    when_operations_done(
+        cx,
+        Box::new(|cx| {
+            if cx.has_global::<UpdateWaiting>() {
+                let UpdateWaiting(go) = cx.remove_global::<UpdateWaiting>();
+                ask_quit_for_update(cx, go);
+            }
+        }),
+    );
 }
 
 /// [`confirm_quit_for_update`] once no operation runs: a copy still in the queue asks first.
