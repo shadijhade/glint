@@ -174,7 +174,10 @@ fn a_quick_rename_renames_every_item_at_once_and_offers_undo(cx: &mut TestAppCon
     );
     assert!(!is_open(&mut visual), "nothing needed the dialog");
     settle(&mut visual, "the notification", |cx| has(cx, "Undo"));
-    assert_eq!(next_undo(&mut visual, &explorer).as_deref(), Some("rename of 2 items"));
+    assert_eq!(
+        next_undo(&mut visual, &explorer),
+        Some(explorer::UndoWhat::BatchRename(2))
+    );
 }
 
 #[gpui_kit::test]

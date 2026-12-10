@@ -2,7 +2,7 @@
 //! the slow work that is running, the copy queue's jobs as last seen and the New menu's kinds.
 
 use super::ops_types::{NewKind, Working};
-use super::undo_types::{UndoAction, UndoId};
+use super::undo_types::{UndoAction, UndoId, UndoWhat};
 use gpui_kit::Task;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -15,8 +15,7 @@ pub(super) const UNDO_MOST: usize = 50;
 /// One step Ctrl+Z can take back.
 pub(super) struct UndoStep {
     pub id: UndoId,
-    /// "move of 3 items", as in "Undid the move of 3 items".
-    pub label: String,
+    pub what: UndoWhat,
     pub action: UndoAction,
 }
 

@@ -196,8 +196,8 @@ fn compress_makes_a_zip_next_to_the_item_named_after_it_selects_it_and_starts_re
     assert_eq!(h.read(cx, Explorer::busy_count), 0);
 
     // Ctrl+Z recycles the archive.
-    let (id, label) = h.next_undo(cx).expect("undo was remembered");
-    assert_eq!(label, "compression into “one.zip”");
+    let (id, what) = h.next_undo(cx).expect("undo was remembered");
+    assert_eq!(what, UndoWhat::Compress("one.zip".into()));
     h.task(cx, |e, cx| e.undo(Some(id), cx));
     assert!(!h.disk.exists("C:\\a\\one.zip"));
     assert_eq!(h.disk.bin_names(), ["one.zip"]);
@@ -547,8 +547,8 @@ fn extract_here_makes_a_folder_next_to_the_archive_selects_it_and_undo_recycles_
     assert_eq!(h.selected(cx), ["C:\\a\\أرشيف"]);
     assert!(h.said().iter().all(|n| matches!(n, ArchiveNotice::Ended { .. })));
 
-    let (id, label) = h.next_undo(cx).expect("undo was remembered");
-    assert_eq!(label, "extraction of “أرشيف.zip”");
+    let (id, what) = h.next_undo(cx).expect("undo was remembered");
+    assert_eq!(what, UndoWhat::Extract("أرشيف.zip".into()));
     h.task(cx, |e, cx| e.undo(Some(id), cx));
     assert!(!h.disk.exists("C:\\a\\أرشيف"));
     assert_eq!(h.disk.bin_names(), ["أرشيف"]);
@@ -564,8 +564,8 @@ fn extracting_a_single_compressed_file_shows_the_file_itself(cx: &mut TestAppCon
     assert!(h.disk.exists("C:\\a\\notes.txt"));
     assert_eq!(h.selected(cx), ["C:\\a\\notes.txt"]);
     assert_eq!(
-        h.next_undo(cx).map(|(_, l)| l),
-        Some("extraction of “notes.txt.gz”".to_string())
+        h.next_undo(cx).map(|(_, what)| what),
+        Some(UndoWhat::Extract("notes.txt.gz".into()))
     );
 }
 

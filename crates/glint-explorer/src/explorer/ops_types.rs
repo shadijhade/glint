@@ -6,7 +6,7 @@
 //! name is the last part of a path (`base_name`, which keeps the whole path for a drive).
 
 use super::types::TabId;
-use super::undo_types::UndoId;
+use super::undo_types::{UndoId, UndoWhat};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
@@ -189,8 +189,8 @@ pub enum Working {
     Deleting(usize),
     /// `Restoring {what}…`
     Restoring(usize),
-    /// `Undoing the {label}…`
-    Undoing(String),
+    /// `Undoing the move of 3 items…`, worded from what the step was.
+    Undoing(UndoWhat),
 }
 
 /// The slow-work toast comes and goes. The workspace shows a loading notice with the words of
@@ -332,15 +332,15 @@ pub enum OpNotice {
     },
     /// Takes away the toast that offered Undo, which has done its job.
     DismissUndo,
-    /// Success, id "undone": `Undid the {label}`.
+    /// Success, id "undone": `Undid the move of 3 items`, worded from what the step was.
     Undid {
-        /// What the step was called (for example `move`).
-        label: String,
+        /// What the step was.
+        what: UndoWhat,
     },
-    /// Error, id "undone", with `message` as the description: `Couldn't undo the {label}`.
+    /// Error, id "undone", with `message` as the description: `Couldn't undo the move of 3 items`.
     UndoFailed {
-        /// What the step was called.
-        label: String,
+        /// What the step was.
+        what: UndoWhat,
         /// Why it failed, as the description.
         message: String,
     },

@@ -6,14 +6,13 @@ use super::happened::open_what_happened;
 use super::words::notice_words_for;
 use crate::dialogs::action_run::CoreError;
 use crate::explorer::tags;
-use crate::explorer::{UndoAction, UndoId};
+use crate::explorer::{UndoAction, UndoId, UndoWhat};
 use crate::kit::prelude::*;
 use crate::platform::window_state;
 use crate::platform::window_state::ProgressState;
 use crate::{core_bridge, explorer, state, t};
 use glint_core::marks::apply::apply_labels;
 use glint_core::marks::{ImportPlan, ImportReport, Progress};
-use glint_model::format::plural;
 use glint_model::marks::Label;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -106,9 +105,9 @@ enum Ended {
     Done(ImportReport, Option<UndoId>),
 }
 
-/// The import's one Undo step and its words: the marks as they were, and the labels as they were when the import
+/// The import's one Undo step and what it is: the marks as they were, and the labels as they were when the import
 /// changed them (`Sequence([Labels, Marks])`, run marks first), else `Marks` alone; none when nothing changed.
-pub(super) fn undo_step(report: &ImportReport, before: Vec<Label>, made: Vec<Label>) -> Option<(String, UndoAction)> {
+pub(super) fn undo_step(report: &ImportReport, before: Vec<Label>, made: Vec<Label>) -> Option<(UndoWhat, UndoAction)> {
     let marks = (!report.befores.is_empty()).then(|| UndoAction::Marks(report.befores.clone()));
     let labels = (before != made).then_some(UndoAction::Labels { before, made });
     let action = match (labels, marks) {
@@ -116,12 +115,11 @@ pub(super) fn undo_step(report: &ImportReport, before: Vec<Label>, made: Vec<Lab
         (Some(one), None) | (None, Some(one)) => one,
         (None, None) => return None,
     };
-    let what = if report.befores.is_empty() {
-        t!("import of labels")
-    } else {
-        t!("import of {what}", what = plural(report.befores.len(), "item"))
+    let what = match report.befores.len() {
+        0 => UndoWhat::ImportLabels,
+        n => UndoWhat::Import(n),
     };
-    Some((what.to_string(), action))
+    Some((what, action))
 }
 
 /// What an applied import gives the app, whatever became of the window it was started in: the plan's labels in the

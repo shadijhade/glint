@@ -788,9 +788,9 @@ fn the_folder_shown_has_paste_undo_new_and_the_folders_tools() {
     // Nothing to undo: greyed out, plain. Something: it says what it takes back.
     assert_eq!(find(&menu, "Undo").map(|e| e.disabled), Some(true));
     let mut with_undo = shown_folder();
-    with_undo.data.undo = Some("copy".into());
+    with_undo.data.undo = Some(explorer::UndoWhat::Copy(2));
     let menu = folder_menu(&Location::from_path("C:\\x"), true, &with_undo);
-    assert_eq!(find(&menu, "Undo the copy").map(|e| e.disabled), Some(false));
+    assert_eq!(find(&menu, "Undo the copy of 2 items").map(|e| e.disabled), Some(false));
     assert_eq!(labels(submenu(&menu, "Inspect & check")), ["Recent changes"]);
 }
 
@@ -1825,7 +1825,11 @@ fn the_folder_menus_undo_says_what_the_explorer_would_take_back(cx: &mut TestApp
     let explorer = ui.explorer.clone();
     ui.visual.update(|_, cx| {
         explorer.update(cx, |e, cx| {
-            e.remember_undo("copy of 2 items", explorer::UndoAction::Recycle(Vec::new()), cx);
+            e.remember_undo(
+                explorer::UndoWhat::Copy(2),
+                explorer::UndoAction::Recycle(Vec::new()),
+                cx,
+            );
         });
     });
     ui.open_background(at(100., 10.));

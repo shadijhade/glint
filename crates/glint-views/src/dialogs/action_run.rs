@@ -245,7 +245,7 @@ struct UndoSteps {
 
 /// Records how to take back what `report` made: what it made is recycled and the files it replaced come back
 /// from the Recycle Bin, as one step. `None` when it made nothing or there is no explorer.
-fn record_undo(report: &Report, what: &str, cx: &mut App) -> Option<UndoSteps> {
+fn record_undo(report: &Report, what: explorer::UndoWhat, cx: &mut App) -> Option<UndoSteps> {
     if report.made.is_empty() {
         return None;
     }
@@ -277,18 +277,14 @@ fn undo_action(made: Vec<PathBuf>, replaced: Vec<explorer::MoveItem>) -> explore
 /// The Undo offer of an action's notification.
 struct ActionUndoToast;
 
-/// Keeps how to take back what `report` made, for Ctrl+Z (`record_undo`), and shows the notification that offers
-/// Undo for 8 s: its button takes the step back.
-pub fn offer_undo(report: &Report, what: &str, window: &mut Window, cx: &mut App) {
+/// Keeps how to take back what `report` made, for Ctrl+Z (`record_undo`), and shows the notification that says
+/// `done`, with an Undo button for 8 s.
+pub fn offer_undo(report: &Report, what: explorer::UndoWhat, done: SharedString, window: &mut Window, cx: &mut App) {
     let Some(UndoSteps { explorer, step }) = record_undo(report, what, cx) else {
         return;
     };
-    let mut label = what.to_string();
-    if let Some(first) = label.get_mut(..1) {
-        first.make_ascii_uppercase();
-    }
     let key = glint_model::num::usize_from_u64(step.0);
-    let note = Notification::success(SharedString::from(label))
+    let note = Notification::success(done)
         .id1::<ActionUndoToast>(key)
         .action(move |_, _, _| {
             let explorer = explorer.clone();
@@ -404,12 +400,11 @@ mod undo_tests {
         let _guard = testing::lock();
         let (disk, e) = setup(cx);
         cx.update(|cx| {
-            record_undo(&report(false), "compression of 1 file", cx);
+            record_undo(&report(false), explorer::UndoWhat::ConvertToUtf8(1), cx);
         });
         assert_eq!(
-            e.read_with(cx, |e, _| e.next_undo().map(|(_, l)| l.to_string()))
-                .as_deref(),
-            Some("compression of 1 file")
+            e.read_with(cx, |e, _| e.next_undo().map(|(_, what)| what.clone())),
+            Some(explorer::UndoWhat::ConvertToUtf8(1))
         );
         let task = e.update(cx, |e, cx| e.undo(None, cx));
         cx.foreground_executor().block_test(task);
@@ -423,7 +418,7 @@ mod undo_tests {
         let _guard = testing::lock();
         let (disk, e) = setup(cx);
         cx.update(|cx| {
-            record_undo(&report(true), "compression of 1 file", cx);
+            record_undo(&report(true), explorer::UndoWhat::ConvertToUtf8(1), cx);
         });
         let task = e.update(cx, |e, cx| e.undo(None, cx));
         cx.foreground_executor().block_test(task);
@@ -445,7 +440,10 @@ mod undo_tests {
         assert!(e.read_with(cx, |e, _| e.next_undo().is_none()));
         let mut none = report(true);
         none.made.clear();
-        assert!(cx.update(|cx| record_undo(&none, "x", cx)).is_none());
+        assert!(
+            cx.update(|cx| record_undo(&none, explorer::UndoWhat::ConvertToUtf8(1), cx))
+                .is_none()
+        );
         assert!(e.read_with(cx, |e, _| e.next_undo().is_none()));
     }
 }

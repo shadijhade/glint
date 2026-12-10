@@ -620,7 +620,7 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
         known: e.known_folders().iter().map(|k| (k.id, k.path.clone())).collect(),
         drives: e.drives().to_vec(),
         other_pane: e.other_pane_folder().map(|(_, folder)| Location::from_path(folder)),
-        undo: e.next_undo().map(|(_, label)| label.to_string()),
+        undo: e.next_undo().map(|(_, what)| what.clone()),
         pair: Facts::read(e, false, settings)
             .pair
             .map(|p| ((p.left, p.left_name), (p.right, p.right_name))),

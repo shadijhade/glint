@@ -287,13 +287,13 @@ fn history_comparing_and_undo_use_actions_when_they_have_them() {
     assert!(matches!(&history.run, Run::Action(make) if make().name() == gpui_kit::Action::name(&shows_history)));
     let mut inputs = with_selected(&["a.txt", "b.txt"]);
     inputs.pair = Some(((path("a.txt"), "a.txt".into()), (path("b.txt"), "b.txt".into())));
-    inputs.undo = Some("copy".into());
+    inputs.undo = Some(crate::explorer::UndoWhat::Copy(2));
     let commands = actions(&inputs);
     let compare = find(&commands, "compare-files").unwrap();
     assert_eq!(compare.label.as_ref(), "Compare “a.txt” and “b.txt”");
     assert!(matches!(&compare.run, Run::Action(make) if make().name() == gpui_kit::Action::name(&keys::CompareFiles)));
     let undo = find(&commands, "undo").unwrap();
-    assert_eq!(undo.label.as_ref(), "Undo the copy");
+    assert_eq!(undo.label.as_ref(), "Undo the copy of 2 items");
     assert!(matches!(&undo.run, Run::Action(make) if make().name() == gpui_kit::Action::name(&keys::Undo)));
 }
 

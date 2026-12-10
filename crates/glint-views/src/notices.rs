@@ -5,9 +5,11 @@
 //!
 //! The workspace calls these from its subscription to the explorer, with the main window at hand. The one
 //! exception is [`service_update`]: start-up calls it once, after the first folders are open. [`kept`] says when a
-//! change the person asked for, to what Glint keeps, wasn't made.
+//! change the person asked for, to what Glint keeps, wasn't made. [`undo`] words an Undo step wherever a sentence
+//! names it.
 
 pub mod kept;
+pub mod undo;
 
 use crate::components::settings::{Backend as _, CoreBackend, Fut as SettingsFut, IndexInfo};
 use crate::components::status_bar::index::IndexError;
@@ -113,11 +115,9 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
             let message = t!("Restored {what}", what = items(*count));
             return offer_undo(undo_offer(message, *undo), *undo, window, cx);
         }
-        OpNotice::Undid { label } => {
-            Notification::success(t!("Undid the {label}", label = label.clone())).id::<UndoneToast>()
-        }
-        OpNotice::UndoFailed { label, message } => Notification::error(message.clone())
-            .title(t!("Couldn't undo the {label}", label = label.clone()))
+        OpNotice::Undid { what } => Notification::success(undo::undid(what)).id::<UndoneToast>(),
+        OpNotice::UndoFailed { what, message } => Notification::error(message.clone())
+            .title(undo::failed(what))
             .id::<UndoneToast>(),
         OpNotice::NothingToUndo => Notification::info(t!("Nothing to undo")).id::<UndoneToast>(),
         OpNotice::OnClipboard { count, mode } => {
@@ -244,7 +244,7 @@ pub fn busy(event: &BusyEvent, window: &mut Window, cx: &mut App) {
                 Working::Moving(count) => t!("Moving {what}…", what = items(*count)),
                 Working::Deleting(count) => t!("Deleting {what}…", what = items(*count)),
                 Working::Restoring(count) => t!("Restoring {what}…", what = items(*count)),
-                Working::Undoing(label) => t!("Undoing the {label}…", label = label.clone()),
+                Working::Undoing(what) => undo::undoing(what),
             };
             window.push_notification(
                 Notification::info(message)

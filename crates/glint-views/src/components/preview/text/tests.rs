@@ -423,8 +423,8 @@ fn with_explorer(cx: &mut VisualTestContext) -> Entity<crate::explorer::Explorer
     })
 }
 
-fn next_undo(cx: &VisualTestContext, explorer: &Entity<crate::explorer::Explorer>) -> Option<String> {
-    explorer.read_with(cx, |e, _| e.next_undo().map(|(_, label)| label.to_string()))
+fn next_undo(cx: &VisualTestContext, explorer: &Entity<crate::explorer::Explorer>) -> Option<UndoWhat> {
+    explorer.read_with(cx, |e, _| e.next_undo().map(|(_, what)| what.clone()))
 }
 
 fn old_arabic_read() -> TextRead {
@@ -564,7 +564,7 @@ fn converting_asks_core_for_the_file_as_read_offers_undo_and_reads_it_again(cx: 
         Some(vec![("C:\\old\\a.txt".to_string(), Some("windows-1256".to_string()))])
     );
     // Ctrl+Z (and the notification's Undo) take it back.
-    assert_eq!(next_undo(&visual, &explorer).as_deref(), Some("converting it to UTF-8"));
+    assert_eq!(next_undo(&visual, &explorer), Some(UndoWhat::ConvertToUtf8(1)));
     // The file is read again as detected, not as the old encoding.
     assert_eq!(
         read_asked.lock().ok().and_then(|a| a.last().cloned()),
@@ -602,10 +602,7 @@ fn several_files_are_one_undo_step_and_a_failure_is_not_one(cx: &mut TestAppCont
         asked.lock().ok().map(|a| a.clone()),
         Some(vec![("C:\\old\\a.txt|C:\\old\\b.txt".to_string(), None)])
     );
-    assert_eq!(
-        next_undo(&visual, &explorer).as_deref(),
-        Some("converting 2 files to UTF-8")
-    );
+    assert_eq!(next_undo(&visual, &explorer), Some(UndoWhat::ConvertToUtf8(2)));
 
     // A file core couldn't convert makes nothing to undo, and the task says so.
     let failed = Report {
@@ -617,8 +614,8 @@ fn several_files_are_one_undo_step_and_a_failure_is_not_one(cx: &mut TestAppCont
     assert!(!visual.foreground_executor().block_test(task));
     visual.run_until_parked();
     assert_eq!(
-        next_undo(&visual, &explorer).as_deref(),
-        Some("converting 2 files to UTF-8"),
+        next_undo(&visual, &explorer),
+        Some(UndoWhat::ConvertToUtf8(2)),
         "nothing new to undo"
     );
 }

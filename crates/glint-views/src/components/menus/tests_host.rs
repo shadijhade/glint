@@ -823,7 +823,7 @@ fn a_folder_that_cannot_undo_says_so() {
         Some("Nothing to undo")
     );
     let mut c = FolderCtx::default();
-    c.data.undo = Some("copy of 2 items".into());
+    c.data.undo = Some(crate::explorer::UndoWhat::Copy(2));
     let menu = folder_menu(&Location::from_path("C:\\x"), true, &c);
     assert_eq!(
         find(&menu, "Undo the copy of 2 items").map(|e| (e.disabled, e.why_not.clone())),

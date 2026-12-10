@@ -5,10 +5,10 @@ use super::words::Digest;
 use super::words::{became_words, notice_words};
 use super::{ImportDialog, open_with, show_dialog};
 use crate::dialogs::action_run::{CoreError, Fut};
-use crate::explorer::UndoAction;
 use crate::explorer::fake::{FakeDisk, folder};
 use crate::explorer::tags;
 use crate::explorer::{Explorer, FakeUndoRunner, NavOptions};
+use crate::explorer::{UndoAction, UndoWhat};
 use crate::kit::prelude::*;
 use crate::testing::{self, Host};
 use crate::{explorer, i18n, state};
@@ -263,9 +263,9 @@ impl Rig {
             .read_with(&self.visual, |view, _| view.source_line().map(|l| l.to_string()))
     }
 
-    fn next_undo(&mut self) -> Option<String> {
+    fn next_undo(&mut self) -> Option<UndoWhat> {
         let explorer = self.explorer.clone()?;
-        explorer.read_with(&self.visual, |e, _| e.next_undo().map(|(_, label)| label.to_string()))
+        explorer.read_with(&self.visual, |e, _| e.next_undo().map(|(_, what)| what.clone()))
     }
 }
 
@@ -540,7 +540,7 @@ fn import_asks_apply_once_with_the_plan_shown_then_says_tags_changed_remembers_o
         }]
     );
     assert!(!rig.is_open(), "Import closes the dialog");
-    assert_eq!(rig.next_undo().as_deref(), Some("import of 2 items"));
+    assert_eq!(rig.next_undo(), Some(UndoWhat::Import(2)));
     assert_eq!(notice_words(&report), "Marked 2 · 61 waiting · 33 not found");
     assert!(rig.has("Undo") && rig.has("What happened"), "the notice offers both");
     // The step, taken back, puts the befores.
@@ -902,11 +902,7 @@ fn undo_it(rig: &mut Rig) {
 fn undo_of_an_import_that_renamed_and_added_labels_puts_marks_and_labels_back_in_one_step(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut rig, before, befores) = labelled_import(cx);
-    assert_eq!(
-        rig.next_undo().as_deref(),
-        Some("import of 2 items"),
-        "one step, one label"
-    );
+    assert_eq!(rig.next_undo(), Some(UndoWhat::Import(2)), "one step, for both");
     let made = rig.visual.update(|_, cx| state::settings(cx).labels.clone());
     assert!(made.iter().any(|l| l.name == "红色" && l.was == ["Red"]) && made.iter().any(|l| l.name == "天蓝色"));
     undo_it(&mut rig);
@@ -950,7 +946,7 @@ fn an_arabic_label_the_import_made_is_put_back_by_undo_as_it_was() {
     assert_eq!(made.len(), before.len() + 1);
     let report = ImportReport::default();
     let (what, action) = undo_step(&report, before.clone(), made.clone()).expect("a step for labels alone");
-    assert_eq!(what, "import of labels");
+    assert_eq!(what, UndoWhat::ImportLabels);
     assert_eq!(action, UndoAction::Labels { before, made });
 }
 
@@ -962,10 +958,7 @@ fn an_import_that_changed_no_label_makes_a_marks_step_as_before_and_one_that_cha
         ..ImportReport::default()
     };
     let step = undo_step(&report, labels.clone(), labels.clone());
-    assert_eq!(
-        step,
-        Some(("import of 1 item".to_string(), UndoAction::Marks(report.befores)))
-    );
+    assert_eq!(step, Some((UndoWhat::Import(1), UndoAction::Marks(report.befores))));
     assert_eq!(undo_step(&ImportReport::default(), labels.clone(), labels), None);
 }
 

@@ -75,7 +75,7 @@
 //! | `ops.rs` | copy, move, delete, drops, the busy toast |
 //! | `ops_state.rs` | the file operations' state in the [`Explorer`] |
 //! | `undo.rs` | Ctrl+Z |
-//! | `undo_types.rs` | Undo's types: [`UndoId`], [`UndoAction`], [`UndoRunner`]… |
+//! | `undo_types.rs` | Undo's types: [`UndoId`], [`UndoWhat`], [`UndoAction`], [`UndoRunner`]… |
 //! | `clipboard.rs` | cut, copy and paste |
 //! | `queue.rs` | the copy queue: queueing files, a finished job |
 //! | `recycle.rs` | the Recycle Bin: restore, delete for good, empty |

@@ -444,7 +444,7 @@ fn the_success_message_counts_the_items_and_the_milliseconds() {
     assert_eq!(applied(2, 1.5).message(), "Renamed 2 items in 1.5 ms");
     assert_eq!(applied(1, 0.04).message(), "Renamed 1 item in 0.0 ms");
     assert_eq!(applied(1234, 12.34).message(), "Renamed 1,234 items in 12.3 ms");
-    assert_eq!(applied(3, 1.0).label(), "rename of 3 items");
+    assert_eq!(applied(3, 1.0).undo_what(), explorer::UndoWhat::BatchRename(3));
 }
 
 #[test]
@@ -548,8 +548,8 @@ fn with_explorer(cx: &mut VisualTestContext) -> (Entity<explorer::Explorer>, Arc
 }
 
 /// What Ctrl+Z would take back now.
-fn next_undo(cx: &mut VisualTestContext, explorer: &Entity<explorer::Explorer>) -> Option<String> {
-    explorer.read_with(cx, |e, _| e.next_undo().map(|(_, label)| label.to_string()))
+fn next_undo(cx: &mut VisualTestContext, explorer: &Entity<explorer::Explorer>) -> Option<explorer::UndoWhat> {
+    explorer.read_with(cx, |e, _| e.next_undo().map(|(_, what)| what.clone()))
 }
 
 fn has(cx: &mut VisualTestContext, label: &str) -> bool {
@@ -868,8 +868,8 @@ fn renaming_asks_core_for_the_changed_pairs_closes_and_offers_undo(cx: &mut Test
     let step = kept.and_then(|(_, step)| step).expect("the batch has a step");
     assert_eq!(kept.map(|(renamed, _)| renamed), Some(2));
     assert_eq!(
-        explorer.read_with(&visual, |e, _| e.next_undo().map(|(id, l)| (id, l.to_string()))),
-        Some((step, "rename of 2 items".to_string()))
+        explorer.read_with(&visual, |e, _| e.next_undo().map(|(id, what)| (id, what.clone()))),
+        Some((step, explorer::UndoWhat::BatchRename(2)))
     );
     // The person is told, with an Undo button.
     settle(&mut visual, "the notification", |cx| has(cx, "Undo"));
@@ -901,7 +901,7 @@ fn ctrl_z_takes_the_batch_back_and_withdraws_the_dialogs_undo_last_batch(cx: &mu
     // Something else was done first: the batch is the newer step.
     explorer.update(&mut visual, |e, cx| {
         e.remember_undo(
-            "copy of 1 item",
+            explorer::UndoWhat::Copy(1),
             explorer::UndoAction::Recycle(vec!["C:\\Photos\\x".into()]),
             cx,
         );
@@ -915,7 +915,10 @@ fn ctrl_z_takes_the_batch_back_and_withdraws_the_dialogs_undo_last_batch(cx: &mu
     settle(&mut visual, "the dialog closing", |cx| {
         !is_open(cx) && !fake.batches().is_empty()
     });
-    assert_eq!(next_undo(&mut visual, &explorer).as_deref(), Some("rename of 2 items"));
+    assert_eq!(
+        next_undo(&mut visual, &explorer),
+        Some(explorer::UndoWhat::BatchRename(2))
+    );
 
     // Ctrl+Z: the batch goes back first, the copy is still there to undo after it.
     let task = explorer.update(&mut visual, |e, cx| e.undo(None, cx));
@@ -923,7 +926,7 @@ fn ctrl_z_takes_the_batch_back_and_withdraws_the_dialogs_undo_last_batch(cx: &mu
     visual.run_until_parked();
     assert_eq!(runner.renamed().len(), 1);
     assert_eq!(runner.renamed()[0][0].to, "C:\\Photos\\IMG_0001.jpg");
-    assert_eq!(next_undo(&mut visual, &explorer).as_deref(), Some("copy of 1 item"));
+    assert_eq!(next_undo(&mut visual, &explorer), Some(explorer::UndoWhat::Copy(1)));
 
     // The dialog no longer offers to undo what Ctrl+Z already took back.
     let _again = open_items(&mut visual, &fake, photos(), &[]);

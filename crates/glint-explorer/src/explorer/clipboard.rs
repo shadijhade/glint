@@ -11,7 +11,7 @@ use super::ops::{notify_failed, run_op_busy};
 use super::ops_types::{ArchiveJob, ClipboardMode, Failing, FileOp, JobKind, OpNotice, Working};
 use super::queue::queue_take;
 use super::types::{ExplorerEvent, TabId};
-use super::undo_types::UndoAction;
+use super::undo_types::{UndoAction, UndoWhat};
 use glint_core::fsx::{Unreported, unreported};
 use glint_model::entries::child_path;
 use glint_model::paths::{base_name, into_text, is_folder_path};
@@ -305,7 +305,7 @@ pub(super) async fn link_into(
                 glint_core::links::Kind::Clone => UndoAction::Recycle(vec![link.clone()]),
                 _ => UndoAction::RemoveLinks(vec![link.clone()]),
             };
-            last = Some(this.remember_undo(format!("link “{}”", base_name(&made.path)), undo, cx));
+            last = Some(this.remember_undo(UndoWhat::Link(base_name(&made.path).to_owned()), undo, cx));
         }
         if !report.made.is_empty() {
             cx.emit(ExplorerEvent::Operation(OpNotice::Linked {
@@ -368,7 +368,7 @@ async fn paste_as_file(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, dest: Pat
     let navigation = this
         .update(cx, |this, cx| {
             this.remember_undo(
-                format!("paste of “{}”", base_name(&into_text(&made))),
+                UndoWhat::Paste(base_name(&into_text(&made)).to_owned()),
                 UndoAction::Recycle(vec![made.clone()]),
                 cx,
             );

@@ -8,7 +8,7 @@ mod groups;
 
 use crate::actions::{self, Binding};
 use crate::components::menus::MenuEvent;
-use crate::explorer::{Drive, KnownId, TabId};
+use crate::explorer::{Drive, KnownId, TabId, UndoWhat};
 use crate::kit::prelude::*;
 use crate::theme::Tailwind;
 use crate::{i18n, t};
@@ -335,8 +335,8 @@ pub struct Inputs {
     pub focus_path: Option<String>,
     /// The folder open in the other pane, when things can be copied or moved into it.
     pub other_pane: Option<Location>,
-    /// What Undo would take back, in a few words.
-    pub undo: Option<String>,
+    /// What Undo would take back.
+    pub undo: Option<UndoWhat>,
     /// Files or folders are on the clipboard: Paste as link is offered.
     pub files_on_clipboard: bool,
     /// The two files Ctrl+M compares: path and name, left then right.

@@ -127,8 +127,8 @@ fn pasting_copies_into_the_open_folder_selects_the_copies_and_offers_undo(cx: &m
     assert!(h.disk.clipboard().is_some());
 
     // Undo recycles the copies instead of deleting them for good.
-    let (id, label) = h.next_undo(cx).expect("undo was remembered");
-    assert_eq!(label, "copy of 2 items");
+    let (id, what) = h.next_undo(cx).expect("undo was remembered");
+    assert_eq!(what, UndoWhat::Copy(2));
     assert_eq!(Some(id), h.last_undo());
     h.task(cx, |e, cx| e.undo(Some(id), cx));
     assert_eq!(h.disk.names("C:\\b"), ["b1.txt"]);
@@ -136,7 +136,7 @@ fn pasting_copies_into_the_open_folder_selects_the_copies_and_offers_undo(cx: &m
     assert_eq!(h.names(cx), ["b1.txt"], "the folder on screen is read again");
     assert!(h.said().contains(&OpNotice::DismissUndo));
     assert!(h.said().contains(&OpNotice::Undid {
-        label: "copy of 2 items".into()
+        what: UndoWhat::Copy(2)
     }));
     assert_eq!(h.next_undo(cx), None);
 }
@@ -171,8 +171,8 @@ fn pasting_cut_files_moves_them_clears_the_clipboard_and_undo_moves_them_back(cx
         OpNotice::Moved { count: 1, dest, .. } if dest == "C:\\c"
     )));
 
-    let (_, label) = h.next_undo(cx).expect("undo");
-    assert_eq!(label, "move of 1 item");
+    let (_, what) = h.next_undo(cx).expect("undo");
+    assert_eq!(what, UndoWhat::Move(1));
     h.task(cx, |e, cx| e.undo(None, cx));
     assert!(h.disk.exists("C:\\a\\تقرير.pdf"), "Undo puts it back where it was");
     assert!(!h.disk.exists("C:\\c\\تقرير.pdf"));
@@ -282,8 +282,8 @@ fn pasting_with_no_files_makes_a_file_of_the_picture_or_text_and_starts_renaming
         Some(Path::new("C:\\c\\Pasted text 2026-11-10.txt"))
     );
     assert_eq!(
-        h.next_undo(cx).map(|(_, l)| l).as_deref(),
-        Some("paste of “Pasted text 2026-11-10.txt”")
+        h.next_undo(cx).map(|(_, what)| what),
+        Some(UndoWhat::Paste("Pasted text 2026-11-10.txt".into()))
     );
     // Ctrl+Z takes the pasted file out again (it goes to the Recycle Bin).
     h.task(cx, |e, cx| e.undo(None, cx));
@@ -516,8 +516,16 @@ fn paste_as_link_links_what_is_on_the_clipboard_and_each_link_is_its_own_undo_st
     assert_eq!(h.selected(cx), ["one.txt", "two.txt"]);
 
     // Ctrl+Z takes the last link away, then the one before: the links only, through the links' own undo.
+    assert_eq!(
+        h.next_undo(cx).map(|(_, what)| what),
+        Some(UndoWhat::Link("two.txt".into()))
+    );
     h.task(cx, |e, cx| e.undo(None, cx));
     assert_eq!(runner.links_removed(), [vec![PathBuf::from("C:\\b\\two.txt")]]);
+    assert_eq!(
+        h.next_undo(cx).map(|(_, what)| what),
+        Some(UndoWhat::Link("one.txt".into()))
+    );
     h.task(cx, |e, cx| e.undo(None, cx));
     assert_eq!(runner.links_removed().len(), 2);
     assert_eq!(runner.links_removed()[1], [PathBuf::from("C:\\b\\one.txt")]);
@@ -838,7 +846,7 @@ fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx
         ["b1.txt", "one.txt"],
         "the folder it went into is read again"
     );
-    assert_eq!(h.next_undo(cx).map(|(_, l)| l).as_deref(), Some("copy of 1 item"));
+    assert_eq!(h.next_undo(cx).map(|(_, what)| what), Some(UndoWhat::Copy(1)));
 
     // Told again (the queue repeats every job in each event): nothing new happens.
     let before = h.said().len();
@@ -869,7 +877,7 @@ fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx
         ),
     );
     assert!(h.said().iter().any(|n| matches!(n, OpNotice::Moved { count: 1, .. })));
-    assert_eq!(h.next_undo(cx).map(|(_, l)| l).as_deref(), Some("move of 1 item"));
+    assert_eq!(h.next_undo(cx).map(|(_, what)| what), Some(UndoWhat::Move(1)));
     h.task(cx, |e, cx| e.undo(None, cx));
     assert!(matches!(h.disk.ops().last(), Some(FileOp::MoveBack { items })
         if items.len() == 1 && items[0].folder == Path::new("C:\\a") && items[0].name == "two.txt"));
@@ -906,7 +914,7 @@ fn deleting_recycles_selects_the_next_item_and_undo_restores(cx: &mut TestAppCon
             .iter()
             .any(|n| matches!(n, OpNotice::Recycled { count: 1, .. }))
     );
-    assert_eq!(h.next_undo(cx).map(|(_, l)| l).as_deref(), Some("deletion of 1 item"));
+    assert_eq!(h.next_undo(cx).map(|(_, what)| what), Some(UndoWhat::Delete(1)));
 
     h.task(cx, |e, cx| e.undo(None, cx));
     assert!(h.disk.exists("C:\\a\\one.txt"));
@@ -1296,8 +1304,8 @@ fn f2_renames_the_focused_item_and_enter_commits_the_new_name(cx: &mut TestAppCo
         OpNotice::Renamed { to, .. } if to == "C:\\a\\تقرير نهائي.pdf"
     )));
     assert_eq!(
-        h.next_undo(cx).map(|(_, l)| l).as_deref(),
-        Some("rename to “تقرير نهائي.pdf”")
+        h.next_undo(cx).map(|(_, what)| what),
+        Some(UndoWhat::Rename("تقرير نهائي.pdf".into()))
     );
 
     // Undo gives the old name back.
@@ -1538,8 +1546,8 @@ fn a_new_folder_is_made_selected_and_named_in_place(cx: &mut TestAppContext) {
     assert_eq!(h.selected(cx), ["New folder"]);
     assert_eq!(h.renaming(cx).as_deref(), Some(Path::new("C:\\c\\New folder")));
     assert_eq!(
-        h.next_undo(cx).map(|(_, l)| l).as_deref(),
-        Some("new folder “New folder”")
+        h.next_undo(cx).map(|(_, what)| what),
+        Some(UndoWhat::NewFolder("New folder".into()))
     );
     // Another one is numbered like Explorer does.
     h.run(cx, Explorer::cancel_rename);
@@ -1550,8 +1558,8 @@ fn a_new_folder_is_made_selected_and_named_in_place(cx: &mut TestAppContext) {
     h.task(cx, |e, cx| e.new_item(NewItem::File, cx));
     assert!(h.disk.exists("C:\\c\\New Text Document.txt"));
     assert_eq!(
-        h.next_undo(cx).map(|(_, l)| l).as_deref(),
-        Some("new file “New Text Document.txt”")
+        h.next_undo(cx).map(|(_, what)| what),
+        Some(UndoWhat::NewFile("New Text Document.txt".into()))
     );
     // Undo recycles the newest.
     h.task(cx, |e, cx| e.undo(None, cx));
@@ -1629,8 +1637,8 @@ fn a_folder_made_by_a_name_is_selected_as_it_is_and_numbered_when_the_name_is_ta
     assert_eq!(h.selected(cx), ["2026-12-05"]);
     assert_eq!(h.renaming(cx), None, "no name to ask for");
     assert_eq!(
-        h.next_undo(cx).map(|(_, l)| l).as_deref(),
-        Some("new folder “2026-12-05”")
+        h.next_undo(cx).map(|(_, what)| what),
+        Some(UndoWhat::NewFolder("2026-12-05".into()))
     );
     // The same name again, later that day.
     h.task(cx, |e, cx| e.new_folder_named("2026-12-05", cx));
@@ -1695,8 +1703,8 @@ fn the_new_menu_makes_files_of_its_kinds_and_an_apps_own_file_is_not_renamed_at_
         Some(Path::new("C:\\c\\New Microsoft Word Document.docx"))
     );
     assert_eq!(
-        h.next_undo(cx).map(|(_, l)| l).as_deref(),
-        Some("new file “New Microsoft Word Document.docx”")
+        h.next_undo(cx).map(|(_, what)| what),
+        Some(UndoWhat::NewFile("New Microsoft Word Document.docx".into()))
     );
 
     // A kind whose app makes it: selected, not renamed.
@@ -1779,7 +1787,7 @@ fn restore_puts_items_back_where_they_were_even_into_a_folder_made_again(cx: &mu
             .any(|n| matches!(n, OpNotice::Restored { count: 2, .. }))
     );
     // Taking the restore back recycles them again.
-    assert_eq!(h.next_undo(cx).map(|(_, l)| l).as_deref(), Some("restore of 2 items"));
+    assert_eq!(h.next_undo(cx).map(|(_, what)| what), Some(UndoWhat::Restore(2)));
     h.task(cx, |e, cx| e.undo(None, cx));
     assert!(!h.disk.exists("C:\\a\\one.txt"));
     assert_eq!(h.disk.bin_names(), ["sub", "one.txt"]);
@@ -1829,7 +1837,7 @@ fn deleting_for_good_in_the_recycle_bin_asks_first_then_selects_the_next_item(cx
     assert_eq!(h.names(cx), ["two.txt"]);
     assert!(matches!(h.disk.ops().last(), Some(FileOp::Purge { paths }) if paths == std::slice::from_ref(&first.path)));
     // Purging offers no Undo.
-    assert_eq!(h.next_undo(cx).map(|(_, l)| l).as_deref(), Some("deletion of 2 items"));
+    assert_eq!(h.next_undo(cx).map(|(_, what)| what), Some(UndoWhat::Delete(2)));
 
     // Things that aren't in the bin aren't asked about.
     let asks = h.events().len();
@@ -1896,25 +1904,30 @@ fn undo_takes_back_the_newest_step_first_and_remembers_only_the_newest_fifty(cx:
     let ids: Vec<UndoId> = (0..53)
         .map(|n| {
             h.run(cx, |e, cx| {
-                e.remember_undo(format!("step {n}"), UndoAction::Recycle(vec![]), cx)
+                e.remember_undo(UndoWhat::Copy(n), UndoAction::Recycle(vec![]), cx)
             })
         })
         .collect();
-    assert_eq!(h.next_undo(cx), Some((ids[52], "step 52".to_string())));
+    assert_eq!(h.next_undo(cx), Some((ids[52], UndoWhat::Copy(52))));
     // The first three fell off.
     h.task(cx, |e, cx| e.undo(Some(ids[0]), cx));
     assert_eq!(h.said().last(), Some(&OpNotice::NothingToUndo));
     h.task(cx, |e, cx| e.undo(Some(ids[3]), cx));
-    assert_eq!(h.said().last(), Some(&OpNotice::Undid { label: "step 3".into() }));
+    assert_eq!(
+        h.said().last(),
+        Some(&OpNotice::Undid {
+            what: UndoWhat::Copy(3)
+        })
+    );
     // Default: the newest.
     h.task(cx, |e, cx| e.undo(None, cx));
     assert_eq!(
         h.said().last(),
         Some(&OpNotice::Undid {
-            label: "step 52".into()
+            what: UndoWhat::Copy(52)
         })
     );
-    assert_eq!(h.next_undo(cx), Some((ids[51], "step 51".to_string())));
+    assert_eq!(h.next_undo(cx), Some((ids[51], UndoWhat::Copy(51))));
 }
 
 #[gpui_kit::test]
@@ -1927,7 +1940,7 @@ fn a_failed_undo_is_told_and_the_step_is_not_kept(cx: &mut TestAppContext) {
     h.disk.fail_next("The file is in use");
     h.task(cx, |e, cx| e.undo(None, cx));
     assert!(h.said().contains(&OpNotice::UndoFailed {
-        label: "copy of 1 item".into(),
+        what: UndoWhat::Copy(1),
         message: "The file is in use".into()
     }));
     assert_eq!(h.next_undo(cx), None);
@@ -2171,7 +2184,7 @@ fn a_file_operation_called_directly_does_what_the_operations_above_do(cx: &mut T
     assert!(matches!(done, Ok(true)));
     assert!(h.disk.exists("C:\\b\\synced.txt") && h.disk.exists("C:\\a\\one.txt"));
     assert!(h.said().iter().any(|n| matches!(n, OpNotice::Synced { count: 1, .. })));
-    assert_eq!(h.next_undo(cx).map(|(_, l)| l).as_deref(), Some("sync of 1 item"));
+    assert_eq!(h.next_undo(cx).map(|(_, what)| what), Some(UndoWhat::Sync(1)));
     // A failure comes back to the caller.
     h.disk.fail_next("Nope");
     let failed = h.task(cx, |_, cx| Explorer::file_op(FileOp::Purge { paths: vec![] }, cx));

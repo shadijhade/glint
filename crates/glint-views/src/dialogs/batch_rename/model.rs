@@ -4,7 +4,7 @@ use super::engine::{
     Conflict, Item, MarkText, Media, Row, Rules, Simulation, mark_text, simulate, validate_target_name, wants_details,
     wants_marks,
 };
-use crate::explorer::{BatchPair, UndoAction, UndoId, try_explorer};
+use crate::explorer::{BatchPair, UndoAction, UndoId, UndoWhat, try_explorer};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{core_bridge, t};
@@ -117,9 +117,9 @@ impl Applied {
         )
     }
 
-    /// What Undo calls it: "rename of 3 items", as in "Undid the rename of 3 items".
-    pub(super) fn label(&self) -> String {
-        t!("rename of {what}", what = self.what()).to_string()
+    /// What it is as an Undo step.
+    pub(super) fn undo_what(&self) -> UndoWhat {
+        UndoWhat::BatchRename(self.renamed)
     }
 }
 
@@ -702,9 +702,9 @@ pub(super) fn remember(applied: &Applied, cx: &mut App) -> Option<UndoId> {
             to: pair.to.clone(),
         })
         .collect();
-    let label = applied.label();
+    let what = applied.undo_what();
     Some(explorer.update(cx, |explorer, cx| {
-        explorer.remember_undo(label, UndoAction::RenameBatch(pairs), cx)
+        explorer.remember_undo(what, UndoAction::RenameBatch(pairs), cx)
     }))
 }
 

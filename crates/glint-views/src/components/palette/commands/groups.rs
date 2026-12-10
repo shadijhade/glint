@@ -6,7 +6,7 @@ use super::{Change, Closed, Command, Inputs, Kind, Listing, Run, WorkspaceDo, sh
 use crate::actions;
 use crate::components::menus::MenuEvent;
 use crate::kit::prelude::*;
-use crate::{i18n, t};
+use crate::{i18n, notices, t};
 use glint_model::entries::is_closed;
 use glint_model::grid::{TILE_SIZES, TileSize, zoom_tiles};
 use glint_model::groups::{GROUP_BYS, GroupBy};
@@ -638,15 +638,14 @@ pub(super) fn basket_and_properties(
 /// Undo, Settings, shortcuts, remote connections and workspaces.
 pub(super) fn app_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
-    push(
-        inputs.undo.is_some(),
-        Command::action(
-            "undo",
-            t!("Undo the {label}", label = inputs.undo.clone().unwrap_or_default()),
-            I::Undo2,
-            || Box::new(actions::Undo),
-        ),
-    );
+    if let Some(what) = &inputs.undo {
+        push(
+            true,
+            Command::action("undo", notices::undo::command(what), I::Undo2, || {
+                Box::new(actions::Undo)
+            }),
+        );
+    }
     push(
         true,
         Command::action("settings", t!("Settings"), I::Settings, || {

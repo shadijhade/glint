@@ -10,7 +10,7 @@ use super::ops_state::{UNDO_MOST, UndoStep};
 use super::ops_types::{OpNotice, Working};
 use super::tags::{self, TagsChanged};
 use super::types::ExplorerEvent;
-use super::undo_types::{BatchPair, UndoAction, UndoFut, UndoId, UndoRun, UndoRunner};
+use super::undo_types::{BatchPair, UndoAction, UndoFut, UndoId, UndoRun, UndoRunner, UndoWhat};
 use crate::state;
 use glint_core::batch_rename::RenamePair;
 use glint_core::host;
@@ -76,16 +76,11 @@ impl Explorer {
         cx.set_global(RunnerOverride(runner));
     }
 
-    /// Keeps how to take back what was just done, for Ctrl+Z (the newest 50 steps). `label` completes "Undid the
-    /// {label}": "move of 3 items".
-    pub fn remember_undo(&mut self, label: impl Into<String>, action: UndoAction, cx: &mut Context<Self>) -> UndoId {
+    /// Keeps how to take back what was just done, and what it was, for Ctrl+Z (the newest 50 steps).
+    pub fn remember_undo(&mut self, what: UndoWhat, action: UndoAction, cx: &mut Context<Self>) -> UndoId {
         self.ops.undo_seq += 1;
         let id = UndoId(self.ops.undo_seq);
-        self.ops.undo.push(UndoStep {
-            id,
-            label: label.into(),
-            action,
-        });
+        self.ops.undo.push(UndoStep { id, what, action });
         if self.ops.undo.len() > UNDO_MOST {
             self.ops.undo.remove(0);
         }
@@ -93,10 +88,10 @@ impl Explorer {
         id
     }
 
-    /// What Ctrl+Z would take back now, if anything: its id and label.
+    /// What Ctrl+Z would take back now, if anything: its id and what it was.
     #[must_use]
-    pub fn next_undo(&self) -> Option<(UndoId, &str)> {
-        self.ops.undo.last().map(|s| (s.id, s.label.as_str()))
+    pub fn next_undo(&self) -> Option<(UndoId, &UndoWhat)> {
+        self.ops.undo.last().map(|s| (s.id, &s.what))
     }
 
     /// Whether `step` is still there to take back (a dialog that offers "Undo last batch" asks, as Ctrl+Z
@@ -123,8 +118,8 @@ impl Explorer {
         cx.emit(ExplorerEvent::UndoChanged);
         // What offered it (a toast with Undo) has done its job.
         cx.emit(ExplorerEvent::Operation(OpNotice::DismissUndo));
-        let label = step.label;
-        let busy = self.begin_busy(Working::Undoing(label.clone()), cx);
+        let what = step.what;
+        let busy = self.begin_busy(Working::Undoing(what.clone()), cx);
         let runs = step.action.runs();
         // Renamed items may be in folders that are not on screen as the active tab: each is read again.
         let folders = step.action.renamed_folders();
@@ -168,10 +163,10 @@ impl Explorer {
             this.update(cx, |this, cx| {
                 this.end_busy(busy, cx);
                 cx.emit(ExplorerEvent::Operation(match result {
-                    Ok(()) => OpNotice::Undid { label },
+                    Ok(()) => OpNotice::Undid { what },
                     // The notice carries words: the error becomes them here, where the undo is told.
                     Err(error) => OpNotice::UndoFailed {
-                        label,
+                        what,
                         message: error.to_string(),
                     },
                 }));
@@ -257,7 +252,7 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn one_undo_takes_back_a_whole_sequence_with_one_label(cx: &mut TestAppContext) {
+    fn one_undo_takes_back_a_whole_sequence_as_one_step(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         cx.update(testing::init);
         let disk = FakeDisk::new();
@@ -265,15 +260,15 @@ mod tests {
         disk.folder("C:\\a", vec![file("C:\\a", "new.txt", 1, 1)]);
         disk.folder("C:\\bin", vec![file("C:\\bin", "old.txt", 1, 1)]);
         let explorer = cx.update(|cx| cx.new(|cx| Explorer::new(disk.source(), cx)));
-        let id = explorer.update(cx, |e, cx| e.remember_undo("run of 1 file", sequence(), cx));
+        let id = explorer.update(cx, |e, cx| e.remember_undo(UndoWhat::ConvertToUtf8(1), sequence(), cx));
         cx.run_until_parked();
-        let ((got, label), steps) = explorer.read_with(cx, |e, _| {
+        let ((got, what), steps) = explorer.read_with(cx, |e, _| {
             (
-                e.next_undo().map(|(i, l)| (i, l.to_string())).unwrap(),
+                e.next_undo().map(|(i, what)| (i, what.clone())).unwrap(),
                 e.ops.undo.len(),
             )
         });
-        assert_eq!((got, label.as_str(), steps), (id, "run of 1 file", 1));
+        assert_eq!((got, what, steps), (id, UndoWhat::ConvertToUtf8(1), 1));
 
         let task = explorer.update(cx, |e, cx| e.undo(None, cx));
         cx.foreground_executor().block_test(task);
@@ -305,7 +300,7 @@ mod tests {
             })
             .detach();
         });
-        explorer.update(cx, |e, cx| e.remember_undo("run", sequence(), cx));
+        explorer.update(cx, |e, cx| e.remember_undo(UndoWhat::ConvertToUtf8(1), sequence(), cx));
         disk.fail_next("In use");
         let task = explorer.update(cx, |e, cx| e.undo(None, cx));
         cx.foreground_executor().block_test(task);
@@ -315,7 +310,7 @@ mod tests {
         assert_eq!(ran.len(), 1);
         assert!(matches!(ran[0], FileOp::Delete { .. }));
         assert!(told.borrow().contains(&OpNotice::UndoFailed {
-            label: "run".into(),
+            what: UndoWhat::ConvertToUtf8(1),
             message: "In use".into()
         }));
     }
@@ -422,10 +417,10 @@ mod tests {
         let _guard = testing::lock();
         let (disk, explorer, runner) = explorer_in_a(cx);
         let told = told_by(cx, &explorer);
-        let id = explorer.update(cx, |e, cx| e.remember_undo("rename of 2 items", batch(), cx));
+        let id = explorer.update(cx, |e, cx| e.remember_undo(UndoWhat::BatchRename(2), batch(), cx));
         assert_eq!(
-            explorer.read_with(cx, |e, _| e.next_undo().map(|(i, l)| (i, l.to_string()))),
-            Some((id, "rename of 2 items".to_string()))
+            explorer.read_with(cx, |e, _| e.next_undo().map(|(i, what)| (i, what.clone()))),
+            Some((id, UndoWhat::BatchRename(2)))
         );
         assert!(explorer.read_with(cx, |e, _| e.has_undo(id)));
         let listed = |disk: &FakeDisk| disk.listed().iter().filter(|f| f.as_str() == "C:\\a").count();
@@ -443,7 +438,7 @@ mod tests {
         );
         assert_eq!(disk.ops(), []);
         assert!(told.borrow().contains(&OpNotice::Undid {
-            label: "rename of 2 items".into()
+            what: UndoWhat::BatchRename(2)
         }));
         // The folder on screen was listed again, and the step is used up.
         assert!(listed(&disk) > before);
@@ -456,19 +451,19 @@ mod tests {
         let (disk, explorer, runner) = explorer_in_a(cx);
         explorer.update(cx, |e, cx| {
             e.remember_undo(
-                "copy of 1 item",
+                UndoWhat::Copy(1),
                 UndoAction::Recycle(vec!["C:\\a\\copy.txt".into()]),
                 cx,
             );
-            e.remember_undo("rename of 2 items", batch(), cx);
-            e.remember_undo("links to 3 items", links(), cx);
+            e.remember_undo(UndoWhat::BatchRename(2), batch(), cx);
+            e.remember_undo(UndoWhat::Link("link".into()), links(), cx);
         });
-        let next = |cx: &TestAppContext| explorer.read_with(cx, |e, _| e.next_undo().map(|(_, l)| l.to_string()));
+        let next = |cx: &TestAppContext| explorer.read_with(cx, |e, _| e.next_undo().map(|(_, what)| what.clone()));
         // Newest first, one Ctrl+Z each.
-        assert_eq!(next(cx).as_deref(), Some("links to 3 items"));
-        for expected in [Some("rename of 2 items"), Some("copy of 1 item"), None] {
+        assert_eq!(next(cx), Some(UndoWhat::Link("link".into())));
+        for expected in [Some(UndoWhat::BatchRename(2)), Some(UndoWhat::Copy(1)), None] {
             undo_now(cx, &explorer, None);
-            assert_eq!(next(cx).as_deref(), expected);
+            assert_eq!(next(cx), expected);
         }
         assert_eq!(runner.links_removed().len(), 1);
         assert_eq!(runner.renamed().len(), 1);
@@ -482,8 +477,8 @@ mod tests {
         let (_disk, explorer, runner) = explorer_in_a(cx);
         let (first, second) = explorer.update(cx, |e, cx| {
             (
-                e.remember_undo("extensions of 2 files", batch(), cx),
-                e.remember_undo("link to 1 item", links(), cx),
+                e.remember_undo(UndoWhat::BatchRename(2), batch(), cx),
+                e.remember_undo(UndoWhat::Link("link".into()), links(), cx),
             )
         });
         undo_now(cx, &explorer, Some(first));
@@ -497,11 +492,11 @@ mod tests {
         let _guard = testing::lock();
         let (_disk, explorer, runner) = explorer_in_a(cx);
         let told = told_by(cx, &explorer);
-        explorer.update(cx, |e, cx| e.remember_undo("rename of 2 items", batch(), cx));
+        explorer.update(cx, |e, cx| e.remember_undo(UndoWhat::BatchRename(2), batch(), cx));
         *runner.fail.lock().unwrap() = Some(UndoError::Rename(batch_rename::Error::NameTaken("one.txt".into())));
         undo_now(cx, &explorer, None);
         assert!(told.borrow().contains(&OpNotice::UndoFailed {
-            label: "rename of 2 items".into(),
+            what: UndoWhat::BatchRename(2),
             message: "“one.txt” already exists in this folder.".into()
         }));
         assert!(explorer.read_with(cx, |e, _| e.next_undo().is_none()));
@@ -523,7 +518,7 @@ mod tests {
         let _guard = testing::lock();
         let (disk, explorer, runner) = explorer_in_a(cx);
         let told = told_by(cx, &explorer);
-        let id = explorer.update(cx, |e, cx| e.remember_undo("label of 2 items", marks_step(), cx));
+        let id = explorer.update(cx, |e, cx| e.remember_undo(UndoWhat::Label(2), marks_step(), cx));
         undo_now(cx, &explorer, Some(id));
         let UndoAction::Marks(items) = marks_step() else {
             return;
@@ -531,7 +526,7 @@ mod tests {
         assert_eq!(runner.marks_put(), [items]);
         assert!(disk.ops().is_empty(), "no file operation ran");
         assert!(told.borrow().contains(&OpNotice::Undid {
-            label: "label of 2 items".into()
+            what: UndoWhat::Label(2)
         }));
         assert!(explorer.read_with(cx, |e, _| !e.has_undo(id)));
     }
@@ -541,14 +536,14 @@ mod tests {
         let _guard = testing::lock();
         let (_disk, explorer, runner) = explorer_in_a(cx);
         let told = told_by(cx, &explorer);
-        let id = explorer.update(cx, |e, cx| e.remember_undo("label of 2 items", marks_step(), cx));
+        let id = explorer.update(cx, |e, cx| e.remember_undo(UndoWhat::Label(2), marks_step(), cx));
         *runner.fail.lock().unwrap() = Some(UndoError::Marks {
             name: "1.txt".into(),
             reason: "read-only".into(),
         });
         undo_now(cx, &explorer, None);
         assert!(told.borrow().contains(&OpNotice::UndoFailed {
-            label: "label of 2 items".into(),
+            what: UndoWhat::Label(2),
             message: "1.txt: read-only".into()
         }));
         assert!(explorer.read_with(cx, |e, _| e.next_undo().is_none() && !e.has_undo(id)));
@@ -571,14 +566,14 @@ mod tests {
             .detach();
         });
         let both = || vec!["C:\\a\\1.txt".to_string(), "C:\\a\\2.txt".to_string()];
-        let id = explorer.update(cx, |e, cx| e.remember_undo("label of 2 items", marks_step(), cx));
+        let id = explorer.update(cx, |e, cx| e.remember_undo(UndoWhat::Label(2), marks_step(), cx));
         undo_now(cx, &explorer, Some(id));
         assert_eq!(*heard.borrow(), [both()]);
         *runner.fail.lock().unwrap() = Some(UndoError::Marks {
             name: "1.txt".into(),
             reason: "Some of the marks changed and some didn't: There is not enough space on the disk.".into(),
         });
-        let id = explorer.update(cx, |e, cx| e.remember_undo("label of 2 items", marks_step(), cx));
+        let id = explorer.update(cx, |e, cx| e.remember_undo(UndoWhat::Label(2), marks_step(), cx));
         undo_now(cx, &explorer, Some(id));
         assert_eq!(*heard.borrow(), [both(), both()]);
     }
@@ -634,7 +629,7 @@ mod tests {
         let (disk, explorer, _runner) = explorer_in_a(cx);
         let (step, before, made) = labels_step();
         cx.update(|cx| state::update(cx, |s| s.labels = made.clone()));
-        let id = explorer.update(cx, |e, cx| e.remember_undo("import of labels", step.clone(), cx));
+        let id = explorer.update(cx, |e, cx| e.remember_undo(UndoWhat::ImportLabels, step.clone(), cx));
         undo_now(cx, &explorer, Some(id));
         assert_eq!(cx.update(|cx| state::settings(cx).labels.clone()), before);
         assert!(disk.ops().is_empty(), "no file operation ran");
@@ -642,7 +637,7 @@ mod tests {
         let mut theirs = made;
         theirs[1].name = "Mine".into();
         cx.update(|cx| state::update(cx, |s| s.labels = theirs.clone()));
-        let id = explorer.update(cx, |e, cx| e.remember_undo("import of labels", step, cx));
+        let id = explorer.update(cx, |e, cx| e.remember_undo(UndoWhat::ImportLabels, step, cx));
         undo_now(cx, &explorer, Some(id));
         assert_eq!(cx.update(|cx| state::settings(cx).labels.clone()), theirs);
     }

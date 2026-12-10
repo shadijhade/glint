@@ -20,7 +20,7 @@ use super::open::could_not_open;
 use super::ops_types::ArchiveJob;
 use super::source::{CompressRequest, Fut, Source};
 use super::types::{ExplorerEvent, Handoff, NavOptions, TabId};
-use super::undo_types::UndoAction;
+use super::undo_types::{UndoAction, UndoWhat};
 use glint_model::entries::{FileEntry, is_archived, is_closed};
 use glint_model::location::Location;
 use glint_model::paths::{base_name, into_text, parent_path, same_path};
@@ -347,7 +347,7 @@ impl Explorer {
             let navigation = this
                 .update(cx, |this, cx| {
                     this.remember_undo(
-                        format!("compression into “{}”", into_text(zip.file_name().unwrap_or_default())),
+                        UndoWhat::Compress(into_text(zip.file_name().unwrap_or_default())),
                         UndoAction::Recycle(vec![zip.clone()]),
                         cx,
                     );
@@ -462,7 +462,7 @@ impl Explorer {
             let navigation = this
                 .update(cx, |this, cx| {
                     this.remember_undo(
-                        format!("extraction of “{name}”"),
+                        UndoWhat::Extract(name),
                         // The folder extracted into is named as text.
                         UndoAction::Recycle(vec![PathBuf::from(&staged.folder)]),
                         cx,

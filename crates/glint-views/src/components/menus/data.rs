@@ -6,6 +6,7 @@
 
 use crate::components::row_facts;
 use crate::dialogs::action_run::CoreError;
+use crate::explorer::UndoWhat;
 use glint_core::newmenu::NewKind;
 use glint_core::openers::Opener;
 use glint_model::marks::{Label, Marks};
@@ -30,9 +31,9 @@ pub struct MenuData {
     pub marks: HashMap<String, Marks>,
     /// The labels of Settings (`state::settings(cx).labels`), in their order: the row of dots.
     pub labels: Vec<Label>,
-    /// What Undo would take back, in a few words ("copy"), or None when there is nothing to undo.
+    /// What Undo would take back, or None when there is nothing to undo.
     /// The host fills it from the explorer each time a folder menu opens.
-    pub undo: Option<String>,
+    pub undo: Option<UndoWhat>,
     /// The patterns of "Rename as" and the names of New's quick folders, from Settings (`quick_renames`,
     /// `quick_folders`): the host fills them each time a menu opens.
     pub quick_renames: Vec<String>,

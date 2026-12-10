@@ -9,9 +9,8 @@ use super::errors::QueueError;
 use super::model::{Explorer, Prefs};
 use super::ops_types::{JobKind, MoveItem, OpNotice};
 use super::types::{ExplorerEvent, TabId};
-use super::undo_types::UndoAction;
+use super::undo_types::{UndoAction, UndoWhat};
 use glint_core::queue::{Failure, FailureKind, JobView};
-use glint_model::format::plural;
 use glint_model::location::Location;
 use glint_model::paths::base_name;
 use gpui_kit::{AsyncApp, Context, WeakEntity};
@@ -67,7 +66,6 @@ impl Explorer {
         let moving = job.kind == JobKind::Move;
         let count = job.made.len();
         if count > 0 {
-            let what = plural(count, "item");
             // The queue reports its jobs' paths as text.
             let dest = PathBuf::from(&job.dest);
             if moving {
@@ -76,11 +74,11 @@ impl Explorer {
                     .iter()
                     .filter_map(|m| MoveItem::back(Path::new(&m.from), PathBuf::from(&m.to)))
                     .collect();
-                let undo = self.remember_undo(format!("move of {what}"), UndoAction::MoveBack(items), cx);
+                let undo = self.remember_undo(UndoWhat::Move(count), UndoAction::MoveBack(items), cx);
                 cx.emit(ExplorerEvent::Operation(OpNotice::Moved { count, dest, undo }));
             } else {
                 let made = job.made.iter().map(|m| PathBuf::from(&m.to)).collect();
-                let undo = self.remember_undo(format!("copy of {what}"), UndoAction::Recycle(made), cx);
+                let undo = self.remember_undo(UndoWhat::Copy(count), UndoAction::Recycle(made), cx);
                 cx.emit(ExplorerEvent::Operation(OpNotice::Copied {
                     count,
                     dest,

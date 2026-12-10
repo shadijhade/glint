@@ -9,7 +9,7 @@
 //! `GLINT_SELFTEST=show:<file>` opens the file's folder with it selected and the preview pane on, and stays
 //! open for a look (a capture). Release builds ignore the variable.
 
-use crate::explorer::{self, NavOptions, Wider};
+use crate::explorer::{self, NavOptions, UndoWhat, Wider};
 use crate::kit::prelude::*;
 use crate::{actions, startup};
 use glint_model::location::{Location, Place};
@@ -471,7 +471,7 @@ async fn ops_rename(folder: &Path, cx: &mut AsyncApp, log: &mut Vec<String>) -> 
             explorer::explorer(cx)
                 .read(cx)
                 .next_undo()
-                .is_some_and(|(_, label)| label.starts_with("rename"))
+                .is_some_and(|(_, what)| matches!(what, UndoWhat::Rename(_)))
         })
     })
     .await;

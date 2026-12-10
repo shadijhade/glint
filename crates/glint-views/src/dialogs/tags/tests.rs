@@ -775,11 +775,9 @@ impl Rig {
         settle(&mut self.visual, |_| changed.borrow().len() >= times);
     }
 
-    fn next(&mut self) -> Option<(UndoId, String)> {
+    fn next(&mut self) -> Option<(UndoId, UndoWhat)> {
         let explorer = self.explorer.clone()?;
-        explorer.read_with(&self.visual, |e, _| {
-            e.next_undo().map(|(id, label)| (id, label.to_string()))
-        })
+        explorer.read_with(&self.visual, |e, _| e.next_undo().map(|(id, what)| (id, what.clone())))
     }
 
     fn notices(&mut self) -> usize {
@@ -812,7 +810,7 @@ fn a_label_on_three_items_is_one_call_one_event_and_one_undo_step_that_puts_each
             paths: strings(&[A, B, C])
         }]
     );
-    assert_eq!(rig.next().map(|(_, label)| label).as_deref(), Some("label of 3 items"));
+    assert_eq!(rig.next().map(|(_, what)| what), Some(UndoWhat::Label(3)));
     // The step, taken back, puts the three as they were.
     let put = rig.undo();
     assert_eq!(
@@ -834,12 +832,12 @@ fn only_what_changed_is_put_back_and_a_change_that_changed_nothing_leaves_no_ste
     let fake = MarksFake::with(&[(A, marked(Some("Red"), &[], None))]);
     let mut rig = rig(cx, fake, true);
     rig.set(&[A, B, C], Change::Label(Some("Red".into())), 1);
-    let (step, label) = rig.next().expect("a step");
-    assert_eq!(label, "label of 2 items");
+    let (step, what) = rig.next().expect("a step");
+    assert_eq!(what, UndoWhat::Label(2));
     assert_eq!(rig.notices(), 1);
     // Again: all three are Red now. No new step, no new notice, and the event is still said.
     rig.set(&[A, B, C], Change::Label(Some("Red".into())), 2);
-    assert_eq!(rig.next(), Some((step, label)));
+    assert_eq!(rig.next(), Some((step, what)));
     assert_eq!(rig.notices(), 1);
     assert_eq!(rig.changed.borrow().len(), 2);
     let put = rig.undo();
@@ -858,21 +856,21 @@ fn each_kind_of_change_names_its_step_in_its_own_words(cx: &mut TestAppContext) 
     let fake = MarksFake::with(&[]);
     let mut rig = rig(cx, fake, true);
     let changes = [
-        (Change::Label(Some("Red".into())), "label of 1 item"),
+        (Change::Label(Some("Red".into())), UndoWhat::Label(1)),
         (
             Change::Tags {
                 add: strings(&["x"]),
                 remove: Vec::new(),
             },
-            "tags of 1 item",
+            UndoWhat::Tags(1),
         ),
-        (Change::Comment(Some("hi".into())), "comment of 1 item"),
-        (Change::Put(marked(Some("Blue"), &[], None)), "marks of 1 item"),
-        (Change::Clear, "marks of 1 item"),
+        (Change::Comment(Some("hi".into())), UndoWhat::Comment(1)),
+        (Change::Put(marked(Some("Blue"), &[], None)), UndoWhat::Marks(1)),
+        (Change::Clear, UndoWhat::Marks(1)),
     ];
-    for (n, (change, label)) in changes.into_iter().enumerate() {
+    for (n, (change, what)) in changes.into_iter().enumerate() {
         rig.set(&[A], change, n + 1);
-        assert_eq!(rig.next().map(|(_, l)| l).as_deref(), Some(label));
+        assert_eq!(rig.next().map(|(_, step)| step), Some(what));
     }
 }
 
@@ -929,8 +927,8 @@ fn a_failure_is_said_in_words_and_what_worked_is_still_undoable(cx: &mut TestApp
     rig.set(&[A, B, C], Change::Label(Some("Red".into())), 1);
     assert_eq!(rig.notices(), 2, "the Undo offer and the failure");
     assert_eq!(
-        rig.next().map(|(_, l)| l).as_deref(),
-        Some("label of 2 items"),
+        rig.next().map(|(_, what)| what),
+        Some(UndoWhat::Label(2)),
         "the two that worked"
     );
     // Two failing.
@@ -981,7 +979,7 @@ fn set_tags_goes_through_marks_with_undo_and_remembers_what_it_added(cx: &mut Te
         tags.read_with(&rig.visual, |t, _| t.recent().to_vec()),
         ["Work", "Blue"]
     );
-    assert_eq!(rig.next().map(|(_, l)| l).as_deref(), Some("tags of 1 item"));
+    assert_eq!(rig.next().map(|(_, what)| what), Some(UndoWhat::Tags(1)));
 }
 
 #[gpui_kit::test]

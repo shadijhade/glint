@@ -13,7 +13,7 @@ use super::quick;
 use super::spec::{Command, Entry, Node, Task, separator, visible_items, when};
 use crate::explorer::{NoAccess, TabId};
 use crate::kit::prelude::*;
-use crate::{i18n, t};
+use crate::{i18n, notices, t};
 use glint_model::entries::{InArchive, Sort, SortKey};
 use glint_model::grid::{TILE_SIZES, TileSize};
 use glint_model::groups::{GROUP_BYS, GroupBy};
@@ -95,7 +95,7 @@ pub struct FolderCtx {
 /// "Undo", saying what it takes back.
 pub(super) fn undo_label(data: &MenuData) -> SharedString {
     match &data.undo {
-        Some(step) => t!("Undo the {step}", step = step),
+        Some(what) => notices::undo::command(what),
         None => t!("Undo"),
     }
 }

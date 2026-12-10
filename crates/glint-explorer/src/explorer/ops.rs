@@ -16,7 +16,7 @@ use super::ops_types::{
     Working,
 };
 use super::types::{ExplorerEvent, NavOptions, Notice, TabId};
-use super::undo_types::UndoAction;
+use super::undo_types::{UndoAction, UndoWhat};
 use glint_core::marks::carry::Uncarried;
 use glint_model::entries::child_path;
 use glint_model::format::plural;
@@ -187,7 +187,6 @@ impl Explorer {
             .collect();
         let count = done.len();
         if let Some(&(first_from, first_to)) = done.first() {
-            let what = plural(count, "item");
             // Taking back a copy recycles it rather than deleting it for good.
             let recycle = || UndoAction::Recycle(done.iter().map(|(_, to)| to.to_path_buf()).collect());
             let back = || -> Vec<MoveItem> {
@@ -197,7 +196,7 @@ impl Explorer {
             };
             match op {
                 FileOp::Copy { dest, .. } => {
-                    let undo = self.remember_undo(format!("copy of {what}"), recycle(), cx);
+                    let undo = self.remember_undo(UndoWhat::Copy(count), recycle(), cx);
                     cx.emit(ExplorerEvent::Operation(OpNotice::Copied {
                         count,
                         dest: dest.clone(),
@@ -206,11 +205,11 @@ impl Explorer {
                 }
                 // Sync's copies land in subfolders, out of sight: it says so.
                 FileOp::CopyInto { .. } => {
-                    let undo = self.remember_undo(format!("sync of {what}"), recycle(), cx);
+                    let undo = self.remember_undo(UndoWhat::Sync(count), recycle(), cx);
                     cx.emit(ExplorerEvent::Operation(OpNotice::Synced { count, undo }));
                 }
                 FileOp::Move { dest, .. } => {
-                    let undo = self.remember_undo(format!("move of {what}"), UndoAction::MoveBack(back()), cx);
+                    let undo = self.remember_undo(UndoWhat::Move(count), UndoAction::MoveBack(back()), cx);
                     cx.emit(ExplorerEvent::Operation(OpNotice::Moved {
                         count,
                         dest: dest.clone(),
@@ -219,7 +218,7 @@ impl Explorer {
                 }
                 FileOp::Rename { .. } => {
                     let undo = self.remember_undo(
-                        format!("rename to “{}”", base_name(&into_text(first_to))),
+                        UndoWhat::Rename(base_name(&into_text(first_to)).to_owned()),
                         UndoAction::Rename {
                             path: first_to.to_path_buf(),
                             name: first_from.file_name().unwrap_or_default().to_os_string(),
@@ -232,11 +231,11 @@ impl Explorer {
                     }));
                 }
                 FileOp::Delete { .. } => {
-                    let undo = self.remember_undo(format!("deletion of {what}"), UndoAction::Restore(back()), cx);
+                    let undo = self.remember_undo(UndoWhat::Delete(count), UndoAction::Restore(back()), cx);
                     cx.emit(ExplorerEvent::Operation(OpNotice::Recycled { count, undo }));
                 }
                 FileOp::Restore { .. } => {
-                    let undo = self.remember_undo(format!("restore of {what}"), recycle(), cx);
+                    let undo = self.remember_undo(UndoWhat::Restore(count), recycle(), cx);
                     cx.emit(ExplorerEvent::Operation(OpNotice::Restored { count, undo }));
                 }
                 // Undo's own steps and delete-for-good have nothing to take back.

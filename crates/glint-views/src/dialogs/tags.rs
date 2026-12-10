@@ -10,7 +10,7 @@
 //! give a fake.
 
 use crate::explorer::tags::{Backend, Fut, Tags, TagsChanged, has_tag, hub};
-use crate::explorer::{self, UndoAction, UndoId};
+use crate::explorer::{self, UndoAction, UndoId, UndoWhat};
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
 use glint_core::host::async_runtime::JoinError;
@@ -163,26 +163,16 @@ struct MarksToast;
 /// How long the Undo offer stays: 8 s.
 const UNDO_FOR: std::time::Duration = std::time::Duration::from_secs(8);
 
-/// What a change of marks is called in "Undid the {label}" and in the notice that offers Undo, for `n` items.
-fn change_words(change: &Change, n: usize) -> (String, SharedString) {
+/// A change of marks to `n` items as an Undo step, and the notice that offers to undo it.
+fn change_words(change: &Change, n: usize) -> (UndoWhat, SharedString) {
     let what = plural(n, "item");
     match change {
-        Change::Label(_) => (
-            t!("label of {what}", what = what.clone()).to_string(),
-            t!("Changed the label of {what}", what = what),
-        ),
-        Change::Tags { .. } => (
-            t!("tags of {what}", what = what.clone()).to_string(),
-            t!("Changed the tags of {what}", what = what),
-        ),
-        Change::Comment(_) => (
-            t!("comment of {what}", what = what.clone()).to_string(),
-            t!("Changed the comment of {what}", what = what),
-        ),
-        Change::Put(_) | Change::Paste(_) | Change::Clear => (
-            t!("marks of {what}", what = what.clone()).to_string(),
-            t!("Changed the marks of {what}", what = what),
-        ),
+        Change::Label(_) => (UndoWhat::Label(n), t!("Changed the label of {what}", what = what)),
+        Change::Tags { .. } => (UndoWhat::Tags(n), t!("Changed the tags of {what}", what = what)),
+        Change::Comment(_) => (UndoWhat::Comment(n), t!("Changed the comment of {what}", what = what)),
+        Change::Put(_) | Change::Paste(_) | Change::Clear => {
+            (UndoWhat::Marks(n), t!("Changed the marks of {what}", what = what))
+        }
     }
 }
 
@@ -266,9 +256,9 @@ pub fn set_marks(window: &mut Window, cx: &mut App, paths: Vec<String>, change: 
                     })
                     .collect();
                 if !items.is_empty() {
-                    let (label, said) = change_words(&change, items.len());
+                    let (what, said) = change_words(&change, items.len());
                     let step = explorer::try_explorer(cx)
-                        .map(|e| e.update(cx, |e, cx| e.remember_undo(label, UndoAction::Marks(items), cx)));
+                        .map(|e| e.update(cx, |e, cx| e.remember_undo(what, UndoAction::Marks(items), cx)));
                     if let Some(step) = step {
                         offer_undo(said, step, window, cx);
                     }

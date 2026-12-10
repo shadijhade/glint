@@ -479,7 +479,7 @@ fn the_folder_menu_keeps_the_rows_the_old_one_had_somewhere() {
         files_on_clipboard: true,
         ..FolderCtx::default()
     };
-    c.data.undo = Some("copy".into());
+    c.data.undo = Some(crate::explorer::UndoWhat::Copy(1));
     let menu = folder_menu(&Location::from_path("C:\\x"), true, &c);
     let have = keys(&menu);
     for key in [

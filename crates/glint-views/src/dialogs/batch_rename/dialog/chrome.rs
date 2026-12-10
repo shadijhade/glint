@@ -6,7 +6,7 @@ use crate::dialogs::batch_rename::engine::Simulation;
 use crate::dialogs::batch_rename::model::{Applied, RenameMode, SourceError, undo_batch};
 use crate::explorer::UndoId;
 use crate::kit::prelude::*;
-use crate::{t, theme};
+use crate::{notices, t, theme};
 use glint_model::format::{format_count, plural};
 
 impl BatchRenameDialog {
@@ -70,7 +70,7 @@ impl BatchRenameDialog {
                     .small()
                     .icon(IconName::RotateCcw)
                     .label(t!("Undo last batch"))
-                    .tooltip(t!("Undo the {label}", label = applied.label()))
+                    .tooltip(notices::undo::command(&applied.undo_what()))
                     .accessibility_label(t!("Undo last batch: {what}", what = what))
                     .disabled(running)
                     .on_click(move |_, window, cx| {

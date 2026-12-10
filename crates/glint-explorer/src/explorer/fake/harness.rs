@@ -5,7 +5,7 @@ use crate::explorer::find_types::SearchIndex;
 use crate::explorer::model::Explorer;
 use crate::explorer::ops_types::OpNotice;
 use crate::explorer::types::{ExplorerEvent, FindRun, NavOptions, Notice};
-use crate::explorer::undo_types::UndoId;
+use crate::explorer::undo_types::{UndoId, UndoWhat};
 use glint_model::location::Location;
 use glint_model::paths::into_text;
 use gpui_kit::AppContext as _;
@@ -90,9 +90,9 @@ pub trait ExplorerRig {
         })
     }
 
-    /// What Ctrl+Z would take back next, with its label.
-    fn next_undo(&self, cx: &TestAppContext) -> Option<(UndoId, String)> {
-        self.read(cx, |e| e.next_undo().map(|(id, label)| (id, label.to_string())))
+    /// What Ctrl+Z would take back next, and what it was.
+    fn next_undo(&self, cx: &TestAppContext) -> Option<(UndoId, UndoWhat)> {
+        self.read(cx, |e| e.next_undo().map(|(id, what)| (id, what.clone())))
     }
 
     /// The search shown in the active tab, if there is one.

@@ -11,6 +11,52 @@ use std::path::PathBuf;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct UndoId(pub u64);
 
+/// What an Undo step takes back, for the sentences that name the step ("Undid the move of 3 items").
+/// A name is the last part of a path, for display only, and a count is of items unless the variant says files.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UndoWhat {
+    /// A copy of this many items, by Windows' file engine or the copy queue.
+    Copy(usize),
+    /// A move of this many items, by Windows' file engine or the copy queue.
+    Move(usize),
+    /// The copies Sync made of this many items.
+    Sync(usize),
+    /// This many items restored from the Recycle Bin.
+    Restore(usize),
+    /// This many items moved to the Recycle Bin.
+    Delete(usize),
+    /// An item renamed to this name.
+    Rename(String),
+    /// A picture or text from the clipboard, pasted as the file of this name.
+    Paste(String),
+    /// The new folder of this name.
+    NewFolder(String),
+    /// The new file of this name: an empty one, or one of a kind that Windows' New menu makes.
+    NewFile(String),
+    /// The link, shortcut or clone of this name that Paste as link or a link drop made.
+    Link(String),
+    /// What Extract here took out of the archive of this name.
+    Extract(String),
+    /// The archive of this name that Compress made.
+    Compress(String),
+    /// This many files converted to UTF-8.
+    ConvertToUtf8(usize),
+    /// A batch rename of this many items.
+    BatchRename(usize),
+    /// A change to the label of this many items.
+    Label(usize),
+    /// A change to the tags of this many items.
+    Tags(usize),
+    /// A change to the comment of this many items.
+    Comment(usize),
+    /// A change to all the marks of this many items at once, such as Paste marks or Clear marks.
+    Marks(usize),
+    /// An import of marks onto this many items, with the labels it changed.
+    Import(usize),
+    /// An import that changed only Settings' labels.
+    ImportLabels,
+}
+
 /// One name change of a batch rename: the item at `from` is to be called `to` (a path in the same folder).
 /// The same pairs glint-core's `batch_rename` takes.
 #[derive(Clone, Debug, PartialEq, Eq)]

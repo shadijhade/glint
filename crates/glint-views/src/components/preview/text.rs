@@ -8,6 +8,7 @@ use super::more::{self, OpenMore};
 use super::on_core::{self, TaskError};
 use crate::components::menus::{Entry, Node};
 use crate::dialogs::action_run::{self, CoreError, Fut};
+use crate::explorer::UndoWhat;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::kit::{Editor, EditorState};
@@ -15,6 +16,7 @@ use crate::theme::Tailwind;
 use crate::{actions, clipboard, core_bridge, i18n, state, t, theme};
 use glint_core::actions::{Output, Report};
 use glint_core::fsx::TextPreview as TextRead;
+use glint_model::format::plural;
 use gpui_kit::Task;
 use std::future::Future;
 use std::path::PathBuf;
@@ -390,12 +392,8 @@ fn converted(outcome: Result<Report, ConvertError>, window: &mut Window, cx: &mu
     };
     let made = report.made.len();
     if made > 0 {
-        let what = if made > 1 {
-            t!("converting {count} files to UTF-8", count = made)
-        } else {
-            t!("converting it to UTF-8")
-        };
-        action_run::offer_undo(&report, &what, window, cx);
+        let done = t!("Converted {files} to UTF-8", files = plural(made, "file"));
+        action_run::offer_undo(&report, UndoWhat::ConvertToUtf8(made), done, window, cx);
     }
     if let Some((_, reason)) = report.failed.first() {
         let title = if made > 0 {

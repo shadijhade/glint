@@ -8,7 +8,7 @@ use super::model::Explorer;
 use super::ops::notify_failed;
 use super::ops_types::{Failing, NewItem, NewKind, OpNotice};
 use super::types::{ExplorerEvent, TabId};
-use super::undo_types::UndoAction;
+use super::undo_types::{UndoAction, UndoWhat};
 use glint_model::location::Location;
 use glint_model::paths::{base_name, into_text};
 use gpui_kit::{Context, Task};
@@ -144,15 +144,12 @@ impl Explorer {
             };
             let navigation = this
                 .update(cx, |this, cx| {
-                    let kind = match item {
-                        NewItem::Folder => "folder",
-                        NewItem::File => "file",
+                    let name = base_name(&into_text(&created)).to_owned();
+                    let what = match item {
+                        NewItem::Folder => UndoWhat::NewFolder(name),
+                        NewItem::File => UndoWhat::NewFile(name),
                     };
-                    this.remember_undo(
-                        format!("new {kind} “{}”", base_name(&into_text(&created))),
-                        UndoAction::Recycle(vec![created.clone()]),
-                        cx,
-                    );
+                    this.remember_undo(what, UndoAction::Recycle(vec![created.clone()]), cx);
                     this.end_search(tab, cx);
                     this.show_in(tab, folder, Some(vec![created.clone()]), cx)
                 })
@@ -194,7 +191,7 @@ impl Explorer {
                     match &created {
                         Some(created) => {
                             this.remember_undo(
-                                format!("new file “{}”", base_name(&into_text(created))),
+                                UndoWhat::NewFile(base_name(&into_text(created)).to_owned()),
                                 UndoAction::Recycle(vec![created.clone()]),
                                 cx,
                             );
