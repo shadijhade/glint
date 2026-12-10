@@ -7,9 +7,10 @@
 // A test panics when it fails. clippy.toml's check-private-items, there so that private unsafe functions document
 // their safety, also makes missing_panics_doc ask every test function for a section saying so.
 #![cfg_attr(test, expect(clippy::missing_panics_doc, reason = "tests panic when they fail"))]
-// Unsafe code belongs in glint-win, behind safe wrappers. The one exception, the allocator the file list's tests
-// count with, names its reason.
-#![deny(unsafe_code)]
+// Unsafe code belongs in glint-win, behind safe wrappers: the shipped crate forbids it, so no module can allow it.
+// The tests only deny it, for the allocator the file list's tests count with, which names its reason.
+#![cfg_attr(not(test), forbid(unsafe_code))]
+#![cfg_attr(test, deny(unsafe_code))]
 
 pub mod components;
 pub mod dialogs;
