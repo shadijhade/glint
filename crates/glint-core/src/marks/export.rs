@@ -234,7 +234,7 @@ fn export_in(
                 .map(|c| into_text(c.as_os_str()))
                 .collect::<Vec<_>>();
             // Marks take a path as text.
-            let marks = find(&into_text(p), w, &sidecars).0;
+            let marks = find(&into_text(p), w, &sidecars).marks;
             (!marks.is_empty()).then(|| (with_lead(&lead, &rel.join("\\")), marks))
         })
         .collect();

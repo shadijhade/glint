@@ -129,10 +129,21 @@ fn split(path: &str) -> Option<(PathBuf, String)> {
     (!folder.as_os_str().is_empty()).then(|| (folder.to_path_buf(), name))
 }
 
+/// An item's marks as [`find`] reads them.
+struct Found {
+    /// The marks of the first home that has any.
+    marks: Marks,
+    /// That home; None when no home has any.
+    home: Option<Home>,
+}
+
 /// An item's marks and the home that gave them: the first with anything.
-fn find(path: &str, w: &World<'_>, sidecars: &Sidecars) -> (Marks, Option<Home>) {
+fn find(path: &str, w: &World<'_>, sidecars: &Sidecars) -> Found {
     if let Some(marks) = streams::read(Path::new(path)) {
-        return (tidy(&marks), Some(Home::Stream));
+        return Found {
+            marks: tidy(&marks),
+            home: Some(Home::Stream),
+        };
     }
     if let Some((folder, name)) = split(path) {
         let side = sidecar(sidecars, &folder);
@@ -142,24 +153,33 @@ fn find(path: &str, w: &World<'_>, sidecars: &Sidecars) -> (Marks, Option<Home>)
             .and_then(|b| b.line(&name))
             .filter(|l| !l.marks.is_empty())
         {
-            return (tidy(&line.marks), Some(Home::Beside));
+            return Found {
+                marks: tidy(&line.marks),
+                home: Some(Home::Beside),
+            };
         }
     }
     if !w.ledger_empty()
         && let Some(line) = w.ledger().get(path).filter(|l| !l.marks.is_empty())
     {
-        return (tidy(&line.marks), Some(Home::Ledger));
+        return Found {
+            marks: tidy(&line.marks),
+            home: Some(Home::Ledger),
+        };
     }
-    (Marks::default(), None)
+    Found {
+        marks: Marks::default(),
+        home: None,
+    }
 }
 
 fn read_all(paths: &[String], w: &World<'_>) -> Vec<Marks> {
     let sidecars = Sidecars::default();
     if paths.len() > PARALLEL_OVER {
         use rayon::prelude::*;
-        paths.par_iter().map(|p| find(p, w, &sidecars).0).collect()
+        paths.par_iter().map(|p| find(p, w, &sidecars).marks).collect()
     } else {
-        paths.iter().map(|p| find(p, w, &sidecars).0).collect()
+        paths.iter().map(|p| find(p, w, &sidecars).marks).collect()
     }
 }
 
@@ -188,6 +208,114 @@ struct Group {
     waiting: Vec<(usize, bool)>,
     /// The outcomes of items that aren't there, kept in the ledger once the sidecar's line for each is out.
     gone: Vec<usize>,
+}
+
+/// A batch's writes as they are gathered: each folder's sidecar changes, made in one go, and the ledger's part.
+#[derive(Default)]
+struct Batch {
+    /// The sidecars read for the batch.
+    sidecars: Sidecars,
+    groups: Vec<Group>,
+    /// Each group's place in `groups`, by its folder in lower case.
+    by_folder: HashMap<OsString, usize>,
+    /// The paths whose lines go from the ledger.
+    ledger_take: Vec<String>,
+    /// The outcomes whose marks go in the ledger.
+    ledger_put: Vec<usize>,
+}
+
+impl Batch {
+    /// The group of `folder`'s sidecar changes, made the first time it is asked for.
+    fn group(&mut self, folder: &Path) -> &mut Group {
+        let key = crate::fsx::lowercase(folder.as_os_str());
+        let groups = &mut self.groups;
+        let at = *self.by_folder.entry(key).or_insert_with(|| {
+            groups.push(Group {
+                folder: folder.to_path_buf(),
+                changes: Vec::new(),
+                waiting: Vec::new(),
+                gone: Vec::new(),
+            });
+            groups.len() - 1
+        });
+        &mut self.groups[at]
+    }
+
+    /// Writes `after` into the streams of `path`, the batch's `i`th item, or gathers it for the item's sidecar or the
+    /// ledger, and says where the item's marks are kept. `found` is what [`find`] read of the item.
+    ///
+    /// # Errors
+    ///
+    /// `NotMarked::Drive` for a drive's root, `TooManyTags` or `LongComment` past a cap, or why the item's streams,
+    /// which hold marks, refused the write.
+    fn place(
+        &mut self,
+        i: usize,
+        path: &str,
+        found: &Found,
+        after: Marks,
+        w: &World<'_>,
+    ) -> Result<(Marks, Home), NotMarked> {
+        let Some((folder, name)) = split(path) else {
+            return Err(NotMarked::Drive);
+        };
+        if after.tags.iter().map(|t| t.len() + 1).sum::<usize>() > TAGS_CAP {
+            return Err(NotMarked::TooManyTags);
+        }
+        if after.comment.as_ref().is_some_and(|c| c.len() > COMMENT_CAP) {
+            return Err(NotMarked::LongComment);
+        }
+        if after == found.marks {
+            let home = found.home.unwrap_or_else(|| home_in(path, w.streams));
+            return Ok((after, home));
+        }
+        if (w.streams)(Path::new(path)) {
+            match streams::write(Path::new(path), &after) {
+                Ok(()) => {
+                    // The stream has it now: no line beside it or on this PC may say otherwise.
+                    let side = sidecar(&self.sidecars, &folder);
+                    if side
+                        .get()
+                        .and_then(Option::as_ref)
+                        .and_then(|b| b.line(&name))
+                        .is_some()
+                    {
+                        self.group(&folder).changes.push((name, Marks::default()));
+                    }
+                    self.ledger_take.push(path.to_owned());
+                    return Ok((after, Home::Stream));
+                }
+                // A later home would be hidden behind the marks the streams hold.
+                Err(e) if streams::read(Path::new(path)).is_some() => return Err(e.into()),
+                Err(_) => {}
+            }
+        }
+        // Streams that hold marks were written or refused above, so a home found is beside or the ledger.
+        let held = found.home == Some(Home::Beside);
+        if std::fs::symlink_metadata(path).is_err() {
+            // The item isn't there, so nothing is written beside it. A line the sidecar holds for it would hide the
+            // ledger's, so that line is taken out first.
+            if held {
+                let g = self.group(&folder);
+                g.changes.push((name, Marks::default()));
+                g.gone.push(i);
+            } else {
+                self.ledger_put.push(i);
+            }
+            return Ok((after, Home::Ledger));
+        }
+        let g = self.group(&folder);
+        g.changes.push((name, after.clone()));
+        g.waiting.push((i, held));
+        Ok((after, Home::Beside))
+    }
+
+    /// Makes the gathered writes: the sidecars', then the ledger's.
+    fn finish(mut self, out: &mut [Outcome], w: &World<'_>) {
+        let groups = std::mem::take(&mut self.groups);
+        write_beside(groups, out, &mut self.ledger_take, &mut self.ledger_put, w);
+        save_ledger(out, &self.ledger_take, &self.ledger_put, w);
+    }
 }
 
 /// Why a change that `refused` kept out of the sidecar can't be kept in the ledger, where the sidecar's line for the
@@ -279,97 +407,23 @@ fn save_ledger(out: &mut [Outcome], ledger_take: &[String], ledger_put: &[usize]
 /// they are shown, so taking the label off a file whose "label" is a color tag takes that tag off and does not
 /// make it the label again; the others start from what the file has (taking a tag off takes that color tag off).
 fn work_with(items: Vec<(String, Change)>, w: &World<'_>, labels: &[Label]) -> Vec<Outcome> {
-    let sidecars = Sidecars::default();
+    let mut batch = Batch::default();
     let mut out: Vec<Outcome> = Vec::with_capacity(items.len());
-    let mut groups: Vec<Group> = Vec::new();
-    let mut by_folder: HashMap<OsString, usize> = HashMap::new();
-    let mut ledger_take: Vec<String> = Vec::new();
-    let mut ledger_put: Vec<usize> = Vec::new();
-
     for (path, change) in items {
-        let (before, here) = find(&path, w, &sidecars);
+        let found = find(&path, w, &batch.sidecars);
         let base = match change {
-            Change::Label(_) | Change::Paste(_) => settled(labels, &before),
-            _ => before.clone(),
+            Change::Label(_) | Change::Paste(_) => settled(labels, &found.marks),
+            _ => found.marks.clone(),
         };
         let after = settled(labels, &change.apply(&base));
-        let i = out.len();
-        let mut group_of = |folder: &Path, groups: &mut Vec<Group>| {
-            let key = crate::fsx::lowercase(folder.as_os_str());
-            *by_folder.entry(key).or_insert_with(|| {
-                groups.push(Group {
-                    folder: folder.to_path_buf(),
-                    changes: Vec::new(),
-                    waiting: Vec::new(),
-                    gone: Vec::new(),
-                });
-                groups.len() - 1
-            })
-        };
-        let result = 'home: {
-            let Some((folder, name)) = split(&path) else {
-                break 'home Err(NotMarked::Drive);
-            };
-            if after.tags.iter().map(|t| t.len() + 1).sum::<usize>() > TAGS_CAP {
-                break 'home Err(NotMarked::TooManyTags);
-            }
-            if after.comment.as_ref().is_some_and(|c| c.len() > COMMENT_CAP) {
-                break 'home Err(NotMarked::LongComment);
-            }
-            if after == before {
-                let home = here.unwrap_or_else(|| home_in(&path, w.streams));
-                break 'home Ok((after, home));
-            }
-            if (w.streams)(Path::new(&path)) {
-                match streams::write(Path::new(&path), &after) {
-                    Ok(()) => {
-                        // The stream has it now: no line beside it or on this PC may say otherwise.
-                        let side = sidecar(&sidecars, &folder);
-                        if side
-                            .get()
-                            .and_then(Option::as_ref)
-                            .and_then(|b| b.line(&name))
-                            .is_some()
-                        {
-                            let g = group_of(&folder, &mut groups);
-                            groups[g].changes.push((name, Marks::default()));
-                        }
-                        ledger_take.push(path.clone());
-                        break 'home Ok((after, Home::Stream));
-                    }
-                    // A later home would be hidden behind the marks the streams hold.
-                    Err(e) if streams::read(Path::new(&path)).is_some() => break 'home Err(e.into()),
-                    Err(_) => {}
-                }
-            }
-            // Streams that hold marks were written or refused above, so a home found is beside or the ledger.
-            let held = here == Some(Home::Beside);
-            if std::fs::symlink_metadata(&path).is_err() {
-                // The item isn't there, so nothing is written beside it. A line the sidecar holds for it would hide
-                // the ledger's, so that line is taken out first.
-                if held {
-                    let g = group_of(&folder, &mut groups);
-                    groups[g].changes.push((name, Marks::default()));
-                    groups[g].gone.push(i);
-                } else {
-                    ledger_put.push(i);
-                }
-                break 'home Ok((after, Home::Ledger));
-            }
-            let g = group_of(&folder, &mut groups);
-            groups[g].changes.push((name, after.clone()));
-            groups[g].waiting.push((i, held));
-            Ok((after, Home::Beside))
-        };
+        let result = batch.place(out.len(), &path, &found, after, w);
         out.push(Outcome {
             path,
-            before,
+            before: found.marks,
             after: result,
         });
     }
-
-    write_beside(groups, &mut out, &mut ledger_take, &mut ledger_put, w);
-    save_ledger(&mut out, &ledger_take, &ledger_put, w);
+    batch.finish(&mut out, w);
     out
 }
 
@@ -417,7 +471,7 @@ pub fn set_many(items: Vec<(String, Change)>) -> Vec<Outcome> {
 /// An item's marks: its streams', else its line beside it, else the ledger's. None known is no marks.
 #[must_use]
 pub fn read(path: &str) -> Marks {
-    real(|w| find(path, w, &Sidecars::default()).0)
+    real(|w| find(path, w, &Sidecars::default()).marks)
 }
 
 /// The index's counts with the ledger's lines added: labels and tags alike in any case are one, shown as first

@@ -79,7 +79,7 @@ pub fn carry_one(source: &str, destination: &str, moved: bool) {
 /// The marks of an original about to be recycled (or otherwise replaced), to hand to `given`.
 #[must_use]
 pub fn taken(original: &str) -> Marks {
-    real(|w| find(original, w, &Sidecars::default()).0)
+    real(|w| find(original, w, &Sidecars::default()).marks)
 }
 
 /// Gives the file made in an original's place the marks `taken` from it, in the first home that takes them.
@@ -115,7 +115,7 @@ fn carry_in(pairs: &[(String, String)], moved: bool, folders: bool, w: &World<'_
         if std::fs::symlink_metadata(dest).is_err() {
             continue;
         }
-        let (marks, _) = find(source, w, &sidecars);
+        let marks = find(source, w, &sidecars).marks;
         if marks.is_empty() {
             continue;
         }
@@ -562,13 +562,13 @@ mod tests {
             comment: Some("mode 4".into()),
         };
         work(vec![(original.clone(), Change::Put(all.clone()))], &w);
-        let marks = find(&original, &w, &Sidecars::default()).0;
+        let marks = find(&original, &w, &Sidecars::default()).marks;
         assert_eq!(marks, all);
         std::fs::remove_file(&original).unwrap();
         let made = file(&dir, "a.jpg");
         given_in(&made, &marks, &w);
-        let (read, home) = find(&made, &w, &Sidecars::default());
-        assert_eq!((read, home), (all, Some(Home::Beside)));
+        let read = find(&made, &w, &Sidecars::default());
+        assert_eq!((read.marks, read.home), (all, Some(Home::Beside)));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
