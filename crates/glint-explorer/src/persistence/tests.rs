@@ -3,6 +3,7 @@ use super::error::{SaveError, SettingsFileError, WriteError};
 use super::file::{STATE_FILE, is_saved_state, save_to, scratch_name};
 use super::saver::DEBOUNCE;
 use super::*;
+use glint_model::grid::TileSize;
 use glint_model::location::Location;
 use glint_model::marks::{Label, MAX_LABELS};
 use glint_model::rank::Visit;
@@ -957,6 +958,102 @@ fn a_secondary_window_takes_the_main_windows_new_state(cx: &mut gpui_kit::TestAp
         assert!(app(cx).is_some_and(|a| a.session.is_none() && a.last_folder.is_none()));
     });
     assert!(heard.get() > 0, "observers of the saved state hear it");
+    end_secondary_run(cx, &dir);
+}
+
+/// A secondary window doesn't change what the main window keeps: a pin, a saved search, the recent tags and a notice
+/// shown once are refused there, so the main window's next save drops nothing. Each was taken, shown in the window,
+/// and dropped by that save.
+#[gpui_kit::test]
+fn a_secondary_window_refuses_changes_to_what_the_main_window_keeps(cx: &mut gpui_kit::TestAppContext) {
+    let _guard = crate::testing::lock();
+    let _secondary = crate::platform::secondary::as_secondary(crate::platform::secondary::window_on("C:\\Work"));
+    let dir = temp_dir("secondary-refuses");
+    let path = dir.join(STATE_FILE);
+    save_to(&path, &with_session()).expect("saves");
+    let started = cx.update(|cx| {
+        crate::testing::init(cx);
+        init_at(cx, &path);
+        app(cx).cloned().expect("a saved state")
+    });
+    cx.update(|cx| {
+        update_app(cx, |a| a.pinned.push(Location::from_path("C:\\Pinned")));
+        update_app(cx, |a| a.saved_searches.clear());
+        set_recent_tags(cx, vec!["work".into()]);
+        assert_eq!(app(cx), Some(&started), "nothing is taken");
+        assert!(
+            !first_notice(cx, "offer-instant-search", "1"),
+            "the main window shows it, once"
+        );
+        assert_eq!(app(cx), Some(&started));
+        // The window hears why, and what it sets for itself is taken.
+        assert_eq!(
+            try_update_app(cx, |a| a.remotes.clear()),
+            Err(NotChanged::SecondaryWindow)
+        );
+        assert_eq!(try_update_app(cx, |a| a.options.ocr = true), Ok(()));
+        assert!(app(cx).is_some_and(|a| a.options.ocr && a.pinned == started.pinned));
+    });
+    end_secondary_run(cx, &dir);
+}
+
+#[gpui_kit::test]
+fn without_a_saved_state_a_change_is_refused_and_a_notice_still_shows(cx: &mut gpui_kit::TestAppContext) {
+    cx.update(|cx| {
+        crate::testing::init(cx);
+        assert!(app(cx).is_none());
+        assert_eq!(
+            try_update_app(cx, |a| a.pinned.push(Location::from_path("C:\\Pinned"))),
+            Err(NotChanged::NoSavedState)
+        );
+        assert!(first_notice(cx, "offer-instant-search", "1"));
+    });
+}
+
+/// What a secondary window sets for itself, a quick setting and the search switches, stays when the main window
+/// saves something else, and follows the main window once it changes the same one. Both flipped back to the main
+/// window's at its next save.
+#[gpui_kit::test]
+fn a_secondary_windows_own_changes_stay_until_the_main_window_makes_the_same_one(cx: &mut gpui_kit::TestAppContext) {
+    let _guard = crate::testing::lock();
+    let _secondary = crate::platform::secondary::as_secondary(crate::platform::secondary::window_on("C:\\Work"));
+    let dir = temp_dir("secondary-own");
+    let path = dir.join(STATE_FILE);
+    save_to(&path, &sample()).expect("saves");
+    cx.update(|cx| {
+        crate::testing::init(cx);
+        init_at(cx, &path);
+        crate::state::update(cx, |s| {
+            s.show_hidden = true;
+            s.tile_size = TileSize::Large;
+        });
+        update_app(cx, |a| a.options.matching.case_sensitive = true);
+    });
+    // The main window saves a light theme and another pin.
+    let mut newer = sample();
+    newer.settings.theme = Theme::Light;
+    newer.pinned.push(Location::from_path("C:\\Newly"));
+    cx.update(|cx| {
+        apply_reloaded(cx, newer.clone());
+        let live = crate::state::settings(cx);
+        assert_eq!(live.theme, Theme::Light, "the theme follows");
+        assert!(
+            live.show_hidden && live.tile_size == TileSize::Large,
+            "the window's own stay"
+        );
+        let saved = app(cx).expect("a saved state");
+        assert!(saved.options.matching.case_sensitive);
+        assert_eq!(saved.pinned, newer.pinned);
+        assert!(saved.settings.show_hidden, "and are what the window keeps");
+    });
+    // Then it changes the tiles too.
+    newer.settings.tile_size = TileSize::Small;
+    cx.update(|cx| {
+        apply_reloaded(cx, newer.clone());
+        let live = crate::state::settings(cx);
+        assert_eq!(live.tile_size, TileSize::Small, "the main window's newer change wins");
+        assert!(live.show_hidden);
+    });
     end_secondary_run(cx, &dir);
 }
 

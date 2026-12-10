@@ -2,30 +2,41 @@
 //!
 //! The state is JSON in `<app data dir>/state.json`. Loading happens once at start. A file that is not a saved
 //! state is renamed aside (`state.corrupt-<time>.json`), never deleted. Saving is debounced, atomic and done by a
-//! worker thread ([`Saver`]). A secondary window (`platform::secondary`) never writes the file and follows the
-//! main window's changes (`follow_main`, [`apply_reloaded`]).
+//! worker thread ([`Saver`]).
+//!
+//! A secondary window (`platform::secondary`) never writes the file and follows the main window's changes
+//! (`follow_main`, [`apply_reloaded`]). What the main window keeps for every window, such as the pinned folders and
+//! the saved searches, it doesn't change ([`try_update_app`]). What it sets for itself, such as a quick setting or the
+//! search switches, is its own until the main window changes the same thing, and lasts as long as the window does.
 //!
 //! The live settings are held by [`crate::state`], whose `update` calls [`sync`]. The rest of the saved state lives
 //! in [`Persistence`].
 
-use glint_model::store::AppState;
+use glint_model::store::{AppState, Settings};
 use gpui_kit::{App, Global};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 mod error;
 mod file;
 mod saver;
 mod settings_file;
 
-pub use error::SaveError;
+use error::SettingsPartError;
+pub use error::{NotChanged, SaveError};
 use file::saved_state;
 pub use file::{load_from, load_read_only, state_path, write_atomic};
 pub use saver::{Said, Saver};
+use settings_file::settings_json;
 pub use settings_file::*;
 
 /// The saved state held by the running app (the settings in it are kept up to date with [`crate::state`]'s).
 pub struct Persistence {
     app: AppState,
+    /// In a secondary window, the main window's state as the window last took it, at start and from each new copy of
+    /// the file: what tells the window's own changes from the main window's ([`apply_reloaded`]). None in the main
+    /// window.
+    follows: Option<AppState>,
     /// None when this run mustn't write the file ([`file::Loaded::keep_file`]), and in a secondary window.
     saver: Option<Saver>,
     set_aside: Option<PathBuf>,
@@ -76,6 +87,7 @@ pub fn init_at(cx: &mut App, path: &Path) {
         ));
     }
     let mut app = loaded.state;
+    let follows = secondary.then(|| app.clone());
     if secondary {
         // The tabs and the last folder are the main window's: this one opens on its own folder.
         app.session = None;
@@ -97,6 +109,7 @@ pub fn init_at(cx: &mut App, path: &Path) {
     let follow = if secondary { follow_main(cx, path) } else { None };
     cx.set_global(Persistence {
         app,
+        follows,
         saver: saver.clone(),
         set_aside: loaded.set_aside,
         file_kept: loaded.keep_file && !secondary,
@@ -207,18 +220,23 @@ fn follow_main(cx: &mut App, path: &Path) -> Option<Follow> {
     })
 }
 
-/// A secondary window takes the main window's new saved state: the settings (redrawn, with the theme and the
-/// language following), and the pinned folders, saved searches and the rest, which observers of
-/// [`Persistence`] hear. The window's own session and last folder stay as they are.
-pub fn apply_reloaded(cx: &mut App, mut state: AppState) {
-    if !cx.has_global::<Persistence>() {
+/// A secondary window takes the main window's new saved state `theirs`: the settings (redrawn, with the theme and the
+/// language following), and the pinned folders, saved searches and the rest, which observers of [`Persistence`]
+/// hear. What the window changed for itself since it last took the main window's state stays, unless the main window
+/// changed the same part ([`followed`]), and its tabs and last folder are its own. The main window takes nothing.
+pub fn apply_reloaded(cx: &mut App, theirs: AppState) {
+    if cx.try_global::<Persistence>().is_none_or(|p| p.follows.is_none()) {
         return;
     }
-    let settings = state.settings.clone();
+    // What the window holds is its live settings with the rest.
+    sync_quietly(cx);
     let p = cx.global_mut::<Persistence>();
-    state.session = p.app.session.take();
-    state.last_folder = p.app.last_folder.take();
-    p.app = state;
+    if let Some(base) = p.follows.take() {
+        let mine = std::mem::take(&mut p.app);
+        p.app = followed(&base, mine, theirs.clone());
+        p.follows = Some(theirs);
+    }
+    let settings = p.app.settings.clone();
     if settings != *crate::state::settings(cx) {
         crate::state::update(cx, |live| *live = settings);
         if cfg!(debug_assertions) {
@@ -226,6 +244,89 @@ pub fn apply_reloaded(cx: &mut App, mut state: AppState) {
         }
         sync_quietly(cx);
     }
+}
+
+/// What a secondary window holds once the main window saved `theirs`, when it last took `base` and holds `mine`: the
+/// main window's state, but for each part that only the window changed since `base`. A part is a field of the state,
+/// or one setting as it is saved. The window's tabs and last folder are always its own. The parts the main window
+/// keeps for every window ([`changes_what_main_keeps`]) are never the window's to change, so they are the main
+/// window's.
+fn followed(base: &AppState, mine: AppState, theirs: AppState) -> AppState {
+    /// The window's part when only it changed it since `base`, else the main window's.
+    fn pick<T: PartialEq>(base: &T, mine: T, theirs: T) -> T {
+        if mine != *base && theirs == *base { mine } else { theirs }
+    }
+    let settings = followed_settings(&base.settings, &mine.settings, &theirs.settings).unwrap_or_else(|why| {
+        glint_core::crash::note(format_args!(
+            "a secondary window took the main window's settings over its own: {why}"
+        ));
+        theirs.settings.clone()
+    });
+    // Every part is named, so a new one has to be placed.
+    let AppState {
+        query,
+        path,
+        history,
+        options,
+        settings: _,
+        mode,
+        pinned,
+        pin_names,
+        saved_searches,
+        remotes,
+        last_folder,
+        session,
+        workspaces,
+        visits,
+        folder_views,
+        recent_tags,
+        notices,
+    } = mine;
+    AppState {
+        query: pick(&base.query, query, theirs.query),
+        path: pick(&base.path, path, theirs.path),
+        history: pick(&base.history, history, theirs.history),
+        options: pick(&base.options, options, theirs.options),
+        settings,
+        mode: pick(&base.mode, mode, theirs.mode),
+        pinned: pick(&base.pinned, pinned, theirs.pinned),
+        pin_names: pick(&base.pin_names, pin_names, theirs.pin_names),
+        saved_searches: pick(&base.saved_searches, saved_searches, theirs.saved_searches),
+        remotes: pick(&base.remotes, remotes, theirs.remotes),
+        last_folder,
+        session,
+        workspaces: pick(&base.workspaces, workspaces, theirs.workspaces),
+        visits: pick(&base.visits, visits, theirs.visits),
+        folder_views: pick(&base.folder_views, folder_views, theirs.folder_views),
+        recent_tags: pick(&base.recent_tags, recent_tags, theirs.recent_tags),
+        notices: pick(&base.notices, notices, theirs.notices),
+    }
+}
+
+/// The settings a secondary window uses once the main window saved `theirs`, when it last took `base` and uses
+/// `mine`: the main window's, but for each setting, as it is saved, that only the window changed since `base`.
+///
+/// # Errors
+///
+/// When the settings can't be turned into JSON, or read back from it.
+fn followed_settings(base: &Settings, mine: &Settings, theirs: &Settings) -> Result<Settings, SettingsPartError> {
+    if mine == base {
+        return Ok(theirs.clone());
+    }
+    let (base, mine) = (settings_json(base)?, settings_json(mine)?);
+    let mut merged = settings_json(theirs)?;
+    let parts: std::collections::BTreeSet<&String> = base.keys().chain(mine.keys()).collect();
+    for part in parts {
+        let (was, now) = (base.get(part), mine.get(part));
+        if now != was && merged.get(part) == was {
+            match now {
+                Some(value) => merged.insert(part.clone(), value.clone()),
+                // A setting saved only when it has a value.
+                None => merged.remove(part),
+            };
+        }
+    }
+    serde_json::from_value(serde_json::Value::Object(merged)).map_err(SettingsPartError::Decode)
 }
 
 /// Copies the live settings into the saved state; true if they had changed.
@@ -256,38 +357,113 @@ pub fn app(cx: &App) -> Option<&AppState> {
 
 /// Changes the saved state (pinned folders, history, the session...) and saves soon. For the settings use
 /// [`crate::state::update`] instead.
+///
+/// # Errors
+///
+/// [`NotChanged::NoSavedState`] without a saved state, and [`NotChanged::SecondaryWindow`] in a secondary window for a
+/// change to what the main window keeps ([`changes_what_main_keeps`]). Then nothing is changed.
+pub fn try_update_app(cx: &mut App, change: impl FnOnce(&mut AppState)) -> Result<(), NotChanged> {
+    try_update_app_if(cx, |app| {
+        change(app);
+        true
+    })
+    .map(drop)
+}
+
+/// [`try_update_app`] for a change whose refusal is noted in the log (once a run) and not told: a change the person
+/// didn't ask for, such as a search kept in the history.
 pub fn update_app(cx: &mut App, change: impl FnOnce(&mut AppState)) {
-    if cx.has_global::<Persistence>() {
-        let p = cx.global_mut::<Persistence>();
-        change(&mut p.app);
-        if let Some(saver) = &p.saver {
-            saver.changed();
-        }
+    if let Err(why) = try_update_app(cx, change) {
+        note_refused(why);
     }
 }
 
-/// Changes the saved state and saves soon only when `change` returns `true` (actually mutated state).
-fn update_app_if(cx: &mut App, change: impl FnOnce(&mut AppState) -> bool) -> bool {
-    if cx.has_global::<Persistence>() {
-        let p = cx.global_mut::<Persistence>();
-        if change(&mut p.app) {
-            if let Some(saver) = &p.saver {
-                saver.changed();
-            }
-            return true;
+/// [`try_update_app`] for a change that may find nothing to do: `change` says whether it changed anything, and the
+/// state is saved only then. Ok(true) when it did.
+///
+/// # Errors
+///
+/// As [`try_update_app`]'s.
+fn try_update_app_if(cx: &mut App, change: impl FnOnce(&mut AppState) -> bool) -> Result<bool, NotChanged> {
+    let Some(p) = cx.try_global::<Persistence>() else {
+        return Err(NotChanged::NoSavedState);
+    };
+    if p.follows.is_some() {
+        // A secondary window tries the change on a copy, and takes it when it keeps to the window's own parts.
+        let mut after = p.app.clone();
+        if !change(&mut after) {
+            return Ok(false);
         }
+        if changes_what_main_keeps(&p.app, &after) {
+            return Err(NotChanged::SecondaryWindow);
+        }
+        cx.global_mut::<Persistence>().app = after;
+        return Ok(true);
     }
-    false
+    let p = cx.global_mut::<Persistence>();
+    if !change(&mut p.app) {
+        return Ok(false);
+    }
+    if let Some(saver) = &p.saver {
+        saver.changed();
+    }
+    Ok(true)
+}
+
+/// Whether `after` changes, past `before`, what the main window keeps for every window: all but a secondary window's
+/// own parts, which are its last search and the search switches, the views and visits of its folders, its tabs and
+/// its last folder. A secondary window keeps those as long as it is open.
+fn changes_what_main_keeps(before: &AppState, after: &AppState) -> bool {
+    // Every part is named, so a new one has to be placed.
+    let AppState {
+        query: _,
+        path: _,
+        options: _,
+        mode: _,
+        visits: _,
+        folder_views: _,
+        last_folder: _,
+        session: _,
+        history,
+        settings,
+        pinned,
+        pin_names,
+        saved_searches,
+        remotes,
+        workspaces,
+        recent_tags,
+        notices,
+    } = after;
+    *history != before.history
+        || *settings != before.settings
+        || *pinned != before.pinned
+        || *pin_names != before.pin_names
+        || *saved_searches != before.saved_searches
+        || *remotes != before.remotes
+        || *workspaces != before.workspaces
+        || *recent_tags != before.recent_tags
+        || *notices != before.notices
+}
+
+/// Notes in the log that a change to the saved state wasn't made, once a run: the window says nothing of it.
+fn note_refused(why: NotChanged) {
+    static NOTED: AtomicBool = AtomicBool::new(false);
+    // Without a saved state, start-up has said that nothing is kept.
+    if why == NotChanged::SecondaryWindow && !NOTED.swap(true, Ordering::Relaxed) {
+        glint_core::crash::note(format_args!("a change to the saved state wasn't made: {why}"));
+    }
 }
 
 /// Whether the notice `key` is new for `value`, remembered across runs: `"offer-instant-search"` with `"1"` is shown
 /// once ever, `"service-update-notice"` with the app's version once per version. True without a saved state (a notice
-/// can repeat; that beats never showing it).
+/// can repeat; that beats never showing it). False in a secondary window, as the main window shows each notice and
+/// remembers it.
 pub fn first_notice(cx: &mut App, key: &str, value: &str) -> bool {
-    if !cx.has_global::<Persistence>() {
-        return true;
+    match try_update_app_if(cx, |app| app.first_notice(key, value)) {
+        Ok(new) => new,
+        Err(NotChanged::NoSavedState) => true,
+        Err(NotChanged::SecondaryWindow) => false,
     }
-    update_app_if(cx, |app| app.first_notice(key, value))
 }
 
 /// The tags used lately, most recent first, as kept between runs.
@@ -295,9 +471,9 @@ pub fn recent_tags(cx: &App) -> Vec<String> {
     app(cx).map(|app| app.recent_tags.clone()).unwrap_or_default()
 }
 
-/// Keeps the tags used lately (saved soon).
+/// Keeps the tags used lately (saved soon). A secondary window keeps the main window's.
 pub fn set_recent_tags(cx: &mut App, tags: Vec<String>) {
-    update_app_if(cx, |app| {
+    let kept = try_update_app_if(cx, |app| {
         if app.recent_tags == tags {
             false
         } else {
@@ -305,6 +481,9 @@ pub fn set_recent_tags(cx: &mut App, tags: Vec<String>) {
             true
         }
     });
+    if let Err(why) = kept {
+        note_refused(why);
+    }
 }
 
 /// Where the state file that wasn't a saved state was moved to at start, if there was one.

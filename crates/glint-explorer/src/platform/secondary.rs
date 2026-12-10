@@ -3,10 +3,12 @@
 //! The explorer is one global entity per process, so a window with folders and tabs of its own is another `Glint.exe`
 //! process, in secondary mode, started with `--window <folder>` and the other options [`parse`] reads.
 //!
-//! A secondary window keeps nothing to itself. It takes no single-instance name, tray, hotkey or updater, never saves
-//! the session or writes `state.json`, follows the main window's settings ([`watch_file`]), and asks the main window to
-//! open Settings ([`open_main_settings`]). The gates are checks of [`is_secondary`] where something is written or
-//! started, and tests set secondary mode for their own thread only (`as_secondary`).
+//! A secondary window keeps nothing past its own life. It takes no single-instance name, tray, hotkey or updater, never
+//! saves the session or writes `state.json`, follows the main window's settings ([`watch_file`]), and asks the main
+//! window to open Settings ([`open_main_settings`]). It doesn't change what the main window keeps, such as the pinned
+//! folders, and what it sets for itself, such as a quick setting, lasts as long as it does (`persistence`). The gates
+//! are checks of [`is_secondary`] where something is written or started, and tests set secondary mode for their own
+//! thread only (`as_secondary`).
 
 use crate::kit::prelude::*;
 use crate::t;

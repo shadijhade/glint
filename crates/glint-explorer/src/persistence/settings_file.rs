@@ -296,7 +296,7 @@ impl ValueKind {
 /// # Errors
 ///
 /// When they can't be turned into JSON, or turn into JSON that isn't an object.
-fn settings_json(settings: &Settings) -> Result<Map<String, Value>, SettingsPartError> {
+pub(super) fn settings_json(settings: &Settings) -> Result<Map<String, Value>, SettingsPartError> {
     match serde_json::to_value(settings).map_err(SettingsPartError::Encode)? {
         Value::Object(map) => Ok(map),
         _ => Err(SettingsPartError::NotObject),

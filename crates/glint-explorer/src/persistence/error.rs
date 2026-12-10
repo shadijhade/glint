@@ -19,6 +19,19 @@ pub enum WriteError {
     Replace { path: PathBuf, source: std::io::Error },
 }
 
+/// Why a change to the saved state wasn't made ([`try_update_app`](super::try_update_app)). Nothing was changed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum NotChanged {
+    /// There is no saved state: Glint found no app data folder to keep it in.
+    #[error("there's no app data folder to keep it in")]
+    NoSavedState,
+    /// This is a secondary window, and the change was to what the main window keeps for every window: the settings
+    /// as a whole, the pinned folders and their names, the saved searches, connections and workspaces, the search
+    /// history, the recent tags or the notices shown. Those are changed in the main window.
+    #[error("the main window keeps it")]
+    SecondaryWindow,
+}
+
 /// Why the saved state couldn't be written (`save_to`).
 #[derive(Debug, thiserror::Error)]
 pub enum SaveError {

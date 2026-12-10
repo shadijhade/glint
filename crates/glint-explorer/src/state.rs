@@ -14,7 +14,8 @@
 //!
 //! In a secondary window (`platform::secondary`) the settings are the main window's: `persistence::init`
 //! reads them, nothing here is ever saved (the saver isn't there), and when the main window changes them
-//! `persistence::apply_reloaded` hands the new ones to [`update`], so the theme and the language follow.
+//! `persistence::apply_reloaded` hands the new ones to [`update`], so the theme and the language follow. A setting
+//! changed in the window itself stays the window's until the main window changes it too.
 
 use crate::theme::{self, Looks};
 use glint_model::store::Settings;
