@@ -58,7 +58,7 @@ impl ArchiveState {
     }
 }
 
-/// The items of a drag, as one key (`paths.join("\n").toLowerCase()`).
+/// The items of a drag as one key: their paths in lower case, a line each.
 fn drag_key(paths: &[String]) -> String {
     paths.join("\n").to_lowercase()
 }
@@ -153,8 +153,8 @@ impl Explorer {
     }
 }
 
-/// Runs `work` as a job with a notice, progress and Stop (`staging`): afterwards says which files had to be left
-/// out and, on failure, why. Resolves the result: `Err(ArchiveError::Cancelled)` when stopped (said by nothing), the
+/// Runs `work` as a job with a notice, progress and Stop, then says which files had to be left out and, on
+/// failure, why. Resolves the result: `Err(ArchiveError::Cancelled)` when stopped (said by nothing), the
 /// reason when it failed (said as `failure`).
 ///
 /// # Errors
@@ -193,7 +193,7 @@ async fn staging(
     result
 }
 
-/// A small job with a notice but no progress or Stop (`busy`): opening a file from an archive, mounting, copying
+/// A small job with a notice but no progress or Stop, such as opening a file from an archive, mounting, or copying
 /// out a version. Resolves what the work did, or `None` when the explorer is gone; a failure is the caller's to say.
 async fn busy_work<T, E>(
     this: &WeakEntity<Explorer>,
@@ -223,7 +223,7 @@ fn skipped_notice(skipped: &[Skipped], verb: SkippedVerb) -> ArchiveNotice {
 }
 
 /// Extracts `paths` (in an archive) for Windows' file engine to copy, with progress once it takes a moment and a
-/// Stop button (`extracting`).
+/// Stop button.
 ///
 /// # Errors
 ///

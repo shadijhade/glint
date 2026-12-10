@@ -40,12 +40,12 @@ pub enum OpenHow {
 pub enum Subject {
     /// One item, by the name its sentence puts in quotes (`“{name}”`).
     One(String),
-    /// Several, by how many, which their sentence says as `{what}`, `plural(count, "item")` ("3 items").
+    /// Several, by how many, which their sentence says as `{what}` ("3 items").
     Many(usize),
 }
 
 impl Subject {
-    /// One item by its name when there is one path, else all of them by count (`paths.length === 1 ? … : plural`).
+    /// One item by its name when there is one path, else all of them by count.
     #[must_use]
     pub fn of(paths: &[String]) -> Subject {
         match paths {
@@ -107,7 +107,7 @@ pub enum SkippedVerb {
     Extracted,
 }
 
-/// What failed, for the error notices' titles (`toast.error(title, { description: String(e) })`).
+/// What failed, for the title of the error notice that says why.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ArchiveFailure {
     /// `Couldn't compress “{name}”`, or `Couldn't compress {what}` for several.
@@ -171,7 +171,7 @@ pub enum ArchiveNotice {
         /// True when no other operation runs.
         idle: bool,
     },
-    /// Warning, 10 s, with a description: title `{count} file(s) couldn't be {verb}` (`plural(count, "file")`),
+    /// Warning, 10 s, with a description: title `{count} file(s) couldn't be {verb}` ("1 file", "3 files"),
     /// description `{names}: {reason}`, where `names` lists the first (at most three) as `“{name}”` and, when
     /// `more > 0`, `{n} others`.
     Skipped {

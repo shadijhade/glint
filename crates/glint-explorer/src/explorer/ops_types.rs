@@ -418,7 +418,7 @@ impl UndoRunner for FakeUndoRunner {
     }
 }
 
-/// What the slow-work toast says (`busy(label, …)`): shown only when the work takes longer than half a second.
+/// What the slow-work toast says, shown only when the work takes longer than half a second.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Working {
     /// `Copying {what}…`
@@ -433,7 +433,7 @@ pub enum Working {
     Undoing(String),
 }
 
-/// The slow-work toast comes and goes (`busy`). The workspace shows a loading notice with the words of
+/// The slow-work toast comes and goes. The workspace shows a loading notice with the words of
 /// [`Working`] on `Shown` and takes it away on `Ended`, and drives the taskbar button: indeterminate on
 /// `Shown`, none once `Ended` says `idle` (nothing else is running).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -467,7 +467,7 @@ pub enum OtherPane {
     NoFolder,
 }
 
-/// What failed, for the error toasts (`toast.error(title, { description: String(e) })`).
+/// What failed, for the title of the error notice that says why.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Failing {
     /// `Couldn't {move|copy} {what}`
@@ -570,7 +570,7 @@ pub enum OpNotice {
         /// The step that recycles them again.
         undo: UndoId,
     },
-    /// Takes away the toast that offered Undo (`toast.dismiss("undo")`): it has done its job.
+    /// Takes away the toast that offered Undo, which has done its job.
     DismissUndo,
     /// Success, id "undone": `Undid the {label}`.
     Undid {

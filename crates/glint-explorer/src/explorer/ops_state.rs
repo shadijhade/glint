@@ -19,7 +19,7 @@ pub(super) struct UndoStep {
     pub action: UndoAction,
 }
 
-/// Slow work in progress (`busy`): its toast shows once it has run for half a second.
+/// Slow work in progress, whose toast shows once it has run for half a second.
 pub(super) struct BusyWork {
     pub what: Working,
     pub shown: bool,

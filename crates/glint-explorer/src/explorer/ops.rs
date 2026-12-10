@@ -28,11 +28,11 @@ use std::fmt::Display;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// Slow work shows its toast after this long (`busy`: "quick operations finish before it appears").
+/// Slow work shows its toast after this long, so that quick operations finish before it appears.
 const BUSY_AFTER: Duration = Duration::from_millis(500);
 
 impl Explorer {
-    /// Slow work starts (`busy`): its toast shows if it is still running half a second from now. Pair with
+    /// Slow work starts. Its toast shows if it is still running half a second from now. Pair with
     /// [`Explorer::end_busy`].
     pub(super) fn begin_busy(&mut self, what: Working, cx: &mut Context<Self>) -> u64 {
         self.ops.busy_seq += 1;

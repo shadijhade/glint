@@ -131,7 +131,7 @@ pub struct SizedLine<'a> {
 /// [`ExplorerEvent::Request`](super::ExplorerEvent::Request).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Request {
-    /// Open a window of its own on this folder (`open_window`), as Ctrl+N and "Open in new window" do. It is always
+    /// Open a window of its own on this folder, as Ctrl+N and "Open in new window" do. It is always
     /// a folder (This PC and the other places get the home folder).
     NewWindow {
         /// The folder to open.
@@ -139,7 +139,7 @@ pub enum Request {
     },
 }
 
-/// What failed, for the error notices' titles (`toast.error(title, { description: String(e) })`).
+/// What failed, for the title of the error notice that says why.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ActionFailure {
     /// `Couldn't open the file` (Open with the editor).

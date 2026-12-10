@@ -227,7 +227,7 @@ impl Explorer {
     }
 }
 
-/// Says `notice`, then reads the tab's folder again (`void reload(tab)` after the toast).
+/// Says `notice`, then reads the tab's folder again.
 async fn reload_after(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, tab: TabId, notice: ActionNotice) {
     this.update(cx, |_, cx| Explorer::say(notice, cx)).ok();
     reload_tab(this, cx, tab).await;

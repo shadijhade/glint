@@ -323,13 +323,13 @@ pub fn chip(
         )
 }
 
-/// Says something went well: a title, and a line under it when there's more to say (`toast.success`).
+/// Says something went well: a title, and a line under it when there's more to say.
 pub fn good(window: &mut Window, cx: &mut App, title: SharedString, description: Option<SharedString>) {
     let note = Notification::success(description.unwrap_or_default()).title(title);
     window.push_notification(note, cx);
 }
 
-/// Says something failed, and why (`toast.error(title, { description })`).
+/// Says something failed, and why.
 pub fn bad(window: &mut Window, cx: &mut App, title: SharedString, reason: impl Into<SharedString>) {
     window.push_notification(Notification::error(reason).title(title), cx);
 }
