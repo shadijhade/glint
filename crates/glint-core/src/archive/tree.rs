@@ -3,6 +3,7 @@
 //! Windows here, once, so the path shown is exactly where an entry would be extracted to.
 
 use crate::fsx::natural_key;
+use glint_model::paths::MAX_NAME_UNITS;
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 
@@ -100,13 +101,13 @@ pub(crate) fn clean_name(raw: &str) -> Option<String> {
     Some(name)
 }
 
-/// Truncates a name to the 255 UTF-16 units NTFS allows, then trims trailing dots and spaces, which Windows strips.
-/// The trim comes second because truncating can leave one at the end.
+/// Truncates a name to the [`MAX_NAME_UNITS`] UTF-16 units a folder holds, then trims trailing dots and spaces,
+/// which Windows strips. The trim comes second because truncating can leave one at the end.
 fn fit(name: &mut String) {
     let mut units = 0;
     let past = name.char_indices().find(|(_, c)| {
         units += c.len_utf16();
-        units > 255
+        units > MAX_NAME_UNITS
     });
     if let Some((at, _)) = past {
         name.truncate(at);

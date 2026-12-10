@@ -411,7 +411,8 @@ fn slow_archive_work_shows_a_notice_with_its_progress_and_stop_ends_it(cx: &mut 
     let id = h.shown_id().expect("the notice shows after 400 ms");
     assert!(h.said().iter().any(|n| matches!(
         n,
-        ArchiveNotice::Shown { doing: Doing::Compressing(Subject::One(name)), percent: Some(50), .. } if name == "one.txt"
+        ArchiveNotice::Shown { doing: Doing::Compressing(Subject::One(name)), percent: Some(50), .. }
+            if name == "one.txt"
     )));
 
     // Stop asks core to stop this tab's lane; the job ends and says nothing of it.
@@ -630,7 +631,8 @@ fn a_copy_that_fails_still_removes_the_staged_copies(cx: &mut TestAppContext) {
     });
     assert!(h.operations().iter().any(|n| matches!(
         n,
-        OpNotice::Failed { what: Failing::CopyOrMove { moving: false, count: 1 }, message } if message == "Access is denied"
+        OpNotice::Failed { what: Failing::CopyOrMove { moving: false, count: 1 }, message }
+            if message == "Access is denied"
     )));
     assert_eq!(h.disk.unstaged().len(), 1);
 }

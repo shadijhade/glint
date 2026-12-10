@@ -248,8 +248,8 @@ pub enum ArchiveNotice {
         /// Path of the archive that was made.
         zip: String,
     },
-    /// Success: `Extracted “{name of archive}” {as|into} “{name of folder}”` (`as` when `file`, a single compressed
-    /// file written as the file itself) with a button `Show` (when `file`) or `Open`, which calls
+    /// Success: `Extracted “{name of archive}” {as|into} “{name of folder}”` (`as` when `file`, a single
+    /// compressed file written as the file itself) with a button `Show` (when `file`) or `Open`, which calls
     /// [`Explorer::show_extracted`](super::Explorer::show_extracted) with `folder` and `file`.
     Extracted {
         /// Path of the archive that was extracted.

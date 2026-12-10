@@ -21,6 +21,9 @@ pub fn into_text(os: impl Into<std::ffi::OsString>) -> String {
         .unwrap_or_else(|os| os.to_string_lossy().into_owned())
 }
 
+/// The longest name a folder holds on NTFS, ReFS, exFAT and FAT, in UTF-16 units.
+pub const MAX_NAME_UNITS: usize = 255;
+
 /// The "This PC" view (drives and known folders) has no real path.
 pub const THIS_PC: &str = "";
 

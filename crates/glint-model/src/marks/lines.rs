@@ -9,6 +9,7 @@
 
 use super::{Label, MAX_LABELS, Marks};
 use crate::cut::Cut;
+use crate::paths::MAX_NAME_UNITS;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -81,7 +82,7 @@ fn name_ok(name: &str) -> bool {
     !name.is_empty()
         && name != "."
         && name != ".."
-        && name.encode_utf16().count() <= 255
+        && name.encode_utf16().count() <= MAX_NAME_UNITS
         && !name.chars().any(|c| c < ' ' || "\\/:*?\"<>|".contains(c))
 }
 

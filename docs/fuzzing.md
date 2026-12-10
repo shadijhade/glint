@@ -15,7 +15,7 @@ Each target is one line that hands its input to an entry in [`crates/shadui-inde
 | `ntfs_parts` | any bytes | `record::parse_runs`, `file_name`, `extension_records`, `label_text`, `tags_text`, `comment_text` |
 | `usn_page` | a page of the change journal | `usn::parse_page`, `usn::touched`, `history::Paths` and `History::feed`, `history::encode` and `decode` |
 | `refs_journal` | a page of a ReFS volume's journal | `refs::translate_page`, then `usn::parse_page` |
-| `refs_ids` | a ReFS volume's file of record ids | `refs::Ids::decode` |
+| `refs_ids` | a ReFS volume's file of record ids (`GLINTID2`: the snapshot it goes with, the root's id, then each record number's 128-bit file id, sequence number and whether the number is free) | `refs::Ids::decode` |
 | `refs_listing` | one buffer of a ReFS folder's entries | `refs::entries` |
 | `snapshot` | a saved index | `snapshot::decode` (and `Growth::from_parts`, `Tree::from_parts`), then searches and changes on what loads |
 | `history_file` | a saved history | `history::decode` |

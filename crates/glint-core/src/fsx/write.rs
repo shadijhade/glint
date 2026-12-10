@@ -1,6 +1,7 @@
 //! Writing a whole file without leaving it half written: a temp file next to it, swapped in.
 
 use crate::{crash, fsx};
+use glint_model::paths::MAX_NAME_UNITS;
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::{self, Write};
@@ -187,9 +188,6 @@ pub(crate) fn through_temp<C: Contents>(
     }
     swapped
 }
-
-/// The longest name a folder holds on NTFS, ReFS, exFAT and FAT, in UTF-16 units.
-const MAX_NAME_UNITS: usize = 255;
 
 /// The name of the `taken`th temp file for a file named `name`: `.{name}.{pid}.{taken}.glint-tmp`, or
 /// `.glint-{pid}-{taken}.tmp` when that would pass [`MAX_NAME_UNITS`], which no file can be named.

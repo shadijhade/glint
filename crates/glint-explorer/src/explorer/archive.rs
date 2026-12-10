@@ -380,8 +380,8 @@ impl Explorer {
     }
 
     /// Extract here: the archive file at `path` (on disk, not in another archive) into a new folder next to it, named
-    /// after it (Explorer's Extract All); a single compressed file (.gz…) comes out as the file itself. Ctrl+Z takes it
-    /// back. Shown selected where the archive is; elsewhere [`ArchiveNotice::Extracted`] offers to open it.
+    /// after it (Explorer's Extract All); a single compressed file (.gz…) comes out as the file itself. Ctrl+Z takes
+    /// it back. Shown selected where the archive is; elsewhere [`ArchiveNotice::Extracted`] offers to open it.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn extract_here(&mut self, path: &Path, cx: &mut Context<Self>) -> Task<()> {
         let tab = self.active_tab_id();
@@ -461,7 +461,8 @@ impl Explorer {
     /// Does the work [`ExplorerEvent::FromArchive`] asks for: extracts the items, then finishes the job.
     ///
     /// - [`ArchiveJob::CopyTo`]: stages, copies the copies into the other pane's folder through Windows' file engine
-    ///   (progress, *Replace or Skip*) and shows them there ([`Explorer::copy_staged`]), then removes the staged copies.
+    ///   (progress, *Replace or Skip*) and shows them there ([`Explorer::copy_staged`]), then removes the staged
+    ///   copies.
     /// - [`ArchiveJob::ToClipboard`]: stages, puts the copies on the clipboard ([`Explorer::copied_staged`]); Glint
     ///   removes them itself once they are off the clipboard.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
