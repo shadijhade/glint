@@ -29,7 +29,7 @@ macro_rules! from_cancellable {
 #[derive(Debug, thiserror::Error)]
 pub enum FileOpError {
     /// Windows' dialogs belong to a window, and Glint had none yet.
-    #[error("Glint has no window to ask from")]
+    #[error("{}", crate::t!("Glint has no window to ask from"))]
     NoWindow,
     #[error(transparent)]
     Shell(#[from] shell::Error),
@@ -48,7 +48,8 @@ pub enum UndoError {
     #[error(transparent)]
     Links(#[from] links::Error),
     /// The marks of one item couldn't be put back; `reason` is core's words.
-    #[error("“{name}”: {reason}")]
+    // For translators: an item whose marks Undo couldn't put back, then why, as in "a.jpg: Access is denied."
+    #[error("{}", crate::t!("{name}: {reason}", name = .name, reason = .reason))]
     Marks { name: String, reason: String },
     /// The call on core's runtime gave no answer.
     #[error(transparent)]
@@ -62,7 +63,7 @@ pub enum UndoError {
 #[derive(Debug, thiserror::Error)]
 pub enum ClipboardError {
     /// Windows opens the clipboard for a window, and Glint had none yet.
-    #[error("Glint has no window to reach the clipboard from")]
+    #[error("{}", crate::t!("Glint has no window to reach the clipboard from"))]
     NoWindow,
     #[error(transparent)]
     Shell(#[from] shell::Error),
@@ -105,7 +106,7 @@ pub enum NewMenuError {
 #[derive(Debug, thiserror::Error)]
 pub enum OpenError {
     /// Windows opens an item from a window, and Glint had none yet.
-    #[error("Glint has no window to open it from")]
+    #[error("{}", crate::t!("Glint has no window to open it from"))]
     NoWindow,
     #[error(transparent)]
     Shell(#[from] shell::Error),
@@ -120,7 +121,7 @@ pub enum OpenWithError {
     #[error(transparent)]
     Open(#[from] OpenError),
     /// Windows' Open with dialog belongs to a window, and Glint had none yet.
-    #[error("Glint has no window to ask from")]
+    #[error("{}", crate::t!("Glint has no window to ask from"))]
     NoWindow,
     #[error(transparent)]
     Shell(#[from] shell::Error),
@@ -136,7 +137,7 @@ pub enum OpenWithError {
 #[derive(Debug, thiserror::Error)]
 pub enum RevealError {
     /// Windows doesn't know the folder the items are in.
-    #[error("Windows doesn't know the folder “{}”", .0.display())]
+    #[error("{}", crate::t!("Windows doesn't know the folder “{path}”", path = .0.display()))]
     UnknownFolder(PathBuf),
     /// File Explorer didn't open the folder and select the items.
     #[error(transparent)]
@@ -166,7 +167,7 @@ from_cancellable!(ArchiveError::Archive(archive::Error));
 #[derive(Debug, thiserror::Error)]
 pub enum MountError {
     /// Windows mounts an image from a window, and Glint had none yet.
-    #[error("Glint has no window to mount from")]
+    #[error("{}", crate::t!("Glint has no window to mount from"))]
     NoWindow,
     #[error(transparent)]
     Shell(#[from] shell::Error),
@@ -207,7 +208,7 @@ pub enum AccessError {
     #[error("cancelled")]
     Cancelled,
     /// Windows asks for approval from a window, and Glint had none yet.
-    #[error("Glint has no window to ask from")]
+    #[error("{}", crate::t!("Glint has no window to ask from"))]
     NoWindow,
     #[error(transparent)]
     Access(access::Error),
@@ -222,7 +223,7 @@ from_cancellable!(AccessError::Access(access::Error));
 #[derive(Debug, thiserror::Error)]
 pub enum EjectError {
     /// Windows ejects a drive from a window, and Glint had none yet.
-    #[error("Glint has no window to eject from")]
+    #[error("{}", crate::t!("Glint has no window to eject from"))]
     NoWindow,
     #[error(transparent)]
     Shell(#[from] shell::Error),
@@ -286,7 +287,7 @@ pub enum SizesError {
     #[error("cancelled")]
     Cancelled,
     /// Core's measuring isn't set up yet.
-    #[error("Glint's folder sizes aren't ready yet")]
+    #[error("{}", crate::t!("Glint's folder sizes aren't ready yet"))]
     NotReady,
     #[error(transparent)]
     Sizes(sizes::Error),
@@ -296,3 +297,44 @@ pub enum SizesError {
 }
 
 from_cancellable!(SizesError::Sizes(sizes::Error));
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glint_model::i18n::{Language, speaking};
+
+    /// Glint's own words in these errors are said in the interface's language where they are shown. They were
+    /// English whatever the language.
+    #[test]
+    fn glints_words_in_these_errors_are_said_in_the_interfaces_language() {
+        let marks = || UndoError::Marks {
+            name: "a.jpg".into(),
+            reason: "read-only".into(),
+        };
+        let gone = || RevealError::UnknownFolder(PathBuf::from(r"C:\Gone"));
+        let said = speaking(Language::Pseudo, || {
+            [
+                FileOpError::NoWindow.to_string(),
+                marks().to_string(),
+                ClipboardError::NoWindow.to_string(),
+                OpenError::NoWindow.to_string(),
+                OpenWithError::NoWindow.to_string(),
+                gone().to_string(),
+                MountError::NoWindow.to_string(),
+                AccessError::NoWindow.to_string(),
+                EjectError::NoWindow.to_string(),
+                SizesError::NotReady.to_string(),
+            ]
+        });
+        for text in &said {
+            assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+        }
+        assert_eq!(said[1], "[a.jpg: read-only ·]");
+        assert!(said[5].contains(r"“C:\Gone”"), "{}", said[5]);
+        let english = speaking(Language::En, || [marks().to_string(), gone().to_string()]);
+        assert_eq!(
+            english,
+            ["a.jpg: read-only", r"Windows doesn't know the folder “C:\Gone”"]
+        );
+    }
+}

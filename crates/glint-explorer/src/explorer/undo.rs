@@ -547,7 +547,7 @@ mod tests {
         undo_now(cx, &explorer, None);
         assert!(told.borrow().contains(&OpNotice::UndoFailed {
             label: "label of 2 items".into(),
-            message: "“1.txt”: read-only".into()
+            message: "1.txt: read-only".into()
         }));
         assert!(explorer.read_with(cx, |e, _| e.next_undo().is_none() && !e.has_undo(id)));
     }
