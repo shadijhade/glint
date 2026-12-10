@@ -262,9 +262,7 @@ impl Journal {
         if self.dir.is_none() {
             return;
         }
-        // The ledger's own text, without its first line (its version).
-        let text = write_ledger(lines);
-        let body = text.split_once('\n').map_or("", |x| x.1);
+        let body = journal_text(lines);
         if let Some((f, path)) = &mut self.file
             && let Err(error) = f.write_all(body.as_bytes()).and_then(|()| f.sync_data())
         {
@@ -300,6 +298,13 @@ impl Journal {
         // The report's journal is text, as Take back is handed it.
         self.file.as_ref().map(|(_, p)| into_text(p))
     }
+}
+
+/// Journal lines as text: the ledger's, without its first line (its version).
+fn journal_text(lines: &[Line]) -> String {
+    let text = write_ledger(lines);
+    text.split_once('\n')
+        .map_or_else(String::new, |(_, body)| body.to_owned())
 }
 
 /// A journal line: the item and its marks before.
@@ -673,7 +678,8 @@ pub fn last_import() -> Option<LastImport> {
     last_import_in(&crate::tools::data_dir()?)
 }
 
-/// Puts back what the import with this journal changed: each item's marks as they were before it.
+/// Puts back what the import with this journal changed: each item's marks as they were before it. The journal is
+/// removed once every item is back, and otherwise keeps the lines of those that aren't, to try again.
 ///
 /// # Errors
 ///
@@ -712,7 +718,16 @@ fn take_back_in(journal: &str, data: Option<&Path>, w: &World<'_>) -> Result<Vec
         w,
     );
 
-    let back: HashSet<String> = lines.iter().map(|l| path_key(&l.name)).collect();
+    // What wasn't put back keeps its line, and what the import gave it stays remembered.
+    let mut back = HashSet::new();
+    let mut left = Vec::new();
+    for (line, outcome) in lines.into_iter().zip(&outcomes) {
+        if outcome.after.is_ok() {
+            back.insert(path_key(&line.name));
+        } else {
+            left.push(line);
+        }
+    }
     let mut memory = load(data);
     for s in memory.sources.values_mut() {
         let before = s.items.len();
@@ -724,14 +739,30 @@ fn take_back_in(journal: &str, data: Option<&Path>, w: &World<'_>) -> Result<Vec
     }
     memory.sources.retain(|_, s| !s.path.is_empty());
     save(data, &memory);
-    // A journal left behind would be offered for taking back again, over whatever changed since.
-    if let Err(e) = std::fs::remove_file(path) {
+    if left.is_empty() {
+        // A journal left behind would be offered for taking back again, over whatever changed since.
+        if let Err(e) = std::fs::remove_file(path) {
+            crate::crash::note(format_args!(
+                "can't remove the taken-back import journal {}: {e}",
+                path.display()
+            ));
+        }
+    } else {
+        keep_only(path, &text, &left);
+    }
+    Ok(outcomes)
+}
+
+/// Writes the journal at `path`, whose text was `text`, again with only `left`'s lines after its header.
+fn keep_only(path: &Path, text: &str, left: &[Line]) {
+    let head = text.lines().next().unwrap_or_default();
+    let body = journal_text(left);
+    if let Err(e) = crate::write_whole(path, format!("{head}\n{body}").as_bytes()) {
         crate::crash::note(format_args!(
-            "can't remove the taken-back import journal {}: {e}",
+            "can't keep the lines not taken back in the import journal {}: {e}",
             path.display()
         ));
     }
-    Ok(outcomes)
 }
 
 /// The XYplorer file to follow if it changed since it was read (one `stat`), and the options to plan it again
@@ -1260,6 +1291,46 @@ mod tests {
         assert_eq!(report.marked, 0, "{:?}", report.items);
         assert_eq!(report.journal, None);
         assert!(r.journals().is_empty(), "{:?}", r.journals());
+    }
+
+    /// Taking back keeps the journal with the lines of the items it couldn't put back (behind a marks file another
+    /// program holds), and they stay remembered, so taking back can be tried again; once all are back, the journal
+    /// goes. The journal was removed with those lines in it.
+    #[test]
+    fn taking_back_keeps_the_lines_it_couldnt_put_back_to_try_again() {
+        let r = Rig::new("back-held");
+        std::fs::create_dir_all(r.files.join("held")).unwrap();
+        let (a, b) = (r.file("a.txt"), r.file("held\\b.txt"));
+        work(vec![(b.clone(), Change::Put(marked("Had")))], &r.w());
+        let mut p = plan(
+            "C:\\xy\\tag.dat",
+            vec![here(&a, marked("Imp")), here(&b, marked("Imp"))],
+        );
+        p.options.meet = Meet::Replace;
+        let journal = r.import(&p).journal.expect("a journal");
+
+        let held = {
+            use std::os::windows::fs::OpenOptionsExt;
+            let side = r.files.join("held").join(".glint-marks");
+            std::fs::OpenOptions::new().read(true).share_mode(0).open(side).unwrap()
+        };
+        let outcomes = take_back_in(&journal, Some(&r.data), &r.w()).unwrap();
+        drop(held);
+        assert!(outcomes[0].after.is_ok() && outcomes[1].after.is_err(), "{outcomes:?}");
+        assert_eq!(r.read(&[&a, &b]), vec![Marks::default(), marked("Imp")]);
+        let last = last_import_in(&r.data).expect("the journal is kept");
+        assert_eq!(
+            (last.journal.as_str(), last.source.as_str(), last.items),
+            (journal.as_str(), "C:\\xy\\tag.dat", 1)
+        );
+        let items = &load(&r.data).sources[&path_key("C:\\xy\\tag.dat")].items;
+        assert!(items.contains_key(&path_key(&b)) && !items.contains_key(&path_key(&a)));
+
+        let again = take_back_in(&journal, Some(&r.data), &r.w()).unwrap();
+        assert_eq!(again.len(), 1);
+        assert_eq!(r.read(&[&a, &b]), vec![Marks::default(), marked("Had")]);
+        assert_eq!(last_import_in(&r.data), None);
+        assert!(load(&r.data).sources.is_empty());
     }
 
     #[test]
