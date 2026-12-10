@@ -14,7 +14,7 @@ mod winget;
 
 pub use command_line::cli;
 pub use download::install_tls_provider;
-pub use installs::{Installs, Progress, tool_cancel_install, tool_install, tool_remove};
+pub use installs::{Installs, Progress, Stage, tool_cancel_install, tool_install, tool_remove};
 pub use replace::sweep;
 pub use status::{ToolStatus, tools_status, version_of};
 

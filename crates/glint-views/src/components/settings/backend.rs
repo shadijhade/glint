@@ -210,7 +210,7 @@ impl std::fmt::Display for NoMainWindow {
 pub(crate) fn fetch_channel(progress: async_channel::Sender<Fetch>) -> host::ipc::Channel<glint_core::tools::Progress> {
     host::ipc::Channel::new(move |p: glint_core::tools::Progress| {
         let fetch = Fetch {
-            stage: p.stage,
+            stage: p.stage.to_string(),
             done: p.done,
             total: p.total,
         };
@@ -366,6 +366,22 @@ mod tests {
         assert!(!info(IndexState::Stopped, Some("0.9.5"), "0.10.0").outdated());
         assert!(!info(IndexState::On, None, "0.10.0").outdated());
         assert!(!info(IndexState::On, Some("0.9.5"), "0.10.0-beta").outdated());
+    }
+
+    /// An install's stage reaches Settings → Tools in the interface's language.
+    #[test]
+    fn an_install_stage_is_shown_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let (progress, heard) = async_channel::unbounded();
+        let channel = fetch_channel(progress);
+        let unpacking = glint_core::tools::Progress {
+            stage: glint_core::tools::Stage::Unpacking,
+            done: 0,
+            total: 0,
+        };
+        assert_eq!(speaking(Language::Pseudo, || channel.send(unpacking)), Ok(()));
+        let shown = heard.try_recv().expect("the stage came through").stage;
+        assert!(shown.starts_with('[') && shown.ends_with(']'), "{shown}");
     }
 
     #[test]

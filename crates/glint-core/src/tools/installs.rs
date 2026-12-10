@@ -9,7 +9,10 @@ use crate::host::State;
 use crate::host::async_runtime::spawn_blocking;
 use crate::host::ipc::Channel;
 use crate::proc::{self, Lanes, Origin};
+use crate::said;
+use glint_model::english;
 use std::collections::HashMap;
+use std::fmt;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -18,12 +21,49 @@ use std::sync::{Arc, Mutex, PoisonError};
 /// How an install is going, for its progress bar: what it's doing, and bytes when it's downloading.
 #[derive(Clone, Debug)]
 pub struct Progress {
-    /// What the install is doing, as a sentence for its progress bar.
-    pub stage: String,
+    /// What the install is doing.
+    pub stage: Stage,
     /// Bytes downloaded so far. 0 when nothing is downloading.
     pub done: u64,
     /// Bytes the download will take. 0 when it isn't known or nothing is downloading.
     pub total: u64,
+}
+
+/// What an install is doing. The window says it in the interface's language ([`Display`](fmt::Display)), and
+/// `tools install` in English ([`Stage::english`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stage {
+    /// Downloading the tool's own release.
+    Downloading,
+    /// Unpacking the release into the tool's folder.
+    Unpacking,
+    /// The release couldn't be had, and winget is tried next.
+    TryingWinget,
+    /// winget is downloading the tool.
+    DownloadingWithWinget,
+    /// winget is installing the tool.
+    InstallingWithWinget,
+}
+
+impl Stage {
+    /// The stage in English, for `tools install`, whose lines the installer reads in the PC's ANSI code page.
+    #[must_use]
+    pub fn english(self) -> &'static str {
+        match self {
+            Self::Downloading => english!("Downloading"),
+            Self::Unpacking => english!("Unpacking"),
+            Self::TryingWinget => english!("The download didn't work, so Glint tries winget"),
+            Self::DownloadingWithWinget => english!("Downloading with winget"),
+            Self::InstallingWithWinget => english!("Installing with winget"),
+        }
+    }
+}
+
+impl fmt::Display for Stage {
+    /// The stage in the interface's language, for the progress bar.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&said(self.english(), &[]))
+    }
 }
 
 /// Installs running now: winget's process per tool, or a download's stop flag.
@@ -97,7 +137,7 @@ pub(crate) async fn install(
     for (i, way) in ways.into_iter().enumerate() {
         if i > 0 {
             let _ = on_progress.send(Progress {
-                stage: "The download didn't work, so Glint tries winget".into(),
+                stage: Stage::TryingWinget,
                 done: 0,
                 total: 0,
             });

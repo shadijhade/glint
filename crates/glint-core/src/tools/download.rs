@@ -1,6 +1,6 @@
 //! Downloading a tool's pinned release, checking its SHA-256, and unpacking it into the tool's folder.
 
-use super::installs::Progress;
+use super::installs::{Progress, Stage};
 use super::status::VERSION_FILE;
 use super::unpack::{place, unpack, unpack_sfx, unpack_tarball};
 use super::{DIR, Error, Tool, has_extension};
@@ -33,7 +33,7 @@ pub(super) async fn download(
     let release = &tool.release;
     let temp = fetch(release.url, release.sha256, tool.id, tool.name, stop, progress).await?;
     let _ = progress.send(Progress {
-        stage: "Unpacking".into(),
+        stage: Stage::Unpacking,
         done: 0,
         total: 0,
     });
@@ -127,7 +127,7 @@ async fn fetch_into(
         return Err(Error::TooBig(name));
     }
     let _ = progress.send(Progress {
-        stage: "Downloading".into(),
+        stage: Stage::Downloading,
         done: 0,
         total,
     });
@@ -151,7 +151,7 @@ async fn fetch_into(
         file.write_all(&chunk)?;
         if told.elapsed() > Duration::from_millis(100) {
             let _ = progress.send(Progress {
-                stage: "Downloading".into(),
+                stage: Stage::Downloading,
                 done,
                 total: total.max(done),
             });

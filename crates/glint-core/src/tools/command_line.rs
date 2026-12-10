@@ -1,12 +1,13 @@
 //! `Glint.exe tools install <id>…`, which installs tools for the installer's Extra tools page and for scripted
 //! setups. Progress goes to stdout and to the installer's status line.
 
-use super::installs::{Installs, Progress, install};
+use super::installs::{Installs, Progress, Stage, install};
 use super::{Error, get, set_dir};
 use crate::host::async_runtime::spawn_blocking;
 use crate::host::identifier;
 use crate::host::ipc::Channel;
 use crate::proc;
+use glint_model::i18n::{Language, speaking};
 use glint_model::num::nearest_f64;
 use glint_model::paths::into_text;
 use glint_win::window::Hwnd;
@@ -65,13 +66,12 @@ pub fn cli() -> Option<i32> {
     Some(i32::from(failed > 0))
 }
 
-/// What `tools install` says after `Couldn't install <id>:`.
+/// What `tools install` says after `Couldn't install <id>:`, in English as its other lines are.
 pub(super) fn reason(error: &Error) -> String {
     match error {
-        Error::Unknown(id) => format!("no tool is called {id}"),
         // Nothing else cancels an install here ([`install_here`]).
         Error::Cancelled => "it stopped making progress, so it was stopped".into(),
-        error => error.to_string(),
+        error => speaking(Language::En, || error.to_string()),
     }
 }
 
@@ -115,10 +115,10 @@ async fn install_here(id: &str, installs: &Arc<Installs>, status: Option<StatusL
 /// A progress channel for `tools install`: each new stage is said once (a download's size too), and
 /// the installer's status line shows each update, bytes and all. `heard` is when the last one came.
 fn said_as_it_goes(status: Option<StatusLine>, heard: Arc<Mutex<Instant>>) -> Channel<Progress> {
-    let stage = Mutex::new(String::new());
+    let stage = Mutex::new(None);
     Channel::new(move |progress: Progress| {
         *heard.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now();
-        let now = progress.stage.as_str();
+        let now = progress.stage.english();
         let (done, total) = (progress.done, progress.total);
         if let Some(status) = &status {
             status.show(&if total > 0 {
@@ -129,8 +129,8 @@ fn said_as_it_goes(status: Option<StatusLine>, heard: Arc<Mutex<Instant>>) -> Ch
         }
         // Each new stage once, and each download as it starts (no bytes yet), with its size.
         let mut said = stage.lock().unwrap_or_else(PoisonError::into_inner);
-        if *said != now || (now == "Downloading" && done == 0) {
-            *said = now.to_string();
+        if *said != Some(progress.stage) || (progress.stage == Stage::Downloading && done == 0) {
+            *said = Some(progress.stage);
             say(&if total > 0 {
                 format!("{now} {}", megabytes(total))
             } else {

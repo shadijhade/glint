@@ -1,7 +1,7 @@
 //! Installing a tool with winget, and reading the progress winget prints.
 
 use super::Error;
-use super::installs::Progress;
+use super::installs::{Progress, Stage};
 use crate::host::ipc::Channel;
 use crate::proc::{self, Lanes};
 use crate::said;
@@ -117,7 +117,7 @@ fn run_winget(
             pending.clear();
             if let Some((done, total)) = bytes_of(&text) {
                 let _ = progress.send(Progress {
-                    stage: "Downloading".into(),
+                    stage: Stage::Downloading,
                     done,
                     total,
                 });
@@ -125,12 +125,12 @@ fn run_winget(
                 // winget's own lines name addresses and package ids ("Downloading https://github.com/…"): the
                 // window says what is happening in words, and the line is kept for an error.
                 let stage = if text.starts_with("Downloading") {
-                    "Downloading with winget"
+                    Stage::DownloadingWithWinget
                 } else {
-                    "Installing with winget"
+                    Stage::InstallingWithWinget
                 };
                 let _ = progress.send(Progress {
-                    stage: stage.into(),
+                    stage,
                     done: 0,
                     total: 0,
                 });

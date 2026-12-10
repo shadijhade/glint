@@ -252,12 +252,17 @@ fn says_why_an_install_failed() {
     assert_eq!(stopped(0x8A15_0014), "winget stopped with exit code 0x8a150014");
     assert_eq!(stopped(2), "winget stopped with exit code 2");
     // The installer's own words for two of them.
-    assert_eq!(reason(&Error::Unknown("nope".into())), "no tool is called nope");
+    assert_eq!(reason(&Error::Unknown("nope".into())), "No tool is called nope");
     assert_eq!(
         reason(&Error::Cancelled),
         "it stopped making progress, so it was stopped"
     );
     assert_eq!(reason(&Error::NoDataFolder), "Glint's data folder isn't available");
+    // The installer reads them in English, whatever language the interface speaks.
+    assert_eq!(
+        glint_model::i18n::speaking(glint_model::i18n::Language::Pseudo, || reason(&Error::NoDataFolder)),
+        "Glint's data folder isn't available"
+    );
 }
 
 /// Glint's words for an install, update or removal that failed are in the interface's language. What winget, the
@@ -448,4 +453,25 @@ fn pinned_releases_download_and_unpack() {
         .collect();
     let _ = fs::remove_dir_all(&dir);
     assert!(failed.is_empty(), "{failed:#?}");
+}
+
+/// An install's stage is said in the interface's language in the window, and in English, as ASCII, to the installer
+/// that ran `tools install`.
+#[test]
+fn an_install_says_its_stage_in_the_interfaces_language_and_in_english_to_the_installer() {
+    use super::installs::Stage;
+    use glint_model::i18n::{Language, speaking};
+    let stages = [
+        Stage::Downloading,
+        Stage::Unpacking,
+        Stage::TryingWinget,
+        Stage::DownloadingWithWinget,
+        Stage::InstallingWithWinget,
+    ];
+    for stage in stages {
+        let said = speaking(Language::Pseudo, || stage.to_string());
+        assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
+        assert!(stage.english().is_ascii(), "{}", stage.english());
+        assert_eq!(speaking(Language::Pseudo, || stage.english()), stage.english());
+    }
 }
