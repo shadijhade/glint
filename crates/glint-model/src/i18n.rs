@@ -297,51 +297,41 @@ pub fn translated_count(language: Language) -> usize {
     catalog(language).len()
 }
 
-/// `text` in `language`, with its `{name}` parts filled from `vars`. Each `(name, value)` replaces every `{name}` in
-/// order, so a later pair can fill a `{other}` that an earlier value contains. Numbers are passed as text.
+/// `text` in `language`, with its `{name}` parts filled from `vars` in one pass. A value goes in as it is, so a
+/// `{other}` in a file's name stays as it is. Numbers are passed as text.
 #[must_use]
 pub fn t<'a>(language: Language, text: &'a str, vars: &[(&str, &str)]) -> Cow<'a, str> {
     let out = translate(language, text);
     if vars.is_empty() || !out.contains('{') {
         return Cow::Borrowed(out);
     }
-    // Fast single pass when no value introduces `{...}` placeholders, the common case. It makes one allocation
-    // instead of `2 * vars.len() + 1`.
-    if !vars.iter().any(|(_, v)| v.contains('{')) {
-        let extra: usize = vars.iter().map(|(_, v)| v.len()).sum();
-        let mut filled = String::with_capacity(out.len() + extra);
-        let bytes = out.as_bytes();
-        let mut i = 0;
-        let mut last = 0;
-        while i < bytes.len() {
-            if bytes[i] == b'{'
-                && let Some(rel_end) = out.cut(i + 1..).find(['}', '{'])
-            {
-                let end = i + 1 + rel_end;
-                if bytes[end] == b'}' {
-                    let key = out.cut(i + 1..end);
-                    if let Some((_, value)) = vars.iter().find(|(name, _)| *name == key) {
-                        filled.push_str(out.cut(last..i));
-                        filled.push_str(value);
-                        i = end + 1;
-                        last = i;
-                        continue;
-                    }
-                } else {
-                    i = end;
+    let extra: usize = vars.iter().map(|(_, v)| v.len()).sum();
+    let mut filled = String::with_capacity(out.len() + extra);
+    let bytes = out.as_bytes();
+    let mut i = 0;
+    let mut last = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'{'
+            && let Some(rel_end) = out.cut(i + 1..).find(['}', '{'])
+        {
+            let end = i + 1 + rel_end;
+            if bytes[end] == b'}' {
+                let key = out.cut(i + 1..end);
+                if let Some((_, value)) = vars.iter().find(|(name, _)| *name == key) {
+                    filled.push_str(out.cut(last..i));
+                    filled.push_str(value);
+                    i = end + 1;
+                    last = i;
                     continue;
                 }
+            } else {
+                i = end;
+                continue;
             }
-            i += 1;
         }
-        filled.push_str(out.cut(last..));
-        return Cow::Owned(filled);
+        i += 1;
     }
-    // Rare chained case. A value contains `{other}`, which a later pair fills.
-    let mut filled = out.to_string();
-    for (name, value) in vars {
-        filled = filled.replace(&format!("{{{name}}}"), value);
-    }
+    filled.push_str(out.cut(last..));
     Cow::Owned(filled)
 }
 
@@ -421,8 +411,23 @@ mod tests {
     fn t_fills_placeholders() {
         assert_eq!(t(Language::En, "Search {folder}", &[("folder", "Docs")]), "Search Docs");
         assert_eq!(t(Language::En, "Open", &[]), "Open");
-        // A value that holds another placeholder is filled by a later pair.
-        assert_eq!(t(Language::En, "{a} and {b}", &[("a", "{b}"), ("b", "x")]), "x and x");
+        assert_eq!(
+            t(Language::En, "{a}{a} {unknown} {{a}", &[("a", "x")]),
+            "xx {unknown} {x"
+        );
+    }
+
+    /// A value goes in as it is, whatever it holds. A file named "{count} notes.txt" got the count that came after
+    /// it, and which pair filled a `{name}` hung on their order.
+    #[test]
+    fn a_value_that_holds_a_placeholder_goes_in_as_it_is() {
+        let vars = [("name", "{count} notes.txt"), ("count", "3")];
+        assert_eq!(
+            t(Language::En, "Delete “{name}” and {count} more?", &vars),
+            "Delete “{count} notes.txt” and 3 more?"
+        );
+        assert_eq!(t(Language::En, "{a} and {b}", &[("a", "{b}"), ("b", "x")]), "{b} and x");
+        assert_eq!(t(Language::En, "{a} and {b}", &[("b", "{a}"), ("a", "x")]), "x and {a}");
     }
 
     #[test]
