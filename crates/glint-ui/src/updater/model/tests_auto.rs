@@ -40,6 +40,75 @@ fn the_feeds_setup_program_takes_the_place_of_githubs_offer_of_the_same_version(
     let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
+#[gpui_kit::test]
+fn a_newer_version_without_a_setup_program_leaves_the_one_that_can_install(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto());
+    rig.fake.serve("0.98.0", SIG_OLD_VERSION);
+    check(cx, &rig, false);
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
+    // The feed fails this once, and GitHub's API answers with a newer release, without a setup program.
+    *lock(&rig.fake.manifest) = Err(Failure::Status(StatusCode::GATEWAY_TIMEOUT));
+    *lock(&rig.fake.github) = Ok(format!(
+        r#"{{"tag_name":"v0.99.0","html_url":"{}"}}"#,
+        Available::release_page("0.99.0")
+    ));
+    check(cx, &rig, false);
+    let offered = |cx: &mut TestAppContext| read(cx, &rig, |u| u.available().map(|a| a.version.clone()));
+    assert_eq!(offered(cx).as_deref(), Some("0.98.0"), "the one that can install stays");
+    assert_eq!(read(cx, &rig, Updater::install_state), Install::Ready);
+    let work = rig.dir.join("work");
+    assert!(work.join("Glint_0.98.0_x64-setup.exe").exists());
+    assert!(work.join(READY_FILE).exists());
+    // A later look reads the feed, which names the newer version's setup program: it comes in and is told about.
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    turn_clock(CHECK_EVERY);
+    tick(cx, &rig);
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
+    assert_eq!(offered(cx).as_deref(), Some("0.99.0"));
+    assert!(!work.join("Glint_0.98.0_x64-setup.exe").exists());
+    assert!(
+        matches!(
+            rig.events.borrow().as_slice(),
+            [
+                UpdaterEvent::Ready { version: older, waits: Some(Waits::Quit) },
+                UpdaterEvent::Ready { version: newer, waits: Some(Waits::Quit) },
+            ] if older == "0.98.0" && newer == "0.99.0"
+        ),
+        "{:?}",
+        rig.events.borrow()
+    );
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
+fn a_newer_version_without_a_setup_program_is_offered_once_the_older_one_is_in(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig(cx, Policy::SelfUpdating, "0.98.0", true);
+    // GitHub's API answers for a feed that can't be read; with no update on offer, the release page is.
+    *lock(&rig.fake.manifest) = Err(Failure::Status(StatusCode::GATEWAY_TIMEOUT));
+    *lock(&rig.fake.github) = Ok(format!(
+        r#"{{"tag_name":"v0.99.0","html_url":"{}"}}"#,
+        Available::release_page("0.99.0")
+    ));
+    check(cx, &rig, false);
+    assert_eq!(
+        read(cx, &rig, |u| u
+            .available()
+            .map(|a| (a.version.clone(), a.installer.is_some()))),
+        Some(("0.99.0".to_string(), false))
+    );
+    assert!(
+        matches!(
+            rig.events.borrow().as_slice(),
+            [UpdaterEvent::Found { version, offer: Offer::Download }] if version == "0.99.0"
+        ),
+        "{:?}",
+        rig.events.borrow()
+    );
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
 /// The signature the offer names for its setup program.
 fn offered_signature(cx: &mut TestAppContext, rig: &Rig) -> Option<String> {
     read(cx, rig, |u| {

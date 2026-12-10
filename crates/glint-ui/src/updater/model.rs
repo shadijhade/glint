@@ -901,8 +901,10 @@ impl Updater {
 
     /// Whether `found` takes the place of the version on offer: it is newer, or it is the same version with a setup
     /// program other than the offer's (the feed answered where GitHub's fallback answered before, or the release's
-    /// setup program was signed or uploaded again). A version that is being installed keeps its place until Glint has
-    /// quit or the install didn't start.
+    /// setup program was signed or uploaded again). An offer without a setup program never pushes out one with a
+    /// setup program. GitHub's fallback answers only while the feed can't be read, so the newer version takes the place
+    /// at a later look that reads the feed, or is offered once the older one is installed. A version that is being
+    /// installed keeps its place until Glint has quit or the install didn't start.
     fn takes_place(&self, found: &Available) -> bool {
         match &self.offer {
             None => true,
@@ -910,11 +912,10 @@ impl Updater {
                 stage: Stage::Launching { .. },
                 ..
             }) => false,
+            Some(Offered { available: known, .. }) if known.installer.is_some() && found.installer.is_none() => false,
             Some(Offered { available: known, .. }) => {
                 is_newer(&found.version, &known.version)
-                    || (is_same(&found.version, &known.version)
-                        && found.installer.is_some()
-                        && found.installer != known.installer)
+                    || (is_same(&found.version, &known.version) && found.installer != known.installer)
             }
         }
     }
