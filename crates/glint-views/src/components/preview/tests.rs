@@ -13,8 +13,8 @@ use super::quick_look;
 use super::sheet::SheetPreview;
 use super::shell::{self, PANE, QUICK_LOOK, ShellHost, State};
 use super::sources::{
-    self, ArchiveError, ArchiveFacts, CountError, Counts, Media, Native, Probe, Sources, ThumbnailError, UnblockFn,
-    Unread,
+    self, ArchiveError, ArchiveFacts, Ask, CountError, Counts, Media, Native, OcrError, Probe, Sources, ThumbnailError,
+    UnblockFn, Unread,
 };
 use crate::components::file_grid::thumbnail::{self, NoThumbs};
 use crate::explorer::fake::{FakeDisk, file, folder};
@@ -89,6 +89,8 @@ pub(crate) struct Fake {
     pub media_gate: RefCell<Option<async_channel::Receiver<()>>>,
     pub thumbnail: RefCell<Option<glint_core::thumbs::Thumbnail>>,
     pub lines: RefCell<Vec<String>>,
+    /// The next read of a picture's text waits for a message on this (None: answers at once).
+    pub ocr_gate: RefCell<Option<async_channel::Receiver<()>>>,
     pub extracted: RefCell<HashMap<String, String>>,
     /// Everything the pane asked of the sources, in order: "rotate <path>", "show 1 <path>"…
     pub log: RefCell<Vec<String>>,
@@ -206,17 +208,26 @@ impl Fake {
                     Box::pin(async { Ok(()) })
                 })
             },
-            ocr: {
-                let fake = fake.clone();
-                Rc::new(move |_| {
-                    let lines = fake.lines.borrow().clone();
-                    Box::pin(async move { Ok(lines) })
-                })
-            },
+            ocr: self.ocr(),
             reveal: Rc::new(move |path| fake.note(format!("reveal {}", path.display()))),
             unblock: self.unblock(),
             native: self.native(),
         }
+    }
+
+    /// Windows' OCR: the lines set, once the gate (when one is set) opens.
+    fn ocr(self: &Rc<Self>) -> Ask<Result<Vec<String>, OcrError>> {
+        let fake = self.clone();
+        Rc::new(move |_| {
+            let lines = fake.lines.borrow().clone();
+            let gate = fake.ocr_gate.borrow_mut().take();
+            Box::pin(async move {
+                if let Some(gate) = gate {
+                    gate.recv().await.ok();
+                }
+                Ok(lines)
+            })
+        })
     }
 
     /// Logs the unblock and tells the previews, as the workspace does after taking the mark off.
@@ -1195,6 +1206,30 @@ fn copy_text_puts_the_text_on_the_clipboard(cx: &mut TestAppContext) {
     env.until("a notice", |env| testing::notices(&mut env.visual) > 0);
     assert!(testing::take_down_not_copied(&mut env.visual));
     assert_eq!(testing::clipboard_text(&mut env.visual).as_deref(), Some("before"));
+}
+
+/// What Windows read in a picture reaches the clipboard even when the window closed while Windows was reading.
+#[gpui_kit::test]
+fn the_text_in_a_picture_reaches_the_clipboard_after_its_window_closes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    super::picture::force_inline(Some(2));
+    let mut env = setup(cx);
+    *env.fake.lines.borrow_mut() = vec!["Invoice".into()];
+    env.select("photo.bmp");
+    let picture = env.picture();
+    env.until("the picture decodes", |env| {
+        picture.read_with(&env.visual, |p, _| p.dimensions().is_some())
+    });
+    env.visual
+        .write_to_clipboard(ClipboardItem::new_string("before".into()));
+    let (release, gate) = async_channel::bounded(1);
+    *env.fake.ocr_gate.borrow_mut() = Some(gate);
+    env.click("preview-picture-more");
+    env.click(("menu-row", 0usize));
+    env.visual.update(|window, _| window.remove_window());
+    release.try_send(()).expect("the gate opens");
+    env.visual.run_until_parked();
+    assert_eq!(testing::clipboard_text(&mut env.visual).as_deref(), Some("Invoice"));
 }
 
 #[gpui_kit::test]

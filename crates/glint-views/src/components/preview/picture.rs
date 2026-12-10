@@ -19,6 +19,7 @@ use crate::explorer;
 use crate::kit::prelude::*;
 use crate::{clipboard, t};
 use glint_model::entries::{FileEntry, is_archived};
+use glint_model::format::plural;
 use gpui_kit::{Bounds, EntityId, RenderImage, ScrollEvent, Size, Task, canvas, point, size};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -430,7 +431,8 @@ impl PictureView {
         self.drag = None;
     }
 
-    /// Copy text: the text in it, read by Windows' OCR, to the clipboard.
+    /// Copy text: the text in it, read by Windows' OCR, to the clipboard. The text goes there even if the window
+    /// closed meanwhile, as only the notice needs the window.
     fn copy_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.reading {
             return;
@@ -440,38 +442,28 @@ impl PictureView {
         let running = (self.sources.ocr)(&self.entry.path);
         cx.spawn_in(window, async move |this, cx| {
             let lines = running.await;
-            this.update_in(cx, |this, window, cx| {
-                this.reading = false;
-                match lines {
-                    Ok(lines) if lines.is_empty() => {
-                        window.push_notification(Notification::info(t!("No text found in this picture")), cx);
-                    }
-                    Ok(lines) => {
-                        let notice = match clipboard::copy_text(cx, lines.join("\n")) {
-                            Ok(()) => {
-                                let title = if lines.len() == 1 {
-                                    t!("Copied a line of text")
-                                } else {
-                                    t!("Copied {n} lines of text", n = lines.len())
-                                };
-                                Notification::success(lines.first().cloned().unwrap_or_default()).title(title)
-                            }
-                            Err(clipboard::NotCopied) => {
-                                clipboard::not_copied(t!("Couldn't copy the text in the picture"))
-                            }
+            let notice = AsyncApp::update(cx, |cx| match lines {
+                Ok(lines) if lines.is_empty() => Notification::info(t!("No text found in this picture")),
+                Ok(lines) => match clipboard::copy_text(cx, lines.join("\n")) {
+                    Ok(()) => {
+                        let title = if lines.len() == 1 {
+                            t!("Copied a line of text")
+                        } else {
+                            t!("Copied {lines} of text", lines = plural(lines.len(), "line"))
                         };
-                        window.push_notification(notice, cx);
+                        Notification::success(lines.first().cloned().unwrap_or_default()).title(title)
                     }
-                    Err(error) => {
-                        window.push_notification(
-                            Notification::error(error.to_string()).title(t!("Couldn't read the text")),
-                            cx,
-                        );
-                    }
-                }
+                    Err(clipboard::NotCopied) => clipboard::not_copied(t!("Couldn't copy the text in the picture")),
+                },
+                Err(error) => Notification::error(error.to_string()).title(t!("Couldn't read the text")),
+            });
+            // A picture that closed meanwhile has nothing to show, and a window that closed no one to tell.
+            this.update(cx, |this, cx| {
+                this.reading = false;
                 cx.notify();
             })
             .ok();
+            cx.update(|window, cx| window.push_notification(notice, cx)).ok();
         })
         .detach();
     }
