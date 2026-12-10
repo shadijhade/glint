@@ -184,7 +184,7 @@ impl fmt::Display for Failure {
             Failure::NotFound => said(english!("It isn't there (anymore)."), &[]),
             Failure::NotAFolder => said(english!("It's a file, not a folder."), &[]),
             // A stop, which the window doesn't show.
-            Failure::Cancelled => return f.write_str("cancelled"),
+            Failure::Cancelled => return f.write_str(crate::cancel::CANCELLED),
             Failure::Io(text) => return f.write_str(text),
         };
         f.write_str(&sentence)
