@@ -14,14 +14,14 @@ pub use shadui_index::proto::{GrowthSummary, NEW, NO_PARENT, UsageNode, WRITTEN}
 use std::collections::VecDeque;
 use std::io::Read;
 use std::num::NonZero;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 /// A folder mapped: its biggest items a few levels down, who measured them, and how.
 #[derive(Debug)]
 pub struct Measured {
-    /// The folder that was mapped.
-    pub path: String,
+    /// The folder that was mapped, as it was asked for.
+    pub path: PathBuf,
     /// The folder first, then every item after the folder it's in, biggest first.
     pub nodes: Vec<UsageNode>,
     /// Milliseconds spent: the index's answer, pdu's whole run, or reading the archive's list.
@@ -52,7 +52,7 @@ enum Indexed {
 
 /// Asks the index for its map of `path`. Junctions and links are resolved first: the index knows each
 /// folder by its real path.
-fn index_usage(path: &str, depth: u32, max_items: u32, since: Option<i64>) -> Indexed {
+fn index_usage(path: &Path, depth: u32, max_items: u32, since: Option<i64>) -> Indexed {
     use shadui_index::client::{Error, usage};
     use shadui_index::proto::UsageRequest;
     let Ok(real) = std::fs::canonicalize(path) else {
@@ -82,7 +82,7 @@ fn index_usage(path: &str, depth: u32, max_items: u32, since: Option<i64>) -> In
 /// started or its tree can't be read.
 pub async fn disk_usage(
     state: State<'_, AppState>,
-    path: String,
+    path: PathBuf,
     depth: u32,
     max_items: u32,
     lane: String,
@@ -92,7 +92,8 @@ pub async fn disk_usage(
     let (depth, max_items) = (depth.clamp(1, 32), max_items.clamp(1, 500_000));
     let since = since.map(saturating_i64);
     let slot = state.usage.slot(&lane);
-    let asked = path.clone();
+    // A folder in an archive is named by text, as archives name what they hold.
+    let asked = into_text(&path);
     if let Some(found) = spawn_blocking(move || crate::archive::usage(&asked, depth, max_items)).await? {
         slot.kill();
         let (nodes, limited, format) = found?;
@@ -148,10 +149,7 @@ pub async fn disk_usage(
         if slot.finish(pid).is_none() {
             return Err(sizes::Error::Cancelled);
         }
-        let tree = sizes::parse_tree(&json)?;
-        let mut nodes = biggest(pdu_nodes(tree, &path), max_items as usize);
-        let own = fill_in(&mut nodes);
-        let (nodes, limited) = without_folder_entries(nodes.into_iter().map(|(node, _)| node).collect(), &own, depth);
+        let (nodes, limited) = pdu_map(sizes::parse_tree(&json)?, &path, depth, max_items);
         let elapsed = ms_since(started);
         Ok(Measured {
             path,
@@ -167,6 +165,14 @@ pub async fn disk_usage(
     .await?
 }
 
+/// The map of the folder `top` from pdu's `tree` of it, `depth` levels down, with at most `max_items` items, and
+/// whether smaller items were left out.
+fn pdu_map(tree: Node, top: &Path, depth: u32, max_items: u32) -> (Vec<UsageNode>, bool) {
+    let mut nodes = biggest(pdu_nodes(tree, top), max_items as usize);
+    let own = fill_in(&mut nodes);
+    without_folder_entries(nodes.into_iter().map(|(node, _)| node).collect(), &own, depth)
+}
+
 /// Stops the tab's pdu run (Stop, the map closed, or the tab closed).
 pub fn cancel_disk_usage(state: &State<'_, AppState>, lane: &str) {
     state.usage.close(lane);
@@ -180,9 +186,9 @@ pub fn cancel_disk_usage(state: &State<'_, AppState>, lane: &str) {
 /// # Panics
 ///
 /// If the listing has more than `u32::MAX` nodes, which `max_items` rules out.
-fn pdu_nodes(root: Node, top: &str) -> Vec<(UsageNode, String)> {
+fn pdu_nodes(root: Node, top: &Path) -> Vec<(UsageNode, PathBuf)> {
     let mut nodes = Vec::new();
-    let mut queue = VecDeque::from([(root, NO_PARENT, top.to_string())]);
+    let mut queue = VecDeque::from([(root, NO_PARENT, top.to_path_buf())]);
     while let Some((mut node, parent, path)) = queue.pop_front() {
         let mut children = std::mem::take(&mut node.children);
         children.retain(|c| c.size > 0);
@@ -195,8 +201,7 @@ fn pdu_nodes(root: Node, top: &str) -> Vec<(UsageNode, String)> {
         let dir = parent == NO_PARENT || !children.is_empty();
         let at = u32::try_from(nodes.len()).expect("a listing has at most `max_items` nodes");
         queue.extend(children.into_iter().map(|c| {
-            // Made of the service's text, so the text loses nothing.
-            let below = into_text(Path::new(&path).join(&c.name));
+            let below = path.join(&c.name);
             (c, at, below)
         }));
         nodes.push((
@@ -220,7 +225,7 @@ fn pdu_nodes(root: Node, top: &str) -> Vec<(UsageNode, String)> {
 /// # Panics
 ///
 /// If more than `u32::MAX` nodes are kept, which the number of nodes rules out.
-fn biggest(nodes: Vec<(UsageNode, String)>, most: usize) -> Vec<(UsageNode, String)> {
+fn biggest(nodes: Vec<(UsageNode, PathBuf)>, most: usize) -> Vec<(UsageNode, PathBuf)> {
     if nodes.len() <= most {
         return nodes;
     }
@@ -291,7 +296,7 @@ fn without_folder_entries(mut nodes: Vec<UsageNode>, own: &[u64], depth: u32) ->
 /// which also tells the folders pdu shows without contents (at the depth limit, or with only small
 /// items) from files; and gives each folder's own entry, which pdu counts in its size. Several
 /// threads, since a map can have thousands of items.
-fn fill_in(nodes: &mut [(UsageNode, String)]) -> Vec<u64> {
+fn fill_in(nodes: &mut [(UsageNode, PathBuf)]) -> Vec<u64> {
     let mut own = vec![0u64; nodes.len()];
     let threads = std::thread::available_parallelism().map_or(4, NonZero::get).min(16);
     let chunk = nodes.len().div_ceil(threads).max(256);
@@ -299,7 +304,7 @@ fn fill_in(nodes: &mut [(UsageNode, String)]) -> Vec<u64> {
         for (part, own) in nodes.chunks_mut(chunk).zip(own.chunks_mut(chunk)) {
             scope.spawn(move || {
                 for ((node, path), own) in part.iter_mut().zip(own) {
-                    if let Some((found, size)) = stat_sized(Path::new(path)) {
+                    if let Some((found, size)) = stat_sized(path) {
                         node.dir |= found.dir;
                         node.attrs = found.attrs;
                         node.modified = found.modified;
@@ -315,7 +320,6 @@ fn fill_in(nodes: &mut [(UsageNode, String)]) -> Vec<u64> {
 }
 
 #[cfg(test)]
-#[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
 
@@ -326,10 +330,10 @@ mod tests {
             {"name":"empty","size":0,"children":[]},
             {"name":"big","size":800,"children":[{"name":"deep","size":500,"children":[]},{"name":"b.bin","size":300,"children":[]}]},
             {"name":"c.log","size":100,"children":[]}]}}"#;
-        let nodes = pdu_nodes(sizes::parse_tree(json).unwrap(), r"C:\x");
+        let nodes = pdu_nodes(sizes::parse_tree(json).unwrap(), Path::new(r"C:\x"));
         let shape: Vec<_> = nodes
             .iter()
-            .map(|(n, path)| (n.parent, n.name.as_str(), n.dir, n.size, path.as_str()))
+            .map(|(n, path)| (n.parent, n.name.as_str(), n.dir, n.size, path.to_str().unwrap()))
             .collect();
         assert_eq!(
             shape,
@@ -406,12 +410,32 @@ mod tests {
         );
     }
 
+    /// pdu names what is in the folder it measured by their own names, and the folder's path, which a `String` can't
+    /// hold, is kept whole: what pdu shows without contents is read, and so known for a folder.
+    #[test]
+    fn a_folder_named_with_an_unpaired_surrogate_is_mapped_with_what_is_in_it() {
+        let dir = std::env::temp_dir().join(format!("shadui-usage-surrogate-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (_, folder) = crate::testing::surrogate_names(&dir);
+        let top = dir.join(folder);
+        std::fs::create_dir(top.join("sub")).unwrap();
+        std::fs::write(top.join("sub").join("a.txt"), b"hello").unwrap();
+        // The tree a depth of 1 gives: sub, at the limit, without what's in it.
+        let json =
+            r#"{"unit":"bytes","tree":{"name":"top","size":5,"children":[{"name":"sub","size":5,"children":[]}]}}"#;
+        let (nodes, _) = pdu_map(sizes::parse_tree(json).unwrap(), &top, 1, 100);
+        let shape: Vec<_> = nodes.iter().map(|n| (n.name.as_str(), n.dir, n.modified > 0)).collect();
+        assert_eq!(shape, [("", true, true), ("sub", true, true)]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[test]
     fn reads_what_pdu_leaves_out() {
         let dir = std::env::temp_dir().join(format!("shadui-usage-test-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         std::fs::write(dir.join("a.txt"), b"hello").unwrap();
-        let path = |name: &str| dir.join(name).to_string_lossy().into_owned();
+        let path = |name: &str| dir.join(name);
         let node = |parent, dir| UsageNode {
             parent,
             name: String::new(),

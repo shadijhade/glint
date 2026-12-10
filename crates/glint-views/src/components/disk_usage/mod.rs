@@ -123,13 +123,14 @@ pub fn status(cx: &App, tab: TabId) -> Option<StatusLine> {
     let map = &shown.map;
     let took = format_duration(map.elapsed);
     let size = format_size(saturating_u64(map.size.first().copied().unwrap_or(0.)));
-    let text = if run.shown_in > 0. {
+    let shown_in = run.shown_in.map(|shown| format_duration(shown.as_secs_f64() * 1000.0));
+    let text = if let Some(shown) = &shown_in {
         t!(
             "{engine} · mapped {size} in {duration} · shown in {shown}",
             engine = map.engine,
             size = size,
             duration = took,
-            shown = format_duration(run.shown_in)
+            shown = shown
         )
     } else {
         t!(
@@ -144,16 +145,19 @@ pub fn status(cx: &App, tab: TabId) -> Option<StatusLine> {
         UsageEngine::Pdu => SharedString::from("pdu"),
         UsageEngine::Archive(_) => t!("The archive's own list of entries"),
     };
-    let tooltip = t!(
-        "{who} mapped this folder in {duration}; it was on screen {shown} after the click.",
-        who = who,
-        duration = took,
-        shown = format_duration(run.shown_in)
-    );
+    // Said once the map is on screen.
+    let tooltip = shown_in.map(|shown| {
+        t!(
+            "{who} mapped this folder in {duration}; it was on screen {shown} after the click.",
+            who = who,
+            duration = took,
+            shown = shown
+        )
+    });
     Some(StatusLine {
         busy: false,
         text,
-        tooltip: Some(tooltip),
+        tooltip,
     })
 }
 

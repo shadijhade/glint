@@ -14,6 +14,7 @@ use crate::state;
 use glint_model::entries::FileEntry;
 use glint_model::format::now_ms;
 use glint_model::location::Location;
+use glint_model::paths::into_text;
 use glint_model::usage::{
     UsageEngine, UsageGrowth, UsageItem, UsageMap, WAS_NOT_THERE, WRITTEN_SINCE, prune_usage, sub_usage, usage_entries,
 };
@@ -84,7 +85,9 @@ fn map_of(measured: glint_core::usage::Measured) -> Result<UsageMap, CallError> 
             attrs: node.attrs | if node.dir { attr::DIRECTORY } else { 0 },
         })
         .collect();
-    let map = UsageMap::of_items(measured.path, items).map_err(|error| CallError::Failed(error.to_string()))?;
+    // The map names the folder and its items by text.
+    let map =
+        UsageMap::of_items(into_text(&measured.path), items).map_err(|error| CallError::Failed(error.to_string()))?;
     Ok(UsageMap {
         engine: measured.engine,
         elapsed: measured.elapsed,
@@ -125,8 +128,8 @@ impl Source for CoreUsage {
     fn measure(&self, ask: Ask) -> Fut<Result<UsageMap, CallError>> {
         use glint_core::host::Manager as _;
         let app = self.app.clone();
-        // Core measures a folder named by its text.
-        let path = ask.folder.text().into_owned();
+        // The folder's own path, so one whose name a `String` can't hold is measured too.
+        let path = ask.folder.to_path_buf();
         core_bridge::call(async move {
             let state = app
                 .try_state::<glint_core::AppState>()
@@ -234,8 +237,8 @@ pub struct Run {
     pub error: String,
     /// When the click or key that asked for it happened.
     pub started: Instant,
-    /// From that click to the map on screen, ms; 0 until it's drawn.
-    pub shown_in: f64,
+    /// From that click to the map on screen; None until it's drawn.
+    pub shown_in: Option<Duration>,
     /// The map shown is this folder's part of an earlier map, while pdu measures it.
     pub preview: bool,
 }
@@ -355,7 +358,7 @@ impl Usage {
                 engine: UsageEngine::Pdu,
                 error: String::new(),
                 started: Instant::now(),
-                shown_in: 0.0,
+                shown_in: None,
                 preview: false,
             },
         );
@@ -426,7 +429,7 @@ impl Usage {
             engine,
             error: String::new(),
             started: Instant::now(),
-            shown_in: 0.0,
+            shown_in: None,
             preview: false,
         };
         if engine == UsageEngine::Pdu {
@@ -604,9 +607,8 @@ impl Usage {
     /// Called once a map is drawn, to time it from the click; not for a part of an earlier map shown meanwhile.
     pub fn mark_shown(&mut self, tab: TabId, id: u64, cx: &mut Context<Self>) {
         let Some(run) = self.runs.get_mut(&tab) else { return };
-        if run.id == id && !run.running && run.shown_in == 0.0 {
-            // Never exactly 0, which means "not drawn yet".
-            run.shown_in = (run.started.elapsed().as_secs_f64() * 1000.0).max(0.001);
+        if run.id == id && !run.running && run.shown_in.is_none() {
+            run.shown_in = Some(run.started.elapsed());
             cx.notify();
         }
     }
