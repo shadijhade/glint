@@ -10,7 +10,7 @@ use super::pack::{
 use crate::said;
 use glint_model::archives::CompressFormat;
 use glint_model::english;
-use sevenz_rust2::{ArchiveEntry, ArchiveWriter};
+use sevenz_rust2::{ArchiveEntry, ArchiveWriter, NtTime};
 use std::cell::Cell;
 use std::fs::{self, File};
 use std::io::{BufWriter, IntoInnerError, Read, Seek, Write};
@@ -33,7 +33,7 @@ pub enum Error {
     /// No file could be read. This is the first item that was left out.
     #[error("{}", unreadable(&.0.path, &.0.reason))]
     NoneRead(Skipped),
-    /// A file went, was locked or got shorter while it was being read, or a folder for a tar went.
+    /// A file went, was locked or got shorter while it was read, or a folder went before a tar or a 7z took it in.
     #[error("{}", unreadable(.path.display(), .error))]
     Read {
         /// The file or folder that was being read.
@@ -261,7 +261,7 @@ fn seven_z(
 ///
 /// # Errors
 ///
-/// When the 7z can't be written, a file can't be read to its end, or the tab cancels.
+/// When the 7z can't be written, a file can't be read to its end, a folder can't be read, or the tab cancels.
 pub(super) fn seven_z_items<W: Write + Seek>(
     archive: &mut ArchiveWriter<W>,
     items: &[Item],
@@ -271,10 +271,12 @@ pub(super) fn seven_z_items<W: Write + Seek>(
     let mut written = 0usize;
     for item in items {
         if item.dir {
-            archive.push_archive_entry::<File>(
-                ArchiveEntry::from_path(&item.path, item.name.trim_end_matches('/').to_string()),
-                None,
-            )?;
+            // Read here rather than by `from_path`, which makes a folder that has gone an empty file.
+            let meta = fs::metadata(&item.path).map_err(|error| Error::Read {
+                path: item.path.clone(),
+                error,
+            })?;
+            archive.push_archive_entry::<File>(folder_entry(item.name.trim_end_matches('/'), &meta), None)?;
             continue;
         }
         let file = match File::open(&item.path) {
@@ -294,6 +296,22 @@ pub(super) fn seven_z_items<W: Write + Seek>(
         written += 1;
     }
     Ok(written)
+}
+
+/// The 7z entry of the folder `name`, with the dates of `meta`.
+fn folder_entry(name: &str, meta: &fs::Metadata) -> ArchiveEntry {
+    let date = |time: std::io::Result<SystemTime>| time.ok().and_then(|time| NtTime::try_from(time).ok());
+    let mut entry = ArchiveEntry::new_directory(name);
+    if let Some(date) = date(meta.modified()) {
+        (entry.last_modified_date, entry.has_last_modified_date) = (date, true);
+    }
+    if let Some(date) = date(meta.created()) {
+        (entry.creation_date, entry.has_creation_date) = (date, true);
+    }
+    if let Some(date) = date(meta.accessed()) {
+        (entry.access_date, entry.has_access_date) = (date, true);
+    }
+    entry
 }
 
 /// A file read into a tar or a 7z that keeps why a read of it failed, since the writers give back a failed read as
@@ -1084,6 +1102,73 @@ mod tests {
             Err(Error::Read { path, .. }) => assert_eq!(path, folder),
             other => panic!("{other:?}"),
         }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Bug: a folder gone before a 7z took it in went in as an empty file.
+    #[test]
+    fn a_folder_gone_before_a_7z_takes_it_in_is_named() {
+        let dir = scratch("gone7z");
+        let folder = dir.join("folder");
+        fs::create_dir_all(&folder).unwrap();
+        let (items, mut skipped) = items_of(std::slice::from_ref(&folder));
+        fs::remove_dir_all(&folder).unwrap();
+        let cancel = AtomicBool::new(false);
+        let tally = Tally::new(0, &cancel, &|_, _| {});
+        let mut archive = ArchiveWriter::new(std::io::Cursor::new(Vec::new())).unwrap();
+        match seven_z_items(&mut archive, &items, &tally, &mut skipped) {
+            Err(Error::Read { path, error }) => {
+                assert_eq!(path, folder);
+                assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
+            }
+            other => panic!("{other:?}"),
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A folder goes into a 7z as a folder with the dates it has on disk.
+    #[test]
+    fn a_folder_goes_into_a_7z_with_its_dates() {
+        use std::os::windows::fs::{FileTimesExt, OpenOptionsExt};
+        let dir = scratch("folder7z");
+        let folder = dir.join("folder");
+        fs::create_dir_all(&folder).unwrap();
+        // Three different dates, so that none can pass for another (FILE_WRITE_ATTRIBUTES, FILE_FLAG_BACKUP_SEMANTICS).
+        let at = |secs: u64| SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(secs);
+        let times = fs::FileTimes::new()
+            .set_created(at(1_500_000_000))
+            .set_modified(at(1_600_000_000))
+            .set_accessed(at(1_700_000_000));
+        fs::OpenOptions::new()
+            .access_mode(0x100)
+            .custom_flags(0x0200_0000)
+            .open(&folder)
+            .unwrap()
+            .set_times(times)
+            .unwrap();
+        let dest = dir.join("out.7z");
+        let cancel = AtomicBool::new(false);
+        compress_as(
+            std::slice::from_ref(&folder),
+            &dest,
+            CompressFormat::SevenZ,
+            None,
+            &cancel,
+            &|_, _| {},
+        )
+        .unwrap();
+        let reader = sevenz_rust2::ArchiveReader::open(&dest, sevenz_rust2::Password::empty()).unwrap();
+        let entry = reader.archive().files.iter().find(|f| f.name() == "folder").unwrap();
+        assert!(entry.is_directory() && !entry.has_stream);
+        assert!(entry.has_creation_date && entry.has_last_modified_date && entry.has_access_date);
+        // Read once the 7z is made, as listing the folder can date its last access.
+        let meta = fs::metadata(&folder).unwrap();
+        let date = |time: std::io::Result<SystemTime>| NtTime::try_from(time.unwrap()).unwrap();
+        assert_eq!(
+            (entry.creation_date, entry.last_modified_date, entry.access_date),
+            (date(meta.created()), date(meta.modified()), date(meta.accessed()))
+        );
+        drop(reader);
         fs::remove_dir_all(&dir).unwrap();
     }
 
