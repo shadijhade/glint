@@ -207,13 +207,19 @@ impl Explorer {
         }
     }
 
-    /// Stops what a closed tab had running and drops its bookkeeping (`forget`): a running search ends here, and the
-    /// folder sizes it was measuring stop too.
-    fn forget(&mut self, id: TabId, tab: Option<&Tab>, cx: &mut Context<Self>) {
-        let find_running = tab.is_some_and(|t| t.find.as_ref().is_some_and(|f| f.running));
+    /// Lets a closed tab go, whichever way it closed (`tab` is what it held, taken out of the tabs): its freeze ends,
+    /// a running search ends, the folder sizes it was measuring stop, the window hears it closed, and what it held
+    /// is freed off the UI thread.
+    pub(super) fn let_tab_go(&mut self, id: TabId, tab: Option<Tab>, cx: &mut Context<Self>) {
+        self.freezes.release(id, &self.ops.cut);
+        let find_running = tab.as_ref().is_some_and(|t| t.find.as_ref().is_some_and(|f| f.running));
+        super::model::let_go(tab.as_ref().and_then(Tab::shared_entries), cx);
         self.stop_find_job(id, find_running);
         self.stop_sizes_of(id);
         cx.emit(ExplorerEvent::TabClosed { tab: id, find_running });
+        if let Some(tab) = tab {
+            super::model::let_go_any(tab, cx);
+        }
     }
 
     /// Keeps a closed tab for Ctrl+Shift+T (`remember`).
@@ -261,16 +267,11 @@ impl Explorer {
             *slot = Pane { tabs, active };
         }
         let closed = self.tabs.remove(&id);
-        self.freezes.release(id, &self.ops.cut);
-        super::model::let_go(closed.as_ref().and_then(Tab::shared_entries), cx);
         self.remember(closed.as_ref(), pane, at);
         if shown {
             self.quick_look = false;
         }
-        self.forget(id, closed.as_ref(), cx);
-        if let Some(closed) = closed {
-            super::model::let_go_any(closed, cx);
-        }
+        self.let_tab_go(id, closed, cx);
         if shown {
             self.show_tab(active, cx);
         }
@@ -290,7 +291,6 @@ impl Explorer {
         let mut closed = Vec::new();
         for (i, id) in gone.tabs.iter().enumerate() {
             let tab = self.tabs.remove(id);
-            self.freezes.release(*id, &self.ops.cut);
             self.remember(tab.as_ref(), pane, i);
             closed.push((*id, tab));
         }
@@ -300,11 +300,7 @@ impl Explorer {
         self.quick_look = false;
         self.editing_address = false;
         for (id, tab) in closed {
-            super::model::let_go(tab.as_ref().and_then(Tab::shared_entries), cx);
-            self.forget(id, tab.as_ref(), cx);
-            if let Some(tab) = tab {
-                super::model::let_go_any(tab, cx);
-            }
+            self.let_tab_go(id, tab, cx);
         }
         self.sync_watches();
         self.remember_current_folder(cx);

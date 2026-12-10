@@ -323,3 +323,49 @@ fn a_big_folder_costs_one_pass_a_re_read_while_frozen_and_nothing_while_off(cx: 
     );
     assert_eq!(h.names(cx).last().map(String::as_str), Some("zzz.dat"));
 }
+
+/// A tab that a workspace has no place for closes as any other does: its freeze ends, and what went from its folder
+/// is no longer drawn dimmed in every tab. The freeze was held for the rest of the run.
+#[gpui_kit::test]
+fn a_workspace_that_closes_a_frozen_tab_ends_its_freeze(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    busy_folder(&h.disk);
+    let other = "C:\\other";
+    h.disk.folder(other, vec![file(other, "x.txt", 1, 1)]);
+    h.go(cx, DIR);
+    h.run(cx, |e, cx| e.set_frozen(None, true, cx));
+    // b goes.
+    h.disk.folder(
+        DIR,
+        vec![
+            file(DIR, "a.txt", 10, 1),
+            file(DIR, "c.txt", 30, 3),
+            file(DIR, "d.txt", 40, 4),
+        ],
+    );
+    h.reread(cx);
+    let gone = Path::new(DIR).join("b.txt");
+    assert!(h.explorer.read_with(cx, |e, _| e.cut_paths().contains(&gone)));
+    let workspace = glint_model::store::Workspace {
+        id: "ws-1".into(),
+        name: "Other".into(),
+        session: glint_model::store::Session {
+            dual: false,
+            active_pane: 0,
+            panes: vec![glint_model::store::SessionPane {
+                paths: vec![glint_model::location::Location::parse(other)],
+                active: 0,
+                views: None,
+            }],
+        },
+        dual_split: None,
+        scrolls: Vec::new(),
+    };
+    h.run(cx, |e, cx| assert!(e.apply_workspace(&workspace, cx)));
+    h.explorer.read_with(cx, |e, _| {
+        assert_eq!(e.tabs.len(), 1);
+        assert!(e.freezes.is_empty(), "the closed tab's freeze ended");
+        assert!(!e.cut_paths().contains(&gone), "and its gone item isn't drawn dimmed");
+    });
+}

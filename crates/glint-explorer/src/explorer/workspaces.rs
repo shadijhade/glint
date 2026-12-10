@@ -134,13 +134,9 @@ impl Explorer {
         self.quick_look = false;
         self.editing_address = false;
 
-        // What the layout has no place for is closed: searches stop and folder sizes stop being measured.
+        // What the layout has no place for is closed, as any tab closes.
         for (id, tab) in old {
-            let find_running = tab.find.as_ref().is_some_and(|f| f.running);
-            super::model::let_go(tab.shared_entries(), cx);
-            self.stop_find_job(id, find_running);
-            self.stop_sizes_of(id);
-            cx.emit(ExplorerEvent::TabClosed { tab: id, find_running });
+            self.let_tab_go(id, Some(tab), cx);
         }
         for id in changed_view {
             self.rebuild_rows(id, cx);
