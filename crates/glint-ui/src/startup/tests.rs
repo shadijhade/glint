@@ -347,11 +347,10 @@ fn an_update_waits_for_a_file_operation_to_end_and_says_so(cx: &mut TestAppConte
     // The paste ends: each goes ahead once, the notice goes, and nothing listens to the explorer for them any more.
     gate.close();
     window.foreground_executor().block_test(pasting);
-    for _ in 0..40 {
-        window.run_until_parked();
-        std::thread::sleep(Duration::from_millis(2));
-    }
-    assert_eq!(ran.get(), 3, "each ran once the operation ended");
+    testing::settle(&mut window, "each wait ran once the operation ended", |_| {
+        ran.get() == 3
+    });
+    assert_eq!(ran.get(), 3, "each ran once, not more");
     assert!(cx.update(|cx| !cx.has_global::<OperationsWait>()), "the wait is over");
     // The notice leaves once its exit has played.
     window.executor().advance_clock(Duration::from_millis(500));

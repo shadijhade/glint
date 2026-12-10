@@ -2,7 +2,7 @@
 //! `glint_views::testing`'s, which has the explorer's and the kit's too, and are re-exported here.
 
 pub(crate) use glint_views::testing::{
-    Host, bounds_of, click_label, has, open_window, role_of, set_rtl, settle, settle_notifications,
+    Host, bounds_of, click_label, has, open_window, role_of, set_rtl, settle, settle_notifications, until,
 };
 
 use gpui_kit::App;

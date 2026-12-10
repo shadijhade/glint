@@ -163,15 +163,8 @@ fn two_items() -> Vec<Planned> {
     ]
 }
 
-fn settle(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
-    for _ in 0..400 {
-        cx.run_until_parked();
-        if done(cx) {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    panic!("the import dialog never reached the state the test waits for");
+fn settle(cx: &mut VisualTestContext, done: impl FnMut(&mut VisualTestContext) -> bool) {
+    testing::settle(cx, "the import dialog in the state the test waits for", done);
 }
 
 struct Rig {

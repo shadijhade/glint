@@ -457,6 +457,13 @@ impl RowFacts {
         .detach();
     }
 
+    /// Reads are being made, or wait to be. Tests wait for them.
+    #[cfg(any(test, feature = "test-support"))]
+    #[must_use]
+    pub fn reading(&self) -> bool {
+        self.flushing
+    }
+
     /// Takes the reads waiting. With none, the task is over (and the next ask starts another).
     fn take(&mut self, cx: &mut Context<Self>) -> Option<Batch> {
         if self.pending_tags.is_empty() && self.pending_whole.is_empty() && self.pending_media.is_empty() {

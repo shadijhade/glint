@@ -5,6 +5,7 @@ use super::super::*;
 use crate::components::file_grid::thumbnail::tests::Fake;
 use crate::components::file_grid::thumbnail::{self, ThumbSource};
 use crate::components::file_list::asks::set_services;
+use crate::components::row_facts;
 use crate::explorer::fake::{FakeDisk, FindCall, file, folder};
 use crate::explorer::{NavOptions, ViewMode, Wider};
 use crate::testing;
@@ -46,12 +47,20 @@ fn open(cx: &mut TestAppContext, disk: &FakeDisk, path: &str) -> Ui {
 }
 
 impl Ui {
-    /// Lets the explorer's work, the background threads' and a frame finish.
+    /// Lets the explorer's work and a frame finish, and what the tiles asked core's threads for (their marks)
+    /// come back.
     fn settle(&mut self) {
-        for _ in 0..40 {
+        let reading = |cx: &mut VisualTestContext| {
+            cx.update(|_, cx| row_facts::try_shared(cx).is_some_and(|facts| facts.read(cx).reading()))
+        };
+        loop {
             self.visual.run_until_parked();
             self.visual.update(TestWindowExt::render_frame);
-            std::thread::sleep(Duration::from_millis(5));
+            self.visual.run_until_parked();
+            if !reading(&mut self.visual) {
+                return;
+            }
+            testing::settle(&mut self.visual, "the tiles' facts read", |cx| !reading(cx));
         }
     }
 

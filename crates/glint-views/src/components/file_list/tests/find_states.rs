@@ -8,24 +8,14 @@ use crate::explorer::fake::FindCall;
 use crate::state;
 use glint_model::paths::{GALLERY, RECENT, RECYCLE_BIN, THIS_PC};
 use std::sync::Arc;
-use std::time::Duration;
 
 impl Ui {
-    /// Lets the explorer's work, the background threads' and a frame finish.
-    fn settle_all(&mut self) {
-        for _ in 0..40 {
-            self.frame();
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        self.frame();
-    }
-
     fn search(&mut self, query: &str) {
         let explorer = self.explorer.clone();
         let query = query.to_string();
         self.visual
             .update(|_, cx| explorer.update(cx, |e, cx| e.run_find(&query, &Wider::default(), cx).detach()));
-        self.settle_all();
+        self.settle();
     }
 
     fn click_id(&mut self, id: &'static str) {
@@ -33,7 +23,7 @@ impl Ui {
             window.render_frame(cx);
             window.click(id, cx);
         });
-        self.settle_all();
+        self.settle();
     }
 
     fn has(&mut self, id: &'static str) -> bool {
@@ -246,7 +236,7 @@ fn recent_says_so_when_windows_keeps_nothing(cx: &mut TestAppContext) {
         });
     });
     let mut ui = open(cx, &disk, RECENT);
-    ui.settle_all();
+    ui.settle();
     assert_eq!(
         ui.role_of("Windows doesn't keep recently opened items"),
         Some(Role::Status)
@@ -267,7 +257,7 @@ fn recent_is_just_empty_when_windows_keeps_items(cx: &mut TestAppContext) {
     cx.update(testing::init);
     cx.update(|cx| set_services(cx, picking(None), || true));
     let mut ui = open(cx, &disk, RECENT);
-    ui.settle_all();
+    ui.settle();
     assert_eq!(ui.role_of("Nothing opened lately"), Some(Role::Status));
     assert_eq!(ui.role_of("Windows doesn't keep recently opened items"), None);
 }
@@ -281,7 +271,7 @@ fn the_flat_view_has_a_folder_column_and_rows_from_every_level(cx: &mut TestAppC
     let explorer = ui.explorer.clone();
     ui.visual
         .update(|_, cx| explorer.update(cx, |e, cx| e.toggle_flat_view(cx).detach()));
-    ui.settle_all();
+    ui.settle();
     assert!(ui.has("file-list-where"), "the Folder column says where each file is");
     // A file two levels down is a row, with its own folder in the cell.
     let rows = ui.explorer.read_with(&ui.visual, |e, _| {
@@ -303,7 +293,7 @@ fn a_flat_view_of_a_folder_with_no_files_says_so_and_try_again_stays_flat(cx: &m
     let explorer = ui.explorer.clone();
     ui.visual
         .update(|_, cx| explorer.update(cx, |e, cx| e.toggle_flat_view(cx).detach()));
-    ui.settle_all();
+    ui.settle();
     assert_eq!(
         ui.role_of("No files in this folder or its subfolders"),
         Some(Role::Status)

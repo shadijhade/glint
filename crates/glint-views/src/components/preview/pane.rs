@@ -298,7 +298,7 @@ impl PreviewPane {
     }
 
     /// The item's preview, when one item is shown.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     #[must_use]
     pub fn entry_view(&self) -> Option<&Entity<EntryView>> {
         self.view.as_ref()
@@ -309,6 +309,14 @@ impl PreviewPane {
     #[must_use]
     pub fn incoming(&self) -> Option<&Entity<EntryView>> {
         self.incoming.as_ref()
+    }
+
+    /// The preview is all there: none is being made ready behind it, and the one shown has what it reads (a picture
+    /// decoded, a text read, the details), which core's threads read. Tests wait for it.
+    #[cfg(any(test, feature = "test-support"))]
+    #[must_use]
+    pub fn at_rest(&self, cx: &App) -> bool {
+        self.incoming.is_none() && self.view.as_ref().is_none_or(|view| view.read(cx).ready(cx))
     }
 
     /// Looks at the active tab again.

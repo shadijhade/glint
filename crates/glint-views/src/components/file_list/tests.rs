@@ -2153,11 +2153,19 @@ fn the_menu_key_follows_the_focused_row_when_the_list_is_scrolled(cx: &mut TestA
 }
 
 impl Ui {
-    /// Frames until the background work (the sizes) has landed.
+    /// Draws until what the rows asked for has landed: a frame asks for the facts its rows show (read on core's
+    /// threads), and the next comes once they are read.
     fn settle(&mut self) {
-        for _ in 0..8 {
+        let reading = |cx: &mut VisualTestContext| {
+            cx.update(|_, cx| row_facts::try_shared(cx).is_some_and(|facts| facts.read(cx).reading()))
+        };
+        loop {
             self.frame();
-            std::thread::sleep(Duration::from_millis(2));
+            self.visual.run_until_parked();
+            if !reading(&mut self.visual) {
+                return;
+            }
+            testing::settle(&mut self.visual, "the rows' facts read", |cx| !reading(cx));
         }
     }
 

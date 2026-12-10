@@ -530,9 +530,8 @@ mod tests {
         let shown = w.explorer.read_with(cx, |e, _| e.active_tab_id());
         assert_ne!(first, shown);
         w.explorer.update(cx, |e, cx| e.set_filter("tag:work", Some(first), cx));
-        cx.run_until_parked();
-        std::thread::sleep(std::time::Duration::from_millis(30));
-        cx.run_until_parked();
+        // Whatever was asked is read before the count.
+        fake::settle(cx, |cx| cx.update(|cx| !row_facts::shared(cx).read(cx).reading()));
         assert_eq!(w.backend.paths_read(), 0, "nothing asked for the tab out of sight");
         // Brought on screen, it is.
         w.explorer.update(cx, |e, cx| e.activate_tab(first, cx));

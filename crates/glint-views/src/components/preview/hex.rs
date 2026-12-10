@@ -269,6 +269,17 @@ impl HexPreview {
         self.size
     }
 
+    /// A read is under way: the archive's copy, or a window asked for. Once one fails, nothing more is read.
+    #[cfg(test)]
+    #[must_use]
+    pub fn reading(&self) -> bool {
+        match self.readable {
+            Readable::Pending => true,
+            Readable::Ready(_) => self.chunks.values().any(|chunk| matches!(chunk, Chunk::Loading)),
+            Readable::Failed(_) => false,
+        }
+    }
+
     /// Starts over for the path: the archive's copy first, then the first window.
     fn start(&mut self, cx: &mut Context<Self>) {
         self.generation += 1;
@@ -835,7 +846,6 @@ mod tests {
     use gpui_kit::test::TestWindowExt;
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::Mutex;
-    use std::time::Duration;
 
     /// The paths a fake source was asked for, in order.
     type PathLog = Arc<Mutex<Vec<String>>>;
@@ -882,20 +892,23 @@ mod tests {
         testing::settle(cx, "the bytes", done);
     }
 
-    /// Frames until the rows have been drawn, asked for their windows and drawn again with their bytes.
-    fn frames(visual: &mut VisualTestContext) {
-        for _ in 0..4 {
+    /// Frames until the rows on screen have their bytes: a frame asks for the windows its rows need, and the next
+    /// comes once they are read.
+    fn frames(visual: &mut VisualTestContext, view: &Entity<HexPreview>) {
+        loop {
             visual.update(TestWindowExt::render_frame);
-            settle(visual, |_| true);
-            std::thread::sleep(Duration::from_millis(10));
             visual.run_until_parked();
+            if !view.read_with(visual, |v, _| v.reading()) {
+                return;
+            }
+            settle(visual, |cx| !view.read_with(cx, |v, _| v.reading()));
         }
     }
 
     /// Waits for the first rows to be on screen.
     fn ready(view: &Entity<HexPreview>, visual: &mut VisualTestContext) {
         settle(visual, |cx| view.read_with(cx, |v, _| v.size().is_some()));
-        frames(visual);
+        frames(visual, view);
     }
 
     fn press(visual: &mut VisualTestContext, view: &Entity<HexPreview>, key: &str) {
@@ -904,7 +917,7 @@ mod tests {
             window.focus(&focus, cx);
             window.press(key, cx);
         });
-        frames(visual);
+        frames(visual, view);
     }
 
     fn selected(visual: &VisualTestContext, view: &Entity<HexPreview>) -> Option<u64> {
@@ -972,7 +985,7 @@ mod tests {
             "no byte, no readings"
         );
         view.update_in(&mut visual, |v, _, cx| v.select_at(2, cx));
-        frames(&mut visual);
+        frames(&mut visual, &view);
         let parts = view
             .read_with(&visual, |v, _| v.status_parts())
             .unwrap_or_default()
@@ -1037,7 +1050,7 @@ mod tests {
         assert_eq!(selected(&visual, &view), Some(0), "the first byte is the start");
         // A printable byte is shown as its character too.
         view.update_in(&mut visual, |v, _, cx| v.select_at(0x41, cx));
-        frames(&mut visual);
+        frames(&mut visual, &view);
         let printable = format!(
             "0x00000041 (65)   41 = 65 = 'A'   u16 {}   u32 {}",
             format_count(0x4241),
@@ -1047,7 +1060,7 @@ mod tests {
         // A file longer than a window: the last byte's window is read when it's reached; past the end stays inside.
         view.update_in(&mut visual, |v, _, cx| v.select_at(i128::from(u64::MAX), cx));
         assert_eq!(selected(&visual, &view), Some(99_999), "kept inside the file");
-        frames(&mut visual);
+        frames(&mut visual, &view);
         let last = format!(
             "0x0001869F ({})   {} = {}",
             format_count(99_999),
@@ -1072,14 +1085,14 @@ mod tests {
             view.update_in(&mut visual, |v, _, cx| v.page(Page::Down, cx)),
             "a long file scrolls"
         );
-        frames(&mut visual);
+        frames(&mut visual, &view);
         // The rows after the first page are the ones on screen now.
         assert!(!has(
             &mut visual,
             "00000000: 00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F"
         ));
         assert!(view.update_in(&mut visual, |v, _, cx| v.page(Page::Up, cx)));
-        frames(&mut visual);
+        frames(&mut visual, &view);
         assert!(has(
             &mut visual,
             "00000000: 00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F"
@@ -1136,7 +1149,7 @@ mod tests {
         // Going into the third page moves to it: the rows are that page's, read from where they are.
         let target = 2 * page + 5;
         view.update_in(&mut visual, |v, _, cx| v.select_at(i128::from(target), cx));
-        frames(&mut visual);
+        frames(&mut visual, &view);
         assert!(has(
             &mut visual,
             &format!("The part shown: {}–{}", hex(2 * page, 8), hex(3 * page - 1, 8))

@@ -798,14 +798,12 @@ mod tests {
         // Focus events (and so blur) only reach an active window.
         env.visual.update(|window, _| window.activate_window());
         if !stall {
-            for _ in 0..200 {
-                env.visual.run_until_parked();
-                if env.known() {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
-            env.visual.run_until_parked();
+            testing::until(
+                &mut env,
+                "the block knows the marks",
+                |env| env.visual.run_until_parked(),
+                Env::known,
+            );
         }
         env
     }
@@ -1042,14 +1040,15 @@ mod tests {
     fn where_the_marks_are_kept_is_said_only_for_beside_and_this_pc(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let said = |cx: &mut TestAppContext, home: Home, marks: Marks| -> (bool, bool) {
+            // Where marks are kept is asked only of a marked item.
+            let known = (!marks.is_empty()).then_some(home);
             let mut env = block(cx, &[A], &[(A, marks)], Some(home), false);
-            for _ in 0..100 {
-                env.visual.run_until_parked();
-                if env.block.read_with(&env.visual, |b, _| b.home.is_some()) {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
+            testing::until(
+                &mut env,
+                "the block knows where the marks are kept",
+                |env| env.visual.run_until_parked(),
+                |env| env.block.read_with(&env.visual, |b, _| b.home == known),
+            );
             (env.has("Kept beside the file"), env.has("Kept on this PC"))
         };
         let tagged = marked(None, &["bond"], None);

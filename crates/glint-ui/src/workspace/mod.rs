@@ -199,6 +199,12 @@ pub(crate) struct Workspace {
 }
 
 impl Workspace {
+    /// The preview pane, while the setting shows it (tests wait for it to have what it reads).
+    #[cfg(test)]
+    pub(crate) fn preview_pane(&self) -> Option<&Entity<PreviewPane>> {
+        self.preview.as_ref()
+    }
+
     /// Builds the window's views, their wiring, and the window's place in core's window list.
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut subscriptions = Vec::new();

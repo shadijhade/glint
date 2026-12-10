@@ -299,16 +299,13 @@ impl Env {
     }
 
     /// Lets 100 ms pass (the pane's 70 ms rest) and everything that was asked of the background finish.
+    /// Lets the pane settle: the clock moves on (the selection rests, the old preview holds for the next) until
+    /// the preview shown is all there, its picture decoded or its text read on core's threads.
     pub(super) fn settle(&mut self) {
-        for _ in 0..3 {
-            self.executor.advance_clock(Duration::from_millis(100));
-            for _ in 0..40 {
-                self.visual.run_until_parked();
-                std::thread::sleep(Duration::from_millis(2));
-            }
-        }
-        self.visual.update(TestWindowExt::render_frame);
-        self.visual.run_until_parked();
+        self.until("the preview is all there", |env| {
+            let pane = env.pane.clone();
+            env.visual.update(|_, cx| pane.read(cx).at_rest(cx))
+        });
     }
 
     /// Runs `check` after letting things settle, again and again, until it holds.

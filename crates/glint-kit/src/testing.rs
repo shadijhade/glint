@@ -206,12 +206,11 @@ pub fn settle(cx: &mut VisualTestContext, what: &str, done: impl FnMut(&mut Visu
     until(cx, what, |cx| cx.run_until_parked(), done);
 }
 
-/// Lets what is under way finish, and the notifications that were taken down leave.
+/// Lets what is under way on the app's own executors finish, and the notifications that were taken down leave: their
+/// way out runs on the test clock, which this moves on. Work on other threads (core's runtime) isn't waited for here:
+/// wait for what it brings with [`settle`].
 pub fn settle_notifications(cx: &mut VisualTestContext) {
-    for _ in 0..40 {
-        cx.run_until_parked();
-        std::thread::sleep(Duration::from_millis(2));
-    }
+    cx.run_until_parked();
     cx.executor().advance_clock(Duration::from_millis(500));
     cx.run_until_parked();
 }

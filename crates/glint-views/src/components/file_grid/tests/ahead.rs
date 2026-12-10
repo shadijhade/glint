@@ -44,12 +44,21 @@ fn ahead_asks(fake: &Fake) -> usize {
 }
 
 impl Env {
-    /// Lets the answers that can arrive arrive, and draws.
+    /// Lets the answers that can arrive arrive, and draws, until a frame changes nothing more: the fake answers on
+    /// the test's executor, so what is still asked for then is held back for good.
     fn drain(&mut self) {
-        for _ in 0..30 {
+        let mut before = None;
+        loop {
             self.visual.run_until_parked();
             self.frame();
-            std::thread::sleep(Duration::from_millis(2));
+            self.visual.run_until_parked();
+            let now = self.service.read_with(&self.visual, |service, _| {
+                (service.pending_count(), service.held_count())
+            });
+            if before == Some(now) {
+                return;
+            }
+            before = Some(now);
         }
     }
 

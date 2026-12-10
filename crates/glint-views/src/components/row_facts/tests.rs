@@ -209,9 +209,7 @@ fn what_a_frame_asks_for_goes_out_together_and_is_asked_only_once(cx: &mut TestA
     });
     // Asking again for what is read reads nothing.
     facts.update(cx, |f, cx| f.ask(DIR, list.iter(), want_all(), cx));
-    cx.run_until_parked();
-    std::thread::sleep(std::time::Duration::from_millis(30));
-    cx.run_until_parked();
+    fake::settle(cx, |cx| !facts.read_with(cx, |f, _| f.reading()));
     assert_eq!((tags.calls().len(), media.calls().len()), (1, 1));
 }
 
@@ -342,9 +340,7 @@ fn items_in_archives_and_the_recycle_bin_are_never_asked_about(cx: &mut TestAppC
     inside.attrs |= attr::IN_ARCHIVE;
     let list = [inside];
     facts.update(cx, |f, cx| f.ask("dir:C:\\z.zip", list.iter(), want_all(), cx));
-    cx.run_until_parked();
-    std::thread::sleep(std::time::Duration::from_millis(30));
-    cx.run_until_parked();
+    fake::settle(cx, |cx| !facts.read_with(cx, |f, _| f.reading()));
     assert_eq!((tags.calls().len(), media.calls().len()), (0, 0));
 }
 
@@ -523,9 +519,7 @@ fn ask_all_reads_every_entry_in_one_call_says_when_it_landed_and_asks_nothing_tw
     assert!(marks_are(&facts, cx, "C:\\x\\f0999.jpg", &red));
     // Everything is fresh: nothing is called.
     facts.update(cx, |f, cx| f.ask_all(DIR, &list, cx));
-    cx.run_until_parked();
-    std::thread::sleep(std::time::Duration::from_millis(30));
-    cx.run_until_parked();
+    fake::settle(cx, |cx| !facts.read_with(cx, |f, _| f.reading()));
     assert_eq!(backend.calls().len(), 1);
     // The folder listed again: not whole any more, and asked for again.
     facts.update(cx, |f, cx| f.listed_again(DIR, cx));
@@ -837,13 +831,7 @@ fn measured_ten_thousand_marked_entries_from_the_index_and_from_the_files(cx: &m
         let facts = marks_app(cx, &backend);
         let start = std::time::Instant::now();
         facts.update(cx, |f, cx| f.ask_all(&dir, &list, cx));
-        for _ in 0..4000 {
-            cx.run_until_parked();
-            if facts.read_with(cx, |f, _| f.has_all(&dir)) {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(1));
-        }
+        fake::settle(cx, |cx| facts.read_with(cx, |f, _| !f.reading()));
         let held = facts.read_with(cx, |f, _| f.has_all(&dir));
         let all: HashMap<_, _> = facts.read_with(cx, |f, _| {
             list.iter()

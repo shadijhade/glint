@@ -3,16 +3,19 @@
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 
 use crate::actions;
+use crate::components::row_facts;
+use crate::components::shown::{Shown, shown_in};
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, Drive, DriveKind, Explorer, KnownFolder, KnownId, NavOptions, Wider};
 use crate::testing;
 use crate::workspace::Workspace;
 use glint_model::location::Location;
 use glint_model::paths::THIS_PC;
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
-use gpui_kit::{AppContext as _, Bounds, Pixels, Role, TestAppContext, VisualTestContext};
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
+use gpui_kit::{AppContext as _, Bounds, Entity, Pixels, Role, TestAppContext, VisualTestContext};
 use std::collections::HashSet;
 use std::path::PathBuf;
+use std::time::Duration;
 
 /// The roles a person acts on. Every element with one of these must have a name a screen reader can say.
 const INTERACTIVE: &[Role] = &[
@@ -139,11 +142,7 @@ impl Drop for Files {
 
 /// The whole window over a fake disk that lists `files`' folder (and a `src` folder), the folder open in the first
 /// tab.
-fn open_workspace(
-    cx: &mut TestAppContext,
-    files: &Files,
-    rtl: bool,
-) -> (VisualTestContext, gpui_kit::Entity<Workspace>) {
+fn open_workspace(cx: &mut TestAppContext, files: &Files, rtl: bool) -> (VisualTestContext, Entity<Workspace>) {
     let (visual, workspace, _) = open_workspace_on(cx, files, rtl);
     (visual, workspace)
 }
@@ -153,7 +152,7 @@ fn open_workspace_on(
     cx: &mut TestAppContext,
     files: &Files,
     rtl: bool,
-) -> (VisualTestContext, gpui_kit::Entity<Workspace>, FakeDisk) {
+) -> (VisualTestContext, Entity<Workspace>, FakeDisk) {
     let dir = files.path();
     let disk = FakeDisk::new();
     disk.folder(
@@ -211,16 +210,47 @@ fn open_workspace_on(
     (visual, workspace, disk)
 }
 
-/// Lets core's threads and the foreground tasks that wait for them finish.
-fn settle(cx: &mut VisualTestContext) {
-    for _ in 0..3 {
-        // The preview waits a moment on a fake clock before it reads the selection.
-        cx.executor().advance_clock(std::time::Duration::from_millis(100));
-        for _ in 0..20 {
-            cx.run_until_parked();
-            std::thread::sleep(std::time::Duration::from_millis(3));
-        }
-    }
+/// Lets the window come to rest with `done` holding: rounds of the test clock moving on (the preview waits a
+/// moment before it reads the selection) and of what is ready running, until what core's threads read for the
+/// window is in: the preview's file and the rows' facts.
+fn settle(
+    cx: &mut VisualTestContext,
+    workspace: &Entity<Workspace>,
+    what: &str,
+    mut done: impl FnMut(&mut VisualTestContext) -> bool,
+) {
+    let round = |cx: &mut VisualTestContext| {
+        cx.executor().advance_clock(Duration::from_millis(100));
+        cx.run_until_parked();
+        cx.update(TestWindowExt::render_frame);
+        cx.run_until_parked();
+    };
+    testing::until(cx, what, round, |cx| at_rest(cx, workspace) && done(cx));
+}
+
+/// What core's threads read for the window is in: the preview has what it reads, and the rows their facts.
+fn at_rest(cx: &mut VisualTestContext, workspace: &Entity<Workspace>) -> bool {
+    cx.update(|_, cx| {
+        let preview = workspace
+            .read(cx)
+            .preview_pane()
+            .is_none_or(|pane| pane.read(cx).at_rest(cx));
+        let facts = row_facts::try_shared(cx).is_none_or(|facts| !facts.read(cx).reading());
+        preview && facts
+    })
+}
+
+/// The first pane shows `view`.
+fn shows(view: Shown) -> impl FnMut(&mut VisualTestContext) -> bool {
+    move |cx| cx.update(|_, cx| shown_in(0, cx) == Some(view))
+}
+
+/// How many items the menu open lists.
+fn menu_items(cx: &mut VisualTestContext) -> usize {
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.find_all_by_role(Role::MenuItem).len() + window.find_all_by_role(Role::MenuItemCheckBox).len()
+    })
 }
 
 fn has(cx: &mut VisualTestContext, id: &'static str) -> bool {
@@ -234,17 +264,40 @@ fn bounds_of(cx: &mut VisualTestContext, id: &'static str) -> Option<Bounds<Pixe
     })
 }
 
-/// Selects `names` in the folder and lets the preview read them.
-fn select(cx: &mut VisualTestContext, files: &Files, names: &[&str]) {
+/// Selects `names` in the folder and waits for the preview to show them, with what it reads: one item's own
+/// preview, or the deck of several.
+fn select(cx: &mut VisualTestContext, workspace: &Entity<Workspace>, files: &Files, names: &[&str]) {
     let paths: Vec<String> = names.iter().map(|name| files.join(name)).collect();
+    let one = match paths.as_slice() {
+        [path] => Some(PathBuf::from(path)),
+        _ => None,
+    };
     cx.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.set_selection(paths, None, None, cx)));
-    settle(cx);
+    let pane_of = workspace.clone();
+    settle(cx, workspace, "the selection previewed", move |cx| {
+        cx.update(|_, cx| {
+            pane_of.read(cx).preview_pane().is_some_and(|pane| {
+                pane.read(cx)
+                    .entry_view()
+                    .map(|view| view.read(cx).entry().path.clone())
+                    == one
+            })
+        })
+    });
 }
 
-fn go(cx: &mut VisualTestContext, path: &str) {
+fn go(cx: &mut VisualTestContext, workspace: &Entity<Workspace>, path: &str) {
     let location = Location::parse(path);
+    let wanted = location.clone();
     cx.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.navigate(location, NavOptions::default(), cx)));
-    settle(cx);
+    settle(cx, workspace, &format!("{path} shown"), move |cx| {
+        cx.update(|_, cx| {
+            explorer::explorer(cx)
+                .read(cx)
+                .active_tab()
+                .is_some_and(|tab| tab.location == wanted)
+        })
+    });
 }
 
 /// Sweeps the window as it is, checking first that the sweep sees a window worth sweeping.
@@ -259,8 +312,10 @@ fn sweep(cx: &mut VisualTestContext, view: &str, at_least: usize) {
 fn the_main_window_in_list_view_has_every_control_named(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let files = Files::new("list");
-    let (mut visual, _) = open_workspace(cx, &files, false);
-    settle(&mut visual);
+    let (mut visual, workspace) = open_workspace(cx, &files, false);
+    settle(&mut visual, &workspace, "the folder listed", |cx| {
+        testing::has(cx, "notes.txt")
+    });
     sweep(&mut visual, "the main window (list view)", 20);
     testing::set_rtl(false);
 }
@@ -269,13 +324,13 @@ fn the_main_window_in_list_view_has_every_control_named(cx: &mut TestAppContext)
 fn a_selection_in_the_list_and_its_text_preview_have_every_control_named(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let files = Files::new("text");
-    let (mut visual, _) = open_workspace(cx, &files, false);
-    select(&mut visual, &files, &["notes.txt"]);
+    let (mut visual, workspace) = open_workspace(cx, &files, false);
+    select(&mut visual, &workspace, &files, &["notes.txt"]);
     assert!(has(&mut visual, "text-copy"), "the text file's preview is on screen");
     sweep(&mut visual, "the preview pane with a text file", 20);
-    select(&mut visual, &files, &["notes.txt", "pic.bmp"]);
+    select(&mut visual, &workspace, &files, &["notes.txt", "pic.bmp"]);
     sweep(&mut visual, "the preview pane with two files", 20);
-    select(&mut visual, &files, &["src"]);
+    select(&mut visual, &workspace, &files, &["src"]);
     sweep(&mut visual, "the preview pane with a folder", 20);
     testing::set_rtl(false);
 }
@@ -284,8 +339,8 @@ fn a_selection_in_the_list_and_its_text_preview_have_every_control_named(cx: &mu
 fn the_preview_of_a_picture_has_every_control_named(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let files = Files::new("picture");
-    let (mut visual, _) = open_workspace(cx, &files, false);
-    select(&mut visual, &files, &["pic.bmp"]);
+    let (mut visual, workspace) = open_workspace(cx, &files, false);
+    select(&mut visual, &workspace, &files, &["pic.bmp"]);
     assert!(has(&mut visual, "preview-entry"), "the picture's preview is on screen");
     sweep(&mut visual, "the preview pane with a picture", 20);
     testing::set_rtl(false);
@@ -295,11 +350,11 @@ fn the_preview_of_a_picture_has_every_control_named(cx: &mut TestAppContext) {
 fn the_grid_has_every_control_named(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let files = Files::new("grid");
-    let (mut visual, _) = open_workspace(cx, &files, false);
+    let (mut visual, workspace) = open_workspace(cx, &files, false);
     visual.dispatch_action(actions::GridView);
-    settle(&mut visual);
+    settle(&mut visual, &workspace, "the grid shown", shows(Shown::Grid));
     sweep(&mut visual, "the grid", 20);
-    select(&mut visual, &files, &["pic.bmp"]);
+    select(&mut visual, &workspace, &files, &["pic.bmp"]);
     sweep(&mut visual, "the grid with a picture selected", 20);
     testing::set_rtl(false);
 }
@@ -308,13 +363,18 @@ fn the_grid_has_every_control_named(cx: &mut TestAppContext) {
 fn the_columns_view_and_dual_panes_have_every_control_named(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let files = Files::new("panes");
-    let (mut visual, _) = open_workspace(cx, &files, false);
+    let (mut visual, workspace) = open_workspace(cx, &files, false);
     visual.dispatch_action(actions::ColumnsView);
-    settle(&mut visual);
+    settle(&mut visual, &workspace, "the columns view shown", shows(Shown::Columns));
     sweep(&mut visual, "the columns view", 20);
     visual.dispatch_action(actions::ListView);
     visual.dispatch_action(actions::DualPane);
-    settle(&mut visual);
+    settle(&mut visual, &workspace, "the second pane shown", |cx| {
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            window.try_find(("pane", 1usize)).is_some()
+        })
+    });
     sweep(&mut visual, "two panes", 20);
     testing::set_rtl(false);
 }
@@ -323,8 +383,8 @@ fn the_columns_view_and_dual_panes_have_every_control_named(cx: &mut TestAppCont
 fn this_pc_has_every_control_named(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let files = Files::new("thispc");
-    let (mut visual, _) = open_workspace(cx, &files, false);
-    go(&mut visual, THIS_PC);
+    let (mut visual, workspace) = open_workspace(cx, &files, false);
+    go(&mut visual, &workspace, THIS_PC);
     sweep(&mut visual, "This PC", 20);
     testing::set_rtl(false);
 }
@@ -333,9 +393,11 @@ fn this_pc_has_every_control_named(cx: &mut TestAppContext) {
 fn a_second_tab_has_every_control_named(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let files = Files::new("tabs");
-    let (mut visual, _) = open_workspace(cx, &files, false);
+    let (mut visual, workspace) = open_workspace(cx, &files, false);
     visual.dispatch_action(actions::NewTab);
-    settle(&mut visual);
+    settle(&mut visual, &workspace, "the second tab open", |cx| {
+        cx.update(|_, cx| explorer::explorer(cx).read(cx).tabs().count() == 2)
+    });
     sweep(&mut visual, "two tabs", 20);
     testing::set_rtl(false);
 }
@@ -344,8 +406,8 @@ fn a_second_tab_has_every_control_named(cx: &mut TestAppContext) {
 fn the_command_bar_menus_and_the_context_menu_have_every_item_named(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let files = Files::new("menus");
-    let (mut visual, _) = open_workspace(cx, &files, false);
-    select(&mut visual, &files, &["notes.txt"]);
+    let (mut visual, workspace) = open_workspace(cx, &files, false);
+    select(&mut visual, &workspace, &files, &["notes.txt"]);
     // The island folds with the room the dock has: the View menu is there once the toggles have folded into it,
     // the tile sizes until the views have. Whichever of the two this window shows is swept; New and Tools always.
     let mut swept = 0;
@@ -359,15 +421,14 @@ fn the_command_bar_menus_and_the_context_menu_have_every_item_named(cx: &mut Tes
             window.render_frame(cx);
             window.click(id, cx);
         });
-        settle(&mut visual);
-        let items = visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.find_all_by_role(Role::MenuItem).len() + window.find_all_by_role(Role::MenuItemCheckBox).len()
+        settle(&mut visual, &workspace, &format!("the {id} menu open"), |cx| {
+            menu_items(cx) > 0
         });
-        assert!(items > 0, "the {id} menu lists items");
         sweep(&mut visual, id, 20);
         visual.update(|window, cx| window.press("escape", cx));
-        settle(&mut visual);
+        settle(&mut visual, &workspace, &format!("the {id} menu closed"), |cx| {
+            menu_items(cx) == 0
+        });
     }
     assert!(
         swept >= 3,
@@ -378,7 +439,9 @@ fn the_command_bar_menus_and_the_context_menu_have_every_item_named(cx: &mut Tes
         window.render_frame(cx);
         window.right_click(("file-row", 1usize), cx);
     });
-    settle(&mut visual);
+    settle(&mut visual, &workspace, "the file's context menu open", |cx| {
+        menu_items(cx) > 0
+    });
     let items = visual.update(|window, cx| {
         window.render_frame(cx);
         window.find_all_by_role(Role::MenuItem).len()
@@ -413,8 +476,8 @@ fn the_bars_lay_out_from_the_left_in_english_and_from_the_right_in_arabic(cx: &m
     let _guard = testing::lock();
     for (rtl, label) in [(false, "English"), (true, "Arabic")] {
         let files = Files::new(if rtl { "bars-ar" } else { "bars-en" });
-        let (mut visual, _) = open_workspace(cx, &files, rtl);
-        select(&mut visual, &files, &["notes.txt"]);
+        let (mut visual, workspace) = open_workspace(cx, &files, rtl);
+        select(&mut visual, &workspace, &files, &["notes.txt"]);
         for (bar, first, last) in BARS {
             let (first_left, last_left) = (left_of(&mut visual, first), left_of(&mut visual, last));
             if rtl {
@@ -437,11 +500,11 @@ fn the_bars_lay_out_from_the_left_in_english_and_from_the_right_in_arabic(cx: &m
 fn the_main_window_in_arabic_has_every_control_named(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let files = Files::new("arabic");
-    let (mut visual, _) = open_workspace(cx, &files, true);
-    select(&mut visual, &files, &["notes.txt"]);
+    let (mut visual, workspace) = open_workspace(cx, &files, true);
+    select(&mut visual, &workspace, &files, &["notes.txt"]);
     sweep(&mut visual, "the main window in Arabic", 20);
     visual.dispatch_action(actions::GridView);
-    settle(&mut visual);
+    settle(&mut visual, &workspace, "the grid shown", shows(Shown::Grid));
     sweep(&mut visual, "the grid in Arabic", 20);
     testing::set_rtl(false);
 }
@@ -452,19 +515,25 @@ fn the_command_palette_has_every_control_and_result_named(cx: &mut TestAppContex
     let _guard = testing::lock();
     for rtl in [false, true] {
         let files = Files::new("palette");
-        let (mut visual, _) = open_workspace(cx, &files, rtl);
-        select(&mut visual, &files, &["notes.txt"]);
+        let (mut visual, workspace) = open_workspace(cx, &files, rtl);
+        select(&mut visual, &workspace, &files, &["notes.txt"]);
+        let options = |cx: &mut VisualTestContext| {
+            cx.update(|window, cx| {
+                window.render_frame(cx);
+                window.find_all_by_role(Role::ListBoxOption).len()
+            })
+        };
         visual.update(|window, cx| palette::open_with(window, cx, palette::Sources::none()));
-        settle(&mut visual);
-        let options = visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.find_all_by_role(Role::ListBoxOption).len()
+        settle(&mut visual, &workspace, "the palette lists commands", |cx| {
+            options(cx) > 3
         });
-        assert!(options > 3, "the palette lists commands, saw {options}");
+        let all = options(&mut visual);
         assert_all_named(&mut visual, "the palette");
         // Typing narrows the list; what is left is named too.
         visual.update(|window, cx| palette::type_query("new", window, cx));
-        settle(&mut visual);
+        settle(&mut visual, &workspace, "the palette's list narrowed", |cx| {
+            options(cx) < all
+        });
         assert_all_named(&mut visual, "the palette with a query");
         testing::set_rtl(false);
     }
@@ -510,33 +579,15 @@ fn language(rtl: bool) -> &'static str {
     if rtl { " (Arabic)" } else { "" }
 }
 
-/// Sweeps the open dialog and checks one control that must be in it, so an empty or failed dialog can't pass.
+/// Sweeps the open dialog once one control that must be in it is on screen, so an empty or failed dialog can't
+/// pass.
 #[track_caller]
 fn sweep_dialog(cx: &mut VisualTestContext, name: &str, rtl: bool, must_have: &str) {
-    settle(cx);
-    let present = cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find_by_label(must_have).is_some()
+    let name = format!("{name}{}", language(rtl));
+    testing::settle(cx, &format!("{name} shows {must_have:?}"), |cx| {
+        testing::has(cx, must_have)
     });
-    if !present {
-        let labels: Vec<String> = cx.update(|window, _| {
-            window
-                .elements()
-                .iter()
-                .filter_map(|e| e.label().map(|l| format!("{:?} {l}", e.role())))
-                .collect()
-        });
-        panic!(
-            "{name}{}: {must_have:?} isn't on screen. On screen:
-{}",
-            language(rtl),
-            labels.join(
-                "
-"
-            )
-        );
-    }
-    sweep(cx, &format!("{name}{}", language(rtl)), 3);
+    sweep(cx, &name, 3);
 }
 
 #[gpui_kit::test]
@@ -689,30 +740,7 @@ fn comparing_two_files_has_every_control_named(cx: &mut TestAppContext) {
                     .count()
             })
         };
-        for _ in 0..400 {
-            visual.run_until_parked();
-            if rows_drawn(&mut visual) >= 3 {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-        if rows_drawn(&mut visual) < 3 {
-            let labels: Vec<String> = visual.update(|window, _| {
-                window
-                    .elements()
-                    .iter()
-                    .filter_map(|e| e.label().map(|l| format!("{:?} {l}", e.role())))
-                    .collect()
-            });
-            panic!(
-                "the comparison shows no rows. On screen:
-{}",
-                labels.join(
-                    "
-"
-                )
-            );
-        }
+        testing::settle(&mut visual, "the comparison's rows", |cx| rows_drawn(cx) >= 3);
         sweep(&mut visual, &format!("Compare files{}", language(rtl)), 3);
         testing::set_rtl(false);
     }
@@ -723,7 +751,7 @@ fn a_searchs_results_with_lines_found_inside_files_and_the_disk_map_have_every_c
     use crate::explorer::fake::{inside_event, inside_match};
     let _guard = testing::lock();
     let files = Files::new("modes");
-    let (mut visual, _, disk) = open_workspace_on(cx, &files, false);
+    let (mut visual, workspace, disk) = open_workspace_on(cx, &files, false);
     disk.live_inside();
     // The one search: "notes" is a file's name, and (the test says) a word in a file of the folder below.
     visual.update(|_, cx| {
@@ -732,7 +760,9 @@ fn a_searchs_results_with_lines_found_inside_files_and_the_disk_map_have_every_c
             e.run_find("notes", &Wider::default(), cx).detach();
         });
     });
-    settle(&mut visual);
+    settle(&mut visual, &workspace, "the files' contents searched too", |_| {
+        !disk.inside_searches().is_empty()
+    });
     let id = disk
         .inside_searches()
         .last()
@@ -745,22 +775,27 @@ fn a_searchs_results_with_lines_found_inside_files_and_the_disk_map_have_every_c
     ] {
         let event = inside_event(&id, said);
         visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.inside_heard(&event, cx)));
-        settle(&mut visual);
+        settle(
+            &mut visual,
+            &workspace,
+            "what the search inside files said shown",
+            |cx| testing::has(cx, "Line 3: // notes for later"),
+        );
     }
     // Both parts are there, each under its header, and the line under its file.
-    let named = |visual: &mut VisualTestContext, label: &str| {
-        visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.try_find_by_label(label).is_some()
-        })
-    };
-    assert!(named(&mut visual, "Names") && named(&mut visual, "Inside files"));
-    assert!(named(&mut visual, "Line 3: // notes for later"));
+    assert!(testing::has(&mut visual, "Names") && testing::has(&mut visual, "Inside files"));
     sweep(&mut visual, "a search's results, by name and inside files", 20);
     visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::clear_find));
-    settle(&mut visual);
+    settle(&mut visual, &workspace, "the search's results gone", |cx| {
+        !testing::has(cx, "Inside files")
+    });
     visual.dispatch_action(actions::DiskUsage);
-    settle(&mut visual);
+    settle(
+        &mut visual,
+        &workspace,
+        "the disk usage map shown",
+        shows(Shown::DiskUsage),
+    );
     sweep(&mut visual, "the disk usage map", 10);
     testing::set_rtl(false);
 }
@@ -770,11 +805,13 @@ fn time_machine_names_every_control_in_ltr_and_rtl(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let files = Files::new("new-views");
     for rtl in [false, true] {
-        let (mut visual, _) = open_workspace(cx, &files, rtl);
+        let (mut visual, workspace) = open_workspace(cx, &files, rtl);
         visual.dispatch_action(actions::ToggleTimeMachine);
-        settle(&mut visual);
+        settle(&mut visual, &workspace, "Time Machine shown", shows(Shown::TimeMachine));
         sweep(&mut visual, &format!("Time Machine{}", language(rtl)), 10);
-
+        // Time Machine is on for the tab, not the window: off again, so the next window's toggle turns it on.
+        visual.dispatch_action(actions::ToggleTimeMachine);
+        settle(&mut visual, &workspace, "Time Machine put away", shows(Shown::List));
         testing::set_rtl(false);
     }
 }

@@ -1263,11 +1263,10 @@ fn record_windows(visual: &mut VisualTestContext) -> Arc<std::sync::Mutex<Vec<se
     spawned
 }
 
+/// Lets the window's ask finish: the window it starts is started on the test's executor (the spawner is the
+/// test's), so once nothing is left to run, it has been started.
 fn settle(visual: &mut VisualTestContext) {
-    for _ in 0..40 {
-        visual.run_until_parked();
-        std::thread::sleep(std::time::Duration::from_millis(2));
-    }
+    visual.run_until_parked();
 }
 
 #[gpui_kit::test]
