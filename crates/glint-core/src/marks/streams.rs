@@ -142,7 +142,7 @@ pub fn write(path: &Path, marks: &Marks) -> Result<(), Error> {
     }
     // The file's dates are taken once before the first stream is written and put back once after the last.
     let restore = crate::tags::keep_times(path);
-    let result = put_all(path, jobs);
+    let result = put_all(path, jobs, put);
     if let Some(restore) = restore {
         restore();
     }
@@ -163,34 +163,59 @@ enum Was {
     TooLong,
 }
 
-/// Writes each of `jobs`' streams of `path` (`None`: the stream goes), one after the other. When one can't be
-/// written, those written before it are put back as they were.
+/// Writes each of `jobs`' streams of `path` (`None`: the stream goes) with `put_new`, one after the other. When one
+/// can't be written, it and those written before it are put back as they were.
 ///
 /// # Errors
 ///
-/// The error of the stream that couldn't be read or written, as `Error::Io` when the streams written before it were
-/// all put back and as `Error::Partly` when they weren't.
-fn put_all(path: &Path, jobs: Vec<(&str, Option<String>)>) -> Result<(), Error> {
-    let mut written: Vec<(PathBuf, Was)> = Vec::new();
+/// The error of the stream that couldn't be read or written, as `Error::Io` when the streams it changed were all put
+/// back and as `Error::Partly` when they weren't.
+fn put_all(
+    path: &Path,
+    jobs: Vec<(&str, Option<String>)>,
+    put_new: impl Fn(&Path, Option<&[u8]>) -> Result<(), Unwritten>,
+) -> Result<(), Error> {
+    let mut changed: Vec<(PathBuf, Was)> = Vec::new();
     for (stream, text) in jobs {
         let target = stream_of(path, stream);
-        let done = held(&target).and_then(|was| put(&target, text.as_deref().map(str::as_bytes)).map(|()| was));
-        match done {
-            Ok(was) => written.push((target, was)),
-            Err(e) => {
-                let mut all_back = true;
-                for (target, was) in written.iter().rev() {
-                    all_back &= match was {
-                        Was::Nothing => put(target, None).is_ok(),
-                        Was::Bytes(bytes) => put(target, Some(bytes)).is_ok(),
-                        Was::TooLong => false,
-                    };
+        let error = match held(&target) {
+            Err(error) => error,
+            Ok(was) => match put_new(&target, text.as_deref().map(str::as_bytes)) {
+                Ok(()) => {
+                    changed.push((target, was));
+                    continue;
                 }
-                return Err(if all_back { Error::Io(e) } else { Error::Partly(e) });
-            }
+                Err(unwritten) => {
+                    if unwritten.emptied {
+                        changed.push((target, was));
+                    }
+                    unwritten.error
+                }
+            },
+        };
+        let mut all_back = true;
+        for (target, was) in changed.iter().rev() {
+            all_back &= match was {
+                Was::Nothing => put(target, None).is_ok(),
+                Was::Bytes(bytes) => put(target, Some(bytes)).is_ok(),
+                Was::TooLong => false,
+            };
         }
+        return Err(if all_back {
+            Error::Io(error)
+        } else {
+            Error::Partly(error)
+        });
     }
     Ok(())
+}
+
+/// A stream that couldn't be written.
+#[derive(Debug)]
+struct Unwritten {
+    error: std::io::Error,
+    /// Whether the stream was opened before the write failed. Opening it to write empties it.
+    emptied: bool,
 }
 
 /// What the stream `target` holds now, to put it back.
@@ -219,14 +244,18 @@ fn held(target: &Path) -> std::io::Result<Was> {
 /// # Errors
 ///
 /// When the stream can't be written or removed.
-fn put(target: &Path, bytes: Option<&[u8]>) -> std::io::Result<()> {
+fn put(target: &Path, bytes: Option<&[u8]>) -> Result<(), Unwritten> {
     use std::io::Write;
+    let unopened = |error| Unwritten { error, emptied: false };
     match bytes {
         None => match std::fs::remove_file(target) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(unopened(e)),
             _ => Ok(()),
         },
-        Some(bytes) => std::fs::File::create(target).and_then(|mut file| file.write_all(bytes)),
+        Some(bytes) => std::fs::File::create(target)
+            .map_err(unopened)?
+            .write_all(bytes)
+            .map_err(|error| Unwritten { error, emptied: true }),
     }
 }
 
@@ -427,6 +456,45 @@ mod tests {
         drop(held);
         assert!(matches!(result, Err(Error::Io(_))), "{result:?}");
         assert_eq!(read(Path::new(&path)), Some(before));
+        assert_eq!(stream(&path, "glint.tags").unwrap(), "Blue\n");
+    }
+
+    /// The label's stream is opened, which empties it, and its write then fails, as on a full disk. It is put back
+    /// with the tags written before it, and the error means the item's marks are as they were. When it holds more than
+    /// a write holds to put back, the error says the item holds some of the new marks.
+    #[test]
+    fn a_stream_emptied_by_a_write_that_fails_is_put_back() {
+        let Some(s) = scratch() else { return };
+        let path = make(&s, "a.txt");
+        let before = Marks {
+            label: Some("Old".into()),
+            tags: vec!["Blue".into()],
+            comment: None,
+        };
+        write(Path::new(&path), &before).unwrap();
+        let jobs = || {
+            vec![
+                (STREAM_TAGS, Some("Work\n".into())),
+                (STREAM_LABEL, Some("New\n".into())),
+            ]
+        };
+        let full = |target: &Path, bytes: Option<&[u8]>| {
+            if !target.to_string_lossy().ends_with(STREAM_LABEL) {
+                return put(target, bytes);
+            }
+            fs::File::create(target).unwrap();
+            Err(Unwritten {
+                error: std::io::ErrorKind::StorageFull.into(),
+                emptied: true,
+            })
+        };
+        let result = put_all(Path::new(&path), jobs(), full);
+        assert!(matches!(result, Err(Error::Io(_))), "{result:?}");
+        assert_eq!(read(Path::new(&path)), Some(before));
+        let long = "Old\n".repeat(usize::try_from(HELD_MAX).unwrap() / 4 + 1);
+        fs::write(format!("{path}:glint.label"), long).unwrap();
+        let result = put_all(Path::new(&path), jobs(), full);
+        assert!(matches!(result, Err(Error::Partly(_))), "{result:?}");
         assert_eq!(stream(&path, "glint.tags").unwrap(), "Blue\n");
     }
 
