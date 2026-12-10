@@ -9,6 +9,7 @@ use super::*;
 use crate::core_bridge::CallError;
 use crate::testing;
 use glint_model::entries::DiffStatus;
+use glint_model::location::Location;
 use gpui_kit::TestAppContext;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -699,6 +700,57 @@ fn sync_without_a_deeper_answer_copies_the_unique_and_newer_items_to_the_other_p
         0,
         "the pane that was asked has the keyboard"
     );
+}
+
+/// A folder of [`big_folder`]'s.
+const BIG: &str = "C:\\big";
+
+/// More items than are compared on the spot, so the pair is compared in the background.
+fn big_folder(h: &Harness, path: &str) {
+    h.disk.folder(
+        path,
+        (0..20_001).map(|i| file(path, &format!("{i}.txt"), 1, 1_000)).collect(),
+    );
+}
+
+/// A pane that moves to a big folder is compared again in the background. Until that answer is in, the answer for
+/// its last folder says nothing about either pane, and Sync copies nothing by it.
+#[gpui_kit::test]
+fn a_pane_that_moved_has_no_answer_and_no_sync_until_its_folders_are_compared(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    two_folders(&h, cx);
+    big_folder(&h, BIG);
+    h.run(cx, Explorer::toggle_compare_panes);
+    assert!(h.go(cx, R));
+    let before = answer(&h, cx, 1).expect("the right pane is compared with the left");
+    assert_eq!(before.sync_paths, [Path::new("C:\\right\\extra.txt")]);
+    let task = h.explorer.update(cx, |e, cx| {
+        e.navigate_task(Location::parse(BIG), NavOptions::default(), cx)
+    });
+    // One task at a time until the right pane shows the big folder: the comparison it starts can't have run yet.
+    let shows_big = |cx: &TestAppContext| {
+        h.read(cx, |e| {
+            e.pane_tab(1).is_some_and(|t| t.location == Location::parse(BIG))
+        })
+    };
+    while !shows_big(cx) {
+        assert!(cx.executor().tick(), "the big folder opens");
+    }
+    assert!(
+        answer(&h, cx, 1).is_none(),
+        "the answer for C:\\right says nothing about C:\\big"
+    );
+    assert!(answer(&h, cx, 0).is_none(), "nor about the left pane against C:\\big");
+    let ops = h.disk.ops().len();
+    let sync = h.explorer.update(cx, |e, cx| e.sync_pane(1, cx));
+    cx.foreground_executor().block_test(sync);
+    assert_eq!(h.disk.ops().len(), ops, "nothing copied: {:?}", h.disk.ops().last());
+    assert!(cx.foreground_executor().block_test(task));
+    cx.run_until_parked();
+    let after = answer(&h, cx, 1).expect("the big folder's answer comes in");
+    assert_eq!(after.sync_paths.len(), 20_001);
+    assert!(answer(&h, cx, 0).is_some());
 }
 
 #[gpui_kit::test]

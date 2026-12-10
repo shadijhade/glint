@@ -14,7 +14,9 @@
 //!
 //! Up to [`IN_BACKGROUND`] entries are compared on the spot (a hash lookup each: well under a millisecond a
 //! thousand), so the first frame after a folder opens already has its marks; more than that are compared on a
-//! background thread and the marks arrive when it is done. A newer refresh makes an older answer stale.
+//! background thread and the marks arrive when it is done. A newer refresh makes an older answer stale. An answer is
+//! kept with the two folders it is for: while a pane that moved is compared again, the last answer stays for the
+//! same folders (a listing that changed), and is read for no other (the bar says it is comparing, and Sync waits).
 //!
 //! When there is no comparison: not in two panes; the flag off; the pane shows a search, or something that is not a
 //! folder, or the other pane has no listing; both panes show the same folder.
@@ -182,12 +184,21 @@ impl PartialEq for RowDiffs {
     }
 }
 
-/// One pane's answer, and the tab it is for.
+/// One pane's answer, and the tab and folders it is for.
 #[derive(Clone, Debug)]
 struct Compared {
     tab: TabId,
+    /// The folders compared: the pane's, then the other pane's.
+    at: (Location, Location),
     version: u64,
     comparison: Arc<Comparison>,
+}
+
+/// One pane's answer as it is worked out, before it is numbered.
+struct Answer {
+    tab: TabId,
+    at: (Location, Location),
+    comparison: Comparison,
 }
 
 /// What one pane puts in a comparison: the tab, its listing and sizes (`None` when it can't be compared).
@@ -308,15 +319,11 @@ impl Explorer {
     }
 
     /// How the items of `tab` differ from the other pane's: the answer for the tab on screen in a pane while the
-    /// panes are being compared; `None` otherwise (and when the answer isn't in yet).
+    /// panes are being compared; `None` otherwise (and when the answer for the folders the panes show isn't in
+    /// yet).
     #[must_use]
     pub fn comparison_of(&self, tab: TabId) -> Option<Arc<Comparison>> {
-        if !(self.dual_view.shown && self.dual_view.compare) {
-            return None;
-        }
-        let pane = self.pane_of(tab)?;
-        let compared = self.compare.panes.get(pane)?.as_ref()?;
-        (compared.tab == tab).then(|| compared.comparison.clone())
+        self.answer_for(tab).map(|compared| compared.comparison.clone())
     }
 
     /// The comparison a tab's rows are filtered by: the answer, while "diff only" is on.
@@ -324,12 +331,24 @@ impl Explorer {
         if !self.dual_view.diff_only {
             return None;
         }
-        let pane = self.pane_of(tab)?;
-        let compared = self.compare.panes.get(pane)?.as_ref().filter(|c| c.tab == tab)?;
-        (self.dual_view.shown && self.dual_view.compare).then(|| RowDiffs {
+        self.answer_for(tab).map(|compared| RowDiffs {
             version: compared.version,
             comparison: compared.comparison.clone(),
         })
+    }
+
+    /// The answer for `tab` while the panes are being compared, if it is for the folders the two panes show now. A
+    /// pane that moved keeps the answer for its last folders while a big pair is compared again in the background;
+    /// that answer says nothing about the new ones, and Sync must not copy by it.
+    fn answer_for(&self, tab: TabId) -> Option<&Compared> {
+        if !(self.dual_view.shown && self.dual_view.compare) {
+            return None;
+        }
+        let pane = self.pane_of(tab)?;
+        let compared = self.compare.panes.get(pane)?.as_ref().filter(|c| c.tab == tab)?;
+        let other = self.panes.get(1 - pane)?.active;
+        let shows = |tab: TabId, at: &Location| self.tabs.get(&tab).is_some_and(|t| t.location == *at);
+        (shows(tab, &compared.at.0) && shows(other, &compared.at.1)).then_some(compared)
     }
 
     /// After a flag changed: the comparison is made again, the rows of both panes follow, everyone is told.
@@ -396,6 +415,7 @@ impl Explorer {
             let job = match (&own.entries, &other.listed) {
                 (Some(entries), Some(listed)) if own.location.is_folder_path() && !same_folder => Some(Job {
                     tab: own.tab,
+                    at: (own.location.clone(), other.location.clone()),
                     own: entries.clone(),
                     other: listed.clone(),
                     own_sizes: own.sizes.clone(),
@@ -408,20 +428,13 @@ impl Explorer {
         }
         let total: usize = jobs.iter().flatten().map(|j| j.own.len() + j.other.len()).sum();
         if total <= IN_BACKGROUND {
-            let answers = jobs
-                .iter()
-                .map(|j| j.as_ref().map(|j| (j.tab, j.run(show_hidden))))
-                .collect();
+            let answers = jobs.iter().map(|j| j.as_ref().map(|j| j.run(show_hidden))).collect();
             self.apply_comparison(answers, cx);
             return;
         }
         cx.spawn(async move |this, cx| {
-            let answers: Vec<Option<(TabId, Comparison)>> = cx
-                .background_spawn(async move {
-                    jobs.iter()
-                        .map(|j| j.as_ref().map(|j| (j.tab, j.run(show_hidden))))
-                        .collect()
-                })
+            let answers: Vec<Option<Answer>> = cx
+                .background_spawn(async move { jobs.iter().map(|j| j.as_ref().map(|j| j.run(show_hidden))).collect() })
                 .await;
             this.update(cx, |this, cx| {
                 if this.compare.seq == seq {
@@ -457,17 +470,18 @@ impl Explorer {
     }
 
     /// Puts the answers in, and rebuilds the rows that read them.
-    fn apply_comparison(&mut self, answers: Vec<Option<(TabId, Comparison)>>, cx: &mut Context<Self>) {
+    fn apply_comparison(&mut self, answers: Vec<Option<Answer>>, cx: &mut Context<Self>) {
         let mut touched: Vec<TabId> = Vec::new();
         for (i, answer) in answers.into_iter().enumerate().take(2) {
             if let Some(old) = &self.compare.panes[i] {
                 touched.push(old.tab);
             }
-            self.compare.panes[i] = answer.map(|(tab, comparison)| {
+            self.compare.panes[i] = answer.map(|Answer { tab, at, comparison }| {
                 self.compare.version += 1;
                 touched.push(tab);
                 Compared {
                     tab,
+                    at,
                     version: self.compare.version,
                     comparison: Arc::new(comparison),
                 }
@@ -507,6 +521,8 @@ impl Explorer {
 /// One pane's comparison, ready to run anywhere.
 struct Job {
     tab: TabId,
+    /// The folders compared: the pane's, then the other pane's.
+    at: (Location, Location),
     own: Arc<[FileEntry]>,
     other: Arc<[FileEntry]>,
     own_sizes: Option<Arc<HashMap<String, u64>>>,
@@ -516,15 +532,19 @@ struct Job {
 }
 
 impl Job {
-    fn run(&self, show_hidden: bool) -> Comparison {
-        compare_listings_deep(
-            &self.own,
-            &self.other,
-            show_hidden,
-            self.own_sizes.as_deref(),
-            self.other_sizes.as_deref(),
-            self.deep.as_deref(),
-        )
+    fn run(&self, show_hidden: bool) -> Answer {
+        Answer {
+            tab: self.tab,
+            at: self.at.clone(),
+            comparison: compare_listings_deep(
+                &self.own,
+                &self.other,
+                show_hidden,
+                self.own_sizes.as_deref(),
+                self.other_sizes.as_deref(),
+                self.deep.as_deref(),
+            ),
+        }
     }
 }
 
