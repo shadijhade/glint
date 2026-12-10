@@ -167,7 +167,7 @@ fn finish_removal(window: &mut Window, cx: &mut App, backend: Arc<dyn Backend>, 
     window
         .spawn(cx, async move |cx| {
             let forgotten = backend.secret_delete(remote.id.clone()).await;
-            let _ = cx.update(|window, cx| {
+            cx.update(|window, cx| {
                 // The connection goes all the same. Its secret is still in Credential Manager, and the person is warned.
                 if let Err(error) = forgotten {
                     window.push_notification(
@@ -183,7 +183,8 @@ fn finish_removal(window: &mut Window, cx: &mut App, backend: Arc<dyn Backend>, 
                     tabs.update(cx, |e, cx| e.leave_place(&remote.endpoint, cx));
                 }
                 then(window, cx);
-            });
+            })
+            .ok();
         })
         .detach();
 }
@@ -268,10 +269,11 @@ impl Form {
         if let Some(asking) = asking {
             cx.spawn(async move |this, cx| {
                 if let Ok(kept) = asking.await {
-                    let _ = this.update(cx, |this, cx| {
+                    this.update(cx, |this, cx| {
                         this.kept = kept;
                         cx.notify();
-                    });
+                    })
+                    .ok();
                 }
             })
             .detach();
@@ -377,7 +379,7 @@ impl Form {
         let asking = self.backend.test(self.connection(), self.typed_secret());
         cx.spawn(async move |this, cx| {
             let answer = asking.await;
-            let _ = this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
                 if this.serial != serial {
                     return;
                 }
@@ -386,7 +388,8 @@ impl Form {
                     Err(error) => Test::Failed(error),
                 });
                 cx.notify();
-            });
+            })
+            .ok();
         })
         .detach();
     }
@@ -405,15 +408,16 @@ impl Form {
             if let Some(keeping) = keeping
                 && let Err(error) = keeping.await
             {
-                let _ = this.update(cx, |this, cx| {
+                this.update(cx, |this, cx| {
                     this.saving = false;
                     cx.notify();
                     cx.emit(FormEvent::SecretFailed(error));
-                });
+                })
+                .ok();
                 return;
             }
             // Saved stays "saving": the dialog closes on it.
-            let _ = this.update(cx, |_, cx| cx.emit(FormEvent::Saved(Box::new(made))));
+            this.update(cx, |_, cx| cx.emit(FormEvent::Saved(Box::new(made)))).ok();
         })
         .detach();
     }

@@ -515,11 +515,12 @@ impl BatchRename {
         let reading = (self.source.details)(paths.clone());
         self.details_task.hold(cx.spawn(async move |this, cx| {
             let map = media_map(reading, paths).await;
-            let _ = this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
                 this.details = Details::Ready(Arc::new(map));
                 this.resimulate();
                 cx.notify();
-            });
+            })
+            .ok();
         }));
     }
 
@@ -532,14 +533,15 @@ impl BatchRename {
         let reading = marks_of(paths.clone(), cx);
         self.marks_task.hold(cx.spawn(async move |this, cx| {
             let found = reading.await;
-            let _ = this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
                 this.marks = match found {
                     Ok(found) => MarksRead::Ready(Arc::new(mark_map(paths, found, cx))),
                     Err(error) => MarksRead::Failed(Arc::new(error)),
                 };
                 this.resimulate();
                 cx.notify();
-            });
+            })
+            .ok();
         }));
     }
 
@@ -729,7 +731,9 @@ pub(super) fn renamed(mut applied: Applied, window: &mut Window, cx: &mut App) {
         let handle = window.window_handle();
         cx.spawn(async move |cx| {
             cx.background_executor().timer(UNDO_FOR).await;
-            let _ = handle.update(cx, |_, window, cx| window.remove_notification::<RenamedToast>(cx));
+            handle
+                .update(cx, |_, window, cx| window.remove_notification::<RenamedToast>(cx))
+                .ok();
         })
         .detach();
     }

@@ -284,7 +284,7 @@ impl Session {
     }
 
     pub(super) fn want(&self, list: Vec<Want>) {
-        let _ = self.requests.try_send(Request::Want(list));
+        self.requests.try_send(Request::Want(list)).ok();
     }
 }
 
@@ -300,7 +300,7 @@ fn work(
     let mut document = match engine.open(path, password) {
         Ok(document) => document,
         Err(e) => {
-            let _ = replies.send_blocking(Reply::Failed(e));
+            replies.send_blocking(Reply::Failed(e)).ok();
             return;
         }
     };

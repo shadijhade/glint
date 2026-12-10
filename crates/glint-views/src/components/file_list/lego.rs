@@ -155,7 +155,7 @@ fn start<V: Host>(view: &mut V, entry: &FileEntry, recipe: LegoRecipe, now: Inst
     let timer_path = entry.path.clone();
     let timer = cx.spawn(async move |this, cx| {
         cx.background_executor().timer(DWELL).await;
-        let _ = this.update(cx, |this, cx| {
+        this.update(cx, |this, cx| {
             let Some(hover) = this.hover().as_mut() else {
                 return;
             };
@@ -169,7 +169,8 @@ fn start<V: Host>(view: &mut V, entry: &FileEntry, recipe: LegoRecipe, now: Inst
             // The ring is full as the recipe arms: the cue is felt now.
             snap(cx);
             cx.notify();
-        });
+        })
+        .ok();
     });
     *view.hover() = Some(Hover {
         path: entry.path.clone(),

@@ -146,7 +146,7 @@ impl Cleanup {
         let asked = (self.source.scan)(self.root.clone(), request_for(kind, options), LANE.to_string());
         cx.spawn(async move |this, cx| {
             let answer = core_bridge::call(asked).await;
-            let _ = this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
                 if run != this.run {
                     return;
                 }
@@ -157,7 +157,8 @@ impl Cleanup {
                 };
                 this.outcomes.insert(kind, outcome);
                 cx.notify();
-            });
+            })
+            .ok();
         })
         .detach();
     }
@@ -316,20 +317,22 @@ impl Cleanup {
         cx.spawn(async move |this, cx| {
             let done = task.await;
             if let Err(error) = done {
-                let _ = this.update(cx, |_, cx| {
+                this.update(cx, |_, cx| {
                     cx.emit(CleanupEvent::RecycleFailed {
                         folders: at.folders(),
                         reason: error.to_string().into(),
                     });
-                });
+                })
+                .ok();
             }
             // Cancelled in Windows' dialog partway, some went and some didn't.
             let gone = core_bridge::call(missing(going)).await.unwrap_or_default();
-            let _ = this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
                 this.drop_items(at, &gone.into_iter().collect(), cx);
                 this.busy = false;
                 cx.notify();
-            });
+            })
+            .ok();
         })
         .detach();
     }

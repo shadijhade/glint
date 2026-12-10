@@ -53,7 +53,7 @@ pub fn open(path: &Path, kind: Kind) -> Opened {
         .name("glint-player".into())
         .spawn(move || inbox.play(&path, kind, &link));
     if let Err(error) = started {
-        let _ = events.try_send(Event::Failed(PlayError::Thread(error)));
+        events.try_send(Event::Failed(PlayError::Thread(error))).ok();
     }
     Opened {
         engine: Box::new(MfEngine { remote, slot }),
@@ -69,7 +69,7 @@ struct Link {
 
 impl Link {
     fn emit(&self, event: Event) {
-        let _ = self.events.try_send(event);
+        self.events.try_send(event).ok();
     }
 
     /// Leaves a picture for the view, and says so unless it hasn't taken the last one yet.

@@ -76,16 +76,22 @@ impl Source for FakeSource {
             .collect();
         let count = matching.len();
         let (sender, receiver) = async_channel::unbounded();
-        let _ = sender.try_send(Found::Started {
-            engine: glint_core::find::Engine::Index,
-        });
-        let _ = sender.try_send(Found::Results(Collector::new(&query).add(matching)));
-        let _ = sender.try_send(Found::Finished {
-            count,
-            elapsed: 4.0,
-            limited: false,
-            fuzzy: false,
-        });
+        sender
+            .try_send(Found::Started {
+                engine: glint_core::find::Engine::Index,
+            })
+            .ok();
+        sender
+            .try_send(Found::Results(Collector::new(&query).add(matching)))
+            .ok();
+        sender
+            .try_send(Found::Finished {
+                count,
+                elapsed: 4.0,
+                limited: false,
+                fuzzy: false,
+            })
+            .ok();
         Box::pin(async move { Ok(receiver) })
     }
 

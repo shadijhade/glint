@@ -43,7 +43,7 @@ fn off_thread<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> F
     let started = std::thread::Builder::new()
         .name("glint-player-work".into())
         .spawn(move || {
-            let _ = answer.send_blocking(work());
+            answer.send_blocking(work()).ok();
         });
     if let Err(error) = started {
         return Box::pin(std::future::ready(noted("start a thread for the player", &error)));

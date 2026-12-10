@@ -1170,11 +1170,10 @@ pub(crate) mod fake {
     }
 
     impl Backend for MarksBackend {
-        fn read(&self, paths: Vec<String>) -> Fut<Vec<Vec<String>>> {
+        fn read(&self, _: Vec<String>) -> Fut<Vec<Vec<String>>> {
             if let Ok(mut n) = self.tags_reads.lock() {
                 *n += 1;
             }
-            let _ = paths;
             Box::pin(async { Ok(Vec::new()) })
         }
 

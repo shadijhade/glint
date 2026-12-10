@@ -335,7 +335,7 @@ fn watch_windows_accent(changed: async_channel::Sender<WindowsAccent>, watching:
             }
         };
         if let Ok(accent) = read_accent_from(&settings) {
-            let _ = changed.try_send(accent);
+            changed.try_send(accent).ok();
         }
         let registered = settings.ColorValuesChanged(
             &TypedEventHandler::<UISettings, windows::core::IInspectable>::new(move |sender, _| {
@@ -343,14 +343,16 @@ fn watch_windows_accent(changed: async_channel::Sender<WindowsAccent>, watching:
                     read_accent_from(s).or_else(|_| read_windows_accent())
                 });
                 if let Ok(accent) = accent {
-                    let _ = changed.try_send(accent);
+                    changed.try_send(accent).ok();
                 }
                 Ok(())
             }),
         );
         match registered {
             // An app already gone drops the watch with the message, which ends the registration.
-            Ok(token) => drop(watching.try_send(AccentWatch { settings, token })),
+            Ok(token) => {
+                watching.try_send(AccentWatch { settings, token }).ok();
+            }
             Err(e) => glint_core::crash::note(format_args!("won't follow changes of Windows' accent color: {e}")),
         }
     });

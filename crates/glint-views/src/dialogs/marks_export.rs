@@ -147,7 +147,7 @@ impl ExportDialog {
         let picked = self.backend.pick_save(owner, start, name);
         cx.spawn(async move |this, cx| {
             if let Ok(Some(path)) = picked.await {
-                let _ = this.update(cx, |this, cx| {
+                this.update(cx, |this, cx| {
                     // The paths are written from where the file is (core says the same): in the folder or above it.
                     let base = std::path::Path::new(&path)
                         .parent()
@@ -161,7 +161,8 @@ impl ExportDialog {
                         this.chosen = true;
                     }
                     cx.notify();
-                });
+                })
+                .ok();
             }
         })
         .detach();
@@ -183,13 +184,14 @@ impl ExportDialog {
         );
         cx.spawn(async move |this, cx| {
             let result = done.await;
-            let _ = this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
                 this.run = match result {
                     Ok(n) => Run::Done(n),
                     Err(error) => Run::Failed(error),
                 };
                 cx.notify();
-            });
+            })
+            .ok();
         })
         .detach();
         cx.notify();

@@ -103,7 +103,7 @@ impl BytesPane {
         let looking = pane.backend.next_difference(&pane.left, &pane.right, 0);
         cx.spawn(async move |this, cx| {
             let found = run(looking).await;
-            let _ = this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
                 match found {
                     Ok(at) => {
                         this.first = at.map_or(First::Same, First::At);
@@ -114,7 +114,8 @@ impl BytesPane {
                     Err(reason) => this.error = Some(reason.to_string().into()),
                 }
                 cx.notify();
-            });
+            })
+            .ok();
         })
         .detach();
         pane
@@ -155,7 +156,7 @@ impl BytesPane {
         );
         cx.spawn(async move |this, cx| {
             let got = run(asked).await;
-            let _ = this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
                 match got {
                     Ok(window) => {
                         this.sizes = Some((window.left_size, window.right_size));
@@ -165,7 +166,8 @@ impl BytesPane {
                     Err(reason) => this.error = Some(reason.to_string().into()),
                 }
                 cx.notify();
-            });
+            })
+            .ok();
         })
         .detach();
     }
@@ -204,7 +206,7 @@ impl BytesPane {
         let asked = self.backend.next_difference(&self.left, &self.right, from);
         cx.spawn_in(window, async move |this, cx| {
             let found = run(asked).await;
-            let _ = this.update_in(cx, |this, window, cx| {
+            this.update_in(cx, |this, window, cx| {
                 this.busy = false;
                 match found {
                     Ok(Some(at)) => this.show(at, cx),
@@ -215,7 +217,8 @@ impl BytesPane {
                     Err(reason) => this.error = Some(reason.to_string().into()),
                 }
                 cx.notify();
-            });
+            })
+            .ok();
         })
         .detach();
     }
@@ -232,7 +235,7 @@ impl BytesPane {
         let asked = self.backend.prev_difference(&self.left, &self.right, before);
         cx.spawn_in(window, async move |this, cx| {
             let found = run(asked).await;
-            let _ = this.update_in(cx, |this, window, cx| {
+            this.update_in(cx, |this, window, cx| {
                 this.busy = false;
                 match found {
                     Ok(Some(at)) => this.show(at, cx),
@@ -243,7 +246,8 @@ impl BytesPane {
                     Err(reason) => this.error = Some(reason.to_string().into()),
                 }
                 cx.notify();
-            });
+            })
+            .ok();
         })
         .detach();
     }

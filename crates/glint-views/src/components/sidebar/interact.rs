@@ -115,7 +115,7 @@ impl Sidebar {
         let ejecting = self.explorer.update(cx, |e, cx| e.eject(path, cx));
         cx.spawn_in(window, async move |this, cx| {
             let result = ejecting.await;
-            let _ = this.update_in(cx, |this, window, cx| match result {
+            this.update_in(cx, |this, window, cx| match result {
                 Ok(()) => {
                     window.push_notification(Notification::success(t!("Safely ejected {name}", name = name)), cx);
                     this.explorer.update(cx, |e, cx| e.refresh_drives(cx).detach());
@@ -124,7 +124,8 @@ impl Sidebar {
                     Notification::error(reason.to_string()).title(t!("Couldn't eject {name}", name = name)),
                     cx,
                 ),
-            });
+            })
+            .ok();
         })
         .detach();
     }
@@ -182,7 +183,7 @@ impl Sidebar {
         };
         cx.spawn_in(window, async move |this, cx| {
             let found = core_bridge::call(finding).await;
-            let _ = this.update_in(cx, |_, window, cx| {
+            this.update_in(cx, |_, window, cx| {
                 // A dialog the person already closed is left alone, and so is whatever opened since.
                 let alive = rename_view.as_ref().is_some_and(|v| v.upgrade().is_some())
                     || take_off_view.as_ref().is_some_and(|v| v.upgrade().is_some());
@@ -205,7 +206,8 @@ impl Sidebar {
                 };
                 window.close_dialog(cx);
                 window.push_notification(notice, cx);
-            });
+            })
+            .ok();
         })
         .detach();
     }

@@ -176,14 +176,15 @@ impl PicturesPane {
                     .background_executor()
                     .spawn(async move { decode(&path, renderer) })
                     .await;
-                let _ = this.update(cx, |this, cx| {
+                this.update(cx, |this, cx| {
                     this.pictures[n] = match decoded {
                         Ok(image) => Loaded::Ready(image),
                         Err(reason) => Loaded::Failed(reason.to_string().into()),
                     };
                     this.refresh_diff(cx);
                     cx.notify();
-                });
+                })
+                .ok();
             })
             .detach();
         }
@@ -243,12 +244,13 @@ impl PicturesPane {
                     Some(PixelDiff { image, changed, total })
                 })
                 .await;
-            let _ = this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
                 if this.diff_generation == generation {
                     this.diff = worked;
                     cx.notify();
                 }
-            });
+            })
+            .ok();
         })
         .detach();
     }

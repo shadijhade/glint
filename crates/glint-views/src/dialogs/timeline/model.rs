@@ -176,7 +176,7 @@ impl Timeline {
         let read = (self.source.scan)(self.root.clone(), self.window_ms);
         cx.spawn(async move |this, cx| {
             let result = core_bridge::call(read).await;
-            let _ = this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
                 if this.run != run {
                     return;
                 }
@@ -188,7 +188,8 @@ impl Timeline {
                     Err(error) => this.state = State::Failed(error),
                 }
                 cx.notify();
-            });
+            })
+            .ok();
         })
         .detach();
     }

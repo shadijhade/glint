@@ -291,7 +291,7 @@ impl TextPane {
                 .background_executor()
                 .spawn(async move { matching_rows(&analysis.compare, &query) })
                 .await;
-            let _ = this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
                 if this.find.generation == generation {
                     this.find.matches = Arc::new(rows);
                     if this.find.current.is_some_and(|c| c >= this.find.matches.len()) {
@@ -299,7 +299,8 @@ impl TextPane {
                     }
                     cx.notify();
                 }
-            });
+            })
+            .ok();
         })
         .detach();
     }

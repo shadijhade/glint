@@ -116,7 +116,7 @@ impl ImportDialog {
         let call = self.backend.plan(self.source.clone(), self.options.clone());
         cx.spawn(async move |this, cx| {
             let result = call.await;
-            let _ = this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
                 if this.seq != seq {
                     return;
                 }
@@ -139,7 +139,8 @@ impl ImportDialog {
                     Err(error) => this.phase = Phase::Failed(error),
                 }
                 cx.notify();
-            });
+            })
+            .ok();
         })
         .detach();
         cx.notify();
@@ -174,10 +175,11 @@ impl ImportDialog {
         let picking = self.backend.pick_folder(pickers::owner_of(window));
         cx.spawn(async move |this, cx| {
             if let Ok(Some(folder)) = picking.await {
-                let _ = this.update(cx, |this, cx| {
+                this.update(cx, |this, cx| {
                     this.options.base = Some(folder);
                     this.plan_again(cx);
-                });
+                })
+                .ok();
             }
         })
         .detach();
@@ -345,9 +347,10 @@ pub fn open_with(window: &mut Window, cx: &mut App, source: Option<String>, back
                 if source.trim().is_empty() {
                     return;
                 }
-                let _ = cx.update(|window, cx| {
+                cx.update(|window, cx| {
                     show_dialog(window, cx, source, backend);
-                });
+                })
+                .ok();
             })
             .detach();
     }

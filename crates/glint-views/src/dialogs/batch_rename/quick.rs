@@ -86,7 +86,7 @@ pub(super) fn rename_as_with(
                 Some(reading) => Some(reading.await),
                 None => None,
             };
-            let _ = cx.update(|window, cx| {
+            cx.update(|window, cx| {
                 let marks = match marks.transpose() {
                     Ok(found) => found.map(|found| mark_map(item_paths, found, cx)),
                     // Without them the names would leave the labels and tags out, and nobody would see it.
@@ -117,16 +117,18 @@ pub(super) fn rename_as_with(
                 window
                     .spawn(cx, async move |cx| {
                         let result = run(renaming).await;
-                        let _ = cx.update(|window, cx| match result {
+                        cx.update(|window, cx| match result {
                             Ok(done) => renamed(Applied::of(done, &asked), window, cx),
                             Err(error) => window.push_notification(
                                 Notification::error(error.to_string()).title(t!("Couldn't rename the items")),
                                 cx,
                             ),
-                        });
+                        })
+                        .ok();
                     })
                     .detach();
-            });
+            })
+            .ok();
         })
         .detach();
 }

@@ -297,7 +297,7 @@ impl ThisPc {
         cx.spawn_in(window, async move |this, cx| {
             let result = ejecting.await;
             let ejected = result.is_ok();
-            let _ = this.update_in(cx, |_, window, cx| match result {
+            this.update_in(cx, |_, window, cx| match result {
                 Ok(()) => window.push_notification(
                     Notification::success(t!("Safely ejected {name}", name = name.clone())),
                     cx,
@@ -306,7 +306,8 @@ impl ThisPc {
                     Notification::error(error.to_string()).title(t!("Couldn't eject {name}", name = name.clone())),
                     cx,
                 ),
-            });
+            })
+            .ok();
             if ejected {
                 // The drives are read again, so the ejected one leaves the list.
                 explorer.update(cx, |explorer, cx| explorer.refresh_drives(cx).detach());
@@ -326,7 +327,7 @@ impl ThisPc {
         let answer = self.index.update(cx, IndexModel::enable);
         cx.spawn_in(window, async move |this, cx| {
             let answer = answer.await;
-            let _ = this.update_in(cx, |this, window, cx| {
+            this.update_in(cx, |this, window, cx| {
                 this.enabling = false;
                 match answer {
                     Ok(()) => window.push_notification(
@@ -341,7 +342,8 @@ impl ThisPc {
                     ),
                 }
                 cx.notify();
-            });
+            })
+            .ok();
         })
         .detach();
     }

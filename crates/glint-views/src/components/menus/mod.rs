@@ -439,7 +439,7 @@ impl MenuHost {
         cx.spawn(async move |this, cx| {
             let openers = core_bridge::call(openers).await;
             let kinds = core_bridge::call(kinds).await;
-            let _ = this.update(cx, |this, _| {
+            this.update(cx, |this, _| {
                 // A read that failed leaves the list as it was.
                 match openers {
                     Ok(list) => this.data.openers = list,
@@ -449,7 +449,8 @@ impl MenuHost {
                     Ok(list) => this.data.new_kinds = list,
                     Err(error) => glint_core::crash::note(format_args!("couldn't read the kinds of New: {error}")),
                 }
-            });
+            })
+            .ok();
         })
         .detach();
     }

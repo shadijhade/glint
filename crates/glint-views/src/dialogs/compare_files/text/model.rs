@@ -104,7 +104,7 @@ impl TextModel {
                     .await),
                 Err(reason) => Err(reason),
             };
-            let _ = this.update(cx, |this, cx| this.arrived(generation, analysed, cx));
+            this.update(cx, |this, cx| this.arrived(generation, analysed, cx)).ok();
         })
         .detach();
     }

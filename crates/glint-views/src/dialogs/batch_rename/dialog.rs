@@ -325,7 +325,7 @@ impl BatchRenameDialog {
         window
             .spawn(cx, async move |cx| {
                 let result = run(renaming).await;
-                let _ = cx.update(|window, cx| {
+                cx.update(|window, cx| {
                     model.update(cx, BatchRename::end);
                     match result {
                         Ok(done) => {
@@ -340,7 +340,8 @@ impl BatchRenameDialog {
                             cx,
                         ),
                     }
-                });
+                })
+                .ok();
             })
             .detach();
     }

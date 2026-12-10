@@ -44,7 +44,7 @@ impl CommentEdit {
         let read = backend.read_marks(paths.clone());
         cx.spawn(async move |this, cx| {
             let result = core_bridge::call(read).await;
-            let _ = this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
                 match result {
                     Ok(marks) => {
                         let first = marks.first().and_then(|m| m.comment.clone());
@@ -59,7 +59,8 @@ impl CommentEdit {
                     Err(reason) => this.state = State::Failed(reason.to_string().into()),
                 }
                 cx.notify();
-            });
+            })
+            .ok();
         })
         .detach();
         Self {

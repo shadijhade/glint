@@ -232,7 +232,7 @@ impl History {
         let read = (self.source.answer)(self.query.clone(), since, MAX);
         self.load_task = Some(cx.spawn(async move |this, cx| {
             let result = core_bridge::call(read).await;
-            let _ = this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
                 this.loading = false;
                 this.generation = this.generation.wrapping_add(1);
                 match result {
@@ -243,7 +243,8 @@ impl History {
                     }
                 }
                 cx.notify();
-            });
+            })
+            .ok();
         }));
     }
 
@@ -255,10 +256,11 @@ impl History {
         }
         self.typing_task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(DEBOUNCE).await;
-            let _ = this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
                 this.query = text;
                 this.load(cx);
-            });
+            })
+            .ok();
         }));
     }
 
@@ -275,7 +277,7 @@ impl History {
         cx.spawn(async move |this, cx| {
             let result = core_bridge::call(turn_on).await;
             if result.is_ok() {
-                let _ = this.update(cx, History::load);
+                this.update(cx, History::load).ok();
             }
             result
         })

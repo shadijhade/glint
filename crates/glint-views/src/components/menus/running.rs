@@ -199,7 +199,7 @@ impl MenuHost {
         let work = glint_core::shell::open_with(main, path);
         cx.spawn_in(window, async move |_, cx| {
             let picked = core_bridge::call(work).await;
-            let _ = cx.update(|window, cx| {
+            cx.update(|window, cx| {
                 apps_changed(cx);
                 if let Err(reason) = picked {
                     window.push_notification(
@@ -207,7 +207,8 @@ impl MenuHost {
                         cx,
                     );
                 }
-            });
+            })
+            .ok();
         })
         .detach();
     }

@@ -177,7 +177,7 @@ impl CantPlay {
         .detach();
         cx.spawn(async move |this, cx| {
             let result = call.await;
-            let _ = this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
                 this.part = None;
                 match result {
                     Ok(copy) => cx.emit(CantPlayEvent::Ready(copy)),
@@ -185,7 +185,8 @@ impl CantPlay {
                     Err(CallError::Cancelled) => {}
                 }
                 cx.notify();
-            });
+            })
+            .ok();
         })
         .detach();
     }

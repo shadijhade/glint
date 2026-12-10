@@ -99,7 +99,7 @@ impl XRay {
         let work = self.backend.inspect(self.path.clone(), full);
         cx.spawn(async move |this, cx| {
             let result = core_bridge::call(work).await;
-            let _ = this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
                 if this.run != run {
                     return;
                 }
@@ -111,7 +111,8 @@ impl XRay {
                     Err(error) => this.load = Load::Failed(error),
                 }
                 cx.notify();
-            });
+            })
+            .ok();
         })
         .detach();
     }

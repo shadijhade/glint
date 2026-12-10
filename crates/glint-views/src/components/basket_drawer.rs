@@ -367,12 +367,13 @@ impl BasketDrawer {
             window
                 .spawn(cx, async move |cx| {
                     if let Err(err) = drag.await {
-                        let _ = cx.update(|window, cx| {
+                        cx.update(|window, cx| {
                             window.push_notification(
                                 Notification::error(err.to_string()).title(t!("Couldn't start drag")),
                                 cx,
                             );
-                        });
+                        })
+                        .ok();
                     }
                 })
                 .detach();

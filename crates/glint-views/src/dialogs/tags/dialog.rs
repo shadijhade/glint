@@ -173,7 +173,7 @@ impl TagsEdit {
         let read = backend.read(paths.clone());
         cx.spawn(async move |this, cx| {
             let result = core_bridge::call(read).await;
-            let _ = this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
                 match result {
                     Ok(lists) => {
                         this.shared = shared_tags(&lists);
@@ -187,17 +187,19 @@ impl TagsEdit {
                     Err(reason) => this.state = State::Failed(reason.to_string().into()),
                 }
                 cx.notify();
-            });
+            })
+            .ok();
         })
         .detach();
         if let Some(source) = source {
             let ask = source();
             cx.spawn(async move |this, cx| {
                 let known = core_bridge::call(ask).await;
-                let _ = this.update(cx, |this, cx| {
+                this.update(cx, |this, cx| {
                     this.known = known.ok().filter(|known| !known.is_empty());
                     cx.notify();
-                });
+                })
+                .ok();
             })
             .detach();
         }

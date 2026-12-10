@@ -125,7 +125,7 @@ fn source(fake: &Arc<Fake>) -> Source {
             cancel.cancels.fetch_add(1, Ordering::SeqCst);
             let held = lock(&cancel.held).take();
             if let Some(held) = held {
-                let _ = held.try_send(Err(CallError::Cancelled));
+                held.try_send(Err(CallError::Cancelled)).ok();
             }
         }),
         missing: Arc::new(move |paths| {

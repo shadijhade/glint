@@ -147,11 +147,12 @@ impl CopyQueue {
         cx.spawn(async move |this, cx| {
             if let Ok(jobs) = glint_core::host::async_runtime::spawn(read).await {
                 // An event that came while this was reading is newer: only an empty list takes the answer.
-                let _ = this.update(cx, |this, cx| {
+                this.update(cx, |this, cx| {
                     if this.jobs.is_empty() {
                         this.apply(jobs, cx);
                     }
-                });
+                })
+                .ok();
             }
         })
         .detach();
@@ -235,9 +236,10 @@ impl CopyQueue {
         self.taskbar_shown = key;
         // A task, so it runs between updates, with the window free (this may be inside one).
         cx.spawn(async move |_, cx| {
-            let _ = cx.update_window(handle, |_, window, _| {
+            cx.update_window(handle, |_, window, _| {
                 taskbar_progress(window, state, Some(done), Some(total));
-            });
+            })
+            .ok();
         })
         .detach();
     }

@@ -39,22 +39,24 @@ pub fn open(window: &mut Window, cx: &mut App, path: String) {
     let handle = window.window_handle();
     cx.spawn(async move |cx| {
         let result = checking.await;
-        let _ = handle.update(cx, |_, window, cx| {
-            window.remove_notification::<CheckingToast>(cx);
-            let note = match result {
-                Ok(report) => {
-                    let said = words(&report, &name);
-                    let note = if said.good {
-                        Notification::success(said.message)
-                    } else {
-                        Notification::warning(said.message).autohide(false)
-                    };
-                    note.title(said.title)
-                }
-                Err(reason) => Notification::error(reason.to_string()).title(t!("Couldn't check the files")),
-            };
-            window.push_notification(note, cx);
-        });
+        handle
+            .update(cx, |_, window, cx| {
+                window.remove_notification::<CheckingToast>(cx);
+                let note = match result {
+                    Ok(report) => {
+                        let said = words(&report, &name);
+                        let note = if said.good {
+                            Notification::success(said.message)
+                        } else {
+                            Notification::warning(said.message).autohide(false)
+                        };
+                        note.title(said.title)
+                    }
+                    Err(reason) => Notification::error(reason.to_string()).title(t!("Couldn't check the files")),
+                };
+                window.push_notification(note, cx);
+            })
+            .ok();
     })
     .detach();
 }

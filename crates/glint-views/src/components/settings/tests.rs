@@ -155,11 +155,13 @@ impl Backend for Fake {
 
     fn tool_install(&self, id: String, progress: async_channel::Sender<backend::Fetch>) -> Fut<(), CallError> {
         self.said(format!("tool_install {id}"));
-        let _ = progress.try_send(backend::Fetch {
-            stage: "Downloading".into(),
-            done: 1,
-            total: 2,
-        });
+        progress
+            .try_send(backend::Fetch {
+                stage: "Downloading".into(),
+                done: 1,
+                total: 2,
+            })
+            .ok();
         for tool in lock(&self.tools).iter_mut().filter(|t| t.id == id) {
             tool.origin = Some(Origin::Downloaded);
             tool.removable = true;

@@ -157,7 +157,7 @@ impl Versions {
         let drive = self.path.get(..2).unwrap_or("").to_uppercase();
         cx.spawn(async move |this, cx| {
             let result = core_bridge::call(previous).await;
-            let _ = this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
                 if this.generation != generation {
                     return;
                 }
@@ -175,7 +175,8 @@ impl Versions {
                     }
                 }
                 cx.notify();
-            });
+            })
+            .ok();
         })
         .detach();
     }
@@ -187,7 +188,7 @@ impl Versions {
         let work = (self.source.restore)(from, now.clone(), replace);
         cx.spawn(async move |this, cx| {
             let result = core_bridge::call(work).await;
-            let _ = this.update(cx, |this, cx| match result {
+            this.update(cx, |this, cx| match result {
                 Ok(at) => {
                     cx.emit(VersionsEvent::Restored {
                         replace,
@@ -200,7 +201,8 @@ impl Versions {
                     title: t!("Couldn't restore it").to_string(),
                     reason,
                 }),
-            });
+            })
+            .ok();
         })
         .detach();
     }
@@ -219,12 +221,13 @@ impl Versions {
             })
             .await;
             if let Err(reason) = result {
-                let _ = this.update(cx, |_, cx| {
+                this.update(cx, |_, cx| {
                     cx.emit(VersionsEvent::Failed {
                         title: t!("Couldn't open “{name}”", name = name).to_string(),
                         reason,
                     });
-                });
+                })
+                .ok();
             }
         })
         .detach();
@@ -235,12 +238,13 @@ impl Versions {
         let work = (self.source.open_item)(system_protection(std::env::var_os("SystemRoot")));
         cx.spawn(async move |this, cx| {
             if let Err(reason) = core_bridge::call(work).await {
-                let _ = this.update(cx, |_, cx| {
+                this.update(cx, |_, cx| {
                     cx.emit(VersionsEvent::Failed {
                         title: t!("Couldn't open System Protection").to_string(),
                         reason,
                     });
-                });
+                })
+                .ok();
             }
         })
         .detach();

@@ -84,7 +84,7 @@ impl HistoryDialog {
         let turned_on = self.history.update(cx, History::enable);
         cx.spawn_in(window, async move |_, cx| {
             if let Err(error) = turned_on.await {
-                let _ = cx.update(|window, cx| {
+                cx.update(|window, cx| {
                     window.push_notification(
                         Notification::error(t!(
                             "Couldn't turn on instant search: {reason}",
@@ -92,7 +92,8 @@ impl HistoryDialog {
                         )),
                         cx,
                     );
-                });
+                })
+                .ok();
             }
         })
         .detach();

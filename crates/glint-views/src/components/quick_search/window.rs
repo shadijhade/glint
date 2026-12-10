@@ -9,6 +9,7 @@
 use super::{QuickSearch, QuickSearchEvent};
 use crate::kit::prelude::*;
 use crate::{core_bridge, state};
+use glint_core::fsx::{Unreported, unreported};
 use glint_win::window::{Hwnd, Show, foreground};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -148,7 +149,7 @@ fn make(cx: &mut App) -> Result<QuickWindow, MakeError> {
     // Windows 11's rounded corners, which a window without a title bar doesn't get by default. Older Windows refuses,
     // and the corners stay square.
     core_bridge::post_to_ui(move || {
-        let _ = hwnd.round_corners();
+        unreported(hwnd.round_corners(), Unreported::Cosmetic);
     });
 
     let subscription = cx.subscribe(&view, |_, event: &QuickSearchEvent, cx| {
@@ -187,7 +188,9 @@ pub(super) fn summon(cx: &mut App) {
     glint_core::dialogs::note_dialog();
     SHOWN.store(true, Ordering::SeqCst);
     core_bridge::post_to_ui(move || show_now(hwnd));
-    let _ = handle.update(cx, |_, window, cx| view.update(cx, |quick, cx| quick.shown(window, cx)));
+    handle
+        .update(cx, |_, window, cx| view.update(cx, |quick, cx| quick.shown(window, cx)))
+        .ok();
 }
 
 /// The shortcut's and the tray's press: shows the window, or puts it away when it is up and in front.
@@ -222,7 +225,7 @@ pub fn close(cx: &mut App) {
     SHOWN.store(false, Ordering::SeqCst);
     if cx.has_global::<QuickWindow>() {
         let window = cx.remove_global::<QuickWindow>();
-        let _ = window.handle.update(cx, |_, window, _| window.remove_window());
+        window.handle.update(cx, |_, window, _| window.remove_window()).ok();
     }
 }
 
@@ -253,7 +256,10 @@ fn center(hwnd: Hwnd) {
         rect.right.saturating_sub(rect.left),
         rect.bottom.saturating_sub(rect.top),
     );
-    let _ = hwnd.move_corner_to(glint_win::window::Point { x, y });
+    unreported(
+        hwnd.move_corner_to(glint_win::window::Point { x, y }),
+        Unreported::Cosmetic,
+    );
 }
 
 /// Centered, shown and brought forward (`center`, `show`, `bring_forward`). Runs from the message pump.

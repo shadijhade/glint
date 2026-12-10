@@ -43,7 +43,7 @@ pub fn refresh_on_f5<V: 'static>(
             return;
         }
         cx.stop_propagation();
-        let _ = view.update(cx, |this, cx| refresh(this, window, cx));
+        view.update(cx, |this, cx| refresh(this, window, cx)).ok();
     });
     // Alive as long as the view: released with it.
     cx.on_release(move |_, _| drop(keys)).detach();

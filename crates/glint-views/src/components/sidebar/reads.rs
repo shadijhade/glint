@@ -13,11 +13,12 @@ impl Sidebar {
         let reading = (self.sources.subfolders)(path.clone(), hidden);
         cx.spawn(async move |this, cx| {
             let found = core_bridge::call(reading).await;
-            let _ = this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
                 if this.tree.finish_read(&path, read, found) {
                     this.refresh(cx);
                 }
-            });
+            })
+            .ok();
         })
         .detach();
     }
@@ -46,7 +47,7 @@ impl Sidebar {
             let reading = (self.sources.saved_count)(search.query.clone(), roots);
             cx.spawn(async move |this, cx| {
                 let found = core_bridge::call(reading).await;
-                let _ = this.update(cx, |this, cx| {
+                this.update(cx, |this, cx| {
                     let changed = match found {
                         Ok(Some(text)) => this.counts.insert(key, text.clone()).as_ref() != Some(&text),
                         _ => this.counts.remove(&key).is_some(),
@@ -54,7 +55,8 @@ impl Sidebar {
                     if changed {
                         this.refresh(cx);
                     }
-                });
+                })
+                .ok();
             })
             .detach();
         }
@@ -73,7 +75,7 @@ impl Sidebar {
                 Ok(counted) => counted,
                 Err(_) => (Vec::new(), core_bridge::call(tags).await.unwrap_or_default()),
             };
-            let _ = this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
                 if this.tags_asked != asked {
                     return;
                 }
@@ -83,7 +85,8 @@ impl Sidebar {
                     this.indexed_labels = labels;
                     this.refresh(cx);
                 }
-            });
+            })
+            .ok();
         })
         .detach();
     }

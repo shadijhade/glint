@@ -297,7 +297,7 @@ impl TimeMachineModel {
         let fetching = cx.background_spawn(async move {
             let res = fetch.await;
             // Refused only when nobody listens any more, and then nobody is waiting for the end either.
-            let _ = tx.try_send(Feed::Done(res));
+            tx.try_send(Feed::Done(res)).ok();
         });
         cx.spawn(async move |this, cx| {
             let _fetching = fetching;

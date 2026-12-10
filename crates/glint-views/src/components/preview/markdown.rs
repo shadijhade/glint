@@ -441,8 +441,10 @@ impl MarkdownPreview {
                     LinkAction::Heading(range) => {
                         state
                             .update(cx, |state, cx| {
-                                if let Some(rendered) = state.rendered_text().range_for_source(range) {
-                                    let _ = state.reveal_range(rendered, cx);
+                                if let Some(rendered) = state.rendered_text().range_for_source(range)
+                                    && let Err(e) = state.reveal_range(rendered, cx)
+                                {
+                                    glint_core::crash::note(format_args!("couldn't scroll to a heading: {e}"));
                                 }
                             })
                             .ok();

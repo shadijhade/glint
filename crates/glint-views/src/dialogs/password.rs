@@ -148,7 +148,7 @@ impl PasswordForm {
         let call = self.unlocks.read(cx).backend.unlock(into_text(&self.path), password);
         cx.spawn_in(window, async move |this, cx| {
             let result = core_bridge::call(call).await;
-            let _ = this.update_in(cx, |this, window, cx| match result {
+            this.update_in(cx, |this, window, cx| match result {
                 Ok(()) => {
                     this.unlocks.update(cx, |unlocks, cx| {
                         unlocks.count += 1;
@@ -164,7 +164,8 @@ impl PasswordForm {
                     this.busy = false;
                     cx.notify();
                 }
-            });
+            })
+            .ok();
         })
         .detach();
     }
