@@ -44,7 +44,7 @@ impl Workspace {
                 .cloned()
             {
                 Some(kind) => e.new_of_kind(kind, cx).detach(),
-                None => e.new_item(false, cx).detach(),
+                None => e.new_item(explorer::NewItem::File, cx).detach(),
             }
         });
     }

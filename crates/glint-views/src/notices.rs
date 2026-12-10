@@ -12,8 +12,8 @@ pub mod kept;
 use crate::components::settings::{Backend as _, CoreBackend, Fut as SettingsFut, IndexInfo};
 use crate::components::status_bar::index::IndexError;
 use crate::explorer::{
-    self, ActionFailure, ActionNotice, ArchiveFailure, ArchiveNotice, Ask, BusyEvent, Doing, Explorer, Failing,
-    FindNotice, JobKind, OpNotice, OtherPane, PinState, SkippedVerb, Subject, UndoId, Working,
+    self, ActionFailure, ActionNotice, ArchiveFailure, ArchiveNotice, Ask, BusyEvent, ClipboardMode, Doing, Explorer,
+    Failing, FindNotice, JobKind, NewItem, OpNotice, OtherPane, PinState, SkippedVerb, Subject, UndoId, Working,
 };
 use crate::kit::prelude::*;
 use crate::platform::window_state::{self, ProgressState};
@@ -120,11 +120,10 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
             .title(t!("Couldn't undo the {label}", label = label.clone()))
             .id::<UndoneToast>(),
         OpNotice::NothingToUndo => Notification::info(t!("Nothing to undo")).id::<UndoneToast>(),
-        OpNotice::OnClipboard { count, cut } => {
-            let message = if *cut {
-                t!("Cut {what}", what = items(*count))
-            } else {
-                t!("Copied {what}", what = items(*count))
+        OpNotice::OnClipboard { count, mode } => {
+            let message = match mode {
+                ClipboardMode::Cut => t!("Cut {what}", what = items(*count)),
+                ClipboardMode::Copy => t!("Copied {what}", what = items(*count)),
             };
             // A 1.5 s notice: the kit's own autohide is short enough for it.
             Notification::success(message)
@@ -220,8 +219,8 @@ fn failing(what: &Failing) -> SharedString {
         Failing::DeleteItems { count } => t!("Couldn't delete {what}", what = items(*count)),
         Failing::Restore => t!("Couldn't restore"),
         Failing::Rename { name } => t!("Couldn't rename “{name}”", name = name.clone()),
-        Failing::Create { dir: true } => t!("Couldn't create a folder"),
-        Failing::Create { dir: false } => t!("Couldn't create a file"),
+        Failing::Create(NewItem::Folder) => t!("Couldn't create a folder"),
+        Failing::Create(NewItem::File) => t!("Couldn't create a file"),
         Failing::MakeNew { kind } => t!("Couldn't make a new {kind}", kind = kind.clone()),
         Failing::EmptyBin => t!("Couldn't empty the Recycle Bin"),
         Failing::Queue(JobKind::Move) => t!("Couldn't queue the move"),

@@ -6,6 +6,7 @@ use super::{
     preview, state, t,
 };
 use crate::components::menus;
+use crate::explorer::{ClipboardMode, NewItem};
 use crate::workspace::commands::Deleting;
 
 /// The notice that an archived item has no Properties.
@@ -110,11 +111,11 @@ impl Workspace {
             // File operations, on the active tab's selection.
             .on_action(cx.listener(|_, _: &actions::Copy, _, cx| {
                 let paths = Self::selection(cx);
-                Self::explorer(cx, |e, cx| e.copy_to_clipboard(paths, false, cx).detach());
+                Self::explorer(cx, |e, cx| e.copy_to_clipboard(paths, ClipboardMode::Copy, cx).detach());
             }))
             .on_action(cx.listener(|_, _: &actions::Cut, _, cx| {
                 let paths = Self::selection(cx);
-                Self::explorer(cx, |e, cx| e.copy_to_clipboard(paths, true, cx).detach());
+                Self::explorer(cx, |e, cx| e.copy_to_clipboard(paths, ClipboardMode::Cut, cx).detach());
             }))
             .on_action(
                 cx.listener(|_, _: &actions::Paste, _, cx| Self::explorer(cx, |e, cx| e.paste(None, cx).detach())),
@@ -138,7 +139,7 @@ impl Workspace {
             .on_action(cx.listener(|_, _: &actions::BatchRename, _, cx| Self::explorer(cx, Explorer::batch_rename)))
             .on_action(cx.listener(|_, _: &actions::Undo, _, cx| Self::explorer(cx, |e, cx| e.undo(None, cx).detach())))
             .on_action(cx.listener(|_, _: &actions::NewFolder, _, cx| {
-                Self::explorer(cx, |e, cx| e.new_item(true, cx).detach());
+                Self::explorer(cx, |e, cx| e.new_item(NewItem::Folder, cx).detach());
             }))
             .on_action(cx.listener(|_, _: &actions::Properties, window, cx| {
                 Self::properties_of_selection(window, cx);

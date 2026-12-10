@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder, hidden, inside_event, inside_match, path_with_unit};
-use crate::explorer::{NavOptions, OpenHow, ViewMode};
+use crate::explorer::{ClipboardMode, NavOptions, OpenHow, ViewMode};
 use crate::testing::{self, under};
 use glint_model::columns::ColumnId;
 use glint_model::entries::{RawEntry, SortKey, attr, with_details};
@@ -1675,7 +1675,8 @@ fn cut_items_are_dimmed_until_pasted(cx: &mut TestAppContext) {
     let mut ui = open(cx, &small_disk(), "C:\\x");
     assert!(ui.frame_of().cut.is_empty());
     ui.explorer.update(&mut ui.visual, |e, cx| {
-        e.copy_to_clipboard(vec!["C:\\x\\beta.md".into()], true, cx).detach();
+        e.copy_to_clipboard(vec!["C:\\x\\beta.md".into()], ClipboardMode::Cut, cx)
+            .detach();
     });
     let frame = ui.frame_of();
     assert!(frame.cut.contains(Path::new("C:\\x\\beta.md")));

@@ -5,7 +5,7 @@ use crate::components::settings::Backend;
 use crate::components::settings::tests::{Fake, click, go_to, open_settings};
 use crate::components::settings::transfer::Transfer;
 use crate::explorer::fake::{FakeDisk, file, path_with_unit};
-use crate::explorer::{Notice, ReadingNote, init_with};
+use crate::explorer::{ClipboardMode, Notice, ReadingNote, init_with};
 use crate::persistence::{Part, SettingsFile};
 use crate::testing;
 use glint_model::store::{AppState, FolderViewPatch, ViewMode};
@@ -368,7 +368,7 @@ impl Paste {
     /// Starts pasting `C:\a\one.txt`, which stays under way until the gate given back closes.
     fn start(&mut self, cx: &mut TestAppContext) -> (async_channel::Sender<()>, Task<()>) {
         let gate = self.disk.hold_ops();
-        self.disk.set_clipboard(&["C:\\a\\one.txt"], false);
+        self.disk.set_clipboard(&["C:\\a\\one.txt"], ClipboardMode::Copy);
         let pasting = cx.update(|cx| explorer::explorer(cx).update(cx, |e, cx| e.paste(None, cx)));
         self.window.run_until_parked();
         assert_eq!(cx.update(|cx| explorer::explorer(cx).read(cx).busy_count()), 1);

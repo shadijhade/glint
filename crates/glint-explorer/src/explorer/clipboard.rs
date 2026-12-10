@@ -8,7 +8,7 @@
 use super::model::Explorer;
 use super::nav::same_item;
 use super::ops::{notify_failed, run_op_busy};
-use super::ops_types::{ArchiveJob, Failing, FileOp, JobKind, OpNotice, UndoAction, Working};
+use super::ops_types::{ArchiveJob, ClipboardMode, Failing, FileOp, JobKind, OpNotice, UndoAction, Working};
 use super::queue::queue_take;
 use super::types::{ExplorerEvent, TabId};
 use glint_core::fsx::{Unreported, unreported};
@@ -40,15 +40,15 @@ impl Explorer {
         cx.notify();
     }
 
-    /// Ctrl+C and Ctrl+X: puts `paths` on the clipboard. Cut items show dimmed. From an archive, files are extracted
-    /// first ([`ArchiveJob::ToClipboard`]); they can't be cut. The Recycle Bin and folders Windows
-    /// keeps closed say so instead.
+    /// Ctrl+C and Ctrl+X: puts `paths` on the clipboard, copied or cut as `mode` says. Cut items show dimmed. From
+    /// an archive, files are extracted first ([`ArchiveJob::ToClipboard`]); they can't be cut. The Recycle Bin and
+    /// folders Windows keeps closed say so instead.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn copy_to_clipboard(&mut self, paths: Vec<PathBuf>, cut: bool, cx: &mut Context<Self>) -> Task<()> {
+    pub fn copy_to_clipboard(&mut self, paths: Vec<PathBuf>, mode: ClipboardMode, cx: &mut Context<Self>) -> Task<()> {
         if paths.is_empty() {
             return Task::ready(());
         }
-        if cut && self.closed_of(None) {
+        if mode == ClipboardMode::Cut && self.closed_of(None) {
             self.closed_notice(None, cx);
             return Task::ready(());
         }
@@ -57,25 +57,30 @@ impl Explorer {
             return Task::ready(());
         }
         if self.archive_of(None).is_some() {
-            if cut {
-                Self::read_only_notice(cx);
-            } else {
-                // Extracted first: the clipboard carries files. Pasting (here or in File Explorer) copies them. Paths
-                // inside an archive are text.
-                let paths = paths.into_iter().map(into_text).collect();
-                cx.emit(ExplorerEvent::FromArchive(ArchiveJob::ToClipboard { paths }));
+            match mode {
+                ClipboardMode::Cut => Self::read_only_notice(cx),
+                ClipboardMode::Copy => {
+                    // Extracted first: the clipboard carries files. Pasting (here or in File Explorer) copies them.
+                    // Paths inside an archive are text.
+                    let paths = paths.into_iter().map(into_text).collect();
+                    cx.emit(ExplorerEvent::FromArchive(ArchiveJob::ToClipboard { paths }));
+                }
             }
             return Task::ready(());
         }
-        let setting = self.source.clipboard_set_files(paths.clone(), cut);
+        let setting = self.source.clipboard_set_files(paths.clone(), mode);
         cx.spawn(async move |this, cx| {
             let result = setting.await;
             this.update(cx, |this, cx| match result {
                 Ok(()) => {
-                    this.set_cut(if cut { paths.clone() } else { Vec::new() }, cx);
+                    let cut = match mode {
+                        ClipboardMode::Cut => paths.clone(),
+                        ClipboardMode::Copy => Vec::new(),
+                    };
+                    this.set_cut(cut, cx);
                     cx.emit(ExplorerEvent::Operation(OpNotice::OnClipboard {
                         count: paths.len(),
-                        cut,
+                        mode,
                     }));
                 }
                 Err(error) => cx.emit(ExplorerEvent::Operation(OpNotice::Failed {
@@ -92,13 +97,16 @@ impl Explorer {
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn copied_staged(&mut self, staged: Vec<PathBuf>, cx: &mut Context<Self>) -> Task<()> {
         let count = staged.len();
-        let setting = self.source.clipboard_set_files(staged, false);
+        let setting = self.source.clipboard_set_files(staged, ClipboardMode::Copy);
         cx.spawn(async move |this, cx| {
             let result = setting.await;
             this.update(cx, |this, cx| match result {
                 Ok(()) => {
                     this.set_cut(Vec::new(), cx);
-                    cx.emit(ExplorerEvent::Operation(OpNotice::OnClipboard { count, cut: false }));
+                    cx.emit(ExplorerEvent::Operation(OpNotice::OnClipboard {
+                        count,
+                        mode: ClipboardMode::Copy,
+                    }));
                 }
                 Err(error) => cx.emit(ExplorerEvent::Operation(OpNotice::Failed {
                     what: Failing::Clipboard,
@@ -132,27 +140,26 @@ impl Explorer {
                 .iter()
                 .map(|path| child_path(&dest, path.file_name().unwrap_or_default()))
                 .collect();
-            let (op, working) = if files.cut {
-                (
+            let (op, working) = match files.mode {
+                ClipboardMode::Cut => (
                     FileOp::Move {
                         sources: files.paths,
                         dest: dest.clone(),
                     },
                     Working::Moving(count),
-                )
-            } else {
-                (
+                ),
+                ClipboardMode::Copy => (
                     FileOp::Copy {
                         sources: files.paths,
                         dest: dest.clone(),
                     },
                     Working::Copying(count),
-                )
+                ),
             };
             match run_op_busy(&this, cx, op, working).await {
                 Err(error) => notify_failed(&this, cx, Failing::Paste, error),
                 Ok(done) => {
-                    if done && files.cut {
+                    if done && files.mode == ClipboardMode::Cut {
                         forget_cut(&this, cx).await;
                     }
                     let navigation = this
@@ -214,9 +221,12 @@ impl Explorer {
                 .ok();
                 return;
             };
-            let kind = if files.cut { JobKind::Move } else { JobKind::Copy };
+            let kind = match files.mode {
+                ClipboardMode::Cut => JobKind::Move,
+                ClipboardMode::Copy => JobKind::Copy,
+            };
             match queue_take(&this, cx, kind, files.paths, dest).await {
-                Ok(()) if files.cut => forget_cut(&this, cx).await,
+                Ok(()) if files.mode == ClipboardMode::Cut => forget_cut(&this, cx).await,
                 Ok(()) => {}
                 // A cut the queue won't take moved nothing: it stays on the clipboard for a paste elsewhere.
                 Err(error) => notify_failed(&this, cx, Failing::Queue(kind), error),

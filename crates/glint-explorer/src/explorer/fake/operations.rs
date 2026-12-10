@@ -2,7 +2,9 @@
 
 use super::{BIN_STORE, FakeDisk, State, empty_folder, key, sorted};
 use crate::explorer::nav::same_item;
-use crate::explorer::ops_types::{ClipboardFiles, FileOp, ItemResult, JobKind, MoveItem, NewKind, Performed};
+use crate::explorer::ops_types::{
+    ClipboardFiles, ClipboardMode, FileOp, ItemResult, JobKind, MoveItem, NewKind, Performed,
+};
 use glint_model::cut::Cut;
 use glint_model::entries::{FileEntry, RawEntry, attr, with_details};
 use glint_model::paths::RECYCLE_BIN;
@@ -10,11 +12,11 @@ use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
 impl FakeDisk {
-    /// Puts files on the clipboard, as another app would.
-    pub fn set_clipboard(&self, paths: &[impl AsRef<Path>], cut: bool) {
+    /// Puts files on the clipboard, copied or cut, as another app would.
+    pub fn set_clipboard(&self, paths: &[impl AsRef<Path>], mode: ClipboardMode) {
         self.state.borrow_mut().clipboard = Some(ClipboardFiles {
             paths: paths.iter().map(|path| path.as_ref().to_path_buf()).collect(),
-            cut,
+            mode,
         });
     }
 

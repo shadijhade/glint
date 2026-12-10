@@ -9,7 +9,9 @@ use super::errors::{
 };
 use super::find_types::{FindOptions, Found, SearchIndex};
 use super::inside::{InsideEngine, InsideRequest};
-use super::ops_types::{ClipboardFiles, FileOp, ItemResult, JobKind, MoveItem, NewKind, Performed};
+use super::ops_types::{
+    ClipboardFiles, ClipboardMode, FileOp, ItemResult, JobKind, MoveItem, NewItem, NewKind, Performed,
+};
 use super::source::{CompressRequest, Effect, Fut, Resolved, Source};
 use super::types::{Drive, KnownFolder, KnownId, ListError, Listed};
 use crate::core_bridge;
@@ -239,10 +241,11 @@ impl Source for CoreSource {
         Box::pin(async move { Ok(running.await??) })
     }
 
-    fn clipboard_set_files(&self, paths: Vec<PathBuf>, cut: bool) -> Fut<Result<(), ClipboardError>> {
+    fn clipboard_set_files(&self, paths: Vec<PathBuf>, mode: ClipboardMode) -> Fut<Result<(), ClipboardError>> {
         let Some(window) = self.window() else {
             return Box::pin(async { Err(ClipboardError::NoWindow) });
         };
+        let cut = mode == ClipboardMode::Cut;
         let running = async_runtime::spawn(glint_core::shell::clipboard_set_files(window, paths, cut));
         Box::pin(async move { Ok(running.await??) })
     }
@@ -256,7 +259,11 @@ impl Source for CoreSource {
             let files = running.await??;
             Ok(files.map(|files| ClipboardFiles {
                 paths: files.paths,
-                cut: files.cut,
+                mode: if files.cut {
+                    ClipboardMode::Cut
+                } else {
+                    ClipboardMode::Copy
+                },
             }))
         })
     }
@@ -291,7 +298,8 @@ impl Source for CoreSource {
         Box::pin(async move { Ok(running.await??) })
     }
 
-    fn create_entry(&self, parent: &Path, name: &str, dir: bool) -> Fut<Result<PathBuf, CreateError>> {
+    fn create_entry(&self, parent: &Path, name: &str, item: NewItem) -> Fut<Result<PathBuf, CreateError>> {
+        let dir = item == NewItem::Folder;
         // glint-core makes the item in a folder given as text.
         let running = async_runtime::spawn(glint_core::fsx::create_entry(into_text(parent), name.to_string(), dir));
         Box::pin(async move { Ok(PathBuf::from(running.await??)) })

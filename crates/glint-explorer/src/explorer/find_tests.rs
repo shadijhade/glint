@@ -520,7 +520,7 @@ fn leaving_the_folder_closing_the_tab_and_making_something_new_cancel_a_running_
     r.go(cx, "C:\\a");
     let _c = r.disk.live_find("three");
     let _waiting3 = r.start(cx, "three");
-    let task = r.explorer.update(cx, |e, cx| e.new_item(true, cx));
+    let task = r.explorer.update(cx, |e, cx| e.new_item(NewItem::Folder, cx));
     cx.foreground_executor().block_test(task);
     assert_eq!(r.disk.cancelled().len(), 3);
     assert!(r.run_of(cx).is_none());

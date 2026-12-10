@@ -6,7 +6,7 @@
 
 use super::model::Explorer;
 use super::ops::notify_failed;
-use super::ops_types::{Failing, NewKind, OpNotice, UndoAction};
+use super::ops_types::{Failing, NewItem, NewKind, OpNotice, UndoAction};
 use super::types::{ExplorerEvent, TabId};
 use glint_model::location::Location;
 use glint_model::paths::{base_name, into_text};
@@ -17,6 +17,15 @@ use std::time::{Duration, Instant};
 
 /// The New menu's kinds are read again after this long (an app installed since then shows up).
 const KINDS_FRESH: Duration = Duration::from_secs(30);
+
+/// Whether a new item gets its name in the rename box once it shows, or has it already.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Naming {
+    /// The rename box opens on it, as on "New folder".
+    InPlace,
+    /// It is named already, as New's quick folders are.
+    Given,
+}
 
 impl Explorer {
     /// File Explorer's New menu kinds on this PC, as last read; each look starts another read in the background
@@ -102,45 +111,44 @@ impl Explorer {
     /// Creates "New folder" (or "New Text Document.txt") in the open folder and starts renaming it, named in the
     /// interface's language as File Explorer names it in Windows' own.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn new_item(&mut self, dir: bool, cx: &mut Context<Self>) -> Task<()> {
-        let name = if dir {
+    pub fn new_item(&mut self, item: NewItem, cx: &mut Context<Self>) -> Task<()> {
+        let name = match item {
             // For translators: the name a new folder is given on the disk, as File Explorer names it.
-            crate::t!("New folder").to_string()
-        } else {
+            NewItem::Folder => crate::t!("New folder").to_string(),
             // For translators: the name a new text file is given on the disk, before its ".txt", as File Explorer
             // names it.
-            format!("{}.txt", crate::t!("New Text Document"))
+            NewItem::File => format!("{}.txt", crate::t!("New Text Document")),
         };
-        self.make_item(&name, dir, true, cx)
+        self.make_item(&name, item, Naming::InPlace, cx)
     }
 
     /// Creates a folder named `name` in the open folder (numbered when the name is taken) and selects it: one of New's
     /// quick folders, which is named already, so no rename box opens.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn new_folder_named(&mut self, name: &str, cx: &mut Context<Self>) -> Task<()> {
-        self.make_item(name, true, false, cx)
+        self.make_item(name, NewItem::Folder, Naming::Given, cx)
     }
 
     /// Creates `name`, a folder or an empty file, in the open folder, numbered like File Explorer when the name is
-    /// taken; reads the folder again with it selected and, with `rename`, starts renaming it. Undo recycles it.
-    fn make_item(&mut self, name: &str, dir: bool, rename: bool, cx: &mut Context<Self>) -> Task<()> {
+    /// taken; reads the folder again with it selected and starts renaming it where `naming` says so. Undo recycles it.
+    fn make_item(&mut self, name: &str, item: NewItem, naming: Naming, cx: &mut Context<Self>) -> Task<()> {
         let Some((tab, folder)) = self.new_item_folder(cx) else {
             return Task::ready(());
         };
-        let creating = self.source.create_entry(Path::new(&folder.os_text()), name, dir);
+        let creating = self.source.create_entry(Path::new(&folder.os_text()), name, item);
         cx.spawn(async move |this, cx| {
             let created = match creating.await {
                 Ok(created) => created,
-                Err(error) => return notify_failed(&this, cx, Failing::Create { dir }, error),
+                Err(error) => return notify_failed(&this, cx, Failing::Create(item), error),
             };
             let navigation = this
                 .update(cx, |this, cx| {
+                    let kind = match item {
+                        NewItem::Folder => "folder",
+                        NewItem::File => "file",
+                    };
                     this.remember_undo(
-                        format!(
-                            "new {} “{}”",
-                            if dir { "folder" } else { "file" },
-                            base_name(&into_text(&created))
-                        ),
+                        format!("new {kind} “{}”", base_name(&into_text(&created))),
                         UndoAction::Recycle(vec![created.clone()]),
                         cx,
                     );
@@ -151,7 +159,7 @@ impl Explorer {
             if let Some(navigation) = navigation {
                 // Not shown when the person has moved on meanwhile: then nothing is renamed.
                 let shown = navigation.await;
-                if shown && rename {
+                if shown && naming == Naming::InPlace {
                     this.update(cx, |this, cx| this.rename_made(tab, &created, cx)).ok();
                 }
             }

@@ -644,7 +644,7 @@ fn copying_from_an_archive_to_the_clipboard_extracts_first_and_puts_the_copies_o
     assert!(h.go(cx, ARCHIVE_DIR));
     let paths = vec![format!("{ARCHIVE_DIR}\\ملف.txt"), format!("{ARCHIVE_DIR}\\inner.txt")];
     h.task(cx, |e, cx| {
-        e.copy_to_clipboard(paths.iter().map(PathBuf::from).collect(), false, cx)
+        e.copy_to_clipboard(paths.iter().map(PathBuf::from).collect(), ClipboardMode::Copy, cx)
     });
     let job = h.archive_job().expect("the job");
     assert_eq!(job, ArchiveJob::ToClipboard { paths: paths.clone() });
@@ -653,7 +653,7 @@ fn copying_from_an_archive_to_the_clipboard_extracts_first_and_puts_the_copies_o
     h.task(cx, |_, cx| Explorer::run_archive_job(job, cx));
     assert_eq!(h.disk.stages()[0].purpose, StagePurpose::Out);
     let clipboard = h.disk.clipboard().expect("files on the clipboard");
-    assert!(!clipboard.cut);
+    assert_eq!(clipboard.mode, ClipboardMode::Copy);
     assert_eq!(clipboard.paths.len(), 2);
     assert!(
         clipboard
@@ -661,7 +661,10 @@ fn copying_from_an_archive_to_the_clipboard_extracts_first_and_puts_the_copies_o
             .iter()
             .all(|p| p.to_string_lossy().starts_with(STAGE_ROOT))
     );
-    assert!(h.operations().contains(&OpNotice::OnClipboard { count: 2, cut: false }));
+    assert!(h.operations().contains(&OpNotice::OnClipboard {
+        count: 2,
+        mode: ClipboardMode::Copy
+    }));
     // They stay until they are off the clipboard: Glint removes them itself.
     assert_eq!(h.disk.unstaged(), Vec::<PathBuf>::new());
 }

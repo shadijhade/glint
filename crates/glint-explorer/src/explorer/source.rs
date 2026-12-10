@@ -14,7 +14,7 @@ use super::errors::{
 };
 use super::find_types::{FindOptions, Found, SearchIndex};
 use super::inside::{InsideEngine, InsideRequest};
-use super::ops_types::{ClipboardFiles, FileOp, JobKind, NewKind, Performed};
+use super::ops_types::{ClipboardFiles, ClipboardMode, FileOp, JobKind, NewItem, NewKind, Performed};
 use super::types::{Drive, KnownFolder, ListError, Listed};
 use glint_core::access::Access;
 use glint_core::host::async_runtime::JoinError;
@@ -82,8 +82,8 @@ pub trait Source {
         dest: PathBuf,
         verify: bool,
     ) -> Fut<Result<u64, QueueError>>;
-    /// Puts files on the clipboard the way File Explorer does.
-    fn clipboard_set_files(&self, paths: Vec<PathBuf>, cut: bool) -> Fut<Result<(), ClipboardError>>;
+    /// Puts files on the clipboard, copied or cut, the way File Explorer does.
+    fn clipboard_set_files(&self, paths: Vec<PathBuf>, mode: ClipboardMode) -> Fut<Result<(), ClipboardError>>;
     /// The files copied or cut, here or in File Explorer, if the clipboard holds any.
     fn clipboard_get_files(&self) -> Fut<Result<Option<ClipboardFiles>, ClipboardError>>;
     /// Empties the clipboard.
@@ -96,7 +96,7 @@ pub trait Source {
     /// Empties the Recycle Bin, every drive's, after Windows' own question: whether it's empty now.
     fn recycle_empty(&self) -> Fut<Result<bool, FileOpError>>;
     /// A folder or empty file in `parent`, numbered like Explorer when the name is taken: its path.
-    fn create_entry(&self, parent: &Path, name: &str, dir: bool) -> Fut<Result<PathBuf, CreateError>>;
+    fn create_entry(&self, parent: &Path, name: &str, item: NewItem) -> Fut<Result<PathBuf, CreateError>>;
     /// The kinds of file File Explorer's New menu has on this PC (`new_kinds`).
     fn new_kinds(&self) -> Fut<Result<Vec<NewKind>, NewMenuError>>;
     /// Makes a file of the kind with extension `ext` in `folder`: its path, or `None` when its app hasn't made

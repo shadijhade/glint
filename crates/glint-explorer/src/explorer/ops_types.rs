@@ -55,6 +55,25 @@ pub enum Deleting {
     ForGood,
 }
 
+/// How files are on the clipboard, which decides what a paste does with them
+/// ([`Explorer::copy_to_clipboard`](super::Explorer::copy_to_clipboard)).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClipboardMode {
+    /// Copied (Ctrl+C): a paste copies them.
+    Copy,
+    /// Cut (Ctrl+X): a paste moves them.
+    Cut,
+}
+
+/// What New makes ([`Explorer::new_item`](super::Explorer::new_item)).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NewItem {
+    /// A folder.
+    Folder,
+    /// An empty file.
+    File,
+}
+
 /// A copy, move, rename, delete or restore through Windows' own file engine (progress, conflicts, Recycle Bin,
 /// permission prompts).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -138,8 +157,8 @@ pub struct Performed {
 pub struct ClipboardFiles {
     /// Paths of the files on the clipboard.
     pub paths: Vec<PathBuf>,
-    /// True when the files were cut, so a paste moves them instead of copying.
-    pub cut: bool,
+    /// Whether they were copied or cut.
+    pub mode: ClipboardMode,
 }
 
 /// A kind of file Windows' New menu makes (a Word document, a zip…).
@@ -461,10 +480,7 @@ pub enum Failing {
         name: String,
     },
     /// `Couldn't create a {folder|file}`
-    Create {
-        /// True for a folder, false for a file.
-        dir: bool,
-    },
+    Create(NewItem),
     /// `Couldn't make a new {kind}` (the New menu's kind name)
     MakeNew {
         /// The New menu's name for the kind.
@@ -557,8 +573,8 @@ pub enum OpNotice {
     OnClipboard {
         /// How many items were put on the clipboard.
         count: usize,
-        /// True for a cut, false for a copy.
-        cut: bool,
+        /// Whether they were copied or cut.
+        mode: ClipboardMode,
     },
     /// Success, id "emptied": `Emptied the Recycle Bin`.
     EmptiedBin,

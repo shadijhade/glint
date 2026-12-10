@@ -18,7 +18,7 @@ use crate::explorer::errors::{
 };
 use crate::explorer::find_types::{FindOptions, Found, SearchIndex};
 use crate::explorer::nav::same_item;
-use crate::explorer::ops_types::{ClipboardFiles, FileOp, JobKind, NewKind, Performed};
+use crate::explorer::ops_types::{ClipboardFiles, ClipboardMode, FileOp, JobKind, NewItem, NewKind, Performed};
 use crate::explorer::source::{CompressRequest, Effect, Fut, Resolved, Source};
 use crate::explorer::types::{Drive, DriveKind, KnownFolder, ListError, ListKind, Listed};
 use glint_core::access::Access;
@@ -166,14 +166,14 @@ impl Source for FakeDisk {
         })
     }
 
-    fn clipboard_set_files(&self, paths: Vec<PathBuf>, cut: bool) -> Fut<Result<(), ClipboardError>> {
+    fn clipboard_set_files(&self, paths: Vec<PathBuf>, mode: ClipboardMode) -> Fut<Result<(), ClipboardError>> {
         let state = self.state.clone();
         Box::pin(async move {
             let mut state = state.borrow_mut();
             if let Some(message) = state.clipboard_fail.take() {
                 return Err(ClipboardError::Shell(core_error(message)));
             }
-            state.clipboard = Some(ClipboardFiles { paths, cut });
+            state.clipboard = Some(ClipboardFiles { paths, mode });
             Ok(())
         })
     }
@@ -261,9 +261,10 @@ impl Source for FakeDisk {
         })
     }
 
-    fn create_entry(&self, parent: &Path, name: &str, dir: bool) -> Fut<Result<PathBuf, CreateError>> {
+    fn create_entry(&self, parent: &Path, name: &str, item: NewItem) -> Fut<Result<PathBuf, CreateError>> {
         let state = self.state.clone();
         let (parent, name) = (parent.to_path_buf(), name.to_string());
+        let dir = item == NewItem::Folder;
         Box::pin(async move {
             let mut state = state.borrow_mut();
             if let Some(message) = state.fail.take() {

@@ -101,7 +101,8 @@ fn pasting_copies_into_the_open_folder_selects_the_copies_and_offers_undo(cx: &m
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\b"));
-    h.disk.set_clipboard(&["C:\\a\\one.txt", "C:\\a\\sub"], false);
+    h.disk
+        .set_clipboard(&["C:\\a\\one.txt", "C:\\a\\sub"], ClipboardMode::Copy);
     h.task(cx, |e, cx| e.paste(None, cx));
 
     assert_eq!(h.disk.names("C:\\b"), ["sub", "b1.txt", "one.txt"]);
@@ -147,14 +148,14 @@ fn pasting_cut_files_moves_them_clears_the_clipboard_and_undo_moves_them_back(cx
     assert!(h.go(cx, "C:\\a"));
     // Cut in the app: the items show dimmed until pasted.
     h.task(cx, |e, cx| {
-        e.copy_to_clipboard(vec!["C:\\a\\تقرير.pdf".into()], true, cx)
+        e.copy_to_clipboard(vec!["C:\\a\\تقرير.pdf".into()], ClipboardMode::Cut, cx)
     });
     h.read(cx, |e| assert!(e.cut_paths().contains(Path::new("C:\\a\\تقرير.pdf"))));
     assert_eq!(
         h.disk.clipboard(),
         Some(ClipboardFiles {
             paths: vec!["C:\\a\\تقرير.pdf".into()],
-            cut: true
+            mode: ClipboardMode::Cut
         })
     );
     assert!(h.go(cx, "C:\\c"));
@@ -183,25 +184,35 @@ fn copying_to_the_clipboard_marks_cut_items_and_says_so(cx: &mut TestAppContext)
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
     h.task(cx, |e, cx| {
-        e.copy_to_clipboard(vec!["C:\\a\\one.txt".into(), "C:\\a\\two.txt".into()], true, cx)
+        e.copy_to_clipboard(
+            vec!["C:\\a\\one.txt".into(), "C:\\a\\two.txt".into()],
+            ClipboardMode::Cut,
+            cx,
+        )
     });
     assert_eq!(h.read(cx, |e| e.cut_paths().len()), 2);
     assert!(h.events().contains(&ExplorerEvent::CutChanged));
-    assert!(h.said().contains(&OpNotice::OnClipboard { count: 2, cut: true }));
+    assert!(h.said().contains(&OpNotice::OnClipboard {
+        count: 2,
+        mode: ClipboardMode::Cut
+    }));
     // Copying afterwards is not cutting: nothing shows dimmed any more.
     h.task(cx, |e, cx| {
-        e.copy_to_clipboard(vec!["C:\\a\\one.txt".into()], false, cx)
+        e.copy_to_clipboard(vec!["C:\\a\\one.txt".into()], ClipboardMode::Copy, cx)
     });
     h.read(cx, |e| assert!(e.cut_paths().is_empty()));
-    assert!(h.said().contains(&OpNotice::OnClipboard { count: 1, cut: false }));
+    assert!(h.said().contains(&OpNotice::OnClipboard {
+        count: 1,
+        mode: ClipboardMode::Copy
+    }));
     // Nothing selected, nothing done.
     let before = h.said().len();
-    h.task(cx, |e, cx| e.copy_to_clipboard(vec![], false, cx));
+    h.task(cx, |e, cx| e.copy_to_clipboard(vec![], ClipboardMode::Copy, cx));
     assert_eq!(h.said().len(), before);
     // The clipboard being busy is told.
     h.disk.fail_clipboard("Another program is using the clipboard");
     h.task(cx, |e, cx| {
-        e.copy_to_clipboard(vec!["C:\\a\\one.txt".into()], false, cx)
+        e.copy_to_clipboard(vec!["C:\\a\\one.txt".into()], ClipboardMode::Copy, cx)
     });
     assert!(h.said().contains(&OpNotice::Failed {
         what: Failing::Clipboard,
@@ -215,7 +226,9 @@ fn a_name_with_an_unpaired_surrogate_goes_through_the_clipboard_as_it_is(cx: &mu
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
     let lone = path_with_unit("C:\\a\\x", 0xD800, "y.txt");
-    h.task(cx, |e, cx| e.copy_to_clipboard(vec![lone.clone()], true, cx));
+    h.task(cx, |e, cx| {
+        e.copy_to_clipboard(vec![lone.clone()], ClipboardMode::Cut, cx)
+    });
     assert!(h.read(cx, |e| e.cut_paths().contains(&lone)));
     assert_eq!(h.disk.clipboard().map(|c| c.paths), Some(vec![lone.clone()]));
 
@@ -236,7 +249,7 @@ fn the_recycle_bin_and_closed_folders_cant_be_cut_or_copied_from(cx: &mut TestAp
     let h = harness(cx);
     assert!(h.go(cx, glint_model::paths::RECYCLE_BIN));
     h.task(cx, |e, cx| {
-        e.copy_to_clipboard(vec!["C:\\$Recycle.Bin\\$R1x".into()], false, cx)
+        e.copy_to_clipboard(vec!["C:\\$Recycle.Bin\\$R1x".into()], ClipboardMode::Copy, cx)
     });
     assert_eq!(h.notices(), [Notice::InRecycleBin]);
     assert_eq!(h.disk.clipboard(), None);
@@ -245,7 +258,7 @@ fn the_recycle_bin_and_closed_folders_cant_be_cut_or_copied_from(cx: &mut TestAp
     h.disk.deny("C:\\secret");
     assert!(h.go(cx, "C:\\secret"));
     h.task(cx, |e, cx| {
-        e.copy_to_clipboard(vec!["C:\\secret\\plans.txt".into()], true, cx)
+        e.copy_to_clipboard(vec!["C:\\secret\\plans.txt".into()], ClipboardMode::Cut, cx)
     });
     assert!(matches!(h.notices().last(), Some(Notice::Closed { path, .. }) if path == "C:\\secret"));
     assert_eq!(h.disk.clipboard(), None);
@@ -298,7 +311,7 @@ fn pasting_with_no_files_makes_a_file_of_the_picture_or_text_and_starts_renaming
 fn pasting_where_nothing_can_be_pasted_does_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
-    h.disk.set_clipboard(&["C:\\a\\one.txt"], false);
+    h.disk.set_clipboard(&["C:\\a\\one.txt"], ClipboardMode::Copy);
     // This PC and the Recycle Bin aren't folders to paste into.
     assert!(h.go(cx, ""));
     h.task(cx, |e, cx| e.paste(None, cx));
@@ -319,7 +332,8 @@ fn a_failed_copy_is_told_and_changes_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\b"));
-    h.disk.set_clipboard(&["C:\\a\\one.txt", "C:\\a\\two.txt"], false);
+    h.disk
+        .set_clipboard(&["C:\\a\\one.txt", "C:\\a\\two.txt"], ClipboardMode::Copy);
     h.disk.fail_next("Access is denied");
     h.task(cx, |e, cx| e.paste(None, cx));
     assert!(h.said().contains(&OpNotice::Failed {
@@ -479,7 +493,8 @@ fn paste_as_link_links_what_is_on_the_clipboard_and_each_link_is_its_own_undo_st
     assert_eq!(h.said(), [OpNotice::NoFilesOnClipboard]);
     assert_eq!(h.disk.linked(), []);
 
-    h.disk.set_clipboard(&["C:\\a\\one.txt", "C:\\a\\two.txt"], false);
+    h.disk
+        .set_clipboard(&["C:\\a\\one.txt", "C:\\a\\two.txt"], ClipboardMode::Copy);
     h.task(cx, |e, cx| e.paste_as_links(None, cx));
     assert_eq!(
         h.disk.linked(),
@@ -521,7 +536,7 @@ fn a_clone_pasted_as_link_goes_back_to_the_recycle_bin_on_undo(cx: &mut TestAppC
     assert!(h.go(cx, "C:\\b"));
     // A ReFS drive without hardlinks: the file is cloned, a copy of its own that may be changed after.
     h.disk.set_link_kind(glint_core::links::Kind::Clone);
-    h.disk.set_clipboard(&["C:\\a\\one.txt"], false);
+    h.disk.set_clipboard(&["C:\\a\\one.txt"], ClipboardMode::Copy);
     h.task(cx, |e, cx| e.paste_as_links(None, cx));
     assert!(h.said().iter().any(|n| matches!(n, OpNotice::Linked { count: 1, .. })));
     h.task(cx, |e, cx| e.undo(None, cx));
@@ -537,7 +552,7 @@ fn a_clone_pasted_as_link_goes_back_to_the_recycle_bin_on_undo(cx: &mut TestAppC
 fn paste_as_link_into_a_place_that_cannot_hold_files_does_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
-    h.disk.set_clipboard(&["C:\\a\\one.txt"], false);
+    h.disk.set_clipboard(&["C:\\a\\one.txt"], ClipboardMode::Copy);
     h.task(cx, |e, cx| {
         e.paste_as_links(Some(Path::new(glint_model::paths::RECYCLE_BIN)), cx)
     });
@@ -549,7 +564,7 @@ fn a_failed_link_is_told_and_leaves_no_undo_step(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\b"));
-    h.disk.set_clipboard(&["C:\\a\\one.txt"], false);
+    h.disk.set_clipboard(&["C:\\a\\one.txt"], ClipboardMode::Copy);
     h.disk.fail_next("This drive can't hold a junction");
     h.task(cx, |e, cx| e.paste_as_links(None, cx));
     assert!(h.said().contains(&OpNotice::Failed {
@@ -568,7 +583,7 @@ fn paste_queued_adds_the_clipboard_to_the_copy_queue_and_a_cut_empties_it(cx: &m
     h.task(cx, |e, cx| e.paste_queued(None, cx));
     assert_eq!(h.said(), [OpNotice::NoFilesOnClipboard]);
 
-    h.disk.set_clipboard(&["C:\\a\\one.txt"], false);
+    h.disk.set_clipboard(&["C:\\a\\one.txt"], ClipboardMode::Copy);
     h.task(cx, |e, cx| e.paste_queued(None, cx));
     assert_eq!(
         h.disk.queued(),
@@ -583,7 +598,7 @@ fn paste_queued_adds_the_clipboard_to_the_copy_queue_and_a_cut_empties_it(cx: &m
     assert!(h.disk.ops().is_empty(), "the queue does it, not Windows' dialog");
     assert!(h.disk.clipboard().is_some(), "a copy leaves the clipboard");
 
-    h.disk.set_clipboard(&["C:\\a\\two.txt"], true);
+    h.disk.set_clipboard(&["C:\\a\\two.txt"], ClipboardMode::Cut);
     h.task(cx, |e, cx| e.paste_queued(Some(Path::new("C:\\c")), cx));
     assert_eq!(h.disk.queued()[1].0, JobKind::Move);
     assert_eq!(h.disk.queued()[1].2, Path::new("C:\\c"));
@@ -591,7 +606,7 @@ fn paste_queued_adds_the_clipboard_to_the_copy_queue_and_a_cut_empties_it(cx: &m
 
     // Settings → verify copies is passed on.
     cx.update(|cx| crate::state::update(cx, |s| s.file_ops.verify_copies = false));
-    h.disk.set_clipboard(&["C:\\a\\one.txt"], false);
+    h.disk.set_clipboard(&["C:\\a\\one.txt"], ClipboardMode::Copy);
     h.task(cx, |e, cx| e.paste_queued(None, cx));
     assert!(!h.disk.queued()[2].3);
 
@@ -605,7 +620,7 @@ fn paste_queued_adds_the_clipboard_to_the_copy_queue_and_a_cut_empties_it(cx: &m
 
     // A cut the queue won't take moved nothing: it stays on the clipboard, for a paste somewhere else. It was
     // forgotten all the same.
-    h.disk.set_clipboard(&["C:\\a\\two.txt"], true);
+    h.disk.set_clipboard(&["C:\\a\\two.txt"], ClipboardMode::Cut);
     h.disk.fail_queue(glint_core::queue::Error::Protected("C:\\c".into()));
     h.task(cx, |e, cx| e.paste_queued(Some(Path::new("C:\\c")), cx));
     assert!(h.said().iter().any(|said| matches!(
@@ -616,7 +631,7 @@ fn paste_queued_adds_the_clipboard_to_the_copy_queue_and_a_cut_empties_it(cx: &m
         }
     )));
     assert!(
-        h.disk.clipboard().is_some_and(|files| files.cut),
+        h.disk.clipboard().is_some_and(|files| files.mode == ClipboardMode::Cut),
         "the cut is still on the clipboard"
     );
 }
@@ -627,7 +642,7 @@ fn with_the_copy_queue_on_settings_send_pastes_and_drops_to_the_queue(cx: &mut T
     let h = harness(cx);
     cx.update(|cx| crate::state::update(cx, |s| s.file_ops.copy_queue = true));
     assert!(h.go(cx, "C:\\b"));
-    h.disk.set_clipboard(&["C:\\a\\one.txt"], true);
+    h.disk.set_clipboard(&["C:\\a\\one.txt"], ClipboardMode::Cut);
     h.task(cx, |e, cx| e.paste(None, cx));
     assert_eq!(h.disk.queued().len(), 1);
     assert_eq!(h.disk.queued()[0].0, JobKind::Move);
@@ -661,11 +676,12 @@ fn with_the_copy_queue_on_windows_still_does_what_the_queue_doesnt(cx: &mut Test
 
     // A copy pasted into the folder it's in: Windows makes the "… - Copy".
     assert!(h.go(cx, "C:\\a"));
-    h.disk.set_clipboard(&["C:\\a\\one.txt"], false);
+    h.disk.set_clipboard(&["C:\\a\\one.txt"], ClipboardMode::Copy);
     h.task(cx, |e, cx| e.paste(None, cx));
     assert!(matches!(&h.disk.ops()[..], [FileOp::Copy { dest, .. }] if dest == "C:\\a"));
     // A cut pasted where it is, with one from elsewhere: nothing for the queue to ask about.
-    h.disk.set_clipboard(&["C:\\b\\b1.txt", "C:\\A\\two.txt"], true);
+    h.disk
+        .set_clipboard(&["C:\\b\\b1.txt", "C:\\A\\two.txt"], ClipboardMode::Cut);
     h.task(cx, |e, cx| e.paste(Some(Path::new("C:\\a\\")), cx));
     assert!(matches!(&h.disk.ops()[..], [_, FileOp::Move { .. }]));
     assert_eq!(h.disk.queued(), []);
@@ -676,7 +692,7 @@ fn with_the_copy_queue_on_windows_still_does_what_the_queue_doesnt(cx: &mut Test
     assert!(h.go(cx, "C:\\c"));
     let before = h.disk.ops().len();
     h.disk.fail_queue(glint_core::queue::Error::Protected("C:\\c".into()));
-    h.disk.set_clipboard(&["C:\\a\\two.txt"], true);
+    h.disk.set_clipboard(&["C:\\a\\two.txt"], ClipboardMode::Cut);
     h.task(cx, |e, cx| e.paste(None, cx));
     assert_eq!(h.disk.queued(), []);
     assert!(matches!(&h.disk.ops()[before..], [FileOp::Move { dest, .. }] if dest == "C:\\c"));
@@ -684,7 +700,7 @@ fn with_the_copy_queue_on_windows_still_does_what_the_queue_doesnt(cx: &mut Test
     assert!(!h.said().iter().any(|said| matches!(said, OpNotice::Failed { .. })));
     assert!(!h.events().contains(&ExplorerEvent::QueueOpened));
     // The next one goes to the queue again.
-    h.disk.set_clipboard(&["C:\\a\\one.txt"], false);
+    h.disk.set_clipboard(&["C:\\a\\one.txt"], ClipboardMode::Copy);
     h.task(cx, |e, cx| e.paste(None, cx));
     assert_eq!(h.disk.queued().len(), 1);
 }
@@ -971,7 +987,7 @@ fn a_closed_folder_cant_be_changed(cx: &mut TestAppContext) {
         e.delete_paths(vec!["C:\\secret\\plans.txt".into()], Deleting::ToRecycleBin, None, cx)
     });
     assert!(matches!(h.notices().last(), Some(Notice::Closed { .. })));
-    h.task(cx, |e, cx| e.new_item(true, cx));
+    h.task(cx, |e, cx| e.new_item(NewItem::Folder, cx));
     h.run(cx, |e, cx| e.begin_rename(Some(Path::new("C:\\secret\\plans.txt")), cx));
     assert_eq!(h.notices().len(), 3);
     assert_eq!(h.disk.ops(), []);
@@ -1439,7 +1455,7 @@ fn a_new_folder_is_made_selected_and_named_in_place(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\c"));
-    h.task(cx, |e, cx| e.new_item(true, cx));
+    h.task(cx, |e, cx| e.new_item(NewItem::Folder, cx));
     assert_eq!(h.disk.names("C:\\c"), ["New folder"]);
     assert_eq!(h.selected(cx), ["New folder"]);
     assert_eq!(h.renaming(cx).as_deref(), Some(Path::new("C:\\c\\New folder")));
@@ -1449,11 +1465,11 @@ fn a_new_folder_is_made_selected_and_named_in_place(cx: &mut TestAppContext) {
     );
     // Another one is numbered like Explorer does.
     h.run(cx, Explorer::cancel_rename);
-    h.task(cx, |e, cx| e.new_item(true, cx));
+    h.task(cx, |e, cx| e.new_item(NewItem::Folder, cx));
     assert_eq!(h.disk.names("C:\\c"), ["New folder", "New folder (2)"]);
     assert_eq!(h.renaming(cx).as_deref(), Some(Path::new("C:\\c\\New folder (2)")));
     // And a text file.
-    h.task(cx, |e, cx| e.new_item(false, cx));
+    h.task(cx, |e, cx| e.new_item(NewItem::File, cx));
     assert!(h.disk.exists("C:\\c\\New Text Document.txt"));
     assert_eq!(
         h.next_undo(cx).map(|(_, l)| l).as_deref(),
@@ -1476,7 +1492,7 @@ fn a_person_who_moved_on_while_the_folder_was_read_gets_no_rename_box(cx: &mut T
     let h = harness(cx);
     h.disk.set_paste_file(Some("Pasted text 2026-11-10.txt"));
     let makes: [Make; 3] = [
-        |e, cx| e.new_item(true, cx),
+        |e, cx| e.new_item(NewItem::Folder, cx),
         |e, cx| e.paste(None, cx),
         |e, cx| e.compress(vec!["C:\\c\\New folder".into()], CompressFormat::Zip, None, cx),
     ];
@@ -1509,14 +1525,14 @@ fn a_new_folder_and_a_new_file_are_named_in_the_language_shown(cx: &mut TestAppC
     let h = harness(cx);
     assert!(h.go(cx, "C:\\c"));
     speaking(Language::De, || {
-        h.task(cx, |e, cx| e.new_item(true, cx));
+        h.task(cx, |e, cx| e.new_item(NewItem::Folder, cx));
         h.run(cx, Explorer::cancel_rename);
-        h.task(cx, |e, cx| e.new_item(true, cx));
+        h.task(cx, |e, cx| e.new_item(NewItem::Folder, cx));
         h.run(cx, Explorer::cancel_rename);
     });
     assert_eq!(h.disk.names("C:\\c"), ["Neuer Ordner", "Neuer Ordner (2)"]);
     // Every word goes through the catalog: the pseudo-language marks each one it gives.
-    speaking(Language::Pseudo, || h.task(cx, |e, cx| e.new_item(false, cx)));
+    speaking(Language::Pseudo, || h.task(cx, |e, cx| e.new_item(NewItem::File, cx)));
     let file = format!(
         "{}.txt",
         glint_model::i18n::translate(Language::Pseudo, "New Text Document")
@@ -1554,20 +1570,20 @@ fn a_new_item_ends_a_search_shown_in_the_tab_and_a_failure_is_told(cx: &mut Test
     let h = harness(cx);
     assert!(h.go(cx, "C:\\c"));
     h.run(cx, |e, cx| e.set_filter("zzz", None, cx));
-    h.task(cx, |e, cx| e.new_item(true, cx));
+    h.task(cx, |e, cx| e.new_item(NewItem::Folder, cx));
     h.read(cx, |e| assert_eq!(e.active_tab().expect("tab").filter, ""));
     assert_eq!(h.names(cx), ["New folder"]);
 
     h.disk.fail_next("The disk is full");
-    h.task(cx, |e, cx| e.new_item(false, cx));
+    h.task(cx, |e, cx| e.new_item(NewItem::File, cx));
     assert!(h.said().contains(&OpNotice::Failed {
-        what: Failing::Create { dir: false },
+        what: Failing::Create(NewItem::File),
         message: "The disk is full".into()
     }));
     // This PC isn't a folder to make things in.
     assert!(h.go(cx, ""));
     let before = h.said().len();
-    h.task(cx, |e, cx| e.new_item(true, cx));
+    h.task(cx, |e, cx| e.new_item(NewItem::Folder, cx));
     assert_eq!(h.said().len(), before);
 }
 
@@ -1782,7 +1798,7 @@ fn undo_with_nothing_to_undo_says_so_and_a_step_can_be_undone_once(cx: &mut Test
     h.task(cx, |e, cx| e.undo(None, cx));
     assert_eq!(h.said(), [OpNotice::NothingToUndo]);
 
-    h.task(cx, |e, cx| e.new_item(true, cx));
+    h.task(cx, |e, cx| e.new_item(NewItem::Folder, cx));
     let id = h
         .last_undo()
         .or_else(|| h.next_undo(cx).map(|(id, _)| id))
@@ -1828,7 +1844,7 @@ fn a_failed_undo_is_told_and_the_step_is_not_kept(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\b"));
-    h.disk.set_clipboard(&["C:\\a\\one.txt"], false);
+    h.disk.set_clipboard(&["C:\\a\\one.txt"], ClipboardMode::Copy);
     h.task(cx, |e, cx| e.paste(None, cx));
     h.disk.fail_next("The file is in use");
     h.task(cx, |e, cx| e.undo(None, cx));
@@ -1846,7 +1862,8 @@ fn slow_work_shows_its_toast_after_half_a_second_and_takes_it_away(cx: &mut Test
     let h = harness(cx);
     assert!(h.go(cx, "C:\\b"));
     let gate = h.disk.hold_ops();
-    h.disk.set_clipboard(&["C:\\a\\one.txt", "C:\\a\\two.txt"], false);
+    h.disk
+        .set_clipboard(&["C:\\a\\one.txt", "C:\\a\\two.txt"], ClipboardMode::Copy);
     let pasting = h.explorer.update(cx, |e, cx| e.paste(None, cx));
     cx.run_until_parked();
     assert_eq!(h.read(cx, Explorer::busy_count), 1);
