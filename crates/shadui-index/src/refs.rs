@@ -94,6 +94,13 @@ impl Ids {
 
     /// The record number for `id`, assigned if it has none yet: one given back, or else a new one.
     ///
+    /// The numbers are `u32`, as every record number in the index is, and a new one is made only when none is free.
+    /// So they never pass the most files the volume held at once, plus the ids the journal names before the next
+    /// [`settle`](Ids::settle). They would run out, at `NONE`, past about 4.29 billion such files. No volume the
+    /// service can hold gets there: these maps alone cost over 50 bytes an id, which is more than 200 GB of memory
+    /// before the tree's own records. So `number` doesn't check, and only [`decode`](Ids::decode) refuses a file
+    /// that holds that many (`leaves_a_number`).
+    ///
     /// # Panics
     ///
     /// If a number given back has no record. Only `give_back` and `decode` give numbers back, each one it holds, and
