@@ -121,7 +121,7 @@ cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo clippy --workspace -- -D warnings   # the code as it ships, without the tests' test-support features
 cargo rustc -p shadui-index --lib --profile check -- --cfg fuzzing -D warnings   # the index as the fuzz targets build it
-RUSTDOCFLAGS="-D warnings" cargo doc --workspace --exclude glint-ui --exclude glint --no-deps --document-private-items   # the docs, as CI builds them
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items   # the docs, as CI builds them
 npm run test:signing                       # if you touched scripts/lib/minisign.mjs
 npm run test:store                         # if you touched scripts/store.mjs or scripts/lib/store-submission.mjs
 npm run test:i18n                          # if you touched scripts/i18n.mjs or scripts/lib/i18n.mjs
