@@ -489,9 +489,9 @@ pub fn label_tone(color: u32) -> Hsla {
 
 /// How a label washes its row in the list and fills the pill under a tile's name: its own color, see-through, so
 /// that the row's states (selected, under the pointer, dropped on) keep their one fill over it and a label never
-/// reads as a state. The one place its strength is set: tune it here, in both themes, in the real app.
-pub fn label_wash(color: u32, _cx: &App) -> Hsla {
-    // The same in both themes until it has been looked at on a screen.
+/// reads as a state. The same in both themes.
+#[must_use]
+pub fn label_wash(color: u32) -> Hsla {
     let mut wash = label_tone(color);
     wash.a = 0.18;
     wash
@@ -559,7 +559,6 @@ fn pixels_of(size: FontSize) -> Pixels {
     })
 }
 
-/// A font family that exists on this PC: the wanted one, else the fallback.
 /// The sans and monospace families the theme sets, each the one wanted if it's installed, else its fallback. Looked
 /// up once (until [`init`] runs again): listing the installed fonts asks DirectWrite for every family.
 struct Families {

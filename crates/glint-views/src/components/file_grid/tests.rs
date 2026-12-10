@@ -1746,14 +1746,14 @@ mod marked_tiles {
             let labels = state::settings(cx).labels.clone();
             let marks = marks(Some("Red"), &[], None);
             let wash = tile::pill_wash(&glint_model::marks::shown(&labels, &marks), cx).expect("a pill");
-            assert_eq!(wash, theme::label_wash(0x00ef_4444, cx));
+            assert_eq!(wash, theme::label_wash(0x00ef_4444));
             let t = theme::tokens(cx);
             assert_ne!(wash, t.primary);
             assert_ne!(wash, t.selected);
             // A label this PC lacks gets its name's tag color, washed as strongly.
             let lacking = glint_model::marks::shown(&labels, &testing::marks(Some("Zzz"), &[], None));
             let wash = tile::pill_wash(&lacking, cx).expect("a pill");
-            assert_eq!(wash.a, theme::label_wash(0x00ef_4444, cx).a);
+            assert_eq!(wash.a, theme::label_wash(0x00ef_4444).a);
         });
     }
 

@@ -109,9 +109,9 @@ fn a_labeled_row_is_washed_inside_its_line_and_once_selected_shows_the_selection
         assert_eq!(line.size.width - fill.size.width, cells::ROW_INSET * 2.);
         assert_eq!(line.size.height - fill.size.height, px(2.));
         // Its color is the label's own wash, never the accent.
-        let looks = row_marks(&marks(Some("Red"), &[], None), &state::settings(cx).labels, cx);
+        let looks = row_marks(&marks(Some("Red"), &[], None), &state::settings(cx).labels);
         let wash = looks.label.map(|label| label.wash);
-        assert_eq!(wash, Some(theme::label_wash(0x00ef_4444, cx)));
+        assert_eq!(wash, Some(theme::label_wash(0x00ef_4444)));
         let t = theme::tokens(cx);
         assert_ne!(wash, Some(t.primary));
         assert_ne!(wash, Some(t.selected));
@@ -283,10 +283,8 @@ fn a_row_is_described_with_its_label_tags_and_comment_and_nothing_more_without_t
         );
     });
     let txt = file("C:\\x", "a.txt", 1, 0);
-    let words = ui.visual.update(|_, cx| {
-        let marked = row_marks(&marks(None, &[], None), &[], cx);
-        describe_marked(&txt, "1 B", "", &MediaCells::default(), Some(&marked))
-    });
+    let marked = row_marks(&marks(None, &[], None), &[]);
+    let words = describe_marked(&txt, "1 B", "", &MediaCells::default(), Some(&marked));
     assert_eq!(words, "TXT file, 1 B");
 }
 

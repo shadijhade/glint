@@ -502,7 +502,7 @@ impl FileList {
         let marked = facts
             .marks_of(&frame.facts_key, &entry.path)
             .filter(|marks| !marks.is_empty())
-            .map(|marks| row_marks(marks, &crate::state::settings(cx).labels, cx));
+            .map(|marks| row_marks(marks, &crate::state::settings(cx).labels));
         // The Tags column says the tags; while it shows, the name's cell has no dots.
         let tags_column = marked.is_some()
             && frame

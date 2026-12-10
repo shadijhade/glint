@@ -1,7 +1,7 @@
 //! The cells that say what an item's marks are: its label, tags and comment, and what a screen reader hears of them.
 
 use super::{
-    AnyElement, App, FileEntry, Hsla, IconName, InteractiveElement as _, IntoElement, Label, Logical as _, Marks,
+    AnyElement, FileEntry, Hsla, IconName, InteractiveElement as _, IntoElement, Label, Logical as _, Marks,
     MediaCells, ParentElement as _, Pixels, Role, SharedString, StatefulInteractiveElement as _, Styled as _,
     TestSupportExt as _, Tokens, comment_brief, div, icon, isolate, nearest_f32, push_type_label, rems, row_start,
     shown, space, t, tag_color, text_cell, theme, tooltip_under,
@@ -88,20 +88,20 @@ pub(in crate::components::file_list) struct LabelLook {
 
 /// What `marks` are drawn as, with the labels this PC has. A label this PC lacks is drawn in `tag_color` of its
 /// name, as strongly washed as any label is (`theme::label_wash`).
-pub(in crate::components::file_list) fn row_marks(marks: &Marks, labels: &[Label], cx: &App) -> RowMarks {
+pub(in crate::components::file_list) fn row_marks(marks: &Marks, labels: &[Label]) -> RowMarks {
     let shown = shown(labels, marks);
     let label = shown.label.map(|name| {
         if let Some(own) = shown.place.and_then(|at| labels.get(at)) {
             LabelLook {
                 tone: theme::label_tone(own.color),
-                wash: theme::label_wash(own.color, cx),
+                wash: theme::label_wash(own.color),
                 name,
             }
         } else {
             let tone = tag_color(&name);
             LabelLook {
                 wash: Hsla {
-                    a: theme::label_wash(0, cx).a,
+                    a: theme::label_wash(0).a,
                     ..tone
                 },
                 tone,

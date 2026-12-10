@@ -785,9 +785,9 @@ pub(super) fn pill_wash(seen: &Shown, cx: &App) -> Option<Hsla> {
         .place
         .and_then(|place| crate::state::settings(cx).labels.get(place));
     Some(match own {
-        Some(label) => theme::label_wash(label.color, cx),
+        Some(label) => theme::label_wash(label.color),
         None => Hsla {
-            a: theme::label_wash(0, cx).a,
+            a: theme::label_wash(0).a,
             ..tag_color(name)
         },
     })
