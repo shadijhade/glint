@@ -235,8 +235,6 @@ enum Outcome {
     Mismatch,
     Missing,
     Unreadable,
-    /// `stop` was set.
-    Stopped,
 }
 
 /// Why a checksum file couldn't be checked at all.
@@ -248,9 +246,6 @@ pub enum Error {
     /// The sums file couldn't be read.
     #[error("{}", said(english!("Couldn't read the checksum file: {error}"), &[("error", &.0.to_string())]))]
     Read(io::Error),
-    /// The check was stopped. Only a caller that stops it sees this, and the window never does.
-    #[error("{}", crate::cancel::CANCELLED)]
-    Stopped,
     /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
@@ -260,8 +255,8 @@ pub enum Error {
 ///
 /// # Errors
 ///
-/// When the sums file's kind is unknown or it can't be read, or when `stop` is set ([`Error::Stopped`]).
-pub fn check(sums_file: &Path, stop: &AtomicBool) -> Result<Report, Error> {
+/// When the sums file's kind is unknown or it can't be read.
+pub fn check(sums_file: &Path) -> Result<Report, Error> {
     let algo = algo_of(sums_file).ok_or(Error::UnknownKind)?;
     let bytes = std::fs::read(sums_file).map_err(Error::Read)?;
     // A real sums file is a few kilobytes; one of megabytes lists a very large folder, and that is fine too.
@@ -269,6 +264,8 @@ pub fn check(sums_file: &Path, stop: &AtomicBool) -> Result<Report, Error> {
     let (lines, skipped) = parse(&text, algo);
     let folder: PathBuf = sums_file.parent().map(Path::to_path_buf).unwrap_or_default();
     let want = SumsWant::of(algo);
+    // Nothing stops a check: a window that closes meanwhile just stops waiting for it.
+    let no_stop = AtomicBool::new(false);
     let outcomes: Vec<Outcome> = lines
         .par_iter()
         .map(|line| {
@@ -276,22 +273,15 @@ pub fn check(sums_file: &Path, stop: &AtomicBool) -> Result<Report, Error> {
             if !path.exists() {
                 return Outcome::Missing;
             }
-            if stop.load(Ordering::Relaxed) {
-                return Outcome::Stopped;
-            }
-            match digest(&path, want, None, stop) {
+            match digest(&path, want, None, &no_stop) {
                 Some(made) => match made.get(algo) {
                     Some(sum) if sum == line.hex => Outcome::Ok,
                     _ => Outcome::Mismatch,
                 },
-                None if stop.load(Ordering::Relaxed) => Outcome::Stopped,
                 None => Outcome::Unreadable,
             }
         })
         .collect();
-    if outcomes.iter().any(|outcome| matches!(outcome, Outcome::Stopped)) {
-        return Err(Error::Stopped);
-    }
     let mut report = Report {
         algo: Some(algo),
         listed: lines.len(),
@@ -304,20 +294,18 @@ pub fn check(sums_file: &Path, stop: &AtomicBool) -> Result<Report, Error> {
             Outcome::Mismatch => report.mismatched.push(line.name),
             Outcome::Missing => report.missing.push(line.name),
             Outcome::Unreadable => report.unreadable.push(line.name),
-            Outcome::Stopped => {}
         }
     }
     Ok(report)
 }
 
-/// [`check`] on a thread of the engine's, for a window to wait for (nothing here is slow enough to hold the UI
-/// thread, and nothing here is asked to be stopped: closing the window just stops waiting).
+/// [`check`] on a thread of the engine's, for a window to wait for (closing the window just stops waiting).
 ///
 /// # Errors
 ///
 /// Any error from [`check`], or from the task that runs it.
 pub async fn check_sums(sums_file: PathBuf) -> Result<Report, Error> {
-    spawn_blocking(move || check(&sums_file, &AtomicBool::new(false))).await?
+    spawn_blocking(move || check(&sums_file)).await?
 }
 
 #[cfg(test)]
@@ -476,7 +464,7 @@ mod tests {
             )
             .as_bytes(),
         );
-        let report = check(&sums, &never()).expect("a sums file");
+        let report = check(&sums).expect("a sums file");
         assert_eq!(report.algo, Some(Algo::Sha256));
         assert_eq!((report.listed, report.ok, report.skipped), (5, 2, 2));
         assert_eq!(report.mismatched, ["changed.txt", "locked-ish"]);
@@ -491,14 +479,14 @@ mod tests {
         dir.write("abc.txt", b"abc");
         let _ = std::fs::create_dir_all(dir.0.join("folder"));
         let sums = dir.write("ok.sha256", format!("{SHA256_ABC}  abc.txt\n").as_bytes());
-        let good = check(&sums, &never()).expect("a sums file");
+        let good = check(&sums).expect("a sums file");
         assert!(good.all_good(), "{good:?}");
         let mixed = dir.write("dir.sha256", format!("{SHA256_ABC}  folder\n").as_bytes());
-        let report = check(&mixed, &never()).expect("a sums file");
+        let report = check(&mixed).expect("a sums file");
         assert_eq!(report.unreadable, ["folder"]);
         let empty = dir.write("none.sha256", b"# nothing\n");
         assert!(
-            !check(&empty, &never()).expect("a sums file").all_good(),
+            !check(&empty).expect("a sums file").all_good(),
             "nothing listed is not good"
         );
     }
@@ -508,19 +496,17 @@ mod tests {
         let dir = Scratch::new();
         dir.write("abc.txt", b"abc");
         let b3 = dir.write("x.b3sum", format!("{BLAKE3_ABC}  abc.txt\n").as_bytes());
-        assert!(check(&b3, &never()).expect("a sums file").all_good());
+        assert!(check(&b3).expect("a sums file").all_good());
         let md5 = dir.write("x.md5", b"900150983cd24fb0d6963f7d28e17f72  abc.txt\n");
-        assert!(check(&md5, &never()).expect("a sums file").all_good());
+        assert!(check(&md5).expect("a sums file").all_good());
         let sha1 = dir.write("x.sha1", b"SHA1 (abc.txt) = a9993e364706816aba3e25717850c26c9cd0d89d\n");
-        assert!(check(&sha1, &never()).expect("a sums file").all_good());
+        assert!(check(&sha1).expect("a sums file").all_good());
         let bad = dir.write("y.md5", b"900150983cd24fb0d6963f7d28e17f73  abc.txt\n");
-        assert_eq!(check(&bad, &never()).expect("a sums file").mismatched, ["abc.txt"]);
+        assert_eq!(check(&bad).expect("a sums file").mismatched, ["abc.txt"]);
         let txt = dir.write("x.txt", b"x");
-        assert!(matches!(check(&txt, &never()), Err(Error::UnknownKind)));
-        let gone = check(&dir.0.join("gone.sha256"), &never());
+        assert!(matches!(check(&txt), Err(Error::UnknownKind)));
+        let gone = check(&dir.0.join("gone.sha256"));
         assert!(matches!(gone, Err(Error::Read(_))), "{gone:?}");
-        let sums = dir.write("s.sha256", format!("{SHA256_ABC}  abc.txt\n").as_bytes());
-        assert!(matches!(check(&sums, &AtomicBool::new(true)), Err(Error::Stopped)));
     }
 
     /// Why a sums file's files couldn't be checked is said in the interface's language; Windows' words go in as
