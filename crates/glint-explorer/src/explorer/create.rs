@@ -1,8 +1,8 @@
 //! New folder, New file and the New menu's kinds.
 //!
-//! A new item is made in the open folder, named as File Explorer names it ("New folder", "New folder (2)"),
-//! the folder is read again with it selected, and its name goes into the rename box. Undo recycles it. A
-//! search shown in the tab ends first: the new item belongs to the folder.
+//! A new item is made in the open folder, named in the interface's language as File Explorer names it ("New
+//! folder", "New folder (2)"), the folder is read again with it selected, and its name goes into the rename box.
+//! Undo recycles it. A search shown in the tab ends first: the new item belongs to the folder.
 
 use super::model::Explorer;
 use super::ops::notify_failed;
@@ -99,11 +99,19 @@ impl Explorer {
         self.tab_changed(tab, cx);
     }
 
-    /// Creates "New folder" (or a new text file) in the open folder and starts renaming it.
+    /// Creates "New folder" (or "New Text Document.txt") in the open folder and starts renaming it, named in the
+    /// interface's language as File Explorer names it in Windows' own.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn new_item(&mut self, dir: bool, cx: &mut Context<Self>) -> Task<()> {
-        let name = if dir { "New folder" } else { "New Text Document.txt" };
-        self.make_item(name, dir, true, cx)
+        let name = if dir {
+            // For translators: the name a new folder is given on the disk, as File Explorer names it.
+            crate::t!("New folder").to_string()
+        } else {
+            // For translators: the name a new text file is given on the disk, before its ".txt", as File Explorer
+            // names it.
+            format!("{}.txt", crate::t!("New Text Document"))
+        };
+        self.make_item(&name, dir, true, cx)
     }
 
     /// Creates a folder named `name` in the open folder (numbered when the name is taken) and selects it: one of New's

@@ -1348,6 +1348,30 @@ fn a_new_folder_is_made_selected_and_named_in_place(cx: &mut TestAppContext) {
     assert_eq!(h.disk.bin_names(), ["New Text Document.txt"]);
 }
 
+/// New folder and New file are named in the language shown, as Windows names them there, and a new text file stays
+/// a `.txt`. They were named in English in every language.
+#[gpui_kit::test]
+fn a_new_folder_and_a_new_file_are_named_in_the_language_shown(cx: &mut TestAppContext) {
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\c"));
+    speaking(Language::De, || {
+        h.task(cx, |e, cx| e.new_item(true, cx));
+        h.run(cx, Explorer::cancel_rename);
+        h.task(cx, |e, cx| e.new_item(true, cx));
+        h.run(cx, Explorer::cancel_rename);
+    });
+    assert_eq!(h.disk.names("C:\\c"), ["Neuer Ordner", "Neuer Ordner (2)"]);
+    // Every word goes through the catalog: the pseudo-language marks each one it gives.
+    speaking(Language::Pseudo, || h.task(cx, |e, cx| e.new_item(false, cx)));
+    let file = format!(
+        "{}.txt",
+        glint_model::i18n::translate(Language::Pseudo, "New Text Document")
+    );
+    assert!(h.disk.names("C:\\c").contains(&file), "{file}");
+}
+
 /// One of New's quick folders (#15): it has its name already.
 #[gpui_kit::test]
 fn a_folder_made_by_a_name_is_selected_as_it_is_and_numbered_when_the_name_is_taken(cx: &mut TestAppContext) {
