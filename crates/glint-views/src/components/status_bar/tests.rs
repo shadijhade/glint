@@ -253,6 +253,16 @@ fn several_selected_items_are_counted_and_copy_paths_copies_them_one_to_a_line(c
     assert!(testing::take_down_not_copied(&mut setup.visual));
 }
 
+/// Copy paths says one path as one, and any other count in its language's form.
+#[test]
+fn copy_paths_says_one_path_as_one_and_counts_the_rest() {
+    use glint_model::i18n::{Language, speaking};
+    assert_eq!(speaking(Language::En, || super::copied_paths(1)), "Copied the path");
+    assert_eq!(speaking(Language::En, || super::copied_paths(4)), "Copied 4 paths");
+    let pseudo = speaking(Language::Pseudo, || super::copied_paths(4));
+    assert_eq!(pseudo.matches('[').count(), 2, "the sentence and its count: {pseudo}");
+}
+
 #[gpui_kit::test]
 fn the_details_name_how_the_folder_was_read_and_its_kinds(cx: &mut TestAppContext) {
     let _guard = testing::lock();

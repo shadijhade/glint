@@ -13,7 +13,7 @@ use crate::{i18n, t};
 use glint_model::columns::ColumnId;
 use glint_model::entries::{CloudState, FileEntry, attr, cloud_state, is_hidden, is_locked};
 use glint_model::file_types::{kind_of, push_type_label, type_label};
-use glint_model::format::{format_count, format_date_shared, format_full_date, format_size};
+use glint_model::format::{format_count, format_date_shared, format_full_date, format_size, plural};
 use glint_model::groups::GroupHeader;
 use glint_model::marks::{Label, Marks, comment_brief, shown};
 use glint_model::num::{nearest_f32, nearest_f64, saturating_u32};
@@ -129,18 +129,14 @@ pub(super) fn entries_on(
     })
 }
 
-/// How many lines matched in how many files, for the "Inside files" header, in a whole sentence for one line, for
-/// several in one file and for several in several (one line is in one file, as each file counted has a line counted).
+/// How many lines matched in how many files, for the "Inside files" header: each count in its language's form for
+/// that number.
 fn lines_in_files(lines: usize, files: usize) -> SharedString {
-    match (lines, files) {
-        (1, 1) => t!("1 line in 1 file"),
-        (lines, 1) => t!("{lines} lines in 1 file", lines = format_count(lines)),
-        (lines, files) => t!(
-            "{lines} lines in {files} files",
-            lines = format_count(lines),
-            files = format_count(files)
-        ),
-    }
+    t!(
+        "{lines} in {files}",
+        lines = plural(lines, "line"),
+        files = plural(files, "file")
+    )
 }
 
 /// File Explorer's words and marks for a cloud file's state.

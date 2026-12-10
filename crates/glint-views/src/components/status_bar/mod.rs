@@ -24,6 +24,7 @@ use crate::explorer::{self, Explorer};
 use crate::kit::prelude::*;
 use crate::{clipboard, t, theme};
 use glint_model::entries::FileEntry;
+use glint_model::format::plural;
 use glint_model::paths::into_text;
 use index::{Index, IndexError, IndexModel, Volume};
 use std::cell::Cell;
@@ -358,7 +359,7 @@ impl StatusBar {
         let count = paths.len();
         let text = paths.join("\r\n");
         let notice = match clipboard::copy_text(cx, text) {
-            Ok(()) => Notification::success(t!("Copied {count} paths", count = count)),
+            Ok(()) => Notification::success(copied_paths(count)),
             Err(clipboard::NotCopied) => clipboard::not_copied(if count == 1 {
                 t!("Couldn't copy the path")
             } else {
@@ -567,6 +568,15 @@ fn indexing_text(volume: &Volume) -> SharedString {
             percent = percent
         ),
         None => t!("Indexing {volume}…", volume = volume.drive.clone()),
+    }
+}
+
+/// What Copy paths says once `count` paths are on the clipboard: one as one, any other count in its language's form.
+fn copied_paths(count: usize) -> SharedString {
+    if count == 1 {
+        t!("Copied the path")
+    } else {
+        t!("Copied {paths}", paths = plural(count, "path"))
     }
 }
 
