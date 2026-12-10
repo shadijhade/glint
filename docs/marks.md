@@ -12,7 +12,7 @@ Glint keeps a file's marks in the first of three homes that works:
 2. **`.glint-marks`**, a hidden text file in the same folder, when the drive has no streams (FAT, exFAT, a camera's card, some NAS shares) and the folder can be written.
 3. **The ledger on this PC**, when neither can be written (a read-only share, a file inside an archive, a drive that isn't there).
 
-Reading takes the first home that has anything for the item. Writing to a home takes the item out of the homes after it, so a mark is in one place, and **a file's own stream wins** over a line beside it or in the ledger. A change to an item that isn't there goes to the ledger (a line beside it would be dropped as an item that is gone). The preview pane's Marks block says *Kept beside the file* or *Kept on this PC* when that is where they are going.
+Reading takes the first home that has anything for the item. Writing to a home takes the item out of the homes after it, so a mark is in one place, and **a file's own stream wins** over a line beside it or in the ledger. A change to an item that isn't there goes to the ledger (a line beside it would be dropped as an item that is gone). When a folder's `.glint-marks` can't take a change, the change goes to the ledger only where no line in that file could hide it there (the ledger is read last); otherwise it is refused, with words. The preview pane's Marks block says *Kept beside the file* or *Kept on this PC* when that is where they are going.
 
 Marking never changes a file's contents or its dates (Date modified, Date created and Date accessed are put back after a stream is written), and a read of marks never opens a file's own data.
 
@@ -52,9 +52,10 @@ A hidden file in the folder, JSON Lines, UTF-8, `\n` between lines, sorted by na
 ```
 
 - The first line holds the format's version. Each other line is one item of the folder, by `name`; `at` is when it was set, in Unix seconds. A line with nothing in it isn't kept.
-- It is written whole, to a temporary file that takes the old one's place, and hidden. A line whose item is no longer in the folder goes the next time the file is written; a file with no lines left is removed. Copy the folder to any system and the marks are in it.
+- It is written whole, to a temporary file that takes the old one's place, and hidden. A line whose item is no longer in the folder goes the next time the file is written (one whose item can't be checked, in a folder that can't be listed, stays); a file with no lines left is removed. Copy the folder to any system and the marks are in it.
 - It is read wherever it is found, on NTFS too: a folder copied back from a stick, or unpacked from a zip, shows its marks, and the pane's head says *12 here are beside the files* with **Move them into the files** (*1 mark here is beside its file*, **Move it into the file** for one). Where the file has its own marks, its stream wins and that line is stale rather than waiting. Keys Glint doesn't know (a later version's) leave with a line when it moves into a stream, since a stream has no place for them.
 - What comes from outside is data: at most 4 MB and 100,000 lines are read, a line that isn't JSON or is cut off is left out, and **a name with `\`, `/` or `..` in it is refused**, so a `.glint-marks` can only speak of its own folder. Nothing in it is run.
+- A line Glint leaves out is kept all the same: written back as it was, ahead of Glint's own lines, so another tool's line or a hand edit with a slip in it isn't lost. Glint changes the file only when it reads it whole: one past those caps, one that can't be read and one that isn't UTF-8 text are left as they are, and a change to their folder's marks is refused, with words.
 
 Glint's *Move* and *Rename* keep the lines with the names. Moving a folder takes its `.glint-marks` with it, as a file.
 
@@ -62,10 +63,12 @@ Glint's *Move* and *Rename* keep the lines with the names. Moving a folder takes
 
 `marks.jsonl` in Glint's data folder (`%LOCALAPPDATA%\com.shado.shadui-ripgrep`): the same lines with `"path"` in place of `"name"`, and `"why"`:
 
-- `"away"`: an import waiting for an item that wasn't there (a drive that isn't connected, a file not found). The first time Glint lists the folder the item is in, its marks move from the ledger into the file.
+- `"away"`: an import waiting for an item that wasn't there (a drive that isn't connected, a file not found). The first time Glint lists the folder the item is in, its marks move from the ledger into the file. The ledger's file keeps the line until the item has them.
 - `"shut"`: the marks can't be written where the item is.
 
 It is kept in memory by path (any case) and written the way `.glint-marks` is, a moment after it changes. Each Glint process reads it again when another wrote it, so neither loses the other's lines, and its lines follow a folder Glint renames or moves. The ledger is Glint's alone: it is not a place to look for a file's marks from outside.
+
+At most 64 MB of it is read, and it is never written past that: a save that would be bigger, or any save while the file already is (only an older version could write one), is refused, and the change with it (*Couldn't keep the marks on this PC*). A change whose save fails is dropped, so what Glint shows is what the file holds.
 
 ## What follows the file
 
@@ -122,8 +125,8 @@ XYplorer keeps all marks in one file, `tag.dat` (UTF-16 text), in its data folde
   - **Extra columns**, each with what it becomes, and a switch to leave them out.
   - **Where the items are**: here; moved since (found where they are now, from instant search's history of the last 30 days: XYplorer's orphans come back); on a drive that isn't connected (they wait, in the ledger); not found (they wait, or are left out); already marked in Glint.
 - **Fill what is empty** (the default) gives an item the label if it has none, adds the tags, and gives the comment if it has none (a different comment keeps Glint's, and the report says so). The other choice, *The file's marks replace Glint's*, replaces all three.
-- **Applying** runs in the background with its progress in the dock, then says *Marked 1,190 items from XYplorer · 61 waiting · 33 not found*, with **Undo** and **What happened** (every item with its outcome, to copy). It is one Undo step, and **Settings → Files → Marks → Take back the last import** does it later. Running an import twice changes nothing.
-- **Following** (off until chosen: *Keep following this file* in the preview, or *Keep following XYplorer* in Settings → Files → Marks). Each time Glint starts or comes to the front, if `tag.dat`'s date changed, what is new or changed in it comes in, and a line gone from XYplorer takes its marks off only where they are still what XYplorer had. One quiet line says so: *3 marks came from XYplorer*. Glint remembers what it applied item by item in `xyplorer.json`, and each import's marks before it in a journal under `imports` in its data folder (kept 30 days).
+- **Applying** runs in the background with its progress in the dock, then says *Marked 1,190 items from XYplorer · 61 waiting · 33 not found*, with **Undo** and **What happened** (every item with its outcome, to copy). It is one Undo step, and **Settings → Files → Marks → Take back the last import** does it later. Taking back removes the import's journal once every item is back; an item it can't put back (behind a marks file that can't be read, say) keeps its line in the journal, so taking back can be tried again. Running an import twice changes nothing.
+- **Following** (off until chosen: *Keep following this file* in the preview, or *Keep following XYplorer* in Settings → Files → Marks). Each time Glint starts or comes to the front, if `tag.dat`'s date changed, what is new or changed in it comes in, and a line gone from XYplorer takes its marks off only where they are still what XYplorer had. One quiet line says so: *3 marks came from XYplorer*. Glint remembers what it applied item by item in `xyplorer.json`, and each import's marks before it in a journal under `imports` in its data folder (kept 30 days). Each batch's befores are written to the journal, and flushed to the disk, before the batch's own writes, so an import cut short can still be taken back.
 - **What the extra columns become** (Glint has no custom columns): a checkbox that is on becomes the tag `Caption`; a rating the tag `Caption: 4`; a list the tag `Caption: value`; text, number, date, location, image and script become a line `Caption: value` at the end of the comment, after an empty line; an icon is left out, and the preview says so. An unused extra column isn't listed.
 - **Export marks…** (on a folder, or `Ctrl+K`) writes everything marked below it into one file: Glint's own JSON Lines (the sidecar's lines with paths relative to the file's folder, the labels in the first line), or, as **XYplorer**, an `XYplorerTag.dat` (version 5, storage 3) that XYplorer's `tagload` merges. The file must be saved in the folder exported, or one above it, since its paths start from its own folder. Glint can import its own export too.
 - **Not done**: writing XYplorer's `tag.dat` while XYplorer runs. XYplorer keeps it in memory and writes it itself, so a second writer would lose one side's changes. Following is one way; going back is an export you run.
@@ -142,6 +145,7 @@ XYplorer keeps all marks in one file, `tag.dat` (UTF-16 text), in its data folde
 | A comment | 64 KB (the index keeps the first 4 KB) |
 | Labels in Settings | 32 |
 | `.glint-marks` read | 4 MB, 100,000 lines |
+| The ledger, read and written | 64 MB |
 | A `tag.dat` read | 64 MB |
 | Tags an agent may set in one call | 100 |
 | Items whose marks the preview pane's block reads | 1,000 |
