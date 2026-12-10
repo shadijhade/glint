@@ -875,6 +875,25 @@ mod tests {
         (source, read_log, copy_log)
     }
 
+    /// `source` with every read held until the returned sender is closed: a read under way is then a state the test
+    /// looks at for as long as it likes, however soon core's threads would answer.
+    fn held(source: HexSource) -> (HexSource, async_channel::Sender<()>) {
+        let (release, released) = async_channel::bounded::<()>(1);
+        let bytes = source.bytes.clone();
+        let held = HexSource {
+            bytes: Arc::new(move |path, offset, len| {
+                let (asked, released) = (bytes(path, offset, len), released.clone());
+                Box::pin(async move {
+                    // Nothing is ever sent: the wait ends when the channel closes.
+                    released.recv().await.unwrap_or(());
+                    asked.await
+                })
+            }),
+            ..source
+        };
+        (held, release)
+    }
+
     fn counting(i: u64) -> u8 {
         i.to_le_bytes()[0]
     }
@@ -1006,9 +1025,13 @@ mod tests {
         let _guard = testing::lock();
         testing::set_rtl(false);
         let (source, reads, _) = fake(100_000, counting);
+        let (source, release) = held(source);
         let (view, mut visual) = open(cx, "C:\\data\\blob.bin", source);
-        // Reading is under way, and nothing is selected.
-        assert!(!view.read_with(&visual, |v, _| v.size().is_some()));
+        // Reading is under way, so there is no size yet, and nothing is selected.
+        assert!(view.read_with(&visual, |v, _| v.reading()
+            && v.size().is_none()
+            && v.selected().is_none()));
+        release.close();
         ready(&view, &mut visual);
         assert_eq!(
             reads.lock().ok().and_then(|r| r.first().cloned()).as_deref(),
