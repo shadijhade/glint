@@ -4,7 +4,7 @@ use super::{Archive, FileList, FileListEvent, FindInfo, Source, TabView};
 use crate::explorer::{Explorer, LoadState, TabId, Wider};
 use crate::kit::prelude::*;
 use crate::theme::Tokens;
-use crate::{state, t, theme};
+use crate::{i18n, state, t, theme};
 use glint_core::remote::smb::Trouble;
 use glint_model::location::{Location, Place};
 use glint_model::paths::base_name;
@@ -81,16 +81,7 @@ impl FileList {
     /// A search that found nothing: what it left out, and a button for each way to look wider.
     fn nothing_found(view: &TabView, find: &FindInfo, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let (tab, query, scope, flat) = (view.id, find.query.clone(), find.scope.clone(), find.flat);
-        let mut hint = String::new();
-        if !find.skipped.is_empty() {
-            hint.push_str(&t!("Skipped: {names}. ", names = find.skipped.join(", ")));
-        }
-        if !view.show_hidden {
-            hint.push_str(&t!("Hidden files weren't searched. "));
-        }
-        if !flat {
-            hint.push_str(&t!("Filters work too: ext:pdf, size:>10mb, dm:7d."));
-        }
+        let hint = nothing_found_hint(&find.skipped, view.show_hidden, flat);
         // The files' contents were searched too: neither a name nor a line matched.
         let nothing = if flat {
             t!("No files in this folder or its subfolders")
@@ -756,6 +747,22 @@ fn share_names(path: &str) -> (String, String) {
     (server, share)
 }
 
+/// What a search that found nothing says under its title, in whole sentences: what it left out, that hidden files
+/// weren't searched (unless they were) and, for a search by name, that filters work too.
+fn nothing_found_hint(skipped: &[String], show_hidden: bool, flat: bool) -> String {
+    let mut hint = Vec::new();
+    if !skipped.is_empty() {
+        hint.push(t!("Skipped: {names}.", names = i18n::list(skipped)));
+    }
+    if !show_hidden {
+        hint.push(t!("Hidden files weren't searched."));
+    }
+    if !flat {
+        hint.push(t!("Filters work too: ext:pdf, size:>10mb, dm:7d."));
+    }
+    hint.join(" ")
+}
+
 /// How long "Waking…" shows after Wake was pressed: a NAS takes a minute or two to come up.
 const WAKING_FOR: Duration = Duration::from_secs(120);
 
@@ -778,5 +785,28 @@ impl Waking {
         cx.global_mut::<Waking>()
             .0
             .insert(server.to_lowercase(), Instant::now());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::nothing_found_hint;
+    use crate::testing;
+    use glint_model::i18n::{Language, speaking};
+
+    #[test]
+    fn a_fruitless_search_lists_what_it_skipped_as_one_list_in_the_interfaces_language() {
+        let _guard = testing::lock();
+        let skipped = ["node_modules".to_string(), ".git".to_string(), "target".to_string()];
+        let english = speaking(Language::En, || nothing_found_hint(&skipped, false, false));
+        assert_eq!(
+            english,
+            "Skipped: node_modules, .git and target. Hidden files weren't searched. Filters work too: ext:pdf, \
+             size:>10mb, dm:7d."
+        );
+        assert_eq!(speaking(Language::En, || nothing_found_hint(&[], true, true)), "");
+        // Chinese joins a list with its own comma and its own "and".
+        let chinese = speaking(Language::ZhHans, || nothing_found_hint(&skipped, true, true));
+        assert!(chinese.contains("node_modules、.git 和 target"), "{chinese}");
     }
 }

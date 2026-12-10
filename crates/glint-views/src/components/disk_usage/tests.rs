@@ -493,7 +493,7 @@ fn a_measurement_is_drawn_as_a_map_with_its_legend_and_totals(cx: &mut TestAppCo
 
     // Names and sizes of the biggest items are the map's accessible name; the Arabic name is not isolated there.
     assert_eq!(
-        env.role_of("Disk usage of data: photos 600 B, movie.mp4 250 B, تقرير.pdf 150 B, a.png 350 B, b.jpg 250 B"),
+        env.role_of("Disk usage of data: photos 600 B, movie.mp4 250 B, تقرير.pdf 150 B, a.png 350 B and b.jpg 250 B"),
         Some(Role::Image)
     );
     // The status bar's line: who mapped it, what size, how long, and how long after the click it was shown.
@@ -1162,7 +1162,7 @@ fn in_arabic_the_map_mirrors_and_names_stay_whole(cx: &mut TestAppContext) {
         .map(|h| h.node);
     assert_eq!(node, Some(movie));
     // The Arabic name is in the accessible name as it is, and the tooltip over it says its own name.
-    assert!(env.has("Disk usage of data: photos 600 B, movie.mp4 250 B, تقرير.pdf 150 B, a.png 350 B, b.jpg 250 B"));
+    assert!(env.has("Disk usage of data: photos 600 B, movie.mp4 250 B, تقرير.pdf 150 B, a.png 350 B and b.jpg 250 B"));
     env.click_node("C:\\data\\تقرير.pdf", 1);
     assert_eq!(env.selection(), ["C:\\data\\تقرير.pdf"]);
     env.hover_node("C:\\data\\تقرير.pdf");

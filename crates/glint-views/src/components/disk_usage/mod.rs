@@ -122,16 +122,23 @@ pub fn status(cx: &App, tab: TabId) -> Option<StatusLine> {
     let shown = current?;
     let map = &shown.map;
     let took = format_duration(map.elapsed);
-    let mut text = t!(
-        "{engine} · mapped {size} in {duration}",
-        engine = map.engine,
-        size = format_size(saturating_u64(map.size.first().copied().unwrap_or(0.))),
-        duration = took
-    )
-    .to_string();
-    if run.shown_in > 0. {
-        text.push_str(&t!(" · shown in {duration}", duration = format_duration(run.shown_in)));
-    }
+    let size = format_size(saturating_u64(map.size.first().copied().unwrap_or(0.)));
+    let text = if run.shown_in > 0. {
+        t!(
+            "{engine} · mapped {size} in {duration} · shown in {shown}",
+            engine = map.engine,
+            size = size,
+            duration = took,
+            shown = format_duration(run.shown_in)
+        )
+    } else {
+        t!(
+            "{engine} · mapped {size} in {duration}",
+            engine = map.engine,
+            size = size,
+            duration = took
+        )
+    };
     let who = match map.engine {
         UsageEngine::Index => t!("The instant search index"),
         UsageEngine::Pdu => SharedString::from("pdu"),
@@ -145,7 +152,7 @@ pub fn status(cx: &App, tab: TabId) -> Option<StatusLine> {
     );
     Some(StatusLine {
         busy: false,
-        text: text.into(),
+        text,
         tooltip: Some(tooltip),
     })
 }

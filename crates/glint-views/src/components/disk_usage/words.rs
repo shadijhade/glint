@@ -5,7 +5,7 @@ use crate::i18n;
 use crate::t;
 use glint_model::entries::FileEntry;
 use glint_model::file_types::type_label;
-use glint_model::format::{format_count, format_date, format_size};
+use glint_model::format::{format_date, format_size, plural};
 use glint_model::i18n::translate;
 use glint_model::num::{saturating_i64, saturating_u64, saturating_usize};
 use glint_model::usage::{UsageMap, WAS_NOT_THERE, WRITTEN_SINCE, is_folder};
@@ -169,14 +169,12 @@ pub(super) fn tooltip_lines(
     } else {
         entry.map(type_label).unwrap_or_default()
     };
-    let mut sizes = format!(
-        "{} · {} · {kind}",
-        format_size(saturating_u64(size)),
-        share(size, total)
-    );
+    // Its size, its share of the map, its type and, from a kilobyte up, its size in bytes.
+    let mut facts = vec![format_size(saturating_u64(size)), share(size, total), kind];
     if size >= 1024. {
-        sizes.push_str(&t!(" · {count} bytes", count = format_count(saturating_usize(size))));
+        facts.push(plural(saturating_usize(size), "byte"));
     }
+    let sizes = facts.join(" · ");
     let mut lines = vec![
         line(Style::Title, name),
         line(Style::Muted, path),
@@ -209,16 +207,19 @@ pub(super) fn map_label(title: &str, map: Option<&UsageMap>) -> SharedString {
     let Some(map) = map else {
         return t!("Disk usage of {title}", title = title);
     };
-    let items = map
+    let items: Vec<String> = map
         .names
         .iter()
         .zip(&map.size)
         .skip(1)
         .take(5)
         .map(|(name, size)| format!("{name} {}", format_size(saturating_u64(*size))))
-        .collect::<Vec<_>>()
-        .join(", ");
-    t!("Disk usage of {title}: {items}", title = title, items = items)
+        .collect();
+    t!(
+        "Disk usage of {title}: {items}",
+        title = title,
+        items = i18n::list(&items)
+    )
 }
 
 #[cfg(test)]

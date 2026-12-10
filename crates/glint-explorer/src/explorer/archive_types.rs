@@ -219,8 +219,8 @@ pub enum ArchiveNotice {
         idle: bool,
     },
     /// Warning, 10 s, with a description: title `{count} file(s) couldn't be {verb}` (`plural(count, "file")`),
-    /// description `{names}{more}: {reason}` where `names` are the first (at most three) `“{name}”` joined by `, `
-    /// and `more` is ` and {n} more` when `more > 0`.
+    /// description `{names}: {reason}`, where `names` lists the first (at most three) as `“{name}”` and, when
+    /// `more > 0`, `{n} others`.
     Skipped {
         /// How many files were left out.
         count: usize,

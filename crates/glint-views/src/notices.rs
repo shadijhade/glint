@@ -14,7 +14,7 @@ use crate::explorer::{
 };
 use crate::kit::prelude::*;
 use crate::platform::window_state::{self, ProgressState};
-use crate::{dialogs, t};
+use crate::{dialogs, i18n, t};
 use glint_model::format::{format_count, plural};
 use glint_model::num::usize_from_u64;
 use glint_model::paths::{base_name, into_text};
@@ -634,15 +634,7 @@ fn skipped(
         SkippedVerb::Added => t!("{files} couldn't be added", files = files),
         SkippedVerb::Extracted => t!("{files} couldn't be extracted", files = files),
     };
-    let mut listed = names
-        .iter()
-        .map(|name| format!("“{name}”"))
-        .collect::<Vec<_>>()
-        .join(", ");
-    if more > 0 {
-        listed.push_str(&t!(" and {n} more", n = more));
-    }
-    let note = Notification::warning(format!("{listed}: {reason}"))
+    let note = Notification::warning(skipped_words(names, more, reason))
         .title(title)
         .id::<SkippedToast>()
         .autohide(false);
@@ -654,6 +646,16 @@ fn skipped(
         let _ = handle.update(cx, |_, window, cx| window.remove_notification::<SkippedToast>(cx));
     })
     .detach();
+}
+
+/// What a skipped step's warning says: the first names and how many others there are, as one list in the interface's
+/// language, and why they were skipped.
+fn skipped_words(names: &[String], more: usize, reason: &str) -> SharedString {
+    let mut listed: Vec<String> = names.iter().map(|name| format!("“{name}”")).collect();
+    if more > 0 {
+        listed.push(plural(more, "other"));
+    }
+    t!("{names}: {reason}", names = i18n::list(&listed), reason = reason)
 }
 
 /// What an extraction made: "Extracted “a.zip” into “a”", with a button that shows or opens the result.
@@ -780,6 +782,30 @@ pub fn report<E: ToString + Send + 'static>(
             }
         })
         .detach();
+}
+
+#[cfg(test)]
+mod skipped_tests {
+    use super::skipped_words;
+    use crate::testing;
+    use glint_model::i18n::{Language, speaking};
+
+    #[test]
+    fn skipped_files_are_named_in_one_list_in_the_interfaces_language() {
+        let _guard = testing::lock();
+        let names = ["a.txt".to_string(), "b.txt".to_string(), "c.txt".to_string()];
+        let english = |names: &[String], more| speaking(Language::En, || skipped_words(names, more, "it's locked"));
+        assert_eq!(english(&names[..1], 0), "“a.txt”: it's locked");
+        assert_eq!(english(&names[..2], 0), "“a.txt” and “b.txt”: it's locked");
+        assert_eq!(english(&names, 1), "“a.txt”, “b.txt”, “c.txt” and 1 other: it's locked");
+        assert_eq!(
+            english(&names, 2),
+            "“a.txt”, “b.txt”, “c.txt” and 2 others: it's locked"
+        );
+        // Chinese joins a list with its own comma and its own "and".
+        let chinese = speaking(Language::ZhHans, || skipped_words(&names, 0, "x"));
+        assert!(chinese.starts_with("“a.txt”、“b.txt” 和 “c.txt”"), "{chinese}");
+    }
 }
 
 /// The service's update after the app's: when it is tried, what it says, and the offer when it can't go quietly.
