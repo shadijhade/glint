@@ -302,11 +302,28 @@ pub fn read_windows_accent() -> windows::core::Result<WindowsAccent> {
     read_accent_from(&UISettings::new()?)
 }
 
-/// Tells `changed` the initial Windows accent color and whenever the user picks another one. Runs one thread
-/// that creates a single `UISettings`, sends the current color, registers `ColorValuesChanged`, and keeps the
-/// registration alive for the life of the process.
-fn watch_windows_accent(changed: async_channel::Sender<WindowsAccent>) {
-    std::thread::spawn(move || {
+/// Windows telling of another accent color: the `UISettings` the handler is registered on, which tells only while it
+/// lives, and the registration's token. The app keeps it, and dropping it ends the registration.
+struct AccentWatch {
+    settings: windows::UI::ViewManagement::UISettings,
+    token: i64,
+}
+
+impl Global for AccentWatch {}
+
+impl Drop for AccentWatch {
+    fn drop(&mut self) {
+        if let Err(e) = self.settings.RemoveColorValuesChanged(self.token) {
+            glint_core::crash::note(format_args!("couldn't stop following Windows' accent color: {e}"));
+        }
+    }
+}
+
+/// Tells `changed` the Windows accent color now and whenever the user picks another one, from a thread that makes
+/// one `UISettings`, sends the current color and registers for changes. The registration goes to `watching`, for
+/// the app to keep.
+fn watch_windows_accent(changed: async_channel::Sender<WindowsAccent>, watching: async_channel::Sender<AccentWatch>) {
+    let started = glint_core::spawn_named("glint-accent", move || {
         use windows::Foundation::TypedEventHandler;
         use windows::UI::ViewManagement::UISettings;
         glint_win::com::mta();
@@ -331,12 +348,17 @@ fn watch_windows_accent(changed: async_channel::Sender<WindowsAccent>) {
                 Ok(())
             }),
         );
-        if let Err(e) = registered {
-            glint_core::crash::note(format_args!("won't follow changes of Windows' accent color: {e}"));
+        match registered {
+            // An app already gone drops the watch with the message, which ends the registration.
+            Ok(token) => drop(watching.try_send(AccentWatch { settings, token })),
+            Err(e) => glint_core::crash::note(format_args!("won't follow changes of Windows' accent color: {e}")),
         }
-        // Keep `settings` alive for the lifetime of the process so WinRT delivers change events.
-        std::mem::forget(settings);
     });
+    if let Err(e) = started {
+        glint_core::crash::note(format_args!(
+            "couldn't start the thread that reads Windows' accent color: {e}"
+        ));
+    }
 }
 
 /// The settings the theme reads.
@@ -589,9 +611,17 @@ pub fn init(cx: &mut App) {
         cx.remove_global::<Families>();
     }
     apply(cx);
-    // Windows' accent: read now and again whenever Windows says it changed, from one UISettings activation.
+    // Windows' accent: read now and again whenever Windows says it changed, from one UISettings activation, whose
+    // registration the app keeps.
     let (on_change, changes) = async_channel::unbounded::<WindowsAccent>();
-    watch_windows_accent(on_change);
+    let (watching, watch) = async_channel::bounded::<AccentWatch>(1);
+    watch_windows_accent(on_change, watching);
+    cx.spawn(async move |cx| {
+        if let Ok(watch) = watch.recv().await {
+            cx.update(|cx| cx.set_global(watch));
+        }
+    })
+    .detach();
     cx.spawn(async move |cx| {
         while let Ok(accent) = changes.recv().await {
             cx.update(|cx| set_windows_accent(cx, accent));
