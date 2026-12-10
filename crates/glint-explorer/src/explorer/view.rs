@@ -94,6 +94,8 @@ impl Explorer {
             crate::state::update(cx, |settings| settings.list_columns = columns);
         }
         self.refresh_views(cx);
+        // What draws from the explorer as a whole, such as the other pane on the same folder, draws it again.
+        cx.notify();
     }
 
     /// "Like other folders again": clears the columns, sort and view kept for `folder`.
@@ -101,6 +103,7 @@ impl Explorer {
         self.memory.set_folder_view(folder, None, now_ms());
         cx.emit(ExplorerEvent::MemoryChanged);
         self.refresh_views(cx);
+        cx.notify();
     }
 
     /// The address bar is being typed in, or isn't any more. Anything that changes the folder shown ends it too.

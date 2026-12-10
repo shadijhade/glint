@@ -1083,6 +1083,34 @@ fn a_sort_the_folder_keeps_redraws_what_watches_the_explorer(cx: &mut TestAppCon
     assert!(notified.get() > 0, "a sort every folder shares");
 }
 
+/// Columns the folder keeps, and the folder's own view let go of, redraw what watches the explorer as a whole, such
+/// as the other pane on the same folder, as a sort the folder keeps does. Neither did.
+#[gpui_kit::test]
+fn columns_the_folder_keeps_and_its_view_let_go_of_redraw_what_watches_the_explorer(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    assert!(h.go(cx, "C:\\a"));
+    let notified = Rc::new(std::cell::Cell::new(0));
+    let _watching = cx.update(|cx| {
+        let notified = notified.clone();
+        cx.observe(&h.explorer, move |_, _| notified.set(notified.get() + 1))
+    });
+    let folder = Location::parse("C:\\a");
+    h.run(cx, |e, cx| {
+        e.set_columns(vec![glint_model::columns::ColumnId::Size], cx);
+    });
+    assert!(
+        h.read(cx, |e| e.memory().folder_view(&folder).is_some()),
+        "the folder keeps them"
+    );
+    assert!(notified.get() > 0, "columns the folder keeps");
+    notified.set(0);
+    h.run(cx, |e, cx| e.reset_folder_view(&folder, cx));
+    assert!(h.read(cx, |e| e.memory().folder_view(&folder).is_none()));
+    assert!(notified.get() > 0, "the folder's own view let go of");
+}
+
 #[gpui_kit::test]
 fn grouping_gives_the_list_headers_and_the_grid_none(cx: &mut TestAppContext) {
     let _guard = testing::lock();
