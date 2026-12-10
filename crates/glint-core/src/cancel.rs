@@ -3,12 +3,8 @@
 use crate::{
     SearchError, access, actions, archive, cleanup, compare, fsx, index, jq, media_tools, sizes, thumbs, tools,
 };
+pub use shadui_index::CANCELLED;
 use shadui_index::client::ElevatedError;
-
-/// What an error that means the work was stopped says. No one reads it: the window knows a stop by its kind
-/// ([`Cancellable`]) and shows nothing, or says so in its own words. Callers from before those kinds looked for this
-/// word, so it stays in English.
-pub(crate) const CANCELLED: &str = "cancelled";
 
 /// An error that can mean the work was stopped, newer work replaced it, or Windows' prompt was declined. The window
 /// shows nothing then.

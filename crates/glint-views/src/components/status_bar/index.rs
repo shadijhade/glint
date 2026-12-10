@@ -6,6 +6,7 @@
 
 use crate::core_bridge;
 use crate::t;
+use glint_core::cancel::CANCELLED;
 use glint_core::host::async_runtime::JoinError;
 use glint_core::index::{EnableError, UpdateError, VolumeState};
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, Task};
@@ -114,7 +115,7 @@ impl From<&glint_core::index::IndexInfo> for Index {
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum IndexError {
     /// Windows' approval prompt was declined. Nothing is shown.
-    #[error("cancelled")]
+    #[error("{}", CANCELLED)]
     Cancelled,
     /// Turning it on needs the main window, as the prompt's owner.
     #[error("{}", t!("Glint's window isn't open"))]

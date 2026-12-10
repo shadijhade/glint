@@ -96,3 +96,7 @@ pub const PIPE_NAME: &str = r"\\.\pipe\ProtectedPrefix\Administrators\shadui-rip
 pub const LEGACY_PIPE_NAME: &str = r"\\.\pipe\shadui-ripgrep-index-v1";
 /// Reported in the status, so the app can offer to update an older service.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// What every Glint error that means the work was stopped, or Windows' approval prompt declined, says. It is defined
+/// here, the lowest crate with such an error, and glint-core re-exports it for the crates above. Callers tell a stop
+/// by the error's kind, and those from before the kinds matched this word, so it stays in English.
+pub const CANCELLED: &str = "cancelled";

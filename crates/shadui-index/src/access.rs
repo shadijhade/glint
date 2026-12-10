@@ -32,7 +32,7 @@ pub enum Failure {
     #[error("Even administrators may not change who can open this folder")]
     Refused,
     /// The administrator approval was declined.
-    #[error("cancelled")]
+    #[error("{}", crate::CANCELLED)]
     Cancelled,
     /// Any other failure of the underlying call.
     #[error(transparent)]

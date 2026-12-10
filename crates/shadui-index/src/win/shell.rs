@@ -19,7 +19,7 @@ use windows::core::{GUID, PCWSTR};
 #[derive(Debug, thiserror::Error)]
 pub enum ElevateError {
     /// The UAC prompt was declined.
-    #[error("cancelled")]
+    #[error("{}", crate::CANCELLED)]
     Cancelled,
     #[error(transparent)]
     Io(#[from] io::Error),

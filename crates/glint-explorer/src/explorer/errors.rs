@@ -2,7 +2,7 @@
 //! error glint-core gave, and turns into text only where it is shown.
 
 use glint_core::SearchError;
-use glint_core::cancel::Cancellable as _;
+use glint_core::cancel::{CANCELLED, Cancellable as _};
 use glint_core::host::async_runtime::JoinError;
 use glint_core::shell::WindowsError;
 use glint_core::{access, archive, batch_rename, find, fsx, links, newmenu, queue, shell, sizes, versions};
@@ -152,7 +152,7 @@ pub enum RevealError {
 #[derive(Debug, thiserror::Error)]
 pub enum ArchiveError {
     /// The work was stopped, or newer work replaced it, and nothing is shown.
-    #[error("cancelled")]
+    #[error("{}", CANCELLED)]
     Cancelled,
     #[error(transparent)]
     Archive(archive::Error),
@@ -190,7 +190,7 @@ pub enum VersionError {
 #[derive(Debug, thiserror::Error)]
 pub enum ResolveError {
     /// Reading the archive the location is in was stopped, and nothing is shown.
-    #[error("cancelled")]
+    #[error("{}", CANCELLED)]
     Cancelled,
     #[error(transparent)]
     Disk(fsx::Error),
@@ -205,7 +205,7 @@ from_cancellable!(ResolveError::Disk(fsx::Error));
 #[derive(Debug, thiserror::Error)]
 pub enum AccessError {
     /// The approval Windows asked for was declined, and nothing is shown.
-    #[error("cancelled")]
+    #[error("{}", CANCELLED)]
     Cancelled,
     /// Windows asks for approval from a window, and Glint had none yet.
     #[error("{}", crate::t!("Glint has no window to ask from"))]
@@ -261,7 +261,7 @@ pub enum FindError {
 #[derive(Debug, thiserror::Error)]
 pub enum InsideError {
     /// A newer search replaced it, or it was stopped as it started, and nothing is shown.
-    #[error("cancelled")]
+    #[error("{}", CANCELLED)]
     Cancelled,
     /// Core sends what a search finds to a window, and Glint had none yet.
     #[error("{}", crate::t!("Glint's window isn't open"))]
@@ -284,7 +284,7 @@ from_cancellable!(InsideError::Search(SearchError));
 #[derive(Debug, thiserror::Error)]
 pub enum SizesError {
     /// Stop, or a newer measurement in the same tab, came first, and nothing is shown.
-    #[error("cancelled")]
+    #[error("{}", CANCELLED)]
     Cancelled,
     /// Core's measuring isn't set up yet.
     #[error("{}", crate::t!("Glint's folder sizes aren't ready yet"))]

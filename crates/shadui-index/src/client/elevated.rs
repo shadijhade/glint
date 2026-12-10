@@ -16,7 +16,7 @@ pub fn installed() -> bool {
 #[derive(Debug, thiserror::Error)]
 pub enum ElevatedError {
     /// The UAC prompt was declined.
-    #[error("cancelled")]
+    #[error("{}", crate::CANCELLED)]
     Cancelled,
     /// The executable couldn't be started, or waiting for it failed.
     #[error(transparent)]
