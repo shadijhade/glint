@@ -85,13 +85,10 @@ impl Harness {
         })
     }
 
-    /// Reads a copy-queue event in and waits for the explorer to have handled it.
+    /// Reads a copy-queue event in and lets the explorer handle it.
     fn queue_says(cx: &mut TestAppContext, jobs: Vec<glint_core::queue::JobView>) {
         cx.update(|cx| crate::core_bridge::emit(cx, crate::core_bridge::CoreEvent::CopyQueue(jobs)));
-        for _ in 0..10 {
-            cx.run_until_parked();
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        cx.run_until_parked();
     }
 }
 

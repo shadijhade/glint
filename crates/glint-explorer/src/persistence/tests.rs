@@ -872,7 +872,9 @@ fn a_secondary_window_reads_the_settings_and_never_writes_anything(cx: &mut gpui
         sync(cx);
         save_now(cx);
     });
-    std::thread::sleep(Duration::from_millis(700));
+    // Only a saver writes, later and on its own thread, and a secondary window starts none.
+    let saver = cx.update(|cx| cx.global::<Persistence>().saver.is_some());
+    assert!(!saver, "a secondary window has no saver");
     assert_eq!(contents(&dir), before, "not the file, and not a temp file beside it");
     end_secondary_run(cx, &dir);
 }
