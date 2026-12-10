@@ -647,7 +647,7 @@ fn with_the_copy_queue_on_settings_send_pastes_and_drops_to_the_queue(cx: &mut T
 
     // Renames and deletes never go to the queue.
     h.task(cx, |e, cx| {
-        e.delete_paths(vec!["C:\\b\\b1.txt".into()], false, None, cx)
+        e.delete_paths(vec!["C:\\b\\b1.txt".into()], Deleting::ToRecycleBin, None, cx)
     });
     assert_eq!(h.disk.queued().len(), 2);
     assert!(matches!(&h.disk.ops()[..], [FileOp::Delete { .. }]));
@@ -866,7 +866,12 @@ fn deleting_recycles_selects_the_next_item_and_undo_restores(cx: &mut TestAppCon
     assert!(h.go(cx, "C:\\a"));
     h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\one.txt")), cx));
     h.task(cx, |e, cx| {
-        e.delete_paths(vec!["C:\\a\\one.txt".into()], false, Some("C:\\a\\two.txt".into()), cx)
+        e.delete_paths(
+            vec!["C:\\a\\one.txt".into()],
+            Deleting::ToRecycleBin,
+            Some("C:\\a\\two.txt".into()),
+            cx,
+        )
     });
     assert!(!h.disk.exists("C:\\a\\one.txt"));
     assert_eq!(h.disk.bin_names(), ["one.txt"]);
@@ -901,7 +906,7 @@ fn deleting_for_good_asks_windows_when_settings_say_and_offers_no_undo(cx: &mut 
     assert!(h.go(cx, "C:\\a"));
     h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\two.txt")), cx));
     h.task(cx, |e, cx| {
-        e.delete_paths(vec!["C:\\a\\two.txt".into()], true, None, cx)
+        e.delete_paths(vec!["C:\\a\\two.txt".into()], Deleting::ForGood, None, cx)
     });
     assert!(!h.disk.exists("C:\\a\\two.txt"));
     assert_eq!(h.disk.bin_names(), Vec::<String>::new());
@@ -931,7 +936,12 @@ fn a_cancelled_or_failed_delete_leaves_the_selection_and_says_what_it_must(cx: &
     // The person said no in Windows' own question.
     h.disk.cancel_next();
     h.task(cx, |e, cx| {
-        e.delete_paths(vec!["C:\\a\\one.txt".into()], false, Some("C:\\a\\two.txt".into()), cx)
+        e.delete_paths(
+            vec!["C:\\a\\one.txt".into()],
+            Deleting::ToRecycleBin,
+            Some("C:\\a\\two.txt".into()),
+            cx,
+        )
     });
     assert!(h.disk.exists("C:\\a\\one.txt"));
     assert_eq!(h.selected(cx), ["one.txt"]);
@@ -939,14 +949,14 @@ fn a_cancelled_or_failed_delete_leaves_the_selection_and_says_what_it_must(cx: &
     // A failure.
     h.disk.fail_next("The file is in use");
     h.task(cx, |e, cx| {
-        e.delete_paths(vec!["C:\\a\\one.txt".into()], false, None, cx)
+        e.delete_paths(vec!["C:\\a\\one.txt".into()], Deleting::ToRecycleBin, None, cx)
     });
     assert!(h.said().contains(&OpNotice::Failed {
         what: Failing::Delete,
         message: "The file is in use".into()
     }));
     // Nothing to delete is nothing done.
-    h.task(cx, |e, cx| e.delete_paths(vec![], false, None, cx));
+    h.task(cx, |e, cx| e.delete_paths(vec![], Deleting::ToRecycleBin, None, cx));
     assert_eq!(h.disk.ops().len(), 2);
 }
 
@@ -958,7 +968,7 @@ fn a_closed_folder_cant_be_changed(cx: &mut TestAppContext) {
     h.disk.deny("C:\\secret");
     assert!(h.go(cx, "C:\\secret"));
     h.task(cx, |e, cx| {
-        e.delete_paths(vec!["C:\\secret\\plans.txt".into()], false, None, cx)
+        e.delete_paths(vec!["C:\\secret\\plans.txt".into()], Deleting::ToRecycleBin, None, cx)
     });
     assert!(matches!(h.notices().last(), Some(Notice::Closed { .. })));
     h.task(cx, |e, cx| e.new_item(true, cx));
@@ -1415,7 +1425,7 @@ fn the_recycle_bin_cant_be_renamed_in(cx: &mut TestAppContext) {
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
     h.task(cx, |e, cx| {
-        e.delete_paths(vec!["C:\\a\\one.txt".into()], false, None, cx)
+        e.delete_paths(vec!["C:\\a\\one.txt".into()], Deleting::ToRecycleBin, None, cx)
     });
     assert!(h.go(cx, glint_model::paths::RECYCLE_BIN));
     let bin_path = h.read(cx, |e| e.active_tab().expect("tab").entries()[0].path.clone());
@@ -1650,7 +1660,12 @@ fn restore_puts_items_back_where_they_were_even_into_a_folder_made_again(cx: &mu
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
     h.task(cx, |e, cx| {
-        e.delete_paths(vec!["C:\\a\\one.txt".into(), "C:\\a\\sub".into()], false, None, cx)
+        e.delete_paths(
+            vec!["C:\\a\\one.txt".into(), "C:\\a\\sub".into()],
+            Deleting::ToRecycleBin,
+            None,
+            cx,
+        )
     });
     assert_eq!(h.disk.bin_names(), ["sub", "one.txt"]);
     // The folder they came from is gone too.
@@ -1688,7 +1703,12 @@ fn deleting_for_good_in_the_recycle_bin_asks_first_then_selects_the_next_item(cx
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
     h.task(cx, |e, cx| {
-        e.delete_paths(vec!["C:\\a\\one.txt".into(), "C:\\a\\two.txt".into()], false, None, cx)
+        e.delete_paths(
+            vec!["C:\\a\\one.txt".into(), "C:\\a\\two.txt".into()],
+            Deleting::ToRecycleBin,
+            None,
+            cx,
+        )
     });
     assert!(h.go(cx, glint_model::paths::RECYCLE_BIN));
     let entries = h.read(cx, |e| e.active_tab().expect("tab").entries().to_vec());
@@ -1729,7 +1749,7 @@ fn emptying_the_recycle_bin_says_so_only_when_windows_emptied_it(cx: &mut TestAp
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
     h.task(cx, |e, cx| {
-        e.delete_paths(vec!["C:\\a\\one.txt".into()], false, None, cx)
+        e.delete_paths(vec!["C:\\a\\one.txt".into()], Deleting::ToRecycleBin, None, cx)
     });
     assert!(h.go(cx, glint_model::paths::RECYCLE_BIN));
     assert_eq!(h.names(cx), ["one.txt"]);
@@ -1873,7 +1893,7 @@ fn quick_work_never_shows_a_toast(cx: &mut TestAppContext) {
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
     h.task(cx, |e, cx| {
-        e.delete_paths(vec!["C:\\a\\one.txt".into()], false, None, cx)
+        e.delete_paths(vec!["C:\\a\\one.txt".into()], Deleting::ToRecycleBin, None, cx)
     });
     cx.executor().advance_clock(Duration::from_millis(900));
     cx.run_until_parked();

@@ -458,17 +458,34 @@ impl IPreviewHandlerFrame_Impl for Frame_Impl {
     }
 }
 
-/// Puts the pop-up at `at` (screen) and shows or hides it. `resize` false only moves it.
-fn place_popup(popup: Hwnd, at: Rect, visible: bool, resize: bool) {
-    if !visible {
-        popup.show(Show::Hidden);
-        return;
+/// Where the pop-up goes ([`place_popup`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Placing {
+    /// Off the screen.
+    Hidden,
+    /// Shown at the top-left corner of the rectangle (screen), its size as it is: it follows the window.
+    MovedTo(Rect),
+    /// Shown over the rectangle (screen), sized to it: the pane changed.
+    Over(Rect),
+}
+
+impl Placing {
+    /// `placing` where the pop-up may be on screen (`may_show`), or hidden.
+    fn when(shown: bool, placing: Placing) -> Placing {
+        if shown { placing } else { Placing::Hidden }
     }
+}
+
+/// Puts the pop-up where `placing` says, and shows or hides it.
+fn place_popup(popup: Hwnd, placing: Placing) {
     // The calls fail only for a pop-up that is gone, which needs no place.
-    let _ = if resize {
-        popup.show_in(at)
-    } else {
-        popup.show_at(Point { x: at.left, y: at.top })
+    let _ = match placing {
+        Placing::Hidden => {
+            popup.show(Show::Hidden);
+            return;
+        }
+        Placing::MovedTo(at) => popup.show_at(Point { x: at.left, y: at.top }),
+        Placing::Over(at) => popup.show_in(at),
     };
 }
 
@@ -490,7 +507,7 @@ fn follow() {
         return;
     };
     let at = rect.map_or_else(Rect::default, |r| r.on_screen(owner));
-    place_popup(popup, at, visible, false);
+    place_popup(popup, Placing::when(visible, Placing::MovedTo(at)));
 }
 
 fn post_apply() {
@@ -521,12 +538,12 @@ fn apply() {
         return;
     };
     let Some(rect) = wanted.rect else {
-        place_popup(popup, Rect::default(), false, false);
+        place_popup(popup, Placing::Hidden);
         return;
     };
     let at = rect.on_screen(owner);
     let now = (at.right - at.left, at.bottom - at.top);
-    place_popup(popup, at, may_show(&wanted, owner), true);
+    place_popup(popup, Placing::when(may_show(&wanted, owner), Placing::Over(at)));
     if let (Some(handler), true) = (handler, size.is_some_and(|size| size != now)) {
         let inside = Rect {
             left: 0,

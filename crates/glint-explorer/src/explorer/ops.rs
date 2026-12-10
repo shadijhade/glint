@@ -11,7 +11,8 @@ use super::errors::FileOpError;
 use super::model::{Explorer, Prefs};
 use super::nav::same_item;
 use super::ops_types::{
-    ArchiveJob, BusyEvent, Failing, FileOp, JobKind, MoveItem, OpNotice, OtherPane, Performed, UndoAction, Working,
+    ArchiveJob, BusyEvent, Deleting, Failing, FileOp, JobKind, MoveItem, OpNotice, OtherPane, Performed, UndoAction,
+    Working,
 };
 use super::types::{ExplorerEvent, NavOptions, Notice, TabId};
 use glint_core::marks::carry::Uncarried;
@@ -480,13 +481,13 @@ impl Explorer {
         })
     }
 
-    /// Moves to the Recycle Bin (or deletes for good), then selects `next` like Explorer does. Windows asks first where
-    /// Settings say so. Read-only places say so instead.
+    /// Moves to the Recycle Bin or deletes for good, as `how` says, then selects `next` like Explorer does. Windows asks
+    /// first where Settings say so. Read-only places say so instead.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn delete_paths(
         &mut self,
         paths: Vec<PathBuf>,
-        permanent: bool,
+        how: Deleting,
         next: Option<PathBuf>,
         cx: &mut Context<Self>,
     ) -> Task<()> {
@@ -507,7 +508,7 @@ impl Explorer {
         cx.spawn(async move |this, cx| {
             let op = FileOp::Delete {
                 paths: paths.clone(),
-                permanent,
+                permanent: how == Deleting::ForGood,
                 confirm,
             };
             match run_op_busy(&this, cx, op, Working::Deleting(count)).await {

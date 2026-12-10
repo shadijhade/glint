@@ -435,8 +435,13 @@ fn the_recycle_bin_has_restore_delete_for_good_and_empty_instead_of_the_edits(cx
     rig.select(&["C:\\Work\\notes.txt"]);
     let explorer = rig.cx.update(|_, cx| explorer::explorer(cx));
     explorer.update(&mut rig.cx, |e, cx| {
-        e.delete_paths(vec!["C:\\Work\\notes.txt".into()], false, None, cx)
-            .detach();
+        e.delete_paths(
+            vec!["C:\\Work\\notes.txt".into()],
+            explorer::Deleting::ToRecycleBin,
+            None,
+            cx,
+        )
+        .detach();
     });
     rig.cx.run_until_parked();
     rig.go(glint_model::paths::RECYCLE_BIN);

@@ -13,13 +13,7 @@ use std::ffi::OsStr;
 use std::path::PathBuf;
 
 /// Where Delete sends the selection.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::workspace) enum Deleting {
-    /// To the Recycle Bin (Delete).
-    ToRecycleBin,
-    /// Gone for good (Shift+Delete).
-    ForGood,
-}
+pub(in crate::workspace) use crate::explorer::Deleting;
 
 impl Workspace {
     pub(in crate::workspace) fn on_queue_event(
@@ -126,7 +120,7 @@ impl Workspace {
                     .unwrap_or_default();
                 e.purge_recycled(&entries, next.as_deref(), cx);
             } else {
-                e.delete_paths(paths, how == Deleting::ForGood, next, cx).detach();
+                e.delete_paths(paths, how, next, cx).detach();
             }
         });
     }

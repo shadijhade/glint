@@ -36,6 +36,15 @@ impl MoveItem {
     }
 }
 
+/// Where Delete sends items ([`Explorer::delete_paths`](super::Explorer::delete_paths)).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Deleting {
+    /// To the Recycle Bin (Delete).
+    ToRecycleBin,
+    /// Gone for good (Shift+Delete).
+    ForGood,
+}
+
 /// A copy, move, rename, delete or restore through Windows' own file engine (progress, conflicts, Recycle Bin,
 /// permission prompts).
 #[derive(Clone, Debug, PartialEq, Eq)]
