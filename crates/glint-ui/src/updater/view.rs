@@ -261,7 +261,7 @@ fn push_failed(error: &InstallError, url: &str, window: &mut Window, cx: &mut Ap
     let url = url.to_owned();
     window.remove_notification::<ProgressToast>(cx);
     window.push_notification(
-        Notification::error(error.to_string())
+        Notification::error(error.message())
             .title(t!("Couldn't install the update"))
             .action(move |_, _, _| {
                 let url = url.clone();

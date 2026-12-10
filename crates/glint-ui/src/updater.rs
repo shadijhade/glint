@@ -12,6 +12,7 @@ mod scoop;
 mod signature;
 mod source;
 mod view;
+mod words;
 
 pub(crate) use feed::{Available, notes_text};
 pub(crate) use model::{Hooks, Install, Policy, Status, Updater, Waits};

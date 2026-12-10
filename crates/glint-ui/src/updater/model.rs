@@ -1145,7 +1145,8 @@ impl Updater {
     }
 
     /// Installing didn't work. A download Glint started by itself (`quiet`) fails quietly: the update is offered as
-    /// it would have been (once), and the clock tries the download again. Otherwise the notice says why.
+    /// it would have been (once), and the clock tries the download again. Otherwise the notice says why, and the
+    /// crash log keeps the cause in English.
     fn failed(&mut self, error: InstallError, quiet: bool, cx: &mut Context<Self>) {
         let error = Arc::new(error);
         self.install_error = Some(error.clone());
@@ -1158,10 +1159,13 @@ impl Updater {
                     });
                 }
             }
-            available => cx.emit(UpdaterEvent::Failed {
-                error,
-                url: available.map_or_else(|| RELEASES.to_string(), |a| a.url),
-            }),
+            available => {
+                glint_core::crash::note(format_args!("couldn't install the update: {error}"));
+                cx.emit(UpdaterEvent::Failed {
+                    error,
+                    url: available.map_or_else(|| RELEASES.to_string(), |a| a.url),
+                });
+            }
         }
         cx.notify();
     }
