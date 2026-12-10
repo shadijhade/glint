@@ -309,15 +309,18 @@ pub fn find(notice: &FindNotice, window: &mut Window, cx: &mut App) {
                 return;
             }
             let offer = Notification::info(t!(
-                "It reads each drive's file table once and keeps up with every change. Windows asks for administrator approval."
+                "It reads each drive's file table once and keeps up with every change. \
+                 Windows asks for administrator approval."
             ))
             .title(t!("Instant search finds names in milliseconds"))
             .id::<OfferToast>()
             .action(|_, _, _| {
-                Button::new("turn-on-instant-search").label(t!("Turn on")).on_click(|_, window, cx| {
-                    window.remove_notification::<OfferToast>(cx);
-                    turn_on_instant_search(window, cx);
-                })
+                Button::new("turn-on-instant-search")
+                    .label(t!("Turn on"))
+                    .on_click(|_, window, cx| {
+                        window.remove_notification::<OfferToast>(cx);
+                        turn_on_instant_search(window, cx);
+                    })
             });
             window.push_notification(offer, cx);
             let handle = window.window_handle();
