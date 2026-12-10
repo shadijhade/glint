@@ -484,8 +484,8 @@ fn begin_with(name: &str, request: Request, patience: Duration, hold: Duration) 
 }
 
 /// A later launch hands `request` to the copy that owns `name`, then each item an app asks of its folders (`heard`,
-/// from the `standing` stand-ins) until every stand-in has gone. When that copy doesn't answer, this copy runs with
-/// a window of its own, which [`init`] gives what the stand-ins hear from then on.
+/// from the `standing` stand-ins) until every stand-in has gone. When that copy doesn't answer, at first or for an
+/// item, this copy runs with a window of its own, which [`init`] gives what the stand-ins hear from then on.
 fn hand_over(
     name: &str,
     request: Request,
@@ -505,12 +505,29 @@ fn hand_over(
     }
     // The folders are open there, and an item an app asked for follows them.
     while let Ok(asked) = heard.recv_blocking() {
-        forward(name, &asked, patience);
+        if !forward(name, &asked, patience) {
+            // The running copy took the folders and then went or stopped answering, so this copy opens them itself
+            // with the item the app asked for, as when that copy didn't answer at first.
+            *lock(&HEARD) = Some(heard);
+            return Startup::Run(with_asked(request, asked));
+        }
     }
     for stand_in in standing {
         let _ = stand_in.join();
     }
     Startup::Exit
+}
+
+/// `request` with each item an app asked a stand-in to select (`asked`) put in the target of its folder, so that the
+/// folder opens with it selected.
+fn with_asked(mut request: Request, asked: Request) -> Request {
+    for item in asked.reveal {
+        match request.open.iter_mut().find(|target| target.path == item.path) {
+            Some(target) => target.select = item.select,
+            None => request.open.push(item),
+        }
+    }
+    request
 }
 
 /// While `hold` lasts, each folder `request` opens waits among the shell's windows ([`shell_window`]) for an app's "Show
@@ -1240,6 +1257,60 @@ mod tests {
         assert_eq!(events.borrow().as_slice(), [LaunchEvent::Reveal(vec![item])]);
         drop(heard_in);
         *lock(&HEARD) = None;
+    }
+
+    /// When the running copy takes a launch's folders and then goes, an item an app asks of them afterwards opens
+    /// here, in its folder, and what the stand-ins hear next reaches this copy's window. The item was dropped.
+    #[test]
+    fn an_item_asked_for_after_the_running_copy_went_opens_here() {
+        let _endpoints = lock(&ENDPOINTS);
+        let name = unique("went");
+        let Some(Claim::First(running)) = claim(&name) else {
+            panic!("the first claim should win")
+        };
+        let folder = Target {
+            path: r"C:\Work".into(),
+            select: None,
+        };
+        let request = Request {
+            open: vec![folder.clone()],
+            ..Request::default()
+        };
+        let (heard_in, heard) = async_channel::unbounded();
+        let (started, startup) = std::sync::mpsc::channel();
+        {
+            let (name, request) = (name.clone(), request.clone());
+            std::thread::spawn(move || {
+                let _ = started.send(hand_over(&name, request, Duration::from_millis(150), Vec::new(), heard));
+            });
+        }
+        assert_eq!(next(&running), Some(request), "the running copy takes the folders");
+        drop(running);
+        let item = Target {
+            path: folder.path,
+            select: Some(r"C:\Work\a.txt".into()),
+        };
+        let asked = Request {
+            reveal: vec![item.clone()],
+            ..Request::default()
+        };
+        assert!(heard_in.try_send(asked).is_ok());
+        assert_eq!(
+            startup.recv_timeout(Duration::from_secs(10)),
+            Ok(Startup::Run(Request {
+                open: vec![item],
+                ..Request::default()
+            })),
+            "this copy runs, with the item in its folder"
+        );
+        assert!(
+            heard_in.try_send(Request::default()).is_ok(),
+            "what the stand-ins hear is still listened to"
+        );
+        assert_eq!(
+            lock(&HEARD).take().map(|heard| heard.try_recv()),
+            Some(Ok(Request::default()))
+        );
     }
 
     #[test]
