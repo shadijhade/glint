@@ -6,7 +6,7 @@ This file is made by [cargo-about](https://github.com/EmbarkStudios/cargo-about)
 
 | License | Crates |
 | :--- | ---: |
-| MIT License | 477 |
+| MIT License | 496 |
 | BSD 3-Clause "New" or "Revised" License | 36 |
 | Apache License 2.0 | 31 |
 | Unicode License v3 | 24 |
@@ -5820,7 +5820,7 @@ DEALINGS IN THE SOFTWARE.
 
 ## MIT License
 
-[backtrace 0.3.77](https://github.com/rust-lang/backtrace-rs), [cfg-if 1.0.5](https://github.com/rust-lang/cfg-if), [filetime 0.2.29](https://github.com/alexcrichton/filetime), [rustc-demangle 0.1.28](https://github.com/rust-lang/rustc-demangle), [socket2 0.6.5](https://github.com/rust-lang/socket2)
+[backtrace 0.3.77](https://github.com/rust-lang/backtrace-rs), [cfg-if 1.0.5](https://github.com/rust-lang/cfg-if), [filetime 0.2.29](https://github.com/alexcrichton/filetime), [rustc-demangle 0.1.28](https://github.com/rust-lang/rustc-demangle), [socket2 0.6.5](https://github.com/rust-lang/socket2), [wait-timeout 0.2.1](https://github.com/alexcrichton/wait-timeout)
 
 ````text
 Copyright (c) 2014 Alex Crichton
@@ -6343,6 +6343,39 @@ DEALINGS IN THE SOFTWARE.
 
 ## MIT License
 
+[tempfile 3.27.0](https://github.com/Stebalien/tempfile)
+
+````text
+Copyright (c) 2015 Steven Allen
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+````
+
+## MIT License
+
 [heck 0.5.0](https://github.com/withoutboats/heck), [unicode-bidi 0.3.18](https://github.com/servo/unicode-bidi), [unicode-id 0.3.7](https://github.com/Boshen/unicode-id), [unicode-normalization 0.1.26](https://github.com/unicode-rs/unicode-normalization), [unicode-properties 0.1.3](https://github.com/unicode-rs/unicode-properties), [unicode-segmentation 1.13.3](https://github.com/unicode-rs/unicode-segmentation), [unicode-width 0.1.14](https://github.com/unicode-rs/unicode-width), [unicode-width 0.2.3](https://github.com/unicode-rs/unicode-width), [unicode-xid 0.2.6](https://github.com/unicode-rs/unicode-xid)
 
 ````text
@@ -6376,7 +6409,7 @@ DEALINGS IN THE SOFTWARE.
 
 ## MIT License
 
-[quick-error 2.0.1](http://github.com/tailhook/quick-error)
+[quick-error 1.2.3](http://github.com/tailhook/quick-error), [quick-error 2.0.1](http://github.com/tailhook/quick-error)
 
 ````text
 Copyright (c) 2015 The quick-error Developers
@@ -6461,6 +6494,39 @@ THE SOFTWARE.
 
 ````text
 Copyright (c) 2015 nwin
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+````
+
+## MIT License
+
+[fixedbitset 0.5.9](https://github.com/petgraph/fixedbitset)
+
+````text
+Copyright (c) 2015-2017
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -6645,6 +6711,39 @@ DEALINGS IN THE SOFTWARE.
 
 ## MIT License
 
+[proptest-macro 0.6.0](https://github.com/proptest-rs/proptest), [proptest 1.12.0](https://github.com/proptest-rs/proptest), [rusty-fork 0.3.1](https://github.com/altsysrq/rusty-fork)
+
+````text
+Copyright (c) 2016 FullContact, Inc
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+````
+
+## MIT License
+
 [hyper-rustls 0.27.10](https://github.com/rustls/hyper-rustls), [rustls 0.23.46](https://github.com/rustls/rustls)
 
 ````text
@@ -6678,7 +6777,7 @@ DEALINGS IN THE SOFTWARE.
 
 ## MIT License
 
-[lock_api 0.4.14](https://github.com/Amanieu/parking_lot), [parking_lot 0.12.5](https://github.com/Amanieu/parking_lot), [parking_lot_core 0.9.12](https://github.com/Amanieu/parking_lot)
+[atomic 0.5.3](https://github.com/Amanieu/atomic-rs), [lock_api 0.4.14](https://github.com/Amanieu/parking_lot), [parking_lot 0.12.5](https://github.com/Amanieu/parking_lot), [parking_lot_core 0.9.12](https://github.com/Amanieu/parking_lot)
 
 ````text
 Copyright (c) 2016 The Rust Project Developers
@@ -8389,7 +8488,7 @@ SOFTWARE.
 
 ## MIT License
 
-[pollster 0.4.0](https://github.com/zesterer/pollster)
+[pollster 0.2.5](https://github.com/zesterer/pollster), [pollster 0.4.0](https://github.com/zesterer/pollster)
 
 ````text
 Copyright (c) 2020-2021 Joshua Barretto
@@ -8781,7 +8880,7 @@ DEALINGS IN THE SOFTWARE.
 
 ## MIT License
 
-[bit-set 0.8.0](https://github.com/contain-rs/bit-set), [bit-vec 0.8.0](https://github.com/contain-rs/bit-vec)
+[bit-set 0.11.1](https://github.com/contain-rs/bit-vec), [bit-set 0.8.0](https://github.com/contain-rs/bit-set), [bit-vec 0.10.1](https://github.com/contain-rs/bit-vec), [bit-vec 0.8.0](https://github.com/contain-rs/bit-vec)
 
 ````text
 Copyright (c) 2023 The Rust Project Developers
@@ -9162,7 +9261,7 @@ DEALINGS IN THE SOFTWARE.
 
 ## MIT License
 
-[rand 0.10.3](https://github.com/rust-random/rand), [rand 0.9.5](https://github.com/rust-random/rand), [rand_chacha 0.9.0](https://github.com/rust-random/rand), [rand_core 0.9.5](https://github.com/rust-random/rand)
+[rand 0.10.3](https://github.com/rust-random/rand), [rand 0.9.5](https://github.com/rust-random/rand), [rand_chacha 0.9.0](https://github.com/rust-random/rand), [rand_core 0.9.5](https://github.com/rust-random/rand), [rand_xorshift 0.5.0](https://github.com/rust-random/rngs)
 
 ````text
 Copyright 2018 Developers of the Rand project
@@ -10098,6 +10197,35 @@ SOFTWARE.
 
 ## MIT License
 
+[postage 0.5.0](https://github.com/austinjones/postage-rs)
+
+````text
+MIT License
+
+Copyright (c) 2022 Austin Jones
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+````
+
+## MIT License
+
 [ropey 2.0.0-beta.1](https://github.com/cessen/ropey)
 
 ````text
@@ -10270,7 +10398,7 @@ SOFTWARE.
 
 ## MIT License
 
-[convert_case 0.10.0](https://github.com/rutrum/convert-case)
+[convert_case 0.10.0](https://github.com/rutrum/convert-case), [convert_case 0.11.0](https://github.com/rutrum/convert-case)
 
 ````text
 MIT License
@@ -10359,6 +10487,35 @@ SOFTWARE.
 MIT License
 
 Copyright (c) [2021] [Marvin Countryman]
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+````
+
+## MIT License
+
+[unarray 0.1.4](https://github.com/cameron1024/unarray)
+
+````text
+MIT License
+
+Copyright (c) [year] [fullname]
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -10712,7 +10869,7 @@ DEALINGS IN THE SOFTWARE.
 
 ## MIT License
 
-[adler2 2.0.1](https://github.com/oyvindln/adler2), [anyhow 1.0.104](https://github.com/dtolnay/anyhow), [async-channel 2.5.0](https://github.com/smol-rs/async-channel), [async-executor 1.14.1](https://github.com/smol-rs/async-executor), [async-fs 2.2.0](https://github.com/smol-rs/async-fs), [async-io 2.6.0](https://github.com/smol-rs/async-io), [async-lock 3.5.0](https://github.com/smol-rs/async-lock), [async-net 2.0.0](https://github.com/smol-rs/async-net), [async-process 2.5.0](https://github.com/smol-rs/async-process), [async-task 4.7.1](https://github.com/smol-rs/async-task), [atomic-waker 1.1.2](https://github.com/smol-rs/atomic-waker), [blocking 1.7.0](https://github.com/smol-rs/blocking), [concurrent-queue 2.5.0](https://github.com/smol-rs/concurrent-queue), [displaydoc 0.2.7](https://github.com/yaahc/displaydoc), [dyn-clone 1.0.20](https://github.com/dtolnay/dyn-clone), [enumn 0.1.14](https://github.com/dtolnay/enumn), [event-listener-strategy 0.5.4](https://github.com/smol-rs/event-listener-strategy), [event-listener 5.4.2](https://github.com/smol-rs/event-listener), [fast-float2 0.2.4](https://github.com/Alexhuszagh/fast-float-rust), [fastrand 2.5.0](https://github.com/smol-rs/fastrand), [futures-lite 2.6.1](https://github.com/smol-rs/futures-lite), [inventory 0.3.25](https://github.com/dtolnay/inventory), [itoa 1.0.19](https://github.com/dtolnay/itoa), [minimal-lexical 0.2.1](https://github.com/Alexhuszagh/minimal-lexical), [once_cell 1.21.4](https://github.com/matklad/once_cell), [parking 2.2.1](https://github.com/smol-rs/parking), [paste 1.0.15](https://github.com/dtolnay/paste), [pin-project-internal 1.1.13](https://github.com/taiki-e/pin-project), [pin-project-lite 0.2.19](https://github.com/taiki-e/pin-project-lite), [pin-project 1.1.13](https://github.com/taiki-e/pin-project), [piper 0.2.5](https://github.com/smol-rs/piper), [polling 3.11.0](https://github.com/smol-rs/polling), [proc-macro-crate 3.5.0](https://github.com/bkchr/proc-macro-crate), [proc-macro2 1.0.107](https://github.com/dtolnay/proc-macro2), [quote 1.0.47](https://github.com/dtolnay/quote), [ref-cast-impl 1.0.27](https://github.com/dtolnay/ref-cast), [ref-cast 1.0.27](https://github.com/dtolnay/ref-cast), [reflink-copy 0.1.32](https://github.com/cargo-bins/reflink-copy), [rustix 1.1.6](https://github.com/bytecodealliance/rustix), [rustversion 1.0.23](https://github.com/dtolnay/rustversion), [semver 1.0.28](https://github.com/dtolnay/semver), [serde-saphyr 1.3.0](https://github.com/bourumir-wyngs/serde-saphyr), [serde 1.0.229](https://github.com/serde-rs/serde), [serde_core 1.0.229](https://github.com/serde-rs/serde), [serde_derive 1.0.229](https://github.com/serde-rs/serde), [serde_derive_internals 0.30.0](https://github.com/serde-rs/serde), [serde_json 1.0.157](https://github.com/serde-rs/json), [serde_repr 0.1.21](https://github.com/dtolnay/serde-repr), [smol 2.0.2](https://github.com/smol-rs/smol), [smol_str 0.3.7](https://github.com/rust-lang/rust-analyzer/tree/master/lib/smol_str), [syn 1.0.109](https://github.com/dtolnay/syn), [syn 2.0.119](https://github.com/dtolnay/syn), [syn 3.0.10](https://github.com/dtolnay/syn), [thiserror-impl 2.0.21](https://github.com/dtolnay/thiserror), [thiserror 2.0.21](https://github.com/dtolnay/thiserror), [typed-path 0.13.0](https://github.com/chipsenkbeil/typed-path), [unicode-ident 1.0.27](https://github.com/dtolnay/unicode-ident), [utf-8 0.7.6](https://github.com/SimonSapin/rust-utf8), [waker-fn 1.2.0](https://github.com/smol-rs/waker-fn), [zmij 1.0.23](https://github.com/dtolnay/zmij)
+[adler2 2.0.1](https://github.com/oyvindln/adler2), [anyhow 1.0.104](https://github.com/dtolnay/anyhow), [async-channel 2.5.0](https://github.com/smol-rs/async-channel), [async-executor 1.14.1](https://github.com/smol-rs/async-executor), [async-fs 2.2.0](https://github.com/smol-rs/async-fs), [async-io 2.6.0](https://github.com/smol-rs/async-io), [async-lock 3.5.0](https://github.com/smol-rs/async-lock), [async-net 2.0.0](https://github.com/smol-rs/async-net), [async-process 2.5.0](https://github.com/smol-rs/async-process), [async-task 4.7.1](https://github.com/smol-rs/async-task), [atomic-waker 1.1.2](https://github.com/smol-rs/atomic-waker), [blocking 1.7.0](https://github.com/smol-rs/blocking), [concurrent-queue 2.5.0](https://github.com/smol-rs/concurrent-queue), [displaydoc 0.2.7](https://github.com/yaahc/displaydoc), [dyn-clone 1.0.20](https://github.com/dtolnay/dyn-clone), [enumn 0.1.14](https://github.com/dtolnay/enumn), [event-listener-strategy 0.5.4](https://github.com/smol-rs/event-listener-strategy), [event-listener 5.4.2](https://github.com/smol-rs/event-listener), [fast-float2 0.2.4](https://github.com/Alexhuszagh/fast-float-rust), [fastrand 2.5.0](https://github.com/smol-rs/fastrand), [futures-lite 2.6.1](https://github.com/smol-rs/futures-lite), [inventory 0.3.25](https://github.com/dtolnay/inventory), [itoa 1.0.19](https://github.com/dtolnay/itoa), [minimal-lexical 0.2.1](https://github.com/Alexhuszagh/minimal-lexical), [once_cell 1.21.4](https://github.com/matklad/once_cell), [parking 2.2.1](https://github.com/smol-rs/parking), [paste 1.0.15](https://github.com/dtolnay/paste), [pin-project-internal 1.1.13](https://github.com/taiki-e/pin-project), [pin-project-lite 0.2.19](https://github.com/taiki-e/pin-project-lite), [pin-project 1.1.13](https://github.com/taiki-e/pin-project), [piper 0.2.5](https://github.com/smol-rs/piper), [polling 3.11.0](https://github.com/smol-rs/polling), [proc-macro-crate 3.5.0](https://github.com/bkchr/proc-macro-crate), [proc-macro2 1.0.107](https://github.com/dtolnay/proc-macro2), [quote 1.0.47](https://github.com/dtolnay/quote), [ref-cast-impl 1.0.27](https://github.com/dtolnay/ref-cast), [ref-cast 1.0.27](https://github.com/dtolnay/ref-cast), [reflink-copy 0.1.32](https://github.com/cargo-bins/reflink-copy), [rustix 1.1.6](https://github.com/bytecodealliance/rustix), [rustversion 1.0.23](https://github.com/dtolnay/rustversion), [semver 1.0.28](https://github.com/dtolnay/semver), [serde-saphyr 1.3.0](https://github.com/bourumir-wyngs/serde-saphyr), [serde 1.0.229](https://github.com/serde-rs/serde), [serde_core 1.0.229](https://github.com/serde-rs/serde), [serde_derive 1.0.229](https://github.com/serde-rs/serde), [serde_derive_internals 0.30.0](https://github.com/serde-rs/serde), [serde_json 1.0.157](https://github.com/serde-rs/json), [serde_repr 0.1.21](https://github.com/dtolnay/serde-repr), [smol 2.0.2](https://github.com/smol-rs/smol), [smol_str 0.3.7](https://github.com/rust-lang/rust-analyzer/tree/master/lib/smol_str), [syn 1.0.109](https://github.com/dtolnay/syn), [syn 2.0.119](https://github.com/dtolnay/syn), [syn 3.0.10](https://github.com/dtolnay/syn), [thiserror-impl 1.0.69](https://github.com/dtolnay/thiserror), [thiserror-impl 2.0.21](https://github.com/dtolnay/thiserror), [thiserror 1.0.69](https://github.com/dtolnay/thiserror), [thiserror 2.0.21](https://github.com/dtolnay/thiserror), [typed-path 0.13.0](https://github.com/chipsenkbeil/typed-path), [unicode-ident 1.0.27](https://github.com/dtolnay/unicode-ident), [utf-8 0.7.6](https://github.com/SimonSapin/rust-utf8), [waker-fn 1.2.0](https://github.com/smol-rs/waker-fn), [zmij 1.0.23](https://github.com/dtolnay/zmij)
 
 ````text
 Permission is hereby granted, free of charge, to any
@@ -11595,7 +11752,7 @@ SOFTWARE.
 
 ## MIT License
 
-[crossbeam-deque 0.8.8](https://github.com/crossbeam-rs/crossbeam), [crossbeam-epoch 0.9.21](https://github.com/crossbeam-rs/crossbeam), [crossbeam-utils 0.8.23](https://github.com/crossbeam-rs/crossbeam)
+[crossbeam-deque 0.8.8](https://github.com/crossbeam-rs/crossbeam), [crossbeam-epoch 0.9.21](https://github.com/crossbeam-rs/crossbeam), [crossbeam-queue 0.3.14](https://github.com/crossbeam-rs/crossbeam), [crossbeam-utils 0.8.23](https://github.com/crossbeam-rs/crossbeam)
 
 ````text
 The MIT License (MIT)
@@ -11692,6 +11849,35 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 The MIT License (MIT)
 
 Copyright (c) 2020 Yevhenii Reizner
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+````
+
+## MIT License
+
+[futures-concurrency 7.7.1](https://github.com/yoshuawuyts/futures-concurrency)
+
+````text
+The MIT License (MIT)
+
+Copyright (c) 2020 Yoshua Wuyts
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
