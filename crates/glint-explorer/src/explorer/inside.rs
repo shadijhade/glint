@@ -169,6 +169,8 @@ pub(super) struct InsideJob {
     started: Instant,
     /// The files already read for their size and date, so each is read once.
     seen: HashSet<String>,
+    /// The files of `seen` that the search's filters refused: their lines in any later batch are left out too.
+    refused: HashSet<String>,
     /// The start, which asks core to begin. Dropped with the job.
     _starting: Task<()>,
 }
@@ -251,6 +253,7 @@ impl Explorer {
             id,
             started: Instant::now(),
             seen: HashSet::new(),
+            refused: HashSet::new(),
             _starting: starting,
         });
         self.rebuild_rows(tab, cx);
@@ -432,14 +435,20 @@ impl Explorer {
             self.inside_left(tab);
             return;
         };
-        // The filters of the search narrow these files as they narrow the names (`ext:pdf budget`).
+        // The filters of the search narrow these files as they narrow the names (`ext:pdf budget`). A file is read
+        // once, in the batch that first names it, so the job keeps those refused for the batches after.
         let filters = inside_filters(&run.query);
         let test = matcher(&filters, None);
-        // The search names files by their paths as text.
-        let mut refused: HashSet<String> = HashSet::new();
+        let mut refused = self
+            .searching
+            .inside
+            .as_mut()
+            .map(|job| std::mem::take(&mut job.refused))
+            .unwrap_or_default();
         let mut fresh: Vec<FileEntry> = Vec::new();
         for entry in entries {
             if test.as_ref().is_some_and(|test| !test(&entry)) {
+                // The search names files by their paths as text.
                 refused.insert(glint_model::paths::into_text(entry.path));
             } else {
                 fresh.push(entry);
@@ -459,8 +468,11 @@ impl Explorer {
                 Said::Finished => ended = ended.or(Some(None)),
             }
         }
-        // A file refused by the filters has no row and no lines; one refused in an earlier batch stays out.
+        // A file refused by the filters has no row and no lines.
         hits.retain(|path, _| !refused.contains(path));
+        if let Some(job) = self.searching.inside.as_mut() {
+            job.refused = refused;
+        }
         if !fresh.is_empty() {
             // The files the name search listed already keep their rows: their lines go under them.
             let listed: HashSet<&str> = run.entries.iter().filter_map(|e| e.path.to_str()).collect();
