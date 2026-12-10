@@ -11,7 +11,7 @@ use crate::explorer::TabId;
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use glint_model::entries::FileEntry;
-use glint_model::format::{format_size, now_ms};
+use glint_model::format::{format_size, now_ms, plural};
 use glint_model::paths::into_text;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -112,6 +112,11 @@ pub(super) fn written(
         .collect();
     out.sort_by(|a, b| b.modified.cmp(&a.modified).then_with(|| a.name.cmp(&b.name)));
     out
+}
+
+/// The popover's title: "1 file being written", "3 files being written".
+pub(super) fn being_written(files: usize) -> SharedString {
+    t!("{files} being written", files = plural(files, "file"))
 }
 
 /// How long ago `modified` was, in a few words.
@@ -272,12 +277,7 @@ impl StatusBar {
 
     /// The popover's title, and how many files are being written.
     fn popover_header(&self, t: &theme::Tokens) -> Div {
-        let count = self.feed.items.len() + self.feed.more;
-        let counted: SharedString = if count == 1 {
-            t!("1 file being written")
-        } else {
-            t!("{count} files being written", count = count)
-        };
+        let counted = being_written(self.feed.items.len() + self.feed.more);
         row_start()
             .justify_between()
             .items_center()
@@ -583,6 +583,18 @@ mod tests {
         assert_eq!(next[0].name, "a.log", "its date is newer now");
         assert_eq!((next[0].size, next[0].modified, next[0].growing), (400, 20, true));
         assert!(!next[1].growing);
+    }
+
+    /// The popover's title counts the files in the forms the interface's language has for a count, such as Arabic's
+    /// for two, and in the user's digit grouping.
+    #[test]
+    fn the_title_counts_the_files_in_the_languages_own_forms() {
+        use glint_model::i18n::{Language, speaking};
+        let _guard = crate::testing::lock();
+        assert_eq!(being_written(1), "1 file being written");
+        assert_eq!(being_written(1204), "1,204 files being written");
+        let (said, two) = speaking(Language::Ar, || (being_written(2), plural(2, "file")));
+        assert!(said.contains(&two), "{said}");
     }
 
     #[test]

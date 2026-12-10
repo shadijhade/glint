@@ -11,7 +11,7 @@ use crate::kit::prelude::*;
 use crate::t;
 use glint_model::aware::{CopiedHash, Media, Probed, Verdict, verdict};
 use glint_model::entries::FileEntry;
-use glint_model::format::format_count;
+use glint_model::format::plural;
 use glint_model::num::usize_from_u64;
 
 /// What is known about the selection beyond its count and its files' bytes.
@@ -171,36 +171,24 @@ pub fn length(seconds: f64) -> SharedString {
 
 /// "1,230 lines", "1 line".
 fn lines_words(lines: u64) -> SharedString {
-    if lines == 1 {
-        t!("1 line")
-    } else {
-        t!("{n} lines", n = format_count(usize_from_u64(lines)))
-    }
+    plural(usize_from_u64(lines), "line").into()
 }
 
 /// "48 pages", "1 page".
 fn pages_words(pages: u64) -> SharedString {
-    if pages == 1 {
-        t!("1 page")
-    } else {
-        t!("{n} pages", n = format_count(usize_from_u64(pages)))
-    }
+    plural(usize_from_u64(pages), "page").into()
 }
 
 /// "1,204 files inside", "1 file inside".
 #[must_use]
 pub fn inside_words(files: u64) -> SharedString {
-    if files == 1 {
-        t!("1 file inside")
-    } else {
-        t!("{n} files inside", n = format_count(usize_from_u64(files)))
-    }
+    t!("{files} inside", files = plural(usize_from_u64(files), "file"))
 }
 
 /// One piece of the dock's start words. The numbers that can still grow are apart, so the bar can roll them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Piece {
-    /// Words that don't change while the selection stays: "25 items · 1 selected", "1,230 lines".
+    /// Words that don't change while the selection stays: "25 items · 1 selected item", "1,230 lines".
     Text(SharedString),
     /// The selection's weight in bytes, said as `format_size` says it.
     Size(u64),

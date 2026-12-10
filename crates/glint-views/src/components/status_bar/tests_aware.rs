@@ -245,6 +245,30 @@ fn pdfs_add_up_their_pages_and_one_page_is_singular() {
     assert_eq!(one_missing.detail, None);
 }
 
+/// Lines, pages and the files inside a folder are counted in the forms the interface's language has for a count,
+/// such as Arabic's for two.
+#[test]
+fn the_dock_counts_in_the_forms_of_the_interfaces_language() {
+    use super::sentence::inside_words;
+    use glint_model::format::plural;
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    let texts = [a_file("a.txt"), a_file("b.txt")];
+    let pdfs = [a_file("a.pdf"), a_file("b.pdf")];
+    let (said, two) = speaking(Language::Ar, || {
+        let said = [
+            deep_of(&texts, &[Some(lines(1, false)), Some(lines(1, false))]).detail,
+            deep_of(&pdfs, &[Some(pages(1)), Some(pages(1))]).detail,
+            Some(inside_words(2)),
+        ];
+        (said, [plural(2, "line"), plural(2, "page"), plural(2, "file")])
+    });
+    for (said, two) in said.iter().zip(&two) {
+        let said = said.as_deref().unwrap_or_default();
+        assert!(said.contains(two.as_str()), "{said} says {two}");
+    }
+}
+
 #[test]
 fn counts_deep_with_nothing_known_is_exactly_the_counts() {
     let none = Deep::default();
@@ -261,7 +285,7 @@ fn counts_deep_with_nothing_known_is_exactly_the_counts() {
     for s in [&items_only, &hidden, &with_bytes, &Summary::default()] {
         assert_eq!(counts_deep(s, &none), counts(s));
     }
-    assert_eq!(counts_deep(&with_bytes, &none), "25 items · 2 selected · 48 KB");
+    assert_eq!(counts_deep(&with_bytes, &none), "25 items · 2 selected items · 48 KB");
 }
 
 #[test]
@@ -274,7 +298,7 @@ fn counts_deep_says_the_folders_weight_and_the_files_inside_or_the_files_detail(
     };
     assert_eq!(
         counts_deep(&selected_of(1, 25, 0, 0), &folder_known),
-        "25 items · 1 selected · 3.2 GB · 1,204 files inside"
+        "25 items · 1 selected item · 3.2 GB · 1,204 files inside"
     );
     let lines_known = Deep {
         detail: Some("1,230 lines".into()),
@@ -282,7 +306,7 @@ fn counts_deep_says_the_folders_weight_and_the_files_inside_or_the_files_detail(
     };
     assert_eq!(
         counts_deep(&selected_of(2, 25, 48 * 1024, 2), &lines_known),
-        "25 items · 2 selected · 48 KB · 1,230 lines"
+        "25 items · 2 selected items · 48 KB · 1,230 lines"
     );
     let one_file = Deep {
         inside: Some(1),
@@ -291,7 +315,7 @@ fn counts_deep_says_the_folders_weight_and_the_files_inside_or_the_files_detail(
     };
     assert_eq!(
         counts_deep(&selected_of(1, 5, 0, 0), &one_file),
-        "5 items · 1 selected · 10 B · 1 file inside"
+        "5 items · 1 selected item · 10 B · 1 file inside"
     );
 }
 
@@ -606,17 +630,20 @@ fn a_selected_folders_inside_is_said_in_the_dock_once_it_is_known_and_again_when
     go(&mut win, "C:\\a");
     with_explorer(&mut win, |e, cx| e.select_only(Some(Path::new("C:\\a\\sub")), cx));
     assert!(
-        has(&mut win, "3 items · 1 selected"),
+        has(&mut win, "3 items · 1 selected item"),
         "nothing is said that isn't known"
     );
     // The selection settles, and Aware asks about the folder.
     wait(&mut win, 200);
     assert_eq!(win.senders.borrow().len(), 1, "one look at the one selected folder");
     answer(&mut win, 0, "C:\\a\\sub", Part::Inside(ins(40, 5000, false)));
-    let growing = format!("3 items · 1 selected · {} · 40 files inside", format_size(5000));
+    let growing = format!("3 items · 1 selected item · {} · 40 files inside", format_size(5000));
     assert!(has(&mut win, &growing), "{growing}");
     answer(&mut win, 0, "C:\\a\\sub", Part::Inside(ins(1204, 3 * GB, true)));
-    let done = format!("3 items · 1 selected · {} · 1,204 files inside", format_size(3 * GB));
+    let done = format!(
+        "3 items · 1 selected item · {} · 1,204 files inside",
+        format_size(3 * GB)
+    );
     assert!(has(&mut win, &done), "{done}");
 }
 
@@ -630,7 +657,7 @@ fn a_selection_of_a_hundred_files_is_not_looked_into_by_the_bar(cx: &mut TestApp
         .read_with(&win.visual, |e, _| e.active_tab().map(|tab| tab.rows.clone()))
         .unwrap_or_default();
     with_explorer(&mut win, |e, cx| e.select_all(&rows, cx));
-    assert!(has(&mut win, "100 items · 100 selected · 1000 B"));
+    assert!(has(&mut win, "100 items · 100 selected items · 1000 B"));
     assert!(
         win.bar.read_with(&win.visual, |bar, _| bar.selected.is_empty()),
         "the bar keeps none to look at"
@@ -701,7 +728,7 @@ fn the_chip_and_the_words_still_draw_mirrored(cx: &mut TestAppContext) {
     }
     win.visual.run_until_parked();
     with_explorer(&mut win, |e, cx| e.select_only(Some(Path::new("C:\\a\\one.txt")), cx));
-    let drawn = has(&mut win, "Changing now") && has(&mut win, "3 items · 1 selected · 100 B");
+    let drawn = has(&mut win, "Changing now") && has(&mut win, "3 items · 1 selected item · 100 B");
     testing::set_rtl(false);
     assert!(drawn);
 }
@@ -733,8 +760,8 @@ fn without_aware_the_bar_says_what_it_says_today_and_has_no_chip(cx: &mut TestAp
     let found = visual.update(|window, cx| {
         window.render_frame(cx);
         (
-            window.try_find_by_label("1 items · 1 selected · 7 B").is_some()
-                || window.try_find_by_label("1 item · 1 selected · 7 B").is_some(),
+            window.try_find_by_label("1 items · 1 selected item · 7 B").is_some()
+                || window.try_find_by_label("1 item · 1 selected item · 7 B").is_some(),
             window.try_find_by_label("Changing now").is_some(),
         )
     });
@@ -772,13 +799,16 @@ fn beside_the_island_the_words_fold_to_two_lines_then_to_none_and_the_chip_to_it
 
     // Wide ends: the whole sentence on one line, and the chip's words.
     beside(&mut win, 400.);
-    assert!(has(&mut win, "3 items · 1 selected · 100 B"));
+    assert!(has(&mut win, "3 items · 1 selected item · 100 B"));
     let one_line = bounds(&mut win, "status-counts").expect("the words").size.height;
     let whole = bounds(&mut win, "status-insight").expect("the chip").size.width;
 
     // Tight ends: the words start at the selection, on two lines no wider than the end; the chip says less.
     beside(&mut win, 100.);
-    assert!(has(&mut win, "1 selected · 100 B"), "the words start at the selection");
+    assert!(
+        has(&mut win, "1 selected item · 100 B"),
+        "the words start at the selection"
+    );
     let counts = bounds(&mut win, "status-counts").expect("the words");
     assert!(counts.size.height > one_line, "two lines: {counts:?} over {one_line:?}");
     assert!(counts.size.width <= px(100.), "{counts:?}");

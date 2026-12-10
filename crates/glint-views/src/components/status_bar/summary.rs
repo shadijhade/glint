@@ -394,9 +394,9 @@ pub(crate) fn drives(n: usize) -> SharedString {
     plural(n, "drive").into()
 }
 
-/// "2 selected".
+/// "1 selected item" or "2 selected items", in the forms the language has for a count.
 pub(crate) fn selected(n: usize) -> SharedString {
-    t!("{count} selected", count = format_count(n))
+    plural(n, "selected item").into()
 }
 
 /// The counts on the left: items, hidden, selected, and the selection's size, set apart as the language sets apart
@@ -418,7 +418,7 @@ pub(crate) fn count_parts(s: &Summary) -> Vec<String> {
         items(s.shown).to_string()
     }];
     if s.hidden > 0 {
-        parts.push(t!("{count} hidden", count = format_count(s.hidden)).to_string());
+        parts.push(plural(s.hidden, "hidden item"));
     }
     if s.selected > 0 {
         parts.push(selected(s.selected).to_string());
@@ -527,20 +527,15 @@ impl Thumbs {
 
 /// "12 thumbnails in 3.2 ms", or "12 thumbnails…" while more are on their way.
 pub(crate) fn thumbs_line(th: &Thumbs) -> SharedString {
-    let count = format_count(th.found);
-    match (th.pending, th.found == 1) {
-        (true, true) => t!("{count} thumbnail…", count = count),
-        (true, false) => t!("{count} thumbnails…", count = count),
-        (false, true) => t!(
-            "{count} thumbnail in {time}",
-            count = count,
+    let thumbnails = plural(th.found, "thumbnail");
+    if th.pending {
+        t!("{thumbnails}…", thumbnails = thumbnails)
+    } else {
+        t!(
+            "{thumbnails} in {time}",
+            thumbnails = thumbnails,
             time = format_duration(th.elapsed_ms)
-        ),
-        (false, false) => t!(
-            "{count} thumbnails in {time}",
-            count = count,
-            time = format_duration(th.elapsed_ms)
-        ),
+        )
     }
 }
 
@@ -598,7 +593,7 @@ pub(crate) fn thumbs_stage(th: &Thumbs) -> Option<Stage> {
     }
     Some(Stage {
         label: t!("Thumbnails ({count})", count = format_count(th.found)),
-        detail: t!("{count} cached", count = th.cache),
+        detail: t!("{count} cached", count = format_count(th.cache)),
         ms: th.elapsed_ms,
     })
 }
@@ -663,25 +658,25 @@ impl Work {
                     t!("{format} · read in {time} ·", format = archive.format, time = read)
                 } else {
                     t!(
-                        "{format} · {count} items read in {time} ·",
+                        "{format} · {items} read in {time} ·",
                         format = archive.format,
-                        count = format_count(archive.entries),
+                        items = plural(archive.entries, "item"),
                         time = read
                     )
                 };
                 let title = if archive.cached {
                     t!(
-                        "Glint already had the list of what's in {name} ({count} files and folders) in memory, and listed this folder from it in {read}; it was on screen {shown} after the click. The archive is read-only.",
+                        "Glint already had the list of what's in {name} ({items}) in memory, and listed this folder from it in {read}; it was on screen {shown} after the click. The archive is read-only.",
                         name = archive.name,
-                        count = format_count(archive.entries),
+                        items = plural(archive.entries, "item"),
                         read = read,
                         shown = shown_in
                     )
                 } else {
                     t!(
-                        "Glint read the list of what's in {name} ({count} files and folders) in {archive_read}, without extracting anything; this folder was on screen {shown} after the click. The archive is read-only.",
+                        "Glint read the list of what's in {name} ({items}) in {archive_read}, without extracting anything; this folder was on screen {shown} after the click. The archive is read-only.",
                         name = archive.name,
-                        count = format_count(archive.entries),
+                        items = plural(archive.entries, "item"),
                         archive_read = format_duration(archive.read_ms),
                         shown = shown_in
                     )
@@ -848,12 +843,12 @@ mod tests {
         let s = Summary::of(Some(&tab), 0);
         assert_eq!(s.shown, 3);
         assert_eq!(s.hidden, 1);
-        assert_eq!(counts(&s), "3 items · 1 hidden");
+        assert_eq!(counts(&s), "3 items · 1 hidden item");
 
         select(&mut tab, &["C:\\a\\notes.md"]);
         let s = Summary::of(Some(&tab), 0);
         assert_eq!(s.selected, 1);
-        assert_eq!(counts(&s), "3 items · 1 hidden · 1 selected · 200 B");
+        assert_eq!(counts(&s), "3 items · 1 hidden item · 1 selected item · 200 B");
         assert_eq!(tab.selected_paths(), [Path::new("C:\\a\\notes.md")]);
 
         select(&mut tab, &["C:\\a\\sub", "C:\\a\\file10.txt", "C:\\a\\nope.txt"]);
@@ -861,7 +856,7 @@ mod tests {
         assert_eq!(s.selected, 2, "a path that isn't a row isn't counted");
         assert_eq!(s.selected_files, 1, "folders don't add bytes");
         assert_eq!(s.selected_bytes, 100);
-        assert_eq!(counts(&s), "3 items · 1 hidden · 2 selected · 100 B");
+        assert_eq!(counts(&s), "3 items · 1 hidden item · 2 selected items · 100 B");
     }
 
     #[test]
@@ -1200,5 +1195,35 @@ mod tests {
         assert_eq!(stage.detail, "10 cached");
         assert_eq!(stage.ms, 3.2);
         assert!(thumbs_stage(&burst(12, true, 3.2)).is_none());
+        // A count is said in the user's digit grouping.
+        done.cache = 1204;
+        let stage = thumbs_stage(&done).expect("done thumbnails have a stage");
+        assert_eq!(stage.detail, "1,204 cached");
+    }
+
+    /// Each count is said in the forms the interface's language has for it, such as Arabic's for two.
+    #[test]
+    fn counts_take_the_forms_of_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let _guard = testing::lock();
+        let mut tab = tab_with(vec![
+            file("C:\\a", "a.txt", 100, 1),
+            file("C:\\a", "b.txt", 200, 1),
+            hidden("C:\\a", ".one"),
+            hidden("C:\\a", ".two"),
+        ]);
+        select(&mut tab, &["C:\\a\\a.txt", "C:\\a\\b.txt"]);
+        let s = Summary::of(Some(&tab), 0);
+        let (said, thumbs, two_hidden, two_selected, two_thumbnails) = speaking(Language::Ar, || {
+            (
+                counts(&s).to_string(),
+                thumbs_line(&burst(2, false, 3.2)).to_string(),
+                plural(2, "hidden item"),
+                plural(2, "selected item"),
+                plural(2, "thumbnail"),
+            )
+        });
+        assert!(said.contains(&two_hidden) && said.contains(&two_selected), "{said}");
+        assert!(thumbs.contains(&two_thumbnails), "{thumbs}");
     }
 }

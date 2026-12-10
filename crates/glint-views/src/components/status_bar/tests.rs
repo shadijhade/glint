@@ -212,7 +212,10 @@ fn the_bar_is_a_status_region_and_counts_the_folder_and_hidden_items(cx: &mut Te
     go(&mut setup, "C:\\a");
     assert_eq!(role_of(&mut setup.visual, "Status bar"), Some(Role::Status));
     // Hidden items are left out of the count and named apart.
-    assert_eq!(role_of(&mut setup.visual, "4 items · 1 hidden"), Some(Role::Status));
+    assert_eq!(
+        role_of(&mut setup.visual, "4 items · 1 hidden item"),
+        Some(Role::Status)
+    );
     let s = bar_summary(&setup);
     assert_eq!((s.shown, s.hidden), (4, 1));
 }
@@ -225,10 +228,13 @@ fn selecting_a_file_adds_its_count_and_size(cx: &mut TestAppContext) {
     with_explorer(&mut setup, |e, cx| {
         e.select_only(Some(Path::new("C:\\a\\notes.md")), cx);
     });
-    assert!(has(&mut setup.visual, "4 items · 1 hidden · 1 selected · 200 B"));
+    assert!(has(
+        &mut setup.visual,
+        "4 items · 1 hidden item · 1 selected item · 200 B"
+    ));
     // A folder selected alone adds no size.
     with_explorer(&mut setup, |e, cx| e.select_only(Some(Path::new("C:\\a\\sub")), cx));
-    assert!(has(&mut setup.visual, "4 items · 1 hidden · 1 selected"));
+    assert!(has(&mut setup.visual, "4 items · 1 hidden item · 1 selected item"));
 }
 
 #[gpui_kit::test]
@@ -242,7 +248,10 @@ fn several_selected_items_are_counted_and_copy_paths_copies_them_one_to_a_line(c
         .unwrap_or_default();
     let paths: Vec<&str> = rows.iter().map(|r| r.path.to_str().unwrap()).collect();
     with_explorer(&mut setup, |e, cx| e.select_all(&rows, cx));
-    assert!(has(&mut setup.visual, "4 items · 1 hidden · 4 selected · 600 B"));
+    assert!(has(
+        &mut setup.visual,
+        "4 items · 1 hidden item · 4 selected items · 600 B"
+    ));
     click(&mut setup, "status-bar-copy-paths");
     let copied = setup.visual.read_from_clipboard().and_then(|item| item.text());
     assert_eq!(copied.as_deref(), Some(paths.join("\r\n").as_str()));
