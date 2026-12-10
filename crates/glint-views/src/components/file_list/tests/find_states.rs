@@ -2,11 +2,12 @@
 //! subfolders too, the Gallery's Add a folder, and Recent when Windows keeps nothing.
 
 use super::*;
-use crate::components::file_list::asks::{picking, set_services};
+use crate::components::file_list::asks::{Picked, failing, picking, set_services};
 use crate::explorer::Wider;
 use crate::explorer::fake::FindCall;
 use crate::state;
 use glint_model::paths::{GALLERY, RECENT, RECYCLE_BIN, THIS_PC};
+use glint_win::window::Hwnd;
 use std::sync::Arc;
 
 impl Ui {
@@ -183,11 +184,15 @@ fn the_recycle_bin_has_nothing_below_it_to_search(cx: &mut TestAppContext) {
     assert!(!ui.has("file-list-search-subfolders"));
 }
 
-fn empty_gallery(cx: &mut TestAppContext, pick: Option<&'static str>) -> Ui {
+/// The Gallery with nothing in it, which asks `pick_folder` for a folder to add.
+fn empty_gallery(
+    cx: &mut TestAppContext,
+    pick_folder: impl Fn(String, Option<Hwnd>) -> Picked + Send + Sync + 'static,
+) -> Ui {
     let disk = FakeDisk::new();
     disk.folder(GALLERY, vec![]);
     cx.update(testing::init);
-    cx.update(|cx| set_services(cx, picking(pick), || true));
+    cx.update(|cx| set_services(cx, pick_folder, || true));
     open(cx, &disk, GALLERY)
 }
 
@@ -198,7 +203,7 @@ fn gallery_folders(ui: &mut Ui) -> Vec<PathBuf> {
 #[gpui_kit::test]
 fn the_empty_gallery_adds_the_folder_picked_to_the_gallery_folders(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut ui = empty_gallery(cx, Some("D:\\صور العائلة"));
+    let mut ui = empty_gallery(cx, picking(Some("D:\\صور العائلة")));
     assert_eq!(ui.role_of("No photos or videos here yet"), Some(Role::Status));
     assert_eq!(ui.role_of("Add a folder"), Some(Role::Button));
     ui.click_id("file-list-gallery-add-folder");
@@ -211,8 +216,19 @@ fn the_empty_gallery_adds_the_folder_picked_to_the_gallery_folders(cx: &mut Test
 #[gpui_kit::test]
 fn cancelling_the_picker_adds_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut ui = empty_gallery(cx, None);
+    let mut ui = empty_gallery(cx, picking(None));
     ui.click_id("file-list-gallery-add-folder");
+    assert_eq!(gallery_folders(&mut ui), Vec::<PathBuf>::new());
+    assert_eq!(testing::notices(&mut ui.visual), 0, "a cancel says nothing");
+}
+
+/// Bug: the error of a picker that failed was dropped, so Add a folder seemed to do nothing.
+#[gpui_kit::test]
+fn a_picker_that_fails_says_why_and_adds_nothing(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = empty_gallery(cx, failing);
+    ui.click_id("file-list-gallery-add-folder");
+    assert_eq!(testing::notices(&mut ui.visual), 1);
     assert_eq!(gallery_folders(&mut ui), Vec::<PathBuf>::new());
 }
 
@@ -220,7 +236,7 @@ fn cancelling_the_picker_adds_nothing(cx: &mut TestAppContext) {
 fn a_folder_picked_for_the_gallery_is_told_from_one_whose_name_is_not_valid_unicode(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let odd = path_with_unit("D:\\Photos", 0xD800, "");
-    let mut ui = empty_gallery(cx, Some("D:\\Photos\u{FFFD}"));
+    let mut ui = empty_gallery(cx, picking(Some("D:\\Photos\u{FFFD}")));
     ui.visual
         .update(|_, cx| state::update(cx, |settings| settings.gallery_folders = vec![odd.clone()]));
     ui.click_id("file-list-gallery-add-folder");

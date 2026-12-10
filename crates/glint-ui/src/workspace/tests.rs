@@ -16,6 +16,7 @@ use crate::components::time_machine;
 use crate::explorer::{self, Explorer, ExplorerEvent};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{DragEnd, DropEffect};
+use crate::platform::pickers::{self, PickerError};
 use crate::platform::secondary;
 use crate::{actions, state, t, theme};
 use glint_model::location::{Location, Place};
@@ -23,6 +24,7 @@ use glint_model::store::{SavedSearch, ViewMode};
 
 use crate::explorer::fake::{FakeDisk, file, file_at, folder, path_with_unit};
 use crate::testing::{self, bounds_of, role_of};
+use async_channel::RecvError;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::path::{Path, PathBuf};
@@ -955,6 +957,22 @@ fn copy_the_text_in_a_picture_puts_its_lines_on_the_clipboard_or_says_why_not(cx
     visual.run_until_parked();
     assert_eq!(testing::clipboard_text(&mut visual).as_deref(), Some("before"));
     assert!(testing::take_down_not_copied(&mut visual));
+}
+
+/// Bug: the error of the folder picker that "Choose a folder…" opens was dropped, so it seemed to do nothing.
+#[gpui_kit::test]
+fn choosing_where_items_go_says_why_the_picker_failed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    pickers::fake::answer_with(vec![Err(PickerError::Unanswered(RecvError))]);
+    let event = MenuEvent::ChooseSendTo {
+        paths: vec![PathBuf::from("C:\\Work\\scan.png")],
+        moving: true,
+    };
+    visual.update(|window, cx| workspace.update(cx, |_, cx| Workspace::menu_command(&event, window, cx)));
+    visual.run_until_parked();
+    assert_eq!(pickers::fake::asked().len(), 1);
+    assert_eq!(testing::notices(&mut visual), 1);
 }
 
 #[gpui_kit::test]

@@ -8,6 +8,7 @@ use crate::kit::prelude::*;
 use crate::persistence::{
     self, ALL_PARTS, ExportFileError, Part, ReadSettingsError, SettingsFile, SettingsFileError, Took, WriteError,
 };
+use crate::platform::pickers;
 use crate::{core_bridge, t, theme};
 use glint_model::format::{format_count, format_date, plural};
 use glint_model::paths::{base_name, into_text};
@@ -237,7 +238,9 @@ impl Transfer {
             .backend
             .save_settings_file(format!("Glint settings {day}.json"), owner);
         cx.spawn_in(window, async move |this, cx| {
-            let Ok(Some(path)) = picked.await else { return };
+            let Some(path) = pickers::chosen(picked, cx).await else {
+                return;
+            };
             // The picker names the file as text.
             let path = PathBuf::from(path);
             let Ok(state) = this.update(cx, |_, cx| persistence::app(cx).cloned()) else {
@@ -268,7 +271,9 @@ impl Transfer {
         let owner = core_bridge::hwnd_of(window);
         let picked = self.backend.pick_settings_file(owner);
         cx.spawn_in(window, async move |this, cx| {
-            let Ok(Some(path)) = picked.await else { return };
+            let Some(path) = pickers::chosen(picked, cx).await else {
+                return;
+            };
             // The picker names the file as text.
             let path = PathBuf::from(path);
             let target = path.clone();
@@ -474,9 +479,12 @@ impl Render for Transfer {
 
 #[cfg(test)]
 mod tests {
+    use super::super::tests::{Fake, lock};
     use super::*;
     use crate::persistence::import_settings;
+    use crate::platform::pickers::PickerError;
     use crate::testing;
+    use async_channel::RecvError;
     use glint_model::i18n::{Language, speaking};
     use glint_model::store::AppState;
 
@@ -496,7 +504,7 @@ mod tests {
     #[test]
     fn the_labels_part_is_offered_when_the_file_has_labels_and_not_otherwise() {
         let offer = |text: &str| {
-            let mut transfer = Transfer::new(Arc::new(super::super::tests::Fake::new()));
+            let mut transfer = Transfer::new(Arc::new(Fake::new()));
             transfer.offer("a.json".into(), SettingsFile::parse(text).expect("parses"));
             transfer.ticked()
         };
@@ -585,5 +593,25 @@ mod tests {
         }
         let windows = denied().to_string();
         assert!(said[0].contains(&windows) && said[2].contains(&windows), "{said:?}");
+    }
+
+    /// Bug: the error of a picker that failed was dropped, so Export and Import seemed to do nothing.
+    #[gpui_kit::test]
+    fn an_export_or_an_import_whose_picker_fails_says_why(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let fake = Arc::new(Fake::new());
+        let mut visual = testing::window(cx);
+        let backend: Arc<dyn Backend> = fake.clone();
+        let transfer = visual.update(|_, cx| cx.new(|_| Transfer::new(backend)));
+        let fail_next_pick = || *lock(&fake.fail_pick) = Some(PickerError::Unanswered(RecvError));
+        fail_next_pick();
+        visual.update(|window, cx| transfer.update(cx, |transfer, cx| transfer.export(window, cx)));
+        visual.run_until_parked();
+        assert_eq!(testing::notices(&mut visual), 1);
+        fail_next_pick();
+        visual.update(|window, cx| transfer.update(cx, |transfer, cx| transfer.import(window, cx)));
+        visual.run_until_parked();
+        assert_eq!(testing::notices(&mut visual), 2);
+        assert!(!transfer.read_with(&visual, |transfer, _| transfer.offering()));
     }
 }

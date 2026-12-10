@@ -5,13 +5,16 @@
 //! callback, and its answer comes back through a channel. With several filters the first is selected, and a save adds
 //! its extension to a name typed without one.
 
-use crate::core_bridge;
+use crate::kit::prelude::{Notification, WindowExt as _};
 use crate::unheard::{Unheard, unheard};
+use crate::{core_bridge, t};
 use async_channel::RecvError;
 use glint_win::CallError;
 use glint_win::dialogs::{FileType, Pick, Picker};
 use glint_win::window::Hwnd;
+use gpui_kit::AsyncWindowContext;
 use std::ffi::OsStr;
+use std::fmt::Display;
 use std::future::Future;
 use std::path::Path;
 use std::pin::Pin;
@@ -27,7 +30,7 @@ pub enum PickerError {
     #[error("{}", .0.message())]
     Windows(#[from] CallError),
     /// The posted picker was dropped before it answered.
-    #[error("{}", crate::t!("The picker was closed without an answer"))]
+    #[error("{}", t!("The picker was closed without an answer"))]
     Unanswered(#[from] RecvError),
 }
 
@@ -59,7 +62,7 @@ impl Filter {
     #[must_use]
     pub fn all_files() -> Self {
         Filter {
-            name: crate::t!("All files").to_string(),
+            name: t!("All files").to_string(),
             extensions: vec!["*".to_string()],
         }
     }
@@ -206,10 +209,27 @@ fn first(choice: Fut<Result<Vec<String>, PickerError>>) -> Fut<Result<Option<Str
     Box::pin(async move { Ok(choice.await?.into_iter().next()) })
 }
 
+/// The choice `picked` answers with, or `None` when the picker was cancelled or failed. A failure is said in a
+/// notice in `cx`'s window, since a picker that never showed says nothing itself.
+pub async fn chosen<T, E: Display>(
+    picked: impl Future<Output = Result<Option<T>, E>>,
+    cx: &mut AsyncWindowContext,
+) -> Option<T> {
+    match picked.await {
+        Ok(choice) => choice,
+        Err(error) => {
+            let notice = Notification::error(error.to_string()).title(t!("Couldn't open the picker"));
+            // A window closed meanwhile has no one to tell.
+            cx.update(|window, cx| window.push_notification(notice, cx)).ok();
+            None
+        }
+    }
+}
+
 /// Shows the picker and gives what was chosen (empty when cancelled). The picker runs on the UI thread's message
 /// pump, not here.
 pub fn pick(request: Request) -> Fut<Result<Vec<String>, PickerError>> {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     {
         if let Some(answer) = fake::answer(&request) {
             return Box::pin(async move { answer });
@@ -271,7 +291,7 @@ fn default_extension(filters: &[Filter]) -> Option<&str> {
 /// What tests use instead of Windows' dialog: [`answer_with`] queues the answers the next pickers get (in
 /// order, on this thread), [`asked`] says what they were asked. A picker with no queued answer is the real one,
 /// which a headless test must not reach.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub mod fake {
     use super::{PickerError, Request};
     use std::cell::RefCell;
@@ -366,6 +386,34 @@ mod tests {
             speaking(Language::En, || PickerError::Unanswered(RecvError).to_string()),
             "The picker was closed without an answer"
         );
+    }
+
+    /// A picker's failure is said in a notice, and a choice or a cancel says nothing.
+    #[gpui_kit::test]
+    fn a_failed_picker_is_said_in_a_notice_and_a_cancel_is_not(cx: &mut gpui_kit::TestAppContext) {
+        use gpui_kit::AppContext as _;
+        use std::cell::Cell;
+        use std::rc::Rc;
+        let _guard = crate::testing::lock();
+        cx.update(crate::testing::init);
+        let (mut window, _) = crate::testing::open_window(cx, |_, cx| cx.new(|_| glint_kit::testing::Host));
+        let mut answer = |picked: Result<Option<&'static str>, PickerError>| {
+            let got = Rc::new(Cell::new(None));
+            let put = got.clone();
+            window.update(|window, cx| {
+                window
+                    .spawn(cx, async move |cx| {
+                        put.set(chosen(std::future::ready(picked), cx).await);
+                    })
+                    .detach();
+            });
+            window.run_until_parked();
+            let notices = window.update(|window, cx| window.notifications(cx).len());
+            (got.take(), notices)
+        };
+        assert_eq!(answer(Ok(Some("C:\\a"))), (Some("C:\\a"), 0));
+        assert_eq!(answer(Ok(None)), (None, 0));
+        assert_eq!(answer(Err(PickerError::Unanswered(RecvError))), (None, 1));
     }
 
     #[test]

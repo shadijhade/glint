@@ -9,6 +9,7 @@ use super::widgets::{self, Named, named, setting_row};
 use crate::explorer::same_item;
 use crate::kit::prelude::*;
 use crate::persistence;
+use crate::platform::pickers;
 use crate::{core_bridge, state, t, theme};
 use glint_model::grid::TILE_SIZES;
 use glint_model::grid::TileSize;
@@ -640,7 +641,7 @@ impl SettingsView {
             .backend
             .pick_folder(title.to_owned(), Some(start).filter(|s| !s.is_empty()), owner);
         cx.spawn_in(window, async move |_, cx| {
-            if let Ok(Some(folder)) = picked.await {
+            if let Some(folder) = pickers::chosen(picked, cx).await {
                 cx.update(|_, cx| state::update(cx, |settings| apply(settings, folder)))
                     .ok();
             }

@@ -4,7 +4,9 @@
 use super::tests::*;
 use super::*;
 use crate::explorer::fake::path_with_unit;
+use crate::platform::pickers::PickerError;
 use crate::testing;
+use async_channel::RecvError;
 use glint_model::location::Location;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -225,6 +227,20 @@ fn browse_buttons_pick_a_folder_into_the_setting_and_cancel_changes_nothing(cx: 
         Some(Role::Button)
     );
     click(&mut visual, "settings-gallery-remove-0");
+    assert_eq!(settings(&mut visual).gallery_folders, Vec::<PathBuf>::new());
+}
+
+/// Bug: the error of a picker that failed was dropped, so a Browse button seemed to do nothing.
+#[gpui_kit::test]
+fn a_browse_whose_picker_fails_says_why_and_changes_nothing(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    go_to(&mut visual, "files");
+    reveal(&mut visual, &view, "settings-button-gallery-add");
+    *lock(&fake.fail_pick) = Some(PickerError::Unanswered(RecvError));
+    click(&mut visual, "settings-button-gallery-add");
+    assert_eq!(testing::notices(&mut visual), 1);
     assert_eq!(settings(&mut visual).gallery_folders, Vec::<PathBuf>::new());
 }
 

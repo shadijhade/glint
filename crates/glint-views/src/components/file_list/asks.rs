@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 const RECENT_FRESH: Duration = Duration::from_secs(5);
 
 /// The folder picked, `None` when the picker was cancelled.
-type Picked = pickers::Fut<Result<Option<String>, PickerError>>;
+pub(crate) type Picked = pickers::Fut<Result<Option<String>, PickerError>>;
 
 /// Opens the folder picker: the dialog's title and the owner window in, the chosen folder out.
 type PickFolder = Arc<dyn Fn(String, Option<Hwnd>) -> Picked + Send + Sync>;
@@ -59,6 +59,12 @@ pub(crate) fn picking(folder: Option<&'static str>) -> impl Fn(String, Option<Hw
     move |_, _| Box::pin(async move { Ok(folder.map(str::to_owned)) })
 }
 
+/// A folder picker for [`set_services`] that fails each time, as one dropped before it answered (tests).
+#[cfg(test)]
+pub(crate) fn failing(_: String, _: Option<Hwnd>) -> Picked {
+    Box::pin(async { Err(PickerError::Unanswered(async_channel::RecvError)) })
+}
+
 fn services(cx: &App) -> Services {
     cx.try_global::<Services>().cloned().unwrap_or_default()
 }
@@ -77,31 +83,33 @@ impl Global for RecentKnown {}
 pub(crate) fn add_gallery_folder(tab: TabId, window: &mut Window, cx: &mut App) {
     let owner = core_bridge::hwnd_of(window);
     let picked = (services(cx).pick_folder)(t!("A folder for the gallery").to_string(), owner);
-    cx.spawn(async move |cx| {
-        let Ok(Some(folder)) = picked.await else {
-            return;
-        };
-        // The picker names the folder as text.
-        let folder = PathBuf::from(folder);
-        cx.update(|cx| {
-            state::update(cx, |settings| {
-                if !settings.gallery_folders.iter().any(|f| same_item(f, &folder)) {
-                    settings.gallery_folders.push(folder);
-                }
-            });
-            if let Some(explorer) = crate::explorer::try_explorer(cx) {
-                explorer.update(cx, |explorer, cx| {
-                    let here = explorer
-                        .tab(tab)
-                        .is_some_and(|t| t.location.is_gallery() && t.find.is_none());
-                    if here {
-                        explorer.reload(Some(tab), cx).detach();
+    window
+        .spawn(cx, async move |cx| {
+            let Some(folder) = pickers::chosen(picked, cx).await else {
+                return;
+            };
+            // The picker names the folder as text.
+            let folder = PathBuf::from(folder);
+            cx.update(|_, cx| {
+                state::update(cx, |settings| {
+                    if !settings.gallery_folders.iter().any(|f| same_item(f, &folder)) {
+                        settings.gallery_folders.push(folder);
                     }
                 });
-            }
-        });
-    })
-    .detach();
+                if let Some(explorer) = crate::explorer::try_explorer(cx) {
+                    explorer.update(cx, |explorer, cx| {
+                        let here = explorer
+                            .tab(tab)
+                            .is_some_and(|t| t.location.is_gallery() && t.find.is_none());
+                        if here {
+                            explorer.reload(Some(tab), cx).detach();
+                        }
+                    });
+                }
+            })
+            .ok();
+        })
+        .detach();
 }
 
 /// Whether Windows is set not to keep recently opened items. Asked off the UI thread; until it answers (and

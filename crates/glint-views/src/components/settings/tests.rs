@@ -48,6 +48,8 @@ pub struct Fake {
     pub tools: Mutex<Vec<ToolInfo>>,
     /// The next answers of the pickers, in order (`None` is "cancelled").
     pub picks: Mutex<VecDeque<Option<String>>>,
+    /// How the next picker fails, before any answer in `picks` is taken.
+    pub fail_pick: Mutex<Option<PickerError>>,
     pub integration_available: bool,
     pub fail_next: Mutex<Option<IndexError>>,
     /// How turning instant search off fails next.
@@ -73,6 +75,7 @@ impl Fake {
                 tool("7zip", "7-Zip", None),
             ]),
             picks: Mutex::new(VecDeque::new()),
+            fail_pick: Mutex::new(None),
             integration_available: true,
             fail_next: Mutex::new(None),
             fail_disable: Mutex::new(None),
@@ -89,6 +92,9 @@ impl Fake {
 
     fn pick(&self, what: &str) -> Fut<Option<String>, PickerError> {
         self.said(what);
+        if let Some(error) = lock(&self.fail_pick).take() {
+            return ready(Err(error));
+        }
         ready(Ok(lock(&self.picks).pop_front().flatten()))
     }
 

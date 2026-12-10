@@ -314,7 +314,7 @@ impl Workspace {
             .owner(core_bridge::hwnd_of(window));
         let picked = pickers::open_folder(options);
         cx.spawn_in(window, async move |this, cx| {
-            if let Ok(Some(folder)) = picked.await {
+            if let Some(folder) = pickers::chosen(picked, cx).await {
                 // The folder picker names its folder as text.
                 this.update(cx, |_, cx| Self::send_to(paths, Path::new(&folder), kind, cx))
                     .ok();

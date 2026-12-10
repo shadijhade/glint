@@ -146,25 +146,26 @@ impl ExportDialog {
         let name = base_name(&self.to).to_string();
         let start = self.folder.clone();
         let picked = self.backend.pick_save(owner, start, name);
-        cx.spawn(async move |this, cx| {
-            if let Ok(Some(path)) = picked.await {
-                this.update(cx, |this, cx| {
-                    // The paths are written from where the file is (core says the same): in the folder or above it.
-                    let base = std::path::Path::new(&path)
-                        .parent()
-                        .and_then(std::path::Path::to_str)
-                        .map(str::to_owned);
-                    this.refused = base
-                        .and_then(|base| glint_core::marks::export::rest_under(&base, &this.folder))
-                        .is_none();
-                    if !this.refused {
-                        this.to = path;
-                        this.chosen = true;
-                    }
-                    cx.notify();
-                })
-                .ok();
-            }
+        cx.spawn_in(window, async move |this, cx| {
+            let Some(path) = pickers::chosen(picked, cx).await else {
+                return;
+            };
+            this.update(cx, |this, cx| {
+                // The paths are written from where the file is (core says the same): in the folder or above it.
+                let base = std::path::Path::new(&path)
+                    .parent()
+                    .and_then(std::path::Path::to_str)
+                    .map(str::to_owned);
+                this.refused = base
+                    .and_then(|base| glint_core::marks::export::rest_under(&base, &this.folder))
+                    .is_none();
+                if !this.refused {
+                    this.to = path;
+                    this.chosen = true;
+                }
+                cx.notify();
+            })
+            .ok();
         })
         .detach();
     }
@@ -426,7 +427,7 @@ mod tests {
     struct Fake {
         answer: Mutex<Result<u64, CoreError>>,
         hang: bool,
-        picks: Option<String>,
+        picks: Result<Option<String>, CoreError>,
         asked: Mutex<Vec<Asked>>,
     }
 
@@ -435,7 +436,17 @@ mod tests {
             Arc::new(Self {
                 answer: Mutex::new(answer),
                 hang,
-                picks: picks.map(String::from),
+                picks: Ok(picks.map(String::from)),
+                asked: Mutex::new(Vec::new()),
+            })
+        }
+
+        /// A backend whose picker fails with `reason`.
+        fn picker_fails(reason: &str) -> Arc<Self> {
+            Arc::new(Self {
+                answer: Mutex::new(Ok(0)),
+                hang: false,
+                picks: Err(CoreError::failed(reason)),
                 asked: Mutex::new(Vec::new()),
             })
         }
@@ -448,7 +459,7 @@ mod tests {
     impl Backend for Fake {
         fn pick_save(&self, _: Option<Hwnd>, _: String, _: String) -> Fut<Option<String>, CoreError> {
             let picked = self.picks.clone();
-            Box::pin(async move { Ok(picked) })
+            Box::pin(async move { picked })
         }
 
         fn export(
@@ -508,6 +519,17 @@ mod tests {
             "C:\\mine.jsonl",
             "a name the person chose stays"
         );
+    }
+
+    /// Bug: the error of a picker that failed was dropped, so Choose… seemed to do nothing.
+    #[gpui_kit::test]
+    fn a_picker_that_fails_says_why_and_keeps_the_file(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let fake = Fake::picker_fails("The parameter is incorrect.");
+        let (mut visual, view) = opened(cx, &fake, "C:\\Docs");
+        click(&mut visual, "marks-export-choose");
+        assert_eq!(testing::notices(&mut visual), 1);
+        assert_eq!(to(&mut visual, &view), JSONL, "the file stays the one in the folder");
     }
 
     #[gpui_kit::test]

@@ -12,6 +12,7 @@
 use super::action_run::CoreError;
 use super::{main_action, show};
 use crate::kit::prelude::*;
+use crate::platform::pickers;
 use crate::{core_bridge, i18n, state, t, theme};
 use glint_core::marks::{ImportOptions, ImportPlan};
 use glint_model::format::{format_date, plural};
@@ -173,14 +174,15 @@ impl ImportDialog {
     /// Asks for XYplorer's folder and plans again with it.
     fn choose_base(&mut self, window: &Window, cx: &mut Context<Self>) {
         let picking = self.backend.pick_folder(core_bridge::hwnd_of(window));
-        cx.spawn(async move |this, cx| {
-            if let Ok(Some(folder)) = picking.await {
-                this.update(cx, |this, cx| {
-                    this.options.base = Some(folder);
-                    this.plan_again(cx);
-                })
-                .ok();
-            }
+        cx.spawn_in(window, async move |this, cx| {
+            let Some(folder) = pickers::chosen(picking, cx).await else {
+                return;
+            };
+            this.update(cx, |this, cx| {
+                this.options.base = Some(folder);
+                this.plan_again(cx);
+            })
+            .ok();
         })
         .detach();
     }
@@ -350,7 +352,7 @@ pub fn open_with(window: &mut Window, cx: &mut App, source: Option<String>, back
         let picking = backend.pick(core_bridge::hwnd_of(window));
         window
             .spawn(cx, async move |cx| {
-                let Ok(Some(source)) = picking.await else {
+                let Some(source) = pickers::chosen(picking, cx).await else {
                     return;
                 };
                 if source.trim().is_empty() {
@@ -365,5 +367,7 @@ pub fn open_with(window: &mut Window, cx: &mut App, source: Option<String>, back
     }
 }
 
+#[cfg(test)]
+mod picking_tests;
 #[cfg(test)]
 mod tests;
