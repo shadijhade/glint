@@ -179,7 +179,7 @@ fn an_install_that_did_not_take_waits_for_restart_now(cx: &mut TestAppContext) {
     rig.fake.serve("0.99.0", SIG_GOOD);
     turn_clock(SETTLE);
     start(cx, &rig);
-    settle(cx, |cx| read(cx, &rig, |u| *u.install_state() == Install::Ready));
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
     idle(cx);
     assert!(runs(&rig).is_empty(), "not again unseen, in the tray");
     assert!(

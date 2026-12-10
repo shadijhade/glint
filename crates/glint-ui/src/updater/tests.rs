@@ -1,6 +1,7 @@
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::*;
 use crate::testing;
+use crate::updater::feed::InstallerRef;
 use crate::updater::model::UpdaterEvent;
 use crate::updater::source::{DownloadError, FetchError, Fut, Piece, Sink};
 use reqwest::StatusCode;
@@ -46,6 +47,19 @@ pub(super) fn manifest_for(version: &str, signature: &str) -> String {
     )
 }
 
+/// What a check finds in [`manifest_for`]'s feed, for the setup program's copy.
+pub(super) fn offered(version: &str, signature: &str) -> Available {
+    Available {
+        version: version.to_string(),
+        url: Available::release_page(version),
+        notes: None,
+        installer: Some(InstallerRef {
+            url: format!("{RELEASES}/download/v{version}/Glint_{version}_x64-setup.exe"),
+            signature: signature.to_string(),
+        }),
+    }
+}
+
 /// How a fake request fails.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Failure {
@@ -89,6 +103,8 @@ pub(crate) struct Fake {
     asked: Mutex<Vec<String>>,
     /// Where each download was asked to start.
     pub(super) froms: Mutex<Vec<u64>>,
+    /// How many downloads have ended, however they ended.
+    finished: Arc<AtomicUsize>,
 }
 
 impl Fake {
@@ -102,6 +118,7 @@ impl Fake {
             metered: Mutex::new(false),
             asked: Mutex::new(Vec::new()),
             froms: Mutex::new(Vec::new()),
+            finished: Arc::new(AtomicUsize::new(0)),
         })
     }
 
@@ -111,6 +128,10 @@ impl Fake {
 
     pub(super) fn downloads(&self) -> usize {
         self.asked().iter().filter(|a| a.starts_with("download")).count()
+    }
+
+    pub(super) fn finished(&self) -> usize {
+        self.finished.load(AtomicOrdering::SeqCst)
     }
 
     /// Both the feed and GitHub fail as `failure` says.
@@ -158,23 +179,29 @@ impl Source for Fake {
         } else {
             0
         };
+        let finished = self.finished.clone();
         Box::pin(async move {
-            sink(Piece::Start {
-                from: start as u64,
-                total: Some(payload.len() as u64),
-            })?;
-            // Four pieces, so progress has steps (and a download that breaks off has kept three of them).
-            let rest = &payload[start..];
-            let size = rest.len().div_ceil(4).max(1);
-            for (i, piece) in rest.chunks(size).enumerate() {
-                if i == 3
-                    && let Some(failure) = failure
-                {
-                    return Err(failure.error("The download").await.into());
+            let streamed = async {
+                sink(Piece::Start {
+                    from: start as u64,
+                    total: Some(payload.len() as u64),
+                })?;
+                // Four pieces, so progress has steps (and a download that breaks off has kept three of them).
+                let rest = &payload[start..];
+                let size = rest.len().div_ceil(4).max(1);
+                for (i, piece) in rest.chunks(size).enumerate() {
+                    if i == 3
+                        && let Some(failure) = failure
+                    {
+                        return Err(failure.error("The download").await.into());
+                    }
+                    sink(Piece::Bytes(piece))?;
                 }
-                sink(Piece::Bytes(piece))?;
+                Ok(())
             }
-            Ok(())
+            .await;
+            finished.fetch_add(1, AtomicOrdering::SeqCst);
+            streamed
         })
     }
 

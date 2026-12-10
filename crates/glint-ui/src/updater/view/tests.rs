@@ -84,7 +84,7 @@ fn the_header_button_restarts_once_the_update_is_in(cx: &mut TestAppContext) {
     });
     rig.fake.serve("0.99.0", SIG_GOOD);
     visual.update(|_, cx| rig.updater.update(cx, |u, cx| u.check(false, cx)));
-    wait_for(&mut visual, &rig, |u| *u.install_state() == Install::Ready);
+    wait_for(&mut visual, &rig, |u| u.install_state() == Install::Ready);
     visual.update(|_, cx| bar.update(cx, |_, cx| cx.notify()));
     visual.run_until_parked();
     assert_eq!(button(&mut visual), Button::Labelled("Restart to update".to_string()));
@@ -100,6 +100,28 @@ fn the_header_button_restarts_once_the_update_is_in(cx: &mut TestAppContext) {
         std::thread::sleep(Duration::from_millis(5));
     }
     assert_eq!(*rig.quit.borrow(), 1, "a click restarts into it");
+}
+
+#[gpui_kit::test]
+fn a_replaced_download_takes_its_progress_notice_away_even_unseen(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    cx.executor().allow_parking();
+    cx.update(testing::init);
+    let (mut visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| Bar));
+    let count = |visual: &mut VisualTestContext| visual.update(|window, cx| window.notifications(cx).len());
+    let downloading = UpdaterEvent::Downloading {
+        version: "0.98.0".into(),
+        percent: Some(40),
+    };
+    visual.update(|window, cx| show(&downloading, window, cx));
+    testing::settle_notifications(&mut visual);
+    assert_eq!(count(&mut visual), 1);
+    // The window went to the tray before a newer version took the download's place.
+    pretend_hidden(true);
+    visual.update(|window, cx| show(&UpdaterEvent::Replaced, window, cx));
+    testing::settle_notifications(&mut visual);
+    pretend_hidden(false);
+    assert_eq!(count(&mut visual), 0, "no progress stays behind for when it is back");
 }
 
 #[gpui_kit::test]
@@ -192,6 +214,7 @@ fn every_notice_can_be_shown(cx: &mut TestAppContext) {
             version: "0.99.0".into(),
             waiting: false,
         },
+        UpdaterEvent::Replaced,
         UpdaterEvent::Installing {
             version: "0.99.0".into(),
         },

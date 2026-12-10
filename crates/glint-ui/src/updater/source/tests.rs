@@ -222,7 +222,11 @@ fn the_real_release_reads_resumes_and_passes_its_signature() {
         Box::new(move |piece| locked(&target).take(piece, &progress))
     };
     block(source.download(installer.url.clone(), 0, sink)).expect("it downloads");
-    let part = locked(&target).finish().expect("bytes arrived");
+    let (received, part) = {
+        let mut target = locked(&target);
+        (target.close(), target.part().to_path_buf())
+    };
+    assert_eq!(received, Some(size));
     assert_eq!(std::fs::metadata(&part).map(|m| m.len()).ok(), Some(size));
     verify_file(&part, &installer.signature, PUBLIC_KEY, &found.version).expect("signed with Glint's key");
     let _ = std::fs::remove_dir_all(dir);

@@ -1,5 +1,5 @@
 use super::feed::parse_version;
-use super::model::{Marks, percent};
+use super::model::{Marks, locked, percent};
 use super::signature::verify_file;
 use super::source::Piece;
 use crate::persistence;
@@ -7,6 +7,7 @@ use semver::Version;
 use serde::{Deserialize, Serialize};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// No Glint setup program is anywhere near this big; a longer download is cut off.
@@ -42,6 +43,9 @@ pub(crate) enum PartError {
     /// Bytes came before the piece that says where the download starts.
     #[error("the download sent bytes before it started")]
     NotStarted,
+    /// A newer version took the place of the one the download is for, so it may no longer write ([`Tickets`]).
+    #[error("the update it was for isn't offered any more")]
+    Withdrawn,
 }
 
 /// Why a checked download couldn't be kept for a later start ([`keep_ready`]).
@@ -85,7 +89,7 @@ impl Target {
     pub(super) fn new(dir: &Path, name: &str) -> Self {
         Self {
             dir: dir.to_path_buf(),
-            part: dir.join(format!("{name}.part")),
+            part: part_path(dir, name),
             file: None,
             received: 0,
             total: None,
@@ -161,16 +165,48 @@ impl Target {
         }
     }
 
-    /// Closes the part, flushed to disk, and says where it is (none when nothing arrived).
-    pub(super) fn finish(&mut self) -> Option<PathBuf> {
+    /// Closes the part, flushed to disk, and says how many bytes it holds (none when the download never started).
+    pub(super) fn close(&mut self) -> Option<u64> {
         let file = self.file.take()?;
         let _ = file.sync_all();
-        drop(file);
-        if self.received == 0 {
-            let _ = std::fs::remove_file(&self.part);
-            return None;
-        }
-        Some(self.part.clone())
+        Some(self.received)
+    }
+
+    pub(super) fn part(&self) -> &Path {
+        &self.part
+    }
+}
+
+/// Which download may write in the updates folder. Each download takes a ticket, and the next one, or
+/// [`Tickets::void`], takes it back. A download writes its part, its checked file and `ready.json` only while it holds
+/// the lock with the current ticket, so nothing it writes lands after the model moved on and cleared away what it left.
+#[derive(Clone, Default)]
+pub(super) struct Tickets(Arc<Mutex<u64>>);
+
+impl Tickets {
+    /// The ticket of a new download.
+    pub(super) fn take(&self) -> u64 {
+        let mut current = locked(&self.0);
+        *current += 1;
+        *current
+    }
+
+    /// Takes back the current ticket, then runs `clear` while no download can write.
+    pub(super) fn void(&self, clear: impl FnOnce()) {
+        let mut current = locked(&self.0);
+        *current += 1;
+        clear();
+    }
+
+    /// Whether `ticket` is the current one, which it may not be a moment later.
+    pub(super) fn is_current(&self, ticket: u64) -> bool {
+        *locked(&self.0) == ticket
+    }
+
+    /// Runs `write` holding the lock, when `ticket` is the current one; none when it isn't.
+    pub(super) fn write<T>(&self, ticket: u64, write: impl FnOnce() -> T) -> Option<T> {
+        let current = locked(&self.0);
+        (*current == ticket).then(write)
     }
 }
 
@@ -199,6 +235,19 @@ pub(super) fn file_name(url: &str) -> String {
 /// Removes a downloaded setup program (or a part of one).
 pub(super) fn remove_download(path: &Path) {
     let _ = std::fs::remove_file(path);
+}
+
+/// Removes what a download of the setup program called `name` left in the updates folder: its part, the checked file
+/// and `ready.json`.
+pub(super) fn clear_download(dir: &Path, name: &str) {
+    remove_download(&part_path(dir, name));
+    remove_download(&dir.join(name));
+    forget_ready(dir);
+}
+
+/// Where the setup program called `name` comes in: `<name>.part`.
+fn part_path(dir: &Path, name: &str) -> PathBuf {
+    dir.join(format!("{name}.part"))
 }
 
 /// Puts the checked download in its place (`<name>`, without `.part`) and writes `ready.json` beside it.

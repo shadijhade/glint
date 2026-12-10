@@ -42,9 +42,10 @@ fn on_screen(window: &Window) -> bool {
 }
 
 /// Words an event as a notice in `window`, the main window. Call it from the subscription to the model. While the
-/// window is hidden the notice waits for it ([`window_active`]), and an offer is said by Windows meanwhile.
+/// window is hidden the notice waits for it ([`window_active`]), and an offer is said by Windows meanwhile. A progress
+/// notice that ends goes at once, shown or not.
 pub(crate) fn show(event: &UpdaterEvent, window: &mut Window, cx: &mut App) {
-    if on_screen(window) {
+    if on_screen(window) || matches!(event, UpdaterEvent::Replaced) {
         push(event, window, cx);
     } else {
         hold(event, window, cx);
@@ -142,7 +143,9 @@ fn push(event: &UpdaterEvent, window: &mut Window, cx: &mut App) {
     match event {
         UpdaterEvent::Found { version, offer } => push_found(version, *offer, window, cx),
         UpdaterEvent::Ready { version, waiting: true } => push_waiting(version, window, cx),
-        UpdaterEvent::Ready { waiting: false, .. } => window.remove_notification::<ProgressToast>(cx),
+        UpdaterEvent::Ready { waiting: false, .. } | UpdaterEvent::Replaced => {
+            window.remove_notification::<ProgressToast>(cx);
+        }
         UpdaterEvent::Updated { version } => {
             let version = version.clone();
             window.push_notification(
@@ -265,8 +268,9 @@ pub(crate) fn update_button(cx: &App) -> Option<AnyElement> {
     if updater.fetching_quietly() {
         return None;
     }
-    let ready = *updater.install_state() == Install::Ready && updater.downloaded().is_some();
-    let working = updater.install_state().working();
+    let install = updater.install_state();
+    let ready = install == Install::Ready;
+    let working = install.working();
     let t = theme::tokens(cx).clone();
     let (label, tip) = if ready {
         (

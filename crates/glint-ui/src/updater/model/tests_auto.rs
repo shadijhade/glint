@@ -2,9 +2,43 @@ use super::*;
 use crate::testing;
 use crate::updater::files::READY_FILE;
 use crate::updater::tests::{
-    Failure, Rig, SIG_GOOD, Setup, check, idle, install, lock, read, rig, rig_with, runs, settle, start, tick,
-    turn_clock,
+    Failure, Rig, SIG_GOOD, SIG_OLD_VERSION, Setup, check, idle, install, lock, offered, read, rig, rig_with, runs,
+    settle, start, tick, turn_clock,
 };
+
+#[gpui_kit::test]
+fn a_newer_version_found_while_one_comes_in_by_itself_comes_in_instead(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto());
+    cx.update(|cx| {
+        rig.updater.update(cx, |u, cx| {
+            u.found(Ok(Some(offered("0.98.0", SIG_OLD_VERSION))), false, cx);
+            u.found(Ok(Some(offered("0.99.0", SIG_GOOD))), false, cx);
+        });
+    });
+    settle(cx, |cx| {
+        rig.fake.finished() == 2 && read(cx, &rig, |u| u.install_state() == Install::Ready)
+    });
+    idle(cx);
+    assert!(
+        matches!(
+            rig.events.borrow().as_slice(),
+            [UpdaterEvent::Ready { version, waiting: true }] if version == "0.99.0"
+        ),
+        "{:?}",
+        rig.events.borrow()
+    );
+    let work = rig.dir.join("work");
+    assert_eq!(
+        read(cx, &rig, |u| u.downloaded().map(Path::to_path_buf)),
+        Some(work.join("Glint_0.99.0_x64-setup.exe"))
+    );
+    assert!(!work.join("Glint_0.98.0_x64-setup.exe").exists());
+    assert!(!work.join("Glint_0.98.0_x64-setup.exe.part").exists());
+    let record = std::fs::read_to_string(work.join(READY_FILE)).unwrap_or_default();
+    assert!(record.contains("\"version\": \"0.99.0\""), "{record}");
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
 
 #[gpui_kit::test]
 fn an_update_comes_in_by_itself_says_it_is_ready_and_restarts_on_a_click(cx: &mut TestAppContext) {
@@ -12,7 +46,7 @@ fn an_update_comes_in_by_itself_says_it_is_ready_and_restarts_on_a_click(cx: &mu
     let rig = rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto());
     rig.fake.serve("0.99.0", SIG_GOOD);
     check(cx, &rig, false);
-    settle(cx, |cx| read(cx, &rig, |u| *u.install_state() == Install::Ready));
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
     // No progress notices for a download nobody asked for, and nothing runs until someone says so.
     assert!(
         matches!(
@@ -39,7 +73,7 @@ fn turning_automatic_updates_on_fetches_an_update_already_known(cx: &mut TestApp
     check(cx, &rig, false);
     assert_eq!(rig.fake.downloads(), 0, "off: it only says so");
     cx.update(|cx| rig.updater.update(cx, |u, cx| u.set_auto(true, cx)));
-    settle(cx, |cx| read(cx, &rig, |u| *u.install_state() == Install::Ready));
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
     assert_eq!(rig.fake.downloads(), 1);
     let _ = std::fs::remove_dir_all(&rig.dir);
 }
@@ -86,7 +120,7 @@ fn a_download_by_itself_that_breaks_off_is_offered_and_tried_again_later(cx: &mu
     assert_eq!(rig.fake.downloads(), 1, "not again within ten minutes");
     turn_clock(RETRY_AFTER);
     tick(cx, &rig);
-    settle(cx, |cx| read(cx, &rig, |u| *u.install_state() == Install::Ready));
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
     assert_eq!(rig.fake.downloads(), 2);
     let _ = std::fs::remove_dir_all(&rig.dir);
 }
@@ -97,7 +131,7 @@ fn a_ready_update_installs_silently_when_glint_quits(cx: &mut TestAppContext) {
     let rig = rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto());
     rig.fake.serve("0.99.0", SIG_GOOD);
     check(cx, &rig, false);
-    settle(cx, |cx| read(cx, &rig, |u| *u.install_state() == Install::Ready));
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
     assert!(cx.update(|cx| rig.updater.update(cx, |u, _| u.install_on_quit())));
     let runs = runs(&rig);
     assert_eq!(runs.len(), 1);
@@ -120,7 +154,7 @@ fn nothing_installs_on_the_way_out_when_it_should_not(cx: &mut TestAppContext) {
     rig.say_yes.set(false);
     check(cx, &rig, true);
     install(cx, &rig);
-    settle(cx, |cx| read(cx, &rig, |u| *u.install_state() == Install::Ready));
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
     assert!(!quit_installs(cx, &rig));
     // On, but Windows is signing out, or another process runs this Glint.exe.
     cx.update(|cx| rig.updater.update(cx, |u, cx| u.set_auto(true, cx)));
@@ -146,7 +180,7 @@ fn a_checked_update_waits_through_a_restart_and_goes_once_installed(cx: &mut Tes
     let first = rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto());
     first.fake.serve("0.99.0", SIG_GOOD);
     check(cx, &first, false);
-    settle(cx, |cx| read(cx, &first, |u| *u.install_state() == Install::Ready));
+    settle(cx, |cx| read(cx, &first, |u| u.install_state() == Install::Ready));
     settle(cx, |_| {
         std::fs::read_to_string(first.dir.join("updater.json")).is_ok_and(|t| t.contains("0.99.0"))
     });
@@ -161,7 +195,7 @@ fn a_checked_update_waits_through_a_restart_and_goes_once_installed(cx: &mut Tes
     start(cx, &again);
     settle(cx, |cx| {
         read(cx, &again, |u| {
-            *u.install_state() == Install::Ready && !matches!(u.status(), Status::Checking)
+            u.install_state() == Install::Ready && !matches!(u.status(), Status::Checking)
         })
     });
     assert_eq!(again.fake.downloads(), 0);
@@ -235,7 +269,7 @@ fn an_update_waits_once_the_window_was_opened_or_while_something_goes_on(cx: &mu
     turn_clock(SETTLE);
     cx.update(|cx| opened.updater.update(cx, Updater::window_shown));
     check(cx, &opened, false);
-    settle(cx, |cx| read(cx, &opened, |u| *u.install_state() == Install::Ready));
+    settle(cx, |cx| read(cx, &opened, |u| u.install_state() == Install::Ready));
     idle(cx);
     assert_eq!(runs(&opened), Vec::<(PathBuf, String)>::new());
     assert!(
@@ -258,7 +292,7 @@ fn an_update_waits_once_the_window_was_opened_or_while_something_goes_on(cx: &mu
     busy.busy.set(true);
     turn_clock(SETTLE);
     check(cx, &busy, false);
-    settle(cx, |cx| read(cx, &busy, |u| *u.install_state() == Install::Ready));
+    settle(cx, |cx| read(cx, &busy, |u| u.install_state() == Install::Ready));
     idle(cx);
     assert!(runs(&busy).is_empty(), "a copy is running");
     // The copy ends; the next tick installs it.

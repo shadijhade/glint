@@ -4,7 +4,7 @@ use crate::updater::files::READY_FILE;
 use crate::updater::source::FetchError;
 use crate::updater::tests::{
     CLOCK, Failure, INSTALLER, SIG_GOOD, SIG_NO_VERSION, SIG_OLD_VERSION, SIG_OTHER_KEY, Setup, check, idle, install,
-    lock, manifests, read, rig, rig_with, runs, settle, start, tick, turn_clock,
+    lock, manifests, offered, read, rig, rig_with, runs, settle, start, tick, turn_clock,
 };
 use reqwest::StatusCode;
 use std::sync::atomic::Ordering as AtomicOrdering;
@@ -63,6 +63,59 @@ fn a_newer_release_takes_the_place_of_the_one_offered(cx: &mut TestAppContext) {
         read(cx, &rig, |u| u.available().map(|a| a.version.clone())).as_deref(),
         Some("0.99.0")
     );
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
+fn a_download_overtaken_by_a_newer_version_is_dropped_with_its_files(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);
+    rig.fake.serve("0.98.0", SIG_OLD_VERSION);
+    check(cx, &rig, false);
+    // Install starts 0.98.0's download, and a check finds 0.99.0 before it is in.
+    cx.update(|cx| {
+        rig.updater.update(cx, |u, cx| {
+            u.install(cx);
+            u.found(Ok(Some(offered("0.99.0", SIG_GOOD))), false, cx);
+        });
+    });
+    settle(cx, |_| rig.fake.finished() == 1);
+    idle(cx);
+    assert_eq!(
+        read(cx, &rig, |u| u.available().map(|a| a.version.clone())).as_deref(),
+        Some("0.99.0")
+    );
+    assert_eq!(
+        read(cx, &rig, |u| u.downloaded().map(Path::to_path_buf)),
+        None,
+        "0.98.0's file never waits as 0.99.0's"
+    );
+    let work = rig.dir.join("work");
+    for left in [
+        "Glint_0.98.0_x64-setup.exe",
+        "Glint_0.98.0_x64-setup.exe.part",
+        READY_FILE,
+    ] {
+        assert!(!work.join(left).exists(), "{left} was left");
+    }
+    // Its progress notice goes, 0.99.0 is told about, and 0.98.0 is never said to be ready.
+    assert!(
+        matches!(
+            rig.events.borrow().as_slice(),
+            [
+                UpdaterEvent::Found { version: first, .. },
+                UpdaterEvent::Downloading { percent: Some(0), .. },
+                UpdaterEvent::Replaced,
+                UpdaterEvent::Found { version: newer, offer: Offer::Install },
+            ] if first == "0.98.0" && newer == "0.99.0"
+        ),
+        "{:?}",
+        rig.events.borrow()
+    );
+    // Install now gets 0.99.0's own file, and runs it.
+    install(cx, &rig);
+    settle(cx, |_| *rig.quit.borrow() == 1);
+    assert_eq!(runs(&rig)[0].0, work.join("Glint_0.99.0_x64-setup.exe"));
     let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
@@ -306,7 +359,7 @@ fn a_bad_signature_is_refused_and_nothing_runs(cx: &mut TestAppContext) {
         assert!(runs(&rig).is_empty(), "a refused update must not run");
         assert_eq!(*rig.asked.borrow(), 0, "nothing to ask about");
         assert_eq!(*rig.quit.borrow(), 0);
-        assert_eq!(read(cx, &rig, |u| u.install_state().clone()), Install::None);
+        assert_eq!(read(cx, &rig, Updater::install_state), Install::None);
         // The refused file is gone, and the person can still get it by hand.
         assert!(read(cx, &rig, |u| u.downloaded().is_none()));
         let work = rig.dir.join("work");
@@ -394,7 +447,7 @@ fn saying_no_to_the_questions_keeps_the_download_and_install_asks_again(cx: &mut
     rig.say_yes.set(false);
     check(cx, &rig, true);
     install(cx, &rig);
-    settle(cx, |cx| read(cx, &rig, |u| *u.install_state() == Install::Ready));
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
     assert_eq!(*rig.asked.borrow(), 1);
     assert!(runs(&rig).is_empty(), "the copy that is still running said no");
     assert_eq!(*rig.quit.borrow(), 0);
@@ -438,7 +491,7 @@ fn a_file_swapped_after_it_was_checked_is_not_run(cx: &mut TestAppContext) {
     rig.say_yes.set(false);
     check(cx, &rig, true);
     install(cx, &rig);
-    settle(cx, |cx| read(cx, &rig, |u| *u.install_state() == Install::Ready));
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
     // Someone replaces the checked file while the question is open.
     let path = read(cx, &rig, |u| u.downloaded().map(Path::to_path_buf)).expect("the checked file");
     std::fs::write(&path, b"MZ something else entirely").expect("swap");

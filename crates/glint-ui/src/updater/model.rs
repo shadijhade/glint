@@ -1,7 +1,7 @@
 use super::feed::{Available, InstallerRef, parse_version};
 use super::files::{
-    KeepError, PartError, ReadyRecord, STALE_AFTER, Target, file_name, forget_ready, keep_or_clear, keep_ready,
-    read_marks, remove_download, sweep,
+    KeepError, PartError, ReadyRecord, STALE_AFTER, Target, Tickets, clear_download, file_name, forget_ready,
+    keep_or_clear, keep_ready, read_marks, remove_download, sweep,
 };
 use super::installer::{LaunchError, Launcher, Relaunch, installer_parameters};
 use super::signature::{Refusal, verify_file};
@@ -152,6 +152,8 @@ pub(crate) enum UpdaterEvent {
     Updated { version: String },
     /// The download the person asked for goes on: `percent` when the size is known.
     Downloading { version: String, percent: Option<u8> },
+    /// The download the person asked for stopped, because a newer version took the offer's place.
+    Replaced,
     /// The setup program (or Scoop) is starting and Glint is about to quit.
     Installing { version: String },
     /// Installing didn't work. `url` is the release page, for downloading it by hand.
@@ -306,13 +308,10 @@ pub(crate) struct Updater {
     hooks: Hooks,
     config: Config,
     current: Version,
-    available: Option<Available>,
+    offer: Option<Offered>,
     status: Status,
-    install: Install,
     /// Why the last install failed, shown in About.
     install_error: Option<Arc<InstallError>>,
-    /// The downloaded, checked setup program.
-    ready: Option<PathBuf>,
     marks: Marks,
     /// How many times the marks were saved, and the newest save on disk: writes land in order.
     marks_saved: u64,
@@ -320,7 +319,8 @@ pub(crate) struct Updater {
     /// Updates install by themselves (Settings → About): downloaded in the background, installed on quitting or
     /// after a start in the tray.
     pub(super) auto: bool,
-    fetch: Fetch,
+    /// Which download may write in the updates folder.
+    tickets: Tickets,
     /// A version whose download was refused (its signature): it isn't fetched again by itself.
     refused: Option<String>,
     /// A version whose install was started before and didn't take: it installs again only when asked.
@@ -334,13 +334,47 @@ pub(crate) struct Updater {
     tray: Tray,
 }
 
-/// What the download going on is for.
-#[derive(Default)]
-struct Fetch {
-    /// Glint started it itself: no progress notices, and it waits once it is in.
-    quiet: bool,
-    /// Glint restarts as soon as the download is in (Install, or Restart now while it was coming).
-    restart_when_ready: bool,
+/// The newer version on offer, with how far getting it has come. Its download, the download's check and the checked
+/// file belong to it, so a newer offer takes their place along with it.
+struct Offered {
+    available: Available,
+    stage: Stage,
+}
+
+/// How far the offered version has come.
+enum Stage {
+    /// Nothing downloaded: no try yet, or the last one failed.
+    Idle,
+    /// Coming in: `received` bytes of `total`, when the server said.
+    Downloading {
+        job: Job,
+        received: u64,
+        total: Option<u64>,
+    },
+    /// In, with its signature being checked.
+    Checking { job: Job },
+    /// Downloaded and checked against this offer's signature: the setup program waits at this path.
+    Ready(PathBuf),
+    /// The setup program (or Scoop) is starting, and Glint quits once it has.
+    Launching,
+}
+
+/// A download under way.
+#[derive(Clone, Copy)]
+struct Job {
+    /// The ticket it writes with ([`Tickets`]): its result counts only while this is the offer's.
+    ticket: u64,
+    by: By,
+}
+
+/// Who started a download.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum By {
+    /// Glint, in the background: no progress notices, and it waits once it is in.
+    Glint,
+    /// The person (Install, or Restart now while it came in): its progress shows, and Glint restarts into it once it
+    /// is in.
+    Person,
 }
 
 /// Where a start in the tray stands.
@@ -371,16 +405,14 @@ impl Updater {
             hooks,
             config,
             current,
-            available: None,
+            offer: None,
             status,
-            install: Install::None,
             install_error: None,
-            ready: None,
             marks: Marks::default(),
             marks_saved: 0,
             marks_written: Arc::new(Mutex::new(0)),
             auto: false,
-            fetch: Fetch::default(),
+            tickets: Tickets::default(),
             refused: None,
             failed_before: None,
             last_check: None,
@@ -397,7 +429,7 @@ impl Updater {
     /// The newer version, once one is found.
     #[must_use]
     pub(crate) fn available(&self) -> Option<&Available> {
-        self.available.as_ref()
+        self.offer.as_ref().map(|offer| &offer.available)
     }
 
     /// How the last check went.
@@ -406,10 +438,31 @@ impl Updater {
         &self.status
     }
 
-    /// How far installing has got.
+    /// How far installing the offered version has got.
     #[must_use]
-    pub(crate) fn install_state(&self) -> &Install {
-        &self.install
+    pub(crate) fn install_state(&self) -> Install {
+        match self.stage() {
+            None | Some(Stage::Idle) => Install::None,
+            Some(&Stage::Downloading { received, total, .. }) => Install::Downloading { received, total },
+            Some(Stage::Checking { .. }) => Install::Verifying,
+            Some(Stage::Ready(_)) => Install::Ready,
+            Some(Stage::Launching) => Install::Launching,
+        }
+    }
+
+    fn stage(&self) -> Option<&Stage> {
+        self.offer.as_ref().map(|offer| &offer.stage)
+    }
+
+    /// Whether a version is on offer with nothing downloaded for it.
+    fn idle(&self) -> bool {
+        matches!(self.stage(), Some(Stage::Idle))
+    }
+
+    fn set_stage(&mut self, stage: Stage) {
+        if let Some(offer) = &mut self.offer {
+            offer.stage = stage;
+        }
     }
 
     /// Why the last install failed.
@@ -425,9 +478,13 @@ impl Updater {
     }
 
     /// The setup program waiting to be run, once downloaded and checked.
+    #[cfg(test)]
     #[must_use]
     pub(super) fn downloaded(&self) -> Option<&Path> {
-        self.ready.as_deref()
+        match self.stage() {
+            Some(Stage::Ready(path)) => Some(path),
+            _ => None,
+        }
     }
 
     /// When Glint last looked, by the wall clock.
@@ -439,7 +496,10 @@ impl Updater {
     /// Whether the download going on is one Glint started by itself (nothing to do until it is in).
     #[must_use]
     pub(crate) fn fetching_quietly(&self) -> bool {
-        self.fetch.quiet && self.install.working()
+        matches!(
+            self.stage(),
+            Some(Stage::Downloading { job, .. } | Stage::Checking { job }) if job.by == By::Glint
+        )
     }
 
     fn now(&self) -> SystemTime {
@@ -458,8 +518,8 @@ impl Updater {
             return;
         }
         self.auto = on;
-        if on && self.install == Install::None && self.ready.is_none() && self.can_fetch_quietly() {
-            self.download(true, cx);
+        if on && self.idle() && self.can_fetch_quietly() {
+            self.download(By::Glint, cx);
         }
         cx.notify();
     }
@@ -529,12 +589,11 @@ impl Updater {
         if self.since(self.last_check).is_none_or(|since| since >= wait) {
             self.check(false, cx);
         }
-        if self.install == Install::None
-            && self.ready.is_none()
+        if self.idle()
             && self.since(self.last_quiet_try).is_none_or(|since| since >= RETRY_AFTER)
             && self.can_fetch_quietly()
         {
-            self.download(true, cx);
+            self.download(By::Glint, cx);
         }
         self.install_if_untouched(cx);
     }
@@ -583,19 +642,24 @@ impl Updater {
     }
 
     /// At start: the setup program a run before downloaded and checked (checked again just now) is ready at once,
-    /// without the network. It was told about then; the header's button and Settings say it waits.
+    /// without the network. It was told about then; the header's button and Settings say it waits. A check that
+    /// answered first keeps its offer, and the file is left for the next start to take back or clear away.
     fn restore(&mut self, record: ReadyRecord, path: PathBuf, cx: &mut Context<Self>) {
-        self.available = Some(Available {
-            url: Available::release_page(&record.version),
-            version: record.version,
-            notes: None,
-            installer: Some(InstallerRef {
-                url: record.url,
-                signature: record.signature,
-            }),
+        if self.offer.is_some() {
+            return;
+        }
+        self.offer = Some(Offered {
+            available: Available {
+                url: Available::release_page(&record.version),
+                version: record.version,
+                notes: None,
+                installer: Some(InstallerRef {
+                    url: record.url,
+                    signature: record.signature,
+                }),
+            },
+            stage: Stage::Ready(path),
         });
-        self.ready = Some(path);
-        self.install = Install::Ready;
         self.install_if_untouched(cx);
         cx.notify();
     }
@@ -724,7 +788,7 @@ impl Updater {
         if crate::platform::secondary::is_secondary() {
             return;
         }
-        if matches!(self.status, Status::Checking | Status::Store | Status::Off) || self.install.working() {
+        if matches!(self.status, Status::Checking | Status::Store | Status::Off) || self.install_state().working() {
             return;
         }
         self.status = Status::Checking;
@@ -746,11 +810,7 @@ impl Updater {
             Ok(Some(found)) => {
                 self.status = Status::Idle;
                 self.last_failed = false;
-                let newer = self
-                    .available
-                    .as_ref()
-                    .is_none_or(|known| is_newer(&found.version, &known.version));
-                if newer {
+                if self.takes_place(&found) {
                     self.offer(found, manual, cx);
                 }
             }
@@ -766,21 +826,34 @@ impl Updater {
         cx.notify();
     }
 
-    /// A newer version than any offered so far: it takes the place of an older one (download and all), then comes
-    /// in by itself when it can (and says so once it's in), installs at once after a start in the tray (Scoop), or
-    /// is told about once.
-    fn offer(&mut self, found: Available, manual: bool, cx: &mut Context<Self>) {
-        if let Some(old) = self.ready.take() {
-            remove_download(&old);
-            forget_ready(&self.config.work_dir);
+    /// Whether `found` takes the place of the version on offer: it is newer. A version that is being installed keeps
+    /// its place until Glint has quit or the install didn't start.
+    fn takes_place(&self, found: &Available) -> bool {
+        match &self.offer {
+            None => true,
+            Some(Offered {
+                stage: Stage::Launching,
+                ..
+            }) => false,
+            Some(known) => is_newer(&found.version, &known.available.version),
         }
-        self.install = Install::None;
+    }
+
+    /// Offers `found` in place of the version offered so far, whose download stops and whose files go. It then comes
+    /// in by itself when it can (and says so once it's in), installs at once after a start in the tray (Scoop), or is
+    /// told about once.
+    fn offer(&mut self, found: Available, manual: bool, cx: &mut Context<Self>) {
+        if let Some(old) = self.offer.take() {
+            self.withdraw(&old, cx);
+        }
         self.install_error = None;
-        self.fetch.restart_when_ready = false;
         let version = found.version.clone();
-        self.available = Some(found);
+        self.offer = Some(Offered {
+            available: found,
+            stage: Stage::Idle,
+        });
         if self.can_fetch_quietly() {
-            self.download(true, cx);
+            self.download(By::Glint, cx);
         } else if self.config.policy == Policy::Scoop && self.install_if_untouched(cx) {
             // Handed to Scoop before anyone looks.
         } else if !manual && self.first_notice(&version, cx) {
@@ -791,12 +864,26 @@ impl Updater {
         }
     }
 
+    /// Clears away what the offer `old` left: its download may no longer write, and its part, its checked file and
+    /// `ready.json` go. A download the person was watching says it stopped.
+    fn withdraw(&self, old: &Offered, cx: &mut Context<Self>) {
+        if let Some(installer) = &old.available.installer {
+            let (dir, name) = (&self.config.work_dir, file_name(&installer.url));
+            self.tickets.void(|| clear_download(dir, &name));
+        }
+        if let Stage::Downloading { job, .. } | Stage::Checking { job } = old.stage
+            && job.by == By::Person
+        {
+            cx.emit(UpdaterEvent::Replaced);
+        }
+    }
+
     /// Whether the offered update can come in without asking: updates install by themselves, this is the setup
     /// program's copy, the feed names a setup program (not one refused before), and the connection isn't metered.
     fn can_fetch_quietly(&self) -> bool {
         self.auto
             && self.config.policy == Policy::SelfUpdating
-            && self.available.as_ref().is_some_and(|available| {
+            && self.available().is_some_and(|available| {
                 available.installer.is_some() && self.refused.as_deref() != Some(available.version.as_str())
             })
             && !self.source.metered()
@@ -804,7 +891,7 @@ impl Updater {
 
     fn offer_kind(&self) -> Offer {
         match self.config.policy {
-            Policy::SelfUpdating if self.available.as_ref().is_some_and(|a| a.installer.is_some()) => Offer::Install,
+            Policy::SelfUpdating if self.available().is_some_and(|a| a.installer.is_some()) => Offer::Install,
             Policy::Scoop => Offer::Scoop,
             _ => Offer::Download,
         }
@@ -815,156 +902,184 @@ impl Updater {
     /// with progress and then restarts. A Scoop copy hands over to Scoop, and a copy that can't install it opens the
     /// release page.
     pub(crate) fn install(&mut self, cx: &mut Context<Self>) {
-        let Some(available) = self.available.clone() else {
+        let Some(offer) = &self.offer else {
             return;
         };
         match self.config.policy {
             Policy::Store | Policy::Off => return,
             Policy::Scoop if self.config.scoop.is_some() => return self.go_ahead(Relaunch::Window, cx),
-            Policy::SelfUpdating if available.installer.is_some() => {}
-            _ => return cx.open_url(&available.url),
+            Policy::SelfUpdating if offer.available.installer.is_some() => {}
+            _ => return cx.open_url(&offer.available.url),
         }
-        match self.install {
-            Install::Downloading { .. } | Install::Verifying if self.fetch.quiet => {
-                self.fetch.restart_when_ready = true;
-                self.fetch.quiet = false;
+        let percent = self.install_state().percent();
+        let Some(offer) = &mut self.offer else {
+            return;
+        };
+        match &mut offer.stage {
+            Stage::Downloading { job, .. } | Stage::Checking { job } if job.by == By::Glint => {
+                job.by = By::Person;
                 cx.emit(UpdaterEvent::Downloading {
-                    version: available.version,
-                    percent: self.install.percent(),
+                    version: offer.available.version.clone(),
+                    percent,
                 });
                 cx.notify();
             }
-            Install::Downloading { .. } | Install::Verifying | Install::Launching => {}
-            Install::Ready if self.ready.is_some() => self.go_ahead(Relaunch::Window, cx),
-            _ => {
-                self.fetch.restart_when_ready = true;
-                self.download(false, cx);
-            }
+            Stage::Downloading { .. } | Stage::Checking { .. } | Stage::Launching => {}
+            Stage::Ready(_) => self.go_ahead(Relaunch::Window, cx),
+            Stage::Idle => self.download(By::Person, cx),
         }
     }
 
     /// Downloads the offered setup program into the updates folder (`<name>.part`, picked up where an earlier try
     /// stopped), checks its signature on a background thread before anything else touches it, and keeps it there
-    /// with `ready.json`. `quiet`: Glint started it, so no progress notices.
-    fn download(&mut self, quiet: bool, cx: &mut Context<Self>) {
-        let Some(available) = self.available.clone() else {
+    /// with `ready.json`. The download writes with a ticket of its own, so once a newer version takes the offer's
+    /// place it stops, and what it comes to changes nothing.
+    fn download(&mut self, by: By, cx: &mut Context<Self>) {
+        let Some(offer) = &mut self.offer else {
             return;
         };
-        let Some(installer) = available.installer.clone() else {
+        let Some(installer) = offer.available.installer.clone() else {
             return;
         };
-        let version = available.version.clone();
-        self.fetch.quiet = quiet;
-        if quiet {
-            self.last_quiet_try = Some(self.now());
-        }
-        self.install = Install::Downloading {
+        let version = offer.available.version.clone();
+        let job = Job {
+            ticket: self.tickets.take(),
+            by,
+        };
+        offer.stage = Stage::Downloading {
+            job,
             received: 0,
             total: None,
         };
         self.install_error = None;
-        if !quiet {
-            cx.emit(UpdaterEvent::Downloading {
+        match by {
+            By::Glint => self.last_quiet_try = Some(self.now()),
+            By::Person => cx.emit(UpdaterEvent::Downloading {
                 version: version.clone(),
                 percent: Some(0),
-            });
+            }),
         }
         cx.notify();
 
-        let key = self.config.public_key.clone();
-        let work_dir = self.config.work_dir.clone();
         let name = file_name(&installer.url);
-        let target = Arc::new(Mutex::new(Target::new(&work_dir, &name)));
+        let target = Arc::new(Mutex::new(Target::new(&self.config.work_dir, &name)));
         let from = locked(&target).kept();
         let (progress_in, progress_out) = async_channel::unbounded::<(u64, Option<u64>)>();
         let sink: Sink = {
-            let target = target.clone();
-            Box::new(move |piece| locked(&target).take(piece, &progress_in))
+            let (tickets, target) = (self.tickets.clone(), target.clone());
+            Box::new(move |piece| {
+                tickets
+                    .write(job.ticket, || locked(&target).take(piece, &progress_in))
+                    .unwrap_or(Err(PartError::Withdrawn))
+            })
         };
         let download = core_bridge::call(self.source.download(installer.url.clone(), from, sink));
         cx.spawn(async move |this, cx| {
             while let Ok((received, total)) = progress_out.recv().await {
-                if this.update(cx, |this, cx| this.progress(received, total, cx)).is_err() {
+                if this
+                    .update(cx, |this, cx| this.progress(job.ticket, received, total, cx))
+                    .is_err()
+                {
                     break;
                 }
             }
         })
         .detach();
+        let ending = Ending {
+            target,
+            tickets: self.tickets.clone(),
+            ticket: job.ticket,
+            record: ReadyRecord {
+                version,
+                file: name,
+                url: installer.url,
+                signature: installer.signature,
+            },
+            key: self.config.public_key.clone(),
+            dir: self.config.work_dir.clone(),
+        };
         cx.spawn(async move |this, cx| {
             let downloaded = download.await;
-            let part = locked(&target).finish();
-            if let Err(error) = downloaded {
-                // What came is kept, to be picked up from there; a file over the size limit isn't.
-                if matches!(error, DownloadError::Save(PartError::TooBig))
-                    && let Some(part) = &part
-                {
-                    remove_download(part);
-                }
-                let _ = this.update(cx, |this, cx| this.failed(InstallError::Download(error), cx));
-                return;
+            if downloaded.is_ok() {
+                let _ = this.update(cx, |this, cx| this.checking(job.ticket, cx));
             }
-            let Some(part) = part else {
-                let _ = this.update(cx, |this, cx| this.failed(InstallError::Empty, cx));
-                return;
-            };
-            let _ = this.update(cx, |this, cx| {
-                this.install = Install::Verifying;
-                cx.notify();
-            });
-            let record = ReadyRecord {
-                version: version.clone(),
-                file: name,
-                url: installer.url.clone(),
-                signature: installer.signature.clone(),
-            };
-            let kept = cx
-                .background_spawn(async move {
-                    if let Err(refused) = verify_file(&part, &record.signature, &key, &record.version) {
-                        remove_download(&part);
-                        return Err(InstallError::Refused(refused));
-                    }
-                    keep_ready(&work_dir, &part, &record).map_err(InstallError::Keep)
-                })
-                .await;
-            let _ = this.update(cx, |this, cx| match kept {
-                Ok(path) => this.now_ready(path, version, cx),
-                Err(error) => {
-                    if matches!(error, InstallError::Refused(_)) {
-                        this.refused = Some(version);
-                    }
-                    this.failed(error, cx);
-                }
-            });
+            let ended = cx.background_spawn(async move { ending.end(downloaded) }).await;
+            let _ = this.update(cx, |this, cx| this.fetched(job.ticket, ended, cx));
         })
         .detach();
     }
 
-    /// Download progress, applied while the download is still the thing going on.
-    fn progress(&mut self, received: u64, total: Option<u64>, cx: &mut Context<Self>) {
-        if !matches!(self.install, Install::Downloading { .. }) {
+    /// The download with `ticket` has `received` bytes of `total`, applied while it is still the one coming in.
+    fn progress(&mut self, ticket: u64, received: u64, total: Option<u64>, cx: &mut Context<Self>) {
+        let Some(offer) = &mut self.offer else {
+            return;
+        };
+        let Stage::Downloading {
+            job,
+            received: had,
+            total: of,
+        } = &mut offer.stage
+        else {
+            return;
+        };
+        if job.ticket != ticket {
             return;
         }
-        let before = self.install.percent();
-        self.install = Install::Downloading { received, total };
-        if let (Some(available), false) = (&self.available, self.fetch.quiet) {
-            let now = self.install.percent();
-            if now != before || total.is_none() {
-                cx.emit(UpdaterEvent::Downloading {
-                    version: available.version.clone(),
-                    percent: now,
-                });
-            }
+        let before = of.map(|of| percent(*had, of));
+        (*had, *of) = (received, total);
+        let now = total.map(|total| percent(received, total));
+        if job.by == By::Person && (now != before || total.is_none()) {
+            cx.emit(UpdaterEvent::Downloading {
+                version: offer.available.version.clone(),
+                percent: now,
+            });
         }
         cx.notify();
     }
 
-    /// The download is in and checked: Glint restarts into it if that was asked; after a start in the tray that
+    /// The download with `ticket` is in, and its signature is being checked.
+    fn checking(&mut self, ticket: u64, cx: &mut Context<Self>) {
+        if let Some(offer) = &mut self.offer
+            && let Stage::Downloading { job, .. } = offer.stage
+            && job.ticket == ticket
+        {
+            offer.stage = Stage::Checking { job };
+            cx.notify();
+        }
+    }
+
+    /// What the download with `ticket` came to: its checked file, or why there is none. A download the offer has
+    /// moved on from (none: it stopped writing) changes nothing, and [`Updater::withdraw`] cleared its files.
+    fn fetched(&mut self, ticket: u64, ended: Option<Result<PathBuf, InstallError>>, cx: &mut Context<Self>) {
+        let Some(offer) = &mut self.offer else {
+            return;
+        };
+        let (Stage::Downloading { job, .. } | Stage::Checking { job }) = offer.stage else {
+            return;
+        };
+        let Some(ended) = ended.filter(|_| job.ticket == ticket) else {
+            return;
+        };
+        let version = offer.available.version.clone();
+        match ended {
+            Ok(path) => {
+                offer.stage = Stage::Ready(path);
+                self.now_ready(version, job.by, cx);
+            }
+            Err(error) => {
+                offer.stage = Stage::Idle;
+                if matches!(error, InstallError::Refused(_)) {
+                    self.refused = Some(version);
+                }
+                self.failed(error, job.by == By::Glint, cx);
+            }
+        }
+    }
+
+    /// The download is in and checked: Glint restarts into it if the person asked; after a start in the tray that
     /// nobody has looked at, it installs unseen; otherwise it waits, and says so once.
-    fn now_ready(&mut self, path: PathBuf, version: String, cx: &mut Context<Self>) {
-        self.ready = Some(path);
-        self.install = Install::Ready;
-        self.fetch.quiet = false;
-        if std::mem::take(&mut self.fetch.restart_when_ready) {
+    fn now_ready(&mut self, version: String, by: By, cx: &mut Context<Self>) {
+        if by == By::Person {
             cx.emit(UpdaterEvent::Ready {
                 version,
                 waiting: false,
@@ -981,16 +1096,12 @@ impl Updater {
         }
     }
 
-    /// Installing didn't work. A download Glint started by itself fails quietly: the update is offered as it would
-    /// have been (once), and the clock tries the download again. One the person asked for says why.
-    fn failed(&mut self, error: InstallError, cx: &mut Context<Self>) {
+    /// Installing didn't work. A download Glint started by itself (`quiet`) fails quietly: the update is offered as
+    /// it would have been (once), and the clock tries the download again. Otherwise the notice says why.
+    fn failed(&mut self, error: InstallError, quiet: bool, cx: &mut Context<Self>) {
         let error = Arc::new(error);
-        let quiet = std::mem::take(&mut self.fetch.quiet);
-        self.install = Install::None;
-        self.ready = None;
-        self.fetch.restart_when_ready = false;
         self.install_error = Some(error.clone());
-        match self.available.clone() {
+        match self.available().cloned() {
             Some(available) if quiet => {
                 if self.first_notice(&available.version, cx) {
                     cx.emit(UpdaterEvent::Found {
@@ -1027,46 +1138,41 @@ impl Updater {
     /// while they run), checks the file once more and runs it, or hands over to Scoop; then quits. Anything that
     /// goes wrong leaves Glint running.
     fn launch(&mut self, relaunch: Relaunch, cx: &mut Context<Self>) {
-        type Start = Box<dyn FnOnce(&dyn Launcher) -> Result<(), (InstallError, Option<PathBuf>)> + Send>;
-        if self.install == Install::Launching {
-            return;
-        }
-        let Some(available) = self.available.clone() else {
+        type Start = Box<dyn FnOnce(&dyn Launcher) -> Result<(), InstallError> + Send>;
+        let Some(offer) = &self.offer else {
             return;
         };
-        let start: Start = match self.config.policy {
-            Policy::SelfUpdating => {
-                let (Some(path), Some(installer)) = (self.ready.clone(), available.installer.clone()) else {
+        let version = offer.available.version.clone();
+        let start: Start = match (self.config.policy, &offer.stage) {
+            (Policy::SelfUpdating, Stage::Ready(path)) => {
+                let Some(installer) = offer.available.installer.clone() else {
                     return;
                 };
-                let (key, version) = (self.config.public_key.clone(), available.version.clone());
-                let parameters = installer_parameters(relaunch);
+                let (path, key, version) = (path.clone(), self.config.public_key.clone(), version.clone());
+                let (parameters, dir) = (installer_parameters(relaunch), self.config.work_dir.clone());
                 Box::new(move |launcher| {
                     // Checked again here, because the file has waited in a folder since it was first checked.
-                    verify_file(&path, &installer.signature, &key, &version)
-                        .map_err(|refused| (InstallError::Refused(refused), Some(path.clone())))?;
-                    launcher
-                        .launch(&path, &parameters)
-                        .map_err(|error| (InstallError::Launch(error), None))
+                    if let Err(refused) = verify_file(&path, &installer.signature, &key, &version) {
+                        remove_download(&path);
+                        forget_ready(&dir);
+                        return Err(InstallError::Refused(refused));
+                    }
+                    launcher.launch(&path, &parameters).map_err(InstallError::Launch)
                 })
             }
-            Policy::Scoop => {
-                let Some(job) = self.scoop_job(&available.version, relaunch) else {
+            (Policy::Scoop, Stage::Idle) => {
+                let Some(job) = self.scoop_job(&version, relaunch) else {
                     return;
                 };
                 let dir = self.config.work_dir.clone();
-                Box::new(move |launcher| {
-                    scoop::start(&dir, scoop::JOB, &job, launcher).map_err(|error| (InstallError::Helper(error), None))
-                })
+                Box::new(move |launcher| scoop::start(&dir, scoop::JOB, &job, launcher).map_err(InstallError::Helper))
             }
             _ => return,
         };
-        self.install = Install::Launching;
-        self.marks.installing = Some(available.version.clone());
+        self.set_stage(Stage::Launching);
+        self.marks.installing = Some(version.clone());
         self.save_marks_now();
-        cx.emit(UpdaterEvent::Installing {
-            version: available.version.clone(),
-        });
+        cx.emit(UpdaterEvent::Installing { version });
         cx.notify();
         // Settings, the history and the rest are written now, before anything can end the process.
         persistence::save_now(cx);
@@ -1079,7 +1185,6 @@ impl Updater {
         });
         let launcher = self.launcher.clone();
         let quit = self.hooks.quit.clone();
-        let work_dir = self.config.work_dir.clone();
         cx.spawn(async move |this, cx| {
             let _ = stopping.await;
             let started = cx.background_spawn(async move { start(&*launcher) }).await;
@@ -1087,16 +1192,22 @@ impl Updater {
                 Ok(()) => {
                     cx.update(|cx| quit(cx));
                 }
-                Err((error, delete)) => {
-                    if let Some(path) = delete {
-                        remove_download(&path);
-                        forget_ready(&work_dir);
-                    }
-                    let _ = this.update(cx, |this, cx| this.failed(error, cx));
+                Err(error) => {
+                    let _ = this.update(cx, |this, cx| this.launch_failed(error, cx));
                 }
             }
         })
         .detach();
+    }
+
+    /// Nothing started: Glint keeps running, the notice says why, and Install tries again from the start.
+    fn launch_failed(&mut self, error: InstallError, cx: &mut Context<Self>) {
+        if let Some(offer) = &mut self.offer
+            && matches!(offer.stage, Stage::Launching)
+        {
+            offer.stage = Stage::Idle;
+        }
+        self.failed(error, false, cx);
     }
 
     /// The Scoop helper's job for this copy: to `version`, waiting for this process, then starting Glint again as
@@ -1121,38 +1232,39 @@ impl Updater {
     pub(super) fn install_on_quit(&mut self) -> bool {
         if crate::platform::secondary::is_secondary()
             || !self.auto
-            || self.install == Install::Launching
             || self.launcher.session_ending()
             || self.launcher.others_running()
         {
             return false;
         }
-        let Some(available) = self.available.clone().filter(|a| self.unattended(&a.version)) else {
+        let Some(offer) = self
+            .offer
+            .as_ref()
+            .filter(|offer| self.unattended(&offer.available.version))
+        else {
             return false;
         };
-        self.marks.installing = Some(available.version.clone());
-        let started = match self.config.policy {
-            Policy::SelfUpdating => {
-                let (Some(path), Some(installer)) = (self.ready.clone(), available.installer.clone()) else {
+        let version = offer.available.version.clone();
+        self.marks.installing = Some(version.clone());
+        let started = match (self.config.policy, &offer.stage) {
+            (Policy::SelfUpdating, Stage::Ready(path)) => {
+                let Some(installer) = &offer.available.installer else {
                     return false;
                 };
-                if self.install != Install::Ready {
-                    return false;
-                }
                 // Checked once more, right here: the app is going.
-                match verify_file(&path, &installer.signature, &self.config.public_key, &available.version) {
+                match verify_file(path, &installer.signature, &self.config.public_key, &version) {
                     Ok(()) => self
                         .launcher
-                        .launch(&path, &installer_parameters(Relaunch::No))
+                        .launch(path, &installer_parameters(Relaunch::No))
                         .map_err(InstallError::Launch),
                     Err(refused) => {
-                        remove_download(&path);
+                        remove_download(path);
                         forget_ready(&self.config.work_dir);
                         Err(InstallError::Refused(refused))
                     }
                 }
             }
-            Policy::Scoop => match self.scoop_job(&available.version, Relaunch::No) {
+            (Policy::Scoop, Stage::Idle) => match self.scoop_job(&version, Relaunch::No) {
                 Some(job) => {
                     scoop::start(&self.config.work_dir, scoop::JOB, &job, &*self.launcher).map_err(InstallError::Helper)
                 }
@@ -1162,11 +1274,14 @@ impl Updater {
         };
         match started {
             Ok(()) => {
-                self.install = Install::Launching;
+                self.set_stage(Stage::Launching);
                 self.save_marks_now();
                 true
             }
             Err(error) => {
+                if matches!(error, InstallError::Refused(_)) {
+                    self.set_stage(Stage::Idle);
+                }
                 eprintln!("glint: couldn't install the update on the way out: {error}");
                 false
             }
@@ -1177,20 +1292,17 @@ impl Updater {
     /// Glint starts again in the tray (a Scoop copy's goes to Scoop), unless something is going on or another Glint
     /// process runs. Start-up settles first ([`SETTLE`]). True when it is installing, or will be shortly.
     fn install_if_untouched(&mut self, cx: &mut Context<Self>) -> bool {
-        if !self.tray.untouched
-            || !self.auto
-            || self.install == Install::Launching
-            || crate::platform::secondary::is_secondary()
-        {
+        if !self.tray.untouched || !self.auto || crate::platform::secondary::is_secondary() {
             return false;
         }
-        let unattended = self.available.as_ref().is_some_and(|a| self.unattended(&a.version));
-        let ready = unattended
-            && match self.config.policy {
-                Policy::SelfUpdating => self.install == Install::Ready && self.ready.is_some(),
-                Policy::Scoop => self.available.is_some() && self.config.scoop.is_some(),
-                _ => false,
-            };
+        let ready = self.offer.as_ref().is_some_and(|offer| {
+            self.unattended(&offer.available.version)
+                && match (self.config.policy, &offer.stage) {
+                    (Policy::SelfUpdating, Stage::Ready(_)) => true,
+                    (Policy::Scoop, Stage::Idle) => self.config.scoop.is_some(),
+                    _ => false,
+                }
+        });
         if !ready || (self.hooks.busy)(cx) || self.launcher.others_running() {
             return false;
         }
@@ -1212,6 +1324,64 @@ impl Updater {
         }
         self.launch(Relaunch::Tray, cx);
         true
+    }
+}
+
+/// What a finished download needs on the background thread where it ends: its part, the ticket it writes with, and
+/// the record and key its file is checked and kept with.
+struct Ending {
+    target: Arc<Mutex<Target>>,
+    tickets: Tickets,
+    ticket: u64,
+    record: ReadyRecord,
+    key: String,
+    dir: PathBuf,
+}
+
+impl Ending {
+    /// Closes the part, checks its signature, and keeps the checked file with `ready.json`: the file, or why there is
+    /// none. Each step that writes in the updates folder runs only while the ticket is current; none once it isn't,
+    /// as the offer has moved on and cleared the folder for it.
+    fn end(self, downloaded: Result<(), DownloadError>) -> Option<Result<PathBuf, InstallError>> {
+        let Ending {
+            target,
+            tickets,
+            ticket,
+            record,
+            key,
+            dir,
+        } = self;
+        // Closed before the lock is taken, because the flush to disk can take a while.
+        let (received, part) = {
+            let mut target = locked(&target);
+            (target.close(), target.part().to_path_buf())
+        };
+        if !tickets.is_current(ticket) {
+            return None;
+        }
+        // What came is kept, to be picked up from there, unless nothing came or more than any installer holds.
+        let unwanted = match received {
+            Some(0) => true,
+            Some(_) => matches!(downloaded, Err(DownloadError::Save(PartError::TooBig))),
+            None => false,
+        };
+        if unwanted {
+            tickets.write(ticket, || remove_download(&part))?;
+        }
+        if let Err(error) = downloaded {
+            return Some(Err(InstallError::Download(error)));
+        }
+        if received.is_none_or(|received| received == 0) {
+            return Some(Err(InstallError::Empty));
+        }
+        let checked = verify_file(&part, &record.signature, &key, &record.version);
+        tickets.write(ticket, || match checked {
+            Ok(()) => keep_ready(&dir, &part, &record).map_err(InstallError::Keep),
+            Err(refused) => {
+                remove_download(&part);
+                Err(InstallError::Refused(refused))
+            }
+        })
     }
 }
 
