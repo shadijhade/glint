@@ -128,15 +128,24 @@ pub struct Ledger {
     pub(super) away_flag: Option<&'static AtomicUsize>,
     /// The file as it was when read or written last; None: it wasn't there.
     stamp: Option<Stamp>,
-    /// What this process put (`Some`) or took (`None`), by key, since the last read: laid over what the file holds
-    /// whenever it is read again, so another process's lines are kept and ours win.
-    touched: HashMap<String, Option<Line>>,
+    /// The lines this process changed since its last save, by key: laid over what the file holds whenever it is read
+    /// again, so another process's lines are kept and ours win.
+    touched: HashMap<String, Touched>,
     /// How many times the file was read (the tests' seam for "didn't read it again").
     reads: usize,
     /// The most of the file that is read, and so the most it is written to hold (`LEDGER_MAX_BYTES`).
     max: usize,
     /// The file holds more than is read of it: writing it would lose what wasn't read.
     cut: bool,
+}
+
+/// A line this process changed since its last save.
+#[derive(Debug)]
+struct Touched {
+    /// What the file held for it when last read; None: no line. A save that fails puts it back.
+    was: Option<Line>,
+    /// What this process gave it; None: it took the line out.
+    now: Option<Line>,
 }
 
 fn is_away(line: &Line) -> bool {
@@ -189,8 +198,9 @@ impl Ledger {
         self.stamp = read.stamp;
         self.cut = read.cut;
         self.lines = read.lines.into_iter().map(|l| (path_key(&l.name), l)).collect();
-        for (k, line) in &self.touched {
-            match line {
+        for (k, touched) in &mut self.touched {
+            touched.was = self.lines.get(k).cloned();
+            match &touched.now {
                 Some(l) => {
                     self.lines.insert(k.clone(), l.clone());
                 }
@@ -199,6 +209,11 @@ impl Ledger {
                 }
             }
         }
+        self.recount();
+    }
+
+    /// Counts the waiting lines again, in all and by folder, and tells the flags.
+    fn recount(&mut self) {
         self.away = 0;
         self.away_dirs.clear();
         let waiting: Vec<String> = self
@@ -309,7 +324,14 @@ impl Ledger {
             if was != now {
                 self.tally(&line.name, now);
             }
-            self.touched.insert(k.clone(), Some(line.clone()));
+            let lines = &self.lines;
+            self.touched
+                .entry(k.clone())
+                .or_insert_with(|| Touched {
+                    was: lines.get(&k).cloned(),
+                    now: None,
+                })
+                .now = Some(line.clone());
             self.lines.insert(k, line);
             self.changed = true;
             self.sync();
@@ -356,12 +378,19 @@ impl Ledger {
 
     /// Takes `path`'s line out, and gives it back.
     pub fn take(&mut self, path: &str) -> Option<Line> {
-        let line = self.lines.remove(&path_key(path));
+        let k = path_key(path);
+        let line = self.lines.remove(&k);
         if let Some(l) = &line {
             if is_away(l) {
                 self.tally(path, false);
             }
-            self.touched.insert(path_key(path), None);
+            self.touched
+                .entry(k)
+                .or_insert_with(|| Touched {
+                    was: Some(l.clone()),
+                    now: None,
+                })
+                .now = None;
             self.changed = true;
             self.sync();
         }
@@ -385,9 +414,10 @@ impl Ledger {
     ///
     /// # Errors
     ///
-    /// [`Error::TooBig`] when the file would hold more than is read of it, or already does: the changes since it
-    /// was read are dropped then, so what is held is what the file holds. [`Error::Write`] when the file can't be
-    /// written, or removed once it has no line.
+    /// [`Error::TooBig`] when the file would hold more than is read of it, or already does. [`Error::Write`] when the
+    /// file can't be written, or removed once it has no line. Either way the changes since the last save are
+    /// dropped, so what is held is what the file held when last read: a change said to have failed is never shown
+    /// as made, nor written by a later save.
     pub fn save(&mut self) -> Result<(), Error> {
         if !self.changed {
             return Ok(());
@@ -395,25 +425,11 @@ impl Ledger {
         // Known limit: a write by another process between this read and our write is lost. A lock file would close the
         // gap, if it matters.
         self.refresh();
-        if let Some(path) = self.path.clone() {
-            let lines: Vec<Line> = self.lines.values().cloned().collect();
-            let text = write_ledger(&lines);
-            // A file that can't be read back whole would lose its last lines at the next read and save.
-            if self.cut || text.len() > self.max {
-                self.forget_changes();
-                return Err(Error::TooBig);
-            }
-            if text.is_empty() {
-                match std::fs::remove_file(&path) {
-                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
-                    _ => {}
-                }
-            } else {
-                if let Some(folder) = path.parent() {
-                    std::fs::create_dir_all(folder)?;
-                }
-                crate::write_whole(&path, text.as_bytes())?;
-            }
+        if let Some(path) = self.path.clone()
+            && let Err(error) = self.write(&path)
+        {
+            self.forget_changes();
+            return Err(error);
         }
         self.changed = false;
         self.touched.clear();
@@ -421,11 +437,47 @@ impl Ledger {
         Ok(())
     }
 
-    /// Drops what this process changed since the file was read, and reads it again.
+    /// Writes the lines held to `path` whole, or removes it when there are none.
+    ///
+    /// # Errors
+    ///
+    /// [`save`](Ledger::save)'s, before anything is forgotten.
+    fn write(&self, path: &Path) -> Result<(), Error> {
+        let lines: Vec<Line> = self.lines.values().cloned().collect();
+        let text = write_ledger(&lines);
+        // A file that can't be read back whole would lose its last lines at the next read and save.
+        if self.cut || text.len() > self.max {
+            return Err(Error::TooBig);
+        }
+        if text.is_empty() {
+            match std::fs::remove_file(path) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+                _ => {}
+            }
+        } else {
+            if let Some(folder) = path.parent() {
+                std::fs::create_dir_all(folder)?;
+            }
+            crate::write_whole(path, text.as_bytes())?;
+        }
+        Ok(())
+    }
+
+    /// Drops what this process changed since its last save: each line it changed is put back as the file held it
+    /// when last read, so what is held is what the file holds even when the file can't be read now.
     fn forget_changes(&mut self) {
-        self.touched.clear();
+        for (k, touched) in std::mem::take(&mut self.touched) {
+            match touched.was {
+                Some(line) => {
+                    self.lines.insert(k, line);
+                }
+                None => {
+                    self.lines.remove(&k);
+                }
+            }
+        }
         self.changed = false;
-        self.reload();
+        self.recount();
     }
 
     /// [`save`](Ledger::save) for callers that carry on without the marks being written: the failure is logged.
@@ -682,6 +734,35 @@ mod tests {
         assert_eq!(names(&l), ["C:\\one"], "what is held is what the file holds");
         put_and_save(&file, &mut l, "C:\\two");
         assert_eq!(names(&Ledger::open_capped(Some(file), 300)), ["C:\\one", "C:\\two"]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A save that fails drops the changes it would have written, as one refused as too big does: what is held is
+    /// what the file holds, even when the file can't be read again. They stayed, shown as if saved, and went out with
+    /// the next save that worked.
+    #[test]
+    fn a_save_that_fails_forgets_its_changes_and_the_next_save_leaves_them_out() {
+        let d = dir("fails");
+        let file = d.join("marks.jsonl");
+        let mut l = Ledger::open(Some(file.clone()));
+        put_and_save(&file, &mut l, "C:\\one");
+        let before = std::fs::read(&file).unwrap();
+        l.put("C:\\docs\\two", &red(), Why::Away, 2);
+        l.take("C:\\one");
+        assert_eq!(l.away(), 1);
+        // A folder where the file is: it can be neither written nor read.
+        std::fs::remove_file(&file).unwrap();
+        std::fs::create_dir(&file).unwrap();
+        assert!(matches!(l.save(), Err(Error::Write(_))));
+        assert_eq!(names(&l), ["C:\\one"], "what is held is what the file held");
+        assert!(l.get("C:\\docs\\two").is_none());
+        assert_eq!(l.away(), 0);
+        assert!(!l.waits_in("C:\\docs"));
+        // The file is back as it was: the next save writes its own change and not the one that failed.
+        std::fs::remove_dir(&file).unwrap();
+        std::fs::write(&file, &before).unwrap();
+        put_and_save(&file, &mut l, "C:\\three");
+        assert_eq!(names(&Ledger::open(Some(file))), ["C:\\one", "C:\\three"]);
         let _ = std::fs::remove_dir_all(&d);
     }
 
