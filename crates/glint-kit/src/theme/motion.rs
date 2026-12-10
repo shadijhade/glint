@@ -78,7 +78,7 @@ fn bezier(x1: f32, y1: f32, x2: f32, y2: f32, t: f32) -> f32 {
 /// Windows can't say.
 #[must_use]
 pub fn windows_animations_on() -> bool {
-    glint_win::window::animation_effects().unwrap_or(true)
+    glint_win::desktop::animation_effects().unwrap_or(true)
 }
 
 /// Follows Windows' "Animation effects" switch: with it off, nothing in Glint animates (GPUI's reduced

@@ -68,7 +68,7 @@ impl Sources {
                 glint_core::aware::probe(asks, lane, &stop, &channel);
                 receiver
             }),
-            clip_seq: Rc::new(glint_win::window::clipboard_sequence),
+            clip_seq: Rc::new(glint_win::clipboard::clipboard_sequence),
             clip: Rc::new(clip::read),
         }
     }

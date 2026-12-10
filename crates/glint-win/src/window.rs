@@ -41,10 +41,6 @@ use windows::core::{BOOL, HSTRING, PCWSTR};
 
 pub mod drop;
 
-// At their old paths too, for callers outside this crate.
-pub use crate::clipboard::clipboard_sequence;
-pub use crate::desktop::animation_effects;
-
 /// The most units of a window's text read, more than any path has.
 pub const LONGEST_TEXT: usize = 0x1_0000;
 
