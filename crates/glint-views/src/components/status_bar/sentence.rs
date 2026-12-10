@@ -5,13 +5,13 @@
 //! "48 pages"). Nothing is said that isn't known: an unknown part is left out, never a placeholder.
 //! Nothing here touches GPUI's windows, so the words are tested on their own.
 
-use super::summary::{self, Summary, count_parts, counts};
+use super::summary::{self, Summary, count_parts, counts, format_size};
 use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
 use crate::t;
 use glint_model::aware::{CopiedHash, Media, Probed, Verdict, verdict};
 use glint_model::entries::FileEntry;
-use glint_model::format::{format_count, format_size};
+use glint_model::format::format_count;
 use glint_model::num::usize_from_u64;
 
 /// What is known about the selection beyond its count and its files' bytes.

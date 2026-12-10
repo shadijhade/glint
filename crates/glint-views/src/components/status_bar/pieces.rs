@@ -3,7 +3,8 @@
 use super::chips::Insight;
 use super::index::{Index, Volume};
 use super::summary::{
-    Category, Summary, Thumbs, Work, chip_active, chip_title, drives, items, segment_title, thumbs_line, thumbs_title,
+    Category, Summary, Thumbs, Work, chip_active, chip_title, drives, format_size, items, segment_title, thumbs_line,
+    thumbs_title,
 };
 use super::{
     CHIPS, ChipRoom, Rolls, Room, StatusBar, StatusBarEvent, Wide, chips, indexing_text, sentence, summary,
@@ -12,7 +13,6 @@ use super::{
 use crate::components::viz;
 use crate::kit::prelude::*;
 use crate::{explorer, i18n, t, theme};
-use glint_model::format::format_size;
 
 impl StatusBar {
     /// What is known about the selected entries, from what Aware has found out (nothing without it). Looks up at

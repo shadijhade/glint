@@ -13,7 +13,7 @@ use glint_model::file_types::{TYPE_GROUPS, TypeGroup, group_filter, type_group};
 use glint_model::format::{format_count, plural};
 
 /// A size as the status bar says it: in its reading order inside an Arabic line too ([`crate::kit::ltr_unit`]).
-fn format_size(bytes: u64) -> String {
+pub(super) fn format_size(bytes: u64) -> String {
     crate::kit::ltr_unit(glint_model::format::format_size(bytes)).to_string()
 }
 

@@ -359,6 +359,29 @@ fn the_counts_and_what_is_known_are_set_apart_as_the_language_sets_apart_facts()
     );
 }
 
+/// The selection's size keeps its reading order in an Arabic line, as the bar's other sizes do. Without an embedding, a
+/// size at the end of a right-to-left line shows as "KB 48".
+#[test]
+fn the_docks_sizes_keep_their_reading_order_in_arabic() {
+    use glint_model::i18n::{Language, speaking};
+    let folder = selected_of(1, 25, 0, 0);
+    let deep = Deep {
+        bytes: Some(48 * 1024),
+        inside: Some(40),
+        ..Deep::default()
+    };
+    let files = selected_of(2, 25, 48 * 1024, 2);
+    speaking(Language::Ar, || {
+        let size = crate::kit::ltr_unit(format_size(48 * 1024)).to_string();
+        for brief in [false, true] {
+            let line = words(&pieces_in(&folder, &deep, brief));
+            assert!(line.contains(&size), "brief {brief}: {line}");
+        }
+        let line = words(&pieces_in(&files, &Deep::default(), false));
+        assert!(line.ends_with(&size), "{line}");
+    });
+}
+
 /// The selection's size is said once, whatever the language. The dock found it at the end of the counts by its
 /// English joint, which an Arabic line doesn't end with (it holds the size in a left-to-right embedding), so the size
 /// stayed in the counts and was said again after them.
