@@ -410,47 +410,31 @@ fn description(effect: DropEffect, into: Option<&Under>) -> Description {
 }
 
 /// Starts dragging `paths` out of the window registered as `label` ("main"…) into Explorer, the desktop, a
-/// mail…, with the shell's own drag data and a picture. Call it when the pointer has moved past the drag
-/// threshold with the button still down. `copy_only` offers only a copy (files extracted from an archive). The
-/// modal drag loop runs from the UI thread's message pump (glint-core posts it through
-/// `core_bridge::post_to_ui`), never inside the GPUI callback that called this; the returned future resolves
-/// once it ends with "copy", "move", "link", "none" or "released" (the button was already up).
-/// [`start_drag_out`] gives that end as a [`DragEnd`].
+/// mail…, with the shell's own drag data and a picture, offering what `offer` says. Call it when the pointer has
+/// moved past the drag threshold with the button still down. The modal drag loop runs from the UI thread's message
+/// pump (glint-core posts it through `core_bridge::post_to_ui`), never inside the GPUI callback that called this,
+/// and the returned future resolves to how the drag ended.
 ///
 /// # Errors
 ///
-/// The future resolves to an error when the window isn't registered with core, or the shell's drag fails to start.
-pub fn drag_out(
-    cx: &App,
-    label: &str,
-    paths: Vec<PathBuf>,
-    copy_only: bool,
-) -> impl Future<Output = Result<String, DragError>> + 'static + use<> {
-    use glint_core::host::Manager as _;
-    let window = cx
-        .try_global::<core_bridge::Core>()
-        .and_then(|core| core.app.window(label));
-    async move {
-        let window = window.ok_or(DragError::NoWindow)?;
-        let dragging = async_runtime::spawn(glint_core::shell::start_drag(window, paths, Some(copy_only)));
-        Ok(dragging.await??)
-    }
-}
-
-/// Starts dragging `paths` out of the window registered as `label`, as [`drag_out`] does, offering what `offer`
-/// says. The returned future resolves to how the drag ended.
-///
-/// # Errors
-///
-/// As [`drag_out`]'s, and when glint-core ends the drag with an answer that names no [`DragEnd`].
+/// The future resolves to an error when the window isn't registered with core, the shell's drag fails to start, or
+/// glint-core ends the drag with an answer that names no [`DragEnd`].
 pub fn start_drag_out(
     cx: &App,
     label: &str,
     paths: Vec<PathBuf>,
     offer: Offer,
 ) -> impl Future<Output = Result<DragEnd, DragError>> + 'static + use<> {
-    let dragging = drag_out(cx, label, paths, offer == Offer::CopyOnly);
-    async move { DragEnd::from_word(&dragging.await?) }
+    use glint_core::host::Manager as _;
+    let window = cx
+        .try_global::<core_bridge::Core>()
+        .and_then(|core| core.app.window(label));
+    let copy_only = offer == Offer::CopyOnly;
+    async move {
+        let window = window.ok_or(DragError::NoWindow)?;
+        let dragging = async_runtime::spawn(glint_core::shell::start_drag(window, paths, Some(copy_only)));
+        DragEnd::from_word(&dragging.await??)
+    }
 }
 
 /// Ends a drag out of a view of the files. `read_again` reads the view's folder again when the items may have left
@@ -679,13 +663,11 @@ mod tests {
 
     #[gpui_kit::test]
     fn a_drag_out_of_a_window_core_doesnt_know_fails_before_it_starts(cx: &mut gpui_kit::TestAppContext) {
-        let drag = cx.update(|cx| drag_out(cx, "nowhere", vec![PathBuf::from(r"C:\Docs\report.txt")], false));
-        let failed = async_runtime::block_on(drag);
-        assert!(matches!(failed, Err(DragError::NoWindow)), "{failed:?}");
-        let drag =
-            cx.update(|cx| start_drag_out(cx, "nowhere", vec![PathBuf::from(r"C:\Docs\report.txt")], Offer::Any));
-        let failed = async_runtime::block_on(drag);
-        assert!(matches!(failed, Err(DragError::NoWindow)), "{failed:?}");
+        for offer in [Offer::Any, Offer::CopyOnly] {
+            let drag = cx.update(|cx| start_drag_out(cx, "nowhere", vec![PathBuf::from(r"C:\Docs\report.txt")], offer));
+            let failed = async_runtime::block_on(drag);
+            assert!(matches!(failed, Err(DragError::NoWindow)), "{offer:?}: {failed:?}");
+        }
     }
 
     #[test]
