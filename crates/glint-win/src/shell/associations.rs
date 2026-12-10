@@ -2,9 +2,10 @@
 
 use std::ffi::OsStr;
 use std::path::PathBuf;
+use windows::Win32::Foundation::E_POINTER;
 use windows::Win32::UI::Shell::{
-    ASSOCF_NONE, ASSOCSTR, ASSOCSTR_EXECUTABLE, ASSOCSTR_FRIENDLYAPPNAME, ASSOCSTR_FRIENDLYDOCNAME, ASSOCSTR_PROGID,
-    ASSOCSTR_SHELLEXTENSION, AssocQueryStringW,
+    ASSOCF_NOTRUNCATE, ASSOCSTR, ASSOCSTR_EXECUTABLE, ASSOCSTR_FRIENDLYAPPNAME, ASSOCSTR_FRIENDLYDOCNAME,
+    ASSOCSTR_PROGID, ASSOCSTR_SHELLEXTENSION, AssocQueryStringW,
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
@@ -45,30 +46,40 @@ fn text(what: ASSOCSTR, assoc: &OsStr, extra: Option<&str>, units: usize) -> Opt
     query(what, assoc, extra, units).map(|units| String::from_utf16_lossy(&units))
 }
 
-/// The string `what` of the type `assoc` up to its first NUL, read into a buffer of `units` UTF-16 units; `None` when
-/// the type has none, or it doesn't fit.
+/// The string `what` of the type `assoc` up to its first NUL, whole; `None` when the type has none. It is read into a
+/// buffer of `units` UTF-16 units first, and again into one of the size Windows asks for when that is too small.
 fn query(what: ASSOCSTR, assoc: &OsStr, extra: Option<&str>, units: usize) -> Option<Vec<u16>> {
     let assoc = HSTRING::from(assoc);
     let extra = extra.map(HSTRING::from);
     let mut out = vec![0u16; units];
-    let mut len = u32::try_from(out.len()).unwrap_or(u32::MAX);
-    // SAFETY: the names are NUL-terminated `HSTRING`s that live until the call returns, and `len` says how many units
-    // `out` holds.
-    unsafe {
-        AssocQueryStringW(
-            ASSOCF_NONE,
-            what,
-            &assoc,
-            extra.as_ref().map_or(PCWSTR::null(), |extra| PCWSTR(extra.as_ptr())),
-            Some(PWSTR(out.as_mut_ptr())),
-            &raw mut len,
-        )
+    // The size asked for fits, unless the value grows in between: a few tries are enough.
+    for _ in 0..3 {
+        let mut len = u32::try_from(out.len()).unwrap_or(u32::MAX);
+        // SAFETY: the names are NUL-terminated `HSTRING`s that live until the call returns, and `len` says how many
+        // units `out` holds.
+        let read = unsafe {
+            AssocQueryStringW(
+                // Without it, Windows cuts a string that doesn't fit and says it read it.
+                ASSOCF_NOTRUNCATE,
+                what,
+                &assoc,
+                extra.as_ref().map_or(PCWSTR::null(), |extra| PCWSTR(extra.as_ptr())),
+                Some(PWSTR(out.as_mut_ptr())),
+                &raw mut len,
+            )
+        };
+        if read == E_POINTER {
+            // Too small: `len` is the size the string needs.
+            let needed = usize::try_from(len).unwrap_or(usize::MAX);
+            out.resize(needed.max(out.len() * 2), 0);
+            continue;
+        }
+        read.ok().ok()?;
+        let end = out.iter().position(|&unit| unit == 0).unwrap_or(0);
+        out.truncate(end);
+        return Some(out);
     }
-    .ok()
-    .ok()?;
-    let end = out.iter().position(|&unit| unit == 0).unwrap_or(0);
-    out.truncate(end);
-    Some(out)
+    None
 }
 
 #[cfg(test)]
@@ -84,5 +95,14 @@ mod tests {
         assert!(executable(OsStr::new(".exe")).is_some_and(|program| !program.as_os_str().is_empty()));
         assert!(shell_extension(OsStr::new(".jpg"), thumbnails).is_some_and(|clsid| clsid.starts_with('{')));
         assert_eq!(shell_extension(OsStr::new(".glint-no-such-type"), thumbnails), None);
+    }
+
+    /// A string longer than the buffer it is first read into comes back whole. It came back cut, or not at all.
+    #[test]
+    fn a_string_that_doesnt_fit_is_read_again_whole() {
+        let txt = OsStr::new(".txt");
+        let name = query(ASSOCSTR_FRIENDLYDOCNAME, txt, None, 512).expect("text files have a type name");
+        assert!(name.len() > 2, "{name:?}");
+        assert_eq!(query(ASSOCSTR_FRIENDLYDOCNAME, txt, None, 2), Some(name));
     }
 }

@@ -335,7 +335,11 @@ mod tests {
     #[test]
     #[ignore = "plays a sound through the real media engine (muted); needs Windows' Media folder"]
     fn a_real_wav_plays_and_its_time_moves() {
-        let Some(path) = std::fs::read_dir(r"C:\Windows\Media").ok().and_then(|dir| {
+        let media = crate::shell::KnownFolder::Windows
+            .path()
+            .expect("the Windows folder")
+            .join("Media");
+        let Some(path) = std::fs::read_dir(media).ok().and_then(|dir| {
             dir.flatten()
                 .map(|e| e.path())
                 .find(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("wav")))

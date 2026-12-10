@@ -390,10 +390,12 @@ mod tests {
                 pattern: "*.csv",
             },
         ];
+        // A folder every PC has, wherever Windows is.
+        let start = std::env::temp_dir();
         let picker = |pick| Picker {
             pick,
             title: Some("Export"),
-            folder: Some(Path::new(r"C:\Windows")),
+            folder: Some(&start),
             owner: None,
         };
 

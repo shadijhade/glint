@@ -8,6 +8,9 @@ use windows::Win32::System::Com::{IPersistFile, STGM_READ};
 use windows::Win32::UI::Shell::{IShellLinkW, SLGP_RAWPATH, ShellLink};
 use windows::core::{HSTRING, Interface, create_instance};
 
+/// The longest path Windows has, in UTF-16 units with its NUL: a target read into a buffer this long is never cut.
+const LONGEST_PATH: usize = 32_768;
+
 /// A shell link object, which holds a shortcut's contents.
 #[derive(Clone, Debug)]
 pub struct Shortcut(IShellLinkW);
@@ -69,19 +72,19 @@ impl Shortcut {
     /// PC, and `None` when Windows can't say.
     #[must_use]
     pub fn target(&self) -> Option<OsString> {
-        self.path(32_768, 0)
+        self.path(0)
     }
 
     /// The path the shortcut points to as it is stored, with any environment variables in it unexpanded, and `None`
     /// when Windows can't say.
     #[must_use]
     pub fn raw_target(&self) -> Option<OsString> {
-        self.path(1024, SLGP_RAWPATH.0.cast_unsigned())
+        self.path(SLGP_RAWPATH.0.cast_unsigned())
     }
 
-    /// The path `GetPath` gives with `flags`, read into a buffer of `units` UTF-16 units.
-    fn path(&self, units: usize, flags: u32) -> Option<OsString> {
-        let mut path = vec![0u16; units];
+    /// The path `GetPath` gives with `flags`.
+    fn path(&self, flags: u32) -> Option<OsString> {
+        let mut path = vec![0u16; LONGEST_PATH];
         // SAFETY: a method of a live object, given a local buffer as a slice, which carries its length, and no find
         // data to fill.
         unsafe { self.0.GetPath(&mut path, std::ptr::null_mut(), flags) }.ok()?;

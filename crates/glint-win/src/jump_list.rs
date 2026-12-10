@@ -201,13 +201,14 @@ mod tests {
     use super::*;
     use crate::com::Sta;
 
-    fn link(arguments: &str) -> Link<'_> {
+    /// A link to `program`: the test's own, which is there on any PC, wherever Windows is installed.
+    fn link<'a>(program: &'a Path, arguments: &'a str) -> Link<'a> {
         Link {
-            program: Path::new(r"C:\Windows\explorer.exe"),
+            program,
             arguments,
             title: "Title",
             description: "A link",
-            icon: Path::new(r"C:\Windows\explorer.exe"),
+            icon: program,
             icon_index: 0,
         }
     }
@@ -215,10 +216,11 @@ mod tests {
     #[test]
     fn links_are_made_in_memory_and_their_arguments_read_back() {
         let _apartment = Sta::enter().expect("a single-threaded apartment");
+        let program = std::env::current_exe().expect("the test's own program");
         let mut links = Links::new().expect("a collection");
         assert!(links.is_empty());
-        links.add(&link("--first")).expect("a link");
-        links.add(&link(r#""C:\Folder\\""#)).expect("a link");
+        links.add(&link(&program, "--first")).expect("a link");
+        links.add(&link(&program, r#""C:\Folder\\""#)).expect("a link");
         assert!(!links.is_empty());
         let array: IObjectArray = links.collection.cast().expect("an array");
         assert_eq!(arguments(&array), ["--first", r#""C:\Folder\\""#]);

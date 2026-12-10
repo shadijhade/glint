@@ -10,7 +10,9 @@ use std::os::windows::ffi::OsStringExt;
 use std::os::windows::io::{AsHandle, AsRawHandle, BorrowedHandle, FromRawHandle, OwnedHandle};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use windows::Win32::Foundation::{ERROR_INVALID_PARAMETER, ERROR_NO_MORE_FILES, ERROR_SUCCESS, FILETIME, HANDLE};
+use windows::Win32::Foundation::{
+    ERROR_INSUFFICIENT_BUFFER, ERROR_INVALID_PARAMETER, ERROR_NO_MORE_FILES, ERROR_SUCCESS, FILETIME, HANDLE,
+};
 use windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFamilyName;
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
@@ -52,25 +54,43 @@ pub fn package_family_name() -> Option<OsString> {
 /// The path of the program process `pid` runs. `None` when the process has ended or Windows won't say.
 #[must_use]
 pub fn image_path(pid: u32) -> Option<PathBuf> {
+    image_path_from(pid, 260)
+}
+
+/// The longest path Windows has, in UTF-16 units with its NUL.
+const LONGEST_PATH: usize = 32_768;
+
+/// [`image_path`], read into a buffer of `units` UTF-16 units first, and into bigger ones while Windows says the path
+/// doesn't fit.
+fn image_path_from(pid: u32, units: usize) -> Option<PathBuf> {
     // SAFETY: no pointers. The handle it gives is owned below.
     let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.ok()?;
     // SAFETY: a handle just opened, which nothing else owns or closes.
     let process = unsafe { OwnedHandle::from_raw_handle(process.0) };
-    let mut path = [0u16; 1024];
-    let mut size = u32::try_from(path.len()).unwrap_or(u32::MAX);
-    // SAFETY: the handle is open until `process` is dropped, after the call; `path` has the `size` units the call is
-    // told of.
-    unsafe {
-        QueryFullProcessImageNameW(
-            HANDLE(process.as_raw_handle()),
-            PROCESS_NAME_WIN32,
-            PWSTR(path.as_mut_ptr()),
-            &raw mut size,
-        )
+    let mut path = vec![0u16; units];
+    loop {
+        let mut size = u32::try_from(path.len()).unwrap_or(u32::MAX);
+        // SAFETY: the handle is open until `process` is dropped, after the call; `path` has the `size` units the call
+        // is told of.
+        let read = unsafe {
+            QueryFullProcessImageNameW(
+                HANDLE(process.as_raw_handle()),
+                PROCESS_NAME_WIN32,
+                PWSTR(path.as_mut_ptr()),
+                &raw mut size,
+            )
+        };
+        match read {
+            Ok(()) => {
+                let path = path.get(..size as usize)?;
+                return (!path.is_empty()).then(|| PathBuf::from(OsString::from_wide(path)));
+            }
+            Err(error) if error.code() == ERROR_INSUFFICIENT_BUFFER.to_hresult() && path.len() < LONGEST_PATH => {
+                path.resize((path.len() * 2).min(LONGEST_PATH), 0);
+            }
+            Err(_) => return None,
+        }
     }
-    .ok()?;
-    let path = path.get(..size as usize)?;
-    (!path.is_empty()).then(|| PathBuf::from(OsString::from_wide(path)))
 }
 
 /// A process that ran when [`running`] listed them.
@@ -260,6 +280,14 @@ impl Process {
 mod tests {
     use super::*;
     use std::process::{Command, Stdio};
+
+    /// A path longer than the buffer it is first read into comes back whole. It came back as none.
+    #[test]
+    fn a_program_path_that_doesnt_fit_is_read_again_whole() {
+        let own = image_path_from(std::process::id(), 4).expect("this process's program");
+        assert!(own.as_os_str().len() > 4);
+        assert_eq!(Some(own), image_path(std::process::id()));
+    }
 
     #[test]
     fn a_test_runs_from_no_package() {

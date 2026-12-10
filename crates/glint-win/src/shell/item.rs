@@ -94,14 +94,39 @@ pub(crate) fn display_name(item: &IShellItem, kind: SIGDN) -> Option<OsString> {
 mod tests {
     use super::*;
     use crate::com::Sta;
+    use std::os::windows::ffi::OsStringExt as _;
+    use windows::Win32::Storage::FileSystem::GetShortPathNameW;
+
+    /// `path`'s 8.3 form, or `path` itself where its volume makes no 8.3 names.
+    fn short_path(path: &Path) -> PathBuf {
+        let long = HSTRING::from(path.as_os_str());
+        let mut short = vec![0u16; 32_768];
+        // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns; the output goes as a slice,
+        // with its length.
+        let len = unsafe { GetShortPathNameW(&long, Some(&mut short)) };
+        let short = short
+            .get(..len as usize)
+            .filter(|short| !short.is_empty())
+            .expect("the short path");
+        PathBuf::from(OsString::from_wide(short))
+    }
 
     #[test]
     fn an_item_made_from_a_short_path_has_the_long_one() {
         let _apartment = Sta::enter().expect("the test thread enters an apartment");
-        // Windows' setup names Program Files PROGRA~1 too, and the name stays where new files get no 8.3 names.
-        let item = ShellItem::from_path(Path::new(r"C:\PROGRA~1")).expect("an item for Program Files");
-        let path = item.file_system_path().expect("Program Files is in the file system");
-        assert!(path.as_os_str().eq_ignore_ascii_case(r"C:\Program Files"), "{path:?}");
+        // A folder of the test's own, its name too long for 8.3, by its long path, as the shell gives paths back. Where
+        // its volume makes 8.3 names it has one; elsewhere its short path is the long one.
+        let temp = std::fs::canonicalize(std::env::temp_dir()).expect("the temp folder exists");
+        let temp = temp.to_str().expect("the temp folder's path is Unicode");
+        let temp = Path::new(temp.trim_start_matches(r"\\?\"));
+        let folder = temp.join(format!("glint-win a folder with a long name {}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("the folder is made");
+        let item = ShellItem::from_path(&short_path(&folder)).map(|item| item.file_system_path());
+        std::fs::remove_dir_all(&folder).expect("the folder is removed");
+        let path = item
+            .expect("an item for the folder")
+            .expect("the folder is in the file system");
+        assert!(path.as_os_str().eq_ignore_ascii_case(folder.as_os_str()), "{path:?}");
     }
 
     #[test]
