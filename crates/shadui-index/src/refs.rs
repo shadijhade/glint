@@ -73,6 +73,12 @@ pub(crate) struct Ids {
     linked: HashSet<u32>,
 }
 
+/// Whether `count` numbered records leave a number for the next file: the numbers run from `FIRST_USER_RECORD` up to
+/// just below `NONE`, which no record may have.
+fn leaves_a_number(count: usize) -> bool {
+    count < (NONE - FIRST_USER_RECORD) as usize
+}
+
 /// Where record `number`'s id and sequence number are in `Ids`; None for the root and the numbers below the user's.
 fn slot(number: u32) -> Option<usize> {
     number.checked_sub(FIRST_USER_RECORD).map(|at| at as usize)
@@ -243,8 +249,8 @@ impl Ids {
     }
 
     /// Decodes what `save` wrote, and the snapshot it goes with. `None` for anything else, including the form before
-    /// this one, a count the bytes can't hold, more records than the index can number, an id given twice and a
-    /// sequence number of 0.
+    /// this one, a count the bytes can't hold, so many records that the next file would have no number, an id given
+    /// twice and a sequence number of 0.
     pub(crate) fn decode(bytes: &[u8]) -> Option<(Pair, Ids)> {
         if bytes.get(..8) != Some(IDS_MAGIC) {
             return None;
@@ -258,7 +264,7 @@ impl Ids {
             .checked_mul(IDS_RECORD)
             .and_then(|records| records.checked_add(IDS_HEAD))
             != Some(bytes.len())
-            || count > (NONE - FIRST_USER_RECORD) as usize
+            || !leaves_a_number(count)
         {
             return None;
         }

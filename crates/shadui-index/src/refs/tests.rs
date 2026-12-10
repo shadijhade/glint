@@ -456,6 +456,14 @@ fn a_file_of_ids_whose_count_cannot_be_right_is_refused() {
     assert_eq!(loaded.err().map(|e| e.kind()), Some(io::ErrorKind::InvalidData));
 }
 
+/// A count is refused once the next file would have no number: one more would be `NONE`.
+#[test]
+fn a_count_that_leaves_no_number_is_refused() {
+    let most = (NONE - FIRST_USER_RECORD) as usize;
+    assert!(leaves_a_number(most - 1));
+    assert!(!leaves_a_number(most), "the next number would be NONE");
+}
+
 #[test]
 fn a_file_of_ids_that_gives_an_id_twice_is_refused() {
     let file = |root: u128, ids: &[u128]| ids_file(root, &ids.iter().map(|&id| (id, 1, false)).collect::<Vec<_>>());
