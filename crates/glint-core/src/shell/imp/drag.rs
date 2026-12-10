@@ -1,7 +1,7 @@
 //! Dragging files out: the drag loop Windows runs, and the picture that follows the pointer (the first item's
 //! thumbnail or icon on a card, with a count when there are several).
 
-use super::super::Error;
+use super::super::{DragOutcome, Error};
 use glint_model::num::{nearest_f32, saturating_u8};
 use glint_win::input;
 use glint_win::shell::drag::{DataObject, DragPicture, DropEffect};
@@ -14,33 +14,27 @@ use std::path::{Path, PathBuf};
 /// # Errors
 ///
 /// When the shell items or the drag data can't be made, or the drag fails.
-pub(crate) fn start_drag(owner: isize, paths: &[PathBuf], copy_only: bool) -> Result<String, Error> {
+pub(crate) fn start_drag(owner: isize, paths: &[PathBuf], allowed: DropEffect) -> Result<DragOutcome, Error> {
     // The drag drops wherever the pointer is once the button is up, so if it was released while
     // this request was on its way, don't start: that would drop at once, under the pointer.
     if !input::primary_button_down() {
-        return Ok("released".into());
+        return Ok(DragOutcome::Released);
     }
     // The shell's data object carries every format Explorer offers (file list, shell IDs…).
     let data = DataObject::of(&ShellItems::from_paths(paths)?)?;
     if let Some(picture) = paths.first().and_then(|first| drag_picture(first, paths.len())) {
         data.show_picture(&picture);
     }
-    let allowed = if copy_only {
-        DropEffect::COPY
-    } else {
-        DropEffect::COPY | DropEffect::MOVE | DropEffect::LINK
-    };
     let effect = data.drag(Some(Hwnd::from_raw(owner)), allowed)?;
     Ok(if effect.contains(DropEffect::MOVE) {
-        "move"
+        DragOutcome::Moved
     } else if effect.contains(DropEffect::COPY) {
-        "copy"
+        DragOutcome::Copied
     } else if effect.contains(DropEffect::LINK) {
-        "link"
+        DragOutcome::Linked
     } else {
-        "none"
-    }
-    .to_string())
+        DragOutcome::NoEffect
+    })
 }
 
 /// A Windows 11-style translucent drag preview card, 96 pixels square: the first item's cached thumbnail or icon, a

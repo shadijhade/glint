@@ -6,6 +6,7 @@
 use crate::host::Window;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use file_op::inner;
+use glint_win::shell::drag::DropEffect;
 use std::path::PathBuf;
 
 mod clipboard;
@@ -90,18 +91,33 @@ pub async fn run_as_admin(window: Window, path: PathBuf) -> Result<(), Error> {
     spawn_blocking(move || imp::run_as_admin(owner, path)).await?
 }
 
+/// How a drag out of a window ended ([`start_drag`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DragOutcome {
+    /// The place it was dropped on copied the items.
+    Copied,
+    /// It moved them.
+    Moved,
+    /// It made shortcuts to them.
+    Linked,
+    /// Nothing the drag is told of: it was cancelled, or the place moved the items itself, as File Explorer does into
+    /// a folder on the same drive.
+    NoEffect,
+    /// The button was up before the drag could start, so it never did.
+    Released,
+}
+
 /// Drags files out of the window (into Explorer, a mail, a chat…) with the shell's own drag data,
 /// as Explorer does. Must start while the mouse button is down; resolves once the drop or cancel
-/// happens with "copy", "move", "link" or "none", or with "released" when the button was already up.
-/// `copy_only` offers only a copy (files extracted from an archive, which are copies anyway).
+/// happens. `allowed` is what the place it is dropped on may do with the files: only
+/// [`DropEffect::COPY`] for files extracted from an archive, which are copies anyway.
 ///
 /// # Errors
 ///
 /// When the UI thread can't be reached, or the drag can't start.
-pub async fn start_drag(window: Window, paths: Vec<PathBuf>, copy_only: Option<bool>) -> Result<String, Error> {
+pub async fn start_drag(window: Window, paths: Vec<PathBuf>, allowed: DropEffect) -> Result<DragOutcome, Error> {
     let owner = owner(&window);
-    let copy_only = copy_only.unwrap_or(false);
-    on_main(&window, move || imp::start_drag(owner, &paths, copy_only)).await?
+    on_main(&window, move || imp::start_drag(owner, &paths, allowed)).await?
 }
 
 /// Opens Windows Terminal in `path`, or a Command Prompt where Terminal isn't installed.

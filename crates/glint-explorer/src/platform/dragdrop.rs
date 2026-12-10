@@ -22,6 +22,7 @@ use crate::kit::prelude::{Notification, WindowExt as _};
 use crate::unheard::{Unheard, unheard};
 use crate::{core_bridge, t};
 use glint_core::host::async_runtime::{self, JoinError};
+use glint_core::shell::DragOutcome;
 use glint_win::CallError;
 use glint_win::shell::drag::DropEffect as Effects;
 use glint_win::window::drop::{Description, Drag, DropHandler, DropIcon, DropTarget as Registration, Keys, Reply};
@@ -206,9 +207,6 @@ pub enum DragError {
     /// The shell's drag didn't start.
     #[error(transparent)]
     Shell(#[from] glint_core::shell::Error),
-    /// glint-core ended the drag with a word that names no [`DragEnd`].
-    #[error("the drag ended with an unknown effect, “{0}”")]
-    UnknownEnd(String),
 }
 
 /// What a drag out of the window lets the place it is dropped on do with the items.
@@ -218,6 +216,16 @@ pub enum Offer {
     Any,
     /// Only a copy, for items that are copies already (extracted from an archive).
     CopyOnly,
+}
+
+impl Offer {
+    /// The effects the shell's drag allows for the offer.
+    fn allowed(self) -> Effects {
+        match self {
+            Offer::Any => Effects::COPY | Effects::MOVE | Effects::LINK,
+            Offer::CopyOnly => Effects::COPY,
+        }
+    }
 }
 
 /// How a drag out of the window ended.
@@ -231,27 +239,23 @@ pub enum DragEnd {
 }
 
 impl DragEnd {
-    /// The end that glint-core's drag answers with `word`.
-    ///
-    /// # Errors
-    ///
-    /// [`DragError::UnknownEnd`] for a word that names no end.
-    fn from_word(word: &str) -> Result<Self, DragError> {
-        Ok(match word {
-            "copy" => Self::Dropped(DropEffect::Copy),
-            "move" => Self::Dropped(DropEffect::Move),
-            "link" => Self::Dropped(DropEffect::Link),
-            "none" => Self::Dropped(DropEffect::None),
-            "released" => Self::Released,
-            _ => return Err(DragError::UnknownEnd(word.to_string())),
-        })
-    }
-
     /// Whether the dragged items may have left their folder, so that a view of it must read it again. A move into a
     /// folder on the same drive comes back as no effect.
     #[must_use]
     pub fn may_have_moved(self) -> bool {
         matches!(self, Self::Dropped(DropEffect::Move | DropEffect::None))
+    }
+}
+
+impl From<DragOutcome> for DragEnd {
+    fn from(outcome: DragOutcome) -> Self {
+        match outcome {
+            DragOutcome::Copied => Self::Dropped(DropEffect::Copy),
+            DragOutcome::Moved => Self::Dropped(DropEffect::Move),
+            DragOutcome::Linked => Self::Dropped(DropEffect::Link),
+            DragOutcome::NoEffect => Self::Dropped(DropEffect::None),
+            DragOutcome::Released => Self::Released,
+        }
     }
 }
 
@@ -417,8 +421,7 @@ fn description(effect: DropEffect, into: Option<&Under>) -> Description {
 ///
 /// # Errors
 ///
-/// The future resolves to an error when the window isn't registered with core, the shell's drag fails to start, or
-/// glint-core ends the drag with an answer that names no [`DragEnd`].
+/// The future resolves to an error when the window isn't registered with core or the shell's drag fails to start.
 pub fn start_drag_out(
     cx: &App,
     label: &str,
@@ -429,11 +432,11 @@ pub fn start_drag_out(
     let window = cx
         .try_global::<core_bridge::Core>()
         .and_then(|core| core.app.window(label));
-    let copy_only = offer == Offer::CopyOnly;
+    let allowed = offer.allowed();
     async move {
         let window = window.ok_or(DragError::NoWindow)?;
-        let dragging = async_runtime::spawn(glint_core::shell::start_drag(window, paths, Some(copy_only)));
-        DragEnd::from_word(&dragging.await??)
+        let dragging = async_runtime::spawn(glint_core::shell::start_drag(window, paths, allowed));
+        Ok(dragging.await??.into())
     }
 }
 
@@ -671,23 +674,31 @@ mod tests {
     }
 
     #[test]
-    fn each_word_core_ends_a_drag_with_is_one_end_and_another_word_is_an_error() {
-        let ends = ["copy", "move", "link", "none", "released"].map(|word| DragEnd::from_word(word).ok());
+    fn each_way_core_ends_a_drag_is_one_end() {
+        let ends = [
+            DragOutcome::Copied,
+            DragOutcome::Moved,
+            DragOutcome::Linked,
+            DragOutcome::NoEffect,
+            DragOutcome::Released,
+        ]
+        .map(DragEnd::from);
         assert_eq!(
             ends,
             [
-                Some(DragEnd::Dropped(DropEffect::Copy)),
-                Some(DragEnd::Dropped(DropEffect::Move)),
-                Some(DragEnd::Dropped(DropEffect::Link)),
-                Some(DragEnd::Dropped(DropEffect::None)),
-                Some(DragEnd::Released),
+                DragEnd::Dropped(DropEffect::Copy),
+                DragEnd::Dropped(DropEffect::Move),
+                DragEnd::Dropped(DropEffect::Link),
+                DragEnd::Dropped(DropEffect::None),
+                DragEnd::Released,
             ]
         );
-        let unknown = DragEnd::from_word("Move");
-        assert!(
-            matches!(&unknown, Err(DragError::UnknownEnd(word)) if word == "Move"),
-            "{unknown:?}"
-        );
+    }
+
+    #[test]
+    fn a_drag_out_allows_what_its_offer_says() {
+        assert_eq!(Offer::Any.allowed(), Effects::COPY | Effects::MOVE | Effects::LINK);
+        assert_eq!(Offer::CopyOnly.allowed(), Effects::COPY);
     }
 
     #[test]
