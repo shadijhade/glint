@@ -508,7 +508,7 @@ mod tests {
     }
 
     #[test]
-    fn every_key_explorer_tsx_took_is_bound_in_the_context_it_applied_in() {
+    fn the_keys_beyond_the_shortcut_sheet_are_bound_in_their_contexts() {
         // Keys beyond what the shortcut sheet lists.
         let wanted = [
             ("ctrl-e", "Workspace", "glint::SearchHere"),
@@ -538,7 +538,7 @@ mod tests {
     }
 
     #[test]
-    fn the_listed_key_of_an_action_comes_before_the_ones_added_for_the_web_apps_habits() {
+    fn the_listed_key_of_an_action_comes_before_its_other_keys() {
         // Menus and tooltips show the first key an action has.
         for (action, first) in [
             ("glint::SearchHere", "ctrl-f"),
