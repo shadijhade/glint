@@ -71,7 +71,7 @@ fn failure(why: &Trouble) -> Failure {
         (codes::ERAR_BAD_DATA, _) => Failure::Damaged(Damage::RarChecksum),
         (codes::ERAR_BAD_ARCHIVE | codes::ERAR_UNKNOWN_FORMAT, _) => Failure::Damaged(Damage::NotRar),
         (codes::ERAR_NO_MEMORY, _) => Failure::Bomb(Bomb::NoMemory),
-        (codes::ERAR_EOPEN | codes::ERAR_EREAD, _) => Failure::Io("the archive can't be read".into()),
+        (codes::ERAR_EOPEN | codes::ERAR_EREAD, _) => Failure::Unreadable(Unreadable::UnrarCantRead),
         (other, _) => Failure::Damaged(Damage::Unrar(other)),
     }
 }
@@ -446,10 +446,7 @@ impl Read for Entry<'_> {
                 }
                 _ => {
                     self.ended = true;
-                    return Err(io::Error::new(
-                        io::ErrorKind::UnexpectedEof,
-                        "UnRAR stopped before the end of the file",
-                    ));
+                    return Err(Failure::Damaged(Damage::UnrarStopped).into_io());
                 }
             }
         }
@@ -485,6 +482,26 @@ mod tests {
         };
         assert!(matches!(read_failure(&ended(&bad, true)), Failure::WrongPassword(at) if at.is_empty()));
         assert!(matches!(read_failure(&ended(&bad, false)), Failure::Damaged(_)));
+    }
+
+    /// UnRAR's open and read errors are said in the interface's language, as a sentence: they were the English
+    /// fragment "the archive can't be read", shown as it was.
+    #[test]
+    fn unrars_open_and_read_errors_are_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        for code in [codes::ERAR_EOPEN, codes::ERAR_EREAD] {
+            let why = Trouble { code, missing: None };
+            let failure = failure(&why);
+            let english = failure.to_string();
+            let pseudo = speaking(Language::Pseudo, || failure.to_string());
+            assert_ne!(pseudo, english);
+            assert!(pseudo.starts_with('['), "{pseudo}");
+            assert!(english.ends_with('.'), "{english}");
+            assert!(
+                matches!(failure, Failure::Unreadable(Unreadable::UnrarCantRead)),
+                "{failure:?}"
+            );
+        }
     }
 
     #[test]

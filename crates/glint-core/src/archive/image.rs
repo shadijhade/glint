@@ -246,7 +246,10 @@ impl ImageSource {
         if let Some(job) = &job {
             let _ = job.assign(&child);
         }
-        let mut stdout = child.stdout.take().ok_or_else(|| Failure::Io("no output".into()))?;
+        let mut stdout = child
+            .stdout
+            .take()
+            .ok_or(Failure::Unreadable(Unreadable::SevenZipCantExtract))?;
         let went_on = each(item, &mut stdout);
         drop(stdout);
         if !went_on {

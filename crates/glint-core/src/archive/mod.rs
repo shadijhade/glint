@@ -98,12 +98,12 @@ pub enum Failure {
     Damaged(Damage),
     /// The entry expands far beyond what is stored of it: how.
     Bomb(Bomb),
-    /// Bigger (or deeper in a solid block) than `what` may extract.
+    /// Bigger (or deeper in a solid block) than `refused` may extract.
     TooBig {
         /// The entry's size in bytes.
         size: u64,
-        /// The action that was refused, "preview" or "open", each with its own sentence.
-        what: &'static str,
+        /// What it was to be extracted for, each with its own sentence.
+        refused: Refused,
     },
     /// The drive that receives the files is too full.
     NoSpace {
@@ -157,18 +157,17 @@ impl fmt::Display for Failure {
                 english!("Glint won't extract it, because it looks like a zip bomb: {what}."),
                 &[("what", &what.to_string())],
             ),
-            Failure::TooBig { size, what } => {
+            Failure::TooBig { size, refused } => {
                 let size = format_size(*size);
-                if *what == "preview" {
-                    said(
+                match refused {
+                    Refused::Preview => said(
                         english!("It's too big to preview from inside the archive ({size}). Copy it out first."),
                         &[("size", &size)],
-                    )
-                } else {
-                    said(
+                    ),
+                    Refused::Open => said(
                         english!("It's too big to open from inside the archive ({size}). Copy it out first."),
                         &[("size", &size)],
-                    )
+                    ),
                 }
             }
             Failure::NoSpace { need, free } => said(
@@ -190,6 +189,15 @@ impl fmt::Display for Failure {
         };
         f.write_str(&sentence)
     }
+}
+
+/// What an entry too big for it was to be extracted for ([`Failure::TooBig`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refused {
+    /// A preview (or a thumbnail): what the preview's budget allows.
+    Preview,
+    /// Opening it, or an archive inside it.
+    Open,
 }
 
 /// What Glint doesn't read, of an archive or of one of its entries ([`Failure::Unreadable`]). Each says it as a
@@ -243,6 +251,8 @@ pub enum Unreadable {
     SevenZipCantOpen,
     /// An entry 7-Zip couldn't extract.
     SevenZipCantExtract,
+    /// A RAR that UnRAR couldn't open or read from its disk: locked, gone, or on a disk that failed.
+    UnrarCantRead,
     /// An entry whose name leads outside the archive.
     LeadsOutside,
 }
@@ -327,6 +337,10 @@ impl fmt::Display for Unreadable {
                 said(english!("Glint can't read it: 7-Zip doesn't read what's in it."), &[])
             }
             Unreadable::SevenZipCantExtract => said(english!("Glint can't read it: 7-Zip couldn't extract it."), &[]),
+            Unreadable::UnrarCantRead => said(
+                english!("Glint can't read it: UnRAR couldn't open or read the file."),
+                &[],
+            ),
             Unreadable::LeadsOutside => said(
                 english!("Glint can't read it: its name leads outside the archive."),
                 &[],

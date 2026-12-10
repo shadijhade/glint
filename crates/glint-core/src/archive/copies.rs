@@ -6,8 +6,8 @@ use super::open::spot;
 use super::read::{ItemIndex, Source};
 use super::tree::number;
 use super::{
-    Bomb, COPIES_KEPT, Error, Failure, MAX_RATIO, NESTED_MAX, Opened, PREVIEW_BUDGET, RATIO_FLOOR, THUMB_BUDGET,
-    extract, guarded, state,
+    Bomb, COPIES_KEPT, Error, Failure, MAX_RATIO, NESTED_MAX, Opened, PREVIEW_BUDGET, RATIO_FLOOR, Refused,
+    THUMB_BUDGET, extract, guarded, state,
 };
 use crate::host::async_runtime::spawn_blocking;
 use glint_model::paths::into_text;
@@ -26,12 +26,13 @@ pub(super) enum Purpose {
 }
 
 impl Purpose {
-    fn budget(self) -> (u64, &'static str) {
+    /// The most an entry may cost to extract for it, and what a bigger one is refused as.
+    fn budget(self) -> (u64, Refused) {
         match self {
-            Purpose::Thumbnail => (THUMB_BUDGET, "make a thumbnail of"),
-            Purpose::Preview => (PREVIEW_BUDGET, "preview"),
-            Purpose::Nested => (NESTED_MAX, "open"),
-            Purpose::Open => (u64::MAX, "open"),
+            Purpose::Thumbnail => (THUMB_BUDGET, Refused::Preview),
+            Purpose::Preview => (PREVIEW_BUDGET, Refused::Preview),
+            Purpose::Nested => (NESTED_MAX, Refused::Open),
+            Purpose::Open => (u64::MAX, Refused::Open),
         }
     }
 }
@@ -90,10 +91,10 @@ pub(super) fn copy_of(archive: &Arc<Opened>, node: u32, purpose: Purpose) -> Res
     if let Some(problem) = archive.source.problem(item) {
         return Err(problem);
     }
-    let (budget, what) = purpose.budget();
+    let (budget, refused) = purpose.budget();
     let cost = archive.source.cost(item, n.size);
     if cost > budget {
-        return Err(Failure::TooBig { size: cost, what });
+        return Err(Failure::TooBig { size: cost, refused });
     }
     check_ratio(&archive.source, item, n.size)?;
     let key = |node: u32| {
@@ -240,7 +241,7 @@ pub(super) fn head_of(archive: &Opened, node: u32, limit: usize) -> Result<(Vec<
     if cost > PREVIEW_BUDGET {
         return Err(Failure::TooBig {
             size: cost,
-            what: "preview",
+            refused: Refused::Preview,
         });
     }
     let mut bytes = Vec::new();

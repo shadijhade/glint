@@ -1469,11 +1469,11 @@ fn archive_failures_are_said_in_the_interfaces_language() {
         Failure::Bomb(Bomb::ThousandTimes),
         Failure::TooBig {
             size: 2 << 30,
-            what: "preview",
+            refused: Refused::Preview,
         },
         Failure::TooBig {
             size: 2 << 30,
-            what: "open",
+            refused: Refused::Open,
         },
         Failure::NoSpace { need: 2048, free: 1024 },
         Failure::TooManyEntries(read::MAX_ENTRIES + 1),
@@ -1499,6 +1499,7 @@ fn archive_failures_are_said_in_the_interfaces_language() {
         Unreadable::SourceWrongSize("PFiles\\app.exe".into()),
         Unreadable::SevenZipCantOpen,
         Unreadable::SevenZipCantExtract,
+        Unreadable::UnrarCantRead,
         Unreadable::LeadsOutside,
     ];
     let errors = [
