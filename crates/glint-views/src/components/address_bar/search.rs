@@ -2,7 +2,6 @@
 //! what to do with typed text.
 
 use glint_model::entries::terms;
-use glint_model::text::is_space;
 
 /// A filter the box offers when it is empty: what choosing one types, an example, and what it means.
 pub(super) type Offer = (&'static str, &'static str, &'static str);
@@ -92,13 +91,19 @@ pub(super) fn starts_with_drive(text: &str) -> bool {
     b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && (b[2] == b'\\' || b[2] == b'/')
 }
 
-/// The query to search as you type: the finished terms, the ones with spaces quoted again. Empty when none is
-/// finished yet.
+/// The query to search as you type: the finished terms, each quoted again that the search would otherwise split.
+/// Empty when none is finished yet.
 pub(super) fn ready_query(trimmed: &str) -> String {
     terms(trimmed)
         .into_iter()
         .filter(|t| !is_incomplete_filter(t))
-        .map(|t| if t.chars().any(is_space) { format!("\"{t}\"") } else { t })
+        .map(|t| {
+            if terms(&t) == [t.as_str()] {
+                t
+            } else {
+                format!("\"{t}\"")
+            }
+        })
         .collect::<Vec<_>>()
         .join(" ")
 }
@@ -123,6 +128,13 @@ mod tests {
         assert_eq!(ready_query("ext:pdf size:>"), "ext:pdf");
         assert_eq!(ready_query("\"two words\" ext:"), "\"two words\"");
         assert_eq!(ready_query("size:>"), "");
+    }
+
+    #[test]
+    fn a_quoted_term_stays_one_term_whatever_white_space_it_holds() {
+        // The search splits terms on U+0085 (next line), which isn't one of the spaces the box trims.
+        let ready = ready_query("\"a\u{85}b\" c");
+        assert_eq!(terms(&ready), ["a\u{85}b", "c"]);
     }
 
     #[test]
