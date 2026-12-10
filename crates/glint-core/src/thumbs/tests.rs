@@ -495,3 +495,16 @@ fn draws_a_pdfs_first_page() {
     );
     assert!(missing.is_err());
 }
+
+/// A request's key holds the file's time and size exactly as its listing gives them, so a file whose size or time
+/// changed by a unit asks for a new thumbnail. They went through f64, which can't hold every size: 2^53 + 1 bytes
+/// became 2^53, so a file growing from one to the other kept its old thumbnail.
+#[test]
+fn a_request_keys_the_files_time_and_size_exactly() {
+    let big = (1u64 << 53) + 1;
+    let key = Key::of("C:\\Films\\Big.MKV", 4096, i64::MAX - 1, big);
+    assert_eq!(key.bytes, big);
+    assert_eq!(key.modified, i64::MAX - 1);
+    assert_ne!(key, Key::of("C:\\Films\\Big.MKV", 4096, i64::MAX - 1, big - 1));
+    assert_eq!((key.path.as_str(), key.size), ("c:\\films\\big.mkv", 1024));
+}

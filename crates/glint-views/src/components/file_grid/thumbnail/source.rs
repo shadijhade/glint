@@ -1,6 +1,6 @@
 //! Where the thumbnails come from: the source trait, the one that asks glint-core, and one that has none.
 
-use super::{CallError, Future, Pin, Result, nearest_f64};
+use super::{CallError, Future, Pin, Result};
 
 /// A boxed future, as the explorer's `Fut`.
 pub(crate) type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
@@ -60,8 +60,8 @@ impl ThumbSource for CoreThumbs {
             let ask = glint_core::thumbs::Ask {
                 path: ask.path,
                 size: ask.size,
-                modified: nearest_f64(ask.modified),
-                bytes: nearest_f64(ask.bytes),
+                modified: ask.modified,
+                bytes: ask.bytes,
                 cached_only: ask.cached_only,
                 lane: ask.lane,
                 seq: ask.seq,

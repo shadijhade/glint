@@ -11,7 +11,6 @@
 
 use crate::host::State;
 use crate::host::async_runtime::{JoinError, Sender, channel, spawn_blocking};
-use glint_model::num::{saturating_i64, saturating_u64};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::num::NonZero;
 use std::path::Path;
@@ -76,6 +75,19 @@ struct Key {
     size: u32,
     modified: i64,
     bytes: u64,
+}
+
+impl Key {
+    /// The key of a request for `path` at `size` (16 to 1,024 pixels), as the file is: `modified` and `bytes` as its
+    /// listing gives them, exactly.
+    fn of(path: &str, size: u32, modified: i64, bytes: u64) -> Key {
+        Key {
+            path: path.to_lowercase(),
+            size: size.clamp(16, 1024),
+            modified,
+            bytes,
+        }
+    }
 }
 
 /// An answer: the pixels, or that the file has none.
@@ -592,9 +604,9 @@ pub struct Ask {
     /// The size to make, in pixels.
     pub size: u32,
     /// The file's last write time, in milliseconds since 1970. A changed value asks for a new thumbnail.
-    pub modified: f64,
+    pub modified: i64,
     /// The file's size in bytes. A changed value asks for a new thumbnail.
-    pub bytes: f64,
+    pub bytes: u64,
     /// Answer from the caches only, without running a handler.
     pub cached_only: bool,
     /// The tab that asks. Its requests are queued and dropped together.
@@ -619,12 +631,7 @@ async fn request(state: State<'_, Thumbs>, ask: Ask, ahead: bool) -> Result<Thum
         lane,
         seq,
     } = ask;
-    let key = Key {
-        path: path.to_lowercase(),
-        size: size.clamp(16, 1024),
-        modified: saturating_i64(modified),
-        bytes: saturating_u64(bytes),
-    };
+    let key = Key::of(&path, size, modified, bytes);
     // A file in an archive: the thumbnail is made of a temp copy of it (extracted once, within a
     // budget); one that can't be extracted has none.
     if ahead && crate::archive::maybe_inside(&path) {

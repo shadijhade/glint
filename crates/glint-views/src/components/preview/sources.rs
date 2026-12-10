@@ -226,8 +226,8 @@ impl Sources {
                     let ask = glint_core::thumbs::Ask {
                         path,
                         size: 1600,
-                        modified: glint_model::num::nearest_f64(modified),
-                        bytes: glint_model::num::nearest_f64(bytes),
+                        modified,
+                        bytes,
                         cached_only: false,
                         lane: "preview".to_string(),
                         seq: 0,

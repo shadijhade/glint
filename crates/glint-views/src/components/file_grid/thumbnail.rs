@@ -13,7 +13,7 @@ use crate::theme;
 use glint_model::entries::{FileEntry, is_archived, is_locked, is_online_only};
 use glint_model::file_types::Kind;
 use glint_model::grid::thumb_step;
-use glint_model::num::{nearest_f32, nearest_f64, saturating_i32};
+use glint_model::num::{nearest_f32, saturating_i32};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::hash::{Hash, Hasher};
