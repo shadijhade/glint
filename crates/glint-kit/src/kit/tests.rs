@@ -16,6 +16,13 @@ fn no_menu_is_as_tall_as_the_window() {
 }
 
 #[test]
+fn page_up_moves_an_offset_toward_the_start_and_page_down_toward_the_end() {
+    // GPUI's offsets go below zero as what scrolls moves toward its end.
+    assert_eq!(Page::Up.moved(px(-100.), px(30.)), px(-70.));
+    assert_eq!(Page::Down.moved(px(-100.), px(30.)), px(-130.));
+}
+
+#[test]
 fn space_is_a_quarter_rem_a_unit() {
     assert_eq!(space(0.), rems(0.));
     assert_eq!(space(3.), rems(0.75));

@@ -120,17 +120,17 @@ impl TableViewer {
     }
 
     /// Scrolls the rows a page (Page Down and Page Up in Quick Look). Returns whether it moved.
-    pub fn page(&mut self, down: bool, cx: &mut Context<Self>) -> bool {
+    pub fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
         if self.showing_raw {
             return match &self.raw {
-                Some(raw) => raw.update(cx, |raw, cx| raw.page(down, cx)),
+                Some(raw) => raw.update(cx, |raw, cx| raw.page(page, cx)),
                 None => false,
             };
         }
         let TableLoad::Ready { grid, .. } = &self.load else {
             return false;
         };
-        page_rows(grid, down, cx)
+        page_rows(grid, page, cx)
     }
 
     /// Switches between the grid and the file's text (`mode`).
@@ -283,10 +283,10 @@ impl Render for TableViewer {
             .min_h_0()
             .text_start()
             .on_action(cx.listener(|this, _: &actions::QuickLookScrollDown, _, cx| {
-                this.page(true, cx);
+                this.page(Page::Down, cx);
             }))
             .on_action(cx.listener(|this, _: &actions::QuickLookScrollUp, _, cx| {
-                this.page(false, cx);
+                this.page(Page::Up, cx);
             }));
         let (table, grid) = match &self.load {
             TableLoad::Waiting => {

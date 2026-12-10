@@ -360,15 +360,18 @@ impl MarkdownPreview {
     }
 
     /// Scrolls the document a page (Page Down and Page Up in Quick Look). Returns whether it moved.
-    pub fn page(&mut self, down: bool, cx: &mut Context<Self>) -> bool {
+    pub fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
         match &self.load {
             Load::Shown(shown) => shown.state.update(cx, |state, cx| {
                 let step = state.bounds().size.height * 0.85;
-                state.list_state().scroll_by(if down { step } else { -step });
+                state.list_state().scroll_by(match page {
+                    Page::Down => step,
+                    Page::Up => -step,
+                });
                 cx.notify();
                 true
             }),
-            Load::Binary(hex) => hex.update(cx, |hex, cx| hex.page(down, cx)),
+            Load::Binary(hex) => hex.update(cx, |hex, cx| hex.page(page, cx)),
             _ => false,
         }
     }
@@ -510,10 +513,10 @@ impl Render for MarkdownPreview {
             .min_h_0()
             .text_start()
             .on_action(cx.listener(|this, _: &actions::QuickLookScrollDown, _, cx| {
-                this.page(true, cx);
+                this.page(Page::Down, cx);
             }))
             .on_action(cx.listener(|this, _: &actions::QuickLookScrollUp, _, cx| {
-                this.page(false, cx);
+                this.page(Page::Up, cx);
             }))
             .child(body)
     }
@@ -714,7 +717,7 @@ mod tests {
         // A page down on a short document goes nowhere harmful.
         visual.update(|_, cx| {
             view.update(cx, |v, cx| {
-                v.page(true, cx);
+                v.page(Page::Down, cx);
             });
         });
         assert!(!has(

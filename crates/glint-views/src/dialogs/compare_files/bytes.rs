@@ -277,8 +277,8 @@ impl BytesPane {
     }
 
     /// Page Up and Page Down on the list.
-    pub(super) fn page(&mut self, down: bool) -> bool {
-        page_list(&self.scroll, down)
+    pub(super) fn page(&mut self, page: Page) -> bool {
+        page_list(&self.scroll, page)
     }
 
     /// One side of a row: its hex and its characters, differing bytes marked and the one shown stronger.

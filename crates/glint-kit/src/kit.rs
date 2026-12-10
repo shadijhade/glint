@@ -20,7 +20,7 @@ pub mod prelude {
         Switch, TableDelegate, TableState, TitleBar, WindowExt,
     };
     pub use super::{
-        CapacityTone, Logical, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon, capacity_bar, col, drive_icon,
+        CapacityTone, Logical, Page, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon, capacity_bar, col, drive_icon,
         forward_icon, free_of, icon, isolate, keeps_wheel, kind_icon, known_icon, loading_sweep, menu_max_height, row,
         row_start, space, tooltip,
     };
@@ -488,9 +488,29 @@ pub fn ltr_unit(text: impl Into<SharedString>) -> SharedString {
     }
 }
 
-/// Scrolls a `uniform_list` a page (0.85 of what shows), as Page Down and Page Up do. Returns whether it moved.
+/// Which way Page Up or Page Down moves what scrolls.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Page {
+    /// Toward the start: Page Up.
+    Up,
+    /// Toward the end: Page Down.
+    Down,
+}
+
+impl Page {
+    /// A vertical scroll offset moved `step` this way. Offsets go below zero toward the end, as GPUI keeps them.
+    #[must_use]
+    pub fn moved(self, offset: Pixels, step: Pixels) -> Pixels {
+        match self {
+            Page::Up => offset + step,
+            Page::Down => offset - step,
+        }
+    }
+}
+
+/// Scrolls a `uniform_list` a page (0.85 of what shows) the way `page` says. Returns whether it moved.
 #[must_use]
-pub fn page_list(handle: &gpui_kit::UniformListScrollHandle, down: bool) -> bool {
+pub fn page_list(handle: &gpui_kit::UniformListScrollHandle, page: Page) -> bool {
     let base = handle.0.borrow().base_handle.clone();
     let max = base.max_offset().y;
     let viewport = base.bounds().size.height;
@@ -499,7 +519,7 @@ pub fn page_list(handle: &gpui_kit::UniformListScrollHandle, down: bool) -> bool
     }
     let offset = base.offset();
     let step = viewport * 0.85;
-    let top = if down { offset.y - step } else { offset.y + step }.clamp(-max, px(0.));
+    let top = page.moved(offset.y, step).clamp(-max, px(0.));
     if top == offset.y {
         return false;
     }
@@ -508,8 +528,8 @@ pub fn page_list(handle: &gpui_kit::UniformListScrollHandle, down: bool) -> bool
 }
 
 /// [`page_list`], then redraws the view `cx` is for when the list moved. Returns whether it moved.
-pub fn page_view<V: 'static>(handle: &gpui_kit::UniformListScrollHandle, down: bool, cx: &mut Context<V>) -> bool {
-    let moved = page_list(handle, down);
+pub fn page_view<V: 'static>(handle: &gpui_kit::UniformListScrollHandle, page: Page, cx: &mut Context<V>) -> bool {
+    let moved = page_list(handle, page);
     if moved {
         cx.notify();
     }

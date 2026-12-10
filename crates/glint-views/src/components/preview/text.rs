@@ -528,19 +528,19 @@ impl TextPreview {
     }
 
     /// Scrolls the text a page (Page Down and Page Up in Quick Look). Returns whether it moved.
-    pub fn page(&mut self, down: bool, cx: &mut Context<Self>) -> bool {
+    pub fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
         match &self.state {
             Load::Shown(shown) => shown.editor.update(cx, |editor, cx| {
                 let offset = editor.scroll_offset();
                 let step = editor.input_bounds().size.height * 0.85;
-                let y = (if down { offset.y - step } else { offset.y + step }).min(px(0.));
+                let y = page.moved(offset.y, step).min(px(0.));
                 if y == offset.y {
                     return false;
                 }
                 editor.set_scroll_offset(point(offset.x, y), cx);
                 true
             }),
-            Load::Binary(hex) => hex.update(cx, |hex, cx| hex.page(down, cx)),
+            Load::Binary(hex) => hex.update(cx, |hex, cx| hex.page(page, cx)),
             _ => false,
         }
     }
@@ -876,10 +876,10 @@ impl Render for TextPreview {
         let menu = self.menu.as_ref().map(more::element);
         root.text_start()
             .on_action(cx.listener(|this, _: &actions::QuickLookScrollDown, _, cx| {
-                this.page(true, cx);
+                this.page(Page::Down, cx);
             }))
             .on_action(cx.listener(|this, _: &actions::QuickLookScrollUp, _, cx| {
-                this.page(false, cx);
+                this.page(Page::Up, cx);
             }))
             .child(body)
             .children(menu)

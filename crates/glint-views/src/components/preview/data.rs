@@ -229,8 +229,8 @@ impl DataTree {
     }
 
     /// Scrolls the rows a page (Page Down and Page Up in Quick Look). Returns whether it moved.
-    pub fn page(&mut self, down: bool, cx: &mut Context<Self>) -> bool {
-        crate::kit::page_view(&self.scroll, down, cx)
+    pub fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
+        crate::kit::page_view(&self.scroll, page, cx)
     }
 
     /// Stops the query running.
@@ -437,10 +437,10 @@ impl DataPreview {
     }
 
     /// Scrolls the preview a page (Page Down and Page Up in Quick Look). Returns whether it moved.
-    pub fn page(&mut self, down: bool, cx: &mut Context<Self>) -> bool {
+    pub fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
         match &self.shown {
-            Shown::Tree(tree) => tree.update(cx, |tree, cx| tree.page(down, cx)),
-            Shown::Table(table) => table.update(cx, |table, cx| table.page(down, cx)),
+            Shown::Tree(tree) => tree.update(cx, |tree, cx| tree.page(page, cx)),
+            Shown::Table(table) => table.update(cx, |table, cx| table.page(page, cx)),
             Shown::Neither => false,
         }
     }

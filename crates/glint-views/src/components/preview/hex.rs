@@ -251,8 +251,8 @@ impl HexPreview {
     }
 
     /// Scrolls the rows a page (Page Down and Page Up in Quick Look). Returns whether it moved.
-    pub fn page(&mut self, down: bool, cx: &mut Context<Self>) -> bool {
-        crate::kit::page_view(&self.scroll, down, cx)
+    pub fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
+        crate::kit::page_view(&self.scroll, page, cx)
     }
 
     /// The selected byte's offset.
@@ -756,10 +756,10 @@ impl Render for HexPreview {
             .min_h_0()
             .text_start()
             .on_action(cx.listener(|this, _: &actions::QuickLookScrollDown, _, cx| {
-                this.page(true, cx);
+                this.page(Page::Down, cx);
             }))
             .on_action(cx.listener(|this, _: &actions::QuickLookScrollUp, _, cx| {
-                this.page(false, cx);
+                this.page(Page::Up, cx);
             }));
         match &self.readable {
             Readable::Pending => {
@@ -1065,11 +1065,11 @@ mod tests {
         let (view, mut visual) = open(cx, "C:\\data\\blob.bin", source);
         ready(&view, &mut visual);
         assert!(
-            !view.update_in(&mut visual, |v, _, cx| v.page(false, cx)),
+            !view.update_in(&mut visual, |v, _, cx| v.page(Page::Up, cx)),
             "already at the top"
         );
         assert!(
-            view.update_in(&mut visual, |v, _, cx| v.page(true, cx)),
+            view.update_in(&mut visual, |v, _, cx| v.page(Page::Down, cx)),
             "a long file scrolls"
         );
         frames(&mut visual);
@@ -1078,7 +1078,7 @@ mod tests {
             &mut visual,
             "00000000: 00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F"
         ));
-        assert!(view.update_in(&mut visual, |v, _, cx| v.page(false, cx)));
+        assert!(view.update_in(&mut visual, |v, _, cx| v.page(Page::Up, cx)));
         frames(&mut visual);
         assert!(has(
             &mut visual,

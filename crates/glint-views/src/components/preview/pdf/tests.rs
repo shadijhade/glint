@@ -510,11 +510,11 @@ fn the_wheel_scrolls_and_the_page_box_and_buttons_go_to_pages(cx: &mut TestAppCo
     assert_eq!(view.read_with(&visual, |v, _| v.scrolled()), 0., "not past the top");
     // Page Down scrolls 0.85 of the box.
     let (_, vh) = viewport(&view, &visual);
-    assert!(view.update(&mut visual, |v, cx| v.page(true, cx)));
+    assert!(view.update(&mut visual, |v, cx| v.page(Page::Down, cx)));
     assert!((view.read_with(&visual, |v, _| v.scrolled()) - vh * 0.85).abs() < 0.01);
-    assert!(view.update(&mut visual, |v, cx| v.page(false, cx)));
+    assert!(view.update(&mut visual, |v, cx| v.page(Page::Up, cx)));
     assert!(
-        !view.update(&mut visual, |v, cx| v.page(false, cx)),
+        !view.update(&mut visual, |v, cx| v.page(Page::Up, cx)),
         "already at the top"
     );
     // The next and previous page buttons.

@@ -627,10 +627,16 @@ impl PdfView {
     }
 
     /// Scrolls the pages a page (Page Down and Page Up in Quick Look: 0.85 of the box). Returns whether it moved.
-    pub fn page(&mut self, down: bool, cx: &mut Context<Self>) -> bool {
+    pub fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
         let (_, vh) = self.scroll.viewport();
         let step = vh * 0.85;
-        let moved = self.scroll.by(0., if down { step } else { -step });
+        let moved = self.scroll.by(
+            0.,
+            match page {
+                Page::Down => step,
+                Page::Up => -step,
+            },
+        );
         if moved {
             cx.notify();
         }
@@ -728,8 +734,8 @@ impl PdfView {
                 self.fit_width(cx);
                 true
             }
-            ("pagedown", _) => self.page(true, cx),
-            ("pageup", _) => self.page(false, cx),
+            ("pagedown", _) => self.page(Page::Down, cx),
+            ("pageup", _) => self.page(Page::Up, cx),
             ("down", _) => self.scroll.by(0., LINE),
             ("up", _) => self.scroll.by(0., -LINE),
             ("right", _) => self.scroll.by(LINE, 0.),

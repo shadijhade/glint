@@ -20,10 +20,10 @@ impl Render for DataTree {
             .min_h_0()
             .text_start()
             .on_action(cx.listener(|this, _: &actions::QuickLookScrollDown, _, cx| {
-                this.page(true, cx);
+                this.page(Page::Down, cx);
             }))
             .on_action(cx.listener(|this, _: &actions::QuickLookScrollUp, _, cx| {
-                this.page(false, cx);
+                this.page(Page::Up, cx);
             }));
         let bar = self.filter_bar(&t, cx);
         let error = match &self.answer {

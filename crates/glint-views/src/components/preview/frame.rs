@@ -290,19 +290,19 @@ impl EntryView {
 
     /// Page Down and Page Up in Quick Look: the frame scrolls its body a page when it is taller than the box,
     /// else the previewer that scrolls itself does. Returns whether anything moved.
-    pub fn page(&mut self, down: bool, cx: &mut Context<Self>) -> bool {
-        self.page_frame(down, cx) || self.page_body(down, cx)
+    pub fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
+        self.page_frame(page, cx) || self.page_body(page, cx)
     }
 
     /// The previewers that scroll inside themselves take the page keys for Quick Look.
-    fn page_body(&mut self, down: bool, cx: &mut Context<Self>) -> bool {
+    fn page_body(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
         let Some(body) = self.body.clone() else {
             return false;
         };
         macro_rules! page_of {
             ($($view:ty),*) => {$(
                 if let Ok(view) = body.clone().downcast::<$view>() {
-                    return view.update(cx, |view, cx| view.page(down, cx));
+                    return view.update(cx, |view, cx| view.page(page, cx));
                 }
             )*};
         }
@@ -311,7 +311,7 @@ impl EntryView {
     }
 
     /// Scrolls the body a page (0.85 of its height) when the frame scrolls it. Returns whether it moved.
-    fn page_frame(&mut self, down: bool, cx: &mut Context<Self>) -> bool {
+    fn page_frame(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
         let max = self.scroll.max_offset().y;
         let viewport = self.scroll.bounds().size.height;
         if max <= px(0.) {
@@ -319,8 +319,7 @@ impl EntryView {
         }
         let offset = self.scroll.offset();
         let step = viewport * 0.85;
-        let top = if down { offset.y - step } else { offset.y + step };
-        let top = top.clamp(-max, px(0.));
+        let top = page.moved(offset.y, step).clamp(-max, px(0.));
         if top == offset.y {
             return false;
         }

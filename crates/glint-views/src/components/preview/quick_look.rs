@@ -201,9 +201,9 @@ impl QuickLook {
     // Page Down and Page Up: the frame scrolls what it scrolls itself (cards, a tall body), and hands the page to
     // the previewers that scroll inside themselves (hex, data, tables, notebooks, program headers). The text and
     // Markdown previewers and the small previews take the keys when they have the focus.
-    fn scroll(&mut self, down: bool, cx: &mut Context<Self>) {
+    fn scroll(&mut self, page: Page, cx: &mut Context<Self>) {
         self.view.update(cx, |view, cx| {
-            view.page(down, cx);
+            view.page(page, cx);
         });
     }
 }
@@ -227,8 +227,8 @@ impl Render for QuickLook {
             .on_action(cx.listener(|_, _: &actions::CloseQuickLook, window, cx| close(window, cx)))
             .on_action(cx.listener(|this, _: &actions::QuickLookNext, _, cx| this.step(1, cx)))
             .on_action(cx.listener(|this, _: &actions::QuickLookPrevious, _, cx| this.step(-1, cx)))
-            .on_action(cx.listener(|this, _: &actions::QuickLookScrollDown, _, cx| this.scroll(true, cx)))
-            .on_action(cx.listener(|this, _: &actions::QuickLookScrollUp, _, cx| this.scroll(false, cx)))
+            .on_action(cx.listener(|this, _: &actions::QuickLookScrollDown, _, cx| this.scroll(Page::Down, cx)))
+            .on_action(cx.listener(|this, _: &actions::QuickLookScrollUp, _, cx| this.scroll(Page::Up, cx)))
             .child(self.view.clone())
     }
 }

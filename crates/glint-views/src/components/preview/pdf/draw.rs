@@ -20,10 +20,10 @@ impl Render for PdfView {
             .tab_stop(true)
             .on_key_down(cx.listener(Self::on_key_down))
             .on_action(cx.listener(|this, _: &actions::QuickLookScrollDown, _, cx| {
-                this.page(true, cx);
+                this.page(Page::Down, cx);
             }))
             .on_action(cx.listener(|this, _: &actions::QuickLookScrollUp, _, cx| {
-                this.page(false, cx);
+                this.page(Page::Up, cx);
             }));
         match self.state.clone() {
             State::Opening => return root.child(self.waiting.clone()),

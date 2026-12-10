@@ -76,10 +76,10 @@ impl Render for HistoricLook {
             .text_start()
             .on_action(cx.listener(|_, _: &actions::CloseQuickLook, window, cx| window.close_dialog(cx)))
             .on_action(cx.listener(|this, _: &actions::QuickLookScrollDown, _, cx| {
-                this.view.update(cx, |view, cx| view.page(true, cx));
+                this.view.update(cx, |view, cx| view.page(Page::Down, cx));
             }))
             .on_action(cx.listener(|this, _: &actions::QuickLookScrollUp, _, cx| {
-                this.view.update(cx, |view, cx| view.page(false, cx));
+                this.view.update(cx, |view, cx| view.page(Page::Up, cx));
             }))
             .child(self.view.clone())
     }

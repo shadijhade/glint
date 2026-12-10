@@ -156,11 +156,11 @@ impl SheetPreview {
     }
 
     /// Scrolls the rows a page (Page Down and Page Up in Quick Look). Returns whether it moved.
-    pub fn page(&mut self, down: bool, cx: &mut Context<Self>) -> bool {
+    pub fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
         let Load::Ready { grid, .. } = &self.load else {
             return false;
         };
-        page_rows(grid, down, cx)
+        page_rows(grid, page, cx)
     }
 
     fn read(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -352,10 +352,10 @@ impl Render for SheetPreview {
             .min_h_0()
             .text_start()
             .on_action(cx.listener(|this, _: &actions::QuickLookScrollDown, _, cx| {
-                this.page(true, cx);
+                this.page(Page::Down, cx);
             }))
             .on_action(cx.listener(|this, _: &actions::QuickLookScrollUp, _, cx| {
-                this.page(false, cx);
+                this.page(Page::Up, cx);
             }));
         let (sheet, grid) = match &self.load {
             Load::Waiting => return root.child(waiting(self.started, Some(t!("Reading the table…")), cx)),

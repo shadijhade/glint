@@ -99,15 +99,14 @@ pub(super) fn filter_rows(grid: &Entity<TableState<Grid>>, query: &str, cx: &mut
 }
 
 /// Scrolls the grid's rows a page (Page Down and Page Up in Quick Look). Returns whether it moved.
-pub(super) fn page_rows(grid: &Entity<TableState<Grid>>, down: bool, cx: &mut App) -> bool {
+pub(super) fn page_rows(grid: &Entity<TableState<Grid>>, page: Page, cx: &mut App) -> bool {
     grid.update(cx, |grid, cx| {
         let rows = grid.delegate().order.len();
         let visible = grid.visible_range().rows().clone();
-        let page = visible.len().max(2) - 1;
-        let target = if down {
-            (visible.end.saturating_sub(1) + page).min(rows.saturating_sub(1))
-        } else {
-            visible.start.saturating_sub(page)
+        let step = visible.len().max(2) - 1;
+        let target = match page {
+            Page::Down => (visible.end.saturating_sub(1) + step).min(rows.saturating_sub(1)),
+            Page::Up => visible.start.saturating_sub(step),
         };
         if rows == 0 || visible.contains(&target) && visible.len() >= rows {
             return false;

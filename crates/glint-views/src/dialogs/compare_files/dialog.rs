@@ -241,16 +241,18 @@ impl CompareDialog {
         if window.has_focused_input(cx) {
             return;
         }
-        let handled = match (event.keystroke.key.as_str(), &self.body) {
-            ("pagedown" | "pageup", Body::Text(pane)) => {
-                let (down, scroll) = (event.keystroke.key == "pagedown", pane.read(cx).scroll.clone());
-                page_list(&scroll, down)
+        let page = match event.keystroke.key.as_str() {
+            "pagedown" => Page::Down,
+            "pageup" => Page::Up,
+            _ => return,
+        };
+        let handled = match &self.body {
+            Body::Text(text) => {
+                let scroll = text.read(cx).scroll.clone();
+                page_list(&scroll, page)
             }
-            ("pagedown" | "pageup", Body::Bytes(pane)) => {
-                let down = event.keystroke.key == "pagedown";
-                pane.update(cx, |pane, _| pane.page(down))
-            }
-            _ => false,
+            Body::Bytes(bytes) => bytes.update(cx, |bytes, _| bytes.page(page)),
+            Body::Pictures(_) => false,
         };
         if handled {
             cx.stop_propagation();
