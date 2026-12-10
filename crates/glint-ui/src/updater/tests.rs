@@ -297,6 +297,9 @@ pub(super) fn version(text: &str) -> Version {
     parse_version(text).expect("a version")
 }
 
+/// What a question before quitting goes on with on yes.
+type OnYes = Box<dyn FnOnce(&mut App)>;
+
 /// A model over fakes, with what it was asked kept for the tests to read.
 pub(crate) struct Rig {
     pub(crate) fake: Arc<Fake>,
@@ -304,6 +307,9 @@ pub(crate) struct Rig {
     pub(super) asked: Rc<std::cell::RefCell<usize>>,
     pub(crate) quit: Rc<std::cell::RefCell<usize>>,
     pub(super) say_yes: Rc<std::cell::Cell<bool>>,
+    /// While set, the questions before quitting wait for [`answer`] instead of `say_yes`.
+    pub(super) answer_later: Rc<std::cell::Cell<bool>>,
+    questions: Rc<std::cell::RefCell<Vec<OnYes>>>,
     pub(super) busy: Rc<std::cell::Cell<bool>>,
     pub(crate) updater: Entity<Updater>,
     pub(super) events: Rc<std::cell::RefCell<Vec<UpdaterEvent>>>,
@@ -391,14 +397,19 @@ pub(super) fn build_rig_with(cx: &mut App, setup: Setup) -> Rig {
     let asked = Rc::new(std::cell::RefCell::new(0));
     let quit = Rc::new(std::cell::RefCell::new(0));
     let say_yes = Rc::new(std::cell::Cell::new(true));
+    let answer_later = Rc::new(std::cell::Cell::new(false));
+    let questions = Rc::new(std::cell::RefCell::new(Vec::new()));
     let busy = Rc::new(std::cell::Cell::new(false));
     let dir = setup.dir.clone().unwrap_or_else(|| temp_dir("model"));
     let hooks = Hooks {
         confirm_quit: {
             let (asked, say_yes) = (asked.clone(), say_yes.clone());
+            let (answer_later, questions) = (answer_later.clone(), questions.clone());
             Rc::new(move |cx, go| {
                 *asked.borrow_mut() += 1;
-                if say_yes.get() {
+                if answer_later.get() {
+                    questions.borrow_mut().push(go);
+                } else if say_yes.get() {
                     go(cx);
                 }
             })
@@ -448,10 +459,21 @@ pub(super) fn build_rig_with(cx: &mut App, setup: Setup) -> Rig {
         asked,
         quit,
         say_yes,
+        answer_later,
+        questions,
         busy,
         updater,
         events,
         dir,
+    }
+}
+
+/// Answers the questions before quitting that wait ([`Rig::answer_later`]): yes goes on with what each was asked for,
+/// and no drops it, as startup.rs's dialog does.
+pub(super) fn answer(cx: &mut TestAppContext, rig: &Rig, yes: bool) {
+    let questions = std::mem::take(&mut *rig.questions.borrow_mut());
+    if yes {
+        cx.update(|cx| questions.into_iter().for_each(|go| go(cx)));
     }
 }
 

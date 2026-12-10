@@ -13,7 +13,7 @@ use semver::Version;
 use serde::{Deserialize, Serialize};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -222,9 +222,9 @@ pub(crate) type ConfirmQuit = Rc<dyn Fn(&mut App, Box<dyn FnOnce(&mut App)>)>;
 /// How the model reaches the rest of the app. All run on the UI thread.
 #[derive(Clone)]
 pub(crate) struct Hooks {
-    /// Asks what quitting asks (a copy still running) and runs the callback only on yes; runs it
-    /// at once when nothing is in the way. startup.rs's `ask_before_quitting` is this, with its final step passed
-    /// in instead of `quit_now`.
+    /// Asks what quitting asks (file operations end first, then a copy still in the queue asks) and runs the callback
+    /// only on yes, at once when nothing is in the way; on no it drops the callback. Until the callback runs or is
+    /// dropped, the offer asked about keeps its place. startup.rs's `confirm_quit_for_update` is this.
     pub(crate) confirm_quit: ConfirmQuit,
     /// Quits Glint (startup.rs's `quit`: the window's place is kept, then GPUI quits).
     pub(crate) quit: Rc<dyn Fn(&mut App)>,
@@ -368,6 +368,9 @@ pub(crate) struct Updater {
     tray: Tray,
     /// Whether a check's answer is acted on as it comes, or waits for start-up to read the marks.
     answers: Answers,
+    /// Alive while the person is asked before an install ([`Hooks::confirm_quit`]) and hasn't answered: the offer
+    /// asked about keeps its place until then, so that a yes installs the version they agreed to.
+    asking: Weak<()>,
 }
 
 /// What happens to a check's answer ([`Updater::found`]).
@@ -499,6 +502,7 @@ impl Updater {
                 install_later: false,
             },
             answers: Answers::Apply,
+            asking: Weak::new(),
         }
     }
 
@@ -945,7 +949,8 @@ impl Updater {
     /// setup program was signed or uploaded again). An offer without a setup program never pushes out one with a
     /// setup program. GitHub's fallback answers only while the feed can't be read, so the newer version takes the place
     /// at a later look that reads the feed, or is offered once the older one is installed. A version that is being
-    /// installed keeps its place until Glint has quit or the install didn't start.
+    /// installed keeps its place until Glint has quit or the install didn't start, and one the person is asked about
+    /// installing keeps it until they answer.
     fn takes_place(&self, found: &Available) -> bool {
         match &self.offer {
             None => true,
@@ -953,6 +958,7 @@ impl Updater {
                 stage: Stage::Launching { .. },
                 ..
             }) => false,
+            Some(_) if self.asking.strong_count() > 0 => false,
             Some(Offered { available: known, .. }) if known.installer.is_some() && found.installer.is_none() => false,
             Some(Offered { available: known, .. }) => {
                 is_newer(&found.version, &known.version)
@@ -1269,10 +1275,16 @@ impl Updater {
     }
 
     /// Asks what quitting asks, and on yes starts the setup program (or Scoop). On no it stays [`Install::Ready`]:
-    /// Install asks again without downloading again.
+    /// Install asks again without downloading again. A newer version found before the answer waits for the next
+    /// look ([`Updater::takes_place`]).
     fn go_ahead(&mut self, relaunch: Relaunch, cx: &mut Context<Self>) {
         let me = cx.weak_entity();
         let confirm = self.hooks.confirm_quit.clone();
+        let asking = self.asking.upgrade().unwrap_or_else(|| {
+            let asking = Rc::new(());
+            self.asking = Rc::downgrade(&asking);
+            asking
+        });
         // After this update ends: a hook that has nothing to ask calls straight back into the model.
         cx.defer(move |cx| {
             confirm(
@@ -1283,6 +1295,8 @@ impl Updater {
                             this.failed(error, false, cx);
                         }
                     });
+                    // Answered: from now on a newer version may take the offer's place.
+                    drop(asking);
                 }),
             );
         });
@@ -1296,6 +1310,8 @@ impl Updater {
     ///
     /// When the install would run unattended and its installing mark can't be saved; nothing starts then.
     fn launch(&mut self, relaunch: Relaunch, cx: &mut Context<Self>) -> Result<(), InstallError> {
+        // The offer asked about keeps its place until the answer, so nothing is ready only after an earlier yes to it
+        // (Install pressed twice), which started the install or said why it couldn't.
         let Some(Starter { version, start, file }) = self.starter(relaunch) else {
             return Ok(());
         };

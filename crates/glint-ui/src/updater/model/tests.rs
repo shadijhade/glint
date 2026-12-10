@@ -3,9 +3,9 @@ use crate::testing;
 use crate::updater::files::READY_FILE;
 use crate::updater::source::FetchError;
 use crate::updater::tests::{
-    CLOCK, Failure, INSTALLER, PUBKEY, SIG_GOOD, SIG_LEGACY, SIG_NO_VERSION, SIG_OLD_VERSION, SIG_OTHER_KEY, Setup,
-    check, first_bytes, idle, install, lock, manifests, offered, quitting, read, rig, rig_with, runs, settle, start,
-    temp_dir, tick, turn_clock,
+    CLOCK, Failure, INSTALLER, PUBKEY, Rig, SIG_GOOD, SIG_LEGACY, SIG_NO_VERSION, SIG_OLD_VERSION, SIG_OTHER_KEY,
+    Setup, answer, check, first_bytes, idle, install, lock, manifests, offered, quitting, read, rig, rig_with, runs,
+    settle, start, temp_dir, tick, turn_clock,
 };
 use reqwest::StatusCode;
 use std::sync::atomic::Ordering as AtomicOrdering;
@@ -640,6 +640,63 @@ fn saying_no_to_the_questions_keeps_the_download_and_install_asks_again(cx: &mut
     assert_eq!(*rig.asked.borrow(), 2);
     assert_eq!(rig.fake.downloads(), 1);
     assert_eq!(runs(&rig).len(), 1);
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+/// A rig whose updates install by themselves, with 0.98.0 in and checked, and Restart now pressed: the questions
+/// before quitting wait for [`answer`].
+fn asked_about_0_98(cx: &mut TestAppContext) -> Rig {
+    let rig = rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto());
+    rig.fake.serve("0.98.0", SIG_OLD_VERSION);
+    check(cx, &rig, false);
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
+    rig.answer_later.set(true);
+    install(cx, &rig);
+    idle(cx);
+    assert_eq!(*rig.asked.borrow(), 1);
+    rig
+}
+
+fn offered_version(cx: &mut TestAppContext, rig: &Rig) -> Option<String> {
+    read(cx, rig, |u| u.available().map(|available| available.version.clone()))
+}
+
+#[gpui_kit::test]
+fn a_yes_installs_the_version_asked_about_though_a_newer_one_came_out_meanwhile(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = asked_about_0_98(cx);
+    // A look finds 0.99.0 before the person answers.
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    check(cx, &rig, false);
+    idle(cx);
+    answer(cx, &rig, true);
+    settle(cx, |_| *rig.quit.borrow() == 1);
+    let agreed = rig.dir.join("work").join("Glint_0.98.0_x64-setup.exe");
+    assert_eq!(runs(&rig), [(agreed, "/P /UPDATE /R /ARGS".to_string())]);
+    assert_eq!(rig.fake.downloads(), 1, "0.99.0 waits for a look after the answer");
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
+fn after_a_no_a_newer_version_takes_the_place_of_the_one_asked_about(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = asked_about_0_98(cx);
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    check(cx, &rig, false);
+    assert_eq!(
+        offered_version(cx, &rig).as_deref(),
+        Some("0.98.0"),
+        "the question is open"
+    );
+    answer(cx, &rig, false);
+    // The next look offers 0.99.0, which comes in by itself.
+    check(cx, &rig, false);
+    settle(cx, |cx| {
+        offered_version(cx, &rig).as_deref() == Some("0.99.0")
+            && read(cx, &rig, |u| u.install_state() == Install::Ready)
+    });
+    assert_eq!(runs(&rig), Vec::<(PathBuf, String)>::new());
+    assert_eq!(*rig.quit.borrow(), 0);
     let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
