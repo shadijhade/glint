@@ -24,6 +24,21 @@ pub(super) fn looked(report: &TimelineReport) -> String {
     i18n::join(&parts, i18n::Separator::Dot)
 }
 
+/// How many files changed and what they weigh: "3 files touched (6.1 KB)".
+pub(super) fn touched(report: &TimelineReport) -> SharedString {
+    t!(
+        "{files} touched ({size})",
+        files = plural(report.total_files_changed, "file"),
+        size = format_size(report.total_bytes_changed)
+    )
+}
+
+/// What a screen reader hears for the banner: what changed, then what was looked at, set apart as it hears the facts
+/// of one thing.
+pub(super) fn banner_label(touched: &str, looked: &str) -> String {
+    i18n::join(&[touched, looked], i18n::Separator::Comma)
+}
+
 impl TimelineDialog {
     /// The summary banner and the busiest folders.
     pub(super) fn summary(
@@ -32,16 +47,12 @@ impl TimelineDialog {
         t: &theme::Tokens,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let touched = t!(
-            "{files} touched ({size})",
-            files = plural(report.total_files_changed, "file"),
-            size = format_size(report.total_bytes_changed)
-        );
+        let touched = touched(report);
         let looked = looked(report);
         let banner = row_start()
             .id("timeline-summary")
             .role(Role::Group)
-            .aria_label(format!("{touched}. {looked}"))
+            .aria_label(banner_label(&touched, &looked))
             .test_support()
             .flex_wrap()
             .items_center()

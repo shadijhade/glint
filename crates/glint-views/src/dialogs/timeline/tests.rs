@@ -198,7 +198,7 @@ fn scans_the_last_hour_in_the_background_then_lists_the_files(cx: &mut TestAppCo
 
     assert_eq!(role_of(&mut visual, "Recent changes in “Work”"), Some(Role::Group));
     assert_eq!(
-        role_of(&mut visual, "3 files touched (6.1 KB). Looked at 250 files in 12.3 ms"),
+        role_of(&mut visual, "3 files touched (6.1 KB), Looked at 250 files in 12.3 ms"),
         Some(Role::Group)
     );
     assert_eq!(role_of(&mut visual, "Changed files (3)"), Some(Role::Tab));
@@ -352,7 +352,7 @@ fn the_summary_shows_an_answer_from_the_index(cx: &mut TestAppContext) {
     assert_eq!(
         role_of(
             &mut visual,
-            "3 files touched (6.1 KB). Looked at 250 files in 12.3 ms · from the index"
+            "3 files touched (6.1 KB), Looked at 250 files in 12.3 ms · from the index"
         ),
         Some(Role::Group)
     );
@@ -370,6 +370,20 @@ fn what_was_looked_at_joins_its_parts_as_the_language_does() {
     assert!(pseudo.starts_with("[[["), "{pseudo}");
 }
 
+/// What a screen reader hears for the banner sets what changed apart from what was looked at as it hears the facts of
+/// one thing: the pseudo-language marks the joint, which a hard-coded full stop left out.
+#[test]
+fn the_banners_label_joins_what_changed_and_what_was_looked_at_as_the_language_does() {
+    use glint_model::i18n::{Language, speaking};
+    let report = report();
+    let (label, touched, looked) = speaking(Language::Pseudo, || {
+        let (touched, looked) = (super::cards::touched(&report), super::cards::looked(&report));
+        (super::cards::banner_label(&touched, &looked), touched, looked)
+    });
+    let brackets = |text: &str| text.matches('[').count();
+    assert_eq!(brackets(&label), brackets(&touched) + brackets(&looked) + 1, "{label}");
+}
+
 #[gpui_kit::test]
 fn the_summary_shows_an_answer_cut_short(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -382,7 +396,10 @@ fn the_summary_shows_an_answer_cut_short(cx: &mut TestAppContext) {
     assert_eq!(
         role_of(
             &mut visual,
-            "3 files touched (6.1 KB). Looked at 250 files in 12.3 ms · from the index · stopped there: the folder has more"
+            concat!(
+                "3 files touched (6.1 KB), Looked at 250 files in 12.3 ms · from the index",
+                " · stopped there: the folder has more"
+            )
         ),
         Some(Role::Group)
     );
