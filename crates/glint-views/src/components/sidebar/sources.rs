@@ -92,9 +92,7 @@ impl Sources {
             let (sender, receiver) = async_channel::unbounded::<FindEvent>();
             // Runs on core's search thread; the paths are collected below, off the UI thread.
             let channel = glint_core::host::ipc::Channel::new(move |event| {
-                sender
-                    .try_send(event)
-                    .map_err(|_| glint_core::host::Error::from("the search was left"))
+                sender.try_send(event).map_err(|_| glint_core::host::Error::Gone)
             });
             let running = core_bridge::call(async move {
                 use glint_core::host::Manager as _;

@@ -175,7 +175,7 @@ impl Source for CoreSource {
         let channel = Channel::new(move |event| {
             sender
                 .try_send(found_from(event, &collector))
-                .map_err(|_| glint_core::host::Error::from("Quick Search has moved on"))
+                .map_err(|_| glint_core::host::Error::Gone)
         });
         let app = self.app.clone();
         let running = glint_core::host::async_runtime::spawn(async move {

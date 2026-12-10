@@ -49,13 +49,6 @@ pub enum Error {
     Gone,
 }
 
-/// [`Error::Gone`], for callers that still say in English who left. The words are not kept: the variant says it.
-impl From<&'static str> for Error {
-    fn from(_: &'static str) -> Self {
-        Self::Gone
-    }
-}
-
 /// A result with this module's [`Error`].
 pub type Result<T> = std::result::Result<T, Error>;
 
@@ -598,12 +591,10 @@ pub mod async_runtime {
 mod tests {
     use super::*;
 
-    /// A listener that left and a folder Windows didn't give are said in the interface's language, whatever words the
-    /// caller had for who left.
+    /// A listener that left and a folder Windows didn't give are said in the interface's language.
     #[test]
     fn why_the_app_handle_refused_is_said_in_the_interfaces_language() {
         use glint_model::i18n::{Language, speaking};
-        assert_eq!(Error::from("the search was left"), Error::Gone);
         for error in [Error::Gone, Error::Unset("APPDATA")] {
             let said = speaking(Language::Pseudo, || error.to_string());
             assert!(said.starts_with('[') && said.ends_with(']'), "{said}");

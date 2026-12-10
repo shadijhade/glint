@@ -486,7 +486,7 @@ impl Source for CoreSource {
         let channel = Channel::new(move |event| {
             sender
                 .try_send(found_from(event))
-                .map_err(|_| glint_core::host::Error::from("the search was left"))
+                .map_err(|_| glint_core::host::Error::Gone)
         });
         let waits = std::mem::take(&mut *self.cancels.lock().unwrap_or_else(PoisonError::into_inner));
         let (app, lane) = (self.app.clone(), lane.to_string());
