@@ -299,27 +299,13 @@ pub(super) fn take_outcome(dir: &Path) -> Option<Outcome> {
 #[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
+    use crate::updater::tests::Scratch;
     use std::os::windows::ffi::OsStringExt;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-
-    struct Root(PathBuf);
-
-    impl Drop for Root {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
-        }
-    }
 
     /// A Scoop root with Scoop itself and Glint at `version` from bucket `test`, whose manifest on this PC says
     /// `bucket_version`.
-    fn root(tag: &str, version: &str, bucket_version: &str) -> Root {
-        static COUNTER: AtomicUsize = AtomicUsize::new(0);
-        let root = std::env::temp_dir().join(format!(
-            "glint-scoop-test-{tag}-{}-{}",
-            std::process::id(),
-            COUNTER.fetch_add(1, Ordering::SeqCst)
-        ));
-        let _ = std::fs::remove_dir_all(&root);
+    fn root(tag: &str, version: &str, bucket_version: &str) -> Scratch {
+        let root = Scratch::new(&format!("scoop-{tag}"));
         let current = root.join(r"apps\glint\current");
         std::fs::create_dir_all(&current).unwrap();
         std::fs::create_dir_all(root.join(r"apps\scoop\current\bin")).unwrap();
@@ -336,54 +322,54 @@ mod tests {
             format!("{{\"version\":\"{bucket_version}\"}}"),
         )
         .unwrap();
-        Root(root)
+        root
     }
 
     #[test]
     fn a_copy_is_scoops_through_current_or_the_version_current_leads_to() {
         let root = root("this", "1.2.3", "1.2.3");
-        let copy = this_copy(&root.0.join(r"apps\glint\current\Glint.exe")).expect("a Scoop copy");
+        let copy = this_copy(&root.join(r"apps\glint\current\Glint.exe")).expect("a Scoop copy");
         assert_eq!(copy.name, "glint");
         assert_eq!(copy.version.as_deref(), Some("1.2.3"));
         assert_eq!(copy.bucket.as_deref(), Some("test"), "read past the byte order mark");
         assert_eq!(copy.exe, "Glint.exe");
-        assert_eq!(copy.current_exe(), root.0.join(r"apps\glint\current\Glint.exe"));
-        assert_eq!(copy.scoop(), root.0.join(r"apps\scoop\current\bin\scoop.ps1"));
+        assert_eq!(copy.current_exe(), root.join(r"apps\glint\current\Glint.exe"));
+        assert_eq!(copy.scoop(), root.join(r"apps\scoop\current\bin\scoop.ps1"));
         assert_eq!(
             copy.bucket_manifest(),
-            Some(root.0.join(r"buckets\test\bucket\glint.json"))
+            Some(root.join(r"buckets\test\bucket\glint.json"))
         );
         // An older version's folder, kept until `scoop cleanup`, isn't the copy Scoop updates.
-        let old = root.0.join(r"apps\glint\1.0.0");
+        let old = root.join(r"apps\glint\1.0.0");
         std::fs::create_dir_all(&old).unwrap();
         std::fs::write(old.join("scoop-install.json"), "{}").unwrap();
         assert_eq!(this_copy(&old.join("Glint.exe")), None);
         // Not under `apps`, or a root without Scoop (an install for all users).
         assert_eq!(this_copy(Path::new(r"C:\Tools\Glint\Glint.exe")), None);
-        std::fs::remove_dir_all(root.0.join(r"apps\scoop")).unwrap();
-        assert_eq!(this_copy(&root.0.join(r"apps\glint\current\Glint.exe")), None);
+        std::fs::remove_dir_all(root.join(r"apps\scoop")).unwrap();
+        assert_eq!(this_copy(&root.join(r"apps\glint\current\Glint.exe")), None);
     }
 
     #[test]
     fn a_copy_beside_this_one_is_found_in_a_root_and_needs_scoops_record() {
         let root = root("beside", "0.12.0", "0.12.0");
-        let copy = installed_in(&root.0, "glint", OsStr::new("Glint.exe")).expect("Scoop's copy");
+        let copy = installed_in(&root, "glint", OsStr::new("Glint.exe")).expect("Scoop's copy");
         assert_eq!(copy.version.as_deref(), Some("0.12.0"));
-        assert_eq!(installed_in(&root.0, "other", OsStr::new("Glint.exe")), None);
-        std::fs::remove_file(root.0.join(r"apps\glint\current\scoop-install.json")).unwrap();
+        assert_eq!(installed_in(&root, "other", OsStr::new("Glint.exe")), None);
+        std::fs::remove_file(root.join(r"apps\glint\current\scoop-install.json")).unwrap();
         assert_eq!(
-            installed_in(&root.0, "glint", OsStr::new("Glint.exe")),
+            installed_in(&root, "glint", OsStr::new("Glint.exe")),
             None,
             "no record: not Scoop's install"
         );
         // Scoop before 0.6 named its files install.json and manifest.json.
-        std::fs::write(root.0.join(r"apps\glint\current\install.json"), "{\"bucket\":\"old\"}").unwrap();
+        std::fs::write(root.join(r"apps\glint\current\install.json"), "{\"bucket\":\"old\"}").unwrap();
         std::fs::rename(
-            root.0.join(r"apps\glint\current\scoop-manifest.json"),
-            root.0.join(r"apps\glint\current\manifest.json"),
+            root.join(r"apps\glint\current\scoop-manifest.json"),
+            root.join(r"apps\glint\current\manifest.json"),
         )
         .unwrap();
-        let copy = installed_in(&root.0, "glint", OsStr::new("Glint.exe")).expect("an older Scoop's copy");
+        let copy = installed_in(&root, "glint", OsStr::new("Glint.exe")).expect("an older Scoop's copy");
         assert_eq!(
             (copy.version.as_deref(), copy.bucket.as_deref()),
             (Some("0.12.0"), Some("old"))
@@ -400,15 +386,15 @@ mod tests {
             .chain(".exe".encode_utf16())
             .collect();
         let name = OsString::from_wide(&units);
-        let program = root.0.join(r"apps\glint\current").join(&name);
+        let program = root.join(r"apps\glint\current").join(&name);
         std::fs::write(&program, b"MZ").unwrap();
         // The Scoop helper starts this copy again from that path.
         let copy = this_copy(&program).expect("a Scoop copy");
         assert_eq!(copy.current_exe(), program);
-        let copy = installed_in(&root.0, "glint", &name).expect("the copy, by its program's name");
+        let copy = installed_in(&root, "glint", &name).expect("the copy, by its program's name");
         assert_eq!(copy.current_exe(), program);
         // As text, the name holds U+FFFD in place of its surrogate, and no program has that name.
-        assert_eq!(installed_in(&root.0, "glint", OsStr::new("Glint\u{FFFD}.exe")), None);
+        assert_eq!(installed_in(&root, "glint", OsStr::new("Glint\u{FFFD}.exe")), None);
     }
 
     #[test]
@@ -418,8 +404,8 @@ mod tests {
             "Windows PowerShell would read other characters in the ANSI code page"
         );
         let root = root("job", "1.0.0", "1.0.0");
-        let copy = installed_in(&root.0, "glint", OsStr::new("Glint.exe")).unwrap();
-        let job = Job::new(&copy, "2.0.0", root.0.join("result.json"));
+        let copy = installed_in(&root, "glint", OsStr::new("Glint.exe")).unwrap();
+        let job = Job::new(&copy, "2.0.0", root.join("result.json"));
         let json = serde_json::to_value(&job).unwrap();
         for key in [
             "app",
@@ -445,7 +431,7 @@ mod tests {
 
     /// Scoop for the helper to run: it writes down what it was asked and, for `update <app>`, installs
     /// `installs` (or nothing, when that is empty).
-    fn fake_scoop(root: &Root, installs: &str) {
+    fn fake_scoop(root: &Scratch, installs: &str) {
         let script = format!(
             r#"Add-Content -LiteralPath (Join-Path $PSScriptRoot 'calls.txt') -Value ($args -join ' ')
 if ($args.Count -ge 2 -and $args[0] -eq 'update') {{
@@ -460,7 +446,7 @@ if ($args.Count -ge 2 -and $args[0] -eq 'update') {{
 exit 0
 "#
         );
-        std::fs::write(root.0.join(r"apps\scoop\current\bin\scoop.ps1"), script).unwrap();
+        std::fs::write(root.join(r"apps\scoop\current\bin\scoop.ps1"), script).unwrap();
     }
 
     /// Runs the real helper on `job`, as Glint starts it, and waits for it.
@@ -479,8 +465,8 @@ exit 0
         serde_json::from_str(text.trim_start_matches('\u{feff}')).expect("its outcome reads")
     }
 
-    fn calls(root: &Root) -> String {
-        std::fs::read_to_string(root.0.join(r"apps\scoop\current\bin\calls.txt")).unwrap_or_default()
+    fn calls(root: &Scratch) -> String {
+        std::fs::read_to_string(root.join(r"apps\scoop\current\bin\calls.txt")).unwrap_or_default()
     }
 
     #[test]
@@ -488,9 +474,9 @@ exit 0
         // The bucket on this PC doesn't know 2.0.0 yet: `scoop update` first, then `scoop update glint`.
         let root = root("helper", "1.0.0", "1.0.0");
         fake_scoop(&root, "2.0.0");
-        let copy = installed_in(&root.0, "glint", OsStr::new("Glint.exe")).unwrap();
-        let job = Job::new(&copy, "2.0.0", root.0.join(RESULT));
-        let outcome = run_helper(&root.0, &job, JOB);
+        let copy = installed_in(&root, "glint", OsStr::new("Glint.exe")).unwrap();
+        let job = Job::new(&copy, "2.0.0", root.join(RESULT));
+        let outcome = run_helper(&root, &job, JOB);
         assert!(outcome.ok, "{outcome:?}");
         assert_eq!(
             (outcome.before.as_deref(), outcome.after.as_deref()),
@@ -498,18 +484,18 @@ exit 0
         );
         assert_eq!(calls(&root).lines().collect::<Vec<_>>(), ["update", "update glint"]);
         // It went: take_outcome reads it once.
-        let taken = take_outcome(&root.0).expect("the outcome");
+        let taken = take_outcome(&root).expect("the outcome");
         assert!(taken.ok);
-        assert_eq!(take_outcome(&root.0), None);
+        assert_eq!(take_outcome(&root), None);
     }
 
     #[test]
     fn the_helper_skips_reading_buckets_that_know_the_version_and_reports_a_refusal() {
         let root = root("refused", "1.0.0", "2.0.0");
         fake_scoop(&root, "");
-        let copy = installed_in(&root.0, "glint", OsStr::new("Glint.exe")).unwrap();
-        let job = Job::new(&copy, "2.0.0", root.0.join(RESULT));
-        let outcome = run_helper(&root.0, &job, JOB);
+        let copy = installed_in(&root, "glint", OsStr::new("Glint.exe")).unwrap();
+        let job = Job::new(&copy, "2.0.0", root.join(RESULT));
+        let outcome = run_helper(&root, &job, JOB);
         assert!(!outcome.ok);
         assert_eq!(outcome.after.as_deref(), Some("1.0.0"));
         assert!(outcome.message.contains("still running"), "{}", outcome.message);
@@ -520,9 +506,9 @@ exit 0
     fn the_helper_does_nothing_for_a_copy_already_there() {
         let root = root("there", "2.0.0", "2.0.0");
         fake_scoop(&root, "9.9.9");
-        let copy = installed_in(&root.0, "glint", OsStr::new("Glint.exe")).unwrap();
-        let job = Job::new(&copy, "2.0.0", root.0.join(SIBLING_RESULT));
-        let outcome = run_helper(&root.0, &job, SIBLING_JOB);
+        let copy = installed_in(&root, "glint", OsStr::new("Glint.exe")).unwrap();
+        let job = Job::new(&copy, "2.0.0", root.join(SIBLING_RESULT));
+        let outcome = run_helper(&root, &job, SIBLING_JOB);
         assert!(outcome.ok);
         assert_eq!(calls(&root), "", "Scoop isn't run for nothing");
     }
@@ -530,14 +516,14 @@ exit 0
     #[test]
     fn a_job_left_without_a_result_reads_as_a_failure_once_it_is_old() {
         let root = root("stale", "1.0.0", "1.0.0");
-        std::fs::write(root.0.join(JOB), "{}").unwrap();
-        assert_eq!(take_outcome(&root.0), None, "a fresh job may still be running");
+        std::fs::write(root.join(JOB), "{}").unwrap();
+        assert_eq!(take_outcome(&root), None, "a fresh job may still be running");
         let old = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
-        let file = std::fs::File::options().write(true).open(root.0.join(JOB)).unwrap();
+        let file = std::fs::File::options().write(true).open(root.join(JOB)).unwrap();
         file.set_modified(old).unwrap();
         drop(file);
-        let outcome = take_outcome(&root.0).expect("a failure");
+        let outcome = take_outcome(&root).expect("a failure");
         assert!(!outcome.ok);
-        assert!(!root.0.join(JOB).exists());
+        assert!(!root.join(JOB).exists());
     }
 }
