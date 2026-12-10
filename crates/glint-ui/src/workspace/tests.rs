@@ -173,15 +173,23 @@ fn the_known_folder_of_a_folder_is_found_again_when_the_folder_or_the_known_fold
 }
 
 #[test]
-fn each_row_of_the_marks_menu_comes_back_as_its_own_item() {
-    for item in MarkItem::ALL {
-        assert_eq!(MarkItem::of_tag(item.tag()), Some(item));
-    }
-    let rows = Workspace::mark_nodes()
+fn each_row_of_the_marks_menu_hands_back_its_own_item() {
+    let picked: Vec<Option<MarkItem>> = Workspace::mark_nodes()
         .iter()
-        .filter(|node| matches!(node, Node::Item(_)))
-        .count();
-    assert_eq!(rows, MarkItem::ALL.len());
+        .filter_map(|node| match node {
+            Node::Item(entry) => Some(entry.run.picked::<MarkItem>().copied()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        picked,
+        [
+            Some(MarkItem::Settings),
+            Some(MarkItem::Palette),
+            Some(MarkItem::Shortcuts),
+            Some(MarkItem::NewWindow)
+        ]
+    );
 }
 
 #[gpui_kit::test]

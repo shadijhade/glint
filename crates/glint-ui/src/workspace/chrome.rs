@@ -8,7 +8,7 @@ use super::{LIGHT_TURNS_IN, Light, MARK_MENU_GAP, MARK_MENU_UNPLACED, MARK_SIZE,
 use crate::components::address_bar::AddressBar;
 use crate::components::command_bar::keys_of;
 use crate::components::hop;
-use crate::components::menus::{MenuHost, Node};
+use crate::components::menus::{Entry, MenuHost, Node};
 use crate::components::palette;
 use crate::components::preview;
 use crate::components::tab_strip::menu as tab_menu;
@@ -156,17 +156,17 @@ impl Workspace {
         } else {
             MARK_MENU_UNPLACED
         };
-        self.mark_menu = tab_menu::Popup::open(
+        self.mark_menu = tab_menu::Popup::show(
             Self::mark_nodes(),
             t!("Glint: settings and more"),
             at,
             window,
             cx,
-            |this, chose, window, cx| {
+            |this, chose: Option<MarkItem>, window, cx| {
                 this.mark_menu = None;
                 this.mark_dismissed = Some(Instant::now());
                 cx.notify();
-                let Some(item) = chose.and_then(|chose| MarkItem::of_tag(&chose.tag)) else {
+                let Some(item) = chose else {
                     return;
                 };
                 match item {
@@ -348,7 +348,7 @@ fn deepest_known(folder: &Location, known: &[KnownFolder]) -> Option<KnownId> {
         .map(|known| known.id)
 }
 
-/// What the menu under Glint's mark offers. A row carries its item's tag, which comes back when the row is chosen.
+/// What the menu under Glint's mark offers. A row carries its item, which comes back when the row is chosen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum MarkItem {
     Settings,
@@ -358,23 +358,6 @@ pub(super) enum MarkItem {
 }
 
 impl MarkItem {
-    pub(super) const ALL: [MarkItem; 4] = [Self::Settings, Self::Palette, Self::Shortcuts, Self::NewWindow];
-
-    /// The tag of the item's row.
-    pub(super) fn tag(self) -> &'static str {
-        match self {
-            Self::Settings => "settings",
-            Self::Palette => "palette",
-            Self::Shortcuts => "shortcuts",
-            Self::NewWindow => "new-window",
-        }
-    }
-
-    /// The item whose row has `tag`.
-    pub(super) fn of_tag(tag: &str) -> Option<MarkItem> {
-        Self::ALL.into_iter().find(|item| item.tag() == tag)
-    }
-
     /// The item's row, with the keys of the action it does.
     fn row(self) -> Node {
         let (label, icon, action): (SharedString, IconName, &dyn Action) = match self {
@@ -383,7 +366,7 @@ impl MarkItem {
             Self::Shortcuts => (t!("Keyboard shortcuts"), IconName::Keyboard, &actions::ShowShortcuts),
             Self::NewWindow => (t!("New window"), IconName::AppWindow, &actions::NewWindow),
         };
-        let mut entry = tab_menu::row(label, icon, self.tag(), "");
+        let mut entry = Entry::pick(label, icon, self);
         entry.hint = keys_of(action).map(SharedString::from);
         Node::Item(entry)
     }
