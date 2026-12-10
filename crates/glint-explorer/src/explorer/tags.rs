@@ -167,6 +167,11 @@ pub fn init_with(cx: &mut App, backend: Arc<dyn Backend>) {
     cx.set_global(SharedTags(tags));
 }
 
+/// The shared model, if [`init_with`] or [`hub`] made it.
+pub(crate) fn try_hub(cx: &App) -> Option<Entity<Tags>> {
+    cx.try_global::<SharedTags>().map(|shared| shared.0.clone())
+}
+
 /// The shared model.
 pub fn hub(cx: &mut App) -> Entity<Tags> {
     if let Some(shared) = cx.try_global::<SharedTags>() {

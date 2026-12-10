@@ -230,6 +230,7 @@ pub fn apply_reloaded(cx: &mut App, theirs: AppState) {
     // What the window holds is its live settings with the rest.
     sync_quietly(cx);
     let p = cx.global_mut::<Persistence>();
+    let tags_before = p.app.recent_tags.clone();
     if let Some(base) = p.follows.take() {
         let mine = std::mem::take(&mut p.app);
         p.app = followed(&base, mine, theirs.clone());
@@ -242,6 +243,33 @@ pub fn apply_reloaded(cx: &mut App, theirs: AppState) {
             apply_debug_overrides(cx);
         }
         sync_quietly(cx);
+    }
+    hand_to_keepers(cx, &tags_before);
+}
+
+/// Hands the saved state's visits and folder views to the explorer, and its recent tags to the tags' hub when they
+/// are no longer `tags_before`. Each keeps a copy, and the explorer saves its copy over the saved state's whenever it
+/// changes it, so what the main window changed would come undone in this window.
+fn hand_to_keepers(cx: &mut App, tags_before: &[String]) {
+    let Some(app) = app(cx) else { return };
+    let (visits, folder_views, recent_tags) = (app.visits.clone(), app.folder_views.clone(), app.recent_tags.clone());
+    if let Some(explorer) = crate::explorer::try_explorer(cx) {
+        let kept = explorer.read(cx).memory().app();
+        if kept.visits != visits || kept.folder_views != folder_views {
+            // The explorer's own parts (the last folder and the session) stay as it has them.
+            let mut memory = kept.clone();
+            memory.visits = visits;
+            memory.folder_views = folder_views;
+            explorer.update(cx, |explorer, cx| {
+                explorer.set_memory(crate::explorer::Memory::from_app_state(memory), cx);
+            });
+        }
+    }
+    if recent_tags != tags_before
+        && let Some(tags) = crate::explorer::tags::try_hub(cx)
+    {
+        // The main window's tags go first, in its order.
+        tags.update(cx, |tags, _| tags.remember(&recent_tags));
     }
 }
 

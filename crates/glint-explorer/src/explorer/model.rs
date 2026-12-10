@@ -462,7 +462,8 @@ impl Explorer {
         &self.memory
     }
 
-    /// Gives the explorer what the app saved. Call once after loading it, before [`Explorer::init_explorer`].
+    /// Gives the explorer what the app saved, once after loading it and before [`Explorer::init_explorer`], and again
+    /// when the saved visits or folder views change elsewhere (Settings, a secondary window following the main one).
     pub fn set_memory(&mut self, memory: Memory, cx: &mut Context<Self>) {
         self.memory = memory;
         self.on_settings_changed(cx);

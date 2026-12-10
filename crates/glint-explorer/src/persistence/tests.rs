@@ -1253,6 +1253,59 @@ fn a_secondary_windows_own_changes_stay_until_the_main_window_makes_the_same_one
     end_secondary_run(cx, &dir);
 }
 
+/// The main window's new visits and folder views reach a secondary window's explorer, which keeps its own tabs, and
+/// its new recent tags reach the tags' hub. Both kept their old copies, and the explorer wrote its copy back over the
+/// main window's the next time a folder was opened in the window.
+#[gpui_kit::test]
+fn a_secondary_window_hands_the_main_windows_visits_views_and_tags_to_their_keepers(cx: &mut gpui_kit::TestAppContext) {
+    use crate::explorer::{Memory, tags};
+    use glint_model::store::FolderView;
+    let _guard = crate::testing::lock();
+    let _secondary = crate::platform::secondary::as_secondary(crate::platform::secondary::window_on("C:\\Work"));
+    let dir = temp_dir("secondary-keepers");
+    let path = dir.join(STATE_FILE);
+    save_to(&path, &with_session()).expect("saves");
+    let disk = crate::explorer::fake::FakeDisk::new();
+    cx.update(|cx| {
+        crate::testing::init(cx);
+        init_at(cx, &path);
+        crate::explorer::init_with(cx, disk.source());
+        tags::init_with(cx, std::sync::Arc::new(tags::CoreBackend));
+        // The window's own tabs, which aren't the main window's.
+        let mut mine = app(cx).cloned().expect("a saved state");
+        mine.last_folder = Some(Location::from_path("C:\\Work"));
+        mine.session = with_session().session;
+        crate::explorer::explorer(cx).update(cx, |e, cx| e.set_memory(Memory::from_app_state(mine), cx));
+    });
+    // The main window visits another folder, shows one as a grid, and tags something.
+    let mut newer = with_session();
+    newer.visits.insert("C:\\Newly".into(), Visit { count: 1, last: 60 });
+    newer.folder_views.insert(
+        "C:\\Work".into(),
+        FolderView {
+            view: Some(ViewMode::Grid),
+            at: 70,
+            ..FolderView::default()
+        },
+    );
+    newer.recent_tags = vec!["urgent".into()];
+    newer.last_folder = Some(Location::from_path("C:\\Elsewhere"));
+    cx.update(|cx| {
+        apply_reloaded(cx, newer.clone());
+        let kept = crate::explorer::explorer(cx).read(cx).memory().app().clone();
+        assert_eq!(kept.visits, newer.visits);
+        assert_eq!(kept.folder_views, newer.folder_views);
+        assert_eq!(
+            kept.last_folder,
+            Some(Location::from_path("C:\\Work")),
+            "its tabs are its own"
+        );
+        assert_eq!(kept.session, with_session().session);
+        assert_eq!(tags::hub(cx).read(cx).recent(), ["urgent"]);
+    });
+    end_secondary_run(cx, &dir);
+}
+
 #[gpui_kit::test]
 fn settings_reload_when_the_file_changes(cx: &mut gpui_kit::TestAppContext) {
     let _guard = crate::testing::lock();
