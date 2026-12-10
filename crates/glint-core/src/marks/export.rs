@@ -47,6 +47,15 @@ pub enum Error {
         /// Why the first one's `.glint-marks` couldn't be read.
         error: Arc<std::io::Error>,
     },
+    /// These folders couldn't be listed whole, so the marks of what is in them aren't known. Nothing was written, as
+    /// the file would leave those items out without a word.
+    #[error("{}", unlisted_words(.folders, .error))]
+    Unlisted {
+        /// The folders.
+        folders: Vec<PathBuf>,
+        /// Why the first one couldn't be listed.
+        error: std::io::Error,
+    },
     /// The file couldn't be written.
     #[error(transparent)]
     Io(#[from] std::io::Error),
@@ -75,6 +84,30 @@ fn unread_words(items: &[String], error: &std::io::Error) -> String {
     }
 }
 
+/// What [`Error::Unlisted`] says, naming the first folder by its path with how many there are and why.
+fn unlisted_words(folders: &[PathBuf], error: &std::io::Error) -> String {
+    let first = folders
+        .first()
+        .map(|folder| folder.display().to_string())
+        .unwrap_or_default();
+    let message = error.to_string();
+    if folders.len() > 1 {
+        crate::said(
+            english!("Couldn't read {what}, among them “{path}”, so nothing was exported: {message}"),
+            &[
+                ("what", &plural(folders.len(), "folder")),
+                ("path", &first),
+                ("message", &message),
+            ],
+        )
+    } else {
+        crate::said(
+            english!("Couldn't read the folder “{path}”, so nothing was exported: {message}"),
+            &[("path", &first), ("message", &message)],
+        )
+    }
+}
+
 /// The color of a label XYplorer's file gets for a label this PC's list lacks.
 const XY_GRAY: u32 = 0xB5_B5B5;
 
@@ -85,8 +118,8 @@ const XY_GRAY: u32 = 0xB5_B5B5;
 /// # Errors
 ///
 /// `Error::Stopped` when `stop` is set, `TagDat` when `to` is XYplorer's own tag.dat, `Outside` when `to` isn't in
-/// `root` or a folder above it, `Unread` when an item's marks may be in a `.glint-marks` that can't be read, and an
-/// I/O error when the file can't be written. Also when the task fails.
+/// `root` or a folder above it, `Unlisted` when a folder can't be listed, `Unread` when an item's marks may be in a
+/// `.glint-marks` that can't be read, and an I/O error when the file can't be written. Also when the task fails.
 pub async fn marks_export_with(
     root: PathBuf,
     to: PathBuf,
@@ -137,16 +170,23 @@ fn is_link(md: &std::fs::Metadata) -> bool {
 ///
 /// # Errors
 ///
-/// `Error::Stopped` when `stop` is set.
+/// `Error::Stopped` when `stop` is set, and `Error::Unlisted` when a folder can't be listed whole.
 fn walk(root: &Path, stop: &AtomicBool) -> Result<Vec<PathBuf>, Error> {
     let (mut items, mut todo) = (Vec::new(), vec![root.to_path_buf()]);
+    let mut unlisted: Vec<(PathBuf, std::io::Error)> = Vec::new();
     while let Some(dir) = todo.pop() {
         if stop.load(Ordering::Relaxed) {
             return Err(Error::Stopped);
         }
-        // A folder that can't be read is skipped.
-        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
-        for entry in entries.flatten() {
+        // A listing that fails partway would leave items out too, so a folder is read whole or named.
+        let entries = match std::fs::read_dir(&dir).and_then(Iterator::collect::<Result<Vec<_>, _>>) {
+            Ok(entries) => entries,
+            Err(error) => {
+                unlisted.push((dir, error));
+                continue;
+            }
+        };
+        for entry in entries {
             if entry.file_name().eq_ignore_ascii_case(BESIDE_NAME) {
                 continue;
             }
@@ -156,6 +196,11 @@ fn walk(root: &Path, stop: &AtomicBool) -> Result<Vec<PathBuf>, Error> {
             }
             items.push(path);
         }
+    }
+    let mut unlisted = unlisted.into_iter();
+    if let Some((first, error)) = unlisted.next() {
+        let folders = std::iter::once(first).chain(unlisted.map(|(dir, _)| dir)).collect();
+        return Err(Error::Unlisted { folders, error });
     }
     Ok(items)
 }
@@ -627,6 +672,49 @@ mod tests {
         assert_eq!(run(&root, &to, Format::Glint, &two_labels(), &w), Ok(2));
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&out);
+    }
+
+    /// A folder below the one exported that can't be listed is named, and nothing is written. The export left the
+    /// marks of what is in it out without a word.
+    #[test]
+    fn a_folder_that_cannot_be_listed_is_named_and_nothing_is_written() {
+        let (root, out) = (folder(), folder());
+        let l = ledger_in(&out);
+        let w = world(&l);
+        mark(&w, &file(&root, "a.txt"), marks("Red", &[], None));
+        mark(&w, &file(&root, "d\\b.txt"), marks("Blue", &[], None));
+        let unlisted = root.join("d");
+        let to = root.join("e.jsonl");
+        // Everyone (S-1-1-0) may delete it but not list it, as on a share where another account made it.
+        crate::testing::icacls(&unlisted, &["/deny", "*S-1-1-0:(RD)"]);
+        let got = export_in(&root, &to, Format::Glint, &two_labels(), &AtomicBool::new(false), &w);
+        crate::testing::icacls(&unlisted, &["/remove:d", "*S-1-1-0"]);
+        assert!(
+            matches!(&got, Err(Error::Unlisted { folders, error })
+                if *folders == [unlisted.clone()] && error.kind() == std::io::ErrorKind::PermissionDenied),
+            "{got:?}"
+        );
+        assert!(!to.exists() && !temp_in(&root));
+        // Listed again, it is written whole.
+        assert_eq!(run(&root, &to, Format::Glint, &two_labels(), &w), Ok(2));
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&out);
+    }
+
+    #[test]
+    fn what_an_export_that_left_folders_out_says_names_the_first_and_how_many() {
+        let unlisted = |folders: &[&str]| Error::Unlisted {
+            folders: folders.iter().map(PathBuf::from).collect(),
+            error: std::io::Error::other("Access is denied."),
+        };
+        assert_eq!(
+            unlisted(&["C:\\d"]).to_string(),
+            "Couldn't read the folder “C:\\d”, so nothing was exported: Access is denied."
+        );
+        assert_eq!(
+            unlisted(&["C:\\d", "C:\\e"]).to_string(),
+            "Couldn't read 2 folders, among them “C:\\d”, so nothing was exported: Access is denied."
+        );
     }
 
     #[test]
