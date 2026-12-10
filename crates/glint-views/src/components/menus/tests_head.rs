@@ -193,7 +193,7 @@ fn each_badge_alone_has_its_label_tone_and_run() {
     let b = badge_of(&entry, twins(7));
     assert_eq!(
         (b[0].label.as_ref(), b[0].icon, b[0].tone),
-        ("7 identical copies", IconName::Files, Tone::Plain)
+        ("7 identical files", IconName::Files, Tone::Plain)
     );
     assert_eq!(b[0].tip.as_deref().map(|t| t.lines().count()), Some(5));
     assert_eq!(
@@ -202,7 +202,7 @@ fn each_badge_alone_has_its_label_tone_and_run() {
             path: "C:\\copy0\\setup.exe".into()
         })
     );
-    assert_eq!(badge_of(&entry, twins(1))[0].label, "1 identical copy");
+    assert_eq!(badge_of(&entry, twins(1))[0].label, "1 identical file");
     assert_eq!(badge_of(&entry, twins(0)), Vec::<Badge>::new());
 
     let link = Probed {
@@ -293,7 +293,7 @@ fn all_the_badges_come_in_the_tables_order() {
             "In use by Word",
             "From a.com",
             "Not signed",
-            "1 identical copy",
+            "1 identical file",
             "Always on this PC",
             "Read-only",
             "Hidden",
@@ -567,6 +567,37 @@ fn a_folders_own_head_has_its_name_and_its_item_count() {
     assert_eq!(line(&folder_head("P".into(), Some(1))), "1 item");
     assert_eq!(line(&folder_head("P".into(), None)), "");
     let _ = find(&[], "x");
+}
+
+/// A head counts items, files and folders in the forms its language has for a count, such as Arabic's for two.
+#[test]
+fn a_heads_counts_take_the_forms_of_the_interfaces_language() {
+    use glint_model::format::plural;
+    use glint_model::i18n::{Language, speaking};
+    let _guard = english();
+    let two_files = [text("a.txt"), text("b.txt")];
+    let two_folders = [folder("C:\\x", "a"), folder("C:\\x", "b")];
+    let counted = Probed {
+        inside: Some(Inside {
+            files: 2,
+            folders: 0,
+            bytes: 2048,
+            junk: 0,
+            done: true,
+            from_index: false,
+        }),
+        ..Probed::default()
+    };
+    let none = Extras::default();
+    speaking(Language::Ar, || {
+        let (items, files, folders) = (plural(2, "item"), plural(2, "file"), plural(2, "folder"));
+        assert_eq!(line(&folder_head("P".into(), Some(2))), items);
+        assert_eq!(head_of(&two_files, None, &none).title, items);
+        assert!(line(&head_of(&two_files, None, &none)).contains(&files));
+        assert!(line(&head_of(&two_folders, None, &none)).contains(&folders));
+        let app = folder("C:\\x", "app");
+        assert!(line(&head_of(&[app], Some(&counted), &none)).contains(&files));
+    });
 }
 
 #[test]

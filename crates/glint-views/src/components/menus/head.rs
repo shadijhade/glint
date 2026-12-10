@@ -10,7 +10,7 @@ use crate::{i18n, t};
 use glint_model::aware::{Inside, Probed, Signer, Verdict};
 use glint_model::entries::{CloudState, FileEntry, attr, cloud_state, is_hidden};
 use glint_model::file_types::{kind_of, type_label};
-use glint_model::format::{format_count, format_date, format_size};
+use glint_model::format::{format_date, format_size, plural};
 use glint_model::location::Location;
 use glint_model::num::usize_from_u64;
 use glint_model::paths::{base_name, into_text};
@@ -53,11 +53,7 @@ pub fn folder_head(name: SharedString, items: Option<usize>) -> Head {
 /// items it shows, then how much of it is developer junk.
 #[must_use]
 pub fn folder_head_with(name: SharedString, items: Option<usize>, probed: Option<&Probed>) -> Head {
-    let mut line = match items {
-        Some(1) => t!("1 item"),
-        Some(n) => t!("{n} items", n = format_count(n)),
-        None => SharedString::default(),
-    };
+    let mut line: SharedString = items.map(|n| plural(n, "item").into()).unwrap_or_default();
     if let Some(inside) = probed
         .and_then(|probed| probed.inside)
         .filter(|inside| inside.done && inside.bytes > 0)
@@ -98,20 +94,6 @@ fn changed(entry: &FileEntry, extras: &Extras) -> Option<SharedString> {
     (!when.is_empty()).then(|| t!("Changed {when}", when = when))
 }
 
-fn files_word(n: u64) -> SharedString {
-    match n {
-        1 => t!("1 file"),
-        n => t!("{n} files", n = format_count(usize_from_u64(n))),
-    }
-}
-
-fn folders_word(n: u64) -> SharedString {
-    match n {
-        1 => t!("1 folder"),
-        n => t!("{n} folders", n = format_count(usize_from_u64(n))),
-    }
-}
-
 fn one(entry: &FileEntry, probed: Option<&Probed>, extras: &Extras) -> Head {
     let line = if entry.dir {
         folder_line(probed)
@@ -135,7 +117,7 @@ fn folder_line(probed: Option<&Probed>) -> String {
     let mut parts: Vec<String> = vec![t!("Folder").to_string()];
     if let Some(inside) = probed.and_then(|p| p.inside).filter(|inside| inside.done) {
         if inside.files > 0 {
-            parts.push(files_word(inside.files).to_string());
+            parts.push(plural(usize_from_u64(inside.files), "file"));
         }
         if inside.files > 0 || inside.bytes > 0 {
             parts.push(format_size(inside.bytes));
@@ -165,16 +147,10 @@ fn file_line(entry: &FileEntry, probed: Option<&Probed>) -> String {
             }
         }
         if let Some(text) = probed.text.filter(|text| !text.binary) {
-            parts.push(match text.lines {
-                1 => t!("1 line").to_string(),
-                n => t!("{n} lines", n = format_count(usize_from_u64(n))).to_string(),
-            });
+            parts.push(plural(usize_from_u64(text.lines), "line"));
         }
         if let Some(pages) = probed.pages {
-            parts.push(match pages {
-                1 => t!("1 page").to_string(),
-                n => t!("{n} pages", n = format_count(usize_from_u64(u64::from(n)))).to_string(),
-            });
+            parts.push(plural(usize_from_u64(u64::from(pages)), "page"));
         }
     }
     parts.join(" · ")
@@ -186,17 +162,17 @@ fn many(targets: &[FileEntry]) -> Head {
     let bytes: u64 = targets.iter().filter(|entry| !entry.dir).map(|entry| entry.size).sum();
     let mut counts: Vec<String> = Vec::new();
     if files > 0 {
-        counts.push(files_word(files as u64).to_string());
+        counts.push(plural(files, "file"));
     }
     if folders > 0 {
-        counts.push(folders_word(folders as u64).to_string());
+        counts.push(plural(folders, "folder"));
     }
     let mut line = i18n::list(&counts);
     if files > 0 {
         line = format!("{line} · {}", format_size(bytes));
     }
     Head {
-        title: t!("{n} items", n = format_count(targets.len())),
+        title: plural(targets.len(), "item").into(),
         picture: HeadPicture::Several,
         line: line.into(),
         badges: Vec::new(),
@@ -309,12 +285,8 @@ fn copy_badges(probed: &Probed, all: &mut Vec<Badge>) {
             .cloned()
             .collect::<Vec<_>>()
             .join("\n");
-        let label = match count {
-            1 => t!("1 identical copy"),
-            n => t!("{n} identical copies", n = format_count(n)),
-        };
         all.push(badge(
-            label,
+            plural(count, "identical file").into(),
             IconName::Files,
             Tone::Plain,
             Some(tip.into()),
