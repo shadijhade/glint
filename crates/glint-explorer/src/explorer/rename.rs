@@ -7,7 +7,7 @@
 use super::model::Explorer;
 use super::nav::same_item;
 use super::ops::{notify_failed, run_op};
-use super::ops_types::{Failing, FileOp, OpNotice};
+use super::ops_types::{Failing, FileOp, OpNotice, RenameStep};
 use super::tab::Selection;
 use super::types::{ExplorerEvent, TabId};
 use glint_model::entries::{FileEntry, RawEntry, is_archived, is_closed, is_recycled, with_details};
@@ -171,13 +171,13 @@ impl Explorer {
         self.tabs.get(&tab).is_some_and(|t| t.rename_busy)
     }
 
-    /// Tab (`forward`) or Shift+Tab in the rename box: renames the item to `name` as Enter does, then opens the
-    /// box on the next (or previous) item in the order the list shows, sorted, grouped and filtered. A rename that
+    /// Tab or Shift+Tab in the rename box: renames the item to `name` as Enter does, then opens the box on the next or
+    /// previous item, as `step` says, in the order the list shows, sorted, grouped and filtered. A rename that
     /// fails (a name Windows refuses, one that is taken) is told and leaves the box where it is, with what was
     /// typed in it: it doesn't move on. Nothing to rename (an empty or unchanged name) moves on. At the last (or
     /// first) item the box closes. Resolves whether it renamed or moved on.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn step_rename_in(&mut self, tab: TabId, name: &str, forward: bool, cx: &mut Context<Self>) -> Task<bool> {
+    pub fn step_rename_in(&mut self, tab: TabId, name: &str, step: RenameStep, cx: &mut Context<Self>) -> Task<bool> {
         let Some(t) = self.tabs.get(&tab).filter(|t| !t.rename_busy) else {
             return Task::ready(false);
         };
@@ -187,7 +187,10 @@ impl Explorer {
         let next = t
             .rows
             .position_of(&renaming)
-            .and_then(|at| if forward { at.checked_add(1) } else { at.checked_sub(1) })
+            .and_then(|at| match step {
+                RenameStep::Next => at.checked_add(1),
+                RenameStep::Previous => at.checked_sub(1),
+            })
             .and_then(|at| t.rows.get(at))
             .map(|e| e.path.clone());
         self.update_tab(tab, |t| t.rename_busy = true);

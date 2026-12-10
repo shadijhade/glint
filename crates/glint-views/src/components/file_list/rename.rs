@@ -81,13 +81,7 @@ pub(crate) enum Finish {
 }
 
 /// Which item Tab or Shift+Tab goes on to rename, in the order shown.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Step {
-    /// Tab: the next item.
-    Next,
-    /// Shift+Tab: the item before.
-    Previous,
-}
+pub(crate) use crate::explorer::RenameStep as Step;
 
 /// Ends `tab`'s rename box as `finish` says, with `typed` as the new name: the explorer's rename part renames (or
 /// tells why it can't) and closes the box (`Tab::renaming`) whatever comes of it. The list's and the grid's boxes
@@ -106,7 +100,7 @@ pub(crate) fn finish_in(explorer: &Entity<Explorer>, tab: TabId, finish: Finish,
 pub(crate) fn step_in(explorer: &Entity<Explorer>, tab: TabId, step: Step, typed: &str, cx: &mut App) {
     let name = without_line_breaks(typed);
     explorer.update(cx, |explorer, cx| {
-        explorer.step_rename_in(tab, &name, step == Step::Next, cx).detach();
+        explorer.step_rename_in(tab, &name, step, cx).detach();
     });
 }
 

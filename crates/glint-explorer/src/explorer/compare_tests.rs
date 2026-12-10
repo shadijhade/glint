@@ -338,7 +338,9 @@ fn comparing_with_a_previous_version_puts_it_on_the_right_and_compares(cx: &mut 
     let _guard = testing::lock();
     let h = harness(cx);
     two_folders(&h, cx);
-    h.task(cx, |e, cx| e.compare_with_version(L, R, cx));
+    h.task(cx, |e, cx| {
+        e.compare_with_version(Location::parse(L), Location::parse(R), cx)
+    });
     h.read(cx, |e| {
         assert!(e.is_dual() && e.dual_view.compare && !e.dual_view.diff_only);
         assert_eq!(e.active_pane(), 1);

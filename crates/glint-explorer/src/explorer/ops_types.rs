@@ -36,6 +36,16 @@ impl MoveItem {
     }
 }
 
+/// Which item Tab or Shift+Tab in the rename box goes on to, in the order the list shows
+/// ([`Explorer::step_rename_in`](super::Explorer::step_rename_in)).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RenameStep {
+    /// Tab: the next item.
+    Next,
+    /// Shift+Tab: the item before.
+    Previous,
+}
+
 /// Where Delete sends items ([`Explorer::delete_paths`](super::Explorer::delete_paths)).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Deleting {

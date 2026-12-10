@@ -276,12 +276,11 @@ impl Explorer {
 
     /// Previous versions' Compare for a folder: two panes, `now` on the left and `then` on the right, compared. The
     /// second navigation happens once the first folder is in.
-    pub fn compare_with_version(&mut self, now: &str, then: &str, cx: &mut Context<Self>) -> Task<()> {
+    pub fn compare_with_version(&mut self, now: Location, then: Location, cx: &mut Context<Self>) -> Task<()> {
         if !self.dual_view.shown {
             self.toggle_dual(cx);
         }
         let panes: Vec<TabId> = self.panes.iter().map(|p| p.active).collect();
-        let (now, then) = (Location::parse(now), Location::parse(then));
         cx.spawn(async move |this, cx| {
             let Some(&left) = panes.first() else {
                 return;
