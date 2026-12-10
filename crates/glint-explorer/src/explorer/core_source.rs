@@ -1,7 +1,7 @@
 //! [`CoreSource`] is the [`Source`] the app uses, which runs each call through glint-core on core's runtime.
 
 use super::actions_types::{Measured, PinState};
-use super::archive_types::{CompressFormat, OpenHow, ProgressSink, StageProgress, StagePurpose, Staged};
+use super::archive_types::{OpenHow, ProgressSink, StageProgress, StagePurpose, Staged};
 use super::errors::{
     AccessError, ArchiveError, ClipboardError, CreateError, EjectError, FileOpError, FindError, InsideError,
     MountError, NewMenuError, OpenError, OpenWithError, QueueError, ResolveError, RevealError, ShellError, SizesError,
@@ -347,17 +347,12 @@ impl Source for CoreSource {
         lane: &str,
         progress: ProgressSink,
     ) -> Fut<Result<Staged, ArchiveError>> {
-        let format = match request.format {
-            CompressFormat::Zip => glint_core::archive::CompressFormat::Zip,
-            CompressFormat::SevenZ => glint_core::archive::CompressFormat::SevenZ,
-            CompressFormat::TarZst => glint_core::archive::CompressFormat::TarZst,
-        };
         let running = async_runtime::spawn(glint_core::archive::archive_compress(
             request.paths,
             request.folder,
             request.name,
             lane.to_string(),
-            format,
+            request.format,
             request.password,
             progress_channel(progress),
         ));
