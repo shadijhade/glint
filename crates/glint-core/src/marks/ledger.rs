@@ -2,7 +2,9 @@
 //! streams and folder can't be written, and an import's items that weren't there. Held in memory by path in
 //! lower case, written at the end of the call that changed it (a call is a moment).
 
+use crate::said;
 use glint_model::cut::Cut;
+use glint_model::english;
 use glint_model::marks::lines::LEDGER_MAX_BYTES;
 use glint_model::marks::{Line, Marks, Why, read_ledger, write_ledger};
 use glint_model::paths::path_key;
@@ -35,7 +37,7 @@ const SWAP_GAP: Duration = Duration::from_millis(200);
 pub enum Error {
     /// Its file would hold more than is read of it, or already does (a version without the cap wrote it). Writing
     /// would lose lines, so the changes since it was read are dropped.
-    #[error("its file would be bigger than Glint reads")]
+    #[error("{}", said(english!("The file they're kept in would be bigger than Glint reads."), &[]))]
     TooBig,
     /// Its file couldn't be written, or removed once it held no line.
     #[error(transparent)]
@@ -878,5 +880,14 @@ mod tests {
         shared.take("C:\\a");
         assert_eq!(count.load(Ordering::Relaxed), 0);
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Why the marks kept on this PC couldn't be saved is said in the interface's language, as a sentence after
+    /// "Couldn't keep the marks on this PC:".
+    #[test]
+    fn why_the_ledger_was_not_saved_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let said = speaking(Language::Pseudo, || Error::TooBig.to_string());
+        assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
     }
 }

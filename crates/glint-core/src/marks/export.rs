@@ -29,14 +29,21 @@ pub enum Format {
 /// Why an export couldn't be written.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    /// The export was stopped.
-    #[error("Stopped")]
+    /// The export was stopped, before anything was written.
+    #[error("{}", crate::said(english!("The export was stopped, and nothing was written."), &[]))]
     Stopped,
     /// The file's name is XYplorer's own data file.
-    #[error("Glint never writes XYplorer's own tag.dat: choose another name, and load it there with tagload")]
+    #[error(
+        "{}",
+        crate::said(english!("Glint never writes XYplorer's own tag.dat: choose another name, and load it there with tagload"), &[])
+    )]
     TagDat,
-    /// The file would be outside the folder to export (named here) and every folder above it.
-    #[error("Keep the file in “{0}” or a folder above it: the paths in it are written from where it is")]
+    /// The file would be outside the folder to export (named here) and every folder above it. The window refuses such
+    /// a file with the same words before it asks for the export.
+    #[error(
+        "{}",
+        crate::said(english!("Keep the file in “{name}” or a folder above it: the paths in it are written from where it is"), &[("name", .0.as_str())])
+    )]
     Outside(String),
     /// The marks of these items may be on lines of `.glint-marks` files that can't be read. Nothing was written, as
     /// the file would leave them out without a word.
@@ -801,5 +808,19 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&out);
+    }
+
+    /// Why an export wrote nothing is said in the interface's language, a stop included, as the export dialog shows
+    /// it; the folder's name goes in as it is.
+    #[test]
+    fn why_marks_were_not_exported_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let said = speaking(Language::Pseudo, || {
+            [Error::Stopped, Error::TagDat, Error::Outside("Docs".into())].map(|error| error.to_string())
+        });
+        for text in &said {
+            assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+        }
+        assert!(said[2].contains("“Docs”"), "{}", said[2]);
     }
 }

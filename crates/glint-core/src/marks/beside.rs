@@ -2,6 +2,8 @@
 //! Written whole through a temp file that takes its name; read on any drive, capped.
 
 use crate::host::async_runtime::JoinError;
+use crate::said;
+use glint_model::english;
 use glint_model::marks::lines::BESIDE_MAX_BYTES;
 use glint_model::marks::{BESIDE_NAME, Beside, Line, Marks, read_beside, write_beside};
 use glint_model::paths::into_text;
@@ -16,10 +18,11 @@ use std::time::Duration;
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// The path isn't a folder.
-    #[error("This folder can't keep marks beside its items")]
+    #[error("{}", said(english!("This folder can't keep marks beside its items"), &[]))]
     NotAFolder,
-    /// The marks file goes past the caps of what is read, so writing it back would lose the rest.
-    #[error("This folder's marks file is too big to change")]
+    /// The marks file goes past the caps of what is read, so writing it back would lose the rest. The same words as
+    /// [`NotMarked::BesideTooBig`](glint_model::marks::NotMarked::BesideTooBig)'s, which an item refused for it gets.
+    #[error("{}", said(english!("This folder's marks file is too big to change"), &[]))]
     TooBig,
     /// The marks file is there but couldn't be read, so what it holds isn't known.
     #[error(transparent)]
@@ -709,5 +712,17 @@ mod tests {
         let seen = std::fs::metadata(dir.join(BESIDE_NAME)).unwrap().file_attributes();
         assert_ne!(seen & FILE_ATTRIBUTE_HIDDEN.0, 0);
         let _ = std::fs::remove_dir_all(&top);
+    }
+
+    /// Why a folder's marks couldn't be moved beside its items is said in the interface's language.
+    #[test]
+    fn why_a_folders_marks_were_not_moved_in_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let said = speaking(Language::Pseudo, || {
+            [Error::NotAFolder, Error::TooBig].map(|error| error.to_string())
+        });
+        for text in &said {
+            assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+        }
     }
 }
