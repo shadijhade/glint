@@ -10,6 +10,7 @@ use crate::actions::{self, Binding};
 use crate::components::menus::MenuEvent;
 use crate::explorer::{Drive, KnownId, TabId};
 use crate::kit::prelude::*;
+use crate::theme::Tailwind;
 use crate::{i18n, t};
 use glint_core::openers::Opener;
 use glint_model::entries::FileEntry;
@@ -142,8 +143,8 @@ pub struct Command {
     pub shortcut: Option<SharedString>,
     /// Its icon.
     pub icon: IconName,
-    /// A Tailwind color name for the icon ("amber-500"), or the muted text color.
-    pub tone: Option<&'static str>,
+    /// The icon's color, or (None) the muted text color.
+    pub tone: Option<Tailwind>,
     /// A place or a command.
     pub kind: Kind,
     /// Ranking boost, e.g. how often a folder is opened.
@@ -405,7 +406,7 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
     let scores = UsedScores::new(inputs);
     let mut seen: HashSet<String> = HashSet::new();
     let mut out: Vec<Command> = Vec::new();
-    let mut add = |place: &Location, label: SharedString, icon: IconName, weight: f64, tone: Option<&'static str>| {
+    let mut add = |place: &Location, label: SharedString, icon: IconName, weight: f64, tone: Option<Tailwind>| {
         // A folder is offered once whatever the case of its text, which also names its row and is shown under it.
         let text = place.text();
         let key = text.to_lowercase();
@@ -442,7 +443,7 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
             place.base_name().into_owned().into(),
             IconName::Folder,
             0.,
-            Some("amber-500"),
+            Some(Tailwind::Amber500),
         );
     }
     for drive in &inputs.drives {

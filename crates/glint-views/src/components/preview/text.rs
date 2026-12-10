@@ -11,6 +11,7 @@ use crate::dialogs::action_run::{self, CoreError, Fut};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::kit::{Editor, EditorState};
+use crate::theme::Tailwind;
 use crate::{actions, core_bridge, i18n, state, t, theme};
 use glint_core::actions::{Output, Report};
 use glint_core::fsx::TextPreview as TextRead;
@@ -764,9 +765,7 @@ impl TextPreview {
                 .custom(
                     ButtonCustomVariant::new(cx)
                         .color(t.muted.opacity(0.))
-                        .foreground(
-                            theme::tailwind(if t.dark { "amber-400" } else { "amber-700" }).unwrap_or(t.foreground),
-                        )
+                        .foreground(if t.dark { Tailwind::Amber400 } else { Tailwind::Amber700 }.hsla())
                         .hover(t.muted)
                         .active(t.muted),
                 )

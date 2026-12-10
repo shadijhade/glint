@@ -582,7 +582,7 @@ impl SettingsView {
             t,
         )
         .into_any_element()];
-        let amber = theme::tailwind("amber-500").unwrap_or(t.primary);
+        let amber = theme::Tailwind::Amber500.hsla();
         for (i, path) in s.gallery_folders.iter().enumerate() {
             let removed = path.clone();
             #[expect(clippy::disallowed_methods, reason = "the row names the folder on screen")]

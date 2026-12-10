@@ -41,7 +41,7 @@ impl Render for PlainCard {
         match self.plain {
             Plain::OnlineOnly => icon_and_text(
                 IconName::Cloud,
-                theme::tailwind("sky-500").unwrap_or_default(),
+                theme::Tailwind::Sky500.hsla(),
                 "preview-online-only",
                 t!("This file is online-only. Opening it downloads it."),
                 None,
@@ -50,7 +50,7 @@ impl Render for PlainCard {
             .into_any_element(),
             Plain::Closed => icon_and_text(
                 IconName::FolderLock,
-                theme::tailwind(if theme::tokens(cx).dark { "amber-500" } else { "amber-600" }).unwrap_or_default(),
+                amber(cx),
                 "preview-closed",
                 t!("Windows keeps the folder this file is in closed to your account, so it can't be previewed or opened. Get access to the folder first."),
                 None,
@@ -64,12 +64,12 @@ impl Render for PlainCard {
 
 /// An item's tint: Tailwind's amber, in the shade for the theme.
 fn amber(cx: &App) -> Hsla {
-    theme::tailwind(if theme::tokens(cx).dark {
-        "amber-500"
+    let shade = if theme::tokens(cx).dark {
+        theme::Tailwind::Amber500
     } else {
-        "amber-600"
-    })
-    .unwrap_or_default()
+        theme::Tailwind::Amber600
+    };
+    shade.hsla()
 }
 
 /// `1 item`, `3 items`, in the interface's language.
@@ -151,7 +151,7 @@ impl Render for FolderCard {
                 icon(IconName::FolderOpen)
                     .size(px(64.))
                     .flex_none()
-                    .text_color(theme::tailwind("amber-500").unwrap_or_default()),
+                    .text_color(theme::Tailwind::Amber500.hsla()),
             );
         match &self.counts {
             None => {}

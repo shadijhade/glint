@@ -2,6 +2,7 @@
 //! preview show in the kit's `DataTable`.
 
 use crate::kit::prelude::*;
+use crate::theme::Tailwind;
 use crate::{t, theme};
 use glint_core::data_lens::{ColumnKind, TablePreview};
 use std::sync::Arc;
@@ -169,9 +170,9 @@ impl TableDelegate for Grid {
         }
         let column = &self.table.columns[ix - 1];
         let (glyph, tone) = match column.kind {
-            ColumnKind::Number => (IconName::Hash, theme::tailwind("amber-500")),
-            ColumnKind::Boolean => (IconName::ToggleLeft, theme::tailwind("emerald-500")),
-            ColumnKind::Text => (IconName::Type, theme::tailwind("sky-500")),
+            ColumnKind::Number => (IconName::Hash, Tailwind::Amber500),
+            ColumnKind::Boolean => (IconName::ToggleLeft, Tailwind::Emerald500),
+            ColumnKind::Text => (IconName::Type, Tailwind::Sky500),
         };
         let title: SharedString = column.name.clone().into();
         row_start()
@@ -180,12 +181,7 @@ impl TableDelegate for Grid {
             .min_w_0()
             .gap(space(1.5))
             .tooltip(move |window, cx| tooltip(title.clone(), window, cx))
-            .child(
-                icon(glyph)
-                    .size_3()
-                    .flex_none()
-                    .text_color(tone.unwrap_or(t.muted_foreground)),
-            )
+            .child(icon(glyph).size_3().flex_none().text_color(tone.hsla()))
             .child(
                 div()
                     .truncate()
@@ -213,8 +209,15 @@ impl TableDelegate for Grid {
         }
         let value = self.cell(row, ix - 1).to_string();
         let tone = match self.table.columns[ix - 1].kind {
-            ColumnKind::Number => Some(theme::tailwind(if t.dark { "amber-400" } else { "amber-700" })),
-            ColumnKind::Boolean => Some(theme::tailwind(if t.dark { "emerald-400" } else { "emerald-600" })),
+            ColumnKind::Number => Some(if t.dark { Tailwind::Amber400 } else { Tailwind::Amber700 }.hsla()),
+            ColumnKind::Boolean => Some(
+                if t.dark {
+                    Tailwind::Emerald400
+                } else {
+                    Tailwind::Emerald600
+                }
+                .hsla(),
+            ),
             ColumnKind::Text => None,
         };
         div()
@@ -222,7 +225,7 @@ impl TableDelegate for Grid {
             .truncate()
             .font_family(theme::mono_font(cx))
             .text_size(theme::size::XS)
-            .when_some(tone.flatten(), Styled::text_color)
+            .when_some(tone, Styled::text_color)
             .child(value)
             .into_any_element()
     }

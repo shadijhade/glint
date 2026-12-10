@@ -108,7 +108,7 @@ impl TextPane {
         };
         let text = frame.analysis.lines(side).get(line).map_or("", String::as_str);
         let changes = frame.analysis.changes(side, line);
-        let tone = side_tone(side, t);
+        let tone = side_tone(side);
         let shaped = Shaped::new(text);
         let finds = if frame.query.is_empty() {
             Vec::new()

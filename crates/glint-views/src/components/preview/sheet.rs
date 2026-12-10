@@ -11,6 +11,7 @@ use super::table::{Grid, filter_rows, page_rows};
 use super::text::{big_icon, name_of, note_centered, redraw_after_delay, waiting};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
+use crate::theme::Tailwind;
 use crate::{actions, t, theme};
 use glint_core::sheet::SheetPreview as Sheet;
 use glint_model::format::format_count;
@@ -266,7 +267,12 @@ impl SheetPreview {
             glint_model::num::usize_from_u64(sheet.total_rows),
             filtered,
         );
-        let green = theme::tailwind(if t.dark { "emerald-400" } else { "emerald-600" }).unwrap_or(t.primary);
+        let green = if t.dark {
+            Tailwind::Emerald400
+        } else {
+            Tailwind::Emerald600
+        }
+        .hsla();
         row_start()
             .flex_none()
             .flex_wrap()

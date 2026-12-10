@@ -314,13 +314,7 @@ impl CompareDialog {
                     .px(space(3.5))
                     .py(space(1.5))
                     .when(n == 1, |this| this.border_l_1().border_color(t.border))
-                    .child(
-                        div()
-                            .size_2()
-                            .flex_none()
-                            .rounded_full()
-                            .bg(side_tone(n, t).opacity(0.7)),
-                    )
+                    .child(div().size_2().flex_none().rounded_full().bg(side_tone(n).opacity(0.7)))
                     .child(
                         div()
                             .truncate()

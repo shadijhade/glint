@@ -6,6 +6,7 @@ use crate::components::preview::table::{Grid, filter_rows, page_rows};
 use crate::components::preview::text::{TextPreview, big_icon, name_of, note_centered, redraw_after_delay, waiting};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
+use crate::theme::Tailwind;
 use crate::{actions, t, theme};
 use glint_core::data_lens::TablePreview;
 use glint_model::format::format_count;
@@ -231,7 +232,12 @@ fn counts_text(table: &TablePreview, shown: Option<usize>) -> SharedString {
 
 /// The file's format on a green badge.
 fn format_badge(format: &str, t: &theme::Tokens) -> impl IntoElement {
-    let green = theme::tailwind(if t.dark { "emerald-400" } else { "emerald-600" }).unwrap_or(t.primary);
+    let green = if t.dark {
+        Tailwind::Emerald400
+    } else {
+        Tailwind::Emerald600
+    }
+    .hsla();
     row_start()
         .id("table-format")
         .role(Role::Group)

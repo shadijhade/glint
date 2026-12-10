@@ -280,7 +280,7 @@ impl BytesPane {
     /// One side of a row: its hex and its characters, differing bytes marked and the one shown stronger.
     fn byte_side(side: usize, mine: &ByteRow, diff: &[bool], offset: u64, frame: &BytesFrame) -> impl IntoElement {
         let t = &frame.t;
-        let tone = side_tone(side, t);
+        let tone = side_tone(side);
         let mut cell_marks: Vec<(Range<usize>, HighlightStyle)> = Vec::new();
         let mut char_marks: Vec<(Range<usize>, HighlightStyle)> = Vec::new();
         for (k, (cell, ch)) in mine.cell_ranges.iter().zip(&mine.char_ranges).enumerate() {

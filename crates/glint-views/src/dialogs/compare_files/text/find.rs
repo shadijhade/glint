@@ -94,12 +94,7 @@ impl TextPane {
     ) -> impl IntoElement {
         let (blocks, at) = (analysis.clone(), self.at);
         let total = glint_model::num::nearest_f32(analysis.compare.rows.len().max(1));
-        let colors = (
-            theme::tailwind("amber-500").unwrap_or(t.warning),
-            side_tone(0, t),
-            side_tone(1, t),
-            t.primary,
-        );
+        let colors = (theme::Tailwind::Amber500.hsla(), side_tone(0), side_tone(1), t.primary);
         let cell = self.minimap.clone();
         div()
             .id("compare-minimap")

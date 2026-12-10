@@ -2,19 +2,19 @@
 
 use super::{Div, Hsla, Styled, row, space, theme};
 
-/// The color of a side: red for the left file, green for the right (`bg-red-500`, `bg-emerald-500`).
-pub(in super::super) fn side_tone(side: usize, t: &theme::Tokens) -> Hsla {
+/// The color of a side: red for the left file, green for the right.
+pub(in super::super) fn side_tone(side: usize) -> Hsla {
     if side == 0 {
-        theme::tailwind("red-500").unwrap_or(t.destructive)
+        theme::Tailwind::Red500.hsla()
     } else {
-        theme::tailwind("emerald-500").unwrap_or(t.success)
+        theme::Tailwind::Emerald500.hsla()
     }
 }
 
-/// What a hit of the find box is drawn on (`bg-amber-400/55`, 40 in the dark).
+/// What a hit of the find box is drawn on: amber, at 55% (40% in the dark).
 pub(super) fn find_tone(t: &theme::Tokens) -> Hsla {
-    theme::tailwind("amber-400")
-        .unwrap_or(t.warning)
+    theme::Tailwind::Amber400
+        .hsla()
         .opacity(if t.dark { 0.40 } else { 0.55 })
 }
 

@@ -8,7 +8,7 @@ use crate::components::row_facts::{Media, MediaCells, media_cells};
 use crate::dialogs::tags::{tag_color, tag_dots};
 use crate::explorer::{HitLine, Line};
 use crate::kit::prelude::*;
-use crate::theme::{self, Tokens};
+use crate::theme::{self, Tailwind, Tokens};
 use crate::{i18n, t};
 use glint_model::columns::ColumnId;
 use glint_model::entries::{CloudState, FileEntry, attr, cloud_state, is_hidden, is_locked};
@@ -132,16 +132,11 @@ pub(super) fn entries_on(
 /// File Explorer's words and marks for a cloud file's state.
 fn cloud_mark(state: CloudState, t: &Tokens) -> (IconName, SharedString, Hsla) {
     match state {
-        CloudState::Online => (IconName::Cloud, t!("Available when online"), sky(t)),
+        CloudState::Online => (IconName::Cloud, t!("Available when online"), Tailwind::Sky500.hsla()),
         CloudState::Local => (IconName::CircleCheck, t!("Available on this device"), t.success),
         CloudState::Kept => (IconName::CircleCheck, t!("Always available on this device"), t.success),
-        CloudState::Pending => (IconName::RefreshCw, t!("Sync pending"), sky(t)),
+        CloudState::Pending => (IconName::RefreshCw, t!("Sync pending"), Tailwind::Sky500.hsla()),
     }
-}
-
-/// `text-sky-500`, the mark of a file that is not (or not yet) on this device.
-fn sky(t: &Tokens) -> Hsla {
-    theme::tailwind("sky-500").unwrap_or(t.tk_number)
 }
 
 impl FileList {

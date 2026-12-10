@@ -125,6 +125,20 @@ fn windows_accent_replaces_pink_with_its_shade_for_the_mode() {
 }
 
 #[test]
+fn every_tailwind_color_is_found_by_its_own_name_and_no_other() {
+    for &color in Tailwind::ALL {
+        assert_eq!(Tailwind::named(color.name()), Some(color));
+        assert_eq!(tailwind(color.name()), Some(color.hsla()));
+    }
+    let mut names: Vec<&str> = Tailwind::ALL.iter().map(|color| color.name()).collect();
+    names.sort_unstable();
+    names.dedup();
+    assert_eq!(names.len(), Tailwind::ALL.len(), "each name is one color's");
+    assert!(close(Tailwind::Sky500.hsla(), from_rgb([0x0e, 0xa5, 0xe9])));
+    assert_eq!(tailwind("sky-550"), None);
+}
+
+#[test]
 fn rgb_channels_convert_to_the_color_they_name() {
     assert!(close(from_rgb([255, 255, 255]), hsl(0., 0., 100.)));
     assert!(close(from_rgb([0, 0, 0]), hsl(0., 0., 0.)));

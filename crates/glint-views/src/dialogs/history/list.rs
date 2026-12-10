@@ -3,6 +3,7 @@
 use super::model::Filter;
 use super::words::{day_heading, local_day};
 use crate::kit::prelude::*;
+use crate::theme::Tailwind;
 use crate::{t, theme};
 use glint_core::index::HistoryKind as Kind;
 use glint_core::index::{HistoryAnswer, HistoryEvent};
@@ -33,16 +34,16 @@ pub(super) fn kind_icon(kind: Kind) -> IconName {
 /// The badge's color: sky for a rename or move, rose for a deletion, amber for the bin, emerald for a restore, in
 /// the theme's light or dark shade.
 pub(super) fn kind_tone(kind: Kind, t: &theme::Tokens) -> Hsla {
-    let name = match (kind, t.dark) {
-        (Kind::Renamed | Kind::Moved, false) => "sky-600",
-        (Kind::Renamed | Kind::Moved, true) => "sky-400",
-        (Kind::Deleted | Kind::Emptied, _) => "rose-500",
-        (Kind::Recycled, false) => "amber-700",
-        (Kind::Recycled, true) => "amber-400",
-        (Kind::Restored, false) => "emerald-600",
-        (Kind::Restored, true) => "emerald-400",
+    let color = match (kind, t.dark) {
+        (Kind::Renamed | Kind::Moved, false) => Tailwind::Sky600,
+        (Kind::Renamed | Kind::Moved, true) => Tailwind::Sky400,
+        (Kind::Deleted | Kind::Emptied, _) => Tailwind::Rose500,
+        (Kind::Recycled, false) => Tailwind::Amber700,
+        (Kind::Recycled, true) => Tailwind::Amber400,
+        (Kind::Restored, false) => Tailwind::Emerald600,
+        (Kind::Restored, true) => Tailwind::Emerald400,
     };
-    theme::tailwind(name).unwrap_or(t.muted_foreground)
+    color.hsla()
 }
 
 /// One line of the day list: a day's heading, or one change. The list draws each one on its own, so a busy span

@@ -21,6 +21,7 @@ use crate::keep::Keep;
 use crate::kit::DialogView;
 use crate::kit::prelude::*;
 use crate::notices::report;
+use crate::theme::Tailwind;
 use crate::{persistence, state, t, theme};
 use glint_model::location::Location;
 use glint_model::paths::into_text;
@@ -239,7 +240,7 @@ impl Palette {
         let active = item == self.active;
         // A match in the label is highlighted; a folder's path, where the letters must be close together.
         let typed = self.query.clone();
-        let tone = command.tone.and_then(theme::tailwind).unwrap_or(t.muted_foreground);
+        let tone = command.tone.map_or(t.muted_foreground, Tailwind::hsla);
         let highlight = |text: &SharedString, tight: bool| {
             let ranges: Vec<(Range<usize>, HighlightStyle)> = if command.id == "go" {
                 Vec::new()

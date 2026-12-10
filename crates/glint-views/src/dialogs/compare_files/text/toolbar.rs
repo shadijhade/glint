@@ -39,7 +39,7 @@ impl TextPane {
             .map(|n| {
                 let side = model.side(n).clone();
                 let name = side.name();
-                let tone = side_tone(n, t);
+                let tone = side_tone(n);
                 row()
                     .id(("compare-side", n))
                     .role(Role::Group)

@@ -794,43 +794,89 @@ pub struct KindTone {
     pub fill: Option<Hsla>,
 }
 
-/// Tailwind's colors by name ("sky-500"), the ones used outside the tokens (the kinds' tones, cloud marks): sRGB, v3's
-/// values, which v4's OKLCH ones match closely on an sRGB screen. None for a name not here.
+/// Declares [`Tailwind`] from one table, so that each color's name and value are written once.
+macro_rules! palette {
+    ($($color:ident $name:literal $hex:literal,)+) => {
+        /// Tailwind's colors that are used outside the tokens (the kinds' tones, cloud marks, the previews' accents):
+        /// sRGB, v3's values, which v4's OKLCH ones match closely on an sRGB screen.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub enum Tailwind {
+            $(#[doc = $name] $color,)+
+        }
+
+        impl Tailwind {
+            /// Every color, in the table's order.
+            pub const ALL: &[Tailwind] = &[$(Tailwind::$color,)+];
+
+            /// Its name, as Tailwind's classes write it ("sky-500").
+            #[must_use]
+            pub const fn name(self) -> &'static str {
+                match self {
+                    $(Tailwind::$color => $name,)+
+                }
+            }
+
+            /// Its sRGB value, `0xRRGGBB`.
+            const fn hex(self) -> u32 {
+                match self {
+                    $(Tailwind::$color => $hex,)+
+                }
+            }
+        }
+    };
+}
+
+palette! {
+    Sky400 "sky-400" 0x0038_bdf8,
+    Sky500 "sky-500" 0x000e_a5e9,
+    Sky600 "sky-600" 0x0002_84c7,
+    Violet500 "violet-500" 0x008b_5cf6,
+    Pink500 "pink-500" 0x00ec_4899,
+    Red500 "red-500" 0x00ef_4444,
+    Rose500 "rose-500" 0x00f4_3f5e,
+    Orange500 "orange-500" 0x00f9_7316,
+    Indigo500 "indigo-500" 0x0063_66f1,
+    Emerald400 "emerald-400" 0x0034_d399,
+    Emerald500 "emerald-500" 0x0010_b981,
+    Emerald600 "emerald-600" 0x0005_9669,
+    Amber400 "amber-400" 0x00fb_bf24,
+    Amber500 "amber-500" 0x00f5_9e0b,
+    Amber600 "amber-600" 0x00d9_7706,
+    Amber700 "amber-700" 0x00b4_5309,
+    Blue400 "blue-400" 0x0060_a5fa,
+    Blue600 "blue-600" 0x0025_63eb,
+    Green500 "green-500" 0x0022_c55e,
+    Green600 "green-600" 0x0016_a34a,
+    Teal400 "teal-400" 0x002d_d4bf,
+    Teal600 "teal-600" 0x000d_9488,
+    Slate400 "slate-400" 0x0094_a3b8,
+    Slate500 "slate-500" 0x0064_748b,
+    Yellow500 "yellow-500" 0x00ea_b308,
+    Yellow600 "yellow-600" 0x00ca_8a04,
+    Yellow700 "yellow-700" 0x00a1_6207,
+    Cyan400 "cyan-400" 0x0022_d3ee,
+    Cyan600 "cyan-600" 0x0008_91b2,
+}
+
+impl Tailwind {
+    /// The color.
+    #[must_use]
+    pub fn hsla(self) -> Hsla {
+        rgb(self.hex()).into()
+    }
+
+    /// The color named `name` ("sky-500"), or None for a name not in the table.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Tailwind> {
+        Tailwind::ALL.iter().copied().find(|color| color.name() == name)
+    }
+}
+
+/// Tailwind's color named `name` ("sky-500"), for names that come as text (the kinds' tones); code names its colors
+/// as [`Tailwind`] values. None for a name not in the table.
 #[must_use]
 pub fn tailwind(name: &str) -> Option<Hsla> {
-    let hex: u32 = match name {
-        "sky-400" => 0x0038_bdf8,
-        "sky-500" => 0x000e_a5e9,
-        "sky-600" => 0x0002_84c7,
-        "violet-500" => 0x008b_5cf6,
-        "pink-500" => 0x00ec_4899,
-        "red-500" => 0x00ef_4444,
-        "rose-500" => 0x00f4_3f5e,
-        "orange-500" => 0x00f9_7316,
-        "indigo-500" => 0x0063_66f1,
-        "emerald-400" => 0x0034_d399,
-        "emerald-500" => 0x0010_b981,
-        "emerald-600" => 0x0005_9669,
-        "amber-400" => 0x00fb_bf24,
-        "amber-500" => 0x00f5_9e0b,
-        "amber-600" => 0x00d9_7706,
-        "amber-700" => 0x00b4_5309,
-        "blue-400" => 0x0060_a5fa,
-        "blue-600" => 0x0025_63eb,
-        "green-500" => 0x0022_c55e,
-        "green-600" => 0x0016_a34a,
-        "teal-400" => 0x002d_d4bf,
-        "teal-600" => 0x000d_9488,
-        "slate-400" => 0x0094_a3b8,
-        "slate-500" => 0x0064_748b,
-        "yellow-500" => 0x00ea_b308,
-        "yellow-600" => 0x00ca_8a04,
-        "yellow-700" => 0x00a1_6207,
-        "cyan-400" => 0x0022_d3ee,
-        "cyan-600" => 0x0008_91b2,
-        _ => return None,
-    };
-    Some(rgb(hex).into())
+    Tailwind::named(name).map(Tailwind::hsla)
 }
 
 /// One class's color: `muted-foreground` or a Tailwind color, with an optional `/opacity` in percent.
