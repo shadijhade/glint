@@ -127,9 +127,7 @@ async fn with_winget(
     installs: &Installs,
 ) -> Result<ToolStatus, Error> {
     let lane = installs.winget.clone();
-    spawn_blocking(move || winget_install(&winget, tool.winget, &lane, tool.id, &progress))
-        .await
-        .map_err(|e| Error::Winget(e.to_string()))??;
+    spawn_blocking(move || winget_install(&winget, tool.winget, &lane, tool.id, &progress)).await??;
     found(tool).await
 }
 

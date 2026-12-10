@@ -3,12 +3,12 @@ use super::download::download;
 use super::replace::{aside_of, replace, sweep_in};
 use super::status::{VERSION_FILE, older, recorded_version, version_args, version_in};
 use super::unpack::{place, unpack, unpack_tarball};
-use super::winget::bytes_of;
+use super::winget::{self, bytes_of};
 use super::*;
 use crate::host::ipc::Channel;
 use std::fs::{self, File};
 use std::io::Write;
-use std::process::Stdio;
+use std::process::{ExitStatus, Stdio};
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
@@ -239,13 +239,18 @@ fn every_tool_has_its_own_name_and_program() {
 
 #[test]
 fn says_why_an_install_failed() {
-    let winget = Error::Winget("No package found matching input criteria.".into());
+    use std::os::windows::process::ExitStatusExt;
+    let winget = winget::failed("No package found matching input criteria.", ExitStatus::from_raw(1));
     let failed = Error::AllFailed(vec![Error::WrongChecksum("FFmpeg"), winget]);
     assert_eq!(
         failed.to_string(),
         "The download didn't match FFmpeg's published checksum, so it was thrown away; \
-             then winget: No package found matching input criteria."
+             then winget couldn't install it: No package found matching input criteria."
     );
+    // winget's own codes as people look them up.
+    let stopped = |code: u32| winget::failed("", ExitStatus::from_raw(code)).to_string();
+    assert_eq!(stopped(0x8A15_0014), "winget stopped with exit code 0x8a150014");
+    assert_eq!(stopped(2), "winget stopped with exit code 2");
     // The installer's own words for two of them.
     assert_eq!(reason(&Error::Unknown("nope".into())), "no tool is called nope");
     assert_eq!(
@@ -253,6 +258,80 @@ fn says_why_an_install_failed() {
         "it stopped making progress, so it was stopped"
     );
     assert_eq!(reason(&Error::NoDataFolder), "Glint's data folder isn't available");
+}
+
+/// Glint's words for an install, update or removal that failed are in the interface's language. What winget, the
+/// HTTP client and Windows say goes in as they say it.
+#[test]
+fn why_an_install_failed_is_said_in_the_interfaces_language() {
+    use super::download::client;
+    use glint_model::i18n::{Language, speaking};
+    let http = || {
+        client(false)
+            .expect("an HTTP client")
+            .get("not an address")
+            .build()
+            .expect_err("no request is made to it")
+    };
+    let said = speaking(Language::Pseudo, || {
+        [
+            Error::Unknown("nope".into()),
+            Error::NotInstalled("FFmpeg"),
+            Error::NotFound("FFmpeg"),
+            Error::AllFailed(vec![Error::NoArchive, Error::NoDataFolder]),
+            Error::NoDataFolder,
+            Error::Unreachable {
+                name: "FFmpeg",
+                error: http(),
+            },
+            Error::Refused {
+                name: "FFmpeg",
+                error: http(),
+            },
+            Error::BrokeOff {
+                name: "FFmpeg",
+                error: http(),
+            },
+            Error::TooBig("FFmpeg"),
+            Error::GrewTooBig("FFmpeg"),
+            Error::WrongChecksum("FFmpeg"),
+            Error::NoArchive,
+            Error::NotInDownload("ffmpeg.exe".into()),
+            Error::FileTooBig("ffmpeg.exe".into()),
+            Error::InUse(io::Error::from_raw_os_error(32)),
+            Error::NotDownloaded("FFmpeg"),
+            Error::NotRemoved {
+                name: "FFmpeg",
+                error: io::Error::from_raw_os_error(5),
+            },
+        ]
+        .map(|error| error.to_string())
+    });
+    for text in said {
+        assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+    }
+    let windows = io::Error::other("Access is denied.");
+    assert_eq!(
+        speaking(Language::Pseudo, || Error::Io(windows).to_string()),
+        "Access is denied."
+    );
+    assert_eq!(speaking(Language::Pseudo, || Error::Cancelled.to_string()), "cancelled");
+}
+
+/// What winget printed goes in a sentence of Glint's, in the interface's language, as does the code it stopped with.
+#[test]
+fn why_winget_failed_is_said_in_the_interfaces_language() {
+    use glint_model::i18n::{Language, speaking};
+    use std::os::windows::process::ExitStatusExt;
+    let said = speaking(Language::Pseudo, || {
+        winget::failed("No package found matching input criteria.", ExitStatus::from_raw(1)).to_string()
+    });
+    assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
+    assert!(said.contains("No package found matching input criteria."), "{said}");
+    let stopped = speaking(Language::Pseudo, || {
+        winget::failed("", ExitStatus::from_raw(1)).to_string()
+    });
+    assert!(stopped.starts_with('[') && stopped.ends_with(']'), "{stopped}");
 }
 
 #[test]

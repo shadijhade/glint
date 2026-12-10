@@ -21,38 +21,44 @@ pub use status::{ToolStatus, tools_status, version_of};
 use crate::archive;
 use crate::host::async_runtime::JoinError;
 use crate::host::identifier;
-use crate::proc;
+use crate::{proc, said};
+use glint_model::english;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
 
-/// Why something in this module failed. The window shows the text, and so does the installer ([`cli`]).
+/// Why something in this module failed, said in the interface's language: the window shows the text, and so does
+/// the installer ([`cli`]). What winget, the HTTP client and Windows say goes in as they say it.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// No tool in [`TOOLS`] has this id.
-    #[error("No tool is called {0}")]
+    #[error("{}", said(english!("No tool is called {id}"), &[("id", .0.as_str())]))]
     Unknown(String),
     /// The tool isn't anywhere [`proc::locate`] looks.
-    #[error("{0} isn't installed. Settings → Tools installs it.")]
+    #[error("{}", said(english!("{name} isn't installed. Settings → Tools installs it."), &[("name", *.0)]))]
     NotInstalled(&'static str),
     /// An install finished, but the tool still isn't where [`proc::locate`] looks.
-    #[error("{0} was installed, but Glint can't find it yet (restarting Glint may help)")]
+    #[error(
+        "{}",
+        said(english!("{name} was installed, but Glint can't find it yet (restarting Glint may help)"), &[("name", *.0)])
+    )]
     NotFound(&'static str),
-    /// The tab or the window stopped the install.
+    /// The tab or the window stopped the install, which is never shown.
     #[error("cancelled")]
     Cancelled,
     /// Why each way to install a tool failed, in the order they were tried.
     #[error("{}", joined(.0))]
     AllFailed(Vec<Error>),
-    /// What winget said last, or why it didn't run.
-    #[error("winget: {0}")]
+    /// Why winget didn't install the tool: a whole sentence in the interface's language, with what winget printed
+    /// last in it as winget printed it ([`winget`]).
+    #[error("{0}")]
     Winget(String),
     /// Glint has no data folder to put the tool in.
-    #[error("Glint's data folder isn't available")]
+    #[error("{}", said(english!("Glint's data folder isn't available"), &[]))]
     NoDataFolder,
     /// The server couldn't be reached.
-    #[error("Couldn't download {name}: {error}")]
+    #[error("{}", said(english!("Couldn't download {name}: {error}"), &[("name", *.name), ("error", &.error.to_string())]))]
     Unreachable {
         /// The tool's name.
         name: &'static str,
@@ -60,7 +66,7 @@ pub enum Error {
         error: reqwest::Error,
     },
     /// The server answered with an error.
-    #[error("Couldn't download {name}: {error}")]
+    #[error("{}", said(english!("Couldn't download {name}: {error}"), &[("name", *.name), ("error", &.error.to_string())]))]
     Refused {
         /// The tool's name.
         name: &'static str,
@@ -68,7 +74,10 @@ pub enum Error {
         error: reqwest::Error,
     },
     /// The connection ended before the whole download arrived.
-    #[error("The download of {name} broke off: {error}")]
+    #[error(
+        "{}",
+        said(english!("The download of {name} broke off: {error}"), &[("name", *.name), ("error", &.error.to_string())])
+    )]
     BrokeOff {
         /// The tool's name.
         name: &'static str,
@@ -76,31 +85,43 @@ pub enum Error {
         error: reqwest::Error,
     },
     /// The server said how big it is.
-    #[error("{0}'s download is bigger than expected, so it wasn't downloaded")]
+    #[error(
+        "{}",
+        said(english!("{name}'s download is bigger than expected, so it wasn't downloaded"), &[("name", *.0)])
+    )]
     TooBig(&'static str),
     /// The download went past the size the server announced.
-    #[error("{0}'s download is bigger than expected, so it was stopped")]
+    #[error("{}", said(english!("{name}'s download is bigger than expected, so it was stopped"), &[("name", *.0)]))]
     GrewTooBig(&'static str),
     /// The download's SHA-256 isn't the one in [`Release`]. The file is deleted.
-    #[error("The download didn't match {0}'s published checksum, so it was thrown away")]
+    #[error(
+        "{}",
+        said(english!("The download didn't match {name}'s published checksum, so it was thrown away"), &[("name", *.0)])
+    )]
     WrongChecksum(&'static str),
     /// No 7z archive was found in the download.
-    #[error("The download holds no 7z archive Glint can open")]
+    #[error("{}", said(english!("The download holds no 7z archive Glint can open"), &[]))]
     NoArchive,
     /// The archive has no entry with this name.
-    #[error("{0} isn't in the download")]
+    #[error("{}", said(english!("{name} isn't in the download"), &[("name", .0.as_str())]))]
     NotInDownload(String),
     /// The entry is over the size Glint unpacks.
-    #[error("{0} is too big")]
+    #[error("{}", said(english!("{name} in the download is too big to unpack"), &[("name", .0.as_str())]))]
     FileTooBig(String),
     /// The copy being replaced is open in a running process. Holds Windows' error.
-    #[error("The copy there now is in use, so it can't be replaced yet ({0})")]
+    #[error(
+        "{}",
+        said(english!("The copy there now is in use, so it can't be replaced yet ({error})"), &[("error", &.0.to_string())])
+    )]
     InUse(io::Error),
     /// The copy isn't one Glint downloaded, so removing or updating it is refused.
-    #[error("Glint didn't download {0}, so it leaves it alone")]
+    #[error("{}", said(english!("Glint didn't download {name}, so it leaves it alone"), &[("name", *.0)]))]
     NotDownloaded(&'static str),
     /// The file or folder couldn't be deleted.
-    #[error("Couldn't remove {name} (is it running?): {error}")]
+    #[error(
+        "{}",
+        said(english!("Couldn't remove {name} (is it running?): {error}"), &[("name", *.name), ("error", &.error.to_string())])
+    )]
     NotRemoved {
         /// The tool's name.
         name: &'static str,
@@ -129,9 +150,16 @@ fn has_extension(name: impl AsRef<Path>, ext: &str) -> bool {
     name.as_ref().extension().is_some_and(|e| e.eq_ignore_ascii_case(ext))
 }
 
+/// Why each way failed, in the order they were tried, as one text in the interface's language.
 fn joined(errors: &[Error]) -> String {
-    let texts: Vec<String> = errors.iter().map(Error::to_string).collect();
-    texts.join("; then ")
+    let mut texts = errors.iter().map(Error::to_string);
+    let first = texts.next().unwrap_or_default();
+    texts.fold(first, |before, then| {
+        said(
+            english!("{before}; then {then}"),
+            &[("before", &before), ("then", &then)],
+        )
+    })
 }
 
 /// A program Glint can use, and where it comes from: winget, where the PC has it and winget has the tool
