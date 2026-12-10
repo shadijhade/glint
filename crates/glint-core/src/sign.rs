@@ -5,6 +5,12 @@
 
 use glint_win::security::trust::{self, Verdict};
 use std::path::Path;
+use windows::Win32::Foundation::{
+    CERT_E_CHAINING, CERT_E_EXPIRED, CERT_E_REVOKED, CERT_E_UNTRUSTEDROOT, CRYPT_E_BAD_MSG, CRYPT_E_SECURITY_SETTINGS,
+    S_OK, TRUST_E_BAD_DIGEST, TRUST_E_EXPLICIT_DISTRUST, TRUST_E_NOSIGNATURE, TRUST_E_PROVIDER_UNKNOWN,
+    TRUST_E_SUBJECT_FORM_UNKNOWN, TRUST_E_SUBJECT_NOT_TRUSTED,
+};
+use windows::core::HRESULT;
 
 /// Whether a signature holds, as Windows answered.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -43,23 +49,10 @@ pub struct Signature {
     pub detail: Option<String>,
 }
 
-const TRUST_E_PROVIDER_UNKNOWN: i32 = 0x800B_0001_u32.cast_signed();
-const TRUST_E_SUBJECT_FORM_UNKNOWN: i32 = 0x800B_0003_u32.cast_signed();
-const TRUST_E_SUBJECT_NOT_TRUSTED: i32 = 0x800B_0004_u32.cast_signed();
-const TRUST_E_NOSIGNATURE: i32 = 0x800B_0100_u32.cast_signed();
-const CERT_E_EXPIRED: i32 = 0x800B_0101_u32.cast_signed();
-const CERT_E_UNTRUSTEDROOT: i32 = 0x800B_0109_u32.cast_signed();
-const CERT_E_CHAINING: i32 = 0x800B_010A_u32.cast_signed();
-const CERT_E_REVOKED: i32 = 0x800B_010C_u32.cast_signed();
-const TRUST_E_EXPLICIT_DISTRUST: i32 = 0x800B_0111_u32.cast_signed();
-const TRUST_E_BAD_DIGEST: i32 = 0x8009_6010_u32.cast_signed();
-const CRYPT_E_BAD_MSG: i32 = 0x8009_200D_u32.cast_signed();
-const CRYPT_E_SECURITY_SETTINGS: i32 = 0x8009_2026_u32.cast_signed();
-
 /// What `WinVerifyTrust`'s answer means.
-fn state_of(status: i32) -> State {
+fn state_of(status: HRESULT) -> State {
     match status {
-        0 => State::Valid,
+        S_OK => State::Valid,
         TRUST_E_NOSIGNATURE | TRUST_E_SUBJECT_FORM_UNKNOWN | TRUST_E_PROVIDER_UNKNOWN => State::Unsigned,
         TRUST_E_BAD_DIGEST | CRYPT_E_BAD_MSG => State::Invalid,
         CERT_E_EXPIRED => State::Expired,
@@ -96,14 +89,14 @@ const CATALOG_LIMIT: u64 = 100 << 20;
 
 /// What `WinVerifyTrust` answered, for a signature in a Windows catalog (`catalog`) or in the file itself.
 fn signature(verdict: Verdict, catalog: bool) -> Signature {
-    let status = verdict.status.0;
+    let status = verdict.status;
     Signature {
         state: state_of(status),
         catalog,
         signer: verdict.signer,
         issuer: verdict.issuer,
         signed_at: verdict.signed_at.map(shadui_index::proto::unix_ms),
-        detail: (status != 0).then(|| verdict.status.message()),
+        detail: (status != S_OK).then(|| status.message()),
     }
 }
 
@@ -153,7 +146,7 @@ mod tests {
 
     #[test]
     fn tells_what_windows_answered() {
-        assert_eq!(state_of(0), State::Valid);
+        assert_eq!(state_of(S_OK), State::Valid);
         assert_eq!(state_of(TRUST_E_NOSIGNATURE), State::Unsigned);
         assert_eq!(state_of(TRUST_E_BAD_DIGEST), State::Invalid);
         assert_eq!(state_of(CERT_E_UNTRUSTEDROOT), State::Untrusted);

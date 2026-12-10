@@ -121,10 +121,8 @@ mod imp {
     use glint_win::window::Hwnd;
     use std::path::PathBuf;
     use windows::Win32::Foundation::{E_ABORT, ERROR_CANCELLED};
-    use windows::core::HRESULT;
-
-    /// "Cancelled" from the copy engine, which empties the bin.
-    const COPYENGINE_E_USER_CANCELLED: HRESULT = HRESULT(0x8027_0000u32.cast_signed());
+    // "Cancelled" from the copy engine, which empties the bin.
+    use windows::Win32::UI::Shell::COPYENGINE_E_USER_CANCELLED;
 
     /// The `$R` path of each item in the Recycle Bin, as the shell lists them: on every drive, and where
     /// a folder like Documents is kept elsewhere.

@@ -11,24 +11,21 @@ use std::ffi::OsStr;
 use std::path::Path;
 use std::sync::OnceLock;
 use std::time::Instant;
-use windows::Win32::Foundation::E_FAIL;
+use windows::Win32::Foundation::{E_FAIL, STG_E_FILENOTFOUND};
 use windows::Win32::System::Registry::KEY_QUERY_VALUE;
+use windows::Win32::UI::Shell::{WTS_E_EXTRACTIONPENDING, WTS_E_EXTRACTIONTIMEDOUT, WTS_E_SURROGATEUNAVAILABLE};
 use windows::core::{HRESULT, HSTRING};
 use windows_registry::{CURRENT_USER, Type};
 
+/// `E_PENDING`, which the `windows` crate has only among the URL moniker API's (`Win32_System_Com_Urlmon`), which
+/// Glint has no other use for.
+const E_PENDING: HRESULT = HRESULT(0x8000_000A_u32.cast_signed());
 /// Not in the thumbnail cache (`STG_E_FILENOTFOUND`), or being made elsewhere (`WTS_E_EXTRACTIONPENDING`,
 /// `E_PENDING`).
-const NOT_CACHED: [HRESULT; 3] = [
-    HRESULT(0x8003_0002u32.cast_signed()),
-    HRESULT(0x8004_B205u32.cast_signed()),
-    HRESULT(0x8000_000Au32.cast_signed()),
-];
+const NOT_CACHED: [HRESULT; 3] = [STG_E_FILENOTFOUND, WTS_E_EXTRACTIONPENDING, E_PENDING];
 /// Worth trying again later: the handler timed out (`WTS_E_EXTRACTIONTIMEDOUT`) or its surrogate
 /// process wasn't there (`WTS_E_SURROGATEUNAVAILABLE`).
-const TRANSIENT: [HRESULT; 2] = [
-    HRESULT(0x8004_B201u32.cast_signed()),
-    HRESULT(0x8004_B202u32.cast_signed()),
-];
+const TRANSIENT: [HRESULT; 2] = [WTS_E_EXTRACTIONTIMEDOUT, WTS_E_SURROGATEUNAVAILABLE];
 /// `IThumbnailProvider`, the key a file type's thumbnail handler is registered under.
 const THUMBNAIL_PROVIDER: &str = "{e357fccd-a995-4576-b01f-234630154e96}";
 /// Windows' own Photo Thumbnail Provider (PhotoMetadataHandler.dll, decoding with WIC): JPEG, GIF,

@@ -135,4 +135,7 @@ windows = { workspace = true, features = [
     "Win32_System_Ole",
     "Win32_System_Registry",
     "Win32_UI_Input_KeyboardAndMouse",
+    # The copy engine's and the thumbnail calls' error codes (recycle.rs, thumbs/win.rs). glint-win turns it on for
+    # the calls themselves.
+    "Win32_UI_Shell",
 ] }

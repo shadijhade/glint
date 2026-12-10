@@ -13,13 +13,11 @@ use std::path::PathBuf;
 use windows::Win32::Foundation::ERROR_CANCELLED;
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance};
 use windows::Win32::UI::Shell::{
-    FILEOPERATION_FLAGS, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOCONFIRMMKDIR, FOF_RENAMEONCOLLISION,
-    FOF_WANTNUKEWARNING, FOFX_RECYCLEONDELETE, FileOperation, IFileOperation, IFileOperationProgressSink,
+    COPYENGINE_E_USER_CANCELLED, FILEOPERATION_FLAGS, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOCONFIRMMKDIR,
+    FOF_RENAMEONCOLLISION, FOF_WANTNUKEWARNING, FOFX_RECYCLEONDELETE, FileOperation, IFileOperation,
+    IFileOperationProgressSink,
 };
 use windows::core::{BOOL, ComObject, HRESULT, HSTRING, PCWSTR};
-
-/// The error of the engine's progress window when the person cancels.
-const COPYENGINE_E_USER_CANCELLED: HRESULT = HRESULT(0x8027_0000_u32.cast_signed());
 
 /// Each operation goes without a sink of its own, as the engine reports every one to the batch's sink.
 const NO_SINK: Option<&IFileOperationProgressSink> = None;
@@ -201,7 +199,8 @@ impl Drop for CopyEngine {
     }
 }
 
-/// Whether `code` is how the engine says the person cancelled.
+/// Whether `code` is how the engine says the person cancelled: in a question it asked (`ERROR_CANCELLED`), or in its
+/// progress window (`COPYENGINE_E_USER_CANCELLED`).
 fn cancelled(code: HRESULT) -> bool {
     code == ERROR_CANCELLED.to_hresult() || code == COPYENGINE_E_USER_CANCELLED
 }
