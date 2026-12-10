@@ -344,14 +344,21 @@ pub(crate) fn changed(before: &[Connection], now: &[Connection]) -> Vec<Connecti
         .collect()
 }
 
+/// What a connection that was tried found ([`test()`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Connected {
+    /// How many items are at its top: the share's, or the folder in it that the connection names.
+    pub items: usize,
+}
+
 /// Tries a share's connection as typed: signs in with `password` (Glint's own earlier sign-in to it signed out
-/// first, so these are the ones tried) and says what's at its top, or why it didn't connect.
+/// first, so these are the ones tried) and counts what's at its top, or says why it didn't connect.
 ///
 /// # Errors
 ///
 /// `TestError::NoShare` when the connection names no share, `Refused` when Windows doesn't sign in to it, and `Folder`
 /// when its top can't be read.
-pub fn test(connection: &Connection, password: &str) -> Result<String, TestError> {
+pub fn test(connection: &Connection, password: &str) -> Result<Connected, TestError> {
     let path = address(&connection.endpoint).ok_or(TestError::NoShare)?;
     let share = share_of(&path).ok_or(TestError::NoShare)?;
     if !connection.id.is_empty() {
@@ -373,11 +380,7 @@ pub fn test(connection: &Connection, password: &str) -> Result<String, TestError
     );
     let at = rebase(&path, &share, &reached).unwrap_or(path);
     let items = std::fs::read_dir(&at).map_err(TestError::Folder)?.count();
-    Ok(match items {
-        0 => "Connected: there's nothing there yet".into(),
-        1 => "Connected: 1 item at its top".into(),
-        n => format!("Connected: {n} items at its top"),
-    })
+    Ok(Connected { items })
 }
 
 /// What Glint says when Windows answered `code` to signing in to (or opening) `share`; a server that doesn't answer
@@ -1074,8 +1077,8 @@ mod tests {
             endpoint: share.clone(),
             ..Default::default()
         };
-        let said = test(&connection, "").expect("signed in as this account");
-        assert!(said.starts_with("Connected: "), "{said}");
+        let connected = test(&connection, "").expect("signed in as this account");
+        assert!(connected.items > 0, "a drive's top holds something: {connected:?}");
         let missing = connect(r"\\localhost\no-such-share-for-glint", "", "").expect_err("no such share");
         assert_eq!(
             missing.message,

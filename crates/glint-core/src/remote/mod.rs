@@ -90,14 +90,14 @@ pub fn remote_secret_saved(id: &str) -> bool {
     secrets::read(id).is_some()
 }
 
-/// Tries a connection as it's typed (with `secret`, or the one kept when there's none): says what's at its top, or
-/// why it didn't connect. Windows' sign-in waits on the network: off the async threads.
+/// Tries a connection as it's typed (with `secret`, or the one kept when there's none): counts what's at its top, or
+/// says why it didn't connect. Windows' sign-in waits on the network: off the async threads.
 ///
 /// # Errors
 ///
 /// When the connection names no share, Windows refuses the sign-in or can't read the share's top (see `smb::test`), or
 /// the task fails.
-pub async fn remote_test(connection: Connection, secret: Option<String>) -> Result<String, smb::TestError> {
+pub async fn remote_test(connection: Connection, secret: Option<String>) -> Result<smb::Connected, smb::TestError> {
     let secret = secret.unwrap_or_else(|| secrets::read(&connection.id).unwrap_or_default());
     spawn_blocking(move || smb::test(&connection, &secret)).await?
 }

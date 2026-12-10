@@ -10,6 +10,8 @@
 use super::action_run::{CoreError, Fut};
 use crate::kit::prelude::*;
 use crate::{core_bridge, explorer, persistence, t, theme};
+use glint_core::remote::smb::Connected;
+use glint_model::format::format_count;
 use glint_model::location::Location;
 use glint_model::paths::base_name;
 use glint_model::store::RemoteConnection;
@@ -18,9 +20,9 @@ use std::sync::Arc;
 
 /// What the dialog asks of the PC. [`CoreBackend`] is the real one; tests give a fake.
 pub trait Backend: Send + Sync {
-    /// Tries a connection as it is typed: `secret` is what was typed, or (`None`) the one kept; what is at its
-    /// top, or why it didn't connect (`remote_test`).
-    fn test(&self, connection: RemoteConnection, secret: Option<String>) -> Fut<String, CoreError>;
+    /// Tries a connection as it is typed: `secret` is what was typed, or (`None`) the one kept; how many items are
+    /// at its top, or why it didn't connect (`remote_test`).
+    fn test(&self, connection: RemoteConnection, secret: Option<String>) -> Fut<Connected, CoreError>;
     /// Whether a connection has a secret kept in Credential Manager (`remote_secret_saved`).
     fn secret_saved(&self, id: String) -> Fut<bool, CoreError>;
     /// Keeps a connection's secret (`remote_secret_set`).
@@ -42,7 +44,7 @@ fn to_core(connection: &RemoteConnection) -> glint_core::remote::Connection {
 pub struct CoreBackend;
 
 impl Backend for CoreBackend {
-    fn test(&self, connection: RemoteConnection, secret: Option<String>) -> Fut<String, CoreError> {
+    fn test(&self, connection: RemoteConnection, secret: Option<String>) -> Fut<Connected, CoreError> {
         let trying = glint_core::remote::remote_test(to_core(&connection), secret);
         core_bridge::call(async move { trying.await.map_err(CoreError::failed) })
     }
@@ -91,18 +93,12 @@ pub fn push_to_core(cx: &App) {
     }));
 }
 
-/// What `remote_test` says (core's English), in the interface language.
-fn said_text(said: &str) -> SharedString {
-    match said {
-        "Connected: there's nothing there yet" => t!("Connected: there's nothing there yet"),
-        "Connected: 1 item at its top" => t!("Connected: 1 item at its top"),
-        other => match other
-            .strip_prefix("Connected: ")
-            .and_then(|rest| rest.strip_suffix(" items at its top"))
-        {
-            Some(n) => t!("Connected: {n} items at its top", n = n),
-            None => other.to_string().into(),
-        },
+/// What a test that connected found, in words.
+fn connected_text(connected: Connected) -> SharedString {
+    match connected.items {
+        0 => t!("Connected: there's nothing there yet"),
+        1 => t!("Connected: 1 item at its top"),
+        n => t!("Connected: {n} items at its top", n = format_count(n)),
     }
 }
 
@@ -211,8 +207,8 @@ impl Field {
 pub enum Test {
     /// Connecting…
     Running,
-    /// Connected: what is at its top.
-    Ok(String),
+    /// Connected, with this at its top.
+    Ok(Connected),
     /// Why it didn't connect.
     Failed(CoreError),
 }
@@ -386,7 +382,7 @@ impl Form {
                     return;
                 }
                 this.test = Some(match answer {
-                    Ok(said) => Test::Ok(said),
+                    Ok(connected) => Test::Ok(connected),
                     Err(error) => Test::Failed(error),
                 });
                 cx.notify();
@@ -624,8 +620,8 @@ impl RemoteDialog {
                 t.destructive,
                 icon(IconName::TriangleAlert).size_3p5().into_any_element(),
             ),
-            Test::Ok(said) => (
-                said_text(said),
+            Test::Ok(connected) => (
+                connected_text(*connected),
                 t.muted_foreground,
                 icon(IconName::CircleCheck)
                     .size_3p5()
@@ -885,7 +881,7 @@ mod tests {
     #[derive(Default)]
     struct Log {
         calls: Vec<String>,
-        test: Vec<Result<String, CoreError>>,
+        test: Vec<Result<Connected, CoreError>>,
         kept: bool,
         secret_fails: bool,
     }
@@ -895,7 +891,7 @@ mod tests {
     impl Fake {
         fn new() -> Arc<Fake> {
             Arc::new(Fake(Mutex::new(Log {
-                test: vec![Ok("Connected: 3 items at its top".into())],
+                test: vec![Ok(Connected { items: 3 })],
                 ..Default::default()
             })))
         }
@@ -914,7 +910,7 @@ mod tests {
     }
 
     impl Backend for Fake {
-        fn test(&self, connection: RemoteConnection, secret: Option<String>) -> Fut<String, CoreError> {
+        fn test(&self, connection: RemoteConnection, secret: Option<String>) -> Fut<Connected, CoreError> {
             self.log(format!(
                 "test {} {} {}",
                 connection.id,
@@ -1307,17 +1303,14 @@ mod tests {
     }
 
     #[test]
-    fn what_remote_test_says_is_worded_in_the_interface_language() {
+    fn what_a_test_that_connected_found_is_worded_in_the_interface_language() {
         let _guard = testing::lock();
-        assert_eq!(
-            said_text("Connected: 1 item at its top"),
-            "Connected: 1 item at its top"
-        );
-        assert_eq!(
-            said_text("Connected: 12 items at its top"),
-            "Connected: 12 items at its top"
-        );
-        assert_eq!(said_text("something else"), "something else");
+        let said = |items| connected_text(Connected { items });
+        assert_eq!(said(0), "Connected: there's nothing there yet");
+        assert_eq!(said(1), "Connected: 1 item at its top");
+        assert_eq!(said(1200), "Connected: 1,200 items at its top");
+        let german = glint_model::i18n::speaking(glint_model::i18n::Language::De, || said(12));
+        assert_eq!(german, "Verbunden: 12 Elemente oben");
     }
 
     #[test]
