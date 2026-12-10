@@ -22,6 +22,15 @@ struct Log {
     dragged: Vec<Vec<PathBuf>>,
 }
 
+/// How the fake's searches fail.
+#[derive(Clone)]
+enum Fail {
+    /// After sending what matched, as fd failing beside the index does: its end follows.
+    Partway(String),
+    /// Before finding anything, as the index failing does: nothing follows.
+    AtOnce(String),
+}
+
 /// A source with a few drives and a corpus of names, answering at once.
 struct FakeSource {
     drives: Vec<String>,
@@ -30,6 +39,8 @@ struct FakeSource {
     dialog: bool,
     jump_answer: bool,
     refuse: Option<String>,
+    /// How the searches asked from now on fail, if they do.
+    fail: Rc<RefCell<Option<Fail>>>,
     /// A drag out fails to start.
     drag_fails: bool,
     log: Rc<RefCell<Log>>,
@@ -49,6 +60,7 @@ impl FakeSource {
             dialog: false,
             jump_answer: true,
             refuse: None,
+            fail: Rc::default(),
             drag_fails: false,
             log: Rc::default(),
         }
@@ -85,9 +97,20 @@ impl Source for FakeSource {
                 engine: glint_core::find::Engine::Index,
             })
             .ok();
-        sender
-            .try_send(Found::Results(Collector::new(&query).add(matching)))
-            .ok();
+        let fail = self.fail.borrow().clone();
+        if let Some(Fail::AtOnce(reason)) = fail {
+            sender.try_send(Found::Error(reason)).ok();
+            return Box::pin(async move { Ok(receiver) });
+        }
+        // As core: a search that found nothing sends no results, only its end.
+        if !matching.is_empty() {
+            sender
+                .try_send(Found::Results(Collector::new(&query).add(matching)))
+                .ok();
+        }
+        if let Some(Fail::Partway(reason)) = fail {
+            sender.try_send(Found::Error(reason)).ok();
+        }
         sender
             .try_send(Found::Finished {
                 count,
@@ -240,6 +263,16 @@ impl Rig {
         testing::has(&mut self.visual, label)
     }
 
+    /// The accessible description of the element with this name.
+    fn description(&mut self, label: &str) -> Option<String> {
+        self.visual.update(|window, cx| {
+            window.render_frame(cx);
+            window
+                .try_find_by_label(label)
+                .and_then(|element| element.description().map(str::to_string))
+        })
+    }
+
     /// The names of the results, top to bottom.
     fn rows(&mut self) -> Vec<String> {
         self.visual.update(|window, cx| {
@@ -336,7 +369,73 @@ fn a_query_with_nothing_found_says_so_and_a_refused_one_says_why(cx: &mut TestAp
     refusing.refuse = Some("Unknown size: huge".into());
     let mut rig = self::rig(cx, false, refusing);
     rig.search("size:huge");
-    assert_eq!(rig.role("Unknown size: huge"), Some(Role::Status));
+    assert_eq!(rig.role("The search failed"), Some(Role::Alert));
+    assert_eq!(
+        rig.description("The search failed").as_deref(),
+        Some("Unknown size: huge")
+    );
+}
+
+#[gpui_kit::test]
+fn a_search_that_fails_partway_says_so_under_what_it_found(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let source = FakeSource::new();
+    let fail = source.fail.clone();
+    *fail.borrow_mut() = Some(Fail::Partway("fd couldn't start".into()));
+    let mut rig = rig(cx, false, source);
+    rig.search("report");
+    // What it found before failing stays listed, and the footer says it failed, not how many were found.
+    assert_eq!(rig.rows(), ["report.pdf", "Reports", "annual report.docx"]);
+    assert_eq!(rig.role("The search failed partway"), Some(Role::Alert));
+    assert_eq!(
+        rig.description("The search failed partway").as_deref(),
+        Some("fd couldn't start")
+    );
+    assert!(
+        !rig.has("index · 3 found in 4.0 ms"),
+        "the end that followed doesn't cover the failure"
+    );
+    assert!(!rig.has("The search failed"), "the list isn't empty");
+
+    // The next search that doesn't fail says how it went.
+    *fail.borrow_mut() = None;
+    rig.search(" pdf");
+    assert_eq!(rig.rows(), ["report.pdf"]);
+    assert_eq!(rig.role("index · 1 found in 4.0 ms"), Some(Role::Status));
+    assert!(!rig.has("The search failed partway"));
+}
+
+#[gpui_kit::test]
+fn a_search_that_fails_before_finding_anything_lists_nothing_of_the_last_one(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let source = FakeSource::new();
+    let fail = source.fail.clone();
+    let mut rig = rig(cx, false, source);
+    rig.search("report");
+    assert_eq!(rig.rows().len(), 3);
+    *fail.borrow_mut() = Some(Fail::AtOnce("The index stopped answering".into()));
+    rig.search(" pdf");
+    assert_eq!(
+        rig.rows(),
+        Vec::<String>::new(),
+        "the last search's results aren't this one's"
+    );
+    assert_eq!(rig.role("The search failed"), Some(Role::Alert));
+    assert_eq!(
+        rig.description("The search failed").as_deref(),
+        Some("The index stopped answering")
+    );
+}
+
+#[gpui_kit::test]
+fn a_search_that_finds_nothing_lists_nothing_of_the_last_one(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, FakeSource::new());
+    rig.search("report");
+    assert_eq!(rig.rows().len(), 3);
+    rig.search("zzz");
+    assert_eq!(rig.rows(), Vec::<String>::new());
+    assert_eq!(rig.role("index · 0 found in 4.0 ms"), Some(Role::Status));
 }
 
 #[gpui_kit::test]

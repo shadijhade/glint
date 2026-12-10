@@ -117,6 +117,27 @@ struct Drag {
     started: bool,
 }
 
+/// How the last search ended, as the window says it.
+#[derive(Clone, Debug, Default, PartialEq)]
+enum Outcome {
+    /// Nothing to say: nothing was asked, or the search hasn't ended.
+    #[default]
+    Unsaid,
+    /// It ended: who answered, how many it found and how long it took, as a line.
+    Finished(SharedString),
+    /// It failed, or the query was refused, with why. What it found before failing stays listed under this.
+    Failed(SharedString),
+}
+
+/// What the search in flight has said so far.
+#[derive(Default)]
+struct Heard {
+    /// Who answers it.
+    engine: Option<glint_core::find::Engine>,
+    /// It sent results: those listed are its own, not an earlier search's.
+    results: bool,
+}
+
 /// How the searches are going.
 #[derive(Clone, Copy, Default)]
 struct Progress {
@@ -142,7 +163,7 @@ pub struct QuickSearch {
     recent: Vec<FileEntry>,
     /// The drives searched, read when summoned.
     roots: Vec<String>,
-    status: SharedString,
+    outcome: Outcome,
     progress: Progress,
     active: usize,
     copied: bool,
@@ -193,7 +214,7 @@ impl QuickSearch {
             found: Vec::new(),
             recent: Vec::new(),
             roots: Vec::new(),
-            status: SharedString::default(),
+            outcome: Outcome::Unsaid,
             progress: Progress::default(),
             active: 0,
             copied: false,
@@ -318,7 +339,7 @@ impl QuickSearch {
             self.search = None;
             self.source.cancel();
             self.found.clear();
-            self.status = SharedString::default();
+            self.outcome = Outcome::Unsaid;
             self.progress.busy = false;
             self.active = 0;
             return;
@@ -330,6 +351,10 @@ impl QuickSearch {
             let started = this.update(cx, |this, cx| {
                 this.progress.busy = true;
                 this.active = 0;
+                // The last search's line stays until this one ends, but not its failure: this one may not fail.
+                if matches!(this.outcome, Outcome::Failed(_)) {
+                    this.outcome = Outcome::Unsaid;
+                }
                 cx.notify();
                 let settings = state::settings(cx);
                 let options = Options {
@@ -354,8 +379,7 @@ impl QuickSearch {
                 Err(error) => {
                     this.update(cx, |this, cx| {
                         if this.serial == serial {
-                            this.progress.busy = false;
-                            this.status = error.to_string().into();
+                            this.apply(Found::Error(error.to_string()), &mut Heard::default());
                             cx.notify();
                         }
                     })
@@ -363,7 +387,7 @@ impl QuickSearch {
                     return;
                 }
             };
-            let mut engine = None;
+            let mut heard = Heard::default();
             while let Ok(first) = receiver.recv().await {
                 // Everything that arrived meanwhile is applied together: one redraw a frame at most.
                 let mut batch = vec![first];
@@ -375,7 +399,7 @@ impl QuickSearch {
                         return false;
                     }
                     for found in batch {
-                        this.apply(found, &mut engine);
+                        this.apply(found, &mut heard);
                     }
                     cx.notify();
                     true
@@ -395,30 +419,43 @@ impl QuickSearch {
         }));
     }
 
-    /// One thing the search said.
-    fn apply(&mut self, found: Found, engine: &mut Option<glint_core::find::Engine>) {
+    /// One thing the search said; `heard` is what it said before.
+    fn apply(&mut self, found: Found, heard: &mut Heard) {
         match found {
-            Found::Started { engine: who } => {
-                self.progress.instant = who == glint_core::find::Engine::Index;
-                *engine = Some(who);
+            Found::Started { engine } => {
+                self.progress.instant = engine == glint_core::find::Engine::Index;
+                heard.engine = Some(engine);
             }
-            Found::Results(results) => self.found = results,
-            Found::Error(message) => {
-                self.progress.busy = false;
-                self.status = message.into();
+            Found::Results(results) => {
+                heard.results = true;
+                self.found = results;
             }
-            // A search that ended in an error says "0 found" over the error's text, since `finished` follows `error`.
-            // Its message only shows if nothing follows.
+            Found::Error(reason) => {
+                self.ended(heard);
+                self.outcome = Outcome::Failed(reason.into());
+            }
             Found::Finished {
                 count,
                 elapsed,
                 limited,
                 fuzzy,
             } => {
-                self.progress.busy = false;
-                let engine = engine.map_or_else(String::new, |engine| engine.to_string());
-                self.status = search::status_line(&engine, fuzzy, count, limited, elapsed);
+                self.ended(heard);
+                // A failure said before the end stands: what was found is part of what was asked.
+                if !matches!(self.outcome, Outcome::Failed(_)) {
+                    let engine = heard.engine.map_or_else(String::new, |engine| engine.to_string());
+                    self.outcome = Outcome::Finished(search::status_line(&engine, fuzzy, count, limited, elapsed));
+                }
             }
+        }
+    }
+
+    /// The search ended: the spinner stops, and when it found nothing, an earlier search's results go.
+    fn ended(&mut self, heard: &Heard) {
+        self.progress.busy = false;
+        if !heard.results {
+            self.found.clear();
+            self.active = 0;
         }
     }
 
@@ -789,10 +826,12 @@ impl QuickSearch {
             t!("Type part of a name. Filters work too: ext:pdf, size:>10mb, dm:7d")
         } else if self.progress.busy {
             t!("Searching…")
-        } else if self.status.is_empty() {
-            t!("Nothing found")
         } else {
-            self.status.clone()
+            match &self.outcome {
+                Outcome::Unsaid => t!("Nothing found"),
+                Outcome::Finished(line) => line.clone(),
+                Outcome::Failed(reason) => return Self::failed(t, reason.clone()),
+            }
         };
         div()
             .id("quick-search-empty")
@@ -805,6 +844,33 @@ impl QuickSearch {
             .text_size(theme::size::SM)
             .text_color(t.muted_foreground)
             .child(said)
+            .into_any_element()
+    }
+
+    /// The search failed and found nothing: that it failed, and why in the engine's own words.
+    fn failed(t: &theme::Tokens, reason: SharedString) -> AnyElement {
+        let heading = t!("The search failed");
+        col()
+            .id("quick-search-failed")
+            .role(Role::Alert)
+            .aria_label(heading.clone())
+            .aria_description(reason.clone())
+            .test_support()
+            .items_center()
+            .gap(space(1.5))
+            .px(space(3.))
+            .py(space(8.))
+            .text_center()
+            .text_size(theme::size::SM)
+            .child(icon(IconName::TriangleAlert).size_5().text_color(t.destructive))
+            .child(div().font_weight(FontWeight::MEDIUM).child(heading))
+            .child(
+                div()
+                    .max_w_full()
+                    .text_size(theme::size::XS)
+                    .text_color(t.muted_foreground)
+                    .child(reason),
+            )
             .into_any_element()
     }
 
@@ -858,17 +924,40 @@ impl QuickSearch {
                 .child(icon(IconName::Check).size_3p5())
                 .child(t!("Copied path"))
                 .into_any_element()
-        } else if !self.found.is_empty() {
-            div()
-                .id("quick-search-status")
-                .role(Role::Status)
-                .aria_label(self.status.clone())
-                .test_support()
-                .truncate()
-                .child(self.status.clone())
-                .into_any_element()
-        } else {
+        } else if self.found.is_empty() {
             div().into_any_element()
+        } else {
+            match &self.outcome {
+                Outcome::Unsaid => div().into_any_element(),
+                Outcome::Finished(line) => div()
+                    .id("quick-search-status")
+                    .role(Role::Status)
+                    .aria_label(line.clone())
+                    .test_support()
+                    .truncate()
+                    .child(line.clone())
+                    .into_any_element(),
+                // What is listed is what it found before it failed.
+                Outcome::Failed(reason) => {
+                    let said = t!("The search failed partway: {reason}", reason = reason);
+                    row_start()
+                        .id("quick-search-failed-partway")
+                        .role(Role::Alert)
+                        .aria_label(t!("The search failed partway"))
+                        .aria_description(reason.clone())
+                        .test_support()
+                        .min_w_0()
+                        .gap(space(1.))
+                        .child(
+                            icon(IconName::TriangleAlert)
+                                .size_3p5()
+                                .flex_none()
+                                .text_color(t.destructive),
+                        )
+                        .child(div().min_w_0().truncate().child(said))
+                        .into_any_element()
+                }
+            }
         };
         row_start()
             .flex_none()

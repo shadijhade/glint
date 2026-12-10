@@ -55,7 +55,8 @@ pub enum Found {
     Started { engine: glint_core::find::Engine },
     /// The best results so far, best first. Each replaces the last.
     Results(Vec<FileEntry>),
-    /// The search failed (a bad filter, fd could not start…).
+    /// The search failed (fd couldn't start, the index stopped answering…). What it found before stays found, and it
+    /// failed even when its end follows.
     Error(String),
     /// The search ended. `count` is all it found, not just what is shown; `fuzzy` says these are close matches.
     Finished {
@@ -72,7 +73,7 @@ pub trait Source {
     fn drives(&self) -> Fut<Vec<String>>;
 
     /// Starts a search of `roots` for `query`. The stream ends when the search does. An `Err` is a query core
-    /// refuses (a bad filter), to show as the status. A newer `find` ends the older one.
+    /// refuses (a bad filter): the search failed before it began. A newer `find` ends the older one.
     fn find(
         &self,
         roots: Vec<String>,
