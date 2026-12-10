@@ -668,9 +668,9 @@ impl Render for FileGrid {
                     this.explorer.update(cx, |explorer, cx| explorer.select_all(&rows, cx));
                 }
             }))
-            .on_action(cx.listener(|this, _: &GridLarger, _, cx| this.zoom(1, cx)))
-            .on_action(cx.listener(|this, _: &GridSmaller, _, cx| this.zoom(-1, cx)))
-            .on_action(cx.listener(|this, _: &GridReset, _, cx| this.zoom(0, cx)))
+            .on_action(cx.listener(|_, _: &GridLarger, _, cx| explorer::zoom_grid(1, cx)))
+            .on_action(cx.listener(|_, _: &GridSmaller, _, cx| explorer::zoom_grid(-1, cx)))
+            .on_action(cx.listener(|_, _: &GridReset, _, cx| explorer::zoom_grid(0, cx)))
             .on_action(cx.listener(|this, _: &ShowItemMenu, _, cx| this.keyboard_menu(cx)))
             // Files dropped in (from File Explorer, the desktop, the other pane): every grid hears every move and
             // answers when the pointer is over it.

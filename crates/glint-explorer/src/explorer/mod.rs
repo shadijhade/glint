@@ -170,7 +170,7 @@ pub use freeze::FrozenInfo;
 pub use history::Visit;
 pub use memory::Memory;
 pub use model::Explorer;
-pub use model::let_go;
+pub use model::{let_go, set_group, zoom_grid};
 pub use nav::Refresh;
 pub use nav::same_item;
 pub use open::is_disk_image;

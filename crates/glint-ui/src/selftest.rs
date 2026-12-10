@@ -9,7 +9,7 @@
 //! `GLINT_SELFTEST=show:<file>` opens the file's folder with it selected and the preview pane on, and stays
 //! open for a look (a capture). Release builds ignore the variable.
 
-use crate::explorer::{self, Explorer, NavOptions, Wider};
+use crate::explorer::{self, NavOptions, Wider};
 use crate::kit::prelude::*;
 use crate::{actions, startup};
 use glint_model::location::{Location, Place};
@@ -307,7 +307,7 @@ fn fly_explorer_step(step: &str, cx: &mut App) {
         }
         Some(("group", by)) => {
             if let Some(by) = named(by) {
-                Explorer::set_group(by, cx);
+                explorer::set_group(by, cx);
             }
         }
         Some(("select", nth)) => {
@@ -333,8 +333,8 @@ fn fly_explorer_step(step: &str, cx: &mut App) {
             "thispc" => e.navigate(Location::Place(Place::ThisPc), NavOptions::default(), cx),
             "grid" => e.set_view(ViewMode::Grid, None, cx),
             "list" => e.set_view(ViewMode::List, None, cx),
-            "bigger" => Explorer::zoom_grid(1, cx),
-            "smaller" => Explorer::zoom_grid(-1, cx),
+            "bigger" => explorer::zoom_grid(1, cx),
+            "smaller" => explorer::zoom_grid(-1, cx),
             _ => {}
         },
     });

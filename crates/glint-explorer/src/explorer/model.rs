@@ -515,20 +515,6 @@ impl Explorer {
         self.tab_changed(id, cx);
     }
 
-    /// Ctrl+wheel, Ctrl+= and Ctrl+- in a grid: bigger tiles (`steps` up) or smaller ones, in every grid; 0 for
-    /// medium again.
-    pub fn zoom_grid(steps: i64, cx: &mut Context<Self>) {
-        let current = Prefs::one(cx, |s| s.tile_size);
-        let wanted = if steps != 0 {
-            zoom_tiles(current.as_str(), steps)
-        } else {
-            Settings::default().tile_size
-        };
-        if wanted != current {
-            crate::state::update(cx, |settings| settings.tile_size = wanted);
-        }
-    }
-
     /// Sorts the active tab's list by `sort` (a click on a column header). With Settings → "Each folder keeps
     /// its own view" the folder keeps it; otherwise every folder sorts so.
     pub fn set_sort(&mut self, sort: Sort, cx: &mut Context<Self>) {
@@ -558,12 +544,6 @@ impl Explorer {
             // `state::update` notifies `UiState` observers (`on_settings_changed` → `refresh_views`).
             crate::state::update(cx, |settings| settings.sort = sort);
         }
-    }
-
-    /// Group by in the list (Settings → Files → Group by).
-    pub fn set_group(group: GroupBy, cx: &mut Context<Self>) {
-        // `state::update` notifies `UiState` observers (`on_settings_changed` → `refresh_views`).
-        crate::state::update(cx, |settings| settings.group_by = group);
     }
 
     /// The text in a tab's search box, which narrows what the list shows (the tab's by default).
@@ -948,6 +928,26 @@ impl Explorer {
             CoreEvent::CopyQueue(jobs) => self.on_queue_event(jobs, cx),
         }
     }
+}
+
+/// Ctrl+wheel, Ctrl+= and Ctrl+- in a grid: bigger tiles (`steps` up) or smaller ones, in every grid; 0 for medium
+/// again. It changes a setting, which the explorer follows, so it needs no explorer.
+pub fn zoom_grid(steps: i64, cx: &mut App) {
+    let current = Prefs::one(cx, |s| s.tile_size);
+    let wanted = if steps != 0 {
+        zoom_tiles(current.as_str(), steps)
+    } else {
+        Settings::default().tile_size
+    };
+    if wanted != current {
+        crate::state::update(cx, |settings| settings.tile_size = wanted);
+    }
+}
+
+/// Group by in the list (Settings → Files → Group by). It changes a setting, as [`zoom_grid`] does.
+pub fn set_group(group: GroupBy, cx: &mut App) {
+    // `state::update` notifies `UiState` observers (`on_settings_changed` → `refresh_views`).
+    crate::state::update(cx, |settings| settings.group_by = group);
 }
 
 /// About how many of a big folder's entries are looked at to say what kind of folder it is.

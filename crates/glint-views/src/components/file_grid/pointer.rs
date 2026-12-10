@@ -2,10 +2,10 @@
 //! zooming.
 
 use super::{
-    Arc, ContentPoint, Context, DRAG_AFTER, Explorer, FileEntry, FileGrid, FileGridEvent, Instant, MARQUEE_AFTER,
-    MARQUEE_EDGE, MARQUEE_TICK, Marquee, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Path, PathBuf,
-    PinchEvent, Pixels, Point, Press, ScrollEvent, Window, i18n, is_archive_file, is_archived, is_recycled,
-    marquee_hits, nearest_f32, scrub, state, zoom_tiles,
+    Arc, ContentPoint, Context, DRAG_AFTER, FileEntry, FileGrid, FileGridEvent, Instant, MARQUEE_AFTER, MARQUEE_EDGE,
+    MARQUEE_TICK, Marquee, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Path, PathBuf, PinchEvent,
+    Pixels, Point, Press, ScrollEvent, Window, explorer, i18n, is_archive_file, is_archived, is_recycled, marquee_hits,
+    nearest_f32, scrub, state, zoom_tiles,
 };
 
 impl FileGrid {
@@ -376,16 +376,12 @@ impl FileGrid {
         let size = state::settings(cx).tile_size;
         let inward = turn.steps > 0;
         if zoom_tiles(size.as_str(), turn.steps) != size {
-            self.zoom(turn.steps, cx);
+            explorer::zoom_grid(turn.steps, cx);
         } else if !inward {
             let anchor = self.anchor_at(Some(at));
             cx.emit(FileGridEvent::ZoomOut { anchor });
         } else if self.wheel.first_bump() {
             cx.emit(FileGridEvent::Limit { inward });
         }
-    }
-
-    pub(super) fn zoom(&mut self, steps: i64, cx: &mut Context<Self>) {
-        self.explorer.update(cx, |_, cx| Explorer::zoom_grid(steps, cx));
     }
 }

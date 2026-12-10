@@ -3,7 +3,7 @@
 
 use super::{FileList, FileListEvent, Frame, Resize, Source, TabView, Track, layout};
 use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, visible_items};
-use crate::explorer::Explorer;
+use crate::explorer;
 use crate::kit::prelude::*;
 use crate::theme::{self, Tokens};
 use crate::{i18n, state, t};
@@ -342,9 +342,7 @@ impl FileList {
                 cx.emit(FileListEvent::SetColumns { columns: next });
             }
             HeaderPick::LikeOthers => cx.emit(FileListEvent::ResetFolderView),
-            HeaderPick::Group(by) => {
-                self.explorer.update(cx, |_, cx| Explorer::set_group(by, cx));
-            }
+            HeaderPick::Group(by) => explorer::set_group(by, cx),
             HeaderPick::Sort { key, column } => {
                 if data.sort.key != key {
                     self.sort_by(key, cx);

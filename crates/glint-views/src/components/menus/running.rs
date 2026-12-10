@@ -147,11 +147,7 @@ impl MenuHost {
             }
             Task::SortBy(key) => Self::sort_by(explorer, key, cx),
             Task::SortOrder { desc } => Self::sort_order(explorer, desc, cx),
-            Task::GroupBy(by) => {
-                if let Some(explorer) = explorer {
-                    explorer.update(cx, |_, cx| Explorer::set_group(by, cx));
-                }
-            }
+            Task::GroupBy(by) => crate::explorer::set_group(by, cx),
             Task::TileSize(size) => {
                 state::update(cx, |settings| settings.tile_size = size);
                 if let Some(explorer) = explorer {

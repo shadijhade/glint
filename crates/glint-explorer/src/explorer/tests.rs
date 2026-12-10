@@ -1072,7 +1072,9 @@ fn grouping_gives_the_list_headers_and_the_grid_none(cx: &mut TestAppContext) {
     let h = harness(cx);
     standard_disk(&h.disk);
     assert!(h.go(cx, "C:\\a"));
-    h.run(cx, |_, cx| Explorer::set_group(GroupBy::Kind, cx));
+    // A setting: the explorer follows it without being asked.
+    cx.update(|cx| set_group(GroupBy::Kind, cx));
+    cx.run_until_parked();
     h.read(cx, |e| {
         let tab = e.active_tab().expect("a tab");
         assert_eq!(tab.group, GroupBy::Kind);
@@ -1142,11 +1144,11 @@ fn zooming_the_grid_steps_the_tile_size_in_settings(cx: &mut TestAppContext) {
     let h = harness(cx);
     let tile = |cx: &mut TestAppContext| cx.update(|cx| crate::state::settings(cx).tile_size);
     assert_eq!(tile(cx), glint_model::grid::TileSize::Medium);
-    h.run(cx, |_, cx| Explorer::zoom_grid(1, cx));
+    h.run(cx, |_, cx| zoom_grid(1, cx));
     assert_eq!(tile(cx), glint_model::grid::TileSize::Large);
-    h.run(cx, |_, cx| Explorer::zoom_grid(10, cx));
+    h.run(cx, |_, cx| zoom_grid(10, cx));
     assert_eq!(tile(cx), glint_model::grid::TileSize::Huge, "clamped at the biggest");
-    h.run(cx, |_, cx| Explorer::zoom_grid(0, cx));
+    h.run(cx, |_, cx| zoom_grid(0, cx));
     assert_eq!(tile(cx), glint_model::grid::TileSize::Medium, "0 is medium again");
 }
 

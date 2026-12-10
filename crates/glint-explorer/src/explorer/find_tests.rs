@@ -1259,7 +1259,7 @@ mod in_comments {
         live.try_send(finished(2)).expect("open");
         cx.foreground_executor().block_test(waiting);
         settle(cx, |cx| r.lines(cx).iter().any(|line| line == "  LACP rate fast"));
-        r.explorer.update(cx, |_, cx| Explorer::set_group(GroupBy::Type, cx));
+        cx.update(|cx| set_group(GroupBy::Type, cx));
         cx.run_until_parked();
         let lines = r.lines(cx);
         assert!(

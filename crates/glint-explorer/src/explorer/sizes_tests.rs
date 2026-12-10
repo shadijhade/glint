@@ -258,7 +258,7 @@ fn grouping_by_size_puts_a_measured_folder_in_its_size_group(cx: &mut TestAppCon
             engine: "pdu".into(),
         },
     );
-    h.run(cx, |_, cx| Explorer::set_group(GroupBy::Size, cx));
+    h.run(cx, |_, cx| set_group(GroupBy::Size, cx));
     let headers = |h: &Harness, cx: &TestAppContext| -> Vec<String> {
         h.read(cx, |e| {
             e.active_tab()
