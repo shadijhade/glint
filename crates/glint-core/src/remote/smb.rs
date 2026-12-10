@@ -25,6 +25,42 @@ fn lock<T>(mutex: &'static Mutex<T>) -> MutexGuard<'static, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Windows' answers about a share, as the numbers its calls give: Win32 errors, and the NTSTATUS some SMB answers
+/// come as (the same 32 bits).
+mod win {
+    use windows::Win32::Foundation as w;
+
+    pub(super) const NO_ERROR: u32 = w::NO_ERROR.0;
+    pub(super) const ERROR_ACCESS_DENIED: u32 = w::ERROR_ACCESS_DENIED.0;
+    pub(super) const ERROR_BAD_NETPATH: u32 = w::ERROR_BAD_NETPATH.0;
+    pub(super) const ERROR_UNEXP_NET_ERR: u32 = w::ERROR_UNEXP_NET_ERR.0;
+    pub(super) const ERROR_NETNAME_DELETED: u32 = w::ERROR_NETNAME_DELETED.0;
+    pub(super) const ERROR_NETWORK_ACCESS_DENIED: u32 = w::ERROR_NETWORK_ACCESS_DENIED.0;
+    pub(super) const ERROR_BAD_NET_NAME: u32 = w::ERROR_BAD_NET_NAME.0;
+    pub(super) const ERROR_INVALID_PASSWORD: u32 = w::ERROR_INVALID_PASSWORD.0;
+    pub(super) const ERROR_SEM_TIMEOUT: u32 = w::ERROR_SEM_TIMEOUT.0;
+    pub(super) const ERROR_SESSION_CREDENTIAL_CONFLICT: u32 = w::ERROR_SESSION_CREDENTIAL_CONFLICT.0;
+    pub(super) const ERROR_NO_NETWORK: u32 = w::ERROR_NO_NETWORK.0;
+    pub(super) const ERROR_NETWORK_UNREACHABLE: u32 = w::ERROR_NETWORK_UNREACHABLE.0;
+    pub(super) const ERROR_HOST_UNREACHABLE: u32 = w::ERROR_HOST_UNREACHABLE.0;
+    pub(super) const ERROR_CONNECTION_ABORTED: u32 = w::ERROR_CONNECTION_ABORTED.0;
+    pub(super) const ERROR_NOT_AUTHENTICATED: u32 = w::ERROR_NOT_AUTHENTICATED.0;
+    pub(super) const ERROR_SMB_GUEST_LOGON_BLOCKED: u32 = w::ERROR_SMB_GUEST_LOGON_BLOCKED.0;
+    pub(super) const ERROR_LOGON_FAILURE: u32 = w::ERROR_LOGON_FAILURE.0;
+    pub(super) const ERROR_ACCOUNT_RESTRICTION: u32 = w::ERROR_ACCOUNT_RESTRICTION.0;
+    pub(super) const ERROR_PASSWORD_EXPIRED: u32 = w::ERROR_PASSWORD_EXPIRED.0;
+    pub(super) const ERROR_ACCOUNT_DISABLED: u32 = w::ERROR_ACCOUNT_DISABLED.0;
+    pub(super) const ERROR_LOGON_TYPE_NOT_GRANTED: u32 = w::ERROR_LOGON_TYPE_NOT_GRANTED.0;
+    pub(super) const ERROR_ACCOUNT_EXPIRED: u32 = w::ERROR_ACCOUNT_EXPIRED.0;
+    pub(super) const ERROR_PASSWORD_MUST_CHANGE: u32 = w::ERROR_PASSWORD_MUST_CHANGE.0;
+    pub(super) const ERROR_ACCOUNT_LOCKED_OUT: u32 = w::ERROR_ACCOUNT_LOCKED_OUT.0;
+    pub(super) const ERROR_BAD_USERNAME: u32 = w::ERROR_BAD_USERNAME.0;
+    pub(super) const STATUS_INVALID_SIGNATURE: u32 = w::STATUS_INVALID_SIGNATURE.0.cast_unsigned();
+    pub(super) const STATUS_SMB_GUEST_LOGON_BLOCKED: u32 = w::STATUS_SMB_GUEST_LOGON_BLOCKED.0.cast_unsigned();
+    pub(super) const STATUS_SMB_NO_SIGNING_ALGORITHM_OVERLAP: u32 =
+        w::STATUS_SMB_NO_SIGNING_ALGORITHM_OVERLAP.0.cast_unsigned();
+}
+
 /// A share Glint signed in to this session: the connection's id, and the share as it was reached (itself, or the
 /// same share on another name of its server).
 #[derive(Clone, Debug)]
@@ -96,7 +132,7 @@ pub enum Trouble {
     WrongPassword,
     /// The account is known there, but may not open the share.
     NotAllowed,
-    /// The account is locked out (too many wrong passwords), turned off, or its password expired.
+    /// The account is locked out: too many wrong passwords.
     Locked,
     /// The account is turned off at the server.
     Disabled,
@@ -131,21 +167,25 @@ impl Trouble {
 #[must_use]
 pub fn trouble_of(code: u32) -> Option<Trouble> {
     Some(match code {
-        // ERROR_LOGON_FAILURE, ERROR_INVALID_PASSWORD, ERROR_BAD_USERNAME, ERROR_NOT_AUTHENTICATED,
-        // ERROR_ACCOUNT_RESTRICTION (an empty password, say), ERROR_LOGON_TYPE_NOT_GRANTED.
-        1326 | 86 | 2202 | 1244 | 1327 | 1385 => Trouble::SignIn,
-        // ERROR_ACCESS_DENIED, ERROR_NETWORK_ACCESS_DENIED.
-        5 | 65 => Trouble::NotAllowed,
-        1909 => Trouble::Locked,
-        1331 => Trouble::Disabled,
-        // ERROR_PASSWORD_EXPIRED, ERROR_PASSWORD_MUST_CHANGE, ERROR_ACCOUNT_EXPIRED.
-        1330 | 1907 | 1793 => Trouble::Expired,
-        1219 => Trouble::OtherAccount,
-        // ERROR_SMB_GUEST_LOGON_BLOCKED, STATUS_SMB_GUEST_LOGON_BLOCKED, and STATUS_SMB_NO_SIGNING_ALGORITHM_OVERLAP
-        // (Windows 11 24H2's answer to a guest-only server: a guest can't sign).
-        1272 | 0xC05D_0002 | 0xC05D_0003 => Trouble::GuestOnly,
-        // STATUS_INVALID_SIGNATURE: the server doesn't sign, and Windows requires it.
-        0xC000_A000 => Trouble::Unsigned,
+        // ERROR_ACCOUNT_RESTRICTION: an empty password, say.
+        win::ERROR_LOGON_FAILURE
+        | win::ERROR_INVALID_PASSWORD
+        | win::ERROR_BAD_USERNAME
+        | win::ERROR_NOT_AUTHENTICATED
+        | win::ERROR_ACCOUNT_RESTRICTION
+        | win::ERROR_LOGON_TYPE_NOT_GRANTED => Trouble::SignIn,
+        win::ERROR_ACCESS_DENIED | win::ERROR_NETWORK_ACCESS_DENIED => Trouble::NotAllowed,
+        win::ERROR_ACCOUNT_LOCKED_OUT => Trouble::Locked,
+        win::ERROR_ACCOUNT_DISABLED => Trouble::Disabled,
+        win::ERROR_PASSWORD_EXPIRED | win::ERROR_PASSWORD_MUST_CHANGE | win::ERROR_ACCOUNT_EXPIRED => Trouble::Expired,
+        win::ERROR_SESSION_CREDENTIAL_CONFLICT => Trouble::OtherAccount,
+        // STATUS_SMB_NO_SIGNING_ALGORITHM_OVERLAP is Windows 11 24H2's answer to a guest-only server: a guest can't
+        // sign.
+        win::ERROR_SMB_GUEST_LOGON_BLOCKED
+        | win::STATUS_SMB_GUEST_LOGON_BLOCKED
+        | win::STATUS_SMB_NO_SIGNING_ALGORITHM_OVERLAP => Trouble::GuestOnly,
+        // The server doesn't sign, and Windows requires it.
+        win::STATUS_INVALID_SIGNATURE => Trouble::Unsigned,
         _ => return None,
     })
 }
@@ -157,11 +197,18 @@ pub fn strict_windows() -> bool {
     windows_version::OsVersion::current().build >= 26100
 }
 
-/// Windows' answers that mean the server didn't answer, or wasn't found: `ERROR_BAD_NETPATH`, `ERROR_UNEXP_NET_ERR`,
-/// `ERROR_NETNAME_DELETED`, `ERROR_SEM_TIMEOUT`, `ERROR_NETWORK_UNREACHABLE`, `ERROR_HOST_UNREACHABLE`,
-/// `ERROR_CONNECTION_ABORTED`.
+/// Windows' answers that mean the server didn't answer, or wasn't found.
 fn unanswered(code: u32) -> bool {
-    matches!(code, 53 | 59 | 64 | 121 | 1231 | 1232 | 1236)
+    matches!(
+        code,
+        win::ERROR_BAD_NETPATH
+            | win::ERROR_UNEXP_NET_ERR
+            | win::ERROR_NETNAME_DELETED
+            | win::ERROR_SEM_TIMEOUT
+            | win::ERROR_NETWORK_UNREACHABLE
+            | win::ERROR_HOST_UNREACHABLE
+            | win::ERROR_CONNECTION_ABORTED
+    )
 }
 
 /// The share a path is on (`\\server\share`, as the path spells it); None for a path that isn't on one, a server
@@ -497,8 +544,8 @@ pub fn refusal(share: &str, code: u32) -> Refusal {
         Some(Trouble::Unsigned) => format!("{server} doesn't sign what it sends, which Windows here requires"),
         // `trouble_of` never gives these two.
         Some(Trouble::Asleep { .. } | Trouble::PasswordUnreadable) | None => match code {
-            67 => format!("{server} has no share named “{name}”"),
-            1222 => "This PC isn't on a network".into(),
+            win::ERROR_BAD_NET_NAME => format!("{server} has no share named “{name}”"),
+            win::ERROR_NO_NETWORK => "This PC isn't on a network".into(),
             code if unanswered(code) => {
                 return match knock(server) {
                     Knock::Silent { wakeable } => Refusal::of(
@@ -529,7 +576,7 @@ fn message_of(code: u32) -> String {
 pub fn listing_refused(path: &str, code: u32) -> Option<Refusal> {
     let share = share_of(path).or_else(|| path.strip_prefix(r"\\").map(|_| format!(r"\\{}\", server_of(path))))?;
     // A folder that isn't there (anymore) and the like keep their own words.
-    if trouble_of(code).is_none() && !unanswered(code) && code != 67 {
+    if trouble_of(code).is_none() && !unanswered(code) && code != win::ERROR_BAD_NET_NAME {
         return None;
     }
     let refusal = refusal(&share, code);
@@ -552,20 +599,20 @@ pub fn connect(share: &str, user: &str, password: &str) -> Result<String, Refusa
     // Neither: this account's sign-in, or what Windows keeps for the server.
     let own = user.is_empty() && password.is_empty();
     match add(share, user, password, own) {
-        0 => Ok(share.to_string()),
+        win::NO_ERROR => Ok(share.to_string()),
         // Signed in already as someone else; with nothing of our own to sign in with, that's the one to use.
-        1219 if own => Ok(share.to_string()),
+        win::ERROR_SESSION_CREDENTIAL_CONFLICT if own => Ok(share.to_string()),
         // Windows' client tells servers apart by name: the same server by another name has no sign-in yet.
-        1219 => {
+        win::ERROR_SESSION_CREDENTIAL_CONFLICT => {
             for alias in aliases(server_of(share)) {
                 let other = format!(r"\\{alias}\{}", name_of(share));
                 match add(&other, user, password, own) {
-                    0 => return Ok(other),
-                    1219 => {}
+                    win::NO_ERROR => return Ok(other),
+                    win::ERROR_SESSION_CREDENTIAL_CONFLICT => {}
                     code => return Err(refusal(&other, code)),
                 }
             }
-            Err(refusal(share, 1219))
+            Err(refusal(share, win::ERROR_SESSION_CREDENTIAL_CONFLICT))
         }
         code => Err(refusal(share, code)),
     }
@@ -577,7 +624,7 @@ fn add(share: &str, user: &str, password: &str, own: bool) -> u32 {
     // None asks Windows for its own; a user name with an empty password is an empty one.
     let password = (!own).then_some(password);
     match glint_win::network::connect(share, user, password) {
-        Ok(()) => 0,
+        Ok(()) => win::NO_ERROR,
         // Each error `connect` gives has Windows' code.
         Err(error) => error.raw_os_error().map_or(u32::MAX, i32::cast_unsigned),
     }
@@ -1081,17 +1128,24 @@ mod tests {
 
     #[test]
     fn windows_answers_are_read_as_the_trouble_they_are() {
+        // The numbers as Windows documents them, so a constant that names another answer is caught.
         for (code, trouble) in [
             (1326, Trouble::SignIn),
             (86, Trouble::SignIn),
+            (2202, Trouble::SignIn),
             (1244, Trouble::SignIn),
+            (1327, Trouble::SignIn),
+            (1385, Trouble::SignIn),
             (5, Trouble::NotAllowed),
+            (65, Trouble::NotAllowed),
             (1909, Trouble::Locked),
             (1331, Trouble::Disabled),
             (1330, Trouble::Expired),
             (1907, Trouble::Expired),
+            (1793, Trouble::Expired),
             (1219, Trouble::OtherAccount),
             (1272, Trouble::GuestOnly),
+            (0xC05D_0002, Trouble::GuestOnly),
             (0xC05D_0003, Trouble::GuestOnly),
             (0xC000_A000, Trouble::Unsigned),
         ] {
@@ -1099,6 +1153,12 @@ mod tests {
         }
         for neither in [0, 2, 3, 53, 67, 1222] {
             assert_eq!(trouble_of(neither), None, "{neither}");
+        }
+        for unanswered_code in [53, 59, 64, 121, 1231, 1232, 1236] {
+            assert!(unanswered(unanswered_code), "{unanswered_code}");
+        }
+        for answered in [0, 5, 67, 1222, 1326] {
+            assert!(!unanswered(answered), "{answered}");
         }
         let said = refusal(r"\\nas\photos", 1272);
         assert_eq!(said.trouble, Some(Trouble::GuestOnly));
