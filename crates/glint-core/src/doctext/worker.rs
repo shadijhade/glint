@@ -1,5 +1,6 @@
-//! The worker processes that read documents. Each is Glint started with --doc-worker, which reads a path a line on
-//! its standard input and answers each with a line of JSON.
+//! The worker processes that read documents. Each is Glint started with --doc-worker, which reads a question a line
+//! on its standard input (a line of JSON: a document's path, and the language to say why it can't be read in) and
+//! answers each with a line of JSON.
 
 use super::search::current;
 use super::{Lines, read};
