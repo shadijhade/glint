@@ -187,6 +187,20 @@ fn how_titles_and_status_lines_read() {
     assert!(status_line(&over).ends_with("0 checked"));
 }
 
+/// The facts of a status line are set apart by the catalog's own separator, which the pseudo-language brackets after
+/// the last of them. They were set apart by a " · " written in code.
+#[test]
+fn a_status_lines_facts_are_set_apart_by_the_catalogs_separator() {
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    let running = speaking(Language::Pseudo, || status_line(&job(1, JobState::Copying)));
+    assert!(running.ends_with("] ·]"), "{running}");
+    let mut over = job(1, JobState::Done);
+    (over.verify, over.verified) = (true, over.files_done);
+    let checked = speaking(Language::Pseudo, || status_line(&over));
+    assert!(checked.ends_with("] ·]"), "{checked}");
+}
+
 fn failure(path: &str, kind: FailureKind) -> Failure {
     Failure {
         path: path.into(),

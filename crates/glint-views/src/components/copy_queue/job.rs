@@ -94,7 +94,7 @@ pub fn status_line(job: &JobView) -> String {
             } else {
                 t!("{n} checked", n = format_count(usize_from_u64(job.verified)))
             };
-            line = format!("{line} · {checked}");
+            line = i18n::join(&[line.as_str(), checked.as_ref()], Separator::Dot);
         }
         return line;
     }
@@ -121,13 +121,10 @@ pub fn status_line(job: &JobView) -> String {
     }
     if job.speed > 0.0 && job.state == JobState::Copying {
         parts.push(t!("{speed}/s", speed = format_size(saturating_u64(job.speed))).to_string());
-        // No " · " is left dangling when no time is known yet.
-        let left = left(job);
-        if !left.is_empty() {
-            parts.push(left);
-        }
+        // Empty while no time is known yet, which the join leaves out.
+        parts.push(left(job));
     }
-    parts.join(" · ")
+    i18n::join(&parts, Separator::Dot)
 }
 
 /// What the list of a job's failures is called: how many items didn't go, how many went without their marks, or
