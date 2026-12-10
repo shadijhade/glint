@@ -1444,6 +1444,102 @@ fn what_glint_doesnt_read_is_said_in_a_sentence() {
     );
 }
 
+/// Glint's words for what went wrong in an archive are in the interface's language, a sentence at a time. Another
+/// reader's or Windows' words go in as they were given.
+#[test]
+fn archive_failures_are_said_in_the_interfaces_language() {
+    use glint_model::i18n::{Language, speaking};
+    let failures = [
+        Failure::Encrypted,
+        Failure::EncryptedList("a.7z".into()),
+        Failure::WrongPassword("a.7z".into()),
+        Failure::Unsupported("Quantum".into()),
+        Failure::NoSevenZip,
+        Failure::Damaged("its checksum doesn't match".into()),
+        Failure::Bomb("it expands a lot".into()),
+        Failure::TooBig {
+            size: 2 << 30,
+            what: "preview",
+        },
+        Failure::TooBig {
+            size: 2 << 30,
+            what: "open",
+        },
+        Failure::NoSpace { need: 2048, free: 1024 },
+        Failure::TooManyEntries(read::MAX_ENTRIES + 1),
+        Failure::NotFound,
+        Failure::NotAFolder,
+    ];
+    let unreadable = [
+        Unreadable::SplitCabinet,
+        Unreadable::CabinetVersion { major: 2, minor: 1 },
+        Unreadable::SevenZipVersion { major: 9, minor: 0 },
+        Unreadable::SplitZip,
+        Unreadable::Zip("unsupported compression"),
+        Unreadable::SparseTarFile,
+        Unreadable::SplitTar,
+        Unreadable::NextVolumeMissing("set.part2.rar".into()),
+        Unreadable::VolumeBeforeMissing,
+        Unreadable::OldRarLink,
+        Unreadable::InstallerPatch,
+        Unreadable::InstallerTransform,
+        Unreadable::NotAnInstaller,
+        Unreadable::CabinetNotBeside("data1.cab".into()),
+        Unreadable::SourceMissing("PFiles\\app.exe".into()),
+        Unreadable::SourceWrongSize("PFiles\\app.exe".into()),
+        Unreadable::SevenZipCantOpen,
+        Unreadable::SevenZipCantExtract,
+        Unreadable::LeadsOutside,
+    ];
+    let errors = [
+        Error::NotInArchive,
+        Error::NotAnArchive,
+        Error::Empty,
+        Error::TarPassword,
+        Error::NotExtracted,
+        Error::Compress(CompressError::NothingRead),
+        Error::Compress(CompressError::CompressorPanicked),
+        Error::Add(AddError::Unsupported(Format::Cab)),
+        Error::Add(AddError::Encrypted),
+        Error::Add(AddError::ReadOnly),
+        Error::Add(AddError::Itself),
+        Error::Add(AddError::SameNames),
+        Error::Add(AddError::MarksTooBig),
+        Error::Add(AddError::MarksNotText),
+        Error::Add(AddError::Mismatch),
+        Error::Add(AddError::Changed),
+        Error::Add(AddError::Swap(io::Error::from(io::ErrorKind::PermissionDenied))),
+    ];
+    let members = [
+        MemberError::NotFound("rg.exe".into()),
+        MemberError::CutShort("rg.exe".into()),
+    ];
+    let said = speaking(Language::Pseudo, || {
+        let failures = failures
+            .iter()
+            .cloned()
+            .chain(unreadable.iter().cloned().map(Failure::Unreadable));
+        failures
+            .map(|failure| failure.to_string())
+            .chain(errors.iter().map(ToString::to_string))
+            .chain(members.iter().map(ToString::to_string))
+            .collect::<Vec<_>>()
+    });
+    for text in said {
+        assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+    }
+    let said = |error: &dyn std::error::Error| speaking(Language::Pseudo, || error.to_string());
+    // The phrase, the zip reader's words and the name go in as they were given.
+    let damaged = said(&Failure::Damaged("its checksum doesn't match".into()));
+    assert!(damaged.contains(": its checksum doesn't match. "), "{damaged}");
+    let zip = said(&Failure::Unreadable(Unreadable::Zip("unsupported compression")));
+    assert!(zip.contains(": unsupported compression. "), "{zip}");
+    assert!(said(&MemberError::CutShort("rg.exe".into())).starts_with("[rg.exe "));
+    // A stop, which the window doesn't show, and another reader's words stay as they are.
+    assert_eq!(said(&Failure::Cancelled), "cancelled");
+    assert_eq!(said(&Failure::Io("Access is denied.".into())), "Access is denied.");
+}
+
 #[test]
 fn opens_merge_modules_with_their_files_in_one_cabinet_stream() {
     // A merge module has no Media table.

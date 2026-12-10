@@ -44,13 +44,15 @@ pub(crate) mod tree;
 mod unlock;
 pub use unlock::archive_unlock;
 
-use crate::fsx;
 use crate::host::async_runtime::JoinError;
+use crate::{fsx, said};
+use glint_model::english;
 use glint_model::format::format_size;
 use glint_model::num::usize_from_u64;
 pub use read::Format;
 use read::Source;
 use std::collections::HashMap;
+use std::fmt;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -72,47 +74,36 @@ const CACHE_NODES: usize = 3_000_000;
 /// Extracted copies for previews, thumbnails and opening, kept for reuse while the app runs.
 const COPIES_KEPT: usize = 2_000;
 
-/// Why something in an archive couldn't be read or extracted. The text is a sentence about the entry or the archive.
+/// Why something in an archive couldn't be read or extracted. The text is a sentence about the entry or the archive,
+/// in the interface's language.
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum Failure {
     /// The entry is password-protected, and its archive has no password yet.
-    #[error("It's password-protected: its preview takes the password.")]
     Encrypted,
     /// A 7z or RAR whose list of entries is itself encrypted: the archive as the UI writes it, once
     /// `opened` knows it.
-    #[error("This archive is password-protected, its list of files included.")]
     EncryptedList(String),
     /// The password given for the archive doesn't open it: the archive as the UI writes it, when it's
     /// its list of entries that didn't open.
-    #[error("The password doesn't open it.")]
     WrongPassword(String),
     /// Compressed with a method Glint doesn't have ("MP3", "Quantum").
-    #[error("It's compressed with {0}, which Glint can't read.")]
     Unsupported(String),
     /// Something else Glint doesn't read, and what.
-    #[error("Glint can't read it: {0}.")]
     Unreadable(Unreadable),
     /// A disk image or an installer, which 7-Zip reads, before 7-Zip is installed.
-    #[error(
-        "Glint can't read it: 7-Zip isn't installed: Settings → Tools installs it with one click, then this opens."
-    )]
     NoSevenZip,
-    /// The archive is cut short or a check on it failed. Holds what is wrong, as a phrase.
-    #[error("The archive is damaged: {0}.")]
+    /// The archive is cut short or a check on it failed. Holds what is wrong, as a phrase in English.
     Damaged(String),
-    /// The entry expands far beyond what is stored of it. Holds the figures, as a phrase.
-    #[error("Glint won't extract it, because it looks like a zip bomb: {0}.")]
+    /// The entry expands far beyond what is stored of it. Holds the figures, as a phrase in English.
     Bomb(String),
     /// Bigger (or deeper in a solid block) than `what` may extract.
-    #[error("It's too big to {what} from inside the archive ({}). Copy it out first.", format_size(*.size))]
     TooBig {
         /// The entry's size in bytes.
         size: u64,
-        /// The action that was refused, as the sentence needs it ("preview", "open").
+        /// The action that was refused, "preview" or "open", each with its own sentence.
         what: &'static str,
     },
     /// The drive that receives the files is too full.
-    #[error("There isn't enough free space: it needs {}, and {} is free.", format_size(*.need), format_size(*.free))]
     NoSpace {
         /// The bytes the extraction needs.
         need: u64,
@@ -120,35 +111,89 @@ pub enum Failure {
         free: u64,
     },
     /// The number of entries the archive lists.
-    #[error(
-        "This archive has {} entries, more than Glint opens ({}).",
-        count_text(*.0 as u64),
-        count_text(read::MAX_ENTRIES as u64)
-    )]
     TooManyEntries(usize),
     /// The entry isn't in the archive.
-    #[error("It isn't there (anymore).")]
     NotFound,
     /// The entry is a file, where a folder was needed.
-    #[error("It's a file, not a folder.")]
     NotAFolder,
     /// The window or the tab stopped the read.
-    #[error("cancelled")]
     Cancelled,
     /// Any other read error, with its text.
-    #[error("{0}")]
     Io(String),
 }
 
+impl fmt::Display for Failure {
+    /// The sentence in the interface's language. The phrase of a damaged archive or a bomb goes in as English, and the
+    /// text of another reader or of Windows as it was given.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let sentence = match self {
+            Failure::Encrypted => said(
+                english!("It's password-protected: its preview takes the password."),
+                &[],
+            ),
+            Failure::EncryptedList(_) => said(
+                english!("This archive is password-protected, its list of files included."),
+                &[],
+            ),
+            Failure::WrongPassword(_) => said(english!("The password doesn't open it."), &[]),
+            Failure::Unsupported(method) => said(
+                english!("It's compressed with {method}, which Glint can't read."),
+                &[("method", method)],
+            ),
+            Failure::Unreadable(why) => return fmt::Display::fmt(why, f),
+            Failure::NoSevenZip => said(
+                english!(
+                    "Glint can't read it: 7-Zip isn't installed: Settings → Tools installs it with one click, then this opens."
+                ),
+                &[],
+            ),
+            Failure::Damaged(what) => said(english!("The archive is damaged: {what}."), &[("what", what)]),
+            Failure::Bomb(what) => said(
+                english!("Glint won't extract it, because it looks like a zip bomb: {what}."),
+                &[("what", what)],
+            ),
+            Failure::TooBig { size, what } => {
+                let size = format_size(*size);
+                if *what == "preview" {
+                    said(
+                        english!("It's too big to preview from inside the archive ({size}). Copy it out first."),
+                        &[("size", &size)],
+                    )
+                } else {
+                    said(
+                        english!("It's too big to open from inside the archive ({size}). Copy it out first."),
+                        &[("size", &size)],
+                    )
+                }
+            }
+            Failure::NoSpace { need, free } => said(
+                english!("There isn't enough free space: it needs {need}, and {free} is free."),
+                &[("need", &format_size(*need)), ("free", &format_size(*free))],
+            ),
+            Failure::TooManyEntries(count) => said(
+                english!("This archive has {count} entries, more than Glint opens ({most})."),
+                &[
+                    ("count", &count_text(*count as u64)),
+                    ("most", &count_text(read::MAX_ENTRIES as u64)),
+                ],
+            ),
+            Failure::NotFound => said(english!("It isn't there (anymore)."), &[]),
+            Failure::NotAFolder => said(english!("It's a file, not a folder."), &[]),
+            // A stop, which the window doesn't show.
+            Failure::Cancelled => return f.write_str("cancelled"),
+            Failure::Io(text) => return f.write_str(text),
+        };
+        f.write_str(&sentence)
+    }
+}
+
 /// What Glint doesn't read, of an archive or of one of its entries ([`Failure::Unreadable`]). Each says it as a
-/// phrase about the entry or the archive.
+/// sentence in the interface's language.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum Unreadable {
     /// A cabinet split across several files.
-    #[error("it's split across several cabinet files, which Glint doesn't read yet")]
     SplitCabinet,
     /// A cabinet in a format version other than 1.
-    #[error("it's a cabinet in format version {major}.{minor}")]
     CabinetVersion {
         /// The format's major version.
         major: u8,
@@ -156,7 +201,6 @@ pub enum Unreadable {
         minor: u8,
     },
     /// A 7z in a format version the reader doesn't know.
-    #[error("it's a 7z in format version {major}.{minor}")]
     SevenZipVersion {
         /// The format's major version.
         major: u8,
@@ -164,54 +208,127 @@ pub enum Unreadable {
         minor: u8,
     },
     /// A zip split into several files.
-    #[error("it's split into several files (a multi-volume zip)")]
     SplitZip,
     /// Something else the zip reader doesn't read, as it says it.
-    #[error("{0}")]
     Zip(&'static str),
     /// A sparse file in a tar (GNU tar's `--sparse`).
-    #[error("it's a sparse file (GNU tar's --sparse)")]
     SparseTarFile,
     /// A tar entry split across several tar volumes.
-    #[error("it's split across several tar volumes")]
     SplitTar,
     /// A RAR entry that goes on in the next volume, which isn't there: the volume's name.
-    #[error("it goes on in the next volume (“{0}”), which isn't there")]
     NextVolumeMissing(String),
     /// A RAR entry that begins in the volume before, which isn't there.
-    #[error("it begins in the volume before this one, which isn't there")]
     VolumeBeforeMissing,
     /// A symbolic link from an older RAR, whose target UnRAR doesn't pass on.
-    #[error("it's a symbolic link from an older RAR, whose target UnRAR doesn't pass on")]
     OldRarLink,
     /// A Windows Installer patch.
-    #[error("it's a Windows Installer patch, which holds changes to a package rather than its files")]
     InstallerPatch,
     /// A Windows Installer transform.
-    #[error("it's a Windows Installer transform, which holds changes to a package rather than its files")]
     InstallerTransform,
     /// A file that isn't a Windows Installer package.
-    #[error("it isn't a Windows Installer package")]
     NotAnInstaller,
     /// An installer's entry in a cabinet that isn't next to the package: the cabinet's name.
-    #[error("it's in the cabinet “{0}”, which isn't next to the package")]
     CabinetNotBeside(String),
     /// An installer's entry installed from a file next to the package, which isn't there: the file's path there.
-    #[error("it's installed from a file next to the package (“{0}”), which isn't there")]
     SourceMissing(String),
     /// An installer's entry installed from a file next to the package that isn't the size the package says: the
     /// file's path there.
-    #[error("the file it's installed from, next to the package (“{0}”), isn't the size the package says")]
     SourceWrongSize(String),
     /// What 7-Zip doesn't read.
-    #[error("7-Zip doesn't read what's in it")]
     SevenZipCantOpen,
     /// An entry 7-Zip couldn't extract.
-    #[error("7-Zip couldn't extract it")]
     SevenZipCantExtract,
     /// An entry whose name leads outside the archive.
-    #[error("its name leads outside the archive")]
     LeadsOutside,
+}
+
+impl fmt::Display for Unreadable {
+    /// "Glint can't read it", and why, as one sentence in the interface's language. The zip reader's words go in as it
+    /// gives them.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let sentence = match self {
+            Unreadable::SplitCabinet => said(
+                english!("Glint can't read it: it's split across several cabinet files, which Glint doesn't read yet."),
+                &[],
+            ),
+            Unreadable::CabinetVersion { major, minor } => said(
+                english!("Glint can't read it: it's a cabinet in format version {major}.{minor}."),
+                &[("major", &major.to_string()), ("minor", &minor.to_string())],
+            ),
+            Unreadable::SevenZipVersion { major, minor } => said(
+                english!("Glint can't read it: it's a 7z in format version {major}.{minor}."),
+                &[("major", &major.to_string()), ("minor", &minor.to_string())],
+            ),
+            Unreadable::SplitZip => said(
+                english!("Glint can't read it: it's split into several files (a multi-volume zip)."),
+                &[],
+            ),
+            Unreadable::Zip(why) => said(english!("Glint can't read it: {why}."), &[("why", why)]),
+            Unreadable::SparseTarFile => said(
+                english!("Glint can't read it: it's a sparse file (GNU tar's --sparse)."),
+                &[],
+            ),
+            Unreadable::SplitTar => said(
+                english!("Glint can't read it: it's split across several tar volumes."),
+                &[],
+            ),
+            Unreadable::NextVolumeMissing(volume) => said(
+                english!("Glint can't read it: it goes on in the next volume (“{volume}”), which isn't there."),
+                &[("volume", volume)],
+            ),
+            Unreadable::VolumeBeforeMissing => said(
+                english!("Glint can't read it: it begins in the volume before this one, which isn't there."),
+                &[],
+            ),
+            Unreadable::OldRarLink => said(
+                english!(
+                    "Glint can't read it: it's a symbolic link from an older RAR, whose target UnRAR doesn't pass on."
+                ),
+                &[],
+            ),
+            Unreadable::InstallerPatch => said(
+                english!(
+                    "Glint can't read it: it's a Windows Installer patch, which holds changes to a package rather than its files."
+                ),
+                &[],
+            ),
+            Unreadable::InstallerTransform => said(
+                english!(
+                    "Glint can't read it: it's a Windows Installer transform, which holds changes to a package rather than its files."
+                ),
+                &[],
+            ),
+            Unreadable::NotAnInstaller => said(
+                english!("Glint can't read it: it isn't a Windows Installer package."),
+                &[],
+            ),
+            Unreadable::CabinetNotBeside(cabinet) => said(
+                english!("Glint can't read it: it's in the cabinet “{cabinet}”, which isn't next to the package."),
+                &[("cabinet", cabinet)],
+            ),
+            Unreadable::SourceMissing(file) => said(
+                english!(
+                    "Glint can't read it: it's installed from a file next to the package (“{file}”), which isn't there."
+                ),
+                &[("file", file)],
+            ),
+            Unreadable::SourceWrongSize(file) => said(
+                english!(
+                    "Glint can't read it: the file it's installed from, next to the package (“{file}”), isn't the size the package says."
+                ),
+                &[("file", file)],
+            ),
+            Unreadable::SevenZipCantOpen => {
+                said(english!("Glint can't read it: 7-Zip doesn't read what's in it."), &[])
+            }
+            Unreadable::SevenZipCantExtract => said(english!("Glint can't read it: 7-Zip couldn't extract it."), &[]),
+            Unreadable::LeadsOutside => said(
+                english!("Glint can't read it: its name leads outside the archive."),
+                &[],
+            ),
+        };
+        f.write_str(&sentence)
+    }
 }
 
 impl From<io::Error> for Failure {
@@ -272,26 +389,26 @@ impl Failure {
     }
 }
 
-/// Why an operation on an archive failed. The window shows the text.
+/// Why an operation on an archive failed. The window shows the text, which is in the interface's language.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// The archive or an entry in it couldn't be read.
     #[error(transparent)]
     Failure(#[from] Failure),
     /// The path isn't inside an archive.
-    #[error("That isn't in an archive")]
+    #[error("{}", said(english!("That isn't in an archive"), &[]))]
     NotInArchive,
     /// The file isn't in a format Glint reads.
-    #[error("It isn't an archive Glint reads")]
+    #[error("{}", said(english!("It isn't an archive Glint reads"), &[]))]
     NotAnArchive,
     /// There is nothing to put in an archive.
-    #[error("The archive is empty")]
+    #[error("{}", said(english!("The archive is empty"), &[]))]
     Empty,
     /// A tar has no password, so only zip or 7z can have one.
-    #[error("A tar can't be password-protected: choose zip or 7z")]
+    #[error("{}", said(english!("A tar can't be password-protected: choose zip or 7z"), &[]))]
     TarPassword,
     /// The folder isn't one that an extraction made.
-    #[error("That isn't a folder Glint extracted to")]
+    #[error("{}", said(english!("That isn't a folder Glint extracted to"), &[]))]
     NotExtracted,
     /// The new file or folder couldn't be made, or it would have been inside an archive.
     #[error(transparent)]
@@ -311,10 +428,10 @@ pub enum Error {
 #[derive(Debug, thiserror::Error)]
 pub enum MemberError {
     /// The member isn't in the tar.
-    #[error("{0} isn't in the download")]
+    #[error("{}", said(english!("{name} isn't in the download"), &[("name", .0.as_str())]))]
     NotFound(String),
     /// The tar ends in the middle of the member.
-    #[error("{0} is cut short in the download")]
+    #[error("{}", said(english!("{name} is cut short in the download"), &[("name", .0.as_str())]))]
     CutShort(String),
     /// The file isn't a readable gzip of a tar.
     #[error(transparent)]
@@ -390,8 +507,8 @@ pub struct Opened {
     read_ms: f64,
 }
 
-impl std::fmt::Debug for Opened {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Debug for Opened {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Opened")
             .field("path", &self.path)
             .field("outer", &self.outer)

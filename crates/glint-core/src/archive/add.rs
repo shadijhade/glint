@@ -13,6 +13,7 @@ use super::read::{Format, MAX_ENTRIES, zip_failure, zip_name};
 use super::tree::clean_path;
 use super::{Failure, Skipped, is_inside, locate};
 use crate::fsx::{self, Transient};
+use crate::said;
 use glint_model::english;
 use glint_model::marks::BESIDE_NAME;
 use glint_model::marks::lines::{BESIDE_MAX_BYTES, Beside, Line, read_beside};
@@ -28,43 +29,52 @@ use zip::read::ZipFileEntry;
 use zip::result::ZipError;
 use zip::{ZipArchive, ZipWriter};
 
-/// Why files couldn't be added to an archive. An archive that can't be read fails with a [`Failure`] instead, and a
-/// new archive that can't be written with a [`CompressError`].
+/// Why files couldn't be added to an archive, in the interface's language. An archive that can't be read fails with a
+/// [`Failure`] instead, and a new archive that can't be written with a [`CompressError`].
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// The archive is in a format Glint reads but doesn't add to.
-    #[error("Glint can add files only to a zip or a 7z archive")]
+    #[error("{}", said(english!("Glint can add files only to a zip or a 7z archive"), &[]))]
     Unsupported(Format),
     /// An entry of the archive, or a 7z's list of files, is password-protected, which the new archive couldn't keep.
-    #[error("Files can't be added to a password-protected archive")]
+    #[error("{}", said(english!("Files can't be added to a password-protected archive"), &[]))]
     Encrypted,
     /// The archive file is read-only.
-    #[error("The archive is read-only")]
+    #[error("{}", said(english!("The archive is read-only"), &[]))]
     ReadOnly,
     /// A path to add is the archive, a folder that holds it, or something in it.
-    #[error("An archive can't be added to itself")]
+    #[error("{}", said(english!("An archive can't be added to itself"), &[]))]
     Itself,
     /// The zip lists two entries under one name, and a copy would keep only one of them.
-    #[error("The archive lists two files under one name, so adding to it would lose one")]
+    #[error("{}", said(english!("The archive lists two files under one name, so adding to it would lose one"), &[]))]
     SameNames,
     /// The archive's top `.glint-marks` goes past the caps of what is read. A merged one would lose the lines past
     /// them, and a line there may mark a new item that takes its name.
-    #[error("The archive's marks file is too big to change, so nothing was added")]
+    #[error("{}", said(english!("The archive's marks file is too big to change, so nothing was added"), &[]))]
     MarksTooBig,
     /// The archive's top `.glint-marks` isn't UTF-8. A merged one would write its lines with replacement characters.
     #[error(
         "{}",
-        crate::said(english!("The archive's marks file isn't text Glint can read, so nothing was added"), &[])
+        said(english!("The archive's marks file isn't text Glint can read, so nothing was added"), &[])
     )]
     MarksNotText,
     /// The new archive didn't read back as it was written.
-    #[error("The new archive didn't read back as it was written, so the archive was left as it was")]
+    #[error(
+        "{}",
+        said(english!("The new archive didn't read back as it was written, so the archive was left as it was"), &[])
+    )]
     Mismatch,
     /// Another program wrote the archive while the new one was written, which would have lost that write.
-    #[error("The archive changed while files were added to it, so it was left as it was")]
+    #[error(
+        "{}",
+        said(english!("The archive changed while files were added to it, so it was left as it was"), &[])
+    )]
     Changed,
-    /// The new archive couldn't take the original's place.
-    #[error("The new archive couldn't take the old one's place: {0}")]
+    /// The new archive couldn't take the original's place. Windows' text for why goes in as it gives it.
+    #[error(
+        "{}",
+        said(english!("The new archive couldn't take the old one's place: {error}"), &[("error", &.0.to_string())])
+    )]
     Swap(io::Error),
 }
 

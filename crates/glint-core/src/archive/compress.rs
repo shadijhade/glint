@@ -7,6 +7,8 @@ use super::Skipped;
 use super::pack::{
     Counted, HIDDEN_ENTRY, Item, Tally, check_read, items_of, left_out, marks_entries, marks_lines, zip_time,
 };
+use crate::said;
+use glint_model::english;
 use sevenz_rust2::{ArchiveEntry, ArchiveWriter};
 use std::fs::{self, File};
 use std::io::{BufWriter, IntoInnerError, Read, Seek, Write};
@@ -27,14 +29,15 @@ pub enum Format {
     TarZst,
 }
 
-/// Why an archive couldn't be made.
+/// Why an archive couldn't be made. Glint's words are in the interface's language, Windows' and the writers' as they
+/// give them.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    /// The tab stopped the compression.
+    /// The tab stopped the compression, which the window doesn't show.
     #[error("cancelled")]
     Cancelled,
     /// No file could be read and none was reported as left out.
-    #[error("Nothing could be read")]
+    #[error("{}", said(english!("Nothing could be read"), &[]))]
     NothingRead,
     /// No file could be read. This is the first item that was left out.
     #[error("{}: {}", .0.path, .0.reason)]
@@ -48,7 +51,7 @@ pub enum Error {
         error: std::io::Error,
     },
     /// The thread that compresses panicked.
-    #[error("the compressor failed")]
+    #[error("{}", said(english!("the compressor failed"), &[]))]
     CompressorPanicked,
     /// The zip writer failed.
     #[error(transparent)]
