@@ -371,7 +371,7 @@ impl Sidebar {
             );
         let bar = p
             .capacity
-            .and_then(|(total, free)| capacity_bar(total, free, space(1.), true, cx))
+            .and_then(|(total, free)| capacity_bar(total, free, space(1.), CapacityTone::Quiet, cx))
             .or_else(|| holds_place.then(|| div().h(space(1.)).w_full().rounded_full().bg(t.pressed)));
         // A drive says how much room it has left at the end of its line, where the rail is wide enough for its
         // name too (one that can be ejected keeps that end for its button).

@@ -19,12 +19,12 @@ pub mod prelude {
         IconName, Input, InputEvent, InputState, Kbd, Notification, ScrollableElement, Selectable, Sizable, Spinner,
         Switch, TableDelegate, TableState, TitleBar, WindowExt,
     };
-    pub use super::{Confirm, IndexPath, Select, SelectEvent, SelectState};
     pub use super::{
-        Logical, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon, capacity_bar, col, drive_icon, forward_icon, free_of,
-        icon, isolate, keeps_wheel, kind_icon, known_icon, loading_sweep, menu_max_height, row, row_start, space,
-        tooltip,
+        CapacityTone, Logical, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon, capacity_bar, col, drive_icon,
+        forward_icon, free_of, icon, isolate, keeps_wheel, kind_icon, known_icon, loading_sweep, menu_max_height, row,
+        row_start, space, tooltip,
     };
+    pub use super::{Confirm, IndexPath, Select, SelectEvent, SelectState};
     pub use super::{h_resizable, resizable_panel};
     pub use gpui_kit::prelude::*;
     pub use gpui_kit::*;
@@ -103,23 +103,32 @@ pub fn drive_icon(kind: glint_core::fsx::DriveKind) -> IconName {
     }
 }
 
-/// The used-space bar of a drive (or a cloud), red when nearly full like Explorer's: `height` tall, filling from the
-/// reading direction's start. None when the total isn't known. `quiet` is for a bar among rows of other things (the
-/// rail's drives): gray, so the accent stays for what is chosen there; a drive's own card has it in the accent.
-pub fn capacity_bar(total: u64, free: u64, height: Rems, quiet: bool, cx: &App) -> Option<Div> {
+/// The color of a capacity bar for a drive with room (one nearly full is red whatever it is).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CapacityTone {
+    /// Gray, for a bar among rows of other things (the rail's drives), so the accent stays for what is chosen there.
+    Quiet,
+    /// The accent, as on a drive's own card.
+    Accent,
+}
+
+/// The used-space bar of a drive (or a cloud), red when nearly full like Explorer's, else in `tone`: `height` tall,
+/// filling from the reading direction's start. None when the total isn't known.
+pub fn capacity_bar(total: u64, free: u64, height: Rems, tone: CapacityTone, cx: &App) -> Option<Div> {
     if total == 0 {
         return None;
     }
     let t = theme::tokens(cx);
     let used = (nearest_f64(total.saturating_sub(free)) / nearest_f64(total)).clamp(0., 1.);
     // One even color for a drive with room; plain red for one nearly full (matching
-    // `this_pc::model::nearly_full`), quiet or not.
+    // `this_pc::model::nearly_full`), whatever the tone.
     let fill = if (used * 100. + 0.5).floor() >= 90. {
         t.destructive
-    } else if quiet {
-        t.muted_foreground.opacity(0.7)
     } else {
-        t.primary
+        match tone {
+            CapacityTone::Quiet => t.muted_foreground.opacity(0.7),
+            CapacityTone::Accent => t.primary,
+        }
     };
     Some(
         row_start()
