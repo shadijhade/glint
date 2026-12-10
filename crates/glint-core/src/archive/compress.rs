@@ -30,10 +30,10 @@ pub enum Error {
     #[error("{}", said(english!("Nothing could be read"), &[]))]
     NothingRead,
     /// No file could be read. This is the first item that was left out.
-    #[error("{}: {}", .0.path, .0.reason)]
+    #[error("{}", unreadable(&.0.path, &.0.reason))]
     NoneRead(Skipped),
     /// A file went or was locked while it was being read.
-    #[error("{}: {error}", path.display())]
+    #[error("{}", unreadable(.path.display(), .error))]
     Read {
         /// The file that was being read.
         path: PathBuf,
@@ -52,6 +52,14 @@ pub enum Error {
     /// The archive file couldn't be written.
     #[error(transparent)]
     Io(#[from] std::io::Error),
+}
+
+/// That the file at `path` couldn't be read, and why, as one sentence in the interface's language.
+fn unreadable(path: impl std::fmt::Display, why: impl std::fmt::Display) -> String {
+    said(
+        english!("Couldn't read “{path}”: {error}"),
+        &[("path", &path.to_string()), ("error", &why.to_string())],
+    )
 }
 
 /// Writes `paths` (files and folders on disk) into the zip at `dest`, which exists (empty). Reports
@@ -843,5 +851,33 @@ mod tests {
         assert_eq!(error.kind(), std::io::ErrorKind::BrokenPipe);
         let said = Error::Io(error).to_string();
         assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
+    }
+
+    /// A file that couldn't be read is one sentence of the interface's language, with its path and why in it. The two
+    /// were joined by an English ": ".
+    #[test]
+    fn a_file_that_couldnt_be_read_is_one_sentence_of_the_language() {
+        use glint_model::i18n::{Language, speaking};
+        let path = r"C:\a\locked.txt";
+        let errors = || {
+            [
+                Error::NoneRead(Skipped {
+                    path: path.into(),
+                    reason: "Access is denied.".into(),
+                }),
+                Error::Read {
+                    path: path.into(),
+                    error: std::io::Error::other("Access is denied."),
+                },
+            ]
+        };
+        for said in speaking(Language::Pseudo, || errors().map(|error| error.to_string())) {
+            assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
+            assert!(said.contains(path) && said.contains("Access is denied."), "{said}");
+        }
+        assert_eq!(
+            speaking(Language::En, || errors().map(|error| error.to_string())),
+            [r"Couldn't read “C:\a\locked.txt”: Access is denied."; 2]
+        );
     }
 }
