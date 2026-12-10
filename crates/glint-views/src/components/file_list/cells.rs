@@ -129,6 +129,20 @@ pub(super) fn entries_on(
     })
 }
 
+/// How many lines matched in how many files, for the "Inside files" header, in a whole sentence for one line, for
+/// several in one file and for several in several (one line is in one file, as each file counted has a line counted).
+fn lines_in_files(lines: usize, files: usize) -> SharedString {
+    match (lines, files) {
+        (1, 1) => t!("1 line in 1 file"),
+        (lines, 1) => t!("{lines} lines in 1 file", lines = format_count(lines)),
+        (lines, files) => t!(
+            "{lines} lines in {files} files",
+            lines = format_count(lines),
+            files = format_count(files)
+        ),
+    }
+}
+
 /// File Explorer's words and marks for a cloud file's state.
 fn cloud_mark(state: CloudState, t: &Tokens) -> (IconName, SharedString, Hsla) {
     match state {
@@ -260,20 +274,10 @@ impl FileList {
         let (glyph, name, counted): (IconName, SharedString, SharedString) = if in_comments {
             (IconName::MessageSquare, t!("In comments"), items)
         } else if inside {
-            let lines = if info.matches == 1 {
-                t!("1 line")
-            } else {
-                t!("{n} lines", n = format_count(info.matches))
-            };
-            let files = if info.files == 1 {
-                t!("1 file")
-            } else {
-                t!("{n} files", n = format_count(info.files))
-            };
             (
                 IconName::TextSearch,
                 t!("Inside files"),
-                t!("{lines} in {files}", lines = lines, files = files),
+                lines_in_files(info.matches, info.files),
             )
         } else {
             (IconName::Search, t!("Names"), items)

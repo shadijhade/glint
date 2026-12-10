@@ -2376,6 +2376,71 @@ fn the_more_line_of_a_file_lists_the_rest_of_its_matching_lines_where_it_stands(
     assert_eq!(selected, Some(true));
 }
 
+/// The "Inside files" header says how many lines matched in how many files, in a whole sentence for one line, for
+/// several in one file and for several in several. A file the search's filters refuse counts for nothing, its lines
+/// in later batches too.
+#[gpui_kit::test]
+fn the_inside_files_header_says_how_many_lines_matched_in_how_many_files(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = FakeDisk::new();
+    disk.folder(
+        "C:\\x",
+        vec![
+            file("C:\\x", "big.rs", 100, 0),
+            file("C:\\x", "small.rs", 10, 0),
+            file("C:\\x", "notes.md", 10, 0),
+        ],
+    );
+    disk.live_inside();
+    let mut ui = open(cx, &disk, "C:\\x");
+    let explorer = ui.explorer.clone();
+    let task = ui.visual.update(|_, cx| {
+        explorer.update(cx, |e, cx| {
+            e.set_filter("needle ext:rs", None, cx);
+            e.run_find("needle ext:rs", &explorer::Wider::default(), cx)
+        })
+    });
+    cx.foreground_executor().block_test(task);
+    ui.frame();
+    let id = disk
+        .inside_searches()
+        .last()
+        .map(|(_, request)| request.id.clone())
+        .expect("asked");
+    // The search says it found `found`; then what the header says.
+    let hear = |ui: &mut Ui, found: Vec<glint_core::TextMatch>| {
+        let event = inside_event(&id, glint_core::TextSaid::Matches(found));
+        ui.visual
+            .update(|_, cx| explorer.update(cx, |e, cx| e.inside_heard(&event, cx)));
+        ui.settle();
+        ui.visual.update(|window, cx| {
+            window.render_frame(cx);
+            window
+                .try_find_by_label("Inside files")
+                .and_then(|header| header.description().map(str::to_string))
+        })
+    };
+    let first = hear(
+        &mut ui,
+        vec![
+            inside_match("C:\\x\\big.rs", "let needle = 1;\n", 3, 4, 10),
+            inside_match("C:\\x\\notes.md", "a needle\n", 1, 2, 8),
+        ],
+    );
+    assert_eq!(first.as_deref(), Some("1 line in 1 file"), "notes.md isn't a .rs file");
+    let more = hear(
+        &mut ui,
+        vec![
+            inside_match("C:\\x\\big.rs", "needle();\n", 9, 0, 6),
+            inside_match("C:\\x\\notes.md", "another needle\n", 4, 8, 14),
+            inside_match("C:\\x\\big.rs", "// needle\n", 12, 3, 9),
+        ],
+    );
+    assert_eq!(more.as_deref(), Some("3 lines in 1 file"));
+    let other = hear(&mut ui, vec![inside_match("C:\\x\\small.rs", "needle\n", 1, 0, 6)]);
+    assert_eq!(other.as_deref(), Some("4 lines in 2 files"));
+}
+
 #[gpui_kit::test]
 fn a_matching_line_shows_in_the_preview_when_pressed_and_opens_the_editor_at_it_when_double_pressed(
     cx: &mut TestAppContext,

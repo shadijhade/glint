@@ -132,6 +132,21 @@ fn a_row_is_described_by_what_it_has() {
     assert!(pseudo.ends_with(", Today ·]"), "{pseudo}");
 }
 
+/// One translated text says the whole count, so that a language can word it whole: the pseudo-language brackets each
+/// text it is given once.
+#[test]
+fn the_inside_files_count_is_one_sentence_to_translate() {
+    use glint_model::i18n::{Language, speaking};
+    for (lines, files) in [(1, 1), (3, 1), (4, 2)] {
+        let pseudo = speaking(Language::Pseudo, || lines_in_files(lines, files));
+        assert_eq!(pseudo.matches('[').count(), 1, "{pseudo}");
+    }
+    let english = |lines, files| speaking(Language::En, || lines_in_files(lines, files)).to_string();
+    assert_eq!(english(1, 1), "1 line in 1 file");
+    assert_eq!(english(3, 1), "3 lines in 1 file");
+    assert_eq!(english(12, 2), "12 lines in 2 files");
+}
+
 #[test]
 fn the_date_titles_are_made_for_the_tooltip_only() {
     assert_eq!(full_date_title(0, false), "");
