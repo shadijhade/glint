@@ -205,7 +205,7 @@ enum Reached {
     Done,
     /// Cancelled.
     Stopped,
-    /// Failed: nothing was copied, there was no room, or the worker panicked.
+    /// Nothing was copied, there was no room, or the worker panicked.
     Failed,
 }
 

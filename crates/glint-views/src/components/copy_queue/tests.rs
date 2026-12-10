@@ -231,8 +231,8 @@ fn the_list_of_failures_counts_what_didnt_go_apart_from_what_left_its_marks() {
     );
 }
 
-/// The failures are counted in the forms the interface's language has for a count: Arabic has its own for two. They
-/// were split by hand into one and the rest.
+/// The failures are counted in the forms the interface's language has for a count, such as the one Arabic has for
+/// two. They were split by hand into one and the rest.
 #[test]
 fn the_list_of_failures_counts_in_the_languages_own_forms() {
     use glint_model::i18n::{Language, speaking};

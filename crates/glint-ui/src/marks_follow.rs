@@ -175,8 +175,8 @@ fn line(marks: u64) -> SharedString {
     )
 }
 
-/// What following says of the items whose marks it couldn't change: a title that names the one or counts them, and
-/// the first one's reason. None when every change went through.
+/// The warning's title and reason for the items whose marks following couldn't change, or None when every change
+/// went through. The title names the one item or counts them, and the reason is the first item's.
 fn not_followed(failed: &[(String, NotMarked)]) -> Option<(SharedString, String)> {
     let (first, why) = failed.first()?;
     let title = match failed {
@@ -189,8 +189,8 @@ fn not_followed(failed: &[(String, NotMarked)]) -> Option<(SharedString, String)
     Some((title, why.to_string()))
 }
 
-/// What came: the rows read again and one quiet line, then one warning for what couldn't be changed. A question that
-/// failed is asked again next time.
+/// Reads the rows again and says what came in one quiet line, then what couldn't be changed in one warning. A
+/// question that failed is asked again next time.
 fn answered(cx: &mut App, answer: Result<Option<Followed>, FollowError>) {
     let follow = cx.global_mut::<Follow>();
     follow.asking = false;
@@ -209,7 +209,8 @@ fn answered(cx: &mut App, answer: Result<Option<Followed>, FollowError>) {
     let Some(followed) = followed else {
         return;
     };
-    // Said whatever came with it: following tries those items again only once the source changes again.
+    // Said each time, unlike a question that failed. A new or changed item that failed comes up again only after the
+    // source changes again, and an item whose line is gone never does.
     let refused = not_followed(&followed.failed);
     // Its paths are the items it changed, and any a failed write changed in part (`NotMarked::Partly`): those are read
     // again too, though no mark came.
@@ -459,14 +460,14 @@ mod tests {
         };
         assert_eq!(fake.asked.get(), 1);
         assert_eq!(notices(&mut visual), 1, "one warning for both");
-        // One that came with a refused one: the quiet line, then the warning.
+        // Then one item comes and one is refused, which adds the quiet line and a warning.
         fake.now.set(fake.now.get() + Duration::from_secs(6));
         to_the_front(&mut visual);
         assert_eq!(fake.asked.get(), 2);
         assert_eq!(notices(&mut visual), 3);
     }
 
-    /// What the warning says: the item's name, or how many, and the first reason, in the interface's language.
+    /// The warning names the item or says how many, with the first reason, in the interface's language.
     #[test]
     fn what_couldnt_be_followed_names_the_item_or_counts_them_with_the_first_reason() {
         use glint_model::i18n::{Language, speaking};

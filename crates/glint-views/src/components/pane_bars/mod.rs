@@ -53,8 +53,7 @@ pub struct SearchInfo {
     pub max_results: u64,
     /// The files' contents weren't searched (a whole drive is only when asked): the bar offers to.
     pub inside_offered: bool,
-    /// The search inside the files failed: why, in the interface's language as the bar is read, or in the words of
-    /// the tool that searched.
+    /// Why the search inside the files failed, in the interface's language or in the words of the tool that searched.
     pub inside_failed: Option<String>,
 }
 
@@ -143,8 +142,8 @@ pub fn bar_of_tab(tab: &Tab, saved: &[SavedSearch], max_results: Option<u64>) ->
     Bar::Hidden
 }
 
-/// Why a search inside the files failed: core's reason, said in the interface's language, or what the tool that
-/// searched said, which has no other words.
+/// Why a search inside the files failed, in the interface's language when the reason is core's, or as the tool that
+/// searched said it, which has no other words.
 fn why_inside_failed(failure: &InsideFailure) -> String {
     match failure {
         InsideFailure::Start(error) => error.to_string(),

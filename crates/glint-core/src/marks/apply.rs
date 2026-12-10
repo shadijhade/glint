@@ -83,8 +83,7 @@ pub struct Followed {
     pub paths: Vec<String>,
     /// The plan's labels: the interface adds a new one to Settings (`apply_labels`).
     pub labels: Vec<LabelPlan>,
-    /// The items whose marks it couldn't change as the source has them, where each is, with why: one whose marks
-    /// came in, or one whose line is gone and whose marks stayed on.
+    /// Items whose marks couldn't be changed to match the source, each with its path and why.
     pub failed: Vec<(String, NotMarked)>,
 }
 
@@ -1861,8 +1860,8 @@ mod tests {
         assert!(last_import_in(&r.data).is_some());
     }
 
-    /// Following names the items whose marks it couldn't change as the source has them, with why: one whose marks
-    /// changed and one whose line is gone, both refused by a read-only `.glint-marks`. It said nothing came, as if
+    /// Following names each item whose marks it couldn't change to match the source, with why. Here a read-only
+    /// `.glint-marks` refuses an item whose marks changed and one whose line is gone. It said nothing came, as if
     /// nothing had changed in the source.
     #[test]
     fn following_names_the_items_whose_marks_it_couldnt_change_with_why() {

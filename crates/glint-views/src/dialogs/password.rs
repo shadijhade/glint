@@ -508,8 +508,8 @@ pub fn ask_compress_password(
     input.update(cx, |input, cx| input.focus(window, cx));
 }
 
-/// The title of the dialog that asks for a password to compress `what` with: one item by its name, in the quotes of
-/// the sentence, or several by count.
+/// The title of the dialog that asks for a password to compress `what` with, which names one item in the sentence's
+/// own quotes or counts several.
 fn compress_title(what: &Subject) -> SharedString {
     match what {
         Subject::One(name) => t!("Compress “{name}” with a password", name = isolate(name.clone())),

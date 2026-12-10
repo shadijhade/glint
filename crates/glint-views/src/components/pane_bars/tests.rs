@@ -421,7 +421,7 @@ fn a_search_inside_the_files_that_cant_start_says_so_and_why(cx: &mut TestAppCon
         rig.label_of(("pane-search-text", 0)).as_deref(),
         Some("Results for “report” in a and its subfolders")
     );
-    // The next search's own search inside the files didn't fail: it says nothing of the last one's.
+    // A next search whose search inside the files didn't fail says nothing of the last failure.
     rig.find("report");
     assert!(!rig.there(failed));
 }
