@@ -33,7 +33,7 @@ pub enum Error {
     /// No file could be read. This is the first item that was left out.
     #[error("{}", unreadable(&.0.path, &.0.reason))]
     NoneRead(Skipped),
-    /// A file went or was locked while it was being read, or a folder for a tar went.
+    /// A file went, was locked or got shorter while it was being read, or a folder for a tar went.
     #[error("{}", unreadable(.path.display(), .error))]
     Read {
         /// The file or folder that was being read.
@@ -326,6 +326,16 @@ impl<'a> Source<'a> {
             None => written.into(),
         })
     }
+
+    /// Why the file couldn't go into a tar once it ended before the length of its header. The tab's cancel comes
+    /// first, as in [`Source::failure`].
+    fn shrank(self) -> Error {
+        let error = std::io::Error::new(std::io::ErrorKind::UnexpectedEof, Shrank);
+        self.file.tally.cancelled_or(Error::Read {
+            path: self.path.to_path_buf(),
+            error,
+        })
+    }
 }
 
 impl Read for Source<'_> {
@@ -538,7 +548,6 @@ fn tar_into(items: &[Item], skipped: &mut Vec<Skipped>, pipe: Pipe, tally: &Tall
         let meta = file.metadata().map_err(unread)?;
         let mut header = tar::Header::new_gnu();
         header.set_metadata_in_mode(&meta, tar::HeaderMode::Deterministic);
-        header.set_size(meta.len());
         if let Ok(modified) = meta.modified() {
             header.set_mtime(
                 modified
@@ -546,9 +555,8 @@ fn tar_into(items: &[Item], skipped: &mut Vec<Skipped>, pipe: Pipe, tally: &Tall
                     .map_or(0, |d| d.as_secs()),
             );
         }
-        let mut source = Source::new(file, &item.path, tally);
-        tar.append_data(&mut header, name, &mut source)
-            .map_err(|e| source.failure(e))?;
+        let source = Source::new(file, &item.path, tally);
+        append_exactly(&mut tar, &mut header, name, meta.len(), source)?;
         written += 1;
     }
     for (name, bytes) in marks_entries(marks_lines(items)) {
@@ -565,6 +573,36 @@ fn tar_into(items: &[Item], skipped: &mut Vec<Skipped>, pipe: Pipe, tally: &Tall
     tar.finish()?;
     Ok(written)
 }
+
+/// Appends the file that `source` reads to `tar` as the entry `name`, with `header` and exactly `len` bytes. A tar's
+/// header gives its entry's length before the bytes, so a file that grows while it is read goes in at `len`.
+///
+/// # Errors
+///
+/// [`Error::Read`] when the file ends before `len` bytes or a read of it fails, or the tar's own error.
+fn append_exactly<W: Write>(
+    tar: &mut tar::Builder<W>,
+    header: &mut tar::Header,
+    name: &str,
+    len: u64,
+    mut source: Source<'_>,
+) -> Result<(), Error> {
+    header.set_size(len);
+    let mut entry = source.by_ref().take(len);
+    let appended = tar.append_data(header, name, &mut entry);
+    let cut_short = entry.limit() > 0;
+    match appended {
+        Err(written) => Err(source.failure(written)),
+        // Fewer bytes than the header says would make every entry after them unreadable.
+        Ok(()) if cut_short => Err(source.shrank()),
+        Ok(()) => Ok(()),
+    }
+}
+
+/// Why a file read into a tar ended before the length its header gives.
+#[derive(Debug, thiserror::Error)]
+#[error("{}", said(english!("The file got shorter while it was being read."), &[]))]
+struct Shrank;
 
 #[cfg(test)]
 #[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
@@ -1046,6 +1084,96 @@ mod tests {
             Err(Error::Read { path, .. }) => assert_eq!(path, folder),
             other => panic!("{other:?}"),
         }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The entries of the tar `bytes`, as (name, bytes), in order.
+    fn tar_entries(bytes: &[u8]) -> Vec<(String, Vec<u8>)> {
+        tar::Archive::new(bytes)
+            .entries()
+            .unwrap()
+            .map(|entry| {
+                let mut entry = entry.unwrap();
+                let name = entry.path().unwrap().to_string_lossy().into_owned();
+                let mut data = Vec::new();
+                entry.read_to_end(&mut data).unwrap();
+                (name, data)
+            })
+            .collect()
+    }
+
+    /// Bug: a file that grew while a tar read it went in whole under a header with its old length, so the entries
+    /// after it couldn't be read.
+    #[test]
+    fn a_file_that_grows_while_a_tar_reads_it_goes_in_at_its_headers_length() {
+        let dir = scratch("grows");
+        let path = dir.join("growing.log");
+        fs::write(&path, [b'g'; 100]).unwrap();
+        let file = File::open(&path).unwrap();
+        // The length of the open file, as `tar_into` takes it, and then the file grows past the tar's next block.
+        let len = file.metadata().unwrap().len();
+        fs::OpenOptions::new()
+            .append(true)
+            .open(&path)
+            .unwrap()
+            .write_all(&[b'h'; 1000])
+            .unwrap();
+        let cancel = AtomicBool::new(false);
+        let tally = Tally::new(len, &cancel, &|_, _| {});
+        let mut tar = tar::Builder::new(Vec::new());
+        let source = Source::new(file, &path, &tally);
+        append_exactly(&mut tar, &mut tar::Header::new_gnu(), "growing.log", len, source).unwrap();
+        let mut after = tar::Header::new_gnu();
+        after.set_size(5);
+        tar.append_data(&mut after, "after.txt", &b"after"[..]).unwrap();
+        assert_eq!(
+            tar_entries(&tar.into_inner().unwrap()),
+            [
+                ("growing.log".to_string(), vec![b'g'; 100]),
+                ("after.txt".to_string(), b"after".to_vec())
+            ]
+        );
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Bug: a file that got shorter while a tar read it went in with fewer bytes than its header says, which left the
+    /// entries after it unreadable in an archive that seemed made.
+    #[test]
+    fn a_file_that_gets_shorter_while_a_tar_reads_it_fails_and_is_named() {
+        use glint_model::i18n::{Language, speaking};
+        let dir = scratch("shrinks");
+        let path = dir.join("shrinking.log");
+        fs::write(&path, [b's'; 1000]).unwrap();
+        let file = File::open(&path).unwrap();
+        let len = file.metadata().unwrap().len();
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_len(100)
+            .unwrap();
+        let cancel = AtomicBool::new(false);
+        let tally = Tally::new(len, &cancel, &|_, _| {});
+        let mut tar = tar::Builder::new(Vec::new());
+        let source = Source::new(file, &path, &tally);
+        let failed = append_exactly(&mut tar, &mut tar::Header::new_gnu(), "shrinking.log", len, source).unwrap_err();
+        let Error::Read { path: named, error } = &failed else {
+            panic!("{failed:?}");
+        };
+        assert_eq!(*named, path);
+        assert_eq!(error.kind(), std::io::ErrorKind::UnexpectedEof);
+        assert_eq!(
+            speaking(Language::En, || failed.to_string()),
+            format!(
+                "Couldn't read “{}”: The file got shorter while it was being read.",
+                path.display()
+            )
+        );
+        let said = speaking(Language::Pseudo, || failed.to_string());
+        assert!(
+            said.contains(&path.display().to_string()) && !said.contains("shorter"),
+            "{said}"
+        );
         fs::remove_dir_all(&dir).unwrap();
     }
 
