@@ -366,6 +366,34 @@ pub(crate) struct Updater {
     /// When this run started (by the wall clock).
     started_at: SystemTime,
     tray: Tray,
+    /// Whether a check's answer is acted on as it comes, or waits for start-up to read the marks.
+    answers: Answers,
+}
+
+/// What happens to a check's answer ([`Updater::found`]).
+enum Answers {
+    /// It is acted on as it comes.
+    Apply,
+    /// Start-up is reading the marks, and the answer that comes meanwhile waits here until they're read. Acted on
+    /// now, it could save the marks over the file before start-up has read it, and the installing mark in the file
+    /// would be lost.
+    Hold(Option<Answer>),
+}
+
+impl Answers {
+    /// Gives the answer that waited, and has answers acted on as they come from now on.
+    fn release(&mut self) -> Option<Answer> {
+        match std::mem::replace(self, Answers::Apply) {
+            Answers::Hold(held) => held,
+            Answers::Apply => None,
+        }
+    }
+}
+
+/// A check's answer, and whether the person asked for the check.
+struct Answer {
+    result: Result<Option<Available>, CheckError>,
+    manual: bool,
 }
 
 /// The newer version on offer, with how far getting it has come. Its download, the download's check and the checked
@@ -470,6 +498,7 @@ impl Updater {
                 untouched,
                 install_later: false,
             },
+            answers: Answers::Apply,
         }
     }
 
@@ -587,12 +616,14 @@ impl Updater {
 
     /// At start: reads what was remembered, greets a first start after an update, takes back a setup program a run
     /// before downloaded, hears how an update through Scoop went, brings a Scoop copy beside this one along, looks, and
-    /// keeps looking by the clock.
+    /// keeps looking by the clock. A check that answers before the marks are read waits for them ([`Answers::Hold`]),
+    /// and counts as start-up's look.
     pub(super) fn start(&mut self, cx: &mut Context<Self>) {
         // A secondary window leaves the updating (and the marks file) to the main process.
         if crate::platform::secondary::is_secondary() {
             return;
         }
+        self.answers = Answers::Hold(None);
         let marks_path = self.config.marks.clone();
         let work_dir = self.config.work_dir.clone();
         let legacy_dir = self.config.legacy_dir.clone();
@@ -618,6 +649,7 @@ impl Updater {
                 })
                 .await;
             let started = this.update(cx, |this, cx| {
+                let held = this.answers.release();
                 this.marks = marks;
                 this.greet(returning, cx);
                 if let Some((record, path)) = kept {
@@ -627,7 +659,10 @@ impl Updater {
                     this.scoop_said(&said, cx);
                 }
                 this.bring_sibling_along(cx);
-                this.check(false, cx);
+                match held {
+                    Some(Answer { result, manual }) => this.found(result, manual, cx),
+                    None => this.check(false, cx),
+                }
             });
             if started.is_err() {
                 return;
@@ -902,6 +937,10 @@ impl Updater {
     }
 
     fn found(&mut self, result: Result<Option<Available>, CheckError>, manual: bool, cx: &mut Context<Self>) {
+        if let Answers::Hold(held) = &mut self.answers {
+            *held = Some(Answer { result, manual });
+            return;
+        }
         match result {
             Ok(Some(found)) => {
                 self.status = Status::Idle;

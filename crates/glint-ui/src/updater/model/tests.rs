@@ -232,6 +232,41 @@ fn a_version_already_told_about_is_not_told_again_after_a_restart(cx: &mut TestA
 }
 
 #[gpui_kit::test]
+fn a_look_that_answers_while_start_up_reads_the_marks_waits_for_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);
+    let marks = rig.dir.join("updater.json");
+    // The last run started the setup program for 0.99.0, and 0.9.5 is still what runs.
+    std::fs::write(&marks, r#"{"lastVersion":"0.9.5","installing":"0.99.0"}"#).expect("write");
+    cx.update(|cx| {
+        rig.updater.update(cx, |u, cx| {
+            u.start(cx);
+            u.found(Ok(Some(offered("0.99.0", SIG_GOOD))), false, cx);
+            assert!(u.available().is_none(), "acted on before the marks were read");
+        });
+    });
+    settle(cx, |cx| read(cx, &rig, |u| u.available().is_some()));
+    idle(cx);
+    assert_eq!(
+        read_marks(&marks).installing.as_deref(),
+        Some("0.99.0"),
+        "the installing mark was saved over"
+    );
+    // That version doesn't install again without the person.
+    assert_eq!(read(cx, &rig, Updater::waits), Some(Waits::Retry));
+    assert!(
+        matches!(
+            rig.events.borrow().as_slice(),
+            [UpdaterEvent::Found { version, offer: Offer::Install }] if version == "0.99.0"
+        ),
+        "{:?}",
+        rig.events.borrow()
+    );
+    assert_eq!(manifests(&rig), 0, "the answer counts as start-up's look");
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
 fn a_manual_check_says_nothing_but_shows_the_outcome(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);
