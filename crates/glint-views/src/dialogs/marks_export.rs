@@ -270,10 +270,8 @@ impl ExportDialog {
                     ),
             )
             .children(self.refused.then(|| {
-                let line = t!(
-                    "Keep the file in “{name}” or a folder above it: the paths in it are written from where it is",
-                    name = name.clone()
-                );
+                // Core refuses such a file with these words too.
+                let line = SharedString::from(glint_core::marks::export::Error::Outside(name.to_string()).to_string());
                 div()
                     .id("marks-export-refused")
                     .role(Role::Alert)
