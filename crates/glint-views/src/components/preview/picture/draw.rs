@@ -130,7 +130,7 @@ impl Render for PictureView {
             .loupe
             .clone()
             .filter(|_| self.loupe_on)
-            .map(|loupe| deferred(loupe_view(&loupe, &t, window)).with_priority(1));
+            .map(|loupe| deferred(loupe_view(&loupe, &t)).with_priority(1));
 
         let tools = self.tools(&ready, &t, cx);
         let menu = self.menu.as_ref().map(more::element);
@@ -160,7 +160,7 @@ impl Render for PictureView {
 }
 
 /// The magnifier by the pointer: the pixels around it, and the color's name.
-fn loupe_view(loupe: &Loupe, t: &theme::Tokens, window: &Window) -> impl IntoElement {
+fn loupe_view(loupe: &Loupe, t: &theme::Tokens) -> impl IntoElement {
     let side = glint_model::num::nearest_f32(2 * RADIUS + 1) * CELL;
     let cells = loupe.cells.clone();
     let lens = canvas(
@@ -192,7 +192,6 @@ fn loupe_view(loupe: &Loupe, t: &theme::Tokens, window: &Window) -> impl IntoEle
     .size(px(side));
     // Below the pointer near the top of the window, above it elsewhere.
     let below = loupe.at.y < px(140.);
-    let _ = window;
     anchored()
         .position(loupe.at)
         .anchor(if below { Anchor::TopLeft } else { Anchor::BottomLeft })

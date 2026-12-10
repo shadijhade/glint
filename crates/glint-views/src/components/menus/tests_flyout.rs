@@ -466,9 +466,8 @@ fn a_menu_dismisses_the_tooltips_when_it_opens(cx: &mut TestAppContext) {
     assert!(counted >= 1, "the menu counted its opening: {counted}");
 }
 
-#[gpui_kit::test]
-fn the_safe_triangle_holds_what_is_between_the_pointer_and_the_flyout(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
+#[test]
+fn the_safe_triangle_holds_what_is_between_the_pointer_and_the_flyout() {
     let p = |x: f32, y: f32| point(px(x), px(y));
     let (apex, a, b) = (p(0., 50.), p(100., 0.), p(100., 200.));
     assert!(inside_triangle(p(90., 60.), apex, a, b));
@@ -478,7 +477,6 @@ fn the_safe_triangle_holds_what_is_between_the_pointer_and_the_flyout(cx: &mut T
         "too steep for the way there"
     );
     assert!(!inside_triangle(p(-10., 50.), apex, a, b), "behind the apex");
-    let _ = cx;
 }
 
 #[gpui_kit::test]

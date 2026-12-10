@@ -29,7 +29,7 @@ impl Sidebar {
             "right" => self.along(-1, cx) || self.collapse(cx),
             "enter" | "space" => match self.cursor {
                 Some(ix) => {
-                    self.activate(ix, window, cx);
+                    self.activate(ix, cx);
                     true
                 }
                 None => false,

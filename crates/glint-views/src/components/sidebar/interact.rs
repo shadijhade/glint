@@ -36,7 +36,7 @@ impl TagAction {
 
 impl Sidebar {
     /// What a click, Enter or Space on a row does.
-    pub(super) fn activate(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn activate(&mut self, ix: usize, cx: &mut Context<Self>) {
         let Some(row) = self.rows.get(ix).cloned() else {
             return;
         };
@@ -60,14 +60,13 @@ impl Sidebar {
             } => Self::toggle_fold(title, cx),
             Row::Heading { .. } | Row::Note { .. } => {}
         }
-        let _ = window;
     }
 
     /// A click: the keyboard moves there, and the row does its thing.
     pub(super) fn click(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.cursor = Some(ix);
         window.focus(&self.focus, cx);
-        self.activate(ix, window, cx);
+        self.activate(ix, cx);
         cx.notify();
     }
 

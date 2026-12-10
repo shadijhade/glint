@@ -21,7 +21,7 @@ impl AddressBar {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let seen = self.seen.clone();
-        let field = self.address_field(t, window, cx);
+        let field = self.address_field(t, cx);
         let search = self.search_box(t, window, cx);
         // One field for where you are and what you look for: the crumbs at its start, the search at its end,
         // a hairline between them. It lights (and shows the glint under it) while either half is typed in.
@@ -87,16 +87,11 @@ impl AddressBar {
     }
 
     /// The start of the bar's field: the crumbs, or the path being typed.
-    fn address_field(
-        &mut self,
-        t: &theme::Tokens,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
+    fn address_field(&mut self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let seen = self.seen.clone();
         let editing = seen.editing && self.editing;
         let inner = if editing {
-            self.edit_area(t, window, cx).into_any_element()
+            self.edit_area(t, cx).into_any_element()
         } else {
             self.crumb_bar(t, cx).into_any_element()
         };
@@ -140,13 +135,7 @@ impl AddressBar {
     }
 
     /// The path being typed, with the suggestions under it.
-    fn edit_area(
-        &mut self,
-        t: &theme::Tokens,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
-        let _ = window;
+    fn edit_area(&mut self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let list = (!self.suggestions.is_empty()).then(|| self.suggestion_list(t, cx));
         div()
             .id("address-edit")
