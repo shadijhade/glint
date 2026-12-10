@@ -228,7 +228,7 @@ impl Transfer {
 
     /// Asks where to write, then writes everything that is set up.
     pub fn export(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let owner = core_bridge::hwnd_of(window).map_or(0, |h| h.0 as isize);
+        let owner = core_bridge::hwnd_of(window);
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0));
@@ -265,7 +265,7 @@ impl Transfer {
 
     /// Asks which file to read, reads it, and offers what is in it.
     pub fn import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let owner = core_bridge::hwnd_of(window).map_or(0, |h| h.0 as isize);
+        let owner = core_bridge::hwnd_of(window);
         let picked = self.backend.pick_settings_file(owner);
         cx.spawn_in(window, async move |this, cx| {
             let Ok(Some(path)) = picked.await else { return };

@@ -23,6 +23,7 @@ use glint_core::{openers, verbs};
 use glint_model::store::Backdrop;
 #[cfg(test)]
 use glint_model::store::Theme;
+use glint_win::window::Hwnd;
 #[cfg(test)]
 use gpui_kit::test::ElementSnapshot;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
@@ -224,15 +225,20 @@ impl Backend for Fake {
         ready(Ok("Glint 0.10.0\nrg 14".into()))
     }
 
-    fn pick_folder(&self, title: String, _start: Option<String>, _owner: isize) -> Fut<Option<String>, PickerError> {
+    fn pick_folder(
+        &self,
+        title: String,
+        _start: Option<String>,
+        _owner: Option<Hwnd>,
+    ) -> Fut<Option<String>, PickerError> {
         self.pick(&format!("pick_folder {title}"))
     }
 
-    fn pick_settings_file(&self, _owner: isize) -> Fut<Option<String>, PickerError> {
+    fn pick_settings_file(&self, _owner: Option<Hwnd>) -> Fut<Option<String>, PickerError> {
         self.pick("pick_settings_file")
     }
 
-    fn save_settings_file(&self, file_name: String, _owner: isize) -> Fut<Option<String>, PickerError> {
+    fn save_settings_file(&self, file_name: String, _owner: Option<Hwnd>) -> Fut<Option<String>, PickerError> {
         self.pick(&format!("save_settings_file {file_name}"))
     }
 }

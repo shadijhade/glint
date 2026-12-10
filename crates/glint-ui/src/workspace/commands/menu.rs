@@ -310,7 +310,7 @@ impl Workspace {
         };
         let options = pickers::Options::new()
             .title(title.to_string())
-            .owner(pickers::owner_of(window));
+            .owner(core_bridge::hwnd_of(window));
         let picked = pickers::open_folder(options);
         cx.spawn_in(window, async move |this, cx| {
             if let Ok(Some(folder)) = picked.await {

@@ -6,13 +6,14 @@ use crate::platform::pickers::{Filter, Options};
 use crate::{core_bridge, t};
 use glint_core::host::ipc::Channel;
 use glint_core::marks::{ImportOptions, ImportPlan, ImportReport, Progress};
+use glint_win::window::Hwnd;
 
 /// What the dialog asks of the PC. [`CoreBackend`] is the real one; tests give a fake.
 pub trait Backend: Send + Sync {
-    /// A file the person picks (Windows' open dialog); None when cancelled. `owner` is the window's handle.
-    fn pick(&self, owner: isize) -> Fut<Option<String>, CoreError>;
+    /// A file the person picks (Windows' open dialog); None when cancelled. `owner` is the window it belongs to.
+    fn pick(&self, owner: Option<Hwnd>) -> Fut<Option<String>, CoreError>;
     /// XYplorer's folder, picked the same way.
-    fn pick_folder(&self, owner: isize) -> Fut<Option<String>, CoreError>;
+    fn pick_folder(&self, owner: Option<Hwnd>) -> Fut<Option<String>, CoreError>;
     /// Reads `source` and plans the import (`import_plan`).
     fn plan(&self, source: String, options: ImportOptions) -> Fut<ImportPlan, CoreError>;
     /// Applies the plan, saying how far it is on `progress` (`import_apply`).
@@ -23,7 +24,7 @@ pub trait Backend: Send + Sync {
 pub struct CoreBackend;
 
 impl Backend for CoreBackend {
-    fn pick(&self, owner: isize) -> Fut<Option<String>, CoreError> {
+    fn pick(&self, owner: Option<Hwnd>) -> Fut<Option<String>, CoreError> {
         prompted(pickers::open_file(
             Options::new()
                 .title(t!("Import marks").to_string())
@@ -33,7 +34,7 @@ impl Backend for CoreBackend {
         ))
     }
 
-    fn pick_folder(&self, owner: isize) -> Fut<Option<String>, CoreError> {
+    fn pick_folder(&self, owner: Option<Hwnd>) -> Fut<Option<String>, CoreError> {
         prompted(pickers::open_folder(
             Options::new().title(t!("XYplorer's folder").to_string()).owner(owner),
         ))

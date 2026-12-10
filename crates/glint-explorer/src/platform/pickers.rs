@@ -87,8 +87,8 @@ pub struct Options {
     pub start: Option<String>,
     /// The kinds of file offered, the first selected. None means every file. Folders take none.
     pub filters: Vec<Filter>,
-    /// The window it is owned by ([`owner_of`]); 0 for none.
-    pub owner: isize,
+    /// The window it is owned by, if any.
+    pub owner: Option<Hwnd>,
 }
 
 impl Options {
@@ -119,19 +119,13 @@ impl Options {
         self
     }
 
-    /// Sets the window that owns the picker, as [`owner_of`] gives it.
+    /// Sets the window that owns the picker, as [`core_bridge::hwnd_of`] gives it (`None` while it has no handle).
+    /// Take it while you still have the `Window`: the picker may show when you don't.
     #[must_use]
-    pub fn owner(mut self, owner: isize) -> Self {
+    pub fn owner(mut self, owner: Option<Hwnd>) -> Self {
         self.owner = owner;
         self
     }
-}
-
-/// The Win32 handle of `window` for [`Options::owner`]; 0 when it has none yet. Take it while you still have the
-/// `Window`: the future may run when you don't.
-#[must_use]
-pub fn owner_of(window: &gpui_kit::Window) -> isize {
-    core_bridge::hwnd_of(window).map_or(0, |hwnd| hwnd.0 as isize)
 }
 
 /// What kind of choice.
@@ -254,7 +248,7 @@ fn show(request: &Request) -> Result<Vec<String>, PickerError> {
         pick,
         title: options.title.as_deref(),
         folder: options.start.as_deref().filter(|s| !s.trim().is_empty()).map(Path::new),
-        owner: (options.owner != 0).then(|| Hwnd::from_raw(options.owner)),
+        owner: options.owner,
     };
     let chosen = picker.show()?;
     // The views take text paths, which can't hold a name that isn't valid Unicode: such a path is left out.
@@ -353,11 +347,12 @@ mod tests {
             .start("C:\\مجلد")
             .filter(Filter::new("CSV", &["csv"]))
             .filter(Filter::new("JSON", &["json"]))
-            .owner(42);
+            .owner(Some(Hwnd::from_raw(42)));
         assert_eq!(options.title.as_deref(), Some("Export"));
         assert_eq!(options.start.as_deref(), Some("C:\\مجلد"));
         assert_eq!(options.filters.len(), 2);
-        assert_eq!(options.owner, 42);
+        assert_eq!(options.owner, Some(Hwnd::from_raw(42)));
+        assert_eq!(Options::new().owner, None);
         assert_eq!(Options::new(), Options::default());
     }
 

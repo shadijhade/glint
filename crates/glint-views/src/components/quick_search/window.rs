@@ -144,8 +144,7 @@ fn make(cx: &mut App) -> Result<QuickWindow, MakeError> {
             core_bridge::hwnd_of(window)
         })
         .map_err(|e| MakeError::Open(format!("{e:#}")))?
-        .ok_or(MakeError::NoHandle)?
-        .into();
+        .ok_or(MakeError::NoHandle)?;
     // Windows 11's rounded corners, which a window without a title bar doesn't get by default. Older Windows refuses,
     // and the corners stay square.
     core_bridge::post_to_ui(move || {

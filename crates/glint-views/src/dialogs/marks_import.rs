@@ -12,8 +12,7 @@
 use super::action_run::CoreError;
 use super::{main_action, show};
 use crate::kit::prelude::*;
-use crate::platform::pickers;
-use crate::{i18n, state, t, theme};
+use crate::{core_bridge, i18n, state, t, theme};
 use glint_core::marks::{ImportOptions, ImportPlan};
 use glint_model::format::{format_date, plural};
 use glint_model::marks::{Label, Meet, XyExtra};
@@ -173,7 +172,7 @@ impl ImportDialog {
 
     /// Asks for XYplorer's folder and plans again with it.
     fn choose_base(&mut self, window: &Window, cx: &mut Context<Self>) {
-        let picking = self.backend.pick_folder(pickers::owner_of(window));
+        let picking = self.backend.pick_folder(core_bridge::hwnd_of(window));
         cx.spawn(async move |this, cx| {
             if let Ok(Some(folder)) = picking.await {
                 this.update(cx, |this, cx| {
@@ -348,7 +347,7 @@ pub fn open_with(window: &mut Window, cx: &mut App, source: Option<String>, back
     if let Some(source) = source.filter(|source| !source.trim().is_empty()) {
         show_dialog(window, cx, source, backend);
     } else {
-        let picking = backend.pick(pickers::owner_of(window));
+        let picking = backend.pick(core_bridge::hwnd_of(window));
         window
             .spawn(cx, async move |cx| {
                 let Ok(Some(source)) = picking.await else {

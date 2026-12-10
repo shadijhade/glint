@@ -19,7 +19,6 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::{Mutex, PoisonError};
-use windows::Win32::Foundation::HWND;
 
 /// Message: run the job posted with it.
 const JOB: AppMessage = AppMessage::app(1);
@@ -242,9 +241,9 @@ pub fn post_to_ui(job: impl FnOnce() + Send + 'static) {
 
 /// The Win32 handle of a GPUI window, once it has one.
 #[must_use]
-pub fn hwnd_of(window: &Window) -> Option<HWND> {
+pub fn hwnd_of(window: &Window) -> Option<Hwnd> {
     match HasWindowHandle::window_handle(window).ok()?.as_raw() {
-        RawWindowHandle::Win32(handle) => Some(HWND(handle.hwnd.get() as *mut _)),
+        RawWindowHandle::Win32(handle) => Some(Hwnd::from_raw(handle.hwnd.get())),
         _ => None,
     }
 }
@@ -262,13 +261,12 @@ pub(crate) fn main_window_of(app: &AppHandle) -> Option<host::Window> {
 /// Registers `window` with core as `label` ("main", "quick"…), so `window(label)` finds it and
 /// shell dialogs can use its HWND as their owner. Pair with [`unregister_window`] when it closes.
 pub fn register_window(cx: &App, label: &str, window: &Window) {
-    let (Some(hwnd), Some(core)) = (hwnd_of(window), cx.try_global::<Core>()) else {
+    let (Some(window), Some(core)) = (hwnd_of(window), cx.try_global::<Core>()) else {
         return;
     };
-    let window = Hwnd::from(hwnd);
     // This runs on whichever thread core calls from, and reading a window's DPI works from any thread.
     core.app
-        .register_window(host::Window::new(core.app.clone(), label, hwnd.0 as isize, move || {
+        .register_window(host::Window::new(core.app.clone(), label, window.raw(), move || {
             f64::from(window.dpi()) / 96.0
         }));
 }

@@ -348,7 +348,7 @@ static MAIN_WINDOW: AtomicIsize = AtomicIsize::new(0);
 /// Stores the main window, so a later launch can bring it forward. Call once it exists.
 pub fn set_main_window(window: &Window) {
     if let Some(hwnd) = crate::core_bridge::hwnd_of(window) {
-        MAIN_WINDOW.store(hwnd.0 as isize, Ordering::Release);
+        MAIN_WINDOW.store(hwnd.raw(), Ordering::Release);
     }
 }
 

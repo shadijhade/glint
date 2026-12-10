@@ -21,6 +21,7 @@ use glint_model::format::format_date;
 use glint_model::location::Location;
 use glint_model::marks::Marks;
 use glint_model::marks::{Label, MAX_LABELS, Meet, NotMarked, XyExtra, XyKind};
+use glint_win::window::Hwnd;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{AppContext as _, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
@@ -79,7 +80,7 @@ impl Fake {
 }
 
 impl Backend for Fake {
-    fn pick(&self, _: isize) -> Fut<Option<String>, CoreError> {
+    fn pick(&self, _: Option<Hwnd>) -> Fut<Option<String>, CoreError> {
         if let Ok(mut picked) = self.picked.lock() {
             picked.push("file");
         }
@@ -87,7 +88,7 @@ impl Backend for Fake {
         Box::pin(async move { Ok(file) })
     }
 
-    fn pick_folder(&self, _: isize) -> Fut<Option<String>, CoreError> {
+    fn pick_folder(&self, _: Option<Hwnd>) -> Fut<Option<String>, CoreError> {
         if let Ok(mut picked) = self.picked.lock() {
             picked.push("folder");
         }

@@ -106,7 +106,7 @@ pub fn show(
     path: &str,
     dark: bool,
 ) -> Result<async_channel::Receiver<Event>, PreviewError> {
-    let owner = Hwnd::from(core_bridge::hwnd_of(window).ok_or(PreviewError::NoWindow)?);
+    let owner = core_bridge::hwnd_of(window).ok_or(PreviewError::NoWindow)?;
     init();
     install_subclass(owner);
     let generation = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;

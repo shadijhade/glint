@@ -9,13 +9,14 @@ use glint_core::marks::Format;
 use glint_model::format::plural;
 use glint_model::marks::Label;
 use glint_model::paths::base_name;
+use glint_win::window::Hwnd;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// What the dialog asks of the world, so tests give it a fake.
 pub trait Backend: Send + Sync {
-    /// Windows' Save as: where the file goes (None: cancelled). `owner` is the window's handle.
-    fn pick_save(&self, owner: isize, folder: String, name: String) -> Fut<Option<String>, CoreError>;
+    /// Windows' Save as: where the file goes (None: cancelled). `owner` is the window it belongs to.
+    fn pick_save(&self, owner: Option<Hwnd>, folder: String, name: String) -> Fut<Option<String>, CoreError>;
     /// Writes the marks of everything below `root` to `to`; how many items. `stop` ends it.
     fn export(
         &self,
@@ -31,7 +32,7 @@ pub trait Backend: Send + Sync {
 pub struct CoreBackend;
 
 impl Backend for CoreBackend {
-    fn pick_save(&self, owner: isize, folder: String, name: String) -> Fut<Option<String>, CoreError> {
+    fn pick_save(&self, owner: Option<Hwnd>, folder: String, name: String) -> Fut<Option<String>, CoreError> {
         let options = Options::new().title(t!("Export marks")).start(folder).owner(owner);
         prompted(pickers::save_file(options, &name))
     }
@@ -141,7 +142,7 @@ impl ExportDialog {
     }
 
     fn choose(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let owner = core_bridge::hwnd_of(window).map_or(0, |h| h.0 as isize);
+        let owner = core_bridge::hwnd_of(window);
         let name = base_name(&self.to).to_string();
         let start = self.folder.clone();
         let picked = self.backend.pick_save(owner, start, name);
@@ -445,7 +446,7 @@ mod tests {
     }
 
     impl Backend for Fake {
-        fn pick_save(&self, _: isize, _: String, _: String) -> Fut<Option<String>, CoreError> {
+        fn pick_save(&self, _: Option<Hwnd>, _: String, _: String) -> Fut<Option<String>, CoreError> {
             let picked = self.picks.clone();
             Box::pin(async move { Ok(picked) })
         }

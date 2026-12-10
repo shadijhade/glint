@@ -524,7 +524,7 @@ pub fn sync_jump_list_in_background(pinned: Vec<String>, frequent: Vec<String>) 
 /// Sets the taskbar button's progress bar for `window`. Best effort. Call on the UI thread.
 pub fn taskbar_progress(window: &gpui_kit::Window, state: ProgressState, completed: Option<u64>, total: Option<u64>) {
     if let Some(hwnd) = crate::core_bridge::hwnd_of(window) {
-        imp::taskbar_progress(Hwnd::from(hwnd), state, completed, total);
+        imp::taskbar_progress(hwnd, state, completed, total);
     }
 }
 

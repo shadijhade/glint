@@ -611,7 +611,7 @@ impl Workspace {
     /// Makes the window a drop target; what is dragged over it goes to the views as GPUI's file drops (drops.rs).
     fn take_drops(window: &mut Window, cx: &mut Context<Self>) -> Option<dragdrop::DropTarget> {
         let hwnd = core_bridge::hwnd_of(window)?;
-        let target = match dragdrop::register(glint_win::window::Hwnd::from(hwnd)) {
+        let target = match dragdrop::register(hwnd) {
             Ok(target) => target,
             Err(error) => {
                 glint_core::crash::note(format_args!("the window won't take dropped files: {error}"));

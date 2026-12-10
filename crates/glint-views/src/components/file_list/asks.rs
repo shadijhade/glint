@@ -5,6 +5,7 @@ use crate::explorer::{TabId, same_item};
 use crate::kit::prelude::*;
 use crate::platform::pickers::{self, Options, PickerError};
 use crate::{core_bridge, state, t};
+use glint_win::window::Hwnd;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -13,7 +14,7 @@ use std::time::{Duration, Instant};
 const RECENT_FRESH: Duration = Duration::from_secs(5);
 
 /// Opens the folder picker: the dialog's title and the owner window in, the chosen folder out.
-type PickFolder = Arc<dyn Fn(String, isize) -> pickers::Fut<Result<Option<String>, PickerError>> + Send + Sync>;
+type PickFolder = Arc<dyn Fn(String, Option<Hwnd>) -> pickers::Fut<Result<Option<String>, PickerError>> + Send + Sync>;
 
 /// What the empty states ask of the PC. Tests put their own in with `set_services`.
 #[derive(Clone)]
@@ -35,7 +36,8 @@ impl Default for Services {
 
 impl Global for Services {}
 
-/// Instead of the PC's own: the folder picker and the answer about Recent (tests).
+/// Instead of the PC's own: the folder picker and the answer about Recent (tests). The tests' pickers take the owner
+/// window by its number ([`Hwnd::raw`]), 0 for none.
 #[cfg(test)]
 pub(crate) fn set_services(
     cx: &mut App,
@@ -43,7 +45,7 @@ pub(crate) fn set_services(
     recent_kept: impl Fn() -> bool + Send + Sync + 'static,
 ) {
     cx.set_global(Services {
-        pick_folder: Arc::new(pick_folder),
+        pick_folder: Arc::new(move |title, owner| pick_folder(title, owner.map_or(0, Hwnd::raw))),
         recent_kept: Arc::new(recent_kept),
     });
     cx.set_global(RecentKnown::default());
@@ -65,7 +67,7 @@ impl Global for RecentKnown {}
 /// "Add a folder" in the empty Gallery: a folder picked is added to Settings' gallery folders, and the Gallery is
 /// read again.
 pub(crate) fn add_gallery_folder(tab: TabId, window: &mut Window, cx: &mut App) {
-    let owner = core_bridge::hwnd_of(window).map_or(0, |h| h.0 as isize);
+    let owner = core_bridge::hwnd_of(window);
     let picked = (services(cx).pick_folder)(t!("A folder for the gallery").to_string(), owner);
     cx.spawn(async move |cx| {
         let Ok(Some(folder)) = picked.await else {

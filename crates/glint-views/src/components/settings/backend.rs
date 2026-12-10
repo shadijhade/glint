@@ -16,6 +16,7 @@ use glint_core::host::{self, Manager as _};
 use glint_core::index::{VolumeSource, VolumeState};
 pub(super) use glint_core::proc::Origin;
 use glint_core::{openers, verbs};
+use glint_win::window::Hwnd;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -166,12 +167,17 @@ pub trait Backend: Send + Sync + 'static {
     ) -> Fut<verbs::Integration, verbs::Error>;
     fn diagnostics(&self) -> Fut<String, JoinError>;
     // The PC.
-    /// A folder the person picks (`None`: cancelled). `owner` is the window's handle.
-    fn pick_folder(&self, title: String, start: Option<String>, owner: isize) -> Fut<Option<String>, PickerError>;
+    /// A folder the person picks (`None`: cancelled). `owner` is the window it belongs to.
+    fn pick_folder(
+        &self,
+        title: String,
+        start: Option<String>,
+        owner: Option<Hwnd>,
+    ) -> Fut<Option<String>, PickerError>;
     /// A settings file to read.
-    fn pick_settings_file(&self, owner: isize) -> Fut<Option<String>, PickerError>;
+    fn pick_settings_file(&self, owner: Option<Hwnd>) -> Fut<Option<String>, PickerError>;
     /// Where to write a settings file, suggesting `file_name`.
-    fn save_settings_file(&self, file_name: String, owner: isize) -> Fut<Option<String>, PickerError>;
+    fn save_settings_file(&self, file_name: String, owner: Option<Hwnd>) -> Fut<Option<String>, PickerError>;
 }
 
 /// The real thing: glint-core through the app's handle.
@@ -312,7 +318,12 @@ impl Backend for CoreBackend {
         core_bridge::call(glint_core::diagnostics(self.app.clone()))
     }
 
-    fn pick_folder(&self, title: String, start: Option<String>, owner: isize) -> Fut<Option<String>, PickerError> {
+    fn pick_folder(
+        &self,
+        title: String,
+        start: Option<String>,
+        owner: Option<Hwnd>,
+    ) -> Fut<Option<String>, PickerError> {
         let mut options = Options::new().title(title).owner(owner);
         if let Some(start) = start.filter(|s| !s.trim().is_empty()) {
             options = options.start(start);
@@ -320,7 +331,7 @@ impl Backend for CoreBackend {
         pickers::open_folder(options)
     }
 
-    fn pick_settings_file(&self, owner: isize) -> Fut<Option<String>, PickerError> {
+    fn pick_settings_file(&self, owner: Option<Hwnd>) -> Fut<Option<String>, PickerError> {
         let options = Options::new()
             .title(crate::t!("Import settings"))
             .filter(Filter::new("Glint settings", &["json"]))
@@ -328,7 +339,7 @@ impl Backend for CoreBackend {
         pickers::open_file(options)
     }
 
-    fn save_settings_file(&self, file_name: String, owner: isize) -> Fut<Option<String>, PickerError> {
+    fn save_settings_file(&self, file_name: String, owner: Option<Hwnd>) -> Fut<Option<String>, PickerError> {
         let options = Options::new()
             .title(crate::t!("Export settings"))
             .filter(Filter::new("Glint settings", &["json"]))

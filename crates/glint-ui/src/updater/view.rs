@@ -3,7 +3,6 @@ use super::model::{InstallError, Offer, UpdaterEvent};
 use super::{Install, Updater, Waits, try_shared};
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
-use glint_win::window::Hwnd;
 
 /// The "Update available" or "Update ready" notice (one at a time: a later one takes its place).
 struct OfferToast;
@@ -36,9 +35,7 @@ fn on_screen(window: &Window) -> bool {
     if HIDDEN.with(std::cell::Cell::get) {
         return false;
     }
-    core_bridge::hwnd_of(window)
-        .map(Hwnd::from)
-        .is_none_or(|hwnd| hwnd.is_visible() && !hwnd.is_minimized())
+    core_bridge::hwnd_of(window).is_none_or(|hwnd| hwnd.is_visible() && !hwnd.is_minimized())
 }
 
 /// Words an event as a notice in `window`, the main window. Call it from the subscription to the model. While the

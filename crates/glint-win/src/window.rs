@@ -64,7 +64,8 @@ impl Hwnd {
     }
 
     /// The handle as a number, as other libraries take handles.
-    pub(crate) fn raw(self) -> isize {
+    #[must_use]
+    pub fn raw(self) -> isize {
         self.0
     }
 

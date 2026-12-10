@@ -158,7 +158,7 @@ fn open_window(cx: &mut App, secondary_window: Option<&secondary::SecondaryWindo
         .update(cx, |_, window, cx| {
             launch::set_main_window(window);
             if let Some(hwnd) = core_bridge::hwnd_of(window) {
-                MAIN_HWND.get_or_init(|| Hwnd::from(hwnd));
+                MAIN_HWND.get_or_init(|| hwnd);
             }
             close_to_tray(window, cx);
         })
@@ -410,7 +410,7 @@ pub(crate) fn reveal_main() {
 /// copy or move short; hidden in the tray, nothing stops.
 fn close_to_tray(window: &mut Window, cx: &mut App) {
     window.on_window_should_close(cx, |window, cx| {
-        let Some(hwnd) = core_bridge::hwnd_of(window).map(Hwnd::from) else {
+        let Some(hwnd) = core_bridge::hwnd_of(window) else {
             return true;
         };
         // GetWindowPlacement sends the window nothing, so this is safe inside the callback.

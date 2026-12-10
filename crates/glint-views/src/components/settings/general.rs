@@ -635,7 +635,7 @@ impl SettingsView {
         cx: &mut Context<Self>,
         apply: fn(&mut Settings, String),
     ) {
-        let owner = core_bridge::hwnd_of(window).map_or(0, |h| h.0 as isize);
+        let owner = core_bridge::hwnd_of(window);
         let picked = self
             .backend
             .pick_folder(title.to_owned(), Some(start).filter(|s| !s.is_empty()), owner);
