@@ -330,7 +330,7 @@ impl Batch {
                 // A later home would be hidden behind the marks the streams hold, or behind the line of a
                 // `.glint-marks` that can't be read.
                 Err(e) if found.unread.is_some() || streams::read(Path::new(path)).is_some() => {
-                    return Err(e.into());
+                    return Err(e);
                 }
                 Err(_) => {}
             }

@@ -3,50 +3,15 @@
 //! then one open for each `glint.*` it has, so a file with none costs one open and one query; written with the
 //! file's dates kept. `glint.tags` keeps 0.16's name and format.
 
-use glint_model::marks::Marks;
+use glint_model::marks::{Marks, NotMarked};
 use glint_model::paths::into_text;
 use std::path::{Path, PathBuf};
 
-/// Why marks couldn't be written into a file's streams.
-#[derive(Debug, thiserror::Error)]
-pub enum Error {
-    /// The label is over its limit.
-    #[error("A label's name can be 256 bytes at most")]
-    LongLabel,
-    /// The tags together are over their limit.
-    #[error("These are more tags than a file can hold (4 KB)")]
-    TooManyTags,
-    /// The comment is over its limit.
-    #[error("A comment can be 64 KB at most")]
-    LongComment,
-    /// The path is a drive's root, which can't be marked.
-    #[error("A drive itself can't be marked")]
-    Drive,
-    /// The streams couldn't be read or written. Those written before the one that failed were put back as they were.
-    #[error(transparent)]
-    Io(#[from] std::io::Error),
-    /// A stream couldn't be written, and those written before it couldn't all be put back as they were: the item
-    /// holds some of the new marks and some of the old.
-    #[error("Some of the marks changed and some didn't: {0}")]
-    Partly(std::io::Error),
-}
-
-impl From<Error> for glint_model::marks::NotMarked {
-    fn from(error: Error) -> Self {
-        match error {
-            Error::LongLabel => Self::LongLabel,
-            Error::TooManyTags => Self::TooManyTags,
-            Error::LongComment => Self::LongComment,
-            Error::Drive => Self::Drive,
-            Error::Io(e) => Self::Streams {
-                kind: e.kind(),
-                message: e.to_string(),
-            },
-            Error::Partly(e) => Self::Partly {
-                kind: e.kind(),
-                message: e.to_string(),
-            },
-        }
+/// Why a stream couldn't be read or written, when the item's marks are left as they were.
+fn refused(error: &std::io::Error) -> NotMarked {
+    NotMarked::Streams {
+        kind: error.kind(),
+        message: error.to_string(),
     }
 }
 
@@ -78,12 +43,12 @@ pub fn read(path: &Path) -> Option<Marks> {
 ///
 /// # Errors
 ///
-/// `Error::LongLabel`, `TooManyTags` or `LongComment` when a mark is over its limit, `Drive` for a drive's root, an I/O
-/// error when a stream can't be written, and `Partly` when the streams written before it can't all be put back.
-pub fn write(path: &Path, marks: &Marks) -> Result<(), Error> {
+/// `NotMarked::LongLabel`, `TooManyTags` or `LongComment` when a mark is over its limit, `Drive` for a drive's root,
+/// `Streams` when a stream can't be written, and `Partly` when the streams written before it can't all be put back.
+pub fn write(path: &Path, marks: &Marks) -> Result<(), NotMarked> {
     use glint_model::marks::{COMMENT_CAP, LABEL_CAP, TAGS_CAP};
     if marks.label.as_ref().is_some_and(|l| l.len() > LABEL_CAP) {
-        return Err(Error::LongLabel);
+        return Err(NotMarked::LongLabel);
     }
     let tags: Vec<String> = marks
         .tags
@@ -97,13 +62,13 @@ pub fn write(path: &Path, marks: &Marks) -> Result<(), Error> {
         Some(format!("{}\n", tags.join("\n")))
     };
     if tags_text.as_ref().is_some_and(|t| t.len() > TAGS_CAP) {
-        return Err(Error::TooManyTags);
+        return Err(NotMarked::TooManyTags);
     }
     if marks.comment.as_ref().is_some_and(|c| c.len() > COMMENT_CAP) {
-        return Err(Error::LongComment);
+        return Err(NotMarked::LongComment);
     }
     if is_root(path) {
-        return Err(Error::Drive);
+        return Err(NotMarked::Drive);
     }
     // What is written always reads back: a label is one line, a comment has plain line ends.
     let label_text = marks
@@ -138,7 +103,7 @@ pub fn write(path: &Path, marks: &Marks) -> Result<(), Error> {
     if let Err(e) = std::fs::metadata(path)
         && e.kind() == std::io::ErrorKind::NotFound
     {
-        return Err(e.into());
+        return Err(refused(&e));
     }
     // The file's dates are taken once before the first stream is written and put back once after the last.
     let restore = crate::tags::keep_times(path);
@@ -168,13 +133,13 @@ enum Was {
 ///
 /// # Errors
 ///
-/// The error of the stream that couldn't be read or written, as `Error::Io` when the streams it changed were all put
-/// back and as `Error::Partly` when they weren't.
+/// The error of the stream that couldn't be read or written, as `NotMarked::Streams` when the streams it changed were
+/// all put back and as `NotMarked::Partly` when they weren't.
 fn put_all(
     path: &Path,
     jobs: Vec<(&str, Option<String>)>,
     put_new: impl Fn(&Path, Option<&[u8]>) -> Result<(), Unwritten>,
-) -> Result<(), Error> {
+) -> Result<(), NotMarked> {
     let mut changed: Vec<(PathBuf, Was)> = Vec::new();
     for (stream, text) in jobs {
         let target = stream_of(path, stream);
@@ -202,9 +167,12 @@ fn put_all(
             };
         }
         return Err(if all_back {
-            Error::Io(error)
+            refused(&error)
         } else {
-            Error::Partly(error)
+            NotMarked::Partly {
+                kind: error.kind(),
+                message: error.to_string(),
+            }
         });
     }
     Ok(())
@@ -454,7 +422,7 @@ mod tests {
         let held = hold(&format!("{path}:glint.label"));
         let result = write(Path::new(&path), &all());
         drop(held);
-        assert!(matches!(result, Err(Error::Io(_))), "{result:?}");
+        assert!(matches!(result, Err(NotMarked::Streams { .. })), "{result:?}");
         assert_eq!(read(Path::new(&path)), Some(before));
         assert_eq!(stream(&path, "glint.tags").unwrap(), "Blue\n");
     }
@@ -489,12 +457,12 @@ mod tests {
             })
         };
         let result = put_all(Path::new(&path), jobs(), full);
-        assert!(matches!(result, Err(Error::Io(_))), "{result:?}");
+        assert!(matches!(result, Err(NotMarked::Streams { .. })), "{result:?}");
         assert_eq!(read(Path::new(&path)), Some(before));
         let long = "Old\n".repeat(usize::try_from(HELD_MAX).unwrap() / 4 + 1);
         fs::write(format!("{path}:glint.label"), long).unwrap();
         let result = put_all(Path::new(&path), jobs(), full);
-        assert!(matches!(result, Err(Error::Partly(_))), "{result:?}");
+        assert!(matches!(result, Err(NotMarked::Partly { .. })), "{result:?}");
         assert_eq!(stream(&path, "glint.tags").unwrap(), "Blue\n");
     }
 
@@ -514,14 +482,7 @@ mod tests {
         let held = hold(&format!("{path}:glint.label"));
         let result = write(Path::new(&path), &all());
         drop(held);
-        let Err(error @ Error::Partly(_)) = result else {
-            panic!("{result:?}");
-        };
-        let refused = glint_model::marks::NotMarked::from(error);
-        assert!(
-            matches!(refused, glint_model::marks::NotMarked::Partly { .. }),
-            "{refused:?}"
-        );
+        assert!(matches!(result, Err(NotMarked::Partly { .. })), "{result:?}");
         assert_eq!(stream(&path, "glint.tags").unwrap(), "Work\nRed\n");
         assert_eq!(stream(&path, "glint.label").unwrap(), "Old\n");
     }
@@ -540,7 +501,7 @@ mod tests {
         let path = s.0.join("gone.txt");
         let error = write(&path, &all()).unwrap_err();
         assert!(
-            matches!(&error, Error::Io(e) if e.kind() == std::io::ErrorKind::NotFound),
+            matches!(&error, NotMarked::Streams { kind, .. } if *kind == std::io::ErrorKind::NotFound),
             "{error}"
         );
         assert!(!path.exists());
@@ -636,7 +597,7 @@ mod tests {
     }
 
     #[test]
-    fn too_much_is_refused_with_words_and_nothing_is_written() {
+    fn too_much_is_refused_and_nothing_is_written() {
         let Some(s) = scratch() else { return };
         let path = make(&s, "a.txt");
         let e = write(
@@ -647,7 +608,7 @@ mod tests {
             },
         )
         .unwrap_err();
-        assert_eq!(e.to_string(), "A comment can be 64 KB at most");
+        assert_eq!(e, NotMarked::LongComment);
         assert!(fs::File::open(format!("{path}:glint.comment")).is_err());
         let e = write(
             Path::new(&path),
@@ -657,7 +618,7 @@ mod tests {
             },
         )
         .unwrap_err();
-        assert_eq!(e.to_string(), "A label's name can be 256 bytes at most");
+        assert_eq!(e, NotMarked::LongLabel);
         let e = write(
             Path::new(&path),
             &Marks {
@@ -666,7 +627,7 @@ mod tests {
             },
         )
         .unwrap_err();
-        assert_eq!(e.to_string(), "These are more tags than a file can hold (4 KB)");
+        assert_eq!(e, NotMarked::TooManyTags);
     }
 
     #[test]
@@ -726,7 +687,7 @@ mod tests {
     #[test]
     fn a_drive_itself_is_not_marked() {
         assert_eq!(read(Path::new("C:\\")), None);
-        assert!(write(Path::new("C:\\"), &all()).is_err());
-        assert!(write(Path::new(r"\\server\share\"), &all()).is_err());
+        assert_eq!(write(Path::new("C:\\"), &all()), Err(NotMarked::Drive));
+        assert_eq!(write(Path::new(r"\\server\share\"), &all()), Err(NotMarked::Drive));
     }
 }
