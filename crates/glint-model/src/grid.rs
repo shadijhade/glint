@@ -226,26 +226,25 @@ pub fn top_of(place: f32, at: GridLayout) -> f32 {
 }
 
 /// Where a grid scrolls to when its layout changes under it (its tiles zoom, its pane narrows), so it
-/// keeps its place: tile `keep` (the focused one, -1 for none) stays about where it was if any of it
+/// keeps its place: tile `keep` (the focused one, if there is one) stays about where it was if any of it
 /// was on screen, whole if it fits; otherwise the tiles at the top stay at the top. `top` and `height`
 /// are where the view was scrolled to and how tall it is, `rows` how many rows there are now.
 #[must_use]
-pub fn keep_place(was: GridLayout, now: GridLayout, top: f32, height: f32, rows: usize, keep: i64) -> f32 {
-    let kept = usize::try_from(keep).unwrap_or(0);
-    let row = if keep >= 0 {
-        nearest_f32(kept / was.cols.max(1))
-    } else {
-        -1.0
-    };
-    let y = row * was.row_height - top;
-    let next = if row >= 0.0 && y < height && y + was.row_height > 0.0 {
-        // Its middle stays put, as far as the whole tile then fits.
-        let at = (y + (was.row_height - now.row_height) / 2.0)
-            .max(0.0)
-            .min((height - now.row_height).max(0.0));
-        nearest_f32(kept / now.cols.max(1)) * now.row_height - at
-    } else {
-        top_of(place_of(top, was), now)
+pub fn keep_place(was: GridLayout, now: GridLayout, top: f32, height: f32, rows: usize, keep: Option<usize>) -> f32 {
+    // The kept tile, and how far down the view its row was, when any of it was on screen.
+    let shown = keep.and_then(|kept| {
+        let y = nearest_f32(kept / was.cols.max(1)) * was.row_height - top;
+        (y < height && y + was.row_height > 0.0).then_some((kept, y))
+    });
+    let next = match shown {
+        Some((kept, y)) => {
+            // Its middle stays put, as far as the whole tile then fits.
+            let at = (y + (was.row_height - now.row_height) / 2.0)
+                .max(0.0)
+                .min((height - now.row_height).max(0.0));
+            nearest_f32(kept / now.cols.max(1)) * now.row_height - at
+        }
+        None => top_of(place_of(top, was), now),
     };
     next.min(nearest_f32(rows) * now.row_height - height).max(0.0)
 }
@@ -504,15 +503,15 @@ mod tests {
     #[test]
     fn keep_place_focused_tile_stays_put() {
         // The focused tile (5, in the second row: its middle 150 px down) stays where it was.
-        assert_eq!(keep_place(SMALL, BIG, 0.0, 300.0, 10, 5), 2.0 * 200.0 - 50.0);
+        assert_eq!(keep_place(SMALL, BIG, 0.0, 300.0, 10, Some(5)), 2.0 * 200.0 - 50.0);
         // Zoomed out again, it stays put too.
-        assert_eq!(keep_place(BIG, SMALL, 350.0, 300.0, 3, 5), 0.0);
+        assert_eq!(keep_place(BIG, SMALL, 350.0, 300.0, 3, Some(5)), 0.0);
     }
 
     #[test]
     fn keep_place_off_screen_keeps_the_top() {
-        assert_eq!(keep_place(SMALL, BIG, 250.0, 300.0, 10, 40), (4.0 + 0.5) * 200.0);
-        assert_eq!(keep_place(SMALL, BIG, 250.0, 300.0, 10, -1), 900.0);
+        assert_eq!(keep_place(SMALL, BIG, 250.0, 300.0, 10, Some(40)), (4.0 + 0.5) * 200.0);
+        assert_eq!(keep_place(SMALL, BIG, 250.0, 300.0, 10, None), 900.0);
     }
 
     #[test]
@@ -521,9 +520,9 @@ mod tests {
             cols: 1,
             row_height: 500.0,
         };
-        assert_eq!(keep_place(SMALL, one, 0.0, 300.0, 40, 2), 2.0 * 500.0);
-        assert_eq!(keep_place(SMALL, BIG, 0.0, 300.0, 2, 5), 100.0);
-        assert_eq!(keep_place(BIG, SMALL, 900.0, 300.0, 3, -1), 0.0);
+        assert_eq!(keep_place(SMALL, one, 0.0, 300.0, 40, Some(2)), 2.0 * 500.0);
+        assert_eq!(keep_place(SMALL, BIG, 0.0, 300.0, 2, Some(5)), 100.0);
+        assert_eq!(keep_place(BIG, SMALL, 900.0, 300.0, 3, None), 0.0);
     }
 
     #[test]

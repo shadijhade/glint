@@ -164,9 +164,7 @@ impl FileGrid {
             });
         } else if let Some(was) = self.layout.filter(|was| *was != m.layout) {
             // Looking the focused item up is a scan of the rows, so it is done only when it is needed.
-            // `keep_place` takes -1 for no focused tile.
-            let focus_row =
-                Self::focus_index(&pane.rows, &pane.selection).map_or(-1, |row| i64::try_from(row).unwrap_or(i64::MAX));
+            let focus_row = Self::focus_index(&pane.rows, &pane.selection);
             let next = keep_place(was, m.layout, self.scroll_top(), m.body_height, m.line_count, focus_row);
             self.set_scroll_top(next);
         }

@@ -525,7 +525,7 @@ impl FileGrid {
         Some((tab.rows.clone(), tab.selection.clone()))
     }
 
-    /// The row the keyboard is on, or -1.
+    /// The row the keyboard is on, if any.
     fn focus_index(rows: &Rows, selection: &Selection) -> Option<usize> {
         selection.focus().and_then(|focus| rows.position_of(focus))
     }
