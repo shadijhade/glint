@@ -356,77 +356,100 @@ impl Read for Drain {
 /// When the file can't be created or written, a file can't be read to its end, no file could be read, the compressor
 /// fails, or the tab cancels.
 fn tar_zst(items: &[Item], mut skipped: Vec<Skipped>, dest: &Path, tally: &Tally) -> Result<Vec<Skipped>, Error> {
-    let out = File::create(dest)?;
-    let (tx, rx) = std::sync::mpsc::sync_channel::<Vec<u8>>(16);
-    let mut written = 0usize;
-    std::thread::scope(|scope| -> Result<(), Error> {
-        let compressor = scope.spawn(move || {
-            let mut out = BufWriter::new(out);
-            ruzstd::encoding::compress(
-                Drain {
-                    rx,
-                    chunk: Vec::new(),
-                    at: 0,
-                },
-                &mut out,
-                ruzstd::encoding::CompressionLevel::Fastest,
-            );
-            out.into_inner().map_err(IntoInnerError::into_error)?.sync_all()
-        });
-        let mut tar = tar::Builder::new(Pipe(tx));
-        tar.mode(tar::HeaderMode::Deterministic);
-        let result = (|| -> Result<(), Error> {
-            for item in items {
-                let name = item.name.trim_end_matches('/');
-                if item.dir {
-                    tar.append_dir(name, &item.path)?;
-                    continue;
-                }
-                let file = match File::open(&item.path) {
-                    Ok(file) => file,
-                    Err(e) => {
-                        skipped.push(left_out(&item.path, &e));
-                        continue;
-                    }
-                };
-                let meta = file.metadata()?;
-                let mut header = tar::Header::new_gnu();
-                header.set_metadata_in_mode(&meta, tar::HeaderMode::Deterministic);
-                header.set_size(meta.len());
-                if let Ok(modified) = meta.modified() {
-                    header.set_mtime(
-                        modified
-                            .duration_since(SystemTime::UNIX_EPOCH)
-                            .map_or(0, |d| d.as_secs()),
-                    );
-                }
-                let reader = Counted { inner: file, tally };
-                tar.append_data(&mut header, name, reader)
-                    .map_err(|e| tally.cancelled_or(e))?;
-                written += 1;
-            }
-            for (name, bytes) in marks_entries(marks_lines(items)) {
-                let mut header = tar::Header::new_gnu();
-                header.set_size(bytes.len() as u64);
-                header.set_mode(0o644);
-                header.set_mtime(
-                    SystemTime::now()
-                        .duration_since(SystemTime::UNIX_EPOCH)
-                        .map_or(0, |d| d.as_secs()),
-                );
-                tar.append_data(&mut header, &name, bytes.as_slice())?;
-            }
-            Ok(tar.finish()?)
-        })();
-        // The pipe closes with the tar, so the compressor finishes.
-        drop(tar);
-        let compressed = compressor.join().map_err(|_| Error::CompressorPanicked)?;
-        result?;
-        Ok(compressed?)
-    })?;
+    let out = BufWriter::new(File::create(dest)?);
+    let (written, out) = tar_zst_into(items, &mut skipped, out, tally)?;
+    out.into_inner().map_err(IntoInnerError::into_error)?.sync_all()?;
     check_read(written, items, &skipped)?;
     tally.finish();
     Ok(skipped)
+}
+
+/// Writes `items` into `out` as a tar compressed with Zstandard on another thread, adding the files that can't be
+/// opened to `skipped`, and returns how many files were written along with `out`.
+///
+/// # Errors
+///
+/// When a file can't be read to its end, the compressor fails, or the tab cancels.
+fn tar_zst_into<W: Write + Send>(
+    items: &[Item],
+    skipped: &mut Vec<Skipped>,
+    out: W,
+    tally: &Tally,
+) -> Result<(usize, W), Error> {
+    let (tx, rx) = std::sync::mpsc::sync_channel::<Vec<u8>>(16);
+    std::thread::scope(|scope| {
+        let compressor = scope.spawn(move || zstd_into(rx, out));
+        // The pipe closes as the tar ends, so the compressor finishes.
+        let tarred = tar_into(items, skipped, Pipe(tx), tally);
+        let out = compressor.join().map_err(|_| Error::CompressorPanicked)?;
+        Ok((tarred?, out))
+    })
+}
+
+/// Compresses what comes through `rx` into `out` with Zstandard until the tar's end closes the channel, and gives
+/// `out` back.
+fn zstd_into<W: Write>(rx: std::sync::mpsc::Receiver<Vec<u8>>, mut out: W) -> W {
+    let drain = Drain {
+        rx,
+        chunk: Vec::new(),
+        at: 0,
+    };
+    ruzstd::encoding::compress(drain, &mut out, ruzstd::encoding::CompressionLevel::Fastest);
+    out
+}
+
+/// Writes `items` and the `.glint-marks` entries of their marks into `pipe` as a tar, adding the files that can't be
+/// opened to `skipped`, and returns how many files were written.
+///
+/// # Errors
+///
+/// When a file can't be read to its end, the pipe breaks, or the tab cancels.
+fn tar_into(items: &[Item], skipped: &mut Vec<Skipped>, pipe: Pipe, tally: &Tally) -> Result<usize, Error> {
+    let mut tar = tar::Builder::new(pipe);
+    tar.mode(tar::HeaderMode::Deterministic);
+    let mut written = 0usize;
+    for item in items {
+        let name = item.name.trim_end_matches('/');
+        if item.dir {
+            tar.append_dir(name, &item.path)?;
+            continue;
+        }
+        let file = match File::open(&item.path) {
+            Ok(file) => file,
+            Err(e) => {
+                skipped.push(left_out(&item.path, &e));
+                continue;
+            }
+        };
+        let meta = file.metadata()?;
+        let mut header = tar::Header::new_gnu();
+        header.set_metadata_in_mode(&meta, tar::HeaderMode::Deterministic);
+        header.set_size(meta.len());
+        if let Ok(modified) = meta.modified() {
+            header.set_mtime(
+                modified
+                    .duration_since(SystemTime::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_secs()),
+            );
+        }
+        let reader = Counted { inner: file, tally };
+        tar.append_data(&mut header, name, reader)
+            .map_err(|e| tally.cancelled_or(e))?;
+        written += 1;
+    }
+    for (name, bytes) in marks_entries(marks_lines(items)) {
+        let mut header = tar::Header::new_gnu();
+        header.set_size(bytes.len() as u64);
+        header.set_mode(0o644);
+        header.set_mtime(
+            SystemTime::now()
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs()),
+        );
+        tar.append_data(&mut header, &name, bytes.as_slice())?;
+    }
+    tar.finish()?;
+    Ok(written)
 }
 
 #[cfg(test)]
