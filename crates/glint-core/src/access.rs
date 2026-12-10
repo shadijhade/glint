@@ -3,9 +3,10 @@
 //! what's in it, for good (see `shadui_index::access`); Windows asks for administrator approval unless
 //! the folder is theirs to change.
 
-use crate::fsx;
 use crate::host::Window;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::{fsx, said};
+use glint_model::english;
 use shadui_index::access::{self, Failure};
 use std::path::Path;
 
@@ -16,11 +17,24 @@ pub enum Error {
     #[error(transparent)]
     Fsx(#[from] fsx::Error),
     /// The helper that grants access failed or was declined.
-    #[error(transparent)]
+    #[error("{}", failure_words(.0))]
     Failed(#[from] Failure),
     /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
+}
+
+/// What `failure` says in the interface's language, as shadui-index has no catalog and words its reasons in English.
+/// A cancel and Windows' errors keep their own words.
+fn failure_words(failure: &Failure) -> String {
+    match failure {
+        Failure::NotAFolder => said(english!("Only a folder on this PC can be opened up this way"), &[]),
+        Failure::Refused => said(
+            english!("Even administrators may not change who can open this folder"),
+            &[],
+        ),
+        Failure::Cancelled | Failure::Other(_) => failure.to_string(),
+    }
 }
 
 /// What Get access came to.
@@ -59,4 +73,31 @@ pub async fn grant_access(window: Window, path: String) -> Result<Access, Error>
         }
     })
     .await?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glint_model::i18n::{Language, speaking};
+
+    /// Bug: Get access on a network share said "Only a folder on this PC can be opened up this way" in English, as
+    /// shadui-index words it, whatever the interface's language.
+    #[test]
+    fn glints_own_reasons_are_said_in_the_interfaces_language() {
+        let own = speaking(Language::Pseudo, || {
+            [Failure::NotAFolder, Failure::Refused].map(|failure| Error::Failed(failure).to_string())
+        });
+        for text in own {
+            assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+        }
+        // A cancel keeps the word the window says nothing for, and Windows' errors are as Windows gives them.
+        let (cancelled, windows) = speaking(Language::Pseudo, || {
+            (
+                Error::Failed(Failure::Cancelled).to_string(),
+                Error::Failed(Failure::Other(std::io::Error::other("Access is denied."))).to_string(),
+            )
+        });
+        assert_eq!(cancelled, crate::cancel::CANCELLED);
+        assert_eq!(windows, "Access is denied.");
+    }
 }
