@@ -3,6 +3,9 @@
 
 use super::search::current;
 use super::{Lines, read};
+use crate::said;
+use glint_model::english;
+use glint_model::i18n::{self, Language, speaking};
 use glint_model::paths::into_text;
 use glint_win::job_objects::Job;
 use serde::{Deserialize, Serialize};
@@ -18,6 +21,26 @@ const WORKER_ARG: &str = "--doc-worker";
 const FILE_TIMEOUT: Duration = Duration::from_secs(30);
 const MEMORY: usize = 1 << 30;
 
+/// What a worker is asked: a document, and the language to say why it can't be read in.
+#[derive(Serialize, Deserialize)]
+struct Ask {
+    /// The document's path.
+    path: String,
+    /// The interface's language, by its code ("de"). The worker is a process of its own, which speaks English
+    /// unless it's told otherwise.
+    language: String,
+}
+
+impl Ask {
+    /// The question about `path`, in the interface's language now.
+    fn new(path: &Path) -> Self {
+        Ask {
+            path: into_text(path),
+            language: i18n::current().code().to_string(),
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Default)]
 struct Answer {
     #[serde(default)]
@@ -26,22 +49,16 @@ struct Answer {
     error: Option<String>,
 }
 
-/// Glint started as a document reader: answers each path on its standard input with the document's
-/// lines, until its input ends; before anything of the app starts (main.rs).
+/// Glint started as a document reader: answers each question on its standard input (a line of JSON) with the
+/// document's lines, until its input ends; before anything of the app starts (main.rs).
 pub fn worker() -> Option<i32> {
     if std::env::args_os().nth(1).as_deref() != Some(OsStr::new(WORKER_ARG)) {
         return None;
     }
     let stdin = io::stdin();
     let mut out = io::stdout().lock();
-    for path in stdin.lock().lines().map_while(Result::ok) {
-        let answer = match read(Path::new(path.trim())) {
-            Ok(lines) => Answer { lines, error: None },
-            Err(e) => Answer {
-                lines: Vec::new(),
-                error: Some(e.to_string()),
-            },
-        };
+    for line in stdin.lock().lines().map_while(Result::ok) {
+        let answer = answer(&line);
         let mut json = serde_json::to_vec(&answer).unwrap_or_else(|_| b"{}".to_vec());
         json.push(b'\n');
         if out.write_all(&json).and_then(|()| out.flush()).is_err() {
@@ -49,6 +66,23 @@ pub fn worker() -> Option<i32> {
         }
     }
     Some(0)
+}
+
+/// The answer to the question `line`: the document's lines, or why not in the language the question names.
+fn answer(line: &str) -> Answer {
+    let read = serde_json::from_str::<Ask>(line)
+        .map_err(|e| e.to_string())
+        .and_then(|ask| {
+            let language = Language::from_code(&ask.language).unwrap_or(Language::En);
+            read(Path::new(&ask.path)).map_err(|e| speaking(language, || e.to_string()))
+        });
+    match read {
+        Ok(lines) => Answer { lines, error: None },
+        Err(error) => Answer {
+            lines: Vec::new(),
+            error: Some(error),
+        },
+    }
 }
 
 /// Why a worker process gave no lines for a document.
@@ -61,7 +95,7 @@ pub enum WorkerError {
     #[error("{0}")]
     Unread(String),
     /// The worker ended, took too long, or its search stopped.
-    #[error("The document reader couldn't read it")]
+    #[error("{}", said(english!("The document reader couldn't read it"), &[]))]
     Ended,
 }
 
@@ -150,11 +184,11 @@ impl Reader {
     /// [`WorkerError::Ended`] when the worker died, took too long or `run` stopped; [`WorkerError::Unread`] when it
     /// can't read the document.
     pub(super) fn read(&mut self, path: &Path, run: Option<u64>) -> Result<Lines, WorkerError> {
-        // The worker reads a path per line of UTF-8.
-        let mut line = into_text(path);
-        line.push('\n');
+        // The worker reads a question per line of JSON.
+        let mut line = serde_json::to_vec(&Ask::new(path)).map_err(|_| WorkerError::Ended)?;
+        line.push(b'\n');
         self.stdin
-            .write_all(line.as_bytes())
+            .write_all(&line)
             .and_then(|()| self.stdin.flush())
             .map_err(|_| WorkerError::Ended)?;
         let started = Instant::now();
@@ -180,5 +214,29 @@ impl Reader {
 impl Drop for Reader {
     fn drop(&mut self) {
         let _ = self.child.kill();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The worker is a process of its own: it says why a document can't be read in the language it is asked in,
+    /// which is the interface's when the question is made.
+    #[test]
+    fn the_worker_says_why_in_the_language_it_is_asked_in() {
+        let dir = std::env::temp_dir().join(format!("glint-doc-language-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let big = dir.join("big.pdf");
+        // Bigger than a document is read: its size is all that's looked at.
+        std::fs::File::create(&big)
+            .and_then(|file| file.set_len(super::super::MAX_FILE + 1))
+            .unwrap();
+        let ask = speaking(Language::Pseudo, || Ask::new(&big));
+        assert_eq!(ask.language, "qps-ploc");
+        let answer = answer(&serde_json::to_string(&ask).unwrap());
+        let _ = std::fs::remove_dir_all(&dir);
+        let why = answer.error.expect("too big to read");
+        assert!(why.starts_with('[') && why.ends_with(']'), "{why}");
     }
 }

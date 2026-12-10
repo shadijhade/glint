@@ -4,21 +4,27 @@
 //! are waited for, as thumbs.rs reads PDFs.
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::said;
 use crate::shell::WindowsError;
+use glint_model::english;
 use glint_model::num::saturating_u32;
 use glint_model::paths::into_text;
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::E_FAIL;
 use windows::core::HSTRING;
 
-/// Why the text in a picture couldn't be read.
+/// Why the text in a picture couldn't be read, said in the interface's language with Windows' words in it as Windows
+/// gives them.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// No OCR language is installed for the user's profile.
-    #[error("Windows has no OCR language installed: Settings → Time & language → Language adds one with a language")]
+    #[error(
+        "{}",
+        said(english!("Windows has no OCR language installed: Settings → Time & language → Language adds one with a language"), &[])
+    )]
     NoLanguage,
     /// Windows' OCR engine couldn't read the picture.
-    #[error("Windows couldn't read this picture: {0}")]
+    #[error("{}", said(english!("Windows couldn't read this picture: {error}"), &[("error", &.0.to_string())]))]
     Unreadable(WindowsError),
     /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
@@ -130,5 +136,25 @@ mod tests {
         }
         assert!(lines(&dir.join("missing.png")).is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Why a picture's text couldn't be read is said in the interface's language; Windows' words go in as Windows
+    /// gives them.
+    #[test]
+    fn why_a_pictures_text_was_not_read_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let unreadable = || {
+            Error::Unreadable(WindowsError {
+                code: E_FAIL,
+                message: "Unspecified error".into(),
+            })
+        };
+        let said = speaking(Language::Pseudo, || {
+            [Error::NoLanguage, unreadable()].map(|error| error.to_string())
+        });
+        for text in &said {
+            assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+        }
+        assert!(said[1].contains("Unspecified error"), "{}", said[1]);
     }
 }

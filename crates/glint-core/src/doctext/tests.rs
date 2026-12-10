@@ -8,6 +8,24 @@ use glint_model::store::MatchOptions;
 use std::io::Write;
 use std::sync::mpsc;
 
+/// Why a document couldn't be read, where someone reads it (the PDF preview's notice), is said in the interface's
+/// language. Windows' words and a reader's go in as they were given.
+#[test]
+fn why_a_document_was_not_read_is_said_in_the_interfaces_language() {
+    use glint_model::i18n::{Language, speaking};
+    let said = speaking(Language::Pseudo, || {
+        [Error::TooBig.to_string(), WorkerError::Ended.to_string()]
+    });
+    for text in said {
+        assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+    }
+    let windows = io::Error::other("Access is denied.");
+    assert_eq!(
+        speaking(Language::Pseudo, || Error::Io(windows).to_string()),
+        "Access is denied."
+    );
+}
+
 fn zip(path: &Path, files: &[(&str, &str)]) {
     let mut z = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
     for (name, body) in files {

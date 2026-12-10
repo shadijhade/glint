@@ -1,8 +1,9 @@
 //! CSV, TSV and JSON-lines files as the preview's tables: a slice of the file read and its columns' kinds
 //! guessed, without external crates.
 
-use crate::fsx;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::{fsx, said};
+use glint_model::english;
 use std::fs::File;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -52,10 +53,10 @@ pub struct TablePreview {
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// The file has no content.
-    #[error("File is empty")]
+    #[error("{}", said(english!("File is empty"), &[]))]
     Empty,
     /// No line of a JSON-lines file is a JSON object.
-    #[error("No valid JSON objects found")]
+    #[error("{}", said(english!("No valid JSON objects found"), &[]))]
     NoObjects,
     /// The file couldn't be opened.
     #[error(transparent)]
@@ -308,5 +309,17 @@ mod tests {
         assert_eq!(preview.rows.len(), 2);
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Why a file can't be shown as a table is said in the interface's language.
+    #[test]
+    fn why_a_file_is_not_a_table_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let said = speaking(Language::Pseudo, || {
+            [Error::Empty, Error::NoObjects].map(|error| error.to_string())
+        });
+        for text in said {
+            assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+        }
     }
 }

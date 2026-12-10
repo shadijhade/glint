@@ -5,11 +5,13 @@
 
 use crate::data_lens::{ColumnKind, TableColumn, TablePreview};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::said;
 use calamine::{
     Data, DataRef, Dimensions, ExcelDateTime, Ods, OdsError, Reader, SheetVisible, Xls, XlsError, Xlsb, XlsbError,
     Xlsx, XlsxError,
 };
 use glint_model::cut::Cut;
+use glint_model::english;
 use glint_model::num::saturating_i64;
 use std::fs::File;
 use std::io::{self, BufReader};
@@ -23,29 +25,33 @@ const MAX_CELL: usize = 2000;
 /// .xls and .ods sheets are read whole, so not past this size.
 const MAX_WHOLE: u64 = 64 << 20;
 
-/// Why a spreadsheet couldn't be read.
+/// Why a spreadsheet couldn't be read, said in the interface's language with the reader's words in it as it gives
+/// them.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// The file's extension is none that Glint reads as a spreadsheet. Holds the extension.
-    #[error("Not a spreadsheet: .{0}")]
+    #[error("{}", said(english!("Glint doesn't read .{extension} files as spreadsheets."), &[("extension", .0.as_str())]))]
     NotASpreadsheet(String),
     /// The workbook is over the size limit.
-    #[error("This workbook is over {} MB, too big to preview: open it to read it.", MAX_WHOLE >> 20)]
+    #[error(
+        "{}",
+        said(english!("This workbook is over {size} MB, too big to preview: open it to read it."), &[("size", &(MAX_WHOLE >> 20).to_string())])
+    )]
     TooBig,
     /// Every sheet is hidden or there are none.
-    #[error("This workbook has no sheet to show.")]
+    #[error("{}", said(english!("This workbook has no sheet to show."), &[]))]
     NoSheet,
     /// The `.xlsx` reader failed.
-    #[error("This workbook can't be read: {0}")]
+    #[error("{}", unreadable(.0))]
     Xlsx(XlsxError),
     /// The `.xlsb` reader failed.
-    #[error("This workbook can't be read: {0}")]
+    #[error("{}", unreadable(.0))]
     Xlsb(XlsbError),
     /// The `.xls` reader failed.
-    #[error("This workbook can't be read: {0}")]
+    #[error("{}", unreadable(.0))]
     Xls(XlsError),
     /// The `.ods` reader failed.
-    #[error("This workbook can't be read: {0}")]
+    #[error("{}", unreadable(.0))]
     Ods(OdsError),
     /// The file couldn't be read.
     #[error(transparent)]
@@ -53,6 +59,14 @@ pub enum Error {
     /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
+}
+
+/// Why a workbook can't be read, the reader's words (`error`) in a sentence of Glint's.
+fn unreadable(error: &dyn std::fmt::Display) -> String {
+    said(
+        english!("This workbook can't be read: {error}"),
+        &[("error", &error.to_string())],
+    )
 }
 
 /// A sheet of a workbook, as a table.
@@ -631,5 +645,23 @@ mod tests {
             grid.put((0, u32::try_from(MAX_COLS).unwrap() + 5), Value::Int(1)),
             "columns past the cap are skipped, not the end"
         );
+    }
+
+    /// Why a workbook can't be shown is said in the interface's language; the reader's words go in as it gives them.
+    #[test]
+    fn why_a_workbook_is_not_shown_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let said = speaking(Language::Pseudo, || {
+            [
+                Error::NotASpreadsheet("txt".into()),
+                Error::TooBig,
+                Error::NoSheet,
+                Error::Xlsx(XlsxError::FileNotFound("xl/workbook.xml".into())),
+            ]
+            .map(|error| error.to_string())
+        });
+        for text in &said {
+            assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+        }
     }
 }

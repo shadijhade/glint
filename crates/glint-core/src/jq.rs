@@ -20,6 +20,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::fsx::{Unreported, unreported};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::said;
+use glint_model::english;
+use glint_model::i18n;
 use glint_win::job_objects::Job;
 
 const WORKER_ARG: &str = "--data-worker";
@@ -31,26 +34,33 @@ const MAX_OUTPUT: usize = 64 << 20;
 const DEADLINE: Duration = Duration::from_secs(10);
 const MEMORY: usize = 1 << 30;
 
-/// Why a file or a filter over it gave no values. The worker writes its error's text to its standard error.
+/// Why a file or a filter over it gave no values, said in the interface's language with jaq's words in it as jaq
+/// gives them. The worker writes its error's text to its standard error, in the language it was asked in.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    /// Stop, or a newer query.
+    /// Stop, or a newer query, which the window says in its own words.
     #[error("stopped")]
     Stopped,
     /// The format isn't one of "json", "yaml" or "toml".
-    #[error("Not a format a tree is shown for: {0}")]
+    #[error("{}", said(english!("“{format}” isn't a format Glint shows a tree for."), &[("format", .0.as_str())]))]
     UnknownFormat(String),
     /// The file is over the size limit.
-    #[error("This file is over {} MB, too big for the tree.", MAX_INPUT >> 20)]
+    #[error(
+        "{}",
+        said(english!("This file is over {size} MB, too big for the tree."), &[("size", &(MAX_INPUT >> 20).to_string())])
+    )]
     TooBig,
     /// The file isn't UTF-8 text.
-    #[error("This file isn't valid UTF-8 text.")]
+    #[error("{}", said(english!("This file isn't valid UTF-8 text."), &[]))]
     NotUtf8,
     /// The file isn't UTF-16 text.
-    #[error("This file isn't valid UTF-16 text.")]
+    #[error("{}", said(english!("This file isn't valid UTF-16 text."), &[]))]
     NotUtf16,
     /// The error is jaq's, which has a type for each format.
-    #[error("This file can't be read as {format}: {error}")]
+    #[error(
+        "{}",
+        said(english!("This file can't be read as {format}: {error}"), &[("format", .format.as_str()), ("error", .error.as_str())])
+    )]
     Unreadable {
         /// The format the file was read as.
         format: String,
@@ -58,13 +68,22 @@ pub enum Error {
         error: String,
     },
     /// Reading the file went over the memory limit.
-    #[error("This file needs more memory than a preview has (1 GB), or is nested too deep.")]
+    #[error(
+        "{}",
+        said(english!("This file needs more memory than a preview has (1 GB), or is nested too deep."), &[])
+    )]
     FileMemory,
     /// The filter went over the memory limit.
-    #[error("The filter needed more memory than a preview has (1 GB), or went too deep.")]
+    #[error(
+        "{}",
+        said(english!("The filter needed more memory than a preview has (1 GB), or went too deep."), &[])
+    )]
     FilterMemory,
     /// The filter ran out of time.
-    #[error("The filter was stopped after {} seconds.", DEADLINE.as_secs())]
+    #[error(
+        "{}",
+        said(english!("The filter was stopped after {seconds} seconds."), &[("seconds", &DEADLINE.as_secs().to_string())])
+    )]
     TooSlow,
     /// The `jaq` tool can't be run.
     #[error(transparent)]
@@ -83,12 +102,26 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
-/// What the worker is asked: a file and its format.
+/// What the worker is asked: a file, its format, and the language to say why it can't be read in.
 #[derive(Serialize, Deserialize)]
 struct Ask {
     path: PathBuf,
     /// "json", "yaml" or "toml".
     format: String,
+    /// The interface's language, by its code ("de"). The worker is a process of its own, which speaks English
+    /// unless it's told otherwise.
+    language: String,
+}
+
+impl Ask {
+    /// The worker's question about `path` read as `format`, in the interface's language now.
+    fn new(path: PathBuf, format: String) -> Self {
+        Ask {
+            path,
+            format,
+            language: i18n::current().code().to_string(),
+        }
+    }
 }
 
 /// What a query answered: how it ended, and its values as the worker printed them (a JSON array, read where
@@ -107,27 +140,43 @@ pub struct Queried {
 }
 
 /// Glint started as the data worker: reads the one file asked on its standard input, writes its
-/// documents as lines of JSON and exits, before anything of the app starts (main.rs).
+/// documents as lines of JSON and exits, before anything of the app starts (main.rs). Its exit code, or `None`
+/// when this isn't the worker.
+#[must_use]
 pub fn worker() -> Option<i32> {
     if std::env::args_os().nth(1).as_deref() != Some(OsStr::new(WORKER_ARG)) {
         return None;
     }
-    let mut line = String::new();
-    let ask = io::stdin()
-        .lock()
-        .read_line(&mut line)
-        .map_err(Error::Io)
-        .and_then(|_| serde_json::from_str::<Ask>(&line).map_err(Error::Json));
     let mut out = io::BufWriter::new(io::stdout().lock());
-    let read = ask.and_then(|ask| read_values(&ask, &mut out));
+    let answered = answer(&mut io::stdin().lock(), &mut out);
     unreported(out.flush(), Unreported::NowhereToReport);
-    Some(match read {
+    Some(match answered {
         Ok(()) => 0,
-        Err(e) => {
-            eprint!("{}", e.to_string().chars().take(4000).collect::<String>());
+        Err(why) => {
+            eprint!("{}", why.chars().take(4000).collect::<String>());
             2
         }
     })
+}
+
+/// The worker's answer to the question on `input`: the file's documents, written to `out`.
+///
+/// # Errors
+///
+/// Why the file couldn't be read, in the language the question names (English when the question can't be read).
+fn answer(input: &mut impl BufRead, out: &mut impl Write) -> Result<(), String> {
+    let mut line = String::new();
+    let ask = input
+        .read_line(&mut line)
+        .map_err(Error::Io)
+        .and_then(|_| serde_json::from_str::<Ask>(&line).map_err(Error::Json));
+    let language = ask
+        .as_ref()
+        .ok()
+        .and_then(|ask| i18n::Language::from_code(&ask.language))
+        .unwrap_or(i18n::Language::En);
+    ask.and_then(|ask| read_values(&ask, out))
+        .map_err(|e| i18n::speaking(language, || e.to_string()))
 }
 
 /// A file's text: UTF-8 without its byte order mark, or UTF-16 by its mark.
@@ -324,7 +373,9 @@ fn query(path: PathBuf, format: String, filter: &str) -> Result<Queried, Error> 
     let as_is = filter.is_empty() || filter == ".";
     // Opened here, so a file that can't be read is this query's error rather than an empty input.
     let input = if as_is { None } else { Some(std::fs::File::open(&path)?) };
-    let mut child = answerer(as_is, &format, filter)?
+    // Asked here, so it's in the language of the thread that asks.
+    let ask = Ask::new(path, format.clone());
+    let mut child = answerer(as_is, &ask.format, filter)?
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -348,12 +399,10 @@ fn query(path: PathBuf, format: String, filter: &str) -> Result<Queried, Error> 
         // Either way the pipe closes after, so the run sees the end of its input. Input cut short fails the run,
         // which reports it.
         let written = match input {
-            None => serde_json::to_vec(&Ask { path, format })
-                .map_err(io::Error::other)
-                .and_then(|mut line| {
-                    line.push(b'\n');
-                    stdin.write_all(&line)
-                }),
+            None => serde_json::to_vec(&ask).map_err(io::Error::other).and_then(|mut line| {
+                line.push(b'\n');
+                stdin.write_all(&line)
+            }),
             Some(file) => io::copy(&mut file.take(MAX_INPUT), &mut stdin).map(|_| ()),
         };
         unreported(written, Unreported::NextStepReports);
@@ -449,13 +498,7 @@ mod tests {
         let path = dir.join("doc");
         std::fs::write(&path, text).unwrap();
         let mut out = Vec::new();
-        let read = read_values(
-            &Ask {
-                path,
-                format: format.into(),
-            },
-            &mut out,
-        );
+        let read = read_values(&Ask::new(path, format.into()), &mut out);
         let _ = std::fs::remove_dir_all(&dir);
         let out = String::from_utf8(out).unwrap();
         read.map(|()| out.clone()).map_err(|e| (out, e.to_string()))
@@ -500,6 +543,53 @@ mod tests {
         assert!(read(b"a: [", "yaml").unwrap_err().1.contains("YAML"));
         assert!(read(b"a = ", "toml").unwrap_err().1.contains("TOML"));
         assert!(read(b"\xFF\xFF", "json").is_err());
+    }
+
+    /// Why a file has no tree is said in the interface's language; jaq's words go in as jaq gives them, and a stop
+    /// keeps its plain word, which the window says in its own.
+    #[test]
+    fn why_a_file_has_no_tree_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let said = speaking(Language::Pseudo, || {
+            [
+                Error::UnknownFormat("ini".into()),
+                Error::TooBig,
+                Error::NotUtf8,
+                Error::NotUtf16,
+                Error::Unreadable {
+                    format: "JSON".into(),
+                    error: "expected value at line 1 column 2".into(),
+                },
+                Error::FileMemory,
+                Error::FilterMemory,
+                Error::TooSlow,
+            ]
+            .map(|error| error.to_string())
+        });
+        for text in &said {
+            assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+        }
+        assert!(said[4].contains("expected value at line 1 column 2"), "{}", said[4]);
+        assert_eq!(speaking(Language::Pseudo, || Error::Stopped.to_string()), "stopped");
+    }
+
+    /// The worker is a process of its own: it says why a file can't be read in the language it is asked in, which
+    /// is the interface's when the question is made.
+    #[test]
+    fn the_worker_says_why_in_the_language_it_is_asked_in() {
+        use glint_model::i18n::{Language, speaking};
+        let dir = std::env::temp_dir().join(format!("glint-jq-language-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("bad.json");
+        std::fs::write(&path, b"[1] {").unwrap();
+        let ask = speaking(Language::Pseudo, || Ask::new(path, "json".into()));
+        assert_eq!(ask.language, "qps-ploc");
+        let question = format!("{}\n", serde_json::to_string(&ask).unwrap());
+        let mut out = Vec::new();
+        let why = answer(&mut question.as_bytes(), &mut out).unwrap_err();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(why.starts_with('[') && why.ends_with(']'), "{why}");
+        assert_eq!(out, b"[1]\n", "the documents before it stay");
     }
 
     #[test]

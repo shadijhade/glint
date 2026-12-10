@@ -14,8 +14,10 @@ mod search;
 mod walk;
 mod worker;
 
+use crate::said;
 use crate::sheet::extension;
 use formats::{epub, numbered, odf_slides, paragraphs, part, pdf, sheets, slides};
+use glint_model::english;
 pub use search::{DocSearch, begin, cancel, pattern, search};
 use std::io::{self, Read};
 use std::path::Path;
@@ -43,7 +45,10 @@ pub type Lines = Vec<(String, String)>;
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// The file is over the size limit.
-    #[error("over {} MB", MAX_FILE >> 20)]
+    #[error(
+        "{}",
+        said(english!("The document is over {size} MB, too big to read."), &[("size", &(MAX_FILE >> 20).to_string())])
+    )]
     TooBig,
     /// The extension is none of the document types Glint reads. Holds the extension.
     #[error("not a document Glint reads: .{0}")]
