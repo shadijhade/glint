@@ -1,7 +1,7 @@
 //! The search box's words and rules, without any window: which filters it offers, what counts as a finished query, and
 //! what to do with typed text.
 
-use glint_model::entries::terms;
+use glint_model::entries::{is_filter_term, is_marks_term, is_prop_term, terms};
 
 /// A filter the box offers when it is empty: what choosing one types, an example, and what it means.
 pub(super) type Offer = (&'static str, &'static str, &'static str);
@@ -66,23 +66,18 @@ pub(super) const PROP_FILTERS: [Offer; 5] = [
     ),
 ];
 
-/// A filter prefix whose value hasn't been typed yet ("ext:", "size:>").
+/// A filter prefix whose value hasn't been typed yet ("ext:", "size:>"), as the search reads its keys.
 pub(super) fn is_incomplete_filter(term: &str) -> bool {
-    const KEYS: [&str; 9] = [
-        "ext", "size", "dm", "width", "height", "duration", "taken", "camera", "artist",
-    ];
     let Some((key, value)) = term.split_once(':') else {
         return false;
     };
     // A marks key (`label:`, `!has:`…) with nothing after it matches nothing yet. `tag:` alone stays as it was.
-    let marks = key.trim_start_matches('!');
-    if !marks.eq_ignore_ascii_case("tag") && glint_model::marks::KEYS.iter().any(|k| marks.eq_ignore_ascii_case(k)) {
-        return value.is_empty();
+    if is_marks_term(term) {
+        return value.is_empty() && !key.trim_start_matches('!').eq_ignore_ascii_case("tag");
     }
-    let known = KEYS.iter().any(|k| key.eq_ignore_ascii_case(k))
-        || key.eq_ignore_ascii_case("album")
-        || key.eq_ignore_ascii_case("path");
-    known && value.chars().all(|c| matches!(c, '<' | '>' | '='))
+    // A key that takes a value: `file:` and `folder:` take none, so with one they aren't filters.
+    let takes_value = is_prop_term(term) || is_filter_term(&format!("{key}:1")) || key.eq_ignore_ascii_case("path");
+    takes_value && value.chars().all(|c| matches!(c, '<' | '>' | '='))
 }
 
 /// Whether the text starts with a drive letter and a separator (`C:\`, `d:/`): a path typed in the box.
