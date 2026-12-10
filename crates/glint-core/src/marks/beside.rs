@@ -21,7 +21,10 @@ pub enum Error {
     /// The marks file goes past the caps of what is read, so writing it back would lose the rest.
     #[error("This folder's marks file is too big to change")]
     TooBig,
-    /// The marks file couldn't be read or written.
+    /// The marks file is there but couldn't be read, so what it holds isn't known.
+    #[error(transparent)]
+    Unreadable(io::Error),
+    /// The marks file couldn't be written.
     #[error(transparent)]
     Io(#[from] io::Error),
     /// The blocking task panicked or ended without an answer.
@@ -86,10 +89,10 @@ pub fn read(folder: &Path) -> Option<Beside> {
 ///
 /// # Errors
 ///
-/// When it is there but can't be read, since a file written without its lines would lose them, or
-/// [`Error::TooBig`] when it goes past the caps.
+/// [`Error::Unreadable`] when it is there but can't be read, since a file written without its lines would lose
+/// them, or [`Error::TooBig`] when it goes past the caps.
 fn read_whole(folder: &Path) -> Result<Option<Beside>, Error> {
-    let Some(bytes) = bytes_in(folder)? else {
+    let Some(bytes) = bytes_in(folder).map_err(Error::Unreadable)? else {
         return Ok(None);
     };
     let beside = read_beside(&String::from_utf8_lossy(&bytes));
@@ -99,15 +102,19 @@ fn read_whole(folder: &Path) -> Result<Option<Beside>, Error> {
     Ok(Some(beside))
 }
 
-/// The bytes of the folder's `.glint-marks`, at most one past the cap; None when there is none.
+/// The bytes of the folder's `.glint-marks`, at most one past the cap; None when there is none, or a folder has the
+/// name, which holds no marks.
 ///
 /// # Errors
 ///
 /// When it is there but can't be opened or read.
 fn bytes_in(folder: &Path) -> io::Result<Option<Vec<u8>>> {
-    let file = match std::fs::File::open(folder.join(BESIDE_NAME)) {
+    let path = folder.join(BESIDE_NAME);
+    let file = match std::fs::File::open(&path) {
         Ok(file) => file,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        // Windows refuses to open a folder as a file, as it refuses a file that may not be read.
+        Err(_) if path.is_dir() => return Ok(None),
         Err(e) => return Err(e),
     };
     let mut bytes = Vec::new();
@@ -538,7 +545,7 @@ mod tests {
         let changed = change(&dir, &[("b.txt".into(), marks("Green"))], 2);
         icacls(&sidecar, &["/remove:d", "*S-1-1-0"]);
         assert!(
-            matches!(&changed, Err(Error::Io(e)) if e.kind() == io::ErrorKind::PermissionDenied),
+            matches!(&changed, Err(Error::Unreadable(e)) if e.kind() == io::ErrorKind::PermissionDenied),
             "{changed:?}"
         );
         assert_eq!(std::fs::read(&sidecar).unwrap(), was);

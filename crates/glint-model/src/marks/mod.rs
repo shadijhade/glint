@@ -222,6 +222,19 @@ pub enum NotMarked {
         /// The error's text.
         message: String,
     },
+    /// The item's folder keeps its marks in a `.glint-marks` that goes past the caps of what is read, so it can't be
+    /// changed, and marks kept on this PC instead would be hidden behind the line it holds for the item.
+    #[error("This folder's marks file is too big to change")]
+    BesideTooBig,
+    /// The item's folder keeps its marks in a `.glint-marks` that couldn't be changed, and marks kept on this PC
+    /// instead would be hidden behind the line it holds for the item, or may hold when it can't be read.
+    #[error("Couldn't change this folder's marks file: {message}")]
+    Beside {
+        /// The kind of the error reading or writing the file gave.
+        kind: std::io::ErrorKind,
+        /// The error's text.
+        message: String,
+    },
 }
 
 /// How an import meets the marks an item already has in Glint.
@@ -275,6 +288,18 @@ mod tests {
             "Couldn't keep the marks on this PC: Access is denied."
         );
         assert_eq!(NotMarked::Drive.to_string(), "A drive itself can't be marked");
+        let beside = NotMarked::Beside {
+            kind: std::io::ErrorKind::PermissionDenied,
+            message: "Access is denied.".into(),
+        };
+        assert_eq!(
+            beside.to_string(),
+            "Couldn't change this folder's marks file: Access is denied."
+        );
+        assert_eq!(
+            NotMarked::BesideTooBig.to_string(),
+            "This folder's marks file is too big to change"
+        );
         assert_eq!(
             NotMarked::LongLabel.to_string(),
             "A label's name can be 256 bytes at most"

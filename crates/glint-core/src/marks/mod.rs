@@ -184,7 +184,27 @@ pub fn home_of(path: &str) -> Home {
 struct Group {
     folder: PathBuf,
     changes: Vec<(String, Marks)>,
-    waiting: Vec<usize>,
+    /// The outcomes whose marks go in the sidecar, each with whether the sidecar holds a line for its item now.
+    waiting: Vec<(usize, bool)>,
+    /// The outcomes of items that aren't there, kept in the ledger once the sidecar's line for each is out.
+    gone: Vec<usize>,
+}
+
+/// Why a change that `refused` kept out of the sidecar can't be kept in the ledger, where the sidecar's line for the
+/// item would hide it. None when the folder isn't one, so no sidecar is there to hide it.
+fn hidden_by(refused: &beside::Error) -> Option<NotMarked> {
+    match refused {
+        beside::Error::NotAFolder => None,
+        beside::Error::TooBig => Some(NotMarked::BesideTooBig),
+        beside::Error::Unreadable(e) | beside::Error::Io(e) => Some(NotMarked::Beside {
+            kind: e.kind(),
+            message: e.to_string(),
+        }),
+        beside::Error::Task(e) => Some(NotMarked::Beside {
+            kind: std::io::ErrorKind::Other,
+            message: e.to_string(),
+        }),
+    }
 }
 
 /// The worker of `marks_set` and `marks_put`: one outcome a path, in order.
@@ -192,9 +212,10 @@ fn work(items: Vec<(String, Change)>, w: &World<'_>) -> Vec<Outcome> {
     work_with(items, w, &labels())
 }
 
-/// Writes each folder's sidecar changes in one go. The outcomes waiting for a sidecar that can't be
-/// written go to the ledger instead (`ledger_put`), and those whose marks the sidecar now holds are
-/// taken out of it (`ledger_take`).
+/// Writes each folder's sidecar changes in one go. Those whose marks the sidecar now holds are taken out of the
+/// ledger (`ledger_take`), and the items that aren't there go in it (`ledger_put`). The outcomes waiting for a sidecar
+/// that can't be written go to the ledger instead, unless the sidecar holds a line for the item or can't be read to
+/// tell. The ledger is read after the sidecar, so that line would hide them, and they are refused.
 fn write_beside(
     groups: Vec<Group>,
     out: &mut [Outcome],
@@ -203,10 +224,21 @@ fn write_beside(
     w: &World<'_>,
 ) {
     for g in groups {
-        match beside::change(&g.folder, &g.changes, w.now) {
-            Ok(()) => ledger_take.extend(g.waiting.iter().map(|&i| out[i].path.clone())),
-            Err(_) => {
-                for i in g.waiting {
+        let refused = match beside::change(&g.folder, &g.changes, w.now) {
+            Ok(()) => {
+                ledger_take.extend(g.waiting.iter().map(|&(i, _)| out[i].path.clone()));
+                ledger_put.extend(g.gone);
+                continue;
+            }
+            Err(e) => e,
+        };
+        let why = hidden_by(&refused);
+        let unknown = matches!(refused, beside::Error::Unreadable(_));
+        let hidden = g.waiting.into_iter().map(|(i, held)| (i, held || unknown));
+        for (i, hidden) in hidden.chain(g.gone.into_iter().map(|i| (i, true))) {
+            match &why {
+                Some(why) if hidden => out[i].after = Err(why.clone()),
+                _ => {
                     if let Ok((_, home)) = &mut out[i].after {
                         *home = Home::Ledger;
                     }
@@ -269,6 +301,7 @@ fn work_with(items: Vec<(String, Change)>, w: &World<'_>, labels: &[Label]) -> V
                     folder: folder.to_path_buf(),
                     changes: Vec::new(),
                     waiting: Vec::new(),
+                    gone: Vec::new(),
                 });
                 groups.len() - 1
             })
@@ -309,14 +342,23 @@ fn work_with(items: Vec<(String, Change)>, w: &World<'_>, labels: &[Label]) -> V
                     Err(_) => {}
                 }
             }
+            // Streams that hold marks were written or refused above, so a home found is beside or the ledger.
+            let held = here == Some(Home::Beside);
             if std::fs::symlink_metadata(&path).is_err() {
-                // Nothing to write beside: the item isn't there.
-                ledger_put.push(i);
+                // The item isn't there, so nothing is written beside it. A line the sidecar holds for it would hide
+                // the ledger's, so that line is taken out first.
+                if held {
+                    let g = group_of(&folder, &mut groups);
+                    groups[g].changes.push((name, Marks::default()));
+                    groups[g].gone.push(i);
+                } else {
+                    ledger_put.push(i);
+                }
                 break 'home Ok((after, Home::Ledger));
             }
             let g = group_of(&folder, &mut groups);
             groups[g].changes.push((name, after.clone()));
-            groups[g].waiting.push(i);
+            groups[g].waiting.push((i, held));
             Ok((after, Home::Beside))
         };
         out.push(Outcome {
@@ -576,6 +618,7 @@ mod testing {
 mod tests {
     use super::testing::{marked, world};
     use super::*;
+    use std::fmt::Write as _;
     use std::sync::atomic::AtomicUsize;
 
     fn none(_: &Path) -> bool {
@@ -954,8 +997,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// What it holds isn't known, and a change kept in the ledger would be hidden behind its line for the item once it
+    /// can be read again, so the change is refused.
     #[test]
-    fn a_sidecar_that_cannot_be_read_keeps_its_lines_and_the_change_goes_to_the_ledger() {
+    fn a_sidecar_that_cannot_be_read_keeps_its_lines_and_a_change_beside_it_is_refused() {
         let dir = folder();
         let l = ledger_in(&dir);
         let w = world(&l, &none);
@@ -967,11 +1012,92 @@ mod tests {
         // Everyone (S-1-1-0) may delete it but not read it, as on a share where another account wrote it.
         crate::testing::icacls(&sidecar, &["/deny", "*S-1-1-0:(RD)"]);
         let out = set(&[&b], &label("Green"), &w);
-        let seen = read_all(&[a.clone(), b.clone()], &w);
+        let unreadable = read_all(&[a.clone(), b.clone()], &w);
         crate::testing::icacls(&sidecar, &["/remove:d", "*S-1-1-0"]);
-        assert_eq!(out[0].after, Ok((marked("Green"), Home::Ledger)));
-        assert_eq!(seen, [Marks::default(), marked("Green")]);
+        assert!(
+            matches!(
+                &out[0].after,
+                Err(NotMarked::Beside {
+                    kind: std::io::ErrorKind::PermissionDenied,
+                    ..
+                })
+            ),
+            "{:?}",
+            out[0].after
+        );
+        assert_eq!(unreadable, [Marks::default(), Marks::default()]);
+        assert_eq!(read_all(&[a, b.clone()], &w), [marked("Red"), marked("Blue")]);
+        assert!(l.lock().unwrap().get(&b).is_none());
         assert_eq!(std::fs::read(&sidecar).unwrap(), was);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The ledger is read after the sidecar, so a change the sidecar can't take is kept there only for an item the
+    /// sidecar holds no line for. A change to one it holds a line for is refused, a clear among them.
+    #[test]
+    fn a_change_a_read_only_sidecar_holds_a_line_for_is_refused_and_another_goes_to_the_ledger() {
+        let dir = folder();
+        let l = ledger_in(&dir);
+        let w = world(&l, &none);
+        let (a, b, green) = (file(&dir, "a.txt"), file(&dir, "b.txt"), file(&dir, "c.txt"));
+        set(&[&a], &label("Red"), &w);
+        // A line that stays, so taking a's out rewrites the file rather than deleting it.
+        set(&[&green], &label("Green"), &w);
+        let sidecar = dir.join(".glint-marks");
+        let writable = std::fs::metadata(&sidecar).unwrap().permissions();
+        let mut read_only = writable.clone();
+        read_only.set_readonly(true);
+        std::fs::set_permissions(&sidecar, read_only).unwrap();
+        let out = set(&[&a, &b], &label("Blue"), &w);
+        let cleared = set(&[&a], &Change::Label(None), &w);
+        let seen = read_all(&[a.clone(), b, green], &w);
+        std::fs::set_permissions(&sidecar, writable).unwrap();
+        for refused in [&out[0].after, &cleared[0].after] {
+            assert!(matches!(refused, Err(NotMarked::Beside { .. })), "{refused:?}");
+        }
+        assert_eq!(out[1].after, Ok((marked("Blue"), Home::Ledger)));
+        assert_eq!(seen, [marked("Red"), marked("Blue"), marked("Green")]);
+        assert!(l.lock().unwrap().get(&a).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_change_a_sidecar_past_its_caps_holds_a_line_for_is_refused_and_another_goes_to_the_ledger() {
+        let dir = folder();
+        let l = ledger_in(&dir);
+        let w = world(&l, &none);
+        let (a, b) = (file(&dir, "a.txt"), file(&dir, "b.txt"));
+        // The item's line is read, and the lines after the cap aren't.
+        let mut text = String::from("{\"glint-marks\":1}\n{\"name\":\"a.txt\",\"label\":\"Red\",\"at\":5}\n");
+        for n in 0..glint_model::marks::lines::BESIDE_MAX_LINES {
+            writeln!(text, "{{\"name\":\"gone {n}.txt\",\"label\":\"Red\"}}").unwrap();
+        }
+        std::fs::write(dir.join(".glint-marks"), &text).unwrap();
+        let out = set(&[&a, &b], &label("Blue"), &w);
+        assert_eq!(out[0].after, Err(NotMarked::BesideTooBig));
+        assert_eq!(out[1].after, Ok((marked("Blue"), Home::Ledger)));
+        assert_eq!(read_all(&[a.clone(), b], &w), [marked("Red"), marked("Blue")]);
+        assert!(l.lock().unwrap().get(&a).is_none());
+        assert_eq!(std::fs::read_to_string(dir.join(".glint-marks")).unwrap(), text);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A change to an item that isn't there is kept in the ledger, and the line beside it, which would hide it until
+    /// the next write of the sidecar, goes first.
+    #[test]
+    fn a_change_to_an_item_that_is_gone_takes_its_line_beside_out_and_shows() {
+        let dir = folder();
+        let l = ledger_in(&dir);
+        let w = world(&l, &none);
+        let (a, b) = (file(&dir, "a.txt"), file(&dir, "b.txt"));
+        set(&[&a, &b], &label("Red"), &w);
+        std::fs::remove_file(&a).unwrap();
+        let out = set(&[&a], &label("Blue"), &w);
+        assert_eq!(out[0].after, Ok((marked("Blue"), Home::Ledger)));
+        assert_eq!(read_all(&[a.clone(), b.clone()], &w), [marked("Blue"), marked("Red")]);
+        file(&dir, "a.txt");
+        assert_eq!(read_all(&[a], &w), [marked("Blue")]);
+        assert!(!sidecar_text(&dir).contains("a.txt"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
