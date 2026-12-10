@@ -40,11 +40,12 @@ pub(super) fn start_tray(cx: &mut App, in_tray: bool) {
         // From the tray's own window procedure, outside GPUI: the window comes forward right here, while the
         // click still allows this process to (a posted job could lose that).
         open_main: Arc::new(reveal_main),
+        // The channel is unbounded, so a send fails only once the loop below has ended, as Glint quits.
         quick_search: Arc::new(move || {
-            let _ = quick.try_send(TrayAsk::QuickSearch);
+            quick.try_send(TrayAsk::QuickSearch).ok();
         }),
         quit: Arc::new(move || {
-            let _ = asks.try_send(TrayAsk::Quit);
+            asks.try_send(TrayAsk::Quit).ok();
         }),
     });
     if !ready {

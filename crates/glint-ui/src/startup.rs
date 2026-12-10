@@ -303,9 +303,9 @@ fn start_after_first_folder(
             if services.contains(&Service::SearchServiceUpdate)
                 && let Some(main) = main_window(cx)
             {
-                let _ = main.update(cx, |_, window, cx| {
-                    crate::notices::service_update(window, cx);
-                });
+                // The main window is gone only as Glint quits, and the next start looks at the service again.
+                main.update(cx, |_, window, cx| crate::notices::service_update(window, cx))
+                    .ok();
             }
             if services.contains(&Service::Background) {
                 start_background(cx);
@@ -514,7 +514,9 @@ fn when_operations_done(cx: &mut App, then: AfterOperations) {
         }
         let wait = cx.remove_global::<OperationsWait>();
         if let Some(main) = main_window(cx) {
-            let _ = main.update(cx, |_, window, cx| window.remove_notification::<UpdateWaitingToast>(cx));
+            // A window that is gone took its notices with it.
+            main.update(cx, |_, window, cx| window.remove_notification::<UpdateWaitingToast>(cx))
+                .ok();
         }
         for then in wait.then {
             then(cx);
@@ -545,9 +547,11 @@ fn ask_quit_for_update(cx: &mut App, go: Box<dyn FnOnce(&mut App)>) {
     };
     match main_window(cx) {
         Some(main) if copying(cx) => {
-            let _ = main.update(cx, move |_, window, cx| {
+            // The main window is gone only as Glint quits. `go` is then dropped unasked, as on no.
+            main.update(cx, move |_, window, cx| {
                 ask_before_quitting(window, cx, Rc::new(move |_, cx| run(cx)));
-            });
+            })
+            .ok();
         }
         _ => run(cx),
     }
@@ -569,7 +573,9 @@ fn start_updater(cx: &mut App, in_tray: bool) {
     let updater = crate::updater::init(cx, source, hooks, in_tray, auto);
     cx.subscribe(&updater, |_, event, cx| {
         if let Some(main) = main_window(cx) {
-            let _ = main.update(cx, |_, window, cx| crate::updater::show(event, window, cx));
+            // The main window is gone only as Glint quits, with no one left to tell.
+            main.update(cx, |_, window, cx| crate::updater::show(event, window, cx))
+                .ok();
         }
     })
     .detach();
