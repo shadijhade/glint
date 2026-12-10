@@ -223,7 +223,7 @@ mod tests {
 
     #[test]
     fn windows_own_files_are_signed_by_microsoft_and_a_file_made_here_is_not_signed() {
-        let windows = std::env::var_os("SystemRoot").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
+        let windows = PathBuf::from(std::env::var_os("SystemRoot").expect("SystemRoot is set"));
         let kernel32 = windows.join("System32").join("kernel32.dll");
         let own = verify_file(&kernel32);
         let verdict = if own.status.is_ok() {
