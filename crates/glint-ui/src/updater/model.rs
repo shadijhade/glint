@@ -635,9 +635,12 @@ impl Updater {
         self.install_if_untouched(cx);
     }
 
-    /// The window came to the front: nobody waits unseen any more, and after a long time away Glint looks again.
+    /// The window came to the front: nobody waits unseen any more, and after a long time away Glint looks again. An
+    /// update whose install waited for start-up to settle is told about now.
     pub(super) fn window_shown(&mut self, cx: &mut Context<Self>) {
-        self.tray.untouched = false;
+        if std::mem::replace(&mut self.tray.untouched, false) && self.tray.install_later {
+            self.announce(cx);
+        }
         if self
             .since(self.last_check)
             .is_some_and(|away| away >= LOOK_AGAIN_AFTER_AWAY)
@@ -1331,7 +1334,8 @@ impl Updater {
 
     /// After a start in the tray, while nobody has opened the window: a ready update installs now, silently, and
     /// Glint starts again in the tray (a Scoop copy's goes to Scoop), unless something is going on or another Glint
-    /// process runs. Start-up settles first ([`SETTLE`]). True when it is installing, or will be shortly.
+    /// process runs. Start-up settles first ([`SETTLE`]), and an update that can't install by then is told about.
+    /// True when it is installing, or will be shortly, so the caller says nothing.
     fn install_if_untouched(&mut self, cx: &mut Context<Self>) -> bool {
         if !self.tray.untouched || !self.auto || crate::platform::secondary::is_secondary() {
             return false;
@@ -1356,7 +1360,9 @@ impl Updater {
                     cx.background_executor().timer(wait).await;
                     let _ = this.update(cx, |this, cx| {
                         this.tray.install_later = false;
-                        this.install_if_untouched(cx);
+                        if !this.install_if_untouched(cx) {
+                            this.announce(cx);
+                        }
                     });
                 })
                 .detach();
@@ -1365,6 +1371,29 @@ impl Updater {
         }
         self.launch(Relaunch::Tray, cx);
         true
+    }
+
+    /// Tells once about the offer whose notice was held back while its install after a start in the tray waited for
+    /// start-up to settle: the update that is in and checked, or Scoop's.
+    fn announce(&mut self, cx: &mut Context<Self>) {
+        let Some(offer) = &self.offer else {
+            return;
+        };
+        let version = offer.available.version.clone();
+        let event = match &offer.stage {
+            Stage::Ready(_) => UpdaterEvent::Ready {
+                version: version.clone(),
+                waits: self.waits(),
+            },
+            Stage::Idle if self.config.policy == Policy::Scoop => UpdaterEvent::Found {
+                version: version.clone(),
+                offer: Offer::Scoop,
+            },
+            _ => return,
+        };
+        if self.first_notice(&version, cx) {
+            cx.emit(event);
+        }
     }
 }
 

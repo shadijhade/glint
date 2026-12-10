@@ -327,6 +327,73 @@ fn after_a_start_in_the_tray_an_update_installs_before_anyone_looks(cx: &mut Tes
     let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
+/// A rig started in the tray, with 0.99.0 in and checked within start-up's first seconds: its install waits for
+/// start-up to settle, and nothing is said meanwhile.
+fn ready_while_start_up_settles(cx: &mut TestAppContext) -> Rig {
+    let rig = rig_with(
+        cx,
+        Setup {
+            in_tray: true,
+            ..Setup::new(Policy::SelfUpdating, "0.9.5").auto()
+        },
+    );
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    check(cx, &rig, false);
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
+    idle(cx);
+    assert!(rig.events.borrow().is_empty(), "{:?}", rig.events.borrow());
+    rig
+}
+
+/// Start-up has settled, by the wall clock and the timers.
+fn let_start_up_settle(cx: &mut TestAppContext) {
+    turn_clock(SETTLE);
+    cx.executor().advance_clock(SETTLE);
+    idle(cx);
+}
+
+#[gpui_kit::test]
+fn an_update_waiting_for_start_up_to_settle_is_told_when_the_window_opens(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = ready_while_start_up_settles(cx);
+    let told = |rig: &Rig| {
+        matches!(
+            rig.events.borrow().as_slice(),
+            [UpdaterEvent::Ready { version, waits: Some(Waits::Quit) }] if version == "0.99.0"
+        )
+    };
+    cx.update(|cx| rig.updater.update(cx, Updater::window_shown));
+    assert!(told(&rig), "{:?}", rig.events.borrow());
+    // Once start-up has settled, nothing installs, and nothing is said again.
+    let_start_up_settle(cx);
+    assert!(runs(&rig).is_empty(), "someone is looking");
+    assert!(told(&rig), "{:?}", rig.events.borrow());
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
+fn an_update_that_could_not_install_once_start_up_settled_is_told(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = ready_while_start_up_settles(cx);
+    rig.busy.set(true);
+    let_start_up_settle(cx);
+    assert!(runs(&rig).is_empty(), "a copy is running");
+    assert!(
+        matches!(
+            rig.events.borrow().as_slice(),
+            [UpdaterEvent::Ready { version, waits: Some(Waits::Quit) }] if version == "0.99.0"
+        ),
+        "{:?}",
+        rig.events.borrow()
+    );
+    // Once nothing goes on, it installs unseen as before.
+    rig.busy.set(false);
+    tick(cx, &rig);
+    settle(cx, |_| *rig.quit.borrow() == 1);
+    assert_eq!(runs(&rig)[0].1, "/S /UPDATE /R /ARGS --tray");
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
 #[gpui_kit::test]
 fn an_update_waits_once_the_window_was_opened_or_while_something_goes_on(cx: &mut TestAppContext) {
     let _guard = testing::lock();

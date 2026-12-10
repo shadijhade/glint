@@ -206,6 +206,41 @@ fn an_install_that_did_not_take_waits_for_restart_now(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn an_update_through_scoop_held_back_after_a_start_in_the_tray_is_told_when_the_window_opens(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let dir = temp_dir("scoop-tray");
+    let rig = rig_with(
+        cx,
+        Setup {
+            scoop: Some(scoop_copy(&dir, "0.9.5")),
+            dir: Some(dir),
+            in_tray: true,
+            ..Setup::new(Policy::Scoop, "0.9.5").auto()
+        },
+    );
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    // Found within start-up's first seconds: it goes to Scoop once start-up settles, and nothing is said.
+    check(cx, &rig, false);
+    idle(cx);
+    assert!(rig.events.borrow().is_empty(), "{:?}", rig.events.borrow());
+    cx.update(|cx| rig.updater.update(cx, Updater::window_shown));
+    assert!(
+        matches!(
+            rig.events.borrow().as_slice(),
+            [UpdaterEvent::Found { version, offer: Offer::Scoop }] if version == "0.99.0"
+        ),
+        "{:?}",
+        rig.events.borrow()
+    );
+    turn_clock(SETTLE);
+    cx.executor().advance_clock(SETTLE);
+    idle(cx);
+    assert!(lock(&rig.recorded.spawned).is_empty(), "someone is looking");
+    assert_eq!(rig.events.borrow().len(), 1, "said once");
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
 fn an_install_that_took_is_forgotten(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let rig = rig(cx, Policy::SelfUpdating, "0.99.0", false);
