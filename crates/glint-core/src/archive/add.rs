@@ -13,6 +13,7 @@ use super::read::{Format, MAX_ENTRIES, zip_failure, zip_name};
 use super::tree::clean_path;
 use super::{Failure, Skipped, is_inside, locate};
 use crate::fsx::{self, Transient};
+use glint_model::english;
 use glint_model::marks::BESIDE_NAME;
 use glint_model::marks::lines::{BESIDE_MAX_BYTES, Beside, Line, read_beside};
 use glint_model::paths::into_text;
@@ -50,6 +51,12 @@ pub enum Error {
     /// them, and a line there may mark a new item that takes its name.
     #[error("The archive's marks file is too big to change, so nothing was added")]
     MarksTooBig,
+    /// The archive's top `.glint-marks` isn't UTF-8. A merged one would write its lines with replacement characters.
+    #[error(
+        "{}",
+        crate::said(english!("The archive's marks file isn't text Glint can read, so nothing was added"), &[])
+    )]
+    MarksNotText,
     /// The new archive didn't read back as it was written.
     #[error("The new archive didn't read back as it was written, so the archive was left as it was")]
     Mismatch,
@@ -248,18 +255,38 @@ fn is_top_marks(path: &str) -> bool {
     matches!(clean_path(path).as_slice(), [name] if name.eq_ignore_ascii_case(BESIDE_NAME))
 }
 
-/// The lines of the archive's top `.glint-marks` entries, from their `texts`, each read to one byte past the cap
+/// The archive's top `.glint-marks` entries, read as one.
+#[derive(Debug)]
+struct Top {
+    /// Their lines, and the lines that can't be read, which a merge keeps as they are.
+    beside: Beside,
+    /// Whether an entry isn't UTF-8. Its lines are read with replacement characters, enough to tell the names they
+    /// mark, and a merge that would write them is refused.
+    not_text: bool,
+}
+
+/// The archive's top `.glint-marks` entries, from their `texts`, each read to one byte past the cap
 /// ([`MARKS_READ`]). None when it has none.
-fn read_top_marks(texts: Vec<Vec<u8>>) -> Option<Beside> {
-    let mut read = texts
-        .into_iter()
-        .map(|text| read_beside(&String::from_utf8_lossy(&text)));
-    let mut beside = read.next()?;
+fn read_top_marks(texts: Vec<Vec<u8>>) -> Option<Top> {
+    let mut read = texts.into_iter().map(|text| match String::from_utf8(text) {
+        Ok(text) => Top {
+            beside: read_beside(&text),
+            not_text: false,
+        },
+        Err(error) => Top {
+            beside: read_beside(&String::from_utf8_lossy(error.as_bytes())),
+            not_text: true,
+        },
+    });
+    let mut top = read.next()?;
     for more in read {
-        beside.lines.extend(more.lines);
-        beside.past_caps |= more.past_caps;
+        top.beside.lines.extend(more.beside.lines);
+        top.beside.unread.extend(more.beside.unread);
+        top.beside.refused += more.beside.refused;
+        top.beside.past_caps |= more.beside.past_caps;
+        top.not_text |= more.not_text;
     }
-    Some(beside)
+    Some(top)
 }
 
 /// How much of a top `.glint-marks` entry is read: one byte past the cap, so one that goes past it is told
@@ -275,21 +302,25 @@ type MarksEntries = Vec<(String, Vec<u8>)>;
 ///
 /// # Errors
 ///
-/// [`Error::MarksTooBig`] when `top` goes past the caps of what is read.
+/// [`Error::MarksTooBig`] when `top` goes past the caps of what is read, and [`Error::MarksNotText`] when it isn't
+/// UTF-8 and the merged entry would take its place.
 fn merged_marks(
     mut lines: BTreeMap<&str, Vec<Line>>,
-    top: Option<Beside>,
+    top: Option<Top>,
     items: &[Item],
 ) -> Result<(MarksEntries, bool), Error> {
-    if top.as_ref().is_some_and(|top| top.past_caps) {
+    let (mut beside, not_text) = top.map_or_else(|| (Beside::default(), false), |top| (top.beside, top.not_text));
+    if beside.past_caps {
         return Err(Error::MarksTooBig);
     }
     let added = lines.remove("").unwrap_or_default();
     let taken = top_names(items.iter().map(|i| i.name.as_str()));
-    let mut beside = top.unwrap_or_default();
     let before = beside.lines.len();
     beside.lines.retain(|line| !taken.contains(&line.name.to_lowercase()));
     let replaced = !added.is_empty() || beside.lines.len() != before;
+    if replaced && not_text {
+        return Err(Error::MarksNotText);
+    }
     beside.lines.extend(added);
     let mut entries = marks_entries(lines);
     if replaced && !beside.lines.is_empty() {
@@ -995,6 +1026,80 @@ mod tests {
             assert_eq!(fs::read(&zip).unwrap(), before);
         }
         assert_eq!(fs::read_dir(&*dir).unwrap().count(), 3, "no temp file is left");
+    }
+
+    /// The bytes of the entry `name` of the zip, as it holds them.
+    fn entry_bytes(zip: &Path, name: &str) -> Vec<u8> {
+        let mut zip = ZipArchive::new(File::open(zip).unwrap()).unwrap();
+        let mut bytes = Vec::new();
+        zip.by_name(name).unwrap().read_to_end(&mut bytes).unwrap();
+        bytes
+    }
+
+    /// A top `.glint-marks` that isn't UTF-8 stays as it is stored when nothing new goes into it, and a merge that
+    /// would write it again is refused. It was read with replacement characters and written back with them.
+    #[test]
+    fn a_zip_whose_top_marks_arent_utf8_keeps_them_whole_or_is_left_as_it_was() {
+        let dir = Scratch::new("add-zip-marks-not-text");
+        let zip = dir.join("bundle.zip");
+        // "café" in Latin-1, as another program may write it.
+        let top: &[u8] = b"{\"glint-marks\":1}\n{\"name\":\"b.txt\",\"comment\":\"caf\xe9\"}\n";
+        write_zip(&zip, &[("b.txt", b"b"), (".glint-marks", top)]);
+        let plain = dir.join("c.txt");
+        fs::write(&plain, "c").unwrap();
+        add(&[&plain], &zip).unwrap();
+        assert_eq!(entry_bytes(&zip, ".glint-marks"), top);
+
+        let marked = dir.join("a.txt");
+        fs::write(&marked, "a").unwrap();
+        mark(&marked, Some("Red"), &[], None);
+        let before = fs::read(&zip).unwrap();
+        let result = add(&[&marked], &zip);
+        assert!(
+            matches!(result, Err(ArchiveError::Add(Error::MarksNotText))),
+            "{result:?}"
+        );
+        assert_eq!(fs::read(&zip).unwrap(), before);
+        assert_eq!(fs::read_dir(&*dir).unwrap().count(), 3, "no temp file is left");
+    }
+
+    /// A merge keeps the lines it can't read of every top `.glint-marks`, as they are. Only the first entry's were
+    /// kept.
+    #[test]
+    fn a_merge_keeps_the_lines_it_cannot_read_of_every_top_marks_entry() {
+        let dir = Scratch::new("add-zip-marks-unread");
+        let zip = dir.join("bundle.zip");
+        let first = "{\"glint-marks\":1}\nnot a line of the first\n{\"name\":\"b.txt\",\"label\":\"Blue\"}\n";
+        let second = "{\"glint-marks\":1}\nnot a line of the second\n";
+        write_zip(
+            &zip,
+            &[
+                ("b.txt", b"b"),
+                (".glint-marks", first.as_bytes()),
+                (".GLINT-MARKS", second.as_bytes()),
+            ],
+        );
+        let marked = dir.join("a.txt");
+        fs::write(&marked, "a").unwrap();
+        mark(&marked, Some("Red"), &[], None);
+        add(&[&marked], &zip).unwrap();
+        let text = zip_text(&zip, ".glint-marks").unwrap();
+        assert_eq!(
+            read_beside(&text).unread,
+            ["not a line of the first", "not a line of the second"]
+        );
+        assert_eq!(
+            lines_of(&text),
+            [
+                ("a.txt".to_string(), marks(Some("Red"), &[])),
+                ("b.txt".to_string(), marks(Some("Blue"), &[]))
+            ]
+        );
+        assert_eq!(
+            zip_text(&zip, ".GLINT-MARKS"),
+            None,
+            "the merged entry takes the place of both"
+        );
     }
 
     #[test]
