@@ -33,6 +33,7 @@ pub use rename::{
 use crate::actions;
 use crate::components::autoscroll::{self, Autoscroll};
 use crate::components::file_grid::thumbnail::{self, Thumbnails};
+use crate::components::read_ahead::ReadAhead;
 use crate::components::row_facts::{self, Media, RowFacts, Want};
 use crate::components::seen_listing::SeenListing;
 use crate::explorer::{
@@ -56,13 +57,9 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use typeahead::TypeAhead;
 
-/// How long the arrow keys rest on a folder before it is read ahead. Its row says what is in it as soon as it has been
-/// read, so the wait is what is felt: long enough that holding an arrow key down reads nothing on the way, and no
-/// longer.
-const PREFETCH_AFTER: Duration = Duration::from_millis(80);
 /// More files than this asked to open at once need the person's say-so (`files.length > 10`).
 const OPEN_MANY_ASKS_ABOVE: usize = 10;
 /// Selections up to this many items have their tags read (the Tags submenu's checks need them, and the rows may be
@@ -486,7 +483,8 @@ pub struct FileList {
     saved_top: f32,
     /// The scroll was just restored: the focused row is not scrolled to (`restoring`).
     restoring: bool,
-    prefetch: Option<Task<()>>,
+    /// The folder the keyboard is on, read ahead after a moment.
+    read_ahead: ReadAhead,
     /// The pointer rests on a row: the wait before its item is looked at ahead (`aware::rest_on`).
     resting: Option<Task<()>>,
     /// The folder the pointer is on, while it is: only its row builds the words of what it holds, since only a
@@ -546,7 +544,7 @@ impl FileList {
         let viewer = cx.entity_id();
         let facts = row_facts::shared(cx);
         let subscriptions = Self::subscribe(&explorer, &thumbs, &facts, &focus, viewer, window, cx);
-        Self {
+        let mut list = Self {
             pane,
             explorer,
             focus,
@@ -564,7 +562,7 @@ impl FileList {
             press: None,
             saved_top: 0.,
             restoring: false,
-            prefetch: None,
+            read_ahead: ReadAhead::default(),
             resting: None,
             hovered_folder: None,
             expanded_at: None,
@@ -588,7 +586,9 @@ impl FileList {
             #[cfg(test)]
             pretend_renaming: None,
             _subscriptions: subscriptions,
-        }
+        };
+        list.follow(window, cx);
+        list
     }
 
     /// What the list listens to: the explorer's changes, the thumbnails and facts that arrive, the settings, and
@@ -605,7 +605,7 @@ impl FileList {
         let mut subscriptions = vec![
             // Anything the explorer changes redraws; the kinds of change that make the rows different also say so.
             cx.observe(explorer, |_, _, cx| cx.notify()),
-            cx.subscribe(explorer, |this, _, event: &ExplorerEvent, cx| {
+            cx.subscribe_in(explorer, window, |this, _, event: &ExplorerEvent, window, cx| {
                 // Another tab's rows are another list's (with two panes, every folder opened in one had the other
                 // go through its rows again for the biggest size). A tab this list is about to show isn't missed:
                 // showing another tab makes it work everything out anyway.
@@ -629,6 +629,8 @@ impl FileList {
                 if matches!(event, ExplorerEvent::CutChanged | ExplorerEvent::PrefetchReady) {
                     cx.notify();
                 }
+                // What follows from the tab changing is done as it changes, not while drawing.
+                this.follow(window, cx);
             }),
             // A picture arrived, or one was let go of.
             cx.observe(thumbs, |_, _, cx| cx.notify()),
@@ -830,18 +832,18 @@ impl FileList {
     }
 
     /// Another tab, folder or search is shown: it has its own place in the list, and its own typing.
-    fn open_place(&mut self, view: &TabView, window: &mut Window, cx: &mut Context<Self>) {
-        let top = self.explorer.read(cx).saved_scroll(view.id, &view.place);
+    fn open_place(&mut self, tab: TabId, place: String, window: &mut Window, cx: &mut Context<Self>) {
+        let top = self.explorer.read(cx).saved_scroll(tab, &place);
         self.scroll.0.borrow().base_handle.set_offset(point(px(0.), px(-top)));
         self.saved_top = top;
         self.restoring = top > 0.;
         self.typeahead.clear();
         self.press = None;
         self.end_rename(window, cx);
-        self.shown.tab = Some(view.id);
-        self.shown.place.clone_from(&view.place);
+        self.shown.tab = Some(tab);
         self.shown.focus = None;
         self.shown.scrolled_to = None;
+        self.read_ahead.forget();
         self.dirty = true;
         self.marquee = None;
         self.autoscroll = None;
@@ -849,12 +851,13 @@ impl FileList {
         // timed from here.
         self.thumbs_shown.set(0);
         if state::settings(cx).preview.list_thumbnails {
-            let (lane, place) = (view.id.to_string(), view.place.clone());
+            let lane = tab.to_string();
             self.thumbs.update(cx, |thumbs, cx| {
                 thumbs.forget_lane(&lane, cx);
                 thumbs.time(&lane, &place, cx);
             });
         }
+        self.shown.place = place;
     }
 
     /// The grid gave way to the list: the item the zoom was over is brought to where the grid had it.
@@ -879,12 +882,52 @@ impl FileList {
         }
     }
 
-    /// What changed since the last frame, worked out once: the scroll place of another folder, the rename
-    /// box, the biggest size, the focused row's position and the scroll that keeps it in view.
-    fn sync(&mut self, view: &TabView, window: &mut Window, cx: &mut Context<Self>) {
-        if self.shown.tab != Some(view.id) || self.shown.place != view.place {
-            self.open_place(view, window, cx);
+    /// The explorer changed: what follows from the pane's tab is done here, not while drawing. Another tab, folder or
+    /// search has its own place opened, the rename box follows the tab, and the folder the keyboard landed on is
+    /// read ahead.
+    fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let place = {
+            let explorer = self.explorer.read(cx);
+            explorer
+                .pane_tab(self.pane)
+                .map(|tab| (tab.id, format!("{}:list", tab.view_key())))
+        };
+        let Some((tab, place)) = place else { return };
+        if self.shown.tab != Some(tab) || self.shown.place != place {
+            self.open_place(tab, place, window, cx);
         }
+        self.follow_rename(window, cx);
+        self.read_ahead.follow(&self.explorer, self.pane, cx);
+    }
+
+    /// The rename box follows `Tab::renaming`: opened on the item it names once the list has its row, closed when
+    /// the tab stops renaming.
+    fn follow_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let explorer = self.explorer.read(cx);
+        let Some(tab) = explorer.pane_tab(self.pane) else {
+            return;
+        };
+        let renaming = tab.renaming.as_deref();
+        #[cfg(test)]
+        let renaming = renaming.or(self.pretend_renaming.as_deref());
+        let current = self.rename.as_ref().map(|rename| rename.path.as_path());
+        match renaming {
+            Some(path) if current != Some(path) => {
+                let Some(entry) = tab.rows.iter().find(|entry| entry.path == path) else {
+                    return;
+                };
+                let (path, name, dir) = (entry.path.clone(), entry.name.clone(), entry.dir);
+                self.start_rename(&path, &name, dir, window, cx);
+            }
+            None if current.is_some() => self.end_rename(window, cx),
+            _ => {}
+        }
+    }
+
+    /// What changed since the last frame, worked out once: the biggest size, the focused row's position and the
+    /// scroll that keeps it in view, and the scroll place kept for the tab. The place is saved from here because the
+    /// list's scroll moves as it is laid out (a row scrolled into view lands then), with no notice of its own.
+    fn sync(&mut self, view: &TabView, window: &mut Window, cx: &mut Context<Self>) {
         if self.dirty {
             self.dirty = false;
             self.shown.max_size = cells::biggest(
@@ -925,21 +968,6 @@ impl FileList {
                 self.scroll.scroll_to_item(line, ScrollStrategy::Nearest);
             }
             self.shown.scrolled_to = focus_index;
-            // The arrow keys landing on a folder read it ahead: Enter is likely next.
-            self.prefetch = focus_index
-                .and_then(|index| view.rows.get(index))
-                .filter(|entry| entry.dir)
-                .map(|entry| entry.path.clone())
-                .map(|path| {
-                    cx.spawn(async move |this, cx| {
-                        cx.background_executor().timer(PREFETCH_AFTER).await;
-                        this.update(cx, |this, cx| {
-                            this.explorer
-                                .update(cx, |explorer, cx| explorer.prefetch_folder(&path, cx));
-                        })
-                        .ok();
-                    })
-                });
         }
 
         // Where the list is scrolled is kept per tab and place.
@@ -949,18 +977,6 @@ impl FileList {
             let (id, place) = (view.id, view.place.clone());
             self.explorer
                 .update(cx, |explorer, _| explorer.save_scroll(id, &place, top));
-        }
-
-        // The rename box follows `Tab::renaming`.
-        match (&view.renaming, &self.rename) {
-            (Some(path), current) if current.as_ref().map(|r| r.path.as_path()) != Some(path.as_path()) => {
-                if let Some(entry) = view.rows.iter().find(|e| &e.path == path) {
-                    let (path, name, dir) = (entry.path.clone(), entry.name.clone(), entry.dir);
-                    self.start_rename(&path, &name, dir, window, cx);
-                }
-            }
-            (None, Some(_)) => self.end_rename(window, cx),
-            _ => {}
         }
     }
 

@@ -24,6 +24,7 @@ pub mod panel_header;
 pub mod peek_card;
 pub mod preview;
 pub mod quick_search;
+pub(crate) mod read_ahead;
 pub mod readme;
 pub mod row_facts;
 pub(crate) mod seen_listing;

@@ -12,6 +12,7 @@ use glint_model::num::nearest_f64;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{InputEvent as _, Modifiers, TestAppContext, VisualTestContext};
 use std::cell::{Cell, RefCell};
+use std::time::Duration;
 
 mod diff_marks;
 
@@ -400,13 +401,15 @@ fn the_context_menu_is_asked_for_with_the_item_selected(cx: &mut TestAppContext)
 impl Ui {
     /// Makes the explorer say `path` is being renamed, as its rename part will.
     fn rename(&mut self, path: Option<&str>) {
-        let path = path.map(PathBuf::from);
-        self.list.update(&mut self.visual, |list, cx| {
-            list.pretend_renaming = path;
-            cx.notify();
+        let (path, list) = (path.map(PathBuf::from), self.list.clone());
+        self.visual.update(|window, cx| {
+            list.update(cx, |list, cx| {
+                list.pretend_renaming = path;
+                list.follow(window, cx);
+                cx.notify();
+            });
         });
-        // One frame makes the box, the next focuses it.
-        self.frame();
+        // The box is made at once; it takes the keyboard once the window has settled, and a frame draws it.
         self.frame();
     }
 }

@@ -29,6 +29,7 @@ use crate::actions::{GridLarger, GridReset, GridSmaller, OpenInNewTab, OpenItem,
 use crate::components::autoscroll::{self, Autoscroll, Autoscrolls};
 use crate::components::file_list::calm::Eased;
 use crate::components::file_list::lego;
+use crate::components::read_ahead::ReadAhead;
 use crate::components::row_facts::{self, RowFacts};
 use crate::explorer::{self, Explorer, ExplorerEvent, Rows, Selection, TabId};
 use crate::kit::prelude::*;
@@ -47,9 +48,6 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use thumbnail::Thumbnails;
-
-/// How long the keyboard rests on a folder before it is read ahead, as the list waits.
-const PREFETCH_AFTER: Duration = Duration::from_millis(80);
 
 /// How far a press on a tile moves, in pixels, before it becomes a drag.
 const DRAG_AFTER: f32 = 6.0;
@@ -238,8 +236,8 @@ pub struct FileGrid {
     press: Option<Press>,
     /// The pointer rests on a tile: the wait before its item is looked at ahead (`aware::rest_on`).
     resting: Option<Task<()>>,
-    /// The keyboard is on a folder: the wait before it is read ahead (Enter is likely next).
-    prefetch: Option<Task<()>>,
+    /// The folder the keyboard is on, read ahead after a moment.
+    read_ahead: ReadAhead,
     /// The tags of the tiles: the dots.
     facts: Entity<RowFacts>,
     /// The tiles the tags were last asked for, so a frame that draws the same ones asks nothing again.
@@ -279,7 +277,7 @@ pub struct FileGrid {
 impl FileGrid {
     /// A grid for pane `pane` (0 is the left or only pane). Its thumbnails come from the app's thumbnail service
     /// ([`thumbnail::thumbnails`], made on first use).
-    pub fn new(pane: usize, _window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(pane: usize, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let explorer = explorer::explorer(cx);
         let thumbs = thumbnail::thumbnails(cx);
         let facts = row_facts::shared(cx);
@@ -297,7 +295,7 @@ impl FileGrid {
             }),
             // The tile size, the text size.
             cx.observe_global::<state::UiState>(|_, cx| cx.notify()),
-            cx.subscribe(&explorer, |this, _, event: &ExplorerEvent, cx| {
+            cx.subscribe_in(&explorer, window, |this, _, event: &ExplorerEvent, window, cx| {
                 if matches!(event, ExplorerEvent::TabsChanged | ExplorerEvent::PaneFocused) {
                     this.stop_pointer();
                     cx.notify();
@@ -316,13 +314,15 @@ impl FileGrid {
                 ) {
                     this.asked.take();
                 }
+                // What follows from the tab changing is done as it changes, not while drawing.
+                this.follow(window, cx);
             }),
         ];
         let service = thumbs.clone();
         subscriptions.push(cx.on_release(move |_, cx| {
             service.update(cx, |thumbs, cx| thumbs.release(id, cx));
         }));
-        Self {
+        let mut grid = Self {
             pane,
             explorer,
             eased: Eased::default(),
@@ -347,7 +347,7 @@ impl FileGrid {
             scroll_ahead: ahead::ScrollAhead::default(),
             press: None,
             resting: None,
-            prefetch: None,
+            read_ahead: ReadAhead::default(),
             facts,
             asked,
             marquee: None,
@@ -365,7 +365,16 @@ impl FileGrid {
             sort_bar: ScrollHandle::new(),
             sort_bar_shows: None,
             _subscriptions: subscriptions,
-        }
+        };
+        grid.follow(window, cx);
+        grid
+    }
+
+    /// The explorer changed: what follows from the pane's tab is done here, not while drawing. The rename box
+    /// follows the tab, and the folder the keyboard landed on is read ahead.
+    fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.follow_rename(window, cx);
+        self.read_ahead.follow(&self.explorer, self.pane, cx);
     }
 
     /// Where the tile of `path` is drawn, among the tiles drawn last: where a flight into a folder begins and one
@@ -566,7 +575,6 @@ struct PaneView {
     /// The sizes are being measured now.
     measuring: bool,
     diffs: Option<Arc<explorer::Comparison>>,
-    renaming: Option<PathBuf>,
     /// Why there is nothing to show, when there is nothing.
     empty: Option<empty::Empty>,
 }
@@ -611,16 +619,9 @@ impl Render for FileGrid {
         if let Some(empty::Empty::Recent { off }) = &mut pane.empty {
             *off = crate::components::file_list::asks::recent_is_off(cx);
         }
-        // The rename box follows the tab's `renaming`: the item it names, as the grid has it.
-        let find_renamed = |path: &Path| {
-            let entry = pane.rows.iter().find(|entry| entry.path == path)?;
-            Some((entry.path.clone(), entry.name.clone(), entry.dir))
-        };
-        self.sync_rename(pane.renaming.as_deref(), find_renamed, window, cx);
-
         let measured = self.measure(&pane, window, cx);
         self.keep_scroll(&pane, &measured, cx);
-        self.follow_focus(&pane, &measured, cx);
+        self.follow_focus(&pane, &measured);
         self.track_scroll(&pane, &measured, cx);
 
         // Files dragged over the grid light the folder tile they would go into, or the whole grid; a drag that has

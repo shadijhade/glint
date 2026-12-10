@@ -124,22 +124,22 @@ impl FileGrid {
         });
     }
 
-    /// The box follows `Tab::renaming`: opened on the item it names (when the grid shows it), closed when the
-    /// tab stops renaming. `entry` is that item as the grid holds it: its path, name and whether it is a folder.
-    pub(super) fn sync_rename(
-        &mut self,
-        renaming: Option<&Path>,
-        entry: impl FnOnce(&Path) -> Option<(PathBuf, String, bool)>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    /// The box follows `Tab::renaming`: opened on the item it names (once the grid has its tile), closed when the
+    /// tab stops renaming.
+    pub(super) fn follow_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let explorer = self.explorer.read(cx);
+        let Some(tab) = explorer.pane_tab(self.pane) else {
+            return;
+        };
         let current = self.rename.as_ref().map(|rename| rename.path.as_path());
-        match renaming {
+        match tab.renaming.as_deref() {
             Some(path) if current != Some(path) => {
                 // Another item than the box is for: that box is over (it had its say when it lost the keyboard).
-                if let Some((path, name, dir)) = entry(path) {
-                    self.start_rename(&path, &name, dir, window, cx);
-                }
+                let Some(entry) = tab.rows.iter().find(|entry| entry.path == path) else {
+                    return;
+                };
+                let (path, name, dir) = (entry.path.clone(), entry.name.clone(), entry.dir);
+                self.start_rename(&path, &name, dir, window, cx);
             }
             None if current.is_some() => self.end_rename(window, cx),
             _ => {}

@@ -3,8 +3,8 @@
 
 use super::{
     App, Cell, Context, DropOver, FileGrid, GridLayout, LAST_WIDTH, Measured, Metrics, MouseDownEvent, MouseUpEvent,
-    PREFETCH_AFTER, PaneView, Path, Rc, SortPlace, SortScope, Window, ahead, empty, grid_columns, handler, keep_place,
-    lego, nearest_f32, place_of, state, theme, tile, tile_layout, top_of,
+    PaneView, Path, Rc, SortPlace, SortScope, Window, ahead, empty, grid_columns, handler, keep_place, lego,
+    nearest_f32, place_of, state, theme, tile, tile_layout, top_of,
 };
 
 impl FileGrid {
@@ -79,7 +79,6 @@ impl FileGrid {
             sizes: run.map(|run| run.sizes.clone()),
             measuring: run.is_some_and(|run| run.running),
             diffs,
-            renaming: tab.renaming.clone(),
             empty,
             view_key,
         })
@@ -183,7 +182,7 @@ impl FileGrid {
     }
 
     /// The focused item stays in view as the keyboard moves it.
-    pub(super) fn follow_focus(&mut self, pane: &PaneView, m: &Measured, cx: &mut Context<Self>) {
+    pub(super) fn follow_focus(&mut self, pane: &PaneView, m: &Measured) {
         let focus = pane.selection.focus().map(Path::to_path_buf);
         // The list gave way to the grid. Where the grid was left already shows the item the zoom was over: it
         // stays there, so going to the list and back comes back to the same place. Otherwise that item's row
@@ -208,23 +207,6 @@ impl FileGrid {
                 self.scroll_to_row(row / m.cols);
             }
             self.scrolled_to.clone_from(&focus);
-            // The arrow keys landing on a folder read it ahead: Enter is likely next.
-            self.prefetch = focus
-                .as_deref()
-                .and_then(|path| pane.rows.position_of(path))
-                .and_then(|at| pane.rows.get(at))
-                .filter(|entry| entry.dir)
-                .map(|entry| entry.path.clone())
-                .map(|path| {
-                    cx.spawn(async move |this, cx| {
-                        cx.background_executor().timer(PREFETCH_AFTER).await;
-                        this.update(cx, |this, cx| {
-                            this.explorer
-                                .update(cx, |explorer, cx| explorer.prefetch_folder(&path, cx));
-                        })
-                        .ok();
-                    })
-                });
         }
     }
 
