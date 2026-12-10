@@ -430,6 +430,28 @@ fn move_here_queues_the_basket_into_the_folder_shown_and_empties_it_and_copy_her
     );
 }
 
+/// A move the queue won't take moves nothing: the basket keeps what it holds. It was emptied all the same.
+#[gpui_kit::test]
+fn a_move_the_queue_refuses_keeps_the_basket(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    h.run(cx, |e, cx| {
+        e.add_to_basket(vec!["C:\\a\\one.txt".into(), "C:\\a\\two.txt".into()], cx);
+    });
+    assert!(h.go(cx, "C:\\c"));
+    h.disk.fail_queue(glint_core::queue::Error::Protected("C:\\c".into()));
+    h.task(cx, |e, cx| e.basket_to_here(JobKind::Move, cx));
+    assert_eq!(h.disk.queued(), []);
+    assert!(h.said().iter().any(|said| matches!(
+        said,
+        OpNotice::Failed {
+            what: Failing::Queue(JobKind::Move),
+            ..
+        }
+    )));
+    assert_eq!(h.read(cx, |e| e.basket().len()), 2, "nothing moved, so both stay");
+}
+
 #[gpui_kit::test]
 fn the_baskets_batch_rename_opens_with_what_it_holds_and_an_empty_basket_opens_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -580,6 +602,23 @@ fn paste_queued_adds_the_clipboard_to_the_copy_queue_and_a_cut_empties_it(cx: &m
         what: Failing::Queue(JobKind::Copy),
         message: "“C:\\a” can't go into itself".into()
     }));
+
+    // A cut the queue won't take moved nothing: it stays on the clipboard, for a paste somewhere else. It was
+    // forgotten all the same.
+    h.disk.set_clipboard(&["C:\\a\\two.txt"], true);
+    h.disk.fail_queue(glint_core::queue::Error::Protected("C:\\c".into()));
+    h.task(cx, |e, cx| e.paste_queued(Some(Path::new("C:\\c")), cx));
+    assert!(h.said().iter().any(|said| matches!(
+        said,
+        OpNotice::Failed {
+            what: Failing::Queue(JobKind::Move),
+            ..
+        }
+    )));
+    assert!(
+        h.disk.clipboard().is_some_and(|files| files.cut),
+        "the cut is still on the clipboard"
+    );
 }
 
 #[gpui_kit::test]

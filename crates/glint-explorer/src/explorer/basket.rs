@@ -7,8 +7,9 @@
 
 use super::model::Explorer;
 use super::nav::same_item;
-use super::ops_types::{JobKind, OpNotice};
-use super::queue::queue_in;
+use super::ops::notify_failed;
+use super::ops_types::{Failing, JobKind, OpNotice};
+use super::queue::queue_take;
 use super::types::ExplorerEvent;
 use glint_model::paths::{in_archive_path, is_recycle_bin, parent_path, same_path};
 use gpui_kit::{Context, Task};
@@ -93,7 +94,8 @@ impl Explorer {
     }
 
     /// "Move here" and "Copy here": what the basket holds goes into the folder shown, through the copy queue. A
-    /// move empties the basket (its items are not where they were); a copy keeps it for the next folder.
+    /// move the queue takes empties the basket (its items are not where they were); a copy keeps it for the next
+    /// folder, and so does a move the queue won't take, which is said.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn basket_to_here(&mut self, kind: JobKind, cx: &mut Context<Self>) -> Task<()> {
         let dest = self.current_dest();
@@ -116,14 +118,18 @@ impl Explorer {
             }
             // The basket holds its items as text.
             let sources = items.iter().map(PathBuf::from).collect();
-            queue_in(&this, cx, kind, sources, dest).await;
-            let moved = items;
-            if kind == JobKind::Move {
-                this.update(cx, |this, cx| {
-                    this.ops.basket.retain(|held| !moved.iter().any(|m| same_path(m, held)));
-                    cx.notify();
-                })
-                .ok();
+            match queue_take(&this, cx, kind, sources, dest).await {
+                // A move the queue won't take moves nothing: the basket keeps what it holds.
+                Err(error) => notify_failed(&this, cx, Failing::Queue(kind), error),
+                Ok(()) if kind == JobKind::Move => {
+                    let moved = items;
+                    this.update(cx, |this, cx| {
+                        this.ops.basket.retain(|held| !moved.iter().any(|m| same_path(m, held)));
+                        cx.notify();
+                    })
+                    .ok();
+                }
+                Ok(()) => {}
             }
         })
     }

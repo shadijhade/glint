@@ -7,8 +7,7 @@
 
 use super::errors::QueueError;
 use super::model::{Explorer, Prefs};
-use super::ops::notify_failed;
-use super::ops_types::{Failing, JobKind, MoveItem, OpNotice, UndoAction};
+use super::ops_types::{JobKind, MoveItem, OpNotice, UndoAction};
 use super::types::{ExplorerEvent, TabId};
 use glint_core::queue::JobView;
 use glint_model::format::plural;
@@ -17,11 +16,14 @@ use glint_model::paths::base_name;
 use gpui_kit::{AsyncApp, Context, WeakEntity};
 use std::path::{Path, PathBuf};
 
-/// Adds a copy or move to the queue and says the panel should show.
+/// Adds a copy or move to the queue and says the panel should show. A caller takes away what the job is for (the
+/// basket's items, a cut on the clipboard) only once the queue has taken it. With the window gone there is nothing to
+/// do it for: nothing is queued, and that is no error.
 ///
 /// # Errors
 ///
-/// Why the queue won't take the job (a folder this account may not change, a folder into itself…).
+/// Why the queue won't take the job (a folder this account may not change, a folder into itself…). Nothing is said:
+/// the caller says it, or lets Windows do the job instead.
 pub(super) async fn queue_take(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
@@ -37,20 +39,6 @@ pub(super) async fn queue_take(
     source.queue_add(kind, sources, dest, verify).await?;
     this.update(cx, |_, cx| cx.emit(ExplorerEvent::QueueOpened)).ok();
     Ok(())
-}
-
-/// A copy or move asked of the queue by name (Paste with the copy queue, the basket): added as [`queue_take`] adds
-/// it, and a queue that won't take it is said.
-pub(super) async fn queue_in(
-    this: &WeakEntity<Explorer>,
-    cx: &mut AsyncApp,
-    kind: JobKind,
-    sources: Vec<PathBuf>,
-    dest: PathBuf,
-) {
-    if let Err(error) = queue_take(this, cx, kind, sources, dest).await {
-        notify_failed(this, cx, Failing::Queue(kind), error);
-    }
 }
 
 impl Explorer {

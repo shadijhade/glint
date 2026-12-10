@@ -9,7 +9,7 @@ use super::model::Explorer;
 use super::nav::same_item;
 use super::ops::{notify_failed, run_op_busy};
 use super::ops_types::{ArchiveJob, Failing, FileOp, JobKind, OpNotice, UndoAction, Working};
-use super::queue::queue_in;
+use super::queue::queue_take;
 use super::types::{ExplorerEvent, TabId};
 use glint_core::fsx::{Unreported, unreported};
 use glint_model::entries::child_path;
@@ -215,9 +215,11 @@ impl Explorer {
                 return;
             };
             let kind = if files.cut { JobKind::Move } else { JobKind::Copy };
-            queue_in(&this, cx, kind, files.paths, dest).await;
-            if files.cut {
-                forget_cut(&this, cx).await;
+            match queue_take(&this, cx, kind, files.paths, dest).await {
+                Ok(()) if files.cut => forget_cut(&this, cx).await,
+                Ok(()) => {}
+                // A cut the queue won't take moved nothing: it stays on the clipboard for a paste elsewhere.
+                Err(error) => notify_failed(&this, cx, Failing::Queue(kind), error),
             }
         })
     }
