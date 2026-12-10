@@ -1,22 +1,14 @@
 //! The wrapper the state is saved in, and reading it back.
 
 use super::{AppState, PERSIST_VERSION};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
+use serde_json::{Map, Value};
 
 /// The saved wrapper around the state.
 #[derive(Serialize)]
 struct PersistedOut<'a> {
     state: &'a AppState,
     version: i64,
-}
-
-/// The wrapper read back. A missing `version` is not 0, so the file is not taken.
-#[derive(Deserialize)]
-struct PersistedIn {
-    #[serde(default)]
-    state: Option<AppState>,
-    #[serde(default)]
-    version: Option<i64>,
 }
 
 /// The text saved for `state`: `{"state":{...},"version":0}`.
@@ -40,15 +32,21 @@ pub fn load_persisted(text: &str) -> AppState {
 
 /// [`load_persisted`] that says whether `text` was a saved state of this version with a state in it: None for
 /// anything else. One parse of the text, so a caller that must know which it was doesn't read it twice.
+///
+/// A saved state is an object with this version (a missing one isn't 0) and an object for the state. A key written
+/// twice, as a hand edit can leave it, gives its last value, as JavaScript reads it: the file is still the person's
+/// state, never one to take for the defaults.
 #[must_use]
 pub fn parse_persisted(text: &str) -> Option<AppState> {
-    let PersistedIn {
-        state: Some(mut state),
-        version: Some(PERSIST_VERSION),
-    } = serde_json::from_str::<PersistedIn>(text).ok()?
-    else {
+    let mut wrapper = serde_json::from_str::<Map<String, Value>>(text).ok()?;
+    if wrapper.get("version").and_then(Value::as_i64) != Some(PERSIST_VERSION) {
+        return None;
+    }
+    let Some(Value::Object(fields)) = wrapper.remove("state") else {
         return None;
     };
+    let mut state = AppState::default();
+    state.read_fields(fields);
     // A connection that isn't a share's loads with no id: it goes (see `SHARE`).
     state.remotes.retain(|remote| !remote.id.is_empty());
     // A workspace entry that wasn't one (damaged, or from a newer Glint) loads as an empty shell: it goes too.

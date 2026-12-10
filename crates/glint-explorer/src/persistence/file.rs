@@ -2,8 +2,7 @@
 
 use super::error::{SaveError, WriteError};
 use glint_core::fsx::{Unreported, unreported};
-use glint_model::store::{AppState, load_persisted, persisted_json};
-use serde_json::Value;
+use glint_model::store::{AppState, parse_persisted, persisted_json};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -30,24 +29,6 @@ pub struct Loaded {
     /// The file is there but couldn't be read, or wasn't a saved state and couldn't be moved aside: this
     /// run must not save over it (the defaults it started with would replace what the person had).
     pub keep_file: bool,
-}
-
-/// Whether `text` is a saved state: `{"state": {...}, "version": 0}`.
-pub(super) fn is_saved_state(text: &str) -> bool {
-    match serde_json::from_str::<Value>(text) {
-        Ok(Value::Object(map)) => {
-            map.get("state").is_some_and(Value::is_object)
-                && map.get("version").and_then(Value::as_i64) == Some(glint_model::store::PERSIST_VERSION)
-        }
-        _ => false,
-    }
-}
-
-/// The state in `text`, if it is a saved state. One parse into the state itself for a file this app wrote; only
-/// text that parse refused is looked at again, by [`is_saved_state`], which can still call it a saved state (one
-/// whose state has a part that doesn't fit: the defaults then, and the file stays).
-pub(super) fn saved_state(text: &str) -> Option<AppState> {
-    glint_model::store::parse_persisted(text).or_else(|| is_saved_state(text).then(|| load_persisted(text)))
 }
 
 /// Seconds since 1970, for names.
@@ -93,7 +74,7 @@ pub fn load_read_only(path: &Path) -> Loaded {
     };
     let text = String::from_utf8_lossy(&bytes);
     let text = text.trim_start_matches('\u{feff}');
-    match saved_state(text) {
+    match parse_persisted(text) {
         Some(state) => Loaded {
             state,
             ..Loaded::default()
@@ -120,7 +101,7 @@ pub fn load_from(path: &Path) -> Loaded {
     };
     let text = String::from_utf8_lossy(&bytes);
     let text = text.trim_start_matches('\u{feff}');
-    if let Some(state) = saved_state(text) {
+    if let Some(state) = parse_persisted(text) {
         return Loaded {
             state,
             set_aside: None,

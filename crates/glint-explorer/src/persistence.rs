@@ -12,7 +12,7 @@
 //! The live settings are held by [`crate::state`], whose `update` calls [`sync`]. The rest of the saved state lives
 //! in [`Persistence`].
 
-use glint_model::store::{AppState, Settings};
+use glint_model::store::{AppState, Settings, parse_persisted};
 use gpui_kit::{App, Global};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -24,7 +24,6 @@ mod settings_file;
 
 use error::SettingsPartError;
 pub use error::{NotChanged, SaveError};
-use file::saved_state;
 pub use file::{load_from, load_read_only, state_path, write_atomic};
 pub use saver::{Said, Saver};
 use settings_file::settings_json;
@@ -182,7 +181,7 @@ fn read_saved(path: &Path) -> Option<AppState> {
     let bytes = std::fs::read(path).ok()?;
     let text = String::from_utf8_lossy(&bytes);
     let text = text.trim_start_matches('\u{feff}');
-    saved_state(text)
+    parse_persisted(text)
 }
 
 /// Watches `path` and takes each new copy of it ([`apply_reloaded`]), read off the UI thread. None when Windows

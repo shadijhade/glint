@@ -1,6 +1,6 @@
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::error::{SaveError, SettingsFileError, WriteError};
-use super::file::{STATE_FILE, is_saved_state, save_to, scratch_name};
+use super::file::{STATE_FILE, save_to, scratch_name};
 use super::saver::DEBOUNCE;
 use super::*;
 use glint_model::grid::TileSize;
@@ -8,7 +8,7 @@ use glint_model::location::Location;
 use glint_model::marks::{Label, MAX_LABELS};
 use glint_model::rank::Visit;
 use glint_model::store::{
-    FolderViewPatch, HistoryItem, RemoteConnection, SavedSearch, Settings, Theme, ViewMode, load_persisted,
+    FolderViewPatch, HistoryItem, RemoteConnection, SavedSearch, Settings, Theme, ViewMode, parse_persisted,
 };
 use serde_json::{Map, Value};
 use std::ffi::OsString;
@@ -87,8 +87,11 @@ fn heavy() -> AppState {
 fn a_heavy_state_loads_in_one_parse_and_what_is_not_a_saved_state_is_refused() {
     let state = heavy();
     let json = glint_model::store::persisted_json(&state).expect("encodes");
-    assert_eq!(saved_state(&json), Some(state));
-    assert_eq!(saved_state("{\"state\":{},\"version\":0}"), Some(AppState::default()));
+    assert_eq!(parse_persisted(&json), Some(state));
+    assert_eq!(
+        parse_persisted("{\"state\":{},\"version\":0}"),
+        Some(AppState::default())
+    );
     for text in [
         "",
         "[]",
@@ -96,7 +99,7 @@ fn a_heavy_state_loads_in_one_parse_and_what_is_not_a_saved_state_is_refused() {
         "{\"state\":null,\"version\":0}",
         "{\"version\":0}",
     ] {
-        assert_eq!(saved_state(text), None, "{text}");
+        assert_eq!(parse_persisted(text), None, "{text}");
     }
 }
 
@@ -105,23 +108,24 @@ fn a_heavy_state_loads_in_one_parse_and_what_is_not_a_saved_state_is_refused() {
 #[ignore = "a speed measurement, not a check"]
 fn loading_a_heavy_state_costs_one_parse() {
     let json = glint_model::store::persisted_json(&heavy()).expect("encodes");
-    let best = |work: &dyn Fn() -> AppState| {
+    let best = |work: &dyn Fn()| {
         (0..30)
             .map(|_| {
                 let start = Instant::now();
-                std::hint::black_box(work());
+                work();
                 start.elapsed()
             })
             .min()
             .expect("runs")
     };
-    let twice = best(&|| {
-        assert!(is_saved_state(&json));
-        load_persisted(&json)
+    let plain = best(&|| {
+        std::hint::black_box(serde_json::from_str::<Value>(&json).expect("JSON"));
     });
-    let once = best(&|| saved_state(&json).expect("a saved state"));
+    let state = best(&|| {
+        std::hint::black_box(parse_persisted(&json).expect("a saved state"));
+    });
     println!(
-        "state.json of {} KB: parsed twice {twice:?}, once {once:?}",
+        "state.json of {} KB: read as plain JSON in {plain:?}, as the state in {state:?}",
         json.len() / 1024
     );
 }
@@ -176,6 +180,35 @@ fn a_corrupt_file_is_set_aside_with_its_text_and_never_deleted() {
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
+}
+
+/// A saved state with a key written twice by hand is still the person's state. It was read as the defaults, and the
+/// first change wrote them over it.
+#[test]
+fn a_saved_state_with_a_key_written_twice_is_read_and_left_as_it_is() {
+    let dir = temp_dir("twice");
+    let path = dir.join(STATE_FILE);
+    let text = r#"{"state":{"pinned":["D:\\Old"]},"version":0,"state":{"pinned":["D:\\Work"],"settings":{"theme":"dark"}},"version":0}"#;
+    std::fs::write(&path, text).expect("writes");
+    let loaded = load_from(&path);
+    assert_eq!(loaded.state.pinned, vec![Location::from_path("D:\\Work")]);
+    assert_eq!(loaded.state.settings.theme, Theme::Dark);
+    assert!(loaded.set_aside.is_none() && !loaded.keep_file);
+    assert_eq!(std::fs::read_to_string(&path).expect("reads"), text);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A file whose state isn't an object isn't a saved state: it is set aside like any other, never written over.
+#[test]
+fn a_file_whose_state_is_not_an_object_is_set_aside() {
+    let dir = temp_dir("state-list");
+    let path = dir.join(STATE_FILE);
+    let text = r#"{"state":["D:\\Work"],"version":0}"#;
+    std::fs::write(&path, text).expect("writes");
+    let loaded = load_from(&path);
+    let aside = loaded.set_aside.expect("set aside");
+    assert_eq!(std::fs::read_to_string(&aside).expect("kept"), text);
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

@@ -162,11 +162,24 @@ fn persisted_json_with_a_state_of_nothing_or_another_version_is_the_defaults() {
         r#"{"state":{"query":"x"},"version":1}"#,
         r#"{"state":{"query":"x"}}"#,
         r#"{"state":null,"version":0}"#,
+        r#"{"state":[],"version":0}"#,
+        r#"{"state":"x","version":0}"#,
         "not json",
         "",
     ] {
         assert!(parse_persisted(text).is_none(), "{text}");
     }
+}
+
+/// A key written twice, as a hand edit can leave it, gives its last value, as JavaScript reads it: such a file was
+/// read as no saved state at all.
+#[test]
+fn a_saved_state_with_a_key_written_twice_reads_as_its_last_value() {
+    let twice = r#"{"state":{"query":"old"},"version":0,"state":{"query":"new"},"version":0}"#;
+    assert_eq!(parse_persisted(twice).map(|s| s.query), Some("new".to_owned()));
+    let versions = r#"{"state":{"query":"x"},"version":3,"version":0}"#;
+    assert_eq!(parse_persisted(versions).map(|s| s.query), Some("x".to_owned()));
+    assert!(parse_persisted(r#"{"state":{"query":"x"},"version":0,"version":3}"#).is_none());
 }
 
 #[test]

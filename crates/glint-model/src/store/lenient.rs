@@ -5,6 +5,9 @@
 /// and not the whole file. Missing fields keep their defaults too, and anything that isn't an object gives
 /// the type's default. Each line is the JSON name and the Rust field it is read into, and optionally `with` a
 /// function from the JSON value to the field's value, for a type whose own `Deserialize` reads another form.
+///
+/// The type also gets `read_fields`, which lays an object's fields over a value that is already there the same way,
+/// and says which didn't read.
 macro_rules! lenient_deserialize {
     (@read $raw:ident) => {
         serde_json::from_value($raw)
@@ -13,18 +16,32 @@ macro_rules! lenient_deserialize {
         ($read)($raw)
     };
     ($ty:ty { $($json:literal => $($field:ident).+ $(with $read:expr)?),* $(,)? }) => {
+        impl $ty {
+            /// Lays the fields `map` has over these, each on its own: a field whose value doesn't read keeps what it
+            /// had, and its JSON name is returned. Fields `map` doesn't have, and keys this version doesn't know, are
+            /// left alone.
+            pub fn read_fields(
+                &mut self,
+                mut map: serde_json::Map<String, serde_json::Value>,
+            ) -> Vec<&'static str> {
+                let mut unread = Vec::new();
+                $(
+                    if let Some(raw) = map.remove($json) {
+                        match lenient_deserialize!(@read raw $($read)?) {
+                            Ok(parsed) => self.$($field).+ = parsed,
+                            Err(_) => unread.push($json),
+                        }
+                    }
+                )*
+                unread
+            }
+        }
+
         impl<'de> Deserialize<'de> for $ty {
             fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-                let value = serde_json::Value::deserialize(deserializer)?;
                 let mut out = <$ty>::default();
-                if let serde_json::Value::Object(mut map) = value {
-                    $(
-                        if let Some(raw) = map.remove($json) {
-                            if let Ok(parsed) = lenient_deserialize!(@read raw $($read)?) {
-                                out.$($field).+ = parsed;
-                            }
-                        }
-                    )*
+                if let serde_json::Value::Object(map) = serde_json::Value::deserialize(deserializer)? {
+                    out.read_fields(map);
                 }
                 Ok(out)
             }
