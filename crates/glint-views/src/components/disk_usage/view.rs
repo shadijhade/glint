@@ -722,7 +722,7 @@ impl DiskUsage {
     /// The tooltip by the pointer: what the node is, where, how big, and what a click does.
     fn tooltip(lines: Vec<words::Line>, at: Point<Pixels>, t: &theme::Tokens) -> AnyElement {
         let rtl = i18n::is_rtl();
-        let label = lines.iter().map(|l| l.text.to_string()).collect::<Vec<_>>().join(". ");
+        let label = words::tooltip_label(&lines);
         let (anchor, dx) = if rtl {
             (Anchor::TopRight, -16.)
         } else {

@@ -149,7 +149,10 @@ pub(super) fn tooltip_lines(
             line(Style::Muted, t!("in {path}", path = path)),
             line(
                 Style::Plain,
-                format!("{} · {}", format_size(saturating_u64(bytes)), share(bytes, total)),
+                i18n::join(
+                    &[format_size(saturating_u64(bytes)), share(bytes, total)],
+                    i18n::Separator::Dot,
+                ),
             ),
         ];
         if node != 0 {
@@ -174,7 +177,7 @@ pub(super) fn tooltip_lines(
     if size >= 1024. {
         facts.push(plural(saturating_usize(size), "byte"));
     }
-    let sizes = facts.join(" · ");
+    let sizes = i18n::join(&facts, i18n::Separator::Dot);
     let mut lines = vec![
         line(Style::Title, name),
         line(Style::Muted, path),
@@ -200,6 +203,12 @@ pub(super) fn tooltip_lines(
         ));
     }
     lines
+}
+
+/// The tooltip's accessible name: its lines as the facts of one thing are said.
+pub(super) fn tooltip_label(lines: &[Line]) -> String {
+    let texts: Vec<&str> = lines.iter().map(|line| line.text.as_ref()).collect();
+    i18n::join(&texts, i18n::Separator::Comma)
 }
 
 /// The map's accessible name: where it is and its first five items (`aria-label`).

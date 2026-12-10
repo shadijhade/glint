@@ -547,12 +547,18 @@ fn hovering_an_item_explains_it_and_the_pointer_leaving_clears_it(cx: &mut TestA
     let shown = env.shown();
     let node = env.node("C:\\data\\movie.mp4");
     let lines = words::tooltip_lines(&shown.map, shown.entry(node), node, false, false);
-    let label = lines.iter().map(|l| l.text.to_string()).collect::<Vec<_>>().join(". ");
+    let label = words::tooltip_label(&lines);
     // Name, path, "size · share · type · exact bytes", when it changed, and what a click does.
     assert_eq!(lines[0].text, "movie.mp4");
     assert_eq!(lines[1].text, "C:\\data\\movie.mp4");
     assert!(lines[2].text.starts_with("250 B · 25% · "), "{}", lines[2].text);
     assert_eq!(lines.last().expect("a hint").text, "Double-click to open");
+    // A screen reader hears them as the facts of one thing.
+    assert!(
+        label.starts_with("movie.mp4, C:\\data\\movie.mp4, 250 B · 25% · "),
+        "{label}"
+    );
+    assert!(label.ends_with(", Double-click to open"), "{label}");
     assert_eq!(env.role_of(&label), Some(Role::Tooltip));
 
     // Over a folder's frame the hint says it maps the folder; over a file inside, it goes to the folder.
@@ -560,12 +566,62 @@ fn hovering_an_item_explains_it_and_the_pointer_leaving_clears_it(cx: &mut TestA
     let node = env.node("C:\\data\\photos\\a.png");
     let lines = words::tooltip_lines(&shown.map, shown.entry(node), node, false, false);
     assert_eq!(lines.last().expect("a hint").text, "Click to go to its folder");
-    assert!(env.has(&lines.iter().map(|l| l.text.to_string()).collect::<Vec<_>>().join(". ")));
+    assert!(env.has(&words::tooltip_label(&lines)));
 
     // Leaving the map takes the tooltip away.
     env.view.update(&mut env.visual, DiskUsage::pointer_left);
     env.settle();
     assert!(!env.has(&label));
+}
+
+#[gpui_kit::test]
+fn a_tooltips_lines_are_said_with_the_languages_separator(cx: &mut TestAppContext) {
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Pdu)]));
+    env.show_map();
+    let (label, role) = speaking(Language::Pseudo, || {
+        env.hover_node("C:\\data\\movie.mp4");
+        let shown = env.shown();
+        let node = env.node("C:\\data\\movie.mp4");
+        let texts = words::tooltip_lines(&shown.map, shown.entry(node), node, false, false)
+            .into_iter()
+            .map(|line| line.text.to_string());
+        // The pseudo-language words the catalog's "{line}, {part}" as "[{line}, {part} ·]".
+        let label = texts
+            .reduce(|line, part| format!("[{line}, {part} ·]"))
+            .unwrap_or_default();
+        let role = env.role_of(&label);
+        (label, role)
+    });
+    assert_eq!(role, Some(Role::Tooltip), "{label}");
+}
+
+#[test]
+fn a_tooltips_facts_are_set_apart_by_the_languages_separator() {
+    use glint_model::i18n::{Language, speaking};
+    // A folder of 1000 bytes with one item of 400 listed: the other 600 are its smaller items.
+    let map = build_map(
+        "C:\\data",
+        UsageEngine::Pdu,
+        &[("data", true, 1000., NO_PARENT, 0.), ("photos", true, 400., 0, 0.)],
+    );
+    // The pseudo-language words the catalog's "{line} · {part}" as "[{line} · {part} ·]".
+    let dotted = |facts: Vec<String>| {
+        facts
+            .into_iter()
+            .reduce(|line, part| format!("[{line} · {part} ·]"))
+            .unwrap_or_default()
+    };
+    speaking(Language::Pseudo, || {
+        let folder = words::tooltip_lines(&map, None, 1, false, false);
+        let rest = words::tooltip_lines(&map, None, 0, true, false);
+        assert_eq!(
+            folder[2].text,
+            dotted(vec![format_size(400), "40%".into(), t!("Folder").into()])
+        );
+        assert_eq!(rest[2].text, dotted(vec![format_size(600), "60%".into()]));
+    });
 }
 
 #[gpui_kit::test]
@@ -1169,7 +1225,7 @@ fn in_arabic_the_map_mirrors_and_names_stay_whole(cx: &mut TestAppContext) {
     let node = env.node("C:\\data\\تقرير.pdf");
     let lines = words::tooltip_lines(&shown.map, shown.entry(node), node, false, false);
     assert_eq!(lines[0].text, "تقرير.pdf");
-    assert!(env.has(&lines.iter().map(|l| l.text.to_string()).collect::<Vec<_>>().join(". ")));
+    assert!(env.has(&words::tooltip_label(&lines)));
     // The arrows swap sides: Left is the next item in Arabic.
     env.visual.update(|window, cx| {
         let focus = env.view.read(cx).focus.clone();
