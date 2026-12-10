@@ -199,7 +199,7 @@ pub struct RegisterError(#[from] CallError);
 #[derive(Debug, thiserror::Error)]
 pub enum DragError {
     /// No window is registered with core under the label asked for.
-    #[error("this window isn't registered with core")]
+    #[error("{}", t!("Glint's window isn't open"))]
     NoWindow,
     /// The task that started the drag panicked or was stopped.
     #[error(transparent)]
@@ -693,6 +693,18 @@ mod tests {
                 DragEnd::Released,
             ]
         );
+    }
+
+    /// Bug: the notice of a drag that failed said why in English, whatever the interface's language.
+    #[test]
+    fn a_failed_drag_says_why_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let said = speaking(Language::Pseudo, || {
+            [DragError::NoWindow, DragError::Task(JoinError::Stopped)].map(|error| error.to_string())
+        });
+        for reason in said {
+            assert!(reason.starts_with('[') && reason.ends_with(']'), "{reason}");
+        }
     }
 
     #[test]
