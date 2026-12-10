@@ -596,36 +596,18 @@ fn apply(change: commands::Change, cx: &mut App) {
     }
 }
 
-/// Reads what the list is built from: the active tab, the pinned folders, the folders used, the settings.
+/// Reads what the list is built from: the window's panes and places, what Glint keeps, the settings, and the
+/// active tab.
 ///
 /// Takes the app for writing because a list is asked for (File Explorer's New menu kinds start to be read
-/// in the background): a kind that has not been read yet
-/// shows from the next time the palette opens.
+/// in the background): a kind that has not been read yet shows from the next time the palette opens.
 pub fn read_inputs(cx: &mut App) -> Inputs {
     let explorer = explorer(cx);
     let kinds = explorer.update(cx, Explorer::new_kinds);
     let e = explorer.read(cx);
-    let tab = e.active_tab();
-    let app = persistence::app(cx);
     let settings = state::settings(cx);
-    Inputs {
-        path: tab.map(|t| t.location.clone()).unwrap_or_default(),
-        listing: Listing {
-            finding: tab.is_some_and(|t| t.find.is_some()),
-            in_archive: tab.is_some_and(|t| t.archive().is_some()),
-            flat: tab.is_some_and(|t| e.is_flat(t.id)),
-        },
-        view: View {
-            can_flat: tab.is_some_and(|t| e.can_flatten(t.id)),
-            grid: tab.is_some_and(|t| t.view == glint_model::store::ViewMode::Grid),
-            mapped: tab.is_some_and(|t| crate::components::disk_usage::shows(cx, t.id)),
-        },
-        closed: Closed {
-            shut: tab.is_some_and(|t| t.no_access().is_some()),
-            unlisted: tab.is_some_and(|t| t.no_access().is_some() && t.shared_entries().is_none()),
-            can_get_access: tab.is_some_and(|t| t.no_access().is_some_and(|n| !n.remote && !n.refused)),
-        },
-        tab: tab.map(|t| t.id),
+    let kept = persistence::app(cx);
+    let inputs = Inputs {
         tabs: e.panes().get(e.active_pane()).map_or(0, |pane| pane.tabs.len()),
         panes: Panes {
             dual: e.is_dual(),
@@ -633,70 +615,103 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
         },
         history: History {
             can_reopen: e.can_reopen_tab(),
-            can_back: tab.is_some_and(|t| !t.back.is_empty()),
-            can_forward: tab.is_some_and(|t| !t.forward.is_empty()),
+            ..History::default()
         },
-        selection: Selection {
-            chosen: tab.is_some_and(|t| !t.selection.is_empty()),
-            focused: tab.is_some_and(|t| t.selection.focus().is_some()),
-        },
-        pinned: app.map(|a| a.pinned.clone()).unwrap_or_default(),
         known: e.known_folders().iter().map(|k| (k.id, k.path.clone())).collect(),
         drives: e.drives().to_vec(),
-        remotes: app.map(|a| a.remotes.clone()).unwrap_or_default(),
-        visits: app
-            .map(|a| {
-                // A visit is kept under its folder's map key, which holds the units of a name that isn't valid Unicode.
-                a.visits
-                    .iter()
-                    .map(|(key, visit)| (Location::from_map_key(key), *visit))
-                    .collect()
-            })
-            .unwrap_or_default(),
+        other_pane: e.other_pane_folder().map(|(_, folder)| Location::from_path(folder)),
+        undo: e.next_undo().map(|(_, label)| label.to_string()),
+        pair: Facts::read(e, false, settings)
+            .pair
+            .map(|p| ((p.left, p.left_name), (p.right, p.right_name))),
+        new_kinds: kinds.iter().map(|kind| (kind.ext.clone(), kind.name.clone())).collect(),
+        pinned: kept.map(|app| app.pinned.clone()).unwrap_or_default(),
+        remotes: kept.map(|app| app.remotes.clone()).unwrap_or_default(),
+        visits: kept.map(visits).unwrap_or_default(),
+        saved_searches: kept.map(|app| app.saved_searches.clone()).unwrap_or_default(),
+        workspaces: crate::components::sidebar::workspaces::listed(cx)
+            .into_iter()
+            .map(|w| (w.id, w.name, w.current))
+            .collect(),
         look: Look {
             show_hidden: settings.show_hidden,
             show_preview: settings.preview.show_preview_pane,
             dark: theme::tokens(cx).dark,
         },
         tile_size: Some(settings.tile_size),
-        now: std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX)),
-        chosen_entries: tab
-            .filter(|t| !t.selection.is_empty())
-            .map(|t| t.rows.chosen(&t.selection).into_iter().cloned().collect())
-            .unwrap_or_default(),
-        selected: tab
-            .map(|t| t.selection.iter().map(std::path::Path::to_path_buf).collect())
-            .unwrap_or_default(),
-        // The commands' events carry the focused item's path as text.
-        focus_path: tab.and_then(|t| t.selection.focus().map(into_text)),
-        other_pane: e.other_pane_folder().map(|(_, folder)| Location::from_path(folder)),
-        undo: e.next_undo().map(|(_, label)| label.to_string()),
         files_on_clipboard: crate::aware::try_shared(cx)
             .is_some_and(|aware| matches!(aware.read(cx).clip(), glint_model::aware::Clip::Files { .. })),
-        pair: Facts::read(e, false, settings)
-            .pair
-            .map(|p| ((p.left, p.left_name), (p.right, p.right_name))),
-        archive_outer: tab.and_then(|t| t.archive().map(|a| a.outer.clone())),
-        saved_searches: app.map(|a| a.saved_searches.clone()).unwrap_or_default(),
-        workspaces: crate::components::sidebar::workspaces::listed(cx)
-            .into_iter()
-            .map(|w| (w.id, w.name, w.current))
-            .collect(),
+        now: glint_model::format::now_ms(),
         openers: Vec::new(),
-        archive_top: tab.and_then(|t| {
-            let archive = t.archive()?;
+        ..Inputs::default()
+    };
+    match e.active_tab() {
+        Some(tab) => with_tab(inputs, e, tab, cx),
+        None => inputs,
+    }
+}
+
+/// `inputs` with what the list reads from the active tab: its place, how it lists and shows its folder, where it
+/// can go, and what is selected in it.
+fn with_tab(inputs: Inputs, e: &Explorer, tab: &crate::explorer::Tab, cx: &App) -> Inputs {
+    let no_access = tab.no_access();
+    let archive = tab.archive();
+    Inputs {
+        tab: Some(tab.id),
+        path: tab.location.clone(),
+        listing: Listing {
+            finding: tab.find.is_some(),
+            in_archive: archive.is_some(),
+            flat: e.is_flat(tab.id),
+        },
+        view: View {
+            can_flat: e.can_flatten(tab.id),
+            grid: tab.view == glint_model::store::ViewMode::Grid,
+            mapped: crate::components::disk_usage::shows(cx, tab.id),
+        },
+        closed: Closed {
+            shut: no_access.is_some(),
+            unlisted: no_access.is_some() && tab.shared_entries().is_none(),
+            can_get_access: no_access.is_some_and(|n| !n.remote && !n.refused),
+        },
+        history: History {
+            can_back: !tab.back.is_empty(),
+            can_forward: !tab.forward.is_empty(),
+            ..inputs.history
+        },
+        selection: Selection {
+            chosen: !tab.selection.is_empty(),
+            focused: tab.selection.focus().is_some(),
+        },
+        chosen_entries: if tab.selection.is_empty() {
+            Vec::new()
+        } else {
+            tab.rows.chosen(&tab.selection).into_iter().cloned().collect()
+        },
+        selected: tab.selection.iter().map(std::path::Path::to_path_buf).collect(),
+        // The commands' events carry the focused item's path as text.
+        focus_path: tab.selection.focus().map(into_text),
+        archive_outer: archive.map(|a| a.outer.clone()),
+        archive_top: archive.and_then(|archive| {
             // At the top of an archive on disk, not of one inside another.
-            (t.location.same(&archive.path) && archive.path.same(&Location::from_path(&archive.outer))).then(|| {
+            (tab.location.same(&archive.path) && archive.path.same(&Location::from_path(&archive.outer))).then(|| {
                 commands::ArchiveTop {
                     outer: archive.outer.clone(),
                     single_file: glint_model::archives::SINGLE_FILE.contains(&archive.format),
                 }
             })
         }),
-        new_kinds: kinds.iter().map(|kind| (kind.ext.clone(), kind.name.clone())).collect(),
+        ..inputs
     }
+}
+
+/// The folders used, each with its place: a visit is kept under its folder's map key, which holds the units of a
+/// name that isn't valid Unicode.
+fn visits(app: &glint_model::store::AppState) -> Vec<(Location, glint_model::rank::Visit)> {
+    app.visits
+        .iter()
+        .map(|(key, visit)| (Location::from_map_key(key), *visit))
+        .collect()
 }
 
 /// Whether the palette is showing in `window`.
