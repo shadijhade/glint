@@ -320,7 +320,18 @@ fn histories() -> Vec<Vec<u8>> {
         history.feed(&records, &mut paths);
     }
     assert!(!history.is_empty(), "the seed has events in it");
-    vec![history::encode(&history), history::encode(&History::default())]
+    let with = Pair {
+        next_usn: 4096,
+        saved_at: 1_700_000_000_000,
+    };
+    let saved = history::encode(&history, with);
+    // The form before had no snapshot after the journal's next USN. The checksum is put right below.
+    let unpaired = [&saved[..8], &1u32.to_le_bytes(), &saved[12..32], &saved[48..]].concat();
+    vec![
+        saved,
+        history::encode(&History::default(), with),
+        with_checksum(&unpaired).unwrap(),
+    ]
 }
 
 fn queries() -> Vec<Vec<u8>> {
@@ -411,7 +422,7 @@ fn marks_files() -> Vec<Vec<u8>> {
     };
     let marks = HashMap::from([(40, marked("Red", "work\nhome", "")), (41, marked("", "", "né"))]);
     let far = HashSet::from([41, 99]);
-    let with = snapshot::Pair {
+    let with = Pair {
         next_usn: 4096,
         saved_at: 1_700_000_000_000,
     };

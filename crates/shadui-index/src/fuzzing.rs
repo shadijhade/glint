@@ -11,7 +11,7 @@ use crate::history::{self, History, Paths};
 use crate::num;
 use crate::query::{Excludes, NameMatcher};
 use crate::record::{self, AttributeList, Parsed};
-use crate::snapshot::{self, Checksum};
+use crate::snapshot::{self, Checksum, Pair};
 use crate::tree::{LINK_USED, ROOT, RecordState, Search, Tree, make_ref};
 use crate::usn;
 use crate::wtf8;
@@ -225,7 +225,11 @@ pub fn usn_page(data: &[u8]) {
     let mut history = History::default();
     history.feed(&records, &mut paths);
     let _ = history.find("a", 0, 16);
-    let back = history::decode(&history::encode(&history)).expect("a history just written reads back");
+    let with = Pair {
+        next_usn: 1,
+        saved_at: 2,
+    };
+    let back = history::decode(&history::encode(&history, with)).expect("a history just written reads back");
     assert_eq!(back.len(), history.len(), "and holds what was written");
 }
 

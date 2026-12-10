@@ -345,6 +345,49 @@ fn a_snapshot_is_saved_only_once_its_marks_are() {
     crate::remove_test_files(&dir);
 }
 
+/// On ReFS the history's file references are the index's numbers. The first load keeps the ones saved beside that
+/// snapshot, and a load after a failure, of the same save, forgets them, as the numbers given out since the save are
+/// given out anew. NTFS's references are the drive's own, and stay.
+#[test]
+fn a_refs_snapshot_loaded_again_forgets_the_file_references_of_the_history() {
+    let mut folders = Tree::default();
+    folders.set_record(
+        ROOT,
+        &RecordState {
+            seq: 5,
+            dir: true,
+            ..Default::default()
+        },
+    );
+    let deleted = [crate::usn::UsnRecord {
+        usn: 1,
+        file: make_ref(40, 1),
+        parent: make_ref(ROOT, 5),
+        time: filetime::from_unix_ms(1_000),
+        reason: crate::usn::REASON_FILE_DELETE | crate::usn::REASON_CLOSE,
+        attrs: 0x20,
+        name: "report.pdf".into(),
+    }];
+    let mut history = History::default();
+    let mut paths = Paths::new(&folders, 'T');
+    paths.learn(&deleted);
+    history.feed(&deleted, &mut paths);
+    let saved = crate::history::encode(&history, (&SAVED_WITH).into());
+    let engine = Engine::with_tree('T', Tree::default());
+    let slot = engine.slots.read().unwrap()[0].clone();
+    let files = || -> Vec<u64> {
+        let history = slot.history.lock().unwrap();
+        history.find("", 0, 10).0.iter().map(|e| e.file).collect()
+    };
+    for (refs, again) in [(true, 0), (false, make_ref(40, 1))] {
+        *slot.history.lock().unwrap() = crate::history::decode(&saved).unwrap();
+        Engine::put_snapshot(&slot, Tree::default(), &SAVED_WITH, refs);
+        assert_eq!(files(), [make_ref(40, 1)]);
+        Engine::put_snapshot(&slot, Tree::default(), &SAVED_WITH, refs);
+        assert_eq!(files(), [again], "loaded again, refs: {refs}");
+    }
+}
+
 use crate::proto::{HIT_BY_COMMENT, HIT_BY_TAG, Hit, MarkedChild};
 use crate::tree::{RecordState, make_ref};
 

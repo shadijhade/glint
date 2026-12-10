@@ -60,14 +60,17 @@ pub struct Meta {
     pub lossy_names: bool,
 }
 
-/// Which snapshot a file saved beside it (ReFS's record ids, the marks) goes with: the journal position the snapshot is
-/// current to, and when it was saved. The files are written one after the other, and a crash between them, or a save
-/// of one that fails, leaves files that don't go together, whose record numbers may have gone to other files since.
-/// Such a file is refused, and the drive is read again.
+/// Which snapshot a file saved beside it (ReFS's record ids, the marks, the history) goes with: the journal position
+/// the snapshot is current to, and when it was saved. The files are written one after the other, and a crash between
+/// them, or a save of one that fails, leaves files that don't go together, whose record numbers may have gone to other
+/// files since. Such a file is refused and the drive is read again, or, for the history, its file references are
+/// forgotten.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Pair {
-    pub(crate) next_usn: i64,
-    pub(crate) saved_at: i64,
+pub struct Pair {
+    /// The snapshot's [`Meta::next_usn`].
+    pub next_usn: i64,
+    /// The snapshot's [`Meta::saved_at`].
+    pub saved_at: i64,
 }
 
 impl From<&Meta> for Pair {

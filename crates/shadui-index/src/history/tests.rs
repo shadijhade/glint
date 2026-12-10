@@ -10,6 +10,12 @@ const DELETE: u32 = REASON_FILE_DELETE | CLOSE;
 const DIR: u32 = FILE_ATTRIBUTE_DIRECTORY;
 const FILE: u32 = 0x20;
 
+/// The snapshot the histories of these tests are saved beside.
+const SAVED_WITH: Pair = Pair {
+    next_usn: 4_096,
+    saved_at: 1_700_000_000_000,
+};
+
 /// A journal record of record `file` (sequence number 1) in folder `parent`, at `ms`.
 fn r(ms: i64, file: u32, parent: u32, reason: u32, attrs: u32, name: &str) -> UsnRecord {
     let reference = |n: u32| make_ref(n, if n == ROOT { 5 } else { 1 });
@@ -160,6 +166,72 @@ fn a_refs_drive_read_again_pairs_no_record_with_a_file_from_before() {
             r"Deleted C:\Users\me\Documents\h.txt".to_string(),
         ]
     );
+}
+
+/// A history whose one event (a file recycled) names its file, `make_ref(102, 1)`.
+fn recycled() -> History {
+    let mut history = History::default();
+    feed(
+        &mut history,
+        &tree(),
+        &[
+            r(1_000, 102, 22, OLD, FILE, "d.jpg"),
+            r(1_001, 102, 31, NEW | CLOSE, FILE, "$RAB12.jpg"),
+        ],
+    );
+    history
+}
+
+fn files(history: &History) -> Vec<u64> {
+    history.events.iter().map(|e| e.file).collect()
+}
+
+/// A history read back keeps its file references for the snapshot saved beside it alone, and once. A restart after a
+/// failure loads that snapshot again, and on ReFS the numbers given out since it was saved are given out anew.
+#[test]
+fn file_references_are_kept_only_with_the_snapshot_saved_beside_them_and_only_once() {
+    let saved = encode(&recycled(), SAVED_WITH);
+    let mut history = decode(&saved).unwrap();
+    history.keep_files_with(SAVED_WITH);
+    assert_eq!(files(&history), [make_ref(102, 1)]);
+    history.keep_files_with(SAVED_WITH);
+    assert_eq!(files(&history), [0]);
+    // Another snapshot, such as one saved after the history's save failed.
+    let mut history = decode(&saved).unwrap();
+    history.keep_files_with(Pair {
+        saved_at: SAVED_WITH.saved_at + 1,
+        ..SAVED_WITH
+    });
+    assert_eq!(files(&history), [0]);
+    // One that was never saved.
+    let mut history = recycled();
+    history.keep_files_with(SAVED_WITH);
+    assert_eq!(files(&history), [0]);
+}
+
+/// The form before named no snapshot. It still reads, and on ReFS its file references are forgotten, as no snapshot
+/// can be told to go with them.
+#[test]
+fn a_history_in_the_form_before_still_reads() {
+    let saved = encode(&recycled(), SAVED_WITH);
+    // Form 1, without the snapshot (after the journal's next USN), and its own checksum.
+    let mut old = [
+        &saved[..8],
+        &1u32.to_le_bytes(),
+        &saved[12..32],
+        &saved[48..saved.len() - 8],
+    ]
+    .concat();
+    let mut sum = Checksum::default();
+    sum.update(&old);
+    old.extend_from_slice(&sum.finish().to_le_bytes());
+    let mut history = decode(&old).unwrap();
+    assert_eq!((history.saved_with, history.events.clone()), (None, recycled().events));
+    history.keep_files_with(SAVED_WITH);
+    assert_eq!(files(&history), [0]);
+    let mut later = saved.clone();
+    later[8..12].copy_from_slice(&3u32.to_le_bytes());
+    assert!(matches!(decode(&later), Err(LoadError::Format)));
 }
 
 #[test]
@@ -369,11 +441,17 @@ fn finds_keeps_and_saves() {
     let dir = std::env::temp_dir().join(format!("shadui-index-history-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let file = dir.join("C.hist");
-    write_encoded(&file, &encode(&history)).unwrap();
+    write_encoded(&file, &encode(&history, SAVED_WITH)).unwrap();
     let back = load(&file).unwrap();
     assert_eq!(
-        (back.journal, back.next_usn, back.events.clone(), back.bytes),
-        (7, 99, history.events.clone(), history.bytes)
+        (
+            back.journal,
+            back.next_usn,
+            back.events.clone(),
+            back.bytes,
+            back.saved_with
+        ),
+        (7, 99, history.events.clone(), history.bytes, Some(SAVED_WITH))
     );
     let mut bytes = fs::read(&file).unwrap();
     bytes[60] ^= 1;

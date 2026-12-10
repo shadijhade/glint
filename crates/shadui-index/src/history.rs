@@ -16,7 +16,7 @@
 
 use crate::le;
 use crate::proto::unix_ms;
-use crate::snapshot::{Checksum, LoadError};
+use crate::snapshot::{Checksum, LoadError, Pair};
 use crate::tree::{NONE, ROOT, Rec, Tree, make_ref, split_ref};
 use crate::usn::{
     REASON_CLOSE, REASON_FILE_CREATE, REASON_FILE_DELETE, REASON_RENAME_NEW_NAME, REASON_RENAME_OLD_NAME, UsnRecord,
@@ -379,6 +379,9 @@ pub struct History {
     pub journal: u64,
     /// The USN of the next journal record to read.
     pub next_usn: i64,
+    /// The snapshot the file it was read from was saved beside, until the index is loaded (see
+    /// [`History::keep_files_with`]). None for a file in the form that didn't say, and for a history not read from one.
+    saved_with: Option<Pair>,
 }
 
 // The counts, not the events: a volume's history holds thousands.
@@ -476,6 +479,18 @@ impl History {
         self.renaming.clear();
         self.made.clear();
         self.made_order.clear();
+        self.saved_with = None;
+    }
+
+    /// Keeps the file references only when a ReFS drive's index was just loaded from the snapshot `loaded` describes,
+    /// the history was read from the file saved beside that snapshot, and no index was loaded since. There the
+    /// references are numbers of the index's own, saved with the snapshot. Any other snapshot's numbers, and the ones
+    /// given out after the save and given out again as the journal is read anew, may lead to other files now, so the
+    /// references are forgotten ([`History::forget_files`]).
+    pub fn keep_files_with(&mut self, loaded: Pair) {
+        if self.saved_with.take() != Some(loaded) {
+            self.forget_files();
+        }
     }
 
     fn made_lately(&self, file: u64, now: i64) -> bool {
@@ -708,20 +723,26 @@ impl History {
 }
 
 const MAGIC: &[u8; 8] = b"SHUIHIS\0";
-const FORMAT: u32 = 1;
+/// The form written before a history named the snapshot it was saved beside. It is still read.
+const UNPAIRED: u32 = 1;
+/// The form written now, which names the snapshot it was saved beside.
+const PAIRED: u32 = 2;
 
-/// Serializes `history` into bytes that can be written to disk without holding the history lock. Layout
-/// (little-endian): magic, format, the journal id and next USN, the count, then each event (time,
-/// kind, folder, burst, items, file reference, then its path, where it went and where it was, each
-/// a u32 length, `u32::MAX` for none, and UTF-8), and a checksum of everything before it.
+/// Serializes `history`, saved beside the snapshot `with` describes, into bytes that can be written to disk without
+/// holding the history lock. Layout (little-endian): magic, form, a spare u32, the journal id and next USN, the
+/// snapshot (its next USN and when it was saved), the count, then each event (time, kind, folder, burst, items, file
+/// reference, then its path, where it went and where it was, each a u32 length, `u32::MAX` for none, and UTF-8), and a
+/// checksum of everything before it.
 #[must_use]
-pub fn encode(history: &History) -> Vec<u8> {
-    let mut out = Vec::with_capacity(40 + history.bytes);
+pub fn encode(history: &History, with: Pair) -> Vec<u8> {
+    let mut out = Vec::with_capacity(56 + history.bytes);
     out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&FORMAT.to_le_bytes());
+    out.extend_from_slice(&PAIRED.to_le_bytes());
     out.extend_from_slice(&0u32.to_le_bytes());
     out.extend_from_slice(&history.journal.to_le_bytes());
     out.extend_from_slice(&history.next_usn.to_le_bytes());
+    out.extend_from_slice(&with.next_usn.to_le_bytes());
+    out.extend_from_slice(&with.saved_at.to_le_bytes());
     out.extend_from_slice(&(history.events.len() as u64).to_le_bytes());
     for e in &history.events {
         out.extend_from_slice(&e.time.to_le_bytes());
@@ -777,17 +798,22 @@ pub fn load(path: &Path) -> Result<History, LoadError> {
     decode(&fs::read(path)?)
 }
 
-/// Reads a history that `encode` made.
+/// Reads a history that `encode` made, or one in the form before.
 ///
 /// # Errors
 ///
-/// `Format` when `bytes` aren't a history of this format, `Checksum` when its checksum doesn't match, and `Damaged`
-/// when its events don't read.
+/// `Format` when `bytes` aren't a history of a form this version reads, `Checksum` when its checksum doesn't match,
+/// and `Damaged` when its events don't read.
 pub(crate) fn decode(bytes: &[u8]) -> Result<History, LoadError> {
     let bad = || LoadError::Damaged("its events don't read");
-    if bytes.len() < 40 || &bytes[..8] != MAGIC || bytes[8..12] != FORMAT.to_le_bytes() {
+    if bytes.len() < 40 || &bytes[..8] != MAGIC {
         return Err(LoadError::Format);
     }
+    let paired = match le::u32_at(bytes, 8) {
+        Some(UNPAIRED) => false,
+        Some(PAIRED) => true,
+        _ => return Err(LoadError::Format),
+    };
     let end = bytes.len() - 8;
     let mut sum = Checksum::default();
     sum.update(&bytes[..end]);
@@ -807,6 +833,12 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<History, LoadError> {
         next_usn: u64_of(take(8)?)?.cast_signed(),
         ..Default::default()
     };
+    if paired {
+        history.saved_with = Some(Pair {
+            next_usn: u64_of(take(8)?)?.cast_signed(),
+            saved_at: u64_of(take(8)?)?.cast_signed(),
+        });
+    }
     let count = u64_of(take(8)?)?;
     if count > MAX_EVENTS as u64 {
         return Err(bad());

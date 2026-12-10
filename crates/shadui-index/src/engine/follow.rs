@@ -294,7 +294,7 @@ impl Engine {
             self.load(slot.letter, path, volume, journal)
         };
         if let Some((tree, meta)) = saved {
-            *slot.tree.write().unwrap_or_else(PoisonError::into_inner) = tree;
+            Self::put_snapshot(slot, tree, &meta, volume.is_refs());
             return Ok(Some(Start {
                 cursor: meta.next_usn,
                 since: None,
@@ -339,6 +339,20 @@ impl Engine {
             since: Some(since),
             source: VolumeSource::Scan,
         }))
+    }
+
+    /// Puts the index loaded from a snapshot, which `meta` describes, in the slot. On ReFS (`refs`) the history's file
+    /// references are numbers of the index's own, so it keeps them only if they go with that snapshot's
+    /// (`History::keep_files_with`). A restart after a failure loads the last save again, and the numbers given out
+    /// since are given out anew as the journal is read again.
+    pub(super) fn put_snapshot(slot: &Slot, tree: Tree, meta: &Meta, refs: bool) {
+        if refs {
+            slot.history
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .keep_files_with(meta.into());
+        }
+        *slot.tree.write().unwrap_or_else(PoisonError::into_inner) = tree;
     }
 
     /// Applies the journal up to its end. Returns how many records it read, or `None` if stopped.
@@ -580,7 +594,7 @@ impl Engine {
         self.put_in_place(slot.letter, path, written, &marks_bytes, started);
         let hist_bytes = {
             let history = slot.history.lock().unwrap_or_else(PoisonError::into_inner);
-            history::encode(&history)
+            history::encode(&history, (&meta).into())
         };
         if let Err(e) = history::write_encoded(&path.with_extension("hist"), &hist_bytes) {
             self.log
