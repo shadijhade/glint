@@ -1,4 +1,5 @@
 use super::toasts::{ToolInstall, ToolInstaller, notice_for, reading_key, reading_percent};
+use super::tray_settings::{follow_start_with_windows, one_at_a_time, refused_words};
 use super::*;
 use crate::components::settings::Backend;
 use crate::components::settings::tests::{Fake, click, go_to, open_settings};
@@ -9,7 +10,8 @@ use crate::persistence::{Part, SettingsFile};
 use crate::testing;
 use glint_model::store::{AppState, FolderViewPatch, ViewMode};
 use gpui_kit::{TestAppContext, VisualTestContext};
-use std::sync::Mutex;
+use std::cell::RefCell;
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 /// A window with nothing in it but the notification and dialog layers, standing in for the main window.
@@ -500,4 +502,96 @@ fn what_an_import_brings_applies_at_once_and_stays_when_the_next_folder_opens(cx
     });
     assert!(saved_tags.iter().any(|tag| tag == "holiday"), "{saved_tags:?}");
     assert_eq!(kept_tags, saved_tags);
+}
+
+/// What a stand-in for Windows was asked, as it was asked.
+fn asked_of(asked: &Mutex<Vec<bool>>) -> Vec<bool> {
+    asked.lock().unwrap_or_else(PoisonError::into_inner).clone()
+}
+
+#[gpui_kit::test]
+fn windows_refusing_start_with_windows_says_why_and_puts_the_switch_back(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    // A stand-in for Windows that refuses to start Glint at sign-in, as a policy can.
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let seen = asked.clone();
+    w.cx.update(|cx| {
+        state::update(cx, |s| s.startup.keep_in_tray = true);
+        follow_start_with_windows(cx, move |wanted| {
+            seen.lock().unwrap_or_else(PoisonError::into_inner).push(wanted);
+            if wanted {
+                Err(tray::StartupError::Refused)
+            } else {
+                Ok(())
+            }
+        });
+    });
+    w.settle();
+    assert_eq!(asked_of(&asked), [false], "at start, as Settings says");
+    w.cx.update(|cx| state::update(cx, |s| s.startup.start_with_windows = true));
+    w.settle();
+    assert_eq!(w.notifications(), 1, "the refusal is said");
+    assert!(
+        !w.cx.update(|cx| state::settings(cx).startup.start_with_windows),
+        "the switch is back off"
+    );
+    assert_eq!(
+        asked_of(&asked),
+        [false, true],
+        "the switch going back asks Windows nothing more"
+    );
+}
+
+#[test]
+fn a_refused_start_with_windows_is_said_with_windows_reason() {
+    let (title, reason) = refused_words(true, &tray::StartupError::Refused);
+    assert_eq!(title, "Couldn't start Glint with Windows");
+    assert_eq!(reason, "Windows doesn't let Glint start when you sign in");
+    let (title, reason) = refused_words(false, &tray::StartupError::TurnedOff);
+    assert_eq!(title, "Couldn't stop Glint starting with Windows");
+    assert_eq!(
+        reason,
+        "Glint is turned off in Windows' Startup apps (Settings \u{2192} Apps \u{2192} Startup)"
+    );
+}
+
+#[gpui_kit::test]
+fn changes_sent_while_one_is_made_wait_for_it_and_only_the_last_is_made(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let made = Arc::new(Mutex::new(Vec::new()));
+    let heard = Rc::new(RefCell::new(Vec::new()));
+    let sender: Arc<Mutex<Option<async_channel::Sender<u32>>>> = Arc::default();
+    let asks = w.cx.update(|cx| {
+        let (made, sender, heard) = (made.clone(), sender.clone(), heard.clone());
+        one_at_a_time(
+            cx,
+            move |n: u32| {
+                made.lock().unwrap_or_else(PoisonError::into_inner).push(n);
+                // Two more changes are sent while the first is being made.
+                if n == 1
+                    && let Some(asks) = sender.lock().unwrap_or_else(PoisonError::into_inner).as_ref()
+                {
+                    assert!(asks.try_send(2).is_ok() && asks.try_send(3).is_ok());
+                }
+                if n == 3 { Err("refused") } else { Ok(()) }
+            },
+            move |_, n, result| heard.borrow_mut().push((n, result)),
+        )
+    });
+    *sender.lock().unwrap_or_else(PoisonError::into_inner) = Some(asks.clone());
+    assert!(asks.try_send(1).is_ok());
+    w.settle();
+    let made_now = || made.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    assert_eq!(made_now(), [1, 3], "2 was overtaken by 3 before its turn");
+    assert_eq!(
+        *heard.borrow(),
+        [(3, Err("refused"))],
+        "only how the last one went is heard"
+    );
+    assert!(asks.try_send(4).is_ok());
+    w.settle();
+    assert_eq!(made_now(), [1, 3, 4]);
+    assert_eq!(*heard.borrow(), [(3, Err("refused")), (4, Ok(()))]);
 }

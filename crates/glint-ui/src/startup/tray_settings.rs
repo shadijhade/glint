@@ -1,6 +1,10 @@
-//! The tray icon and the quick search shortcut, as Settings says.
+//! The tray icon, the quick search shortcut and Start with Windows, as Settings says.
 
-use super::{App, AppContext as _, Arc, Global, Notification, notify, quick_search, quit, reveal_main, state, t, tray};
+use super::{
+    App, AppContext as _, Arc, Global, Notification, SharedString, notify, quick_search, quit, reveal_main, state, t,
+    tray,
+};
+use async_channel::Sender;
 
 /// What the tray's menu and the shortcut ask of GPUI (opening the window happens in the callback itself).
 enum TrayAsk {
@@ -8,10 +12,23 @@ enum TrayAsk {
     Quit,
 }
 
-/// The tray settings last applied: `(shortcut, keep running in the tray, start with Windows)`.
-struct TrayApplied(Option<String>, bool, bool);
+/// The tray settings last applied: `(shortcut, keep running in the tray)`.
+struct TrayApplied(Option<String>, bool);
 
 impl Global for TrayApplied {}
+
+/// Where changes of the quick search shortcut are asked for ([`one_at_a_time`]).
+struct ShortcutAsks(Sender<Option<String>>);
+
+impl Global for ShortcutAsks {}
+
+/// Start with Windows as last asked of Windows, and where its changes are asked for ([`one_at_a_time`]).
+struct StartupAsks {
+    asked: Option<bool>,
+    asks: Sender<bool>,
+}
+
+impl Global for StartupAsks {}
 
 /// The tray icon and the shortcut, as Settings → Quick search says, at start and whenever they change.
 /// `in_tray` (a `--tray` start) keeps the icon for the session even with the setting off: it is the only way
@@ -45,9 +62,17 @@ pub(super) fn start_tray(cx: &mut App, in_tray: bool) {
     })
     .detach();
 
+    // The shortcut's listener thread is started and stopped off the UI thread: it waits for it.
+    let shortcut = one_at_a_time(
+        cx,
+        |shortcut: Option<String>| tray::set_hotkey(shortcut.as_deref()),
+        shortcut_set,
+    );
+    cx.set_global(ShortcutAsks(shortcut));
     configure_tray(cx, in_tray);
     cx.observe_global::<state::UiState>(move |cx| configure_tray(cx, in_tray))
         .detach();
+    follow_start_with_windows(cx, tray::set_start_with_windows);
 }
 
 /// Applies the tray settings when they differ from what was applied last (every settings change lands here).
@@ -55,54 +80,135 @@ fn configure_tray(cx: &mut App, in_tray: bool) {
     let settings = state::settings(cx);
     let shortcut = settings.quick_shortcut.clone();
     let keep = settings.startup.keep_in_tray || in_tray;
-    // Not without the tray: Glint would start where nothing shows it.
-    let with_windows = settings.startup.start_with_windows && settings.startup.keep_in_tray;
-    if let Some(TrayApplied(s, k, w)) = cx.try_global::<TrayApplied>()
+    if let Some(TrayApplied(s, k)) = cx.try_global::<TrayApplied>()
         && *s == shortcut
         && *k == keep
-        && *w == with_windows
     {
         return;
     }
     let shortcut_changed = cx
         .try_global::<TrayApplied>()
         .is_none_or(|applied| applied.0 != shortcut);
-    let with_windows_changed = cx
-        .try_global::<TrayApplied>()
-        .is_none_or(|applied| applied.2 != with_windows);
-    cx.set_global(TrayApplied(shortcut.clone(), keep, with_windows));
+    cx.set_global(TrayApplied(shortcut.clone(), keep));
 
     tray::set_keep_running(keep);
     if let Err(error) = tray::set_tray(keep) {
         glint_core::crash::note(format_args!("{error}"));
     }
-    if shortcut_changed {
-        // The shortcut's listener thread is started and stopped off the UI thread: it waits for it.
-        cx.spawn(async move |cx| {
-            let wanted = shortcut.clone();
-            let result = cx
-                .background_spawn(async move { tray::set_hotkey(shortcut.as_deref()) })
-                .await;
-            match result {
-                Ok(()) => cx.update(|cx| crate::components::settings::tell_quick_taken(None, cx)),
-                Err(error) => cx.update(|cx| {
-                    crate::components::settings::tell_quick_taken(wanted, cx);
-                    notify(
-                        cx,
-                        Notification::error(error.to_string()).title(t!("Couldn't set the quick search shortcut")),
-                    );
-                }),
-            }
-        })
-        .detach();
+    if shortcut_changed
+        && let Some(asks) = cx.try_global::<ShortcutAsks>()
+        && asks.0.try_send(shortcut).is_err()
+    {
+        glint_core::crash::note(format_args!(
+            "the quick search shortcut wasn't changed: nothing takes the change"
+        ));
     }
-    if with_windows_changed {
-        // Blocking (the Store's startup task waits on Windows): off the UI thread, best effort.
-        cx.background_spawn(async move {
-            if let Err(error) = tray::set_start_with_windows(with_windows) {
-                glint_core::crash::note(format_args!("couldn't change starting with Windows: {error}"));
-            }
-        })
-        .detach();
+}
+
+/// How the last change of the quick search shortcut went: Settings' Shortcut row hears whether another app holds it.
+fn shortcut_set(cx: &mut App, wanted: Option<String>, result: Result<(), tray::HotkeyError>) {
+    match result {
+        Ok(()) => crate::components::settings::tell_quick_taken(None, cx),
+        Err(error) => {
+            crate::components::settings::tell_quick_taken(wanted, cx);
+            notify(
+                cx,
+                Notification::error(error.to_string()).title(t!("Couldn't set the quick search shortcut")),
+            );
+        }
     }
+}
+
+/// Asks Windows to start Glint at sign-in as Settings says, at start and whenever that changes, through `set`
+/// ([`tray::set_start_with_windows`] in the app). The changes are made off the UI thread (the Store's startup
+/// task waits on Windows) and one at a time, so quick toggles end where the switch was left.
+pub(super) fn follow_start_with_windows(
+    cx: &mut App,
+    set: impl Fn(bool) -> Result<(), tray::StartupError> + Send + Sync + 'static,
+) {
+    let asks = one_at_a_time(cx, set, startup_set);
+    cx.set_global(StartupAsks { asked: None, asks });
+    ask_start_with_windows(cx);
+    cx.observe_global::<state::UiState>(ask_start_with_windows).detach();
+}
+
+/// Asks for Start with Windows as Settings has it, unless that is what was asked last.
+fn ask_start_with_windows(cx: &mut App) {
+    let startup = &state::settings(cx).startup;
+    // Not without the tray: Glint would start where nothing shows it.
+    let wanted = startup.start_with_windows && startup.keep_in_tray;
+    let Some(follow) = cx.try_global::<StartupAsks>() else {
+        return;
+    };
+    if follow.asked == Some(wanted) {
+        return;
+    }
+    let asks = follow.asks.clone();
+    cx.global_mut::<StartupAsks>().asked = Some(wanted);
+    if asks.try_send(wanted).is_err() {
+        glint_core::crash::note(format_args!(
+            "Start with Windows wasn't changed: nothing takes the change"
+        ));
+    }
+}
+
+/// How the last change of Start with Windows went. Windows refusing it is said, and the switch goes back to what
+/// Windows does.
+fn startup_set(cx: &mut App, wanted: bool, result: Result<(), tray::StartupError>) {
+    let Err(error) = result else { return };
+    let (title, reason) = refused_words(wanted, &error);
+    notify(cx, Notification::error(reason).title(title));
+    let startup = &state::settings(cx).startup;
+    // The switch shows Start with Windows on only with Keep running in the tray: turned off by that, it stays off.
+    if startup.start_with_windows != wanted || !(wanted || startup.keep_in_tray) {
+        return;
+    }
+    // That is what Windows has, so the switch going back asks nothing more of it.
+    if cx.has_global::<StartupAsks>() {
+        cx.global_mut::<StartupAsks>().asked = Some(!wanted);
+    }
+    state::update(cx, |s| s.startup.start_with_windows = !wanted);
+}
+
+/// What the person is told when Windows refuses to make Start with Windows `wanted`: a title, and Windows' reason.
+pub(super) fn refused_words(wanted: bool, error: &tray::StartupError) -> (SharedString, String) {
+    let title = if wanted {
+        t!("Couldn't start Glint with Windows")
+    } else {
+        t!("Couldn't stop Glint starting with Windows")
+    };
+    (title, error.to_string())
+}
+
+/// Makes the changes sent on the channel it returns off the UI thread, one at a time: one sent while another is
+/// being made waits for it, and of several waiting only the last is made. `make` makes a change (it may block);
+/// `done` hears on the UI thread how the last one made went, once no other waits.
+pub(super) fn one_at_a_time<T, E>(
+    cx: &mut App,
+    make: impl Fn(T) -> Result<(), E> + Send + Sync + 'static,
+    done: impl Fn(&mut App, T, Result<(), E>) + 'static,
+) -> Sender<T>
+where
+    T: Clone + Send + 'static,
+    E: Send + 'static,
+{
+    let make = Arc::new(make);
+    let (asks, heard) = async_channel::unbounded::<T>();
+    cx.spawn(async move |cx| {
+        while let Ok(mut wanted) = heard.recv().await {
+            // The changes sent meanwhile: only the last counts.
+            while let Ok(later) = heard.try_recv() {
+                wanted = later;
+            }
+            let make = make.clone();
+            let asked = wanted.clone();
+            let result = cx.background_spawn(async move { make(asked) }).await;
+            // A change sent while this one was made says how it ends instead.
+            if heard.is_empty() {
+                cx.update(|cx| done(cx, wanted, result));
+            }
+        }
+    })
+    .detach();
+    asks
 }
