@@ -20,7 +20,7 @@ use glint_model::columns::clock_time;
 use glint_model::entries::{FileEntry, MediaFacts, is_archived, is_recycled};
 use glint_model::format::{format_date, format_full_date};
 use glint_model::marks::Marks;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -179,6 +179,9 @@ struct Store {
     tags: HashMap<String, TagsRead>,
     /// Paths being read, with the ticket of the read that counts (a tag change cancels it by dropping it).
     tags_inflight: HashMap<String, u64>,
+    /// The paths in `tags` and `tags_inflight` by their lowercase, for a tag change, which names paths in whatever
+    /// case.
+    spellings: Spellings,
     media: HashMap<String, MediaRead>,
     /// Paths being read, and the modified time they were asked for.
     media_inflight: HashMap<String, i64>,
@@ -205,6 +208,7 @@ impl Store {
         Store {
             tags: HashMap::new(),
             tags_inflight: HashMap::new(),
+            spellings: Spellings::default(),
             media: HashMap::new(),
             media_inflight: HashMap::new(),
             whole: false,
@@ -226,8 +230,40 @@ impl Store {
             self.tags.clear();
             self.media.clear();
             self.tags_inflight.clear();
+            self.spellings = Spellings::default();
             self.media_inflight.clear();
         }
+    }
+
+    /// `path`'s tags are asked for, by the read with `ticket`.
+    fn asking(&mut self, path: &str, ticket: u64) {
+        self.tags_inflight.insert(path.to_owned(), ticket);
+        self.spellings.add(path);
+    }
+
+    /// Keeps what was read for `path`.
+    fn keep_read(&mut self, path: &str, read: TagsRead) {
+        self.tags.insert(path.to_owned(), read);
+        self.spellings.add(path);
+    }
+}
+
+/// Paths by their lowercase: each with the spellings it was met in (one, unless a folder holds names that differ
+/// only in case).
+#[derive(Default)]
+struct Spellings(HashMap<String, Vec<String>>);
+
+impl Spellings {
+    fn add(&mut self, path: &str) {
+        let known = self.0.entry(path.to_lowercase()).or_default();
+        if !known.iter().any(|spelling| spelling == path) {
+            known.push(path.to_owned());
+        }
+    }
+
+    /// The spellings met of `path`, in any case.
+    fn of(&self, path: &str) -> &[String] {
+        self.0.get(&path.to_lowercase()).map(Vec::as_slice).unwrap_or_default()
     }
 }
 
@@ -507,7 +543,7 @@ impl RowFacts {
             let shown = store.tags.get(&ask.path).map(|read| &read.marks);
             changed |= shown.map_or_else(|| marks != Marks::default(), |shown| *shown != marks);
             let epoch = store.epoch;
-            store.tags.insert(ask.path.clone(), TagsRead { marks, epoch });
+            store.keep_read(&ask.path, TagsRead { marks, epoch });
         }
         changed
     }
@@ -573,24 +609,24 @@ impl RowFacts {
         cx.notify();
     }
 
-    /// Tags were set on `paths`: they are read again, keeping the old dots until the new ones arrive.
+    /// Tags were set on `paths` (named in any case): they are read again, keeping the old dots until the new ones
+    /// arrive. Only the paths named are looked up.
     fn tags_changed(&mut self, paths: &[String], cx: &mut Context<Self>) {
-        let named: HashSet<String> = paths.iter().map(|path| path.to_lowercase()).collect();
         for store in self.stores.values_mut() {
             let mut touched = false;
-            for (path, read) in &mut store.tags {
-                if named.contains(&path.to_lowercase()) {
-                    read.epoch = 0;
-                    touched = true;
+            for named in paths {
+                for path in store.spellings.of(named) {
+                    if let Some(read) = store.tags.get_mut(path) {
+                        read.epoch = 0;
+                        touched = true;
+                    }
+                    store.tags_inflight.remove(path);
                 }
             }
             if touched {
                 store.whole = false;
                 store.whole_inflight = None;
             }
-            store
-                .tags_inflight
-                .retain(|path, _| !named.contains(&path.to_lowercase()));
         }
         cx.notify();
     }
@@ -655,7 +691,7 @@ impl RowFacts {
                 None => false,
             };
             *ticket += 1;
-            store.tags_inflight.insert(path.to_string(), *ticket);
+            store.asking(path, *ticket);
             asks.push(TagsAsk {
                 folder: folder.to_string(),
                 path: path.to_string(),
@@ -843,7 +879,7 @@ fn ask_tags(store: &mut Store, folder: &str, path: &str, ticket: &mut u64, queue
         return;
     }
     *ticket += 1;
-    store.tags_inflight.insert(path.to_string(), *ticket);
+    store.asking(path, *ticket);
     queue.push(TagsAsk {
         folder: folder.to_string(),
         path: path.to_string(),

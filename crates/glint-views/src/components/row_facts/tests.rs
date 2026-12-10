@@ -27,6 +27,20 @@ fn photos_and_videos_can_be_taken_and_songs_only_have_details() {
 }
 
 #[test]
+fn a_path_is_found_in_any_case_among_the_spellings_it_was_met_in() {
+    let mut spellings = Spellings::default();
+    spellings.add("C:\\x\\Report.txt");
+    spellings.add("C:\\x\\Report.txt");
+    // A folder can hold names that differ only in case: both are kept.
+    spellings.add("C:\\x\\REPORT.txt");
+    assert_eq!(
+        spellings.of("c:\\X\\report.TXT"),
+        ["C:\\x\\Report.txt", "C:\\x\\REPORT.txt"]
+    );
+    assert!(spellings.of("C:\\x\\other.txt").is_empty(), "a path never met");
+}
+
+#[test]
 fn dimensions_and_durations_read_as_the_web_wrote_them() {
     assert_eq!(dimensions_text(&facts(1920, 1080, 0.)), "1920 × 1080");
     assert_eq!(
