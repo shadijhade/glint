@@ -1,6 +1,6 @@
-//! Following XYplorer: when Glint starts and each time the main window comes to the front,
-//! core is asked whether the `tag.dat` that was brought in changed since. What is new comes in on its own: the rows
-//! that show marks read again ([`TagsChanged`]) and one quiet line says how many. Only while
+//! Following XYplorer: when Glint starts and each time the main window comes to the front, core is asked whether the
+//! `tag.dat` that was brought in changed since. What is new comes in on its own: the rows that show marks read again
+//! ([`TagsChanged`]), one quiet line says how many, and one warning says which couldn't be changed. Only while
 //! `settings.follow_xyplorer` is on; turned on later, it starts then. Nothing here reads a file on the UI thread: the
 //! source is core's `marks::apply::follow_with`, run on core's threads.
 //!
@@ -15,8 +15,9 @@ use glint_core::marks::Followed;
 use glint_core::marks::apply::apply_labels;
 use glint_core::marks::import::PlanError;
 use glint_model::format::plural;
-use glint_model::marks::Label;
 use glint_model::marks::xyplorer::XyError;
+use glint_model::marks::{Label, NotMarked};
+use glint_model::paths::base_name;
 use gpui_kit::gpui::{AnyWindowHandle, App, Context, Global};
 use std::future::Future;
 use std::io;
@@ -174,7 +175,22 @@ fn line(marks: u64) -> SharedString {
     )
 }
 
-/// What came: the rows read again and one quiet line. A failure is tried again next time.
+/// What following says of the items whose marks it couldn't change: a title that names the one or counts them, and
+/// the first one's reason. None when every change went through.
+fn not_followed(failed: &[(String, NotMarked)]) -> Option<(SharedString, String)> {
+    let (first, why) = failed.first()?;
+    let title = match failed {
+        [_] => t!("Couldn't follow XYplorer's marks on “{name}”", name = base_name(first)),
+        _ => t!(
+            "Couldn't follow XYplorer's marks on {what}",
+            what = plural(failed.len(), "item")
+        ),
+    };
+    Some((title, why.to_string()))
+}
+
+/// What came: the rows read again and one quiet line, then one warning for what couldn't be changed. A question that
+/// failed is asked again next time.
 fn answered(cx: &mut App, answer: Result<Option<Followed>, FollowError>) {
     let follow = cx.global_mut::<Follow>();
     follow.asking = false;
@@ -190,28 +206,36 @@ fn answered(cx: &mut App, answer: Result<Option<Followed>, FollowError>) {
             return;
         }
     };
-    // Its paths are the items it changed, and any a failed write changed in part (`NotMarked::Partly`): those are read
-    // again too, though no mark came.
-    let Some(followed) = followed.filter(|followed| !followed.paths.is_empty()) else {
+    let Some(followed) = followed else {
         return;
     };
-    // A label XYplorer gained since comes into Settings as an import brings it (the marks already carry its name).
-    let mut labels = state::settings(cx).labels.clone();
-    apply_labels(&mut labels, &followed.labels);
-    if labels != state::settings(cx).labels {
-        state::update(cx, |settings| settings.labels = labels);
+    // Said whatever came with it: following tries those items again only once the source changes again.
+    let refused = not_followed(&followed.failed);
+    // Its paths are the items it changed, and any a failed write changed in part (`NotMarked::Partly`): those are read
+    // again too, though no mark came.
+    if !followed.paths.is_empty() {
+        // A label XYplorer gained since comes into Settings as an import brings it (the marks already carry its name).
+        let mut labels = state::settings(cx).labels.clone();
+        apply_labels(&mut labels, &followed.labels);
+        if labels != state::settings(cx).labels {
+            state::update(cx, |settings| settings.labels = labels);
+        }
+        tags::hub(cx).update(cx, |_, cx| cx.emit(TagsChanged { paths: followed.paths }));
     }
-    tags::hub(cx).update(cx, |_, cx| cx.emit(TagsChanged { paths: followed.paths }));
     let marks = followed.came.saturating_add(followed.gone);
-    if marks > 0
-        && let Some(window) = window
-    {
-        window
-            .update(cx, |_, window, cx| {
+    let Some(window) = window else {
+        return;
+    };
+    window
+        .update(cx, |_, window, cx| {
+            if marks > 0 {
                 window.push_notification(Notification::info(line(marks)), cx);
-            })
-            .ok();
-    }
+            }
+            if let Some((title, why)) = refused {
+                window.push_notification(Notification::warning(why).title(title), cx);
+            }
+        })
+        .ok();
 }
 
 /// Notes `error` in the crash log and says it in `window`, unless it is the failure said last.
@@ -332,6 +356,7 @@ mod tests {
             gone: 1,
             paths: vec!["C:\\a.txt".into(), "C:\\b.txt".into()],
             labels: Vec::new(),
+            failed: Vec::new(),
         };
         let answers = vec![Ok(Some(followed)), Ok(None), Ok(Some(Followed::default()))];
         let (mut visual, fake) = start(cx, false, false, answers);
@@ -366,13 +391,18 @@ mod tests {
         visual.update(|window, cx| assert_eq!(window.notifications(cx).len(), 1, "still the one line"));
     }
 
-    /// An item a failed write changed in part is told to what shows marks, though no mark came, and nothing is said.
-    /// Nothing was told, so it kept showing marks the item may no longer have.
+    /// An item a failed write changed in part is told to what shows marks, though no mark came, and only the failure
+    /// is said. Nothing was told, so it kept showing marks the item may no longer have.
     #[gpui_kit::test]
-    fn an_item_a_failed_write_changed_in_part_is_read_again_and_nothing_is_said(cx: &mut TestAppContext) {
+    fn an_item_a_failed_write_changed_in_part_is_read_again_and_only_its_failure_is_said(cx: &mut TestAppContext) {
         let _guard = testing::lock();
+        let partly = NotMarked::Partly {
+            kind: io::ErrorKind::PermissionDenied,
+            message: "Access is denied.".into(),
+        };
         let followed = Followed {
             paths: vec!["C:\\a.txt".into()],
+            failed: vec![("C:\\a.txt".into(), partly)],
             ..Followed::default()
         };
         let (mut visual, fake) = start(cx, false, false, vec![Ok(Some(followed))]);
@@ -392,8 +422,73 @@ mod tests {
         assert_eq!(heard.borrow()[0].paths, ["C:\\a.txt"]);
         visual.update(|window, cx| {
             window.render_frame(cx);
-            assert_eq!(window.notifications(cx).len(), 0, "nothing came, so nothing is said");
+            assert_eq!(
+                window.notifications(cx).len(),
+                1,
+                "no line, as nothing came: the warning"
+            );
         });
+    }
+
+    /// The items whose marks following couldn't change are said in one warning, whatever came with them. Nothing was
+    /// said, as if all had come.
+    #[gpui_kit::test]
+    fn the_items_whose_marks_couldnt_change_are_said_in_one_warning(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let refused = NotMarked::Streams {
+            kind: io::ErrorKind::PermissionDenied,
+            message: "Access is denied.".into(),
+        };
+        let followed = Followed {
+            failed: vec![("C:\\a.txt".into(), refused), ("C:\\b.txt".into(), NotMarked::Drive)],
+            ..Followed::default()
+        };
+        let came = Followed {
+            came: 1,
+            paths: vec!["C:\\c.txt".into()],
+            failed: vec![("C:\\d.txt".into(), NotMarked::LongComment)],
+            ..Followed::default()
+        };
+        let (mut visual, fake) = start(cx, true, false, vec![Ok(Some(followed)), Ok(Some(came))]);
+        visual.run_until_parked();
+        let notices = |visual: &mut VisualTestContext| {
+            visual.update(|window, cx| {
+                window.render_frame(cx);
+                window.notifications(cx).len()
+            })
+        };
+        assert_eq!(fake.asked.get(), 1);
+        assert_eq!(notices(&mut visual), 1, "one warning for both");
+        // One that came with a refused one: the quiet line, then the warning.
+        fake.now.set(fake.now.get() + Duration::from_secs(6));
+        to_the_front(&mut visual);
+        assert_eq!(fake.asked.get(), 2);
+        assert_eq!(notices(&mut visual), 3);
+    }
+
+    /// What the warning says: the item's name, or how many, and the first reason, in the interface's language.
+    #[test]
+    fn what_couldnt_be_followed_names_the_item_or_counts_them_with_the_first_reason() {
+        use glint_model::i18n::{Language, speaking};
+        assert_eq!(not_followed(&[]), None);
+        let one = [("C:\\d\\a.txt".to_string(), NotMarked::Drive)];
+        assert_eq!(
+            not_followed(&one).map(|(title, why)| (title.to_string(), why)),
+            Some((
+                "Couldn't follow XYplorer's marks on “a.txt”".to_string(),
+                NotMarked::Drive.to_string()
+            ))
+        );
+        let two = [one[0].clone(), ("C:\\d\\b.txt".to_string(), NotMarked::LongComment)];
+        assert_eq!(
+            not_followed(&two).map(|(title, why)| (title.to_string(), why)),
+            Some((
+                "Couldn't follow XYplorer's marks on 2 items".to_string(),
+                NotMarked::Drive.to_string()
+            ))
+        );
+        let (title, why) = speaking(Language::Pseudo, || not_followed(&two)).expect("two failed");
+        assert!(title.starts_with('[') && why.starts_with('['), "{title} {why}");
     }
 
     #[gpui_kit::test]

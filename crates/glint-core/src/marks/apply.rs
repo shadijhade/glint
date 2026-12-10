@@ -83,6 +83,9 @@ pub struct Followed {
     pub paths: Vec<String>,
     /// The plan's labels: the interface adds a new one to Settings (`apply_labels`).
     pub labels: Vec<LabelPlan>,
+    /// The items whose marks it couldn't change as the source has them, where each is, with why: one whose marks
+    /// came in, or one whose line is gone and whose marks stayed on.
+    pub failed: Vec<(String, NotMarked)>,
 }
 
 /// What `xyplorer.json` remembers: each source that was brought in, and what each item was given.
@@ -423,6 +426,8 @@ struct Done {
     /// Where the items are whose failed write changed some of their marks ([`NotMarked::Partly`]): their journal lines
     /// stay, to take back, and what shows marks reads them again.
     partly: Vec<String>,
+    /// Items whose line is gone and whose marks couldn't be read or taken off (following), with why.
+    not_taken_off: Vec<(String, NotMarked)>,
 }
 
 impl Done {
@@ -460,6 +465,7 @@ fn apply_in(
         applied: BTreeMap::new(),
         gone: 0,
         partly: Vec::new(),
+        not_taken_off: Vec::new(),
     };
     let total = (plan.items.len() + gone.len()) as u64;
     let mut count = 0u64;
@@ -477,23 +483,27 @@ fn apply_in(
     for chunk in gone.chunks(BATCH) {
         let paths: Vec<String> = chunk.iter().map(|(_, it)| it.at.clone()).collect();
         let has = read_known(&paths, w);
-        // Marks that can't be read aren't known to be what the source gave.
-        let (befores, puts): (Vec<Line>, Vec<(String, Change)>) = chunk
-            .iter()
-            .zip(has)
-            .filter_map(|((_, it), has)| Some((it, has.ok()?)))
-            .filter(|(it, has)| hash_of(has) == it.hash)
-            .map(|(it, has)| {
-                let put = (it.at.clone(), Change::Put(Marks::default()));
-                (journal_line(&it.at, &has, w.now), put)
-            })
-            .unzip();
+        let (mut befores, mut puts): (Vec<Line>, Vec<(String, Change)>) = (Vec::new(), Vec::new());
+        for ((_, it), has) in chunk.iter().zip(has) {
+            match has {
+                Ok(has) if hash_of(&has) == it.hash => {
+                    befores.push(journal_line(&it.at, &has, w.now));
+                    puts.push((it.at.clone(), Change::Put(Marks::default())));
+                }
+                // Marks the person changed since keep what they hold.
+                Ok(_) => {}
+                // Marks that can't be read aren't known to be what the source gave, so they stay.
+                Err(why) => done.not_taken_off.push((it.at.clone(), why)),
+            }
+        }
         journal.append(&befores);
         let mut unchanged = Vec::new();
         for o in put_all(puts, w) {
             if done.changed(&o, &mut unchanged) {
                 done.gone += 1;
                 done.report.befores.push((o.path, o.before));
+            } else if let Err(why) = o.after {
+                done.not_taken_off.push((o.path, why));
             }
         }
         journal.unchanged(unchanged.iter().map(String::as_str));
@@ -870,7 +880,7 @@ fn changed_source(data: &Path) -> Option<(String, ImportOptions)> {
 }
 
 /// Following XYplorer: one `stat` of the source that was brought in; when it changed since, what is new
-/// or changed in it comes in. None when nothing is followed or nothing changed.
+/// or changed in it comes in. None when nothing is followed, or when nothing changed and no change failed.
 ///
 /// It is planned with Glint's labels as they are now (`have`, from Settings) and not as they were at the import. A
 /// label renamed in Glint since is matched by its new name and `was`, and one XYplorer gained since is named new in
@@ -925,7 +935,17 @@ fn follow_plan(plan: &ImportPlan, data: &Path, w: &World<'_>) -> Option<Followed
     remember(&mut memory, plan, done.applied, &forget);
     save(data, &memory);
     let (came, gone) = (done.report.marked, done.gone);
-    if came + gone == 0 && done.partly.is_empty() {
+    let failed: Vec<(String, NotMarked)> = done
+        .report
+        .items
+        .into_iter()
+        .filter_map(|(_, became)| match became {
+            Became::NotMarked { at, why } => Some((at, why)),
+            _ => None,
+        })
+        .chain(done.not_taken_off)
+        .collect();
+    if came + gone == 0 && done.partly.is_empty() && failed.is_empty() {
         return None;
     }
     let paths = done
@@ -941,6 +961,7 @@ fn follow_plan(plan: &ImportPlan, data: &Path, w: &World<'_>) -> Option<Followed
         gone,
         paths,
         labels: plan.labels.clone(),
+        failed,
     })
 }
 
@@ -1677,6 +1698,11 @@ mod tests {
         drop(held);
         let followed = followed.expect("an item changed in part");
         assert_eq!((followed.came, followed.gone), (0, 0));
+        assert!(
+            matches!(followed.failed.as_slice(), [(at, NotMarked::Partly { .. })] if *at == b),
+            "{:?}",
+            followed.failed
+        );
         assert_eq!(followed.paths, [b]);
     }
 
@@ -1833,6 +1859,50 @@ mod tests {
         );
         // It wrote a_txt journal of its own, so the last import can be taken back.
         assert!(last_import_in(&r.data).is_some());
+    }
+
+    /// Following names the items whose marks it couldn't change as the source has them, with why: one whose marks
+    /// changed and one whose line is gone, both refused by a read-only `.glint-marks`. It said nothing came, as if
+    /// nothing had changed in the source.
+    #[test]
+    fn following_names_the_items_whose_marks_it_couldnt_change_with_why() {
+        let r = Rig::new("follow-refused");
+        let source = r.root.join("tag.dat");
+        std::fs::write(&source, b"version one").unwrap();
+        let src = source.to_string_lossy().into_owned();
+        let [a, b, c] = ["a.txt", "b.txt", "c.txt"].map(|n| r.file(n));
+        let mut first = read_now(
+            plan(&src, [&a, &b, &c].iter().map(|p| here(p, marked("One"))).collect()),
+            &source,
+        );
+        first.options.meet = Meet::Replace;
+        assert_eq!(r.import(&first).marked, 3);
+
+        // The source changed a.txt's marks and no longer has b.txt; their folder's marks can't be written now.
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        std::fs::write(&source, b"version two, longer").unwrap();
+        let mut second = read_now(
+            plan(&src, vec![here(&a, marked("Two")), here(&c, marked("One"))]),
+            &source,
+        );
+        second.options.meet = Meet::Replace;
+        let sidecar = r.files.join(".glint-marks");
+        let writable = std::fs::metadata(&sidecar).unwrap().permissions();
+        let mut read_only = writable.clone();
+        read_only.set_readonly(true);
+        std::fs::set_permissions(&sidecar, read_only).unwrap();
+        let followed = follow_plan(&second, &r.data, &r.w());
+        std::fs::set_permissions(&sidecar, writable).unwrap();
+
+        let followed = followed.expect("what couldn't be changed is said");
+        assert_eq!((followed.came, followed.gone), (0, 0));
+        let failed: Vec<(&str, bool)> = followed
+            .failed
+            .iter()
+            .map(|(at, why)| (at.as_str(), matches!(why, NotMarked::Beside { .. })))
+            .collect();
+        assert_eq!(failed, [(a.as_str(), true), (b.as_str(), true)]);
+        assert_eq!(r.read(&[&a, &b, &c]), vec![marked("One"); 3]);
     }
 
     /// The fixture of issue 8 (Chinese label names) as a tag.dat in the rig's folder, its two paths relative.
