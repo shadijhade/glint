@@ -3,10 +3,12 @@
 //! An archive's password is kept in memory by glint-core until Glint closes (that is core's doing). The password to
 //! compress with is never kept: it lives in the dialog's two boxes, which go with the dialog.
 
+use crate::explorer::Subject;
 use crate::kit::prelude::*;
 use crate::{core_bridge, explorer, t, theme};
 use glint_core::host::async_runtime::JoinError;
 use glint_model::archives::CompressFormat;
+use glint_model::format::plural;
 use glint_model::location::Location;
 use glint_model::paths::{base_name, into_text};
 use std::future::Future;
@@ -490,21 +492,29 @@ impl Render for CompressPasswordDialog {
     }
 }
 
-/// Asks for a password to compress `what` ("3 items", "“report.docx”") with, then calls `run(format, password)`,
-/// which starts the compression: "Compress to > With a password…" (`MenuEvent::CompressWithPassword`, after the
-/// secrets check). `format` is the one chosen to start with.
+/// Asks for a password to compress `what` with, then calls `run(format, password)`, which starts the compression:
+/// "Compress to > With a password…" (`MenuEvent::CompressWithPassword`, after the secrets check). `format` is the one
+/// chosen to start with.
 pub fn ask_compress_password(
     window: &mut Window,
     cx: &mut App,
-    what: impl Into<SharedString>,
+    what: &Subject,
     format: CompressFormat,
     run: impl Fn(CompressFormat, String, &mut Window, &mut App) + 'static,
 ) {
     let view = cx.new(|cx| CompressPasswordDialog::new(format, run, window, cx));
     let input = view.read(cx).password_input().clone();
-    let title = t!("Compress {what} with a password", what = isolate(what));
-    super::show(window, cx, title, px(384.), view);
+    super::show(window, cx, compress_title(what), px(384.), view);
     input.update(cx, |input, cx| input.focus(window, cx));
+}
+
+/// The title of the dialog that asks for a password to compress `what` with: one item by its name, in the quotes of
+/// the sentence, or several by count.
+fn compress_title(what: &Subject) -> SharedString {
+    match what {
+        Subject::One(name) => t!("Compress “{name}” with a password", name = isolate(name.clone())),
+        Subject::Many(count) => t!("Compress {what} with a password", what = plural(*count, "item")),
+    }
 }
 
 #[cfg(test)]
@@ -515,6 +525,27 @@ mod tests {
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::cell::RefCell;
     use std::sync::Mutex;
+
+    /// One item is named in quotes that are part of the sentence, so each language writes its own; several are
+    /// counted. The name went in English quotes into the sentence worded for a count.
+    #[test]
+    fn the_title_quotes_one_name_and_counts_several() {
+        use glint_model::i18n::{Language, speaking};
+        let _guard = testing::lock();
+        let one = Subject::One("report.docx".into());
+        assert_eq!(compress_title(&one), "Compress “report.docx” with a password");
+        assert_eq!(compress_title(&Subject::Many(3)), "Compress 3 items with a password");
+        for language in [Language::De, Language::Ar, Language::ZhHans] {
+            // The count's sentence is the one the catalogs word already.
+            let counted = speaking(language, || compress_title(&Subject::Many(3)));
+            assert!(!counted.starts_with("Compress"), "{counted}");
+            // The name isn't glued in English quotes into that sentence.
+            let glued = speaking(language, || {
+                t!("Compress {what} with a password", what = "“report.docx”")
+            });
+            assert_ne!(speaking(language, || compress_title(&one)), glued);
+        }
+    }
 
     /// A backend that opens with one password and records what it was asked.
     struct Fake {
@@ -737,7 +768,8 @@ mod tests {
         visual.run_until_parked();
         visual.update(|window, cx| assert!(!window.has_active_dialog(cx), "Escape closes it"));
         visual.update(|window, cx| {
-            ask_compress_password(window, cx, "ملف التقرير", CompressFormat::SevenZ, |_, _, _, _| {});
+            let report = Subject::One("ملف التقرير".into());
+            ask_compress_password(window, cx, &report, CompressFormat::SevenZ, |_, _, _, _| {});
         });
         visual.run_until_parked();
         assert!(has(&mut visual, "Compress with a password"));

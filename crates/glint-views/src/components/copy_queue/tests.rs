@@ -79,6 +79,31 @@ fn the_question_of_a_taken_name_is_one_sentence_with_the_name_in_bold() {
     assert_eq!(said.get(bold), Some("a.txt"));
 }
 
+/// A title about one item quotes its name as it quotes where it goes, in the language's own quotes. The name went in
+/// English quotes into the sentence worded for a count, which German and Arabic quote their own way.
+#[test]
+fn a_title_quotes_its_one_item_as_it_quotes_where_it_goes() {
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    // The characters on either side of `part` in `title`.
+    let around = |title: &str, part: &str| {
+        let (before, after) = title
+            .split_once(part)
+            .unwrap_or_else(|| panic!("{part} isn't in {title}"));
+        (before.chars().next_back(), after.chars().next())
+    };
+    for state in [JobState::Copying, JobState::Done, JobState::Cancelled, JobState::Failed] {
+        for kind in [JobKind::Copy, JobKind::Move] {
+            let mut j = job(1, state);
+            (j.kind, j.sources) = (kind, vec!["C:\\Photos\\trip.jpg".into()]);
+            for language in [Language::En, Language::De, Language::Ar, Language::ZhHans] {
+                let title = speaking(language, || job_title(&j));
+                assert_eq!(around(&title, "trip.jpg"), around(&title, "Backup"), "{title}");
+            }
+        }
+    }
+}
+
 #[test]
 fn how_titles_and_status_lines_read() {
     let _guard = testing::lock();

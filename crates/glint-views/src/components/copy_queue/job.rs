@@ -3,6 +3,7 @@
 //! Everything here is a plain function of a [`JobView`], so the wording, the rounding and the taskbar's choice of state
 //! are tested without a window. Text goes through `t!`.
 
+use crate::explorer::Subject;
 use crate::i18n::{self, Separator};
 use crate::platform::window_state::ProgressState;
 use crate::t;
@@ -145,54 +146,87 @@ pub(super) fn failures_label(job: &JobView) -> String {
 }
 
 /// A job in a few words, as far as it got: "Copying 3 items to “Backup”" while it runs, then "Copied…",
-/// "Stopped copying…" or "Couldn't copy…".
+/// "Stopped copying…" or "Couldn't copy…". One item goes by its name, in the quotes of its own sentence.
 #[must_use]
 pub fn job_title(job: &JobView) -> String {
-    let what = match job.sources.as_slice() {
-        [only] => format!("“{}”", base_name(only)),
-        many => plural(many.len(), "item"),
-    };
     let dest = match base_name(&job.dest) {
         "" => job.dest.as_str(),
         name => name,
     };
-    let moving = job.kind == JobKind::Move;
-    match job.state {
-        JobState::Waiting
-        | JobState::Planning
-        | JobState::Copying
-        | JobState::Checking
-        | JobState::Paused
-        | JobState::Asking => {
-            if moving {
-                t!("Moving {what} to “{dest}”", what = what, dest = dest)
-            } else {
-                t!("Copying {what} to “{dest}”", what = what, dest = dest)
-            }
+    match (Subject::of(&job.sources), Reached::of(job.state), job.kind) {
+        (Subject::One(name), Reached::Going, JobKind::Move) => {
+            t!("Moving “{name}” to “{dest}”", name = name, dest = dest)
         }
-        JobState::Done => {
-            if moving {
-                t!("Moved {what} to “{dest}”", what = what, dest = dest)
-            } else {
-                t!("Copied {what} to “{dest}”", what = what, dest = dest)
-            }
+        (Subject::One(name), Reached::Going, JobKind::Copy) => {
+            t!("Copying “{name}” to “{dest}”", name = name, dest = dest)
         }
-        JobState::Cancelled => {
-            if moving {
-                t!("Stopped moving {what} to “{dest}”", what = what, dest = dest)
-            } else {
-                t!("Stopped copying {what} to “{dest}”", what = what, dest = dest)
-            }
+        (Subject::One(name), Reached::Done, JobKind::Move) => {
+            t!("Moved “{name}” to “{dest}”", name = name, dest = dest)
         }
-        JobState::Failed => {
-            if moving {
-                t!("Couldn't move {what} to “{dest}”", what = what, dest = dest)
-            } else {
-                t!("Couldn't copy {what} to “{dest}”", what = what, dest = dest)
+        (Subject::One(name), Reached::Done, JobKind::Copy) => {
+            t!("Copied “{name}” to “{dest}”", name = name, dest = dest)
+        }
+        (Subject::One(name), Reached::Stopped, JobKind::Move) => {
+            t!("Stopped moving “{name}” to “{dest}”", name = name, dest = dest)
+        }
+        (Subject::One(name), Reached::Stopped, JobKind::Copy) => {
+            t!("Stopped copying “{name}” to “{dest}”", name = name, dest = dest)
+        }
+        (Subject::One(name), Reached::Failed, JobKind::Move) => {
+            t!("Couldn't move “{name}” to “{dest}”", name = name, dest = dest)
+        }
+        (Subject::One(name), Reached::Failed, JobKind::Copy) => {
+            t!("Couldn't copy “{name}” to “{dest}”", name = name, dest = dest)
+        }
+        (Subject::Many(n), reached, kind) => {
+            let what = plural(n, "item");
+            match (reached, kind) {
+                (Reached::Going, JobKind::Move) => t!("Moving {what} to “{dest}”", what = what, dest = dest),
+                (Reached::Going, JobKind::Copy) => t!("Copying {what} to “{dest}”", what = what, dest = dest),
+                (Reached::Done, JobKind::Move) => t!("Moved {what} to “{dest}”", what = what, dest = dest),
+                (Reached::Done, JobKind::Copy) => t!("Copied {what} to “{dest}”", what = what, dest = dest),
+                (Reached::Stopped, JobKind::Move) => {
+                    t!("Stopped moving {what} to “{dest}”", what = what, dest = dest)
+                }
+                (Reached::Stopped, JobKind::Copy) => {
+                    t!("Stopped copying {what} to “{dest}”", what = what, dest = dest)
+                }
+                (Reached::Failed, JobKind::Move) => t!("Couldn't move {what} to “{dest}”", what = what, dest = dest),
+                (Reached::Failed, JobKind::Copy) => t!("Couldn't copy {what} to “{dest}”", what = what, dest = dest),
             }
         }
     }
     .to_string()
+}
+
+/// How far a job got, as its title says it.
+#[derive(Clone, Copy)]
+enum Reached {
+    /// Waiting, under way, paused or asking.
+    Going,
+    /// Finished.
+    Done,
+    /// Cancelled.
+    Stopped,
+    /// Failed: nothing was copied, there was no room, or the worker panicked.
+    Failed,
+}
+
+impl Reached {
+    /// How far a job in `state` got.
+    fn of(state: JobState) -> Reached {
+        match state {
+            JobState::Waiting
+            | JobState::Planning
+            | JobState::Copying
+            | JobState::Checking
+            | JobState::Paused
+            | JobState::Asking => Reached::Going,
+            JobState::Done => Reached::Done,
+            JobState::Cancelled => Reached::Stopped,
+            JobState::Failed => Reached::Failed,
+        }
+    }
 }
 
 /// Where a job's items came from, for its tooltip: each folder once, in order.

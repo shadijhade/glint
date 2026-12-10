@@ -171,14 +171,10 @@ impl Workspace {
     /// Compress with a password: the password (a .7z by default; a .zip keeps its names readable), then the archive
     /// beside the items.
     fn compress_with_password(paths: Vec<String>, window: &mut Window, cx: &mut App) {
-        let what = match paths.as_slice() {
-            [one] => format!("“{}”", base_name(one)),
-            _ => plural(paths.len(), "item"),
-        };
         dialogs::password::ask_compress_password(
             window,
             cx,
-            what,
+            &explorer::Subject::of(&paths),
             explorer::CompressFormat::SevenZ,
             move |format, password, _, cx| {
                 let password = (!password.is_empty()).then_some(password);
