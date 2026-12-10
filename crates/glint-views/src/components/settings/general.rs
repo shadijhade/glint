@@ -128,7 +128,7 @@ pub(super) enum Clear {
 fn clear_with_undo(what: Clear, window: &mut Window, cx: &mut App) {
     let Some(app) = persistence::app(cx) else { return };
     let (history, visits) = (app.history.clone(), app.visits.clone());
-    persistence::update_app(cx, |app| match what {
+    super::update_kept(cx, |app| match what {
         Clear::History => app.history.clear(),
         Clear::Visits => app.visits = OrderedMap::new(),
     });
@@ -157,7 +157,7 @@ pub(super) fn restore(
     visits: OrderedMap<glint_model::rank::Visit>,
     cx: &mut App,
 ) {
-    persistence::update_app(cx, move |app| match what {
+    super::update_kept(cx, move |app| match what {
         Clear::History => app.history = history,
         Clear::Visits => app.visits = visits,
     });

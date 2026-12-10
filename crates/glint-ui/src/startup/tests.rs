@@ -1,8 +1,13 @@
 use super::toasts::{ToolInstall, ToolInstaller, notice_for, reading_key, reading_percent};
 use super::*;
+use crate::components::settings::Backend;
+use crate::components::settings::tests::{Fake, click, go_to, open_settings};
+use crate::components::settings::transfer::Transfer;
 use crate::explorer::fake::{FakeDisk, file, path_with_unit};
 use crate::explorer::{Notice, ReadingNote, init_with};
+use crate::persistence::{Part, SettingsFile};
 use crate::testing;
+use glint_model::store::{AppState, FolderViewPatch, ViewMode};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -368,4 +373,131 @@ fn the_percent_is_whole_stays_below_a_hundred_until_the_end_and_is_nothing_witho
 fn a_notices_key_is_the_same_in_any_case_and_differs_between_folders() {
     assert_eq!(reading_key("C:\\Big.tar.gz"), reading_key("c:\\big.TAR.gz"));
     assert_ne!(reading_key("C:\\a.tar.gz"), reading_key("C:\\b.tar.gz"));
+}
+
+/// A Settings opened on a saved state of its own, and the explorer on a fake disk with C:\Work and C:\Music, given
+/// that saved state and saving into it as the app's start-up wires it.
+fn settings_and_explorer(cx: &mut TestAppContext) -> VisualTestContext {
+    let fake = Arc::new(Fake::new());
+    let (mut visual, _) = open_settings(cx, &fake, None);
+    let disk = FakeDisk::new();
+    disk.folder("C:\\", vec![]);
+    disk.folder("C:\\Work", vec![file("C:\\Work", "notes.txt", 5, 5)]);
+    disk.folder("C:\\Music", vec![file("C:\\Music", "song.mp3", 5, 5)]);
+    visual.update(|_, cx| {
+        init_with(cx, disk.source());
+        let explorer = explorer::explorer(cx);
+        let saved = persistence::app(cx).cloned().expect("Settings' saved state");
+        explorer.update(cx, |e, cx| e.set_memory(explorer::Memory::from_app_state(saved), cx));
+        follow_explorer(cx, &explorer);
+    });
+    let opened = visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.init_explorer(Vec::new(), cx)));
+    visual.foreground_executor().block_test(opened);
+    visual
+}
+
+fn open_folder(visual: &mut VisualTestContext, path: &str) {
+    let went = visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| {
+            e.navigate_task(Location::from_path(path), explorer::NavOptions::default(), cx)
+        })
+    });
+    visual.foreground_executor().block_test(went);
+    visual.run_until_parked();
+}
+
+/// The folders Ctrl+K ranks: as the saved state has them, and as the explorer (and so Frequent folders) does.
+fn visits(visual: &mut VisualTestContext) -> (Vec<String>, Vec<String>) {
+    visual.update(|_, cx| {
+        let saved = persistence::app(cx).map_or_else(Vec::new, |app| {
+            app.visits
+                .keys()
+                .map(|key| Location::from_map_key(key).text().into_owned())
+                .collect()
+        });
+        let kept = explorer::explorer(cx)
+            .read(cx)
+            .memory()
+            .visits()
+            .map(|(folder, _)| folder.text().into_owned())
+            .collect();
+        (saved, kept)
+    })
+}
+
+#[gpui_kit::test]
+fn the_folders_cleared_in_settings_stay_cleared_when_the_next_folder_opens(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = settings_and_explorer(cx);
+    open_folder(&mut visual, "C:\\Work");
+    assert_eq!(
+        visits(&mut visual),
+        (vec!["C:\\Work".to_owned()], vec!["C:\\Work".to_owned()])
+    );
+    go_to(&mut visual, "history");
+    click(&mut visual, "settings-button-visits-clear");
+    assert_eq!(visits(&mut visual), (Vec::new(), Vec::new()), "cleared in both");
+    open_folder(&mut visual, "C:\\Music");
+    let music = vec!["C:\\Music".to_owned()];
+    assert_eq!(
+        visits(&mut visual),
+        (music.clone(), music),
+        "the cleared folder stays out"
+    );
+}
+
+#[gpui_kit::test]
+fn what_an_import_brings_applies_at_once_and_stays_when_the_next_folder_opens(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = settings_and_explorer(cx);
+    let music = Location::from_path("C:\\Music");
+    // Another PC's file: C:\Music shown as tiles there, and a tag used there.
+    let mut there = AppState::default();
+    let grid = FolderViewPatch {
+        view: Some(ViewMode::Grid),
+        ..FolderViewPatch::default()
+    };
+    there.set_folder_view(&music, Some(grid), 1);
+    there.recent_tags = vec!["holiday".to_owned()];
+    let text = persistence::export_settings(&there, &[Part::FolderViews, Part::Labels], 1).expect("exported");
+    let file = SettingsFile::parse(&text).expect("the file reads back");
+    // The tags' model is there before, as the window's panes make it at start.
+    let before = visual.update(|_, cx| explorer::tags::hub(cx).read(cx).recent().to_vec());
+    assert!(before.is_empty(), "{before:?}");
+    let fake: Arc<dyn Backend> = Arc::new(Fake::new());
+    let transfer = visual.update(|_, cx| cx.new(|_| Transfer::new(fake)));
+    visual.update(|window, cx| {
+        transfer.update(cx, |transfer, cx| {
+            transfer.offer("there.json".into(), file);
+            assert_eq!(transfer.ticked(), [Part::FolderViews, Part::Labels]);
+            transfer.take(false, window, cx);
+        });
+    });
+    visual.run_until_parked();
+    let saved_view = |visual: &mut VisualTestContext| {
+        visual.update(|_, cx| {
+            persistence::app(cx)
+                .and_then(|app| app.folder_view(&music))
+                .and_then(|v| v.view)
+        })
+    };
+    assert_eq!(saved_view(&mut visual), Some(ViewMode::Grid));
+    // The folder opens as the file says, at once: the explorer has the view too.
+    open_folder(&mut visual, "C:\\Music");
+    let shown = visual.update(|_, cx| explorer::explorer(cx).read(cx).active_tab().map(|tab| tab.view));
+    assert_eq!(shown, Some(ViewMode::Grid));
+    open_folder(&mut visual, "C:\\Work");
+    assert_eq!(
+        saved_view(&mut visual),
+        Some(ViewMode::Grid),
+        "still saved after the next folder"
+    );
+    // The tags' own list has the tag taken, so the next tag added saves it along.
+    let (saved_tags, kept_tags) = visual.update(|_, cx| {
+        let saved = persistence::recent_tags(cx);
+        let kept = explorer::tags::hub(cx).read(cx).recent().to_vec();
+        (saved, kept)
+    });
+    assert!(saved_tags.iter().any(|tag| tag == "holiday"), "{saved_tags:?}");
+    assert_eq!(kept_tags, saved_tags);
 }

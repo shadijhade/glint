@@ -202,7 +202,7 @@ impl Transfer {
         // The live settings are the master copy (`state::update` keeps the saved state's in step), so the
         // imported ones go in through it; the rest of the saved state is replaced as imported.
         let settings = working.settings.clone();
-        persistence::update_app(cx, move |app| *app = working);
+        super::update_kept(cx, move |app| *app = working);
         crate::state::update(cx, move |current| *current = settings);
         good(
             window,

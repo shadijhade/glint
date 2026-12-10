@@ -704,7 +704,9 @@ fn start_explorer(cx: &mut App) {
 fn follow_explorer(cx: &mut App, explorer: &Entity<Explorer>) {
     cx.subscribe(explorer, |explorer, event: &explorer::ExplorerEvent, cx| match event {
         explorer::ExplorerEvent::MemoryChanged => {
-            // The explorer's four parts of the saved state; the rest of its copy is stale.
+            // The explorer's four parts of the saved state; the rest of its copy is stale. Settings, which clears
+            // and imports folders and folder views, hands its changes to the explorer as well
+            // (`settings::update_kept`): this would otherwise save the explorer's old copy over them.
             let kept = explorer.read(cx).memory().app();
             let last_folder = kept.last_folder.clone();
             let session = kept.session.clone();
