@@ -7,8 +7,9 @@
 //!    folder, one query to its index gives the files (`from_index`); otherwise the folder is walked with
 //!    `fsx::read_dir` (`FindFirstFileExW`). Both skip the same folders (`SKIPPED_FOLDERS`) and links.
 
-use crate::fsx;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::{fsx, said};
+use glint_model::english;
 use glint_model::format::now_ms;
 use glint_model::paths::into_text;
 use shadui_index::client::{self, Cancel, Event};
@@ -169,7 +170,7 @@ pub fn record_notify_event(event: &notify::Event) {
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// The folder doesn't exist.
-    #[error("Folder does not exist")]
+    #[error("{}", said(english!("This folder doesn't exist."), &[]))]
     NotFound,
     /// A newer request or Stop came first.
     #[error("cancelled")]
@@ -1310,5 +1311,15 @@ mod tests {
             (indexed.total_files_changed, indexed.total_bytes_changed),
             (walked.total_files_changed, walked.total_bytes_changed)
         );
+    }
+
+    /// That the folder isn't there is said in the interface's language; a stop keeps its plain word, which the window
+    /// says in its own.
+    #[test]
+    fn a_folder_that_is_not_there_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let said = speaking(Language::Pseudo, || Error::NotFound.to_string());
+        assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
+        assert_eq!(speaking(Language::Pseudo, || Error::Cancelled.to_string()), "cancelled");
     }
 }

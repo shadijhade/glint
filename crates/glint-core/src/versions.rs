@@ -5,8 +5,9 @@
 //! copies out of it, and a replaced item goes to the Recycle Bin first.
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
-use crate::shell;
+use crate::{said, shell};
 use glint_model::cut::after_prefix;
+use glint_model::english;
 use glint_model::paths::into_text;
 use shadui_index::shadow::{DEVICES, Snapshot};
 use std::io;
@@ -40,19 +41,19 @@ pub struct Version {
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// The path isn't on a drive of this PC.
-    #[error("Previous versions are for what's on this PC's drives")]
+    #[error("{}", said(english!("Previous versions are for what's on this PC's drives."), &[]))]
     NotOnADrive,
     /// The path isn't inside a shadow copy.
-    #[error("That isn't a previous version")]
+    #[error("{}", said(english!("That isn't a previous version."), &[]))]
     NotAVersion,
     /// The path has no file name.
-    #[error("No file named")]
+    #[error("{}", said(english!("It has no file name"), &[]))]
     NoName,
     /// The old file couldn't be put back.
-    #[error("Couldn't restore it: {0}")]
+    #[error("{}", said(english!("Couldn't restore it: {error}"), &[("error", &.0.to_string())]))]
     Restore(io::Error),
     /// The old file couldn't be copied out of the shadow copy.
-    #[error("Couldn't copy it out: {0}")]
+    #[error("{}", said(english!("Couldn't copy it out: {error}"), &[("error", &.0.to_string())]))]
     CopyOut(io::Error),
     /// A path couldn't be resolved or used.
     #[error(transparent)]
@@ -492,5 +493,26 @@ mod tests {
             "b"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Why a previous version couldn't be listed, restored or copied out is said in the interface's language;
+    /// Windows' words go in as Windows gives them.
+    #[test]
+    fn why_a_version_was_not_restored_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let said = speaking(Language::Pseudo, || {
+            [
+                Error::NotOnADrive,
+                Error::NotAVersion,
+                Error::NoName,
+                Error::Restore(io::Error::other("Access is denied.")),
+                Error::CopyOut(io::Error::other("Access is denied.")),
+            ]
+            .map(|error| error.to_string())
+        });
+        for text in &said {
+            assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+        }
+        assert!(said[3].contains("Access is denied."), "{}", said[3]);
     }
 }

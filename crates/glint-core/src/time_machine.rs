@@ -3,9 +3,10 @@
 //! Unifies Windows shadow copies (`versions.rs`) and the NTFS USN journal (`shadui-index`) into a single
 //! timeline per folder.
 
-use crate::fsx;
 use crate::host::Window;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::{fsx, said};
+use glint_model::english;
 use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::paths::{into_text, join_path};
 use glint_model::time_machine::{Moment, MomentSource, RestoreSource, TimeEntry, diff_entries};
@@ -20,25 +21,28 @@ use std::sync::atomic::{AtomicBool, Ordering};
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// The moment names no shadow copy to read from.
-    #[error("Missing shadow copy path")]
+    #[error("{}", said(english!("This moment names no shadow copy to read from."), &[]))]
     NoShadowPath,
     /// The file couldn't be read in the shadow copy.
-    #[error("Couldn't read shadow copy: {0}")]
+    #[error("{}", said(english!("Couldn't read the shadow copy: {error}"), &[("error", &.0.to_string())]))]
     ReadShadow(io::Error),
     /// The item isn't where it was moved or recycled to, and no shadow copy has it. Holds its name.
-    #[error("“{0}” is no longer at its moved or recycled path (no shadow copy held it)")]
+    #[error(
+        "{}",
+        said(english!("“{name}” is no longer where it was moved or recycled to, and no shadow copy held it."), &[("name", .0.as_str())])
+    )]
     Gone(String),
     /// The item is a folder that was moved, which this restore does not copy.
-    #[error("Copy moved folders directly from their current location")]
+    #[error("{}", said(english!("Copy a moved folder from where it is now."), &[]))]
     MovedFolder,
     /// The item couldn't be copied back.
-    #[error("Couldn't restore it: {0}")]
+    #[error("{}", said(english!("Couldn't restore it: {error}"), &[("error", &.0.to_string())]))]
     Copy(io::Error),
     /// Only files can be staged.
-    #[error("Only files can be staged for preview or comparison")]
+    #[error("{}", said(english!("Only files can be staged for preview or comparison."), &[]))]
     NotAFile,
     /// The file's content is no longer where the USN journal says it went.
-    #[error("File content is no longer on disk in the USN journal")]
+    #[error("{}", said(english!("The file's content is no longer where the USN journal says it went."), &[]))]
     NotOnDisk,
     /// A previous version couldn't be restored or copied out.
     #[error(transparent)]
@@ -449,5 +453,29 @@ mod tests {
         let lost = inspect_moment_sync(&now, &lost);
         assert!(matches!(lost, Err(Error::NoShadowPath)), "{lost:?}");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Why an item couldn't be restored or staged from a moment is said in the interface's language; Windows' words
+    /// and the item's name go in as they are.
+    #[test]
+    fn why_a_moment_was_not_restored_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let said = speaking(Language::Pseudo, || {
+            [
+                Error::NoShadowPath,
+                Error::ReadShadow(io::Error::other("Access is denied.")),
+                Error::Gone("a.txt".into()),
+                Error::MovedFolder,
+                Error::Copy(io::Error::other("Access is denied.")),
+                Error::NotAFile,
+                Error::NotOnDisk,
+            ]
+            .map(|error| error.to_string())
+        });
+        for text in &said {
+            assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+        }
+        assert!(said[2].contains("“a.txt”"), "{}", said[2]);
+        assert!(said[4].contains("Access is denied."), "{}", said[4]);
     }
 }
