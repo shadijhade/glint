@@ -3,11 +3,11 @@
 use super::model::{Filter, History, Problem, Span};
 use super::words::count_text;
 use super::{HistoryDialog, MAX};
+use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_core::index::HistoryAnswer;
-use glint_model::format::{format_count, format_duration, format_full_date};
-use std::fmt::Write as _;
+use glint_model::format::{format_duration, format_full_date, plural};
 
 impl HistoryDialog {
     /// The span buttons and the refresh button, then the search box at the end of the row.
@@ -158,27 +158,22 @@ impl HistoryDialog {
 
     /// The line under the list: how many changes, how far back the service kept them, and how long it took.
     pub(super) fn summary(answer: &HistoryAnswer, count: usize) -> SharedString {
-        let mut line = format!(
-            "{} {}",
-            format_count(count),
-            if count == 1 { t!("change") } else { t!("changes") }
-        );
-        if answer.limited {
-            line.push(' ');
-            line.push_str(&t!(
-                "(the newest {max}; a search finds older ones)",
+        let changes = plural(count, "change");
+        let mut parts = vec![if answer.limited {
+            t!(
+                "{changes} (the newest {max}; a search finds older ones)",
+                changes = changes,
                 max = count_text(MAX)
-            ));
-        }
+            )
+            .to_string()
+        } else {
+            changes
+        }];
         if answer.oldest != 0 {
-            let _ = write!(
-                line,
-                " · {}",
-                t!("kept since {date}", date = format_full_date(answer.oldest))
-            );
+            parts.push(t!("kept since {date}", date = format_full_date(answer.oldest)).to_string());
         }
-        let _ = write!(line, " · {}", format_duration(answer.elapsed));
-        line.into()
+        parts.push(format_duration(answer.elapsed));
+        i18n::join(&parts, Separator::Dot).into()
     }
 
     /// The notice for a search or a time with no changes.

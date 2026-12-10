@@ -28,7 +28,6 @@ use glint_model::file_types::kind_of;
 use glint_model::format::{format_count, format_date, format_size, plural};
 use glint_model::paths::{THIS_PC, base_name, into_text, is_gallery, is_recent, is_recycle_bin};
 use gpui_kit::{Subscription, Task};
-use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -828,10 +827,12 @@ fn many_totals(many: &Many) -> (String, Option<String>) {
     if many.files > 0 {
         kinds.push(plural(many.files, "file"));
     }
-    let mut sub = crate::i18n::list(&kinds);
-    if many.files > 0 {
-        let _ = write!(sub, " · {}", format_size(many.bytes));
-    }
+    let listed = crate::i18n::list(&kinds);
+    let sub = if many.files > 0 {
+        crate::i18n::join(&[listed, format_size(many.bytes)], crate::i18n::Separator::Dot)
+    } else {
+        listed
+    };
     let language = crate::i18n::language();
     let span = (many.oldest > 0 && many.newest > 0).then(|| {
         let (oldest, newest) = (

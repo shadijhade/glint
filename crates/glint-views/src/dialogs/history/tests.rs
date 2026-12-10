@@ -86,6 +86,20 @@ fn settle(cx: &mut VisualTestContext, done: impl FnMut(&mut VisualTestContext) -
     testing::settle(cx, "the history", done);
 }
 
+/// The line under the list says how many changes in its language's form for the number, and joins its parts as the
+/// language does: the pseudo-language brackets the count, "kept since" and each joint.
+#[test]
+fn the_summary_counts_in_the_languages_form_and_joins_its_parts_as_it_does() {
+    use glint_model::i18n::{Language, speaking};
+    let mut kept = answer(Vec::new());
+    kept.oldest = 1_700_000_000_000;
+    let english = speaking(Language::En, || super::HistoryDialog::summary(&kept, 1)).to_string();
+    assert!(english.starts_with("1 change · kept since "), "{english}");
+    let pseudo = speaking(Language::Pseudo, || super::HistoryDialog::summary(&kept, 4)).to_string();
+    assert!(pseudo.contains("[4 "), "{pseudo}");
+    assert_eq!(pseudo.matches('[').count(), 4, "{pseudo}");
+}
+
 #[test]
 fn how_each_change_is_described() {
     let _guard = testing::lock();

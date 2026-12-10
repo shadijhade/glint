@@ -242,7 +242,7 @@ impl About {
             // A failed install is said plainly; otherwise the notes, when the release has words for them.
             let hint: SharedString = match (&error, available.notes.as_deref().and_then(updater::notes_text)) {
                 (Some(reason), _) => t!("Couldn't install: {reason}", reason = reason.clone()),
-                (None, Some(notes)) => format!("{base}. {notes}").into(),
+                (None, Some(notes)) => i18n::join(&[base.as_ref(), notes], Separator::Dot).into(),
                 (None, None) => base,
             };
             let working = install.working();

@@ -6,7 +6,6 @@ use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use glint_core::timeline::{HotSubfolder, TimelineReport};
 use glint_model::format::{format_count, format_size, plural};
-use std::fmt::Write as _;
 
 impl TimelineDialog {
     /// The summary banner and the busiest folders.
@@ -21,18 +20,18 @@ impl TimelineDialog {
             files = plural(report.total_files_changed, "file"),
             size = format_size(report.total_bytes_changed)
         );
-        let mut looked = t!(
+        let mut parts = vec![t!(
             "Looked at {files} in {ms} ms",
             files = plural(report.files_scanned, "file"),
             ms = format!("{:.1}", report.elapsed_ms)
-        )
-        .to_string();
+        )];
         if report.from_index {
-            let _ = write!(looked, " · {}", t!("from the index"));
+            parts.push(t!("from the index"));
         }
         if report.stopped_early {
-            let _ = write!(looked, " · {}", t!("stopped there: the folder has more"));
+            parts.push(t!("stopped there: the folder has more"));
         }
+        let looked = i18n::join(&parts, i18n::Separator::Dot);
         let banner = row_start()
             .id("timeline-summary")
             .role(Role::Group)
