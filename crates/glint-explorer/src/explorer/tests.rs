@@ -438,6 +438,22 @@ fn a_reread_that_fails_for_a_reason_other_than_a_gone_folder_stays_and_says_what
     assert_eq!(h.path(cx), "C:\\a");
     assert_eq!(h.selected(cx), ["notes.md"]);
     assert_eq!(h.notices().len(), notices.len());
+
+    // A failure core has no kind of its own for says so, here.
+    h.disk
+        .fail_listing("C:\\a", ListKind::Other, "The device is not ready.");
+    reread(cx);
+    assert_eq!(h.path(cx), "C:\\a");
+    assert_eq!(h.selected(cx), ["notes.md"]);
+    let notices = h.notices();
+    assert!(
+        notices.iter().any(|n| matches!(n, Notice::CannotOpen { .. })),
+        "{notices:?}"
+    );
+    assert!(
+        !notices.iter().any(|n| matches!(n, Notice::NoLongerAvailable { .. })),
+        "{notices:?}"
+    );
 }
 
 #[gpui_kit::test]

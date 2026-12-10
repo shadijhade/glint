@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 impl Explorer {
-    /// Re-reads a tab's folder in place (`reload`); the tab is the active one's by default. A folder that may be gone
+    /// Re-reads a tab's folder in place (`reload`); the tab is the active one's by default. A folder that is gone
     /// leaves the tab for the nearest folder above it, saying so; any other failure keeps the tab where it is and says
     /// what it calls for.
     #[must_use = "dropping the task cancels the reload; `.detach()` it to let it run"]
@@ -59,10 +59,9 @@ impl Explorer {
             if !still_there {
                 return;
             }
-            // Core lists a folder that isn't there as `Other`, with every failure it has no kind of its own for, so
-            // only that leaves the folder. A read that was stopped, or an archive that now wants its password or
-            // 7-Zip, keeps the tab here.
-            if kind != ListKind::Other {
+            // Only a folder that isn't there leaves the tab. A read that was stopped, an archive that now wants its
+            // password or 7-Zip, or a drive that doesn't answer keeps the tab here.
+            if kind != ListKind::Gone {
                 this.update(cx, |_, cx| {
                     if let Some(notice) = failure_notice(kind, &message, &location, id, None) {
                         cx.emit(ExplorerEvent::Notice(notice));

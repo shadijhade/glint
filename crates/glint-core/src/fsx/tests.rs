@@ -574,9 +574,14 @@ fn a_folder_is_handed_over_as_it_was_read() {
         entries.iter().map(|e| e.name.to_str().unwrap()).collect::<Vec<_>>(),
         ["sub", "a2.txt", "a10.txt", "b.txt"]
     );
-    // A folder that isn't there is an error that says so.
+    // A folder that isn't there is an error that says so, and that it's gone.
     let missing = read_listing(&dir.join("missing").to_string_lossy());
-    assert!(matches!(missing, Err(ref e) if e.kind == ListKind::Other && !e.message.is_empty()));
+    assert!(matches!(missing, Err(ref e) if e.kind == ListKind::Gone && !e.message.is_empty()));
+    let below = read_listing(&dir.join("missing").join("below").to_string_lossy());
+    assert!(matches!(below, Err(ref e) if e.kind == ListKind::Gone), "{below:?}");
+    // A file where the folder was isn't a folder that's gone.
+    let file = read_listing(&dir.join("b.txt").to_string_lossy());
+    assert!(matches!(file, Err(ref e) if e.kind == ListKind::Other), "{file:?}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -594,7 +599,8 @@ fn an_archive_that_couldnt_be_read_says_what_its_listing_calls_for() {
         assert_eq!(kind(wanted), ListKind::Password);
     }
     assert_eq!(kind(Failure::NoSevenZip), ListKind::NoSevenZip);
-    assert_eq!(kind(Failure::NotFound), ListKind::Other);
+    assert_eq!(kind(Failure::NotFound), ListKind::Gone);
+    assert_eq!(kind(Failure::NotAFolder), ListKind::Other);
     // The failure's kind decides, not its words.
     assert_eq!(kind(Failure::Io("password-protected".into())), ListKind::Other);
     assert!(!Error::InArchive(Failure::Io("password-protected".into())).wants_password());

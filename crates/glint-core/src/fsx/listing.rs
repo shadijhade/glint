@@ -39,6 +39,9 @@ pub enum ListKind {
     Password,
     /// A disk image or an installer before 7-Zip is installed: the tab offers to install it, then opens it.
     NoSevenZip,
+    /// The folder isn't there, or the archive it's in, or the folder in that archive: a tab that showed it goes to the
+    /// nearest folder above.
+    Gone,
     /// Any other failure, which `message` says in words.
     Other,
 }
@@ -61,9 +64,22 @@ impl ListError {
                 archive::Failure::Cancelled => ListKind::Cancelled,
                 wanted if wanted.wants_password() => ListKind::Password,
                 archive::Failure::NoSevenZip => ListKind::NoSevenZip,
+                archive::Failure::NotFound => ListKind::Gone,
                 _ => ListKind::Other,
             },
             ..ListError::other(path, failure.to_string())
+        }
+    }
+
+    /// For a folder Windows wouldn't list.
+    fn of_io(path: &str, e: &io::Error) -> ListError {
+        ListError {
+            kind: if e.kind() == io::ErrorKind::NotFound {
+                ListKind::Gone
+            } else {
+                ListKind::Other
+            },
+            ..ListError::other(path, describe(e))
         }
     }
 }
@@ -208,7 +224,7 @@ pub(super) fn read_listing(path: &str) -> Result<Listing, ListError> {
             Some(listing) => return listing.map_err(|e| ListError::of_archive(&path, &e)),
             // A share Windows wouldn't open: why, in words the folder view can act on (a sign-in, a guest-only
             // server, one that's asleep…).
-            None => return Err(refused_share(&path, &e).unwrap_or_else(|| ListError::other(&path, describe(&e)))),
+            None => return Err(refused_share(&path, &e).unwrap_or_else(|| ListError::of_io(&path, &e))),
         },
     };
     if path.starts_with(r"\\") {

@@ -75,7 +75,10 @@ impl Source for FakeDisk {
                     archive: folder.archive.clone(),
                     from_index: folder.from_index,
                 }),
-                None => Err(ListError::other(&path, "The system cannot find the path specified")),
+                None => Err(ListError {
+                    kind: ListKind::Gone,
+                    ..ListError::other(&path, "The system cannot find the path specified")
+                }),
             }
         })
     }
