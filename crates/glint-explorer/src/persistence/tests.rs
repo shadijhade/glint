@@ -466,6 +466,31 @@ fn a_file_from_before_the_part_still_brings_its_labels_with_its_settings_part() 
     assert_eq!(pc.settings.labels, labelled().settings.labels);
 }
 
+/// An option whose value this Glint can't take, such as a theme it doesn't have, keeps what the PC has and is said to
+/// be left out. It was reset to its default, and nothing was said.
+#[test]
+fn an_option_whose_value_doesnt_read_keeps_the_pcs_and_is_left_out() {
+    let file =
+        file_of(r#"{"glint":"settings","version":1,"settings":{"theme":"purple","showHidden":true,"tileSize":7}}"#);
+    let mut pc = sample();
+    pc.settings.tile_size = TileSize::Large;
+    let did = import_settings(&mut pc, &file, &[Part::Settings], false);
+    assert_eq!(pc.settings.theme, Theme::Dark, "the PC's theme stays");
+    assert_eq!(pc.settings.tile_size, TileSize::Large);
+    assert!(pc.settings.show_hidden, "what reads is taken");
+    assert_eq!(did, ["settings, 2 left out"]);
+    assert_eq!(
+        file.count_of(Part::Settings),
+        3,
+        "what is offered is what is taken or left out"
+    );
+    // Replacing, what doesn't read is the default, as what the file doesn't have is.
+    let mut pc = sample();
+    import_settings(&mut pc, &file, &[Part::Settings], true);
+    assert_eq!(pc.settings.theme, Settings::default().theme);
+    assert!(pc.settings.show_hidden);
+}
+
 #[test]
 fn damaged_labels_never_panic_and_what_is_kept_is_valid() {
     let long = "x".repeat(10_000);

@@ -7,7 +7,7 @@
 /// function from the JSON value to the field's value, for a type whose own `Deserialize` reads another form.
 ///
 /// The type also gets `read_fields`, which lays an object's fields over a value that is already there the same way,
-/// and says which didn't read.
+/// and says which didn't read, and `FIELDS`, the JSON names it reads.
 macro_rules! lenient_deserialize {
     (@read $raw:ident) => {
         serde_json::from_value($raw)
@@ -17,6 +17,9 @@ macro_rules! lenient_deserialize {
     };
     ($ty:ty { $($json:literal => $($field:ident).+ $(with $read:expr)?),* $(,)? }) => {
         impl $ty {
+            /// The JSON names of the fields, in the order they are read.
+            pub const FIELDS: &'static [&'static str] = &[$($json),*];
+
             /// Lays the fields `map` has over these, each on its own: a field whose value doesn't read keeps what it
             /// had, and its JSON name is returned. Fields `map` doesn't have, and keys this version doesn't know, are
             /// left alone.

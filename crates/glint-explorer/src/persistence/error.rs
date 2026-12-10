@@ -59,17 +59,17 @@ pub enum ExportFileError {
     Write(#[from] WriteError),
 }
 
-/// Why the Settings part of a settings file wasn't taken ([`import_settings`](super::import_settings)).
+/// Why settings couldn't be compared or laid over others option by option, as the JSON they are saved as: a secondary
+/// window's over the main window's. Said in the log only.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum SettingsPartError {
-    /// Glint's settings couldn't be turned into JSON, to check the file's options against them or to lay the
-    /// file's over them.
+    /// Glint's settings couldn't be turned into JSON.
     #[error("couldn't encode the settings: {0}")]
     Encode(#[source] serde_json::Error),
     /// Glint's settings were turned into JSON that isn't an object.
     #[error("the settings aren't a JSON object")]
     NotObject,
-    /// The settings with the file's options laid over them couldn't be read back.
+    /// The settings with others' options laid over them couldn't be read back.
     #[error("couldn't read the settings back: {0}")]
     Decode(#[source] serde_json::Error),
 }

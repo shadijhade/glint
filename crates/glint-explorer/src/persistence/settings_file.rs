@@ -5,12 +5,11 @@ use super::file::write_atomic;
 use glint_model::location::Location;
 use glint_model::marks::{Label, MAX_LABELS, label_of};
 use glint_model::num::{saturating_i64, saturating_u64};
-use glint_model::path_json;
 use glint_model::rank::Visit;
 use glint_model::store::{AppState, FolderView, HistoryItem, OrderedMap, RemoteConnection, SavedSearch, Settings};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// The biggest settings file Import takes.
 const MAX_SETTINGS_FILE: u64 = 4 << 20;
@@ -225,12 +224,8 @@ impl SettingsFile {
 
     /// How many of a part the file holds (for Settings, how many of its options are Glint settings).
     pub fn count_of(&self, part: Part) -> usize {
-        // Options that can't be checked, as Glint's own settings don't encode, are all counted: Import then says
-        // why it took none.
-        if part == Part::Settings
-            && let Ok(known) = known_settings(self.part_value(part))
-        {
-            return known.len();
+        if part == Part::Settings {
+            return known_settings(self.part_value(part)).len();
         }
         if part == Part::Labels {
             return match self.part_value(part) {
@@ -266,31 +261,6 @@ pub fn read_settings_file(path: &Path) -> Result<SettingsFile, ReadSettingsError
     Ok(SettingsFile::parse(&text)?)
 }
 
-/// What a value in the settings file is, to check it against its setting's default.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum ValueKind {
-    /// `true` or `false`.
-    Bool,
-    /// A number.
-    Number,
-    /// Text.
-    Text,
-    /// Anything else: null, an object or a list.
-    Other,
-}
-
-impl ValueKind {
-    /// The kind of `value`.
-    fn of(value: &Value) -> ValueKind {
-        match value {
-            Value::Bool(_) => ValueKind::Bool,
-            Value::Number(_) => ValueKind::Number,
-            Value::String(_) => ValueKind::Text,
-            Value::Null | Value::Object(_) | Value::Array(_) => ValueKind::Other,
-        }
-    }
-}
-
 /// `settings` as the JSON object a settings file holds them in.
 ///
 /// # Errors
@@ -303,33 +273,17 @@ pub(super) fn settings_json(settings: &Settings) -> Result<Map<String, Value>, S
     }
 }
 
-/// The options in the file that are Glint settings, each of the type its default has.
-///
-/// # Errors
-///
-/// When the default settings can't be turned into JSON to check the options against.
-fn known_settings(given: Option<&Value>) -> Result<Map<String, Value>, SettingsPartError> {
-    let mut known = Map::new();
+/// The options in the file's Settings part that are Glint settings, whatever their values: each is taken or left out
+/// on its own ([`Settings::read_fields`]).
+fn known_settings(given: Option<&Value>) -> Map<String, Value> {
     let Some(Value::Object(given)) = given else {
-        return Ok(known);
+        return Map::new();
     };
-    let defaults = settings_json(&Settings::default())?;
-    for (key, fallback) in &defaults {
-        let Some(value) = given.get(key) else { continue };
-        let fits = fallback.is_null()
-            || value.is_null()
-            || if fallback.is_array() {
-                value.is_array()
-            } else {
-                ValueKind::of(value) == ValueKind::of(fallback)
-                    // A path that isn't valid Unicode is saved as its UTF-16 units, not as text.
-                    || (key == "editorPath" && is_path(value))
-            };
-        if fits {
-            known.insert(key.clone(), value.clone());
-        }
-    }
-    Ok(known)
+    given
+        .iter()
+        .filter(|(key, _)| Settings::FIELDS.contains(&key.as_str()))
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect()
 }
 
 /// A part's entries that read, and how many others the file holds, which are left out.
@@ -385,11 +339,6 @@ fn is_str(map: &Map<String, Value>, key: &str) -> bool {
     map.get(key).is_some_and(Value::is_string)
 }
 
-/// Whether `value` is a path in a form the settings write: its text, or its units when it isn't valid Unicode.
-fn is_path(value: &Value) -> bool {
-    path_json::deserialize::<_, PathBuf>(value).is_ok()
-}
-
 /// Whether `key` holds a place in a form the saved state writes: its text, or its units when it isn't valid Unicode.
 fn is_location(map: &Map<String, Value>, key: &str) -> bool {
     map.get(key).is_some_and(|value| Location::deserialize(value).is_ok())
@@ -443,7 +392,7 @@ fn merged<T: Clone>(existing: &[T], replace: bool, incoming: &[T], is_new: impl 
 
 /// Takes `parts` of a settings file: each added to what's in `state` (what's there kept where both have it), or
 /// replacing it. Returns what it did, in a few words each: how many of a part's entries were taken and how many
-/// were left out because they don't read, or why the Settings part wasn't taken.
+/// were left out because they don't read.
 pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part], replace: bool) -> Vec<String> {
     let has = |p: Part| parts.contains(&p);
     let mut did = Vec::new();
@@ -454,13 +403,12 @@ pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part]
     let mut old_labels = None;
 
     if has(Part::Settings) {
-        match import_settings_part(state, file, replace, &labels_here) {
-            Ok(labels) => {
-                old_labels = labels;
-                did.push("settings".to_string());
-            }
-            Err(e) => did.push(format!("settings not taken: {e}")),
-        }
+        let taken = import_settings_part(state, file, replace, &labels_here);
+        old_labels = taken.old_labels;
+        did.push(match taken.left_out {
+            0 => "settings".to_string(),
+            left_out => format!("settings, {left_out} left out"),
+        });
     }
     if has(Part::Labels) || old_labels.is_some() {
         did.extend(import_labels(
@@ -493,34 +441,37 @@ pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part]
     did
 }
 
-/// The Settings part: the file's settings laid over the current ones (or the defaults when replacing). Returns the
-/// labels an old file carried inside it.
-///
-/// # Errors
-///
-/// When Glint's settings can't be turned into JSON, or read back with the file's laid over them. The settings are
-/// left as they were then.
+/// The Settings part: the file's options laid over the current ones (or the defaults when replacing), each on its
+/// own. An option whose value doesn't read keeps what it had, as one the file doesn't have does, and is left out.
+/// Returns the labels an old file carried inside it.
 fn import_settings_part(
     state: &mut AppState,
     file: &SettingsFile,
     replace: bool,
     labels_here: &[Label],
-) -> Result<Option<Value>, SettingsPartError> {
-    let mut known = known_settings(file.part_value(Part::Settings))?;
+) -> SettingsTaken {
+    let mut known = known_settings(file.part_value(Part::Settings));
     let old_labels = known
         .remove("labels")
         .filter(|_| file.part_value(Part::Labels).is_none());
-    let base = if replace {
+    let mut settings = if replace {
         Settings::default()
     } else {
         state.settings.clone()
     };
-    let mut all = settings_json(&base)?;
-    all.extend(known);
-    state.settings = serde_json::from_value(Value::Object(all)).map_err(SettingsPartError::Decode)?;
+    let left_out = settings.read_fields(known).len();
     // The Settings part leaves the labels to the Labels part (or to an old file's own).
-    state.settings.labels = labels_here.to_vec();
-    Ok(old_labels)
+    settings.labels = labels_here.to_vec();
+    state.settings = settings;
+    SettingsTaken { left_out, old_labels }
+}
+
+/// What taking the Settings part did.
+struct SettingsTaken {
+    /// How many of the file's options were left out, as their values don't read.
+    left_out: usize,
+    /// The labels a file from before the Labels part carried in its Settings part.
+    old_labels: Option<Value>,
 }
 
 /// The Labels part (or an old file's labels from its Settings part), and with the part itself the recent tags.
