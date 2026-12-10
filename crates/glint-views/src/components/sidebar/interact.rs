@@ -5,10 +5,10 @@ use super::tag_dialogs::{open_rename_tag, open_take_off_tag};
 use super::{Sidebar, SidebarEvent, SidebarRequest, drop, row_name};
 use crate::components::menus::Entry;
 use crate::components::tab_strip::menu as tab_menu;
-use crate::explorer::{Explorer, NavOptions};
+use crate::explorer::{DropAction, Explorer, NavOptions};
 use crate::kit::prelude::*;
 use crate::notices::kept::{self, Change};
-use crate::platform::dragdrop::{Answer, DropEffect};
+use crate::platform::dragdrop::Answer;
 use crate::{core_bridge, drops, t};
 use glint_model::paths::RECYCLE_BIN;
 use glint_model::store::SavedSearch;
@@ -291,13 +291,15 @@ impl Sidebar {
             return;
         }
         // A link (Alt) is copied: the explorer makes no shortcuts.
-        let moving = drops::effect(cx) == DropEffect::Move;
+        let Some(action) = drops::action(cx) else {
+            return;
+        };
         match target {
             drop::Target::Folder(dest) => self.explorer.update(cx, |_, cx| {
-                Explorer::drop_files(paths, &dest, moving, cx).detach();
+                Explorer::drop_files(paths, &dest, action, cx).detach();
             }),
             drop::Target::Bin => self.explorer.update(cx, |_, cx| {
-                Explorer::drop_files(paths, Path::new(RECYCLE_BIN), true, cx).detach();
+                Explorer::drop_files(paths, Path::new(RECYCLE_BIN), DropAction::Move, cx).detach();
             }),
         }
     }

@@ -655,7 +655,7 @@ fn with_the_copy_queue_on_settings_send_pastes_and_drops_to_the_queue(cx: &mut T
     );
 
     h.task(cx, |_, cx| {
-        Explorer::drop_files(vec!["C:\\a\\two.txt".into()], Path::new("C:\\b"), false, cx)
+        Explorer::drop_files(vec!["C:\\a\\two.txt".into()], Path::new("C:\\b"), DropAction::Copy, cx)
     });
     assert_eq!(h.disk.queued().len(), 2);
     assert_eq!(h.disk.queued()[1].0, JobKind::Copy);
@@ -1000,14 +1000,19 @@ fn dropping_files_on_the_open_folder_copies_or_moves_and_selects_them(cx: &mut T
     let h = harness(cx);
     assert!(h.go(cx, "C:\\b"));
     h.task(cx, |_, cx| {
-        Explorer::drop_files(vec!["C:\\a\\one.txt".into()], Path::new("C:\\b"), false, cx)
+        Explorer::drop_files(vec!["C:\\a\\one.txt".into()], Path::new("C:\\b"), DropAction::Copy, cx)
     });
     assert!(h.disk.exists("C:\\b\\one.txt") && h.disk.exists("C:\\a\\one.txt"));
     assert_eq!(h.selected(cx), ["one.txt"]);
     assert_eq!(h.names(cx), ["b1.txt", "one.txt"]);
 
     h.task(cx, |_, cx| {
-        Explorer::drop_files(vec!["C:\\a\\تقرير.pdf".into()], Path::new("C:\\b"), true, cx)
+        Explorer::drop_files(
+            vec!["C:\\a\\تقرير.pdf".into()],
+            Path::new("C:\\b"),
+            DropAction::Move,
+            cx,
+        )
     });
     assert!(h.disk.exists("C:\\b\\تقرير.pdf") && !h.disk.exists("C:\\a\\تقرير.pdf"));
     assert!(h.said().iter().any(|n| matches!(n, OpNotice::Moved { count: 1, .. })));
@@ -1021,13 +1026,13 @@ fn a_drop_that_would_do_nothing_does_nothing(cx: &mut TestAppContext) {
     assert!(h.go(cx, "C:\\a"));
     // Into the folder they are already in, onto themselves, into themselves.
     h.task(cx, |_, cx| {
-        Explorer::drop_files(vec!["C:\\a\\one.txt".into()], Path::new("C:\\a"), false, cx)
+        Explorer::drop_files(vec!["C:\\a\\one.txt".into()], Path::new("C:\\a"), DropAction::Copy, cx)
     });
     h.task(cx, |_, cx| {
-        Explorer::drop_files(vec!["C:\\a".into()], Path::new("C:\\a"), true, cx)
+        Explorer::drop_files(vec!["C:\\a".into()], Path::new("C:\\a"), DropAction::Move, cx)
     });
     h.task(cx, |_, cx| {
-        Explorer::drop_files(vec!["C:\\a".into()], Path::new("C:\\a\\sub"), true, cx)
+        Explorer::drop_files(vec!["C:\\a".into()], Path::new("C:\\a\\sub"), DropAction::Move, cx)
     });
     assert_eq!(h.disk.ops(), []);
     assert_eq!(h.said(), []);
@@ -1060,7 +1065,7 @@ fn a_drop_on_another_folder_says_it_copied_and_a_drop_on_the_recycle_bin_recycle
     assert!(h.go(cx, "C:\\b"));
     // The folder isn't on screen: it can only be said.
     h.task(cx, |_, cx| {
-        Explorer::drop_files(vec!["C:\\a\\one.txt".into()], Path::new("C:\\c"), false, cx)
+        Explorer::drop_files(vec!["C:\\a\\one.txt".into()], Path::new("C:\\c"), DropAction::Copy, cx)
     });
     assert!(h.disk.exists("C:\\c\\one.txt"));
     let copied: Vec<_> = h
@@ -1081,7 +1086,7 @@ fn a_drop_on_another_folder_says_it_copied_and_a_drop_on_the_recycle_bin_recycle
         Explorer::drop_files(
             vec!["C:\\a\\two.txt".into()],
             Path::new(glint_model::paths::RECYCLE_BIN),
-            false,
+            DropAction::Copy,
             cx,
         )
     });
@@ -1098,7 +1103,7 @@ fn a_drop_on_another_folder_says_it_copied_and_a_drop_on_the_recycle_bin_recycle
         Explorer::drop_files(
             vec!["C:\\a\\sub".into()],
             Path::new(glint_model::paths::RECYCLE_BIN),
-            false,
+            DropAction::Copy,
             cx,
         )
     });

@@ -55,6 +55,18 @@ pub enum Deleting {
     ForGood,
 }
 
+/// What a drop does with the items dropped on a folder ([`Explorer::drop_files`](super::Explorer::drop_files)), as
+/// the keys held at the drop decide.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DropAction {
+    /// A plain drop: copies them in.
+    Copy,
+    /// Shift: moves them in.
+    Move,
+    /// Alt or Ctrl+Shift: links them in.
+    Link,
+}
+
 /// How files are on the clipboard, which decides what a paste does with them
 /// ([`Explorer::copy_to_clipboard`](super::Explorer::copy_to_clipboard)).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

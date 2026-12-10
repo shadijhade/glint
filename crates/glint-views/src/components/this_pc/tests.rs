@@ -6,7 +6,7 @@ use super::*;
 use crate::drops::dispatch;
 use crate::explorer::fake::{FakeDisk, file, path_with_unit};
 use crate::explorer::{Explorer, FileOp, KnownFolder, KnownId};
-use crate::platform::dragdrop::{Answer, DropAnswers, DropEvent};
+use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
 use crate::state;
 use crate::testing::{self, has, index, role_of};
 use glint_model::format::format_size;

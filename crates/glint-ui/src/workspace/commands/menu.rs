@@ -4,7 +4,7 @@ use super::{pin_state, toggle_sizes, unblock_failure};
 use crate::components::menus::MenuEvent;
 use crate::components::{disk_usage, preview, time_machine};
 use crate::dialogs::batch_rename::quick;
-use crate::explorer::{Explorer, JobKind};
+use crate::explorer::{DropAction, Explorer, JobKind};
 use crate::kit::prelude::*;
 use crate::platform::haptics::HapticCue;
 use crate::platform::{haptics, pickers};
@@ -139,7 +139,10 @@ impl Workspace {
             MenuEvent::CopyToOtherPane { paths, moving } => Self::explorer(cx, |e, cx| {
                 e.copy_to_other_pane(*moving, Some(paths.clone()), cx).detach();
             }),
-            MenuEvent::ChooseSendTo { paths, moving } => Self::choose_send_to(paths.clone(), *moving, window, cx),
+            MenuEvent::ChooseSendTo { paths, moving } => {
+                let kind = if *moving { JobKind::Move } else { JobKind::Copy };
+                Self::choose_send_to(paths.clone(), kind, window, cx);
+            }
             // New items and renames.
             MenuEvent::NewTextDocument => Self::new_of_kind(".txt", cx),
             MenuEvent::NewOfKind { ext } => Self::new_of_kind(ext, cx),
@@ -291,13 +294,20 @@ impl Workspace {
     }
 
     /// "Move or copy to": the items go to `folder` (the explorer counts the place, as for every copy and move).
-    fn send_to(paths: Vec<PathBuf>, folder: &Path, moving: bool, cx: &mut Context<Self>) {
-        Self::explorer(cx, |_, cx| Explorer::drop_files(paths, folder, moving, cx).detach());
+    fn send_to(paths: Vec<PathBuf>, folder: &Path, kind: JobKind, cx: &mut Context<Self>) {
+        let action = match kind {
+            JobKind::Copy => DropAction::Copy,
+            JobKind::Move => DropAction::Move,
+        };
+        Self::explorer(cx, |_, cx| Explorer::drop_files(paths, folder, action, cx).detach());
     }
 
     /// "Choose a folder…": asks where, then moves or copies there.
-    fn choose_send_to(paths: Vec<PathBuf>, moving: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let title = if moving { t!("Move to") } else { t!("Copy to") };
+    fn choose_send_to(paths: Vec<PathBuf>, kind: JobKind, window: &mut Window, cx: &mut Context<Self>) {
+        let title = match kind {
+            JobKind::Move => t!("Move to"),
+            JobKind::Copy => t!("Copy to"),
+        };
         let options = pickers::Options::new()
             .title(title.to_string())
             .owner(pickers::owner_of(window));
@@ -305,7 +315,7 @@ impl Workspace {
         cx.spawn_in(window, async move |this, cx| {
             if let Ok(Some(folder)) = picked.await {
                 // The folder picker names its folder as text.
-                this.update(cx, |_, cx| Self::send_to(paths, Path::new(&folder), moving, cx))
+                this.update(cx, |_, cx| Self::send_to(paths, Path::new(&folder), kind, cx))
                     .ok();
             }
         })

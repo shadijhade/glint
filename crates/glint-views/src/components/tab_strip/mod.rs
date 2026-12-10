@@ -13,7 +13,6 @@ use crate::components::menus::{Entry, Node};
 use crate::components::peek_card::PeekHost;
 use crate::explorer::{self, Drive, DriveKind, Explorer, Pane, Tab, TabId};
 use crate::kit::prelude::*;
-use crate::platform::dragdrop::DropEffect;
 use crate::platform::secondary;
 use crate::{i18n, state, t, theme};
 use glint_model::location::{Location, Place};
@@ -702,9 +701,11 @@ impl TabStrip {
         let Some(dest) = dest else {
             return;
         };
-        let moves = crate::drops::effect(cx) == DropEffect::Move;
+        let Some(action) = crate::drops::action(cx) else {
+            return;
+        };
         self.explorer.update(cx, |_, cx| {
-            Explorer::drop_files(paths, dest, moves, cx).detach();
+            Explorer::drop_files(paths, dest, action, cx).detach();
         });
     }
 

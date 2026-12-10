@@ -13,7 +13,7 @@ mod tests;
 
 use crate::explorer::{Explorer, NavOptions, Tab, droppable, explorer};
 use crate::kit::prelude::*;
-use crate::platform::dragdrop::{Answer, DropEffect};
+use crate::platform::dragdrop::Answer;
 use crate::{drops, theme};
 use crate::{i18n, t};
 use glint_model::format::now_ms;
@@ -199,10 +199,12 @@ impl FrequentFolders {
         if !Self::drop_accepted(dropped.paths(), &dest) {
             return;
         }
+        let Some(action) = drops::action(cx) else {
+            return;
+        };
         let paths = dropped.paths().to_vec();
-        let moves = drops::effect(cx) == DropEffect::Move;
         explorer(cx).update(cx, |_, cx| {
-            Explorer::drop_files(paths, Path::new(&*dest.os_text()), moves, cx).detach();
+            Explorer::drop_files(paths, Path::new(&*dest.os_text()), action, cx).detach();
         });
     }
 

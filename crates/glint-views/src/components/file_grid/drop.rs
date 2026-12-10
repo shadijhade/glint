@@ -4,7 +4,7 @@ use super::{DropOver, FileGrid, FileGridEvent};
 use crate::components::file_list::{drop_path, lego};
 use crate::explorer::{Explorer, droppable, is_bin};
 use crate::kit::prelude::*;
-use crate::platform::dragdrop::{Answer, DropEffect, Under};
+use crate::platform::dragdrop::{Answer, Under};
 use crate::{drops, i18n};
 use glint_model::location::Location;
 use glint_model::num::{nearest_f32, saturating_usize};
@@ -139,9 +139,9 @@ impl FileGrid {
         };
         self.lego_hover = None;
         cx.notify();
-        if drops::effect(cx) == DropEffect::None {
+        let Some(action) = drops::action(cx) else {
             return;
-        }
+        };
         let paths = drop.paths();
         if let Some(lego_path) = lego {
             let entry = {
@@ -161,9 +161,8 @@ impl FileGrid {
         let Some((dest, _)) = self.drop_under(at, paths, cx) else {
             return;
         };
-        let moves = drops::effect(cx) == DropEffect::Move;
         let paths = paths.to_vec();
         self.explorer
-            .update(cx, |_, cx| Explorer::drop_files(paths, &dest, moves, cx).detach());
+            .update(cx, |_, cx| Explorer::drop_files(paths, &dest, action, cx).detach());
     }
 }

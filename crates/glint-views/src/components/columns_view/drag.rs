@@ -1,10 +1,10 @@
 //! Pressing, dragging and dropping on a side column.
 
 use super::{
-    Answer, App, Bounds, ColumnsView, Context, DRAG_AFTER, DragMoveEvent, DropEffect, DropOver, Explorer,
-    ExternalPaths, Location, MouseButton, MouseMoveEvent, Path, PathBuf, Pixels, Point, Press, Under, Which, Window,
-    autoscroll, drop_path, droppable, drops, explorer, in_archive_path, is_archive_file, is_archived, is_bin,
-    is_recycled, saturating_usize, space, start_drag,
+    Answer, App, Bounds, ColumnsView, Context, DRAG_AFTER, DragMoveEvent, DropOver, Explorer, ExternalPaths, Location,
+    MouseButton, MouseMoveEvent, Path, PathBuf, Pixels, Point, Press, Under, Which, Window, autoscroll, drop_path,
+    droppable, drops, explorer, in_archive_path, is_archive_file, is_archived, is_bin, is_recycled, saturating_usize,
+    space, start_drag,
 };
 use crate::platform::dragdrop::{self, Offer};
 
@@ -165,10 +165,8 @@ impl ColumnsView {
     ) {
         self.drop_over = None;
         cx.notify();
-        let moves = match drops::effect(cx) {
-            DropEffect::None => return,
-            DropEffect::Move => true,
-            DropEffect::Copy | DropEffect::Link => false,
+        let Some(action) = drops::action(cx) else {
+            return;
         };
         let paths = dropped.paths();
         let list = self.side(which).list_at;
@@ -179,7 +177,7 @@ impl ColumnsView {
         let pane = self.pane;
         explorer(cx).update(cx, |explorer, cx| {
             explorer.focus_pane(pane, cx);
-            Explorer::drop_files(paths, &dest, moves, cx).detach();
+            Explorer::drop_files(paths, &dest, action, cx).detach();
         });
     }
 }

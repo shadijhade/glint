@@ -11,8 +11,8 @@ use super::errors::FileOpError;
 use super::model::{Explorer, Prefs};
 use super::nav::same_item;
 use super::ops_types::{
-    ArchiveJob, BusyEvent, Deleting, Failing, FileOp, JobKind, MoveItem, OpNotice, OtherPane, Performed, UndoAction,
-    Working,
+    ArchiveJob, BusyEvent, Deleting, DropAction, Failing, FileOp, JobKind, MoveItem, OpNotice, OtherPane, Performed,
+    UndoAction, Working,
 };
 use super::types::{ExplorerEvent, NavOptions, Notice, TabId};
 use glint_core::marks::carry::Uncarried;
@@ -405,11 +405,13 @@ impl Explorer {
         })
     }
 
-    /// Files dropped on a folder (from File Explorer, the desktop, another pane or tab): copied, or moved when `move_`
-    /// (Shift was held, as the drag's picture said); on the Recycle Bin, recycled. Which folder is under the pointer,
-    /// and the drag's picture, are the drag and drop part's.
+    /// Files dropped on a folder (from File Explorer, the desktop, another pane or tab): copied, or moved when
+    /// `action` is a move (Shift was held, as the drag's picture said); a link is copied. On the Recycle Bin they
+    /// are recycled, whatever `action` is. Which folder is under the pointer, and the drag's picture, are the drag
+    /// and drop part's.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn drop_files(paths: Vec<PathBuf>, dest: &Path, move_: bool, cx: &mut Context<Self>) -> Task<()> {
+    pub fn drop_files(paths: Vec<PathBuf>, dest: &Path, action: DropAction, cx: &mut Context<Self>) -> Task<()> {
+        let move_ = action == DropAction::Move;
         let dest = dest.to_path_buf();
         if is_bin(&dest) {
             let count = paths.len();

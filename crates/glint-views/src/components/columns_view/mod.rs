@@ -24,7 +24,7 @@ use crate::explorer::{
     same_item,
 };
 use crate::kit::prelude::*;
-use crate::platform::dragdrop::{Answer, DropEffect, Under};
+use crate::platform::dragdrop::{Answer, Under};
 use crate::{aware, drops, i18n, state, t, theme};
 use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_hidden, is_recycled};
 use glint_model::file_types::kind_of;

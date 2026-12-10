@@ -19,7 +19,7 @@ mod tests;
 
 use crate::explorer::{Explorer, NavOptions, Tab, TabId, droppable, explorer, is_bin};
 use crate::kit::prelude::*;
-use crate::platform::dragdrop::{Answer, DropEffect, Under};
+use crate::platform::dragdrop::{Answer, Under};
 use crate::{drops, i18n, t};
 use colors::{ColorMode, MapColors};
 use glint_model::entries::FileEntry;
@@ -625,10 +625,12 @@ impl DiskUsage {
         let Some(dest) = self.drop_target(drop.paths(), cx) else {
             return;
         };
+        let Some(action) = drops::action(cx) else {
+            return;
+        };
         let paths = drop.paths().to_vec();
-        let moves = drops::effect(cx) == DropEffect::Move;
         self.explorer
-            .update(cx, |_, cx| Explorer::drop_files(paths, &dest, moves, cx).detach());
+            .update(cx, |_, cx| Explorer::drop_files(paths, &dest, action, cx).detach());
     }
 
     /// Makes sure the plan for the map and size now is being made or is there. Cheap when nothing changed. The work

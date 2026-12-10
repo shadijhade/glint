@@ -16,7 +16,7 @@ mod tests;
 use crate::components::status_bar::index::{IndexError, IndexModel, shared_model};
 use crate::explorer::{Drive, DriveKind, Explorer, ExplorerEvent, KnownId, NavOptions, Tab, TabId};
 use crate::kit::prelude::*;
-use crate::platform::dragdrop::{Answer, DropEffect};
+use crate::platform::dragdrop::Answer;
 use crate::{drops, i18n, t, theme};
 use glint_model::format::format_size;
 use glint_model::location::Location;
@@ -474,11 +474,13 @@ impl ThisPc {
         if !model::drop_accepted(dropped.paths(), dest, disc) {
             return;
         }
+        let Some(action) = drops::action(cx) else {
+            return;
+        };
         let paths = dropped.paths().to_vec();
-        let moves = drops::effect(cx) == DropEffect::Move;
         let explorer = crate::explorer::explorer(cx);
         explorer.update(cx, |_, cx| {
-            Explorer::drop_files(paths, Path::new(&*dest.os_text()), moves, cx).detach();
+            Explorer::drop_files(paths, Path::new(&*dest.os_text()), action, cx).detach();
         });
     }
 

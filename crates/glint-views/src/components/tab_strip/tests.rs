@@ -318,7 +318,7 @@ fn drives_are_named_in_the_interface_language() {
 
 use crate::drops;
 use crate::explorer::FileOp;
-use crate::platform::dragdrop::{DropAnswers, DropEvent};
+use crate::platform::dragdrop::{DropAnswers, DropEffect, DropEvent};
 use std::time::Duration;
 
 /// The middle of the element with this id, from a fresh frame.

@@ -1,10 +1,11 @@
 //! Files dragged over a Glint window from File Explorer or another app, handed to GPUI as its own file drops
 //! (`ExternalPaths`), so a view takes them with GPUI's element listeners: `drag_over` to highlight the place under the
-//! pointer, `on_drag_move` to say what a drop there would do ([`answer`]), and `on_drop` to take the files ([`effect`]
+//! pointer, `on_drag_move` to say what a drop there would do ([`answer`]), and `on_drop` to take the files ([`action`]
 //! says what the drop does). Glint's drop target (`platform::dragdrop`) decides the effect (copy by default, Shift
 //! moves, Alt links) and shows Windows' cursor and drag picture; this module turns its events into GPUI's, and
 //! carries the view's answer back.
 
+use crate::explorer::DropAction;
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent, Under};
 use crate::t;
 use gpui_kit::{
@@ -23,10 +24,15 @@ struct Drops {
 
 impl Global for Drops {}
 
-/// What the drop being made does: copy, move or link (from the keys held and what the source allows). Never `None`
-/// in a view's `on_drop`: a refused drop isn't handed over.
-pub fn effect(cx: &App) -> DropEffect {
-    cx.try_global::<Drops>().map_or(DropEffect::None, |drops| drops.effect)
+/// What the drop being made does with its files: copy, move or link them (from the keys held and what the source
+/// allows). `None` only outside a drop: a refused drop isn't handed over, so a view's `on_drop` always has one.
+pub fn action(cx: &App) -> Option<DropAction> {
+    match cx.try_global::<Drops>()?.effect {
+        DropEffect::None => None,
+        DropEffect::Copy => Some(DropAction::Copy),
+        DropEffect::Move => Some(DropAction::Move),
+        DropEffect::Link => Some(DropAction::Link),
+    }
 }
 
 /// What a drop at the pointer would do, from the view under it. Call it from `on_drag_move` when the pointer is inside
@@ -162,7 +168,7 @@ mod tests {
 
     /// A view that takes drops over its whole area and answers for them, as the file list will.
     struct Target {
-        dropped: Vec<(Vec<PathBuf>, DropEffect)>,
+        dropped: Vec<(Vec<PathBuf>, Option<DropAction>)>,
     }
 
     impl Render for Target {
@@ -184,7 +190,7 @@ mod tests {
                     }
                 }))
                 .on_drop::<ExternalPaths>(cx.listener(|this, drop: &ExternalPaths, _, cx| {
-                    this.dropped.push((drop.paths().to_vec(), effect(cx)));
+                    this.dropped.push((drop.paths().to_vec(), action(cx)));
                 }))
         }
     }
@@ -255,6 +261,29 @@ mod tests {
         });
         visual.run_until_parked();
         let dropped = visual.update(|_, cx| view.read(cx).dropped.clone());
-        assert_eq!(dropped, vec![(files, DropEffect::Move)]);
+        assert_eq!(dropped, vec![(files, Some(DropAction::Move))]);
+    }
+
+    #[gpui_kit::test]
+    fn the_drop_targets_effect_is_the_action_a_view_takes(cx: &mut TestAppContext) {
+        assert_eq!(cx.update(|cx| action(cx)), None, "no drag yet");
+        let actions = [DropEffect::None, DropEffect::Copy, DropEffect::Move, DropEffect::Link].map(|effect| {
+            cx.update(|cx| {
+                cx.set_global(Drops {
+                    answers: DropAnswers::default(),
+                    effect,
+                });
+                action(cx)
+            })
+        });
+        assert_eq!(
+            actions,
+            [
+                None,
+                Some(DropAction::Copy),
+                Some(DropAction::Move),
+                Some(DropAction::Link)
+            ]
+        );
     }
 }

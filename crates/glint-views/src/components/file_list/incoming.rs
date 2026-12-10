@@ -16,7 +16,7 @@ use super::{FileList, FileListEvent, ROW_HEIGHT};
 use crate::drops;
 use crate::explorer::{Explorer, droppable, is_bin};
 use crate::kit::prelude::*;
-use crate::platform::dragdrop::{Answer, DropEffect};
+use crate::platform::dragdrop::Answer;
 use glint_model::file_lego::LegoRecipe;
 use glint_model::location::Location;
 use glint_model::num::saturating_usize;
@@ -169,9 +169,9 @@ impl FileList {
         };
         self.lego_hover = None;
         cx.notify();
-        if drops::effect(cx) == DropEffect::None {
+        let Some(action) = drops::action(cx) else {
             return;
-        }
+        };
         let paths = dropped.paths();
         let at = window.mouse_position();
         if let Some((lego_path, _)) = lego
@@ -182,16 +182,11 @@ impl FileList {
             cx.emit(FileListEvent::FileLego(fresh));
             return;
         }
-        let move_ = match drops::effect(cx) {
-            DropEffect::None => return,
-            DropEffect::Move => true,
-            DropEffect::Copy | DropEffect::Link => false,
-        };
         let Some((_, dest)) = self.drop_dest(at, paths, window, cx) else {
             return;
         };
         let paths = paths.to_vec();
         self.explorer
-            .update(cx, |_, cx| Explorer::drop_files(paths, &dest, move_, cx).detach());
+            .update(cx, |_, cx| Explorer::drop_files(paths, &dest, action, cx).detach());
     }
 }

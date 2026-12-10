@@ -527,10 +527,12 @@ impl AddressBar {
                 let Some(dest) = this.seen.crumbs.get(i).and_then(crumb_folder).map(Path::to_path_buf) else {
                     return;
                 };
-                let moves = crate::drops::effect(cx) == dragdrop::DropEffect::Move;
+                let Some(action) = crate::drops::action(cx) else {
+                    return;
+                };
                 let paths = drop.paths().to_vec();
                 this.explorer.update(cx, |_, cx| {
-                    Explorer::drop_files(paths, &dest, moves, cx).detach();
+                    Explorer::drop_files(paths, &dest, action, cx).detach();
                 });
             }))
     }
