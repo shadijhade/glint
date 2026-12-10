@@ -27,7 +27,7 @@ pub enum PickerError {
     #[error("{}", .0.message())]
     Windows(#[from] CallError),
     /// The posted picker was dropped before it answered.
-    #[error("the picker was closed without an answer")]
+    #[error("{}", crate::t!("The picker was closed without an answer"))]
     Unanswered(#[from] RecvError),
 }
 
@@ -356,11 +356,15 @@ mod tests {
         assert_eq!(Options::new(), Options::default());
     }
 
+    /// Bug: a picker that never answered said so in English, whatever the interface's language.
     #[test]
-    fn a_picker_that_never_answered_says_so() {
+    fn a_picker_that_never_answered_says_so_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let said = speaking(Language::Pseudo, || PickerError::Unanswered(RecvError).to_string());
+        assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
         assert_eq!(
-            PickerError::Unanswered(RecvError).to_string(),
-            "the picker was closed without an answer"
+            speaking(Language::En, || PickerError::Unanswered(RecvError).to_string()),
+            "The picker was closed without an answer"
         );
     }
 
