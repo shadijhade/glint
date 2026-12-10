@@ -9,7 +9,7 @@
 //! written and synced before the change, holding its marks before (a line with `"none":true` where it had none).
 
 use super::import::{At, ImportOptions, ImportPlan, ImportReport, LabelPlan, PlanError, Planned, Progress};
-use super::{World, read_all, real, work};
+use super::{World, read_known, real, work};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
 use glint_model::format::now_ms;
@@ -438,12 +438,14 @@ fn apply_in(
     }
     for chunk in gone.chunks(BATCH) {
         let paths: Vec<String> = chunk.iter().map(|(_, it)| it.at.clone()).collect();
-        let has = read_all(&paths, w);
+        let has = read_known(&paths, w);
+        // Marks that can't be read aren't known to be what the source gave.
         let (befores, puts): (Vec<Line>, Vec<(String, Change)>) = chunk
             .iter()
             .zip(has)
-            .filter(|((_, it), has)| hash_of(has) == it.hash)
-            .map(|((_, it), has)| {
+            .filter_map(|((_, it), has)| Some((it, has.ok()?)))
+            .filter(|(it, has)| hash_of(has) == it.hash)
+            .map(|(it, has)| {
                 let put = (it.at.clone(), Change::Put(Marks::default()));
                 (journal_line(&it.at, &has, w.now), put)
             })
@@ -553,9 +555,17 @@ fn batch(
         }
     }
     let paths: Vec<String> = targets.iter().map(|(_, p)| (*p).to_string()).collect();
-    let has = read_all(&paths, w);
+    let has = read_known(&paths, w);
     for (&(i, path), has) in targets.iter().zip(has) {
         let it = &items[i];
+        // Marks that can't be read have no before to journal, so the item is neither journaled nor changed.
+        let has = match has {
+            Ok(has) => has,
+            Err(e) => {
+                words[i] = format!("Couldn't mark: {e}");
+                continue;
+            }
+        };
         let hash = hash_of(&it.gets);
         let same = known.get(&path_key(&it.path)).is_some_and(|k| k.hash == hash);
         done.applied.insert(
@@ -858,7 +868,7 @@ fn follow_plan(plan: &ImportPlan, data: &Path, w: &World<'_>) -> Option<Followed
 #[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::super::ledger::Ledger;
-    use super::super::{caps, streams};
+    use super::super::{caps, read_all, streams};
     use super::*;
     use crate::marks::testing::marked;
     use glint_model::cut::Cut;
@@ -1338,6 +1348,58 @@ mod tests {
         assert_eq!(r.read(&[&a, &b]), vec![Marks::default(), marked("Had")]);
         assert_eq!(last_import_in(&r.data), None);
         assert!(load(&r.data).sources.is_empty());
+    }
+
+    /// Taking back an item whose marks file can't be read is refused and its line kept to try again, as its marks
+    /// aren't known. Putting back "none" was taken for a change with nothing to do, said it was made, and the
+    /// journal went with the line.
+    #[test]
+    fn taking_back_behind_a_marks_file_that_cannot_be_read_keeps_the_line() {
+        let r = Rig::new("back-unread");
+        let a = r.file("a.txt");
+        let mut p = plan("C:\\xy\\tag.dat", vec![here(&a, marked("Imp"))]);
+        p.options.meet = Meet::Replace;
+        let journal = r.import(&p).journal.expect("a journal");
+        // Everyone (S-1-1-0) may delete it but not read it, as on a share where another account wrote it.
+        let side = r.files.join(".glint-marks");
+        crate::testing::icacls(&side, &["/deny", "*S-1-1-0:(RD)"]);
+        let outcomes = take_back_in(&journal, Some(&r.data), &r.w()).unwrap();
+        crate::testing::icacls(&side, &["/remove:d", "*S-1-1-0"]);
+        assert!(
+            matches!(outcomes[0].after, Err(NotMarked::Beside { .. })),
+            "{outcomes:?}"
+        );
+        assert_eq!(r.read(&[&a]), vec![marked("Imp")]);
+        assert_eq!(last_import_in(&r.data).map(|last| last.items), Some(1));
+        take_back_in(&journal, Some(&r.data), &r.w()).unwrap();
+        assert_eq!(r.read(&[&a]), vec![Marks::default()]);
+        assert_eq!(last_import_in(&r.data), None);
+    }
+
+    /// An item whose marks file can't be read is neither journaled nor marked, as what it has isn't known, and
+    /// taking the import back leaves its marks. It was journaled as having none, and taking back cleared them.
+    #[test]
+    fn an_item_whose_marks_cannot_be_read_is_not_journaled_and_taking_back_leaves_it() {
+        let r = Rig::new("import-unread");
+        std::fs::create_dir_all(r.files.join("held")).unwrap();
+        let (a, b) = (r.file("a.txt"), r.file("held\\b.txt"));
+        work(vec![(b.clone(), Change::Put(marked("Had")))], &r.w());
+        let mut p = plan(
+            "C:\\xy\\tag.dat",
+            vec![here(&a, marked("Imp")), here(&b, marked("Imp"))],
+        );
+        p.options.meet = Meet::Replace;
+        let side = r.files.join("held").join(".glint-marks");
+        crate::testing::icacls(&side, &["/deny", "*S-1-1-0:(RD)"]);
+        let report = r.import(&p);
+        crate::testing::icacls(&side, &["/remove:d", "*S-1-1-0"]);
+        assert_eq!(report.marked, 1, "{:?}", report.items);
+        assert!(report.items[1].1.starts_with("Couldn't mark: "), "{:?}", report.items);
+        let journal = report.journal.expect("a journal");
+        let lines = read_ledger(&std::fs::read_to_string(&journal).unwrap());
+        assert_eq!(lines.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), [a.as_str()]);
+        take_back_in(&journal, Some(&r.data), &r.w()).unwrap();
+        assert_eq!(r.read(&[&a, &b]), vec![Marks::default(), marked("Had")]);
     }
 
     #[test]

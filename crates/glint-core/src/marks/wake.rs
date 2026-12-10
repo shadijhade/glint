@@ -3,7 +3,7 @@
 //! the moving is a thread's of its own.
 
 use super::ledger::{self, Ledger};
-use super::{World, caps, read_all, work};
+use super::{World, caps, read_known, work};
 use glint_model::marks::{Change, Marks, Meet, meet};
 use std::collections::HashSet;
 use std::path::Path;
@@ -111,27 +111,28 @@ fn wake_in(folder: &str, ledger: &Mutex<Ledger>, streams: fn(&Path) -> bool) -> 
         return 0;
     }
     let paths: Vec<String> = waiting.iter().map(|(p, _)| p.clone()).collect();
-    let has = read_all(&paths, &w);
+    let has = read_known(&paths, &w);
+    // An item whose marks can't be read isn't given any: what it has to fill isn't known.
     let items: Vec<(String, Change)> = waiting
         .iter()
         .zip(has)
-        .map(|((p, marks), has)| (p.clone(), Change::Put(meet(&has, marks, Meet::Fill).0)))
+        .filter_map(|((p, marks), has)| Some((p.clone(), Change::Put(meet(&has.ok()?, marks, Meet::Fill).0))))
         .collect();
     let outcomes = work(items, &w);
     let mut woke = 0;
     {
         let mut l = w.ledger();
-        let failed: HashSet<&str> = outcomes
+        let given: HashSet<&str> = outcomes
             .iter()
-            .filter(|o| o.after.is_err())
+            .filter(|o| o.after.is_ok())
             .map(|o| o.path.as_str())
             .collect();
         for (p, marks) in &waiting {
-            if failed.contains(p.as_str()) {
-                // It couldn't be written: it waits on, as it did.
-                l.put(p, marks, glint_model::marks::Why::Away, w.now);
-            } else {
+            if given.contains(p.as_str()) {
                 woke += 1;
+            } else {
+                // It wasn't given its marks: it waits on, as it did.
+                l.put(p, marks, glint_model::marks::Why::Away, w.now);
             }
         }
         l.save_or_note();
@@ -142,6 +143,7 @@ fn wake_in(folder: &str, ledger: &Mutex<Ledger>, streams: fn(&Path) -> bool) -> 
 #[cfg(test)]
 #[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
+    use super::super::read_all;
     use super::*;
     use glint_model::marks::Why;
     use std::path::PathBuf;
@@ -243,6 +245,42 @@ mod tests {
         assert_eq!(read[0].label.as_deref(), Some("Mine"));
         assert_eq!(read[0].tags, ["x"]);
         assert!(l.lock().unwrap().get(&a).is_none());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// An item whose marks file can't be read waits on, as what it has to fill isn't known. Where the drive keeps
+    /// streams, the waiting marks went into them, hiding the item's own marks beside it for good.
+    #[test]
+    fn a_waiting_mark_behind_a_marks_file_that_cannot_be_read_waits_on() {
+        let d = folder("unread");
+        if !caps::has_streams(&d) {
+            return;
+        }
+        let a = d.join("a.txt");
+        std::fs::write(&a, b"x").unwrap();
+        let a = a.to_string_lossy().into_owned();
+        let (l, _) = leaked(&d);
+        let beside = World {
+            streams: &none,
+            ledger: l,
+            empty: None,
+            now: 5,
+        };
+        work(vec![(a.clone(), Change::Label(Some("Mine".into())))], &beside);
+        l.lock().unwrap().put(&a, &red(), Why::Away, 1);
+        // Everyone (S-1-1-0) may delete it but not read it, as on a share where another account wrote it.
+        let side = d.join(".glint-marks");
+        crate::testing::icacls(&side, &["/deny", "*S-1-1-0:(RD)"]);
+        let woke = wake_in(&d.to_string_lossy(), l, caps::has_streams);
+        crate::testing::icacls(&side, &["/remove:d", "*S-1-1-0"]);
+        assert_eq!(woke, 0);
+        assert!(l.lock().unwrap().get(&a).is_some(), "it waits on");
+        let streams = World {
+            streams: &caps::has_streams,
+            ..beside
+        };
+        let read = read_all(std::slice::from_ref(&a), &streams);
+        assert_eq!((read[0].label.as_deref(), read[0].tags.len()), (Some("Mine"), 0));
         let _ = std::fs::remove_dir_all(&d);
     }
 }

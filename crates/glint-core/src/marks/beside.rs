@@ -73,9 +73,14 @@ impl IndexedBeside {
     }
 }
 
-/// The folder's `.glint-marks` indexed for O(1) lookups; None when there is none (or it can't be opened).
-pub fn read_indexed(folder: &Path) -> Option<IndexedBeside> {
-    read(folder).map(IndexedBeside::from_beside)
+/// The folder's `.glint-marks` indexed for O(1) lookups; None when there is none.
+///
+/// # Errors
+///
+/// When it is there but can't be read, so what it holds isn't known.
+pub fn read_indexed(folder: &Path) -> io::Result<Option<IndexedBeside>> {
+    let bytes = bytes_in(folder)?;
+    Ok(bytes.map(|bytes| IndexedBeside::from_beside(read_beside(&String::from_utf8_lossy(&bytes)))))
 }
 
 /// The folder's `.glint-marks` as it reads; None when there is none (or it can't be read).

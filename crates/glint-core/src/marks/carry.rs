@@ -8,7 +8,7 @@
 //! for one item, and [`taken`] and [`given`] for what is made in the place of another (read before the
 //! original goes, written to what takes its place).
 
-use super::{Change, Marks, Sidecars, World, beside, caps, find, ledger, sidecar, split, streams, work};
+use super::{Change, Marks, Sidecars, World, beside, caps, find, ledger, line_in, sidecar, split, streams, work};
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -152,20 +152,14 @@ fn carry_in(pairs: &[(String, String)], moved: bool, folders: bool, w: &World<'_
         if !dest.is_empty() && !wrote.contains(dest) {
             continue; // not written: the source's line is all that is left of them
         }
-        if let Some((folder, name)) = split(source) {
-            let side = sidecar(&sidecars, &folder);
-            if side
-                .get()
-                .and_then(Option::as_ref)
-                .and_then(|b| b.line(&name))
-                .is_some()
-            {
-                lines
-                    .entry(crate::fsx::lowercase(folder.as_os_str()))
-                    .or_insert_with(|| (folder, Vec::new()))
-                    .1
-                    .push((name, Marks::default()));
-            }
+        if let Some((folder, name)) = split(source)
+            && line_in(&sidecar(&sidecars, &folder), &name).is_some()
+        {
+            lines
+                .entry(crate::fsx::lowercase(folder.as_os_str()))
+                .or_insert_with(|| (folder, Vec::new()))
+                .1
+                .push((name, Marks::default()));
         }
         ledger_gone.push(source);
     }

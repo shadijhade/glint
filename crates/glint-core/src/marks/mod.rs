@@ -33,7 +33,7 @@ use std::collections::HashMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, RwLock};
 
 /// The labels of this PC, handed over by the interface (Settings → Files → Labels); None until it does.
 static LABELS: RwLock<Option<Vec<Label>>> = RwLock::new(None);
@@ -104,21 +104,26 @@ fn real<R>(f: impl FnOnce(&World<'_>) -> R) -> R {
     })
 }
 
+/// A folder's `.glint-marks` as a batch read it: None when there is none, or why it couldn't be read.
+type Sidecar = Result<Option<beside::IndexedBeside>, Arc<std::io::Error>>;
+
 /// The sidecars read in one batch, by folder in lower case: each is looked for once, and `OnceLock` coalesces
 /// concurrent Rayon threads so a folder's `.glint-marks` is only opened and parsed once.
-type Sidecars = Mutex<HashMap<OsString, Arc<std::sync::OnceLock<Option<beside::IndexedBeside>>>>>;
+type Sidecars = Mutex<HashMap<OsString, Arc<OnceLock<Sidecar>>>>;
 
-fn sidecar(cache: &Sidecars, folder: &Path) -> Arc<std::sync::OnceLock<Option<beside::IndexedBeside>>> {
+fn sidecar(cache: &Sidecars, folder: &Path) -> Arc<OnceLock<Sidecar>> {
     let key = crate::fsx::lowercase(folder.as_os_str());
     let cell = {
         let mut guard = cache.lock().unwrap_or_else(PoisonError::into_inner);
-        guard
-            .entry(key)
-            .or_insert_with(|| Arc::new(std::sync::OnceLock::new()))
-            .clone()
+        guard.entry(key).or_insert_with(|| Arc::new(OnceLock::new())).clone()
     };
-    cell.get_or_init(|| beside::read_indexed(folder));
+    cell.get_or_init(|| beside::read_indexed(folder).map_err(Arc::new));
     cell
+}
+
+/// The line that a folder's `.glint-marks`, as `side` read it, holds for the item named `name`.
+fn line_in<'a>(side: &'a OnceLock<Sidecar>, name: &str) -> Option<&'a Line> {
+    side.get()?.as_ref().ok()?.as_ref()?.line(name)
 }
 
 /// The folder an item is in and its name; None for a drive's root, a relative name or anything with no name.
@@ -135,52 +140,84 @@ struct Found {
     marks: Marks,
     /// That home; None when no home has any.
     home: Option<Home>,
+    /// Why the `.glint-marks` that may hold the item's marks couldn't be read. The homes after it were read, so
+    /// `marks` may not be the item's.
+    unread: Option<Arc<std::io::Error>>,
 }
 
-/// An item's marks and the home that gave them: the first with anything.
+impl Found {
+    /// The item's marks.
+    ///
+    /// # Errors
+    ///
+    /// `NotMarked::Beside` when they aren't known: the `.glint-marks` that may hold them can't be read.
+    fn known(self) -> Result<Marks, NotMarked> {
+        match self.unread {
+            Some(error) => Err(beside_failed(&error)),
+            None => Ok(self.marks),
+        }
+    }
+}
+
+/// An item's marks and the home that gave them: the first with anything. A `.glint-marks` that can't be read is
+/// passed over and named in [`Found::unread`].
 fn find(path: &str, w: &World<'_>, sidecars: &Sidecars) -> Found {
     if let Some(marks) = streams::read(Path::new(path)) {
         return Found {
             marks: tidy(&marks),
             home: Some(Home::Stream),
+            unread: None,
         };
     }
-    if let Some((folder, name)) = split(path) {
+    let unread = if let Some((folder, name)) = split(path) {
         let side = sidecar(sidecars, &folder);
-        if let Some(line) = side
-            .get()
-            .and_then(Option::as_ref)
-            .and_then(|b| b.line(&name))
-            .filter(|l| !l.marks.is_empty())
-        {
+        if let Some(line) = line_in(&side, &name).filter(|l| !l.marks.is_empty()) {
             return Found {
                 marks: tidy(&line.marks),
                 home: Some(Home::Beside),
+                unread: None,
             };
         }
-    }
+        side.get().and_then(|read| read.as_ref().err()).cloned()
+    } else {
+        None
+    };
     if !w.ledger_empty()
         && let Some(line) = w.ledger().get(path).filter(|l| !l.marks.is_empty())
     {
         return Found {
             marks: tidy(&line.marks),
             home: Some(Home::Ledger),
+            unread,
         };
     }
     Found {
         marks: Marks::default(),
         home: None,
+        unread,
     }
 }
 
-fn read_all(paths: &[String], w: &World<'_>) -> Vec<Marks> {
+/// What `of` makes of each path's [`find`], in order: a folder's `.glint-marks` is read once.
+fn read_each<T: Send>(paths: &[String], w: &World<'_>, of: impl Fn(Found) -> T + Sync) -> Vec<T> {
     let sidecars = Sidecars::default();
     if paths.len() > PARALLEL_OVER {
         use rayon::prelude::*;
-        paths.par_iter().map(|p| find(p, w, &sidecars).marks).collect()
+        paths.par_iter().map(|p| of(find(p, w, &sidecars))).collect()
     } else {
-        paths.iter().map(|p| find(p, w, &sidecars).marks).collect()
+        paths.iter().map(|p| of(find(p, w, &sidecars))).collect()
     }
+}
+
+/// Each path's marks, to show: a `.glint-marks` that can't be read is passed over. What a change starts from is
+/// read with [`read_known`].
+fn read_all(paths: &[String], w: &World<'_>) -> Vec<Marks> {
+    read_each(paths, w, |found| found.marks)
+}
+
+/// Each path's marks, or why they aren't known: the `.glint-marks` that may hold them can't be read.
+fn read_known(paths: &[String], w: &World<'_>) -> Vec<Result<Marks, NotMarked>> {
+    read_each(paths, w, Found::known)
 }
 
 /// Where an item's marks would go: its streams when its volume has them, else beside it, else the ledger.
@@ -241,31 +278,42 @@ impl Batch {
         &mut self.groups[at]
     }
 
-    /// Writes `after` into the streams of `path`, the batch's `i`th item, or gathers it for the item's sidecar or the
-    /// ledger, and says where the item's marks are kept. `found` is what [`find`] read of the item.
+    /// Writes `after`, what `change` makes of the marks of `path` (the batch's `i`th item), into the item's streams,
+    /// or gathers it for the item's sidecar or the ledger, and says where the item's marks are kept. `found` is what
+    /// [`find`] read of the item.
+    ///
+    /// When the `.glint-marks` that may hold the item's marks can't be read, they aren't known. Then only whole marks
+    /// that the item's own streams take are kept, since the streams are read first. Any other change would start from
+    /// marks that may not be the item's, or be hidden behind the line that file holds for the item.
     ///
     /// # Errors
     ///
-    /// `NotMarked::Drive` for a drive's root, `TooManyTags` or `LongComment` past a cap, or why the item's streams,
-    /// which hold marks, refused the write.
+    /// `NotMarked::Drive` for a drive's root, `Beside` when the item's marks aren't known, `TooManyTags` or
+    /// `LongComment` past a cap, or why the item's streams refused the write where no later home may keep it.
     fn place(
         &mut self,
         i: usize,
         path: &str,
         found: &Found,
+        change: &Change,
         after: Marks,
         w: &World<'_>,
     ) -> Result<(Marks, Home), NotMarked> {
         let Some((folder, name)) = split(path) else {
             return Err(NotMarked::Drive);
         };
+        if let Some(error) = &found.unread
+            && !(matches!(change, Change::Put(_)) && !after.is_empty() && (w.streams)(Path::new(path)))
+        {
+            return Err(beside_failed(error));
+        }
         if after.tags.iter().map(|t| t.len() + 1).sum::<usize>() > TAGS_CAP {
             return Err(NotMarked::TooManyTags);
         }
         if after.comment.as_ref().is_some_and(|c| c.len() > COMMENT_CAP) {
             return Err(NotMarked::LongComment);
         }
-        if after == found.marks {
+        if after == found.marks && found.unread.is_none() {
             let home = found.home.unwrap_or_else(|| home_in(path, w.streams));
             return Ok((after, home));
         }
@@ -273,20 +321,17 @@ impl Batch {
             match streams::write(Path::new(path), &after) {
                 Ok(()) => {
                     // The stream has it now: no line beside it or on this PC may say otherwise.
-                    let side = sidecar(&self.sidecars, &folder);
-                    if side
-                        .get()
-                        .and_then(Option::as_ref)
-                        .and_then(|b| b.line(&name))
-                        .is_some()
-                    {
+                    if line_in(&sidecar(&self.sidecars, &folder), &name).is_some() {
                         self.group(&folder).changes.push((name, Marks::default()));
                     }
                     self.ledger_take.push(path.to_owned());
                     return Ok((after, Home::Stream));
                 }
-                // A later home would be hidden behind the marks the streams hold.
-                Err(e) if streams::read(Path::new(path)).is_some() => return Err(e.into()),
+                // A later home would be hidden behind the marks the streams hold, or behind the line of a
+                // `.glint-marks` that can't be read.
+                Err(e) if found.unread.is_some() || streams::read(Path::new(path)).is_some() => {
+                    return Err(e.into());
+                }
                 Err(_) => {}
             }
         }
@@ -318,16 +363,21 @@ impl Batch {
     }
 }
 
+/// Why a change to an item is refused when its folder's `.glint-marks` gave `error`.
+fn beside_failed(error: &std::io::Error) -> NotMarked {
+    NotMarked::Beside {
+        kind: error.kind(),
+        message: error.to_string(),
+    }
+}
+
 /// Why a change that `refused` kept out of the sidecar can't be kept in the ledger, where the sidecar's line for the
 /// item would hide it. None when the folder isn't one, so no sidecar is there to hide it.
 fn hidden_by(refused: &beside::Error) -> Option<NotMarked> {
     match refused {
         beside::Error::NotAFolder => None,
         beside::Error::TooBig => Some(NotMarked::BesideTooBig),
-        beside::Error::Unreadable(e) | beside::Error::Io(e) => Some(NotMarked::Beside {
-            kind: e.kind(),
-            message: e.to_string(),
-        }),
+        beside::Error::Unreadable(e) | beside::Error::Io(e) => Some(beside_failed(e)),
         beside::Error::Task(e) => Some(NotMarked::Beside {
             kind: std::io::ErrorKind::Other,
             message: e.to_string(),
@@ -416,7 +466,7 @@ fn work_with(items: Vec<(String, Change)>, w: &World<'_>, labels: &[Label]) -> V
             _ => found.marks.clone(),
         };
         let after = settled(labels, &change.apply(&base));
-        let result = batch.place(out.len(), &path, &found, after, w);
+        let result = batch.place(out.len(), &path, &found, &change, after, w);
         out.push(Outcome {
             path,
             before: found.marks,
@@ -1083,6 +1133,90 @@ mod tests {
         assert_eq!(read_all(&[a, b.clone()], &w), [marked("Red"), marked("Blue")]);
         assert!(l.lock().unwrap().get(&b).is_none());
         assert_eq!(std::fs::read(&sidecar).unwrap(), was);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Marks that may be on a line of a `.glint-marks` that can't be read aren't known. A change that starts from
+    /// them is refused, and so is one that line would hide: a clear, and whole marks kept beside the item or in the
+    /// ledger. A clear, and putting no marks, were taken for changes with nothing to do and said they were made.
+    #[test]
+    fn a_change_behind_a_sidecar_that_cannot_be_read_is_refused_a_clear_among_them() {
+        let dir = folder();
+        let l = ledger_in(&dir);
+        let w = world(&l, &none);
+        let a = file(&dir, "a.txt");
+        set(&[&a], &label("Red"), &w);
+        let sidecar = dir.join(".glint-marks");
+        let was = std::fs::read(&sidecar).unwrap();
+        let gone = dir.join("gone.txt").to_string_lossy().into_owned();
+        let changes = [
+            (a.clone(), Change::Clear),
+            (a.clone(), Change::Put(Marks::default())),
+            (a.clone(), Change::Label(None)),
+            (a.clone(), Change::Put(marked("Blue"))),
+            (gone.clone(), Change::Put(marked("Blue"))),
+        ];
+        // Everyone (S-1-1-0) may delete it but not read it, as on a share where another account wrote it.
+        crate::testing::icacls(&sidecar, &["/deny", "*S-1-1-0:(RD)"]);
+        let out: Vec<Outcome> = changes.into_iter().flat_map(|change| work(vec![change], &w)).collect();
+        crate::testing::icacls(&sidecar, &["/remove:d", "*S-1-1-0"]);
+        for o in &out {
+            assert!(
+                matches!(
+                    &o.after,
+                    Err(NotMarked::Beside {
+                        kind: std::io::ErrorKind::PermissionDenied,
+                        ..
+                    })
+                ),
+                "{}: {:?}",
+                o.path,
+                o.after
+            );
+        }
+        assert_eq!(read_all(&[a, gone], &w), [marked("Red"), Marks::default()]);
+        assert!(l.lock().unwrap().is_empty());
+        assert_eq!(std::fs::read(&sidecar).unwrap(), was);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Where the drive keeps streams, whole marks go in the item's own streams, which are read before its folder's
+    /// `.glint-marks`, even when that file can't be read. A change that starts from the item's marks is refused, as
+    /// they may be on a line there, and so is a clear, which that line would show through. A label was written to
+    /// the streams, hiding the line's tag for good, and a clear said it was made.
+    #[test]
+    fn behind_a_sidecar_that_cannot_be_read_only_whole_marks_go_in_the_streams() {
+        let dir = folder();
+        if !caps::has_streams(&dir) {
+            return;
+        }
+        let ledger = ledger_in(&dir);
+        let (labelled, cleared, put) = (file(&dir, "a.txt"), file(&dir, "b.txt"), file(&dir, "c.txt"));
+        let red = Marks {
+            label: Some("Red".into()),
+            tags: vec!["x".into()],
+            comment: None,
+        };
+        let beside: Vec<(String, Change)> = [&labelled, &cleared, &put]
+            .into_iter()
+            .map(|p| (p.clone(), Change::Put(red.clone())))
+            .collect();
+        work(beside, &world(&ledger, &none));
+        let w = world(&ledger, &caps::has_streams);
+        let sidecar = dir.join(".glint-marks");
+        crate::testing::icacls(&sidecar, &["/deny", "*S-1-1-0:(RD)"]);
+        let label_out = set(&[&labelled], &label("Blue"), &w);
+        let clear_out = set(&[&cleared], &Change::Clear, &w);
+        let put_out = work(vec![(put.clone(), Change::Put(marked("Blue")))], &w);
+        crate::testing::icacls(&sidecar, &["/remove:d", "*S-1-1-0"]);
+        for refused in [&label_out[0].after, &clear_out[0].after] {
+            assert!(matches!(refused, Err(NotMarked::Beside { .. })), "{refused:?}");
+        }
+        assert_eq!(put_out[0].after, Ok((marked("Blue"), Home::Stream)));
+        assert_eq!(
+            read_all(&[labelled, cleared, put], &w),
+            [red.clone(), red, marked("Blue")]
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
