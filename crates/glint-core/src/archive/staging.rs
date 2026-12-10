@@ -11,6 +11,7 @@ use super::{
 use crate::fsx;
 use crate::host::async_runtime::spawn_blocking;
 use crate::host::ipc::Channel;
+use glint_model::archives::CompressFormat;
 use glint_model::paths::into_text;
 use std::collections::HashMap;
 use std::ffi::OsStr;
@@ -120,14 +121,14 @@ pub async fn archive_compress(
     folder: String,
     name: String,
     lane: String,
-    format: compress::Format,
+    format: CompressFormat,
     password: Option<String>,
     on_progress: Channel<StageProgress>,
 ) -> Result<Staged, Error> {
     if is_read_only(&folder) || paths.iter().any(|p| is_inside(p)) {
         return Err(fsx::Error::ReadOnlyArchive.into());
     }
-    if password.is_some() && format == compress::Format::TarZst {
+    if password.is_some() && !format.can_have_password() {
         return Err(Error::TarPassword);
     }
     in_lane(lane, move |cancel| {

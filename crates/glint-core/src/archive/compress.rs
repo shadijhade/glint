@@ -8,6 +8,7 @@ use super::pack::{
     Counted, HIDDEN_ENTRY, Item, Tally, check_read, items_of, left_out, marks_entries, marks_lines, zip_time,
 };
 use crate::said;
+use glint_model::archives::CompressFormat;
 use glint_model::english;
 use sevenz_rust2::{ArchiveEntry, ArchiveWriter};
 use std::fs::{self, File};
@@ -17,17 +18,6 @@ use std::sync::atomic::AtomicBool;
 use std::time::SystemTime;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
-
-/// What to write.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Format {
-    /// A zip, with a password when one is given.
-    Zip,
-    /// A 7z, with a password when one is given.
-    SevenZ,
-    /// A tar compressed with Zstandard. It has no password.
-    TarZst,
-}
 
 /// Why an archive couldn't be made. Glint's words are in the interface's language, Windows' and the writers' as they
 /// give them.
@@ -78,7 +68,7 @@ pub(super) fn compress(
     cancel: &AtomicBool,
     progress: &dyn Fn(u64, u64),
 ) -> Result<(u64, Vec<Skipped>), Error> {
-    compress_as(paths, dest, Format::Zip, None, cancel, progress)
+    compress_as(paths, dest, CompressFormat::Zip, None, cancel, progress)
 }
 
 /// `compress`, into `format`, encrypted with `password` (a zip or a 7z) when one is given.
@@ -90,7 +80,7 @@ pub(super) fn compress(
 pub(super) fn compress_as(
     paths: &[PathBuf],
     dest: &Path,
-    format: Format,
+    format: CompressFormat,
     password: Option<&str>,
     cancel: &AtomicBool,
     progress: &dyn Fn(u64, u64),
@@ -100,9 +90,9 @@ pub(super) fn compress_as(
     let tally = Tally::new(total, cancel, progress);
     let password = password.filter(|p| !p.is_empty());
     let skipped = match format {
-        Format::Zip => zip(&items, skipped, dest, password, &tally),
-        Format::SevenZ => seven_z(&items, skipped, dest, password, &tally),
-        Format::TarZst => tar_zst(&items, skipped, dest, &tally),
+        CompressFormat::Zip => zip(&items, skipped, dest, password, &tally),
+        CompressFormat::SevenZ => seven_z(&items, skipped, dest, password, &tally),
+        CompressFormat::TarZst => tar_zst(&items, skipped, dest, &tally),
     }?;
     Ok((total, skipped))
 }
@@ -650,7 +640,7 @@ mod tests {
         compress_as(
             &paths,
             &dest,
-            Format::Zip,
+            CompressFormat::Zip,
             Some("pw"),
             &AtomicBool::new(false),
             &|_, _| {},
@@ -676,7 +666,7 @@ mod tests {
         fs::write(folder.join("bare.txt"), "b").unwrap();
         mark(&folder.join("a.txt"), Some("Red"), &["t"], None);
         let paths = [folder];
-        for (format, name) in [(Format::SevenZ, "o.7z"), (Format::TarZst, "o.tar.zst")] {
+        for (format, name) in [(CompressFormat::SevenZ, "o.7z"), (CompressFormat::TarZst, "o.tar.zst")] {
             let (bytes, skipped) = compress_as(
                 &paths,
                 &dir.join(name),
@@ -758,10 +748,10 @@ mod tests {
         let paths = vec![dir.join("photos")];
         let cancel = AtomicBool::new(false);
         for (format, password, name) in [
-            (Format::SevenZ, None, "plain.7z"),
-            (Format::SevenZ, Some("s3cret"), "locked.7z"),
-            (Format::TarZst, None, "t.tar.zst"),
-            (Format::Zip, Some("s3cret"), "locked.zip"),
+            (CompressFormat::SevenZ, None, "plain.7z"),
+            (CompressFormat::SevenZ, Some("s3cret"), "locked.7z"),
+            (CompressFormat::TarZst, None, "t.tar.zst"),
+            (CompressFormat::Zip, Some("s3cret"), "locked.zip"),
         ] {
             let dest = dir.join(name);
             let (bytes, skipped) = compress_as(&paths, &dest, format, password, &cancel, &|_, _| {}).unwrap();
@@ -826,7 +816,7 @@ mod tests {
     fn a_cancel_ends_each_format() {
         let dir = scratch("cancel");
         fs::write(dir.join("a.txt"), "a").unwrap();
-        for format in [Format::Zip, Format::SevenZ, Format::TarZst] {
+        for format in [CompressFormat::Zip, CompressFormat::SevenZ, CompressFormat::TarZst] {
             let paths = [dir.join("a.txt")];
             let dest = dir.join("out");
             let (sender, result) = std::sync::mpsc::channel();

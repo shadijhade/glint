@@ -618,12 +618,13 @@ mod testing {
 mod tests {
     use super::testing::{add, fixture, marks, noise, past_the_caps};
     use super::*;
+    use crate::archive::compress::compress_as;
     use crate::archive::compress::testing::{lines_of, mark, zip_text};
-    use crate::archive::compress::{Format as CompressFormat, compress_as};
     use crate::archive::extract::testing::Scratch;
     use crate::archive::pack::zip_time;
     use crate::archive::{Error as ArchiveError, Staged, archive_add};
     use crate::host::ipc::Channel;
+    use glint_model::archives::CompressFormat;
     use glint_model::marks::Marks;
     use glint_model::marks::lines::write_beside;
     use std::cell::Cell;

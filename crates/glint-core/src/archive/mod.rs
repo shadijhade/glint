@@ -14,7 +14,10 @@ pub use add::Error as AddError;
 mod cab;
 mod codec;
 mod compress;
-pub use compress::{Error as CompressError, Format as CompressFormat};
+pub use compress::Error as CompressError;
+/// glint-model's archive format. The explorer's `core_source.rs` still names it by this path, so the alias stays
+/// until that file names glint-model's.
+pub type CompressFormat = glint_model::archives::CompressFormat;
 mod copies;
 pub use copies::{ExtractPurpose, archive_extract, read_prefix, thumbnail_source};
 mod damage;
