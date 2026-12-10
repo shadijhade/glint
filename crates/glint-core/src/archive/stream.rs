@@ -39,12 +39,10 @@ impl Scan {
     }
 }
 
-/// Stop, as an error. Not `ErrorKind::Interrupted`: `io::copy` would try again forever.
+/// Stop, as an error.
 pub(super) fn stopped() -> io::Error {
-    io::Error::other(CANCELLED)
+    Failure::Cancelled.into_io()
 }
-
-const CANCELLED: &str = "cancelled";
 
 /// The compressed file as read, counted for progress, and stopped when asked.
 struct Counted<'a, R> {
@@ -84,20 +82,17 @@ impl<R: Read> Read for Guarded<'_, R> {
         self.decoded += n as u64;
         let packed = self.scan.done.load(Ordering::Relaxed).max(1);
         if self.decoded > RATIO_FLOOR && self.decoded / packed > MAX_RATIO {
-            return Err(io::Error::other(BOMB));
+            return Err(Failure::Bomb("it expands more than a thousand times over".into()).into_io());
         }
         Ok(n)
     }
 }
-
-const BOMB: &str = "it expands more than a thousand times over";
 
 /// What a failed first read of a whole stream was: stopped, a bomb, the file unreadable, or (what
 /// the decompressor said) damage.
 pub(super) fn scan_failure(e: Failure, scan: &Scan) -> Failure {
     match e {
         _ if scan.stop.load(Ordering::Relaxed) => Failure::Cancelled,
-        Failure::Io(text) | Failure::Damaged(text) if text.contains(BOMB) => Failure::Bomb(BOMB.into()),
         Failure::Io(text) if !scan.unreadable.load(Ordering::Relaxed) => {
             Failure::Damaged(format!("it can't be decompressed ({text})"))
         }
@@ -107,8 +102,8 @@ pub(super) fn scan_failure(e: Failure, scan: &Scan) -> Failure {
 
 /// What a failed read through a stream (to reach an entry) was.
 fn io_failure(e: io::Error) -> Failure {
-    if e.to_string() == CANCELLED {
-        Failure::Cancelled
+    if let Some(failure) = Failure::carried(&e) {
+        failure.clone()
     } else if matches!(
         e.kind(),
         io::ErrorKind::UnexpectedEof | io::ErrorKind::InvalidData | io::ErrorKind::InvalidInput | io::ErrorKind::Other
@@ -514,6 +509,13 @@ fn single_name(path: &Path, codec: Codec) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Only a stop is a stop: a decompressor's error that happens to read "cancelled" is the data's.
+    #[test]
+    fn an_error_that_reads_cancelled_isnt_a_stop() {
+        assert!(matches!(io_failure(stopped()), Failure::Cancelled));
+        assert!(matches!(io_failure(io::Error::other("cancelled")), Failure::Damaged(_)));
+    }
 
     #[test]
     fn names_what_a_compressed_file_holds() {

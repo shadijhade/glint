@@ -53,10 +53,19 @@ impl Method {
     fn problem(self) -> Option<Failure> {
         match self {
             Method::Stored | Method::MsZip | Method::Lzx(15..=21) => None,
-            Method::Lzx(bits) => Some(Failure::Unsupported(format!("LZX with a {bits}-bit window"))),
-            Method::Quantum => Some(Failure::Unsupported("Quantum".into())),
-            Method::Unknown(kind) => Some(Failure::Unsupported(format!("cabinet compression type {kind}"))),
+            other => Some(other.unsupported()),
         }
+    }
+
+    /// The failure that says Glint can't decompress it, naming it.
+    fn unsupported(self) -> Failure {
+        Failure::Unsupported(match self {
+            Method::Stored => "no compression".into(),
+            Method::MsZip => "MSZIP".into(),
+            Method::Lzx(bits) => format!("LZX with a {bits}-bit window"),
+            Method::Quantum => "Quantum".into(),
+            Method::Unknown(kind) => format!("cabinet compression type {kind}"),
+        })
     }
 }
 
@@ -93,7 +102,7 @@ fn le32(b: &[u8], at: usize) -> u32 {
     u32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]])
 }
 
-fn damaged(what: &str) -> Failure {
+fn damaged(what: impl Into<String>) -> Failure {
     Failure::Damaged(what.into())
 }
 
@@ -335,10 +344,6 @@ fn checksum(parts: &[&[u8]]) -> u32 {
     }
 }
 
-fn invalid(what: impl Into<String>) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, what.into())
-}
-
 /// MSZIP: each block is a Deflate stream of its own after "CK", with the last 32 KB before it as
 /// its history.
 struct MsZip {
@@ -362,20 +367,20 @@ impl MsZip {
     fn decode(&mut self, data: &[u8], size: usize, out: &mut Vec<u8>) -> io::Result<()> {
         let deflated = data
             .strip_prefix(b"CK")
-            .ok_or_else(|| invalid("an MSZIP block doesn't start with its signature"))?;
+            .ok_or_else(|| damaged("an MSZIP block doesn't start with its signature").into_io())?;
         self.inflate.reset(false);
         if !self.history.is_empty() {
             self.inflate
                 .set_dictionary(&self.history)
-                .map_err(|e| invalid(format!("an MSZIP block can't be decompressed ({e})")))?;
+                .map_err(|e| damaged(format!("an MSZIP block can't be decompressed ({e})")).into_io())?;
         }
         out.clear();
         out.reserve(size + 1);
         self.inflate
             .decompress_vec(deflated, out, flate2::FlushDecompress::Finish)
-            .map_err(|e| invalid(format!("an MSZIP block can't be decompressed ({e})")))?;
+            .map_err(|e| damaged(format!("an MSZIP block can't be decompressed ({e})")).into_io())?;
         if out.len() != size {
-            return Err(invalid("an MSZIP block holds more or less than it says"));
+            return Err(damaged("an MSZIP block holds more or less than it says").into_io());
         }
         let keep = (self.history.len() + out.len())
             .saturating_sub(MSZIP_HISTORY)
@@ -432,10 +437,10 @@ impl<R: Read> FolderReader<R> {
         let (sum, packed16, unpacked16) = (le32(&head, 0), le16(&head, 4), le16(&head, 6));
         let (packed, unpacked) = (usize::from(packed16), usize::from(unpacked16));
         if unpacked == 0 {
-            return Err(invalid("its data goes on in the next cabinet file"));
+            return Err(damaged("its data goes on in the next cabinet file").into_io());
         }
         if unpacked > MAX_BLOCK {
-            return Err(invalid("a data block is bigger than cabinets allow"));
+            return Err(damaged("a data block is bigger than cabinets allow").into_io());
         }
         self.source.read_exact(&mut self.reserve)?;
         self.data.resize(packed, 0);
@@ -443,7 +448,7 @@ impl<R: Read> FolderReader<R> {
         if sum != 0
             && checksum(&[&self.reserve, &self.data]) ^ (u32::from(packed16) | (u32::from(unpacked16) << 16)) != sum
         {
-            return Err(invalid("a data block's checksum doesn't match"));
+            return Err(damaged("a data block's checksum doesn't match").into_io());
         }
         self.at = 0;
         match self.method {
@@ -451,7 +456,7 @@ impl<R: Read> FolderReader<R> {
                 self.block.clear();
                 self.block.extend_from_slice(&self.data);
             }
-            Method::Stored => return Err(invalid("a stored data block holds more or less than it says")),
+            Method::Stored => return Err(damaged("a stored data block holds more or less than it says").into_io()),
             Method::MsZip => self
                 .mszip
                 .get_or_insert_with(MsZip::new)
@@ -465,19 +470,19 @@ impl<R: Read> FolderReader<R> {
                     19 => lzxd::WindowSize::KB512,
                     20 => lzxd::WindowSize::MB1,
                     21 => lzxd::WindowSize::MB2,
-                    _ => return Err(invalid(format!("LZX with a {bits}-bit window"))),
+                    _ => return Err(self.method.unsupported().into_io()),
                 };
                 let lzx = self.lzx.get_or_insert_with(|| Box::new(lzxd::Lzxd::new(window)));
                 let out = lzx
                     .decompress_next(&self.data, unpacked)
-                    .map_err(|e| invalid(format!("an LZX block can't be decompressed ({e})")))?;
+                    .map_err(|e| damaged(format!("an LZX block can't be decompressed ({e})")).into_io())?;
                 if out.len() != unpacked {
-                    return Err(invalid("an LZX block holds more or less than it says"));
+                    return Err(damaged("an LZX block holds more or less than it says").into_io());
                 }
                 self.block.clear();
                 self.block.extend_from_slice(out);
             }
-            Method::Quantum | Method::Unknown(_) => return Err(invalid("it's compressed in a way Glint can't read")),
+            Method::Quantum | Method::Unknown(_) => return Err(self.method.unsupported().into_io()),
         }
         Ok(true)
     }

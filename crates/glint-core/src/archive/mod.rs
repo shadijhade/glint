@@ -230,15 +230,36 @@ impl Failure {
         )
     }
 
-    /// The failure for an I/O error. A missing file is [`Failure::NotFound`], a file that ends early is
-    /// [`Failure::Damaged`], and anything else is [`Failure::Io`].
+    /// The failure for an I/O error. One that a reader of Glint's failed with (`Failure::into_io`) is that failure.
+    /// Otherwise a missing file is [`Failure::NotFound`], a file that ends early is [`Failure::Damaged`], and anything
+    /// else is [`Failure::Io`].
     #[must_use]
     pub fn from_io(e: &io::Error) -> Failure {
+        if let Some(failure) = Failure::carried(e) {
+            return failure.clone();
+        }
         match e.kind() {
             io::ErrorKind::NotFound => Failure::NotFound,
             io::ErrorKind::UnexpectedEof => Failure::Damaged("it ends too early (is it complete?)".into()),
             _ => Failure::Io(e.to_string()),
         }
+    }
+
+    /// This failure as an I/O error, for one of Glint's readers to fail with: whoever reads through the reader gets
+    /// it back as it is from [`Failure::carried`], never from its words.
+    pub(crate) fn into_io(self) -> io::Error {
+        let kind = match self {
+            Failure::Damaged(_) => io::ErrorKind::InvalidData,
+            Failure::NotFound => io::ErrorKind::NotFound,
+            // Never `Interrupted`, even for a stop: `io::copy` would read again forever.
+            _ => io::ErrorKind::Other,
+        };
+        io::Error::new(kind, self)
+    }
+
+    /// The failure a reader of Glint's failed with inside `e` ([`Failure::into_io`]), if `e` is one.
+    pub(crate) fn carried(e: &io::Error) -> Option<&Failure> {
+        e.get_ref().and_then(|inner| inner.downcast_ref::<Failure>())
     }
 
     /// Names `archive` in a failure to read its list of entries for want of the right password.

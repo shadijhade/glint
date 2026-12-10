@@ -416,6 +416,12 @@ impl RarSource {
     }
 }
 
+/// The error an entry's bytes end with when UnRAR stopped on `why`: what that means, carried for whoever reads them
+/// ([`Failure::into_io`]).
+fn ended(why: &Trouble, locked: bool) -> io::Error {
+    failure_with(why, locked).into_io()
+}
+
 /// An entry's bytes as the worker sends them, failing at the end if UnRAR found it damaged.
 struct Entry<'a> {
     worker: &'a mut Worker,
@@ -440,8 +446,7 @@ impl Read for Entry<'_> {
                 Ok(Frame::Say(Say::End(None))) => self.ended = true,
                 Ok(Frame::Say(Say::End(Some(why)))) => {
                     self.ended = true;
-                    let why = failure_with(&why, self.locked);
-                    return Err(io::Error::new(io::ErrorKind::InvalidData, why.to_string()));
+                    return Err(ended(&why, self.locked));
                 }
                 _ => {
                     self.ended = true;
@@ -463,6 +468,28 @@ impl Read for Entry<'_> {
 mod tests {
     use super::*;
     use std::os::windows::ffi::OsStringExt;
+
+    /// What UnRAR stopped an entry on reaches whoever extracts it as what it is: a missing next volume is one Glint
+    /// can't read, and a wrong password asks for another, rather than both reading as damage.
+    #[test]
+    fn an_entry_ends_with_what_unrar_stopped_on() {
+        use super::super::extract::read_failure;
+        let missing = Trouble {
+            code: codes::ERAR_EOPEN,
+            missing: Some("set.part2.rar".into()),
+        };
+        let failure = read_failure(&ended(&missing, false));
+        assert!(
+            matches!(&failure, Failure::Unreadable(Unreadable::NextVolumeMissing(volume)) if volume == "set.part2.rar"),
+            "{failure:?}"
+        );
+        let bad = Trouble {
+            code: codes::ERAR_BAD_DATA,
+            missing: None,
+        };
+        assert!(matches!(read_failure(&ended(&bad, true)), Failure::WrongPassword(at) if at.is_empty()));
+        assert!(matches!(read_failure(&ended(&bad, false)), Failure::Damaged(_)));
+    }
 
     #[test]
     fn finds_the_first_volume() {

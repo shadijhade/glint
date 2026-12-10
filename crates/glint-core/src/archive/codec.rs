@@ -2,6 +2,7 @@
 //! archives they wrap), Zstandard frames for zip's method 93 too, and a CRC32 check on what comes
 //! out. All pure Rust, like the archive readers.
 
+use super::Failure;
 use glint_model::num::usize_from_u64;
 use ruzstd::decoding::errors::{FrameDecoderError, ReadFrameHeaderError};
 use ruzstd::decoding::{BlockDecodingStrategy, FrameDecoder};
@@ -313,10 +314,7 @@ impl<R: BufRead> Zstd<R> {
 }
 
 fn damaged(what: impl std::fmt::Display) -> io::Error {
-    io::Error::new(
-        io::ErrorKind::InvalidData,
-        format!("Zstandard data can't be decompressed ({what})"),
-    )
+    Failure::Damaged(format!("its Zstandard data can't be decompressed ({what})")).into_io()
 }
 
 impl<R: BufRead> Read for Zstd<R> {
@@ -341,10 +339,7 @@ impl<R: BufRead> Read for Zstd<R> {
                     self.decoder.get_calculated_checksum(),
                 ) && stored != computed
                 {
-                    return Err(io::Error::new(
-                        io::ErrorKind::InvalidData,
-                        "the Zstandard checksum doesn't match",
-                    ));
+                    return Err(Failure::Damaged("its Zstandard checksum doesn't match".into()).into_io());
                 }
                 self.in_frame = false;
             }
@@ -361,14 +356,13 @@ impl<R: BufRead> Read for Zstd<R> {
                     }
                 }
                 Err(FrameDecoderError::WindowSizeTooBig { requested, .. }) => {
-                    return Err(io::Error::new(
-                        io::ErrorKind::InvalidData,
-                        format!(
-                            "it was compressed with a {} MB window, more than Glint allows ({} MB)",
-                            requested >> 20,
-                            MAX_ZSTD_WINDOW >> 20
-                        ),
-                    ));
+                    // Not damage: a window this big is how a few bytes could ask for gigabytes of memory.
+                    return Err(Failure::Bomb(format!(
+                        "it was compressed with a {} MB window, more than Glint allows ({} MB)",
+                        requested >> 20,
+                        MAX_ZSTD_WINDOW >> 20
+                    ))
+                    .into_io());
                 }
                 Err(e) => return Err(damaged(e)),
             }
@@ -381,7 +375,15 @@ impl<R: BufRead> Read for Zstd<R> {
 /// with one damaged byte did), and nothing should rely on a decoder recovering.
 pub(super) struct Fused<R> {
     inner: R,
-    failed: Option<(io::ErrorKind, String)>,
+    failed: Option<Stopped>,
+}
+
+/// The error a [`Fused`] stopped at, kept to be given again.
+enum Stopped {
+    /// A failure that a reader of Glint's failed with ([`Failure::into_io`]), as it is.
+    Failure(Failure),
+    /// Another reader's error, as its kind and its words.
+    Said(io::ErrorKind, String),
 }
 
 impl<R: Read> Fused<R> {
@@ -391,9 +393,10 @@ impl<R: Read> Fused<R> {
 
     /// The error it stopped at, if it did.
     pub(super) fn error(&self) -> Option<io::Error> {
-        self.failed
-            .as_ref()
-            .map(|(kind, text)| io::Error::new(*kind, text.clone()))
+        self.failed.as_ref().map(|stopped| match stopped {
+            Stopped::Failure(failure) => failure.clone().into_io(),
+            Stopped::Said(kind, text) => io::Error::new(*kind, text.clone()),
+        })
     }
 }
 
@@ -404,7 +407,10 @@ impl<R: Read> Read for Fused<R> {
         }
         match self.inner.read(buf) {
             Err(e) if e.kind() != io::ErrorKind::Interrupted => {
-                self.failed = Some((e.kind(), e.to_string()));
+                self.failed = Some(match Failure::carried(&e) {
+                    Some(failure) => Stopped::Failure(failure.clone()),
+                    None => Stopped::Said(e.kind(), e.to_string()),
+                });
                 Err(e)
             }
             other => other,
@@ -435,10 +441,7 @@ impl<R: Read> Read for Crc32Checked<R> {
         if n > 0 {
             self.hasher.update(&buf[..n]);
         } else if !buf.is_empty() && self.hasher.clone().finalize() != self.expected {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                "its CRC32 checksum doesn't match",
-            ));
+            return Err(Failure::Damaged("its CRC32 checksum doesn't match".into()).into_io());
         }
         Ok(n)
     }
@@ -473,6 +476,38 @@ mod tests {
                 .read_to_end(&mut garbage)
                 .is_err()
         );
+    }
+
+    /// A frame that asks for more memory than Glint allows is refused as a bomb, not called damaged.
+    #[test]
+    fn refuses_a_frame_that_asks_for_a_huge_window_as_a_bomb() {
+        // A frame header asking for a 2 GB window (2^(10 + 21)), and nothing after it.
+        let frame = [0x28, 0xB5, 0x2F, 0xFD, 0x00, 21 << 3];
+        let e = Zstd::new(Cursor::new(frame.as_slice()))
+            .read_to_end(&mut Vec::new())
+            .unwrap_err();
+        assert!(matches!(Failure::from_io(&e), Failure::Bomb(_)), "{e}");
+    }
+
+    /// A failure that a reader of Glint's stopped with is given again as it is, never as its words.
+    #[test]
+    fn says_a_failure_again_as_it_is() {
+        struct Stops;
+        impl Read for Stops {
+            fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+                Err(Failure::Cancelled.into_io())
+            }
+        }
+        let mut fused = Fused::new(Stops);
+        let mut buf = [0u8; 8];
+        assert!(matches!(
+            Failure::from_io(&fused.read(&mut buf).unwrap_err()),
+            Failure::Cancelled
+        ));
+        assert!(matches!(
+            Failure::from_io(&fused.read(&mut buf).unwrap_err()),
+            Failure::Cancelled
+        ));
     }
 
     #[test]

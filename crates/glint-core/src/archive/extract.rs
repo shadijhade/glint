@@ -268,24 +268,27 @@ pub(crate) fn write_entry(
     result
 }
 
-/// A read error from a decompressor: a checksum that doesn't match means the data is damaged.
+/// What a read error from a decompressor means, judged by what the error is and never by its words: the failure that
+/// one of Glint's readers failed with ([`Failure::into_io`]) is that failure, a 7z entry whose CRC doesn't match is
+/// damaged, and so is any other data that doesn't decompress. The rest is a failure to read the file.
 pub(super) fn read_failure(e: &io::Error) -> Failure {
-    let text = e.to_string();
-    let lower = text.to_lowercase();
-    if lower.contains("checksum") || lower.contains("crc") {
-        Failure::Damaged("its checksum doesn't match".into())
-    } else if lower.contains("password doesn't open") {
-        Failure::WrongPassword(String::new())
-    } else if lower.contains("password") {
-        Failure::Encrypted
-    } else if matches!(
+    if let Some(failure) = Failure::carried(e) {
+        return failure.clone();
+    }
+    let sevenz = e
+        .get_ref()
+        .and_then(|inner| inner.downcast_ref::<sevenz_rust2::Error>());
+    if matches!(sevenz, Some(sevenz_rust2::Error::ChecksumVerificationFailed)) {
+        return Failure::Damaged("its checksum doesn't match".into());
+    }
+    if matches!(
         e.kind(),
         io::ErrorKind::InvalidData | io::ErrorKind::InvalidInput | io::ErrorKind::UnexpectedEof | io::ErrorKind::Other
     ) {
         // A decompressor's complaint ("corrupt deflate stream"), kept in brackets for whoever needs it.
-        Failure::Damaged(format!("this file's data can't be decompressed ({text})"))
+        Failure::Damaged(format!("this file's data can't be decompressed ({e})"))
     } else {
-        Failure::Io(text)
+        Failure::Io(e.to_string())
     }
 }
 
@@ -355,6 +358,43 @@ pub(crate) mod testing {
 mod tests {
     use super::testing::Scratch;
     use super::*;
+
+    /// A read error is judged by what it is, never by the words in its message: a message that only mentions a
+    /// password or a checksum, as a name in it can, is none of those.
+    #[test]
+    fn a_read_error_is_judged_by_its_kind_not_its_words() {
+        let denied = io::Error::new(io::ErrorKind::PermissionDenied, "access to the password list is denied");
+        assert!(
+            matches!(read_failure(&denied), Failure::Io(_)),
+            "{:?}",
+            read_failure(&denied)
+        );
+        let full = io::Error::new(io::ErrorKind::StorageFull, "no room left for crc-tables.bin");
+        assert!(
+            matches!(read_failure(&full), Failure::Io(_)),
+            "{:?}",
+            read_failure(&full)
+        );
+        // What Glint's own readers fail with comes back as it is, whatever its words.
+        let wrong = Failure::WrongPassword(String::new()).into_io();
+        assert!(matches!(read_failure(&wrong), Failure::WrongPassword(at) if at.is_empty()));
+        let bomb = Failure::Bomb("it expands a lot".into()).into_io();
+        assert!(matches!(read_failure(&bomb), Failure::Bomb(why) if why == "it expands a lot"));
+        assert!(
+            matches!(Failure::from_io(&bomb), Failure::Bomb(_)),
+            "and so for any I/O error"
+        );
+        // A 7z entry's CRC, which sevenz-rust2 gives as its own error.
+        let crc = io::Error::other(sevenz_rust2::Error::ChecksumVerificationFailed);
+        assert!(matches!(read_failure(&crc), Failure::Damaged(why) if why == "its checksum doesn't match"));
+        // Data a decompressor refuses is damage, with its complaint kept.
+        let corrupt = io::Error::new(io::ErrorKind::InvalidData, "corrupt deflate stream");
+        assert!(
+            matches!(read_failure(&corrupt), Failure::Damaged(why) if why.contains("corrupt deflate stream")),
+            "{:?}",
+            read_failure(&corrupt)
+        );
+    }
 
     #[test]
     fn writes_exactly_what_the_archive_declares() {
