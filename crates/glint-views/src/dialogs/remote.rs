@@ -157,7 +157,7 @@ pub fn remove_with(window: &mut Window, cx: &mut App, backend: Arc<dyn Backend>,
         t!("Remove the connection"),
         message,
         t!("Remove"),
-        true,
+        super::Question::Danger,
         move |window, cx| finish_removal(window, cx, backend.clone(), remote.clone(), then.clone()),
     );
 }

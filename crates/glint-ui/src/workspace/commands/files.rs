@@ -185,7 +185,7 @@ impl Workspace {
             t!("Open files"),
             t!("Open {what}?", what = files),
             t!("Open {what}", what = files),
-            false,
+            dialogs::Question::Plain,
             move |_, cx| {
                 Self::explorer(cx, |e, cx| {
                     for path in &paths {

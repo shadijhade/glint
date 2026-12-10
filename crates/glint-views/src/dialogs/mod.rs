@@ -192,15 +192,25 @@ fn show_with<V: Render>(
     });
 }
 
+/// What kind of question [`confirm`] asks, which decides how its main button is drawn and whether Enter presses it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Question {
+    /// A plain question: the main button is the primary one, and Enter presses it as a click does.
+    Plain,
+    /// A question before something that can't be taken back: the main button is a danger button, and only a
+    /// deliberate click presses it (Enter does nothing; Escape still cancels).
+    Danger,
+}
+
 /// Asks before something that can't be taken back (deleting for good, emptying the Recycle Bin): `title`,
-/// `message`, Cancel and `ok` (drawn as a danger button when `danger`). `on_ok` runs after the dialog closes.
+/// `message`, Cancel and `ok`, drawn and pressed as `question` says. `on_ok` runs after the dialog closes.
 pub fn confirm(
     window: &mut Window,
     cx: &mut App,
     title: SharedString,
     message: SharedString,
     ok: SharedString,
-    danger: bool,
+    question: Question,
     on_ok: impl Fn(&mut Window, &mut App) + 'static,
 ) {
     let on_ok = std::rc::Rc::new(on_ok);
@@ -209,10 +219,9 @@ pub fn confirm(
         // Enter is the main button, as a click on it is: closes the dialog, then runs.
         let on_enter = on_ok.clone();
         let ok_button = Button::new("confirm-ok").label(ok.clone());
-        let ok_button = if danger {
-            ok_button.danger()
-        } else {
-            ok_button.primary()
+        let ok_button = match question {
+            Question::Plain => ok_button.primary(),
+            Question::Danger => ok_button.danger(),
         };
         dialog
             .title(title.clone())
@@ -220,7 +229,7 @@ pub fn confirm(
             // Enter is the main button, unless that button destroys something that can't be taken back: then
             // only a deliberate click does it, and Enter does nothing (Escape still cancels).
             .on_ok(move |_, window, cx| {
-                if !danger {
+                if question == Question::Plain {
                     window.close_dialog(cx);
                     on_enter(window, cx);
                 }
@@ -367,7 +376,7 @@ mod tests {
         visual.update(|_, cx| assert!(!cx.default_global::<MainActions>().0.contains_key(&id)));
     }
 
-    fn ask(cx: &mut TestAppContext, danger: bool) -> (VisualTestContext, Rc<Cell<usize>>) {
+    fn ask(cx: &mut TestAppContext, question: Question) -> (VisualTestContext, Rc<Cell<usize>>) {
         cx.update(testing::init);
         let mut visual = testing::open_window(cx, |_, cx| cx.new(|_| Host)).0;
         let ran = Rc::new(Cell::new(0));
@@ -379,7 +388,7 @@ mod tests {
                 "Sure?".into(),
                 "It goes.".into(),
                 "Do it".into(),
-                danger,
+                question,
                 move |_, _| counted.set(counted.get() + 1),
             );
         });
@@ -391,7 +400,7 @@ mod tests {
     #[gpui_kit::test]
     fn enter_confirms_a_plain_question(cx: &mut TestAppContext) {
         let _guard = testing::lock();
-        let (mut visual, ran) = ask(cx, false);
+        let (mut visual, ran) = ask(cx, Question::Plain);
         visual.update(|window, cx| window.press("enter", cx));
         visual.run_until_parked();
         assert_eq!(ran.get(), 1);
@@ -401,7 +410,7 @@ mod tests {
     #[gpui_kit::test]
     fn enter_never_confirms_a_danger_question_but_escape_cancels(cx: &mut TestAppContext) {
         let _guard = testing::lock();
-        let (mut visual, ran) = ask(cx, true);
+        let (mut visual, ran) = ask(cx, Question::Danger);
         visual.update(|window, cx| window.press("enter", cx));
         visual.run_until_parked();
         assert_eq!(ran.get(), 0, "Enter ran nothing");

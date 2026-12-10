@@ -262,7 +262,7 @@ pub fn ask(question: &Ask, window: &mut Window, cx: &mut App) {
                 t!("Delete for good"),
                 message,
                 t!("Delete"),
-                true,
+                dialogs::Question::Danger,
                 move |_, cx| {
                     let purge = purge.clone();
                     explorer::explorer(cx).update(cx, |_, cx| Explorer::confirm_purge(purge, cx).detach());

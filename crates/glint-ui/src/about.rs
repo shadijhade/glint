@@ -419,7 +419,7 @@ impl About {
                             t!("Reset settings"),
                             t!("Reset all settings to their defaults? Your search history is kept."),
                             t!("Reset"),
-                            false,
+                            crate::dialogs::Question::Plain,
                             |_, cx| state::update(cx, |settings| *settings = Settings::default()),
                         );
                     })

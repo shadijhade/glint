@@ -894,7 +894,7 @@ fn the_host_follows_the_box_hides_for_dialogs_and_menus_and_lets_go_when_the_ite
             "Delete?".into(),
             "Sure?".into(),
             "Delete".into(),
-            true,
+            crate::dialogs::Question::Danger,
             |_, _| {},
         );
     });
