@@ -51,7 +51,7 @@ pub enum Error {
     #[error("{}", joined(.0))]
     AllFailed(Vec<Error>),
     /// Why winget didn't install the tool: a whole sentence in the interface's language, with what winget printed
-    /// last in it as winget printed it ([`winget`]).
+    /// last in it as winget printed it.
     #[error("{0}")]
     Winget(String),
     /// Glint has no data folder to put the tool in.
