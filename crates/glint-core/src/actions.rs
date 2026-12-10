@@ -8,7 +8,8 @@
 //! Tools run through `run_tool`: no console window, inside a Windows job (so they end with Glint, however
 //! it ends), stopped at once when the action is, their output read a line at a time for progress.
 
-use crate::fsx;
+use crate::{fsx, said};
+use glint_model::english;
 use glint_model::paths::into_text;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -22,29 +23,31 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-/// Why an action couldn't start.
+/// Why an action couldn't start, said in the interface's language.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// The suffix has a character a file name can't hold.
-    #[error("“{0}” can't be part of a file name")]
+    #[error("{}", said(english!("“{suffix}” can't be part of a file name"), &[("suffix", .0.as_str())]))]
     BadSuffix(String),
     /// The folder name has a character a folder name can't hold, or is empty.
-    #[error("“{0}” can't be a folder's name")]
+    #[error("{}", said(english!("“{name}” can't be a folder's name"), &[("name", .0.as_str())]))]
     BadFolder(String),
     /// A job has no input files.
-    #[error("A job has no files")]
+    #[error("{}", said(english!("A job has no files"), &[]))]
     NoFiles,
 }
 
-/// Why a job made nothing. The report has the text.
+/// Why a job made nothing. The report has the text, in the interface's language.
 #[derive(Debug, thiserror::Error)]
 enum JobError<E> {
     /// The work folder couldn't be made.
     #[error(transparent)]
     Folder(io::Error),
+    /// The action's own code failed, and says why.
     #[error("{0}")]
     Make(E),
-    #[error("Nothing was made")]
+    /// The action's code ended without making anything.
+    #[error("{}", said(english!("Nothing was made"), &[]))]
     Nothing,
 }
 
@@ -64,14 +67,15 @@ pub enum PlaceError {
     File(#[from] fsx::Error),
 }
 
-/// Why a tool's run failed.
+/// Why a tool's run failed, said in the interface's language. What the tool printed and what Windows says go in as
+/// they were given.
 #[derive(Debug, thiserror::Error)]
 pub enum ToolError {
-    /// The action was stopped.
+    /// The action was stopped, which is never shown.
     #[error("cancelled")]
     Cancelled,
     /// Windows couldn't start the tool.
-    #[error("Couldn't start {name}: {error}")]
+    #[error("{}", said(english!("Couldn't start {name}: {error}"), &[("name", .name.as_str()), ("error", &.error.to_string())]))]
     Start {
         /// The tool's name.
         name: String,
@@ -79,13 +83,13 @@ pub enum ToolError {
         error: io::Error,
     },
     /// The tool's output pipe wasn't there. Holds the tool's name.
-    #[error("{0} has no output")]
+    #[error("{}", said(english!("{name} has no output"), &[("name", .0.as_str())]))]
     NoOutput(String),
     /// The last lines it printed.
     #[error("{0}")]
     Said(String),
     /// The tool ended with a failure code and printed nothing more to say why.
-    #[error("{name} stopped with exit code {code}")]
+    #[error("{}", said(english!("{name} stopped with exit code {code}"), &[("name", .name.as_str()), ("code", &.code.to_string())]))]
     Exit {
         /// The tool's name.
         name: String,
@@ -726,5 +730,51 @@ mod tests {
         let missing = run("glint-no-such-program", &[], false);
         assert!(missing.to_string().starts_with("Couldn't start it: "), "{missing}");
         assert!(matches!(run("cmd", &["/c", "exit"], true), ToolError::Cancelled));
+    }
+
+    /// Why an action couldn't start, why a job made nothing and why its tool failed are said in the interface's
+    /// language. What the tool printed and Windows' words go in as they were given.
+    #[test]
+    fn why_an_action_failed_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let said = speaking(Language::Pseudo, || {
+            let mut said: Vec<String> = [
+                Error::BadSuffix("a:b".into()),
+                Error::BadFolder(String::new()),
+                Error::NoFiles,
+            ]
+            .iter()
+            .map(Error::to_string)
+            .collect();
+            said.push(JobError::<ToolError>::Nothing.to_string());
+            said.extend(
+                [
+                    ToolError::Start {
+                        name: "FFmpeg".into(),
+                        error: io::Error::from_raw_os_error(2),
+                    },
+                    ToolError::NoOutput("FFmpeg".into()),
+                    ToolError::Exit {
+                        name: "FFmpeg".into(),
+                        code: 3,
+                    },
+                ]
+                .iter()
+                .map(ToolError::to_string),
+            );
+            said
+        });
+        for text in said {
+            assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+        }
+        let printed = ToolError::Said("Invalid data found when processing input".into());
+        assert_eq!(
+            speaking(Language::Pseudo, || printed.to_string()),
+            "Invalid data found when processing input"
+        );
+        assert_eq!(
+            speaking(Language::Pseudo, || ToolError::Cancelled.to_string()),
+            "cancelled"
+        );
     }
 }

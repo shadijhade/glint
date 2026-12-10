@@ -4,10 +4,11 @@
 //! Windows, Cyrillic on a Russian one), and `encoding_rs` decodes. Convert to UTF-8 rewrites such files.
 
 use crate::actions::{self, Job, Output, Progress, Report};
-use crate::fsx;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
+use crate::{fsx, said};
 use encoding_rs::Encoding;
+use glint_model::english;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
@@ -163,17 +164,22 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
-/// Why a file wasn't converted. The report has the text.
+/// Why a file wasn't converted. The report has the text, in the interface's language.
 #[derive(Debug, thiserror::Error)]
 enum FileError {
-    #[error("Glint doesn't know the encoding “{0}”")]
+    /// The encoding asked for isn't one Glint knows. Holds its name.
+    #[error("{}", said(english!("Glint doesn't know the encoding “{encoding}”"), &[("encoding", .0.as_str())]))]
     UnknownEncoding(String),
-    #[error("It isn't a text file")]
+    /// The file is binary.
+    #[error("{}", said(english!("It isn't a text file"), &[]))]
     NotText,
-    #[error("It's UTF-8 already")]
+    /// The file is in UTF-8 already.
+    #[error("{}", said(english!("It's UTF-8 already"), &[]))]
     Utf8Already,
-    #[error("No name")]
+    /// The path names no file.
+    #[error("{}", said(english!("It has no file name"), &[]))]
     NoName,
+    /// The file couldn't be read, or what was made couldn't be written.
     #[error(transparent)]
     File(#[from] fsx::Error),
 }
@@ -295,5 +301,23 @@ mod tests {
         assert!(decode(&[0x4D, 0x5A, 0x90, 0, 3, 0, 0, 0, 4, 0, 0, 0, 0xFF, 0xFF, 0, 0], false).binary);
         assert_eq!(decode_as(&bytes, "windows-1256").unwrap(), arabic);
         assert!(decode_as(&bytes, "no-such-encoding").is_none());
+    }
+
+    /// Why a file wasn't converted is said in the interface's language.
+    #[test]
+    fn why_a_file_was_not_converted_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let said = speaking(Language::Pseudo, || {
+            [
+                FileError::UnknownEncoding("no-such-encoding".into()),
+                FileError::NotText,
+                FileError::Utf8Already,
+                FileError::NoName,
+            ]
+            .map(|error| error.to_string())
+        });
+        for text in said {
+            assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+        }
     }
 }

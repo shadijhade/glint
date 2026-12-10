@@ -7,7 +7,8 @@
 use crate::actions::{self, ToolError};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
-use crate::tools;
+use crate::{said, tools};
+use glint_model::english;
 use glint_model::num::nearest_f32;
 use glint_model::paths::into_text;
 use std::ffi::{OsStr, OsString};
@@ -27,13 +28,13 @@ const PLAYS_AUDIO: &[&str] = &["aac", "mp3", "opus", "vorbis", "flac", "pcm_s16l
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// ffprobe found no video or audio stream.
-    #[error("FFmpeg finds no video or sound in it")]
+    #[error("{}", said(english!("FFmpeg finds no video or sound in it"), &[]))]
     NothingToPlay,
     /// `ffprobe.exe` was found but Windows couldn't start it.
-    #[error("Couldn't start ffprobe: {0}")]
+    #[error("{}", said(english!("Couldn't start {name}: {error}"), &[("name", "ffprobe"), ("error", &.0.to_string())]))]
     StartFfprobe(io::Error),
     /// `ffmpeg.exe` was found but Windows couldn't start it.
-    #[error("Couldn't start FFmpeg: {0}")]
+    #[error("{}", said(english!("Couldn't start {name}: {error}"), &[("name", "FFmpeg"), ("error", &.0.to_string())]))]
     StartFfmpeg(io::Error),
     /// The last line ffprobe printed.
     #[error("{0}")]
@@ -447,5 +448,29 @@ mod tests {
         assert_eq!(line("h264_nvenc"), "-c:v h264_nvenc -rc vbr -cq 27 -b:v 0 -preset p5");
         assert_eq!(line("h264_qsv"), "-c:v h264_qsv -global_quality 27 -pix_fmt nv12");
         assert_eq!(line("h264_amf"), "-c:v h264_amf -rc cqp -qp_i 26 -qp_p 26");
+    }
+
+    /// Why a video couldn't be read or made playable is said in the interface's language; what ffprobe printed goes
+    /// in as it printed it.
+    #[test]
+    fn why_a_video_was_not_made_playable_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let said = speaking(Language::Pseudo, || {
+            [
+                Error::NothingToPlay,
+                Error::StartFfprobe(io::Error::from_raw_os_error(2)),
+                Error::StartFfmpeg(io::Error::from_raw_os_error(2)),
+                Error::Tool(tools::Error::NotInstalled("FFmpeg")),
+            ]
+            .map(|error| error.to_string())
+        });
+        for text in said {
+            assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+        }
+        let printed = Error::Ffprobe("Invalid data found when processing input".into());
+        assert_eq!(
+            speaking(Language::Pseudo, || printed.to_string()),
+            "Invalid data found when processing input"
+        );
     }
 }
