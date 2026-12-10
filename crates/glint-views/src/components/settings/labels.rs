@@ -14,8 +14,9 @@ use crate::{i18n, state, t, theme};
 use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::marks::LastImport;
 use glint_core::marks::apply::TakeBackError;
-use glint_model::format::{format_count, format_date};
-use glint_model::marks::{Label, MAX_LABELS, default_labels, label_of};
+use glint_model::format::{format_count, format_date, plural};
+use glint_model::marks::{Label, MAX_LABELS, Outcome, default_labels, label_of};
+use glint_model::paths::base_name;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -189,8 +190,8 @@ pub(super) fn remove(labels: &[Label], at: usize) -> Vec<Label> {
 pub(super) trait Source: Send + Sync {
     /// The last import whose journal is still kept.
     fn last_import(&self) -> Fut<Option<LastImport>, JoinError>;
-    /// Puts back what the import with this journal changed; answers the paths whose marks changed.
-    fn take_back(&self, journal: String) -> Fut<Vec<String>, TakeBackFailed>;
+    /// Puts back what the import with this journal changed; answers what became of each item.
+    fn take_back(&self, journal: String) -> Fut<Vec<Outcome>, TakeBackFailed>;
 }
 
 /// Why an import couldn't be taken back.
@@ -212,15 +213,8 @@ impl Source for CoreSource {
         Box::pin(async { async_runtime::spawn(async { glint_core::marks::last_import() }).await })
     }
 
-    fn take_back(&self, journal: String) -> Fut<Vec<String>, TakeBackFailed> {
-        Box::pin(async move {
-            let outcomes = async_runtime::spawn(glint_core::marks::import_take_back(journal)).await??;
-            Ok(outcomes
-                .into_iter()
-                .filter(|o| o.after.is_ok())
-                .map(|o| o.path)
-                .collect())
-        })
+    fn take_back(&self, journal: String) -> Fut<Vec<Outcome>, TakeBackFailed> {
+        Box::pin(async move { Ok(async_runtime::spawn(glint_core::marks::import_take_back(journal)).await??) })
     }
 }
 
@@ -583,7 +577,7 @@ impl MarksRows {
     pub(super) fn said(&self) -> Option<SharedString> {
         match (&self.last, self.known) {
             (Some(last), _) => {
-                let source = glint_model::paths::base_name(&last.source).to_string();
+                let source = base_name(&last.source).to_string();
                 let when = format_date(last.at, None, i18n::language());
                 Some(t!(
                     "{n} from {name}, {when}",
@@ -632,21 +626,34 @@ impl MarksRows {
         cx.notify();
         cx.spawn_in(window, async move |this, cx| {
             let result = done.await;
+            // The marks are back whatever became of Settings meanwhile, so what follows from them happens on the
+            // app: only the words need Settings.
+            if let Ok(outcomes) = &result {
+                AsyncApp::update(cx, |cx| {
+                    // After the marks: the labels the import made go back too, while they are still as it left
+                    // them (the same rule as Undo's); said nothing more of either way.
+                    if let Some((before, made)) = &labels {
+                        crate::explorer::put_labels_back(cx, before, made);
+                    }
+                    let paths = put_back(outcomes).map(str::to_string).collect();
+                    tags::hub(cx).update(cx, |_, cx| cx.emit(TagsChanged { paths }));
+                });
+            }
             this.update_in(cx, |this, window, cx| {
                 this.busy = false;
                 match result {
-                    Ok(paths) => {
-                        // After the marks: the labels the import made go back too, while they are still as it
-                        // left them (the same rule as Undo's); said nothing more of either way.
-                        if let Some((before, made)) = labels {
-                            crate::explorer::put_labels_back(cx, &before, &made);
+                    Ok(outcomes) => {
+                        let n = put_back(&outcomes).count();
+                        let refused = not_put_back(&outcomes);
+                        if n > 0 || refused.is_none() {
+                            window.push_notification(
+                                Notification::success(t!("Took back the import of {n}", n = format_count(n))),
+                                cx,
+                            );
                         }
-                        let n = paths.len();
-                        tags::hub(cx).update(cx, |_, cx| cx.emit(TagsChanged { paths }));
-                        window.push_notification(
-                            Notification::success(t!("Took back the import of {n}", n = format_count(n))),
-                            cx,
-                        );
+                        if let Some((title, reason)) = refused {
+                            window.push_notification(Notification::error(reason).title(title), cx);
+                        }
                         Self::ask(cx);
                     }
                     Err(error) => window.push_notification(Notification::error(error.to_string()), cx),
@@ -657,6 +664,26 @@ impl MarksRows {
         })
         .detach();
     }
+}
+
+/// The items whose marks a take back put back.
+fn put_back(outcomes: &[Outcome]) -> impl Iterator<Item = &str> {
+    outcomes.iter().filter(|o| o.after.is_ok()).map(|o| o.path.as_str())
+}
+
+/// What a take back says of the items whose marks it couldn't put back: a title and the first reason, or nothing
+/// when every item's went back.
+pub(super) fn not_put_back(outcomes: &[Outcome]) -> Option<(SharedString, String)> {
+    let refused: Vec<(&str, &glint_model::marks::NotMarked)> = outcomes
+        .iter()
+        .filter_map(|o| o.after.as_ref().err().map(|why| (o.path.as_str(), why)))
+        .collect();
+    let (first, why) = *refused.first()?;
+    let title = match refused.as_slice() {
+        [_] => t!("Couldn't put back the marks of “{name}”", name = base_name(first)),
+        _ => t!("Couldn't put back the marks of {n}", n = plural(refused.len(), "item")),
+    };
+    Some((title, why.to_string()))
 }
 
 impl Render for MarksRows {

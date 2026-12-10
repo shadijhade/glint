@@ -8,7 +8,7 @@ use crate::explorer::tags::{self, TagsChanged};
 use crate::testing;
 use glint_core::host::async_runtime::JoinError;
 use glint_core::marks::LastImport;
-use glint_model::marks::{Label, MAX_LABELS, default_labels};
+use glint_model::marks::{Home, Label, MAX_LABELS, Marks, NotMarked, Outcome, default_labels};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::sync::{Arc, Mutex};
@@ -18,7 +18,12 @@ struct FakeSource {
     last: Mutex<Option<LastImport>>,
     asked: Mutex<u32>,
     taken: Mutex<Vec<String>>,
+    /// The items a take back puts back.
     paths: Vec<String>,
+    /// The items whose marks a take back can't put back.
+    refused: Mutex<Vec<String>>,
+    /// When set, a take back answers only once this lets it.
+    gate: Mutex<Option<async_channel::Receiver<()>>>,
 }
 
 impl FakeSource {
@@ -28,7 +33,25 @@ impl FakeSource {
             asked: Mutex::new(0),
             taken: Mutex::new(Vec::new()),
             paths: vec!["C:\\a.txt".into(), "C:\\b.txt".into()],
+            refused: Mutex::new(Vec::new()),
+            gate: Mutex::new(None),
         })
+    }
+}
+
+/// What became of an item a take back put back (`Ok`) or couldn't (`Err`).
+fn outcome(path: &str, after: Result<(), NotMarked>) -> Outcome {
+    Outcome {
+        path: path.into(),
+        before: Marks::default(),
+        after: after.map(|()| (Marks::default(), Home::Stream)),
+    }
+}
+
+fn denied() -> NotMarked {
+    NotMarked::Streams {
+        kind: std::io::ErrorKind::PermissionDenied,
+        message: "Access is denied.".into(),
     }
 }
 
@@ -38,10 +61,22 @@ impl Source for FakeSource {
         ready(Ok(lock(&self.last).clone()))
     }
 
-    fn take_back(&self, journal: String) -> Fut<Vec<String>, TakeBackFailed> {
+    fn take_back(&self, journal: String) -> Fut<Vec<Outcome>, TakeBackFailed> {
         lock(&self.taken).push(journal);
         *lock(&self.last) = None;
-        ready(Ok(self.paths.clone()))
+        let back = self.paths.iter().map(|path| outcome(path, Ok(())));
+        let refused = lock(&self.refused)
+            .iter()
+            .map(|path| outcome(path, Err(denied())))
+            .collect::<Vec<_>>();
+        let outcomes: Vec<Outcome> = back.chain(refused).collect();
+        let gate = lock(&self.gate).take();
+        Box::pin(async move {
+            if let Some(gate) = gate {
+                gate.recv().await.ok();
+            }
+            Ok(outcomes)
+        })
     }
 }
 
@@ -308,6 +343,86 @@ fn the_last_import_row_says_its_numbers_and_take_back_asks_the_source_once_with_
         disabled(cx, "settings-button-take-back-import") == Some(true)
     });
     assert_eq!(*lock(&source.asked), 2);
+}
+
+#[test]
+fn what_a_take_back_could_not_put_back_is_named_or_counted_with_the_first_reason() {
+    let _guard = testing::lock();
+    assert_eq!(labels::not_put_back(&[outcome("C:\\a.txt", Ok(()))]), None);
+    assert_eq!(
+        labels::not_put_back(&[outcome("C:\\a.txt", Ok(())), outcome("C:\\b.txt", Err(denied()))]),
+        Some((
+            "Couldn't put back the marks of “b.txt”".into(),
+            "Access is denied.".into()
+        ))
+    );
+    let both = [
+        outcome("C:\\a.txt", Err(denied())),
+        outcome("C:\\b.txt", Err(NotMarked::Drive)),
+    ];
+    assert_eq!(
+        labels::not_put_back(&both),
+        Some((
+            "Couldn't put back the marks of 2 items".into(),
+            "Access is denied.".into()
+        ))
+    );
+}
+
+#[gpui_kit::test]
+fn a_take_back_that_could_not_put_every_mark_back_says_so_beside_what_it_put_back(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _, source) = open_files(cx, Some(an_import()));
+    lock(&source.refused).push("C:\\c.txt".into());
+    let notices = |cx: &mut VisualTestContext| cx.update(|window, cx| window.notifications(cx).len());
+    assert_eq!(notices(&mut visual), 0);
+    settle(&mut visual, |cx| {
+        disabled(cx, "settings-button-take-back-import") == Some(false)
+    });
+    click(&mut visual, "settings-button-take-back-import");
+    // "Took back the import of 2", and the item whose marks are still the import's.
+    settle(&mut visual, |cx| notices(cx) == 2);
+}
+
+#[gpui_kit::test]
+fn a_take_back_whose_settings_close_before_it_ends_still_puts_the_labels_back_and_says_what_changed(
+    cx: &mut TestAppContext,
+) {
+    let _guard = testing::lock();
+    let (last, before, made) = an_import_that_renamed_the_first_label("مهم");
+    let (mut visual, _, source) = open_files(cx, Some(last));
+    visual.update(|_, cx| state::update(cx, |s| s.labels = made.clone()));
+    let (open, gate) = async_channel::bounded(1);
+    *lock(&source.gate) = Some(gate);
+    let told: Arc<Mutex<Vec<Vec<String>>>> = Arc::default();
+    let log = told.clone();
+    visual.update(|_, cx| {
+        let hub = tags::hub(cx);
+        cx.subscribe(&hub, move |_, event: &TagsChanged, _| {
+            lock(&log).push(event.paths.clone());
+        })
+        .detach();
+    });
+    settle(&mut visual, |cx| {
+        disabled(cx, "settings-button-take-back-import") == Some(false)
+    });
+    click(&mut visual, "settings-button-take-back-import");
+    settle(&mut visual, |_| !lock(&source.taken).is_empty());
+    // Settings closes while the marks go back.
+    visual.update(|window, _| window.remove_window());
+    open.try_send(()).expect("the take back is waiting");
+    testing::until(
+        cx,
+        "the views are told",
+        |cx| cx.run_until_parked(),
+        |_| !lock(&told).is_empty(),
+    );
+    assert_eq!(*lock(&told), std::slice::from_ref(&source.paths));
+    assert_eq!(
+        cx.update(|cx| state::settings(cx).labels.clone()),
+        before,
+        "the import's labels went back"
+    );
 }
 
 #[gpui_kit::test]
