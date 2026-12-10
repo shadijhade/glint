@@ -533,8 +533,14 @@ fn a_workspace_is_saved_under_a_name_and_the_same_name_replaces_it_in_place() {
     assert_eq!((w.name.as_str(), w.dual_split), ("WORK", Some(0.6)));
     assert_eq!(w.session.panes[0].paths, [place("C:\\b")]);
     // Nothing to keep: no name, or no tab.
-    assert!(s.save_workspace("   ", layout(&["C:\\a"], None)).is_none());
-    assert!(s.save_workspace("Empty", Workspace::default()).is_none());
+    assert_eq!(
+        s.save_workspace("   ", layout(&["C:\\a"], None)),
+        Err(WorkspaceNotSaved::NoName)
+    );
+    assert_eq!(
+        s.save_workspace("Empty", Workspace::default()),
+        Err(WorkspaceNotSaved::NoTabs)
+    );
     assert_eq!(s.workspaces.len(), 2);
 }
 
@@ -548,11 +554,14 @@ fn ids_are_not_reused_after_a_delete_and_there_is_a_most() {
     let c = s.save_workspace("c", layout(&["C:\\a"], None)).unwrap();
     assert!(c != a && c != b, "{a} {b} {c}");
     for n in s.workspaces.len()..MOST_WORKSPACES {
-        assert!(s.save_workspace(&format!("w{n}"), layout(&["C:\\a"], None)).is_some());
+        assert!(s.save_workspace(&format!("w{n}"), layout(&["C:\\a"], None)).is_ok());
     }
-    assert!(s.save_workspace("one too many", layout(&["C:\\a"], None)).is_none());
+    assert_eq!(
+        s.save_workspace("one too many", layout(&["C:\\a"], None)),
+        Err(WorkspaceNotSaved::TooMany)
+    );
     // An existing one can still be saved over when the list is full.
-    assert!(s.save_workspace("b", layout(&["C:\\z"], None)).is_some());
+    assert!(s.save_workspace("b", layout(&["C:\\z"], None)).is_ok());
 }
 
 #[test]

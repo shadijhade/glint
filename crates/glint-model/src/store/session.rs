@@ -56,6 +56,20 @@ pub const MOST_WORKSPACES: usize = 40;
 /// The longest name a workspace has, in characters.
 pub const LONGEST_WORKSPACE_NAME: usize = 60;
 
+/// Why [`AppState::save_workspace`](super::AppState::save_workspace) kept nothing. Nothing was changed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum WorkspaceNotSaved {
+    /// The name has nothing in it but spaces.
+    #[error("the name is empty")]
+    NoName,
+    /// The layout has no tab.
+    #[error("the layout has no tab")]
+    NoTabs,
+    /// The name is a new one, and as many workspaces as are kept ([`MOST_WORKSPACES`]) are kept already.
+    #[error("as many workspaces as are kept are kept already")]
+    TooMany,
+}
+
 /// A window layout kept under a name, such as `Work`, `Photos` or `Release`. It holds the session's panes with
 /// their tabs, folders and views, the split between two panes, and each tab's scroll position. It is built from
 /// the [`Session`] saved between runs, so older saved states have none and load as before.

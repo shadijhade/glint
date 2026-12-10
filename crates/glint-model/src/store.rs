@@ -28,7 +28,7 @@ pub use remote::RemoteConnection;
 pub use search::{HistoryItem, MatchOptions, Mode, SearchOptionKey, SearchOptions};
 pub use session::{
     LONGEST_PIN_NAME, LONGEST_WORKSPACE_NAME, MOST_WORKSPACES, Session, SessionPane, TabScroll, ViewMode, Workspace,
-    clean_pin_name, clean_workspace_name,
+    WorkspaceNotSaved, clean_pin_name, clean_workspace_name,
 };
 pub use settings::{
     Accent, AppSettings, Backdrop, Column, ColumnWidths, CompareSettings, FileOpSettings, FolderSettings, FontSize,
@@ -268,13 +268,19 @@ impl AppState {
     }
 
     /// Keeps `layout` (its id and name are ignored) under `name`. A name another workspace has, in any case,
-    /// replaces that workspace's layout and keeps its place, id and the name as it is now typed. Returns the id,
-    /// or `None` for a name with nothing in it, a layout without a tab, or a new name when [`MOST_WORKSPACES`]
-    /// are kept already.
-    pub fn save_workspace(&mut self, name: &str, mut layout: Workspace) -> Option<String> {
+    /// replaces that workspace's layout and keeps its place, id and the name as it is now typed. Returns the id.
+    ///
+    /// # Errors
+    ///
+    /// Why nothing was kept: a name with nothing in it, a layout without a tab, or a new name when
+    /// [`MOST_WORKSPACES`] are kept already.
+    pub fn save_workspace(&mut self, name: &str, mut layout: Workspace) -> Result<String, WorkspaceNotSaved> {
         let name = clean_workspace_name(name);
-        if name.is_empty() || layout.session.panes.iter().all(|p| p.paths.is_empty()) {
-            return None;
+        if name.is_empty() {
+            return Err(WorkspaceNotSaved::NoName);
+        }
+        if layout.session.panes.iter().all(|p| p.paths.is_empty()) {
+            return Err(WorkspaceNotSaved::NoTabs);
         }
         layout.name.clone_from(&name);
         // An entry from an older or hand-edited file without an id or a name is not a workspace.
@@ -283,10 +289,10 @@ impl AppState {
         if let Some(kept) = self.workspaces.iter_mut().find(|w| w.name.to_lowercase() == lower) {
             layout.id.clone_from(&kept.id);
             *kept = layout;
-            return Some(kept.id.clone());
+            return Ok(kept.id.clone());
         }
         if self.workspaces.len() >= MOST_WORKSPACES {
-            return None;
+            return Err(WorkspaceNotSaved::TooMany);
         }
         let next = self
             .workspaces
@@ -297,7 +303,7 @@ impl AppState {
         layout.id = format!("ws-{next}");
         let id = layout.id.clone();
         self.workspaces.push(layout);
-        Some(id)
+        Ok(id)
     }
 
     /// Gives a workspace another name. `false` if there is no such workspace, the name has nothing in it, or

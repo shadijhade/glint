@@ -13,7 +13,7 @@ use crate::kit::prelude::*;
 use crate::notices::kept::{self, Change};
 use crate::persistence::{self, NotChanged};
 use crate::{state, t, theme};
-use glint_model::store::Workspace;
+use glint_model::store::{Workspace, WorkspaceNotSaved};
 use std::rc::Rc;
 
 /// One workspace as the menus and the palette list it.
@@ -71,29 +71,54 @@ fn same_layout(saved: &Workspace, now: &Workspace) -> bool {
     saved.session == now.session && saved.dual_split == now.dual_split
 }
 
-/// Why a workspace wasn't saved, renamed or deleted. Nothing was changed.
+/// Why a workspace wasn't renamed or deleted. Nothing was changed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum WorkspaceError {
     /// What Glint keeps can't be changed here ([`NotChanged`]).
     #[error(transparent)]
     NotChanged(#[from] NotChanged),
-    /// Not a change the saved workspaces allow: a name with nothing in it, a name another workspace has (renaming), a
-    /// layout with no tabs or as many workspaces as are kept (saving), or no workspace with that id.
+    /// Not a change the saved workspaces allow: a name with nothing in it or one another workspace has (renaming), or
+    /// no workspace with that id.
     #[error("the saved workspaces don't allow it")]
     NotAllowed,
+}
+
+/// Why the window's layout wasn't saved as a workspace ([`save_as`]). Nothing was changed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum SaveWorkspaceError {
+    /// What Glint keeps can't be changed here ([`NotChanged`]).
+    #[error(transparent)]
+    NotChanged(#[from] NotChanged),
+    /// The saved workspaces don't take it: a name with nothing in it, a layout with no tabs, or as many workspaces as
+    /// are kept.
+    #[error(transparent)]
+    NotSaved(#[from] WorkspaceNotSaved),
 }
 
 /// Keeps the window's layout under `name` (a name already used is replaced), and gives its id.
 ///
 /// # Errors
 ///
-/// [`WorkspaceError::NotAllowed`] for a name with nothing in it, a layout with no tabs, or when there are too many
-/// workspaces already, and [`WorkspaceError::NotChanged`] when what Glint keeps can't be changed here.
-pub fn save_as(name: &str, cx: &mut App) -> Result<String, WorkspaceError> {
+/// [`SaveWorkspaceError::NotSaved`] for a name with nothing in it, a layout with no tabs, or when there are too many
+/// workspaces already, and [`SaveWorkspaceError::NotChanged`] when what Glint keeps can't be changed here.
+pub fn save_as(name: &str, cx: &mut App) -> Result<String, SaveWorkspaceError> {
     let layout = layout_now(cx);
     let mut saved = None;
-    persistence::try_update_app(cx, |app| saved = app.save_workspace(name, layout))?;
-    saved.ok_or(WorkspaceError::NotAllowed)
+    persistence::try_update_app(cx, |app| saved = Some(app.save_workspace(name, layout)))?;
+    match saved {
+        Some(saved) => Ok(saved?),
+        // `try_update_app` makes the change whenever it gives Ok: without a saved state it gives this.
+        None => Err(SaveWorkspaceError::NotChanged(NotChanged::NoSavedState)),
+    }
+}
+
+/// Why a workspace wasn't saved, as the notice says it.
+fn not_saved(why: WorkspaceNotSaved) -> SharedString {
+    match why {
+        WorkspaceNotSaved::NoName => t!("A workspace needs a name"),
+        WorkspaceNotSaved::NoTabs => t!("There are no tabs to keep"),
+        WorkspaceNotSaved::TooMany => t!("There are too many workspaces: delete one first"),
+    }
 }
 
 /// Puts a saved workspace on screen: its split first, then its tabs. `false` if it is gone or empty.
@@ -151,11 +176,10 @@ pub fn ask_save_as(window: &mut Window, cx: &mut App) {
     ask_name(window, cx, ask, move |name, window, cx| {
         let said = match save_as(&name, cx) {
             Ok(_) => Notification::success(t!("Saved workspace {name}", name = name)),
-            Err(WorkspaceError::NotAllowed) => {
-                Notification::error(t!("There are too many workspaces: delete one first"))
-                    .title(t!("Couldn't save the workspace"))
+            Err(SaveWorkspaceError::NotSaved(why)) => {
+                Notification::error(not_saved(why)).title(t!("Couldn't save the workspace"))
             }
-            Err(WorkspaceError::NotChanged(why)) => kept::notice(Change::SaveWorkspace, why),
+            Err(SaveWorkspaceError::NotChanged(why)) => kept::notice(Change::SaveWorkspace, why),
         };
         window.push_notification(said, cx);
     });
@@ -570,5 +594,35 @@ impl Sidebar {
             },
         );
         cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing;
+    use glint_model::i18n::{Language, speaking};
+
+    /// A workspace not saved for its name or for having no tabs says so. Every refusal said there were too many
+    /// workspaces.
+    #[test]
+    fn a_workspace_not_saved_says_why() {
+        let _guard = testing::lock();
+        let reasons = [
+            WorkspaceNotSaved::NoName,
+            WorkspaceNotSaved::NoTabs,
+            WorkspaceNotSaved::TooMany,
+        ];
+        let said = speaking(Language::En, || reasons.map(not_saved));
+        assert_eq!(
+            said,
+            [
+                "A workspace needs a name",
+                "There are no tabs to keep",
+                "There are too many workspaces: delete one first"
+            ]
+        );
+        let pseudo = speaking(Language::Pseudo, || reasons.map(not_saved));
+        assert!(pseudo.iter().all(|said| said.starts_with('[')), "{pseudo:?}");
     }
 }

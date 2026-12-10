@@ -1816,6 +1816,13 @@ mod workspace_tests {
         // The same name (in any case) keeps the workspace and takes the new layout.
         let again = w.cx.update(|_, cx| workspaces::save_as("WORK", cx)).unwrap();
         assert_eq!(again, work);
+        // A name with nothing in it keeps nothing, and says why.
+        assert_eq!(
+            w.cx.update(|_, cx| workspaces::save_as("   ", cx)),
+            Err(workspaces::SaveWorkspaceError::NotSaved(
+                glint_model::store::WorkspaceNotSaved::NoName
+            ))
+        );
         let names = |w: &mut World| {
             w.cx.update(|_, cx| workspaces::listed(cx))
                 .into_iter()
@@ -1916,7 +1923,12 @@ mod workspace_tests {
         let _secondary =
             w.cx.update(|_, cx| testing::secondary_state(cx, "sidebar-workspaces", &state));
         let refused = workspaces::WorkspaceError::NotChanged(persistence::NotChanged::SecondaryWindow);
-        assert_eq!(w.cx.update(|_, cx| workspaces::save_as("Other", cx)), Err(refused));
+        assert_eq!(
+            w.cx.update(|_, cx| workspaces::save_as("Other", cx)),
+            Err(workspaces::SaveWorkspaceError::NotChanged(
+                persistence::NotChanged::SecondaryWindow
+            ))
+        );
         assert_eq!(
             w.cx.update(|_, cx| workspaces::rename(&work, "Later", cx)),
             Err(refused)
