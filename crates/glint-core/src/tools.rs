@@ -45,7 +45,7 @@ pub enum Error {
     )]
     NotFound(&'static str),
     /// The tab or the window stopped the install, which is never shown.
-    #[error("cancelled")]
+    #[error("{}", crate::cancel::CANCELLED)]
     Cancelled,
     /// Why each way to install a tool failed, in the order they were tried.
     #[error("{}", joined(.0))]

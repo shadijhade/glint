@@ -249,7 +249,7 @@ pub enum Error {
     #[error("{}", said(english!("Couldn't read the checksum file: {error}"), &[("error", &.0.to_string())]))]
     Read(io::Error),
     /// The check was stopped. Only a caller that stops it sees this, and the window never does.
-    #[error("Stopped")]
+    #[error("{}", crate::cancel::CANCELLED)]
     Stopped,
     /// The blocking task panicked or ended without an answer.
     #[error(transparent)]

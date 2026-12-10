@@ -75,7 +75,7 @@ pub fn text_current(ticket: u64) -> bool {
 #[derive(Debug, thiserror::Error)]
 pub enum SearchError {
     /// A newer search, or Stop, came first.
-    #[error("cancelled")]
+    #[error("{}", crate::cancel::CANCELLED)]
     Cancelled,
     /// The folder to search isn't there. Holds its path as resolved.
     #[error(

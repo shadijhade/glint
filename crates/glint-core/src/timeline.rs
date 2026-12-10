@@ -173,7 +173,7 @@ pub enum Error {
     #[error("{}", said(english!("This folder doesn't exist."), &[]))]
     NotFound,
     /// A newer request or Stop came first.
-    #[error("cancelled")]
+    #[error("{}", crate::cancel::CANCELLED)]
     Cancelled,
     /// The blocking task panicked or ended without an answer.
     #[error(transparent)]

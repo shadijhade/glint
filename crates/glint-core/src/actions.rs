@@ -72,7 +72,7 @@ pub enum PlaceError {
 #[derive(Debug, thiserror::Error)]
 pub enum ToolError {
     /// The action was stopped, which is never shown.
-    #[error("cancelled")]
+    #[error("{}", crate::cancel::CANCELLED)]
     Cancelled,
     /// Windows couldn't start the tool.
     #[error("{}", said(english!("Couldn't start {name}: {error}"), &[("name", .name.as_str()), ("error", &.error.to_string())]))]

@@ -64,7 +64,7 @@ pub struct FileXRayReport {
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// The hashing was stopped.
-    #[error("cancelled")]
+    #[error("{}", crate::cancel::CANCELLED)]
     Cancelled,
     /// The stream name has a character that can't be part of one.
     #[error("{}", said(english!("That isn't a name an NTFS stream can have."), &[]))]

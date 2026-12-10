@@ -39,7 +39,7 @@ const MEMORY: usize = 1 << 30;
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// Stop, or a newer query, which the window says in its own words.
-    #[error("stopped")]
+    #[error("{}", crate::cancel::CANCELLED)]
     Stopped,
     /// The format isn't one of "json", "yaml" or "toml".
     #[error("{}", said(english!("“{format}” isn't a format Glint shows a tree for."), &[("format", .0.as_str())]))]
@@ -474,7 +474,7 @@ pub async fn jq_query(path: PathBuf, format: String, filter: String) -> Result<Q
     spawn_blocking(move || query(path, format, &filter)).await?
 }
 
-/// Stops the query running, if any (its answer is "stopped").
+/// Stops the query running, if any (its answer is [`Error::Stopped`]).
 pub fn jq_stop() {
     running().take();
 }
@@ -570,7 +570,7 @@ mod tests {
             assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
         }
         assert!(said[4].contains("expected value at line 1 column 2"), "{}", said[4]);
-        assert_eq!(speaking(Language::Pseudo, || Error::Stopped.to_string()), "stopped");
+        assert_eq!(speaking(Language::Pseudo, || Error::Stopped.to_string()), "cancelled");
     }
 
     /// The worker is a process of its own: it says why a file can't be read in the language it is asked in, which

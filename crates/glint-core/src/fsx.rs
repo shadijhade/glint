@@ -67,7 +67,7 @@ pub enum Error {
     #[error("{}", said(english!("Can't find “{path}”. Check the spelling and try again."), &[("path", .0.as_str())]))]
     NotFound(String),
     /// Someone stopped reading an archive, so there is nothing to show.
-    #[error("cancelled")]
+    #[error("{}", crate::cancel::CANCELLED)]
     Cancelled,
     /// An archive couldn't be opened.
     #[error(

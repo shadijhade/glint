@@ -5,6 +5,11 @@ use crate::{
 };
 use shadui_index::client::ElevatedError;
 
+/// What an error that means the work was stopped says. No one reads it: the window knows a stop by its kind
+/// ([`Cancellable`]) and shows nothing, or says so in its own words. Callers from before those kinds looked for this
+/// word, so it stays in English.
+pub(crate) const CANCELLED: &str = "cancelled";
+
 /// An error that can mean the work was stopped, newer work replaced it, or Windows' prompt was declined. The window
 /// shows nothing then.
 pub trait Cancellable: std::error::Error {
@@ -170,8 +175,7 @@ mod tests {
         // Windows' prompt was declined.
         check(&access::Error::Failed(shadui_index::access::Failure::Cancelled), true);
         check(&index::DisableError::Elevated(ElevatedError::Cancelled), true);
-        // Its word is "stopped".
-        assert!(jq::Error::Stopped.is_cancelled() && !jq::Error::TooSlow.is_cancelled());
+        check(&jq::Error::Stopped, true);
     }
 
     #[test]
@@ -201,5 +205,6 @@ mod tests {
             &index::DisableError::Elevated(std::io::Error::other("it failed").into()),
             false,
         );
+        check(&jq::Error::TooSlow, false);
     }
 }

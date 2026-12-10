@@ -21,7 +21,7 @@ use std::time::Instant;
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// Stop, or a newer measurement in the same tab.
-    #[error("cancelled")]
+    #[error("{}", crate::cancel::CANCELLED)]
     Cancelled,
     /// Only the index was asked, and it couldn't answer.
     #[error("not indexed")]
