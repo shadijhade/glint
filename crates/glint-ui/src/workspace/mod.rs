@@ -31,6 +31,7 @@ use crate::components::pane_bars::PaneBars;
 use crate::components::pane_head::PaneHead;
 use crate::components::preview::{self, PreviewPane};
 use crate::components::readme::{self, ReadmeCard};
+use crate::components::shown::{Shown, shown_in};
 use crate::components::sidebar::Sidebar;
 use crate::components::status_bar::StatusBar;
 use crate::components::tab_strip::{TabStrip, menu as tab_menu};
@@ -41,7 +42,6 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop;
 use crate::{core_bridge, dialogs, notices, stage, state, theme};
 use glint_model::entries::FileEntry;
-use glint_model::store::ViewMode;
 use std::cell::Cell;
 use std::ops::Range;
 use std::rc::Rc;
@@ -135,18 +135,6 @@ struct PaneViews {
     bars: Entity<PaneBars>,
     /// The folder's name, large, with what is in it and a chip for each kind, at the top of the pane.
     head: Entity<PaneHead>,
-}
-
-/// Which of a pane's views is on screen.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Shown {
-    ThisPc,
-    DiskUsage,
-    TimeMachine,
-    Grid,
-    List,
-    /// The list between the folder above and the focused folder.
-    Columns,
 }
 
 /// A pane's README as last looked for, with the listing it was looked for in (Weak so `let_go` frees it off-thread).
@@ -391,7 +379,7 @@ impl Workspace {
         stage::set_spotter(
             cx,
             pane,
-            Rc::new(move |path, window, cx| match Self::shown_in(pane, cx) {
+            Rc::new(move |path, window, cx| match shown_in(pane, cx) {
                 Some(Shown::List | Shown::Columns) => list.read(cx).spot_of(path, window),
                 Some(Shown::Grid) => grid.read(cx).spot_of(path),
                 Some(Shown::ThisPc) => this_pc.read(cx).spot_of(path),
@@ -455,30 +443,6 @@ impl Workspace {
         self.queue.read(cx).running()
     }
 
-    /// What pane `pane` shows now, or None when it isn't on screen.
-    fn shown_in(pane: usize, cx: &App) -> Option<Shown> {
-        let explorer = explorer::explorer(cx);
-        let explorer = explorer.read(cx);
-        if pane >= explorer.shown_panes().len() {
-            return None;
-        }
-        let tab = explorer.pane_tab(pane)?;
-        // A search of every drive is run from This PC: its results are rows, not the This PC page.
-        Some(if tab.shows_this_pc() {
-            Shown::ThisPc
-        } else if disk_usage::visible(cx, tab.id) {
-            Shown::DiskUsage
-        } else if time_machine::visible(cx, tab.id) {
-            Shown::TimeMachine
-        } else if tab.view == ViewMode::Grid {
-            Shown::Grid
-        } else if tab.view == ViewMode::Columns {
-            Shown::Columns
-        } else {
-            Shown::List
-        })
-    }
-
     /// The explorer changed: a grid that went out of sight lets its thumbnails go, and the window redraws.
     fn follow_panes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if explorer::explorer(cx).read(cx).shown_panes().len() > 1 {
@@ -486,7 +450,7 @@ impl Workspace {
         }
         let active = explorer::explorer(cx).read(cx).active_pane().min(1);
         for pane in 0..2 {
-            let now = Self::shown_in(pane, cx);
+            let now = shown_in(pane, cx);
             // The view with the keyboard gave way to another (the list to its map, This PC to a folder): the new
             // one takes it, or the keys would go nowhere until a click.
             if pane == active && now != self.shown[pane] && self.view_focused(pane, self.shown[pane], window, cx) {
@@ -497,7 +461,7 @@ impl Workspace {
                     views.grid.update(cx, FileGrid::pause);
                 }
                 // The Columns view draws the list too: going between the two keeps it.
-                let lists = |shown: Option<Shown>| matches!(shown, Some(Shown::List | Shown::Columns));
+                let lists = |shown: Option<Shown>| shown.is_some_and(Shown::draws_list);
                 if lists(self.shown[pane]) && !lists(now) {
                     views.list.update(cx, FileList::pause);
                 }
@@ -622,7 +586,7 @@ impl Workspace {
             window.focus(&self.focus, cx);
             return;
         };
-        match Self::shown_in(pane, cx) {
+        match shown_in(pane, cx) {
             Some(Shown::DiskUsage) => {
                 let handle = views.usage.read(cx).focus_handle().clone();
                 window.focus(&handle, cx);
@@ -631,10 +595,7 @@ impl Workspace {
                 let handle = views.time_machine.read(cx).focus_handle().clone();
                 window.focus(&handle, cx);
             }
-            Some(Shown::Grid) => {
-                let handle = views.grid.read(cx).focus_handle().clone();
-                window.focus(&handle, cx);
-            }
+            Some(Shown::Grid) => views.grid.update(cx, |grid, cx| grid.focus(window, cx)),
             Some(Shown::List | Shown::Columns) => views.list.update(cx, |list, cx| list.focus(window, cx)),
             // This PC's tiles take the keyboard when clicked or tabbed to; the window keeps it meanwhile.
             Some(Shown::ThisPc) | None => window.focus(&self.focus, cx),

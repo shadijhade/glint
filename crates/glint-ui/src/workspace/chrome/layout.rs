@@ -2,12 +2,13 @@
 
 use super::dragged_preview_width;
 use crate::components::menus::tooltip_under;
+use crate::components::shown::{Shown, shown_in};
 use crate::components::tab_strip::PaneDropZone;
 use crate::components::{frequent_folders, preview};
 use crate::kit::prelude::*;
 use crate::workspace::{
     ACTIVE_PANE_LINE, DOCK_HEIGHT, RAIL_FOOT, SHEET_EDGE, SIDEBAR, SIDEBAR_GRIP, SIDEBAR_GRIP_PILL, SIDEBAR_START,
-    Shown, Workspace,
+    Workspace,
 };
 use crate::{explorer, stage, state, t, theme};
 
@@ -17,7 +18,7 @@ impl Workspace {
         let Some(views) = &self.panes[pane] else {
             return div().size_full().into_any_element();
         };
-        let view: AnyElement = match Self::shown_in(pane, cx) {
+        let view: AnyElement = match shown_in(pane, cx) {
             Some(Shown::ThisPc) => views.this_pc.clone().into_any_element(),
             Some(Shown::DiskUsage) => views.usage.clone().into_any_element(),
             Some(Shown::TimeMachine) => views.time_machine.clone().into_any_element(),
@@ -34,7 +35,7 @@ impl Workspace {
                 tab.is_some_and(|tab| tab.location.is_gallery()),
             )
         };
-        let shows_rows = matches!(Self::shown_in(pane, cx), Some(Shown::List | Shown::Grid) | None);
+        let shows_rows = matches!(shown_in(pane, cx), Some(Shown::List | Shown::Grid) | None);
         // The Gallery's months at the end edge (they draw nothing when narrow or with one month).
         let view = if gallery && shows_rows {
             row_start()
@@ -67,7 +68,7 @@ impl Workspace {
         // The search and closed-folder bars, then the compare bar, on top of everything else in the pane (each draws
         // nothing when it has nothing to say).
         // Over them all, the head: the folder's name and what is in it (nothing for This PC, the map, or a search).
-        let headed = shows_rows || matches!(Self::shown_in(pane, cx), Some(Shown::Columns));
+        let headed = shows_rows || matches!(shown_in(pane, cx), Some(Shown::Columns));
         let view = col()
             .size_full()
             .when(headed, |view| view.child(div().flex_none().child(views.head.clone())))

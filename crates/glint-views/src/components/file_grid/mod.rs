@@ -31,6 +31,8 @@ use crate::components::file_list::calm::Eased;
 use crate::components::file_list::lego;
 use crate::components::read_ahead::ReadAhead;
 use crate::components::row_facts::{self, RowFacts};
+use crate::components::shown::{Shown, shown_in};
+use crate::components::{disk_usage, time_machine};
 use crate::explorer::{self, Explorer, ExplorerEvent, Rows, Selection, TabId};
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
@@ -284,8 +286,13 @@ impl FileGrid {
         let asked: Rc<RefCell<Option<tile::Asked>>> = Rc::default();
         let id = cx.entity_id();
         let forget = asked.clone();
+        let (usage, moments) = (disk_usage::shared(cx), time_machine::shared(cx));
         let mut subscriptions = vec![
             cx.observe(&explorer, |_, _, cx| cx.notify()),
+            // The map or Time Machine taking the pane's place, or giving it back, puts the grid out of sight or on
+            // screen again.
+            cx.observe_in(&usage, window, |this, _, window, cx| this.follow(window, cx)),
+            cx.observe_in(&moments, window, |this, _, window, cx| this.follow(window, cx)),
             // A picture arrived, or one was let go of.
             cx.observe(&thumbs, |_, _, cx| cx.notify()),
             // Tags were read (or must be read again): the dots are drawn, and asked for.
@@ -371,8 +378,15 @@ impl FileGrid {
     }
 
     /// The explorer changed: what follows from the pane's tab is done here, not while drawing. The rename box
-    /// follows the tab, and the folder the keyboard landed on is read ahead.
+    /// follows the tab, and the folder the keyboard landed on is read ahead. Only while the grid is on screen: out
+    /// of sight (the list or the map shows), a rename box of its own would take the keyboard from the view drawn. It
+    /// catches up once it is shown again.
     fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if shown_in(self.pane, cx) != Some(Shown::Grid) {
+            // Not `end_rename`, which gives the keyboard back to this grid: the window gives it to the view drawn.
+            self.rename = None;
+            return;
+        }
         self.follow_rename(window, cx);
         self.read_ahead.follow(&self.explorer, self.pane, cx);
     }
@@ -452,9 +466,18 @@ impl FileGrid {
         cx.notify();
     }
 
-    /// The grid's focus: give it to the grid when its pane takes the keyboard (`window.focus(&grid.focus_handle(), cx)`).
+    /// The grid's focus: whether the keyboard is in the grid. [`FileGrid::focus`] gives it the keyboard.
     pub fn focus_handle(&self) -> &FocusHandle {
         &self.focus
+    }
+
+    /// Gives the grid the keyboard (its pane takes it): to its rename box while one is open, so a name being typed
+    /// keeps it.
+    pub fn focus(&self, window: &mut Window, cx: &mut App) {
+        match &self.rename {
+            Some(rename) => rename.state.update(cx, |input, cx| input.focus(window, cx)),
+            None => window.focus(&self.focus, cx),
+        }
     }
 
     /// Call when the grid is swapped out (the tab went to the list) but the entity is kept: its thumbnails are let

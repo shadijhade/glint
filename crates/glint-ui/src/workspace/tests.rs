@@ -3,13 +3,14 @@
 
 use super::chrome::{KnownPlace, MarkItem, dragged_preview_width};
 use super::commands::unblock_failure;
-use super::{SIDEBAR, SIDEBAR_START, Shown, Workspace};
+use super::{SIDEBAR, SIDEBAR_START, Workspace};
 use crate::components::disk_usage;
 use crate::components::file_grid::{FileGrid, FileGridEvent};
 use crate::components::hop;
 use crate::components::menus::{MenuEvent, Node};
 use crate::components::palette;
 use crate::components::preview;
+use crate::components::shown::{Shown, shown_in};
 use crate::components::sidebar::SidebarEvent;
 use crate::components::time_machine;
 use crate::explorer::{self, Explorer, ExplorerEvent};
@@ -374,7 +375,7 @@ impl PhotoSearches {
                 .filter(|name| window.try_find_by_label(name).is_some())
                 .map(|name| (*name).to_string())
                 .collect();
-            (Workspace::shown_in(0, cx), window.try_find("this-pc").is_some(), rows)
+            (shown_in(0, cx), window.try_find("this-pc").is_some(), rows)
         })
     }
 
@@ -512,7 +513,7 @@ fn the_zoom_goes_from_the_list_to_the_grids_tiles_and_back_and_the_folder_stays(
         visual.update(|window, cx| {
             window.render_frame(cx);
             let path = explorer::explorer(cx).read(cx).current_location().text().into_owned();
-            (Workspace::shown_in(0, cx), state::settings(cx).tile_size, path)
+            (shown_in(0, cx), state::settings(cx).tile_size, path)
         })
     };
     // The wheel turned with Ctrl held over the middle of what `id` names: three lines is a notch.
@@ -863,7 +864,7 @@ fn the_window_actions_reach_the_explorer(cx: &mut TestAppContext) {
 fn disk_usage_shows_the_map_in_the_pane_and_the_list_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut visual = open(cx, false);
-    let shown = |visual: &mut VisualTestContext| visual.update(|_, cx| Workspace::shown_in(0, cx));
+    let shown = |visual: &mut VisualTestContext| visual.update(|_, cx| shown_in(0, cx));
     assert_eq!(shown(&mut visual), Some(Shown::List));
     visual.dispatch_action(actions::DiskUsage);
     visual.run_until_parked();
@@ -880,7 +881,7 @@ fn disk_usage_shows_the_map_in_the_pane_and_the_list_again(cx: &mut TestAppConte
 fn toggle_time_machine_shows_scrubber_and_list_view_returns_to_files(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut visual = open(cx, false);
-    let shown = |visual: &mut VisualTestContext| visual.update(|_, cx| Workspace::shown_in(0, cx));
+    let shown = |visual: &mut VisualTestContext| visual.update(|_, cx| shown_in(0, cx));
     assert_eq!(shown(&mut visual), Some(Shown::List));
     visual.dispatch_action(actions::ToggleTimeMachine);
     visual.run_until_parked();
@@ -1571,4 +1572,157 @@ fn dual_split_setting_wires_pane_proportions_and_mark_menu_lists_shortcuts(cx: &
             .any(|(label, hint)| *label == "New window" && hint.is_some()),
         "New window row carries shortcut hint: {hints:?}"
     );
+}
+
+/// The window on `C:\Work` with notes.txt selected and the keyboard in the pane, which shows `view`; and its disk.
+/// The window keeps each pane's list and grid both, so these tests are where a rename box opened in the view out of
+/// sight would take the keyboard from the one on screen.
+fn window_on_notes(
+    cx: &mut TestAppContext,
+    view: ViewMode,
+    shown: Shown,
+) -> (VisualTestContext, Entity<Workspace>, FakeDisk) {
+    let mut kept = None;
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| kept = Some(disk.clone()));
+    let disk = kept.expect("the window's disk");
+    visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| {
+            e.set_view(view, None, cx);
+            e.set_selection([r"C:\Work\notes.txt"], None, None, cx);
+        });
+    });
+    visual.run_until_parked();
+    assert_eq!(visual.update(|_, cx| shown_in(0, cx)), Some(shown));
+    // The keyboard in the pane's files, as a click on them puts it.
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        workspace.update(cx, |workspace, cx| workspace.focus_files(window, cx));
+        window.render_frame(cx);
+    });
+    (visual, workspace, disk)
+}
+
+/// Waits for the keyboard to be in a rename box on screen: a box out of sight isn't on the keys' way.
+fn wait_for_the_rename_box(visual: &mut VisualTestContext) {
+    testing::settle(visual, "the keyboard in the rename box on screen", |visual| {
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            window
+                .context_stack()
+                .iter()
+                .any(|context| context.contains("RenameBox"))
+        })
+    });
+}
+
+/// Types "gamma" over the selected part of notes.txt's name, presses Enter, and waits for the file to take it.
+fn type_gamma_and_wait_for_the_rename(visual: &mut VisualTestContext, disk: &FakeDisk) {
+    visual.update(|window, cx| window.input("gamma", cx));
+    visual.update(|window, cx| window.press("enter", cx));
+    testing::settle(visual, "notes.txt renamed to gamma.txt", |_| {
+        disk.names(r"C:\Work").iter().any(|name| name == "gamma.txt")
+    });
+}
+
+#[gpui_kit::test]
+fn f2_in_the_list_renames_the_file_to_what_is_typed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace, disk) = window_on_notes(cx, ViewMode::List, Shown::List);
+    visual.update(|window, cx| window.press("f2", cx));
+    wait_for_the_rename_box(&mut visual);
+    type_gamma_and_wait_for_the_rename(&mut visual, &disk);
+}
+
+#[gpui_kit::test]
+fn f2_in_the_columns_view_renames_the_file_to_what_is_typed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace, disk) = window_on_notes(cx, ViewMode::Columns, Shown::Columns);
+    visual.update(|window, cx| window.press("f2", cx));
+    wait_for_the_rename_box(&mut visual);
+    type_gamma_and_wait_for_the_rename(&mut visual, &disk);
+}
+
+#[gpui_kit::test]
+fn f2_in_the_grid_renames_the_file_to_what_is_typed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace, disk) = window_on_notes(cx, ViewMode::Grid, Shown::Grid);
+    visual.update(|window, cx| window.press("f2", cx));
+    wait_for_the_rename_box(&mut visual);
+    type_gamma_and_wait_for_the_rename(&mut visual, &disk);
+}
+
+/// Ctrl+Shift+N in the list: the new folder's name is typed in the list's box, not the hidden grid's.
+#[gpui_kit::test]
+fn a_new_folder_in_the_list_takes_the_name_typed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace, disk) = window_on_notes(cx, ViewMode::List, Shown::List);
+    visual.update(|window, cx| window.press("ctrl-shift-n", cx));
+    wait_for_the_rename_box(&mut visual);
+    visual.update(|window, cx| window.input("gamma", cx));
+    visual.update(|window, cx| window.press("enter", cx));
+    testing::settle(&mut visual, "the new folder named gamma", |_| {
+        disk.names(r"C:\Work").iter().any(|name| name == "gamma")
+    });
+}
+
+/// Tab in the list's rename box: the name is taken and the next item's is edited, in the list's box again.
+#[gpui_kit::test]
+fn tab_in_the_lists_rename_box_goes_on_to_the_next_name(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace, disk) = window_on_notes(cx, ViewMode::List, Shown::List);
+    visual.update(|window, cx| window.press("f2", cx));
+    wait_for_the_rename_box(&mut visual);
+    visual.update(|window, cx| window.input("gamma", cx));
+    visual.update(|window, cx| window.press("tab", cx));
+    testing::settle(&mut visual, "notes.txt renamed to gamma.txt", |_| {
+        disk.names(r"C:\Work").iter().any(|name| name == "gamma.txt")
+    });
+    wait_for_the_rename_box(&mut visual);
+    visual.update(|window, cx| window.input("delta", cx));
+    visual.update(|window, cx| window.press("enter", cx));
+    testing::settle(&mut visual, "the next item renamed to delta", |_| {
+        disk.names(r"C:\Work").iter().any(|name| name.starts_with("delta"))
+    });
+}
+
+/// The view changes while a name is being edited: the view now on screen opens its box on the item and takes the
+/// keyboard, and the rename carries on there.
+#[gpui_kit::test]
+fn a_rename_carries_on_in_the_view_the_pane_changes_to(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace, disk) = window_on_notes(cx, ViewMode::List, Shown::List);
+    visual.update(|window, cx| window.press("f2", cx));
+    wait_for_the_rename_box(&mut visual);
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.set_view(ViewMode::Grid, None, cx)));
+    assert_eq!(visual.update(|_, cx| shown_in(0, cx)), Some(Shown::Grid));
+    wait_for_the_rename_box(&mut visual);
+    type_gamma_and_wait_for_the_rename(&mut visual, &disk);
+}
+
+/// Time Machine takes the pane's place while a name is being edited: the keyboard goes with it. Time Machine put
+/// away with the keyboard elsewhere, the list on screen again opens its box once more, and the rename carries on.
+#[gpui_kit::test]
+fn a_rename_waits_while_time_machine_has_the_pane(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace, disk) = window_on_notes(cx, ViewMode::List, Shown::List);
+    visual.update(|window, cx| window.press("f2", cx));
+    wait_for_the_rename_box(&mut visual);
+    visual.dispatch_action(actions::ToggleTimeMachine);
+    visual.run_until_parked();
+    assert_eq!(visual.update(|_, cx| shown_in(0, cx)), Some(Shown::TimeMachine));
+    testing::settle(&mut visual, "the keyboard in Time Machine", |visual| {
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            workspace.read(cx).panes[0]
+                .as_ref()
+                .is_some_and(|views| views.time_machine.read(cx).focus_handle().contains_focused(window, cx))
+        })
+    });
+    // Nothing the explorer says comes with Time Machine going: the list sees it go itself.
+    focus_window(&mut visual, &workspace);
+    let tab = visual.update(|_, cx| explorer::explorer(cx).read(cx).active_tab_id());
+    visual.update(|_, cx| time_machine::set(cx, tab, false));
+    assert_eq!(visual.update(|_, cx| shown_in(0, cx)), Some(Shown::List));
+    wait_for_the_rename_box(&mut visual);
+    type_gamma_and_wait_for_the_rename(&mut visual, &disk);
 }

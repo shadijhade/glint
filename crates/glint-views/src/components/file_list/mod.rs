@@ -37,6 +37,8 @@ use crate::components::file_grid::thumbnail::{self, Thumbnails};
 use crate::components::read_ahead::ReadAhead;
 use crate::components::row_facts::{self, Media, RowFacts, Want};
 use crate::components::seen_listing::SeenListing;
+use crate::components::shown;
+use crate::components::{disk_usage, time_machine};
 use crate::explorer::{
     self, Comparison, Explorer, ExplorerEvent, FindRun, LoadState, NoAccess, Rows, Selection, TabId,
 };
@@ -599,7 +601,12 @@ impl FileList {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<Subscription> {
+        let (usage, moments) = (disk_usage::shared(cx), time_machine::shared(cx));
         let mut subscriptions = vec![
+            // The map or Time Machine taking the pane's place, or giving it back, puts the list out of sight or on
+            // screen again.
+            cx.observe_in(&usage, window, |this, _, window, cx| this.follow(window, cx)),
+            cx.observe_in(&moments, window, |this, _, window, cx| this.follow(window, cx)),
             // Anything the explorer changes redraws; the kinds of change that make the rows different also say so.
             cx.observe(explorer, |_, _, cx| cx.notify()),
             cx.subscribe_in(explorer, window, |this, _, event: &ExplorerEvent, window, cx| {
@@ -726,9 +733,13 @@ impl FileList {
         cx.notify();
     }
 
-    /// Gives the list the keyboard (F6 to this pane, a new folder opening).
+    /// Gives the list the keyboard (F6 to this pane, a new folder opening): to its rename box while one is open, so
+    /// a name being typed keeps it.
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
-        self.focus.focus(window, cx);
+        match &self.rename {
+            Some(rename) => rename.state.update(cx, |input, cx| input.focus(window, cx)),
+            None => self.focus.focus(window, cx),
+        }
     }
 
     /// The pane's tab as the list shows it, or None when there is no such pane.
@@ -881,8 +892,14 @@ impl FileList {
 
     /// The explorer changed: what follows from the pane's tab is done here, not while drawing. Another tab, folder or
     /// search has its own place opened, the rename box follows the tab, and the folder the keyboard landed on is
-    /// read ahead.
+    /// read ahead. Only while the list is on screen: out of sight (the grid or the map shows), a rename box of its
+    /// own would take the keyboard from the view drawn. It catches up once it is shown again.
     fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !shown::shown_in(self.pane, cx).is_some_and(shown::Shown::draws_list) {
+            // Not `end_rename`, which gives the keyboard back to this list: the window gives it to the view drawn.
+            self.rename = None;
+            return;
+        }
         let place = {
             let explorer = self.explorer.read(cx);
             explorer

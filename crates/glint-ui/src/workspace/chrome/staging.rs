@@ -1,9 +1,10 @@
 //! What each pane shows, and the cue its stage is given when that changes.
 
+use crate::components::shown::{Shown, shown_in};
 use crate::kit::prelude::*;
 use crate::platform::haptics;
 use crate::platform::haptics::HapticCue;
-use crate::workspace::{Showing, Shown, Workspace};
+use crate::workspace::{Showing, Workspace};
 use crate::{explorer, stage, state};
 use glint_model::store::ViewMode;
 use std::path::Path;
@@ -12,7 +13,7 @@ use std::rc::Rc;
 impl Workspace {
     /// What pane `pane` shows, as its stage tells one view from the next.
     fn showing(pane: usize, cx: &App) -> Option<Showing> {
-        let shown = Self::shown_in(pane, cx)?;
+        let shown = shown_in(pane, cx)?;
         let tab = explorer::explorer(cx).read(cx).pane_tab(pane)?;
         Some(Showing {
             tab: tab.id,

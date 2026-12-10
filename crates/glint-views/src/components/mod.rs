@@ -30,6 +30,7 @@ pub mod readme;
 pub mod row_facts;
 pub(crate) mod seen_listing;
 pub mod settings;
+pub mod shown;
 pub mod sidebar;
 pub mod status_bar;
 pub mod tab_strip;
