@@ -3,6 +3,7 @@
 
 use super::current;
 use crate::kit::prelude::*;
+use crate::unheard::{Unheard, unheard};
 use glint_win::files::FolderChanges;
 use glint_win::process::{OpenError, Process};
 use std::path::Path;
@@ -60,12 +61,13 @@ fn watch_folder(
     changed: &dyn Fn(),
     ready: &std::sync::mpsc::Sender<bool>,
 ) {
+    // The window stops waiting to hear after a while, and then follows without this watch, or not at all.
     let Ok(watch) = FolderChanges::watch(folder) else {
-        let _ = ready.send(false);
+        unheard(ready.send(false), Unheard::Left);
         return;
     };
     let mut seen = signature(file);
-    let _ = ready.send(true);
+    unheard(ready.send(true), Unheard::Left);
     while !stop.load(Ordering::SeqCst) {
         match watch.wait(WATCH_TICK) {
             Ok(true) => {
@@ -165,13 +167,14 @@ pub(super) fn follow_process(cx: &mut App, pid: u32, quit: impl Fn(&mut App) + '
     let ended_in = Arc::new(ended_in);
     let weak = Arc::downgrade(&ended_in);
     let watch = match watch_process(pid, move || {
+        // One "ended" waiting is enough.
         if let Some(ended_in) = weak.upgrade() {
-            let _ = ended_in.try_send(());
+            unheard(ended_in.try_send(()), Unheard::Skippable);
         }
     }) {
         Ok(watch) => Some(watch),
         Err(WatchError::Gone) => {
-            let _ = ended_in.try_send(());
+            unheard(ended_in.try_send(()), Unheard::Skippable);
             None
         }
         Err(WatchError::Other(reason)) => {

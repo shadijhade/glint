@@ -11,6 +11,7 @@
 
 use crate::core_bridge;
 use crate::t;
+use crate::unheard::{Unheard, unheard};
 use glint_model::format::now_ms;
 use glint_win::CallError;
 use glint_win::com::CallCanceller;
@@ -23,7 +24,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::channel;
+use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::sync::{Mutex, Once, PoisonError};
 use std::time::Duration;
 use windows::Win32::Foundation::{RPC_E_CALL_CANCELED, RPC_E_DISCONNECTED, S_FALSE};
@@ -228,11 +229,17 @@ fn release(paths: &[String]) {
     core_bridge::post_to_ui(move || {
         serialized(move || {
             release_job(&paths);
-            let _ = done.send(());
+            // After the wait below gave up, no one is waiting.
+            unheard(done.send(()), Unheard::Left);
         });
     });
-    // A handler that hangs on Unload mustn't hold up the file operation for long.
-    let _ = wait.recv_timeout(Duration::from_secs(3));
+    // A handler that hangs on Unload mustn't hold up the file operation for long. A job that was dropped instead of
+    // run is noted where it was dropped.
+    if wait.recv_timeout(Duration::from_secs(3)) == Err(RecvTimeoutError::Timeout) {
+        glint_core::crash::note(format_args!(
+            "a preview handler kept files for over 3 seconds; the file operation goes ahead"
+        ));
+    }
 }
 
 /// A rectangle in the window's client area in logical pixels.
@@ -582,13 +589,14 @@ fn serialized_close_now(owner: Hwnd) {
     if let Some(shown) = shown {
         *SHOWN_PATH.lock().unwrap_or_else(PoisonError::into_inner) = None;
         drop(shown.popup);
-        let _ = shown.reply.try_send(Event::Released);
+        unheard(shown.reply.try_send(Event::Released), Unheard::Left);
     }
 }
 
 fn open_job(generation: u64, claimant: u32, owner: Hwnd, path: &str, dark: bool, reply: &async_channel::Sender<Event>) {
+    // The replies go to a viewer that may have closed meanwhile.
     let unavailable = |reason: String| {
-        let _ = reply.try_send(Event::Unavailable { reason });
+        unheard(reply.try_send(Event::Unavailable { reason }), Unheard::Left);
     };
     if GENERATION.load(Ordering::SeqCst) != generation {
         // Overtaken by a later show or an unload.
@@ -608,7 +616,7 @@ fn open_job(generation: u64, claimant: u32, owner: Hwnd, path: &str, dark: bool,
     });
     if same {
         apply();
-        let _ = reply.try_send(Event::Ready);
+        unheard(reply.try_send(Event::Ready), Unheard::Left);
         return;
     }
     close_current(false);
@@ -617,12 +625,10 @@ fn open_job(generation: u64, claimant: u32, owner: Hwnd, path: &str, dark: bool,
             // A handler can take the keyboard (Office does): the list keeps it.
             owner.focus();
             apply();
-            let _ = reply.try_send(Event::Ready);
+            unheard(reply.try_send(Event::Ready), Unheard::Left);
         }
         Err(Refusal::Unavailable(reason)) => unavailable(reason),
-        Err(Refusal::Downloaded) => {
-            let _ = reply.try_send(Event::Downloaded);
-        }
+        Err(Refusal::Downloaded) => unheard(reply.try_send(Event::Downloaded), Unheard::Left),
     }
 }
 
@@ -763,7 +769,7 @@ fn close_current(released: bool) {
     }
     drop(shown.popup);
     if released {
-        let _ = shown.reply.try_send(Event::Released);
+        unheard(shown.reply.try_send(Event::Released), Unheard::Left);
     }
 }
 

@@ -3,6 +3,7 @@
 use super::{HOVER_FOR, PREFETCH_FRESH, PREFETCH_MOST};
 use crate::explorer::model::Explorer;
 use crate::explorer::types::{ExplorerEvent, ListError, Listed};
+use crate::unheard::{Unheard, unheard};
 use glint_model::location::Location;
 use gpui_kit::Context;
 use std::path::Path;
@@ -108,7 +109,8 @@ impl Explorer {
                     && !waiting.is_empty()
                 {
                     for waiter in waiting {
-                        let _ = waiter.try_send((stamp, listed.clone()));
+                        // A waiter that went elsewhere meanwhile no longer needs it.
+                        unheard(waiter.try_send((stamp, listed.clone())), Unheard::Left);
                     }
                     this.prefetched.remove(&key);
                     return;

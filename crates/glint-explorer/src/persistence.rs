@@ -12,6 +12,7 @@
 //! The live settings are held by [`crate::state`], whose `update` calls [`sync`]. The rest of the saved state lives
 //! in [`Persistence`].
 
+use crate::unheard::{Unheard, unheard};
 use glint_model::store::{AppState, Settings, parse_persisted};
 use gpui_kit::{App, Global};
 use std::path::{Path, PathBuf};
@@ -192,7 +193,7 @@ fn follow_main(cx: &mut App, path: &Path) -> Option<Follow> {
     let weak = std::sync::Arc::downgrade(&changed_in);
     let Some(watch) = crate::platform::secondary::watch_file(path, move || {
         if let Some(changed_in) = weak.upgrade() {
-            let _ = changed_in.try_send(());
+            unheard(changed_in.try_send(()), Unheard::Left);
         }
     }) else {
         glint_core::crash::note(format_args!(

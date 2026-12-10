@@ -13,6 +13,7 @@ use super::ops_types::{ClipboardFiles, FileOp, ItemResult, JobKind, MoveItem, Ne
 use super::source::{CompressRequest, Effect, Fut, Resolved, Source};
 use super::types::{Drive, KnownFolder, KnownId, ListError, Listed};
 use crate::core_bridge;
+use crate::unheard::{Unheard, unheard};
 use glint_core::access::Access;
 use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::host::ipc::Channel;
@@ -182,10 +183,17 @@ impl Source for CoreSource {
         let app = self.app.clone();
         // glint-core watches folders named as text.
         let folders = folders.into_iter().map(into_text).collect();
-        // Fire and forget: the watchers are core's; a failure to watch one folder only means no live refresh.
+        // The watchers are core's. A folder that can't be watched only isn't refreshed live (F5 still does), so the
+        // failure is noted rather than said.
         async_runtime::spawn(async move {
-            if let Some(state) = app.try_state::<glint_core::watch::FolderWatcher>() {
-                let _ = glint_core::watch::watch_dirs(window, state, folders).await;
+            let Some(state) = app.try_state::<glint_core::watch::FolderWatcher>() else {
+                glint_core::crash::note(format_args!(
+                    "no folder is refreshed live: core's watchers aren't set up"
+                ));
+                return;
+            };
+            if let Err(error) = glint_core::watch::watch_dirs(window, state, folders).await {
+                glint_core::crash::note(format_args!("a folder on screen isn't refreshed live: {error}"));
             }
         });
         true
@@ -458,8 +466,8 @@ impl Source for CoreSource {
         let (app, lane) = (self.app.clone(), lane.to_string());
         let running = async_runtime::spawn(async move {
             for wait in waits {
-                // Closed when that search's end is done.
-                let _ = wait.recv().await;
+                // Closed, with nothing sent, when that search's end is done.
+                while wait.recv().await.is_ok() {}
             }
             let state = app.try_state::<glint_core::AppState>().ok_or(FindError::NotReady)?;
             let options = glint_core::find::FindOptions {
@@ -660,8 +668,8 @@ fn progress_channel(sink: ProgressSink) -> Channel<StageProgress> {
     Channel::new(move |progress: StageProgress| {
         let percent = i64::from(progress.percent());
         if last.swap(percent, std::sync::atomic::Ordering::Relaxed) != percent {
-            // A closed sink means the work was left; core keeps going and finishes on its own.
-            let _ = sink.try_send(progress);
+            // Core keeps going and finishes on its own when the work was left.
+            unheard(sink.try_send(progress), Unheard::Left);
         }
         Ok(())
     })

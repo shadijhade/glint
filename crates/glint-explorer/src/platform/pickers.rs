@@ -6,6 +6,7 @@
 //! its extension to a name typed without one.
 
 use crate::core_bridge;
+use crate::unheard::{Unheard, unheard};
 use async_channel::RecvError;
 use glint_win::CallError;
 use glint_win::dialogs::{FileType, Pick, Picker};
@@ -221,8 +222,9 @@ pub fn pick(request: Request) -> Fut<Result<Vec<String>, PickerError>> {
         }
     }
     let (answer, heard) = async_channel::bounded(1);
+    // The one answer, to a caller that may have stopped waiting.
     core_bridge::post_to_ui(move || {
-        let _ = answer.try_send(show(&request));
+        unheard(answer.try_send(show(&request)), Unheard::Left);
     });
     Box::pin(async move { heard.recv().await? })
 }

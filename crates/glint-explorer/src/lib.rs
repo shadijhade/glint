@@ -19,6 +19,7 @@ pub mod explorer;
 pub mod persistence;
 pub mod platform;
 pub mod state;
+mod unheard;
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod testing;

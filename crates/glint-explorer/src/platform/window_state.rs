@@ -542,6 +542,7 @@ mod imp {
         BUTTONS, FIRST_ID, JumpListError, LinkSpec, ProgressState, clicked_button, folder_links, progress_value,
         system32, task_links, thumb_channel,
     };
+    use crate::unheard::{Unheard, unheard};
     use glint_win::CallError;
     use glint_win::icon::Icon;
     use glint_win::jump_list::{JumpList, Link, Links};
@@ -791,7 +792,8 @@ mod imp {
             let id = message.id();
             if id == WM_COMMAND {
                 if let Some(button) = clicked_button(message.wparam()) {
-                    let _ = thumb_channel().0.try_send(button);
+                    // The channel keeps its receiver for as long as the process runs, and has no bound.
+                    unheard(thumb_channel().0.try_send(button), Unheard::Left);
                     return 0;
                 }
             } else if BUTTON_CREATED.get() == Some(&id) {

@@ -6,6 +6,7 @@
 //! core's own runtime (`async_runtime::spawn`, or [`call`] for one that can fail) and are awaited from a GPUI task, so
 //! the UI thread never waits.
 
+use crate::unheard::{Unheard, unheard};
 use glint_core::cancel::Cancellable;
 use glint_core::host::async_runtime::JoinError;
 use glint_core::host::{self, AppHandle, Manager as _};
@@ -79,13 +80,15 @@ pub fn init_with(cx: &mut App, housekeeping: bool) {
     let app = AppHandle::new(
         move |event| {
             // Unbounded, so this never blocks the emitting thread; it only fails once the UI has gone.
-            let _ = events_in.try_send(event);
+            unheard(events_in.try_send(event), Unheard::Left);
         },
         post_to_ui,
         |code| {
             EXIT_CODE.store(code, Ordering::Relaxed);
-            if let Some(window) = message_window() {
-                let _ = window.post(EXIT, 0, 0);
+            match message_window().map(|window| window.post(EXIT, 0, 0)) {
+                Some(Ok(())) => {}
+                Some(Err(error)) => glint_core::crash::note(format_args!("couldn't quit as core asked: {error}")),
+                None => glint_core::crash::note(format_args!("couldn't quit as core asked: no message window")),
             }
         },
     );

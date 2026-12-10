@@ -19,6 +19,7 @@
 //! the message pump and never inside a GPUI callback.
 
 use crate::kit::prelude::{Notification, WindowExt as _};
+use crate::unheard::{Unheard, unheard};
 use crate::{core_bridge, t};
 use glint_core::host::async_runtime::{self, JoinError};
 use glint_win::CallError;
@@ -303,7 +304,7 @@ struct Handler {
 impl Handler {
     fn tell(&self, event: DropEvent) {
         // Unbounded: never blocks OLE's callback. It only fails once the UI has stopped listening.
-        let _ = self.sender.try_send(event);
+        unheard(self.sender.try_send(event), Unheard::Left);
     }
 
     /// What a drop here does now, and into what, as far as the UI has said.

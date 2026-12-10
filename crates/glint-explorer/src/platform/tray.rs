@@ -9,6 +9,7 @@
 //! icon is Glint.exe's resource 1, or a stock icon in a build without it.
 
 use crate::t;
+use crate::unheard::{Unheard, unheard};
 use glint_win::CallError;
 use glint_win::hotkey::{Hotkey, Stopper};
 use glint_win::icon::SharedIcon;
@@ -343,12 +344,13 @@ fn listen(modifiers: u32, key: u32) -> Result<Listener, Option<CallError>> {
     let thread = glint_core::named_thread("glint-shortcut", move || {
         let hotkey = match Hotkey::register(modifiers, key) {
             Ok(hotkey) => hotkey,
+            // `listen` waits for this answer, so it is always heard.
             Err(error) => {
-                let _ = tx.send(Err(error));
+                unheard(tx.send(Err(error)), Unheard::Left);
                 return;
             }
         };
-        let _ = tx.send(Ok(hotkey.stopper()));
+        unheard(tx.send(Ok(hotkey.stopper())), Unheard::Left);
         hotkey.listen(|| {
             if let Some(poster) = poster() {
                 let _ = poster.post(WM_SHORTCUT, 0, 0);

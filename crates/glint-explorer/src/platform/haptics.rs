@@ -4,6 +4,7 @@
 //! 25 ms rate limit so rapid zooming or scrolling never blocks the UI thread or floods the touchpad.
 //! Silently no-ops on non-haptic hardware and in unit tests.
 
+use crate::unheard::{Unheard, unheard};
 use std::sync::{Mutex, OnceLock, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
@@ -71,13 +72,17 @@ pub fn trigger(cue: HapticCue, enabled: bool) {
 
     let tx = SENDER.get_or_init(|| {
         let (tx, rx) = mpsc::sync_channel::<HapticCue>(4);
-        std::thread::Builder::new()
+        // Without the worker no cue is felt, and nothing else changes.
+        if let Err(error) = std::thread::Builder::new()
             .name("glint-haptics".to_string())
             .spawn(move || win::worker(&rx))
-            .ok();
+        {
+            glint_core::crash::note(format_args!("couldn't start the haptics thread: {error}"));
+        }
         tx
     });
-    let _ = tx.try_send(cue);
+    // A cue the worker is too busy for, or that has no worker, isn't felt: late, it would be worse than none.
+    unheard(tx.try_send(cue), Unheard::Skippable);
 }
 
 mod win {

@@ -8,6 +8,7 @@
 //! thread only decodes and queues each request, so a sender never waits for GPUI.
 
 use crate::platform::shell_window;
+use crate::unheard::{Unheard, unheard};
 use glint_core::{archive, fsx};
 use glint_model::cut::after_prefix;
 use glint_model::paths::percent_decode;
@@ -462,16 +463,18 @@ fn begin_with(name: &str, request: Request, patience: Duration, hold: Duration) 
             // What an app asks of the folders arrives as a later launch would, once the first folders are open.
             let own = endpoint.sender.clone();
             *lock(&INSTANCE) = Some(endpoint);
+            // Unbounded, and closed only once this copy is on its way out.
             drop(stand_in_for(&request, hold, move |asked| {
-                let _ = own.try_send(asked);
+                unheard(own.try_send(asked), Unheard::Left);
             }));
             Startup::Run(request)
         }
         Some(Claim::Later) => {
             // The stand-ins first, so an app looking for the folder finds it from the start.
             let (heard_in, heard) = std::sync::mpsc::channel();
+            // Heard until the running copy fails to answer; this copy then opens its own window and stops listening.
             let standing = stand_in_for(&request, hold, move |asked| {
-                let _ = heard_in.send(asked);
+                unheard(heard_in.send(asked), Unheard::Left);
             });
             // File Explorer already has what the app can't open (that was this launch's first step).
             let forwarded = Request {

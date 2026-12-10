@@ -475,9 +475,8 @@ impl Explorer {
         });
         // A newer search in the tab replaces this job, which stops reading; core ends the older search itself.
         self.searching.jobs.insert(tab, reading);
-        cx.spawn(async move |_, _| {
-            let _ = wait.recv().await;
-        })
+        // Closed, with nothing sent, when the reading ends.
+        cx.spawn(async move |_, _| while wait.recv().await.is_ok() {})
     }
 
     /// F5 with results showing: the same search again, where it was run. Nothing if the active tab shows no search.
