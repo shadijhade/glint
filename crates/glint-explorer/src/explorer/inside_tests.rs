@@ -416,6 +416,19 @@ fn a_content_search_that_fails_says_why_and_keeps_the_names(cx: &mut TestAppCont
     );
 }
 
+/// Why a search inside files couldn't start is said in the interface's language where it is shown. `NotReady` was
+/// English whatever the language.
+#[test]
+fn why_a_search_inside_files_couldnt_start_is_said_in_the_interfaces_language() {
+    use glint_model::i18n::{Language, speaking};
+    let said = speaking(Language::Pseudo, || {
+        [InsideError::NoWindow, InsideError::NotReady].map(|error| error.to_string())
+    });
+    for text in said {
+        assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+    }
+}
+
 #[gpui_kit::test]
 fn a_search_as_it_is_typed_looks_at_names_only(cx: &mut TestAppContext) {
     let _guard = testing::lock();

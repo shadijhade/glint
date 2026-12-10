@@ -2,8 +2,8 @@
 //! for a folder listed from instant search's index because Windows keeps it closed.
 //!
 //! [`bar_of`] says which [`Bar`] a pane shows and what is in it (plain data, tested without a window). The search bar
-//! offers Show all when the result limit was hit, Save, Stop and Close. The closed bar offers Get access where that
-//! can help.
+//! says when the search inside the files failed, and offers Show all when the result limit was hit, Save, Stop and
+//! Close. The closed bar offers Get access where that can help.
 //!
 //! One [`PaneBars`] per pane, drawn above the compare bar. It draws nothing when its pane has nothing to say, and
 //! emits no events: it acts on the explorer and the saved state itself.
@@ -12,7 +12,7 @@
 mod tests;
 
 use crate::components::pane_head::pill::pill;
-use crate::explorer::{Explorer, Tab, TabId, Wider, explorer};
+use crate::explorer::{Explorer, InsideFailure, Tab, TabId, Wider, explorer};
 use crate::i18n::{PART, put_part};
 use crate::kit::prelude::*;
 use crate::notices::kept::{self, Change};
@@ -53,6 +53,9 @@ pub struct SearchInfo {
     pub max_results: u64,
     /// The files' contents weren't searched (a whole drive is only when asked): the bar offers to.
     pub inside_offered: bool,
+    /// The search inside the files failed: why, in the interface's language as the bar is read, or in the words of
+    /// the tool that searched.
+    pub inside_failed: Option<String>,
 }
 
 impl SearchInfo {
@@ -125,6 +128,7 @@ pub fn bar_of_tab(tab: &Tab, saved: &[SavedSearch], max_results: Option<u64>) ->
                 .any(|s| s.query == find.query && s.folder.lower_key() == folder),
             max_results: max_results.unwrap_or(0),
             inside_offered: find.inside.offered && !find.inside.running,
+            inside_failed: find.inside.error.as_ref().map(why_inside_failed),
         });
     }
     if tab.listing.as_ref().is_some_and(|l| l.from_index) {
@@ -137,6 +141,15 @@ pub fn bar_of_tab(tab: &Tab, saved: &[SavedSearch], max_results: Option<u64>) ->
         });
     }
     Bar::Hidden
+}
+
+/// Why a search inside the files failed: core's reason, said in the interface's language, or what the tool that
+/// searched said, which has no other words.
+fn why_inside_failed(failure: &InsideFailure) -> String {
+    match failure {
+        InsideFailure::Start(error) => error.to_string(),
+        InsideFailure::Said(said) => said.clone(),
+    }
 }
 
 /// Which bar `pane` shows now.
@@ -340,6 +353,7 @@ impl PaneBars {
         let t = theme::tokens(cx).clone();
         let lead = self.search_lead(info, &t);
         let words = self.search_text(info);
+        let inside_failed = self.inside_failed_chip(info, &t, cx);
         let limit = self.limit_chip(info, &t, cx);
         let actions = self.search_actions(info, &t, cx);
         row_start()
@@ -359,6 +373,7 @@ impl PaneBars {
             .text_start()
             .child(lead)
             .child(words)
+            .children(inside_failed)
             .children(limit)
             .child(actions)
             .into_any_element()
@@ -414,6 +429,35 @@ impl PaneBars {
         }
 
         words
+    }
+
+    /// "Couldn't search inside the files", with why in its tooltip, when the search of the files' contents failed.
+    /// What the names found still shows.
+    fn inside_failed_chip(&self, info: &SearchInfo, t: &theme::Tokens, cx: &App) -> Option<AnyElement> {
+        let pane = self.pane;
+        let why = SharedString::from(info.inside_failed.clone()?);
+        let said = t!("Couldn't search inside the files");
+        let ink = Tone::Amber.bar_text(t.dark);
+        let tip = why.clone();
+        let chip = row_start()
+            .id(("pane-search-inside-failed", pane))
+            .role(Role::Alert)
+            .aria_label(said.clone())
+            .aria_description(why)
+            .test_support()
+            .flex_none()
+            .gap(space(1.5))
+            .py(px(2.))
+            .px(space(2.))
+            .rounded(theme::size::RADIUS)
+            .bg(Tone::Amber.tint(0.10))
+            .text_size(theme::size::XS)
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(ink)
+            .child(icon(IconName::TriangleAlert).size_3().flex_none())
+            .child(said)
+            .tooltip(move |window, cx| tooltip(tip.clone(), window, cx));
+        Some(fade_in(("pane-search-inside-failed-in", pane), chip, cx))
     }
 
     /// "Stopped at N" with Show all, when the result limit was hit.

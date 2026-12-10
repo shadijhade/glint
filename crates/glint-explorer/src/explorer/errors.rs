@@ -266,7 +266,7 @@ pub enum InsideError {
     #[error("{}", crate::t!("Glint's window isn't open"))]
     NoWindow,
     /// Core's search isn't set up yet.
-    #[error("Glint's search isn't ready yet")]
+    #[error("{}", crate::t!("Glint's search isn't ready yet"))]
     NotReady,
     /// Core couldn't start it: the folder isn't there, ripgrep is missing or wouldn't start, or the words aren't a
     /// pattern it takes.

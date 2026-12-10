@@ -94,6 +94,19 @@ fn nothing_found_offers_hidden_files_and_the_other_drives(cx: &mut TestAppContex
     assert!(!ui.has("file-list-search-hidden"));
 }
 
+/// A search that found no name, and couldn't search inside the files, says no name matched and nothing of lines,
+/// as none was looked for. It said that neither a name nor a line matched.
+#[gpui_kit::test]
+fn nothing_found_when_the_files_contents_couldnt_be_searched_speaks_of_names_alone(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = small_disk();
+    let mut ui = open(cx, &disk, "C:\\x");
+    disk.refuse_next_inside("rg.exe is missing next to the app");
+    ui.search("zzz");
+    assert_eq!(ui.role_of("Nothing named like “zzz”"), Some(Role::Status));
+    assert_eq!(ui.role_of("No name and no line matches “zzz”"), None);
+}
+
 #[gpui_kit::test]
 fn search_skipped_folders_too_searches_without_exclusions_or_gitignore(cx: &mut TestAppContext) {
     let _guard = testing::lock();

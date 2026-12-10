@@ -87,10 +87,11 @@ impl FileList {
     fn nothing_found(view: &TabView, find: &FindInfo, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let (tab, query, scope, flat) = (view.id, find.query.clone(), find.scope.clone(), find.flat);
         let hint = nothing_found_hint(&find.skipped, view.show_hidden, flat);
-        // The files' contents were searched too: neither a name nor a line matched.
+        // Where the files' contents were searched too, neither a name nor a line matched. A search inside the files
+        // that failed looked for no line, and the bar over the pane says why.
         let nothing = if flat {
             t!("No files in this folder or its subfolders")
-        } else if find.inside.words.is_empty() {
+        } else if find.inside.words.is_empty() || find.inside.failed {
             t!("Nothing named like “{query}”", query = find.query)
         } else {
             t!("No name and no line matches “{query}”", query = find.query)

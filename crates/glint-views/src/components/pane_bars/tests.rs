@@ -1,11 +1,11 @@
 //! Headless tests of the bars over a pane: the search bar (running, finished, close matches, stopped at the limit,
-//! Save), the bar for a folder listed from the index, nothing for a plain folder, and the same in the Arabic
-//! interface. They run on the explorer's fake disk, which can list a folder from the index
-//! ([`FakeDisk::index_folder`]): the closed bar is tested end to end that way, its decision also on tabs built by
-//! hand, and its Get access button on a denied folder with the bar forced.
+//! a search inside the files that failed, Save), the bar for a folder listed from the index, nothing for a plain
+//! folder, and the same in the Arabic interface. They run on the explorer's fake disk, which can list a folder from
+//! the index ([`FakeDisk::index_folder`]): the closed bar is tested end to end that way, its decision also on tabs
+//! built by hand, and its Get access button on a denied folder with the bar forced.
 
 use super::*;
-use crate::explorer::fake::{FakeDisk, file, folder};
+use crate::explorer::fake::{FakeDisk, file, folder, inside_event};
 use crate::explorer::{FindEngine, Found, Listed, LoadState, NavOptions, NoAccess};
 use crate::state;
 use crate::testing;
@@ -174,6 +174,13 @@ impl Rig {
         })
     }
 
+    fn description_of(&mut self, id: (&'static str, usize)) -> Option<String> {
+        self.visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.try_find(id).and_then(|e| e.description().map(str::to_string))
+        })
+    }
+
     fn click(&mut self, id: (&'static str, usize)) {
         self.visual.update(|window, cx| {
             window.render_frame(cx);
@@ -212,6 +219,7 @@ fn info() -> SearchInfo {
         saved: false,
         max_results: 50_000,
         inside_offered: false,
+        inside_failed: None,
     }
 }
 
@@ -390,6 +398,61 @@ fn a_search_that_hit_the_limit_says_stopped_at_and_show_all_runs_it_without_the_
     let run = rig.run().expect("the search is shown");
     assert!(!run.caveats.limited, "nothing cut it short this time");
     assert!(!rig.there(("pane-search-limit", 0)));
+}
+
+/// A search inside the files that can't start says so over the results, and why. It said nothing at all.
+#[gpui_kit::test]
+fn a_search_inside_the_files_that_cant_start_says_so_and_why(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, "inside-refused", false);
+    rig.disk.refuse_next_inside("rg.exe is missing next to the app");
+    rig.find("report");
+    let failed = ("pane-search-inside-failed", 0);
+    assert_eq!(
+        rig.label_of(failed).as_deref(),
+        Some("Couldn't search inside the files")
+    );
+    assert_eq!(
+        rig.description_of(failed).as_deref(),
+        Some("rg.exe is missing next to the app")
+    );
+    // The names found are still what the bar's words are about.
+    assert_eq!(
+        rig.label_of(("pane-search-text", 0)).as_deref(),
+        Some("Results for “report” in a and its subfolders")
+    );
+    // The next search's own search inside the files didn't fail: it says nothing of the last one's.
+    rig.find("report");
+    assert!(!rig.there(failed));
+}
+
+/// A search inside the files that ripgrep ended without finding anything, saying why, says so in ripgrep's words.
+#[gpui_kit::test]
+fn a_search_inside_the_files_that_ripgrep_ended_says_so_in_its_words(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, "inside-said", false);
+    rig.disk.live_inside();
+    rig.find("report");
+    assert!(
+        rig.there(("pane-search-stop", 0)),
+        "the files' contents are being searched"
+    );
+    let id = rig
+        .disk
+        .inside_searches()
+        .last()
+        .map(|(_, request)| request.id.clone())
+        .expect("a search inside the files was started");
+    let said = "regex parse error:\n    report(\n          ^\nerror: unclosed group";
+    let event = inside_event(&id, glint_core::TextSaid::Error(said.into()));
+    rig.act(|e, cx| e.inside_heard(&event, cx));
+    let failed = ("pane-search-inside-failed", 0);
+    assert_eq!(
+        rig.label_of(failed).as_deref(),
+        Some("Couldn't search inside the files")
+    );
+    assert_eq!(rig.description_of(failed).as_deref(), Some(said));
+    assert!(!rig.there(("pane-search-stop", 0)), "it ended");
 }
 
 #[gpui_kit::test]

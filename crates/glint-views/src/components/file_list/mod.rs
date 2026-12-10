@@ -177,6 +177,8 @@ pub(crate) struct InsideInfo {
     pub files: usize,
     pub running: bool,
     pub limited: bool,
+    /// It failed, so no line was looked for (the bar over the pane says why).
+    pub failed: bool,
 }
 
 /// What the list reads from its pane's tab each frame. Everything is a cheap clone (a few `Arc`s and short
@@ -755,6 +757,7 @@ impl FileList {
                 files: run.inside.files(),
                 running: run.inside.running,
                 limited: run.inside.limited,
+                failed: run.inside.error.is_some(),
             },
         });
         let plain = find.is_none();
