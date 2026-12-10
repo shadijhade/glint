@@ -410,16 +410,19 @@ pub fn open_window(
     });
     window
         .spawn(cx, async move |cx| match started.await {
+            // What follows is for this window: one closed meanwhile has nothing left to follow up.
             Ok(()) => {
-                let _ = cx.update(then);
+                cx.update(then).ok();
             }
+            // A window closed meanwhile has no one to tell.
             Err(reason) => {
-                let _ = cx.update(|window, cx| {
+                cx.update(|window, cx| {
                     window.push_notification(
                         Notification::error(reason.to_string()).title(t!("Couldn't open a new window")),
                         cx,
                     );
-                });
+                })
+                .ok();
             }
         })
         .detach();
@@ -453,7 +456,8 @@ pub fn open_main_settings(window: &mut Window, cx: &mut App, section: Option<&st
     window
         .spawn(cx, async move |cx| {
             if !asked.await {
-                let _ = cx.update(|window, cx| {
+                // A window closed meanwhile has no one to tell.
+                cx.update(|window, cx| {
                     window.push_notification(
                         Notification::error(t!(
                             "Settings are kept by the main Glint window, and it isn't answering."
@@ -461,7 +465,8 @@ pub fn open_main_settings(window: &mut Window, cx: &mut App, section: Option<&st
                         .title(t!("Couldn't open Settings")),
                         cx,
                     );
-                });
+                })
+                .ok();
             }
         })
         .detach();
