@@ -12,6 +12,7 @@ use crate::explorer::NewKind;
 use crate::kit::prelude::*;
 use crate::{i18n, t};
 use glint_model::entries::FileEntry;
+use glint_model::format::plural;
 use glint_model::grid::{TILE_SIZES, TileSize, zoom_tiles};
 use glint_model::paths::{base_name, into_text};
 use glint_model::store::ViewMode;
@@ -300,7 +301,7 @@ pub(super) fn edits_menu(f: &Facts) -> Vec<Node> {
         nodes.push(Node::Item(
             Entry::command(
                 if f.selected > 1 {
-                    t!("Rename {n} items", n = f.selected)
+                    t!("Rename {items}", items = plural(f.selected, "item"))
                 } else {
                     t!("Rename")
                 },

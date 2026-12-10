@@ -945,6 +945,23 @@ fn the_edits_menu_has_what_the_folded_buttons_had_with_their_conditions() {
     assert!(!entry(&nodes, "Copy").disabled);
 }
 
+/// Rename counts the selection in the forms the interface's language has for a count, such as Arabic's for two, and
+/// in the user's digit grouping.
+#[test]
+fn rename_counts_the_selection_in_the_languages_own_forms() {
+    use glint_model::format::plural;
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    let mut f = folder_facts();
+    f.selected = 2;
+    let (menu, tip, two) = speaking(Language::Ar, || {
+        (labels(&menus::edits_menu(&f)), groups::rename_tip(2), plural(2, "item"))
+    });
+    assert!(menu.iter().any(|label| label.contains(&two)), "{menu:?}");
+    assert!(tip.contains(&two), "{tip}");
+    assert_eq!(groups::rename_tip(1204), "Rename 1,204 items (F2)");
+}
+
 #[gpui_kit::test]
 fn opening_a_menu_and_choosing_a_row_runs_it_and_escape_closes_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();

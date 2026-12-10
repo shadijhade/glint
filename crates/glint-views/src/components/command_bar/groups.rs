@@ -305,48 +305,25 @@ cx, t, Word { id: "empty-bin", icon: IconName::Trash, label: t!("Empty the Recyc
     /// Rename and Delete.
     fn rename_delete_buttons(&self, t: &Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let f = &self.facts;
-        let mut parts = Vec::new();
-        parts.push(
-            tool(
-                cx,
-                t,
-                "rename",
-                IconName::PenLine,
-                if f.selected > 1 {
-                    keyed_with(
-                        "Rename {n} items ({0})",
-                        &[&actions::Rename],
-                        &[("n", &f.selected.to_string())],
-                    )
-                } else {
-                    keyed(
-                        "Rename ({0}) · {1} renames many",
-                        &[&actions::Rename, &actions::BatchRename],
-                    )
-                },
-                None,
-            )
+        let rename = tool(cx, t, "rename", IconName::PenLine, rename_tip(f.selected), None)
             .disabled(f.access.read_only)
             .on_click(cx.listener(|this, _, window, cx| this.dispatch(Box::new(actions::Rename), window, cx)))
-            .into_any_element(),
-        );
-        parts.push(
-            tool(
-                cx,
-                t,
-                "delete",
-                IconName::Trash,
-                keyed(
-                    "Delete ({0}) · {1} deletes permanently",
-                    &[&actions::Delete, &actions::DeletePermanently],
-                ),
-                None,
-            )
-            .disabled(f.access.read_only)
-            .on_click(cx.listener(|this, _, window, cx| this.dispatch(Box::new(actions::Delete), window, cx)))
-            .into_any_element(),
-        );
-        parts
+            .into_any_element();
+        let delete = tool(
+            cx,
+            t,
+            "delete",
+            IconName::Trash,
+            keyed(
+                "Delete ({0}) · {1} deletes permanently",
+                &[&actions::Delete, &actions::DeletePermanently],
+            ),
+            None,
+        )
+        .disabled(f.access.read_only)
+        .on_click(cx.listener(|this, _, window, cx| this.dispatch(Box::new(actions::Delete), window, cx)))
+        .into_any_element();
+        vec![rename, delete]
     }
 
     /// Cut, Copy, Paste, the other pane's two, Compare, Rename and Delete. What acts on a selection is there
@@ -756,5 +733,21 @@ cx, t, Word { id: "folder-sizes", icon: if self.sizing { IconName::LoaderCircle 
             group = group.child(self.view_menu(fold, t, cx));
         }
         group.child(width_probe(&self.measured, Width::Right, fold, 0, cx.entity_id()))
+    }
+}
+
+/// The Rename button's tooltip for `selected` items: how many it renames, or, for one, that Ctrl+Shift+R renames many.
+pub(super) fn rename_tip(selected: usize) -> SharedString {
+    if selected > 1 {
+        keyed_with(
+            "Rename {items} ({0})",
+            &[&actions::Rename],
+            &[("items", &plural(selected, "item"))],
+        )
+    } else {
+        keyed(
+            "Rename ({0}) · {1} renames many",
+            &[&actions::Rename, &actions::BatchRename],
+        )
     }
 }
