@@ -211,6 +211,34 @@ fn a_file_whose_state_is_not_an_object_is_set_aside() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A state file that isn't UTF-8 isn't a saved state. The main window sets it aside whole, and a window that only
+/// reads takes the defaults and leaves it. It was read with replacement characters, and the next save wrote them over
+/// what it held.
+#[test]
+fn a_state_file_that_is_not_utf8_is_set_aside_whole_and_never_read_with_replacements() {
+    let dir = temp_dir("not-utf8");
+    let path = dir.join(STATE_FILE);
+    save_to(&path, &sample()).expect("saves");
+    // A byte that is never UTF-8, in the name of the pinned folder.
+    let mut bytes = std::fs::read(&path).expect("reads");
+    let at = bytes.windows(4).position(|w| w == b"Work").expect("the pinned folder");
+    bytes[at] = 0xFF;
+    std::fs::write(&path, &bytes).expect("writes");
+
+    assert_eq!(read_saved(&path), None);
+    let read_only = load_read_only(&path);
+    assert_eq!(read_only.state, AppState::default());
+    assert!(read_only.keep_file && read_only.set_aside.is_none());
+    assert_eq!(std::fs::read(&path).expect("left where it is"), bytes);
+
+    let loaded = load_from(&path);
+    assert_eq!(loaded.state, AppState::default());
+    assert!(!loaded.keep_file && !path.exists());
+    let aside = loaded.set_aside.expect("set aside");
+    assert_eq!(std::fs::read(&aside).expect("kept"), bytes);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn a_corrupt_file_whose_name_is_not_valid_unicode_is_set_aside_under_that_name() {
     let dir = temp_dir("corrupt-odd");

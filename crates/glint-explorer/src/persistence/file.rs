@@ -59,6 +59,14 @@ pub(super) fn set_aside(path: &Path) -> Option<PathBuf> {
     None
 }
 
+/// The text of a state file, without the byte order mark a hand edit may have put first. None when the bytes aren't
+/// UTF-8, which every saved state is, as replacement characters for them would be saved over what the file held.
+pub(super) fn state_text(bytes: &[u8]) -> Option<&str> {
+    std::str::from_utf8(bytes)
+        .ok()
+        .map(|text| text.trim_start_matches('\u{feff}'))
+}
+
 /// [`load_from`] for a window that mustn't write: text that isn't a saved state gives the defaults and the
 /// file stays where it is (the main window moves it aside).
 #[must_use]
@@ -72,9 +80,7 @@ pub fn load_read_only(path: &Path) -> Loaded {
             };
         }
     };
-    let text = String::from_utf8_lossy(&bytes);
-    let text = text.trim_start_matches('\u{feff}');
-    match parse_persisted(text) {
+    match state_text(&bytes).and_then(parse_persisted) {
         Some(state) => Loaded {
             state,
             ..Loaded::default()
@@ -87,7 +93,8 @@ pub fn load_read_only(path: &Path) -> Loaded {
 }
 
 /// Reads the state at `path`. Missing or unreadable (a locked file, a permission) gives the defaults and
-/// leaves the file alone; text that isn't a saved state is renamed aside first.
+/// leaves the file alone; a file that isn't a saved state (bytes that aren't UTF-8 included) is renamed aside
+/// first.
 #[must_use]
 pub fn load_from(path: &Path) -> Loaded {
     let bytes = match std::fs::read(path) {
@@ -99,9 +106,7 @@ pub fn load_from(path: &Path) -> Loaded {
             };
         }
     };
-    let text = String::from_utf8_lossy(&bytes);
-    let text = text.trim_start_matches('\u{feff}');
-    if let Some(state) = parse_persisted(text) {
+    if let Some(state) = state_text(&bytes).and_then(parse_persisted) {
         return Loaded {
             state,
             set_aside: None,

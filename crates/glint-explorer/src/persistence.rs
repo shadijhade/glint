@@ -181,9 +181,7 @@ fn apply_debug_overrides(cx: &mut App) {
 /// a bad file aside (a half-written or foreign file is passed over until the next change).
 fn read_saved(path: &Path) -> Option<AppState> {
     let bytes = std::fs::read(path).ok()?;
-    let text = String::from_utf8_lossy(&bytes);
-    let text = text.trim_start_matches('\u{feff}');
-    parse_persisted(text)
+    file::state_text(&bytes).and_then(parse_persisted)
 }
 
 /// Watches `path` and takes each new copy of it ([`apply_reloaded`]), read off the UI thread. None when Windows
