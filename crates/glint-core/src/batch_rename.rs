@@ -6,6 +6,9 @@
 //! temporary names on the same volume, the entire batch succeeds or rolls back cleanly.
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::said;
+use glint_model::english;
+use glint_model::format::plural;
 use glint_model::paths::into_text;
 // Not std's rename, which replaces what is at `to`: if something appeared there after the checks, the batch rolls back
 // instead of overwriting it.
@@ -41,44 +44,48 @@ pub struct BatchRenameResult {
     pub elapsed_ms: f64,
 }
 
-/// Why a batch wasn't renamed. A failed rename is rolled back.
+/// Why a batch wasn't renamed, said in the interface's language with Windows' words in it as Windows gives them. A
+/// failed rename is rolled back.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// An item to rename isn't there. Holds its path.
-    #[error("Source item does not exist: {0}")]
+    #[error("{}", said(english!("Can't find “{path}”, so nothing was renamed."), &[("path", .0.as_str())]))]
     NotFound(String),
     /// A new path has no file name that is valid text. Holds the path.
-    #[error("Invalid destination path: {0}")]
+    #[error("{}", said(english!("“{path}” isn't a name an item can be renamed to."), &[("path", .0.as_str())]))]
     BadDestination(String),
     /// A new name is empty.
-    #[error("File name cannot be empty.")]
+    #[error("{}", said(english!("File name cannot be empty."), &[]))]
     EmptyName,
     /// A new name ends in a space or a period, which Windows drops. Holds the name.
-    #[error("“{0}” cannot end with a space or period on Windows.")]
+    #[error("{}", said(english!("“{name}” cannot end with a space or period on Windows."), &[("name", .0.as_str())]))]
     BadEnd(String),
     /// A new name has a character Windows doesn't allow in file names. Holds the name.
-    #[error("“{0}” contains characters not allowed in Windows file names.")]
+    #[error(
+        "{}",
+        said(english!("“{name}” contains characters not allowed in Windows file names."), &[("name", .0.as_str())])
+    )]
     BadCharacters(String),
     /// A new name is a reserved device name such as `CON` or `NUL`. Holds the name.
-    #[error("“{0}” is a reserved Windows device name.")]
+    #[error("{}", said(english!("“{name}” is a reserved Windows device name."), &[("name", .0.as_str())]))]
     ReservedName(String),
     /// A new path is in another folder than the item's. Holds the new name.
-    #[error("“{0}” would move to another folder.")]
+    #[error("{}", said(english!("“{name}” would move to another folder."), &[("name", .0.as_str())]))]
     OtherFolder(String),
     /// The batch lists one item twice. Holds its path.
-    #[error("Duplicate source path in batch: {0}")]
+    #[error("{}", said(english!("“{path}” is in the batch twice."), &[("path", .0.as_str())]))]
     SameSource(String),
     /// Two items in the batch get the same new name, ignoring case. Holds the name.
-    #[error("Two items would be renamed to the same name: {0}")]
+    #[error("{}", said(english!("Two items would be renamed to “{name}”."), &[("name", .0.as_str())]))]
     SameName(String),
     /// A new name belongs to an item that isn't part of the batch. Holds the name.
-    #[error("“{0}” already exists in this folder.")]
+    #[error("{}", said(english!("“{name}” already exists in this folder."), &[("name", .0.as_str())]))]
     NameTaken(String),
     /// An item's folder can't be told from its path. Holds the path.
-    #[error("Cannot determine parent folder of {0}")]
+    #[error("{}", said(english!("Glint can't tell which folder “{path}” is in."), &[("path", .0.as_str())]))]
     NoFolder(String),
     /// An item couldn't be renamed to its temporary name.
-    #[error("Couldn't stage “{path}”: {error}{left}")]
+    #[error("{}", with_left(said(english!("Couldn't rename “{path}”: {error}"), &[("path", .path.as_str()), ("error", &.error.to_string())]), .left))]
     Stage {
         /// The item's path.
         path: String,
@@ -89,7 +96,7 @@ pub enum Error {
     },
     /// An item that a program has open (or a file in it), which Windows won't rename meanwhile: the programs, as
     /// Windows names them.
-    #[error("“{}” is open in {}: close it there and try again{left}", file_name(path), apps.join(", "))]
+    #[error("{}", with_left(said(english!("“{name}” is open in {apps}: close it there and try again."), &[("name", &file_name(.path)), ("apps", &.apps.join(", "))]), .left))]
     InUse {
         /// The item's path.
         path: String,
@@ -99,7 +106,7 @@ pub enum Error {
         left: Left,
     },
     /// The second phase failed because an item couldn't take its new name.
-    #[error("Couldn't rename to “{}”: {error}{left}", path.display())]
+    #[error("{}", with_left(said(english!("Couldn't rename to “{path}”: {error}"), &[("path", &.path.display().to_string()), ("error", &.error.to_string())]), .left))]
     Rename {
         /// The new path that Windows refused.
         path: PathBuf,
@@ -114,29 +121,56 @@ pub enum Error {
 }
 
 /// The items a failed batch couldn't put back, each as where it is now and the name it had. Empty when all of them
-/// went back, which is the usual case: then it adds nothing to the error's text.
+/// went back, which is the usual case: then it says nothing.
 #[derive(Debug, Default)]
 pub struct Left(pub Vec<(PathBuf, PathBuf)>);
 
 impl fmt::Display for Left {
+    /// What couldn't be put back, as a sentence in the interface's language naming the first few.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         /// The names the text spells out; the rest are counted.
         const NAMED: usize = 3;
-        if self.0.is_empty() {
-            return Ok(());
-        }
         let name = |path: &Path| path.file_name().unwrap_or(path.as_os_str()).display().to_string();
-        let named: Vec<String> = self
-            .0
-            .iter()
-            .take(NAMED)
-            .map(|(now, was)| format!("“{}” is now “{}”", name(was), name(now)))
-            .collect();
-        write!(f, "; {} couldn't be put back: {}", self.0.len(), named.join(", "))?;
-        match self.0.len().saturating_sub(NAMED) {
-            0 => Ok(()),
-            more => write!(f, ", and {more} more"),
-        }
+        let sentence = match self.0.as_slice() {
+            [] => return Ok(()),
+            [(now, was)] => said(
+                english!("“{was}” couldn't be put back, and is now “{now}”."),
+                &[("was", &name(was)), ("now", &name(now))],
+            ),
+            all => {
+                let mut names = all
+                    .iter()
+                    .take(NAMED)
+                    .map(|(now, was)| {
+                        said(
+                            english!("“{was}” is now “{now}”"),
+                            &[("was", &name(was)), ("now", &name(now))],
+                        )
+                    })
+                    .collect::<Vec<String>>()
+                    .join(", ");
+                if let Some(more) = all.len().checked_sub(NAMED).filter(|more| *more > 0) {
+                    names = said(
+                        english!("{names}, and {more} more"),
+                        &[("names", &names), ("more", &more.to_string())],
+                    );
+                }
+                said(
+                    english!("{items} couldn't be put back: {names}."),
+                    &[("items", &plural(all.len(), "item")), ("names", &names)],
+                )
+            }
+        };
+        f.write_str(&sentence)
+    }
+}
+
+/// `text`, then what couldn't be put back, if anything, as a sentence of its own.
+fn with_left(text: String, left: &Left) -> String {
+    if left.0.is_empty() {
+        text
+    } else {
+        format!("{text} {left}")
     }
 }
 
@@ -452,10 +486,79 @@ mod tests {
             let err = result.unwrap_err();
             assert!(matches!(&err, Error::InUse { apps, .. } if !apps.is_empty()), "{err}");
             assert!(err.to_string().starts_with(&format!("“{name}” is open in ")), "{err}");
-            assert!(err.to_string().ends_with(": close it there and try again"), "{err}");
+            assert!(err.to_string().ends_with(": close it there and try again."), "{err}");
         }
         assert!(file.exists() && !folder.join("renamed.txt").exists() && !dir.join("moved").exists());
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Why a batch wasn't renamed is said in the interface's language, and so is what couldn't be put back. Windows'
+    /// words and the programs' names go in as Windows gives them.
+    #[test]
+    fn why_a_batch_was_not_renamed_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let windows = || io::Error::other("Access is denied.");
+        let left = |count: usize| {
+            Left(
+                (0..count)
+                    .map(|i| {
+                        (
+                            PathBuf::from(format!(r"C:\Work\~glint-{i}.tmp")),
+                            PathBuf::from(format!(r"C:\Work\{i}.txt")),
+                        )
+                    })
+                    .collect(),
+            )
+        };
+        let errors = || {
+            vec![
+                Error::NotFound(r"C:\Work\gone.txt".into()),
+                Error::BadDestination(r"C:\Work\c\..".into()),
+                Error::EmptyName,
+                Error::BadEnd("c.".into()),
+                Error::BadCharacters("c?.txt".into()),
+                Error::ReservedName("con.txt".into()),
+                Error::OtherFolder("note.txt".into()),
+                Error::SameSource(r"C:\Work\a.txt".into()),
+                Error::SameName("c.txt".into()),
+                Error::NameTaken("b.txt".into()),
+                Error::NoFolder("a.txt".into()),
+                Error::Stage {
+                    path: r"C:\Work\a.txt".into(),
+                    error: windows(),
+                    left: left(0),
+                },
+                Error::InUse {
+                    path: r"C:\Work\a.txt".into(),
+                    apps: vec!["Notepad".into()],
+                    left: left(1),
+                },
+                Error::Rename {
+                    path: r"C:\Work\b.txt".into(),
+                    error: windows(),
+                    left: left(5),
+                },
+            ]
+        };
+        let said = speaking(Language::Pseudo, || {
+            errors().iter().map(Error::to_string).collect::<Vec<_>>()
+        });
+        for text in &said {
+            assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+        }
+        assert!(said[13].contains("Access is denied."), "{}", said[13]);
+        // Each in English, as the sentences go together.
+        let english: Vec<String> = errors().iter().skip(11).map(Error::to_string).collect();
+        assert_eq!(
+            english,
+            [
+                "Couldn't rename “C:\\Work\\a.txt”: Access is denied.",
+                "“a.txt” is open in Notepad: close it there and try again. \
+                 “0.txt” couldn't be put back, and is now “~glint-0.tmp”.",
+                "Couldn't rename to “C:\\Work\\b.txt”: Access is denied. 5 items couldn't be put back: \
+                 “0.txt” is now “~glint-0.tmp”, “1.txt” is now “~glint-1.tmp”, “2.txt” is now “~glint-2.tmp”, and 2 more.",
+            ]
+        );
     }
 
     #[test]
@@ -603,22 +706,22 @@ mod tests {
 
         let error = Error::Rename {
             path: at("b-new.txt"),
-            error: io::Error::other("refused"),
+            error: io::Error::other("Access is denied."),
             left,
         };
         assert!(
-            error
-                .to_string()
-                .ends_with("refused; 2 couldn't be put back: “d.txt” is now “d-new.txt”, “b.txt” is now “b.tmp”"),
+            error.to_string().ends_with(
+                "Access is denied. 2 items couldn't be put back: “d.txt” is now “d-new.txt”, “b.txt” is now “b.tmp”."
+            ),
             "{error}"
         );
         // A batch that went back whole says nothing more.
         let whole = Error::Stage {
             path: "x".into(),
-            error: io::Error::other("refused"),
+            error: io::Error::other("Access is denied."),
             left: Left::default(),
         };
-        assert_eq!(whole.to_string(), "Couldn't stage “x”: refused");
+        assert_eq!(whole.to_string(), "Couldn't rename “x”: Access is denied.");
 
         let _ = fs::remove_dir_all(&dir);
     }
