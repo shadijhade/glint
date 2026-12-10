@@ -475,6 +475,9 @@ fn root_answers(root: &str) -> bool {
 /// Asks the index's history where files went: one request for everything of the last 30
 /// days (10,000 events at most); only when that came back full, one more for the folder of each path it did not
 /// answer, 20 folders at most. Nothing when the service is not this version or does not answer.
+///
+/// An event's `now` is where its file is at present, found by the file's record and sequence number, not where that
+/// one move took it: a file moved on since (A to B, then B to C) answers C for A.
 fn real_history() -> impl Fn(&str) -> Option<String> {
     #[derive(Default)]
     struct Asked {
