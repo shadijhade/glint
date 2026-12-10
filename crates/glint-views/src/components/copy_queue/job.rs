@@ -127,25 +127,55 @@ pub fn status_line(job: &JobView) -> String {
     parts.join(" · ")
 }
 
-/// A job in a few words: "Copying 3 items to “Backup”".
+/// A job in a few words, as far as it got: "Copying 3 items to “Backup”" while it runs, then "Copied…",
+/// "Stopped copying…" or "Couldn't copy…".
 #[must_use]
 pub fn job_title(job: &JobView) -> String {
     let what = match job.sources.as_slice() {
         [only] => format!("“{}”", base_name(only)),
         many => plural(many.len(), "item"),
     };
-    let over = finished(job);
-    let verb = match (over, job.kind == JobKind::Move) {
-        (true, true) => t!("Moved"),
-        (true, false) => t!("Copied"),
-        (false, true) => t!("Moving"),
-        (false, false) => t!("Copying"),
-    };
     let dest = match base_name(&job.dest) {
         "" => job.dest.as_str(),
         name => name,
     };
-    t!("{verb} {what} to “{dest}”", verb = verb, what = what, dest = dest).to_string()
+    let moving = job.kind == JobKind::Move;
+    match job.state {
+        JobState::Waiting
+        | JobState::Planning
+        | JobState::Copying
+        | JobState::Checking
+        | JobState::Paused
+        | JobState::Asking => {
+            if moving {
+                t!("Moving {what} to “{dest}”", what = what, dest = dest)
+            } else {
+                t!("Copying {what} to “{dest}”", what = what, dest = dest)
+            }
+        }
+        JobState::Done => {
+            if moving {
+                t!("Moved {what} to “{dest}”", what = what, dest = dest)
+            } else {
+                t!("Copied {what} to “{dest}”", what = what, dest = dest)
+            }
+        }
+        JobState::Cancelled => {
+            if moving {
+                t!("Stopped moving {what} to “{dest}”", what = what, dest = dest)
+            } else {
+                t!("Stopped copying {what} to “{dest}”", what = what, dest = dest)
+            }
+        }
+        JobState::Failed => {
+            if moving {
+                t!("Couldn't move {what} to “{dest}”", what = what, dest = dest)
+            } else {
+                t!("Couldn't copy {what} to “{dest}”", what = what, dest = dest)
+            }
+        }
+    }
+    .to_string()
 }
 
 /// Where a job's items came from, for its tooltip: each folder once, in order.

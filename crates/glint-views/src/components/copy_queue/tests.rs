@@ -93,6 +93,32 @@ fn how_titles_and_status_lines_read() {
     j.dest = "E:\\".into();
     assert_eq!(job_title(&j), "Moving “trip.jpg” to “E:”");
 
+    // Ended: what happened, not what was under way.
+    let ended = |state, kind| {
+        let mut j = job(1, state);
+        j.kind = kind;
+        job_title(&j)
+    };
+    assert_eq!(ended(JobState::Done, JobKind::Copy), "Copied 2 items to “Backup”");
+    assert_eq!(ended(JobState::Done, JobKind::Move), "Moved 2 items to “Backup”");
+    assert_eq!(
+        ended(JobState::Cancelled, JobKind::Copy),
+        "Stopped copying 2 items to “Backup”"
+    );
+    assert_eq!(
+        ended(JobState::Cancelled, JobKind::Move),
+        "Stopped moving 2 items to “Backup”"
+    );
+    assert_eq!(
+        ended(JobState::Failed, JobKind::Copy),
+        "Couldn't copy 2 items to “Backup”"
+    );
+    assert_eq!(
+        ended(JobState::Failed, JobKind::Move),
+        "Couldn't move 2 items to “Backup”"
+    );
+    assert_eq!(ended(JobState::Paused, JobKind::Move), "Moving 2 items to “Backup”");
+
     let j = job(1, JobState::Copying);
     assert_eq!(
         status_line(&j),
