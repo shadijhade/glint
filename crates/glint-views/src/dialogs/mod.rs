@@ -108,7 +108,8 @@ pub fn run_main(view: EntityId, window: &mut Window, cx: &mut App) -> bool {
     }
 }
 
-/// Whether the keyboard is in a text box: Enter there belongs to the box (and the dialog's own listener of it).
+/// Whether the keyboard is in a text box: Enter there belongs to the box (and the dialog's own listener of it). The
+/// text boxes' key context is gpui-base's "Input", and `contains` matches a whole name, never part of one.
 fn typing(window: &Window) -> bool {
     window.context_stack().iter().any(|context| context.contains("Input"))
 }

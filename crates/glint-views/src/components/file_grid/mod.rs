@@ -503,12 +503,8 @@ impl FileGrid {
     }
 
     /// The row the keyboard is on, or -1.
-    fn focus_index(rows: &Rows, selection: &Selection) -> i64 {
-        selection
-            .focus()
-            .and_then(|focus| rows.position_of(focus))
-            .and_then(|i| i64::try_from(i).ok())
-            .unwrap_or(-1)
+    fn focus_index(rows: &Rows, selection: &Selection) -> Option<usize> {
+        selection.focus().and_then(|focus| rows.position_of(focus))
     }
 
     /// The tiles per row and the row's height as last drawn (one tile and 1 px before the first frame).

@@ -9,6 +9,7 @@ pub mod columns_view;
 pub mod command_bar;
 pub mod compare_bar;
 pub mod copy_queue;
+pub(crate) mod cursor;
 pub mod disk_usage;
 pub mod file_grid;
 pub mod file_list;

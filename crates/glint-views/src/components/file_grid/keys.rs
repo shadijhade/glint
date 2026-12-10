@@ -7,22 +7,6 @@ use crate::explorer::Rows;
 use crate::kit::prelude::Keystroke;
 use std::time::{Duration, Instant};
 
-/// GPUI's key names for the keys that move the cursor, in the DOM's names (`grid_move` speaks those: "`ArrowLeft`",
-/// "`PageUp`"…). Left and Right swap in a right-to-left interface, where the next tile is on the left.
-pub(super) fn move_key(key: &str, rtl: bool) -> Option<&'static str> {
-    Some(match (key, rtl) {
-        ("left", false) | ("right", true) => "ArrowLeft",
-        ("right", false) | ("left", true) => "ArrowRight",
-        ("up", _) => "ArrowUp",
-        ("down", _) => "ArrowDown",
-        ("pageup", _) => "PageUp",
-        ("pagedown", _) => "PageDown",
-        ("home", _) => "Home",
-        ("end", _) => "End",
-        _ => return None,
-    })
-}
-
 /// Whether the rename box refuses this key: a character no Windows name can hold (`\ / : * ? " < > |`; with
 /// Ctrl it is a shortcut, not a character).
 pub(super) fn refuses_in_name(keystroke: &Keystroke) -> bool {
@@ -44,10 +28,10 @@ pub(super) struct TypeAhead {
 }
 
 impl TypeAhead {
-    /// The next item (after row `at`, or -1 for none) whose lowercase name starts with what has been typed, going
-    /// round the end: one letter repeated cycles through the names starting with it. `typed` is one character, as
-    /// the keyboard produced it.
-    pub(super) fn find(&mut self, typed: &str, now: Instant, at: i64, rows: &Rows) -> Option<usize> {
+    /// The next item (after row `at`, or from the first when nothing is focused) whose lowercase name starts with
+    /// what has been typed, going round the end: one letter repeated cycles through the names starting with it.
+    /// `typed` is one character, as the keyboard produced it.
+    pub(super) fn find(&mut self, typed: &str, now: Instant, at: Option<usize>, rows: &Rows) -> Option<usize> {
         let key = typed.to_lowercase();
         let paused = self.at.is_none_or(|last| now.duration_since(last) > TYPE_AHEAD_PAUSE);
         if paused {
@@ -65,10 +49,16 @@ impl TypeAhead {
         if count == 0 {
             return None;
         }
-        let start = if needle.chars().count() == 1 { at + 1 } else { at.max(0) };
-        let count_i = i64::try_from(count).ok()?;
-        (0..count_i)
-            .map(|k| usize::try_from((start + k).rem_euclid(count_i)).unwrap_or(0))
+        // One letter looks from the item after the focused one, a word from the focused one itself.
+        let start = at.map_or(0, |at| {
+            if needle.chars().count() == 1 {
+                at.saturating_add(1)
+            } else {
+                at
+            }
+        });
+        (0..count)
+            .map(|k| start.saturating_add(k) % count)
             .find(|&i| rows.get(i).is_some_and(|entry| entry.lower.starts_with(needle)))
     }
 
@@ -89,21 +79,6 @@ mod tests {
     fn rows(names: &[&str]) -> Rows {
         let entries: Vec<FileEntry> = names.iter().map(|n| file("C:\\x", n, 1, 1)).collect();
         Rows::identity(Arc::from(entries))
-    }
-
-    #[test]
-    fn arrows_mirror_in_a_right_to_left_interface_and_the_rest_do_not() {
-        assert_eq!(move_key("right", false), Some("ArrowRight"));
-        assert_eq!(move_key("left", false), Some("ArrowLeft"));
-        assert_eq!(move_key("right", true), Some("ArrowLeft"));
-        assert_eq!(move_key("left", true), Some("ArrowRight"));
-        for rtl in [false, true] {
-            assert_eq!(move_key("down", rtl), Some("ArrowDown"));
-            assert_eq!(move_key("pageup", rtl), Some("PageUp"));
-            assert_eq!(move_key("home", rtl), Some("Home"));
-            assert_eq!(move_key("enter", rtl), None);
-            assert_eq!(move_key("a", rtl), None);
-        }
     }
 
     fn key(text: &'static str) -> Keystroke {
@@ -134,17 +109,17 @@ mod tests {
         let mut ahead = TypeAhead::default();
         let t0 = Instant::now();
         // From nothing, "a" goes to the first.
-        assert_eq!(ahead.find("a", t0, -1, &rows), Some(0));
+        assert_eq!(ahead.find("a", t0, None, &rows), Some(0));
         // "a" again within the pause cycles to the next a-name, round the end.
-        assert_eq!(ahead.find("a", t0, 0, &rows), Some(1));
-        assert_eq!(ahead.find("a", t0, 1, &rows), Some(3));
-        assert_eq!(ahead.find("a", t0, 3, &rows), Some(0));
+        assert_eq!(ahead.find("a", t0, Some(0), &rows), Some(1));
+        assert_eq!(ahead.find("a", t0, Some(1), &rows), Some(3));
+        assert_eq!(ahead.find("a", t0, Some(3), &rows), Some(0));
         // A different letter makes it a word: "av" finds avocado, starting from the current item.
         ahead.reset();
-        assert_eq!(ahead.find("a", t0, -1, &rows), Some(0));
-        assert_eq!(ahead.find("v", t0, 0, &rows), Some(3));
+        assert_eq!(ahead.find("a", t0, None, &rows), Some(0));
+        assert_eq!(ahead.find("v", t0, Some(0), &rows), Some(3));
         // Nothing starts with "avx".
-        assert_eq!(ahead.find("x", t0, 3, &rows), None);
+        assert_eq!(ahead.find("x", t0, Some(3), &rows), None);
     }
 
     #[test]
@@ -152,23 +127,26 @@ mod tests {
         let rows = rows(&["Alpha", "banana"]);
         let mut ahead = TypeAhead::default();
         let t0 = Instant::now();
-        assert_eq!(ahead.find("B", t0, -1, &rows), Some(1));
+        assert_eq!(ahead.find("B", t0, None, &rows), Some(1));
         // A second later (past the pause) "a" is a new word, not "ba".
-        assert_eq!(ahead.find("a", t0 + Duration::from_millis(1000), 1, &rows), Some(0));
+        assert_eq!(
+            ahead.find("a", t0 + Duration::from_millis(1000), Some(1), &rows),
+            Some(0)
+        );
         ahead.reset();
-        assert_eq!(ahead.find("a", t0, -1, &rows), Some(0));
+        assert_eq!(ahead.find("a", t0, None, &rows), Some(0));
     }
 
     #[test]
     fn arabic_names_are_found_by_their_first_letter() {
         let rows = rows(&["تقرير.pdf", "صلاة.mp3", "Report.txt"]);
         let mut ahead = TypeAhead::default();
-        assert_eq!(ahead.find("ص", Instant::now(), -1, &rows), Some(1));
+        assert_eq!(ahead.find("ص", Instant::now(), None, &rows), Some(1));
     }
 
     #[test]
     fn no_rows_find_nothing() {
         let mut ahead = TypeAhead::default();
-        assert_eq!(ahead.find("a", Instant::now(), -1, &Rows::empty()), None);
+        assert_eq!(ahead.find("a", Instant::now(), None, &Rows::empty()), None);
     }
 }

@@ -1164,7 +1164,7 @@ fn the_menu_key_opens_the_menu_at_the_focused_tiles_bottom_start_corner(cx: &mut
     env.press("shift-f10");
     let focused = env.grid.read_with(&env.visual, |grid, cx| {
         grid.snapshot(cx)
-            .and_then(|(rows, selection)| usize::try_from(FileGrid::focus_index(&rows, &selection)).ok())
+            .and_then(|(rows, selection)| FileGrid::focus_index(&rows, &selection))
     });
     let tile = focused.expect("a focused tile");
     let (want, got) = (corner(&mut env, tile, false), asked(&events).expect("a menu"));

@@ -2,8 +2,9 @@
 
 use super::{
     Context, FileEntry, FileGrid, FileGridEvent, Instant, KeyDownEvent, OPEN_AT_MOST, Path, Window, grid_move, i18n,
-    is_archive_file, is_recycled, keys, nearest_f32, point, px, saturating_usize,
+    is_archive_file, is_recycled, nearest_f32, point, px, saturating_usize,
 };
+use crate::components::cursor::cursor_move;
 use glint_model::location::Location;
 
 impl FileGrid {
@@ -22,14 +23,14 @@ impl FileGrid {
 
         // The arrows, the pages, Home and End.
         if !modifiers.alt
-            && let Some(key) = keys::move_key(&keystroke.key, i18n::is_rtl())
+            && let Some(step) = cursor_move(&keystroke.key, i18n::is_rtl())
         {
             let layout = self.layout_now();
             let at = Self::focus_index(&rows, &selection);
             let rows_on_screen = (f32::from(self.body.get().size.height) / layout.row_height.max(1.0)).floor();
             // One row of tiles less than the screen holds (at least one).
             let page = saturating_usize(rows_on_screen).saturating_sub(1).max(1);
-            if let Some(to) = grid_move(key, at, rows.len(), layout.cols, page) {
+            if let Some(to) = grid_move(step, at, rows.len(), layout.cols, page) {
                 cx.stop_propagation();
                 let Some(path) = rows.get(to).map(|entry| entry.path.clone()) else {
                     return;
@@ -168,7 +169,7 @@ impl FileGrid {
         let Some((rows, selection)) = self.snapshot(cx) else {
             return;
         };
-        let Some(at) = usize::try_from(Self::focus_index(&rows, &selection)).ok() else {
+        let Some(at) = Self::focus_index(&rows, &selection) else {
             return;
         };
         let (Some(entry), Some(metrics)) = (rows.get(at), self.metrics) else {

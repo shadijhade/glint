@@ -2,6 +2,7 @@
 
 use super::pointer::layout_rows;
 use super::{FileList, FileListEvent, OPEN_MANY_ASKS_ABOVE, ROW_HEIGHT};
+use crate::components::cursor::cursor_move;
 use crate::explorer::{NavOptions, Rows, ViewMode};
 use crate::kit::prelude::*;
 use glint_model::entries::{FileEntry, is_archive_file, is_recycled};
@@ -82,24 +83,8 @@ impl FileList {
 
         // Arrows, Home, End, PageUp, PageDown: with Shift they extend from the anchor; with Ctrl they only
         // move the cursor; alone they select the row they land on.
-        let dom_key = match key {
-            "up" => "ArrowUp",
-            "down" => "ArrowDown",
-            "left" => "ArrowLeft",
-            "right" => "ArrowRight",
-            "pageup" => "PageUp",
-            "pagedown" => "PageDown",
-            "home" => "Home",
-            "end" => "End",
-            _ => "",
-        };
-        if let Some(to) = grid_move(
-            dom_key,
-            at.map_or(-1, |i| i64::try_from(i).unwrap_or(i64::MAX)),
-            rows.len(),
-            1,
-            self.page(window),
-        ) {
+        let step = cursor_move(key, crate::i18n::is_rtl());
+        if let Some(to) = step.and_then(|step| grid_move(step, at, rows.len(), 1, self.page(window))) {
             self.go(&rows, to, modifiers.shift, ctrl, cx);
             cx.stop_propagation();
             return;

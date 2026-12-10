@@ -272,45 +272,55 @@ pub fn grid_columns(width: f32, tile: f32) -> usize {
     crate::num::saturating_usize((width / tile).floor().max(1.0))
 }
 
-/// Where a key moves the cursor in items laid out `cols` to a row (1 for the list), from `at` (-1 when nothing is
-/// focused), with `page` rows on screen; `None` for a key that doesn't move it. Left and Right step through the items
-/// (only in a grid), Up and Down go a row, and Down from above a short last row goes to its last item. Keys have the
-/// DOM's names ("`ArrowDown`", "`PageUp`"...).
+/// A key that moves the cursor through items laid out in rows: a list, one item to a row, or a grid.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Move {
+    /// To the next item, in reading order. Only in a grid: a list has nothing beside an item.
+    Next,
+    /// To the item before, in reading order. Only in a grid.
+    Previous,
+    /// A row up.
+    Up,
+    /// A row down; from above a short last row, to its last item.
+    Down,
+    /// A screen of rows up.
+    PageUp,
+    /// A screen of rows down.
+    PageDown,
+    /// To the first item.
+    Home,
+    /// To the last item.
+    End,
+}
+
+/// Where `step` moves the cursor in `count` items laid out `cols` to a row (1 for the list), from item `at` (none
+/// when nothing is focused), with `page` rows on screen. `None` when it moves nowhere: there are no items, or the
+/// step is sideways in a list. With nothing focused, a step lands on the first item, End on the last and a page down
+/// on the screen's last.
 #[must_use]
-pub fn grid_move(key: &str, at: i64, count: usize, cols: usize, page: usize) -> Option<usize> {
-    if count == 0 {
-        return None;
-    }
-    let wide = |n: usize| i64::try_from(n).unwrap_or(i64::MAX);
-    let last = wide(count) - 1;
-    let cols = wide(cols.max(1));
-    let page = wide(page);
-    let row = |i: i64| i / cols;
-    let to = |i: i64| usize::try_from(i.clamp(0, last)).ok();
-    match key {
-        "ArrowRight" => (cols > 1).then(|| at.saturating_add(1).min(last)).and_then(to),
-        "ArrowLeft" => (cols > 1).then(|| at.saturating_sub(1).max(0)).and_then(to),
-        "ArrowDown" => {
-            if at < 0 {
-                return Some(0);
-            }
-            if at.saturating_add(cols) <= last {
-                return to(at + cols);
-            }
-            if row(at) < row(last) { to(last) } else { to(at) }
-        }
-        "ArrowUp" => {
-            if at < 0 {
-                return Some(0);
-            }
-            if at - cols >= 0 { to(at - cols) } else { to(at) }
-        }
-        "PageDown" => to(at.saturating_add(page.saturating_mul(cols)).max(0).min(last)),
-        "PageUp" => to(at.saturating_sub(page.saturating_mul(cols)).max(0)),
-        "Home" => Some(0),
-        "End" => to(last),
-        _ => None,
-    }
+pub fn grid_move(step: Move, at: Option<usize>, count: usize, cols: usize, page: usize) -> Option<usize> {
+    let last = count.checked_sub(1)?;
+    let cols = cols.max(1);
+    let page = page.saturating_mul(cols);
+    let to = match (step, at) {
+        (Move::Next | Move::Previous, _) if cols == 1 => return None,
+        (Move::End, _) => last,
+        (Move::PageDown, None) => page.saturating_sub(1),
+        // Home, and any other step with nothing focused, lands on the first item.
+        (Move::Home, _) | (_, None) => 0,
+        (Move::Next, Some(at)) => at.saturating_add(1),
+        (Move::Previous, Some(at)) => at.saturating_sub(1),
+        (Move::Up, Some(at)) => at.checked_sub(cols).unwrap_or(at),
+        (Move::Down, Some(at)) => match at.checked_add(cols) {
+            Some(below) if below <= last => below,
+            // From above a short last row, to its last item.
+            _ if at / cols < last / cols => last,
+            _ => at,
+        },
+        (Move::PageUp, Some(at)) => at.saturating_sub(page),
+        (Move::PageDown, Some(at)) => at.saturating_add(page),
+    };
+    Some(to.min(last))
 }
 
 #[cfg(test)]
@@ -326,20 +336,20 @@ mod tests {
         row_height: 200.0,
     };
 
-    fn mv(key: &str, at: i64, cols: usize, count: usize) -> Option<usize> {
-        grid_move(key, at, count, cols, 2)
+    fn mv(step: Move, at: Option<usize>, cols: usize, count: usize) -> Option<usize> {
+        grid_move(step, at, count, cols, 2)
     }
-    fn m4(key: &str, at: i64) -> Option<usize> {
-        mv(key, at, 4, 10)
+    fn m4(step: Move, at: Option<usize>) -> Option<usize> {
+        mv(step, at, 4, 10)
     }
 
     #[test]
     fn grid_move_left_and_right() {
         let got = [
-            m4("ArrowRight", 3),
-            m4("ArrowLeft", 4),
-            m4("ArrowRight", 9),
-            m4("ArrowLeft", 0),
+            m4(Move::Next, Some(3)),
+            m4(Move::Previous, Some(4)),
+            m4(Move::Next, Some(9)),
+            m4(Move::Previous, Some(0)),
         ];
         assert_eq!(got, [Some(4), Some(3), Some(9), Some(0)]);
     }
@@ -347,10 +357,10 @@ mod tests {
     #[test]
     fn grid_move_down_into_the_short_last_row() {
         let got = [
-            m4("ArrowDown", 1),
-            m4("ArrowDown", 5),
-            m4("ArrowDown", 6),
-            m4("ArrowDown", 9),
+            m4(Move::Down, Some(1)),
+            m4(Move::Down, Some(5)),
+            m4(Move::Down, Some(6)),
+            m4(Move::Down, Some(9)),
         ];
         assert_eq!(got, [Some(5), Some(9), Some(9), Some(9)]);
     }
@@ -358,10 +368,10 @@ mod tests {
     #[test]
     fn grid_move_up_and_from_nothing() {
         let got = [
-            m4("ArrowUp", 9),
-            m4("ArrowUp", 2),
-            m4("ArrowDown", -1),
-            m4("ArrowRight", -1),
+            m4(Move::Up, Some(9)),
+            m4(Move::Up, Some(2)),
+            m4(Move::Down, None),
+            m4(Move::Next, None),
         ];
         assert_eq!(got, [Some(5), Some(2), Some(0), Some(0)]);
     }
@@ -369,34 +379,29 @@ mod tests {
     #[test]
     fn grid_move_pages_home_end() {
         let got = [
-            m4("PageDown", 1),
-            m4("PageDown", 4),
-            m4("PageUp", 9),
-            m4("Home", 6),
-            m4("End", 2),
+            m4(Move::PageDown, Some(1)),
+            m4(Move::PageDown, Some(4)),
+            m4(Move::PageUp, Some(9)),
+            m4(Move::Home, Some(6)),
+            m4(Move::End, Some(2)),
         ];
         assert_eq!(got, [Some(9), Some(9), Some(1), Some(0), Some(9)]);
     }
 
     #[test]
-    fn grid_move_other_keys_do_not_move() {
-        assert_eq!(m4("Enter", 2), None);
-    }
-
-    #[test]
     fn grid_move_list_is_one_column() {
         let got = [
-            mv("ArrowRight", 2, 1, 10),
-            mv("ArrowDown", 2, 1, 10),
-            mv("ArrowUp", 0, 1, 10),
-            mv("PageDown", -1, 1, 10),
+            mv(Move::Next, Some(2), 1, 10),
+            mv(Move::Down, Some(2), 1, 10),
+            mv(Move::Up, Some(0), 1, 10),
+            mv(Move::PageDown, None, 1, 10),
         ];
         assert_eq!(got, [None, Some(3), Some(0), Some(1)]);
     }
 
     #[test]
     fn grid_move_nothing_to_move_in() {
-        assert_eq!(grid_move("ArrowDown", -1, 0, 4, 2), None);
+        assert_eq!(grid_move(Move::Down, None, 0, 4, 2), None);
     }
 
     #[test]
