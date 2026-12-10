@@ -13,7 +13,8 @@ use super::nav::same_item;
 use super::ops_types::{
     ArchiveJob, BusyEvent, Failing, FileOp, JobKind, MoveItem, OpNotice, OtherPane, Performed, UndoAction, Working,
 };
-use super::types::{ExplorerEvent, NavOptions, TabId};
+use super::types::{ExplorerEvent, NavOptions, Notice, TabId};
+use glint_core::marks::carry::Uncarried;
 use glint_model::entries::child_path;
 use glint_model::format::plural;
 use glint_model::location::Location;
@@ -113,6 +114,30 @@ fn for_queue(op: &FileOp) -> Option<(JobKind, Vec<PathBuf>, PathBuf)> {
     };
     let in_place = sources.iter().any(|source| in_folder(source, dest));
     (!in_place).then(|| (kind, sources.clone(), dest.clone()))
+}
+
+/// What the person is told of the items whose marks didn't come along and stay where they were, with why for the
+/// first or for them all when they share it. None when every item's marks came along.
+fn marks_left(uncarried: &[Uncarried]) -> Option<String> {
+    let first = uncarried.first()?;
+    let (name, why) = (base_name(&first.source), first.why.to_string());
+    let said = if uncarried.len() == 1 {
+        crate::t!("The marks of “{name}” didn't come along: {why}", name = name, why = why)
+    } else if uncarried.iter().all(|left| left.why == first.why) {
+        crate::t!(
+            "The marks of {what} didn't come along: {why}",
+            what = plural(uncarried.len(), "item"),
+            why = why
+        )
+    } else {
+        crate::t!(
+            "The marks of {what} didn't come along. The first is “{name}”: {why}",
+            what = plural(uncarried.len(), "item"),
+            name = name,
+            why = why
+        )
+    };
+    Some(said.to_string())
 }
 
 /// A copy or move goes to the copy queue where Settings say copies do (it says what it did when it is done), if the
@@ -221,6 +246,9 @@ impl Explorer {
             FileOp::Delete { .. } | FileOp::Restore { .. } | FileOp::Purge { .. }
         ) {
             self.reload_recycle_bins(cx);
+        }
+        if let Some(said) = marks_left(&performed.uncarried) {
+            cx.emit(ExplorerEvent::Notice(Notice::Message(said)));
         }
     }
 

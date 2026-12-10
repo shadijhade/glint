@@ -110,6 +110,8 @@ pub struct Performed {
     pub completed: bool,
     /// One result per item asked for, in the order asked.
     pub items: Vec<ItemResult>,
+    /// The items copied or moved whose marks didn't come along. They stay where they were.
+    pub uncarried: Vec<glint_core::marks::carry::Uncarried>,
 }
 
 /// Files copied or cut, here or in File Explorer, as the clipboard holds them.

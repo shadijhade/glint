@@ -250,6 +250,7 @@ pub(super) fn apply(state: &mut State, op: &FileOp) -> Result<Performed, DiskErr
         return Ok(Performed {
             completed: false,
             items: Vec::new(),
+            uncarried: Vec::new(),
         });
     }
     let items = match op {
@@ -262,7 +263,11 @@ pub(super) fn apply(state: &mut State, op: &FileOp) -> Result<Performed, DiskErr
         FileOp::CopyInto { items } => place_back(state, items, Placing::Copy)?,
         FileOp::Purge { paths } => purge(state, paths),
     };
-    Ok(Performed { completed: true, items })
+    Ok(Performed {
+        completed: true,
+        items,
+        uncarried: Vec::new(),
+    })
 }
 
 /// Why an operation on the fake disk failed.

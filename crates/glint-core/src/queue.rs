@@ -18,7 +18,9 @@ pub(crate) use names::{clear_read_only, free_name};
 
 use crate::host::async_runtime::JoinError;
 use crate::host::{AppHandle, Event};
+use crate::marks::carry::Uncarried;
 use crate::remote::smb::Refusal;
+use glint_model::english;
 use glint_model::format::now_ms;
 use run::run;
 use std::collections::VecDeque;
@@ -74,6 +76,41 @@ pub struct Failure {
     pub path: String,
     /// What went wrong, as a sentence.
     pub error: String,
+}
+
+/// Tells `job` of each item whose marks didn't come along, once an item. A move carries an item's marks as its copy
+/// is made and again as its original goes, so `left` may name one twice.
+fn tell_left(job: &Job, kind: JobKind, left: &[Uncarried]) {
+    let mut told = std::collections::HashSet::new();
+    let failures: Vec<Failure> = left
+        .iter()
+        .filter(|left| told.insert(left.source.as_str()))
+        .map(|left| Failure::marks_left(kind, left))
+        .collect();
+    if !failures.is_empty() {
+        job.set(|v| v.errors.extend(failures));
+    }
+}
+
+impl Failure {
+    /// What a job of `kind` says of an item whose marks didn't come along, named by the item as it was.
+    fn marks_left(kind: JobKind, left: &Uncarried) -> Failure {
+        let why = left.why.to_string();
+        let error = match kind {
+            JobKind::Copy => crate::said(
+                english!("Copied, but its marks didn't come along: {why}"),
+                &[("why", &why)],
+            ),
+            JobKind::Move => crate::said(
+                english!("Moved, but its marks didn't come along: {why}"),
+                &[("why", &why)],
+            ),
+        };
+        Failure {
+            path: left.source.clone(),
+            error,
+        }
+    }
 }
 
 /// An item made where it was copied or moved to: Undo's way back.

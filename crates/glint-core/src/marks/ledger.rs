@@ -171,7 +171,7 @@ impl Ledger {
     }
 
     /// [`open`](Ledger::open), reading at most `max` bytes of the file and writing it to hold at most as many.
-    fn open_capped(path: Option<PathBuf>, max: usize) -> Ledger {
+    pub(super) fn open_capped(path: Option<PathBuf>, max: usize) -> Ledger {
         let mut ledger = Ledger {
             path,
             lines: HashMap::new(),
@@ -348,12 +348,12 @@ impl Ledger {
 
     /// Every line under the folder `from` (any depth, by key prefix, so `C:\\a\\b` never reaches `C:\\a\\bc`) goes to the
     /// same place under `to`: moved when `moved`, copied when not. Each keeps its marks, `why`, `at` and `rest`.
-    /// The caller saves once.
-    pub fn carry_under(&mut self, from: &str, to: &str, moved: bool) {
+    /// Gives how many lines went. The caller saves once.
+    pub fn carry_under(&mut self, from: &str, to: &str, moved: bool) -> usize {
         let prefix = path_key(from);
         let to = to.trim_end_matches(['\\', '/']);
         if prefix.is_empty() || prefix == path_key(to) {
-            return;
+            return 0;
         }
         let under: Vec<Line> = self
             .lines
@@ -364,6 +364,7 @@ impl Ledger {
             })
             .map(|(_, l)| l.clone())
             .collect();
+        let count = under.len();
         for line in under {
             // The name's own case below the folder is kept: skip as many chars as the prefix has bytes in lower case.
             let mut seen = 0;
@@ -382,6 +383,7 @@ impl Ledger {
             }
             self.set(Line { name, ..line });
         }
+        count
     }
 
     /// Takes `path`'s line out, and gives it back.

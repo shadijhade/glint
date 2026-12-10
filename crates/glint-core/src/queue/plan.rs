@@ -2,6 +2,7 @@
 //! checks that the destination has room for them.
 
 use super::{Failure, Job, Made, Step};
+use crate::marks::carry::Uncarried;
 use glint_model::format::format_size;
 use glint_model::paths::into_text;
 use std::path::{Path, PathBuf};
@@ -69,9 +70,10 @@ pub(super) fn plan(
     (steps, folders)
 }
 
-/// Renames each item into `dest`, at once; the ones that can't be (or whose name is taken) are what's left to copy.
-pub(super) fn move_within_drive(job: &Job, sources: Vec<String>, dest: &Path) -> Vec<String> {
-    let mut left = Vec::new();
+/// Renames each item into `dest`, at once. Gives what's left to copy (the items that can't be renamed, or whose name is
+/// taken) and the items whose marks didn't come along, for the job to tell when it has ended.
+pub(super) fn move_within_drive(job: &Job, sources: Vec<String>, dest: &Path) -> (Vec<String>, Vec<Uncarried>) {
+    let (mut left, mut uncarried) = (Vec::new(), Vec::new());
     for source in sources {
         let Some(name) = Path::new(&source).file_name() else {
             continue;
@@ -86,13 +88,13 @@ pub(super) fn move_within_drive(job: &Job, sources: Vec<String>, dest: &Path) ->
             Ok(()) => {
                 // Undo's list and marks both take a path as text.
                 let to = into_text(to);
-                crate::marks::carry::carry_one(&source, &to, true);
+                uncarried.extend(crate::marks::carry::carry_one(&source, &to, true));
                 job.set(|v| v.made.push(Made { from: source, to }));
             }
             Err(_) => left.push(source),
         }
     }
-    left
+    (left, uncarried)
 }
 
 /// Whether `dest` has the room `total` bytes need; when it hasn't, the job says so.

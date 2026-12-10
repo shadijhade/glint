@@ -5,7 +5,8 @@ use super::copy::{copy_file, copy_plain};
 use super::names::{ask, clear_read_only, free_name};
 use super::plan::{enough_room, item_root, move_within_drive, plan};
 use super::verify::same;
-use super::{Answer, Failure, FileError, Job, JobKind, JobState, Made, Step, finish};
+use super::{Answer, Failure, FileError, Job, JobKind, JobState, Made, Step, finish, tell_left};
+use crate::marks::carry::Uncarried;
 use glint_model::format::now_ms;
 use glint_model::num::nearest_f64;
 use glint_model::paths::into_text;
@@ -28,11 +29,12 @@ pub(super) fn run(job: &Job) {
         v.state = JobState::Planning;
         v.started = Some(now_ms());
     });
-    // A move within a drive: each item renamed into place, at once.
-    let sources = if kind == JobKind::Move {
+    // A move within a drive: each item renamed into place, at once. The items whose marks didn't come along are told
+    // once the job has ended, so they don't make a job that moved everything a failed one.
+    let (sources, renamed_left) = if kind == JobKind::Move {
         move_within_drive(job, sources, &dest)
     } else {
-        sources
+        (sources, Vec::new())
     };
     let mut failures = Vec::new();
     let (steps, folders) = plan(&sources, &dest, &mut failures);
@@ -44,6 +46,7 @@ pub(super) fn run(job: &Job) {
         v.state = JobState::Copying;
     });
     if !enough_room(job, &sources, &dest, total) {
+        tell_left(job, kind, &renamed_left);
         return finish(job, JobState::Failed);
     }
     // What each item made there: a folder that wasn't there is Undo's to take back whole; a file, or
@@ -75,6 +78,7 @@ pub(super) fn run(job: &Job) {
         copies: Copies::default(),
         done: Arc::new(AtomicU64::new(0)),
     };
+    work.copies.keep_left(renamed_left);
     for (_, folder) in &work.folders {
         if let Err(e) = std::fs::create_dir_all(folder) {
             job.set(|v| {
@@ -86,24 +90,17 @@ pub(super) fn run(job: &Job) {
         }
     }
     let Some(todo) = work.ask_names() else {
-        return finish(job, JobState::Cancelled);
+        return work.end(JobState::Cancelled);
     };
     // Small files go several at a time (where Windows' own copy goes one by one, a folder of thousands of
     // small files is mostly waiting on each file's opening and closing); big ones one at a time after, at
     // the drive's full speed, with progress inside each.
     let (small, large): (Todo, Todo) = todo.into_iter().partition(|(i, _)| work.steps[*i].size < SMALL_FILE);
     if !work.copy_small(&small) || !work.copy_large(&large) {
-        return finish(job, JobState::Cancelled);
+        return work.end(JobState::Cancelled);
     }
     work.list_made_and_remove_originals();
-    // Before the job says it is done, so what shows the copies next shows their marks.
-    work.copies.carry();
-    let state = if job.view().errors.is_empty() || job.view().files_done > 0 {
-        JobState::Done
-    } else {
-        JobState::Failed
-    };
-    finish(job, state);
+    work.end_done();
 }
 
 /// A job being copied: what it copies and what has been made so far.
@@ -124,6 +121,27 @@ struct Work<'a> {
 }
 
 impl Work<'_> {
+    /// Ends the job as `state`. Before the job says it ended, the copies get their marks, so what shows them next
+    /// shows their marks, and each item whose marks didn't come along is among its failures, once.
+    fn end(&self, state: JobState) {
+        self.copies.carry();
+        tell_left(self.job, self.kind, &self.copies.take_left());
+        finish(self.job, state);
+    }
+
+    /// Ends a job that ran to its end, as done when anything was copied or nothing failed, else as failed.
+    fn end_done(&self) {
+        let state = {
+            let view = self.job.view();
+            if view.errors.is_empty() || view.files_done > 0 {
+                JobState::Done
+            } else {
+                JobState::Failed
+            }
+        };
+        self.end(state);
+    }
+
     /// Asks about the names that are taken: the files left to copy, each with where it goes. None when the job
     /// was cancelled.
     fn ask_names(&self) -> Option<Vec<(usize, PathBuf)>> {
@@ -355,7 +373,7 @@ impl Work<'_> {
             .iter()
             .map(|(from, to)| (into_text(from), into_text(to)))
             .collect();
-        crate::marks::carry::carry(&made_folders, false);
+        copies.keep_left(crate::marks::carry::carry(&made_folders, false));
         // Undo's list: a new folder whole, else each file made (with where it came from).
         for (i, source) in self.sources.iter().enumerate() {
             let root = item_root(dest, source);
@@ -393,7 +411,7 @@ impl Work<'_> {
                         }),
                     }
                 }
-                crate::marks::carry::carry_files(&gone, true);
+                copies.keep_left(crate::marks::carry::carry_files(&gone, true));
                 if Path::new(source).is_dir() {
                     remove_empty(Path::new(source));
                 }
@@ -467,29 +485,49 @@ impl<'a> SmallProgress<'a> {
 /// them (`marks::carry`): some hundreds at a time, and when the job ends however it ends. One file at a time
 /// would write a folder's `.glint-marks` again for every file in it. The pairs are text, which marks take.
 #[derive(Default)]
-struct Copies(Mutex<Vec<(String, String)>>);
+struct Copies {
+    pairs: Mutex<Vec<(String, String)>>,
+    /// The items whose marks didn't come along, for the job to tell when it ends.
+    left: Mutex<Vec<Uncarried>>,
+}
 
 impl Copies {
     const AT_ONCE: usize = 512;
 
     fn add(&self, from: &Path, to: &Path) {
         let full = {
-            let mut pairs = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut pairs = self.pairs.lock().unwrap_or_else(PoisonError::into_inner);
             pairs.push((into_text(from), into_text(to)));
             (pairs.len() >= Self::AT_ONCE).then(|| std::mem::take(&mut *pairs))
         };
         if let Some(pairs) = full {
-            crate::marks::carry::carry_files(&pairs, false);
+            self.keep_left(crate::marks::carry::carry_files(&pairs, false));
         }
     }
 
     fn carry(&self) {
-        let pairs = std::mem::take(&mut *self.0.lock().unwrap_or_else(PoisonError::into_inner));
-        crate::marks::carry::carry_files(&pairs, false);
+        let pairs = std::mem::take(&mut *self.pairs.lock().unwrap_or_else(PoisonError::into_inner));
+        if !pairs.is_empty() {
+            self.keep_left(crate::marks::carry::carry_files(&pairs, false));
+        }
+    }
+
+    /// Keeps the items whose marks didn't come along.
+    fn keep_left(&self, left: Vec<Uncarried>) {
+        if !left.is_empty() {
+            self.left.lock().unwrap_or_else(PoisonError::into_inner).extend(left);
+        }
+    }
+
+    /// The items whose marks didn't come along, taken.
+    fn take_left(&self) -> Vec<Uncarried> {
+        std::mem::take(&mut *self.left.lock().unwrap_or_else(PoisonError::into_inner))
     }
 }
 
 impl Drop for Copies {
+    /// Every way a job ends carries first (`Work::end`), so pairs are left only when its thread unwinds. Their marks
+    /// still follow, and no job is left to tell.
     fn drop(&mut self) {
         self.carry();
     }

@@ -6,14 +6,54 @@
 //!
 //! The faces: [`carry`] for a batch of files and folders, [`carry_files`] for the queue's files, [`carry_one`]
 //! for one item, and [`taken`] and [`given`] for what is made in the place of another (read before the
-//! original goes, written to what takes its place).
+//! original goes, written to what takes its place). The first three name each item whose marks didn't come along.
 
 use super::{Change, Marks, Sidecars, World, beside, caps, find, ledger, line_in, sidecar, split, streams, work};
+use glint_model::english;
+use glint_model::marks::NotMarked;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
+
+/// An item whose marks didn't come along to where it was copied or moved. They stay where they were.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Uncarried {
+    /// The item as it was asked for, as text.
+    pub source: String,
+    /// Where it went, as text.
+    pub destination: String,
+    /// Why its marks didn't come along.
+    pub why: NotCarried,
+}
+
+/// Why an item's marks didn't come along, said in the interface's language. The error's text from Windows that some
+/// carry is in Windows' language.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum NotCarried {
+    /// The `.glint-marks` beside the original, which may hold its marks, couldn't be read.
+    Unread {
+        /// The kind of the error reading it gave.
+        kind: std::io::ErrorKind,
+        /// The error's text.
+        message: String,
+    },
+    /// The marks couldn't be kept where the item went.
+    Refused(NotMarked),
+}
+
+impl std::fmt::Display for NotCarried {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            NotCarried::Unread { message, .. } => f.write_str(&crate::said(
+                english!("The marks file beside the original couldn't be read: {message}"),
+                &[("message", message)],
+            )),
+            NotCarried::Refused(why) => why.fmt(f),
+        }
+    }
+}
 
 /// Whether the volume of `path` keeps streams, as `caps::has_streams` says, remembered by folder for a few seconds:
 /// the queue asks it of two paths for every file it copies, and a folder's files are all on one volume
@@ -60,20 +100,23 @@ fn real<R>(f: impl FnOnce(&World<'_>) -> R) -> R {
 }
 
 /// After Glint copied (`moved` false) or moved or renamed (`moved` true) each `(source, destination)` pair: a
-/// file's marks where the homes differ, a folder's own always. Never fails: a pair that can't be read or
-/// written is left.
-pub fn carry(pairs: &[(String, String)], moved: bool) {
-    real(|w| carry_in(pairs, moved, true, w));
+/// file's marks where the homes differ, a folder's own always. Gives the pairs whose marks didn't come along and stay
+/// where they were, for the caller to tell.
+#[must_use = "the person is to be told of marks that didn't come along"]
+pub fn carry(pairs: &[(String, String)], moved: bool) -> Vec<Uncarried> {
+    real(|w| carry_in(pairs, moved, true, w))
 }
 
 /// [`carry`] for pairs known to be files (the queue's): no pair is looked at to tell whether it is a folder.
-pub fn carry_files(pairs: &[(String, String)], moved: bool) {
-    real(|w| carry_in(pairs, moved, false, w));
+#[must_use = "the person is to be told of marks that didn't come along"]
+pub fn carry_files(pairs: &[(String, String)], moved: bool) -> Vec<Uncarried> {
+    real(|w| carry_in(pairs, moved, false, w))
 }
 
 /// One pair (`carry` of a list of one).
-pub fn carry_one(source: &str, destination: &str, moved: bool) {
-    carry(&[(source.to_string(), destination.to_string())], moved);
+#[must_use = "the person is to be told of marks that didn't come along"]
+pub fn carry_one(source: &str, destination: &str, moved: bool) -> Vec<Uncarried> {
+    carry(&[(source.to_string(), destination.to_string())], moved)
 }
 
 /// The marks of an original about to be recycled (or otherwise replaced), to hand to `given`.
@@ -93,10 +136,22 @@ fn given_in(made: &str, marks: &Marks, w: &World<'_>) {
     }
 }
 
+/// An item whose marks stay where they were, and why.
+fn left(source: &str, destination: &str, why: NotCarried) -> Uncarried {
+    Uncarried {
+        source: source.to_string(),
+        destination: destination.to_string(),
+        why,
+    }
+}
+
 /// `folders`: some pairs may be folders (each destination is looked at to tell).
-fn carry_in(pairs: &[(String, String)], moved: bool, folders: bool, w: &World<'_>) {
+fn carry_in(pairs: &[(String, String)], moved: bool, folders: bool, w: &World<'_>) -> Vec<Uncarried> {
     let sidecars = Sidecars::default();
+    let mut uncarried: Vec<Uncarried> = Vec::new();
     let mut puts: Vec<(String, Change)> = Vec::new();
+    // The source of each put, in the same order.
+    let mut put_from: Vec<&str> = Vec::new();
     // Each put's destination with the source whose line goes once it is written (a move only).
     let mut after: Vec<(String, String)> = Vec::new();
     let mut seen: HashSet<&str> = HashSet::new();
@@ -115,45 +170,83 @@ fn carry_in(pairs: &[(String, String)], moved: bool, folders: bool, w: &World<'_
         if std::fs::symlink_metadata(dest).is_err() {
             continue;
         }
-        let marks = find(source, w, &sidecars).marks;
-        if marks.is_empty() {
+        let found = find(source, w, &sidecars);
+        // The source's marks may be on a line of a `.glint-marks` that can't be read, so none are carried and its lines
+        // stay where they are.
+        if let Some(error) = found.unread {
+            let why = NotCarried::Unread {
+                kind: error.kind(),
+                message: error.to_string(),
+            };
+            uncarried.push(left(source, dest, why));
+            continue;
+        }
+        if found.marks.is_empty() {
             continue;
         }
         // Marks the destination's streams already hold came with the file: they stay.
         let written = streams::read(Path::new(dest)).is_some();
         if !written {
-            puts.push((dest.clone(), Change::Put(marks)));
+            puts.push((dest.clone(), Change::Put(found.marks)));
+            put_from.push(source);
         }
         if moved {
             after.push((if written { String::new() } else { dest.clone() }, source.clone()));
         }
     }
     if !dirs.is_empty() && !w.ledger_empty() {
-        let mut ledger = w.ledger();
-        for (source, dest) in dirs {
-            ledger.carry_under(source, dest, moved);
-        }
-        ledger.save_or_note();
+        uncarried.extend(carry_under(&dirs, moved, w));
     }
-    let wrote: HashSet<String> = if puts.is_empty() {
-        HashSet::new()
-    } else {
-        work(puts, w)
-            .into_iter()
-            .filter(|o| o.after.is_ok())
-            .map(|o| o.path)
-            .collect()
-    };
+    let mut wrote: HashSet<String> = HashSet::new();
+    if !puts.is_empty() {
+        for (outcome, source) in work(puts, w).into_iter().zip(put_from) {
+            match outcome.after {
+                Ok(_) => {
+                    wrote.insert(outcome.path);
+                }
+                Err(why) => uncarried.push(left(source, &outcome.path, NotCarried::Refused(why))),
+            }
+        }
+    }
+    take_sources(&after, &wrote, &sidecars, w);
+    uncarried
+}
 
-    // A move: the source's line goes from its folder's sidecar (one write a folder) and from the ledger.
+/// The ledger's lines under each folder of `dirs` go under the folder it became; gives the folders whose lines stay
+/// under the source, as the ledger couldn't be saved.
+fn carry_under(dirs: &[(&str, &str)], moved: bool, w: &World<'_>) -> Vec<Uncarried> {
+    let mut ledger = w.ledger();
+    let carried: Vec<&(&str, &str)> = dirs
+        .iter()
+        .filter(|(source, dest)| ledger.carry_under(source, dest, moved) > 0)
+        .collect();
+    // A save that fails drops the change.
+    match ledger.save() {
+        Ok(()) => Vec::new(),
+        Err(error) => {
+            let why = NotMarked::Ledger {
+                kind: error.kind(),
+                message: error.to_string(),
+            };
+            carried
+                .into_iter()
+                .map(|(source, dest)| left(source, dest, NotCarried::Refused(why.clone())))
+                .collect()
+        }
+    }
+}
+
+/// After a move, each source's line goes from its folder's sidecar (one write a folder) and from the ledger, once its
+/// marks are written where it went (`wrote`) or came with it (an empty destination in `after`).
+fn take_sources(after: &[(String, String)], wrote: &HashSet<String>, sidecars: &Sidecars, w: &World<'_>) {
     let mut lines: HashMap<OsString, (PathBuf, Vec<(String, Marks)>)> = HashMap::new();
     let mut ledger_gone: Vec<&str> = Vec::new();
-    for (dest, source) in &after {
+    for (dest, source) in after {
         if !dest.is_empty() && !wrote.contains(dest) {
             continue; // not written: the source's line is all that is left of them
         }
         if let Some((folder, name)) = split(source)
-            && line_in(&sidecar(&sidecars, &folder), &name).is_some()
+            && line_in(&sidecar(sidecars, &folder), &name).is_some()
         {
             lines
                 .entry(crate::fsx::lowercase(folder.as_os_str()))
@@ -446,7 +539,7 @@ mod tests {
             carry_in(&[], moved, true, &world(&l, &no));
             carry_in(&pairs, moved, true, &world(&l, &no));
         }
-        carry(&[], true);
+        assert_eq!(carry(&[], true), []);
         assert_eq!(std::fs::read(src.join(".glint-marks")).unwrap(), planted);
         assert!(!dst.join(".glint-marks").exists());
         assert!(l.lock().unwrap().is_empty());
@@ -541,6 +634,107 @@ mod tests {
         assert!(g.get(&to.join("x.txt").to_string_lossy()).is_some());
         assert!(g.get(&inbc).is_some(), "bc is not under b");
         assert_eq!(g.lines().count(), 2);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Whether `left` names only the pair `(source, destination)`, for the reason `why` tells.
+    fn names_only(left: &[Uncarried], source: &str, destination: &str, why: impl Fn(&NotCarried) -> bool) -> bool {
+        matches!(left, [one] if one.source == source && one.destination == destination && why(&one.why))
+    }
+
+    /// The `.glint-marks` that may hold the original's marks can't be read, so none come along, its line stays and the
+    /// item is named. They were left behind without a word.
+    #[test]
+    fn marks_behind_a_sidecar_that_cannot_be_read_stay_where_they_are_and_the_item_is_named() {
+        use std::io::ErrorKind;
+        let (src, dst) = (folder(), folder());
+        let l = ledger_in(&dst);
+        let a = file(&src, "a.txt");
+        beside::change(&src, &[("a.txt".into(), marked("Red"))], 5).unwrap();
+        let sidecar = src.join(".glint-marks");
+        let planted = std::fs::read(&sidecar).unwrap();
+        let copy = file(&dst, "a.txt");
+        // Everyone (S-1-1-0) may delete it but not read it, as on a share where another account wrote it.
+        crate::testing::icacls(&sidecar, &["/deny", "*S-1-1-0:(RD)"]);
+        let copied = carry_in(&[pair(&a, &copy)], false, true, &world(&l, &no));
+        let moved = carry_in(&[pair(&a, &copy)], true, true, &world(&l, &no));
+        crate::testing::icacls(&sidecar, &["/remove:d", "*S-1-1-0"]);
+        let unread = |why: &NotCarried| {
+            matches!(
+                why,
+                NotCarried::Unread {
+                    kind: ErrorKind::PermissionDenied,
+                    ..
+                }
+            )
+        };
+        assert!(names_only(&copied, &a, &copy, unread), "{copied:?}");
+        assert!(names_only(&moved, &a, &copy, unread), "{moved:?}");
+        assert_eq!(std::fs::read(&sidecar).unwrap(), planted);
+        assert!(!dst.join(".glint-marks").exists());
+        assert!(l.lock().unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(&src);
+        let _ = std::fs::remove_dir_all(&dst);
+    }
+
+    /// Where the item went, its folder's `.glint-marks` can't be read, so its marks can't be kept there, the
+    /// original's line stays and the item is named. They were left behind without a word.
+    #[test]
+    fn marks_the_destination_refuses_stay_with_the_original_and_the_item_is_named() {
+        let (src, dst) = (folder(), folder());
+        let l = ledger_in(&src);
+        let a = file(&src, "a.txt");
+        beside::change(&src, &[("a.txt".into(), marked("Red"))], 5).unwrap();
+        let copy = file(&dst, "a.txt");
+        file(&dst, "other.txt");
+        beside::change(&dst, &[("other.txt".into(), marked("Blue"))], 5).unwrap();
+        let theirs = dst.join(".glint-marks");
+        let planted = std::fs::read(&theirs).unwrap();
+        crate::testing::icacls(&theirs, &["/deny", "*S-1-1-0:(RD)"]);
+        let left = carry_in(&[pair(&a, &copy)], true, true, &world(&l, &no));
+        crate::testing::icacls(&theirs, &["/remove:d", "*S-1-1-0"]);
+        let refused = |why: &NotCarried| matches!(why, NotCarried::Refused(NotMarked::Beside { .. }));
+        assert!(names_only(&left, &a, &copy, refused), "{left:?}");
+        assert_eq!(
+            beside_label(&src, "a.txt").as_deref(),
+            Some("Red"),
+            "the original keeps its line"
+        );
+        assert_eq!(std::fs::read(&theirs).unwrap(), planted);
+        assert!(l.lock().unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(&src);
+        let _ = std::fs::remove_dir_all(&dst);
+    }
+
+    /// The ledger's lines under a folder that can't be saved under its new path stay under the old one, and the
+    /// folder is named. The marks of the items in it were left behind without a word.
+    #[test]
+    fn a_folders_ledger_lines_that_cannot_be_saved_under_its_new_path_stay_and_the_folder_is_named() {
+        let dir = folder();
+        let (old, new) = (dir.join("old"), dir.join("a folder with a longer name"));
+        std::fs::create_dir(&old).unwrap();
+        let inside = old.join("x.txt").to_string_lossy().into_owned();
+        let file = dir.join("marks.jsonl");
+        let mut first = Ledger::open(Some(file.clone()));
+        first.put(&inside, &marked("Red"), glint_model::marks::Why::Away, 1);
+        first.save().unwrap();
+        // Room for the line under the old path, and not under the new one.
+        let room = usize::try_from(std::fs::metadata(&file).unwrap().len()).unwrap() + 10;
+        let l = Mutex::new(Ledger::open_capped(Some(file.clone()), room));
+        std::fs::rename(&old, &new).unwrap();
+        let (old, new) = (old.to_string_lossy(), new.to_string_lossy());
+        let left = carry_in(&[pair(&old, &new)], true, true, &world(&l, &no));
+        let unsaved = |why: &NotCarried| {
+            matches!(
+                why,
+                NotCarried::Refused(NotMarked::Ledger { kind, .. }) if *kind == std::io::ErrorKind::FileTooLarge
+            )
+        };
+        assert!(names_only(&left, &old, &new, unsaved), "{left:?}");
+        assert!(
+            l.lock().unwrap().get(&inside).is_some(),
+            "the line stays under the old path"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

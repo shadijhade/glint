@@ -4,10 +4,13 @@
 use super::{Sidecars, World, find, real};
 use crate::fsx::{lowercase, trim_end_separators};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use glint_model::english;
+use glint_model::format::plural;
 use glint_model::marks::lines::{Export, Line, write_export};
 use glint_model::marks::xyplorer::{self, XyItem};
 use glint_model::marks::{BESIDE_NAME, Label, MAX_LABELS, Marks, label_of};
 use glint_model::paths::into_text;
+use rayon::iter::Either;
 use rayon::prelude::*;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -35,12 +38,41 @@ pub enum Error {
     /// The file would be outside the folder to export (named here) and every folder above it.
     #[error("Keep the file in “{0}” or a folder above it: the paths in it are written from where it is")]
     Outside(String),
+    /// The marks of these items may be on lines of `.glint-marks` files that can't be read. Nothing was written, as
+    /// the file would leave them out without a word.
+    #[error("{}", unread_words(.items, .error))]
+    Unread {
+        /// The items, as text.
+        items: Vec<String>,
+        /// Why the first one's `.glint-marks` couldn't be read.
+        error: Arc<std::io::Error>,
+    },
     /// The file couldn't be written.
     #[error(transparent)]
     Io(#[from] std::io::Error),
     /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
+}
+
+/// What [`Error::Unread`] says, naming the first item by its path with how many there are and why.
+fn unread_words(items: &[String], error: &std::io::Error) -> String {
+    let (first, message) = (items.first().map_or("", String::as_str), error.to_string());
+    if items.len() > 1 {
+        crate::said(
+            english!("Couldn't read the marks of {what}, among them “{path}”, so nothing was exported: {message}"),
+            &[
+                ("what", &plural(items.len(), "item")),
+                ("path", first),
+                ("message", &message),
+            ],
+        )
+    } else {
+        crate::said(
+            english!("Couldn't read the marks of “{path}”, so nothing was exported: {message}"),
+            &[("path", first), ("message", &message)],
+        )
+    }
 }
 
 /// The color of a label XYplorer's file gets for a label this PC's list lacks.
@@ -53,7 +85,8 @@ const XY_GRAY: u32 = 0xB5_B5B5;
 /// # Errors
 ///
 /// `Error::Stopped` when `stop` is set, `TagDat` when `to` is XYplorer's own tag.dat, `Outside` when `to` isn't in
-/// `root` or a folder above it, and an I/O error when the file can't be written. Also when the task fails.
+/// `root` or a folder above it, `Unread` when an item's marks may be in a `.glint-marks` that can't be read, and an
+/// I/O error when the file can't be written. Also when the task fails.
 pub async fn marks_export_with(
     root: PathBuf,
     to: PathBuf,
@@ -218,9 +251,10 @@ fn export_in(
     }
     let items = walk(&root, stop)?;
 
-    // The marks of each item, from the first home that has any; a folder's sidecar is read once.
+    // The marks of each item, from the first home that has any; a folder's sidecar is read once. An item whose marks
+    // may be on a line of a sidecar that can't be read is kept apart, with why.
     let sidecars = Sidecars::default();
-    let mut found: Vec<(String, Marks)> = items
+    let (mut found, unread): (Vec<_>, Vec<_>) = items
         .par_iter()
         .filter_map(|p| {
             if stopped() {
@@ -234,12 +268,21 @@ fn export_in(
                 .map(|c| into_text(c.as_os_str()))
                 .collect::<Vec<_>>();
             // Marks take a path as text.
-            let marks = find(&into_text(p), w, &sidecars).marks;
-            (!marks.is_empty()).then(|| (with_lead(&lead, &rel.join("\\")), marks))
+            let path = into_text(p);
+            let got = find(&path, w, &sidecars);
+            if let Some(error) = got.unread {
+                return Some(Either::Right((path, error)));
+            }
+            (!got.marks.is_empty()).then(|| Either::Left((with_lead(&lead, &rel.join("\\")), got.marks)))
         })
-        .collect();
+        .partition_map(|read| read);
     if stopped() {
         return Err(Error::Stopped);
+    }
+    if let Some((_, error)) = unread.first() {
+        let error = Arc::clone(error);
+        let items = unread.into_iter().map(|(path, _)| path).collect();
+        return Err(Error::Unread { items, error });
     }
 
     // What waits in the ledger for an item that isn't there.
@@ -556,6 +599,50 @@ mod tests {
         assert_eq!(rest_under("C:\\Docs", "C:\\Docs2\\a"), None);
         let _ = std::fs::remove_dir_all(&top);
         let _ = std::fs::remove_dir_all(&out);
+    }
+
+    /// An item whose marks may be on a line of a `.glint-marks` that can't be read is named, and nothing is written.
+    /// The export left it out without a word.
+    #[test]
+    fn an_item_behind_a_sidecar_that_cannot_be_read_is_named_and_nothing_is_written() {
+        let (root, out) = (folder(), folder());
+        let l = ledger_in(&out);
+        let w = world(&l);
+        mark(&w, &file(&root, "a.txt"), marks("Red", &[], None));
+        let hidden = file(&root, "d\\b.txt");
+        mark(&w, &hidden, marks("Blue", &[], None));
+        let sidecar = root.join("d").join(BESIDE_NAME);
+        let to = root.join("e.jsonl");
+        // Everyone (S-1-1-0) may delete it but not read it, as on a share where another account wrote it.
+        crate::testing::icacls(&sidecar, &["/deny", "*S-1-1-0:(RD)"]);
+        let got = export_in(&root, &to, Format::Glint, &two_labels(), &AtomicBool::new(false), &w);
+        crate::testing::icacls(&sidecar, &["/remove:d", "*S-1-1-0"]);
+        assert!(
+            matches!(&got, Err(Error::Unread { items, error })
+                if *items == [hidden.clone()] && error.kind() == std::io::ErrorKind::PermissionDenied),
+            "{got:?}"
+        );
+        assert!(!to.exists() && !temp_in(&root));
+        // Readable again, it is written whole.
+        assert_eq!(run(&root, &to, Format::Glint, &two_labels(), &w), Ok(2));
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&out);
+    }
+
+    #[test]
+    fn what_an_export_that_left_items_out_says_names_the_first_and_how_many() {
+        let unread = |items: &[&str]| Error::Unread {
+            items: items.iter().map(ToString::to_string).collect(),
+            error: Arc::new(std::io::Error::other("Access is denied.")),
+        };
+        assert_eq!(
+            unread(&["C:\\d\\b.txt"]).to_string(),
+            "Couldn't read the marks of “C:\\d\\b.txt”, so nothing was exported: Access is denied."
+        );
+        assert_eq!(
+            unread(&["C:\\d\\b.txt", "C:\\d\\c.txt"]).to_string(),
+            "Couldn't read the marks of 2 items, among them “C:\\d\\b.txt”, so nothing was exported: Access is denied."
+        );
     }
 
     #[test]

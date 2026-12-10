@@ -98,6 +98,8 @@ pub struct Performed {
     pub completed: bool,
     /// What became of each item asked for.
     pub items: Vec<Done>,
+    /// The items copied or moved whose marks didn't come along. They stay where they were.
+    pub uncarried: Vec<crate::marks::carry::Uncarried>,
 }
 
 /// Says what became of each item, for undoing it. Nothing is written into a zip or 7z archive, or

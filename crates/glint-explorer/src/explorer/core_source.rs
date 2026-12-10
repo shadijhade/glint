@@ -216,6 +216,7 @@ impl Source for CoreSource {
                         to: item.to,
                     })
                     .collect(),
+                uncarried: done.uncarried,
             })
         })
     }

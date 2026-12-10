@@ -87,6 +87,12 @@ use proc::{Lanes, Slot};
 use std::path::Path;
 use text_search::text_ticket;
 
+/// `text` in the interface's language with its `{name}` parts filled from `vars`, for the words a `Display` gives the
+/// window. Where `text` is written it is marked `english!` for the translators' list.
+pub(crate) fn said(text: &str, vars: &[(&str, &str)]) -> String {
+    glint_model::i18n::t(glint_model::i18n::current(), text, vars).into_owned()
+}
+
 /// The work in flight: the ripgrep text search, and each tab's file search (fd and the index) and
 /// sizing worker (pdu's engine, sizes.rs) measuring folder sizes or a disk-usage map.
 #[derive(Default)]

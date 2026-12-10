@@ -1996,3 +1996,68 @@ fn a_file_operation_called_directly_does_what_the_operations_above_do(cx: &mut T
     assert!(matches!(error, FileOpError::Shell(_)));
     assert_eq!(error.to_string(), "Nope");
 }
+
+/// Marks that didn't come along with what Windows' engine moved are told with why, naming the one item, counting
+/// several that share why, and naming the first when they don't. They stayed behind without a word.
+#[gpui_kit::test]
+fn marks_that_didnt_come_along_with_a_move_are_told_with_why(cx: &mut TestAppContext) {
+    use glint_core::marks::carry::{NotCarried, Uncarried};
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let unread = |message: &str| NotCarried::Unread {
+        kind: std::io::ErrorKind::PermissionDenied,
+        message: message.into(),
+    };
+    let left = |name: &str, why: NotCarried| Uncarried {
+        source: path_of("C:\\a", name),
+        destination: path_of("C:\\c", name),
+        why,
+    };
+    let op = FileOp::Move {
+        sources: vec![path_of("C:\\a", "one.txt").into(), path_of("C:\\a", "two.txt").into()],
+        dest: "C:\\c".into(),
+    };
+    let told = |uncarried: Vec<Uncarried>, cx: &mut TestAppContext| {
+        let performed = Performed {
+            completed: true,
+            items: Vec::new(),
+            uncarried,
+        };
+        h.explorer.update(cx, |e, cx| e.after_file_op(&op, &performed, cx));
+        h.notices().pop()
+    };
+    let why = "The marks file beside the original couldn't be read: Access is denied.";
+    assert_eq!(
+        told(vec![left("one.txt", unread("Access is denied."))], cx),
+        Some(Notice::Message(format!(
+            "The marks of “one.txt” didn't come along: {why}"
+        )))
+    );
+    let same = vec![
+        left("one.txt", unread("Access is denied.")),
+        left("two.txt", unread("Access is denied.")),
+    ];
+    assert_eq!(
+        told(same, cx),
+        Some(Notice::Message(format!(
+            "The marks of 2 items didn't come along: {why}"
+        )))
+    );
+    let apart = vec![
+        left("one.txt", unread("Access is denied.")),
+        left("two.txt", unread("The device is not ready.")),
+    ];
+    assert_eq!(
+        told(apart, cx),
+        Some(Notice::Message(format!(
+            "The marks of 2 items didn't come along. The first is “one.txt”: {why}"
+        )))
+    );
+    let before = h.notices().len();
+    told(Vec::new(), cx);
+    assert_eq!(
+        h.notices().len(),
+        before,
+        "nothing to tell when every item's marks came along"
+    );
+}

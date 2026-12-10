@@ -297,7 +297,11 @@ pub fn copy_out(sources: &[PathBuf], dest: &Path) -> Result<shell::Performed, sh
             to: Some(target),
         });
     }
-    Ok(shell::Performed { completed: true, items })
+    Ok(shell::Performed {
+        completed: true,
+        items,
+        uncarried: Vec::new(),
+    })
 }
 
 /// Compare panes' Sync out of a shadow copy: each item into its folder as its name, replacing (what's
@@ -326,6 +330,7 @@ pub fn copy_into(items: &[shell::Back]) -> Result<shell::Performed, shell::Error
     Ok(shell::Performed {
         completed: true,
         items: done,
+        uncarried: Vec::new(),
     })
 }
 

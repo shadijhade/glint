@@ -167,14 +167,14 @@ pub(crate) fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
         _ => Vec::new(),
     };
     let inside = inner::read_before_move(&going, &inner::same_volume, &crate::marks::carry::taken);
-    let performed = in_sta(move || perform(owner, op))??;
+    let mut performed = in_sta(move || perform(owner, op))??;
     if let Some(moved) = moved {
         let pairs: Vec<(String, String)> = performed
             .items
             .iter()
             .filter_map(|done| Some((into_text(&done.from), into_text(done.to.as_deref()?))))
             .collect();
-        crate::marks::carry::carry(&pairs, moved);
+        performed.uncarried = crate::marks::carry::carry(&pairs, moved);
         for (from, marks) in &own {
             let to = pairs
                 .iter()
@@ -320,6 +320,7 @@ fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
         return Ok(Performed {
             completed: true,
             items: Vec::new(),
+            uncarried: Vec::new(),
         });
     }
     let done = Arc::new((Mutex::new(false), Condvar::new()));
@@ -343,6 +344,7 @@ fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
     Ok(Performed {
         completed: outcome.completed,
         items,
+        uncarried: Vec::new(),
     })
 }
 

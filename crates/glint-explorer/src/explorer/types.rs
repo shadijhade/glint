@@ -403,7 +403,8 @@ pub enum Notice {
         /// Why it failed, as the description.
         message: String,
     },
-    /// A path typed in the address bar didn't resolve: the message is shown as it is.
+    /// Words shown as they are, as when a path typed in the address bar didn't resolve or the marks of items copied
+    /// or moved didn't come along.
     Message(String),
 }
 

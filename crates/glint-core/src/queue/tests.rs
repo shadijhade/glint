@@ -108,6 +108,83 @@ fn what_a_job_made_is_told_once_when_it_has_finished() {
     assert_eq!(told(&job).state, JobState::Done);
 }
 
+/// An item whose marks didn't come along is among the failures of its job, in words that say the item itself went, and
+/// once though a move names it as its copy is made and again as its original goes.
+#[test]
+fn an_item_whose_marks_didnt_come_along_is_a_failure_of_its_job_once() {
+    use crate::marks::carry::{NotCarried, Uncarried};
+    let left = |source: &str| Uncarried {
+        source: source.into(),
+        destination: format!("D:\\to\\{source}"),
+        why: NotCarried::Unread {
+            kind: io::ErrorKind::PermissionDenied,
+            message: "Access is denied.".into(),
+        },
+    };
+    let moved = quiet();
+    tell_left(&moved, JobKind::Move, &[left("a.txt"), left("b.txt"), left("a.txt")]);
+    tell_left(&moved, JobKind::Move, &[]);
+    let why = "The marks file beside the original couldn't be read: Access is denied.";
+    let failure = |path: &str, done: &str| Failure {
+        path: path.into(),
+        error: format!("{done}, but its marks didn't come along: {why}"),
+    };
+    assert_eq!(
+        moved.view().errors,
+        [failure("a.txt", "Moved"), failure("b.txt", "Moved")]
+    );
+    let copied = quiet();
+    tell_left(&copied, JobKind::Copy, &[left("a.txt")]);
+    assert_eq!(copied.view().errors, [failure("a.txt", "Copied")]);
+    // Each sentence is translated whole, so the pseudo-language brackets the reason within the failure.
+    let pseudo = glint_model::i18n::speaking(glint_model::i18n::Language::Pseudo, || {
+        Failure::marks_left(JobKind::Move, &left("a.txt")).error
+    });
+    assert!(
+        pseudo.starts_with('[') && pseudo.contains(": [") && pseudo.ends_with(']'),
+        "{pseudo}"
+    );
+}
+
+/// A folder moved within its drive whose marks didn't come along is named once the job has ended, and the job that
+/// moved it is done. A folder's own marks are read and written whatever the drives keep, so the `.glint-marks` beside
+/// it that can't be read leaves them behind.
+#[test]
+fn a_folder_moved_within_its_drive_whose_marks_didnt_come_along_is_named_by_a_done_job() {
+    let dir = std::env::temp_dir().join(format!("glint-queue-marks-left-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (from, to) = (dir.join("from"), dir.join("to"));
+    std::fs::create_dir_all(from.join("held")).unwrap();
+    std::fs::create_dir_all(&to).unwrap();
+    // Everyone (S-1-1-0) may delete it but not read it, as on a share where another account wrote it.
+    let sidecar = from.join(".glint-marks");
+    std::fs::write(&sidecar, "{}\n").unwrap();
+    icacls(&sidecar, &["/deny", "*S-1-1-0:(RD)"]);
+    let text = |path: &Path| path.to_string_lossy().into_owned();
+    let job = quiet();
+    job.set(|v| {
+        v.kind = JobKind::Move;
+        v.sources = vec![text(&from.join("held"))];
+        v.dest = text(&to);
+    });
+    run(&job);
+    icacls(&sidecar, &["/remove:d", "*S-1-1-0"]);
+
+    let view = job.view().clone();
+    assert!(
+        to.join("held").is_dir() && !from.join("held").exists(),
+        "the folder moved"
+    );
+    assert_eq!(view.state, JobState::Done, "{:?}", view.errors);
+    assert!(
+        matches!(&view.errors[..], [failure] if failure.path == text(&from.join("held"))
+            && failure.error.starts_with("Moved, but its marks didn't come along: ")),
+        "{:?}",
+        view.errors
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn what_this_account_may_not_change_isnt_the_queues() {
     let dir = std::env::temp_dir().join(format!("glint-queue-protected-{}", std::process::id()));
