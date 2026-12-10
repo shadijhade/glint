@@ -76,10 +76,11 @@ pub enum RunsError {
     /// A run's header or fields are cut short or out of range.
     #[error("malformed data run")]
     Malformed,
-    /// A run starts past the end of any volume.
+    /// A run starts 2^63 clusters or more into the volume, where the running cluster number would overflow: past any
+    /// volume's end. Nothing here knows the volume's own size; reading a run past it fails when it is read.
     #[error("data run past any volume's end")]
     PastEnd,
-    /// A run starts before the start of the volume.
+    /// A run starts before the volume's first cluster.
     #[error("data run before the volume start")]
     BeforeStart,
     /// A run has no clusters.
@@ -100,8 +101,9 @@ fn le_number(bytes: &[u8], fill: i64) -> i64 {
 ///
 /// # Errors
 ///
-/// `Malformed` when a run's header or fields are cut short or out of range, `PastEnd` or `BeforeStart` when a run's
-/// start leaves the volume, `Empty` when a run has no clusters, and `Unterminated` when the runs don't end.
+/// `Malformed` when a run's header or fields are cut short or out of range, `PastEnd` when a run's start is past any
+/// volume's end (2^63 clusters or more in), `BeforeStart` when it is before the volume's first cluster, `Empty` when a
+/// run has no clusters, and `Unterminated` when the runs don't end.
 pub fn parse_runs(mapping: &[u8]) -> Result<Vec<Run>, RunsError> {
     let mut runs = Vec::new();
     let mut lcn: i64 = 0;
