@@ -217,11 +217,14 @@ extern "system" fn callback(msg: u32, user: isize, p1: isize, p2: isize) -> i32 
             if sent.is_ok() { 1 } else { -1 }
         }
         codes::UCM_CHANGEVOLUMEW | codes::UCM_CHANGEVOLUME if p2 == codes::RAR_VOL_NOTIFY => 1,
+        // UnRAR always names the volume it looked for. Were it not to, there would be none to report: it is told to
+        // stop, and says why itself.
+        codes::UCM_CHANGEVOLUMEW if p1 == 0 => -1,
         codes::UCM_CHANGEVOLUMEW => {
             let start = p1 as *const u16;
             let mut len = 0;
-            // SAFETY: for this message UnRAR passes the name of the volume it looked for, NUL-ended: it is read up
-            // to the NUL, and no further than a path can be.
+            // SAFETY: for this message UnRAR passes the name of the volume it looked for, NUL-ended, and not null
+            // (checked above): it is read up to the NUL, and no further than a path can be.
             while len < 2048 && unsafe { *start.add(len) } != 0 {
                 len += 1;
             }
@@ -236,8 +239,9 @@ extern "system" fn callback(msg: u32, user: isize, p1: isize, p2: isize) -> i32 
             -1
         }
         codes::UCM_NEEDPASSWORDW => match &feed.password {
-            Some(password) if password.len().cast_signed() < p2 => {
-                // SAFETY: UnRAR passes a buffer of `p2` UTF-16 units for the password, which fits it and its NUL.
+            Some(password) if p1 != 0 && password.len().cast_signed() < p2 => {
+                // SAFETY: UnRAR passes a buffer of `p2` UTF-16 units for the password, not null (checked above), which
+                // fits it and its NUL.
                 unsafe {
                     let dest = p1 as *mut u16;
                     std::ptr::copy_nonoverlapping(password.as_ptr(), dest, password.len());
@@ -410,6 +414,63 @@ mod tests {
             password: None,
         };
         callback(codes::UCM_PROCESSDATA, (&raw mut feed) as isize, at, len)
+    }
+
+    /// What the callback answers for `msg` with `p1` and `p2`, and the volume it then says is missing, with a feed
+    /// that has `password`.
+    fn answer(msg: u32, p1: isize, p2: isize, password: Option<&str>) -> (i32, Option<String>) {
+        let mut out = Vec::new();
+        let mut feed = Feed {
+            out: &mut out,
+            serving: true,
+            missing: None,
+            password: password.map(|p| p.encode_utf16().collect()),
+        };
+        let answered = callback(msg, (&raw mut feed) as isize, p1, p2);
+        (answered, feed.missing)
+    }
+
+    #[test]
+    fn a_volume_asked_for_is_named_and_one_without_a_name_stops_the_read() {
+        let name: Vec<u16> = r"D:\sets\photos.part2.rar".encode_utf16().chain([0]).collect();
+        assert_eq!(
+            answer(
+                codes::UCM_CHANGEVOLUMEW,
+                name.as_ptr() as isize,
+                codes::RAR_VOL_ASK,
+                None
+            ),
+            (-1, Some("photos.part2.rar".to_string()))
+        );
+        assert_eq!(
+            answer(codes::UCM_CHANGEVOLUMEW, 0, codes::RAR_VOL_ASK, None),
+            (-1, None)
+        );
+        assert_eq!(
+            answer(codes::UCM_CHANGEVOLUMEW, 0, codes::RAR_VOL_NOTIFY, None),
+            (1, None),
+            "a volume found"
+        );
+    }
+
+    #[test]
+    fn a_password_goes_only_into_a_buffer_that_is_there_and_fits_it() {
+        let mut buffer = [0xFFFF_u16; 8];
+        let at = buffer.as_mut_ptr() as isize;
+        assert_eq!(answer(codes::UCM_NEEDPASSWORDW, at, 8, Some("secret")).0, 1);
+        let written: Vec<u16> = "secret".encode_utf16().chain([0]).collect();
+        assert_eq!(buffer[..7], written[..]);
+        assert_eq!(
+            answer(codes::UCM_NEEDPASSWORDW, at, 6, Some("secret")).0,
+            -1,
+            "no room for its NUL"
+        );
+        assert_eq!(
+            answer(codes::UCM_NEEDPASSWORDW, 0, 8, Some("secret")).0,
+            -1,
+            "no buffer"
+        );
+        assert_eq!(answer(codes::UCM_NEEDPASSWORDW, at, 8, None).0, -1, "no password");
     }
 
     #[test]
