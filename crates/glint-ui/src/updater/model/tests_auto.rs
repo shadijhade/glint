@@ -2,8 +2,8 @@ use super::*;
 use crate::testing;
 use crate::updater::files::READY_FILE;
 use crate::updater::tests::{
-    Failure, Rig, SIG_GOOD, SIG_LEGACY, SIG_NO_VERSION, SIG_OLD_VERSION, Setup, check, idle, install, lock, offered,
-    quitting, read, rig, rig_with, runs, settle, start, tick, turn_clock,
+    Failure, Rig, SIG_GOOD, SIG_LEGACY, SIG_NO_VERSION, SIG_OLD_VERSION, Setup, check, first_bytes, idle, install,
+    lock, offered, quitting, read, rig, rig_with, runs, settle, start, tick, turn_clock,
 };
 use reqwest::StatusCode;
 
@@ -192,12 +192,18 @@ fn a_setup_program_signed_again_waits_while_the_one_in_installs(cx: &mut TestApp
 fn a_newer_version_found_while_one_comes_in_by_itself_comes_in_instead(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let rig = rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto());
+    let release = rig.fake.hold();
     cx.update(|cx| {
         rig.updater.update(cx, |u, cx| {
             u.found(Ok(Some(offered("0.98.0", SIG_OLD_VERSION))), false, cx);
-            u.found(Ok(Some(offered("0.99.0", SIG_GOOD))), false, cx);
         });
     });
+    first_bytes(cx, &rig);
+    cx.update(|cx| {
+        rig.updater
+            .update(cx, |u, cx| u.found(Ok(Some(offered("0.99.0", SIG_GOOD))), false, cx));
+    });
+    drop(release);
     settle(cx, |cx| {
         rig.fake.finished() == 2 && read(cx, &rig, |u| u.install_state() == Install::Ready)
     });
@@ -219,6 +225,26 @@ fn a_newer_version_found_while_one_comes_in_by_itself_comes_in_instead(cx: &mut 
     assert!(!work.join("Glint_0.98.0_x64-setup.exe.part").exists());
     let record = std::fs::read_to_string(work.join(READY_FILE)).unwrap_or_default();
     assert!(record.contains("\"version\": \"0.99.0\""), "{record}");
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
+fn a_download_whose_offer_gave_way_before_it_began_is_never_asked_for(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto());
+    cx.update(|cx| {
+        rig.updater.update(cx, |u, cx| {
+            u.found(Ok(Some(offered("0.98.0", SIG_OLD_VERSION))), false, cx);
+            u.found(Ok(Some(offered("0.99.0", SIG_GOOD))), false, cx);
+        });
+    });
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
+    idle(cx);
+    let asked = rig.fake.asked();
+    assert!(
+        matches!(asked.as_slice(), [only] if only.contains("0.99.0")),
+        "{asked:?}"
+    );
     let _ = std::fs::remove_dir_all(&rig.dir);
 }
 

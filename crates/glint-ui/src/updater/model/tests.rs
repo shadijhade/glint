@@ -4,8 +4,8 @@ use crate::updater::files::READY_FILE;
 use crate::updater::source::FetchError;
 use crate::updater::tests::{
     CLOCK, Failure, INSTALLER, PUBKEY, SIG_GOOD, SIG_LEGACY, SIG_NO_VERSION, SIG_OLD_VERSION, SIG_OTHER_KEY, Setup,
-    check, idle, install, lock, manifests, offered, quitting, read, rig, rig_with, runs, settle, start, temp_dir, tick,
-    turn_clock,
+    check, first_bytes, idle, install, lock, manifests, offered, quitting, read, rig, rig_with, runs, settle, start,
+    temp_dir, tick, turn_clock,
 };
 use reqwest::StatusCode;
 use std::sync::atomic::Ordering as AtomicOrdering;
@@ -73,13 +73,15 @@ fn a_download_overtaken_by_a_newer_version_is_dropped_with_its_files(cx: &mut Te
     let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);
     rig.fake.serve("0.98.0", SIG_OLD_VERSION);
     check(cx, &rig, false);
-    // Install starts 0.98.0's download, and a check finds 0.99.0 before it is in.
+    // Install starts 0.98.0's download, and a check finds 0.99.0 while it comes in.
+    let release = rig.fake.hold();
+    install(cx, &rig);
+    first_bytes(cx, &rig);
     cx.update(|cx| {
-        rig.updater.update(cx, |u, cx| {
-            u.install(cx);
-            u.found(Ok(Some(offered("0.99.0", SIG_GOOD))), false, cx);
-        });
+        rig.updater
+            .update(cx, |u, cx| u.found(Ok(Some(offered("0.99.0", SIG_GOOD))), false, cx));
     });
+    drop(release);
     settle(cx, |_| rig.fake.finished() == 1);
     idle(cx);
     assert_eq!(
@@ -105,10 +107,12 @@ fn a_download_overtaken_by_a_newer_version_is_dropped_with_its_files(cx: &mut Te
             rig.events.borrow().as_slice(),
             [
                 UpdaterEvent::Found { version: first, .. },
-                UpdaterEvent::Downloading { percent: Some(0), .. },
+                progress @ ..,
                 UpdaterEvent::Replaced,
                 UpdaterEvent::Found { version: newer, offer: Offer::Install },
             ] if first == "0.98.0" && newer == "0.99.0"
+                && !progress.is_empty()
+                && progress.iter().all(|event| matches!(event, UpdaterEvent::Downloading { .. }))
         ),
         "{:?}",
         rig.events.borrow()
@@ -121,20 +125,60 @@ fn a_download_overtaken_by_a_newer_version_is_dropped_with_its_files(cx: &mut Te
 }
 
 #[gpui_kit::test]
+fn what_an_offer_left_is_removed_off_the_windows_thread(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);
+    rig.fake.serve("0.98.0", SIG_OLD_VERSION);
+    check(cx, &rig, true);
+    rig.say_yes.set(false);
+    install(cx, &rig);
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
+    let work = rig.dir.join("work");
+    let left = [work.join("Glint_0.98.0_x64-setup.exe"), work.join(READY_FILE)];
+    // A newer version takes its place, and its files wait for a background thread.
+    cx.update(|cx| {
+        rig.updater
+            .update(cx, |u, cx| u.found(Ok(Some(offered("0.99.0", SIG_GOOD))), false, cx));
+    });
+    assert!(left.iter().all(|file| file.exists()), "removed on the window's thread");
+    settle(cx, |_| left.iter().all(|file| !file.exists()));
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
+fn a_download_looks_at_what_an_earlier_try_kept_off_the_windows_thread(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    check(cx, &rig, true);
+    let work = rig.dir.join("work");
+    std::fs::create_dir_all(&work).expect("the updates folder");
+    std::fs::write(work.join("Glint_0.99.0_x64-setup.exe.part"), &INSTALLER[..10]).expect("a part");
+    install(cx, &rig);
+    assert_eq!(rig.fake.downloads(), 0, "started from the window's thread");
+    settle(cx, |_| *rig.quit.borrow() == 1);
+    assert_eq!(*lock(&rig.fake.froms), [10], "picked up where the earlier try stopped");
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
 fn a_download_the_person_asked_for_goes_on_with_the_setup_program_signed_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);
     rig.fake.serve("0.99.0", SIG_LEGACY);
     check(cx, &rig, false);
-    // Install starts the download, and a check finds the release signed again before it is in.
+    // Install starts the download, and a check finds the release signed again while it comes in.
+    let release = rig.fake.hold();
+    install(cx, &rig);
+    first_bytes(cx, &rig);
     cx.update(|cx| {
-        rig.updater.update(cx, |u, cx| {
-            u.install(cx);
-            u.found(Ok(Some(offered("0.99.0", SIG_GOOD))), false, cx);
-        });
+        rig.updater
+            .update(cx, |u, cx| u.found(Ok(Some(offered("0.99.0", SIG_GOOD))), false, cx));
     });
+    drop(release);
     settle(cx, |_| *rig.quit.borrow() == 1);
-    assert_eq!(rig.fake.downloads(), 2);
+    // What the first download kept is another build's, so the second starts from the beginning.
+    assert_eq!(*lock(&rig.fake.froms), [0, 0]);
     assert_eq!(
         read(cx, &rig, |u| u
             .available()

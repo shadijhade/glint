@@ -1,6 +1,6 @@
 use super::feed::{Available, InstallerRef, parse_version};
 use super::files::{
-    KeepError, PartError, ReadyRecord, RemoveError, STALE_AFTER, Target, Tickets, clear_download, file_name,
+    KeepError, PartError, ReadyRecord, RemoveError, STALE_AFTER, Target, Tickets, download_files, file_name,
     forget_ready, keep_or_clear, keep_ready, read_marks, remove, sweep,
 };
 use super::installer::{LaunchError, Launcher, Relaunch, installer_parameters};
@@ -926,7 +926,7 @@ impl Updater {
     fn offer(&mut self, found: Available, manual: bool, cx: &mut Context<Self>) {
         let mut asked = false;
         if let Some(old) = self.offer.take() {
-            self.withdraw(&old);
+            self.withdraw(&old, cx);
             if let Stage::Downloading { job, .. } | Stage::Checking { job } = old.stage
                 && job.by == By::Person
             {
@@ -957,13 +957,14 @@ impl Updater {
     }
 
     /// Clears away what the offer `old` left: its download may no longer write, and its part, its checked file and
-    /// `ready.json` go.
-    fn withdraw(&self, old: &Offered) {
+    /// `ready.json` are removed on a background thread, before any later download starts ([`Tickets`]).
+    fn withdraw(&self, old: &Offered, cx: &mut Context<Self>) {
         if let Some(installer) = &old.available.installer {
-            let (dir, name) = (&self.config.work_dir, file_name(&installer.url));
-            if let Err(error) = self.tickets.void(|| clear_download(dir, &name)) {
-                note_left(&error);
-            }
+            let name = file_name(&installer.url);
+            self.tickets.void(download_files(&self.config.work_dir, &name));
+            let tickets = self.tickets.clone();
+            cx.background_spawn(async move { tickets.clear().iter().for_each(note_left) })
+                .detach();
         }
     }
 
@@ -1025,7 +1026,7 @@ impl Updater {
     /// Downloads the offered setup program into the updates folder (`<name>.part`, picked up where an earlier try
     /// stopped), checks its signature on a background thread before anything else touches it, and keeps it there
     /// with `ready.json`. The download writes with a ticket of its own, so once a newer version takes the offer's
-    /// place it stops, and what it comes to changes nothing.
+    /// place it stops, and what it comes to changes nothing. The folder is only touched off this thread.
     fn download(&mut self, by: By, cx: &mut Context<Self>) {
         let Some(offer) = &mut self.offer else {
             return;
@@ -1054,8 +1055,9 @@ impl Updater {
         cx.notify();
 
         let name = file_name(&installer.url);
-        let target = Arc::new(Mutex::new(Target::new(&self.config.work_dir, &name)));
-        let from = locked(&target).kept();
+        let target = Target::new(&self.config.work_dir, &name);
+        let part = target.part().to_path_buf();
+        let target = Arc::new(Mutex::new(target));
         let (progress_in, progress_out) = async_channel::unbounded::<(u64, Option<u64>)>();
         let sink: Sink = {
             let (tickets, target) = (self.tickets.clone(), target.clone());
@@ -1065,7 +1067,6 @@ impl Updater {
                     .unwrap_or(Err(PartError::Withdrawn))
             })
         };
-        let download = core_bridge::call(self.source.download(installer.url.clone(), from, sink));
         cx.spawn(async move |this, cx| {
             while let Ok((received, total)) = progress_out.recv().await {
                 if this
@@ -1077,6 +1078,7 @@ impl Updater {
             }
         })
         .detach();
+        let (source, url, tickets) = (self.source.clone(), installer.url.clone(), self.tickets.clone());
         let ending = Ending {
             target,
             tickets: self.tickets.clone(),
@@ -1091,7 +1093,16 @@ impl Updater {
             dir: self.config.work_dir.clone(),
         };
         cx.spawn(async move |this, cx| {
-            let downloaded = download.await;
+            let begun = cx.background_spawn(async move {
+                let (from, stay) = tickets.begin(job.ticket, &part);
+                stay.iter().for_each(note_left);
+                from
+            });
+            // A newer offer took this one's place meanwhile, so nothing is asked for.
+            let Some(from) = begun.await else {
+                return;
+            };
+            let downloaded = core_bridge::call(source.download(url, from, sink)).await;
             if downloaded.is_ok() {
                 let _ = this.update(cx, |this, cx| this.checking(job.ticket, cx));
             }
@@ -1419,7 +1430,9 @@ impl Updater {
         };
         let before = self.mark_installing(&version)?;
         self.set_stage(Stage::Launching { file });
-        // Started right here, as the app is going.
+        // Checked and started right here, as the app is going. The process ends once this returns, and a check left
+        // to another thread could be cut off after the installing mark is saved, which leaves the update waiting for
+        // the person at the next start.
         start(&*self.launcher)
             .map(|()| true)
             .inspect_err(|error| self.not_started(error, before))

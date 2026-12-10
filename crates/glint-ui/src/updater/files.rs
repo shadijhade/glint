@@ -110,15 +110,6 @@ impl Target {
         }
     }
 
-    /// The bytes an earlier try left, where this one asks to start.
-    pub(super) fn kept(&self) -> u64 {
-        std::fs::metadata(&self.part)
-            .map(|meta| meta.len())
-            .ok()
-            .filter(|len| *len < MAX_INSTALLER)
-            .unwrap_or(0)
-    }
-
     /// Applies one piece of the download to the part.
     ///
     /// # Errors
@@ -208,37 +199,95 @@ impl Target {
     }
 }
 
-/// Which download may write in the updates folder. Each download takes a ticket, and the next one, or
-/// [`Tickets::void`], takes it back. A download writes its part, its checked file and `ready.json` only while it holds
-/// the lock with the current ticket, so nothing it writes lands after the model moved on and cleared away what it left.
+/// Which download may write in the updates folder, and what the downloads taken back left there. Each download takes
+/// a ticket, and the next one, or [`Tickets::void`], takes it back. A download writes its part, its checked file and
+/// `ready.json` only while it holds the lock with the current ticket. What a download taken back left is removed under
+/// the same lock, once, and before the next download asks for its first byte ([`Tickets::begin`]). So nothing the
+/// model moved on from is picked up, and nothing the next download writes is removed.
 #[derive(Clone, Default)]
-pub(super) struct Tickets(Arc<Mutex<u64>>);
+pub(super) struct Tickets(Arc<Mutex<Ledger>>);
+
+/// What [`Tickets`] keeps under its lock.
+#[derive(Default)]
+struct Ledger {
+    /// The ticket that may write.
+    current: u64,
+    /// Files that downloads taken back left, to be removed.
+    left: Vec<PathBuf>,
+    /// Those that couldn't be removed. The next download doesn't pick up from one of them.
+    stuck: Vec<PathBuf>,
+}
+
+impl Ledger {
+    /// Removes the files downloads taken back left, each also after one that couldn't be removed, and keeps note of
+    /// those that stay.
+    fn clear(&mut self) -> Vec<RemoveError> {
+        let mut stay = Vec::new();
+        for path in std::mem::take(&mut self.left) {
+            if let Err(error) = remove(&path) {
+                self.stuck.push(path);
+                stay.push(error);
+            }
+        }
+        stay
+    }
+}
 
 impl Tickets {
     /// The ticket of a new download.
     pub(super) fn take(&self) -> u64 {
-        let mut current = locked(&self.0);
-        *current += 1;
-        *current
+        let mut ledger = locked(&self.0);
+        ledger.current += 1;
+        ledger.current
     }
 
-    /// Takes back the current ticket, then runs `clear` while no download can write, and gives what it came to.
-    pub(super) fn void<T>(&self, clear: impl FnOnce() -> T) -> T {
-        let mut current = locked(&self.0);
-        *current += 1;
-        clear()
+    /// Takes back the current ticket, so no download writes once this returns, and leaves `files` (what the download
+    /// taken back left) for [`Tickets::clear`] or the next [`Tickets::begin`] to remove.
+    pub(super) fn void(&self, files: impl IntoIterator<Item = PathBuf>) {
+        let mut ledger = locked(&self.0);
+        ledger.current += 1;
+        ledger.left.extend(files);
+    }
+
+    /// Removes the files downloads taken back left, while no download can write, and gives those that stay.
+    pub(super) fn clear(&self) -> Vec<RemoveError> {
+        locked(&self.0).clear()
+    }
+
+    /// Readies the download with `ticket` to write `part`. It removes what downloads taken back left first, then says
+    /// where the download asks to start, which is where an earlier try stopped, or 0 when `part` is a file a download
+    /// taken back left that couldn't be removed. None when `ticket` was taken back meanwhile. Also gives the files that
+    /// stay.
+    pub(super) fn begin(&self, ticket: u64, part: &Path) -> (Option<u64>, Vec<RemoveError>) {
+        let mut ledger = locked(&self.0);
+        let stay = ledger.clear();
+        if ledger.current != ticket {
+            return (None, stay);
+        }
+        let theirs = ledger.stuck.iter().any(|stuck| stuck == part);
+        ledger.stuck.clear();
+        (Some(if theirs { 0 } else { kept(part) }), stay)
     }
 
     /// Whether `ticket` is the current one, which it may not be a moment later.
     pub(super) fn is_current(&self, ticket: u64) -> bool {
-        *locked(&self.0) == ticket
+        locked(&self.0).current == ticket
     }
 
     /// Runs `write` holding the lock, when `ticket` is the current one; none when it isn't.
     pub(super) fn write<T>(&self, ticket: u64, write: impl FnOnce() -> T) -> Option<T> {
-        let current = locked(&self.0);
-        (*current == ticket).then(write)
+        let ledger = locked(&self.0);
+        (ledger.current == ticket).then(write)
     }
+}
+
+/// The bytes an earlier try left in `part`, where the next one asks to start.
+fn kept(part: &Path) -> u64 {
+    std::fs::metadata(part)
+        .map(|meta| meta.len())
+        .ok()
+        .filter(|len| *len < MAX_INSTALLER)
+        .unwrap_or(0)
 }
 
 /// The setup program's file name from its address: letters, digits and `._-` only, always ending in `.exe`.
@@ -278,17 +327,10 @@ pub(super) fn remove(path: &Path) -> Result<(), RemoveError> {
     }
 }
 
-/// Removes what a download of the setup program called `name` left in the updates folder: its part, the checked file
-/// and `ready.json`. Each is tried, also after one that can't be removed.
-///
-/// # Errors
-///
-/// The first file that is there and can't be removed.
-pub(super) fn clear_download(dir: &Path, name: &str) -> Result<(), RemoveError> {
+/// What a download of the setup program called `name` leaves in the updates folder: its part, the checked file and
+/// `ready.json`.
+pub(super) fn download_files(dir: &Path, name: &str) -> [PathBuf; 3] {
     [part_path(dir, name), dir.join(name), dir.join(READY_FILE)]
-        .map(|path| remove(&path))
-        .into_iter()
-        .collect()
 }
 
 /// Where the setup program called `name` comes in: `<name>.part`.

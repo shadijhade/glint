@@ -106,6 +106,8 @@ pub(crate) struct Fake {
     asked: Mutex<Vec<String>>,
     /// Where each download was asked to start.
     pub(super) froms: Mutex<Vec<u64>>,
+    /// Holds each download after its first bytes until the test lets it go ([`Fake::hold`]).
+    held: Mutex<Option<async_channel::Receiver<()>>>,
     /// How many downloads have ended, however they ended.
     finished: Arc<AtomicUsize>,
 }
@@ -122,6 +124,7 @@ impl Fake {
             metered: Mutex::new(false),
             asked: Mutex::new(Vec::new()),
             froms: Mutex::new(Vec::new()),
+            held: Mutex::new(None),
             finished: Arc::new(AtomicUsize::new(0)),
         })
     }
@@ -146,6 +149,14 @@ impl Fake {
 
     pub(crate) fn serve(&self, version: &str, signature: &str) {
         *lock(&self.manifest) = Ok(Some(manifest_for(version, signature)));
+    }
+
+    /// Holds each download from now on after its first bytes, so that something can happen while it comes in, until
+    /// what this gives is dropped.
+    pub(super) fn hold(&self) -> async_channel::Sender<()> {
+        let (release, held) = async_channel::bounded(1);
+        *lock(&self.held) = Some(held);
+        release
     }
 }
 
@@ -185,6 +196,7 @@ impl Source for Fake {
         };
         let finished = self.finished.clone();
         let wrong_part = from > 0 && *lock(&self.wrong_part);
+        let held = lock(&self.held).clone();
         Box::pin(async move {
             let streamed = async {
                 if wrong_part {
@@ -204,6 +216,12 @@ impl Source for Fake {
                         return Err(failure.error("The download").await.into());
                     }
                     sink(Piece::Bytes(piece))?;
+                    if i == 0
+                        && let Some(held) = &held
+                    {
+                        // Goes on once the test drops the sender, which closes the channel.
+                        while held.recv().await.is_ok() {}
+                    }
                 }
                 Ok(())
             }
@@ -473,6 +491,17 @@ pub(super) fn install(cx: &mut TestAppContext, rig: &Rig) {
 
 pub(super) fn start(cx: &mut TestAppContext, rig: &Rig) {
     cx.update(|cx| rig.updater.update(cx, Updater::start));
+}
+
+/// Runs the executor until the download has its first bytes in.
+pub(super) fn first_bytes(cx: &mut TestAppContext, rig: &Rig) {
+    settle(cx, |cx| {
+        read(
+            cx,
+            rig,
+            |u| matches!(u.install_state(), Install::Downloading { received, .. } if received > 0),
+        )
+    });
 }
 
 pub(super) fn tick(cx: &mut TestAppContext, rig: &Rig) {

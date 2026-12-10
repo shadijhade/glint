@@ -64,15 +64,69 @@ fn a_file_already_gone_counts_as_removed_and_one_that_stays_is_named() {
 }
 
 #[test]
-fn clearing_a_download_tries_every_file_it_left() {
+fn what_a_download_taken_back_left_is_removed_once_each_past_a_file_that_stays() {
     let dir = temp_dir("clear");
     let name = "Glint-setup.exe";
-    std::fs::create_dir(dir.join(format!("{name}.part"))).expect("a folder in the part's place");
-    std::fs::write(dir.join(name), b"MZ").expect("the checked file");
-    std::fs::write(dir.join(READY_FILE), b"{}").expect("its record");
-    let error = clear_download(&dir, name).expect_err("the part stays");
-    assert_eq!(error.path, dir.join(format!("{name}.part")));
-    assert!(!dir.join(name).exists() && !dir.join(READY_FILE).exists());
+    let [part, file, record] = download_files(&dir, name);
+    std::fs::create_dir(&part).expect("a folder in the part's place");
+    std::fs::write(&file, b"MZ").expect("the checked file");
+    std::fs::write(&record, b"{}").expect("its record");
+    let tickets = Tickets::default();
+    tickets.void(download_files(&dir, name));
+    assert!(file.exists() && record.exists(), "removed as it was taken back");
+    let stay = tickets.clear();
+    assert_eq!(stay.iter().map(|error| &error.path).collect::<Vec<_>>(), [&part]);
+    assert!(!file.exists() && !record.exists());
+    assert!(tickets.clear().is_empty(), "each is tried once");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_download_begins_once_what_was_taken_back_is_gone_and_never_from_a_part_that_stayed() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let dir = temp_dir("begin");
+    let name = "Glint_0.99.0_x64-setup.exe";
+    let [part, _, record] = download_files(&dir, name);
+    let tickets = Tickets::default();
+
+    // An earlier try of the same download is picked up where it stopped.
+    std::fs::write(&part, &INSTALLER[..10]).expect("a part");
+    let first = tickets.take();
+    assert_eq!(tickets.begin(first, &part).0, Some(10));
+
+    // Taken back, its files go before the next download begins.
+    std::fs::write(&record, b"{}").expect("its record");
+    tickets.void(download_files(&dir, name));
+    let second = tickets.take();
+    let (from, stay) = tickets.begin(second, &part);
+    assert!(stay.is_empty(), "{stay:?}");
+    assert_eq!(from, Some(0));
+    assert!(!part.exists() && !record.exists());
+
+    // A part that stayed (here held by a handle that doesn't share deleting) is another build's, of the same name.
+    std::fs::write(&part, &INSTALLER[..10]).expect("a part");
+    let holding = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .open(&part)
+        .expect("the part");
+    tickets.void(download_files(&dir, name));
+    let stay = tickets.clear();
+    assert_eq!(stay.iter().map(|error| &error.path).collect::<Vec<_>>(), [&part]);
+    let third = tickets.take();
+    assert_eq!(tickets.begin(second, &part).0, None, "taken back");
+    assert_eq!(
+        tickets.begin(third, &part).0,
+        Some(0),
+        "picked up from another build's part"
+    );
+    drop(holding);
+    let fourth = tickets.take();
+    assert_eq!(
+        tickets.begin(fourth, &part).0,
+        Some(10),
+        "the next try picks up its own"
+    );
     let _ = std::fs::remove_dir_all(dir);
 }
 
