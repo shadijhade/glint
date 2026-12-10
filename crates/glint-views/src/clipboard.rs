@@ -41,11 +41,14 @@ pub fn not_copied(title: SharedString) -> Notification {
 }
 
 /// Whether a write reaches the clipboard: always, except on a test's thread that holds the guard `refusing` gives.
+#[cfg(any(test, feature = "test-support"))]
 fn takes_writes() -> bool {
-    #[cfg(any(test, feature = "test-support"))]
-    if REFUSING.get() {
-        return false;
-    }
+    !REFUSING.get()
+}
+
+/// Whether a write reaches the clipboard: always, outside tests.
+#[cfg(not(any(test, feature = "test-support")))]
+fn takes_writes() -> bool {
     true
 }
 
