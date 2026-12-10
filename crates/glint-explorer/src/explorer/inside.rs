@@ -27,7 +27,7 @@
 use super::errors::InsideError;
 use super::find_types::Wider;
 use super::model::{Explorer, Prefs};
-use super::types::{ExplorerEvent, FindRun, Hit, Hits, Inside, TabId};
+use super::types::{ExplorerEvent, FindRun, Hit, Hits, Inside, InsideFailure, TabId};
 use glint_model::entries::{FileEntry, is_filter_term, is_marks_term, is_path_term, is_prop_term, matcher, terms};
 use glint_model::location::Location;
 use glint_model::store::SearchOptions;
@@ -36,7 +36,7 @@ use gpui_kit::{Context, Task};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// The fewest characters looked for inside files: one letter is in every file.
 const FEWEST_CHARACTERS: usize = 2;
@@ -166,6 +166,7 @@ pub(super) struct InsideJob {
     find: u64,
     /// Names it in core's events.
     id: String,
+    /// When it started, by the executor's clock.
     started: Instant,
     /// The files already read for their size and date, so each is read once.
     seen: HashSet<String>,
@@ -243,7 +244,7 @@ impl Explorer {
                 Ok(()) => {}
                 // Stopped, or replaced, as it started: not a failure.
                 Err(InsideError::Cancelled) => this.inside_ended(&run_id, None, cx),
-                Err(error) => this.inside_ended(&run_id, Some(error.to_string()), cx),
+                Err(error) => this.inside_ended(&run_id, Some(InsideFailure::Start(Arc::new(error))), cx),
             })
             .ok();
         });
@@ -251,7 +252,7 @@ impl Explorer {
             tab,
             find: find_id,
             id,
-            started: Instant::now(),
+            started: cx.background_executor().now(),
             seen: HashSet::new(),
             refused: HashSet::new(),
             _starting: starting,
@@ -274,13 +275,13 @@ impl Explorer {
             return;
         };
         self.source.inside_cancel();
-        let elapsed = job.started.elapsed().as_secs_f64() * 1000.0;
+        let took = since(job.started, cx);
         let ours = |t: &super::Tab| t.find.as_ref().is_some_and(|f| f.id == job.find && f.inside.running);
         if self.tabs.get(&job.tab).is_some_and(ours) {
             self.update_tab(job.tab, |t| {
                 if let Some(find) = &mut t.find {
                     find.inside.running = false;
-                    find.inside.elapsed = elapsed;
+                    find.inside.took = Some(took);
                 }
             });
             cx.emit(ExplorerEvent::TabChanged(job.tab));
@@ -454,8 +455,8 @@ impl Explorer {
                 fresh.push(entry);
             }
         }
-        let mut ended: Option<Option<String>> = None;
-        let mut core_elapsed = None;
+        let mut ended: Option<Option<InsideFailure>> = None;
+        let mut core_took = None;
         let mut hits = (*run.inside.hits).clone();
         let mut matches = run.inside.matches;
         for said in heard.said {
@@ -463,8 +464,10 @@ impl Explorer {
                 Said::Matches(found) => {
                     matches += add_hits(&mut hits, &found, &refused);
                 }
-                Said::Summary { elapsed_ms } => core_elapsed = elapsed_ms.filter(|ms| *ms > 0.),
-                Said::Error(message) => ended = Some(Some(message)),
+                Said::Summary { elapsed_ms } => {
+                    core_took = elapsed_ms.and_then(|ms| Duration::try_from_secs_f64(ms / 1000.).ok());
+                }
+                Said::Error(message) => ended = Some(Some(InsideFailure::Said(message))),
                 Said::Finished => ended = ended.or(Some(None)),
             }
         }
@@ -496,22 +499,23 @@ impl Explorer {
         }
         run.inside.hits = Arc::new(hits);
         run.inside.matches = matches;
-        if let Some(elapsed) = core_elapsed {
-            run.inside.elapsed = elapsed;
+        if core_took.is_some() {
+            run.inside.took = core_took;
         }
         let limit = Prefs::one(cx, |s| s.max_results).and_then(|max| usize::try_from(max).ok());
-        if let Some(error) = ended.clone() {
+        let ends = ended.is_some();
+        if let Some(error) = ended {
             run.inside.running = false;
-            if run.inside.elapsed == 0. {
-                run.inside.elapsed = started.elapsed().as_secs_f64() * 1000.0;
+            if run.inside.took.is_none() {
+                run.inside.took = Some(since(started, cx));
             }
             run.inside.limited = limit.is_some_and(|limit| matches >= limit);
-            if let Some(error) = error {
+            if error.is_some() {
                 run.inside.error = error;
             }
         }
         self.update_tab(tab, |t| t.find = Some(run));
-        if ended.is_some() {
+        if ends {
             self.searching.inside = None;
         }
         self.rebuild_rows(tab, cx);
@@ -520,16 +524,16 @@ impl Explorer {
     }
 
     /// The content search named `id` couldn't start, or was stopped as it started.
-    fn inside_ended(&mut self, id: &str, error: Option<String>, cx: &mut Context<Self>) {
+    fn inside_ended(&mut self, id: &str, error: Option<InsideFailure>, cx: &mut Context<Self>) {
         let Some(job) = self.searching.inside.take_if(|job| job.id == id) else {
             return;
         };
-        let elapsed = job.started.elapsed().as_secs_f64() * 1000.0;
+        let took = since(job.started, cx);
         self.update_tab(job.tab, |t| {
             if let Some(find) = t.find.as_mut().filter(|f| f.id == job.find) {
                 find.inside.running = false;
-                find.inside.elapsed = elapsed;
-                if let Some(error) = error {
+                find.inside.took = Some(took);
+                if error.is_some() {
                     find.inside.error = error;
                 }
             }
@@ -537,6 +541,11 @@ impl Explorer {
         cx.emit(ExplorerEvent::TabChanged(job.tab));
         cx.notify();
     }
+}
+
+/// How long it has been since `started`, by the executor's clock (a test's own time in tests).
+fn since(started: Instant, cx: &Context<Explorer>) -> Duration {
+    cx.background_executor().now().saturating_duration_since(started)
 }
 
 /// Takes the files an earlier content search added out of a run's results (a newer one starts from the names).

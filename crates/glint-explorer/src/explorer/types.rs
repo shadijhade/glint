@@ -8,9 +8,12 @@ use glint_model::paths::{is_root, is_shadow_path, shadow_name};
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 /// Why a search failed ([`FindRun::error`]), for the views that word it.
 pub use super::errors::FindError;
+/// Why a search inside files couldn't start ([`InsideFailure::Start`]).
+pub use super::errors::InsideError;
 pub use glint_model::paths::KnownId;
 pub use glint_model::store::ViewMode;
 
@@ -241,16 +244,34 @@ pub struct FindRun {
     pub entries: Arc<[FileEntry]>,
     /// True until the last answer has arrived or the search was stopped.
     pub running: bool,
-    /// Milliseconds since the search started, kept once it has ended.
-    pub elapsed: f64,
+    /// How long the search took, once it has ended (zero while it runs), by the executor's clock.
+    pub elapsed: Duration,
     /// How far the answer falls short of what was typed.
     pub caveats: Caveats,
     /// Why the search failed, if it did. It is worded where it is shown, in the interface's language then.
     pub error: Option<Arc<FindError>>,
-    /// What it didn't look in.
-    pub skipped: Vec<String>,
+    /// What it didn't look in, as Settings → Search set it. The views word it.
+    pub skipped: Vec<NotSearched>,
     /// What the same words found inside files (`inside.rs`): their files are among `entries` too.
     pub inside: Inside,
+}
+
+/// What a search by name didn't look in ([`FindRun::skipped`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NotSearched {
+    /// What a name or a wildcard of Settings → Search matches (`node_modules`, `*.tmp`), as it is typed there.
+    Named(String),
+    /// What `.gitignore` files list.
+    GitIgnored,
+}
+
+/// Why a search inside files failed ([`Inside::error`]).
+#[derive(Clone, Debug)]
+pub enum InsideFailure {
+    /// It couldn't start.
+    Start(Arc<InsideError>),
+    /// It stopped, in the words of the tool that searched (ripgrep, the documents' reader).
+    Said(String),
 }
 
 /// One line that matched inside a file.
@@ -287,10 +308,11 @@ pub struct Inside {
     pub running: bool,
     /// It stopped at the result limit.
     pub limited: bool,
-    /// Why the search inside files failed, or empty when it didn't.
-    pub error: String,
-    /// Milliseconds the search inside files took.
-    pub elapsed: f64,
+    /// Why the search inside files failed, if it did.
+    pub error: Option<InsideFailure>,
+    /// How long the search inside files took, once it has ended (ripgrep's own count when it gave one, else the
+    /// executor's clock). `None` while it runs, and when no search inside files was started.
+    pub took: Option<Duration>,
     /// The contents weren't searched because the place is big (a whole drive): the results' bar offers to.
     pub offered: bool,
 }

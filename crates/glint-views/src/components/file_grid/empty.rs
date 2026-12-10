@@ -6,7 +6,7 @@
 
 use crate::components::file_list::asks::add_gallery_folder;
 use crate::components::file_list::{calm, nothing_found_hint};
-use crate::explorer::{Explorer, FindError, TabId, Wider};
+use crate::explorer::{Explorer, FindError, NotSearched, TabId, Wider};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::location::Location;
@@ -27,7 +27,7 @@ pub(super) struct Search {
     pub scope: Location,
     pub running: bool,
     pub error: Option<Arc<FindError>>,
-    pub skipped: Vec<String>,
+    pub skipped: Vec<NotSearched>,
 }
 
 /// Why there is nothing to show.
@@ -45,7 +45,7 @@ pub(super) enum Empty {
     NothingFound {
         query: String,
         scope: Location,
-        skipped: Vec<String>,
+        skipped: Vec<NotSearched>,
         show_hidden: bool,
     },
     /// The Gallery has no photos or videos.
@@ -200,7 +200,7 @@ type Centered = Stateful<Div>;
 struct Found<'a> {
     query: &'a str,
     scope: &'a Location,
-    skipped: &'a [String],
+    skipped: &'a [NotSearched],
     show_hidden: bool,
 }
 
@@ -519,7 +519,7 @@ mod tests {
             scope: Location::from_path("C:\\Work"),
             running,
             error: fd_said.map(|said| Arc::new(FindError::Find(glint_core::find::Error::Fd(said.into())))),
-            skipped: vec!["node_modules".into()],
+            skipped: vec![NotSearched::Named("node_modules".into())],
         }
     }
 
@@ -541,7 +541,7 @@ mod tests {
             Some(Empty::NothingFound {
                 query: "invoice".into(),
                 scope: Location::from_path("C:\\Work"),
-                skipped: vec!["node_modules".into()],
+                skipped: vec![NotSearched::Named("node_modules".into())],
                 show_hidden: true
             })
         );

@@ -39,7 +39,7 @@ use super::find_types::{
 use super::in_comments::Flagged;
 use super::model::{Explorer, Prefs};
 use super::tab::Selection;
-use super::types::{Caveats, Drive, DriveKind, ExplorerEvent, FindRun, Inside, NavOptions, TabId};
+use super::types::{Caveats, Drive, DriveKind, ExplorerEvent, FindRun, Inside, NavOptions, NotSearched, TabId};
 use glint_model::cut::after_prefix;
 use glint_model::entries::{FileEntry, terms};
 use glint_model::location::Location;
@@ -393,9 +393,9 @@ impl Explorer {
             vec![scope.text().into_owned()]
         };
         let options = find_options(&prefs, wider, query);
-        let mut skipped = options.exclude.clone();
+        let mut skipped: Vec<NotSearched> = options.exclude.iter().cloned().map(NotSearched::Named).collect();
         if options.respect_ignore {
-            skipped.push("what .gitignore files list".to_string());
+            skipped.push(NotSearched::GitIgnored);
         }
         // The same folder searched again keeps showing the last results until the first new ones come.
         let before = t.find.as_ref().filter(|f| f.scope == scope);
@@ -419,7 +419,7 @@ impl Explorer {
                 scope,
                 entries,
                 running: true,
-                elapsed: 0.0,
+                elapsed: Duration::ZERO,
                 caveats: Caveats::default(),
                 error: None,
                 skipped,
@@ -669,7 +669,7 @@ impl Explorer {
                     changed = true;
                     let took = cx.background_executor().now().saturating_duration_since(started);
                     run.running = false;
-                    run.elapsed = took.as_secs_f64() * 1000.0;
+                    run.elapsed = took;
                     run.caveats = Caveats::default();
                     run.error = Some(Arc::new(FindError::Find(error)));
                     run.entries = no_entries();
@@ -687,7 +687,7 @@ impl Explorer {
                         drop_kept(&mut run);
                     }
                     run.running = false;
-                    run.elapsed = took.as_secs_f64() * 1000.0;
+                    run.elapsed = took;
                     run.caveats.limited = limited;
                     run.caveats.fuzzy = fuzzy;
                     slow_without_index = took > SLOW_WITHOUT_INDEX && run.engine == Some(FindEngine::Fd);

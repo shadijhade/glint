@@ -113,8 +113,12 @@ fn a_search_looks_below_the_folder_and_shows_what_it_finds(cx: &mut TestAppConte
         ("report", &Location::parse("C:\\"), Some(FindEngine::Fd))
     );
     assert_eq!(run.entries.len(), 2);
-    assert!(
-        run.skipped == ["node_modules", ".git"],
+    assert_eq!(
+        run.skipped,
+        [
+            NotSearched::Named("node_modules".into()),
+            NotSearched::Named(".git".into())
+        ],
         "Settings' folders to skip are what it didn't look in"
     );
     // What the engine was asked: the tab's lane, the folder, Settings' options.
@@ -177,7 +181,8 @@ fn results_come_in_as_the_search_streams_them(cx: &mut TestAppContext) {
     assert_eq!(run.engine, Some(FindEngine::Index));
     assert_eq!(r.names(cx), ["repo.txt", "report.pdf"]);
 
-    // The next batch adds to them.
+    // The next batch adds to them, and the search ends 40 ms after it started, by the executor's clock.
+    cx.executor().advance_clock(Duration::from_millis(40));
     live.try_send(Found::Entries(found("C:\\b", &["report2.pdf"])))
         .expect("open");
     live.try_send(Found::Finished {
@@ -190,7 +195,7 @@ fn results_come_in_as_the_search_streams_them(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let run = r.run_of(cx).expect("a search is shown");
     assert!(!run.running && run.caveats.limited && !run.caveats.fuzzy);
-    assert!(run.elapsed >= 0.0);
+    assert_eq!(run.elapsed, Duration::from_millis(40));
     assert_eq!(r.names(cx), ["repo.txt", "report.pdf", "report2.pdf"]);
     // The task the caller holds resolves when the search ends.
     cx.foreground_executor().block_test(waiting);
@@ -618,7 +623,10 @@ fn settings_decide_the_options_and_a_wider_search_overrides_them_once(cx: &mut T
     assert_eq!(call.options.max_results, Some(1));
     assert_eq!(call.options.exclude, ["target"]);
     let run = r.run_of(cx).expect("a search");
-    assert_eq!(run.skipped, ["target", "what .gitignore files list"]);
+    assert_eq!(
+        run.skipped,
+        [NotSearched::Named("target".into()), NotSearched::GitIgnored]
+    );
     assert!(run.caveats.limited, "stopped at the result limit");
     assert_eq!(run.entries.len(), 1);
 
@@ -630,7 +638,7 @@ fn settings_decide_the_options_and_a_wider_search_overrides_them_once(cx: &mut T
     let call = r.disk.finds().pop().expect("a search was started");
     assert_eq!(call.options.max_results, None);
     assert!(!call.options.respect_ignore && call.options.exclude.is_empty());
-    assert_eq!(r.run_of(cx).expect("a search").skipped, Vec::<String>::new());
+    assert_eq!(r.run_of(cx).expect("a search").skipped, []);
     assert_eq!(
         r.run_of(cx).expect("a search").entries.len(),
         3,

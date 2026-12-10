@@ -1,7 +1,7 @@
 //! What the list says when it has no rows to draw: loading, errors, folders Windows keeps closed, empty folders.
 
 use super::{Archive, FileList, FileListEvent, FindInfo, Source, TabView};
-use crate::explorer::{Explorer, FindError, LoadState, TabId, Wider};
+use crate::explorer::{Explorer, FindError, LoadState, NotSearched, TabId, Wider};
 use crate::kit::prelude::*;
 use crate::theme::Tokens;
 use crate::{i18n, state, t, theme};
@@ -763,10 +763,11 @@ fn share_names(path: &str) -> (String, String) {
 
 /// What a search that found nothing says under its title, in whole sentences: what it left out, that hidden files
 /// weren't searched (unless they were) and, for a search by name, that filters work too. The grid says the same.
-pub(crate) fn nothing_found_hint(skipped: &[String], show_hidden: bool, flat: bool) -> String {
+pub(crate) fn nothing_found_hint(skipped: &[NotSearched], show_hidden: bool, flat: bool) -> String {
     let mut hint = Vec::new();
     if !skipped.is_empty() {
-        hint.push(t!("Skipped: {names}.", names = i18n::list(skipped)));
+        let names: Vec<SharedString> = skipped.iter().map(not_searched).collect();
+        hint.push(t!("Skipped: {names}.", names = i18n::list(&names)));
     }
     if !show_hidden {
         hint.push(t!("Hidden files weren't searched."));
@@ -775,6 +776,17 @@ pub(crate) fn nothing_found_hint(skipped: &[String], show_hidden: bool, flat: bo
         hint.push(t!("Filters work too: ext:pdf, size:>10mb, dm:7d."));
     }
     i18n::join(&hint, i18n::Separator::Sentence)
+}
+
+/// One thing a search left out, as the hint lists it: a name or a wildcard as Settings has it, or what .gitignore
+/// files list.
+fn not_searched(skipped: &NotSearched) -> SharedString {
+    match skipped {
+        NotSearched::Named(name) => name.clone().into(),
+        // For translators: one of the things a search left out, in a list such as "Skipped: node_modules, .git and
+        // what .gitignore files list."
+        NotSearched::GitIgnored => t!("what .gitignore files list"),
+    }
 }
 
 /// How long "Waking…" shows after Wake was pressed: a NAS takes a minute or two to come up.
@@ -805,13 +817,14 @@ impl Waking {
 #[cfg(test)]
 mod tests {
     use super::nothing_found_hint;
+    use crate::explorer::NotSearched;
     use crate::testing;
     use glint_model::i18n::{Language, speaking};
 
     #[test]
     fn a_fruitless_search_lists_what_it_skipped_as_one_list_in_the_interfaces_language() {
         let _guard = testing::lock();
-        let skipped = ["node_modules".to_string(), ".git".to_string(), "target".to_string()];
+        let skipped = ["node_modules", ".git", "target"].map(|name| NotSearched::Named(name.into()));
         let english = speaking(Language::En, || nothing_found_hint(&skipped, false, false));
         assert_eq!(
             english,
@@ -822,5 +835,18 @@ mod tests {
         // Chinese joins a list with its own comma and its own "and".
         let chinese = speaking(Language::ZhHans, || nothing_found_hint(&skipped, true, true));
         assert!(chinese.contains("node_modules、.git 和 target"), "{chinese}");
+    }
+
+    /// What .gitignore files list is named in the interface's language, among the names Settings has, which stay as
+    /// they are. It came from the explorer in English.
+    #[test]
+    fn what_gitignore_files_list_is_said_in_the_interfaces_language() {
+        let _guard = testing::lock();
+        let skipped = [NotSearched::Named("node_modules".into()), NotSearched::GitIgnored];
+        let english = speaking(Language::En, || nothing_found_hint(&skipped, true, true));
+        assert_eq!(english, "Skipped: node_modules and what .gitignore files list.");
+        let pseudo = speaking(Language::Pseudo, || nothing_found_hint(&skipped, true, true));
+        assert!(pseudo.contains("node_modules"), "{pseudo}");
+        assert!(!pseudo.contains("what .gitignore files list"), "{pseudo}");
     }
 }

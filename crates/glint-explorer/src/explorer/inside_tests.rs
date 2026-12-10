@@ -7,6 +7,7 @@ use super::*;
 use crate::testing;
 use glint_model::location::Location;
 use gpui_kit::{AppContext as _, Entity, TestAppContext};
+use std::time::Duration;
 
 struct Rig {
     explorer: Entity<Explorer>,
@@ -165,7 +166,36 @@ fn a_search_looks_inside_the_files_too_and_lists_them_with_their_lines(cx: &mut 
 
     r.say(cx, glint_core::TextSaid::Finished);
     let run = r.run_of(cx);
-    assert!(!run.inside.running && run.inside.error.is_empty() && !run.inside.limited);
+    assert!(!run.inside.running && run.inside.error.is_none() && !run.inside.limited);
+}
+
+/// How long a content search took is read on the executor's clock, as the name search's is: a test's time, which
+/// moves only when the test moves it. A search that ends before it moves still ran, and took no time. It was read on
+/// the wall clock, and zero meant it never ran.
+#[gpui_kit::test]
+fn a_content_search_is_timed_by_the_executors_clock(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    r.go(cx, "C:\\proj");
+    r.find(cx, "needle", &Wider::default());
+    assert_eq!(r.run_of(cx).inside.took, None, "it runs");
+    cx.executor().advance_clock(Duration::from_millis(250));
+    r.say(cx, glint_core::TextSaid::Finished);
+    assert_eq!(r.run_of(cx).inside.took, Some(Duration::from_millis(250)));
+
+    r.find(cx, "needle", &Wider::default());
+    r.say(cx, glint_core::TextSaid::Finished);
+    assert_eq!(r.run_of(cx).inside.took, Some(Duration::ZERO), "it ended at once");
+    // ripgrep's own count, when it gives one, is what it took.
+    r.find(cx, "needle", &Wider::default());
+    r.say(
+        cx,
+        glint_core::TextSaid::Summary {
+            elapsed_ms: Some(500.0),
+        },
+    );
+    r.say(cx, glint_core::TextSaid::Finished);
+    assert_eq!(r.run_of(cx).inside.took, Some(Duration::from_millis(500)));
 }
 
 #[gpui_kit::test]
@@ -367,7 +397,11 @@ fn a_content_search_that_fails_says_why_and_keeps_the_names(cx: &mut TestAppCont
     r.say(cx, glint_core::TextSaid::Error("regex parse error".into()));
     let run = r.run_of(cx);
     assert!(!run.inside.running);
-    assert_eq!(run.inside.error, "regex parse error");
+    assert!(
+        matches!(&run.inside.error, Some(InsideFailure::Said(said)) if said == "regex parse error"),
+        "{:?}",
+        run.inside.error
+    );
     assert_eq!(r.lines(cx), ["needle-notes.txt"]);
 
     // One that can't start at all says so the same way.
@@ -375,7 +409,11 @@ fn a_content_search_that_fails_says_why_and_keeps_the_names(cx: &mut TestAppCont
     r.find(cx, "needle", &Wider::default());
     let run = r.run_of(cx);
     assert!(!run.inside.running);
-    assert_eq!(run.inside.error, "ripgrep is missing");
+    assert!(
+        matches!(&run.inside.error, Some(InsideFailure::Start(error)) if error.to_string() == "ripgrep is missing"),
+        "{:?}",
+        run.inside.error
+    );
 }
 
 #[gpui_kit::test]

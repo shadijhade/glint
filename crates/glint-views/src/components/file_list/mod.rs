@@ -41,7 +41,8 @@ use crate::components::seen_listing::SeenListing;
 use crate::components::shown;
 use crate::components::{disk_usage, time_machine};
 use crate::explorer::{
-    self, Comparison, Explorer, ExplorerEvent, FindError, FindRun, LoadState, NoAccess, Rows, Selection, TabId,
+    self, Comparison, Explorer, ExplorerEvent, FindError, FindRun, LoadState, NoAccess, NotSearched, Rows, Selection,
+    TabId,
 };
 use crate::kit::prelude::*;
 use crate::theme::{self, Tokens};
@@ -163,7 +164,7 @@ pub(crate) struct FindInfo {
     pub running: bool,
     /// Why the search failed, worded where it is shown.
     pub error: Option<Arc<FindError>>,
-    pub skipped: Vec<String>,
+    pub skipped: Vec<NotSearched>,
     pub inside: InsideInfo,
 }
 
@@ -176,7 +177,6 @@ pub(crate) struct InsideInfo {
     pub files: usize,
     pub running: bool,
     pub limited: bool,
-    pub error: String,
 }
 
 /// What the list reads from its pane's tab each frame. Everything is a cheap clone (a few `Arc`s and short
@@ -745,7 +745,8 @@ impl FileList {
             error: run.error.clone(),
             skipped: run.skipped.clone(),
             inside: InsideInfo {
-                words: if run.inside.running || !run.inside.hits.is_empty() || run.inside.elapsed > 0. {
+                // A content search that was started, even one that ended before it found anything.
+                words: if run.inside.running || !run.inside.hits.is_empty() || run.inside.took.is_some() {
                     run.inside.words.clone()
                 } else {
                     String::new()
@@ -754,7 +755,6 @@ impl FileList {
                 files: run.inside.files(),
                 running: run.inside.running,
                 limited: run.inside.limited,
-                error: run.inside.error.clone(),
             },
         });
         let plain = find.is_none();

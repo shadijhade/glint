@@ -268,6 +268,8 @@ pub enum InsideError {
     /// Core's search isn't set up yet.
     #[error("Glint's search isn't ready yet")]
     NotReady,
+    /// Core couldn't start it: the folder isn't there, ripgrep is missing or wouldn't start, or the words aren't a
+    /// pattern it takes.
     #[error(transparent)]
     Search(SearchError),
     /// The call on core's runtime gave no answer.

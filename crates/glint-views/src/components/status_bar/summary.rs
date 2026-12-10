@@ -20,12 +20,18 @@ fn format_size(bytes: u64) -> String {
 fn format_duration(ms: f64) -> String {
     crate::kit::ltr_unit(glint_model::format::format_duration(ms)).to_string()
 }
+
+/// [`format_duration`] of a [`Duration`].
+fn format_took(took: Duration) -> String {
+    format_duration(took.as_secs_f64() * 1000.0)
+}
 use glint_model::store::ViewMode;
 use gpui_kit::SharedString;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::sync::Arc;
+use std::time::Duration;
 
 /// The folders' color on the breakdown. Folders aren't a kind of file, so they get their own group, with a hue and
 /// saturation of their own.
@@ -111,7 +117,8 @@ pub struct FindInfo {
     pub fuzzy: bool,
     pub running: bool,
     pub found: usize,
-    pub elapsed: f64,
+    /// How long the search took, once it has ended.
+    pub elapsed: Duration,
     pub limited: bool,
 }
 
@@ -430,7 +437,7 @@ pub(crate) fn search_text(find: &FindInfo) -> SharedString {
         engine = engine,
         fuzzy = fuzzy,
         found = format_count(find.found),
-        time = format_duration(find.elapsed),
+        time = format_took(find.elapsed),
         stopped = stopped
     )
 }
@@ -1003,7 +1010,7 @@ mod tests {
             engine: Some(FindEngine::IndexAndFd),
             fuzzy: true,
             found: 15,
-            elapsed: 1234.0,
+            elapsed: Duration::from_millis(1234),
             limited: true,
             ..Default::default()
         };
@@ -1013,7 +1020,7 @@ mod tests {
         );
         let bare = FindInfo {
             found: 0,
-            elapsed: 4.0,
+            elapsed: Duration::from_millis(4),
             ..Default::default()
         };
         assert_eq!(search_text(&bare), "0 found in 4.0 ms");
