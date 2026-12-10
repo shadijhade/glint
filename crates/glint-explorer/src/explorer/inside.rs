@@ -28,7 +28,7 @@ use super::errors::InsideError;
 use super::find_types::Wider;
 use super::model::{Explorer, Prefs};
 use super::types::{ExplorerEvent, FindRun, Hit, Hits, Inside, TabId};
-use glint_model::entries::{FileEntry, matcher, terms};
+use glint_model::entries::{FileEntry, is_filter_term, is_marks_term, is_path_term, is_prop_term, matcher, terms};
 use glint_model::location::Location;
 use glint_model::store::SearchOptions;
 use glint_model::text::{self, RgMatch, Submatch};
@@ -65,38 +65,14 @@ pub struct InsideRequest {
     pub max_results: Option<usize>,
 }
 
-/// The filters and other terms of a search that aren't words to look for inside files.
+/// Whether a term of a search is a word to look for inside files: not a filter (`ext:pdf`, `width:>100`,
+/// `label:red`), a path (`src\lib`, `path:docs`) or a wildcard (`*.rs`), each as the search reads it.
 fn is_word(term: &str) -> bool {
-    if term.contains(['\\', '/', '*', '?']) {
-        return false;
-    }
-    match term.split_once(':') {
-        // A marks term (`label:red`, `!tag:old`, `has:comment`) is never text to look for.
-        Some((key, _))
-            if glint_model::marks::KEYS.contains(&key.trim_start_matches('!').to_ascii_lowercase().as_str()) =>
-        {
-            false
-        }
-        Some((key, _)) => !matches!(
-            key.to_ascii_lowercase().as_str(),
-            "ext"
-                | "path"
-                | "size"
-                | "dm"
-                | "file"
-                | "files"
-                | "folder"
-                | "folders"
-                | "width"
-                | "height"
-                | "taken"
-                | "camera"
-                | "duration"
-                | "artist"
-                | "album"
-        ),
-        None => true,
-    }
+    !term.contains(['*', '?'])
+        && !is_path_term(term)
+        && !is_filter_term(term)
+        && !is_prop_term(term)
+        && !is_marks_term(term)
 }
 
 /// The words of a search that are looked for inside files, as one phrase: its terms that are neither filters
@@ -124,11 +100,7 @@ pub(super) fn inside_words(query: &str) -> String {
 pub(super) fn inside_filters(query: &str) -> String {
     terms(query)
         .into_iter()
-        .filter(|t| !is_word(t) && !t.contains(['\\', '/', '*', '?']))
-        .filter(|t| {
-            let key = t.split_once(':').map_or("", |(key, _)| key).to_ascii_lowercase();
-            matches!(key.as_str(), "ext" | "size" | "dm" | "file" | "files")
-        })
+        .filter(|t| is_filter_term(t))
         .collect::<Vec<_>>()
         .join(" ")
 }
@@ -615,6 +587,17 @@ mod tests {
         assert_eq!(inside_filters("ext:pdf budget size:>1mb"), "ext:pdf size:>1mb");
         assert_eq!(inside_filters("budget"), "");
         assert_eq!(inside_filters("path:src tag:work dm:7d x"), "dm:7d");
+    }
+
+    /// `file:` and `folder:` take no value, and the search reads one with a value as a name. So does the search
+    /// inside files.
+    #[test]
+    fn a_kind_filter_with_a_value_is_a_word_as_the_search_reads_it() {
+        assert_eq!(inside_words("file:x"), "file:x");
+        assert_eq!(inside_filters("file:x"), "");
+        assert_eq!(inside_words("file: report"), "report");
+        assert_eq!(inside_filters("file: report"), "file:");
+        assert_eq!(inside_words("FOLDER:notes budget"), "FOLDER:notes budget");
     }
 
     #[test]

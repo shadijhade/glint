@@ -11,13 +11,10 @@ use crate::marks::wanted::passes;
 use crate::num::saturating_u64;
 use crate::paths::into_text;
 use chrono::{Local, NaiveDate, TimeDelta, TimeZone};
-use glint_query::{
-    Day, Item, Kind, Prop, Query, Taken, TimeUnit, age_secs, clean_term, fold, is_filter_term, is_marks_term,
-    is_path_term, is_prop_term, parse,
-};
+use glint_query::{Day, Item, Kind, Prop, Query, Taken, TimeUnit, age_secs, clean_term, fold, parse};
 use regex::Regex;
 
-pub use glint_query::terms;
+pub use glint_query::{is_filter_term, is_marks_term, is_path_term, is_prop_term, terms};
 
 /// A glob (`*` any run, `?` any one character) as an anchored regular expression over the whole text.
 ///
