@@ -68,7 +68,9 @@ fn download(error: &DownloadError) -> SharedString {
         DownloadError::WrongPart => t!("The server sent another part of the update than the one asked for."),
         DownloadError::Save(PartError::TooBig) => t!("The update is bigger than any Glint installer."),
         DownloadError::Save(PartError::Resume) => t!("Couldn't pick up the download where it stopped."),
-        DownloadError::Save(error @ (PartError::Folder(_) | PartError::Write(_))) => not_saved(os_reason(error)),
+        DownloadError::Save(error @ (PartError::Folder(_) | PartError::Write(_) | PartError::Flush(_))) => {
+            not_saved(os_reason(error))
+        }
         DownloadError::Save(PartError::NotStarted | PartError::Withdrawn) | DownloadError::Task(_) => {
             t!("The download stopped unexpectedly.")
         }

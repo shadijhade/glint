@@ -40,6 +40,43 @@ fn a_piece_that_cannot_go_into_the_part_says_why() {
 }
 
 #[test]
+fn a_part_that_cannot_be_flushed_to_disk_says_so() {
+    let dir = temp_dir("flush");
+    let part = dir.join("Glint-setup.exe.part");
+    std::fs::write(&part, b"MZ").expect("a part");
+    // A handle that may only read can't be flushed.
+    let file = std::fs::File::open(&part).expect("the part");
+    let mut target = Target::written(&dir, "Glint-setup.exe", file, 2);
+    assert!(matches!(target.close(), Err(PartError::Flush(_))));
+    assert!(matches!(target.close(), Ok(None)), "closed once");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_file_already_gone_counts_as_removed_and_one_that_stays_is_named() {
+    let dir = temp_dir("remove");
+    assert!(remove(&dir.join("gone.exe")).is_ok());
+    let stuck = dir.join("Glint-setup.exe.part");
+    std::fs::create_dir(&stuck).expect("a folder in the part's place");
+    let error = remove(&stuck).expect_err("a folder isn't removed as a file");
+    assert_eq!(error.path, stuck);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn clearing_a_download_tries_every_file_it_left() {
+    let dir = temp_dir("clear");
+    let name = "Glint-setup.exe";
+    std::fs::create_dir(dir.join(format!("{name}.part"))).expect("a folder in the part's place");
+    std::fs::write(dir.join(name), b"MZ").expect("the checked file");
+    std::fs::write(dir.join(READY_FILE), b"{}").expect("its record");
+    let error = clear_download(&dir, name).expect_err("the part stays");
+    assert_eq!(error.path, dir.join(format!("{name}.part")));
+    assert!(!dir.join(name).exists() && !dir.join(READY_FILE).exists());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn sweep_removes_only_old_glint_update_folders() {
     let dir = temp_dir("sweep");
     let ours = dir.join(format!("{WORK_PREFIX}1-2"));

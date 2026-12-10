@@ -224,7 +224,7 @@ fn the_real_release_reads_resumes_and_passes_its_signature() {
     block(source.download(installer.url.clone(), 0, sink)).expect("it downloads");
     let (received, part) = {
         let mut target = locked(&target);
-        (target.close(), target.part().to_path_buf())
+        (target.close().expect("flushed"), target.part().to_path_buf())
     };
     assert_eq!(received, Some(size));
     assert_eq!(std::fs::metadata(&part).map(|m| m.len()).ok(), Some(size));

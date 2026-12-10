@@ -3,6 +3,7 @@ use super::model::{Marks, locked, percent};
 use super::signature::verify_file;
 use super::source::Piece;
 use crate::persistence;
+use glint_core::fsx::{Unreported, unreported};
 use semver::Version;
 use serde::{Deserialize, Serialize};
 use std::io::{self, Write};
@@ -46,6 +47,18 @@ pub(crate) enum PartError {
     /// A newer version took the place of the one the download is for, so it may no longer write ([`Tickets`]).
     #[error("the update it was for isn't offered any more")]
     Withdrawn,
+    /// The part couldn't be flushed to disk once the download ended, so it may not hold what came.
+    #[error("couldn't flush it to disk: {0}")]
+    Flush(#[source] io::Error),
+}
+
+/// A file in the updates folder that couldn't be removed.
+#[derive(Debug, thiserror::Error)]
+#[error("couldn't remove {}: {source}", .path.display())]
+pub(crate) struct RemoveError {
+    path: PathBuf,
+    #[source]
+    source: io::Error,
 }
 
 /// Why a checked download couldn't be kept for a later start ([`keep_ready`]).
@@ -166,14 +179,32 @@ impl Target {
     }
 
     /// Closes the part, flushed to disk, and says how many bytes it holds (none when the download never started).
-    pub(super) fn close(&mut self) -> Option<u64> {
-        let file = self.file.take()?;
-        let _ = file.sync_all();
-        Some(self.received)
+    ///
+    /// # Errors
+    ///
+    /// When the part can't be flushed to disk.
+    pub(super) fn close(&mut self) -> Result<Option<u64>, PartError> {
+        let Some(file) = self.file.take() else {
+            return Ok(None);
+        };
+        file.sync_all().map_err(PartError::Flush)?;
+        Ok(Some(self.received))
     }
 
     pub(super) fn part(&self) -> &Path {
         &self.part
+    }
+}
+
+#[cfg(test)]
+impl Target {
+    /// A download that has come `received` bytes into its part through `file`, a handle the test opened.
+    pub(super) fn written(dir: &Path, name: &str, file: std::fs::File, received: u64) -> Self {
+        Self {
+            file: Some(file),
+            received,
+            ..Self::new(dir, name)
+        }
     }
 }
 
@@ -191,11 +222,11 @@ impl Tickets {
         *current
     }
 
-    /// Takes back the current ticket, then runs `clear` while no download can write.
-    pub(super) fn void(&self, clear: impl FnOnce()) {
+    /// Takes back the current ticket, then runs `clear` while no download can write, and gives what it came to.
+    pub(super) fn void<T>(&self, clear: impl FnOnce() -> T) -> T {
         let mut current = locked(&self.0);
         *current += 1;
-        clear();
+        clear()
     }
 
     /// Whether `ticket` is the current one, which it may not be a moment later.
@@ -232,17 +263,32 @@ pub(super) fn file_name(url: &str) -> String {
     }
 }
 
-/// Removes a downloaded setup program (or a part of one).
-pub(super) fn remove_download(path: &Path) {
-    let _ = std::fs::remove_file(path);
+/// Removes the file at `path`. A file that is already gone counts as removed.
+///
+/// # Errors
+///
+/// When the file is there and can't be removed.
+pub(super) fn remove(path: &Path) -> Result<(), RemoveError> {
+    match std::fs::remove_file(path) {
+        Err(source) if source.kind() != io::ErrorKind::NotFound => Err(RemoveError {
+            path: path.to_path_buf(),
+            source,
+        }),
+        _ => Ok(()),
+    }
 }
 
 /// Removes what a download of the setup program called `name` left in the updates folder: its part, the checked file
-/// and `ready.json`.
-pub(super) fn clear_download(dir: &Path, name: &str) {
-    remove_download(&part_path(dir, name));
-    remove_download(&dir.join(name));
-    forget_ready(dir);
+/// and `ready.json`. Each is tried, also after one that can't be removed.
+///
+/// # Errors
+///
+/// The first file that is there and can't be removed.
+pub(super) fn clear_download(dir: &Path, name: &str) -> Result<(), RemoveError> {
+    [part_path(dir, name), dir.join(name), dir.join(READY_FILE)]
+        .map(|path| remove(&path))
+        .into_iter()
+        .collect()
 }
 
 /// Where the setup program called `name` comes in: `<name>.part`.
@@ -257,7 +303,7 @@ fn part_path(dir: &Path, name: &str) -> PathBuf {
 /// When the part can't be moved into place or `ready.json` can't be written.
 pub(super) fn keep_ready(dir: &Path, part: &Path, record: &ReadyRecord) -> Result<PathBuf, KeepError> {
     let path = dir.join(&record.file);
-    let _ = std::fs::remove_file(&path);
+    unreported(remove(&path), Unreported::NextStepReports);
     std::fs::rename(part, &path).map_err(KeepError::Rename)?;
     let text = serde_json::to_string_pretty(record)?;
     persistence::write_atomic(&dir.join(READY_FILE), text.as_bytes())
@@ -266,8 +312,12 @@ pub(super) fn keep_ready(dir: &Path, part: &Path, record: &ReadyRecord) -> Resul
 }
 
 /// Forgets the waiting setup program's record (its file went, or a newer one takes its place).
-pub(super) fn forget_ready(dir: &Path) {
-    let _ = std::fs::remove_file(dir.join(READY_FILE));
+///
+/// # Errors
+///
+/// When the record is there and can't be removed.
+pub(super) fn forget_ready(dir: &Path) -> Result<(), RemoveError> {
+    remove(&dir.join(READY_FILE))
 }
 
 /// The updates folder at start: the checked setup program of a newer version stays (checked again now), a download
@@ -285,8 +335,9 @@ pub(super) fn keep_or_clear(dir: &Path, current: &Version, key: &str) -> Option<
         (newer && named && verify_file(&path, &record.signature, key, &record.version).is_ok())
             .then_some((record, path))
     });
+    // A record that stays is read again at the next start and turned down again.
     if kept.is_none() {
-        forget_ready(dir);
+        unreported(forget_ready(dir), Unreported::Scratch);
     }
     let Ok(entries) = std::fs::read_dir(dir) else {
         return kept;
@@ -309,7 +360,7 @@ pub(super) fn keep_or_clear(dir: &Path, current: &Version, key: &str) -> Option<
             || name.starts_with("scoop-")
             || (path.extension().is_some_and(|ext| ext == "part") && fresh);
         if !keep && path.is_file() {
-            let _ = std::fs::remove_file(&path);
+            unreported(remove(&path), Unreported::Scratch);
         }
     }
     kept
@@ -337,7 +388,7 @@ pub(super) fn sweep(work_dir: &Path, older_than: Duration) {
             .and_then(|modified| modified.elapsed().ok())
             .is_some_and(|age| age >= older_than);
         if old && entry.path().is_dir() {
-            let _ = std::fs::remove_dir_all(entry.path());
+            unreported(std::fs::remove_dir_all(entry.path()), Unreported::Scratch);
         }
     }
 }

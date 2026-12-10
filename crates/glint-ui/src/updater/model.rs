@@ -1,7 +1,7 @@
 use super::feed::{Available, InstallerRef, parse_version};
 use super::files::{
-    KeepError, PartError, ReadyRecord, STALE_AFTER, Target, Tickets, clear_download, file_name, forget_ready,
-    keep_or_clear, keep_ready, read_marks, remove_download, sweep,
+    KeepError, PartError, ReadyRecord, RemoveError, STALE_AFTER, Target, Tickets, clear_download, file_name,
+    forget_ready, keep_or_clear, keep_ready, read_marks, remove, sweep,
 };
 use super::installer::{LaunchError, Launcher, Relaunch, installer_parameters};
 use super::signature::{Refusal, verify_file};
@@ -791,7 +791,7 @@ impl Updater {
         let (dir, launcher) = (self.config.work_dir.clone(), self.launcher.clone());
         cx.background_spawn(async move {
             if let Err(error) = scoop::start(&dir, scoop::SIBLING_JOB, &job, &*launcher) {
-                eprintln!("glint: couldn't bring Scoop's copy of Glint along: {error}");
+                glint_core::crash::note(format_args!("couldn't bring Scoop's copy of Glint along: {error}"));
             }
         })
         .detach();
@@ -961,7 +961,9 @@ impl Updater {
     fn withdraw(&self, old: &Offered) {
         if let Some(installer) = &old.available.installer {
             let (dir, name) = (&self.config.work_dir, file_name(&installer.url));
-            self.tickets.void(|| clear_download(dir, &name));
+            if let Err(error) = self.tickets.void(|| clear_download(dir, &name)) {
+                note_left(&error);
+            }
         }
     }
 
@@ -1263,14 +1265,20 @@ impl Updater {
         let app = cx.try_global::<core_bridge::Core>().map(|core| core.app.clone());
         let stopping = glint_core::host::async_runtime::spawn(async move {
             use glint_core::host::Manager;
-            if let Some(state) = app.as_ref().and_then(Manager::try_state::<glint_core::AppState>) {
-                let _ = glint_core::stop_tools(state).await;
+            match app.as_ref().and_then(Manager::try_state::<glint_core::AppState>) {
+                Some(state) => glint_core::stop_tools(state).await,
+                None => Ok(()),
             }
         });
         let launcher = self.launcher.clone();
         let quit = self.hooks.quit.clone();
         cx.spawn(async move |this, cx| {
-            let _ = stopping.await;
+            // The tools were told to stop either way. An install that fails on one still running is marked as tried.
+            if let Err(error) = stopping.await.and_then(|stopped| stopped) {
+                glint_core::crash::note(format_args!(
+                    "couldn't wait for the tools to stop before installing: {error}"
+                ));
+            }
             let started = cx.background_spawn(async move { start(&*launcher) }).await;
             match started {
                 Ok(()) => {
@@ -1305,8 +1313,12 @@ impl Updater {
                 );
                 let start: Start = Box::new(move |launcher| {
                     if let Err(refused) = verify_file(&path, &installer.signature, &key, &wanted) {
-                        remove_download(&path);
-                        forget_ready(&dir);
+                        // The next start checks a file left here again, and refuses it again.
+                        for left in [remove(&path), forget_ready(&dir)] {
+                            if let Err(error) = left {
+                                note_left(&error);
+                            }
+                        }
                         return Err(InstallError::Refused(refused));
                     }
                     launcher.launch(&path, &parameters).map_err(InstallError::Launch)
@@ -1510,26 +1522,29 @@ impl Ending {
             dir,
         } = self;
         // Closed before the lock is taken, because the flush to disk can take a while.
-        let (received, part) = {
+        let (closed, part) = {
             let mut target = locked(&target);
             (target.close(), target.part().to_path_buf())
         };
         if !tickets.is_current(ticket) {
             return None;
         }
-        // What came is kept, to be picked up from there, unless nothing came, more than any installer holds, or the
-        // server answered with another part of the file, which picking up from there would get again.
-        let unwanted = received == Some(0)
+        // What came is kept, to be picked up from there, unless nothing came, it may not all be on disk, more came
+        // than any installer holds, or the server answered with another part of the file, which picking up from there
+        // would get again.
+        let unwanted = matches!(closed, Ok(Some(0)) | Err(_))
             || matches!(
                 downloaded,
                 Err(DownloadError::Save(PartError::TooBig) | DownloadError::WrongPart)
             );
-        if unwanted {
-            tickets.write(ticket, || remove_download(&part))?;
+        if unwanted && let Err(error) = tickets.write(ticket, || remove(&part))? {
+            note_left(&error);
         }
-        if let Err(error) = downloaded {
-            return Some(Err(InstallError::Download(error)));
-        }
+        let received = match (downloaded, closed) {
+            (Err(error), _) => return Some(Err(InstallError::Download(error))),
+            (Ok(()), Err(error)) => return Some(Err(InstallError::Download(DownloadError::Save(error)))),
+            (Ok(()), Ok(received)) => received,
+        };
         if received.is_none_or(|received| received == 0) {
             return Some(Err(InstallError::Empty));
         }
@@ -1537,11 +1552,18 @@ impl Ending {
         tickets.write(ticket, || match checked {
             Ok(()) => keep_ready(&dir, &part, &record).map_err(InstallError::Keep),
             Err(refused) => {
-                remove_download(&part);
+                if let Err(error) = remove(&part) {
+                    note_left(&error);
+                }
                 Err(InstallError::Refused(refused))
             }
         })
     }
+}
+
+/// Notes in the crash log a file of the updates folder that should have gone and stays, as a later start may find it.
+fn note_left(error: &RemoveError) {
+    glint_core::crash::note(format_args!("{error}"));
 }
 
 /// Writes the marks' `text` to `path`.

@@ -9,6 +9,7 @@
 //! listing the old version as one to update.
 
 use super::Launcher;
+use super::files::remove;
 use serde::{Deserialize, Serialize};
 use std::ffi::{OsStr, OsString};
 use std::io;
@@ -250,7 +251,10 @@ pub(super) fn start(dir: &Path, job_name: &str, job: &Job, launcher: &dyn Launch
     let job_path = dir.join(job_name);
     let text = serde_json::to_string_pretty(job)?;
     std::fs::write(&job_path, text).map_err(StartError::Write)?;
-    let _ = std::fs::remove_file(&job.result);
+    // An earlier run's result left here reads as this run's if the helper never writes one.
+    if let Err(error) = remove(&job.result) {
+        glint_core::crash::note(format_args!("{error}"));
+    }
     launcher
         .spawn_hidden(&powershell(), &arguments(&script, &job_path), dir)
         .map_err(StartError::Spawn)
@@ -265,8 +269,12 @@ pub(super) fn take_outcome(dir: &Path) -> Option<Outcome> {
         let outcome = read_json(&result)
             .and_then(|value| serde_json::from_value::<Outcome>(value).ok())
             .unwrap_or_default();
-        let _ = std::fs::remove_file(&result);
-        let _ = std::fs::remove_file(&job);
+        // A job left here reads as a run that never finished at a later start, a result as this run once more.
+        for left in [remove(&result), remove(&job)] {
+            if let Err(error) = left {
+                glint_core::crash::note(format_args!("{error}"));
+            }
+        }
         return Some(outcome);
     }
     // The helper removes its job when it is done; one that is still here a while later never finished.
@@ -276,7 +284,9 @@ pub(super) fn take_outcome(dir: &Path) -> Option<Outcome> {
         .and_then(|modified| modified.elapsed().ok())
         .is_some_and(|age| age > std::time::Duration::from_mins(10));
     if stale {
-        let _ = std::fs::remove_file(&job);
+        if let Err(error) = remove(&job) {
+            glint_core::crash::note(format_args!("{error}"));
+        }
         return Some(Outcome {
             message: "Scoop's update didn't finish".into(),
             ..Outcome::default()

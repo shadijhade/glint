@@ -29,6 +29,7 @@ fn install_failures() -> Vec<InstallError> {
         DownloadError::Save(PartError::Resume),
         DownloadError::Save(PartError::NotStarted),
         DownloadError::Save(PartError::Withdrawn),
+        DownloadError::Save(PartError::Flush(denied())),
     ]
     .into_iter()
     .map(InstallError::Download)
@@ -107,6 +108,10 @@ fn a_failure_in_windows_is_said_with_windows_words_for_it() {
     let reason = denied().to_string();
     assert_eq!(
         said(InstallError::Download(DownloadError::Save(PartError::Write(denied())))),
+        format!("Couldn't save the update: {reason}")
+    );
+    assert_eq!(
+        said(InstallError::Download(DownloadError::Save(PartError::Flush(denied())))),
         format!("Couldn't save the update: {reason}")
     );
     assert_eq!(

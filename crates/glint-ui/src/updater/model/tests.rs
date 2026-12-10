@@ -3,8 +3,9 @@ use crate::testing;
 use crate::updater::files::READY_FILE;
 use crate::updater::source::FetchError;
 use crate::updater::tests::{
-    CLOCK, Failure, INSTALLER, SIG_GOOD, SIG_LEGACY, SIG_NO_VERSION, SIG_OLD_VERSION, SIG_OTHER_KEY, Setup, check,
-    idle, install, lock, manifests, offered, quitting, read, rig, rig_with, runs, settle, start, tick, turn_clock,
+    CLOCK, Failure, INSTALLER, PUBKEY, SIG_GOOD, SIG_LEGACY, SIG_NO_VERSION, SIG_OLD_VERSION, SIG_OTHER_KEY, Setup,
+    check, idle, install, lock, manifests, offered, quitting, read, rig, rig_with, runs, settle, start, temp_dir, tick,
+    turn_clock,
 };
 use reqwest::StatusCode;
 use std::sync::atomic::Ordering as AtomicOrdering;
@@ -400,6 +401,43 @@ fn a_bad_signature_is_refused_and_nothing_runs(cx: &mut TestAppContext) {
         assert!(matches!(rig.events.borrow().last(), Some(UpdaterEvent::Failed { .. })));
         let _ = std::fs::remove_dir_all(&rig.dir);
     }
+}
+
+#[test]
+fn a_download_that_cannot_be_flushed_to_disk_is_neither_checked_nor_picked_up_again() {
+    let dir = temp_dir("flush");
+    let name = "Glint_0.99.0_x64-setup.exe";
+    let part = dir.join(format!("{name}.part"));
+    std::fs::write(&part, INSTALLER).expect("the whole download");
+    // A handle that may only read can't be flushed.
+    let file = std::fs::File::open(&part).expect("the part");
+    let tickets = Tickets::default();
+    let ticket = tickets.take();
+    let ending = Ending {
+        target: Arc::new(Mutex::new(Target::written(&dir, name, file, INSTALLER.len() as u64))),
+        tickets,
+        ticket,
+        record: ReadyRecord {
+            version: "0.99.0".into(),
+            file: name.into(),
+            url: format!("{RELEASES}/download/v0.99.0/{name}"),
+            signature: SIG_GOOD.into(),
+        },
+        key: PUBKEY.into(),
+        dir: dir.clone(),
+    };
+    let ended = ending.end(Ok(()));
+    assert!(
+        matches!(
+            ended,
+            Some(Err(InstallError::Download(DownloadError::Save(PartError::Flush(_)))))
+        ),
+        "{ended:?}"
+    );
+    for left in [format!("{name}.part"), name.to_string(), READY_FILE.to_string()] {
+        assert!(!dir.join(&left).exists(), "{left} was left");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[gpui_kit::test]
