@@ -1335,7 +1335,7 @@ fn the_recycle_bin_says_where_each_item_was_deleted_from(cx: &mut TestAppContext
 }
 
 use crate::components::file_grid::thumbnail::{Ask, Fut, ThumbSource};
-use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
+use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent, Offer};
 use gpui_kit::MouseButton;
 
 impl Ui {
@@ -1737,7 +1737,7 @@ fn with_list_thumbnails_off_nothing_is_asked(cx: &mut TestAppContext) {
     assert!(!ui.frame_of().thumbnails);
 }
 
-fn started() -> Vec<(Vec<PathBuf>, bool)> {
+fn started() -> Vec<(Vec<PathBuf>, Offer)> {
     pointer::STARTED.with(|started| std::mem::take(&mut *started.borrow_mut()))
 }
 
@@ -1752,19 +1752,19 @@ fn a_press_on_the_selection_that_moves_six_pixels_drags_it_out_of_the_window(cx:
     ui.down(start);
     // Less than the threshold is not a drag.
     ui.drag_to(point(start.x + px(3.), start.y + px(3.)));
-    assert_eq!(started(), Vec::<(Vec<PathBuf>, bool)>::new());
+    assert_eq!(started(), Vec::<(Vec<PathBuf>, Offer)>::new());
     ui.drag_to(point(start.x + px(6.), start.y + px(2.)));
     assert_eq!(
         started(),
         [(
             vec![PathBuf::from("C:\\x\\alpha.txt"), PathBuf::from("C:\\x\\berry.png")],
-            false
+            Offer::Any
         )]
     );
     // Further moves don't start it again, and the release doesn't narrow the selection.
     ui.drag_to(point(start.x + px(60.), start.y));
     ui.up(start);
-    assert_eq!(started(), Vec::<(Vec<PathBuf>, bool)>::new());
+    assert_eq!(started(), Vec::<(Vec<PathBuf>, Offer)>::new());
     assert_eq!(ui.selected(), ["alpha.txt", "berry.png"]);
 }
 
@@ -1827,7 +1827,7 @@ fn items_in_an_archive_are_extracted_first_and_those_in_the_recycle_bin_cannot_b
     ui.down(start);
     ui.drag_to(point(start.x + px(20.), start.y));
     ui.up(start);
-    assert_eq!(started(), Vec::<(Vec<PathBuf>, bool)>::new());
+    assert_eq!(started(), Vec::<(Vec<PathBuf>, Offer)>::new());
 }
 
 impl Ui {

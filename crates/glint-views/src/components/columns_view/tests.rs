@@ -5,6 +5,7 @@
 use super::*;
 use crate::explorer::Explorer;
 use crate::explorer::fake::{FakeDisk, file, folder, hidden, path_with_unit};
+use crate::platform::dragdrop::Offer;
 use crate::testing;
 use glint_model::paths::{THIS_PC, into_text};
 use glint_model::store::StartFolder;
@@ -700,7 +701,7 @@ fn a_press_that_moves_six_pixels_drags_the_item_out_and_one_that_does_not_does_n
     });
     settle(&mut rig.visual);
     let started = crate::components::file_list::pointer::STARTED.with(|s| s.borrow().clone());
-    assert_eq!(started, [(vec![PathBuf::from(NOTES_IN_ME)], false)]);
+    assert_eq!(started, [(vec![PathBuf::from(NOTES_IN_ME)], Offer::Any)]);
 }
 
 const NOTES_IN_ME: &str = r"C:\Users\me\ملاحظات.txt";

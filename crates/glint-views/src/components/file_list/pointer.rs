@@ -126,16 +126,15 @@ pub(crate) fn start_drag(cx: &App, paths: Vec<PathBuf>, offer: Offer) -> Draggin
 }
 
 thread_local! {
-    /// Tests only: the drags that were started, each with whether it offered only a copy, in place of the shell's
-    /// drag loop.
+    /// Tests only: the drags that were started, each with what it offered, in place of the shell's drag loop.
     #[cfg(any(test, feature = "test-support"))]
-    pub(crate) static STARTED: std::cell::RefCell<Vec<(Vec<PathBuf>, bool)>> =
+    pub(crate) static STARTED: std::cell::RefCell<Vec<(Vec<PathBuf>, Offer)>> =
         const { std::cell::RefCell::new(Vec::new()) };
 }
 
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) fn start_drag(_: &App, paths: Vec<PathBuf>, offer: Offer) -> Dragging {
-    STARTED.with(|started| started.borrow_mut().push((paths, offer == Offer::CopyOnly)));
+    STARTED.with(|started| started.borrow_mut().push((paths, offer)));
     Box::pin(async { Ok(DragEnd::Dropped(dragdrop::DropEffect::Copy)) })
 }
 
