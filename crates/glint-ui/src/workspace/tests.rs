@@ -1214,6 +1214,12 @@ fn copy_path_with_nothing_selected_copies_the_folders_own_path(cx: &mut TestAppC
     settle(&mut visual);
     let copied = visual.read_from_clipboard().and_then(|item| item.text());
     assert_eq!(copied.as_deref(), Some("C:\\Work\\notes.txt"));
+    // With the clipboard held by another program, nothing is copied and a notice says so.
+    let _held = testing::held_clipboard(&mut visual, "before");
+    visual.dispatch_action(actions::CopyPath);
+    settle(&mut visual);
+    assert_eq!(testing::clipboard_text(&mut visual).as_deref(), Some("before"));
+    assert!(testing::take_down_not_copied(&mut visual));
 }
 
 #[gpui_kit::test]

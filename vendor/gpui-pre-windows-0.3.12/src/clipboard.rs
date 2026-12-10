@@ -1,4 +1,4 @@
-use std::{borrow::Cow, sync::LazyLock};
+use std::{borrow::Cow, sync::LazyLock, time::Duration};
 
 use anyhow::Result;
 use collections::FxHashMap;
@@ -23,6 +23,12 @@ use gpui::{
 };
 
 const DRAGDROP_GET_FILES_COUNT: u32 = 0xFFFFFFFF;
+
+/// Glint: how many times a read or a write asks for the clipboard before it gives up. Another
+/// program (a clipboard manager, Remote Desktop) can hold it open for a moment.
+const OPEN_TRIES: u32 = 5;
+/// Glint: the wait between two of those tries.
+const OPEN_RETRY_AFTER: Duration = Duration::from_millis(15);
 
 static CLIPBOARD_HASH_FORMAT: LazyLock<u32> =
     LazyLock::new(|| register_clipboard_format(windows::core::w!("GPUI internal text hash")));
@@ -343,12 +349,22 @@ fn gpui_to_image_format(value: ImageFormat) -> Option<image::ImageFormat> {
 struct ClipboardGuard;
 
 impl ClipboardGuard {
+    /// Glint: tries `OPEN_TRIES` times, `OPEN_RETRY_AFTER` apart (upstream tries once).
     fn open() -> Option<Self> {
-        match unsafe { OpenClipboard(None) } {
-            Ok(()) => Some(Self),
-            Err(e) => {
-                log::error!("Failed to open clipboard: {e}");
-                None
+        let mut tries = 1;
+        loop {
+            // SAFETY: `None` is a null owner, which OpenClipboard accepts (the clipboard is then
+            // this task's).
+            match unsafe { OpenClipboard(None) } {
+                Ok(()) => return Some(Self),
+                Err(_) if tries < OPEN_TRIES => {
+                    tries += 1;
+                    std::thread::sleep(OPEN_RETRY_AFTER);
+                }
+                Err(e) => {
+                    log::error!("Failed to open clipboard after {OPEN_TRIES} tries: {e}");
+                    return None;
+                }
             }
         }
     }

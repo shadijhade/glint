@@ -6,7 +6,7 @@ use crate::core_bridge::{self, main_window};
 use crate::explorer::{Explorer, NavOptions, try_explorer};
 use crate::kit::prelude::*;
 use crate::notices::report;
-use crate::{aware, state, t};
+use crate::{aware, clipboard, state, t};
 use glint_model::paths::into_text;
 use std::path::PathBuf;
 
@@ -98,15 +98,19 @@ impl MenuHost {
                 }
             }
             Task::CopyText { text, paths } => {
-                cx.write_to_clipboard(ClipboardItem::new_string(text));
-                window.push_notification(
-                    Notification::success(if paths == 1 {
+                let notice = match clipboard::copy_text(cx, text) {
+                    Ok(()) => Notification::success(if paths == 1 {
                         t!("Copied path")
                     } else {
                         t!("Copied paths")
                     }),
-                    cx,
-                );
+                    Err(clipboard::NotCopied) => clipboard::not_copied(if paths == 1 {
+                        t!("Couldn't copy the path")
+                    } else {
+                        t!("Couldn't copy the paths")
+                    }),
+                };
+                window.push_notification(notice, cx);
             }
             Task::TogglePin(place) => crate::components::sidebar::pins::toggle(&place, window, cx),
             Task::NamePin(place) => crate::components::sidebar::pins::ask_name(window, cx, place),

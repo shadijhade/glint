@@ -9,12 +9,13 @@ pub use glint_kit::testing::{
     settle, settle_notifications, type_into, until,
 };
 
+use crate::clipboard::{NotCopied, Refusing, refusing};
 use crate::components::status_bar::index::{Index, IndexState, Volume};
-use crate::kit::prelude::Role;
+use crate::kit::prelude::{Role, WindowExt};
 use crate::platform::secondary::{SecondaryGuard, as_secondary, window_on};
 use glint_model::store::{AppState, persisted_json};
 use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{App, AppContext as _, TestAppContext, VisualTestContext};
+use gpui_kit::{App, AppContext as _, ClipboardItem, TestAppContext, VisualTestContext};
 use std::sync::OnceLock;
 
 /// The top crate's part of the start, which [`init`] runs once it is set (glint-ui's About card).
@@ -64,6 +65,37 @@ pub fn card(cx: &mut VisualTestContext) -> Option<(Option<Role>, String)> {
             .try_find("peek-card")
             .map(|card| (card.role(), card.label().unwrap_or_default().to_string()))
     })
+}
+
+/// How many notices the window has, the ones on their way out among them.
+pub fn notices(cx: &mut VisualTestContext) -> usize {
+    cx.update(|window, cx| window.notifications(cx).len())
+}
+
+/// Takes down the notice that says a copy didn't happen (`clipboard::not_copied`), and says whether there was one.
+/// Called once a notice is up: it moves the test clock on by a second, well before a notice that was just put up
+/// would hide itself (five seconds), so no other notice leaves meanwhile.
+pub fn take_down_not_copied(cx: &mut VisualTestContext) -> bool {
+    // Notices already on their way out leave first.
+    settle_notifications(cx);
+    let before = notices(cx);
+    cx.update(WindowExt::remove_notification::<NotCopied>);
+    settle_notifications(cx);
+    notices(cx) < before
+}
+
+/// What the clipboard holds as text.
+pub fn clipboard_text(cx: &mut VisualTestContext) -> Option<String> {
+    cx.read_from_clipboard().and_then(|item| item.text())
+}
+
+/// Puts `before` on the clipboard and takes down the notices shown so far, then holds the clipboard as another
+/// program would until the guard drops, so that no copy gets there (`clipboard::refusing`).
+pub fn held_clipboard(cx: &mut VisualTestContext, before: &str) -> Refusing {
+    cx.write_to_clipboard(ClipboardItem::new_string(before.to_string()));
+    cx.update(WindowExt::clear_notifications);
+    settle_notifications(cx);
+    refusing()
 }
 
 /// Makes this thread a secondary window until the guard drops, reading the saved state the main window left: `state`,

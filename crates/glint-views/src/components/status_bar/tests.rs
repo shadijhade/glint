@@ -246,6 +246,11 @@ fn several_selected_items_are_counted_and_copy_paths_copies_them_one_to_a_line(c
     click(&mut setup, "status-bar-copy-paths");
     let copied = setup.visual.read_from_clipboard().and_then(|item| item.text());
     assert_eq!(copied.as_deref(), Some(paths.join("\r\n").as_str()));
+    // With the clipboard held by another program, nothing is copied and a notice says so.
+    let _held = testing::held_clipboard(&mut setup.visual, "before");
+    click(&mut setup, "status-bar-copy-paths");
+    assert_eq!(testing::clipboard_text(&mut setup.visual).as_deref(), Some("before"));
+    assert!(testing::take_down_not_copied(&mut setup.visual));
 }
 
 #[gpui_kit::test]

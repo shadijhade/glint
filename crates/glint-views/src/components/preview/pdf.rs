@@ -14,11 +14,9 @@ use super::sources::{ArchiveError, Ask, sources};
 use super::states::Waiting;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
-use crate::t;
+use crate::{clipboard, t};
 use glint_model::entries::{FileEntry, is_archived};
-use gpui_kit::{
-    Bounds, ClipboardItem, FocusHandle, Focusable, KeyDownEvent, RenderImage, ScrollEvent, Task, point, size,
-};
+use gpui_kit::{Bounds, FocusHandle, Focusable, KeyDownEvent, RenderImage, ScrollEvent, Task, point, size};
 pub use layout::{Anchor, Layout, device_size, zoom_in, zoom_out};
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -830,8 +828,13 @@ impl PdfView {
                         cx,
                     );
                 } else {
-                    cx.write_to_clipboard(ClipboardItem::new_string(text));
-                    window.push_notification(Notification::success(t!("Copied the text of page {n}", n = page)), cx);
+                    let notice = match clipboard::copy_text(cx, text) {
+                        Ok(()) => Notification::success(t!("Copied the text of page {n}", n = page)),
+                        Err(clipboard::NotCopied) => {
+                            clipboard::not_copied(t!("Couldn't copy the text of page {n}", n = page))
+                        }
+                    };
+                    window.push_notification(notice, cx);
                 }
             }
             (Texts::Ready(_), Some(Then::Find)) => self.search(cx),

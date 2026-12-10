@@ -11,7 +11,7 @@ use crate::components::settings::widgets::{self, bad, good};
 use crate::components::settings::{AboutSlot, Backend};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
-use crate::{actions, state, t, theme};
+use crate::{actions, clipboard, state, t, theme};
 use glint_model::store::Settings;
 use gpui_kit::{Image, ImageFormat};
 use std::sync::{Arc, OnceLock};
@@ -82,15 +82,17 @@ impl About {
         cx.spawn_in(window, async move |this, cx| {
             let answer = asked.await;
             this.update_in(cx, |_, window, cx| match answer {
-                Ok(text) => {
-                    cx.write_to_clipboard(ClipboardItem::new_string(text));
-                    good(
+                Ok(text) => match clipboard::copy_text(cx, text) {
+                    Ok(()) => good(
                         window,
                         cx,
                         t!("Diagnostics copied"),
                         Some(t!("Paste them into your bug report.")),
-                    );
-                }
+                    ),
+                    Err(clipboard::NotCopied) => {
+                        window.push_notification(clipboard::not_copied(t!("Couldn't copy diagnostics")), cx);
+                    }
+                },
                 Err(error) => bad(window, cx, t!("Couldn't copy diagnostics"), error.to_string()),
             })
             .ok();

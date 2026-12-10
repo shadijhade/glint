@@ -9,7 +9,7 @@ use crate::components::row_facts;
 use crate::dialogs::{comment, tags};
 use crate::explorer;
 use crate::kit::prelude::*;
-use crate::{state, t};
+use crate::{clipboard, state, t};
 use glint_model::marks::{Change, Label, Marks, clip_marks, clip_text, label_of, shown};
 use glint_model::paths::{base_name, into_text};
 
@@ -129,7 +129,8 @@ pub(crate) fn take_label_off(paths: Vec<String>, marks: &[Marks], labels: &[Labe
     }
 }
 
-/// Copy marks (`MenuEvent::CopyMarks`): the item's marks to the clipboard, as `marks::clip_text` writes them.
+/// Copy marks (`MenuEvent::CopyMarks`): the item's marks to the clipboard, as `marks::clip_text` writes them. `window`
+/// says so when they couldn't be copied.
 pub fn copy_marks(path: &str, window: &mut Window, cx: &mut App) {
     let marks = marks_of(&[path.to_string()], cx).pop().unwrap_or_default();
     if marks.is_empty() {
@@ -137,7 +138,9 @@ pub fn copy_marks(path: &str, window: &mut Window, cx: &mut App) {
         window.push_notification(Notification::info(t!("“{name}” has no marks to copy", name = name)), cx);
         return;
     }
-    cx.write_to_clipboard(ClipboardItem::new_string(clip_text(base_name(path), &marks)));
+    if clipboard::copy_text(cx, clip_text(base_name(path), &marks)).is_err() {
+        window.push_notification(clipboard::not_copied(t!("Couldn't copy the marks")), cx);
+    }
 }
 
 /// Paste marks (`MenuEvent::PasteMarks`): the clipboard's marks to `paths`: tags are added, a label or a comment
@@ -453,6 +456,11 @@ mod tests {
         rig.press(|w, cx| copy_marks(B, w, cx));
         assert_eq!(rig.clipboard().as_deref(), Some("before"));
         assert_eq!(rig.notices(), 1);
+        // With the clipboard held by another program, nothing is copied and a notice says so.
+        let _held = testing::held_clipboard(&mut rig.visual, "held");
+        rig.press(|w, cx| copy_marks(A, w, cx));
+        assert_eq!(rig.clipboard().as_deref(), Some("held"));
+        assert!(testing::take_down_not_copied(&mut rig.visual));
     }
 
     #[gpui_kit::test]

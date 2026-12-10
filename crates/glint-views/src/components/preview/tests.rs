@@ -1188,6 +1188,13 @@ fn copy_text_puts_the_text_on_the_clipboard(cx: &mut TestAppContext) {
     env.until("the text is copied", |env| {
         env.visual.read_from_clipboard().and_then(|item| item.text()).as_deref() == Some("Invoice\n2026-10-24")
     });
+    // With the clipboard held by another program, nothing is copied and a notice says so.
+    let _held = testing::held_clipboard(&mut env.visual, "before");
+    env.click("preview-picture-more");
+    env.click(("menu-row", 0usize));
+    env.until("a notice", |env| testing::notices(&mut env.visual) > 0);
+    assert!(testing::take_down_not_copied(&mut env.visual));
+    assert_eq!(testing::clipboard_text(&mut env.visual).as_deref(), Some("before"));
 }
 
 #[gpui_kit::test]
@@ -1213,6 +1220,11 @@ fn the_color_picker_reads_the_pixel_under_the_pointer(cx: &mut TestAppContext) {
         env.visual.read_from_clipboard().and_then(|item| item.text()).as_deref(),
         Some("#336699")
     );
+    // With the clipboard held by another program, nothing is copied and a notice says so.
+    let _held = testing::held_clipboard(&mut env.visual, "before");
+    env.click("preview-picture");
+    assert_eq!(testing::clipboard_text(&mut env.visual).as_deref(), Some("before"));
+    assert!(testing::take_down_not_copied(&mut env.visual));
 }
 
 #[gpui_kit::test]

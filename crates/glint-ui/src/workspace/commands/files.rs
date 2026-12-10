@@ -5,7 +5,7 @@ use crate::components::settings;
 use crate::explorer::Tab;
 use crate::kit::prelude::*;
 use crate::workspace::Workspace;
-use crate::{dialogs, explorer, t};
+use crate::{clipboard, dialogs, explorer, t};
 use glint_model::format::plural;
 use glint_model::paths::into_text;
 use std::collections::HashSet;
@@ -149,8 +149,20 @@ impl Workspace {
             paths.push(explorer.current_location().text().into_owned());
         }
         let count = paths.len();
-        cx.write_to_clipboard(ClipboardItem::new_string(paths.join("\r\n")));
-        window.push_notification(Notification::success(Self::paths_copied(count)), cx);
+        let notice = match clipboard::copy_text(cx, paths.join("\r\n")) {
+            Ok(()) => Notification::success(Self::paths_copied(count)),
+            Err(clipboard::NotCopied) => clipboard::not_copied(Self::paths_not_copied(count)),
+        };
+        window.push_notification(notice, cx);
+    }
+
+    /// What the notice says when `count` paths couldn't be put on the clipboard.
+    pub(in crate::workspace) fn paths_not_copied(count: usize) -> SharedString {
+        if count == 1 {
+            t!("Couldn't copy the path")
+        } else {
+            t!("Couldn't copy the paths")
+        }
     }
 
     /// What the notice says once `count` paths are on the clipboard.

@@ -757,6 +757,18 @@ fn ctrl_c_copies_the_highlighted_path_unless_the_box_has_a_selection(cx: &mut Te
 }
 
 #[gpui_kit::test]
+fn ctrl_c_with_the_clipboard_held_copies_nothing_and_says_so(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, FakeSource::new());
+    rig.search("report");
+    let _held = testing::held_clipboard(&mut rig.visual, "before");
+    rig.press("ctrl-c");
+    assert_eq!(rig.clipboard().as_deref(), Some("before"));
+    assert!(!rig.has("Copied path"));
+    assert!(testing::take_down_not_copied(&mut rig.visual));
+}
+
+#[gpui_kit::test]
 fn a_click_opens_a_result_and_an_alt_click_shows_it_in_glint(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = rig(cx, false, FakeSource::new());

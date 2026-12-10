@@ -1052,6 +1052,12 @@ fn the_copy_button_puts_the_folders_path_on_the_clipboard_and_shows_a_check(cx: 
     rig.visual.executor().advance_clock(Duration::from_millis(1500));
     rig.settle();
     assert!(!rig.bar.read_with(&rig.visual, |bar, _| bar.copied));
+    // With the clipboard held by another program, nothing is copied and a notice says so.
+    let _held = testing::held_clipboard(&mut rig.visual, "before");
+    rig.click("address-copy");
+    assert_eq!(testing::clipboard_text(&mut rig.visual).as_deref(), Some("before"));
+    assert!(!rig.bar.read_with(&rig.visual, |bar, _| bar.copied), "no check");
+    assert!(testing::take_down_not_copied(&mut rig.visual));
 }
 
 #[gpui_kit::test]

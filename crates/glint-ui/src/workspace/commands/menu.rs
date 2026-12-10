@@ -9,7 +9,7 @@ use crate::kit::prelude::*;
 use crate::platform::haptics::HapticCue;
 use crate::platform::{haptics, pickers};
 use crate::workspace::Workspace;
-use crate::{core_bridge, dialogs, explorer, state, t};
+use crate::{clipboard, core_bridge, dialogs, explorer, state, t};
 use glint_model::location::Location;
 use std::collections::HashSet;
 use std::ffi::OsStr;
@@ -275,8 +275,12 @@ impl Workspace {
             cx.update(|window, cx| {
                 let notice = match lines {
                     Ok(lines) if lines.iter().any(|line| !line.trim().is_empty()) => {
-                        cx.write_to_clipboard(ClipboardItem::new_string(lines.join("\r\n")));
-                        Notification::success(t!("Copied the text in the picture"))
+                        match clipboard::copy_text(cx, lines.join("\r\n")) {
+                            Ok(()) => Notification::success(t!("Copied the text in the picture")),
+                            Err(clipboard::NotCopied) => {
+                                clipboard::not_copied(t!("Couldn't copy the text in the picture"))
+                            }
+                        }
                     }
                     Ok(_) => Notification::info(t!("Windows found no text in the picture")),
                     Err(reason) => Notification::error(reason.to_string()).title(t!("Couldn't read the picture")),

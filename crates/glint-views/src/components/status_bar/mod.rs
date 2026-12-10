@@ -22,7 +22,7 @@ mod tests_aware;
 use crate::components::file_grid::thumbnail::{self, Thumbnails};
 use crate::explorer::{self, Explorer};
 use crate::kit::prelude::*;
-use crate::{t, theme};
+use crate::{clipboard, t, theme};
 use glint_model::entries::FileEntry;
 use glint_model::paths::into_text;
 use index::{Index, IndexError, IndexModel, Volume};
@@ -357,8 +357,15 @@ impl StatusBar {
         let paths = self.selected_paths(cx);
         let count = paths.len();
         let text = paths.join("\r\n");
-        cx.write_to_clipboard(ClipboardItem::new_string(text));
-        window.push_notification(Notification::success(t!("Copied {count} paths", count = count)), cx);
+        let notice = match clipboard::copy_text(cx, text) {
+            Ok(()) => Notification::success(t!("Copied {count} paths", count = count)),
+            Err(clipboard::NotCopied) => clipboard::not_copied(if count == 1 {
+                t!("Couldn't copy the path")
+            } else {
+                t!("Couldn't copy the paths")
+            }),
+        };
+        window.push_notification(notice, cx);
     }
 
     /// Turns instant search on (or starts it). Windows asks for administrator approval; declining says nothing.

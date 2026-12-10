@@ -9,7 +9,7 @@
 
 use crate::components::file_grid::thumbnail::kind_icon_filled;
 use crate::kit::prelude::*;
-use crate::{core_bridge, persistence, state, t, theme};
+use crate::{clipboard, core_bridge, persistence, state, t, theme};
 use glint_model::entries::FileEntry;
 use glint_model::file_types::kind_of;
 use glint_model::format::format_size;
@@ -539,16 +539,22 @@ impl QuickSearch {
         self.query_changed(cx);
     }
 
-    /// Ctrl+C with nothing selected in the box: the highlighted result's path goes to the clipboard.
-    fn copy_path(&mut self, cx: &mut Context<Self>) {
+    /// Ctrl+C with nothing selected in the box: the highlighted result's path goes to the clipboard, or `window` says
+    /// it didn't.
+    fn copy_path(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let nothing_selected = self.input.read(cx).selected_value().is_empty();
         let Some(entry) = self.shown_entries().get(self.active_row()).filter(|_| nothing_selected) else {
             // A selection in the box is copied as usual.
             cx.propagate();
             return;
         };
-        cx.write_to_clipboard(ClipboardItem::new_string(into_text(entry.path.clone())));
-        self.copied = true;
+        self.copied = clipboard::copy_text(cx, into_text(entry.path.clone())).is_ok();
+        if !self.copied {
+            // No note from an earlier copy stays to say otherwise.
+            cx.notify();
+            window.push_notification(clipboard::not_copied(t!("Couldn't copy the path")), cx);
+            return;
+        }
         self.copied_timer = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(COPIED_FOR).await;
             this.update(cx, |this, cx| {
@@ -1012,7 +1018,7 @@ impl Render for QuickSearch {
             .on_action(cx.listener(|this, _: &PreviousResult, _, cx| this.move_active(-1, cx)))
             .on_action(cx.listener(|this, _: &OpenResult, _, cx| this.open_active(false, cx)))
             .on_action(cx.listener(|this, _: &ShowInGlint, _, cx| this.open_active(true, cx)))
-            .on_action(cx.listener(|this, _: &CopyPath, _, cx| this.copy_path(cx)))
+            .on_action(cx.listener(|this, _: &CopyPath, window, cx| this.copy_path(window, cx)))
             .on_action(cx.listener(|this, _: &TakeFilters, window, cx| this.take_filters(window, cx)))
             .on_action(cx.listener(|this, _: &Dismiss, _, cx| this.hide(cx)))
             .child(header)

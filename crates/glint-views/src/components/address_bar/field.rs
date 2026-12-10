@@ -611,7 +611,7 @@ impl AddressBar {
             })
             .active(|s| s.bg(t.pressed))
             .tooltip(tip(t!("Copy folder path (Ctrl+Shift+C)")))
-            .on_click(cx.listener(|this, _, _, cx| this.copy_path(cx)))
+            .on_click(cx.listener(|this, _, window, cx| this.copy_path(window, cx)))
             .child(icon(if copied { IconName::Check } else { IconName::Copy }).size_3p5())
     }
 

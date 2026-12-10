@@ -388,6 +388,12 @@ fn the_tree_shows_the_values_and_opens_and_closes_by_click_and_key(cx: &mut Test
     visual.run_until_parked();
     let copied = visual.read_from_clipboard().and_then(|item| item.text());
     assert_eq!(copied.as_deref(), Some("[\n  \"fast\",\n  2,\n  null\n]"));
+    // With the clipboard held by another program, nothing is copied and a notice says so.
+    let _held = testing::held_clipboard(&mut visual, "before");
+    visual.update(|window, cx| window.press("ctrl-c", cx));
+    visual.run_until_parked();
+    assert_eq!(testing::clipboard_text(&mut visual).as_deref(), Some("before"));
+    assert!(testing::take_down_not_copied(&mut visual));
 }
 
 #[gpui_kit::test]

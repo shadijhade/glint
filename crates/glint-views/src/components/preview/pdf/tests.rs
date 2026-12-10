@@ -713,6 +713,14 @@ fn copy_text_and_find_use_the_pages_text_and_say_when_there_is_none(cx: &mut Tes
     // The "Copied" notice sits at the bottom end, over the toolbar, until it fades: a person waits it out.
     visual.update(WindowExt::clear_notifications);
     visual.run_until_parked();
+    // With the clipboard held by another program, nothing is copied and a notice says so.
+    {
+        let _held = testing::held_clipboard(&mut visual, "before");
+        click(&mut visual, "pdf-copy-text");
+        until(&mut visual, "a notice", |cx| testing::notices(cx) > 0);
+        assert!(testing::take_down_not_copied(&mut visual));
+        assert_eq!(testing::clipboard_text(&mut visual).as_deref(), Some("before"));
+    }
     // Find: which pages have the words, case ignored; Next goes round.
     click(&mut visual, "pdf-find-toggle");
     assert!(has(&mut visual, "Find in this PDF"));

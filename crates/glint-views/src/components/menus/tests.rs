@@ -1838,6 +1838,31 @@ fn the_folder_menus_undo_says_what_the_explorer_would_take_back(cx: &mut TestApp
 }
 
 #[gpui_kit::test]
+fn copy_path_copies_or_says_it_could_not(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &disk(), "C:\\x");
+    let menus = ui.menus.clone();
+    let copy = |ui: &mut Ui| {
+        let copy = Task::CopyText {
+            text: "C:\\x\\a.txt".into(),
+            paths: 1,
+        };
+        ui.visual.update(|window, cx| {
+            menus.update(cx, |host, cx| host.run(Run::Do(copy), 0, at(100., 10.), window, cx));
+        });
+        ui.frame();
+    };
+    copy(&mut ui);
+    assert_eq!(testing::clipboard_text(&mut ui.visual).as_deref(), Some("C:\\x\\a.txt"));
+    assert!(!testing::take_down_not_copied(&mut ui.visual), "copied");
+    // With the clipboard held by another program, nothing is copied and a notice says so.
+    let _held = testing::held_clipboard(&mut ui.visual, "before");
+    copy(&mut ui);
+    assert_eq!(testing::clipboard_text(&mut ui.visual).as_deref(), Some("before"));
+    assert!(testing::take_down_not_copied(&mut ui.visual));
+}
+
+#[gpui_kit::test]
 fn a_pin_a_secondary_window_cannot_make_is_said_and_changes_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut ui = open(cx, &disk(), "C:\\x");

@@ -2,7 +2,7 @@
 
 use super::{ROW_HEIGHT, WIDTH};
 use crate::kit::prelude::*;
-use crate::{t, theme};
+use crate::{clipboard, t, theme};
 use gpui_kit::UniformListScrollHandle;
 use std::ops::Range;
 use std::sync::Arc;
@@ -106,8 +106,10 @@ impl Render for WhatHappened {
                         Button::new("marks-happened-copy")
                             .ghost()
                             .label(t!("Copy"))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                cx.write_to_clipboard(ClipboardItem::new_string(this.lines()));
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                if clipboard::copy_text(cx, this.lines()).is_err() {
+                                    window.push_notification(clipboard::not_copied(t!("Couldn't copy the list")), cx);
+                                }
                             })),
                     )
                     .child(

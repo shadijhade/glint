@@ -743,6 +743,17 @@ fn what_happened_lists_every_item_draws_only_what_is_on_screen_and_copy_puts_the
     let copied = visual.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()));
     let expected: Vec<String> = items.iter().map(|(p, o)| format!("{p}\t{o}")).collect();
     assert_eq!(copied, Some(expected.join("\n")));
+    // With the clipboard held by another program, nothing is copied and a notice says so.
+    {
+        let _held = testing::held_clipboard(&mut visual, "before");
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.click("marks-happened-copy", cx);
+        });
+        visual.run_until_parked();
+        assert_eq!(testing::clipboard_text(&mut visual).as_deref(), Some("before"));
+        assert!(testing::take_down_not_copied(&mut visual));
+    }
     visual.update(|window, cx| {
         window.render_frame(cx);
         window.click("marks-happened-close", cx);

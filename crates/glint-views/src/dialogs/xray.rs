@@ -8,7 +8,7 @@
 
 use super::action_run::{CoreError, Fut};
 use crate::kit::prelude::*;
-use crate::{core_bridge, t, theme};
+use crate::{clipboard, core_bridge, t, theme};
 use glint_core::xray::FileXRayReport;
 use glint_model::paths::base_name;
 use std::sync::Arc;
@@ -290,8 +290,13 @@ impl XRayDialog {
                             .tooltip(t!("Copy {name}", name = name))
                             .accessibility_label(t!("Copy {name}", name = name))
                             .on_click(move |_, window, cx| {
-                                cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));
-                                window.push_notification(Notification::success(t!("Copied {name}", name = name)), cx);
+                                let notice = match clipboard::copy_text(cx, copied.clone()) {
+                                    Ok(()) => Notification::success(t!("Copied {name}", name = name)),
+                                    Err(clipboard::NotCopied) => {
+                                        clipboard::not_copied(t!("Couldn't copy {name}", name = name))
+                                    }
+                                };
+                                window.push_notification(notice, cx);
                             }),
                     )
             }))
@@ -645,6 +650,13 @@ mod tests {
         assert_eq!(role_of(&mut visual, "CRC32: deadbeef"), Some(Role::Group));
         assert!(!has(&mut visual, "Reading the file…"));
         assert_eq!(*fake.inspected.lock().unwrap(), [false]);
+        // A checksum's button copies it, or says that it couldn't, with the clipboard held by another program.
+        testing::click(&mut visual, ("xray-copy", 0usize));
+        assert_eq!(testing::clipboard_text(&mut visual), Some(sha));
+        let _held = testing::held_clipboard(&mut visual, "before");
+        testing::click(&mut visual, ("xray-copy", 0usize));
+        assert_eq!(testing::clipboard_text(&mut visual).as_deref(), Some("before"));
+        assert!(testing::take_down_not_copied(&mut visual));
     }
 
     #[gpui_kit::test]

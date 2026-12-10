@@ -23,7 +23,7 @@ use crate::explorer::{
     self, CoreSource, Drive, DriveKind, Explorer, KnownFolder, NavOptions, Refresh, Source, TabId, Visit,
 };
 use crate::kit::prelude::*;
-use crate::{i18n, t, theme};
+use crate::{clipboard, i18n, t, theme};
 use completion::{Look, Suggestion, Typed};
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
@@ -480,11 +480,17 @@ impl AddressBar {
         self.focus(window, cx);
     }
 
-    /// Copies the folder's path (the button at the end of the bar).
-    fn copy_path(&mut self, cx: &mut Context<Self>) {
+    /// Copies the folder's path (the button at the end of the bar), with a check mark for a moment, or says in
+    /// `window` that it wasn't copied.
+    fn copy_path(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // The clipboard takes the path as text.
-        cx.write_to_clipboard(ClipboardItem::new_string(self.seen.location.text().into_owned()));
-        self.copied = true;
+        self.copied = clipboard::copy_text(cx, self.seen.location.text().into_owned()).is_ok();
+        if !self.copied {
+            // No mark from an earlier copy stays to say otherwise.
+            cx.notify();
+            window.push_notification(clipboard::not_copied(t!("Couldn't copy the path")), cx);
+            return;
+        }
         self.copied_task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(COPIED_FOR).await;
             this.update(cx, |this, cx| {

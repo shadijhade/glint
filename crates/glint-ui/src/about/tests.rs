@@ -107,6 +107,21 @@ fn the_settings_file_exports_everything_and_imports_the_parts_ticked(cx: &mut Te
 }
 
 #[gpui_kit::test]
+fn about_says_when_the_diagnostics_could_not_be_copied(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    go_to(&mut visual, "about");
+    reveal(&mut visual, &view, "settings-button-about-diagnostics");
+    // The clipboard is held by another program.
+    let _held = testing::held_clipboard(&mut visual, "before");
+    click(&mut visual, "settings-button-about-diagnostics");
+    settle(&mut visual, |cx| testing::notices(cx) > 0);
+    assert!(testing::take_down_not_copied(&mut visual));
+    assert_eq!(testing::clipboard_text(&mut visual).as_deref(), Some("before"));
+}
+
+#[gpui_kit::test]
 fn about_copies_diagnostics_and_closes_itself_for_the_shortcuts_sheet(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let fake = Arc::new(Fake::new());

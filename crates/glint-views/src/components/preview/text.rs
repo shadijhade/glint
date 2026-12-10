@@ -12,10 +12,10 @@ use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::kit::{Editor, EditorState};
 use crate::theme::Tailwind;
-use crate::{actions, core_bridge, i18n, state, t, theme};
+use crate::{actions, clipboard, core_bridge, i18n, state, t, theme};
 use glint_core::actions::{Output, Report};
 use glint_core::fsx::TextPreview as TextRead;
-use gpui_kit::{ClipboardItem, Task};
+use gpui_kit::Task;
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
@@ -685,12 +685,17 @@ impl TextPreview {
         cx.notify();
     }
 
-    /// Copy: all the text that was read, to the clipboard, with a check mark for a moment.
-    fn copy_text(&mut self, cx: &mut Context<Self>) {
+    /// Copy: all the text that was read, to the clipboard, with a check mark for a moment, or says in `window` that
+    /// it wasn't copied.
+    fn copy_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Load::Shown(shown) = &self.state else { return };
-        cx.write_to_clipboard(ClipboardItem::new_string(shown.full_text.to_string()));
-        self.copied = true;
+        self.copied = clipboard::copy_text(cx, shown.full_text.to_string()).is_ok();
         cx.notify();
+        if !self.copied {
+            // No mark from an earlier copy stays to say otherwise.
+            window.push_notification(clipboard::not_copied(t!("Couldn't copy the text")), cx);
+            return;
+        }
         if SPINNER_DELAY.is_zero() {
             // Tests: no timer; the mark stays so it can be looked at.
             return;
@@ -803,7 +808,7 @@ impl TextPreview {
             .icon(if self.copied { IconName::Check } else { IconName::Copy })
             .tooltip(copy_tip.clone())
             .accessibility_label(copy_tip)
-            .on_click(cx.listener(|this, _, _, cx| this.copy_text(cx)));
+            .on_click(cx.listener(|this, _, window, cx| this.copy_text(window, cx)));
         row_start()
             .id("text-toolbar")
             .role(Role::Toolbar)

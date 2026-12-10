@@ -1,7 +1,7 @@
 //! Drawing the data tree: the filter bar, the rows, the footer and the card that offers to install jaq.
 
 use super::rows::{Body, KeyText, LeafKind, Row, row_label};
-use super::{Answer, DataTree, ROW};
+use super::{Answer, Copied, DataTree, ROW};
 use crate::components::preview::text::waiting;
 use crate::components::settings::tools::needed;
 use crate::kit::prelude::*;
@@ -244,7 +244,7 @@ impl DataTree {
                 .icon(IconName::ClipboardCopy)
                 .label(t!("Path"))
                 .tooltip(t!("Copy its jq path"))
-                .on_click(move |_, window, cx| Self::copy(path.clone(), &t!("path"), window, cx))
+                .on_click(move |_, window, cx| Self::copy(path.clone(), Copied::Path, window, cx))
         })
         .child(
             Button::new("json-copy-value")
@@ -253,7 +253,7 @@ impl DataTree {
                 .icon(IconName::ClipboardCopy)
                 .label(t!("Value"))
                 .tooltip(t!("Copy it as JSON (Ctrl+C)"))
-                .on_click(move |_, window, cx| Self::copy(json.clone(), &t!("value"), window, cx)),
+                .on_click(move |_, window, cx| Self::copy(json.clone(), Copied::Value, window, cx)),
         )
         .when(filterable, |this| {
             this.child(

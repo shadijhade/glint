@@ -17,9 +17,9 @@ use super::states::Waiting;
 use crate::components::menus::on_disk;
 use crate::explorer;
 use crate::kit::prelude::*;
-use crate::t;
+use crate::{clipboard, t};
 use glint_model::entries::{FileEntry, is_archived};
-use gpui_kit::{Bounds, ClipboardItem, EntityId, RenderImage, ScrollEvent, Size, Task, canvas, point, size};
+use gpui_kit::{Bounds, EntityId, RenderImage, ScrollEvent, Size, Task, canvas, point, size};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -413,8 +413,11 @@ impl PictureView {
         }
         if self.loupe_on {
             if let Some(loupe) = self.loupe.clone() {
-                cx.write_to_clipboard(ClipboardItem::new_string(loupe.hex.to_string()));
-                window.push_notification(Notification::success(t!("Copied {hex}", hex = loupe.hex)), cx);
+                let notice = match clipboard::copy_text(cx, loupe.hex.to_string()) {
+                    Ok(()) => Notification::success(t!("Copied {hex}", hex = loupe.hex)),
+                    Err(clipboard::NotCopied) => clipboard::not_copied(t!("Couldn't copy {hex}", hex = loupe.hex)),
+                };
+                window.push_notification(notice, cx);
             }
             return;
         }
@@ -444,16 +447,20 @@ impl PictureView {
                         window.push_notification(Notification::info(t!("No text found in this picture")), cx);
                     }
                     Ok(lines) => {
-                        cx.write_to_clipboard(ClipboardItem::new_string(lines.join("\n")));
-                        let title = if lines.len() == 1 {
-                            t!("Copied a line of text")
-                        } else {
-                            t!("Copied {n} lines of text", n = lines.len())
+                        let notice = match clipboard::copy_text(cx, lines.join("\n")) {
+                            Ok(()) => {
+                                let title = if lines.len() == 1 {
+                                    t!("Copied a line of text")
+                                } else {
+                                    t!("Copied {n} lines of text", n = lines.len())
+                                };
+                                Notification::success(lines.first().cloned().unwrap_or_default()).title(title)
+                            }
+                            Err(clipboard::NotCopied) => {
+                                clipboard::not_copied(t!("Couldn't copy the text in the picture"))
+                            }
                         };
-                        window.push_notification(
-                            Notification::success(lines.first().cloned().unwrap_or_default()).title(title),
-                            cx,
-                        );
+                        window.push_notification(notice, cx);
                     }
                     Err(error) => {
                         window.push_notification(

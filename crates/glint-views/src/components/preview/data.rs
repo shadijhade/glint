@@ -14,11 +14,11 @@ use super::text::{big_icon, entry_of, is_archived_path, redraw_after_delay};
 use crate::components::settings::tools::Tools;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
-use crate::{t, theme};
+use crate::{clipboard, t, theme};
 use glint_model::cut::Cut;
 use glint_model::file_types::{DataFormat, data_format};
 use glint_model::json_tree::{JsonValue, PAGE, initially_open};
-use gpui_kit::{ClipboardItem, ScrollStrategy, Task, UniformListScrollHandle};
+use gpui_kit::{ScrollStrategy, Task, UniformListScrollHandle};
 use rows::{Body, Row, build_rows, pretty_json, value_at, walk_open};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -51,6 +51,15 @@ pub fn data_kind(path: &str) -> Option<DataKind> {
         return Some(DataKind::Tree(format));
     }
     matches!(super::text::ext_of(path).as_str(), "csv" | "tsv" | "jsonl" | "ndjson").then_some(DataKind::Table)
+}
+
+/// What the tree's Copy puts on the clipboard.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Copied {
+    /// The selected row's jq path.
+    Path,
+    /// The selected row's value, as JSON.
+    Value,
 }
 
 /// What the last query gave.
@@ -325,10 +334,15 @@ impl DataTree {
         }
     }
 
-    /// Copies text, saying so.
-    fn copy(text: String, what: &str, window: &mut Window, cx: &mut App) {
-        cx.write_to_clipboard(ClipboardItem::new_string(text));
-        window.push_notification(Notification::success(t!("Copied the {what}", what = what)), cx);
+    /// Copies the selected row's jq path or its value, saying whether it was copied.
+    fn copy(text: String, what: Copied, window: &mut Window, cx: &mut App) {
+        let notice = match (clipboard::copy_text(cx, text), what) {
+            (Ok(()), Copied::Path) => Notification::success(t!("Copied the path")),
+            (Ok(()), Copied::Value) => Notification::success(t!("Copied the value")),
+            (Err(clipboard::NotCopied), Copied::Path) => clipboard::not_copied(t!("Couldn't copy the path")),
+            (Err(clipboard::NotCopied), Copied::Value) => clipboard::not_copied(t!("Couldn't copy the value")),
+        };
+        window.push_notification(notice, cx);
     }
 
     /// The selected row's value as JSON, for Copy.
@@ -387,7 +401,7 @@ impl DataTree {
             }
             "c" if ctrl => {
                 if let Some(json) = self.selected_json() {
-                    Self::copy(json, &t!("value"), window, cx);
+                    Self::copy(json, Copied::Value, window, cx);
                 }
             }
             _ => return,

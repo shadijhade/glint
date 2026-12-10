@@ -210,6 +210,16 @@ fn a_big_file_shows_its_first_lines_and_says_so(cx: &mut TestAppContext) {
     visual.run_until_parked();
     let copied = visual.read_from_clipboard().and_then(|item| item.text());
     assert_eq!(copied.as_deref(), Some(text.as_str()));
+    assert!(view.read_with(&visual, |v, _| v.copied));
+    // With the clipboard held by another program, nothing is copied, the check goes and a notice says so.
+    {
+        let _held = testing::held_clipboard(&mut visual, "before");
+        visual.update(|window, cx| window.click("text-copy", cx));
+        visual.run_until_parked();
+        assert_eq!(testing::clipboard_text(&mut visual).as_deref(), Some("before"));
+        assert!(!view.read_with(&visual, |v, _| v.copied), "no check");
+        assert!(testing::take_down_not_copied(&mut visual));
+    }
     // A short file that stopped at the byte limit says so too.
     let mut short = read_of("a\nb\n");
     short.truncated = true;
