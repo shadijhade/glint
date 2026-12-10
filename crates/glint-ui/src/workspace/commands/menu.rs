@@ -224,17 +224,19 @@ impl Workspace {
                     failed.push((path.as_str(), reason.to_string()));
                 }
             }
-            let _ = cx.update(|window, cx| {
+            // The marks are off whatever became of this window, so what was known of them goes too: only the
+            // words need the window.
+            AsyncApp::update(cx, |cx| {
                 if let Some(aware) = crate::aware::try_shared(cx) {
                     aware.update(cx, |aware, _| paths.iter().for_each(|path| aware.forget(path)));
                 }
                 preview::unblocked(&paths, cx);
-                let notice = match unblock_failure(&failed) {
-                    Some((title, reason)) => Notification::error(reason).title(title),
-                    None => Notification::success(t!("Unblocked")),
-                };
-                window.push_notification(notice, cx);
             });
+            let notice = match unblock_failure(&failed) {
+                Some((title, reason)) => Notification::error(reason).title(title),
+                None => Notification::success(t!("Unblocked")),
+            };
+            cx.update(|window, cx| window.push_notification(notice, cx)).ok();
         })
         .detach();
     }
@@ -254,12 +256,13 @@ impl Workspace {
                 None => Err(t!("Windows didn't answer").to_string()),
             };
             if let Err(reason) = shared {
-                let _ = cx.update(|window, cx| {
+                cx.update(|window, cx| {
                     window.push_notification(
                         Notification::error(reason).title(t!("Couldn't open Windows' Share")),
                         cx,
                     );
-                });
+                })
+                .ok();
             }
         })
         .detach();
@@ -269,7 +272,7 @@ impl Workspace {
     fn copy_text_in(path: String, window: &mut Window, cx: &mut Context<Self>) {
         cx.spawn_in(window, async move |_, cx| {
             let lines = core_bridge::call(glint_core::ocr::ocr_text(path.into())).await;
-            let _ = cx.update(|window, cx| {
+            cx.update(|window, cx| {
                 let notice = match lines {
                     Ok(lines) if lines.iter().any(|line| !line.trim().is_empty()) => {
                         cx.write_to_clipboard(ClipboardItem::new_string(lines.join("\r\n")));
@@ -279,7 +282,8 @@ impl Workspace {
                     Err(reason) => Notification::error(reason.to_string()).title(t!("Couldn't read the picture")),
                 };
                 window.push_notification(notice, cx);
-            });
+            })
+            .ok();
         })
         .detach();
     }
@@ -299,7 +303,8 @@ impl Workspace {
         cx.spawn_in(window, async move |this, cx| {
             if let Ok(Some(folder)) = picked.await {
                 // The folder picker names its folder as text.
-                let _ = this.update(cx, |_, cx| Self::send_to(paths, Path::new(&folder), moving, cx));
+                this.update(cx, |_, cx| Self::send_to(paths, Path::new(&folder), moving, cx))
+                    .ok();
             }
         })
         .detach();

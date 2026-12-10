@@ -5,7 +5,8 @@
 //! asks again, and the newest answer wins.
 //!
 //! Import closes the dialog and runs in a task of the window. When it ends, the labels, the follow switch and
-//! [`crate::explorer::tags::TagsChanged`] are updated, and one Undo step is made. Undo takes the labels back too, but only while
+//! [`crate::explorer::tags::TagsChanged`] are updated, and one Undo step is made, even when the window has closed
+//! meanwhile; the window, while it is there, says what happened. Undo takes the labels back too, but only while
 //! Settings' labels are still what the import made them.
 
 use super::action_run::CoreError;

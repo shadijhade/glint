@@ -849,6 +849,45 @@ fn unblock_takes_the_mark_off_and_has_the_previews_asked_for_again(cx: &mut Test
 }
 
 #[gpui_kit::test]
+fn an_unblock_whose_window_closes_before_it_ends_still_has_the_previews_asked_for_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    let dir = std::env::temp_dir().join(format!("glint-unblock-closed-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("the temp folder is made");
+    let file = dir.join("report.doc");
+    std::fs::write(&file, b"report").expect("the file is written");
+    let mut mark = file.clone().into_os_string();
+    mark.push(":Zone.Identifier");
+    std::fs::write(&mark, "[ZoneTransfer]\r\nZoneId=3\r\n").expect("the mark is written");
+    let path = file.to_string_lossy().into_owned();
+    let told = std::rc::Rc::new(std::cell::RefCell::new(Vec::<Vec<String>>::new()));
+    let log = told.clone();
+    let _watch = visual.update(|_, cx| {
+        let unblocks = preview::shell::unblocks(cx);
+        cx.subscribe(&unblocks, move |_, event: &preview::shell::Unblocked, _| {
+            log.borrow_mut().push(event.paths.clone());
+        })
+    });
+    let event = MenuEvent::Unblock {
+        paths: vec![path.clone()],
+    };
+    // The window goes before the unblock's task first runs, so it is gone when the marks are off.
+    visual.update(|window, cx| {
+        workspace.update(cx, |_, cx| Workspace::menu_command(&event, window, cx));
+        window.remove_window();
+    });
+    testing::until(
+        cx,
+        "the previews are told",
+        |cx| cx.run_until_parked(),
+        |_| !told.borrow().is_empty(),
+    );
+    assert_eq!(*told.borrow(), [vec![path]]);
+    assert_eq!(glint_core::xray::zone_of(&file), None, "the mark is gone");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[gpui_kit::test]
 fn the_window_actions_reach_the_explorer(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut visual = open(cx, false);

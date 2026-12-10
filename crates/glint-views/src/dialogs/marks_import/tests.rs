@@ -38,6 +38,8 @@ struct Fake {
     file: Option<String>,
     folder: Option<String>,
     report: Mutex<Result<ImportReport, CoreError>>,
+    /// Holds `apply`'s answer until the test sends on its other end.
+    gate: Mutex<Option<async_channel::Receiver<()>>>,
     asked: Mutex<Vec<(String, ImportOptions)>>,
     applied: Mutex<Vec<ImportPlan>>,
     picked: Mutex<Vec<&'static str>>,
@@ -51,6 +53,7 @@ impl Fake {
             file: None,
             folder: None,
             report: Mutex::new(Ok(ImportReport::default())),
+            gate: Mutex::new(None),
             asked: Mutex::new(Vec::new()),
             applied: Mutex::new(Vec::new()),
             picked: Mutex::new(Vec::new()),
@@ -111,7 +114,13 @@ impl Backend for Fake {
             .report
             .lock()
             .map_or_else(|_| Err(CoreError::failed("poisoned")), |r| r.clone());
-        Box::pin(async move { report })
+        let gate = self.gate.lock().ok().and_then(|mut gate| gate.take());
+        Box::pin(async move {
+            if let Some(gate) = gate {
+                gate.recv().await.ok();
+            }
+            report
+        })
     }
 }
 
@@ -612,6 +621,36 @@ fn the_labels_of_the_plan_are_in_the_settings_when_the_import_ends(cx: &mut Test
         .expect("Red is called 红色 now");
     assert_eq!(red.was, ["Red"]);
     assert!(labels.iter().any(|l| l.name == "天蓝色"));
+}
+
+#[gpui_kit::test]
+fn an_import_whose_window_closes_before_it_ends_still_brings_its_labels_and_follows(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut p = plan("C:\\XY\\tag.dat", 5, two_items());
+    let mut teal = label("天蓝色", "天蓝色");
+    teal.new = true;
+    p.labels = vec![teal];
+    let (open, gate) = async_channel::bounded(1);
+    let mut fake = Fake::new(move |_| Ok(p.clone()));
+    fake.gate = Mutex::new(Some(gate));
+    let fake = Arc::new(fake);
+    let mut rig = rig(cx, &fake, "C:\\XY\\tag.dat", false);
+    rig.click("marks-import-follow");
+    rig.click("marks-import-apply");
+    assert_eq!(fake.applied().len(), 1, "the import is under way");
+    rig.visual.update(|window, _| window.remove_window());
+    cx.run_until_parked();
+    open.try_send(()).expect("the import waits on the gate");
+    cx.run_until_parked();
+    let (labels, follows) = cx.update(|cx| {
+        let settings = state::settings(cx);
+        (settings.labels.clone(), settings.app.follow_xyplorer)
+    });
+    assert!(
+        labels.iter().any(|l| l.name == "天蓝色"),
+        "the plan's new label is in the settings"
+    );
+    assert!(follows, "XYplorer is followed");
 }
 
 #[gpui_kit::test]

@@ -16,7 +16,7 @@ pub(super) fn show_notice(cx: &mut App, notice: &explorer::Notice) {
     let Some(main) = main_window(cx) else {
         return;
     };
-    let _ = main.update(cx, |_, window, cx| match notice {
+    main.update(cx, |_, window, cx| match notice {
         explorer::Notice::ArchivePassword { path, tab, select, .. } => {
             crate::dialogs::password::ask_for_notice(window, cx, path.clone(), *tab, select.clone());
         }
@@ -25,7 +25,8 @@ pub(super) fn show_notice(cx: &mut App, notice: &explorer::Notice) {
                 window.push_notification(note, cx);
             }
         }
-    });
+    })
+    .ok();
 }
 
 /// "Windows keeps it closed": one at a time.
@@ -192,7 +193,7 @@ fn install_seven_zip(
         .spawn(cx, async move |cx| {
             let result = install.await;
             ended.set(true);
-            let _ = cx.update(|window, cx| {
+            cx.update(|window, cx| {
                 window.remove_notification::<InstallToast>(cx);
                 match result {
                     Ok(()) => {
@@ -215,7 +216,8 @@ fn install_seven_zip(
                         cx,
                     ),
                 }
-            });
+            })
+            .ok();
         })
         .detach();
 }
@@ -287,7 +289,7 @@ pub(super) fn archive_reading(cx: &mut App, note: ReadingNote) {
     };
     // Nothing else running: the taskbar button goes with the notice.
     let idle = !copying(cx);
-    let _ = main.update(cx, move |_, window, cx| match note {
+    main.update(cx, move |_, window, cx| match note {
         ReadingNote::Progress {
             target,
             archive,
@@ -306,5 +308,6 @@ pub(super) fn archive_reading(cx: &mut App, note: ReadingNote) {
                 end_reading(window, cx, &target, idle);
             }
         }
-    });
+    })
+    .ok();
 }

@@ -158,13 +158,15 @@ fn open_window(cx: &mut App, secondary_window: Option<&secondary::SecondaryWindo
     glint_core::startup::mark("window opened");
     cx.set_global(MainWindow(window));
     cx.set_global(MainWorkspace(main_workspace));
-    let _ = window.update(cx, |_, window, cx| {
-        launch::set_main_window(window);
-        if let Some(hwnd) = core_bridge::hwnd_of(window) {
-            MAIN_HWND.store(hwnd.0 as isize, Ordering::Release);
-        }
-        close_to_tray(window, cx);
-    });
+    window
+        .update(cx, |_, window, cx| {
+            launch::set_main_window(window);
+            if let Some(hwnd) = core_bridge::hwnd_of(window) {
+                MAIN_HWND.store(hwnd.0 as isize, Ordering::Release);
+            }
+            close_to_tray(window, cx);
+        })
+        .ok();
     match secondary_window {
         // Opened hidden: put where its command line says, then shown.
         Some(secondary_window) => place_secondary_window(secondary_window),
@@ -574,7 +576,8 @@ pub(crate) fn main_window(cx: &App) -> Option<AnyWindowHandle> {
 /// A notice in the main window (nothing before it exists).
 fn notify(cx: &mut App, notification: Notification) {
     if let Some(main) = cx.try_global::<MainWindow>().map(|m| m.0) {
-        let _ = main.update(cx, |_, window, cx| window.push_notification(notification, cx));
+        main.update(cx, |_, window, cx| window.push_notification(notification, cx))
+            .ok();
     }
 }
 
@@ -624,11 +627,12 @@ fn open_settings_in_main(cx: &mut App, section: Option<&str>) {
         return;
     };
     let section = section.map(str::to_string);
-    let _ = main.update(cx, move |_, window, cx| {
+    main.update(cx, move |_, window, cx| {
         workspace.update(cx, |_, cx| {
             workspace::Workspace::open_settings_at(section.as_deref(), window, cx);
         });
-    });
+    })
+    .ok();
 }
 
 /// The shortcut, the tray menu's Quick search, a launch with `--quick-search`: the Quick Search window comes or goes.

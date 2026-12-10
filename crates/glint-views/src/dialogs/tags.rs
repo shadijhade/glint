@@ -209,7 +209,9 @@ fn offer_undo(said: SharedString, step: UndoId, window: &mut Window, cx: &mut Ap
     let handle = window.window_handle();
     cx.spawn(async move |cx| {
         cx.background_executor().timer(UNDO_FOR).await;
-        let _ = handle.update(cx, |_, window, cx| window.remove_notification1::<MarksToast>(key, cx));
+        handle
+            .update(cx, |_, window, cx| window.remove_notification1::<MarksToast>(key, cx))
+            .ok();
     })
     .detach();
 }

@@ -425,7 +425,7 @@ impl MenuHost {
         let many = paths.len() > 1;
         cx.spawn_in(window, async move |_, cx| {
             let verb = core_bridge::call(glint_core::shellmenu::shell_menu(main, paths, x, y)).await;
-            let _ = cx.update(|window, cx| match verb {
+            cx.update(|window, cx| match verb {
                 // Rename and Delete are Glint's own, with Undo.
                 Ok(verb) if verb == "rename" || verb == "delete" => {
                     if let Some(focus) = &focus {
@@ -445,7 +445,8 @@ impl MenuHost {
                         cx,
                     );
                 }
-            });
+            })
+            .ok();
         })
         .detach();
     }

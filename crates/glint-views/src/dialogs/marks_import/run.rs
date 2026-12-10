@@ -5,8 +5,8 @@ use super::backend::Backend;
 use super::happened::open_what_happened;
 use super::words::notice_words_for;
 use crate::dialogs::action_run::CoreError;
-use crate::explorer::UndoAction;
 use crate::explorer::tags;
+use crate::explorer::{UndoAction, UndoId};
 use crate::kit::prelude::*;
 use crate::platform::window_state;
 use crate::platform::window_state::ProgressState;
@@ -44,7 +44,8 @@ pub(super) fn percent_of(progress: Progress) -> Option<u8> {
 }
 
 /// Runs the import on core's runtime and shows how far it is (progress arrives at most once a frame, and the
-/// notice is pushed again only when the percent changes); `finish` says what happened.
+/// notice is pushed again only when the percent changes); [`bring_in`] gives the app what it brought, and
+/// [`say_ended`] says what happened.
 pub(super) fn run(window: &mut Window, cx: &mut App, backend: &Arc<dyn Backend>, plan: ImportPlan, follow: bool) {
     let (channel, receiver) = core_bridge::stream::<Progress>();
     let call = backend.apply(plan.clone(), channel);
@@ -88,12 +89,21 @@ pub(super) fn run(window: &mut Window, cx: &mut App, backend: &Arc<dyn Backend>,
     window
         .spawn(cx, async move |cx| {
             let result = call.await;
-            let _ = cx.update(|window, cx| {
-                finished.set(true);
-                finish(window, cx, &plan, follow, result);
-            });
+            finished.set(true);
+            // The marks are written whatever became of this window, so what they bring comes with them: only the
+            // words need the window.
+            let ended = AsyncApp::update(cx, |cx| bring_in(cx, &plan, follow, result));
+            cx.update(|window, cx| say_ended(window, cx, ended, follow)).ok();
         })
         .detach();
+}
+
+/// How an import ended.
+enum Ended {
+    /// Core couldn't apply it.
+    Failed(CoreError),
+    /// What it did, and its Undo step when it changed anything.
+    Done(ImportReport, Option<UndoId>),
 }
 
 /// The import's one Undo step and its words: the marks as they were, and the labels as they were when the import
@@ -114,25 +124,13 @@ pub(super) fn undo_step(report: &ImportReport, before: Vec<Label>, made: Vec<Lab
     Some((what.to_string(), action))
 }
 
-/// What happens when the import ends (see the module's note for the order).
-pub(super) fn finish(
-    window: &mut Window,
-    cx: &mut App,
-    plan: &ImportPlan,
-    follow: bool,
-    result: Result<ImportReport, CoreError>,
-) {
-    window.remove_notification1::<ImportToast>(0usize, cx);
-    window_state::taskbar_progress(window, ProgressState::None, None, None);
+/// What an applied import gives the app, whatever became of the window it was started in: the plan's labels in the
+/// settings, following XYplorer when asked, the changed paths told to [`tags::TagsChanged`]'s listeners, and one
+/// Undo step (see the module's note).
+fn bring_in(cx: &mut App, plan: &ImportPlan, follow: bool, result: Result<ImportReport, CoreError>) -> Ended {
     let report = match result {
         Ok(report) => report,
-        Err(error) => {
-            window.push_notification(
-                Notification::error(error.to_string()).title(t!("Couldn't import the marks")),
-                cx,
-            );
-            return;
-        }
+        Err(error) => return Ended::Failed(error),
     };
     let labels_before = state::settings(cx).labels.clone();
     // A tag.dat that marks nothing yet is only followed: its labels come with the first marks that use them
@@ -153,6 +151,24 @@ pub(super) fn finish(
         explorer::try_explorer(cx)
             .map(|explorer| explorer.update(cx, |explorer, cx| explorer.remember_undo(what, action, cx)))
     });
+    Ended::Done(report, step)
+}
+
+/// What the window says when the import ends: the progress taken down, then why it failed, or what it did with
+/// What happened and Undo.
+fn say_ended(window: &mut Window, cx: &mut App, ended: Ended, follow: bool) {
+    window.remove_notification1::<ImportToast>(0usize, cx);
+    window_state::taskbar_progress(window, ProgressState::None, None, None);
+    let (report, step) = match ended {
+        Ended::Done(report, step) => (report, step),
+        Ended::Failed(error) => {
+            window.push_notification(
+                Notification::error(error.to_string()).title(t!("Couldn't import the marks")),
+                cx,
+            );
+            return;
+        }
+    };
     let key = step.map_or(0, |step| glint_model::num::usize_from_u64(step.0));
     let items = Arc::new(report.items.clone());
     let nothing_listed = items.is_empty();
@@ -195,7 +211,9 @@ pub(super) fn finish(
     let handle = window.window_handle();
     cx.spawn(async move |cx| {
         cx.background_executor().timer(NOTICE_FOR).await;
-        let _ = handle.update(cx, |_, window, cx| window.remove_notification1::<DoneToast>(key, cx));
+        handle
+            .update(cx, |_, window, cx| window.remove_notification1::<DoneToast>(key, cx))
+            .ok();
     })
     .detach();
 }

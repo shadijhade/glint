@@ -193,7 +193,7 @@ fn fly_pointer_step(what: &str, by: &str, cx: &mut App) {
         /// Where the made-up pointer is: the real one may cross the window meanwhile.
         static POINTER: std::cell::Cell<Point<Pixels>> = const { std::cell::Cell::new(Point { x: px(0.), y: px(0.) }) };
     }
-    let _ = main.update(cx, |_, window, cx| {
+    main.update(cx, |_, window, cx| {
         let event = match what {
             "point" => {
                 let (x, y) = by.split_once(';').unwrap_or((by, "0"));
@@ -224,7 +224,8 @@ fn fly_pointer_step(what: &str, by: &str, cx: &mut App) {
             }),
         };
         window.dispatch_event(event, cx);
-    });
+    })
+    .ok();
 }
 
 /// A step that opens a dialog or presses a key: `head` is its name and what follows the colon.
@@ -246,7 +247,7 @@ fn fly_dialog_step(head: (&str, &str), cx: &mut App) {
                 .collect()
         })
         .unwrap_or_default();
-    let _ = main.update(cx, |_, window, cx| match head {
+    main.update(cx, |_, window, cx| match head {
         ("rename", pattern) => {
             use crate::dialogs::batch_rename::{BatchRename, BatchRenameDialog, core_source, gather};
             let (items, existing) = gather(&files, cx);
@@ -269,20 +270,22 @@ fn fly_dialog_step(head: (&str, &str), cx: &mut App) {
                 window.dispatch_keystroke(keystroke, cx);
             }
         }
-    });
+    })
+    .ok();
 }
 
 /// A step that runs one of the window's own commands.
 fn fly_command_step(step: &str, cx: &mut App) {
     if let (Some(main), Some(workspace)) = (startup::main_window(cx), startup::main_workspace(cx)) {
-        let _ = main.update(cx, |_, window, cx| match step {
+        main.update(cx, |_, window, cx| match step {
             "bump" => workspace.update(cx, |workspace, cx| workspace.nudge(0, true, window, cx)),
             "look" => crate::components::preview::quick_look::toggle(window, cx),
             "menu" => window.dispatch_action(Box::new(actions::ShowItemMenu), cx),
             "tags" => window.dispatch_action(Box::new(actions::EditTags), cx),
             "comment" => window.dispatch_action(Box::new(actions::EditComment), cx),
             _ => window.dispatch_action(Box::new(actions::CommandPalette), cx),
-        });
+        })
+        .ok();
     }
 }
 
@@ -368,7 +371,7 @@ async fn wait_for(cx: &mut AsyncApp, limit: Duration, mut ready: impl FnMut(&mut
 fn dispatch(cx: &mut AsyncApp, action: Box<dyn Action>) {
     cx.update(|cx| {
         if let Some(main) = startup::main_window(cx) {
-            let _ = main.update(cx, |_, window, cx| window.dispatch_action(action, cx));
+            main.update(cx, |_, window, cx| window.dispatch_action(action, cx)).ok();
         }
     });
 }

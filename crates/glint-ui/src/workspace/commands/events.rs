@@ -208,12 +208,13 @@ impl Workspace {
         window
             .spawn(cx, async move |cx| {
                 if let Err(reason) = waking.await {
-                    let _ = cx.update(|window, cx| {
+                    cx.update(|window, cx| {
                         window.push_notification(
                             Notification::error(reason.to_string()).title(t!("Couldn't wake it")),
                             cx,
                         );
-                    });
+                    })
+                    .ok();
                 }
             })
             .detach();
@@ -304,7 +305,7 @@ impl Workspace {
                             sums_file.into(),
                         ))
                         .await;
-                        let _ = cx.update(|window, cx| match res {
+                        cx.update(|window, cx| match res {
                             Ok(check) => {
                                 if check.matched {
                                     haptics::trigger(
@@ -326,7 +327,8 @@ impl Workspace {
                                     cx,
                                 );
                             }
-                        });
+                        })
+                        .ok();
                     })
                     .detach();
             }

@@ -179,9 +179,11 @@ fn offer_undo(note: Notification, undo: UndoId, window: &mut Window, cx: &mut Ap
     let handle = window.window_handle();
     cx.spawn(async move |cx| {
         cx.background_executor().timer(UNDO_FOR).await;
-        let _ = handle.update(cx, |_, window, cx| {
-            window.remove_notification1::<UndoToast>(usize_from_u64(undo.0), cx);
-        });
+        handle
+            .update(cx, |_, window, cx| {
+                window.remove_notification1::<UndoToast>(usize_from_u64(undo.0), cx);
+            })
+            .ok();
     })
     .detach();
 }
@@ -296,7 +298,9 @@ pub fn find(notice: &FindNotice, window: &mut Window, cx: &mut App) {
             let handle = window.window_handle();
             cx.spawn(async move |cx| {
                 cx.background_executor().timer(Duration::from_secs(15)).await;
-                let _ = handle.update(cx, |_, window, cx| window.remove_notification::<OfferToast>(cx));
+                handle
+                    .update(cx, |_, window, cx| window.remove_notification::<OfferToast>(cx))
+                    .ok();
             })
             .detach();
         }
@@ -311,14 +315,16 @@ pub fn turn_on_instant_search(window: &mut Window, cx: &mut App) {
     let handle = window.window_handle();
     cx.spawn(async move |cx| {
         let result = turning_on.await.map(|_| ());
-        let _ = handle.update(cx, |_, window, cx| {
-            let note = match result {
-                Ok(()) => Notification::success(t!("Instant search is on")),
-                Err(IndexError::Cancelled) => return,
-                Err(error) => Notification::error(error.to_string()).title(t!("Couldn't turn on instant search")),
-            };
-            window.push_notification(note, cx);
-        });
+        handle
+            .update(cx, |_, window, cx| {
+                let note = match result {
+                    Ok(()) => Notification::success(t!("Instant search is on")),
+                    Err(IndexError::Cancelled) => return,
+                    Err(error) => Notification::error(error.to_string()).title(t!("Couldn't turn on instant search")),
+                };
+                window.push_notification(note, cx);
+            })
+            .ok();
     })
     .detach();
 }
@@ -416,7 +422,7 @@ pub fn service_update(window: &mut Window, cx: &mut App) {
                 return;
             }
             let quiet = (source.update)().await;
-            let _ = cx.update(|window, cx| {
+            cx.update(|window, cx| {
                 window.remove_notification::<ServiceToast>(cx);
                 match quiet {
                     Ok(now) => {
@@ -429,7 +435,8 @@ pub fn service_update(window: &mut Window, cx: &mut App) {
                         }
                     }
                 }
-            });
+            })
+            .ok();
         })
         .detach();
 }
@@ -473,7 +480,7 @@ pub fn update_instant_search(window: &mut Window, cx: &mut App) {
     window
         .spawn(cx, async move |cx| {
             let result = (source.enable)().await;
-            let _ = cx.update(|window, cx| {
+            cx.update(|window, cx| {
                 window.remove_notification::<ServiceToast>(cx);
                 match result {
                     Ok(now) => window.push_notification(service_updated(&now.app_version), cx),
@@ -483,7 +490,8 @@ pub fn update_instant_search(window: &mut Window, cx: &mut App) {
                         cx,
                     ),
                 }
-            });
+            })
+            .ok();
         })
         .detach();
 }
@@ -649,7 +657,9 @@ fn skipped(
     let handle = window.window_handle();
     cx.spawn(async move |cx| {
         cx.background_executor().timer(Duration::from_secs(10)).await;
-        let _ = handle.update(cx, |_, window, cx| window.remove_notification::<SkippedToast>(cx));
+        handle
+            .update(cx, |_, window, cx| window.remove_notification::<SkippedToast>(cx))
+            .ok();
     })
     .detach();
 }
@@ -713,7 +723,9 @@ fn remove_after<T: 'static>(after: Duration, window: &mut Window, cx: &mut App) 
     let handle = window.window_handle();
     cx.spawn(async move |cx| {
         cx.background_executor().timer(after).await;
-        let _ = handle.update(cx, |_, window, cx| window.remove_notification::<T>(cx));
+        handle
+            .update(cx, |_, window, cx| window.remove_notification::<T>(cx))
+            .ok();
     })
     .detach();
 }
@@ -772,11 +784,8 @@ pub fn report<E: ToString + Send + 'static>(
                 Ok(Err(e)) => e.to_string(),
                 Err(e) => e.to_string(),
             };
-            {
-                let _ = cx.update(|window, cx| {
-                    window.push_notification(Notification::error(reason).title(what), cx);
-                });
-            }
+            cx.update(|window, cx| window.push_notification(Notification::error(reason).title(what), cx))
+                .ok();
         })
         .detach();
 }
