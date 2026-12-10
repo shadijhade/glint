@@ -6,50 +6,8 @@
 //! item's `“{name}”` for one item and one with `{what}`, `plural(count, "item")` ("3 items"), for several. A name is
 //! the last part of a path.
 
+pub use glint_model::archives::CompressFormat;
 use std::path::PathBuf;
-
-/// What Compress to writes: a zip (Deflate), a 7z (LZMA2) or a tar.zst (Zstandard).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum CompressFormat {
-    /// Deflate, which Windows opens without a tool.
-    #[default]
-    Zip,
-    /// LZMA2, which can take a password.
-    SevenZ,
-    /// Zstandard in a tar, which takes no password.
-    TarZst,
-}
-
-impl CompressFormat {
-    /// The extension the archive gets, and core's word for the format: "zip", "7z" or "tar.zst".
-    #[must_use]
-    pub fn ext(self) -> &'static str {
-        match self {
-            CompressFormat::Zip => "zip",
-            CompressFormat::SevenZ => "7z",
-            CompressFormat::TarZst => "tar.zst",
-        }
-    }
-
-    /// The format whose extension this is ("zip", "7z", "tar.zst"), as the password dialog and the menus name it.
-    #[cfg(test)]
-    #[must_use]
-    pub fn from_ext(ext: &str) -> Option<Self> {
-        match ext {
-            "zip" => Some(CompressFormat::Zip),
-            "7z" => Some(CompressFormat::SevenZ),
-            "tar.zst" => Some(CompressFormat::TarZst),
-            _ => None,
-        }
-    }
-
-    /// Whether a password can protect the archive (a tar can't).
-    #[cfg(test)]
-    #[must_use]
-    pub fn can_have_password(self) -> bool {
-        self != CompressFormat::TarZst
-    }
-}
 
 /// Why files are extracted (`purpose` of `archive_stage`): `Copy` for a copy made here (deleted after, with
 /// [`Source::unstage`](super::Source::unstage)), `Out` for the clipboard or a drag (Glint deletes those once
@@ -287,16 +245,6 @@ mod tests {
         assert_eq!(at(3, 3), 100);
         assert_eq!(at(9, 3), 100);
         assert_eq!(at(u64::MAX, u64::MAX), 100);
-    }
-
-    #[test]
-    fn formats_know_their_extension_and_which_take_a_password() {
-        for format in [CompressFormat::Zip, CompressFormat::SevenZ, CompressFormat::TarZst] {
-            assert_eq!(CompressFormat::from_ext(format.ext()), Some(format));
-        }
-        assert_eq!(CompressFormat::from_ext("rar"), None);
-        assert!(CompressFormat::SevenZ.can_have_password());
-        assert!(!CompressFormat::TarZst.can_have_password());
     }
 
     #[test]

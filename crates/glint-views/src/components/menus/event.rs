@@ -6,19 +6,9 @@
 //! done by the menus themselves.
 
 use crate::dialogs::batch_rename::Item;
+pub use glint_model::archives::CompressFormat;
 use glint_model::location::Location;
 use std::path::PathBuf;
-
-/// How `Compress to` packs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CompressFormat {
-    /// A .zip file.
-    Zip,
-    /// A .7z file.
-    SevenZ,
-    /// A .tar.zst file.
-    TarZst,
-}
 
 /// Which way a cloud file is kept.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

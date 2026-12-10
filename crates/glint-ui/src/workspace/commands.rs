@@ -164,7 +164,7 @@ impl Workspace {
     }
 
     /// Compress to: a .zip, .7z or .tar.zst beside the items.
-    fn compress(paths: Vec<String>, format: explorer::CompressFormat, _window: &mut Window, cx: &mut App) {
+    fn compress(paths: Vec<String>, format: explorer::CompressFormat, cx: &mut App) {
         Self::explorer(cx, |e, cx| e.compress(paths, format, None, cx).detach());
     }
 
@@ -179,12 +179,8 @@ impl Workspace {
             window,
             cx,
             what,
-            dialogs::password::Format::SevenZ,
+            explorer::CompressFormat::SevenZ,
             move |format, password, _, cx| {
-                let format = match format {
-                    dialogs::password::Format::Zip => explorer::CompressFormat::Zip,
-                    dialogs::password::Format::SevenZ => explorer::CompressFormat::SevenZ,
-                };
                 let password = (!password.is_empty()).then_some(password);
                 let paths = paths.clone();
                 Self::explorer(cx, |e, cx| e.compress(paths, format, password, cx).detach());
@@ -216,15 +212,6 @@ impl Workspace {
             disk_usage::set(cx, tab, false);
             time_machine::toggle(cx, tab);
         }
-    }
-}
-
-/// The explorer's name for the archive format a menu offers.
-fn compress_format(format: menus::CompressFormat) -> explorer::CompressFormat {
-    match format {
-        menus::CompressFormat::Zip => explorer::CompressFormat::Zip,
-        menus::CompressFormat::SevenZ => explorer::CompressFormat::SevenZ,
-        menus::CompressFormat::TarZst => explorer::CompressFormat::TarZst,
     }
 }
 

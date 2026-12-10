@@ -294,7 +294,7 @@ impl Workspace {
                 };
                 let mut all = vec![target_archive];
                 all.extend(files);
-                Self::compress(all, fmt, window, cx);
+                Self::compress(all, fmt, cx);
             }
             LegoAction::VerifyChecksum { file, sums_file } => {
                 let name = base_name(&file).to_string();

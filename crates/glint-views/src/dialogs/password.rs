@@ -6,6 +6,7 @@
 use crate::kit::prelude::*;
 use crate::{core_bridge, explorer, t, theme};
 use glint_core::host::async_runtime::JoinError;
+use glint_model::archives::CompressFormat;
 use glint_model::location::Location;
 use glint_model::paths::{base_name, into_text};
 use std::future::Future;
@@ -312,30 +313,26 @@ pub fn ask_for_notice(
     });
 }
 
-/// What the archive is: AES-256 in a zip (its file names show) or a 7z (its file names are encrypted too).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Format {
-    /// A .zip: the names of its files can be read without the password.
-    Zip,
-    /// A .7z: its names are encrypted too.
-    SevenZ,
-}
+/// The formats the dialog offers, as it offers them: AES-256 in a 7z (its file names are encrypted too) or in a zip
+/// (its file names can be read without the password). A tar.zst can't have a password.
+const PASSWORD_FORMATS: [CompressFormat; 2] = [CompressFormat::SevenZ, CompressFormat::Zip];
 
-impl Format {
-    fn label(self) -> SharedString {
-        match self {
-            Format::SevenZ => t!("7z (names hidden too)"),
-            Format::Zip => t!("zip (names show)"),
-        }
+/// A format's choice in the dialog.
+fn format_label(format: CompressFormat) -> SharedString {
+    match format {
+        CompressFormat::SevenZ => t!("7z (names hidden too)"),
+        CompressFormat::Zip => t!("zip (names show)"),
+        // Never offered (`PASSWORD_FORMATS`).
+        CompressFormat::TarZst => t!("tar.zst file"),
     }
 }
 
 /// What runs when Compress is pressed: the format and the password.
-type RunCompress = Rc<dyn Fn(Format, String, &mut Window, &mut App)>;
+type RunCompress = Rc<dyn Fn(CompressFormat, String, &mut Window, &mut App)>;
 
 /// Compress with a password: the format, the password asked twice, and never kept (`CompressPasswordDialog`).
 pub struct CompressPasswordDialog {
-    format: Format,
+    format: CompressFormat,
     password: Entity<InputState>,
     again: Entity<InputState>,
     run: RunCompress,
@@ -343,10 +340,11 @@ pub struct CompressPasswordDialog {
 }
 
 impl CompressPasswordDialog {
-    /// A dialog that calls `run(format, password, ..)` on Compress, starting with `format` chosen.
+    /// A dialog that calls `run(format, password, ..)` on Compress, starting with `format` chosen, or a 7z where
+    /// `format` can't have a password.
     pub fn new(
-        format: Format,
-        run: impl Fn(Format, String, &mut Window, &mut App) + 'static,
+        format: CompressFormat,
+        run: impl Fn(CompressFormat, String, &mut Window, &mut App) + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -367,7 +365,11 @@ impl CompressPasswordDialog {
             );
         }
         Self {
-            format,
+            format: if format.can_have_password() {
+                format
+            } else {
+                CompressFormat::SevenZ
+            },
             password,
             again,
             run: Rc::new(run),
@@ -437,7 +439,7 @@ impl Render for CompressPasswordDialog {
                     .role(Role::RadioGroup)
                     .aria_label(t!("Format"))
                     .test_support()
-                    .children([Format::SevenZ, Format::Zip].into_iter().map(|format| {
+                    .children(PASSWORD_FORMATS.into_iter().map(|format| {
                         let chosen = self.format == format;
                         Button::new(("compress-format", format as usize))
                             .small()
@@ -445,8 +447,8 @@ impl Render for CompressPasswordDialog {
                             .when(!chosen, Button::outline)
                             .role(Role::RadioButton)
                             .toggled(chosen)
-                            .accessibility_label(format.label())
-                            .label(format.label())
+                            .accessibility_label(format_label(format))
+                            .label(format_label(format))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.format = format;
                                 cx.notify();
@@ -495,8 +497,8 @@ pub fn ask_compress_password(
     window: &mut Window,
     cx: &mut App,
     what: impl Into<SharedString>,
-    format: Format,
-    run: impl Fn(Format, String, &mut Window, &mut App) + 'static,
+    format: CompressFormat,
+    run: impl Fn(CompressFormat, String, &mut Window, &mut App) + 'static,
 ) {
     let view = cx.new(|cx| CompressPasswordDialog::new(format, run, window, cx));
     let input = view.read(cx).password_input().clone();
@@ -642,13 +644,13 @@ mod tests {
     fn compress_waits_for_two_matching_passwords_and_hands_them_over(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let (mut visual, _) = window(cx, "");
-        let got: Rc<RefCell<Vec<(Format, String)>>> = Rc::new(RefCell::new(Vec::new()));
+        let got: Rc<RefCell<Vec<(CompressFormat, String)>>> = Rc::new(RefCell::new(Vec::new()));
         let sink = got.clone();
         let view = visual.update(|window, cx| {
             let view = cx.new(|cx| {
                 let sink = sink.clone();
                 CompressPasswordDialog::new(
-                    Format::Zip,
+                    CompressFormat::Zip,
                     move |format, password, _, _| sink.borrow_mut().push((format, password)),
                     window,
                     cx,
@@ -688,7 +690,7 @@ mod tests {
         // Pick 7z, then Compress.
         visual.update(|window, cx| {
             window.render_frame(cx);
-            window.click(("compress-format", Format::SevenZ as usize), cx);
+            window.click(("compress-format", CompressFormat::SevenZ as usize), cx);
         });
         visual.run_until_parked();
         visual.update(|window, cx| {
@@ -696,8 +698,28 @@ mod tests {
             window.click("compress-go", cx);
         });
         visual.run_until_parked();
-        assert_eq!(*got.borrow(), vec![(Format::SevenZ, "kalimat-sirr".to_string())]);
+        assert_eq!(
+            *got.borrow(),
+            vec![(CompressFormat::SevenZ, "kalimat-sirr".to_string())]
+        );
         visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
+    }
+
+    /// The dialog offers only the formats a password can protect, and starts on a 7z when asked to start on one it
+    /// can't.
+    #[gpui_kit::test]
+    fn a_format_without_a_password_is_never_offered(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (mut visual, _) = window(cx, "");
+        let view = visual.update(|window, cx| {
+            let view = cx.new(|cx| CompressPasswordDialog::new(CompressFormat::TarZst, |_, _, _, _| {}, window, cx));
+            crate::dialogs::show(window, cx, "Compress".into(), px(384.), view.clone());
+            view
+        });
+        visual.run_until_parked();
+        assert_eq!(view.read_with(&visual, |v, _| v.format), CompressFormat::SevenZ);
+        assert!(has(&mut visual, "7z (names hidden too)") && has(&mut visual, "zip (names show)"));
+        assert!(!has(&mut visual, "tar.zst file"));
     }
 
     #[gpui_kit::test]
@@ -714,7 +736,9 @@ mod tests {
         });
         visual.run_until_parked();
         visual.update(|window, cx| assert!(!window.has_active_dialog(cx), "Escape closes it"));
-        visual.update(|window, cx| ask_compress_password(window, cx, "ملف التقرير", Format::SevenZ, |_, _, _, _| {}));
+        visual.update(|window, cx| {
+            ask_compress_password(window, cx, "ملف التقرير", CompressFormat::SevenZ, |_, _, _, _| {});
+        });
         visual.run_until_parked();
         assert!(has(&mut visual, "Compress with a password"));
         testing::set_rtl(false);

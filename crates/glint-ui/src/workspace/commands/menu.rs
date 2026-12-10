@@ -1,6 +1,6 @@
 //! What the window does for the menus' commands, and the smaller things they start.
 
-use super::{compress_format, pin_state, toggle_sizes, unblock_failure};
+use super::{pin_state, toggle_sizes, unblock_failure};
 use crate::components::menus::MenuEvent;
 use crate::components::{disk_usage, preview, time_machine};
 use crate::dialogs::batch_rename::quick;
@@ -55,10 +55,10 @@ impl Workspace {
         let pruning = explorer::explorer(cx).update(cx, Explorer::prune_basket);
         cx.spawn_in(window, async move |this, cx| {
             pruning.await;
-            this.update_in(cx, |_, window, cx| {
+            this.update_in(cx, |_, _, cx| {
                 let paths = explorer::explorer(cx).read(cx).basket().to_vec();
                 if !paths.is_empty() {
-                    Self::compress(paths, explorer::CompressFormat::Zip, window, cx);
+                    Self::compress(paths, explorer::CompressFormat::Zip, cx);
                 }
             })
             .ok();
@@ -160,7 +160,7 @@ impl Workspace {
             MenuEvent::ExtractHere { path } => Self::explorer(cx, |e, cx| e.extract_here(path, cx).detach()),
             MenuEvent::Mount { path } => Self::explorer(cx, |e, cx| e.mount_image(path, None, cx).detach()),
             MenuEvent::Compress { paths, format } => {
-                Self::compress(paths.clone(), compress_format(*format), window, cx);
+                Self::compress(paths.clone(), *format, cx);
             }
             MenuEvent::CompressWithPassword { paths } => Self::compress_with_password(paths.clone(), window, cx),
             // Opening, showing, searching, Recent.
