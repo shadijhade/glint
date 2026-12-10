@@ -3,9 +3,10 @@
 //! Everything here is a plain function of a [`JobView`], so the wording, the rounding and the taskbar's choice of state
 //! are tested without a window. Text goes through `t!`.
 
+use crate::i18n::{self, Separator};
 use crate::platform::window_state::ProgressState;
 use crate::t;
-use glint_core::queue::{JobKind, JobState, JobView};
+use glint_core::queue::{FailureKind, JobKind, JobState, JobView};
 use glint_model::format::{format_count, format_size, plural};
 use glint_model::num::{saturating_u64, usize_from_u64};
 use glint_model::paths::{base_name, parent_path};
@@ -82,10 +83,11 @@ pub fn status_line(job: &JobView) -> String {
             line = format!("{line} {}", t!("in {took}", took = took));
         }
         if job.verify {
-            // Compared in signed numbers: more errors than files isn't "all checked".
+            // Compared in signed numbers: more errors than files isn't "all checked". A file that went without its
+            // marks was checked.
             let verified = i64::try_from(job.verified).unwrap_or(i64::MAX);
             let files_done = i64::try_from(job.files_done).unwrap_or(i64::MAX);
-            let errors = i64::try_from(job.errors.len()).unwrap_or(i64::MAX);
+            let errors = i64::try_from(job.failures(FailureKind::NotDone)).unwrap_or(i64::MAX);
             let checked = if verified == files_done - errors || verified == files_done {
                 t!("each one checked")
             } else {
@@ -125,6 +127,23 @@ pub fn status_line(job: &JobView) -> String {
         }
     }
     parts.join(" · ")
+}
+
+/// What the list of a job's failures is called: how many items didn't go, how many went without their marks, or
+/// both ("2 didn't go, 1 went without its marks").
+#[must_use]
+pub(super) fn failures_label(job: &JobView) -> String {
+    let not_done = match job.failures(FailureKind::NotDone) {
+        0 => SharedString::default(),
+        1 => t!("1 didn't go"),
+        n => t!("{n} didn't go", n = format_count(n)),
+    };
+    let marks_left = match job.failures(FailureKind::MarksLeft) {
+        0 => SharedString::default(),
+        1 => t!("1 went without its marks"),
+        n => t!("{n} went without their marks", n = format_count(n)),
+    };
+    i18n::join(&[not_done, marks_left], Separator::Comma)
 }
 
 /// A job in a few words, as far as it got: "Copying 3 items to “Backup”" while it runs, then "Copied…",
@@ -188,7 +207,7 @@ pub fn job_from(job: &JobView) -> String {
             seen.push(parent);
         }
     }
-    crate::i18n::list(&seen)
+    i18n::list(&seen)
 }
 
 /// How the taskbar button's bar should look for these jobs: no bar with nothing running, yellow when all running jobs

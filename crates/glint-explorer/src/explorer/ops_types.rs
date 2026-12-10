@@ -582,14 +582,17 @@ pub enum OpNotice {
     InvalidName,
     /// Info: why a copy into the other pane can't happen.
     OtherPane(OtherPane),
-    /// Error with `detail` as the description (up to three `{name}: {error}` lines): `{count} item(s) didn't
-    /// {move|copy}` (`plural(count, "item")`).
+    /// Error with `detail` as the description (up to three `{name}: {error}` lines): `{what} didn't {move|copy}`
+    /// (`plural(not_done, "item")`). A warning when every item went and only marks stayed behind: `The marks of
+    /// {what} didn't come along` (`plural(marks_left, "item")`).
     QueueErrors {
         /// Whether the jobs were moves or copies.
         kind: JobKind,
-        /// How many items failed.
-        count: usize,
-        /// Up to three `{name}: {error}` lines, one per failed item.
+        /// How many items didn't go.
+        not_done: usize,
+        /// How many items went without their marks.
+        marks_left: usize,
+        /// Up to three `{name}: {error}` lines, one per item, those that didn't go first.
         detail: String,
     },
     /// Error with `message` as the description.

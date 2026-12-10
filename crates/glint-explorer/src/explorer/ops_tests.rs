@@ -689,9 +689,75 @@ fn with_the_copy_queue_on_windows_still_does_what_the_queue_doesnt(cx: &mut Test
     assert_eq!(h.disk.queued().len(), 1);
 }
 
+/// A moved item whose marks stayed behind is counted apart from the items that didn't move, and those come first.
+#[gpui_kit::test]
+fn a_finished_queue_job_counts_items_that_left_their_marks_apart(cx: &mut TestAppContext) {
+    use glint_core::queue::{Failure, FailureKind, JobState, JobView};
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let failure = |name: &str, kind, error: &str| Failure {
+        path: format!("C:\\a\\{name}"),
+        kind,
+        error: error.into(),
+    };
+    let job = |id: u64, state: JobState, errors: Vec<Failure>| {
+        vec![JobView {
+            id,
+            kind: JobKind::Move,
+            sources: vec!["C:\\a\\one.txt".into(), "C:\\a\\two.txt".into()],
+            dest: "C:\\b".into(),
+            state,
+            errors,
+            ..JobView::default()
+        }]
+    };
+    let left = || {
+        failure(
+            "one.txt",
+            FailureKind::MarksLeft,
+            "Moved, but its marks didn't come along",
+        )
+    };
+    Harness::queue_says(cx, job(1, JobState::Copying, Vec::new()));
+    Harness::queue_says(cx, job(1, JobState::Done, vec![left()]));
+    assert!(h.said().contains(&OpNotice::QueueErrors {
+        kind: JobKind::Move,
+        not_done: 0,
+        marks_left: 1,
+        detail: "one.txt: Moved, but its marks didn't come along".into()
+    }));
+    let errors = vec![
+        left(),
+        failure(
+            "three.txt",
+            FailureKind::MarksLeft,
+            "Moved, but its marks didn't come along",
+        ),
+        failure(
+            "four.txt",
+            FailureKind::MarksLeft,
+            "Moved, but its marks didn't come along",
+        ),
+        failure("two.txt", FailureKind::NotDone, "Access is denied"),
+    ];
+    Harness::queue_says(cx, job(2, JobState::Copying, Vec::new()));
+    Harness::queue_says(cx, job(2, JobState::Done, errors));
+    assert!(
+        h.said().contains(&OpNotice::QueueErrors {
+            kind: JobKind::Move,
+            not_done: 1,
+            marks_left: 3,
+            detail:
+                "two.txt: Access is denied\none.txt: Moved, but its marks didn't come along\nthree.txt: Moved, but \
+                 its marks didn't come along"
+                    .into()
+        })
+    );
+}
+
 #[gpui_kit::test]
 fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx: &mut TestAppContext) {
-    use glint_core::queue::{Failure, JobState, JobView, Made};
+    use glint_core::queue::{Failure, FailureKind, JobState, JobView, Made};
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\b"));
@@ -704,6 +770,7 @@ fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx
             state,
             errors: vec![Failure {
                 path: "C:\\a\\two.txt".into(),
+                kind: FailureKind::NotDone,
                 error: "Access is denied".into(),
             }],
             made: vec![Made {
@@ -746,7 +813,8 @@ fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx
     )));
     assert!(h.said().contains(&OpNotice::QueueErrors {
         kind: JobKind::Copy,
-        count: 1,
+        not_done: 1,
+        marks_left: 0,
         detail: "two.txt: Access is denied".into()
     }));
     assert_eq!(

@@ -5,7 +5,7 @@ use super::copy::{copy_file, copy_plain};
 use super::names::{ask, clear_read_only, free_name};
 use super::plan::{enough_room, item_root, move_within_drive, plan};
 use super::verify::same;
-use super::{Answer, Failure, FileError, Job, JobKind, JobState, Made, Step, finish, tell_left};
+use super::{Answer, Failure, FailureKind, FileError, Job, JobKind, JobState, Made, Step, finish, tell_left};
 use crate::marks::carry::Uncarried;
 use crate::said;
 use glint_model::english;
@@ -84,10 +84,8 @@ pub(super) fn run(job: &Job) {
     for (_, folder) in &work.folders {
         if let Err(e) = std::fs::create_dir_all(folder) {
             job.set(|v| {
-                v.errors.push(Failure {
-                    path: into_text(folder),
-                    error: crate::fsx::describe(&e),
-                });
+                v.errors
+                    .push(Failure::not_done(into_text(folder), crate::fsx::describe(&e)));
             });
         }
     }
@@ -135,7 +133,7 @@ impl Work<'_> {
     fn end_done(&self) {
         let state = {
             let view = self.job.view();
-            if view.errors.is_empty() || view.files_done > 0 {
+            if view.failures(FailureKind::NotDone) == 0 || view.files_done > 0 {
                 JobState::Done
             } else {
                 JobState::Failed
@@ -238,17 +236,7 @@ impl Work<'_> {
                                 true
                             }
                             Ok(false) => {
-                                job.set(|v| {
-                                    v.errors.push(Failure {
-                                        path: into_text(to),
-                                        error: said(
-                                            english!(
-                                                "It differs from its original after copying: the copy is kept, to look at"
-                                            ),
-                                            &[],
-                                        ),
-                                    });
-                                });
+                                job.set(|v| v.errors.push(differs(to)));
                                 false
                             }
                             Err(FileError::Cancelled) => {
@@ -256,25 +244,15 @@ impl Work<'_> {
                                 break;
                             }
                             Err(e) => {
-                                job.set(|v| {
-                                    v.errors.push(Failure {
-                                        path: into_text(to),
-                                        error: said(
-                                            english!("Couldn't check it: {error}"),
-                                            &[("error", &e.to_string())],
-                                        ),
-                                    });
-                                });
+                                job.set(|v| v.errors.push(unchecked(to, &e)));
                                 false
                             }
                         };
                     mine.push((at, good));
                 }
                 Err(e) => job.set(|v| {
-                    v.errors.push(Failure {
-                        path: into_text(&step.from),
-                        error: crate::fsx::file_error(&e),
-                    });
+                    v.errors
+                        .push(Failure::not_done(into_text(&step.from), crate::fsx::file_error(&e)));
                 }),
             }
             done.fetch_add(step.size, Ordering::Relaxed);
@@ -315,30 +293,12 @@ impl Work<'_> {
                                 true
                             }
                             Ok(false) => {
-                                job.set(|v| {
-                                    v.errors.push(Failure {
-                                        path: into_text(&to),
-                                        error: said(
-                                            english!(
-                                                "It differs from its original after copying: the copy is kept, to look at"
-                                            ),
-                                            &[],
-                                        ),
-                                    });
-                                });
+                                job.set(|v| v.errors.push(differs(&to)));
                                 false
                             }
                             Err(FileError::Cancelled) => return false,
                             Err(e) => {
-                                job.set(|v| {
-                                    v.errors.push(Failure {
-                                        path: into_text(&to),
-                                        error: said(
-                                            english!("Couldn't check it: {error}"),
-                                            &[("error", &e.to_string())],
-                                        ),
-                                    });
-                                });
+                                job.set(|v| v.errors.push(unchecked(&to, &e)));
                                 false
                             }
                         }
@@ -353,12 +313,7 @@ impl Work<'_> {
                 Err(FileError::Cancelled) => return false,
                 Err(e) => {
                     done.store(base + step.size, Ordering::Relaxed);
-                    job.set(|v| {
-                        v.errors.push(Failure {
-                            path: into_text(&step.from),
-                            error: e.to_string(),
-                        });
-                    });
+                    job.set(|v| v.errors.push(Failure::not_done(into_text(&step.from), e.to_string())));
                 }
             }
             // Speed over the last few seconds.
@@ -418,13 +373,13 @@ impl Work<'_> {
                     match std::fs::remove_file(from) {
                         Ok(()) => gone.push((into_text(from), into_text(to))),
                         Err(e) => job.set(|v| {
-                            v.errors.push(Failure {
-                                path: into_text(from),
-                                error: said(
+                            v.errors.push(Failure::not_done(
+                                into_text(from),
+                                said(
                                     english!("Copied, but the original couldn't go: {error}"),
                                     &[("error", &e.to_string())],
                                 ),
-                            });
+                            ));
                         }),
                     }
                 }
@@ -548,6 +503,25 @@ impl Drop for Copies {
     fn drop(&mut self) {
         self.carry();
     }
+}
+
+/// The copy at `to` that reads back unlike its original.
+fn differs(to: &Path) -> Failure {
+    Failure::not_done(
+        into_text(to),
+        said(
+            english!("It differs from its original after copying: the copy is kept, to look at"),
+            &[],
+        ),
+    )
+}
+
+/// The copy at `to` that couldn't be read back, or whose original couldn't, and why.
+fn unchecked(to: &Path, error: &FileError) -> Failure {
+    Failure::not_done(
+        into_text(to),
+        said(english!("Couldn't check it: {error}"), &[("error", &error.to_string())]),
+    )
 }
 
 /// Removes a folder's empty folders, from the bottom up, and the folder itself if it ends up empty.

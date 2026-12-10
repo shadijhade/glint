@@ -5,7 +5,7 @@ use super::job::{left, state_text, took};
 use super::*;
 use crate::platform::window_state::ProgressState;
 use crate::testing::{self, has, role_of};
-use glint_core::queue::Failure;
+use glint_core::queue::{Failure, FailureKind};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
@@ -147,14 +147,11 @@ fn how_titles_and_status_lines_read() {
     over.verified = 10;
     assert_eq!(status_line(&over), "Done: 10 files (1000 B) in 12 s · each one checked");
     // Two failed and eight checked is also "each one checked"; anything else counts.
-    over.errors = vec![
-        Failure {
-            path: "x".into(),
-            error: "y".into()
-        };
-        2
-    ];
+    over.errors = vec![failure("x", FailureKind::NotDone); 2];
     over.verified = 8;
+    assert!(status_line(&over).ends_with("each one checked"));
+    // A file that went without its marks was copied and checked like the rest.
+    over.errors.push(failure("z", FailureKind::MarksLeft));
     assert!(status_line(&over).ends_with("each one checked"));
     over.verified = 5;
     assert!(status_line(&over).ends_with("5 checked"));
@@ -162,6 +159,36 @@ fn how_titles_and_status_lines_read() {
     over.files_done = 1;
     over.verified = 0;
     assert!(status_line(&over).ends_with("0 checked"));
+}
+
+fn failure(path: &str, kind: FailureKind) -> Failure {
+    Failure {
+        path: path.into(),
+        kind,
+        error: "y".into(),
+    }
+}
+
+/// An item that went but whose marks stayed behind is counted apart from the items that didn't go.
+#[test]
+fn the_list_of_failures_counts_what_didnt_go_apart_from_what_left_its_marks() {
+    let _guard = testing::lock();
+    let with = |kinds: &[FailureKind]| JobView {
+        errors: kinds.iter().map(|&kind| failure("a", kind)).collect(),
+        ..job(1, JobState::Done)
+    };
+    let (not_done, marks_left) = (FailureKind::NotDone, FailureKind::MarksLeft);
+    assert_eq!(failures_label(&with(&[not_done])), "1 didn't go");
+    assert_eq!(failures_label(&with(&[not_done, not_done])), "2 didn't go");
+    assert_eq!(failures_label(&with(&[marks_left])), "1 went without its marks");
+    assert_eq!(
+        failures_label(&with(&[marks_left, marks_left, marks_left])),
+        "3 went without their marks"
+    );
+    assert_eq!(
+        failures_label(&with(&[marks_left, not_done, marks_left])),
+        "1 didn't go, 2 went without their marks"
+    );
 }
 
 #[test]
@@ -438,10 +465,12 @@ fn a_finished_job_shows_how_it_went_and_clear_finished_asks_core(cx: &mut TestAp
     over.errors = vec![
         Failure {
             path: "C:\\Photos\\a.jpg".into(),
+            kind: FailureKind::NotDone,
             error: "Access is denied".into(),
         },
         Failure {
             path: "C:\\Photos\\b.jpg".into(),
+            kind: FailureKind::NotDone,
             error: "In use".into(),
         },
     ];
@@ -466,6 +495,31 @@ fn a_finished_job_shows_how_it_went_and_clear_finished_asks_core(cx: &mut TestAp
     click(&mut visual, "copy-queue-clear");
     settle(&mut visual, |_| !sent(&log).is_empty());
     assert_eq!(sent(&log), vec![Command::Clear]);
+}
+
+/// A move that took every item but left one item's marks behind doesn't say that item didn't go.
+#[gpui_kit::test]
+fn a_finished_job_that_left_marks_behind_says_so_and_not_that_they_didnt_go(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, queue, _) = open(cx, Fake::default());
+    visual.update(|_, cx| queue.update(cx, CopyQueue::show));
+    let mut over = job(6, JobState::Done);
+    over.kind = JobKind::Move;
+    over.errors = vec![Failure {
+        path: "C:\\Photos\\a.jpg".into(),
+        kind: FailureKind::MarksLeft,
+        error: "Moved, but its marks didn't come along: Access is denied.".into(),
+    }];
+    tell(&mut visual, &[over]);
+    settle(&mut visual, |cx| has(cx, "Clear finished"));
+    assert!(has(&mut visual, "1 went without its marks"));
+    assert!(!has(&mut visual, "1 didn't go"));
+    click(&mut visual, ("copy-queue-errors", 6usize));
+    visual.run_until_parked();
+    assert!(has(
+        &mut visual,
+        "a.jpg: Moved, but its marks didn't come along: Access is denied."
+    ));
 }
 
 #[gpui_kit::test]
@@ -494,6 +548,7 @@ fn the_arabic_ui_mirrors_and_an_arabic_file_name_is_drawn_and_named(cx: &mut Tes
         conflict: Some("D:\\نسخة احتياطية\\تقرير الربع.pdf".into()),
         errors: vec![Failure {
             path: "C:\\صور\\ملف.txt".into(),
+            kind: FailureKind::NotDone,
             error: "مرفوض".into(),
         }],
         ..job(5, JobState::Asking)

@@ -17,10 +17,11 @@ use crate::i18n::{PART, put_part};
 use crate::kit::prelude::*;
 use crate::platform::window_state::taskbar_progress;
 use crate::{core_bridge, t, theme};
-use glint_core::queue::{JobKind, JobState, JobView};
+use glint_core::queue::{FailureKind, JobKind, JobState, JobView};
 use glint_model::format::format_count;
 use glint_model::num::{nearest_f32, saturating_u64};
 use gpui_kit::{Animation, AnimationExt as _, FocusHandle, HighlightStyle, KeyDownEvent, StyledText};
+use job::failures_label;
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::ops::Range;
@@ -664,15 +665,17 @@ impl CopyQueue {
             )
     }
 
-    /// "3 didn't go" and, opened, what each one's trouble was.
+    /// "3 didn't go" (or "1 went without its marks") and, opened, what each one's trouble was.
     fn errors(&self, job: &JobView, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let id = job.id;
         let key = job_key(id);
         let open = self.errors_open.contains(&id);
-        let label = if job.errors.len() == 1 {
-            t!("1 didn't go")
+        let label = SharedString::from(failures_label(job));
+        // Only marks left behind: everything went, so a warning.
+        let tone = if job.failures(FailureKind::NotDone) == 0 {
+            t.warning
         } else {
-            t!("{n} didn't go", n = format_count(job.errors.len()))
+            t.destructive
         };
         let toggle = align_row(1.)
             .child(
@@ -681,7 +684,7 @@ impl CopyQueue {
                     .xsmall()
                     .icon(IconName::TriangleAlert)
                     .label(label.clone())
-                    .text_color(t.destructive)
+                    .text_color(tone)
                     .selected(open)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if !this.errors_open.remove(&id) {
@@ -697,7 +700,7 @@ impl CopyQueue {
                     IconName::ChevronDown
                 })
                 .size_3p5()
-                .text_color(t.destructive),
+                .text_color(tone),
             );
         let list = open.then(|| {
             col()

@@ -127,6 +127,7 @@ fn an_item_whose_marks_didnt_come_along_is_a_failure_of_its_job_once() {
     let why = "The marks file beside the original couldn't be read: Access is denied.";
     let failure = |path: &str, done: &str| Failure {
         path: path.into(),
+        kind: FailureKind::MarksLeft,
         error: format!("{done}, but its marks didn't come along: {why}"),
     };
     assert_eq!(
@@ -178,9 +179,17 @@ fn a_folder_moved_within_its_drive_whose_marks_didnt_come_along_is_named_by_a_do
     assert_eq!(view.state, JobState::Done, "{:?}", view.errors);
     assert!(
         matches!(&view.errors[..], [failure] if failure.path == text(&from.join("held"))
+            && failure.kind == FailureKind::MarksLeft
             && failure.error.starts_with("Moved, but its marks didn't come along: ")),
         "{:?}",
         view.errors
+    );
+    assert_eq!(
+        (
+            view.failures(FailureKind::NotDone),
+            view.failures(FailureKind::MarksLeft)
+        ),
+        (0, 1)
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -340,6 +349,7 @@ fn a_file_in_use_is_reported_and_the_others_are_copied() {
     assert_eq!((view.files, view.bytes), (3, 5 + SMALL_FILE + 4));
     let failure = |path: &Path| Failure {
         path: text(path),
+        kind: FailureKind::NotDone,
         error: "Another app is using this file, so it can't be read right now.".into(),
     };
     assert_eq!(view.errors, [failure(&small), failure(&big)]);

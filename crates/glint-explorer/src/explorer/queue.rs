@@ -9,7 +9,7 @@ use super::errors::QueueError;
 use super::model::{Explorer, Prefs};
 use super::ops_types::{JobKind, MoveItem, OpNotice, UndoAction};
 use super::types::{ExplorerEvent, TabId};
-use glint_core::queue::JobView;
+use glint_core::queue::{Failure, FailureKind, JobView};
 use glint_model::format::plural;
 use glint_model::location::Location;
 use glint_model::paths::base_name;
@@ -88,8 +88,10 @@ impl Explorer {
             }
         }
         if !job.errors.is_empty() {
-            let detail = job
-                .errors
+            // The items that didn't go come first: the notice is titled by them when there are any.
+            let mut failures: Vec<&Failure> = job.errors.iter().collect();
+            failures.sort_by_key(|failure| failure.kind != FailureKind::NotDone);
+            let detail = failures
                 .iter()
                 .take(3)
                 .map(|e| format!("{}: {}", base_name(&e.path), e.error))
@@ -97,7 +99,8 @@ impl Explorer {
                 .join("\n");
             cx.emit(ExplorerEvent::Operation(OpNotice::QueueErrors {
                 kind: job.kind,
-                count: job.errors.len(),
+                not_done: job.failures(FailureKind::NotDone),
+                marks_left: job.failures(FailureKind::MarksLeft),
                 detail,
             }));
         }

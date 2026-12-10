@@ -33,10 +33,10 @@ pub(super) fn plan(
                                 let (a, b) = (dir.join(&e.name), into.join(&e.name));
                                 if e.dir && e.attrs & 0x400 != 0 {
                                     // A link to another folder: what it points to isn't copied here.
-                                    failures.push(Failure {
-                                        path: into_text(&a),
-                                        error: "A link to another folder: left out".into(),
-                                    });
+                                    failures.push(Failure::not_done(
+                                        into_text(&a),
+                                        "A link to another folder: left out".into(),
+                                    ));
                                 } else if e.dir {
                                     folders.push((a.clone(), b.clone()));
                                     stack.push((a, b));
@@ -50,10 +50,7 @@ pub(super) fn plan(
                                 }
                             }
                         }
-                        Err(e) => failures.push(Failure {
-                            path: into_text(&dir),
-                            error: e.to_string(),
-                        }),
+                        Err(e) => failures.push(Failure::not_done(into_text(&dir), e.to_string())),
                     }
                 }
             }
@@ -63,10 +60,10 @@ pub(super) fn plan(
                 size: e.size,
                 item,
             }),
-            None => failures.push(Failure {
-                path: source.clone(),
-                error: said(english!("It isn't there any more"), &[]),
-            }),
+            None => failures.push(Failure::not_done(
+                source.clone(),
+                said(english!("It isn't there any more"), &[]),
+            )),
         }
     }
     (steps, folders)
@@ -106,13 +103,13 @@ pub(super) fn enough_room(job: &Job, sources: &[String], dest: &Path, total: u64
         // refused for the room it would take, and what truly can't be made fails file by file.
         if free < total && !clones_blocks(sources, dest) {
             job.set(|v| {
-                v.errors.push(Failure {
-                    path: into_text(dest),
-                    error: said(
+                v.errors.push(Failure::not_done(
+                    into_text(dest),
+                    said(
                         english!("Not enough space there: it needs {need}, and has {free}"),
                         &[("need", &format_size(total)), ("free", &format_size(free))],
                     ),
-                });
+                ));
             });
             return false;
         }

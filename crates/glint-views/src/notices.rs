@@ -164,16 +164,36 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
             Notification::error(t!("A name can't contain any of these characters: \\ / : * ? \" < > |"))
         }
         OpNotice::OtherPane(why) => Notification::info(other_pane(*why)),
-        OpNotice::QueueErrors { kind, count, detail } => {
-            let title = match kind {
-                JobKind::Move => t!("{what} didn't move", what = items(*count)),
-                JobKind::Copy => t!("{what} didn't copy", what = items(*count)),
-            };
-            Notification::error(detail.clone()).title(title)
-        }
+        OpNotice::QueueErrors {
+            kind,
+            not_done,
+            marks_left,
+            detail,
+        } => queue_errors(*kind, *not_done, *marks_left, detail),
         OpNotice::Failed { what, message } => Notification::error(message.clone()).title(failing(what)),
     };
     window.push_notification(note, cx);
+}
+
+/// What a queued job couldn't do: an error when items didn't go, a warning when every item went and only marks stayed
+/// behind.
+fn queue_errors(kind: JobKind, not_done: usize, marks_left: usize, detail: &str) -> Notification {
+    let title = queue_failures(kind, not_done, marks_left);
+    if not_done == 0 {
+        Notification::warning(detail.to_owned()).title(title)
+    } else {
+        Notification::error(detail.to_owned()).title(title)
+    }
+}
+
+/// The title of what a queued job couldn't do: the items that didn't go, or when every item went, those whose marks
+/// stayed behind.
+fn queue_failures(kind: JobKind, not_done: usize, marks_left: usize) -> SharedString {
+    match (kind, not_done) {
+        (_, 0) => t!("The marks of {what} didn't come along", what = items(marks_left)),
+        (JobKind::Move, _) => t!("{what} didn't move", what = items(not_done)),
+        (JobKind::Copy, _) => t!("{what} didn't copy", what = items(not_done)),
+    }
 }
 
 /// Shows an Undo offer and takes it away after 8 s (the kit keeps a notification with a button).
@@ -795,9 +815,30 @@ pub fn report<E: ToString + Send + 'static>(
 
 #[cfg(test)]
 mod skipped_tests {
-    use super::{ArchiveFailure, Doing, PinState, Subject, compressed, doing, failed_title, kept_words, skipped_words};
+    use super::{
+        ArchiveFailure, Doing, JobKind, PinState, Subject, compressed, doing, failed_title, kept_words, queue_failures,
+        skipped_words,
+    };
     use crate::testing;
     use glint_model::i18n::{Language, speaking};
+
+    /// An item that went but left its marks behind isn't counted among those that didn't go.
+    #[test]
+    fn a_queued_job_counts_the_items_that_didnt_go_apart_from_those_that_left_their_marks() {
+        let _guard = testing::lock();
+        speaking(Language::En, || {
+            assert_eq!(queue_failures(JobKind::Move, 1, 2), "1 item didn't move");
+            assert_eq!(queue_failures(JobKind::Copy, 3, 0), "3 items didn't copy");
+            assert_eq!(
+                queue_failures(JobKind::Move, 0, 2),
+                "The marks of 2 items didn't come along"
+            );
+            assert_eq!(
+                queue_failures(JobKind::Copy, 0, 1),
+                "The marks of 1 item didn't come along"
+            );
+        });
+    }
 
     #[test]
     fn archive_and_kept_notices_quote_one_name_and_count_several() {

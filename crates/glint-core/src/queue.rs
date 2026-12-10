@@ -75,13 +75,24 @@ enum FileError {
     OutOfMemory,
 }
 
-/// What went wrong with one file.
+/// What went wrong with one item.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Failure {
-    /// The file's path, as the window shows it.
+    /// The item's path, as the window shows it.
     pub path: String,
+    /// Whether the item went.
+    pub kind: FailureKind,
     /// What went wrong, as a sentence.
     pub error: String,
+}
+
+/// Whether an item among a job's failures went.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FailureKind {
+    /// It wasn't copied or moved, or its copy failed its check: a move leaves it where it was.
+    NotDone,
+    /// It was copied or moved, but its marks stayed with the item it came from.
+    MarksLeft,
 }
 
 /// Tells `job` of each item whose marks didn't come along, once an item. A move carries an item's marks as its copy
@@ -99,6 +110,15 @@ fn tell_left(job: &Job, kind: JobKind, left: &[Uncarried]) {
 }
 
 impl Failure {
+    /// An item that didn't go, at `path`, and why.
+    fn not_done(path: String, error: String) -> Failure {
+        Failure {
+            path,
+            kind: FailureKind::NotDone,
+            error,
+        }
+    }
+
     /// What a job of `kind` says of an item whose marks didn't come along, named by the item as it was.
     fn marks_left(kind: JobKind, left: &Uncarried) -> Failure {
         let why = left.why.to_string();
@@ -114,6 +134,7 @@ impl Failure {
         };
         Failure {
             path: left.source.clone(),
+            kind: FailureKind::MarksLeft,
             error,
         }
     }
@@ -154,7 +175,7 @@ pub enum JobState {
     Paused,
     /// Waiting for the user to choose what to do about a name that is taken. See `conflict`.
     Asking,
-    /// Finished. Files that failed are in `errors`.
+    /// Finished. Items that failed, or went without their marks, are in `errors`.
     Done,
     /// Stopped by the user before it finished.
     Cancelled,
@@ -203,12 +224,20 @@ pub struct JobView {
     pub started: Option<i64>,
     /// When it finished, in ms since 1970. None while it runs.
     pub finished: Option<i64>,
-    /// The files that failed.
+    /// The items that failed, and those that went without their marks.
     pub errors: Vec<Failure>,
     /// The name that's taken, while it asks what to do.
     pub conflict: Option<String>,
     /// The items made, for Undo.
     pub made: Vec<Made>,
+}
+
+impl JobView {
+    /// How many of its failures are of `kind`.
+    #[must_use]
+    pub fn failures(&self, kind: FailureKind) -> usize {
+        self.errors.iter().filter(|failure| failure.kind == kind).count()
+    }
 }
 
 /// What to do with a name that's taken.
