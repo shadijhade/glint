@@ -7,10 +7,12 @@
 //! window as a group, through the same drag-out the file list uses.
 
 use crate::components::file_grid::thumbnail::{self, Look, Thumbnails, Want};
+use crate::components::file_list::pointer::start_drag;
 use crate::components::menus::MenuEvent;
 use crate::components::panel_header::tool_button;
 use crate::explorer::{self, Explorer};
 use crate::kit::prelude::*;
+use crate::platform::dragdrop::{self, Offer};
 use crate::{t, theme};
 use glint_model::entries::FileEntry;
 use glint_model::file_types::{is_picture_or_video, kind_of};
@@ -18,6 +20,7 @@ use glint_model::format::{format_count, format_size, plural};
 use glint_model::paths::{base_name, parent_path};
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
+use std::path::PathBuf;
 
 actions!(
     glint_basket,
@@ -108,9 +111,6 @@ pub struct BasketDrawer {
     asked: u64,
     /// When a press outside the drawer last closed it: a press on the pill is that same press.
     dismissed_at: Option<std::time::Instant>,
-    /// The groups dragged out (tests: the real drag is the shell's modal loop).
-    #[cfg(any(test, feature = "test-support"))]
-    dragged: Vec<Vec<String>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -144,19 +144,10 @@ impl BasketDrawer {
             press: None,
             asked: 0,
             dismissed_at: None,
-            #[cfg(any(test, feature = "test-support"))]
-            dragged: Vec::new(),
             _subscriptions: subscriptions,
         };
         drawer.sync(cx);
         drawer
-    }
-
-    /// The groups dragged out so far (tests).
-    #[cfg(test)]
-    #[must_use]
-    pub fn dragged(&self) -> &[Vec<String>] {
-        &self.dragged
     }
 
     /// Whether a press outside the drawer closed it a moment ago (taken: it answers once).
@@ -353,31 +344,19 @@ impl BasketDrawer {
         if self.paths.is_empty() {
             return;
         }
-        let paths = self.paths.clone();
-        #[cfg(any(test, feature = "test-support"))]
-        {
-            let _ = (window, cx);
-            self.dragged.push(paths);
-        }
-        #[cfg(not(any(test, feature = "test-support")))]
-        {
-            // The basket holds its items as text.
-            let paths = paths.into_iter().map(std::path::PathBuf::from).collect();
-            let drag = crate::platform::dragdrop::drag_out(cx, crate::core_bridge::MAIN, paths, false);
-            window
-                .spawn(cx, async move |cx| {
-                    if let Err(err) = drag.await {
-                        cx.update(|window, cx| {
-                            window.push_notification(
-                                Notification::error(err.to_string()).title(t!("Couldn't start drag")),
-                                cx,
-                            );
-                        })
-                        .ok();
-                    }
+        // The basket holds its items as text.
+        let paths = self.paths.iter().map(PathBuf::from).collect();
+        let ended = start_drag(cx, paths, Offer::Any);
+        window
+            .spawn(cx, async move |cx| {
+                let ended = ended.await;
+                cx.update(|window, cx| {
+                    // The basket shows no folder to read again: it holds what was put in it.
+                    dragdrop::finish_drag(ended, window, cx, |_| {});
                 })
-                .detach();
-        }
+                .ok();
+            })
+            .detach();
     }
 
     fn step(&mut self, to: usize, cx: &mut Context<Self>) {

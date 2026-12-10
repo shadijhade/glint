@@ -5,9 +5,11 @@ use super::{
     keys, look_icon, suggestion_name, tip,
 };
 use super::{ListCancel, ListComplete, ListDown, ListUp};
+use crate::components::file_list::pointer::start_drag;
 use crate::components::peek_card::{self, PeekHost};
-use crate::explorer::{Explorer, NavOptions};
+use crate::explorer::{Explorer, NavOptions, TabId};
 use crate::kit::prelude::*;
+use crate::platform::dragdrop::{self, DragEnd, DragError, Offer};
 use crate::{i18n, t, theme};
 use glint_model::location::Location;
 use std::path::{Path, PathBuf};
@@ -510,10 +512,7 @@ impl AddressBar {
                 .filter(|&i| this.seen.crumbs.get(i).is_some_and(crumb_takes_files));
                 if let Some(i) = under {
                     let name = this.seen.crumbs[i].name.clone();
-                    crate::drops::answer(
-                        cx,
-                        crate::platform::dragdrop::Answer::Accept(crate::drops::into_folder(&name, false)),
-                    );
+                    crate::drops::answer(cx, dragdrop::Answer::Accept(crate::drops::into_folder(&name, false)));
                 }
                 if this.drop_over != under {
                     this.drop_over = under;
@@ -528,7 +527,7 @@ impl AddressBar {
                 let Some(dest) = this.seen.crumbs.get(i).and_then(crumb_folder).map(Path::to_path_buf) else {
                     return;
                 };
-                let moves = crate::drops::effect(cx) == crate::platform::dragdrop::DropEffect::Move;
+                let moves = crate::drops::effect(cx) == dragdrop::DropEffect::Move;
                 let paths = drop.paths().to_vec();
                 this.explorer.update(cx, |_, cx| {
                     Explorer::drop_files(paths, &dest, moves, cx).detach();
@@ -630,7 +629,7 @@ impl AddressBar {
                 MouseButton::Left,
                 cx.listener(|this, _: &MouseUpEvent, _, _| this.crumb_press = None),
             )
-            .on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, _, cx| {
+            .on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, window, cx| {
                 let Some((path, from)) = this.crumb_press.clone() else {
                     return;
                 };
@@ -643,14 +642,30 @@ impl AddressBar {
                     return;
                 }
                 this.crumb_press = None;
-                let drag = crate::platform::dragdrop::drag_out(cx, crate::core_bridge::MAIN, vec![path], false);
-                cx.spawn(async move |_, _| {
-                    if let Err(error) = drag.await {
-                        glint_core::crash::note(format_args!("couldn't drag the folder: {error}"));
-                    }
+                let tab = this.explorer.read(cx).active_tab_id();
+                let ended = start_drag(cx, vec![path], Offer::Any);
+                cx.spawn_in(window, async move |this, cx| {
+                    let ended = ended.await;
+                    this.update_in(cx, |this, window, cx| this.crumb_drag_ended(tab, ended, window, cx))
+                        .ok();
                 })
                 .detach();
             }))
+    }
+
+    /// Ends a crumb's drag out of the window. The crumb's folder is `tab`'s or holds it, so the tab is read again
+    /// when the folder may have moved away.
+    pub(super) fn crumb_drag_ended(
+        &mut self,
+        tab: TabId,
+        ended: Result<DragEnd, DragError>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        dragdrop::finish_drag(ended, window, cx, |cx| {
+            self.explorer
+                .update(cx, |explorer, cx| explorer.reload(Some(tab), cx).detach());
+        });
     }
 
     /// The button of one crumb: its name, its tooltip or peek card, and what pressing, dragging and dropping on it do.

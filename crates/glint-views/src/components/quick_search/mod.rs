@@ -525,7 +525,7 @@ impl QuickSearch {
 
     /// The pointer moved over row `row`: it is the highlighted one, and a press that has moved far enough is
     /// dragged out of the window.
-    fn row_moved(&mut self, row: usize, event: &MouseMoveEvent, cx: &mut Context<Self>) {
+    fn row_moved(&mut self, row: usize, event: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
         self.set_active(row, cx);
         if event.pressed_button != Some(MouseButton::Left) {
             return;
@@ -543,11 +543,14 @@ impl QuickSearch {
         drag.started = true;
         // The drag's loop runs from the message pump (core posts it); this resolves when it ends.
         let dragging = self.source.drag(cx, vec![drag.path.clone()]);
-        cx.spawn(async move |this, cx| {
-            if let Err(error) = dragging.await {
-                glint_core::crash::note(format_args!("Quick Search's drag out failed: {error}"));
-            }
-            this.update(cx, |this, _| this.drag = None).ok();
+        cx.spawn_in(window, async move |this, cx| {
+            let ended = dragging.await;
+            this.update_in(cx, |this, window, cx| {
+                this.drag = None;
+                // The results show no folder to read again: they are what the search found.
+                crate::platform::dragdrop::finish_drag(ended, window, cx, |_| {});
+            })
+            .ok();
         })
         .detach();
     }
@@ -620,7 +623,9 @@ impl QuickSearch {
                     });
                 }),
             )
-            .on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, _, cx| this.row_moved(row, event, cx)))
+            .on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, window, cx| {
+                this.row_moved(row, event, window, cx);
+            }))
             .on_mouse_up(
                 MouseButton::Left,
                 cx.listener(|this, _, _, _| {

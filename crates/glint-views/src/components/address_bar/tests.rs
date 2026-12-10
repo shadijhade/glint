@@ -967,6 +967,8 @@ fn a_crumb_pulled_away_leaves_the_press_to_its_drag_and_a_release_forgets_it(cx:
             bar.crumb_press.as_ref().map(|(path, _)| path.clone())
         })
     };
+    let started = || crate::components::file_list::pointer::STARTED.with(RefCell::take);
+    started();
     let at = rig.element("Users").expect("the crumb").bounds().center();
     rig.visual.update(|window, cx| {
         window.render_frame(cx);
@@ -977,16 +979,57 @@ fn a_crumb_pulled_away_leaves_the_press_to_its_drag_and_a_release_forgets_it(cx:
     rig.visual
         .update(|window, cx| window.pointer_move(at + point(px(2.), px(0.)), Some(MouseButton::Left), cx));
     assert!(pressed(&mut rig).is_some());
-    // Far enough, the drag starts (it can't here: no core) and the press is spent.
+    assert!(started().is_empty(), "not yet");
+    // Far enough, the drag starts and the press is spent.
     rig.visual
         .update(|window, cx| window.pointer_move(at + point(px(30.), px(0.)), Some(MouseButton::Left), cx));
     assert_eq!(pressed(&mut rig), None);
+    let dragged: Vec<Vec<PathBuf>> = started().into_iter().map(|(paths, _)| paths).collect();
+    assert_eq!(dragged, [vec![PathBuf::from("C:\\Users")]]);
     // A release forgets a press that wasn't pulled away.
     rig.visual.update(|window, cx| {
         window.pointer_down(at, MouseButton::Left, cx);
         window.pointer_up(at, MouseButton::Left, cx);
     });
     assert_eq!(pressed(&mut rig), None);
+}
+
+#[gpui_kit::test]
+fn a_crumb_dragged_out_reads_its_tab_again_once_its_folder_may_have_moved(cx: &mut TestAppContext) {
+    use crate::platform::dragdrop::{DragEnd, DropEffect};
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users\\me");
+    let (bar, explorer, disk) = (rig.bar.clone(), rig.explorer.clone(), rig.disk.clone());
+    let tab = rig.visual.update(|_, cx| explorer.read(cx).active_tab_id());
+    let mut read_after = |ended| {
+        let before = disk.listed().len();
+        rig.visual
+            .update(|window, cx| bar.update(cx, |bar, cx| bar.crumb_drag_ended(tab, Ok(ended), window, cx)));
+        rig.visual.run_until_parked();
+        disk.listed().split_off(before)
+    };
+    // A move into a folder on the same drive comes back as no effect.
+    assert_eq!(read_after(DragEnd::Dropped(DropEffect::None)), ["C:\\Users\\me"]);
+    assert_eq!(read_after(DragEnd::Dropped(DropEffect::Move)), ["C:\\Users\\me"]);
+    assert_eq!(read_after(DragEnd::Dropped(DropEffect::Copy)), Vec::<String>::new());
+    assert_eq!(read_after(DragEnd::Released), Vec::<String>::new());
+}
+
+#[gpui_kit::test]
+fn a_crumb_drag_that_fails_says_so(cx: &mut TestAppContext) {
+    use crate::platform::dragdrop::DragError;
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users\\me");
+    let (bar, explorer) = (rig.bar.clone(), rig.explorer.clone());
+    let tab = rig.visual.update(|_, cx| explorer.read(cx).active_tab_id());
+    let notices = |visual: &mut VisualTestContext| visual.update(|window, cx| window.notifications(cx).len());
+    assert_eq!(notices(&mut rig.visual), 0);
+    rig.visual.update(|window, cx| {
+        bar.update(cx, |bar, cx| {
+            bar.crumb_drag_ended(tab, Err(DragError::NoWindow), window, cx);
+        });
+    });
+    assert_eq!(notices(&mut rig.visual), 1);
 }
 
 #[gpui_kit::test]

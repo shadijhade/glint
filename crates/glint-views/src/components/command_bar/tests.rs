@@ -1682,9 +1682,12 @@ fn dragging_a_row_takes_the_whole_basket_out_as_a_group(cx: &mut TestAppContext)
     let _guard = testing::lock();
     let mut rig = Rig::with_open_drawer(cx, false);
     let drawer = rig.drawer();
+    let started = || crate::components::file_list::pointer::STARTED.with(RefCell::take);
+    started();
     drawer.update_in(&mut rig.cx, BasketDrawer::drag_out);
-    let dragged = drawer.read_with(&rig.cx, |drawer, _| drawer.dragged().to_vec());
-    assert_eq!(dragged, [rig.held()]);
+    let dragged: Vec<Vec<PathBuf>> = started().into_iter().map(|(paths, _)| paths).collect();
+    let held: Vec<PathBuf> = rig.held().iter().map(PathBuf::from).collect();
+    assert_eq!(dragged, [held]);
     assert_eq!(dragged[0].len(), 2);
 }
 

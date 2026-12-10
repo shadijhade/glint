@@ -9,6 +9,7 @@
 
 use super::search::{ASKED, Collector, LANE};
 use crate::core_bridge;
+use crate::platform::dragdrop::{self, DragEnd, DragError, Offer};
 use glint_core::host::Manager as _;
 use glint_core::host::async_runtime::JoinError;
 use glint_core::host::ipc::Channel;
@@ -92,9 +93,9 @@ pub trait Source {
     /// Puts that dialog in `folder`; false when there was none or it has gone (`quick_jump`).
     fn jump(&self, folder: String) -> Fut<bool>;
 
-    /// Drags `paths` out into another app (Explorer, a mail…) once the pointer has moved far enough. Resolves
-    /// when the drag ends.
-    fn drag(&self, cx: &gpui_kit::App, paths: Vec<PathBuf>) -> Fut<Result<String, SourceError>>;
+    /// Drags `paths` out into another app (Explorer, a mail…) once the pointer has moved far enough. Resolves to
+    /// how the drag ended.
+    fn drag(&self, cx: &gpui_kit::App, paths: Vec<PathBuf>) -> Fut<Result<DragEnd, DragError>>;
 }
 
 /// What core's search said, as a [`Found`]. `collector` ranks the results so far.
@@ -225,9 +226,8 @@ impl Source for CoreSource {
         Box::pin(async move { running.await.ok().and_then(Result::ok).unwrap_or(false) })
     }
 
-    fn drag(&self, cx: &gpui_kit::App, paths: Vec<PathBuf>) -> Fut<Result<String, SourceError>> {
-        let dragging = crate::platform::dragdrop::drag_out(cx, super::window::LABEL, paths, false);
-        Box::pin(async move { dragging.await.map_err(|error| SourceError::Refused(error.to_string())) })
+    fn drag(&self, cx: &gpui_kit::App, paths: Vec<PathBuf>) -> Fut<Result<DragEnd, DragError>> {
+        Box::pin(dragdrop::start_drag_out(cx, super::window::LABEL, paths, Offer::Any))
     }
 }
 

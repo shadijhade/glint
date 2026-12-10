@@ -5,6 +5,7 @@ use super::search::Collector;
 use super::source::{Fut, SourceError};
 use super::*;
 use crate::explorer::fake::path_with_unit;
+use crate::platform::dragdrop::{DragEnd, DragError, DropEffect};
 use crate::testing;
 use glint_model::entries::{RawEntry, with_details};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
@@ -29,6 +30,8 @@ struct FakeSource {
     dialog: bool,
     jump_answer: bool,
     refuse: Option<String>,
+    /// A drag out fails to start.
+    drag_fails: bool,
     log: Rc<RefCell<Log>>,
 }
 
@@ -46,6 +49,7 @@ impl FakeSource {
             dialog: false,
             jump_answer: true,
             refuse: None,
+            drag_fails: false,
             log: Rc::default(),
         }
     }
@@ -115,9 +119,16 @@ impl Source for FakeSource {
         Box::pin(async move { answer })
     }
 
-    fn drag(&self, _: &App, paths: Vec<PathBuf>) -> Fut<Result<String, SourceError>> {
+    fn drag(&self, _: &App, paths: Vec<PathBuf>) -> Fut<Result<DragEnd, DragError>> {
         self.log.borrow_mut().dragged.push(paths);
-        Box::pin(async { Ok("copy".to_string()) })
+        let fails = self.drag_fails;
+        Box::pin(async move {
+            if fails {
+                Err(DragError::NoWindow)
+            } else {
+                Ok(DragEnd::Dropped(DropEffect::Copy))
+            }
+        })
     }
 }
 
@@ -704,6 +715,24 @@ fn hovering_a_result_highlights_it_and_dragging_one_out_starts_a_drag(cx: &mut T
     );
     // A press and release in place is a click, not a drag.
     assert_eq!(rig.log.borrow().dragged.len(), 1);
+}
+
+#[gpui_kit::test]
+fn a_drag_out_that_fails_says_so(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut source = FakeSource::new();
+    source.drag_fails = true;
+    let mut rig = rig(cx, false, source);
+    rig.search("report");
+    let notices = |visual: &mut VisualTestContext| visual.update(|window, cx| window.notifications(cx).len());
+    assert_eq!(notices(&mut rig.visual), 0);
+    rig.visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.drag_to(("quick-search-row", 0usize), ("quick-search-row", 2usize), cx);
+    });
+    rig.settle();
+    assert_eq!(rig.log.borrow().dragged.len(), 1);
+    assert_eq!(notices(&mut rig.visual), 1);
 }
 
 #[gpui_kit::test]
