@@ -37,7 +37,7 @@ struct FakeSource {
     corpus: Vec<FileEntry>,
     open_answer: Result<Option<PathBuf>, SourceError>,
     dialog: bool,
-    jump_answer: bool,
+    jump_answer: Result<bool, SourceError>,
     refuse: Option<String>,
     /// How the searches asked from now on fail, if they do.
     fail: Rc<RefCell<Option<Fail>>>,
@@ -58,7 +58,7 @@ impl FakeSource {
             ],
             open_answer: Ok(None),
             dialog: false,
-            jump_answer: true,
+            jump_answer: Ok(true),
             refuse: None,
             fail: Rc::default(),
             drag_fails: false,
@@ -136,9 +136,9 @@ impl Source for FakeSource {
         self.dialog
     }
 
-    fn jump(&self, folder: String) -> Fut<bool> {
+    fn jump(&self, folder: String) -> Fut<Result<bool, SourceError>> {
         self.log.borrow_mut().jumped.push(folder);
-        let answer = self.jump_answer;
+        let answer = self.jump_answer.clone();
         Box::pin(async move { answer })
     }
 
@@ -636,20 +636,24 @@ fn summoned_over_a_file_dialog_a_folder_goes_to_the_dialog(cx: &mut TestAppConte
         "the dialog took it: nothing opens in Glint"
     );
 
-    // The dialog has gone: the folder opens in Glint instead.
-    let mut source = FakeSource::new();
-    source.dialog = true;
-    source.jump_answer = false;
-    let mut rig = self::rig(cx, false, source);
-    rig.search("reports");
-    rig.press("enter");
-    assert_eq!(
-        rig.events(),
-        [QuickSearchEvent::Reveal {
-            path: r"D:\Work\Reports".into(),
-            dir: true
-        }]
-    );
+    // The dialog has gone, or didn't take the folder: the folder opens in Glint instead.
+    for answer in [Ok(false), Err(SourceError::Refused("the dialog is busy".into()))] {
+        let mut source = FakeSource::new();
+        source.dialog = true;
+        source.jump_answer = answer.clone();
+        let mut rig = self::rig(cx, false, source);
+        rig.search("reports");
+        rig.press("enter");
+        assert_eq!(rig.log.borrow().jumped, [r"D:\Work\Reports"]);
+        assert_eq!(
+            rig.events(),
+            [QuickSearchEvent::Reveal {
+                path: r"D:\Work\Reports".into(),
+                dir: true
+            }],
+            "{answer:?}"
+        );
+    }
     // Alt+Enter always means Glint, dialog or not.
     let mut source = FakeSource::new();
     source.dialog = true;

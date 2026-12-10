@@ -492,7 +492,11 @@ impl QuickSearch {
             // The dialog is put in a folder by its text (glint-core's `quick_jump`).
             let jumping = self.source.jump(into_text(&path));
             cx.spawn(async move |this, cx| {
-                let jumped = jumping.await;
+                // A dialog that didn't take the folder is as one that has gone: the folder opens in Glint.
+                let jumped = jumping.await.unwrap_or_else(|error| {
+                    glint_core::crash::note(format_args!("a file dialog didn't go to a folder: {error}"));
+                    false
+                });
                 this.update(cx, |this, cx| {
                     if jumped {
                         this.hide(cx);
@@ -518,7 +522,8 @@ impl QuickSearch {
             }
             Ok(None) => {}
             // It wouldn't open: show where it is.
-            Err(_) => {
+            Err(error) => {
+                glint_core::crash::note(format_args!("Quick Search couldn't open a file: {error}"));
                 this.update(cx, |this, cx| this.reveal(path, false, cx)).ok();
             }
         })

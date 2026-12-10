@@ -91,8 +91,9 @@ pub trait Source {
     /// Whether Quick Search was summoned over an Open or Save As dialog (`quick_dialog`).
     fn over_dialog(&self) -> bool;
 
-    /// Puts that dialog in `folder`; false when there was none or it has gone (`quick_jump`).
-    fn jump(&self, folder: String) -> Fut<bool>;
+    /// Puts that dialog in `folder`: false when there was none or it has gone (`quick_jump`). An `Err` is a dialog
+    /// that didn't take the folder.
+    fn jump(&self, folder: String) -> Fut<Result<bool, SourceError>>;
 
     /// Drags `paths` out into another app (Explorer, a mail…) once the pointer has moved far enough. Resolves to
     /// how the drag ended.
@@ -222,10 +223,10 @@ impl Source for CoreSource {
         glint_core::dialogs::quick_dialog()
     }
 
-    fn jump(&self, folder: String) -> Fut<bool> {
+    fn jump(&self, folder: String) -> Fut<Result<bool, SourceError>> {
         // It talks to another app's window, which may be slow to answer: a blocking thread.
         let running = glint_core::host::async_runtime::spawn_blocking(move || glint_core::dialogs::quick_jump(&folder));
-        Box::pin(async move { running.await.ok().and_then(Result::ok).unwrap_or(false) })
+        Box::pin(async move { running.await?.map_err(|e| SourceError::Refused(e.to_string())) })
     }
 
     fn drag(&self, cx: &gpui_kit::App, paths: Vec<PathBuf>) -> Fut<Result<DragEnd, DragError>> {
