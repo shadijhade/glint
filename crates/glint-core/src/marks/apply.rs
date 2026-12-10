@@ -5,8 +5,8 @@
 //!
 //! `xyplorer.json`: `{"sources":{"<source path, lower case>":{"path","modified"(ms),"size","at"(ms applied),"xy",
 //! "options":{meet,extras,labels,base,have},"items":{"<item path, lower case>":{"hash","at"}}}}}`.
-//! A journal: `{"glint-import":1,"source":…,"at":…}`, then one ledger-format line an item that changed, holding its
-//! marks before (a line with `"none":true` where it had none).
+//! A journal: `{"glint-import":1,"source":…,"at":…}`, then one ledger-format line for each item it set out to change,
+//! written and synced before the change, holding its marks before (a line with `"none":true` where it had none).
 
 use super::import::{At, ImportOptions, ImportPlan, ImportReport, LabelPlan, PlanError, Planned, Progress};
 use super::{World, read_all, real, work};
@@ -14,7 +14,8 @@ use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
 use glint_model::format::now_ms;
 use glint_model::marks::{
-    Change, Label, Line, MAX_LABELS, Marks, Meet, Outcome, Why, label_of, meet, read_ledger, tidy, write_ledger,
+    Change, Label, Line, MAX_LABELS, Marks, Meet, NotMarked, Outcome, Why, label_of, meet, read_ledger, tidy,
+    write_ledger,
 };
 use glint_model::paths::{into_text, path_key};
 use serde::{Deserialize, Serialize};
@@ -56,7 +57,7 @@ pub struct LastImport {
     pub source: String,
     /// When it ran, Unix ms.
     pub at: i64,
-    /// How many items it changed.
+    /// How many items it set out to change: its journal's lines, which include any whose change failed.
     pub items: u64,
     /// Glint's labels as they were before it (None for a journal written before the labels were kept).
     pub labels: Option<Vec<Label>>,
@@ -195,7 +196,8 @@ fn remember(memory: &mut Memory, plan: &ImportPlan, applied: BTreeMap<String, It
     s.items.extend(applied);
 }
 
-/// The journal of one import, created when the first item changes: the befores are written as the batches go.
+/// The journal of one import, created before its first write. Each batch's befores are written and synced before the
+/// batch's writes, so an item a crash leaves changed can still be taken back.
 struct Journal {
     dir: Option<PathBuf>,
     source: String,
@@ -264,10 +266,24 @@ impl Journal {
         let text = write_ledger(lines);
         let body = text.split_once('\n').map_or("", |x| x.1);
         if let Some((f, path)) = &mut self.file
-            && let Err(error) = f.write_all(body.as_bytes()).and_then(|()| f.flush())
+            && let Err(error) = f.write_all(body.as_bytes()).and_then(|()| f.sync_data())
         {
             let path = path.clone();
             self.give_up(&path, &error);
+        }
+    }
+
+    /// Removes the journal of a run whose writes changed nothing, so it isn't offered to take back.
+    fn discard(&mut self) {
+        let Some((file, path)) = self.file.take() else {
+            return;
+        };
+        drop(file);
+        if let Err(error) = std::fs::remove_file(&path) {
+            crate::crash::note(format_args!(
+                "couldn't remove the import journal {}: {error}",
+                path.display()
+            ));
         }
     }
 
@@ -376,6 +392,8 @@ struct Done {
     applied: BTreeMap<String, Item>,
     /// Items whose marks were taken off (following).
     gone: u64,
+    /// Whether a write that failed changed some of an item's marks ([`NotMarked::Partly`]).
+    partly: bool,
 }
 
 /// Applies the plan in batches of 200: the items, then `gone` (remembered items whose line is gone: their marks
@@ -398,6 +416,7 @@ fn apply_in(
         report: ImportReport::default(),
         applied: BTreeMap::new(),
         gone: 0,
+        partly: false,
     };
     let total = (plan.items.len() + gone.len()) as u64;
     let mut count = 0u64;
@@ -408,46 +427,52 @@ fn apply_in(
     };
 
     for items in plan.items.chunks(BATCH) {
-        let lines = batch(plan, items, known, w, &mut done);
-        journal.append(&lines);
+        batch(plan, items, known, w, &mut journal, &mut done);
         count += items.len() as u64;
         say(count);
     }
     for chunk in gone.chunks(BATCH) {
         let paths: Vec<String> = chunk.iter().map(|(_, it)| it.at.clone()).collect();
         let has = read_all(&paths, w);
-        let puts: Vec<(String, Change)> = chunk
+        let (befores, puts): (Vec<Line>, Vec<(String, Change)>) = chunk
             .iter()
             .zip(has)
             .filter(|((_, it), has)| hash_of(has) == it.hash)
-            .map(|((_, it), _)| (it.at.clone(), Change::Put(Marks::default())))
-            .collect();
-        let mut lines = Vec::new();
+            .map(|((_, it), has)| {
+                let put = (it.at.clone(), Change::Put(Marks::default()));
+                (journal_line(&it.at, &has, w.now), put)
+            })
+            .unzip();
+        journal.append(&befores);
         for o in put_all(puts, w) {
+            done.partly |= matches!(o.after, Err(NotMarked::Partly { .. }));
             if o.after.as_ref().is_ok_and(|(after, _)| *after != o.before) {
                 done.gone += 1;
-                lines.push(journal_line(&o.path, &o.before, w.now));
                 done.report.befores.push((o.path, o.before));
             }
         }
-        journal.append(&lines);
         count += chunk.len() as u64;
         say(count);
+    }
+    // The befores went in before their writes; when none of those changed anything, there is nothing to take back.
+    if done.report.befores.is_empty() && !done.partly {
+        journal.discard();
     }
     done.report.journal = journal.path();
     done
 }
 
-/// The items whose files can't be reached (away, or missing) get their marks kept in the ledger, to
-/// apply when they come back: the words for each in `words`, the journal lines of what changed in `lines`.
+/// The items whose files can't be reached (away, or missing) get their marks kept in the ledger, to apply when they
+/// come back. The words for each go in `words`, and the befores of what changes are journaled before the ledger is
+/// saved.
 fn wait_in_ledger(
     plan: &ImportPlan,
     items: &[Planned],
     known: &BTreeMap<String, Item>,
     w: &World<'_>,
+    journal: &mut Journal,
     done: &mut Done,
     words: &mut [String],
-    lines: &mut Vec<Line>,
 ) {
     let waits: Vec<usize> = (0..items.len())
         .filter(|&i| matches!(items[i].at, At::Away | At::Missing))
@@ -457,6 +482,7 @@ fn wait_in_ledger(
     }
     let mut ledger = w.ledger();
     let mut changed = Vec::new();
+    let mut befores = Vec::new();
     for &i in &waits {
         let it = &items[i];
         let has = ledger.get(&it.path).map(|l| tidy(&l.marks)).unwrap_or_default();
@@ -482,11 +508,12 @@ fn wait_in_ledger(
         }
         if after != has {
             ledger.put(&it.path, &after, Why::Away, w.now);
-            lines.push(journal_line(&it.path, &has, w.now));
+            befores.push(journal_line(&it.path, &has, w.now));
             done.report.befores.push((it.path.clone(), has));
             changed.push(i);
         }
     }
+    journal.append(&befores);
     if let Err(e) = ledger.save() {
         for i in changed {
             words[i] = format!("Couldn't mark: Couldn't keep the marks on this PC: {e}");
@@ -494,20 +521,21 @@ fn wait_in_ledger(
     }
 }
 
-/// One batch: what each item gets, written once a folder (the homes') and once in the ledger; the journal lines
-/// of what changed.
+/// One batch: what each item gets, written once a folder (the homes') and once in the ledger. The befores of what
+/// changes are journaled before either write.
 fn batch(
     plan: &ImportPlan,
     items: &[Planned],
     known: &BTreeMap<String, Item>,
     w: &World<'_>,
+    journal: &mut Journal,
     done: &mut Done,
-) -> Vec<Line> {
+) {
     const ALREADY: &str = "Already had these marks";
     const KEPT: &str = "Kept its own comment";
     let mut words: Vec<String> = vec![String::new(); items.len()];
     let mut kept = HashSet::new();
-    let mut lines = Vec::new();
+    let mut befores = Vec::new();
     let (mut puts, mut put_of) = (Vec::new(), Vec::new());
 
     // Where each is marked: here, or where it moved to; the others wait.
@@ -545,15 +573,16 @@ fn batch(
             words[i] = if was_kept { KEPT } else { ALREADY }.into();
             continue;
         }
+        befores.push(journal_line(path, &has, w.now));
         puts.push((path.to_string(), Change::Put(after)));
         put_of.push(i);
     }
+    journal.append(&befores);
     for (o, i) in put_all(puts, w).into_iter().zip(put_of) {
         let it = &items[i];
         words[i] = match o.after {
             Ok((after, _)) if after != o.before => {
                 done.report.marked += 1;
-                lines.push(journal_line(&o.path, &o.before, w.now));
                 done.report.befores.push((o.path.clone(), o.before));
                 match &it.at {
                     _ if kept.contains(&i) => KEPT.to_string(),
@@ -563,17 +592,17 @@ fn batch(
             }
             Ok(_) => ALREADY.into(),
             Err(e) => {
+                done.partly |= matches!(e, NotMarked::Partly { .. });
                 done.applied.remove(&path_key(&it.path));
                 format!("Couldn't mark: {e}")
             }
         };
     }
 
-    wait_in_ledger(plan, items, known, w, done, &mut words, &mut lines);
+    wait_in_ledger(plan, items, known, w, journal, done, &mut words);
     done.report
         .items
         .extend(items.iter().map(|it| it.path.clone()).zip(words));
-    lines
 }
 
 /// Applies `plan`, saying how far it is (the blocking part of `import_apply`).
@@ -1169,6 +1198,68 @@ mod tests {
         assert!(!Path::new(&last.journal).exists());
         assert_eq!(last_import_in(&r.data), None);
         assert!(!load(&r.data).sources.contains_key(&path_key("C:\\xy\\tag.dat")));
+    }
+
+    /// Each item's before is in the journal on disk when its write happens, for the items an import marks and for
+    /// those whose marks following takes off, so a crash between them can't leave an item changed with nothing to
+    /// take back. They were journaled after the batch's writes.
+    #[test]
+    fn the_journal_holds_each_items_before_when_its_write_happens() {
+        let r = Rig::new("journal-first");
+        let src = r.root.join("tag.dat").to_string_lossy().into_owned();
+        let (a, b) = (r.file("a.txt"), r.file("b.txt"));
+        let imports = r.data.join("imports");
+        let seen = Mutex::new(Vec::new());
+        // The homes ask `streams` about an item just before they write its marks.
+        let probe = |path: &Path| {
+            let name = path.to_string_lossy();
+            let journaled = std::fs::read_dir(&imports).into_iter().flatten().flatten().any(|e| {
+                std::fs::read_to_string(e.path()).is_ok_and(|t| read_ledger(&t).iter().any(|l| l.name == name))
+            });
+            seen.lock().unwrap().push((name.into_owned(), journaled));
+            false
+        };
+        let w = World {
+            streams: &probe,
+            ledger: &r.ledger,
+            empty: None,
+            now: 1_000,
+        };
+        let mut first = plan(&src, vec![here(&a, marked("One")), here(&b, marked("One"))]);
+        first.options.meet = Meet::Replace;
+        assert_eq!(import_in(&first, None, Some(&r.data), &w).marked, 2);
+        // Following a source that changed a.txt's marks and no longer has b.txt.
+        std::fs::remove_dir_all(&imports).unwrap();
+        let mut second = plan(&src, vec![here(&a, marked("Two"))]);
+        second.options.meet = Meet::Replace;
+        let followed = follow_plan(&second, &r.data, &w).expect("something came");
+        assert_eq!((followed.came, followed.gone), (1, 1));
+        assert_eq!(
+            seen.into_inner().unwrap(),
+            [(a.clone(), true), (b.clone(), true), (a, true), (b, true)]
+        );
+    }
+
+    /// A run whose writes all fail leaves no journal: there is nothing to take back.
+    #[test]
+    fn an_import_whose_writes_all_fail_leaves_no_journal() {
+        let r = Rig::new("journal-none");
+        let a = r.file("a.txt");
+        let side = r.files.join(".glint-marks");
+        std::fs::write(&side, "").unwrap();
+        let held = {
+            use std::os::windows::fs::OpenOptionsExt;
+            std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(0)
+                .open(&side)
+                .unwrap()
+        };
+        let report = r.import(&plan("C:\\xy\\tag.dat", vec![here(&a, marked("Red"))]));
+        drop(held);
+        assert_eq!(report.marked, 0, "{:?}", report.items);
+        assert_eq!(report.journal, None);
+        assert!(r.journals().is_empty(), "{:?}", r.journals());
     }
 
     #[test]
