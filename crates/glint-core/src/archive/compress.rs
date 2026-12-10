@@ -364,13 +364,10 @@ struct Pipe(std::sync::mpsc::SyncSender<Vec<u8>>);
 
 impl Write for Pipe {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        // The other end closes early only when the compressor has failed.
-        self.0.send(buf.to_vec()).map_err(|_| {
-            std::io::Error::new(
-                std::io::ErrorKind::BrokenPipe,
-                said(english!("the compressor failed"), &[]),
-            )
-        })?;
+        // The other end closes early only when the compressor has failed, and its own error is said instead.
+        self.0
+            .send(buf.to_vec())
+            .map_err(|_| std::io::Error::from(std::io::ErrorKind::BrokenPipe))?;
         Ok(buf.len())
     }
     fn flush(&mut self) -> std::io::Result<()> {
@@ -978,19 +975,6 @@ mod tests {
             assert!(matches!(stopped, Err(Error::Cancelled)), "{format:?}: {stopped:?}");
         }
         fs::remove_dir_all(&dir).unwrap();
-    }
-
-    /// A tar written after the compressor ended says so in the interface's language. Glint's own English showed as if
-    /// Windows had said it.
-    #[test]
-    fn a_tar_written_after_its_compressor_ended_says_so_in_the_language() {
-        use glint_model::i18n::{Language, speaking};
-        let (tx, rx) = std::sync::mpsc::sync_channel(1);
-        drop(rx);
-        let error = speaking(Language::Pseudo, || Pipe(tx).write(b"tar").unwrap_err());
-        assert_eq!(error.kind(), std::io::ErrorKind::BrokenPipe);
-        let said = Error::Io(error).to_string();
-        assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
     }
 
     /// A file that couldn't be read is one sentence of the interface's language, with its path and why in it. The two
