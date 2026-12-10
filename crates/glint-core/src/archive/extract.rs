@@ -89,14 +89,36 @@ fn lock_file(path: &Path) -> io::Result<File> {
     File::create(path)
 }
 
-/// A new empty folder for one extraction, in this run's folder under `kind` (see the module's comment).
+/// What an extraction is for, which names the folder of this run's folder that [`new_folder`] makes its folder in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Extraction {
+    /// Files staged for a copy made in Glint, on their way through Windows' file engine.
+    Copy,
+    /// A file to open, preview or make a thumbnail of.
+    Open,
+    /// An archive inside an archive.
+    Nested,
+}
+
+impl Extraction {
+    /// The name of its folder in this run's folder.
+    fn folder(self) -> &'static str {
+        match self {
+            Self::Copy => "copy",
+            Self::Open => "open",
+            Self::Nested => "nested",
+        }
+    }
+}
+
+/// A new empty folder for one extraction, in this run's folder for `extraction` (see the module's comment).
 ///
 /// # Errors
 ///
 /// When this run's folder or the new folder can't be made.
-pub(crate) fn new_folder(kind: &str) -> Result<PathBuf, Failure> {
+pub(crate) fn new_folder(extraction: Extraction) -> Result<PathBuf, Failure> {
     let n = SEQ.fetch_add(1, Ordering::Relaxed);
-    let path = session()?.join(kind).join(n.to_string());
+    let path = session()?.join(extraction.folder()).join(n.to_string());
     fs::create_dir_all(&path)?;
     Ok(path)
 }
@@ -439,6 +461,23 @@ mod tests {
         assert!(!more.exists());
         remove_tree(&dir);
         assert!(!dir.exists(), "read-only copies are deleted too");
+    }
+
+    #[test]
+    fn each_extraction_gets_a_new_folder_in_its_own_folder_of_this_run() {
+        // Held so that what this test extracts goes once the last test that extracts ends.
+        let _scratch = Scratch::new("new-folder");
+        let kinds = [
+            (Extraction::Copy, "copy"),
+            (Extraction::Open, "open"),
+            (Extraction::Nested, "nested"),
+        ];
+        for (extraction, name) in kinds {
+            let (first, second) = (new_folder(extraction).unwrap(), new_folder(extraction).unwrap());
+            assert_ne!(first, second);
+            assert!(first.is_dir() && second.is_dir());
+            assert_eq!(first.parent(), Some(session().unwrap().join(name).as_path()));
+        }
     }
 
     #[test]

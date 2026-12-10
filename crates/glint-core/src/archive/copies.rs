@@ -1,6 +1,7 @@
 //! Single entries extracted on demand. Temp copies serve previews, thumbnails and opening a file, and text previews
 //! read a file's first bytes.
 
+use super::extract::Extraction;
 use super::locate::is_inside;
 use super::open::spot;
 use super::read::{ItemIndex, Source};
@@ -130,7 +131,11 @@ pub(super) fn copy_of(archive: &Arc<Opened>, node: u32, purpose: Purpose) -> Res
     }
     let wanted = read_together(archive, node, purpose, &|other| cached(&key(other)).is_some());
     let total: u64 = wanted.iter().map(|&w| archive.tree.node(w).size).sum();
-    let folder = extract::new_folder(if purpose == Purpose::Nested { "nested" } else { "open" })?;
+    let extraction = match purpose {
+        Purpose::Nested => Extraction::Nested,
+        Purpose::Thumbnail | Purpose::Preview | Purpose::Open => Extraction::Open,
+    };
+    let folder = extract::new_folder(extraction)?;
     extract::check_space(&folder, total)?;
     let mut dests = HashMap::new();
     for (i, &w) in wanted.iter().enumerate() {

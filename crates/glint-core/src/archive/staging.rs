@@ -2,6 +2,7 @@
 //! to copy from, Compress, Pack archive, and Extract here.
 
 use super::copies::check_ratio;
+use super::extract::Extraction;
 use super::open::spot;
 use super::read::ItemIndex;
 use super::tree::{ROOT, Tree};
@@ -308,7 +309,7 @@ pub(super) fn stage(
     progress: &Channel<StageProgress>,
 ) -> Result<Staged, Failure> {
     let folder = match purpose {
-        StagePurpose::Copy => extract::new_folder("copy")?,
+        StagePurpose::Copy => extract::new_folder(Extraction::Copy)?,
         StagePurpose::Out => {
             // Older copies handed over (an hour or more ago) that aren't on the clipboard go now.
             let on_clipboard = crate::shell::clipboard_paths();
