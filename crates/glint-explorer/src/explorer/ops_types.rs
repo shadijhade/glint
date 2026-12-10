@@ -148,13 +148,7 @@ pub struct Performed {
 }
 
 /// Files copied or cut, here or in File Explorer, as the clipboard holds them.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ClipboardFiles {
-    /// Paths of the files on the clipboard.
-    pub paths: Vec<PathBuf>,
-    /// Whether they were copied or cut.
-    pub mode: ClipboardMode,
-}
+pub use glint_core::shell::ClipboardFiles;
 
 /// A kind of file Windows' New menu makes (a Word document, a zip…).
 pub use glint_core::newmenu::NewKind;

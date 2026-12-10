@@ -6,8 +6,7 @@
 use super::Aware;
 use crate::core_bridge;
 use crate::kit::prelude::*;
-use glint_core::shell::ClipboardMode;
-use glint_model::aware::{Clip, CopiedHash, copied_hash};
+use glint_model::aware::{Clip, ClipboardMode, CopiedHash, copied_hash};
 use glint_model::paths::{base_name, parent_path};
 use std::time::Duration;
 
@@ -120,7 +119,7 @@ pub(super) fn files_clip(paths: &[String], mode: ClipboardMode) -> Option<Clip> 
     let shared = paths.iter().all(|path| parent_path(path).eq_ignore_ascii_case(&parent));
     Some(Clip::Files {
         count: paths.len(),
-        cut: mode == ClipboardMode::Cut,
+        mode,
         from: shared.then_some(parent),
         names: paths
             .iter()

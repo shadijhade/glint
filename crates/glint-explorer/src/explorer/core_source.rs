@@ -255,13 +255,7 @@ impl Source for CoreSource {
             return Box::pin(async { Err(ClipboardError::NoWindow) });
         };
         let running = async_runtime::spawn(glint_core::shell::clipboard_get_files(window));
-        Box::pin(async move {
-            let files = running.await??;
-            Ok(files.map(|files| ClipboardFiles {
-                paths: files.paths,
-                mode: files.mode,
-            }))
-        })
+        Box::pin(async move { Ok(running.await??) })
     }
 
     fn clipboard_clear(&self) -> Fut<Result<(), ClipboardError>> {

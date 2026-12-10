@@ -1,6 +1,6 @@
 //! What Glint finds out about the items a menu or the dock is about. Pure: no window, no disk, no clock.
 //!
-//! - [`clip`]: what is on the clipboard ([`Clip`]).
+//! - [`clip`]: what is on the clipboard ([`Clip`], [`ClipboardMode`]).
 //! - [`probed`]: what the engine finds out, a part at a time ([`Probed`], [`Part`], [`Want`]).
 //! - [`want`]: what is worth finding out about an item ([`want_for`]).
 //! - [`hash`]: a checksum copied from a download page, and whether a file matches it ([`copied_hash`]).
@@ -11,7 +11,7 @@ pub mod hash;
 pub mod probed;
 pub mod want;
 
-pub use clip::Clip;
+pub use clip::{Clip, ClipboardMode};
 pub use hash::{Algo, CopiedHash, HASH_CAP, Sums, SumsWant, Verdict, copied_hash, verdict};
 pub use probed::{Inside, Kind, Media, Origin, Part, Probed, Signer, Text, Want};
 pub use want::want_for;

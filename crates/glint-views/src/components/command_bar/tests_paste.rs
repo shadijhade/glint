@@ -8,32 +8,40 @@ use super::*;
 use crate::explorer::NavOptions;
 use crate::explorer::fake::{FakeDisk, file};
 use crate::testing;
+use glint_model::aware::ClipboardMode;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-fn files(count: usize, cut: bool, from: Option<&str>, names: &[&str]) -> Clip {
+fn files(count: usize, mode: ClipboardMode, from: Option<&str>, names: &[&str]) -> Clip {
     Clip::Files {
         count,
-        cut,
+        mode,
         from: from.map(str::to_string),
         names: names.iter().map(ToString::to_string).collect(),
     }
+}
+
+/// Files copied with Ctrl+C.
+fn copied(count: usize, from: Option<&str>, names: &[&str]) -> Clip {
+    files(count, ClipboardMode::Copy, from, names)
+}
+
+/// Files cut with Ctrl+X.
+fn cut(count: usize, from: Option<&str>, names: &[&str]) -> Clip {
+    files(count, ClipboardMode::Cut, from, names)
 }
 
 #[test]
 fn paste_says_how_many_files_it_would_paste_or_move() {
     let _guard = testing::lock();
     let said = |clip: &Clip| paste::paste_words(clip).map(|words| words.to_string());
-    assert_eq!(said(&files(3, false, None, &[])).as_deref(), Some("Paste 3 files"));
-    assert_eq!(said(&files(1, false, None, &[])).as_deref(), Some("Paste 1 file"));
-    assert_eq!(said(&files(3, true, None, &[])).as_deref(), Some("Move 3 files here"));
-    assert_eq!(said(&files(1, true, None, &[])).as_deref(), Some("Move 1 file here"));
-    assert_eq!(
-        said(&files(1204, false, None, &[])).as_deref(),
-        Some("Paste 1,204 files")
-    );
+    assert_eq!(said(&copied(3, None, &[])).as_deref(), Some("Paste 3 files"));
+    assert_eq!(said(&copied(1, None, &[])).as_deref(), Some("Paste 1 file"));
+    assert_eq!(said(&cut(3, None, &[])).as_deref(), Some("Move 3 files here"));
+    assert_eq!(said(&cut(1, None, &[])).as_deref(), Some("Move 1 file here"));
+    assert_eq!(said(&copied(1204, None, &[])).as_deref(), Some("Paste 1,204 files"));
 }
 
 #[test]
@@ -50,25 +58,25 @@ fn the_paste_tooltip_names_the_files_and_where_they_are_from() {
     let tip = |clip: &Clip| paste::paste_tip(clip, "Ctrl+V").to_string();
     let from = Some("C:\\Users\\me\\Downloads");
     assert_eq!(
-        tip(&files(2, false, from, &["a.txt", "b.txt"])),
+        tip(&copied(2, from, &["a.txt", "b.txt"])),
         "Paste (Ctrl+V): a.txt and b.txt, from Downloads"
     );
     // Five files name three, and say how many more.
     assert_eq!(
-        tip(&files(5, false, from, &["a", "b", "c", "d", "e"])),
+        tip(&copied(5, from, &["a", "b", "c", "d", "e"])),
         "Paste (Ctrl+V): a, b, c and 2 more, from Downloads"
     );
     // A cut says it moves.
     assert_eq!(
-        tip(&files(2, true, from, &["a.txt", "b.txt"])),
+        tip(&cut(2, from, &["a.txt", "b.txt"])),
         "Move here (Ctrl+V): a.txt and b.txt, from Downloads"
     );
     // Without a folder, there is nothing to say about where from.
-    assert_eq!(tip(&files(1, false, None, &["a.txt"])), "Paste (Ctrl+V): a.txt");
-    assert_eq!(tip(&files(1, true, None, &["a.txt"])), "Move here (Ctrl+V): a.txt");
+    assert_eq!(tip(&copied(1, None, &["a.txt"])), "Paste (Ctrl+V): a.txt");
+    assert_eq!(tip(&cut(1, None, &["a.txt"])), "Move here (Ctrl+V): a.txt");
     // A drive's root is named whole.
     assert_eq!(
-        tip(&files(1, false, Some("C:\\"), &["a.txt"])),
+        tip(&copied(1, Some("C:\\"), &["a.txt"])),
         "Paste (Ctrl+V): a.txt, from C:\\"
     );
     assert_eq!(tip(&Clip::Empty), "Paste (Ctrl+V)");
@@ -234,7 +242,7 @@ fn files_on_the_clipboard_give_paste_words_and_keep_its_name(cx: &mut TestAppCon
     let _guard = testing::lock();
     let mut rig = open(cx, WIDE);
     rig.go("C:\\Other");
-    let clip = files(3, false, Some("C:\\Work"), &["a.txt", "b.txt", "pack.zip"]);
+    let clip = copied(3, Some("C:\\Work"), &["a.txt", "b.txt", "pack.zip"]);
     rig.put_on_clipboard(clip.clone());
     // The words are a fact about the clipboard...
     assert_eq!(paste::paste_words(&clip).as_deref(), Some("Paste 3 files"));
@@ -251,7 +259,7 @@ fn in_an_archive_paste_has_no_words(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = open(cx, WIDE);
     rig.go(ZIP);
-    rig.put_on_clipboard(files(3, false, None, &["a", "b", "c"]));
+    rig.put_on_clipboard(copied(3, None, &["a", "b", "c"]));
     let (disabled, bounds) = rig.find("Paste (Ctrl+V)").expect("Paste");
     assert!(disabled, "an archive is read-only");
     // As wide as the icon button of today: no words made it wider.
@@ -266,7 +274,7 @@ fn paste_with_words_is_wider_than_without(cx: &mut TestAppContext) {
     let mut rig = open(cx, WIDE);
     rig.go("C:\\Other");
     let (_, plain) = rig.find("Paste (Ctrl+V)").expect("Paste");
-    rig.put_on_clipboard(files(3, false, None, &["a", "b", "c"]));
+    rig.put_on_clipboard(copied(3, None, &["a", "b", "c"]));
     let (_, worded) = rig.find("Paste (Ctrl+V)").expect("Paste");
     assert!(worded.size.width > plain.size.width, "{worded:?} vs {plain:?}");
 }
@@ -276,7 +284,7 @@ fn the_signature_changes_with_files_on_the_clipboard(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = open(cx, WIDE);
     let none = rig.signature();
-    rig.put_on_clipboard(files(3, false, None, &["a", "b", "c"]));
+    rig.put_on_clipboard(copied(3, None, &["a", "b", "c"]));
     let with_clip = rig.signature();
     assert_ne!(none, with_clip);
     rig.put_on_clipboard(Clip::Empty);

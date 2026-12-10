@@ -953,7 +953,7 @@ fn the_clipboard_is_read_when_its_count_moves_and_not_otherwise(cx: &mut TestApp
     fake.seq.set(7);
     *fake.clip.borrow_mut() = Clip::Files {
         count: 3,
-        cut: true,
+        mode: ClipboardMode::Cut,
         from: Some("C:\\x".into()),
         names: vec!["a".into()],
     };
@@ -965,7 +965,7 @@ fn the_clipboard_is_read_when_its_count_moves_and_not_otherwise(cx: &mut TestApp
             now,
             Clip::Files {
                 count: 3,
-                cut: true,
+                mode: ClipboardMode::Cut,
                 ..
             }
         ),
@@ -1164,11 +1164,11 @@ fn files_on_the_clipboard_say_how_many_the_first_names_and_the_folder_they_share
     match clip::files_clip(&paths, ClipboardMode::Copy) {
         Some(Clip::Files {
             count,
-            cut,
+            mode,
             from,
             names,
         }) => {
-            assert_eq!((count, cut), (7, false));
+            assert_eq!((count, mode), (7, ClipboardMode::Copy));
             assert_eq!(from.as_deref(), Some("C:\\docs"));
             assert_eq!(names.len(), 5);
             assert_eq!(names[0], "f0.txt");
@@ -1180,7 +1180,7 @@ fn files_on_the_clipboard_say_how_many_the_first_names_and_the_folder_they_share
         clip::files_clip(&mixed, ClipboardMode::Cut),
         Some(Clip::Files {
             from: None,
-            cut: true,
+            mode: ClipboardMode::Cut,
             ..
         })
     ));

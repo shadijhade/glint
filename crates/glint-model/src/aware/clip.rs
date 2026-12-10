@@ -1,5 +1,14 @@
 //! What is on the clipboard, as far as a paste can use it.
 
+/// How files are on the clipboard, which decides what a paste does with them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClipboardMode {
+    /// Copied with Ctrl+C, so a paste copies them.
+    Copy,
+    /// Cut with Ctrl+X, so a paste moves them.
+    Cut,
+}
+
 /// What is on the clipboard that a paste can use.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Clip {
@@ -10,8 +19,8 @@ pub enum Clip {
     Files {
         /// How many.
         count: usize,
-        /// Cut rather than copied: a paste moves them.
-        cut: bool,
+        /// Copied or cut, which decides whether a paste copies or moves them.
+        mode: ClipboardMode,
         /// The folder they are all in, when they share one.
         from: Option<String>,
         /// The first five names.

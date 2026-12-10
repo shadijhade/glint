@@ -4,7 +4,7 @@
 
 use crate::kit::prelude::*;
 use crate::t;
-use glint_model::aware::Clip;
+use glint_model::aware::{Clip, ClipboardMode};
 use glint_model::format::format_count;
 use glint_model::paths::base_name;
 
@@ -19,15 +19,15 @@ pub fn paste_words(clip: &Clip) -> Option<SharedString> {
     if matches!(clip, Clip::Picture) {
         return Some(t!("Paste picture"));
     }
-    let Clip::Files { count, cut, .. } = clip else {
+    let Clip::Files { count, mode, .. } = clip else {
         return None;
     };
     let n = format_count(*count);
-    Some(match (*cut, *count == 1) {
-        (false, true) => t!("Paste 1 file"),
-        (false, false) => t!("Paste {n} files", n = n),
-        (true, true) => t!("Move 1 file here"),
-        (true, false) => t!("Move {n} files here", n = n),
+    Some(match (mode, *count == 1) {
+        (ClipboardMode::Copy, true) => t!("Paste 1 file"),
+        (ClipboardMode::Copy, false) => t!("Paste {n} files", n = n),
+        (ClipboardMode::Cut, true) => t!("Move 1 file here"),
+        (ClipboardMode::Cut, false) => t!("Move {n} files here", n = n),
     })
 }
 
@@ -36,7 +36,7 @@ pub fn paste_words(clip: &Clip) -> Option<SharedString> {
 pub fn paste_tip(clip: &Clip, keys: &str) -> SharedString {
     let Clip::Files {
         count,
-        cut,
+        mode,
         from,
         names,
     } = clip
@@ -53,20 +53,20 @@ pub fn paste_tip(clip: &Clip, keys: &str) -> SharedString {
         name if name.ends_with(':') => from,
         name => name,
     });
-    match (*cut, folder) {
-        (false, Some(folder)) => t!(
+    match (mode, folder) {
+        (ClipboardMode::Copy, Some(folder)) => t!(
             "Paste ({keys}): {names}, from {folder}",
             keys = keys,
             names = listed,
             folder = folder
         ),
-        (false, None) => t!("Paste ({keys}): {names}", keys = keys, names = listed),
-        (true, Some(folder)) => t!(
+        (ClipboardMode::Copy, None) => t!("Paste ({keys}): {names}", keys = keys, names = listed),
+        (ClipboardMode::Cut, Some(folder)) => t!(
             "Move here ({keys}): {names}, from {folder}",
             keys = keys,
             names = listed,
             folder = folder
         ),
-        (true, None) => t!("Move here ({keys}): {names}", keys = keys, names = listed),
+        (ClipboardMode::Cut, None) => t!("Move here ({keys}): {names}", keys = keys, names = listed),
     }
 }

@@ -6,16 +6,10 @@ use crate::host::async_runtime::spawn_blocking;
 use std::path::PathBuf;
 
 /// How files are on the clipboard, which decides what a paste does with them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ClipboardMode {
-    /// Copied with Ctrl+C, so a paste copies them.
-    Copy,
-    /// Cut with Ctrl+X, so a paste moves them.
-    Cut,
-}
+pub use glint_model::aware::ClipboardMode;
 
 /// The files on the clipboard.
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClipboardFiles {
     /// The files, in the order the clipboard lists them.
     pub paths: Vec<PathBuf>,
