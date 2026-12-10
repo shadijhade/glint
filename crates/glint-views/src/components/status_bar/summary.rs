@@ -425,34 +425,29 @@ pub(crate) fn count_parts(s: &Summary) -> Vec<String> {
     parts
 }
 
-/// What the bar says about a search that is running or finished.
+/// What the bar says about a search that is running or finished, set apart as the language sets apart facts on one
+/// line.
 pub(crate) fn search_text(find: &FindInfo) -> SharedString {
-    let engine = find.engine.map_or_else(String::new, |engine| format!("{engine} · "));
-    let fuzzy = if find.fuzzy {
-        format!("{} · ", t!("fuzzy"))
+    let engine: SharedString = find.engine.map(|engine| engine.to_string().into()).unwrap_or_default();
+    let found = format_count(find.found);
+    let parts: Vec<SharedString> = if find.running {
+        vec![engine, t!("searching… {found} found", found = found)]
     } else {
-        String::new()
+        [
+            Some(engine),
+            find.fuzzy.then(|| t!("fuzzy")),
+            Some(t!(
+                "{found} found in {time}",
+                found = found,
+                time = format_took(find.elapsed)
+            )),
+            find.limited.then(|| t!("stopped at the limit")),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
     };
-    if find.running {
-        return t!(
-            "{engine}searching… {found} found",
-            engine = engine,
-            found = format_count(find.found)
-        );
-    }
-    let stopped = if find.limited {
-        format!(" · {}", t!("stopped at the limit"))
-    } else {
-        String::new()
-    };
-    t!(
-        "{engine}{fuzzy}{found} found in {time}{stopped}",
-        engine = engine,
-        fuzzy = fuzzy,
-        found = format_count(find.found),
-        time = format_took(find.elapsed),
-        stopped = stopped
-    )
+    i18n::join(&parts, Separator::Dot).into()
 }
 
 /// One stretch of the time the folder took to show, for the popover's "How long it took".
@@ -1037,6 +1032,49 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(search_text(&bare), "0 found in 4.0 ms");
+    }
+
+    #[test]
+    fn a_searchs_facts_are_set_apart_by_the_languages_separator() {
+        use glint_model::i18n::{Language, speaking};
+        let running = FindInfo {
+            engine: Some(FindEngine::Index),
+            running: true,
+            found: 12,
+            ..Default::default()
+        };
+        let done = FindInfo {
+            engine: Some(FindEngine::IndexAndFd),
+            fuzzy: true,
+            found: 15,
+            elapsed: Duration::from_millis(1234),
+            limited: true,
+            ..Default::default()
+        };
+        // The pseudo-language words the catalog's "{line} · {part}" as "[{line} · {part} ·]".
+        let dotted = |parts: Vec<SharedString>| {
+            parts
+                .into_iter()
+                .map(String::from)
+                .reduce(|line, part| format!("[{line} · {part} ·]"))
+                .unwrap_or_default()
+        };
+        speaking(Language::Pseudo, || {
+            assert_eq!(
+                search_text(&running),
+                dotted(vec!["index".into(), t!("searching… {found} found", found = 12)])
+            );
+            let found = t!("{found} found in {time}", found = 15, time = format_took(done.elapsed));
+            assert_eq!(
+                search_text(&done),
+                dotted(vec![
+                    "index + fd".into(),
+                    t!("fuzzy"),
+                    found,
+                    t!("stopped at the limit")
+                ])
+            );
+        });
     }
 
     #[test]
