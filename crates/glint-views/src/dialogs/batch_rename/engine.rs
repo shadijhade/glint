@@ -51,7 +51,9 @@ impl CaseMode {
 /// Everything the person has set in the dialog.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
-    /// Step 1: text (or a pattern) to find in each name's stem, and what replaces it.
+    /// Step 1: text (or a pattern) to find in each name's stem, and what replaces it. A pattern is the regex crate's
+    /// (through `glint_model::text`), with `$1`, `$&` and `$<name>` in the replacement; lookaround and back-references
+    /// are refused (the error is shown and nothing is renamed), and `\d`, `\w` and `\b` are Unicode-aware.
     pub find: String,
     pub replace: String,
     pub use_regex: bool,

@@ -1,4 +1,5 @@
-//! Tests of Compare files.
+//! Tests of Compare files. Not exercised here: the Difftastic install button and the AST switch, which read the
+//! Settings tools model, whose fake is private to that module.
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 
 use super::MAX_SHOWN_CHARS;

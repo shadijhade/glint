@@ -1,17 +1,9 @@
-//! Files dragged over a Glint window from File Explorer or another app, handed to GPUI as its own file drops,
-//! so a view takes them with GPUI's element listeners. Glint's drop target (`platform::dragdrop`) decides the
-//! effect (copy by default, Shift moves, Alt links) and shows Windows' cursor and drag picture; this module
-//! turns its events into GPUI's, and carries the view's answer back.
-//!
-//! In a view (the payload is GPUI's `ExternalPaths`):
-//! - `.drag_over::<ExternalPaths>(|style, _, _, _| style.bg(..))` highlights the place under the pointer.
-//! - `.on_drag_move::<ExternalPaths>(cx.listener(|this, event: &DragMoveEvent<ExternalPaths>, _, cx| ..))` fires on
-//!   every move for every listener (GPUI's capture phase): when `event.bounds.contains(&event.event.position)`,
-//!   answer what a drop there would do with [`answer`] (`Answer::Accept(Under { name, copy, moves, always_move })`
-//!   or `Answer::Refuse`). Nothing answering means no drop there: each move starts refused.
-//! - `.on_drop::<ExternalPaths>(cx.listener(|this, drop: &ExternalPaths, _, cx| ..))` takes the drop; [`effect`]
-//!   says what it does (copy, move or link), and `drop.paths()` gives the files. An effect of `None` never
-//!   reaches a view: a refused drop isn't handed over.
+//! Files dragged over a Glint window from File Explorer or another app, handed to GPUI as its own file drops
+//! (`ExternalPaths`), so a view takes them with GPUI's element listeners: `drag_over` to highlight the place under the
+//! pointer, `on_drag_move` to say what a drop there would do ([`answer`]), and `on_drop` to take the files ([`effect`]
+//! says what the drop does). Glint's drop target (`platform::dragdrop`) decides the effect (copy by default, Shift
+//! moves, Alt links) and shows Windows' cursor and drag picture; this module turns its events into GPUI's, and
+//! carries the view's answer back.
 
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent, Under};
 use crate::t;
@@ -31,13 +23,16 @@ struct Drops {
 
 impl Global for Drops {}
 
-/// What the drop being made does: copy, move or link (from the keys held and what the source allows).
+/// What the drop being made does: copy, move or link (from the keys held and what the source allows). Never `None`
+/// in a view's `on_drop`: a refused drop isn't handed over.
 pub fn effect(cx: &App) -> DropEffect {
     cx.try_global::<Drops>().map_or(DropEffect::None, |drops| drops.effect)
 }
 
-/// What a drop at the pointer would do, from the view under it (call it from `on_drag_move` when the pointer is
-/// inside your element). The next answer to Windows uses it: the cursor and the drag picture's words follow.
+/// What a drop at the pointer would do, from the view under it. Call it from `on_drag_move` when the pointer is inside
+/// your element (`event.bounds.contains(&event.event.position)`: GPUI calls every listener on each move). The next
+/// answer to Windows uses it: the cursor and the drag picture's words follow. Nothing answering means no drop there:
+/// each move starts refused.
 pub fn answer(cx: &App, answer: Answer) {
     if let Some(drops) = cx.try_global::<Drops>() {
         drops.answers.set(answer);

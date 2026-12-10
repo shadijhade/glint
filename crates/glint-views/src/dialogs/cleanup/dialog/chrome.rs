@@ -11,7 +11,7 @@ use glint_model::format::{format_count, format_size, now_ms};
 use std::rc::Rc;
 
 impl CleanupDialog {
-    /// The path, the badge for what was found, and Refresh.
+    /// The path, the badge for what was found, and Refresh (the dialog layer draws the title).
     pub(super) fn header(snap: &Snap, t: &theme::Tokens, mono: &SharedString, cx: &mut Context<Self>) -> Div {
         let badge = match &snap.outcome {
             Some(Outcome::Ready(ready))

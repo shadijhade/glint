@@ -707,7 +707,8 @@ pub(super) fn remember(applied: &Applied, cx: &mut App) -> Option<UndoId> {
 }
 
 /// Says a batch was done (`Renamed 3 items in 1.2 ms`) with an Undo button, keeps it for Ctrl+Z and for "Undo
-/// last batch", and reads the folders again.
+/// last batch", and reads the folders again. All three undo the same step, an `UndoAction::RenameBatch` of
+/// `undo_ops`' pairs, which the explorer runs through core's all-or-nothing renamer.
 pub(super) fn renamed(mut applied: Applied, window: &mut Window, cx: &mut App) {
     reload_folders(&applied.folders, cx);
     applied.step = remember(&applied, cx);

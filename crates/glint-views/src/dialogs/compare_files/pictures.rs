@@ -312,7 +312,8 @@ impl PicturesPane {
         }
     }
 
-    /// A step button for a percentage.
+    /// A step button for a percentage: the kit has no slider, so the swipe or blend place and the tolerance move by
+    /// 10% a press.
     fn stepper(
         id: &'static str,
         label: &SharedString,

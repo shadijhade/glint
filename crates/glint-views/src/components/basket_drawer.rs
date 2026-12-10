@@ -1,22 +1,10 @@
 //! The basket's drawer: what the basket holds, small pictures and names, and what to do with it all at once.
 //!
-//! The basket (`explorer/basket.rs`) is a plain list of paths gathered from any folder. Its pill in the dock shows
-//! how many and how big; pressing the pill (or Alt+B) opens this drawer over it: one row for each item (a small
-//! picture, its name, where it is, its size, a button that takes it out), Clear, and the jobs the basket does:
-//! Batch rename, Compare (with exactly two files), Zip, Move here and Copy here (into the folder the active pane
-//! shows). Dragging a row drags the whole basket out of the window as a group, through the same drag-out the
-//! file list uses.
-//!
-//! Nothing here does a job itself. Each button emits the [`MenuEvent`] the basket's menu already sends
-//! (`BasketRename`, `BasketZip`, `BasketMove`, `BasketCopy`, `Compare`), which the window handles; the drawer only
-//! says which one. So the menu, the palette and the drawer can never drift apart.
-//!
-//! While the basket is empty the drawer does nothing. With items it reads each one's size and date
-//! once, in the background (`Explorer::basket_rows`), and asks the thumbnail service only for the rows on screen,
-//! at a small size (the service keeps what it made and cancels what scrolls away).
-//!
-//! Keys (while the drawer has the keyboard): Up and Down, Home and End move through the items, Delete or
-//! Backspace takes the one the keyboard is on out, Escape closes the drawer and gives the keyboard back.
+//! The basket (`explorer/basket.rs`) is a plain list of paths gathered from any folder; its pill in the dock (or
+//! Alt+B) opens this drawer over it. Nothing here does a job itself: each button emits the [`MenuEvent`] the basket's
+//! menu already sends (`BasketRename`, `BasketZip`, `BasketMove`, `BasketCopy`, `Compare`), which the window handles,
+//! so the menu, the palette and the drawer can never drift apart. Dragging a row drags the whole basket out of the
+//! window as a group, through the same drag-out the file list uses.
 
 use crate::components::file_grid::thumbnail::{self, Look, Thumbnails, Want};
 use crate::components::menus::MenuEvent;
@@ -65,7 +53,9 @@ struct Bound;
 
 impl Global for Bound {}
 
-/// Binds the drawer's keys, once per app (they are not commands: the shortcut sheet has no use for them).
+/// Binds the drawer's keys, once per app (they are not commands: the shortcut sheet has no use for them). While the
+/// drawer has the keyboard, Up, Down, Home and End move through the items, Delete or Backspace takes the one the
+/// keyboard is on out, and Escape closes the drawer and gives the keyboard back.
 fn ensure_bound(cx: &mut App) {
     if cx.has_global::<Bound>() {
         return;
@@ -93,7 +83,9 @@ pub enum BasketDrawerEvent {
     Dismissed,
 }
 
-/// The drawer's state.
+/// The drawer: a row for each item (a small picture, its name, where it is, its size, a button that takes it out),
+/// Clear, and the jobs the basket does: Batch rename, Compare (with exactly two files), Zip, Move here and Copy here
+/// (into the folder the active pane shows).
 pub struct BasketDrawer {
     explorer: Entity<Explorer>,
     thumbs: Entity<Thumbnails>,
@@ -261,7 +253,8 @@ impl BasketDrawer {
         self.press = None;
     }
 
-    /// Takes in what the basket holds now: reads the new items' sizes, forgets the gone ones.
+    /// Takes in what the basket holds now: reads the new items' sizes and dates once, in the background
+    /// (`Explorer::basket_rows`), and forgets the gone ones.
     fn sync(&mut self, cx: &mut Context<Self>) {
         let held = self.explorer.read(cx).basket();
         if held == self.paths.as_slice() {
@@ -402,7 +395,8 @@ impl BasketDrawer {
         }
     }
 
-    /// Tells the thumbnail service which pictures the rows in `range` need, if that changed since last time.
+    /// Tells the thumbnail service which pictures the rows in `range` need, if that changed since last time: only the
+    /// rows on screen, small. The service keeps what it made and cancels what scrolls away.
     fn show_thumbnails(&mut self, range: &Range<usize>, window: &mut Window, cx: &mut Context<Self>) {
         use std::hash::{Hash, Hasher};
         let scale = window.scale_factor();

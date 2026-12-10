@@ -87,7 +87,8 @@ impl TextPane {
             .bg(t.chrome.opacity(0.4))
     }
 
-    /// One half of a row: the line number and the line, tinted when it changed, with its changed words marked.
+    /// One half of a row: the line number and the line, tinted when it changed, with its changed words marked. It has
+    /// no hover text: the row's name says both lines, and a tooltip for each row would be one more element a line.
     pub(super) fn half(
         vix: usize,
         side: usize,

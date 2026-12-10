@@ -1,23 +1,7 @@
 //! Passwords asked for or set: an archive's, and the one to compress with.
 //!
-//! - [`PasswordForm`], a view the previews embed (and the dialog).
-//! - [`ask_archive_password`], [`ask_for_notice`]: asking for an archive's password.
-//! - [`PasswordDialog`] (a form with its heading).
-//! - [`ask_compress_password`], [`CompressPasswordDialog`]: the password to compress with.
-//! - [`Unlocks::count`] of [`unlocks`], and its [`Unlocked`] event.
-//! - [`Backend::unlock`] (glint-core `archive_unlock`).
-//!
-//! - `Notice::ArchivePassword { path, tab, select, .. }` (the explorer asks for an archive's password): call
-//!   `dialogs::password::ask_for_notice(window, cx, path, tab, select)`. When the password opens the archive, it
-//!   navigates to `path` again in `tab`, selecting `select`.
-//! - "Compress to > With a password…" (`MenuEvent::CompressWithPassword { paths }`, after the secrets check): call
-//!   `dialogs::password::ask_compress_password(window, cx, what, Format::Zip, run)`; `run` gets the format and the
-//!   password, and starts the compression.
-//! - Previews of an encrypted archive or file embed the form: `cx.new(|cx| PasswordForm::new(path, window, cx))`,
-//!   and read again when [`Unlocked`] is emitted by [`unlocks`].
-//!
-//! The password is kept in memory by glint-core until Glint closes (that is core's doing); the compress password
-//! is never kept: it lives in the dialog's two boxes, which go with the dialog.
+//! An archive's password is kept in memory by glint-core until Glint closes (that is core's doing). The password to
+//! compress with is never kept: it lives in the dialog's two boxes, which go with the dialog.
 
 use crate::kit::prelude::*;
 use crate::{core_bridge, explorer, t, theme};
@@ -102,7 +86,8 @@ type OnUnlocked = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// The password for what `path` leads to in an archive (a file in it, or an archive whose list of files is
 /// encrypted), tried as it is given: kept in memory until Glint closes once it opens it. By default the folder
-/// shown is read again after, without the locks (`PasswordForm`).
+/// shown is read again after, without the locks (`PasswordForm`). The previews of an encrypted archive or file embed
+/// it, and read again when [`unlocks`] emits [`Unlocked`].
 pub struct PasswordForm {
     path: PathBuf,
     input: Entity<InputState>,
@@ -502,8 +487,9 @@ impl Render for CompressPasswordDialog {
     }
 }
 
-/// Asks for a password to compress `what` ("3 items", "“report.docx”") with, then calls `run(format, password)`.
-/// `format` is the one chosen to start with.
+/// Asks for a password to compress `what` ("3 items", "“report.docx”") with, then calls `run(format, password)`,
+/// which starts the compression: "Compress to > With a password…" (`MenuEvent::CompressWithPassword`, after the
+/// secrets check). `format` is the one chosen to start with.
 pub fn ask_compress_password(
     window: &mut Window,
     cx: &mut App,

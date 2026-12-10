@@ -1,27 +1,8 @@
-//! The gallery's months, to jump through.
+//! The gallery's months, to jump through: a column beside the Gallery's list or grid, one per pane. A click selects
+//! the month's first item in the pane's tab, and the list or grid, which follows the tab's focus, scrolls it into view.
 //!
-//! - [`month_name`]: the months' names (translated with `t!`).
-//! - [`Month`], [`months_of`]: the months in a tab's rows (pure).
-//! - [`GalleryMonths`]: the view, one per pane; it reads the pane's rows and focus itself.
-//! - A click selects the month's first item and focuses it, in the explorer.
-//!
-//! # How it is wired
-//!
-//! - Make it once per pane: `cx.new(|cx| GalleryMonths::new(pane, window, cx))`.
-//! - Place it beside the list or grid, at its end edge: where the pane's tab shows the Gallery (`is_gallery(path)`)
-//!   and the disk usage map is not on. It is a fixed 10 rem column with a border on its start edge; give it `h_full`.
-//!   It draws nothing when the rows have fewer than two months, or the window is narrower than 48 rem, so it may be
-//!   placed unconditionally while the tab is the Gallery.
-//! - It emits no events. A click selects the month's first item in the pane's tab (`focus_pane`, then
-//!   `set_selection`); the list or grid, which follows the tab's focus, scrolls it into view.
-//!
-//! # Details
-//!
-//! - The list is virtualized (years and months are fixed-height lines of one `uniform_list`): a gallery of
-//!   twenty years has hundreds of lines.
-//! - The months are worked out when the tab's rows change, not on every draw, and for more than 5,000 rows on a
-//!   background thread.
-//! - Month names go through `t!`.
+//! The months are worked out when the tab's rows change, not on every draw, and for more than 5,000 rows on a
+//! background thread. The list is virtualized: a gallery of twenty years has hundreds of lines.
 
 #[cfg(test)]
 mod tests;
@@ -133,7 +114,10 @@ fn lines_of(months: &[Month]) -> Vec<Line> {
     lines
 }
 
-/// The gallery's years and months beside its list, newest first, each with how many photos and videos.
+/// The gallery's years and months beside its list, newest first, each with how many photos and videos. It reads the
+/// pane's rows and focus itself and emits no events. Placed at the list's end edge where the pane's tab shows the
+/// Gallery (`is_gallery`) and the disk usage map is off, it is a 10 rem column with a border on its start edge, to be
+/// given `h_full`; it draws nothing with fewer than two months or in a window narrower than `MIN_WIDTH_REM`.
 pub struct GalleryMonths {
     pane: usize,
     months: Vec<Month>,

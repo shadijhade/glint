@@ -17,7 +17,8 @@ use std::ops::Range;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-/// A line of the results is this tall (a picture's thumbnail fits).
+/// A line of the results is this tall (a picture's thumbnail fits). Every line is, so the list is virtualized: it can
+/// hold 5,000.
 const ROW: Rems = rems(3.);
 /// A thumbnail's square, CSS pixels.
 const THUMB: f32 = 40.;
@@ -199,6 +200,8 @@ impl CleanupDialog {
         }
     }
 
+    /// The results are one tab stop: Up and Down move, Page Up and Page Down jump eight lines, Home and End go to the
+    /// ends, and Space chooses the line as Enter does (`Confirm`), or a whole group on its heading.
     fn on_key_down(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         let lines = self.line_count(cx);
         if lines == 0 || event.keystroke.modifiers.modified() {

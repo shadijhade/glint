@@ -1,36 +1,10 @@
 //! The bars over a pane while the two panes are compared: the compare bar (how the folders differ, the options, Select
-//! differences, Sync, Stop) and the bar for two files selected across the panes.
+//! differences, Sync, Stop), and the bar for one file selected in each pane, with Compare files.
 //!
-//! - [`cross_pair`]: the two files selected across the panes.
-//! - [`bar_of`] -> [`Bar`]: which bar a pane shows, and what is in it (plain data, tested without a window).
-//! - [`CompareBar`]: the view, one per pane.
-//! - The options menu (under the sliders button) is drawn by the shared `MenuView`.
-//! - Select differences and Sync are [`Explorer::select_differences`], [`Explorer::sync_pane`] and
-//!   [`Explorer::sync_into`].
-//! - The deeper comparison is the explorer's compare part (`explorer/compare.rs`).
-//!
-//! # The two bars
-//!
-//! - Selected across panes (two panes, not compared): one file selected in each pane, shown over the active pane,
-//!   with Compare files.
-//! - The compare bar (the panes are compared, and this one shows a folder, not a search): with a comparison, the
-//!   badges (N only here, N newer, N different, N older, or All match), "N same", a spinner while the deeper comparison
-//!   is worked out or "Couldn't compare deeper: ..." when it failed, then at the end: the pair's Compare, the
-//!   options (Subfolders too, File contents, Only the differences), Select differences (N), Sync N and Stop.
-//!   Without one it says why ("Open a folder in the other pane to compare"...).
-//!
-//! # How it is wired
-//!
-//! One [`CompareBar`] per pane, made with `cx.new(|cx| CompareBar::new(pane, window, cx))` beside the pane's other
-//! views, and drawn above the file view (between the tab strip and the README card) as a `flex-none` block. It
-//! draws nothing when its pane needs no bar, so it may be placed always. It opens the compare files dialog itself and
-//! changes the settings itself; it emits no events.
-//!
-//! # Details
-//!
-//! - The Sync arrow follows the reading direction: the left pane's Sync points toward the other pane, which is on
-//!   the left in the Arabic interface.
-//! - The bar is built from the explorer's public state ([`bar_of`]); the explorer keeps no copy of it.
+//! [`bar_of`] works out which bar a pane shows and what is in it, as plain data from the explorer's public state (the
+//! explorer keeps no copy of it), and [`CompareBar`] draws it. Select differences and Sync are the explorer's
+//! ([`Explorer::select_differences`], [`Explorer::sync_pane`], [`Explorer::sync_into`]), and so is the deeper
+//! comparison (`explorer/compare.rs`). The options menu is the shared `MenuView`.
 
 #[cfg(test)]
 mod tests;
@@ -113,9 +87,13 @@ pub struct SyncPlan {
 pub enum Bar {
     /// Nothing is drawn.
     Hidden,
-    /// "Selected across panes".
+    /// "Selected across panes": one file selected in each of two panes that aren't compared, shown over the active
+    /// pane, with Compare files.
     Pair(Pair),
-    /// The compare bar.
+    /// The compare bar, over a pane that shows a folder (not a search) while the panes are compared. With a comparison:
+    /// the badges (N only here, N newer, N different, N older, or All match), "N same", a spinner while the deeper
+    /// comparison is worked out or why it failed, then the pair's Compare, the options, Select differences, Sync and
+    /// Stop. Without one it says why ("Open a folder in the other pane to compare"...).
     Compare(CompareInfo),
 }
 
@@ -290,7 +268,9 @@ pub fn options_menu(options: &Options) -> Vec<Node> {
     ]
 }
 
-/// The bar over one pane. Draws nothing unless the pane needs one ([`bar_of`]).
+/// The bar over one pane, drawn above its file view (between the tab strip and the README card). Draws nothing
+/// unless the pane needs one ([`bar_of`]), so it may be placed always. It opens the compare files dialog and changes
+/// the settings itself, and emits no events.
 pub struct CompareBar {
     pane: usize,
     explorer: Entity<Explorer>,

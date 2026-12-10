@@ -1,19 +1,12 @@
 //! Dialogs: one file each, all built the way [`timeline`] is. Read that file first.
 //!
-//! The pattern every dialog follows:
-//!
-//! 1. A model entity holds the data and its state (loading, failed, ready). It calls glint-core through
-//!    `core_bridge::run`, so the UI thread never waits. Dialogs that share data with other views keep one
-//!    model in a global; a dialog of its own keeps it in its view.
-//! 2. A view entity renders the model with kit controls, theme tokens and `t!`, mirrored for right to
-//!    left, with an accessibility role and name on everything that has meaning.
-//! 3. `open(window, cx)` shows the view in the window's dialog layer with [`show`]: Escape closes it,
-//!    focus goes into it, and the window behind is covered.
-//! 4. A headless test opens it with fake data and checks the rows and their accessibility labels.
-//!    Fake data comes from a `Source` the model takes (a function returning a future), so no test touches
-//!    the real core.
-//! 5. An action (`ShowRecentChanges`) and, where it makes sense, a button, open it. Register the action's
-//!    handler on the workspace.
+//! 1. A model entity holds the data and its state (loading, failed, ready), and calls glint-core through
+//!    `core_bridge::run`, so the UI thread never waits. A model other views share is kept in a global.
+//! 2. A view renders the model with kit controls, theme tokens and `t!`, mirrored for right to left, with an
+//!    accessibility role and name on everything that has meaning.
+//! 3. `open(window, cx)` shows the view in the window's dialog layer with [`show`].
+//! 4. A headless test opens it with fake data from a `Source` the model takes, so no test touches the real core.
+//! 5. An action (`ShowRecentChanges`), and where it makes sense a button, opens it; the workspace handles the action.
 
 use crate::kit::prelude::*;
 use std::path::Path;
