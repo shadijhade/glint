@@ -12,7 +12,7 @@ use std::ffi::OsString;
 use std::io;
 use std::net::Ipv4Addr;
 use std::os::windows::ffi::OsStringExt;
-use windows::Win32::Foundation::WIN32_ERROR;
+use windows::Win32::Foundation::{ERROR_MORE_DATA, WIN32_ERROR};
 use windows::Win32::NetworkManagement::IpHelper::SendARP;
 use windows::Win32::NetworkManagement::NetManagement::{MAX_PREFERRED_LENGTH, NERR_Success, NetApiBufferFree};
 use windows::Win32::NetworkManagement::WNet::{
@@ -99,16 +99,35 @@ impl<T> Drop for NetBuffer<T> {
     }
 }
 
-/// The share that the drive `letter` is mapped to, such as `\\server\projects`. `None` for a drive that isn't mapped,
-/// or a share whose name doesn't fit in 512 units.
+/// The share that the drive `letter` is mapped to, such as `\\server\projects`, whole. `None` for a drive that isn't
+/// mapped.
 #[must_use]
 pub fn mapped_share(letter: char) -> Option<OsString> {
     let local = wide(format!("{letter}:"));
-    let mut remote = [0u16; 512];
-    let mut len = u32::try_from(remote.len()).unwrap_or(u32::MAX);
-    // SAFETY: `local` ends in a zero and outlives the call; `remote` is `len` units long.
-    let status = unsafe { WNetGetConnectionW(PCWSTR(local.as_ptr()), Some(PWSTR(remote.as_mut_ptr())), &raw mut len) };
-    status.is_ok().then(|| OsString::from_wide(until_zero(&remote)))
+    let remote = name_read_whole(512, |buffer, len| {
+        // SAFETY: `local` ends in a zero and outlives the call, and `len` holds how many units `buffer` has.
+        unsafe { WNetGetConnectionW(PCWSTR(local.as_ptr()), Some(PWSTR(buffer.as_mut_ptr())), len) }
+    })?;
+    Some(OsString::from_wide(&remote))
+}
+
+/// The name `call` writes into a buffer of `units` units, up to its first zero. `call` gets the buffer and its length,
+/// and answers `ERROR_MORE_DATA` with the length the name needs when it doesn't fit, so it is called again with a
+/// buffer that long. `None` when `call` fails otherwise, or the name still doesn't fit after a few tries.
+fn name_read_whole(units: usize, mut call: impl FnMut(&mut [u16], &mut u32) -> WIN32_ERROR) -> Option<Vec<u16>> {
+    let mut buffer = vec![0u16; units];
+    // The size asked for fits unless the name changes in between, so a few tries are enough.
+    for _ in 0..3 {
+        let mut len = u32::try_from(buffer.len()).unwrap_or(u32::MAX);
+        let status = call(&mut buffer, &mut len);
+        if status == ERROR_MORE_DATA {
+            let needed = usize::try_from(len).unwrap_or(usize::MAX);
+            buffer.resize(needed.max(buffer.len() * 2), 0);
+            continue;
+        }
+        return status.is_ok().then(|| until_zero(&buffer).to_vec());
+    }
+    None
 }
 
 /// Signs in to `share` (`\\server\share`) for this session, deviceless and not remembered at the next logon. A `user`
@@ -198,7 +217,7 @@ fn win32_result(status: WIN32_ERROR) -> io::Result<()> {
 #[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
-    use windows::Win32::Foundation::ERROR_NOT_CONNECTED;
+    use windows::Win32::Foundation::{ERROR_NOT_CONNECTED, ERROR_SUCCESS};
 
     fn units(text: &str) -> Vec<u16> {
         text.encode_utf16().collect()
@@ -219,6 +238,28 @@ mod tests {
         );
         assert_eq!(folder_share(STYPE_PRINTQ, &units("Printer")), None);
         assert_eq!(folder_share(STYPE_PRINTQ | STYPE_SPECIAL.0, &units("PRINT$")), None);
+    }
+
+    /// A name longer than the buffer it is first read into comes back whole. A share's came back as none at all.
+    #[test]
+    fn a_name_that_doesnt_fit_is_read_again_whole() {
+        let name = units(&format!(r"\\server\{}", "a".repeat(600)));
+        let mut sizes = Vec::new();
+        let read = name_read_whole(512, |buffer, len| {
+            sizes.push(buffer.len());
+            if buffer.len() <= name.len() {
+                *len = u32::try_from(name.len() + 1).unwrap();
+                return ERROR_MORE_DATA;
+            }
+            buffer[..name.len()].copy_from_slice(&name);
+            buffer[name.len()] = 0;
+            ERROR_SUCCESS
+        });
+        assert_eq!(read, Some(name));
+        assert_eq!(sizes, [512, 1024]);
+        assert_eq!(name_read_whole(512, |_, _| ERROR_NOT_CONNECTED), None);
+        // A call that never gets the room it asks for is tried a few times, then given up on.
+        assert_eq!(name_read_whole(2, |_, _| ERROR_MORE_DATA), None);
     }
 
     #[test]
