@@ -60,6 +60,25 @@ pub struct Meta {
     pub lossy_names: bool,
 }
 
+/// Which snapshot a file of ids goes with: the journal position the snapshot is current to, and when it was saved.
+/// The two files are written one after the other, and a crash between them, or a save of one that fails, leaves a
+/// pair that doesn't go together, whose numbers may have gone to other files since: such ids are refused, and the
+/// drive is read again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Pair {
+    pub(crate) next_usn: i64,
+    pub(crate) saved_at: i64,
+}
+
+impl From<&Meta> for Pair {
+    fn from(meta: &Meta) -> Pair {
+        Pair {
+            next_usn: meta.next_usn,
+            saved_at: meta.saved_at,
+        }
+    }
+}
+
 /// A checksum that mixes the words in order, fast enough to be negligible next to the disk.
 #[derive(Default)]
 pub(crate) struct Checksum {

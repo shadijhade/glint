@@ -14,7 +14,7 @@
 
 use crate::le;
 use crate::num;
-use crate::snapshot::Meta;
+use crate::snapshot::Pair;
 use crate::tree::{Builder, FIRST_USER_RECORD, NONE, ROOT, ROOT_SEQ, Rec, RecordState, Tree, make_ref, split_ref};
 use crate::win::{self, AlignedBuf, Handle, SyncHandle, os_error};
 use crate::wtf8::Wtf8Buf;
@@ -48,25 +48,6 @@ const IDS_HEAD: usize = 48;
 
 /// The bytes of one record in the ids file: its id, its sequence number, and whether its number is free.
 const IDS_RECORD: usize = 20;
-
-/// Which snapshot a file of ids goes with: the journal position the snapshot is current to, and when it was saved.
-/// The two files are written one after the other, and a crash between them, or a save of one that fails, leaves a
-/// pair that doesn't go together, whose numbers may have gone to other files since: such ids are refused, and the
-/// drive is read again.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Pair {
-    pub(crate) next_usn: i64,
-    pub(crate) saved_at: i64,
-}
-
-impl From<&Meta> for Pair {
-    fn from(meta: &Meta) -> Pair {
-        Pair {
-            next_usn: meta.next_usn,
-            saved_at: meta.saved_at,
-        }
-    }
-}
 
 /// A two-way map between 128-bit file ids and record numbers in the index. The number of a file that is gone is
 /// given back, and the next new id takes it with a higher sequence number, so the index sees a new file there as it
