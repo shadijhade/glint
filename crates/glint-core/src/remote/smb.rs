@@ -17,6 +17,7 @@ use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream, ToSocketAddrs, UdpSocket};
+use std::path::Path;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
@@ -711,35 +712,62 @@ fn noted_file() -> Option<std::path::PathBuf> {
     crate::tools::data_dir().map(|d| d.join("shares.json"))
 }
 
+/// The servers noted, read from `file` the first time they are needed, to look one up or to note one: a note never
+/// starts from nothing, which would save over every server noted before.
+fn noted_servers<'a>(
+    all: &'a mut Option<HashMap<String, Noted>>,
+    file: Option<&Path>,
+) -> &'a mut HashMap<String, Noted> {
+    all.get_or_insert_with(|| file.map(read_noted).unwrap_or_default())
+}
+
+/// The servers `file` notes: none when there is no such file, or when it can't be read (which the crash log says).
+fn read_noted(file: &Path) -> HashMap<String, Noted> {
+    let read = match std::fs::read(file) {
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(io::Error::from),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return HashMap::new(),
+        Err(error) => Err(error),
+    };
+    read.unwrap_or_else(|error| {
+        crate::crash::note(format_args!(
+            "couldn't read the servers noted in {}: {error}",
+            file.display()
+        ));
+        HashMap::new()
+    })
+}
+
 fn noted(server: &str) -> Option<Noted> {
-    let mut all = lock(&NOTED);
-    let all = all.get_or_insert_with(|| {
-        noted_file()
-            .and_then(|f| std::fs::read(f).ok())
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default()
-    });
-    all.get(&server.to_lowercase()).cloned()
+    let file = noted_file();
+    noted_servers(&mut lock(&NOTED), file.as_deref())
+        .get(&server.to_lowercase())
+        .cloned()
 }
 
 fn note(server: &str, seen: Noted) {
-    let text = {
-        let mut all = lock(&NOTED);
-        let all = all.get_or_insert_with(Default::default);
-        if all.get(&server.to_lowercase()) == Some(&seen) {
-            return;
-        }
-        all.insert(server.to_lowercase(), seen);
-        serde_json::to_vec_pretty(&*all).ok()
-    };
-    if let (Some(file), Some(text)) = (noted_file(), text) {
-        let saved = file
-            .parent()
-            .map_or(Ok(()), std::fs::create_dir_all)
-            .and_then(|()| std::fs::write(&file, text));
-        if let Err(error) = saved {
-            crate::crash::note(format_args!("couldn't save what was seen of {server}: {error}"));
-        }
+    let file = noted_file();
+    note_in(&mut lock(&NOTED), file.as_deref(), server, seen);
+}
+
+/// Notes `seen` for `server` among `all`, and saves them all to `file` when that changed them. The caller holds
+/// `all`'s lock throughout, so the file is written in the order the notes were made.
+fn note_in(all: &mut Option<HashMap<String, Noted>>, file: Option<&Path>, server: &str, seen: Noted) {
+    let all = noted_servers(all, file);
+    let key = server.to_lowercase();
+    if all.get(&key) == Some(&seen) {
+        return;
+    }
+    all.insert(key, seen);
+    let Some(file) = file else { return };
+    let saved = serde_json::to_vec_pretty(&*all)
+        .map_err(io::Error::from)
+        .and_then(|text| {
+            file.parent()
+                .map_or(Ok(()), std::fs::create_dir_all)
+                .and_then(|()| crate::fsx::write_whole(file, &text))
+        });
+    if let Err(error) = saved {
+        crate::crash::note(format_args!("couldn't save what was seen of {server}: {error}"));
     }
 }
 
@@ -1246,6 +1274,42 @@ mod tests {
         });
         assert_eq!(signed.as_deref(), Ok(share));
         lock(&SIGNED_IN).remove(&share.to_lowercase());
+    }
+
+    #[test]
+    fn a_server_noted_before_any_was_looked_up_keeps_the_ones_noted_before() {
+        let dir = std::env::temp_dir().join(format!("glint-shares-noted-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("the temp folder is made");
+        let file = dir.join("shares.json");
+        let nas = Noted {
+            ip: "192.168.1.6".into(),
+            mac: "00:11:22:33:44:55".into(),
+            at: 1,
+        };
+        std::fs::write(
+            &file,
+            serde_json::to_vec(&HashMap::from([("nas".to_owned(), nas.clone())])).expect("json"),
+        )
+        .expect("the file is written");
+        // Nothing has looked a server up this run, so nothing has read the file yet.
+        let mut all = None;
+        let other = Noted {
+            ip: "192.168.1.7".into(),
+            mac: String::new(),
+            at: 2,
+        };
+        note_in(&mut all, Some(&file), "Other", other.clone());
+        let saved: HashMap<String, Noted> =
+            serde_json::from_slice(&std::fs::read(&file).expect("the file is there")).expect("it reads back");
+        assert_eq!(
+            saved,
+            HashMap::from([("nas".to_owned(), nas), ("other".to_owned(), other)])
+        );
+        // A file that isn't the list is never taken for one: nothing is noted from it.
+        std::fs::write(&file, b"{ not json").expect("the file is written");
+        assert!(read_noted(&file).is_empty());
+        assert!(read_noted(&dir.join("never-written.json")).is_empty());
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     /// A tab opening `share` with the password "wrong": its own sign-in, on a thread of its own.
