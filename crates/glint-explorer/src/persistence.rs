@@ -24,7 +24,9 @@ mod saver;
 mod settings_file;
 
 use error::SettingsPartError;
-pub use error::{NotChanged, SaveError};
+pub use error::{
+    ExportError, ExportFileError, NotChanged, ReadSettingsError, SaveError, SettingsFileError, WriteError,
+};
 use file::sweep_scratch;
 pub use file::{load_from, load_read_only, state_path, write_atomic};
 pub use saver::{Said, Saver};

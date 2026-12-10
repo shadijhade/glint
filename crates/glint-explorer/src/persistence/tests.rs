@@ -363,6 +363,34 @@ fn a_saver_whose_thread_cant_start_says_so_and_still_writes_on_quitting() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A saver whose thread can't start tells the app, which notes it in the crash log, and doesn't note it itself: it
+/// was noted twice. With nobody to tell, the saver notes it.
+#[test]
+fn a_saver_whose_thread_cant_start_is_noted_once() {
+    let dir = temp_dir("no-worker-noted");
+    // The crash log of this test process: the first to set one up has it.
+    glint_core::crash::install(&dir);
+    let log = || std::fs::read_to_string(dir.join("panics.log")).unwrap_or_default();
+    let told = format!("no threads left for {}", std::process::id());
+    let (asks, asked) = async_channel::bounded(1);
+    let _saver = Saver::start_on(dir.join(STATE_FILE), asks.downgrade(), |_| {
+        Err(std::io::Error::other(told.clone()))
+    });
+    assert!(
+        matches!(asked.try_recv(), Ok(Said::Failed(SaveError::NoWorker(_)))),
+        "told"
+    );
+    assert!(!log().contains(&told), "the app notes it: {}", log());
+    let unheard = format!("no threads and nobody to tell for {}", std::process::id());
+    let gone = asks.downgrade();
+    drop(asks);
+    let _saver = Saver::start_on(dir.join(STATE_FILE), gone, |_| {
+        Err(std::io::Error::other(unheard.clone()))
+    });
+    assert!(log().contains(&unheard), "{}", log());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The failures handed to [`show`], each as whether it says the state's folder couldn't be made.
 #[derive(Default)]
 struct Shown(Vec<bool>);
@@ -526,7 +554,7 @@ fn replacing_puts_the_files_labels_in_place_of_the_pcs() {
     }];
     let did = import_settings(&mut pc, &file, &[Part::Labels], true);
     assert_eq!(pc.settings.labels, labelled().settings.labels);
-    assert_eq!(did, vec!["2 labels".to_string()]);
+    assert_eq!(did, [took(Part::Labels, 2, 0)]);
 }
 
 #[test]
@@ -588,7 +616,7 @@ fn an_option_whose_value_doesnt_read_keeps_the_pcs_and_is_left_out() {
     assert_eq!(pc.settings.theme, Theme::Dark, "the PC's theme stays");
     assert_eq!(pc.settings.tile_size, TileSize::Large);
     assert!(pc.settings.show_hidden, "what reads is taken");
-    assert_eq!(did, ["the settings, 2 options left out"]);
+    assert_eq!(did, [took(Part::Settings, 1, 2)]);
     assert_eq!(
         file.count_of(Part::Settings),
         3,
@@ -632,7 +660,7 @@ fn damaged_labels_never_panic_and_what_is_kept_is_valid() {
     let did = import_settings(&mut pc, &file, &[Part::Labels], true);
     let kept: Vec<(&str, u32)> = pc.settings.labels.iter().map(|l| (l.name.as_str(), l.color)).collect();
     assert_eq!(kept, [("Max", 0xff_ffff), ("neg", 0), ("Ok", 0)]);
-    assert_eq!(did, ["3 labels, 2 left out"], "one has no name, one a name too long");
+    assert_eq!(did, [took(Part::Labels, 3, 2)], "one has no name, one a name too long");
     assert_eq!(pc.settings.labels[2].was, ["old"]);
     let mut pc = AppState::default();
     import_settings(
@@ -787,11 +815,7 @@ fn import_merges_chosen_parts_and_keeps_what_is_here() {
     let mut state = sample();
     // Only the chosen parts change.
     let did = import_settings(&mut state, &file, &[Part::Pinned], false);
-    assert_eq!(
-        did,
-        vec!["2 pinned folders, 1 left out".to_string()],
-        "a number is no place"
-    );
+    assert_eq!(did, [took(Part::Pinned, 2, 1)], "a number is no place");
     assert_eq!(
         state.pinned,
         vec![Location::from_path("C:\\Work"), Location::from_path("D:\\new")]
@@ -810,13 +834,13 @@ fn import_merges_chosen_parts_and_keeps_what_is_here() {
     // Settings: known and fitting options are taken; a wrong type and unknown ones are not.
     assert_eq!(state.settings.theme, Theme::Light);
     assert!(state.settings.show_hidden);
-    assert_eq!(did[0], "the settings");
+    assert_eq!(did[0], took(Part::Settings, 2, 0));
     assert_eq!(
         state.saved_searches.len(),
         2,
         "the same search in other letters isn't added twice"
     );
-    assert_eq!(did[1], "2 saved searches, 1 left out", "a search needs its words");
+    assert_eq!(did[1], took(Part::SavedSearches, 2, 1), "a search needs its words");
     assert_eq!(state.remotes.len(), 2, "an S3 bucket's connection isn't taken");
     assert_eq!(state.remotes[0].name, "A", "what's here is kept where both have it");
     let times: Vec<i64> = state.history.iter().map(|h| h.timestamp).collect();
@@ -830,15 +854,12 @@ fn import_merges_chosen_parts_and_keeps_what_is_here() {
     assert_eq!(state.visits.len(), 2);
     assert!(state.folder_views.contains_key("c:\\pics"));
     assert!(!state.folder_views.contains_key("c:\\noat"));
+    assert_eq!(did[2], took(Part::Remotes, 2, 1), "Glint no longer has S3 connections");
+    assert_eq!(did[3], took(Part::History, 2, 0));
+    assert_eq!(did[4], took(Part::Visits, 2, 1), "a count is a number");
     assert_eq!(
-        did[2], "2 connections, 1 left out",
-        "Glint no longer has S3 connections"
-    );
-    assert_eq!(did[3], "2 searches in the history");
-    assert_eq!(did[4], "2 folders remembered, 1 left out", "a count is a number");
-    assert_eq!(
-        did.last().map(String::as_str),
-        Some("1 folder view, 1 left out"),
+        did.last(),
+        Some(&took(Part::FolderViews, 1, 1)),
         "a view says when it was set"
     );
 
@@ -848,31 +869,12 @@ fn import_merges_chosen_parts_and_keeps_what_is_here() {
         state.pinned,
         vec![Location::from_path("c:\\work"), Location::from_path("D:\\new")]
     );
-    assert_eq!(
-        did,
-        vec!["the settings".to_string(), "2 pinned folders, 1 left out".to_string()]
-    );
+    assert_eq!(did, [took(Part::Settings, 2, 0), took(Part::Pinned, 2, 1)]);
 }
 
-/// What an import says it took is in the interface's language: every phrase comes from the catalog, which the
-/// pseudo-language marks with brackets. It was English whatever the language.
-#[test]
-fn what_an_import_took_is_said_in_the_language_shown() {
-    use glint_model::i18n::{Language, speaking};
-    let file = file_of(
-        r#"{"glint":"settings","version":1,"settings":{"theme":"purple","showHidden":true},"pinned":["D:\\a",7],
-            "savedSearches":[{"query":"x","folder":"E:\\"}],
-            "remotes":[{"id":"w","name":"W","kind":"smb","endpoint":"\\\\pc\\w"}],
-            "history":[{"query":"a","path":"C:\\","timestamp":900}],"visits":{"C:\\Work":{"count":9,"last":10}},
-            "folderViews":{"C:\\Pics":{"at":5,"view":"grid"}},"labels":{"labels":[{"name":"Red","color":1}]}}"#,
-    );
-    let did = speaking(Language::Pseudo, || {
-        import_settings(&mut AppState::default(), &file, &ALL_PARTS, true)
-    });
-    assert_eq!(did.len(), 8);
-    for said in &did {
-        assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
-    }
+/// What taking `part` took: `count` of its entries, and `left_out` others.
+fn took(part: Part, count: usize, left_out: usize) -> Took {
+    Took { part, count, left_out }
 }
 
 #[test]

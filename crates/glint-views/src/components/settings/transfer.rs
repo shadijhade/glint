@@ -5,9 +5,11 @@
 use super::backend::Backend;
 use super::widgets::{self, bad, good};
 use crate::kit::prelude::*;
-use crate::persistence::{self, ALL_PARTS, Part, SettingsFile};
+use crate::persistence::{
+    self, ALL_PARTS, ExportFileError, Part, ReadSettingsError, SettingsFile, SettingsFileError, Took, WriteError,
+};
 use crate::{core_bridge, t, theme};
-use glint_model::format::{format_count, format_date};
+use glint_model::format::{format_count, format_date, plural};
 use glint_model::paths::{base_name, into_text};
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -51,6 +53,109 @@ fn slot(part: Part) -> &'static str {
         Part::Visits => "visits",
         Part::FolderViews => "folder-views",
         Part::Labels => "labels",
+    }
+}
+
+/// What an import took of a part, in a few words in the interface's language, to be listed: "3 pinned folders, 1 left
+/// out".
+#[must_use]
+pub fn took_words(took: &Took) -> String {
+    let n = took.count;
+    let entries = match took.part {
+        Part::Settings => return settings_took(took.left_out),
+        Part::Labels => plural(n, "label"),
+        Part::Pinned => plural(n, "pinned folder"),
+        Part::SavedSearches => saved_searches(n),
+        Part::Remotes => plural(n, "connection"),
+        Part::History => searches_in_the_history(n),
+        Part::Visits => folders_remembered(n),
+        Part::FolderViews => plural(n, "folder view"),
+    };
+    match took.left_out {
+        0 => entries,
+        // For translators: what an import took of a part, and how many more it left out: "3 pinned folders, 1 left
+        // out".
+        left_out => t!(
+            "{entries}, {left_out} left out",
+            entries = entries,
+            left_out = format_count(left_out)
+        )
+        .to_string(),
+    }
+}
+
+/// What an import took of the Settings part: the options as one, and how many it left out.
+fn settings_took(left_out: usize) -> String {
+    match left_out {
+        // For translators: what an import took, first in a list such as "the settings, 3 pinned folders and 1
+        // connection".
+        0 => t!("the settings").to_string(),
+        left_out => t!("the settings, {options} left out", options = plural(left_out, "option")).to_string(),
+    }
+}
+
+/// How many saved searches an import took.
+fn saved_searches(n: usize) -> String {
+    let count = format_count(n);
+    if n == 1 {
+        t!("{n} saved search", n = count)
+    } else {
+        t!("{n} saved searches", n = count)
+    }
+    .to_string()
+}
+
+/// How many searches of the history an import took.
+fn searches_in_the_history(n: usize) -> String {
+    let count = format_count(n);
+    if n == 1 {
+        t!("{n} search in the history", n = count)
+    } else {
+        t!("{n} searches in the history", n = count)
+    }
+    .to_string()
+}
+
+/// How many of the folders the command palette ranks an import took.
+fn folders_remembered(n: usize) -> String {
+    let count = format_count(n);
+    if n == 1 {
+        t!("{n} folder remembered", n = count)
+    } else {
+        t!("{n} folders remembered", n = count)
+    }
+    .to_string()
+}
+
+/// Why the settings couldn't be exported, as the notice says it. Windows' words stay as Windows gave them.
+fn export_failed(why: &ExportFileError) -> SharedString {
+    match why {
+        ExportFileError::Encode(_) => t!("Glint couldn't write them out as text."),
+        ExportFileError::Write(WriteError::NoFolder) => t!("Couldn't write the settings file."),
+        ExportFileError::Write(
+            WriteError::MakeFolder { source, .. }
+            | WriteError::Write { source, .. }
+            | WriteError::Replace { source, .. },
+        ) => t!(
+            "Couldn't write the settings file: {reason}",
+            reason = source.to_string()
+        ),
+    }
+}
+
+/// Why a file couldn't be imported, as the notice says it. Windows' words stay as Windows gave them.
+fn import_failed(why: &ReadSettingsError) -> SharedString {
+    match why {
+        ReadSettingsError::Read { source, .. } => {
+            t!("Couldn't read the settings file: {reason}", reason = source.to_string())
+        }
+        ReadSettingsError::TooBig
+        | ReadSettingsError::NotText
+        | ReadSettingsError::Parse(SettingsFileError::NotSettings) => {
+            t!("That isn't a Glint settings file.")
+        }
+        ReadSettingsError::Parse(SettingsFileError::NotJson) => t!("That isn't a Glint settings file: it isn't JSON."),
+        ReadSettingsError::Parse(SettingsFileError::Newer) => t!("It's from a newer Glint: update this one first."),
     }
 }
 
@@ -151,7 +256,7 @@ impl Transfer {
                     t!("Exported Glint's settings"),
                     Some(into_text(&path).into()),
                 ),
-                Err(reason) => bad(window, cx, t!("Couldn't export the settings"), reason.to_string()),
+                Err(reason) => bad(window, cx, t!("Couldn't export the settings"), export_failed(&reason)),
             })
             .ok();
         })
@@ -173,7 +278,7 @@ impl Transfer {
             this.update_in(cx, |this, window, cx| {
                 match read {
                     Ok(file) => this.offer(path, file),
-                    Err(reason) => bad(window, cx, t!("Couldn't import it"), reason.to_string()),
+                    Err(reason) => bad(window, cx, t!("Couldn't import it"), import_failed(&reason)),
                 }
                 cx.notify();
             })
@@ -198,7 +303,8 @@ impl Transfer {
         let Some(mut working) = persistence::app(cx).cloned() else {
             return;
         };
-        let did = persistence::import_settings(&mut working, &incoming.file, &parts, replace);
+        let took = persistence::import_settings(&mut working, &incoming.file, &parts, replace);
+        let did: Vec<String> = took.iter().map(took_words).collect();
         // The live settings are the master copy (`state::update` keeps the saved state's in step), so the
         // imported ones go in through it; the rest of the saved state is replaced as imported.
         let settings = working.settings.clone();
@@ -369,6 +475,10 @@ impl Render for Transfer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::persistence::import_settings;
+    use crate::testing;
+    use glint_model::i18n::{Language, speaking};
+    use glint_model::store::AppState;
 
     #[test]
     fn iso_dates_parse_back_to_the_same_instant() {
@@ -399,5 +509,81 @@ mod tests {
         );
         assert_eq!(offer(r#"{"glint":"settings","version":1}"#), Vec::<Part>::new());
         assert_eq!(part_label(Part::Labels), "Labels");
+    }
+
+    /// A file with something of every part, and something left out of most.
+    fn every_part() -> SettingsFile {
+        SettingsFile::parse(
+            r#"{"glint":"settings","version":1,"settings":{"theme":"purple","showHidden":true},"pinned":["D:\\a",7],
+                "savedSearches":[{"query":"x","folder":"E:\\"},{"query":1}],
+                "remotes":[{"id":"w","name":"W","kind":"smb","endpoint":"\\\\pc\\w"}],
+                "history":[{"query":"a","path":"C:\\","timestamp":900}],"visits":{"C:\\Work":{"count":9,"last":10}},
+                "folderViews":{"C:\\Pics":{"at":5,"view":"grid"}},"labels":{"labels":[{"name":"Red","color":1}]}}"#,
+        )
+        .expect("parses")
+    }
+
+    #[test]
+    fn what_an_import_took_is_said_part_by_part() {
+        let _guard = testing::lock();
+        let took = import_settings(&mut AppState::default(), &every_part(), &ALL_PARTS, true);
+        let said: Vec<String> = speaking(Language::En, || took.iter().map(took_words).collect());
+        assert_eq!(
+            said,
+            [
+                "the settings, 1 option left out",
+                "1 label",
+                "1 pinned folder, 1 left out",
+                "1 saved search, 1 left out",
+                "1 connection",
+                "1 search in the history",
+                "1 folder remembered",
+                "1 folder view"
+            ]
+        );
+    }
+
+    /// What an import says it took is in the interface's language: every phrase comes from the catalog, which the
+    /// pseudo-language marks with brackets.
+    #[test]
+    fn what_an_import_took_is_said_in_the_language_shown() {
+        let _guard = testing::lock();
+        let took = import_settings(&mut AppState::default(), &every_part(), &ALL_PARTS, true);
+        let said: Vec<String> = speaking(Language::Pseudo, || took.iter().map(took_words).collect());
+        assert_eq!(said.len(), 8);
+        for said in &said {
+            assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
+        }
+    }
+
+    /// Why an export or an import failed is said in the interface's language, with Windows' words as Windows gave
+    /// them. It was the errors' English.
+    #[test]
+    fn why_an_export_or_an_import_failed_is_said_in_the_interfaces_language() {
+        let _guard = testing::lock();
+        let denied = || std::io::Error::from_raw_os_error(5);
+        let said = speaking(Language::Pseudo, || {
+            [
+                export_failed(&ExportFileError::Write(WriteError::Write {
+                    temp: "C:\\a.tmp".into(),
+                    source: denied(),
+                })),
+                export_failed(&ExportFileError::Write(WriteError::NoFolder)),
+                import_failed(&ReadSettingsError::Read {
+                    path: "C:\\a.json".into(),
+                    source: denied(),
+                }),
+                import_failed(&ReadSettingsError::TooBig),
+                import_failed(&ReadSettingsError::NotText),
+                import_failed(&ReadSettingsError::Parse(SettingsFileError::NotJson)),
+                import_failed(&ReadSettingsError::Parse(SettingsFileError::NotSettings)),
+                import_failed(&ReadSettingsError::Parse(SettingsFileError::Newer)),
+            ]
+        });
+        for said in &said {
+            assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
+        }
+        let windows = denied().to_string();
+        assert!(said[0].contains(&windows) && said[2].contains(&windows), "{said:?}");
     }
 }

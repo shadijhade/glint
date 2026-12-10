@@ -174,10 +174,11 @@ impl Saver {
             }
         }));
         if let Err(e) = spawned {
-            glint_core::crash::note(format_args!("couldn't start the saving thread: {e}"));
-            // Said once, as a write that failed is; the channel is new, so it has room.
-            if let Some(asks) = tell.upgrade() {
-                unheard(asks.try_send(Said::Failed(SaveError::NoWorker(e))), Unheard::Left);
+            // Said once, as a write that failed is; the channel is new, so it has room. The app notes what it is told
+            // in the crash log, so it is noted here only when nobody hears it.
+            match tell.upgrade() {
+                Some(asks) => unheard(asks.try_send(Said::Failed(SaveError::NoWorker(e))), Unheard::Left),
+                None => glint_core::crash::note(format_args!("couldn't start the saving thread: {e}")),
             }
         }
         Saver { to_worker, path }

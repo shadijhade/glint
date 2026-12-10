@@ -10,13 +10,28 @@ pub enum WriteError {
     NoFolder,
     /// The folder couldn't be made.
     #[error("couldn't make {}: {source}", .folder.display())]
-    MakeFolder { folder: PathBuf, source: std::io::Error },
+    MakeFolder {
+        /// The folder.
+        folder: PathBuf,
+        /// Why, in Windows' words.
+        source: std::io::Error,
+    },
     /// The temp file couldn't be written or flushed.
     #[error("couldn't write {}: {source}", .temp.display())]
-    Write { temp: PathBuf, source: std::io::Error },
+    Write {
+        /// The temp file, beside the target.
+        temp: PathBuf,
+        /// Why, in Windows' words.
+        source: std::io::Error,
+    },
     /// The temp file couldn't be renamed over the target, after every try.
     #[error("couldn't replace {}: {source}", .path.display())]
-    Replace { path: PathBuf, source: std::io::Error },
+    Replace {
+        /// The target.
+        path: PathBuf,
+        /// Why, in Windows' words.
+        source: std::io::Error,
+    },
 }
 
 /// Why a change to the saved state wasn't made ([`try_update_app`](super::try_update_app)). Nothing was changed.
@@ -96,7 +111,12 @@ pub enum SettingsFileError {
 pub enum ReadSettingsError {
     /// The file couldn't be looked at or read.
     #[error("couldn't read {}: {source}", .path.display())]
-    Read { path: PathBuf, source: std::io::Error },
+    Read {
+        /// The file.
+        path: PathBuf,
+        /// Why, in Windows' words.
+        source: std::io::Error,
+    },
     /// The file is bigger than any settings file.
     #[error("That isn't a Glint settings file")]
     TooBig,
