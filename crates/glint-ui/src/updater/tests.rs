@@ -99,6 +99,9 @@ pub(crate) struct Fake {
     pub(super) download_error: Mutex<Option<Failure>>,
     /// Whether a download asked to start part way takes up from there (a server that knows ranges).
     pub(super) ranges: Mutex<bool>,
+    /// Whether a download asked to start part way is answered with another part of the file (a proxy that gets
+    /// ranges wrong).
+    pub(super) wrong_part: Mutex<bool>,
     pub(super) metered: Mutex<bool>,
     asked: Mutex<Vec<String>>,
     /// Where each download was asked to start.
@@ -115,6 +118,7 @@ impl Fake {
             payload: Mutex::new(INSTALLER.to_vec()),
             download_error: Mutex::new(None),
             ranges: Mutex::new(true),
+            wrong_part: Mutex::new(false),
             metered: Mutex::new(false),
             asked: Mutex::new(Vec::new()),
             froms: Mutex::new(Vec::new()),
@@ -180,8 +184,12 @@ impl Source for Fake {
             0
         };
         let finished = self.finished.clone();
+        let wrong_part = from > 0 && *lock(&self.wrong_part);
         Box::pin(async move {
             let streamed = async {
+                if wrong_part {
+                    return Err(DownloadError::WrongPart);
+                }
                 sink(Piece::Start {
                     from: start as u64,
                     total: Some(payload.len() as u64),

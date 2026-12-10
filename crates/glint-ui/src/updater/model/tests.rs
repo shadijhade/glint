@@ -418,6 +418,39 @@ fn a_download_that_breaks_off_is_picked_up_where_it_stopped(cx: &mut TestAppCont
 }
 
 #[gpui_kit::test]
+fn a_server_that_answers_with_another_part_is_asked_for_the_whole_file_next(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    *lock(&rig.fake.download_error) = Some(Failure::Offline);
+    check(cx, &rig, true);
+    install(cx, &rig);
+    settle(cx, |cx| read(cx, &rig, |u| u.install_error().is_some()));
+    let part = rig.dir.join("work").join("Glint_0.99.0_x64-setup.exe.part");
+    let kept = std::fs::metadata(&part).expect("what came is kept").len();
+    // Asked for the rest, the server answers with another part of the file.
+    *lock(&rig.fake.download_error) = None;
+    *lock(&rig.fake.wrong_part) = true;
+    install(cx, &rig);
+    settle(cx, |cx| {
+        read(cx, &rig, |u| {
+            matches!(
+                u.install_error(),
+                Some(InstallError::Download(DownloadError::WrongPart))
+            )
+        })
+    });
+    assert!(!part.exists(), "what was kept can't be picked up");
+    // The next try asks for the whole file, and gets it.
+    install(cx, &rig);
+    settle(cx, |_| *rig.quit.borrow() == 1);
+    assert_eq!(lock(&rig.fake.froms).clone(), [0, kept, 0]);
+    let (path, _) = runs(&rig).remove(0);
+    assert_eq!(std::fs::read(path).expect("the file"), INSTALLER);
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
 fn a_server_that_sends_it_whole_again_is_taken_from_the_start(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);

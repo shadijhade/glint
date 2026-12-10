@@ -1429,12 +1429,13 @@ impl Ending {
         if !tickets.is_current(ticket) {
             return None;
         }
-        // What came is kept, to be picked up from there, unless nothing came or more than any installer holds.
-        let unwanted = match received {
-            Some(0) => true,
-            Some(_) => matches!(downloaded, Err(DownloadError::Save(PartError::TooBig))),
-            None => false,
-        };
+        // What came is kept, to be picked up from there, unless nothing came, more than any installer holds, or the
+        // server answered with another part of the file, which picking up from there would get again.
+        let unwanted = received == Some(0)
+            || matches!(
+                downloaded,
+                Err(DownloadError::Save(PartError::TooBig) | DownloadError::WrongPart)
+            );
         if unwanted {
             tickets.write(ticket, || remove_download(&part))?;
         }
