@@ -107,10 +107,9 @@ async fn in_lane<T: Send + 'static>(
     result?
 }
 
-/// Compress to zip: `paths` (files and folders on disk) into a new zip in `folder` named `name`,
-/// numbered like Explorer's if it's taken ("photos (2).zip"), with progress. Cancel (the tab `lane`)
-/// or a failure leaves nothing behind; files that can't be read are left out and reported. The
-/// zip is `paths[0]` of what comes back.
+/// Compresses `paths` (files and folders on disk) into a new archive of `format` in `folder` named `name`, numbered
+/// like Explorer's if it's taken ("photos (2).zip"), with progress. Cancel (the tab `lane`) or a failure leaves nothing
+/// behind, and files that can't be read are left out and reported. The archive is `paths[0]` of what comes back.
 ///
 /// # Errors
 ///
@@ -121,14 +120,13 @@ pub async fn archive_compress(
     folder: String,
     name: String,
     lane: String,
-    format: Option<compress::Format>,
+    format: compress::Format,
     password: Option<String>,
     on_progress: Channel<StageProgress>,
 ) -> Result<Staged, Error> {
     if is_read_only(&folder) || paths.iter().any(|p| is_inside(p)) {
         return Err(fsx::Error::ReadOnlyArchive.into());
     }
-    let format = format.unwrap_or(compress::Format::Zip);
     if password.is_some() && format == compress::Format::TarZst {
         return Err(Error::TarPassword);
     }

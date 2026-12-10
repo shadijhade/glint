@@ -357,7 +357,7 @@ impl Source for CoreSource {
             request.folder,
             request.name,
             lane.to_string(),
-            Some(format),
+            format,
             request.password,
             progress_channel(progress),
         ));
