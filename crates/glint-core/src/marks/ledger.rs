@@ -30,17 +30,53 @@ fn stamp(m: &std::fs::Metadata) -> Option<Stamp> {
 /// without the other process's lines.
 const SWAP_GAP: Duration = Duration::from_millis(200);
 
-/// The file's lines (at most `LEDGER_MAX_BYTES`, `read_ledger`: a line cut short is left out) and the stamp of the file
-/// they come from. A file that isn't there holds none, after up to [`SWAP_GAP`] of looking again when it `was_there`
-/// at the last read; one that can't be read is None.
-fn read_file(path: &Path, was_there: bool) -> Option<(Option<Stamp>, Vec<Line>)> {
+/// Why the ledger couldn't be saved.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// Its file would hold more than is read of it, or already does (a version without the cap wrote it). Writing
+    /// would lose lines, so the changes since it was read are dropped.
+    #[error("its file would be bigger than Glint reads")]
+    TooBig,
+    /// Its file couldn't be written, or removed once it held no line.
+    #[error(transparent)]
+    Write(#[from] std::io::Error),
+}
+
+impl Error {
+    /// The kind of I/O error it is: `FileTooLarge` for [`Error::TooBig`].
+    #[must_use]
+    pub fn kind(&self) -> std::io::ErrorKind {
+        match self {
+            Error::TooBig => std::io::ErrorKind::FileTooLarge,
+            Error::Write(e) => e.kind(),
+        }
+    }
+}
+
+/// What a read of the file gave.
+struct FileRead {
+    /// The stamp of the file the lines come from; None: it wasn't there.
+    stamp: Option<Stamp>,
+    lines: Vec<Line>,
+    /// It holds more than was read.
+    cut: bool,
+}
+
+/// The file's lines, from at most `max` bytes of it (`read_ledger`: a line cut short is left out), the stamp of the
+/// file they come from, and whether it holds more. A file that isn't there holds none, after up to [`SWAP_GAP`] of
+/// looking again when it `was_there` at the last read; one that can't be read is None.
+fn read_file(path: &Path, was_there: bool, max: usize) -> Option<FileRead> {
     let give_up = Instant::now() + if was_there { SWAP_GAP } else { Duration::ZERO };
     let f = loop {
         match std::fs::File::open(path) {
             Ok(f) => break f,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 if Instant::now() >= give_up {
-                    return Some((None, Vec::new()));
+                    return Some(FileRead {
+                        stamp: None,
+                        lines: Vec::new(),
+                        cut: false,
+                    });
                 }
                 std::thread::sleep(Duration::from_millis(1));
             }
@@ -51,8 +87,18 @@ fn read_file(path: &Path, was_there: bool) -> Option<(Option<Stamp>, Vec<Line>)>
     // check reads again.
     let stamp = f.metadata().ok().as_ref().and_then(stamp);
     let mut bytes = Vec::new();
-    f.take(LEDGER_MAX_BYTES as u64 + 1).read_to_end(&mut bytes).ok()?;
-    Some((stamp, read_ledger(&String::from_utf8_lossy(&bytes))))
+    f.take((max as u64).saturating_add(1)).read_to_end(&mut bytes).ok()?;
+    let cut = bytes.len() > max;
+    if cut {
+        // Up to the last line end within `max`: the line it cuts is left out.
+        let end = bytes.iter().rposition(|b| *b == b'\n').unwrap_or(0);
+        bytes.truncate(end);
+    }
+    Some(FileRead {
+        stamp,
+        lines: read_ledger(&String::from_utf8_lossy(&bytes)),
+        cut,
+    })
 }
 
 /// True while the shared ledger holds no line: readers then don't lock it at all.
@@ -87,6 +133,10 @@ pub struct Ledger {
     touched: HashMap<String, Option<Line>>,
     /// How many times the file was read (the tests' seam for "didn't read it again").
     reads: usize,
+    /// The most of the file that is read, and so the most it is written to hold (`LEDGER_MAX_BYTES`).
+    max: usize,
+    /// The file holds more than is read of it: writing it would lose what wasn't read.
+    cut: bool,
 }
 
 fn is_away(line: &Line) -> bool {
@@ -105,6 +155,11 @@ impl Ledger {
     /// Reads the file (at most `LEDGER_MAX_BYTES`, `read_ledger`). No file, or one that doesn't read: empty.
     #[must_use]
     pub fn open(path: Option<PathBuf>) -> Ledger {
+        Ledger::open_capped(path, LEDGER_MAX_BYTES)
+    }
+
+    /// [`open`](Ledger::open), reading at most `max` bytes of the file and writing it to hold at most as many.
+    fn open_capped(path: Option<PathBuf>, max: usize) -> Ledger {
         let mut ledger = Ledger {
             path,
             lines: HashMap::new(),
@@ -116,6 +171,8 @@ impl Ledger {
             stamp: None,
             touched: HashMap::new(),
             reads: 0,
+            max,
+            cut: false,
         };
         ledger.reload();
         ledger
@@ -126,11 +183,12 @@ impl Ledger {
     fn reload(&mut self) {
         let Some(path) = self.path.clone() else { return };
         self.reads += 1;
-        let Some((stamp, read)) = read_file(&path, self.stamp.is_some()) else {
+        let Some(read) = read_file(&path, self.stamp.is_some(), self.max) else {
             return;
         };
-        self.stamp = stamp;
-        self.lines = read.into_iter().map(|l| (path_key(&l.name), l)).collect();
+        self.stamp = read.stamp;
+        self.cut = read.cut;
+        self.lines = read.lines.into_iter().map(|l| (path_key(&l.name), l)).collect();
         for (k, line) in &self.touched {
             match line {
                 Some(l) => {
@@ -327,33 +385,47 @@ impl Ledger {
     ///
     /// # Errors
     ///
-    /// When the ledger's file can't be written, or removed once it has no line.
-    pub fn save(&mut self) -> std::io::Result<()> {
+    /// [`Error::TooBig`] when the file would hold more than is read of it, or already does: the changes since it
+    /// was read are dropped then, so what is held is what the file holds. [`Error::Write`] when the file can't be
+    /// written, or removed once it has no line.
+    pub fn save(&mut self) -> Result<(), Error> {
         if !self.changed {
             return Ok(());
         }
         // Known limit: a write by another process between this read and our write is lost. A lock file would close the
         // gap, if it matters.
         self.refresh();
-        if let Some(path) = &self.path {
+        if let Some(path) = self.path.clone() {
             let lines: Vec<Line> = self.lines.values().cloned().collect();
             let text = write_ledger(&lines);
+            // A file that can't be read back whole would lose its last lines at the next read and save.
+            if self.cut || text.len() > self.max {
+                self.forget_changes();
+                return Err(Error::TooBig);
+            }
             if text.is_empty() {
-                match std::fs::remove_file(path) {
-                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+                match std::fs::remove_file(&path) {
+                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
                     _ => {}
                 }
             } else {
                 if let Some(folder) = path.parent() {
                     std::fs::create_dir_all(folder)?;
                 }
-                crate::write_whole(path, text.as_bytes())?;
+                crate::write_whole(&path, text.as_bytes())?;
             }
         }
         self.changed = false;
         self.touched.clear();
         self.stamp = self.path.as_deref().and_then(stamp_of);
         Ok(())
+    }
+
+    /// Drops what this process changed since the file was read, and reads it again.
+    fn forget_changes(&mut self) {
+        self.touched.clear();
+        self.changed = false;
+        self.reload();
     }
 
     /// [`save`](Ledger::save) for callers that carry on without the marks being written: the failure is logged.
@@ -591,6 +663,47 @@ mod tests {
         assert_eq!(a.reads, before + 1);
         assert_eq!(a.lines().count(), 1);
         let _ = Ledger::open(Some(file));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A file written past what is read of it would lose its last lines at the next read and save.
+    #[test]
+    fn a_change_that_would_fill_the_file_past_what_is_read_is_refused_and_forgotten() {
+        let d = dir("full");
+        let file = d.join("marks.jsonl");
+        let mut l = Ledger::open_capped(Some(file.clone()), 300);
+        put_and_save(&file, &mut l, "C:\\one");
+        let before = std::fs::read(&file).unwrap();
+        let long = format!("C:\\{}", "x".repeat(300));
+        l.put(&long, &red(), Why::Shut, 2);
+        l.take("C:\\one");
+        assert!(matches!(l.save(), Err(Error::TooBig)));
+        assert_eq!(std::fs::read(&file).unwrap(), before, "the file is as it was");
+        assert_eq!(names(&l), ["C:\\one"], "what is held is what the file holds");
+        put_and_save(&file, &mut l, "C:\\two");
+        assert_eq!(names(&Ledger::open_capped(Some(file), 300)), ["C:\\one", "C:\\two"]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A version without the cap could write more than is read: what wasn't read is never written over.
+    #[test]
+    fn a_file_bigger_than_is_read_is_never_written_over() {
+        let d = dir("big");
+        let file = d.join("marks.jsonl");
+        let mut whole = Ledger::open(Some(file.clone()));
+        for n in 0..8 {
+            whole.put(&format!("C:\\item{n}"), &red(), Why::Shut, 1);
+        }
+        whole.save().unwrap();
+        let before = std::fs::read(&file).unwrap();
+        assert!(before.len() > 300);
+        let mut cut = Ledger::open_capped(Some(file.clone()), 300);
+        let read = cut.lines().count();
+        assert!(read > 0 && read < 8, "{read} lines read");
+        cut.take("C:\\item0");
+        assert!(matches!(cut.save(), Err(Error::TooBig)));
+        assert_eq!(std::fs::read(&file).unwrap(), before, "every line is still in the file");
+        assert_eq!(cut.lines().count(), read);
         let _ = std::fs::remove_dir_all(&d);
     }
 
