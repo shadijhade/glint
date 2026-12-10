@@ -3,6 +3,7 @@
 
 use super::event::{CloudPin, CompressFormat, MenuEvent};
 use super::spec::{Command, Entry, Node, Run, Task};
+use crate::explorer::JobKind;
 
 impl Run {
     /// A stable key for what choosing this does ("do:extract-here"), for the tests to find a row by whatever its
@@ -108,13 +109,10 @@ fn event_key(event: &MenuEvent) -> Option<String> {
         MenuEvent::RevealInFileExplorer { .. } => "do:reveal-in-file-explorer",
         MenuEvent::RevealArchive { .. } => "do:reveal-archive",
         MenuEvent::SearchText { .. } => "do:search-text",
-        MenuEvent::CopyToOtherPane { moving, .. } => {
-            if *moving {
-                "do:move-other"
-            } else {
-                "do:copy-other"
-            }
-        }
+        MenuEvent::CopyToOtherPane { kind, .. } => match kind {
+            JobKind::Move => "do:move-other",
+            JobKind::Copy => "do:copy-other",
+        },
         MenuEvent::Compare { .. } => "do:compare",
         MenuEvent::EditTags { .. } => "do:edit-tags",
         MenuEvent::SetLabel { .. } => "do:label",
@@ -161,13 +159,10 @@ fn event_key(event: &MenuEvent) -> Option<String> {
         MenuEvent::RemoveConnection { .. } => "do:remove-connection",
         MenuEvent::Unblock { .. } => "do:unblock",
         MenuEvent::CopyTextIn { .. } => "do:copy-text-in",
-        MenuEvent::ChooseSendTo { moving, .. } => {
-            if *moving {
-                "do:move-to-choose"
-            } else {
-                "do:copy-to-choose"
-            }
-        }
+        MenuEvent::ChooseSendTo { kind, .. } => match kind {
+            JobKind::Move => "do:move-to-choose",
+            JobKind::Copy => "do:copy-to-choose",
+        },
     };
     Some(key.to_string())
 }

@@ -4,6 +4,7 @@
 use super::super::commands::{Command, Inputs, Listing, Run, Selection, actions, all};
 use crate::actions as keys;
 use crate::components::menus::{CompressFormat, MenuEvent};
+use crate::explorer::JobKind;
 use crate::explorer::fake::{file, folder};
 use glint_core::openers::Opener;
 use glint_model::location::Location;
@@ -147,14 +148,14 @@ fn the_other_pane_gets_copies_and_moves_of_the_selection() {
         menu_event(find(&commands, "copy-other").unwrap()),
         MenuEvent::CopyToOtherPane {
             paths: both.clone(),
-            moving: false
+            kind: JobKind::Copy
         }
     );
     assert_eq!(
         menu_event(find(&commands, "move-other").unwrap()),
         MenuEvent::CopyToOtherPane {
             paths: both,
-            moving: true
+            kind: JobKind::Move
         }
     );
     assert!(matches!(&find(&commands, "open-here").unwrap().run, Run::Navigate(p) if p.text() == "D:\\Elsewhere"));

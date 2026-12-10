@@ -2,6 +2,7 @@
 
 use super::tests::*;
 use super::*;
+use crate::explorer::JobKind;
 use glint_model::entries::attr;
 
 fn paths() -> Vec<PathBuf> {
@@ -41,14 +42,14 @@ fn each_heading_has_only_choose_a_folder() {
         section(&items, 0)[0].run,
         Run::Ask(MenuEvent::ChooseSendTo {
             paths: paths(),
-            moving: true
+            kind: JobKind::Move
         })
     );
     assert_eq!(
         section(&items, 1)[0].run,
         Run::Ask(MenuEvent::ChooseSendTo {
             paths: paths(),
-            moving: false
+            kind: JobKind::Copy
         })
     );
 }

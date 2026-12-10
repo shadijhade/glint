@@ -5,6 +5,7 @@ use super::{ActionMaker, Command, Inputs, Kind, Run, describe_keys, shortcut_of}
 use crate::actions;
 use crate::components::menus::kinds::is_marks_file;
 use crate::components::menus::{CompressFormat, MenuEvent};
+use crate::explorer::JobKind;
 use crate::kit::prelude::*;
 use crate::t;
 use glint_model::entries::{FileEntry, is_archive_file, is_archived};
@@ -228,7 +229,7 @@ pub(super) fn to_the_other_pane(inputs: &Inputs, place: &Place) -> Vec<Command> 
             IconName::CopyPlus,
             MenuEvent::CopyToOtherPane {
                 paths: inputs.selected.clone(),
-                moving: false,
+                kind: JobKind::Copy,
             },
         ));
     }
@@ -239,7 +240,7 @@ pub(super) fn to_the_other_pane(inputs: &Inputs, place: &Place) -> Vec<Command> 
             IconName::FolderOutput,
             MenuEvent::CopyToOtherPane {
                 paths: inputs.selected.clone(),
-                moving: true,
+                kind: JobKind::Move,
             },
         ));
     }

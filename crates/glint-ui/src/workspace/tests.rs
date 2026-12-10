@@ -967,7 +967,7 @@ fn choosing_where_items_go_says_why_the_picker_failed(cx: &mut TestAppContext) {
     pickers::fake::answer_with(vec![Err(PickerError::Unanswered(RecvError))]);
     let event = MenuEvent::ChooseSendTo {
         paths: vec![PathBuf::from("C:\\Work\\scan.png")],
-        moving: true,
+        kind: explorer::JobKind::Move,
     };
     visual.update(|window, cx| workspace.update(cx, |_, cx| Workspace::menu_command(&event, window, cx)));
     visual.run_until_parked();

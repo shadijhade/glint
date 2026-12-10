@@ -4,7 +4,7 @@ use super::{Cloud, Facts, TEXT_PICTURES, entry_node, is_program, path_text};
 use crate::components::menus::kinds::{can_rotate, can_wallpaper, is_picture_file, on_disk};
 use crate::components::menus::spec::{Command, Entry, Node, Task, separator, when};
 use crate::components::menus::{CloudPin, CompressFormat, MenuEvent, quick, send_to};
-use crate::explorer::is_disk_image;
+use crate::explorer::{JobKind, is_disk_image};
 use crate::kit::prelude::*;
 use crate::t;
 use glint_model::entries::{FileEntry, is_archive_file, is_online_only, is_recycled};
@@ -460,7 +460,7 @@ impl Facts<'_> {
                     IconName::CopyPlus,
                     MenuEvent::CopyToOtherPane {
                         paths: self.target_paths(),
-                        moving: false,
+                        kind: JobKind::Copy,
                     },
                 )
                 .disabled_because(!other, why_no_other.as_ref())
@@ -475,7 +475,7 @@ impl Facts<'_> {
                     IconName::FolderOutput,
                     MenuEvent::CopyToOtherPane {
                         paths: self.target_paths(),
-                        moving: true,
+                        kind: JobKind::Move,
                     },
                 )
                 .disabled_because(!other || fixed, if other { why_fixed } else { why_no_other }.as_ref())

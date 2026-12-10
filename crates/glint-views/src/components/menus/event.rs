@@ -6,6 +6,7 @@
 //! done by the menus themselves.
 
 use crate::dialogs::batch_rename::Item;
+use crate::explorer::JobKind;
 pub use glint_model::archives::CompressFormat;
 use glint_model::location::Location;
 use std::path::PathBuf;
@@ -85,7 +86,7 @@ pub enum MenuEvent {
     SearchText { folder: String },
 
     /// "Copy to the other pane" / "Move to the other pane".
-    CopyToOtherPane { paths: Vec<PathBuf>, moving: bool },
+    CopyToOtherPane { paths: Vec<PathBuf>, kind: JobKind },
     /// "Compare…" two files: left then right as the panes have them.
     Compare { left: String, right: String },
 
@@ -163,5 +164,5 @@ pub enum MenuEvent {
     /// "Copy the text in it": the text Windows reads in a picture, to the clipboard.
     CopyTextIn { path: String },
     /// "Choose a folder…" under "Move or copy to": asks where these items go.
-    ChooseSendTo { paths: Vec<PathBuf>, moving: bool },
+    ChooseSendTo { paths: Vec<PathBuf>, kind: JobKind },
 }
