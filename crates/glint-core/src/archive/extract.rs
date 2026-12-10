@@ -393,11 +393,11 @@ mod tests {
         let crc = io::Error::other(sevenz_rust2::Error::ChecksumVerificationFailed);
         assert!(matches!(read_failure(&crc), Failure::Damaged(Damage::Checksum)));
         // Data a decompressor refuses is damage, with its complaint kept.
-        let corrupt = io::Error::new(io::ErrorKind::InvalidData, "corrupt deflate stream");
+        let complaint = "corrupt deflate stream";
+        let failure = read_failure(&io::Error::new(io::ErrorKind::InvalidData, complaint));
         assert!(
-            matches!(read_failure(&corrupt), Failure::Damaged(Damage::EntryUndecompressable(why)) if why.contains("corrupt deflate stream")),
-            "{:?}",
-            read_failure(&corrupt)
+            matches!(&failure, Failure::Damaged(Damage::EntryUndecompressable(why)) if why.contains(complaint)),
+            "{failure:?}"
         );
     }
 

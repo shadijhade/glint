@@ -1458,8 +1458,9 @@ fn reads_a_packages_uncompressed_files_from_next_to_it() {
         Purpose::Preview,
     )
     .unwrap_err();
+    let named = "PFiles\\Contoso App\\bin\\tool.dll";
     assert!(
-        matches!(&error, Failure::Unreadable(Unreadable::SourceMissing(shown)) if shown == "PFiles\\Contoso App\\bin\\tool.dll"),
+        matches!(&error, Failure::Unreadable(Unreadable::SourceMissing(shown)) if shown == named),
         "{error}"
     );
 }
