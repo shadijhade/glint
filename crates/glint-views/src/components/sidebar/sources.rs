@@ -133,7 +133,7 @@ impl Sources {
                                 .into_iter()
                                 .filter_map(|e| e.path.map(glint_model::paths::into_text)),
                         ),
-                        FindEvent::Error { message } => return Err(CoreError::Failed(message)),
+                        FindEvent::Error(error) => return Err(CoreError::failed(error)),
                         FindEvent::Finished { .. } => break,
                         FindEvent::Started { .. } | FindEvent::Marked(_) => {}
                     }

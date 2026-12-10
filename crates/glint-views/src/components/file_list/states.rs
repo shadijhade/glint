@@ -1,7 +1,7 @@
 //! What the list says when it has no rows to draw: loading, errors, folders Windows keeps closed, empty folders.
 
 use super::{Archive, FileList, FileListEvent, FindInfo, Source, TabView};
-use crate::explorer::{Explorer, LoadState, TabId, Wider};
+use crate::explorer::{Explorer, FindError, LoadState, TabId, Wider};
 use crate::kit::prelude::*;
 use crate::theme::Tokens;
 use crate::{i18n, state, t, theme};
@@ -17,8 +17,8 @@ impl FileList {
     /// The message over the list when there is nothing to list, or None when the rows speak for themselves.
     pub(super) fn state_view(view: &TabView, t: &Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
         if let Some(find) = &view.find {
-            if !find.error.is_empty() {
-                return Some(Self::search_failed(view, find, t, cx));
+            if let Some(error) = &find.error {
+                return Some(Self::search_failed(view, find, error, t, cx));
             }
             if find.running && view.rows.is_empty() {
                 return Some(Self::busy(t, t!("Searching…"), "file-list-searching", cx));
@@ -40,21 +40,26 @@ impl FileList {
         Self::load_view(view, t, cx)
     }
 
-    /// The search failed: the engine's own words, and a button to try again.
-    fn search_failed(view: &TabView, find: &FindInfo, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+    /// The search failed: why, in the interface's language, and a button to try again.
+    fn search_failed(
+        view: &TabView,
+        find: &FindInfo,
+        error: &FindError,
+        t: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let (tab, query, scope, flat) = (view.id, find.query.clone(), find.scope.clone(), find.flat);
         centered(t, "file-list-search-failed")
             .role(Role::Alert)
             .aria_label(t!("The search failed"))
             .child(icon(IconName::TriangleAlert).size(rems(1.5)).text_color(t.destructive))
             .child(title(t, t!("The search failed")))
-            // The engine's own words, as they are.
             .child(
                 div()
                     .max_w_full()
                     .font_family(theme::mono_font(cx))
                     .text_size(theme::size::XS)
-                    .child(find.error.clone()),
+                    .child(error.to_string()),
             )
             .child(
                 Button::new("file-list-search-try-again")

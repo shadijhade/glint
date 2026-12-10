@@ -41,7 +41,7 @@ use crate::components::seen_listing::SeenListing;
 use crate::components::shown;
 use crate::components::{disk_usage, time_machine};
 use crate::explorer::{
-    self, Comparison, Explorer, ExplorerEvent, FindRun, LoadState, NoAccess, Rows, Selection, TabId,
+    self, Comparison, Explorer, ExplorerEvent, FindError, FindRun, LoadState, NoAccess, Rows, Selection, TabId,
 };
 use crate::kit::prelude::*;
 use crate::theme::{self, Tokens};
@@ -161,7 +161,8 @@ pub(crate) struct FindInfo {
     pub scope: Location,
     /// The names or the files' contents are still being searched.
     pub running: bool,
-    pub error: String,
+    /// Why the search failed, worded where it is shown.
+    pub error: Option<Arc<FindError>>,
     pub skipped: Vec<String>,
     pub inside: InsideInfo,
 }

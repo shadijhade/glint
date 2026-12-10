@@ -5,39 +5,90 @@ use crate::marks::is_marks_term;
 use crate::terms::terms;
 use crate::values::{age, range, seconds, size, taken, whole};
 
-/// A malformed filter. Its text is shown to the user and gives the term and the expected syntax.
+/// Marks a text for the translators' catalog, as glint-model's macro of the same name does, because this crate is
+/// below glint-model. It evaluates to the text, and `node scripts/i18n.mjs` lists it.
+macro_rules! english {
+    ($text:literal) => {
+        $text
+    };
+}
+
+/// A malformed filter. Its text is shown to the user and gives the term and the expected syntax. Display gives it in
+/// English; a window says it in its own language from [`QueryError::template`] and [`QueryError::term`].
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum QueryError {
     /// `label:` with no label.
-    #[error("“label:”: give a label, like label:important or label:red;orange")]
+    #[error("{}", self.english())]
     NoLabel,
     /// `tag:` with no tag.
-    #[error("“tag:”: give a tag, like tag:work or tag:red;blue")]
+    #[error("{}", self.english())]
     NoTag,
     /// `comment:` with no word.
-    #[error("“comment:”: give a word, like comment:invoice or comment:\"second draft\"")]
+    #[error("{}", self.english())]
     NoComment,
     /// `path:` with no path.
-    #[error("“path:”: give part of a folder or file path, like path:Users\\me")]
+    #[error("{}", self.english())]
     NoPath,
     /// A `has:` term that names no kind of mark, with the term.
-    #[error("“{0}”: has: takes label, tag, comment or mark")]
+    #[error("{}", self.english())]
     Has(String),
     /// A `size:` term that isn't a size, with the term.
-    #[error("“{0}”: a size goes like size:>10mb or size:<=1gb")]
+    #[error("{}", self.english())]
     Size(String),
     /// A `dm:` term that isn't a time, with the term.
-    #[error("“{0}”: a time goes like dm:7d (the last 7 days) or dm:>1y (before that)")]
+    #[error("{}", self.english())]
     Modified(String),
     /// A `width:` or `height:` term that isn't a number of pixels, with the term.
-    #[error("“{0}”: pixels go like width:>1920 or height:<=1080")]
+    #[error("{}", self.english())]
     Pixels(String),
     /// A `duration:` term that isn't a length, with the term.
-    #[error("“{0}”: a length goes like duration:>5m, duration:<30s or duration:>1:30")]
+    #[error("{}", self.english())]
     Duration(String),
     /// A `taken:` term that isn't a date, with the term.
-    #[error("“{0}”: a date goes like taken:2024, taken:2024-06-15, taken:>2023-06 or taken:7d")]
+    #[error("{}", self.english())]
     Date(String),
+}
+
+impl QueryError {
+    /// The text in English, with `{term}` where [`QueryError::term`] goes: the catalog's key for it.
+    #[must_use]
+    pub fn template(&self) -> &'static str {
+        match self {
+            Self::NoLabel => english!("“label:”: give a label, like label:important or label:red;orange"),
+            Self::NoTag => english!("“tag:”: give a tag, like tag:work or tag:red;blue"),
+            Self::NoComment => english!("“comment:”: give a word, like comment:invoice or comment:\"second draft\""),
+            Self::NoPath => english!("“path:”: give part of a folder or file path, like path:Users\\me"),
+            Self::Has(_) => english!("“{term}”: has: takes label, tag, comment or mark"),
+            Self::Size(_) => english!("“{term}”: a size goes like size:>10mb or size:<=1gb"),
+            Self::Modified(_) => english!("“{term}”: a time goes like dm:7d (the last 7 days) or dm:>1y (before that)"),
+            Self::Pixels(_) => english!("“{term}”: pixels go like width:>1920 or height:<=1080"),
+            Self::Duration(_) => {
+                english!("“{term}”: a length goes like duration:>5m, duration:<30s or duration:>1:30")
+            }
+            Self::Date(_) => {
+                english!("“{term}”: a date goes like taken:2024, taken:2024-06-15, taken:>2023-06 or taken:7d")
+            }
+        }
+    }
+
+    /// The term the text quotes, as it was typed. Empty for the four whose text quotes their filter's name instead.
+    #[must_use]
+    pub fn term(&self) -> &str {
+        match self {
+            Self::NoLabel | Self::NoTag | Self::NoComment | Self::NoPath => "",
+            Self::Has(term)
+            | Self::Size(term)
+            | Self::Modified(term)
+            | Self::Pixels(term)
+            | Self::Duration(term)
+            | Self::Date(term) => term,
+        }
+    }
+
+    /// [`QueryError::template`] with the term in it.
+    fn english(&self) -> String {
+        self.template().replace("{term}", self.term())
+    }
 }
 
 /// A query as `parse` reads it.

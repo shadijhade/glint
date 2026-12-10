@@ -84,7 +84,7 @@ fn the_flat_view_lists_every_file_below_the_folder_and_no_folder(cx: &mut TestAp
     names.sort();
     assert_eq!(names, ["huge.bin", "mid.txt", "small.txt", "top.txt", "تقرير.pdf"]);
     let run = r.run_of(cx).expect("the flat view is a run");
-    assert!(run.flat && run.query.is_empty() && !run.running && run.error.is_empty());
+    assert!(run.flat && run.query.is_empty() && !run.running && run.error.is_none());
     assert_eq!(run.scope, Location::parse("C:\\"));
     // What the engine was asked: every file, from the folder, with nothing to rank or to mistype.
     let call = r.disk.finds().pop().expect("a listing was asked for");
@@ -268,7 +268,7 @@ fn a_listing_that_fails_says_so_and_leaving_it_goes_back_to_the_folder(cx: &mut 
     r.disk.refuse_next_find("fd is gone");
     r.toggle(cx);
     let run = r.run_of(cx).expect("a run");
-    assert!(run.flat && run.error == "fd is gone" && run.entries.is_empty());
+    assert!(run.flat && fd_said(&run) == Some("fd is gone") && run.entries.is_empty());
     r.toggle(cx);
     assert!(r.run_of(cx).is_none());
     assert_eq!(r.names(cx), ["a", "b", "top.txt"]);

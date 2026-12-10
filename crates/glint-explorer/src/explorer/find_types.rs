@@ -36,7 +36,7 @@ pub struct Matching {
 pub use glint_core::find::Engine as FindEngine;
 
 /// One thing a running search says.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Debug)]
 pub enum Found {
     /// Who answers.
     Started {
@@ -48,9 +48,9 @@ pub enum Found {
     /// The paths of the batch that comes next (or came) that were found by a comment or a tag, each with the bits
     /// the index flagged it with (`HIT_BY_COMMENT` 2, `HIT_BY_TAG` 4). Only a search with `marks` says it.
     Marked(Vec<(String, u8)>),
-    /// The search failed (a bad filter, fd could not start, instant search stopped partway…). It is the search's
-    /// last word, and what was found so far is dropped.
-    Error(String),
+    /// The search failed (fd stopped, instant search stopped partway…). It is the search's last word, and what was
+    /// found so far is dropped.
+    Error(glint_core::find::Error),
     /// The search ended. `count` is all it found; `limited` says it stopped at the result limit; `fuzzy` says
     /// nothing matched as typed and these are the index's close matches.
     Finished {

@@ -9,6 +9,8 @@ use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+/// Why a search failed ([`FindRun::error`]), for the views that word it.
+pub use super::errors::FindError;
 pub use glint_model::paths::KnownId;
 pub use glint_model::store::ViewMode;
 
@@ -243,8 +245,8 @@ pub struct FindRun {
     pub elapsed: f64,
     /// How far the answer falls short of what was typed.
     pub caveats: Caveats,
-    /// Why the search failed, or empty when it didn't.
-    pub error: String,
+    /// Why the search failed, if it did. It is worded where it is shown, in the interface's language then.
+    pub error: Option<Arc<FindError>>,
     /// What it didn't look in.
     pub skipped: Vec<String>,
     /// What the same words found inside files (`inside.rs`): their files are among `entries` too.

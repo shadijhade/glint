@@ -107,7 +107,7 @@ fn a_search_looks_below_the_folder_and_shows_what_it_finds(cx: &mut TestAppConte
     // Below the folder, hidden ones left out, named as found; sorted as the list is (folders first, then name).
     assert_eq!(r.names(cx), ["report.pdf", "report2.pdf"]);
     let run = r.run_of(cx).expect("a search is shown");
-    assert!(!run.running && run.error.is_empty() && !run.caveats.limited && !run.caveats.fuzzy);
+    assert!(!run.running && run.error.is_none() && !run.caveats.limited && !run.caveats.fuzzy);
     assert_eq!(
         (run.query.as_str(), &run.scope, run.engine),
         ("report", &Location::parse("C:\\"), Some(FindEngine::Fd))
@@ -204,7 +204,7 @@ fn nothing_found_is_a_finished_search_with_no_entries_and_close_matches_say_so(c
     r.go(cx, "C:\\");
     r.find(cx, "zzz");
     let run = r.run_of(cx).expect("a search is shown");
-    assert!(!run.running && run.entries.is_empty() && run.error.is_empty());
+    assert!(!run.running && run.entries.is_empty() && run.error.is_none());
     assert_eq!(r.names(cx), Vec::<String>::new());
 
     let live = r.disk.live_find("repotr");
@@ -239,18 +239,19 @@ fn a_search_that_fails_shows_its_error_with_nothing_found(cx: &mut TestAppContex
     r.find(cx, "ext:");
     let run = r.run_of(cx).expect("a search is shown");
     assert!(!run.running && run.entries.is_empty());
-    assert_eq!(run.error, "Type part of a file name to search for");
+    assert_eq!(fd_said(&run), Some("Type part of a file name to search for"));
 
     // fd fails halfway: what it found is dropped, the error stays through the end.
     let live = r.disk.live_find("half");
     let waiting = r.start(cx, "half");
     live.try_send(Found::Entries(found("C:\\a", &["report.pdf"])))
         .expect("open");
-    live.try_send(Found::Error("fd stopped".into())).expect("open");
+    live.try_send(Found::Error(glint_core::find::Error::Fd("fd stopped".into())))
+        .expect("open");
     live.try_send(finished(0)).expect("open");
     cx.foreground_executor().block_test(waiting);
     let run = r.run_of(cx).expect("a search is shown");
-    assert_eq!(run.error, "fd stopped");
+    assert_eq!(fd_said(&run), Some("fd stopped"));
     assert!(run.entries.is_empty() && !run.running);
 }
 
@@ -266,15 +267,30 @@ fn a_search_ends_failed_at_its_error_without_a_finish(cx: &mut TestAppContext) {
     let waiting = r.start(cx, "half");
     live.try_send(Found::Entries(found("C:\\a", &["report.pdf"])))
         .expect("open");
-    let said = "The search stopped partway because instant search failed: the pipe broke";
-    live.try_send(Found::Error(said.into())).expect("open");
+    live.try_send(Found::Error(glint_core::find::Error::Panicked))
+        .expect("open");
     cx.run_until_parked();
     let run = r.run_of(cx).expect("a search is shown");
     assert!(!run.running, "the error ends the search");
-    assert_eq!(run.error, said);
+    assert!(matches!(
+        run.error.as_deref(),
+        Some(FindError::Find(glint_core::find::Error::Panicked))
+    ));
     assert!(run.entries.is_empty(), "what it found goes with it");
     assert!(live.try_send(finished(1)).is_err(), "nothing after the error is read");
     cx.foreground_executor().block_test(waiting);
+}
+
+/// A run keeps why its search failed, which is worded in the interface's language when it is shown.
+#[test]
+fn why_a_search_failed_is_said_in_the_interfaces_language() {
+    use glint_model::i18n::{Language, speaking};
+    let said = speaking(Language::Pseudo, || {
+        [FindError::NotReady, FindError::Find(glint_core::find::Error::NoQuery)].map(|error| error.to_string())
+    });
+    for text in said {
+        assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+    }
 }
 
 #[gpui_kit::test]

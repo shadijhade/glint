@@ -421,7 +421,7 @@ impl Explorer {
                 running: true,
                 elapsed: 0.0,
                 caveats: Caveats::default(),
-                error: String::new(),
+                error: None,
                 skipped,
                 inside,
             });
@@ -467,7 +467,7 @@ impl Explorer {
             let stream = match starting.await {
                 Ok(stream) => stream,
                 Err(error) => {
-                    this.update(cx, |this, cx| this.find_failed(tab, id, &error, cx)).ok();
+                    this.update(cx, |this, cx| this.find_failed(tab, id, error, cx)).ok();
                     return;
                 }
             };
@@ -562,7 +562,7 @@ impl Explorer {
     }
 
     /// A search could not start or failed outright: its error shows, with nothing found.
-    fn find_failed(&mut self, tab: TabId, id: u64, error: &FindError, cx: &mut Context<Self>) {
+    fn find_failed(&mut self, tab: TabId, id: u64, error: FindError, cx: &mut Context<Self>) {
         let ours = self
             .tabs
             .get(&tab)
@@ -576,7 +576,7 @@ impl Explorer {
         self.update_tab(tab, |t| {
             if let Some(find) = &mut t.find {
                 find.running = false;
-                find.error = error.to_string();
+                find.error = Some(Arc::new(error));
                 find.entries = no_entries();
                 find.inside = Inside::default();
             }
@@ -663,7 +663,7 @@ impl Explorer {
                     }
                     progress.pending.append(&mut entries);
                 }
-                Found::Error(message) => {
+                Found::Error(error) => {
                     // The search's last word: it failed, and what it found goes with it.
                     ended = true;
                     changed = true;
@@ -671,7 +671,7 @@ impl Explorer {
                     run.running = false;
                     run.elapsed = took.as_secs_f64() * 1000.0;
                     run.caveats = Caveats::default();
-                    run.error = message;
+                    run.error = Some(Arc::new(FindError::Find(error)));
                     run.entries = no_entries();
                     run.inside = Inside::default();
                     progress.pending.clear();
@@ -709,7 +709,7 @@ impl Explorer {
             }
             return false;
         }
-        let failed = !run.error.is_empty();
+        let failed = run.error.is_some();
         let words = if failed {
             String::new()
         } else {

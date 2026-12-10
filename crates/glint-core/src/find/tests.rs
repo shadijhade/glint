@@ -187,7 +187,7 @@ fn the_request_says_marks_only_when_asked_to() {
     assert!(index_request(&roots, "lacp", &options(), true).answer.marks);
 }
 
-/// A channel, and what it was sent.
+/// A channel, and what it was sent since the last time it was asked.
 fn listener() -> (Channel<FindEvent>, impl Fn() -> Vec<FindEvent>) {
     let events = Arc::new(Mutex::new(Vec::new()));
     let seen = events.clone();
@@ -196,7 +196,7 @@ fn listener() -> (Channel<FindEvent>, impl Fn() -> Vec<FindEvent>) {
         Ok(())
     });
     (channel, move || {
-        events.lock().unwrap_or_else(PoisonError::into_inner).clone()
+        std::mem::take(&mut *events.lock().unwrap_or_else(PoisonError::into_inner))
     })
 }
 
@@ -215,7 +215,7 @@ fn a_search_that_panics_is_stopped_and_says_it_failed() {
     run_search(&run, &channel, || panic!("on purpose"));
     let events = events();
     assert!(
-        matches!(events.as_slice(), [FindEvent::Error { message }] if message.contains("panics.log")),
+        matches!(events.as_slice(), [FindEvent::Error(Error::Panicked)]),
         "{events:?}"
     );
     assert!(run.stop.load(Ordering::SeqCst));
@@ -230,8 +230,9 @@ fn a_search_that_panics_is_stopped_and_says_it_failed() {
 /// What a search sent, once it has sent `Finished` (it runs on a thread of its own).
 fn when_finished(events: &impl Fn() -> Vec<FindEvent>) -> Vec<FindEvent> {
     let deadline = Instant::now() + Duration::from_secs(30);
+    let mut sent = Vec::new();
     loop {
-        let sent = events();
+        sent.extend(events());
         if matches!(sent.last(), Some(FindEvent::Finished { .. })) {
             return sent;
         }
@@ -335,10 +336,7 @@ fn a_search_in_an_archive_sends_what_matches_and_how_it_ended() {
     photos.run(&Run::default(), &channel);
     let events = events();
     assert!(
-        matches!(
-            events.as_slice(),
-            [FindEvent::Error { message }] if *message == Error::PropsInArchive.to_string()
-        ),
+        matches!(events.as_slice(), [FindEvent::Error(Error::PropsInArchive)]),
         "{events:?}"
     );
     let _ = std::fs::remove_dir_all(&dir);
@@ -507,13 +505,13 @@ fn a_search_whose_index_breaks_after_its_plan_says_so_after_what_came_and_nothin
             engine: Engine::IndexAndFd,
         },
         FindEvent::Found(found),
-        FindEvent::Error { message },
+        FindEvent::Error(Error::IndexStopped(client::Error::Io(broken))),
     ] = events.as_slice()
     else {
         panic!("{events:?}")
     };
     assert_eq!(found[0].path.as_deref(), Some(Path::new(r"C:\indexed\report.txt")));
-    assert!(message.starts_with("The search stopped partway"), "{message}");
+    assert_eq!(broken.kind(), io::ErrorKind::BrokenPipe);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -561,7 +559,7 @@ fn a_search_whose_fd_fails_says_so_after_every_batch_and_nothing_follows() {
             engine: Engine::IndexAndFd,
         },
         FindEvent::Found(found),
-        FindEvent::Error { .. },
+        FindEvent::Error(_),
     ] = events.as_slice()
     else {
         panic!("{events:?}")
@@ -673,4 +671,42 @@ fn the_ledgers_lines_under_a_searched_folder_that_pass_are_added_once_and_one_ou
         [r"Z:\gone\inside.zip\report.txt"]
     );
     assert!(marked.ledger_adds(&[r"Z:\nowhere".to_string()], &[], &seen).is_empty());
+}
+
+/// Glint's words for a search that failed are in the interface's language when they are shown, a malformed filter's
+/// with its term. What fd and Windows said goes in as they said it.
+#[test]
+fn what_a_failed_search_says_is_in_the_interfaces_language() {
+    use glint_model::i18n::{Language, speaking};
+    let broken = || client::Error::Io(io::ErrorKind::BrokenPipe.into());
+    let said = speaking(Language::Pseudo, || {
+        [
+            Error::NoQuery,
+            Error::NoSuchFiles,
+            Error::Query(QueryError::NoLabel),
+            Error::StartFd(io::Error::other("The file is gone.")),
+            Error::NoOutput,
+            Error::NoErrors,
+            Error::PropsInArchive,
+            Error::IndexStopped(broken()),
+            Error::Panicked,
+        ]
+        .map(|error| error.to_string())
+    });
+    for text in said {
+        assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+    }
+    let size = speaking(Language::Pseudo, || {
+        Error::Query(QueryError::Size("size:big".into())).to_string()
+    });
+    assert!(size.starts_with("[“size:big”: ") && size.ends_with(']'), "{size}");
+    let start = speaking(Language::Pseudo, || {
+        Error::StartFd(io::Error::other("The file is gone.")).to_string()
+    });
+    assert!(start.contains(": The file is gone. "), "{start}");
+    assert_eq!(
+        speaking(Language::Pseudo, || Error::Fd("[fd error]: bad glob".into())
+            .to_string()),
+        "[fd error]: bad glob"
+    );
 }

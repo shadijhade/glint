@@ -688,7 +688,7 @@ fn found_from(event: glint_core::find::FindEvent) -> Found {
                 .collect(),
         ),
         FindEvent::Marked(marked) => Found::Marked(marked),
-        FindEvent::Error { message } => Found::Error(message),
+        FindEvent::Error(error) => Found::Error(error),
         FindEvent::Finished {
             count,
             elapsed,

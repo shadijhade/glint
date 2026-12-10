@@ -509,7 +509,8 @@ async fn ops_search(folder: &Path, cx: &mut AsyncApp, log: &mut Vec<String>) {
             .and_then(|t| t.find.as_ref())
             .map(|find| {
                 let engine = find.engine.map_or_else(String::new, |engine| engine.to_string());
-                format!("{} found by {engine} ({})", find.entries.len(), find.error)
+                let error = find.error.as_ref().map(ToString::to_string).unwrap_or_default();
+                format!("{} found by {engine} ({error})", find.entries.len())
             })
             .unwrap_or_default()
     });

@@ -242,12 +242,13 @@ pub enum ShellError {
     Task(#[from] JoinError),
 }
 
-/// Why a search by name was refused or didn't start.
+/// Why a search by name was refused, didn't start, or stopped partway.
 #[derive(Debug, thiserror::Error)]
 pub enum FindError {
     /// Core's search isn't set up yet.
-    #[error("Glint's search isn't ready yet")]
+    #[error("{}", crate::t!("Glint's search isn't ready yet"))]
     NotReady,
+    /// Core refused the search, or it failed as it ran.
     #[error(transparent)]
     Find(#[from] find::Error),
     /// The call on core's runtime gave no answer.

@@ -1,8 +1,10 @@
 //! Searches on the fake disk: what a test hands them and reads back.
 
 use super::{BIN_STORE, FakeDisk, FindCall, State, key};
+use crate::explorer::errors::FindError;
 use crate::explorer::find_types::{FindEngine, Found, SearchIndex};
 use crate::explorer::inside::{InsideEngine, InsideRequest};
+use crate::explorer::types::FindRun;
 use glint_model::entries::{FileEntry, attr};
 use glint_model::paths::RECYCLE_BIN;
 
@@ -65,6 +67,15 @@ impl FakeDisk {
     #[must_use]
     pub fn index_asked(&self) -> usize {
         self.state.borrow().index_asked
+    }
+}
+
+/// What fd said when `run` failed, or None when it didn't. The fake's searches fail as fd's do.
+#[must_use]
+pub fn fd_said(run: &FindRun) -> Option<&str> {
+    match run.error.as_deref() {
+        Some(FindError::Find(glint_core::find::Error::Fd(said))) => Some(said),
+        _ => None,
     }
 }
 

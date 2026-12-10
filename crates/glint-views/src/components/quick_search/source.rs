@@ -116,7 +116,8 @@ fn found_from(event: glint_core::find::FindEvent, collector: &Mutex<Collector>) 
         FindEvent::Marked(_) => {
             Found::Results(collector.lock().unwrap_or_else(PoisonError::into_inner).add(Vec::new()))
         }
-        FindEvent::Error { message } => Found::Error(message),
+        // Worded as it comes: the outcome line shows it at once.
+        FindEvent::Error(error) => Found::Error(error.to_string()),
         FindEvent::Finished {
             count,
             elapsed,
@@ -253,9 +254,7 @@ mod tests {
         );
         assert_eq!(
             found_from(
-                FindEvent::Error {
-                    message: "no such folder".into()
-                },
+                FindEvent::Error(glint_core::find::Error::Fd("no such folder".into())),
                 &collector
             ),
             Found::Error("no such folder".into())

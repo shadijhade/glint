@@ -6,10 +6,11 @@
 
 use crate::components::file_list::asks::add_gallery_folder;
 use crate::components::file_list::{calm, nothing_found_hint};
-use crate::explorer::{Explorer, TabId, Wider};
+use crate::explorer::{Explorer, FindError, TabId, Wider};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::location::Location;
+use std::sync::Arc;
 
 /// A special place the tab shows, which has a message of its own when it has nothing in it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,19 +21,19 @@ pub(super) enum Place {
 }
 
 /// A search's run, as far as the grid shows it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub(super) struct Search {
     pub query: String,
     pub scope: Location,
     pub running: bool,
-    pub error: String,
+    pub error: Option<Arc<FindError>>,
     pub skipped: Vec<String>,
 }
 
 /// Why there is nothing to show.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Empty {
-    /// The search failed: the engine's own words, and a button to try again.
+    /// The search failed: why, in the interface's language as the frame is built, and a button to try again.
     SearchFailed {
         query: String,
         scope: Location,
@@ -67,11 +68,11 @@ impl Empty {
     /// What a search says when it has nothing to draw, or `None` when its tiles speak for themselves. A failure
     /// speaks over the tiles; the others only when there are none.
     pub(super) fn of_search(search: &Search, rows_empty: bool, show_hidden: bool) -> Option<Empty> {
-        if !search.error.is_empty() {
+        if let Some(error) = &search.error {
             Some(Empty::SearchFailed {
                 query: search.query.clone(),
                 scope: search.scope.clone(),
-                error: search.error.clone(),
+                error: error.to_string(),
             })
         } else if !rows_empty {
             None
@@ -216,7 +217,7 @@ fn note(text: SharedString) -> Div {
     div().text_size(theme::size::XS).child(text)
 }
 
-/// The search failed: the engine's own words, and a button to try again.
+/// The search failed: why, and a button to try again.
 fn search_failed(
     centered: Centered,
     t: &theme::Tokens,
@@ -234,7 +235,6 @@ fn search_failed(
         .test_support()
         .child(icon(IconName::TriangleAlert).size_6().text_color(t.destructive))
         .child(strong(t, heading))
-        // The engine's own words, as they are.
         .child(div().max_w_full().text_size(theme::size::XS).child(error.to_owned()))
         .child(
             Button::new("file-grid-search-try-again")
@@ -512,12 +512,13 @@ mod tests {
         assert_eq!(Empty::of("", false, 2, false, 0, Place::Gallery), Empty::OnlyHidden);
     }
 
-    fn search(running: bool, error: &str) -> Search {
+    /// A search's run; `fd_said` is what fd said when it failed.
+    fn search(running: bool, fd_said: Option<&str>) -> Search {
         Search {
             query: "invoice".into(),
             scope: Location::from_path("C:\\Work"),
             running,
-            error: error.into(),
+            error: fd_said.map(|said| Arc::new(FindError::Find(glint_core::find::Error::Fd(said.into())))),
             skipped: vec!["node_modules".into()],
         }
     }
@@ -526,14 +527,17 @@ mod tests {
     fn a_search_speaks_when_it_failed_is_running_or_found_nothing() {
         // A failure speaks even over tiles; the rest only when there are none.
         assert!(matches!(
-            Empty::of_search(&search(false, "fd is missing"), false, false),
+            Empty::of_search(&search(false, Some("fd is missing")), false, false),
             Some(Empty::SearchFailed { .. })
         ));
-        assert_eq!(Empty::of_search(&search(true, ""), true, false), Some(Empty::Searching));
-        assert_eq!(Empty::of_search(&search(true, ""), false, false), None);
-        assert_eq!(Empty::of_search(&search(false, ""), false, false), None);
         assert_eq!(
-            Empty::of_search(&search(false, ""), true, true),
+            Empty::of_search(&search(true, None), true, false),
+            Some(Empty::Searching)
+        );
+        assert_eq!(Empty::of_search(&search(true, None), false, false), None);
+        assert_eq!(Empty::of_search(&search(false, None), false, false), None);
+        assert_eq!(
+            Empty::of_search(&search(false, None), true, true),
             Some(Empty::NothingFound {
                 query: "invoice".into(),
                 scope: Location::from_path("C:\\Work"),

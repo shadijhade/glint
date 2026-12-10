@@ -13,7 +13,9 @@ use crate::fsx::{Entry, ms_since};
 use crate::host::State;
 use crate::host::ipc::Channel;
 use crate::proc::{self, Slot};
+use crate::said;
 use fd::fd_side;
+use glint_model::english;
 use glint_model::marks::Wanted;
 use glint_model::paths::into_text;
 use glint_query::{Filters, Prop, Query, QueryError, parse, without_props};
@@ -27,47 +29,63 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
-/// Why a search couldn't run. A failure after it starts is sent as [`FindEvent::Error`].
+/// Why a search couldn't run. A failure after it starts is sent as [`FindEvent::Error`]. Its text is in the
+/// interface's language at the time it is shown; Windows' and fd's words stay as they gave them.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// The query is empty.
-    #[error("Type part of a file name to search for")]
+    #[error("{}", said(english!("Type part of a file name to search for"), &[]))]
     NoQuery,
     /// No file can match every filter, because they apply to different kinds of file.
     #[error(
-        "No file is all of that: width:, height:, taken: and camera: go with photos and videos, artist: and album: with songs, duration: with videos and songs."
+        "{}",
+        said(
+            english!(
+                "No file is all of that: width:, height:, taken: and camera: go with photos and videos, artist: and album: with songs, duration: with videos and songs."
+            ),
+            &[]
+        )
     )]
     NoSuchFiles,
     /// The query isn't valid.
-    #[error(transparent)]
+    #[error("{}", said(.0.template(), &[("term", .0.term())]))]
     Query(#[from] QueryError),
     /// `fd.exe` isn't next to the app.
     #[error(transparent)]
     NoFd(#[from] proc::Missing),
     /// `fd.exe` was found but Windows couldn't start it.
-    #[error("Failed to start fd: {0}")]
+    #[error("{}", said(english!("Failed to start fd: {error}"), &[("error", &.0.to_string())]))]
     StartFd(io::Error),
     /// fd started without a stdout pipe to read.
-    #[error("Failed to open fd's output")]
+    #[error("{}", said(english!("Failed to open fd's output"), &[]))]
     NoOutput,
     /// fd started without a stderr pipe to read.
-    #[error("Failed to open fd's errors")]
+    #[error("{}", said(english!("Failed to open fd's errors"), &[]))]
     NoErrors,
     /// What fd printed.
     #[error("{0}")]
     Fd(String),
     /// A folder in an archive was searched with photo, video or music filters, which read files on disk.
-    #[error("Photo, video and music filters don't look inside archives: they read files on disk.")]
+    #[error(
+        "{}",
+        said(english!("Photo, video and music filters don't look inside archives: they read files on disk."), &[])
+    )]
     PropsInArchive,
     /// The archive a folder is in couldn't be searched.
     #[error(transparent)]
     Archive(crate::archive::Failure),
     /// The index service failed once it had taken on some of the folders: its pipe broke, it stopped answering, or it
     /// answered with an error. What the search found is not all there is.
-    #[error("The search stopped partway because instant search failed: {0}")]
+    #[error(
+        "{}",
+        said(
+            english!("The search stopped partway because instant search failed: {error}"),
+            &[("error", &.0.to_string())]
+        )
+    )]
     IndexStopped(shadui_index::client::Error),
     /// The search's thread panicked; `panics.log` has what it said.
-    #[error("Glint's search stopped on an error of its own (see panics.log)")]
+    #[error("{}", said(english!("Glint's search stopped on an error of its own (see panics.log)"), &[]))]
     Panicked,
 }
 
@@ -127,7 +145,7 @@ impl std::fmt::Display for Engine {
 
 /// What a search sends as it goes: who answers, what it found (in batches, each with its own path), how it ended. It
 /// ends with one `Finished` or one `Error`, sent after every batch, and nothing follows either.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub enum FindEvent {
     /// The search began.
     Started {
@@ -144,10 +162,7 @@ pub enum FindEvent {
     /// [`HIT_BY_TAG`]: shadui_index::proto::HIT_BY_TAG
     Marked(Vec<(String, u8)>),
     /// The search failed, so what it found is not all there is.
-    Error {
-        /// What went wrong, as a sentence.
-        message: String,
-    },
+    Error(Error),
     /// `fuzzy`: nothing matched as typed, and the index found these close matches.
     Finished {
         /// The number of results sent.
@@ -342,12 +357,7 @@ fn narrow_to_props(query: String, filters: Filters, props: &[Prop]) -> Result<(S
 fn run_search(run: &Run, on_event: &Channel<FindEvent>, search: impl FnOnce()) {
     if std::panic::catch_unwind(std::panic::AssertUnwindSafe(search)).is_err() {
         run.end();
-        tell(
-            on_event,
-            FindEvent::Error {
-                message: Error::Panicked.to_string(),
-            },
-        );
+        tell(on_event, FindEvent::Error(Error::Panicked));
     }
 }
 
@@ -467,7 +477,7 @@ impl Search {
             Err(e) => {
                 // The threads that check what was found are done, so this comes after all of it, and nothing follows:
                 // Finished would say what came was all there is.
-                tell(on_event, FindEvent::Error { message: e.to_string() });
+                tell(on_event, FindEvent::Error(e));
                 return;
             }
         };

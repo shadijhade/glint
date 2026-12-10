@@ -428,6 +428,21 @@ fn parse_reads_marks_keys_and_leaves_other_bangs_alone() {
     assert!(!parse("has:comment").unwrap().filters.is_empty());
 }
 
+/// A window translates a malformed filter's text by its template and puts the term in itself.
+#[test]
+fn a_malformed_filters_text_is_its_template_with_the_term_in_it() {
+    let size = parse("size:big").unwrap_err();
+    assert_eq!(size.term(), "size:big");
+    assert_eq!(size.template(), "“{term}”: a size goes like size:>10mb or size:<=1gb");
+    assert_eq!(
+        size.to_string(),
+        "“size:big”: a size goes like size:>10mb or size:<=1gb"
+    );
+    let path = parse("path:").unwrap_err();
+    assert_eq!((path.term(), path.to_string()), ("", path.template().to_string()));
+    assert!(path.template().contains(r"path:Users\me"), "{}", path.template());
+}
+
 #[test]
 fn without_marks_keeps_the_rest_in_order() {
     assert_eq!(
