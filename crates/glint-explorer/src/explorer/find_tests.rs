@@ -254,6 +254,29 @@ fn a_search_that_fails_shows_its_error_with_nothing_found(cx: &mut TestAppContex
     assert!(run.entries.is_empty() && !run.running);
 }
 
+/// Core says nothing after a search's error (instant search stopping partway, say), and the stream may stay open
+/// a while: the error alone ends the search, which shows as failed, not as running or finished.
+#[gpui_kit::test]
+fn a_search_ends_failed_at_its_error_without_a_finish(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    reports(&r.disk);
+    r.go(cx, "C:\\");
+    let live = r.disk.live_find("half");
+    let waiting = r.start(cx, "half");
+    live.try_send(Found::Entries(found("C:\\a", &["report.pdf"])))
+        .expect("open");
+    let said = "The search stopped partway because instant search failed: the pipe broke";
+    live.try_send(Found::Error(said.into())).expect("open");
+    cx.run_until_parked();
+    let run = r.run_of(cx).expect("a search is shown");
+    assert!(!run.running, "the error ends the search");
+    assert_eq!(run.error, said);
+    assert!(run.entries.is_empty(), "what it found goes with it");
+    assert!(live.try_send(finished(1)).is_err(), "nothing after the error is read");
+    cx.foreground_executor().block_test(waiting);
+}
+
 #[gpui_kit::test]
 fn arabic_names_are_found_and_listed(cx: &mut TestAppContext) {
     let _guard = testing::lock();

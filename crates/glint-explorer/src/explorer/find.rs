@@ -665,11 +665,18 @@ impl Explorer {
                     progress.pending.append(&mut entries);
                 }
                 Found::Error(message) => {
+                    // The search's last word: it failed, and what it found goes with it.
+                    ended = true;
+                    changed = true;
+                    let took = cx.background_executor().now().saturating_duration_since(started);
+                    run.running = false;
+                    run.elapsed = took.as_secs_f64() * 1000.0;
+                    run.caveats = Caveats::default();
                     run.error = message;
                     run.entries = no_entries();
                     run.inside = Inside::default();
                     progress.pending.clear();
-                    changed = true;
+                    break;
                 }
                 Found::Finished { limited, fuzzy, .. } => {
                     ended = true;
