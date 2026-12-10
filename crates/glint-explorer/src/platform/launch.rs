@@ -470,34 +470,47 @@ fn begin_with(name: &str, request: Request, patience: Duration, hold: Duration) 
             Startup::Run(request)
         }
         Some(Claim::Later) => {
-            // The stand-ins first, so an app looking for the folder finds it from the start.
-            let (heard_in, heard) = std::sync::mpsc::channel();
-            // Heard until the running copy fails to answer; this copy then opens its own window and stops listening.
+            // The stand-ins first, so an app looking for the folder finds it from the start. Unbounded, and closed once
+            // every stand-in has gone.
+            let (heard_in, heard) = async_channel::unbounded();
             let standing = stand_in_for(&request, hold, move |asked| {
-                unheard(heard_in.send(asked), Unheard::Left);
+                unheard(heard_in.try_send(asked), Unheard::Left);
             });
-            // File Explorer already has what the app can't open (that was this launch's first step).
-            let forwarded = Request {
-                explorer: Vec::new(),
-                ..request.clone()
-            };
-            if forward(name, &forwarded, patience) {
-                // The folders are open there; an item an app asked for follows them, until every stand-in has gone.
-                for asked in heard {
-                    forward(name, &asked, patience);
-                }
-                for stand_in in standing {
-                    let _ = stand_in.join();
-                }
-                Startup::Exit
-            } else {
-                // The running copy didn't answer (hung, or on its way out): better a second window than nothing.
-                Startup::Run(request)
-            }
+            hand_over(name, request, patience, standing, heard)
         }
         // Windows refused the mutex or the window: run without the guarantee.
         None => Startup::Run(request),
     }
+}
+
+/// A later launch hands `request` to the copy that owns `name`, then each item an app asks of its folders (`heard`,
+/// from the `standing` stand-ins) until every stand-in has gone. When that copy doesn't answer, this copy runs with
+/// a window of its own, which [`init`] gives what the stand-ins hear from then on.
+fn hand_over(
+    name: &str,
+    request: Request,
+    patience: Duration,
+    standing: Vec<std::thread::JoinHandle<()>>,
+    heard: async_channel::Receiver<Request>,
+) -> Startup {
+    // File Explorer already has what the app can't open (that was this launch's first step).
+    let forwarded = Request {
+        explorer: Vec::new(),
+        ..request.clone()
+    };
+    if !forward(name, &forwarded, patience) {
+        // The running copy didn't answer (hung, or on its way out): better a second window than nothing.
+        *lock(&HEARD) = Some(heard);
+        return Startup::Run(request);
+    }
+    // The folders are open there, and an item an app asked for follows them.
+    while let Ok(asked) = heard.recv_blocking() {
+        forward(name, &asked, patience);
+    }
+    for stand_in in standing {
+        let _ = stand_in.join();
+    }
+    Startup::Exit
 }
 
 /// While `hold` lasts, each folder `request` opens waits among the shell's windows ([`shell_window`]) for an app's "Show
@@ -539,6 +552,10 @@ fn stand_in_for(
 
 /// This copy's endpoint, kept for the life of the process once [`begin`] made it.
 static INSTANCE: Mutex<Option<Endpoint>> = Mutex::new(None);
+
+/// What the stand-ins of a launch that couldn't hand its folders over hear, kept from [`begin`] until [`init`] gives
+/// it to this copy's window. Process-wide, as [`INSTANCE`] is, since `begin` runs before the app exists.
+static HEARD: Mutex<Option<async_channel::Receiver<Request>>> = Mutex::new(None);
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -809,13 +826,15 @@ impl Global for LaunchHub {}
 /// ```
 ///
 /// Returns the entity, which lives as long as the app. Without a running listener (this copy didn't win the
-/// name, or [`begin`] wasn't called) the entity exists but never emits.
+/// name, or [`begin`] wasn't called) the entity emits only what an app asks of the folders this copy opened when the
+/// running one didn't take them.
 pub fn init(cx: &mut App) -> Entity<LaunchEvents> {
     let events = cx.new(|_| LaunchEvents);
     cx.set_global(LaunchHub {
         _events: events.clone(),
     });
-    let incoming = lock(&INSTANCE).as_ref().map(|endpoint| endpoint.incoming.clone());
+    let own = lock(&INSTANCE).as_ref().map(|endpoint| endpoint.incoming.clone());
+    let incoming = own.or_else(|| lock(&HEARD).take());
     if let Some(incoming) = incoming {
         let sink = events.clone();
         cx.spawn(async move |cx| {
@@ -1139,8 +1158,13 @@ mod tests {
         assert!(matches!(claim(&name), Some(Claim::First(_))));
     }
 
+    /// Held by the tests that set [`INSTANCE`] or [`HEARD`], which `init` reads. Process-wide, as tests run at once on
+    /// threads of this process.
+    static ENDPOINTS: Mutex<()> = Mutex::new(());
+
     #[test]
     fn begin_forwards_a_later_launch_and_exits() {
+        let _endpoints = lock(&ENDPOINTS);
         let name = unique("begin");
         let request = Request {
             open: vec![Target {
@@ -1166,6 +1190,56 @@ mod tests {
         let arrived = lock(&INSTANCE).as_ref().and_then(next);
         assert_eq!(arrived, Some(request));
         *lock(&INSTANCE) = None;
+    }
+
+    /// When the running copy doesn't take a launch's folders, this copy opens them itself, and an item an app asks of
+    /// them afterwards reaches its window. The stand-ins went on listening, and what they heard was lost.
+    #[gpui_kit::test]
+    fn an_item_asked_for_after_a_hand_over_that_failed_reaches_this_copys_window(cx: &mut gpui_kit::TestAppContext) {
+        let _endpoints = lock(&ENDPOINTS);
+        let folder = Target {
+            path: r"C:\Work".into(),
+            select: None,
+        };
+        let request = Request {
+            open: vec![folder.clone()],
+            ..Request::default()
+        };
+        let (heard_in, heard) = async_channel::unbounded();
+        let startup = hand_over(
+            &unique("gone"),
+            request.clone(),
+            Duration::from_millis(150),
+            Vec::new(),
+            heard,
+        );
+        assert_eq!(startup, Startup::Run(request));
+        // What a stand-in hears once this copy runs: an app's "Show in folder".
+        let item = Target {
+            path: folder.path,
+            select: Some(r"C:\Work\a.txt".into()),
+        };
+        let asked = Request {
+            reveal: vec![item.clone()],
+            ..Request::default()
+        };
+        assert!(
+            heard_in.try_send(asked).is_ok(),
+            "what the stand-ins hear is still listened to"
+        );
+        let events = std::rc::Rc::new(RefCell::new(Vec::new()));
+        cx.update(|cx| {
+            let hub = init(cx);
+            let seen = events.clone();
+            cx.subscribe(&hub, move |_, event: &LaunchEvent, _| {
+                seen.borrow_mut().push(event.clone());
+            })
+            .detach();
+        });
+        cx.run_until_parked();
+        assert_eq!(events.borrow().as_slice(), [LaunchEvent::Reveal(vec![item])]);
+        drop(heard_in);
+        *lock(&HEARD) = None;
     }
 
     #[test]
