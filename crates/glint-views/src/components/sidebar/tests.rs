@@ -821,6 +821,70 @@ fn a_folder_that_cannot_be_read_says_so_and_a_search_reports_its_count(cx: &mut 
     assert!(w.cx.update(|_, cx| persistence::app(cx).unwrap().saved_searches.is_empty()));
 }
 
+#[gpui_kit::test]
+fn a_secondary_window_removes_no_saved_search_and_says_why(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx, "secondary-search");
+    // The main window's state, with the settings `world` chose, and a saved search.
+    let mut state =
+        w.cx.update(|_, cx| persistence::app(cx).cloned())
+            .expect("a saved state");
+    state.saved_searches.push(SavedSearch {
+        query: "invoice".into(),
+        folder: Location::Place(Place::ThisPc),
+    });
+    let _secondary =
+        w.cx.update(|_, cx| testing::secondary_state(cx, "sidebar-search", &state));
+    w.settle(|w| w.has("Remove the saved search “invoice”"));
+    // The cross (shown while the pointer is on its row) and Delete leave the saved search where it is, and each
+    // says why.
+    let before = w.notices();
+    let row = w.id_of("invoice");
+    w.cx.update(|window, cx| window.hover(row, cx));
+    w.cx.run_until_parked();
+    w.click("Remove the saved search “invoice”");
+    w.cx.run_until_parked();
+    assert_eq!(w.notices(), before + 1);
+    w.focus();
+    let at = w.rows().iter().position(|r| matches!(r, Row::Search(_))).unwrap();
+    w.sidebar.update(&mut w.cx, |s, cx| s.set_cursor(Some(at), cx));
+    w.press("delete");
+    w.cx.run_until_parked();
+    assert_eq!(w.notices(), before + 2);
+    let kept =
+        w.cx.update(|_, cx| persistence::app(cx).map(|a| a.saved_searches.len()));
+    assert_eq!(kept, Some(1));
+    assert!(w.has("Remove the saved search “invoice”"));
+}
+
+#[gpui_kit::test]
+fn a_secondary_window_names_no_pin_and_says_why(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx, "secondary-pin-name");
+    let share = r"\\192.168.1.6\share";
+    let mut state =
+        w.cx.update(|_, cx| persistence::app(cx).cloned())
+            .expect("a saved state");
+    state.pinned.push(Location::parse(share));
+    let _secondary =
+        w.cx.update(|_, cx| testing::secondary_state(cx, "sidebar-pin-name", &state));
+    let before = w.notices();
+    // Rename in sidebar… closes its box and leaves the pin without a name of its own.
+    w.cx.update(|window, cx| pins::ask_name(window, cx, Location::parse(share)));
+    w.frame();
+    w.press("ctrl-a");
+    w.cx.update(|window, cx| window.input("nShare", cx));
+    w.cx.run_until_parked();
+    w.press("enter");
+    w.cx.run_until_parked();
+    assert!(!w.has("Name in the sidebar"), "the box closed");
+    assert_eq!(w.notices(), before + 1);
+    let named =
+        w.cx.update(|_, cx| persistence::app(cx).map(|a| a.pin_names.is_empty()));
+    assert_eq!(named, Some(true));
+    assert!(!w.names().contains(&"nShare".to_string()));
+}
+
 impl World {
     /// The tag rows, in order, with their counts.
     fn tag_rows(&mut self) -> Vec<(String, Option<u64>)> {
@@ -1760,12 +1824,21 @@ mod workspace_tests {
         };
         assert_eq!(names(&mut w), ["WORK", "تقارير"]);
 
-        assert!(w.cx.update(|_, cx| workspaces::rename(&photos, "Pictures", cx)));
-        assert!(!w.cx.update(|_, cx| workspaces::rename(&photos, "work", cx)), "taken");
-        assert!(!w.cx.update(|_, cx| workspaces::rename(&photos, "   ", cx)), "empty");
+        assert_eq!(w.cx.update(|_, cx| workspaces::rename(&photos, "Pictures", cx)), Ok(()));
+        let not_allowed = Err(workspaces::WorkspaceError::NotAllowed);
+        assert_eq!(
+            w.cx.update(|_, cx| workspaces::rename(&photos, "work", cx)),
+            not_allowed,
+            "taken"
+        );
+        assert_eq!(
+            w.cx.update(|_, cx| workspaces::rename(&photos, "   ", cx)),
+            not_allowed,
+            "empty"
+        );
         assert_eq!(names(&mut w), ["WORK", "Pictures"]);
-        assert!(w.cx.update(|_, cx| workspaces::delete(&work, cx)));
-        assert!(!w.cx.update(|_, cx| workspaces::delete(&work, cx)));
+        assert_eq!(w.cx.update(|_, cx| workspaces::delete(&work, cx)), Ok(()));
+        assert_eq!(w.cx.update(|_, cx| workspaces::delete(&work, cx)), not_allowed, "gone");
         assert_eq!(names(&mut w), ["Pictures"]);
         // A workspace that is gone can't be switched to, and the window stays as it is.
         let shown = layout(&mut w);
@@ -1828,6 +1901,47 @@ mod workspace_tests {
                 .iter()
                 .any(|l| l.name == "Later")
         });
+    }
+
+    #[gpui_kit::test]
+    fn a_secondary_window_saves_renames_and_deletes_no_workspace_and_says_why(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut w = world(cx, "ws-secondary");
+        let work =
+            w.cx.update(|_, cx| workspaces::save_as("Work", cx))
+                .expect("saved in the main window");
+        let state =
+            w.cx.update(|_, cx| persistence::app(cx).cloned())
+                .expect("a saved state");
+        let _secondary =
+            w.cx.update(|_, cx| testing::secondary_state(cx, "sidebar-workspaces", &state));
+        let refused = workspaces::WorkspaceError::NotChanged(persistence::NotChanged::SecondaryWindow);
+        assert_eq!(w.cx.update(|_, cx| workspaces::save_as("Other", cx)), Err(refused));
+        assert_eq!(
+            w.cx.update(|_, cx| workspaces::rename(&work, "Later", cx)),
+            Err(refused)
+        );
+        assert_eq!(w.cx.update(|_, cx| workspaces::delete(&work, cx)), Err(refused));
+        let names = |w: &mut World| {
+            w.cx.update(|_, cx| workspaces::listed(cx))
+                .into_iter()
+                .map(|l| l.name)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names(&mut w), ["Work"]);
+        // Asked through the window, each says why instead of what it would have done.
+        let before = w.notices();
+        w.cx.update(workspaces::ask_save_as);
+        w.frame();
+        w.cx.update(|window, cx| window.input("Other", cx));
+        w.cx.run_until_parked();
+        w.press("enter");
+        assert_eq!(w.notices(), before + 1);
+        w.cx.update(|window, cx| workspaces::ask_delete(window, cx, work.clone()));
+        w.frame();
+        testing::click(&mut w.cx, "confirm-ok");
+        assert_eq!(w.notices(), before + 2);
+        assert_eq!(names(&mut w), ["Work"]);
     }
 
     #[test]

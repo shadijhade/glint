@@ -1838,6 +1838,33 @@ fn the_folder_menus_undo_says_what_the_explorer_would_take_back(cx: &mut TestApp
 }
 
 #[gpui_kit::test]
+fn a_pin_a_secondary_window_cannot_make_is_said_and_changes_nothing(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &disk(), "C:\\x");
+    let empty = glint_model::store::AppState::default();
+    let _secondary = ui
+        .visual
+        .update(|_, cx| testing::secondary_state(cx, "menus-pin", &empty));
+    let menus = ui.menus.clone();
+    let docs = Location::from_path("C:\\x\\docs");
+    ui.visual.update(|window, cx| {
+        menus.update(cx, |host, cx| {
+            host.run(Run::Do(Task::TogglePin(docs)), 0, at(100., 10.), window, cx);
+        });
+    });
+    ui.frame();
+    let pinned = ui
+        .visual
+        .update(|_, cx| crate::persistence::app(cx).map(|app| app.pinned.clone()));
+    assert_eq!(pinned, Some(Vec::new()), "nothing was pinned");
+    assert_eq!(
+        ui.visual.update(|window, cx| window.notifications(cx).len()),
+        1,
+        "and the window says why"
+    );
+}
+
+#[gpui_kit::test]
 fn properties_without_a_window_to_own_them_say_so_from_every_caller(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut ui = open(cx, &disk(), "C:\\x");

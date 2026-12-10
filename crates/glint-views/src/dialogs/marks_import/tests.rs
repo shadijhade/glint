@@ -826,6 +826,27 @@ fn open_without_a_source_asks_for_a_file_first_and_does_nothing_when_none_is_cho
     assert!(visual.update(WindowExt::has_active_dialog));
 }
 
+#[gpui_kit::test]
+fn a_secondary_window_leaves_the_import_to_the_main_window_and_says_so(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    cx.update(testing::init);
+    let mut visual = testing::open_window(cx, |_, cx| cx.new(|_| Host)).0;
+    let _secondary = crate::platform::secondary::as_secondary(crate::platform::secondary::window_on("C:\\"));
+    let fake = Fake::of(plan("C:\\x\\tag.dat", 5, two_items()));
+    let backend: Arc<dyn Backend> = fake.clone();
+    visual.update(|window, cx| open_with(window, cx, Some("C:\\x\\tag.dat".into()), backend.clone()));
+    visual.update(|window, cx| open_with(window, cx, None, backend));
+    visual.run_until_parked();
+    assert!(!visual.update(WindowExt::has_active_dialog), "no import here");
+    assert_eq!(fake.asked(), Vec::new(), "nothing was read");
+    assert_eq!(fake.picked(), Vec::<&str>::new(), "and no file was asked for");
+    assert_eq!(
+        visual.update(|window, cx| window.notifications(cx).len()),
+        2,
+        "each time, the window says why"
+    );
+}
+
 /// An import that renamed Red to 红色 and added 天蓝色, ended with an explorer to hold its step: the labels
 /// as they were before, and the report's befores.
 fn labelled_import(cx: &mut TestAppContext) -> (Rig, Vec<Label>, Vec<(String, Marks)>) {

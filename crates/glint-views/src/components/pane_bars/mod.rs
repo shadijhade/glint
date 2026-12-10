@@ -15,6 +15,7 @@ use crate::components::pane_head::pill::pill;
 use crate::explorer::{Explorer, Tab, TabId, Wider, explorer};
 use crate::i18n::{PART, put_part};
 use crate::kit::prelude::*;
+use crate::notices::kept::{self, Change};
 use crate::persistence::{self, Persistence};
 use crate::state::UiState;
 use crate::theme::Tone;
@@ -270,13 +271,18 @@ impl PaneBars {
         });
     }
 
-    /// Save: keeps the search in the sidebar, or takes it out if it is there.
-    fn save(info: &SearchInfo, cx: &mut Context<Self>) {
+    /// Save: keeps the search in the sidebar, or takes it out if it is there. `window` says so when that wasn't done.
+    fn save(info: &SearchInfo, window: &mut Window, cx: &mut Context<Self>) {
         let search = SavedSearch {
             query: info.query.clone(),
             folder: info.scope.clone(),
         };
-        persistence::update_app(cx, |app| app.toggle_saved_search(search));
+        let change = if info.saved {
+            Change::RemoveSavedSearch
+        } else {
+            Change::SaveSearch
+        };
+        kept::make(change, window, cx, |app| app.toggle_saved_search(search));
     }
 
     /// Get access: Windows asks for administrator approval; the button shows a spinner meanwhile.
@@ -484,7 +490,7 @@ impl PaneBars {
                 } else {
                     t!("Keep this search in the sidebar, to run it again with one click")
                 })
-                .on_click(cx.listener(move |_, _, _, cx| Self::save(&chosen, cx)))
+                .on_click(cx.listener(move |_, _, window, cx| Self::save(&chosen, window, cx)))
         });
         let stop = info.outcome.running.then(|| {
             let button = ghost("pane-search-stop", pane, false, cx)

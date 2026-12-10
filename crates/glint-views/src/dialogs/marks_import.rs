@@ -330,12 +330,21 @@ fn show_dialog(window: &mut Window, cx: &mut App, source: String, backend: Arc<d
 }
 
 /// Opens the import for `source`, or asks for a file first when there is none (nothing opens when none is chosen).
+/// A secondary window says the import is the main window's, which keeps the labels it brings.
 pub fn open(window: &mut Window, cx: &mut App, source: Option<String>) {
     open_with(window, cx, source, Arc::new(CoreBackend));
 }
 
 /// [open] on `backend`, for tests.
 pub fn open_with(window: &mut Window, cx: &mut App, source: Option<String>, backend: Arc<dyn Backend>) {
+    if crate::platform::secondary::is_secondary() {
+        window.push_notification(
+            Notification::warning(t!("Labels are kept by the main Glint window. Import the marks there."))
+                .title(t!("Couldn't import the marks")),
+            cx,
+        );
+        return;
+    }
     if let Some(source) = source.filter(|source| !source.trim().is_empty()) {
         show_dialog(window, cx, source, backend);
     } else {

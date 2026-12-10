@@ -7,8 +7,9 @@ use crate::components::menus::Entry;
 use crate::components::tab_strip::menu as tab_menu;
 use crate::explorer::{Explorer, NavOptions};
 use crate::kit::prelude::*;
+use crate::notices::kept::{self, Change};
 use crate::platform::dragdrop::{Answer, DropEffect};
-use crate::{core_bridge, drops, persistence, t};
+use crate::{core_bridge, drops, t};
 use glint_model::paths::RECYCLE_BIN;
 use glint_model::store::SavedSearch;
 use std::path::Path;
@@ -98,14 +99,16 @@ impl Sidebar {
         }
     }
 
-    /// Takes a saved search out of the sidebar.
-    pub(super) fn remove_search(&mut self, ix: usize, cx: &mut Context<Self>) {
+    /// Takes a saved search out of the sidebar. `window` says so when that wasn't done.
+    pub(super) fn remove_search(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(Row::Search(s)) = self.rows.get(ix) {
             let search = SavedSearch {
                 query: s.query.clone(),
                 folder: s.folder.clone(),
             };
-            persistence::update_app(cx, |app| app.toggle_saved_search(search));
+            kept::make(Change::RemoveSavedSearch, window, cx, |app| {
+                app.toggle_saved_search(search);
+            });
         }
     }
 

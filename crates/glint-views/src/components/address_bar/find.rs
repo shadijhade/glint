@@ -8,6 +8,7 @@ use super::look::tip;
 use super::search::{FILTERS, Offer, PROP_FILTERS, ready_query, starts_with_drive};
 use super::{AddressBar, AddressBarEvent};
 use crate::kit::prelude::*;
+use crate::notices::kept::{self, Change};
 use crate::{i18n, t, theme};
 use glint_model::location::Location;
 use glint_model::plain::plain_query_with;
@@ -320,8 +321,11 @@ impl AddressBar {
     }
 
     /// Delete on a recent search the arrows are on, or its × button: forgets it (what is saved loses it too).
-    fn forget_recent(&mut self, query: &str, folder: &Location, cx: &mut Context<Self>) {
-        crate::persistence::update_app(cx, |app| app.remove_from_history(query, folder));
+    /// `window` says so when that wasn't done.
+    fn forget_recent(&mut self, query: &str, folder: &Location, window: &mut Window, cx: &mut Context<Self>) {
+        kept::make(Change::ForgetSearch, window, cx, |app| {
+            app.remove_from_history(query, folder);
+        });
         // The arrows stay near where they were.
         let count = Self::hint_count(cx);
         self.hint_at = self
@@ -331,10 +335,10 @@ impl AddressBar {
     }
 
     /// Delete with the arrows on a recent search forgets it; anywhere else it edits the box.
-    fn forget_current(&mut self, cx: &mut Context<Self>) {
+    fn forget_current(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let recent = Self::recent_searches(cx);
         match self.hint_at.filter(|_| self.hints_open()).and_then(|at| recent.get(at)) {
-            Some((query, folder)) => self.forget_recent(query, folder, cx),
+            Some((query, folder)) => self.forget_recent(query, folder, window, cx),
             None => cx.propagate(),
         }
     }
@@ -431,7 +435,7 @@ impl AddressBar {
             .on_action(cx.listener(|this, _: &ListComplete, window, cx| this.take_plain(window, cx)))
             .on_action(cx.listener(|this, _: &ListDown, _, cx| this.hint_down(cx)))
             .on_action(cx.listener(|this, _: &ListUp, _, cx| this.hint_up(cx)))
-            .on_action(cx.listener(|this, _: &ListRemove, _, cx| this.forget_current(cx)))
+            .on_action(cx.listener(|this, _: &ListRemove, window, cx| this.forget_current(window, cx)))
             .on_action(cx.listener(|this, _: &ListCancel, window, cx| this.leave_search(window, cx)))
             .when(!self.find_focused, |d| {
                 d.tooltip(tip(t!(
@@ -793,10 +797,10 @@ impl AddressBar {
                                         .accessibility_label(forget_label)
                                         .tooltip(t!("Remove from the recent searches (Del)"))
                                         .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                        .on_click(cx.listener(move |this, _, window, cx| {
                                             // The row under the button would run the search.
                                             cx.stop_propagation();
-                                            this.forget_recent(&forget_query, &forget_folder, cx);
+                                            this.forget_recent(&forget_query, &forget_folder, window, cx);
                                         })),
                                 ),
                         )

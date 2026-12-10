@@ -6,7 +6,7 @@ use crate::core_bridge::{self, main_window};
 use crate::explorer::{Explorer, NavOptions, try_explorer};
 use crate::kit::prelude::*;
 use crate::notices::report;
-use crate::{aware, persistence, state, t};
+use crate::{aware, state, t};
 use glint_model::paths::into_text;
 use std::path::PathBuf;
 
@@ -108,7 +108,7 @@ impl MenuHost {
                     cx,
                 );
             }
-            Task::TogglePin(place) => persistence::update_app(cx, |app| app.toggle_pin(&place)),
+            Task::TogglePin(place) => crate::components::sidebar::pins::toggle(&place, window, cx),
             Task::NamePin(place) => crate::components::sidebar::pins::ask_name(window, cx, place),
             Task::RefreshDrives => {
                 if let Some(explorer) = explorer {

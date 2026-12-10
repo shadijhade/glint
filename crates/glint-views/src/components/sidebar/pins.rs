@@ -1,14 +1,23 @@
-//! A pinned place's name in the sidebar ([#10](https://github.com/shadijhade/glint/issues/10): a NAS share,
-//! `\\192.168.1.6\share`, as "nShare"). Rename in sidebar… on a pinned place's menu ([`Task::NamePin`]) asks
-//! for it here. The name is the saved state's (`AppState::pin_names`) and only the sidebar shows it: the place
-//! keeps its path, which its tooltip and description show, and unpinning forgets the name.
+//! Pinning a place to the sidebar ([`toggle`]), and a pinned place's name there
+//! ([#10](https://github.com/shadijhade/glint/issues/10): a NAS share, `\\192.168.1.6\share`, as "nShare"). Rename
+//! in sidebar… on a pinned place's menu ([`Task::NamePin`]) asks for it here. The name is the saved state's
+//! (`AppState::pin_names`) and only the sidebar shows it: the place keeps its path, which its tooltip and
+//! description show, and unpinning forgets the name.
 //!
 //! [`Task::NamePin`]: crate::components::menus::Task::NamePin
 
 use super::rows;
 use crate::kit::prelude::*;
+use crate::notices::kept::{self, Change};
 use crate::{persistence, t, theme};
 use glint_model::location::Location;
+
+/// Pins `place` to the sidebar, or unpins it when it is pinned. `window` says so when that wasn't done.
+pub fn toggle(place: &Location, window: &mut Window, cx: &mut App) {
+    let pinned = persistence::app(cx).is_some_and(|app| app.pinned.contains(place));
+    let change = if pinned { Change::Unpin } else { Change::Pin };
+    kept::make(change, window, cx, |app| app.toggle_pin(place));
+}
 
 /// "Rename in sidebar…": asks what the pinned place `place` is called in the sidebar. Nothing, or the place's own
 /// name, gives it back its own.
@@ -59,7 +68,7 @@ impl PinName {
         let name = if typed == self.own { String::new() } else { typed };
         let place = self.place.clone();
         window.close_dialog(cx);
-        persistence::update_app(cx, |app| {
+        kept::make(Change::RenamePin, window, cx, |app| {
             app.name_pin(&place, &name);
         });
     }

@@ -11,6 +11,8 @@ pub use glint_kit::testing::{
 
 use crate::components::status_bar::index::{Index, IndexState, Volume};
 use crate::kit::prelude::Role;
+use crate::platform::secondary::{SecondaryGuard, as_secondary, window_on};
+use glint_model::store::{AppState, persisted_json};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{App, AppContext as _, TestAppContext, VisualTestContext};
 use std::sync::OnceLock;
@@ -62,4 +64,20 @@ pub fn card(cx: &mut VisualTestContext) -> Option<(Option<Role>, String)> {
             .try_find("peek-card")
             .map(|card| (card.role(), card.label().unwrap_or_default().to_string()))
     })
+}
+
+/// Makes this thread a secondary window until the guard drops, reading the saved state the main window left: `state`,
+/// in a folder of this process's own named for `name`. What the main window keeps can't be changed then.
+///
+/// # Panics
+///
+/// When the state can't be written.
+pub fn secondary_state(cx: &mut App, name: &str, state: &AppState) -> SecondaryGuard {
+    let secondary = as_secondary(window_on("C:\\"));
+    let dir = std::env::temp_dir().join(format!("glint-views-secondary-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("the saved state's folder is made");
+    let file = dir.join("state.json");
+    std::fs::write(&file, persisted_json(state).expect("the state is JSON")).expect("the saved state is written");
+    crate::persistence::init_at(cx, &file);
+    secondary
 }

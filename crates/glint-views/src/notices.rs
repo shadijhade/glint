@@ -4,7 +4,10 @@
 //! it skipped, what it made; what the menus' other actions say ([`ActionNotice`]).
 //!
 //! The workspace calls these from its subscription to the explorer, with the main window at hand. The one
-//! exception is [`service_update`]: start-up calls it once, after the first folders are open.
+//! exception is [`service_update`]: start-up calls it once, after the first folders are open. [`kept`] says when a
+//! change the person asked for, to what Glint keeps, wasn't made.
+
+pub mod kept;
 
 use crate::components::settings::{Backend as _, CoreBackend, Fut as SettingsFut, IndexInfo};
 use crate::components::status_bar::index::IndexError;

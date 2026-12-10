@@ -736,7 +736,7 @@ impl Sidebar {
                     .hover(move |s| s.bg(hover))
                     .active(move |s| s.bg(pressed))
                     .tooltip(tooltip_of(t!("Remove from the sidebar"), ""))
-                    .on_click(cx.listener(move |this, _, _, cx| this.remove_search(ix, cx)))
+                    .on_click(cx.listener(move |this, _, window, cx| this.remove_search(ix, window, cx)))
                     .child(icon(IconName::X).size_3p5()),
             )
     }

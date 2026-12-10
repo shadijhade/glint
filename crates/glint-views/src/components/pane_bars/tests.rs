@@ -414,6 +414,25 @@ fn save_keeps_the_search_in_the_sidebar_and_saved_takes_it_out(cx: &mut TestAppC
     assert!(rig.has(0, "Save"));
 }
 
+#[gpui_kit::test]
+fn save_in_a_secondary_window_keeps_nothing_and_says_why(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, "save-secondary", false);
+    let empty = glint_model::store::AppState::default();
+    let _secondary = rig
+        .visual
+        .update(|_, cx| testing::secondary_state(cx, "pane-bars-save", &empty));
+    rig.find("report");
+    rig.click(("pane-search-save", 0));
+    assert_eq!(rig.saved(), Vec::<SavedSearch>::new());
+    assert!(rig.has(0, "Save") && !rig.has(0, "Saved"), "{:?}", rig.labels(0));
+    assert_eq!(
+        rig.visual.update(|window, cx| window.notifications(cx).len()),
+        1,
+        "the window says why"
+    );
+}
+
 #[test]
 fn a_search_saved_in_another_case_still_counts_as_saved() {
     let mut tab = Tab::blank(TabId(1), Location::parse("C:\\a"), ViewMode::List, None);

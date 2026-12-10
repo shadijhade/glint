@@ -10,7 +10,9 @@ use crate::components::menus::{Entry, Node};
 use crate::components::tab_strip::menu as tab_menu;
 use crate::explorer::explorer;
 use crate::kit::prelude::*;
-use crate::{persistence, state, t, theme};
+use crate::notices::kept::{self, Change};
+use crate::persistence::{self, NotChanged};
+use crate::{state, t, theme};
 use glint_model::store::Workspace;
 use std::rc::Rc;
 
@@ -69,13 +71,29 @@ fn same_layout(saved: &Workspace, now: &Workspace) -> bool {
     saved.session == now.session && saved.dual_split == now.dual_split
 }
 
-/// Keeps the window's layout under `name` (a name already used is replaced). The id, or `None` for a name with
-/// nothing in it or when there are too many already.
-pub fn save_as(name: &str, cx: &mut App) -> Option<String> {
+/// Why a workspace wasn't saved, renamed or deleted. Nothing was changed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum WorkspaceError {
+    /// What Glint keeps can't be changed here ([`NotChanged`]).
+    #[error(transparent)]
+    NotChanged(#[from] NotChanged),
+    /// Not a change the saved workspaces allow: a name with nothing in it, a name another workspace has (renaming), a
+    /// layout with no tabs or as many workspaces as are kept (saving), or no workspace with that id.
+    #[error("the saved workspaces don't allow it")]
+    NotAllowed,
+}
+
+/// Keeps the window's layout under `name` (a name already used is replaced), and gives its id.
+///
+/// # Errors
+///
+/// [`WorkspaceError::NotAllowed`] for a name with nothing in it, a layout with no tabs, or when there are too many
+/// workspaces already, and [`WorkspaceError::NotChanged`] when what Glint keeps can't be changed here.
+pub fn save_as(name: &str, cx: &mut App) -> Result<String, WorkspaceError> {
     let layout = layout_now(cx);
     let mut saved = None;
-    persistence::update_app(cx, |app| saved = app.save_workspace(name, layout));
-    saved
+    persistence::try_update_app(cx, |app| saved = app.save_workspace(name, layout))?;
+    saved.ok_or(WorkspaceError::NotAllowed)
 }
 
 /// Puts a saved workspace on screen: its split first, then its tabs. `false` if it is gone or empty.
@@ -90,18 +108,28 @@ pub fn switch_to(id: &str, cx: &mut App) -> bool {
     shown
 }
 
-/// Gives a workspace another name. `false` if the name is empty or another workspace has it.
-pub fn rename(id: &str, name: &str, cx: &mut App) -> bool {
+/// Gives a workspace another name.
+///
+/// # Errors
+///
+/// [`WorkspaceError::NotAllowed`] when the name is empty, another workspace has it or there is no such workspace,
+/// and [`WorkspaceError::NotChanged`] when what Glint keeps can't be changed here.
+pub fn rename(id: &str, name: &str, cx: &mut App) -> Result<(), WorkspaceError> {
     let mut done = false;
-    persistence::update_app(cx, |app| done = app.rename_workspace(id, name));
-    done
+    persistence::try_update_app(cx, |app| done = app.rename_workspace(id, name))?;
+    if done { Ok(()) } else { Err(WorkspaceError::NotAllowed) }
 }
 
 /// Forgets a workspace (the tabs on screen stay as they are).
-pub fn delete(id: &str, cx: &mut App) -> bool {
+///
+/// # Errors
+///
+/// [`WorkspaceError::NotAllowed`] when there is no such workspace, and [`WorkspaceError::NotChanged`] when what Glint
+/// keeps can't be changed here.
+pub fn delete(id: &str, cx: &mut App) -> Result<(), WorkspaceError> {
     let mut done = false;
-    persistence::update_app(cx, |app| done = app.delete_workspace(id));
-    done
+    persistence::try_update_app(cx, |app| done = app.delete_workspace(id))?;
+    if done { Ok(()) } else { Err(WorkspaceError::NotAllowed) }
 }
 
 fn name_of(id: &str, cx: &App) -> Option<String> {
@@ -120,13 +148,16 @@ pub fn ask_save_as(window: &mut Window, cx: &mut App) {
         taken,
         when_taken: Taken::Replaces,
     };
-    ask_name(window, cx, ask, move |name, window, cx| match save_as(&name, cx) {
-        Some(_) => window.push_notification(Notification::success(t!("Saved workspace {name}", name = name)), cx),
-        None => window.push_notification(
-            Notification::error(t!("There are too many workspaces: delete one first"))
-                .title(t!("Couldn't save the workspace")),
-            cx,
-        ),
+    ask_name(window, cx, ask, move |name, window, cx| {
+        let said = match save_as(&name, cx) {
+            Ok(_) => Notification::success(t!("Saved workspace {name}", name = name)),
+            Err(WorkspaceError::NotAllowed) => {
+                Notification::error(t!("There are too many workspaces: delete one first"))
+                    .title(t!("Couldn't save the workspace"))
+            }
+            Err(WorkspaceError::NotChanged(why)) => kept::notice(Change::SaveWorkspace, why),
+        };
+        window.push_notification(said, cx);
     });
 }
 
@@ -144,12 +175,14 @@ pub fn ask_rename(window: &mut Window, cx: &mut App, id: String) {
         when_taken: Taken::Refuses,
     };
     ask_name(window, cx, ask, move |name, window, cx| {
-        if !rename(&id, &name, cx) {
-            window.push_notification(
-                Notification::error(t!("Another workspace has that name")).title(t!("Couldn't rename the workspace")),
-                cx,
-            );
-        }
+        let refused = match rename(&id, &name, cx) {
+            Ok(()) => return,
+            Err(WorkspaceError::NotAllowed) => {
+                Notification::error(t!("Another workspace has that name")).title(t!("Couldn't rename the workspace"))
+            }
+            Err(WorkspaceError::NotChanged(why)) => kept::notice(Change::RenameWorkspace, why),
+        };
+        window.push_notification(refused, cx);
     });
 }
 
@@ -165,8 +198,12 @@ pub fn ask_delete(window: &mut Window, cx: &mut App, id: String) {
         t!("Its tabs and layout are forgotten. The folders and the tabs on screen are not touched."),
         t!("Delete"),
         crate::dialogs::Question::Danger,
-        move |_, cx| {
-            delete(&id, cx);
+        move |window, cx| match delete(&id, cx) {
+            // A workspace already gone is what was asked for.
+            Ok(()) | Err(WorkspaceError::NotAllowed) => {}
+            Err(WorkspaceError::NotChanged(why)) => {
+                window.push_notification(kept::notice(Change::DeleteWorkspace, why), cx);
+            }
         },
     );
 }

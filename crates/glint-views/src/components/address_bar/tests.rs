@@ -1371,6 +1371,28 @@ fn the_x_button_and_delete_forget_a_recent_search_and_what_is_saved(cx: &mut Tes
     assert!(!rig.has("Recent searches"));
 }
 
+#[gpui_kit::test]
+fn a_secondary_window_forgets_no_recent_search_and_says_why(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig_with_history(cx, "C:\\Users", &searches());
+    let state = rig
+        .visual
+        .update(|_, cx| crate::persistence::app(cx).cloned())
+        .expect("a saved state");
+    let _secondary = rig
+        .visual
+        .update(|_, cx| testing::secondary_state(cx, "address-bar-forget", &state));
+    rig.focus_search();
+    rig.click(("address-recent-forget", 1usize));
+    assert_eq!(saved_history(&mut rig), ["invoice", "holiday", "zip"]);
+    assert!(rig.has("Remove holiday from the recent searches"));
+    assert_eq!(
+        rig.visual.update(|window, cx| window.notifications(cx).len()),
+        1,
+        "the window says why"
+    );
+}
+
 impl Rig {
     fn card(&mut self) -> Option<(Option<Role>, String)> {
         testing::card(&mut self.visual)

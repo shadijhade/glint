@@ -516,7 +516,7 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
             let action = make();
             window.defer(cx, move |window, cx| window.dispatch_action(action, cx));
         }
-        Run::Change(change) => apply(change, cx),
+        Run::Change(change) => apply(change, window, cx),
         // What a menu item does, told to the window once the palette's layer is gone (a dialog opens over the window).
         Run::Menu(event) => crate::components::menus::run(event, cx),
         Run::Saved(saved) => {
@@ -558,7 +558,7 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
 }
 
 /// A [`commands::Change`].
-fn apply(change: commands::Change, cx: &mut App) {
+fn apply(change: commands::Change, window: &mut Window, cx: &mut App) {
     use commands::Change as C;
     match change {
         C::CloseOthers(tab) => {
@@ -570,7 +570,7 @@ fn apply(change: commands::Change, cx: &mut App) {
         C::SideBySide(path) => {
             explorer(cx).update(cx, |e, cx| e.open_in_other_pane(path, None, cx).detach());
         }
-        C::TogglePin(place) => persistence::update_app(cx, |app| app.toggle_pin(&place)),
+        C::TogglePin(place) => crate::components::sidebar::pins::toggle(&place, window, cx),
         C::Group(by) => {
             state::update(cx, |settings| settings.group_by = by);
         }

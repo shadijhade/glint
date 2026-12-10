@@ -3,12 +3,15 @@
 //! [`open_add`], [`open_edit`] (by id), [`remove_remote`] and [`sign_in_to_share`] open the dialogs. [`Form`] is the
 //! form's model, [`RemoteDialog`] its view, and [`Backend`] the test and the secrets in Credential Manager.
 //!
-//! The connections are kept by `persistence::update_app`. [`push_to_core`] sends them to core after every change
-//! made here, at start, and whenever `AppState.remotes` changes elsewhere. A removed connection's tabs leave
+//! The connections are kept by `persistence::try_update_app` before their secrets are kept or forgotten, so a window
+//! that may not change them (a secondary one) touches no secret. [`push_to_core`] sends them to core after every
+//! change made here, at start, and whenever `AppState.remotes` changes elsewhere. A removed connection's tabs leave
 //! through `Explorer::leave_place`.
 
 use super::action_run::{CoreError, Fut};
 use crate::kit::prelude::*;
+use crate::notices::kept::{self, Change};
+use crate::persistence::NotChanged;
 use crate::{core_bridge, explorer, persistence, t, theme};
 use glint_core::remote::smb::Connected;
 use glint_model::format::format_count;
@@ -158,29 +161,36 @@ pub fn remove_with(window: &mut Window, cx: &mut App, backend: Arc<dyn Backend>,
         message,
         t!("Remove"),
         super::Question::Danger,
-        move |window, cx| finish_removal(window, cx, backend.clone(), remote.clone(), then.clone()),
+        move |window, cx| finish_removal(window, cx, &*backend, remote.clone(), then.clone()),
     );
 }
 
-/// Forgets the secret, drops the connection and sends its tabs to This PC.
-fn finish_removal(window: &mut Window, cx: &mut App, backend: Arc<dyn Backend>, remote: RemoteConnection, then: Then) {
+/// Drops the connection, sends its tabs to This PC and forgets its secret. A connection that can't be dropped here
+/// keeps its secret, and `window` says why.
+fn finish_removal(window: &mut Window, cx: &mut App, backend: &dyn Backend, remote: RemoteConnection, then: Then) {
+    if !kept::make(Change::RemoveConnection, window, cx, |app| {
+        app.remove_remote(&remote.id);
+    }) {
+        return;
+    }
+    // Core signs out of a share whose connection went (remote/smb.rs).
+    push_to_core(cx);
+    if let Some(tabs) = explorer::try_explorer(cx) {
+        tabs.update(cx, |e, cx| e.leave_place(&remote.endpoint, cx));
+    }
+    let forgetting = backend.secret_delete(remote.id);
     window
         .spawn(cx, async move |cx| {
-            let forgotten = backend.secret_delete(remote.id.clone()).await;
+            let forgotten = forgetting.await;
             cx.update(|window, cx| {
-                // The connection goes all the same. Its secret is still in Credential Manager, and the person is warned.
+                // The connection is gone all the same. Its secret is still in Credential Manager, and the person is
+                // warned.
                 if let Err(error) = forgotten {
                     window.push_notification(
                         Notification::warning(error.to_string())
                             .title(t!("Couldn't take the secret out of Credential Manager")),
                         cx,
                     );
-                }
-                persistence::update_app(cx, |app| app.remove_remote(&remote.id));
-                // Core signs out of a share whose connection went (remote/smb.rs).
-                push_to_core(cx);
-                if let Some(tabs) = explorer::try_explorer(cx) {
-                    tabs.update(cx, |e, cx| e.leave_place(&remote.endpoint, cx));
                 }
                 then(window, cx);
             })
@@ -217,8 +227,10 @@ pub enum Test {
 /// What the form emits to the view.
 #[derive(Clone, Debug, PartialEq)]
 pub enum FormEvent {
-    /// Saved (its secret kept): store the connection, close, and (for a new one) open it.
+    /// Saved, its secret kept: close, and (for a new one) open it.
     Saved(Box<RemoteConnection>),
+    /// The connection couldn't be kept here, so nothing was saved and no secret was kept.
+    NotKept(NotChanged),
     /// The secret couldn't be kept in Credential Manager, so nothing was saved.
     SecretFailed(CoreError),
 }
@@ -395,20 +407,36 @@ impl Form {
         .detach();
     }
 
-    /// Keeps the secret typed in Credential Manager, then says it is saved (`save`).
+    /// Keeps the connection, then the secret typed in Credential Manager, and says it is saved (`save`). A connection
+    /// that can't be kept here keeps no secret, and one whose secret can't be kept is put back as it was.
     pub fn save(&mut self, cx: &mut Context<Self>) {
         if !self.ready() || self.saving {
             return;
         }
+        let made = self.connection();
+        let before = persistence::app(cx).and_then(|app| app.remotes.iter().find(|r| r.id == made.id).cloned());
+        if let Err(why) = persistence::try_update_app(cx, |app| app.save_remote(made.clone())) {
+            cx.emit(FormEvent::NotKept(why));
+            return;
+        }
+        push_to_core(cx);
         self.saving = true;
         cx.notify();
-        let made = self.connection();
         let secret = self.text(Field::Secret).to_string();
         let keeping = (!secret.is_empty()).then(|| self.backend.secret_set(made.id.clone(), secret));
         cx.spawn(async move |this, cx| {
             if let Some(keeping) = keeping
                 && let Err(error) = keeping.await
             {
+                // What was kept a moment ago goes back as it was, whatever became of the form. This window could
+                // keep it, so it can put it back.
+                cx.update(|cx| {
+                    persistence::update_app(cx, |app| match before {
+                        Some(before) => app.save_remote(before),
+                        None => app.remove_remote(&made.id),
+                    });
+                    push_to_core(cx);
+                });
                 this.update(cx, |this, cx| {
                     this.saving = false;
                     cx.notify();
@@ -505,13 +533,14 @@ impl RemoteDialog {
             ));
             boxes.push(input);
         }
-        // Saved: the connection is stored, the dialog closes, a new one opens.
+        // Saved: the dialog closes, a new one opens.
         subscriptions.push(
             cx.subscribe_in(&form, window, |this, form, event: &FormEvent, window, cx| match event {
                 FormEvent::Saved(made) => {
                     let new = form.read(cx).editing().is_none();
-                    this.store(window, cx, (**made).clone(), new);
+                    this.finish_save(window, cx, made, new);
                 }
+                FormEvent::NotKept(why) => window.push_notification(kept::notice(Change::SaveConnection, *why), cx),
                 FormEvent::SecretFailed(error) => window.push_notification(
                     Notification::error(error.to_string()).title(t!("Couldn't keep the secret in Credential Manager")),
                     cx,
@@ -548,17 +577,14 @@ impl RemoteDialog {
         &self.boxes[field as usize]
     }
 
-    /// Stores a saved connection, sends the connections to core, closes the dialog, and opens a new one's folder (the share's own path).
-    fn store(&mut self, window: &mut Window, cx: &mut Context<Self>, made: RemoteConnection, new: bool) {
-        let path = made.endpoint.clone();
-        persistence::update_app(cx, |app| app.save_remote(made));
-        push_to_core(cx);
+    /// Closes the dialog once a connection is saved, and opens a new one's folder (the share's own path).
+    fn finish_save(&mut self, window: &mut Window, cx: &mut Context<Self>, made: &RemoteConnection, new: bool) {
         window.close_dialog(cx);
         if (new || self.open_after)
             && let Some(tabs) = explorer::try_explorer(cx)
         {
             // A connection keeps its share's path as text.
-            let share = Location::parse(&path);
+            let share = Location::parse(&made.endpoint);
             tabs.update(cx, |e, cx| e.navigate(share, explorer::NavOptions::default(), cx));
         }
     }
@@ -989,6 +1015,20 @@ mod tests {
         testing::open_window(cx, |_, cx| cx.new(|_| Host)).0
     }
 
+    /// [`window`] as a secondary window reads it: the connections are the main window's.
+    fn secondary_window(
+        cx: &mut TestAppContext,
+        remotes: Vec<RemoteConnection>,
+        name: &str,
+    ) -> (VisualTestContext, crate::platform::secondary::SecondaryGuard) {
+        let mut visual = window(cx, remotes);
+        let state = visual
+            .update(|_, cx| persistence::app(cx).cloned())
+            .expect("a saved state");
+        let secondary = visual.update(|_, cx| testing::secondary_state(cx, name, &state));
+        (visual, secondary)
+    }
+
     fn stored(cx: &mut VisualTestContext) -> Vec<RemoteConnection> {
         cx.update(|_, cx| persistence::app(cx).map(|a| a.remotes.clone()).unwrap_or_default())
     }
@@ -1080,7 +1120,7 @@ mod tests {
         // Editing any field clears the result.
         type_into(&mut visual, &user, r"NAS\ali");
         assert!(form.read_with(&visual, |f, _| f.test().is_none()));
-        // Add and open: the password is kept first; the connection opens at the share's own path.
+        // Add and open: the connection is kept, then its password, and it opens at the share's own path.
         click(&mut visual, "remote-save");
         settle(&mut visual, "the save", |cx| stored(cx).len() == 2);
         let made = stored(&mut visual).remove(1);
@@ -1227,6 +1267,69 @@ mod tests {
         visual.run_until_parked();
         assert_eq!(stored(&mut visual), Vec::new());
         visual.update(|window, cx| assert!(window.has_active_dialog(cx), "the form stays"));
+    }
+
+    #[gpui_kit::test]
+    fn an_edit_whose_secret_cannot_be_kept_leaves_the_connection_as_it_was(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let nas = saved("nas", "My NAS", r"\\nas\photos");
+        let mut visual = window(cx, vec![nas.clone()]);
+        let fake = Fake::new();
+        fake.with(|l| l.secret_fails = true);
+        let (_, view) = open(&mut visual, &fake, Some(nas.clone()));
+        let (name, secret) = view.read_with(&visual, |v, _| {
+            (v.input(Field::Name).clone(), v.input(Field::Secret).clone())
+        });
+        type_into(&mut visual, &name, "Home NAS");
+        type_into(&mut visual, &secret, "new");
+        click(&mut visual, "remote-save");
+        settle(&mut visual, "the attempt", |_| {
+            fake.calls().iter().any(|c| c.starts_with("secret-set"))
+        });
+        visual.run_until_parked();
+        assert_eq!(stored(&mut visual), [nas]);
+        visual.update(|window, cx| assert!(window.has_active_dialog(cx), "the form stays"));
+    }
+
+    #[gpui_kit::test]
+    fn a_connection_a_secondary_window_cannot_keep_keeps_no_secret_and_says_why(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (mut visual, _secondary) = secondary_window(cx, vec![saved("nas", "NAS", r"\\nas\photos")], "remote-save");
+        let fake = Fake::new();
+        let (_, view) = open(&mut visual, &fake, None);
+        fill(&mut visual, &view, "Other", r"\\pc\share", "pw");
+        click(&mut visual, "remote-save");
+        visual.run_until_parked();
+        assert_eq!(stored(&mut visual).len(), 1, "nothing was added");
+        assert_eq!(fake.calls(), Vec::<String>::new(), "no secret was kept");
+        assert_eq!(
+            visual.update(|window, cx| window.notifications(cx).len()),
+            1,
+            "the window says why"
+        );
+        visual.update(|window, cx| assert!(window.has_active_dialog(cx), "the form stays"));
+    }
+
+    #[gpui_kit::test]
+    fn a_connection_a_secondary_window_cannot_remove_keeps_its_secret_and_says_why(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (mut visual, _secondary) =
+            secondary_window(cx, vec![saved("nas", "NAS", r"\\nas\photos")], "remote-remove");
+        let fake = Fake::new();
+        let backend: Arc<dyn Backend> = fake.clone();
+        let then = Rc::new(std::cell::Cell::new(false));
+        let ran = then.clone();
+        visual.update(|window, cx| remove_with(window, cx, backend, "nas", Rc::new(move |_, _| ran.set(true))));
+        click(&mut visual, "confirm-ok");
+        visual.run_until_parked();
+        assert_eq!(stored(&mut visual).len(), 1, "the connection stays");
+        assert_eq!(fake.calls(), Vec::<String>::new(), "and so does its secret");
+        assert_eq!(
+            visual.update(|window, cx| window.notifications(cx).len()),
+            1,
+            "the window says why"
+        );
+        assert!(!then.get(), "what follows a removal didn't run");
     }
 
     #[gpui_kit::test]

@@ -38,7 +38,7 @@ impl Sidebar {
             "f10" if m.shift => self.keyboard_menu(window, cx),
             "delete" => match self.cursor {
                 Some(ix) if matches!(self.rows.get(ix), Some(Row::Search(_))) => {
-                    self.remove_search(ix, cx);
+                    self.remove_search(ix, window, cx);
                     true
                 }
                 _ => false,

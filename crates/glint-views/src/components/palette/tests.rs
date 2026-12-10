@@ -720,6 +720,25 @@ fn a_change_without_an_action_is_made(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_pin_a_secondary_window_cannot_make_is_said_and_changes_nothing(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx, "change-secondary");
+    let empty = glint_model::store::AppState::default();
+    let _secondary = w.cx.update(|_, cx| testing::secondary_state(cx, "palette-pin", &empty));
+    w.open();
+    w.type_text("pin this");
+    assert_eq!(w.results()[0], "Pin this folder to the sidebar");
+    w.press("enter");
+    let pinned = w.cx.update(|_, cx| persistence::app(cx).map(|a| a.pinned.clone()));
+    assert_eq!(pinned, Some(Vec::new()), "nothing was pinned");
+    assert_eq!(
+        w.cx.update(|window, cx| window.notifications(cx).len()),
+        1,
+        "and the window says why"
+    );
+}
+
+#[gpui_kit::test]
 fn arabic_names_are_listed_found_highlighted_and_opened_in_the_mirrored_layout(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx, "arabic");
