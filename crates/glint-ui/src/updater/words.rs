@@ -45,13 +45,6 @@ impl InstallError {
 
 impl CheckError {
     /// Why the check failed, as About says it.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "About's check row (about.rs) is to show it in place of the error's English"
-        )
-    )]
     pub(crate) fn message(&self) -> SharedString {
         match self {
             CheckError::Fetch(error) => fetch(error),

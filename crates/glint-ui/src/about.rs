@@ -16,7 +16,8 @@ use glint_model::store::Settings;
 use gpui_kit::{Image, ImageFormat};
 use std::sync::{Arc, OnceLock};
 
-use crate::updater::{self, Available, Install, Policy, Status, Updater};
+use crate::i18n::{self, Separator};
+use crate::updater::{self, Available, Install, Policy, Status, Updater, Waits};
 use std::time::SystemTime;
 
 /// Glint's page, for the GitHub button (`REPO_URL`).
@@ -109,13 +110,14 @@ impl About {
     }
 }
 
-/// The title, the sentence under it and the button's label for a newer version, by where the install stands.
+/// The title, the sentence under it and the button's label for a newer version, by where the install stands and what
+/// the update waits for once it is in (`waits`).
 fn install_words(
     available: &Available,
     policy: Policy,
     install: &Install,
     quiet: bool,
-    auto: bool,
+    waits: Option<Waits>,
 ) -> (SharedString, SharedString, SharedString) {
     let version = available.version.clone();
     let is_out = t!("Version {version} is available", version = version.clone());
@@ -137,16 +139,20 @@ fn install_words(
         ),
         Install::Ready if installable => (
             t!("Version {version} is ready to install", version = version.clone()),
-            if auto {
-                t!("It installs when you quit Glint, or restart now")
-            } else {
-                t!("Restart Glint to install it")
+            match waits {
+                Some(Waits::Quit) => t!("It installs when you quit Glint, or restart now"),
+                Some(Waits::Retry) => t!("It didn't install last time. Restart now to try again"),
+                Some(Waits::Restart) | None => t!("Restart Glint to install it"),
             },
             t!("Restart now"),
         ),
         Install::Downloading { .. } if quiet => (
             t!("Version {version} is coming in", version = version.clone()),
-            t!("It installs when you quit Glint"),
+            if waits == Some(Waits::Quit) {
+                t!("It installs when you quit Glint")
+            } else {
+                restarts
+            },
             downloading,
         ),
         Install::Downloading { .. } => (is_out, restarts, downloading),
@@ -163,11 +169,15 @@ fn check_row(status: &Status, checked: Option<SystemTime>, model: Entity<Updater
         Status::Idle | Status::Store | Status::Off => None,
         Status::Checking => Some(t!("Checking…")),
         Status::Latest => Some(match checked {
-            Some(checked) => format!("{} · {}", t!("You have the latest version"), checked_ago(checked)).into(),
+            Some(checked) => i18n::join(
+                &[t!("You have the latest version"), checked_ago(checked)],
+                Separator::Dot,
+            )
+            .into(),
             None => t!("You have the latest version"),
         }),
         Status::Failed(error) if error.looks_offline() => Some(t!("Couldn't reach GitHub to check. Are you online?")),
-        Status::Failed(error) => Some(t!("Couldn't check: {reason}", reason = error.to_string())),
+        Status::Failed(error) => Some(t!("Couldn't check: {reason}", reason = error.message())),
     };
     let checking = matches!(status, Status::Checking);
     widgets::setting_row(
@@ -204,19 +214,23 @@ impl About {
                 t,
             );
         };
-        let (policy, status, install, available, error, quiet, checked) = {
+        #[expect(
+            clippy::redundant_closure_for_method_calls,
+            reason = "`InstallError::message` can't be named here, as the error's type is private to the updater"
+        )]
+        let (policy, status, install, available, error, quiet, checked, waits) = {
             let model = model.read(cx);
             (
                 model.policy(),
                 model.status().clone(),
-                model.install_state().clone(),
+                model.install_state(),
                 model.available().cloned(),
-                model.install_error().map(ToString::to_string),
+                model.install_error().map(|error| error.message()),
                 model.fetching_quietly(),
                 model.last_checked(),
+                model.waits(),
             )
         };
-        let auto = state::settings(cx).app.auto_update;
         if self.store || policy == Policy::Store {
             return hint_only(t!("The Microsoft Store keeps Glint up to date"));
         }
@@ -224,7 +238,7 @@ impl About {
             return hint_only(t!("Updates are off in a debug build"));
         }
         if let Some(available) = available {
-            let (title, base, label) = install_words(&available, policy, &install, quiet, auto);
+            let (title, base, label) = install_words(&available, policy, &install, quiet, waits);
             // A failed install is said plainly; otherwise the notes, when the release has words for them.
             let hint: SharedString = match (&error, available.notes.as_deref().and_then(updater::notes_text)) {
                 (Some(reason), _) => t!("Couldn't install: {reason}", reason = reason.clone()),
