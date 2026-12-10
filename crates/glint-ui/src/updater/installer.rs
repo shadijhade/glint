@@ -50,6 +50,14 @@ pub(super) enum Relaunch {
     No,
 }
 
+impl Relaunch {
+    /// Whether the setup program runs silently, with nobody asking for it or watching.
+    #[must_use]
+    pub(super) fn unattended(self) -> bool {
+        self != Relaunch::Window
+    }
+}
+
 /// The setup program's command line for `relaunch`: passive (`/P`, a progress bar) or silent (`/S`), as an update
 /// (`/UPDATE`, which hooks.nsh and the installer template treat as "keep everything"), then `/R /ARGS …` when Glint
 /// starts again. The installer template reads this spelling and order.

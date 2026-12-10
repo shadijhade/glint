@@ -2,8 +2,8 @@ use super::*;
 use crate::testing;
 use crate::updater::files::READY_FILE;
 use crate::updater::tests::{
-    Failure, Rig, SIG_GOOD, SIG_OLD_VERSION, Setup, check, idle, install, lock, offered, read, rig, rig_with, runs,
-    settle, start, tick, turn_clock,
+    Failure, Rig, SIG_GOOD, SIG_OLD_VERSION, Setup, check, idle, install, lock, offered, quitting, read, rig, rig_with,
+    runs, settle, start, tick, turn_clock,
 };
 use reqwest::StatusCode;
 
@@ -35,7 +35,7 @@ fn the_feeds_setup_program_takes_the_place_of_githubs_offer_of_the_same_version(
         "{:?}",
         rig.events.borrow()
     );
-    assert!(cx.update(|cx| rig.updater.update(cx, |u, _| u.install_on_quit())));
+    assert!(matches!(quitting(cx, &rig), Ok(true)));
     assert_eq!(runs(&rig)[0].0, rig.dir.join("work").join("Glint_0.99.0_x64-setup.exe"));
     let _ = std::fs::remove_dir_all(&rig.dir);
 }
@@ -166,14 +166,14 @@ fn a_ready_update_installs_silently_when_glint_quits(cx: &mut TestAppContext) {
     rig.fake.serve("0.99.0", SIG_GOOD);
     check(cx, &rig, false);
     settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
-    assert!(cx.update(|cx| rig.updater.update(cx, |u, _| u.install_on_quit())));
+    assert!(matches!(quitting(cx, &rig), Ok(true)));
     let runs = runs(&rig);
     assert_eq!(runs.len(), 1);
     assert_eq!(runs[0].1, "/S /UPDATE", "silent, and nothing starts after it");
     assert_eq!(*rig.quit.borrow(), 0, "Glint was quitting anyway");
     assert_eq!(*rig.asked.borrow(), 0);
     // Once is enough.
-    assert!(!cx.update(|cx| rig.updater.update(cx, |u, _| u.install_on_quit())));
+    assert!(matches!(quitting(cx, &rig), Ok(false)));
     let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
@@ -196,7 +196,7 @@ fn an_update_that_came_in_after_automatic_updates_went_off_waits_for_restart_now
         "{:?}",
         rig.events.borrow()
     );
-    assert!(!cx.update(|cx| rig.updater.update(cx, |u, _| u.install_on_quit())));
+    assert!(matches!(quitting(cx, &rig), Ok(false)));
     let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
@@ -208,18 +208,96 @@ fn an_update_that_did_not_start_on_the_way_out_is_not_counted_as_tried(cx: &mut 
     check(cx, &rig, false);
     settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
     *lock(&rig.recorded.fail) = Some(LaunchError::Failed(31));
-    assert!(!cx.update(|cx| rig.updater.update(cx, |u, _| u.install_on_quit())));
+    assert!(matches!(
+        quitting(cx, &rig),
+        Err(InstallError::Launch(LaunchError::Failed(31)))
+    ));
     assert_eq!(read(cx, &rig, Updater::install_state), Install::Ready);
     assert_eq!(read(cx, &rig, |u| u.marks.installing.clone()), None);
     assert_eq!(read_marks(&rig.dir.join("updater.json")).installing, None);
     let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
+/// Puts a folder where the rig's marks file goes, so the marks can't be saved.
+fn marks_unwritable(rig: &Rig) {
+    let marks = rig.dir.join("updater.json");
+    let _ = std::fs::remove_file(&marks);
+    std::fs::create_dir(&marks).expect("a folder in the marks file's place");
+}
+
+#[gpui_kit::test]
+fn an_update_whose_installing_mark_cannot_be_saved_does_not_install_on_the_way_out(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto());
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    check(cx, &rig, false);
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
+    idle(cx);
+    marks_unwritable(&rig);
+    let quit = quitting(cx, &rig);
+    assert!(
+        matches!(quit, Err(InstallError::Unmarked(MarkError::Write(_)))),
+        "{quit:?}"
+    );
+    assert!(
+        runs(&rig).is_empty(),
+        "a failed install would be tried again unattended"
+    );
+    assert_eq!(read(cx, &rig, Updater::install_state), Install::Ready);
+    assert_eq!(read(cx, &rig, |u| u.marks.installing.clone()), None);
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
+fn an_update_whose_installing_mark_cannot_be_saved_waits_after_a_start_in_the_tray(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig_with(
+        cx,
+        Setup {
+            in_tray: true,
+            ..Setup::new(Policy::SelfUpdating, "0.9.5").auto()
+        },
+    );
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    marks_unwritable(&rig);
+    turn_clock(SETTLE);
+    check(cx, &rig, false);
+    settle(cx, |_| rig.fake.finished() == 1);
+    idle(cx);
+    assert_eq!(
+        runs(&rig),
+        Vec::<(PathBuf, String)>::new(),
+        "not unseen without its mark"
+    );
+    assert_eq!(*rig.quit.borrow(), 0);
+    // It waits for Restart now, says so, and About can say why.
+    assert_eq!(read(cx, &rig, Updater::install_state), Install::Ready);
+    assert!(
+        matches!(
+            rig.events.borrow().as_slice(),
+            [UpdaterEvent::Ready { version, waits: Some(Waits::Restart) }] if version == "0.99.0"
+        ),
+        "{:?}",
+        rig.events.borrow()
+    );
+    assert!(read(cx, &rig, |u| matches!(
+        u.install_error(),
+        Some(InstallError::Unmarked(MarkError::Write(_)))
+    )));
+    tick(cx, &rig);
+    assert!(runs(&rig).is_empty(), "the clock doesn't try it again unseen");
+    assert!(matches!(quitting(cx, &rig), Ok(false)), "nor does quitting");
+    // Restart now still installs it: the person sees the setup program's progress and its errors.
+    install(cx, &rig);
+    settle(cx, |_| *rig.quit.borrow() == 1);
+    assert_eq!(runs(&rig)[0].1, "/P /UPDATE /R /ARGS");
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
 #[gpui_kit::test]
 fn nothing_installs_on_the_way_out_when_it_should_not(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let quit_installs =
-        |cx: &mut TestAppContext, rig: &Rig| cx.update(|cx| rig.updater.update(cx, |u, _| u.install_on_quit()));
+    let nothing_starts = |cx: &mut TestAppContext, rig: &Rig| matches!(quitting(cx, rig), Ok(false));
     // Off: it waits for a click.
     let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);
     rig.fake.serve("0.99.0", SIG_GOOD);
@@ -227,14 +305,14 @@ fn nothing_installs_on_the_way_out_when_it_should_not(cx: &mut TestAppContext) {
     check(cx, &rig, true);
     install(cx, &rig);
     settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
-    assert!(!quit_installs(cx, &rig));
+    assert!(nothing_starts(cx, &rig));
     // On, but Windows is signing out, or another process runs this Glint.exe.
     cx.update(|cx| rig.updater.update(cx, |u, cx| u.set_auto(true, cx)));
     *lock(&rig.recorded.ending) = true;
-    assert!(!quit_installs(cx, &rig));
+    assert!(nothing_starts(cx, &rig));
     *lock(&rig.recorded.ending) = false;
     *lock(&rig.recorded.others) = true;
-    assert!(!quit_installs(cx, &rig));
+    assert!(nothing_starts(cx, &rig));
     assert_eq!(runs(&rig), Vec::<(PathBuf, String)>::new());
     let _ = std::fs::remove_dir_all(&rig.dir);
     // Nothing downloaded yet.
@@ -242,7 +320,7 @@ fn nothing_installs_on_the_way_out_when_it_should_not(cx: &mut TestAppContext) {
     *lock(&rig.fake.metered) = true;
     rig.fake.serve("0.99.0", SIG_GOOD);
     check(cx, &rig, false);
-    assert!(!quit_installs(cx, &rig));
+    assert!(nothing_starts(cx, &rig));
     let _ = std::fs::remove_dir_all(&rig.dir);
 }
 

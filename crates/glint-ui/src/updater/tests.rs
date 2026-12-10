@@ -2,7 +2,7 @@
 use super::*;
 use crate::testing;
 use crate::updater::feed::InstallerRef;
-use crate::updater::model::UpdaterEvent;
+use crate::updater::model::{InstallError, UpdaterEvent};
 use crate::updater::source::{DownloadError, FetchError, Fut, Piece, Sink};
 use reqwest::StatusCode;
 use semver::Version;
@@ -483,6 +483,15 @@ pub(super) fn tick(cx: &mut TestAppContext, rig: &Rig) {
                 && !matches!(u.install_state(), Install::Downloading { .. } | Install::Verifying)
         })
     });
+}
+
+/// Glint quits ([`Updater::install_on_quit`]): whether a checked update started.
+///
+/// # Errors
+///
+/// Why a checked update didn't start.
+pub(super) fn quitting(cx: &mut TestAppContext, rig: &Rig) -> Result<bool, InstallError> {
+    cx.update(|cx| rig.updater.update(cx, |u, _| u.install_on_quit()))
 }
 
 pub(super) fn runs(rig: &Rig) -> Vec<(PathBuf, String)> {

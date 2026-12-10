@@ -144,7 +144,7 @@ pub(crate) enum Offer {
 pub(crate) enum Waits {
     /// Glint to quit, or Restart now: updates install by themselves.
     Quit,
-    /// Restart now: updates don't install by themselves.
+    /// Restart now: updates don't install by themselves, or this one can't.
     Restart,
     /// Restart now: the last install of this version didn't take, so it isn't tried again unattended.
     Retry,
@@ -195,6 +195,25 @@ pub(crate) enum InstallError {
     /// Scoop ran and didn't update Glint. `said` is the last line it printed.
     #[error("Scoop didn't update Glint{}", .said.as_ref().map_or_else(String::new, |said| format!(": {said}")))]
     Scoop { said: Option<String> },
+    /// An install nobody asked for didn't start, because without its installing mark a failed install would be tried
+    /// again unattended.
+    #[error("The update didn't install by itself, because its installing mark couldn't be saved: {0}")]
+    Unmarked(#[from] MarkError),
+}
+
+/// Why the marks couldn't be saved.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum MarkError {
+    /// There's no file to keep them in.
+    #[error("there's no file to keep the updater's marks in")]
+    NoFile,
+    /// They couldn't be turned into JSON.
+    #[error("couldn't encode the updater's marks: {0}")]
+    Encode(#[source] serde_json::Error),
+    /// The file couldn't be written.
+    // glint-explorer doesn't export `write_atomic`'s error type, only this one that wraps it.
+    #[error("couldn't save the updater's marks: {0}")]
+    Write(#[source] persistence::SaveError),
 }
 
 /// The question before quitting: given what to do on yes.
@@ -336,6 +355,9 @@ pub(crate) struct Updater {
     refused: Option<String>,
     /// A version whose install was started before and didn't take: it installs again only when asked.
     failed_before: Option<String>,
+    /// A version whose installing mark couldn't be saved: it installs only when asked for the rest of this run, since
+    /// a failed install of it wouldn't be remembered.
+    unmarked: Option<String>,
     /// When Glint last looked (by the wall clock), whether that failed, and when it last downloaded by itself.
     last_check: Option<SystemTime>,
     last_failed: bool,
@@ -438,6 +460,7 @@ impl Updater {
             tickets: Tickets::default(),
             refused: None,
             failed_before: None,
+            unmarked: None,
             last_check: None,
             last_failed: false,
             last_quiet_try: None,
@@ -525,14 +548,14 @@ impl Updater {
         )
     }
 
-    /// What the offered version waits for once it is in: Glint to quit when updates install by themselves, unless
-    /// its last install didn't take, or Restart now. None while nothing is offered.
+    /// What the offered version waits for once it is in: Glint to quit when it may install by itself, or Restart now.
+    /// None while nothing is offered.
     #[must_use]
     pub(crate) fn waits(&self) -> Option<Waits> {
-        let available = self.available()?;
-        Some(if !self.unattended(&available.version) {
+        let version = &self.available()?.version;
+        Some(if self.failed_before.as_ref() == Some(version) {
             Waits::Retry
-        } else if self.auto {
+        } else if self.auto && self.unattended(version) {
             Waits::Quit
         } else {
             Waits::Restart
@@ -785,37 +808,46 @@ impl Updater {
     }
 
     /// Writes the marks now, on this thread: for what must be on disk before Glint quits.
-    fn save_marks_now(&mut self) {
-        let (Some(path), Ok(text)) = (self.config.marks.clone(), serde_json::to_string_pretty(&self.marks)) else {
-            return;
-        };
+    ///
+    /// # Errors
+    ///
+    /// When there's no file for them, or it can't be written.
+    fn save_marks_now(&mut self) -> Result<(), MarkError> {
+        let path = self.config.marks.clone().ok_or(MarkError::NoFile)?;
+        let text = serde_json::to_string_pretty(&self.marks).map_err(MarkError::Encode)?;
         self.marks_saved += 1;
         let mut newest = locked(&self.marks_written);
-        let _ = persistence::write_atomic(&path, text.as_bytes());
+        write_marks(&path, &text)?;
         *newest = self.marks_saved;
+        Ok(())
     }
 
-    /// Whether `version` may install without anyone asking: not one whose install didn't take before.
+    /// Whether `version` may install without anyone asking: not one whose install didn't take before, nor one whose
+    /// installing mark couldn't be saved.
     fn unattended(&self, version: &str) -> bool {
-        self.failed_before.as_deref() != Some(version)
+        self.failed_before.as_deref() != Some(version) && self.unmarked.as_deref() != Some(version)
     }
 
     /// Writes the marks on a background thread. The writes land in order: an earlier snapshot finishing late never
-    /// replaces a later one (a greeting's and a notice's, saved a moment apart).
+    /// replaces a later one (a greeting's and a notice's, saved a moment apart). A write that fails goes to the crash
+    /// log; without a file nothing is kept, and a notice can repeat, which beats never showing it.
     fn save_marks(&mut self, cx: &mut Context<Self>) {
         let Some(path) = self.config.marks.clone() else {
             return;
         };
-        let Ok(text) = serde_json::to_string_pretty(&self.marks) else {
-            return;
+        let text = match serde_json::to_string_pretty(&self.marks) {
+            Ok(text) => text,
+            Err(error) => return note_unsaved(&MarkError::Encode(error)),
         };
         self.marks_saved += 1;
         let (saved, written) = (self.marks_saved, self.marks_written.clone());
         cx.background_spawn(async move {
             let mut newest = locked(&written);
             if saved > *newest {
-                let _ = persistence::write_atomic(&path, text.as_bytes());
-                *newest = saved;
+                match write_marks(&path, &text) {
+                    Ok(()) => *newest = saved,
+                    Err(error) => note_unsaved(&error),
+                }
             }
         })
         .detach();
@@ -1180,7 +1212,11 @@ impl Updater {
             confirm(
                 cx,
                 Box::new(move |cx| {
-                    let _ = me.update(cx, |this, cx| this.launch(relaunch, cx));
+                    let _ = me.update(cx, |this, cx| {
+                        if let Err(error) = this.launch(relaunch, cx) {
+                            this.failed(error, false, cx);
+                        }
+                    });
                 }),
             );
         });
@@ -1189,12 +1225,25 @@ impl Updater {
     /// Saves, stops the tools (the setup program replaces rg, fd and the sizing workers' Glint.exe, which it can't
     /// while they run), checks the file once more and runs it, or hands over to Scoop; then quits. Anything that
     /// goes wrong leaves Glint running.
-    fn launch(&mut self, relaunch: Relaunch, cx: &mut Context<Self>) {
+    ///
+    /// # Errors
+    ///
+    /// When the install would run unattended and its installing mark can't be saved; nothing starts then.
+    fn launch(&mut self, relaunch: Relaunch, cx: &mut Context<Self>) -> Result<(), InstallError> {
         let Some(Starter { version, start, file }) = self.starter(relaunch) else {
-            return;
+            return Ok(());
+        };
+        let before = match self.mark_installing(&version) {
+            Ok(before) => before,
+            Err(error) if relaunch.unattended() => return Err(error.into()),
+            // The person asked for it and sees the setup program's progress and errors, and updates keep working
+            // while the data folder can't be written.
+            Err(error) => {
+                glint_core::crash::note(format_args!("installing {version} as asked, without its mark: {error}"));
+                self.marks.installing.clone()
+            }
         };
         self.set_stage(Stage::Launching { file });
-        let before = self.mark_installing(version.clone());
         cx.emit(UpdaterEvent::Installing { version });
         cx.notify();
         // Settings, the history and the rest are written now, before anything can end the process.
@@ -1225,6 +1274,7 @@ impl Updater {
             }
         })
         .detach();
+        Ok(())
     }
 
     /// How the offered version installs as things stand: the checked setup program, checked once more because it
@@ -1265,17 +1315,33 @@ impl Updater {
     }
 
     /// Marks `version` as installing, on disk before anything starts, and says what the mark was before.
-    fn mark_installing(&mut self, version: String) -> Option<String> {
-        let before = self.marks.installing.replace(version);
-        self.save_marks_now();
-        before
+    ///
+    /// # Errors
+    ///
+    /// When the mark can't be saved. It stays as it was then, and `version` doesn't install unattended for the rest of
+    /// this run.
+    fn mark_installing(&mut self, version: &str) -> Result<Option<String>, MarkError> {
+        let before = self.marks.installing.replace(version.to_string());
+        match self.save_marks_now() {
+            Ok(()) => Ok(before),
+            Err(error) => {
+                self.marks.installing = before;
+                self.unmarked = Some(version.to_string());
+                Err(error)
+            }
+        }
     }
 
     /// The install didn't start: the mark goes back to what it was (`before`), and the checked file waits again
     /// unless `error` says it was refused or is gone.
     fn not_started(&mut self, error: &InstallError, before: Option<String>) {
-        self.marks.installing = before;
-        self.save_marks_now();
+        if self.marks.installing != before {
+            self.marks.installing = before;
+            // Left on disk, the mark makes the next start wait for Restart now, which is the safe way to be wrong.
+            if let Err(error) = self.save_marks_now() {
+                glint_core::crash::note(format_args!("couldn't take back the installing mark: {error}"));
+            }
+        }
         if let Some(offer) = &mut self.offer
             && let Stage::Launching { file } = &mut offer.stage
         {
@@ -1305,35 +1371,34 @@ impl Updater {
     /// Glint is quitting (from `on_app_quit`, before the process ends): a checked update installs now, silently,
     /// starting nothing after it, and a Scoop copy hands its update to Scoop. Only when updates install by
     /// themselves, never while Windows signs out or shuts down, and never while another Glint process runs this
-    /// exe. True when it started.
-    pub(super) fn install_on_quit(&mut self) -> bool {
+    /// exe. True when it started, false when there was nothing to start.
+    ///
+    /// # Errors
+    ///
+    /// When the installing mark can't be saved, so nothing starts, or the setup program or Scoop's helper didn't start.
+    pub(super) fn install_on_quit(&mut self) -> Result<bool, InstallError> {
         if crate::platform::secondary::is_secondary()
             || !self.auto
             || self.launcher.session_ending()
             || self.launcher.others_running()
         {
-            return false;
+            return Ok(false);
         }
         if !self
             .available()
             .is_some_and(|available| self.unattended(&available.version))
         {
-            return false;
+            return Ok(false);
         }
         let Some(Starter { version, start, file }) = self.starter(Relaunch::No) else {
-            return false;
+            return Ok(false);
         };
+        let before = self.mark_installing(&version)?;
         self.set_stage(Stage::Launching { file });
-        let before = self.mark_installing(version);
         // Started right here, as the app is going.
-        match start(&*self.launcher) {
-            Ok(()) => true,
-            Err(error) => {
-                self.not_started(&error, before);
-                eprintln!("glint: couldn't install the update on the way out: {error}");
-                false
-            }
-        }
+        start(&*self.launcher)
+            .map(|()| true)
+            .inspect_err(|error| self.not_started(error, before))
     }
 
     /// After a start in the tray, while nobody has opened the window: a ready update installs now, silently, and
@@ -1373,8 +1438,15 @@ impl Updater {
             }
             return true;
         }
-        self.launch(Relaunch::Tray, cx);
-        true
+        match self.launch(Relaunch::Tray, cx) {
+            Ok(()) => true,
+            Err(error) => {
+                // About says why it waits, and the crash log keeps it.
+                glint_core::crash::note(format_args!("{error}"));
+                self.install_error = Some(Arc::new(error));
+                false
+            }
+        }
     }
 
     /// Tells once about the offer whose notice was held back while its install after a start in the tray waited for
@@ -1458,6 +1530,20 @@ impl Ending {
             }
         })
     }
+}
+
+/// Writes the marks' `text` to `path`.
+///
+/// # Errors
+///
+/// When the file can't be written.
+fn write_marks(path: &Path, text: &str) -> Result<(), MarkError> {
+    persistence::write_atomic(path, text.as_bytes()).map_err(|error| MarkError::Write(error.into()))
+}
+
+/// A save of the marks that failed, kept in the crash log, as nothing else shows it.
+fn note_unsaved(error: &MarkError) {
+    glint_core::crash::note(format_args!("{error}"));
 }
 
 /// Whether version `a` is newer than `b` (both readable).

@@ -2,8 +2,8 @@
 use super::*;
 use crate::testing;
 use crate::updater::tests::{
-    Rig, SIG_GOOD, Setup, check, idle, install, lock, read, rig, rig_with, runs, scoop_copy, settle, start, temp_dir,
-    turn_clock,
+    Rig, SIG_GOOD, Setup, check, idle, install, lock, quitting, read, rig, rig_with, runs, scoop_copy, settle, start,
+    temp_dir, turn_clock,
 };
 
 fn job_of(rig: &Rig, name: &str) -> serde_json::Value {
@@ -80,7 +80,7 @@ fn a_scoop_copy_updates_through_scoop_on_the_way_out_and_says_when_it_did_not(cx
     let rig = rig_with(cx, setup.clone());
     rig.fake.serve("0.99.0", SIG_GOOD);
     check(cx, &rig, false);
-    assert!(cx.update(|cx| rig.updater.update(cx, |u, _| u.install_on_quit())));
+    assert!(matches!(quitting(cx, &rig), Ok(true)));
     let job = job_of(&rig, scoop::JOB);
     assert_eq!((job["waitFor"].as_u64(), job["relaunch"].is_null()), (Some(4242), true));
     // Scoop didn't manage (the helper wrote why); the next start says so, once.
@@ -182,10 +182,7 @@ fn an_install_that_did_not_take_waits_for_restart_now(cx: &mut TestAppContext) {
     settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
     idle(cx);
     assert!(runs(&rig).is_empty(), "not again unseen, in the tray");
-    assert!(
-        !cx.update(|cx| rig.updater.update(cx, |u, _| u.install_on_quit())),
-        "nor on the way out"
-    );
+    assert!(matches!(quitting(cx, &rig), Ok(false)), "nor on the way out");
     // The notice says so, rather than that it installs when Glint quits.
     assert!(
         rig.events

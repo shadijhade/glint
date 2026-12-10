@@ -2,6 +2,7 @@ use super::*;
 use crate::persistence;
 use crate::updater::feed::from_github;
 use crate::updater::files::KeepError;
+use crate::updater::model::MarkError;
 use crate::updater::scoop::StartError;
 use crate::updater::tests::{offline_error, temp_dir, version};
 use glint_model::i18n::{Language, speaking};
@@ -59,6 +60,7 @@ fn install_failures() -> Vec<InstallError> {
             said: Some("ERROR 'glint' isn't installed.".into()),
         },
         InstallError::Scoop { said: None },
+        InstallError::Unmarked(MarkError::NoFile),
     ]);
     failures
 }
@@ -121,6 +123,15 @@ fn a_failure_in_windows_is_said_with_windows_words_for_it() {
     assert_eq!(
         said(InstallError::Keep(KeepError::Record(unwritable.into()))),
         format!("Couldn't save the update: {windows}")
+    );
+    let unwritable = persistence::write_atomic(&file.join("updater.json"), b"{}").expect_err("a file is no folder");
+    assert_eq!(
+        said(InstallError::Unmarked(MarkError::Write(unwritable.into()))),
+        format!("The update didn't install by itself, because Glint couldn't save to its data folder: {windows}")
+    );
+    assert_eq!(
+        said(InstallError::Unmarked(MarkError::NoFile)),
+        "The update didn't install by itself, because Glint couldn't save to its data folder."
     );
     // English from a library or from Glint isn't put in the sentence.
     assert_eq!(

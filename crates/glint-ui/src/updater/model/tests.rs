@@ -4,7 +4,7 @@ use crate::updater::files::READY_FILE;
 use crate::updater::source::FetchError;
 use crate::updater::tests::{
     CLOCK, Failure, INSTALLER, SIG_GOOD, SIG_NO_VERSION, SIG_OLD_VERSION, SIG_OTHER_KEY, Setup, check, idle, install,
-    lock, manifests, offered, read, rig, rig_with, runs, settle, start, tick, turn_clock,
+    lock, manifests, offered, quitting, read, rig, rig_with, runs, settle, start, tick, turn_clock,
 };
 use reqwest::StatusCode;
 use std::sync::atomic::Ordering as AtomicOrdering;
@@ -133,7 +133,7 @@ fn a_secondary_window_never_looks_for_updates_greets_or_writes_the_marks(cx: &mu
         && matches!(u.status(), Status::Idle)));
     assert!(rig.events.borrow().is_empty());
     assert!(!rig.dir.join("updater.json").exists(), "no marks written");
-    assert!(!cx.update(|cx| rig.updater.update(cx, |u, _| u.install_on_quit())));
+    assert!(matches!(quitting(cx, &rig), Ok(false)));
     let _ = std::fs::remove_dir_all(&rig.dir);
 }
 

@@ -141,11 +141,14 @@ impl Launcher for DryRun {
     }
 }
 
-/// Installs a checked update as the app quits ([`Updater::install_on_quit`]).
+/// Installs a checked update as the app quits ([`Updater::install_on_quit`]). A failure goes to the crash log, as no
+/// window is left to show it.
 pub(crate) fn on_quit(cx: &mut App) {
     if let Some(updater) = try_shared(cx) {
         updater.update(cx, |updater, _| {
-            updater.install_on_quit();
+            if let Err(error) = updater.install_on_quit() {
+                glint_core::crash::note(format_args!("couldn't install the update on the way out: {error}"));
+            }
         });
     }
 }

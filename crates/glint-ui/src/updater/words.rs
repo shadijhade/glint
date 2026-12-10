@@ -32,6 +32,13 @@ impl InstallError {
             },
             InstallError::Scoop { said: Some(said) } => t!("Scoop didn't update Glint. It said: {said}", said = said),
             InstallError::Scoop { said: None } => t!("Scoop didn't update Glint."),
+            InstallError::Unmarked(error) => match os_reason(error) {
+                Some(reason) => t!(
+                    "The update didn't install by itself, because Glint couldn't save to its data folder: {reason}",
+                    reason = reason
+                ),
+                None => t!("The update didn't install by itself, because Glint couldn't save to its data folder."),
+            },
         }
     }
 }
