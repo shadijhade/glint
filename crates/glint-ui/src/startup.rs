@@ -190,7 +190,7 @@ fn notify_save_failed(cx: &mut App, why: &persistence::SaveError) {
 fn save_failed_words(why: &persistence::SaveError) -> SharedString {
     match why {
         persistence::SaveError::Encode(_) => t!("Glint couldn't write them out as text."),
-        persistence::SaveError::Write(_) => match windows_words(why) {
+        persistence::SaveError::Write(_) => match crate::updater::os_reason(why) {
             Some(reason) => t!("Couldn't write the settings file: {reason}", reason = reason),
             None => t!("Couldn't write the settings file."),
         },
@@ -198,15 +198,6 @@ fn save_failed_words(why: &persistence::SaveError) -> SharedString {
             t!("Glint couldn't start saving them as they change. They will be saved when Glint quits.")
         }
     }
-}
-
-/// Windows' words for the call that failed under `error`, which come in Windows' display language; none when no
-/// Windows call failed.
-fn windows_words(error: &(dyn std::error::Error + 'static)) -> Option<String> {
-    std::iter::successors(Some(error), |&error| error.source())
-        .filter_map(|error| error.downcast_ref::<std::io::Error>())
-        .find(|error| error.raw_os_error().is_some())
-        .map(ToString::to_string)
 }
 
 /// Tells the person when the saved settings couldn't be read: they were set aside, or left where they are, and then

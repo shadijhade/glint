@@ -18,6 +18,7 @@ pub(crate) use feed::{Available, notes_text};
 pub(crate) use model::{Hooks, Install, Policy, Status, Updater, Waits};
 pub(crate) use source::http_source;
 pub(crate) use view::{show, update_button, window_active};
+pub(crate) use words::os_reason;
 
 use crate::kit::prelude::*;
 use feed::parse_version;

@@ -109,7 +109,7 @@ fn not_saved(reason: Option<String>) -> SharedString {
 
 /// Windows' words for the call that failed under `error`, which come in Windows' display language; none when no
 /// Windows call failed.
-fn os_reason(error: &(dyn Error + 'static)) -> Option<String> {
+pub(crate) fn os_reason(error: &(dyn Error + 'static)) -> Option<String> {
     std::iter::successors(Some(error), |&error| error.source())
         .filter_map(|error| error.downcast_ref::<io::Error>())
         .find(|error| error.raw_os_error().is_some())
