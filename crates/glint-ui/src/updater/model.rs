@@ -355,8 +355,9 @@ enum Stage {
     Checking { job: Job },
     /// Downloaded and checked against this offer's signature: the setup program waits at this path.
     Ready(PathBuf),
-    /// The setup program (or Scoop) is starting, and Glint quits once it has.
-    Launching,
+    /// The setup program (or Scoop) is starting, and Glint quits once it has. `file` is the checked setup program it
+    /// runs (none for Scoop), which waits again when it didn't start.
+    Launching { file: Option<PathBuf> },
 }
 
 /// A download under way.
@@ -376,6 +377,17 @@ enum By {
     /// is in.
     Person,
 }
+
+/// What starts the install of the offered version ([`Updater::starter`]).
+struct Starter {
+    version: String,
+    start: Start,
+    /// The checked setup program `start` runs (none for Scoop).
+    file: Option<PathBuf>,
+}
+
+/// Starts the setup program, or Scoop's helper, through the launcher.
+type Start = Box<dyn FnOnce(&dyn Launcher) -> Result<(), InstallError> + Send>;
 
 /// Where a start in the tray stands.
 struct Tray {
@@ -446,7 +458,7 @@ impl Updater {
             Some(&Stage::Downloading { received, total, .. }) => Install::Downloading { received, total },
             Some(Stage::Checking { .. }) => Install::Verifying,
             Some(Stage::Ready(_)) => Install::Ready,
-            Some(Stage::Launching) => Install::Launching,
+            Some(Stage::Launching { .. }) => Install::Launching,
         }
     }
 
@@ -833,7 +845,7 @@ impl Updater {
         match &self.offer {
             None => true,
             Some(Offered {
-                stage: Stage::Launching,
+                stage: Stage::Launching { .. },
                 ..
             }) => false,
             Some(Offered { available: known, .. }) => {
@@ -930,7 +942,7 @@ impl Updater {
                 });
                 cx.notify();
             }
-            Stage::Downloading { .. } | Stage::Checking { .. } | Stage::Launching => {}
+            Stage::Downloading { .. } | Stage::Checking { .. } | Stage::Launching { .. } => {}
             Stage::Ready(_) => self.go_ahead(Relaunch::Window, cx),
             Stage::Idle => self.download(By::Person, cx),
         }
@@ -1144,40 +1156,11 @@ impl Updater {
     /// while they run), checks the file once more and runs it, or hands over to Scoop; then quits. Anything that
     /// goes wrong leaves Glint running.
     fn launch(&mut self, relaunch: Relaunch, cx: &mut Context<Self>) {
-        type Start = Box<dyn FnOnce(&dyn Launcher) -> Result<(), InstallError> + Send>;
-        let Some(offer) = &self.offer else {
+        let Some(Starter { version, start, file }) = self.starter(relaunch) else {
             return;
         };
-        let version = offer.available.version.clone();
-        let start: Start = match (self.config.policy, &offer.stage) {
-            (Policy::SelfUpdating, Stage::Ready(path)) => {
-                let Some(installer) = offer.available.installer.clone() else {
-                    return;
-                };
-                let (path, key, version) = (path.clone(), self.config.public_key.clone(), version.clone());
-                let (parameters, dir) = (installer_parameters(relaunch), self.config.work_dir.clone());
-                Box::new(move |launcher| {
-                    // Checked again here, because the file has waited in a folder since it was first checked.
-                    if let Err(refused) = verify_file(&path, &installer.signature, &key, &version) {
-                        remove_download(&path);
-                        forget_ready(&dir);
-                        return Err(InstallError::Refused(refused));
-                    }
-                    launcher.launch(&path, &parameters).map_err(InstallError::Launch)
-                })
-            }
-            (Policy::Scoop, Stage::Idle) => {
-                let Some(job) = self.scoop_job(&version, relaunch) else {
-                    return;
-                };
-                let dir = self.config.work_dir.clone();
-                Box::new(move |launcher| scoop::start(&dir, scoop::JOB, &job, launcher).map_err(InstallError::Helper))
-            }
-            _ => return,
-        };
-        self.set_stage(Stage::Launching);
-        self.marks.installing = Some(version.clone());
-        self.save_marks_now();
+        self.set_stage(Stage::Launching { file });
+        let before = self.mark_installing(version.clone());
         cx.emit(UpdaterEvent::Installing { version });
         cx.notify();
         // Settings, the history and the rest are written now, before anything can end the process.
@@ -1199,21 +1182,75 @@ impl Updater {
                     cx.update(|cx| quit(cx));
                 }
                 Err(error) => {
-                    let _ = this.update(cx, |this, cx| this.launch_failed(error, cx));
+                    let _ = this.update(cx, |this, cx| {
+                        // Glint keeps running, and the notice says why.
+                        this.not_started(&error, before);
+                        this.failed(error, false, cx);
+                    });
                 }
             }
         })
         .detach();
     }
 
-    /// Nothing started: Glint keeps running, the notice says why, and Install tries again from the start.
-    fn launch_failed(&mut self, error: InstallError, cx: &mut Context<Self>) {
+    /// How the offered version installs as things stand: the checked setup program, checked once more because it
+    /// has waited in a folder since, or Scoop's helper. None when it is ready for neither.
+    fn starter(&self, relaunch: Relaunch) -> Option<Starter> {
+        let offer = self.offer.as_ref()?;
+        let version = offer.available.version.clone();
+        let (start, file): (Start, _) = match (self.config.policy, &offer.stage) {
+            (Policy::SelfUpdating, Stage::Ready(path)) => {
+                let installer = offer.available.installer.clone()?;
+                let (file, key, wanted) = (path.clone(), self.config.public_key.clone(), version.clone());
+                let (path, parameters, dir) = (
+                    path.clone(),
+                    installer_parameters(relaunch),
+                    self.config.work_dir.clone(),
+                );
+                let start: Start = Box::new(move |launcher| {
+                    if let Err(refused) = verify_file(&path, &installer.signature, &key, &wanted) {
+                        remove_download(&path);
+                        forget_ready(&dir);
+                        return Err(InstallError::Refused(refused));
+                    }
+                    launcher.launch(&path, &parameters).map_err(InstallError::Launch)
+                });
+                (start, Some(file))
+            }
+            (Policy::Scoop, Stage::Idle) => {
+                let job = self.scoop_job(&version, relaunch)?;
+                let dir = self.config.work_dir.clone();
+                let start: Start = Box::new(move |launcher| {
+                    scoop::start(&dir, scoop::JOB, &job, launcher).map_err(InstallError::Helper)
+                });
+                (start, None)
+            }
+            _ => return None,
+        };
+        Some(Starter { version, start, file })
+    }
+
+    /// Marks `version` as installing, on disk before anything starts, and says what the mark was before.
+    fn mark_installing(&mut self, version: String) -> Option<String> {
+        let before = self.marks.installing.replace(version);
+        self.save_marks_now();
+        before
+    }
+
+    /// The install didn't start: the mark goes back to what it was (`before`), and the checked file waits again
+    /// unless `error` says it was refused or is gone.
+    fn not_started(&mut self, error: &InstallError, before: Option<String>) {
+        self.marks.installing = before;
+        self.save_marks_now();
         if let Some(offer) = &mut self.offer
-            && matches!(offer.stage, Stage::Launching)
+            && let Stage::Launching { file } = &mut offer.stage
         {
-            offer.stage = Stage::Idle;
+            let intact = matches!(
+                error,
+                InstallError::Launch(LaunchError::Denied | LaunchError::Failed(_))
+            );
+            offer.stage = file.take().filter(|_| intact).map_or(Stage::Idle, Stage::Ready);
         }
-        self.failed(error, false, cx);
     }
 
     /// The Scoop helper's job for this copy: to `version`, waiting for this process, then starting Glint again as
@@ -1243,51 +1280,22 @@ impl Updater {
         {
             return false;
         }
-        let Some(offer) = self
-            .offer
-            .as_ref()
-            .filter(|offer| self.unattended(&offer.available.version))
-        else {
+        if !self
+            .available()
+            .is_some_and(|available| self.unattended(&available.version))
+        {
+            return false;
+        }
+        let Some(Starter { version, start, file }) = self.starter(Relaunch::No) else {
             return false;
         };
-        let version = offer.available.version.clone();
-        self.marks.installing = Some(version.clone());
-        let started = match (self.config.policy, &offer.stage) {
-            (Policy::SelfUpdating, Stage::Ready(path)) => {
-                let Some(installer) = &offer.available.installer else {
-                    return false;
-                };
-                // Checked once more, right here: the app is going.
-                match verify_file(path, &installer.signature, &self.config.public_key, &version) {
-                    Ok(()) => self
-                        .launcher
-                        .launch(path, &installer_parameters(Relaunch::No))
-                        .map_err(InstallError::Launch),
-                    Err(refused) => {
-                        remove_download(path);
-                        forget_ready(&self.config.work_dir);
-                        Err(InstallError::Refused(refused))
-                    }
-                }
-            }
-            (Policy::Scoop, Stage::Idle) => match self.scoop_job(&version, Relaunch::No) {
-                Some(job) => {
-                    scoop::start(&self.config.work_dir, scoop::JOB, &job, &*self.launcher).map_err(InstallError::Helper)
-                }
-                None => return false,
-            },
-            _ => return false,
-        };
-        match started {
-            Ok(()) => {
-                self.set_stage(Stage::Launching);
-                self.save_marks_now();
-                true
-            }
+        self.set_stage(Stage::Launching { file });
+        let before = self.mark_installing(version);
+        // Started right here, as the app is going.
+        match start(&*self.launcher) {
+            Ok(()) => true,
             Err(error) => {
-                if matches!(error, InstallError::Refused(_)) {
-                    self.set_stage(Stage::Idle);
-                }
+                self.not_started(&error, before);
                 eprintln!("glint: couldn't install the update on the way out: {error}");
                 false
             }

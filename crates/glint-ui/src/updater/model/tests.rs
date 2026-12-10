@@ -484,6 +484,43 @@ fn a_setup_program_that_will_not_start_leaves_glint_running(cx: &mut TestAppCont
 }
 
 #[gpui_kit::test]
+fn a_setup_program_that_did_not_start_waits_to_be_run_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    *lock(&rig.recorded.fail) = Some(LaunchError::Denied);
+    check(cx, &rig, true);
+    install(cx, &rig);
+    settle(cx, |cx| read(cx, &rig, |u| u.install_error().is_some()));
+    // The checked file waits as it did, and nothing counts as an install that didn't take.
+    assert_eq!(read(cx, &rig, Updater::install_state), Install::Ready);
+    assert_eq!(read_marks(&rig.dir.join("updater.json")).installing, None);
+    *lock(&rig.recorded.fail) = None;
+    install(cx, &rig);
+    settle(cx, |_| *rig.quit.borrow() == 1);
+    assert_eq!(rig.fake.downloads(), 1, "not downloaded again");
+    assert_eq!(runs(&rig)[0].0, rig.dir.join("work").join("Glint_0.99.0_x64-setup.exe"));
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
+fn a_setup_program_that_is_gone_is_downloaded_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    *lock(&rig.recorded.fail) = Some(LaunchError::Missing);
+    check(cx, &rig, true);
+    install(cx, &rig);
+    settle(cx, |cx| read(cx, &rig, |u| u.install_error().is_some()));
+    assert_eq!(read(cx, &rig, Updater::install_state), Install::None);
+    *lock(&rig.recorded.fail) = None;
+    install(cx, &rig);
+    settle(cx, |_| *rig.quit.borrow() == 1);
+    assert_eq!(rig.fake.downloads(), 2);
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
 fn a_file_swapped_after_it_was_checked_is_not_run(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);

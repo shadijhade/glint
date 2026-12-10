@@ -178,6 +178,21 @@ fn a_ready_update_installs_silently_when_glint_quits(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn an_update_that_did_not_start_on_the_way_out_is_not_counted_as_tried(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto());
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    check(cx, &rig, false);
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
+    *lock(&rig.recorded.fail) = Some(LaunchError::Failed(31));
+    assert!(!cx.update(|cx| rig.updater.update(cx, |u, _| u.install_on_quit())));
+    assert_eq!(read(cx, &rig, Updater::install_state), Install::Ready);
+    assert_eq!(read(cx, &rig, |u| u.marks.installing.clone()), None);
+    assert_eq!(read_marks(&rig.dir.join("updater.json")).installing, None);
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
 fn nothing_installs_on_the_way_out_when_it_should_not(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let quit_installs =
