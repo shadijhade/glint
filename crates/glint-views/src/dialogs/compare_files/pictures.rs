@@ -215,12 +215,10 @@ impl PicturesPane {
     pub(super) fn release(&mut self, window: &mut Window) {
         for picture in &mut self.pictures {
             if let Loaded::Ready(image) = std::mem::replace(picture, Loaded::Loading) {
-                window.drop_image(image).ok();
+                release_images(window, [image]);
             }
         }
-        if let Some(diff) = self.diff.take() {
-            window.drop_image(diff.image).ok();
-        }
+        release_images(window, self.diff.take().map(|diff| diff.image));
     }
 
     /// Works the pixel difference out again in the background (when it is the mode shown).

@@ -64,9 +64,8 @@ pub(crate) fn retire(image: Arc<RenderImage>) {
 /// Lets pictures that are no longer shown go of the GPU's atlas. Call once per frame from a view that has the
 /// window (the pane's render does).
 pub fn release_retired(window: &mut Window) {
-    for image in RETIRED.with(|retired| std::mem::take(&mut *retired.borrow_mut())) {
-        window.drop_image(image).ok();
-    }
+    let retired = RETIRED.with(|retired| std::mem::take(&mut *retired.borrow_mut()));
+    release_images(window, retired);
 }
 
 /// What shows through a transparent picture.

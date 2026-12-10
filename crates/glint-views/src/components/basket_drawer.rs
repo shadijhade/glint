@@ -403,9 +403,7 @@ impl BasketDrawer {
         let id = cx.entity_id();
         self.thumbs
             .update(cx, |thumbs, cx| thumbs.show(id, "basket", wants, cx));
-        for freed in self.thumbs.update(cx, |thumbs, _| thumbs.take_evicted()) {
-            window.drop_image(freed).ok();
-        }
+        release_images(window, self.thumbs.update(cx, |thumbs, _| thumbs.take_evicted()));
     }
 
     /// The accessible name of a row: the name, and what it is.

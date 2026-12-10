@@ -241,9 +241,7 @@ impl Render for Workspace {
         // it, but with the pane hidden, the picture a closed Quick Look showed (a photo is hundreds of MB decoded)
         // stayed until the next preview was drawn.
         preview::picture::release_retired(window);
-        for image in crate::art::take_evicted() {
-            window.drop_image(image).ok();
-        }
+        release_images(window, crate::art::take_evicted());
         let t = theme::tokens(cx).clone();
         // The window is chrome all over (over Mica, the material with a veil); the sheet lies on it.
         let fill = theme::window_fill(cx);

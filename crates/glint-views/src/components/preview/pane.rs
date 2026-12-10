@@ -487,9 +487,7 @@ impl Render for PreviewPane {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _span = crate::perf::span("preview pane");
         release_retired(window);
-        for image in self.thumbs.update(cx, |thumbs, _| thumbs.take_evicted()) {
-            window.drop_image(image).ok();
-        }
+        release_images(window, self.thumbs.update(cx, |thumbs, _| thumbs.take_evicted()));
         let t = theme::tokens(cx).clone();
         let body = match (&self.shown, &self.view) {
             (Shown::One(_), Some(view)) => view.clone().into_any_element(),

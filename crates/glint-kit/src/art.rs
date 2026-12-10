@@ -101,7 +101,8 @@ thread_local! {
     static LIGHTS: RefCell<HashMap<(u16, bool, bool), Arc<RenderImage>>> = RefCell::new(HashMap::new());
 }
 
-/// Returns evicted `RenderImage`s so the window can release their GPU atlas tiles via `window.drop_image`.
+/// Returns evicted `RenderImage`s so the window can release their GPU atlas tiles with
+/// [`release_images`](crate::kit::release_images).
 #[must_use]
 pub fn take_evicted() -> Vec<Arc<RenderImage>> {
     EVICTED.with(|evicted| std::mem::take(&mut *evicted.borrow_mut()))

@@ -207,9 +207,7 @@ pub(super) fn rows_in(frame: &Rc<Frame>, range: Range<usize>, window: &mut Windo
                 ..range.end.saturating_add(OVERSCAN_ROWS).saturating_mul(cols).min(len),
             cx,
         );
-        for freed in frame.thumbs.update(cx, |thumbs, _| thumbs.take_evicted()) {
-            window.drop_image(freed).ok();
-        }
+        release_images(window, frame.thumbs.update(cx, |thumbs, _| thumbs.take_evicted()));
     }
     let rows = range
         .map(|r| {

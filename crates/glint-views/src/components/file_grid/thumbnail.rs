@@ -756,8 +756,8 @@ impl Thumbnails {
         }
     }
 
-    /// The pictures let go of since the last call. A view with a window frees each from the GPU's atlas with
-    /// `window.drop_image`, once per frame.
+    /// The pictures let go of since the last call. A view with a window frees them from the GPU's atlas with
+    /// `kit::release_images`, once per frame.
     pub fn take_evicted(&mut self) -> Vec<Arc<RenderImage>> {
         std::mem::take(&mut self.evicted)
     }

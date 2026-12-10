@@ -264,9 +264,7 @@ impl CleanupDialog {
             self.thumbs
                 .update(cx, |thumbs, cx| thumbs.show(viewer, LANE, wants, cx));
         }
-        for freed in self.thumbs.update(cx, |thumbs, _| thumbs.take_evicted()) {
-            window.drop_image(freed).ok();
-        }
+        release_images(window, self.thumbs.update(cx, |thumbs, _| thumbs.take_evicted()));
     }
 }
 

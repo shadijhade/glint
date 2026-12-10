@@ -54,9 +54,7 @@ impl FileList {
             self.thumbs
                 .update(cx, |thumbs, cx| thumbs.show(viewer, &lane, wants, cx));
         }
-        for freed in self.thumbs.update(cx, |thumbs, _| thumbs.take_evicted()) {
-            window.drop_image(freed).ok();
-        }
+        release_images(window, self.thumbs.update(cx, |thumbs, _| thumbs.take_evicted()));
     }
 
     /// What the icon cell of `entry` draws: its thumbnail or a stand-in, or None for the kind's icon.

@@ -245,9 +245,7 @@ impl Render for Scrub {
         // Off the tile: what was drawn goes back from the atlas.
         if self.at.is_none() && self.drawn {
             if let Some(frames) = &self.frames {
-                for image in &frames.images {
-                    window.drop_image(image.clone()).ok();
-                }
+                release_images(window, frames.images.iter().cloned());
             }
             self.drawn = false;
         }

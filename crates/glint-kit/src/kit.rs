@@ -21,8 +21,8 @@ pub mod prelude {
     };
     pub use super::{
         CapacityTone, Logical, Page, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon, capacity_bar, col, drive_icon,
-        forward_icon, free_of, icon, isolate, keeps_wheel, kind_icon, known_icon, loading_sweep, menu_max_height, row,
-        row_start, space, tooltip,
+        forward_icon, free_of, icon, isolate, keeps_wheel, kind_icon, known_icon, loading_sweep, menu_max_height,
+        release_images, row, row_start, space, tooltip,
     };
     pub use super::{Confirm, IndexPath, Select, SelectEvent, SelectState};
     pub use super::{h_resizable, resizable_panel};
@@ -577,6 +577,17 @@ pub fn take_focus_back(
             view.focus(window, cx);
         }
     });
+}
+
+/// Takes `images` out of `window`'s GPU atlas: pictures no view draws any more, such as those a cache let go of.
+/// GPUI only removes their tiles, which doesn't fail. A failure all the same is noted, as the tiles would then stay
+/// until the window closes.
+pub fn release_images(window: &mut Window, images: impl IntoIterator<Item = std::sync::Arc<gpui_kit::RenderImage>>) {
+    for image in images {
+        if let Err(error) = window.drop_image(image) {
+            glint_core::crash::note(format_args!("couldn't free a picture's GPU memory: {error}"));
+        }
+    }
 }
 
 #[cfg(test)]

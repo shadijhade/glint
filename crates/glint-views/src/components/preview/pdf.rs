@@ -256,12 +256,8 @@ impl PdfView {
             ),
             // The pictures let go of the GPU's atlas, window or no window left.
             cx.on_release_in(window, |this, window, _| {
-                for (_, drawn) in this.drawn.drain() {
-                    window.drop_image(drawn.image).ok();
-                }
-                for image in this.retired.drain(..) {
-                    window.drop_image(image).ok();
-                }
+                release_images(window, this.drawn.drain().map(|(_, drawn)| drawn.image));
+                release_images(window, this.retired.drain(..));
             }),
         ];
         let mut view = PdfView {
@@ -519,9 +515,7 @@ impl PdfView {
         self.let_go_of_far(&keep);
         self.keep_to_budget(&on_screen, middle);
         self.ask_for_near(near, middle, window.scale_factor());
-        for image in self.retired.drain(..) {
-            window.drop_image(image).ok();
-        }
+        release_images(window, self.retired.drain(..));
     }
 
     /// Lays the pages out again if the zoom changed, and says whether it did (None before there is a layout).
