@@ -57,7 +57,7 @@ fn a_newer_version_found_while_one_comes_in_by_itself_comes_in_instead(cx: &mut 
     assert!(
         matches!(
             rig.events.borrow().as_slice(),
-            [UpdaterEvent::Ready { version, waiting: true }] if version == "0.99.0"
+            [UpdaterEvent::Ready { version, waits: Some(Waits::Quit) }] if version == "0.99.0"
         ),
         "{:?}",
         rig.events.borrow()
@@ -85,7 +85,7 @@ fn an_update_comes_in_by_itself_says_it_is_ready_and_restarts_on_a_click(cx: &mu
     assert!(
         matches!(
             rig.events.borrow().as_slice(),
-            [UpdaterEvent::Ready { version, waiting: true }] if version == "0.99.0"
+            [UpdaterEvent::Ready { version, waits: Some(Waits::Quit) }] if version == "0.99.0"
         ),
         "{:?}",
         rig.events.borrow()
@@ -173,6 +173,29 @@ fn a_ready_update_installs_silently_when_glint_quits(cx: &mut TestAppContext) {
     assert_eq!(*rig.quit.borrow(), 0, "Glint was quitting anyway");
     assert_eq!(*rig.asked.borrow(), 0);
     // Once is enough.
+    assert!(!cx.update(|cx| rig.updater.update(cx, |u, _| u.install_on_quit())));
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
+fn an_update_that_came_in_after_automatic_updates_went_off_waits_for_restart_now(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto());
+    cx.update(|cx| {
+        rig.updater.update(cx, |u, cx| {
+            u.found(Ok(Some(offered("0.99.0", SIG_GOOD))), false, cx);
+            u.set_auto(false, cx);
+        });
+    });
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
+    assert!(
+        matches!(
+            rig.events.borrow().as_slice(),
+            [UpdaterEvent::Ready { version, waits: Some(Waits::Restart) }] if version == "0.99.0"
+        ),
+        "{:?}",
+        rig.events.borrow()
+    );
     assert!(!cx.update(|cx| rig.updater.update(cx, |u, _| u.install_on_quit())));
     let _ = std::fs::remove_dir_all(&rig.dir);
 }
@@ -298,7 +321,7 @@ fn after_a_start_in_the_tray_an_update_installs_before_anyone_looks(cx: &mut Tes
         !rig.events
             .borrow()
             .iter()
-            .any(|e| matches!(e, UpdaterEvent::Ready { waiting: true, .. })),
+            .any(|e| matches!(e, UpdaterEvent::Ready { waits: Some(_), .. })),
         "nobody to tell"
     );
     let _ = std::fs::remove_dir_all(&rig.dir);
@@ -326,7 +349,7 @@ fn an_update_waits_once_the_window_was_opened_or_while_something_goes_on(cx: &mu
             .events
             .borrow()
             .iter()
-            .any(|e| matches!(e, UpdaterEvent::Ready { version, waiting: true } if version == "0.99.0"))
+            .any(|e| matches!(e, UpdaterEvent::Ready { version, waits: Some(Waits::Quit) } if version == "0.99.0"))
     );
     let _ = std::fs::remove_dir_all(&opened.dir);
 

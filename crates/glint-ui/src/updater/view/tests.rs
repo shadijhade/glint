@@ -103,6 +103,73 @@ fn the_header_button_restarts_once_the_update_is_in(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn an_update_that_did_not_install_last_time_is_not_said_to_install_on_quitting(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    cx.executor().allow_parking();
+    cx.update(testing::init);
+    let (mut visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| Bar));
+    cx.update(|cx| cx.set_app_identity(glint_core::host::IDENTIFIER, "Glint"));
+    let rig = visual.update(|_, cx| build_rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto()));
+    // The last run started the setup program for 0.99.0, and 0.9.5 is still what runs.
+    std::fs::write(
+        rig.dir.join("updater.json"),
+        r#"{"lastVersion":"0.9.5","installing":"0.99.0"}"#,
+    )
+    .expect("write");
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    visual.update(|_, cx| rig.updater.update(cx, Updater::start));
+    wait_for(&mut visual, &rig, |u| u.install_state() == Install::Ready);
+    // It came in by itself while the window was in the tray, so Windows says it.
+    pretend_hidden(true);
+    let events = rig.events.borrow().clone();
+    for event in &events {
+        visual.update(|window, cx| show(event, window, cx));
+    }
+    pretend_hidden(false);
+    let told: Vec<_> = cx
+        .shown_system_notifications()
+        .iter()
+        .map(|n| n.body.to_string())
+        .collect();
+    assert_eq!(told, ["It didn't install last time. Open Glint to try again."]);
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
+fn an_update_that_came_in_after_automatic_updates_went_off_waits_for_a_restart(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    cx.executor().allow_parking();
+    cx.update(testing::init);
+    let (mut visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| Bar));
+    cx.update(|cx| cx.set_app_identity(glint_core::host::IDENTIFIER, "Glint"));
+    let rig = visual.update(|_, cx| build_rig(cx, Policy::SelfUpdating, "0.9.5", false));
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    visual.update(|_, cx| rig.updater.update(cx, |u, cx| u.check(true, cx)));
+    wait_for(&mut visual, &rig, |u| u.available().is_some());
+    // Turned on, which starts the download, and off again before it is in.
+    visual.update(|_, cx| {
+        rig.updater.update(cx, |u, cx| {
+            u.set_auto(true, cx);
+            u.set_auto(false, cx);
+        });
+    });
+    wait_for(&mut visual, &rig, |u| u.install_state() == Install::Ready);
+    pretend_hidden(true);
+    let events = rig.events.borrow().clone();
+    for event in &events {
+        visual.update(|window, cx| show(event, window, cx));
+    }
+    pretend_hidden(false);
+    let told: Vec<_> = cx
+        .shown_system_notifications()
+        .iter()
+        .map(|n| n.body.to_string())
+        .collect();
+    assert_eq!(told, ["Open Glint to install it."]);
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
 fn a_replaced_download_takes_its_progress_notice_away_even_unseen(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     cx.executor().allow_parking();
@@ -136,7 +203,7 @@ fn notices_wait_while_the_window_is_hidden_and_windows_says_them(cx: &mut TestAp
     pretend_hidden(true);
     let ready = UpdaterEvent::Ready {
         version: "0.99.0".into(),
-        waiting: true,
+        waits: Some(Waits::Quit),
     };
     for event in [
         UpdaterEvent::Found {
@@ -161,7 +228,7 @@ fn notices_wait_while_the_window_is_hidden_and_windows_says_them(cx: &mut TestAp
         matches!(
             held.as_slice(),
             [
-                UpdaterEvent::Ready { version: offered, waiting: true },
+                UpdaterEvent::Ready { version: offered, waits: Some(Waits::Quit) },
                 UpdaterEvent::Updated { version: greeted },
             ] if offered == "0.99.0" && greeted == "0.9.5"
         ),
@@ -194,11 +261,13 @@ fn every_notice_can_be_shown(cx: &mut TestAppContext) {
             offer,
         });
     }
-    events.extend([
-        UpdaterEvent::Ready {
+    for waits in [Waits::Quit, Waits::Restart, Waits::Retry] {
+        events.push(UpdaterEvent::Ready {
             version: "0.99.0".into(),
-            waiting: true,
-        },
+            waits: Some(waits),
+        });
+    }
+    events.extend([
         UpdaterEvent::Updated {
             version: "0.99.0".into(),
         },
@@ -212,7 +281,7 @@ fn every_notice_can_be_shown(cx: &mut TestAppContext) {
         },
         UpdaterEvent::Ready {
             version: "0.99.0".into(),
-            waiting: false,
+            waits: None,
         },
         UpdaterEvent::Replaced,
         UpdaterEvent::Installing {

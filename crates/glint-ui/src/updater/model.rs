@@ -139,15 +139,26 @@ pub(crate) enum Offer {
     Download,
 }
 
+/// What a downloaded and checked update waits for before it installs ([`Updater::waits`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Waits {
+    /// Glint to quit, or Restart now: updates install by themselves.
+    Quit,
+    /// Restart now: updates don't install by themselves.
+    Restart,
+    /// Restart now: the last install of this version didn't take, so it isn't tried again unattended.
+    Retry,
+}
+
 /// The model's events, which [`show`](super::show) turns into notices.
 #[derive(Clone, Debug)]
 pub(crate) enum UpdaterEvent {
     /// A check nobody asked for found a version it hasn't told about yet, which isn't coming in by itself: "Update
     /// available".
     Found { version: String, offer: Offer },
-    /// Downloaded and checked. `waiting`: it came in the background and waits ("Update ready", with Restart now);
-    /// otherwise Glint restarts into it right away.
-    Ready { version: String, waiting: bool },
+    /// Downloaded and checked. `waits`: it came in the background and waits for that ("Update ready", with Restart
+    /// now); none when Glint restarts into it right away.
+    Ready { version: String, waits: Option<Waits> },
     /// The first start after an update: "Updated to Glint X" with What's new.
     Updated { version: String },
     /// The download the person asked for goes on: `percent` when the size is known.
@@ -512,6 +523,20 @@ impl Updater {
             self.stage(),
             Some(Stage::Downloading { job, .. } | Stage::Checking { job }) if job.by == By::Glint
         )
+    }
+
+    /// What the offered version waits for once it is in: Glint to quit when updates install by themselves, unless
+    /// its last install didn't take, or Restart now. None while nothing is offered.
+    #[must_use]
+    pub(crate) fn waits(&self) -> Option<Waits> {
+        let available = self.available()?;
+        Some(if !self.unattended(&available.version) {
+            Waits::Retry
+        } else if self.auto {
+            Waits::Quit
+        } else {
+            Waits::Restart
+        })
     }
 
     fn now(&self) -> SystemTime {
@@ -1095,13 +1120,10 @@ impl Updater {
     }
 
     /// The download is in and checked: Glint restarts into it if the person asked; after a start in the tray that
-    /// nobody has looked at, it installs unseen; otherwise it waits, and says so once.
+    /// nobody has looked at, it installs unseen; otherwise it waits, and says so once, with what it waits for.
     fn now_ready(&mut self, version: String, by: By, cx: &mut Context<Self>) {
         if by == By::Person {
-            cx.emit(UpdaterEvent::Ready {
-                version,
-                waiting: false,
-            });
+            cx.emit(UpdaterEvent::Ready { version, waits: None });
             cx.notify();
             return self.go_ahead(Relaunch::Window, cx);
         }
@@ -1109,8 +1131,13 @@ impl Updater {
         if self.install_if_untouched(cx) {
             return;
         }
-        if self.first_notice(&version, cx) {
-            cx.emit(UpdaterEvent::Ready { version, waiting: true });
+        if let Some(waits) = self.waits()
+            && self.first_notice(&version, cx)
+        {
+            cx.emit(UpdaterEvent::Ready {
+                version,
+                waits: Some(waits),
+            });
         }
     }
 

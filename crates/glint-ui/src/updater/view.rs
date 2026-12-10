@@ -1,6 +1,6 @@
 use super::feed::Available;
-use super::model::{Install, InstallError, Offer, Updater, UpdaterEvent};
-use super::try_shared;
+use super::model::{InstallError, Offer, UpdaterEvent};
+use super::{Install, Updater, Waits, try_shared};
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
 use glint_win::window::Hwnd;
@@ -88,7 +88,7 @@ fn hold(event: &UpdaterEvent, window: &mut Window, cx: &mut App) {
     let is_offer = |event: &UpdaterEvent| {
         matches!(
             event,
-            UpdaterEvent::Found { .. } | UpdaterEvent::Ready { waiting: true, .. }
+            UpdaterEvent::Found { .. } | UpdaterEvent::Ready { waits: Some(_), .. }
         )
     };
     let offer = is_offer(event);
@@ -114,9 +114,16 @@ fn hold(event: &UpdaterEvent, window: &mut Window, cx: &mut App) {
 /// shortcuts carry (startup.rs sets it); without one, Windows shows nothing.
 fn tell_windows(event: &UpdaterEvent, window: &mut Window, cx: &mut App) {
     let (title, body) = match event {
-        UpdaterEvent::Ready { version, .. } => (
+        UpdaterEvent::Ready {
+            version,
+            waits: Some(waits),
+        } => (
             t!("Glint {version} is ready", version = version.clone()),
-            t!("It installs when you quit Glint. Open Glint to restart now."),
+            match waits {
+                Waits::Quit => t!("It installs when you quit Glint. Open Glint to restart now."),
+                Waits::Restart => t!("Open Glint to install it."),
+                Waits::Retry => t!("It didn't install last time. Open Glint to try again."),
+            },
         ),
         UpdaterEvent::Found { version, offer } => (
             t!("Glint {version} is available", version = version.clone()),
@@ -142,8 +149,11 @@ fn tell_windows(event: &UpdaterEvent, window: &mut Window, cx: &mut App) {
 fn push(event: &UpdaterEvent, window: &mut Window, cx: &mut App) {
     match event {
         UpdaterEvent::Found { version, offer } => push_found(version, *offer, window, cx),
-        UpdaterEvent::Ready { version, waiting: true } => push_waiting(version, window, cx),
-        UpdaterEvent::Ready { waiting: false, .. } | UpdaterEvent::Replaced => {
+        UpdaterEvent::Ready {
+            version,
+            waits: Some(waits),
+        } => push_waiting(version, *waits, window, cx),
+        UpdaterEvent::Ready { waits: None, .. } | UpdaterEvent::Replaced => {
             window.remove_notification::<ProgressToast>(cx);
         }
         UpdaterEvent::Updated { version } => {
@@ -221,10 +231,15 @@ fn push_found(version: &str, offer: Offer, window: &mut Window, cx: &mut App) {
     );
 }
 
-/// The notice that the download is in and installs on quitting, with a button to restart now.
-fn push_waiting(version: &str, window: &mut Window, cx: &mut App) {
+/// The notice that the download is in and what it waits for, with a button to restart now.
+fn push_waiting(version: &str, waits: Waits, window: &mut Window, cx: &mut App) {
+    let body = match waits {
+        Waits::Quit => t!("It installs when you quit Glint, or restart now."),
+        Waits::Restart => t!("Restart Glint to install it."),
+        Waits::Retry => t!("It didn't install last time. Restart now to try again."),
+    };
     window.push_notification(
-        Notification::success(t!("It installs when you quit Glint, or restart now."))
+        Notification::success(body)
             .title(t!("Glint {version} is ready", version = version.to_owned()))
             .id::<OfferToast>()
             .action(move |_, _, _| {

@@ -14,7 +14,7 @@ mod source;
 mod view;
 
 pub(crate) use feed::{Available, notes_text};
-pub(crate) use model::{Hooks, Install, Policy, Status, Updater};
+pub(crate) use model::{Hooks, Install, Policy, Status, Updater, Waits};
 pub(crate) use source::http_source;
 pub(crate) use view::{show, update_button, window_active};
 

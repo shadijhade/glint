@@ -186,12 +186,16 @@ fn an_install_that_did_not_take_waits_for_restart_now(cx: &mut TestAppContext) {
         !cx.update(|cx| rig.updater.update(cx, |u, _| u.install_on_quit())),
         "nor on the way out"
     );
+    // The notice says so, rather than that it installs when Glint quits.
     assert!(
         rig.events
             .borrow()
             .iter()
-            .any(|e| matches!(e, UpdaterEvent::Ready { version, waiting: true } if version == "0.99.0"))
+            .any(|e| matches!(e, UpdaterEvent::Ready { version, waits: Some(Waits::Retry) } if version == "0.99.0")),
+        "{:?}",
+        rig.events.borrow()
     );
+    assert_eq!(read(cx, &rig, Updater::waits), Some(Waits::Retry));
     // Restart now still installs it, with the setup program's progress (and its errors) showing.
     install(cx, &rig);
     settle(cx, |_| *rig.quit.borrow() == 1);

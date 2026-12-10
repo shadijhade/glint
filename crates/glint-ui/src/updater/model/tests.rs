@@ -322,7 +322,7 @@ fn installing_downloads_with_progress_checks_the_signature_asks_and_runs_it(cx: 
     assert!(
         events
             .iter()
-            .any(|e| matches!(e, UpdaterEvent::Ready { version, waiting: false } if version == "0.99.0")),
+            .any(|e| matches!(e, UpdaterEvent::Ready { version, waits: None } if version == "0.99.0")),
         "{events:?}"
     );
     assert!(
