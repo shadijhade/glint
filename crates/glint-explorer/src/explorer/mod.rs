@@ -71,10 +71,11 @@
 //! | `requested.rs` | folders a later launch hands over |
 //! | `archive_types.rs` | archives' types: [`CompressFormat`], [`Staged`], [`Doing`], [`ArchiveNotice`]… |
 //! | `archive.rs` | compress, extract here, copying out of archives, drag out, open from an archive, mount, previous versions |
-//! | `ops_types.rs` | file operations' types: [`FileOp`], [`OpNotice`], [`Ask`], [`UndoId`]… |
+//! | `ops_types.rs` | file operations' types: [`FileOp`], [`OpNotice`], [`Ask`], [`Failing`]… |
 //! | `ops.rs` | copy, move, delete, drops, the busy toast |
 //! | `ops_state.rs` | the file operations' state in the [`Explorer`] |
 //! | `undo.rs` | Ctrl+Z |
+//! | `undo_types.rs` | Undo's types: [`UndoId`], [`UndoAction`], [`UndoRunner`]… |
 //! | `clipboard.rs` | cut, copy and paste |
 //! | `queue.rs` | the copy queue: queueing files, a finished job |
 //! | `recycle.rs` | the Recycle Bin: restore, delete for good, empty |
@@ -128,6 +129,7 @@ mod tabs;
 pub mod tags;
 mod types;
 mod undo;
+mod undo_types;
 mod view;
 mod workspaces;
 
@@ -182,6 +184,7 @@ pub use source::{Fut, Source};
 pub use tab::{Selection, Tab};
 pub use types::*;
 pub use undo::put_labels_back;
+pub use undo_types::*;
 
 use crate::core_bridge::Core;
 use gpui_kit::{App, AppContext as _, Entity, Global};

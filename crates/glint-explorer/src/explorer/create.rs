@@ -6,8 +6,9 @@
 
 use super::model::Explorer;
 use super::ops::notify_failed;
-use super::ops_types::{Failing, NewItem, NewKind, OpNotice, UndoAction};
+use super::ops_types::{Failing, NewItem, NewKind, OpNotice};
 use super::types::{ExplorerEvent, TabId};
+use super::undo_types::UndoAction;
 use glint_model::location::Location;
 use glint_model::paths::{base_name, into_text};
 use gpui_kit::{Context, Task};

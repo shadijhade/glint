@@ -13,9 +13,10 @@ use super::model::{Explorer, Prefs};
 use super::nav::same_item;
 use super::ops_types::{
     ArchiveJob, BusyEvent, Deleting, DropAction, Failing, FileOp, JobKind, MoveItem, OpNotice, OtherPane, Performed,
-    UndoAction, Working,
+    Working,
 };
 use super::types::{ExplorerEvent, NavOptions, Notice, TabId};
+use super::undo_types::UndoAction;
 use glint_core::marks::carry::Uncarried;
 use glint_model::entries::child_path;
 use glint_model::format::plural;

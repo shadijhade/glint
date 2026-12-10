@@ -3,8 +3,9 @@
 use super::FakeDisk;
 use crate::explorer::find_types::SearchIndex;
 use crate::explorer::model::Explorer;
-use crate::explorer::ops_types::{OpNotice, UndoId};
+use crate::explorer::ops_types::OpNotice;
 use crate::explorer::types::{ExplorerEvent, FindRun, NavOptions, Notice};
+use crate::explorer::undo_types::UndoId;
 use glint_model::location::Location;
 use glint_model::paths::into_text;
 use gpui_kit::AppContext as _;

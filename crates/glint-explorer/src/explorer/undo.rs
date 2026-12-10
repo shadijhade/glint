@@ -7,9 +7,10 @@
 use super::errors::UndoError;
 use super::model::Explorer;
 use super::ops_state::{UNDO_MOST, UndoStep};
-use super::ops_types::{BatchPair, OpNotice, UndoAction, UndoFut, UndoId, UndoRun, UndoRunner, Working};
+use super::ops_types::{OpNotice, Working};
 use super::tags::{self, TagsChanged};
 use super::types::ExplorerEvent;
+use super::undo_types::{BatchPair, UndoAction, UndoFut, UndoId, UndoRun, UndoRunner};
 use crate::state;
 use glint_core::batch_rename::RenamePair;
 use glint_core::host;
@@ -201,8 +202,9 @@ pub fn put_labels_back(cx: &mut App, before: &[Label], made: &[Label]) -> bool {
 mod tests {
     use super::*;
     use crate::explorer::fake::*;
-    use crate::explorer::ops_types::{FakeUndoRunner, FileOp, MoveItem};
+    use crate::explorer::ops_types::{FileOp, MoveItem};
     use crate::explorer::types::NavOptions;
+    use crate::explorer::undo_types::FakeUndoRunner;
     use crate::{state, testing};
     use glint_core::batch_rename;
     use glint_model::location::Location;

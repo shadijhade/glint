@@ -1,7 +1,8 @@
 //! What the file operations keep in the [`Explorer`](super::Explorer): the items cut to the clipboard, Undo's steps,
 //! the slow work that is running, the copy queue's jobs as last seen and the New menu's kinds.
 
-use super::ops_types::{NewKind, UndoAction, UndoId, Working};
+use super::ops_types::{NewKind, Working};
+use super::undo_types::{UndoAction, UndoId};
 use gpui_kit::Task;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;

@@ -7,8 +7,9 @@
 
 use super::errors::QueueError;
 use super::model::{Explorer, Prefs};
-use super::ops_types::{JobKind, MoveItem, OpNotice, UndoAction};
+use super::ops_types::{JobKind, MoveItem, OpNotice};
 use super::types::{ExplorerEvent, TabId};
+use super::undo_types::UndoAction;
 use glint_core::queue::{Failure, FailureKind, JobView};
 use glint_model::format::plural;
 use glint_model::location::Location;

@@ -8,9 +8,10 @@
 use super::model::Explorer;
 use super::nav::same_item;
 use super::ops::{notify_failed, run_op_busy};
-use super::ops_types::{ArchiveJob, ClipboardMode, Failing, FileOp, JobKind, OpNotice, UndoAction, Working};
+use super::ops_types::{ArchiveJob, ClipboardMode, Failing, FileOp, JobKind, OpNotice, Working};
 use super::queue::queue_take;
 use super::types::{ExplorerEvent, TabId};
+use super::undo_types::UndoAction;
 use glint_core::fsx::{Unreported, unreported};
 use glint_model::entries::child_path;
 use glint_model::paths::{base_name, into_text, is_folder_path};
