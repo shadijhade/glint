@@ -2,7 +2,7 @@
 //! subfolders too, the Gallery's Add a folder, and Recent when Windows keeps nothing.
 
 use super::*;
-use crate::components::file_list::asks::set_services;
+use crate::components::file_list::asks::{picking, set_services};
 use crate::explorer::Wider;
 use crate::explorer::fake::FindCall;
 use crate::state;
@@ -181,13 +181,6 @@ fn the_recycle_bin_has_nothing_below_it_to_search(cx: &mut TestAppContext) {
         Some(Role::Status)
     );
     assert!(!ui.has("file-list-search-subfolders"));
-}
-
-fn picking(
-    path: Option<&'static str>,
-) -> impl Fn(String, isize) -> crate::platform::pickers::Fut<Result<Option<String>, crate::platform::pickers::PickerError>>
-{
-    move |_, _| Box::pin(async move { Ok(path.map(str::to_string)) })
 }
 
 fn empty_gallery(cx: &mut TestAppContext, pick: Option<&'static str>) -> Ui {

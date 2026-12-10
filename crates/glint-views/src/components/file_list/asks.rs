@@ -13,8 +13,11 @@ use std::time::{Duration, Instant};
 /// How long what Windows said about keeping recent items is trusted before Recent asks again.
 const RECENT_FRESH: Duration = Duration::from_secs(5);
 
+/// The folder picked, `None` when the picker was cancelled.
+type Picked = pickers::Fut<Result<Option<String>, PickerError>>;
+
 /// Opens the folder picker: the dialog's title and the owner window in, the chosen folder out.
-type PickFolder = Arc<dyn Fn(String, Option<Hwnd>) -> pickers::Fut<Result<Option<String>, PickerError>> + Send + Sync>;
+type PickFolder = Arc<dyn Fn(String, Option<Hwnd>) -> Picked + Send + Sync>;
 
 /// What the empty states ask of the PC. Tests put their own in with `set_services`.
 #[derive(Clone)]
@@ -36,19 +39,24 @@ impl Default for Services {
 
 impl Global for Services {}
 
-/// Instead of the PC's own: the folder picker and the answer about Recent (tests). The tests' pickers take the owner
-/// window by its number ([`Hwnd::raw`]), 0 for none.
+/// Instead of the PC's own: the folder picker and the answer about Recent (tests).
 #[cfg(test)]
 pub(crate) fn set_services(
     cx: &mut App,
-    pick_folder: impl Fn(String, isize) -> pickers::Fut<Result<Option<String>, PickerError>> + Send + Sync + 'static,
+    pick_folder: impl Fn(String, Option<Hwnd>) -> Picked + Send + Sync + 'static,
     recent_kept: impl Fn() -> bool + Send + Sync + 'static,
 ) {
     cx.set_global(Services {
-        pick_folder: Arc::new(move |title, owner| pick_folder(title, owner.map_or(0, Hwnd::raw))),
+        pick_folder: Arc::new(pick_folder),
         recent_kept: Arc::new(recent_kept),
     });
     cx.set_global(RecentKnown::default());
+}
+
+/// A folder picker for [`set_services`] that answers `folder` each time, `None` being a cancel (tests).
+#[cfg(test)]
+pub(crate) fn picking(folder: Option<&'static str>) -> impl Fn(String, Option<Hwnd>) -> Picked + Send + Sync + 'static {
+    move |_, _| Box::pin(async move { Ok(folder.map(str::to_owned)) })
 }
 
 fn services(cx: &App) -> Services {

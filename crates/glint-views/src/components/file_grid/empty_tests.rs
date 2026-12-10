@@ -4,7 +4,7 @@
 use super::super::*;
 use crate::components::file_grid::thumbnail::tests::Fake;
 use crate::components::file_grid::thumbnail::{self, ThumbSource};
-use crate::components::file_list::asks::set_services;
+use crate::components::file_list::asks::{picking, set_services};
 use crate::components::row_facts;
 use crate::explorer::fake::{FakeDisk, FindCall, file, folder};
 use crate::explorer::{NavOptions, ViewMode, Wider};
@@ -217,13 +217,6 @@ fn the_recycle_bin_with_a_filter_still_has_no_subfolder_search(cx: &mut TestAppC
         Some(Role::Status)
     );
     assert!(!ui.has("file-grid-search-subfolders"));
-}
-
-fn picking(
-    path: Option<&'static str>,
-) -> impl Fn(String, isize) -> crate::platform::pickers::Fut<Result<Option<String>, crate::platform::pickers::PickerError>>
-{
-    move |_, _| Box::pin(async move { Ok(path.map(str::to_string)) })
 }
 
 fn empty_gallery(cx: &mut TestAppContext, pick: Option<&'static str>) -> Ui {
