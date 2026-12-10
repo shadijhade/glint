@@ -1,9 +1,11 @@
 //! Glint.exe: a worker when started as one, the app otherwise.
 //!
 //! The app is the main window, or, started as `Glint.exe --window <folder> [--at <x>,<y>] [--size <w>x<h>]
-//! [--main <pid>]`, a second window of its own in secondary mode (Open in new window, a tab dragged out): the
-//! same program, keeping nothing of its own. `glint_ui::run` reads the command line first
-//! (`platform::launch::begin`, `platform::secondary`); a worker's command line never starts with `--window`.
+//! [--main <pid>]`, a second window of its own in secondary mode (Open in new window, a tab dragged out). That is the
+//! same program, but it never writes the saved state. What it sets for itself, such as its tabs, lasts while it is
+//! open, and what the main window keeps for every window, such as the pinned folders, it leaves to the main window
+//! (glint-explorer's `persistence`). `glint_ui::run` reads the command line first (`platform::launch::begin`,
+//! `platform::secondary`); a worker's command line never starts with `--window`.
 
 #![forbid(unsafe_code)]
 // No console window in release builds on Windows (the debug build keeps one for its logs).
