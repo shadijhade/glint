@@ -190,7 +190,7 @@ impl Workspace {
             MenuEvent::OpenTimeMachine { folder } => Self::open_time_machine(folder, cx),
             MenuEvent::History { folder } => dialogs::history::open(window, cx, folder),
             MenuEvent::PreviousVersions { path } => Self::previous_versions(path.clone(), window, cx),
-            MenuEvent::Cleanup { folder } => dialogs::cleanup::open(window, cx, folder),
+            MenuEvent::Cleanup { folder } => dialogs::cleanup::open(window, cx, &Location::parse(folder)),
             MenuEvent::XRay { path } => dialogs::xray::open(window, cx, path.clone()),
             MenuEvent::CheckSums { path } => dialogs::check_sums::open(window, cx, path.clone()),
             MenuEvent::Compare { left, right } => dialogs::compare_files::open(window, cx, left.clone(), right.clone()),

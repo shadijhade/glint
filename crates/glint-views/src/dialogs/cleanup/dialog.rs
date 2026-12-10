@@ -327,13 +327,14 @@ impl Render for CleanupDialog {
 }
 
 /// Opens Clean up for the folder `root` on the kind picked last: what can go to free space below it
-/// (for `MenuEvent::Cleanup`). Nothing opens for no folder.
-pub fn open(window: &mut Window, cx: &mut App, root: &str) {
+/// (for `MenuEvent::Cleanup`). It opens only on a folder on a disk, as the menus offer it: not on a place (This PC, the
+/// Recycle Bin…) or in an archive.
+pub fn open(window: &mut Window, cx: &mut App, root: &Location) {
     open_kind(window, cx, root, None);
 }
 
 /// [`open`] on `kind`, or the one picked last.
-pub(super) fn open_kind(window: &mut Window, cx: &mut App, root: &str, kind: Option<Kind>) {
+pub(super) fn open_kind(window: &mut Window, cx: &mut App, root: &Location, kind: Option<Kind>) {
     open_with(window, cx, root, kind, core_source());
 }
 
@@ -342,16 +343,16 @@ pub(super) fn open_kind(window: &mut Window, cx: &mut App, root: &str, kind: Opt
 pub fn open_with(
     window: &mut Window,
     cx: &mut App,
-    root: &str,
+    root: &Location,
     kind: Option<Kind>,
     source: Source,
 ) -> Option<Entity<CleanupDialog>> {
-    if root.is_empty() {
+    if !matches!(root, Location::Disk(_)) {
         return None;
     }
     let kind = kind.unwrap_or_else(|| cx.try_global::<LastKind>().map_or(Kind::Junk, |last| last.0));
     cx.set_global(LastKind(kind));
-    let root = root.to_string();
+    let root = root.text().into_owned();
     let title_folder = base_name(&root).to_string();
     let title_folder = if title_folder.is_empty() {
         root.clone()

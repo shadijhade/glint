@@ -19,6 +19,7 @@ use crate::platform::{haptics, secondary};
 use crate::workspace::{MAIN, Workspace};
 use crate::{actions, core_bridge, dialogs, explorer, notices, state, t};
 use glint_core::file_lego::SingleCheckResult;
+use glint_model::location::Location;
 use glint_model::paths::{base_name, into_text};
 use std::path::PathBuf;
 
@@ -380,7 +381,9 @@ impl Workspace {
             DiskUsageEvent::FolderMenu { folder, position } => self
                 .menus
                 .update(cx, |menus, cx| menus.open_folder_menu(folder, *position, window, cx)),
-            DiskUsageEvent::FreeUpSpace { folder } => dialogs::cleanup::open(window, cx, folder),
+            DiskUsageEvent::FreeUpSpace { folder } => {
+                dialogs::cleanup::open(window, cx, &Location::parse(folder));
+            }
             DiskUsageEvent::EnableInstantSearch => notices::turn_on_instant_search(window, cx),
         }
     }

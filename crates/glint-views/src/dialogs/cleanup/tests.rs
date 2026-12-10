@@ -180,7 +180,7 @@ fn window(cx: &mut TestAppContext) -> VisualTestContext {
 
 fn open_dialog(cx: &mut VisualTestContext, root: &str, kind: Kind, fake: &Arc<Fake>) -> Entity<CleanupDialog> {
     let source = source(fake);
-    cx.update(|window, cx| open_with(window, cx, root, Some(kind), source))
+    cx.update(|window, cx| open_with(window, cx, &Location::parse(root), Some(kind), source))
         .expect("the dialog opens")
 }
 
@@ -363,6 +363,25 @@ fn the_badge_says_it_the_way_each_kind_does() {
         Kind::Big.nothing_found(Options::default()),
         format!("No files of {} or more here", format_size(GB))
     );
+}
+
+/// Clean up opens only on a folder on a disk: it took any text but an empty one, the Recycle Bin's included, as a
+/// folder to scan.
+#[gpui_kit::test]
+fn clean_up_opens_only_on_a_folder_on_a_disk(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    for place in [
+        glint_model::paths::RECYCLE_BIN,
+        glint_model::paths::THIS_PC,
+        "C:\\Work\\photos.zip\\2024",
+    ] {
+        let source = source(&fake);
+        let view = visual.update(|window, cx| open_with(window, cx, &Location::parse(place), Some(Kind::Junk), source));
+        assert!(view.is_none(), "{place:?}");
+    }
+    visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
 }
 
 #[gpui_kit::test]

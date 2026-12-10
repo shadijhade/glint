@@ -707,7 +707,7 @@ fn the_cleanup_dialog_has_every_control_named(cx: &mut TestAppContext) {
             missing: Arc::new(|_| Box::pin(async { Ok(Vec::new()) })),
         };
         visual.update(|window, cx| {
-            cleanup::open_with(window, cx, "C:\\Work", Some(Kind::Junk), source);
+            cleanup::open_with(window, cx, &Location::parse("C:\\Work"), Some(Kind::Junk), source);
         });
         sweep_dialog(&mut visual, "Clean up", rtl, &crate::t!("Recycle"));
         testing::set_rtl(false);
