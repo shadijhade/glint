@@ -1,16 +1,13 @@
-//! Archives, disk images and previous versions: Compress to, Extract here, copying out of an archive (the other pane,
-//! the clipboard, a drag), opening a file from an archive, mounting a disc image and opening a previous version.
-//!
-//! Every method checks first (archives and closed folders are read-only: it raises the matching
-//! [`Notice`](super::types::Notice)), then spawns a task that asks the [`Source`]. The heavy part (extracting,
-//! compressing, downloading) is glint-core's, on its own threads, one job per tab (its *lane*); the UI thread only
-//! awaits. Slow work tells the person through [`ExplorerEvent::Archive`]: a notice after 400 ms (500 ms for the small
-//! jobs) with the percent as it advances and a Stop button ([`Explorer::stop_archive_work`]), the files core had to
-//! leave out, and a failure with its reason.
-//!
-//! The password for Compress is asked by the caller (the password dialog) and passed in.
-//! Starting the drag of the extracted copies ([`start_drag_out`](crate::platform::dragdrop::start_drag_out)) and
-//! the notices' wording are the caller's; the doc of each method says what to do with its result.
+//! Archives, disk images and previous versions: Compress to, Pack archive, Extract here, copying out of an archive
+//! (the other pane, the clipboard, a drag), opening a file from an archive, mounting a disc image and opening a
+//! previous version. Each operation is a task that asks the [`Source`]. The heavy part is glint-core's, one job per tab
+//! (its *lane*), and the UI thread only awaits. Only Compress refuses items in an archive or a closed folder before it
+//! starts, with the matching [`Notice`](super::types::Notice), and the others leave that refusal to glint-core. Slow
+//! work tells the person through [`ExplorerEvent::Archive`]: a notice after 400 ms (500 ms for small jobs) with the
+//! percent and a Stop button ([`Explorer::stop_archive_work`]), the files core had to leave out, and a failure with its
+//! reason. The caller asks for Compress's password, starts the drag of extracted copies
+//! ([`start_drag_out`](crate::platform::dragdrop::start_drag_out)) and words the notices, and the doc of each method
+//! says what to do with its result.
 
 use super::archive_types::{
     ArchiveFailure, ArchiveNotice, CompressFormat, Doing, OpenHow, ProgressSink, Skipped, SkippedVerb, StageProgress,

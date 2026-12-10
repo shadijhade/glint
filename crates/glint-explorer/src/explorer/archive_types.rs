@@ -101,7 +101,7 @@ impl Doing {
 /// What "couldn't be {verb}" says about the files core left out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SkippedVerb {
-    /// `added` (compressing).
+    /// `added` (compressing, or adding to an archive).
     Added,
     /// `extracted`.
     Extracted,

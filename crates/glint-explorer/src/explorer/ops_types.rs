@@ -59,9 +59,9 @@ pub enum Deleting {
 /// ([`Explorer::copy_to_clipboard`](super::Explorer::copy_to_clipboard)).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClipboardMode {
-    /// Copied (Ctrl+C): a paste copies them.
+    /// Copied with Ctrl+C, so a paste copies them.
     Copy,
-    /// Cut (Ctrl+X): a paste moves them.
+    /// Cut with Ctrl+X, so a paste moves them.
     Cut,
 }
 
