@@ -9,7 +9,7 @@
 //! name of it ([`aliases`]), a refused password not tried again until it changes, why a share won't open ([`Trouble`]),
 //! and a sleeping NAS, reported at once and woken with Wake-on-LAN ([`asleep`], [`wake`]).
 
-use super::{Connection, connections, secrets};
+use super::{Connection, SecretError, connections, secrets};
 use crate::host::async_runtime::JoinError;
 use glint_model::cut::after_prefix;
 use serde::{Deserialize, Serialize};
@@ -67,7 +67,7 @@ pub enum TestError {
     /// The connection names no share.
     #[error("Which share? Its address goes in the connection, as \\\\server\\share")]
     NoShare,
-    /// The share refused the sign-in.
+    /// The share refused the sign-in, or the password kept for it couldn't be read.
     #[error(transparent)]
     Refused(#[from] Refusal),
     /// Windows signed in, but the folder couldn't be read.
@@ -104,6 +104,8 @@ pub enum Trouble {
         /// Glint has seen the server's network card, so Wake-on-LAN can be tried.
         wakeable: bool,
     },
+    /// Credential Manager couldn't give the password Glint keeps for it, so Glint didn't sign in.
+    PasswordUnreadable,
 }
 
 impl Trouble {
@@ -238,18 +240,58 @@ fn rebase(path: &str, share: &str, reached: &str) -> Option<String> {
 /// # Errors
 ///
 /// A `Refusal` when Windows doesn't let this account into the share (a wrong user name or password, say) or can't reach
-/// it.
+/// it, or the password kept for it can't be read.
 pub fn ensure(path: &str) -> Result<Option<String>, Refusal> {
     let Some(share) = share_of(path) else { return Ok(None) };
-    let key = share.to_lowercase();
-    if let Some(signed) = lock(&SIGNED_IN).get(&key) {
+    if let Some(signed) = lock(&SIGNED_IN).get(&share.to_lowercase()) {
         return Ok(rebase(path, &share, &signed.reached));
     }
     // A path on another name of the connection's server signs in at that name.
     let Some(connection) = connection_for(&share) else {
         return Ok(None);
     };
-    let password = secrets::read(&connection.id).unwrap_or_default();
+    let reached = sign_in(&share, &connection, secrets::read(&connection.id), connect)?;
+    Ok(rebase(path, &share, &reached))
+}
+
+/// The password kept for `connection`, or an empty one when Credential Manager keeps none.
+///
+/// # Errors
+///
+/// A `Refusal` ([`Trouble::PasswordUnreadable`]) when Credential Manager has one it can't give.
+pub(crate) fn kept_password(connection: &Connection) -> Result<String, Refusal> {
+    let share = share_of_connection(connection).unwrap_or_else(|| connection.endpoint.clone());
+    password_of(&share, secrets::read(&connection.id))
+}
+
+/// The password `kept` holds for `share`, or an empty one when none is kept.
+///
+/// # Errors
+///
+/// A `Refusal` ([`Trouble::PasswordUnreadable`]) when it couldn't be read.
+fn password_of(share: &str, kept: Result<Option<String>, SecretError>) -> Result<String, Refusal> {
+    kept.map(Option::unwrap_or_default).map_err(|error| {
+        Refusal::of(
+            Some(Trouble::PasswordUnreadable),
+            format!("Glint couldn't read the password it keeps for {share} in Credential Manager: {error}"),
+        )
+    })
+}
+
+/// Signs in to `share` with `connection`'s user name and the password in `kept` (what Credential Manager gave) through
+/// `connect`, and returns the share as reached. A user name and password refused before aren't tried again.
+///
+/// # Errors
+///
+/// A `Refusal` when the password can't be read or the sign-in is refused.
+fn sign_in(
+    share: &str,
+    connection: &Connection,
+    kept: Result<Option<String>, SecretError>,
+    connect: impl FnOnce(&str, &str, &str) -> Result<String, Refusal>,
+) -> Result<String, Refusal> {
+    let password = password_of(share, kept)?;
+    let key = share.to_lowercase();
     let tried = fingerprint(&connection.user, &password);
     if let Some((_, was, refusal)) = lock(&REFUSED).get(&key)
         && *was == tried
@@ -257,29 +299,28 @@ pub fn ensure(path: &str) -> Result<Option<String>, Refusal> {
         return Err(refusal.clone());
     }
     let kept = !connection.user.trim().is_empty() || !password.is_empty();
-    match connect(&share, &connection.user, &password) {
+    match connect(share, &connection.user, &password) {
         Ok(reached) => {
             lock(&REFUSED).remove(&key);
-            let moved = rebase(path, &share, &reached);
             lock(&SIGNED_IN).insert(
                 key,
                 Signed {
-                    id: connection.id,
-                    reached,
+                    id: connection.id.clone(),
+                    reached: reached.clone(),
                 },
             );
-            Ok(moved)
+            Ok(reached)
         }
         // Windows reaches the server as someone else and it has no other name: that account it is (it may be let in).
         Err(refusal) if refusal.trouble == Some(Trouble::OtherAccount) => {
             lock(&SIGNED_IN).insert(
                 key,
                 Signed {
-                    id: connection.id,
-                    reached: share,
+                    id: connection.id.clone(),
+                    reached: share.to_owned(),
                 },
             );
-            Ok(None)
+            Ok(share.to_owned())
         }
         Err(mut refusal) => {
             if refusal.trouble == Some(Trouble::SignIn) && kept {
@@ -287,7 +328,7 @@ pub fn ensure(path: &str) -> Result<Option<String>, Refusal> {
             }
             // Not tried again until the user name or password changes: a NAS may lock the account after a few.
             if refusal.trouble.is_some_and(Trouble::about_account) {
-                lock(&REFUSED).insert(key, (connection.id, tried, refusal.clone()));
+                lock(&REFUSED).insert(key, (connection.id.clone(), tried, refusal.clone()));
             }
             Err(refusal)
         }
@@ -402,7 +443,8 @@ pub fn refusal(share: &str, code: u32) -> Refusal {
             format!("{server} lets in guests only, and Windows here doesn't sign in as a guest")
         }
         Some(Trouble::Unsigned) => format!("{server} doesn't sign what it sends, which Windows here requires"),
-        Some(Trouble::Asleep { .. }) | None => match code {
+        // `trouble_of` never gives these two.
+        Some(Trouble::Asleep { .. } | Trouble::PasswordUnreadable) | None => match code {
             67 => format!("{server} has no share named “{name}”"),
             1222 => "This PC isn't on a network".into(),
             code if unanswered(code) => {
@@ -1120,6 +1162,39 @@ mod tests {
             asleep(r"\\no-such-server-for-glint\share").is_none(),
             "a server never noted isn't called asleep"
         );
+    }
+
+    #[test]
+    fn a_password_credential_manager_cannot_give_is_not_tried_as_an_empty_one() {
+        let share = r"\\nas-unreadable-for-glint\photos";
+        let connection = Connection {
+            id: "unreadable".into(),
+            endpoint: share.into(),
+            user: "me".into(),
+        };
+        let denied = Err(SecretError::Unreadable(crate::shell::WindowsError {
+            code: windows::Win32::Foundation::E_ACCESSDENIED,
+            message: "Access is denied.".into(),
+        }));
+        let mut tried = false;
+        let said = sign_in(share, &connection, denied, |_, _, _| {
+            tried = true;
+            Ok(share.to_owned())
+        })
+        .expect_err("nothing to sign in with");
+        assert!(!tried, "the share isn't signed in to with an empty password instead");
+        assert_eq!(said.trouble, Some(Trouble::PasswordUnreadable));
+        assert_eq!(
+            said.message,
+            r"Glint couldn't read the password it keeps for \\nas-unreadable-for-glint\photos in Credential Manager: Access is denied."
+        );
+        // Nothing was refused: once the password reads, it's tried.
+        let signed = sign_in(share, &connection, Ok(Some("pa55".into())), |_, user, password| {
+            assert_eq!((user, password), ("me", "pa55"));
+            Ok(share.to_owned())
+        });
+        assert_eq!(signed.as_deref(), Ok(share));
+        lock(&SIGNED_IN).remove(&share.to_lowercase());
     }
 
     #[test]

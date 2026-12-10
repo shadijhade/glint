@@ -7,6 +7,7 @@ pub mod smb;
 use crate::host::async_runtime::spawn_blocking;
 use crate::shell::WindowsError;
 use std::sync::{LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
+use windows::Win32::Foundation::ERROR_NOT_FOUND;
 
 /// A connection to a Windows share, as the app's settings have it (no password).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -77,17 +78,35 @@ pub fn remote_secret_delete(id: &str) -> Result<(), WindowsError> {
 ///
 /// Any other error `deleted` holds.
 fn nothing_kept_is_fine(deleted: Result<(), WindowsError>) -> Result<(), WindowsError> {
-    use windows::Win32::Foundation::ERROR_NOT_FOUND;
     match deleted {
-        Err(e) if e.code == ERROR_NOT_FOUND.to_hresult() => Ok(()),
+        Err(e) if is_not_found(&e) => Ok(()),
         other => other,
     }
 }
 
+/// Whether Credential Manager's error says it keeps no such entry.
+fn is_not_found(error: &WindowsError) -> bool {
+    error.code == ERROR_NOT_FOUND.to_hresult()
+}
+
+/// Why the secret kept for a connection couldn't be read.
+#[derive(Debug, thiserror::Error)]
+pub enum SecretError {
+    /// Credential Manager couldn't give it, with Windows' reason.
+    #[error(transparent)]
+    Unreadable(WindowsError),
+    /// What Credential Manager keeps for it isn't text.
+    #[error("it isn't text")]
+    NotText,
+}
+
 /// Whether a connection has a secret kept.
-#[must_use]
-pub fn remote_secret_saved(id: &str) -> bool {
-    secrets::read(id).is_some()
+///
+/// # Errors
+///
+/// When Credential Manager can't say (see [`SecretError`]).
+pub fn remote_secret_saved(id: &str) -> Result<bool, SecretError> {
+    secrets::read(id).map(|kept| kept.is_some())
 }
 
 /// Tries a connection as it's typed (with `secret`, or the one kept when there's none): counts what's at its top, or
@@ -95,10 +114,13 @@ pub fn remote_secret_saved(id: &str) -> bool {
 ///
 /// # Errors
 ///
-/// When the connection names no share, Windows refuses the sign-in or can't read the share's top (see `smb::test`), or
-/// the task fails.
+/// When the connection names no share, the kept secret can't be read, Windows refuses the sign-in or can't read the
+/// share's top (see `smb::test`), or the task fails.
 pub async fn remote_test(connection: Connection, secret: Option<String>) -> Result<smb::Connected, smb::TestError> {
-    let secret = secret.unwrap_or_else(|| secrets::read(&connection.id).unwrap_or_default());
+    let secret = match secret {
+        Some(typed) => typed,
+        None => smb::kept_password(&connection)?,
+    };
     spawn_blocking(move || smb::test(&connection, &secret)).await?
 }
 
@@ -113,7 +135,7 @@ pub fn init(app: &str) {
 
 /// Connections' secrets, in Windows Credential Manager as generic credentials `"<app>/remote/<id>"`.
 pub(crate) mod secrets {
-    use super::WindowsError;
+    use super::{SecretError, WindowsError, is_not_found};
     use glint_win::security::credentials;
 
     /// A connection's credential's name.
@@ -130,7 +152,12 @@ pub(crate) mod secrets {
         write_target(&target(id), secret)
     }
 
-    pub(crate) fn read(id: &str) -> Option<String> {
+    /// The secret of connection `id`; None when Credential Manager keeps none.
+    ///
+    /// # Errors
+    ///
+    /// When Credential Manager has one but can't give it, or it isn't text.
+    pub(crate) fn read(id: &str) -> Result<Option<String>, SecretError> {
         read_target(&target(id))
     }
 
@@ -153,8 +180,27 @@ pub(crate) mod secrets {
         credentials::write(target, user, secret.as_bytes()).map_err(WindowsError::from)
     }
 
-    pub(crate) fn read_target(target: &str) -> Option<String> {
-        String::from_utf8(credentials::read(target).ok()?).ok()
+    /// The secret Credential Manager keeps under `target`; None when it keeps none.
+    ///
+    /// # Errors
+    ///
+    /// As [`read`].
+    pub(crate) fn read_target(target: &str) -> Result<Option<String>, SecretError> {
+        kept(credentials::read(target).map_err(WindowsError::from))
+    }
+
+    /// What Credential Manager's answer to a read holds. Only "not found" means no secret, so a share is never signed
+    /// in to with an empty password in place of a kept one that couldn't be read.
+    ///
+    /// # Errors
+    ///
+    /// As [`read`].
+    pub(super) fn kept(read: Result<Vec<u8>, WindowsError>) -> Result<Option<String>, SecretError> {
+        match read {
+            Ok(bytes) => String::from_utf8(bytes).map(Some).map_err(|_| SecretError::NotText),
+            Err(e) if is_not_found(&e) => Ok(None),
+            Err(e) => Err(SecretError::Unreadable(e)),
+        }
     }
 
     /// Deletes the entry `target` from Credential Manager.
@@ -170,7 +216,7 @@ pub(crate) mod secrets {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows::Win32::Foundation::{E_ACCESSDENIED, ERROR_NOT_FOUND};
+    use windows::Win32::Foundation::E_ACCESSDENIED;
 
     #[test]
     fn forgetting_a_password_that_was_never_kept_is_not_a_failure() {
@@ -183,5 +229,26 @@ mod tests {
         assert!(said(ERROR_NOT_FOUND.to_hresult()).is_ok());
         assert!(said(E_ACCESSDENIED).is_err());
         assert!(nothing_kept_is_fine(Ok(())).is_ok());
+    }
+
+    #[test]
+    fn only_a_secret_credential_manager_does_not_have_is_no_secret() {
+        let failed = |code| {
+            Err(WindowsError {
+                code,
+                message: String::new(),
+            })
+        };
+        assert!(matches!(secrets::kept(failed(ERROR_NOT_FOUND.to_hresult())), Ok(None)));
+        assert!(matches!(
+            secrets::kept(failed(E_ACCESSDENIED)),
+            Err(SecretError::Unreadable(e)) if e.code == E_ACCESSDENIED
+        ));
+        assert!(matches!(secrets::kept(Ok(vec![0xFF, 0xFE])), Err(SecretError::NotText)));
+        assert_eq!(
+            secrets::kept(Ok(b"pa55".to_vec())).ok().flatten().as_deref(),
+            Some("pa55")
+        );
+        assert_eq!(secrets::kept(Ok(Vec::new())).ok().flatten().as_deref(), Some(""));
     }
 }

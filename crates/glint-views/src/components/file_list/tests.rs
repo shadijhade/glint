@@ -672,6 +672,22 @@ fn a_share_that_wants_a_password_offers_a_sign_in_right_there(cx: &mut TestAppCo
 }
 
 #[gpui_kit::test]
+fn a_share_whose_kept_password_cannot_be_read_says_so_and_offers_a_new_one(cx: &mut TestAppContext) {
+    use glint_core::remote::smb::Trouble;
+    let _guard = testing::lock();
+    let disk = FakeDisk::new();
+    let share = "\\\\nas\\photos";
+    disk.refuse_share(share, Trouble::PasswordUnreadable);
+    let mut ui = open(cx, &disk, share);
+    assert_eq!(
+        ui.role_of("Glint couldn't read the password for “photos”"),
+        Some(Role::Group)
+    );
+    assert_eq!(ui.role_of("Sign in again…"), Some(Role::Button));
+    assert_eq!(ui.role_of("Try again"), Some(Role::Button));
+}
+
+#[gpui_kit::test]
 fn a_share_windows_wont_sign_in_to_says_why_and_what_helps(cx: &mut TestAppContext) {
     use glint_core::remote::smb::Trouble;
     let _guard = testing::lock();

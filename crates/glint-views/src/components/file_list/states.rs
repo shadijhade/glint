@@ -605,6 +605,15 @@ impl FileList {
                 vec![buttons.try_again(cx)],
             ),
             Trouble::Asleep { wakeable } => Self::asleep_story(wakeable, server, share, buttons, cx),
+            Trouble::PasswordUnreadable => (
+                IconName::KeyRound,
+                t!("Glint couldn't read the password for “{share}”", share = share),
+                t!(
+                    "Windows Credential Manager didn't give Glint the password it keeps for {server}, so Glint didn't sign in. Try again, or type the password again.",
+                    server = server
+                ),
+                vec![buttons.sign_in(t!("Sign in again…"), true, cx), buttons.try_again(cx)],
+            ),
         };
         ShareStory {
             icon_name,

@@ -50,7 +50,7 @@ impl Backend for CoreBackend {
     }
 
     fn secret_saved(&self, id: String) -> Fut<bool, CoreError> {
-        core_bridge::call(async move { Ok(glint_core::remote::remote_secret_saved(&id)) })
+        core_bridge::call(async move { glint_core::remote::remote_secret_saved(&id).map_err(CoreError::failed) })
     }
 
     fn secret_set(&self, id: String, secret: String) -> Fut<(), CoreError> {
@@ -268,13 +268,14 @@ impl Form {
         };
         if let Some(asking) = asking {
             cx.spawn(async move |this, cx| {
-                if let Ok(kept) = asking.await {
-                    this.update(cx, |this, cx| {
-                        this.kept = kept;
-                        cx.notify();
-                    })
-                    .ok();
-                }
+                // A secret Credential Manager can't say anything about counts as kept: a test then asks core for the
+                // kept one, which says why it can't be read, instead of trying an empty password on the share.
+                let kept = asking.await.unwrap_or(true);
+                this.update(cx, |this, cx| {
+                    this.kept = kept;
+                    cx.notify();
+                })
+                .ok();
             })
             .detach();
         }
@@ -887,6 +888,8 @@ mod tests {
         calls: Vec<String>,
         test: Vec<Result<Connected, CoreError>>,
         kept: bool,
+        /// Whether a secret is kept can't be told (Credential Manager won't read it).
+        kept_unreadable: bool,
         secret_fails: bool,
     }
 
@@ -934,8 +937,13 @@ mod tests {
         }
 
         fn secret_saved(&self, _: String) -> Fut<bool, CoreError> {
-            let kept = self.0.lock().unwrap().kept;
-            Box::pin(async move { Ok(kept) })
+            let log = self.0.lock().unwrap();
+            let kept = if log.kept_unreadable {
+                Err(CoreError::failed("Access is denied."))
+            } else {
+                Ok(log.kept)
+            };
+            Box::pin(async move { kept })
         }
 
         fn secret_set(&self, id: String, secret: String) -> Fut<(), CoreError> {
@@ -1164,6 +1172,21 @@ mod tests {
         assert_eq!(stored(&mut visual).len(), 1);
         assert_eq!(stored(&mut visual)[0].id, "nas");
         assert!(!fake.calls().iter().any(|c| c.starts_with("secret-set")));
+    }
+
+    #[gpui_kit::test]
+    fn a_kept_secret_that_cannot_be_read_is_tested_as_the_kept_one_not_an_empty_one(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let nas = saved("nas", "My NAS", r"\\nas\photos");
+        let mut visual = window(cx, vec![nas.clone()]);
+        let fake = Fake::new();
+        fake.with(|l| l.kept_unreadable = true);
+        let (form, _) = open(&mut visual, &fake, Some(nas));
+        click(&mut visual, "remote-test-button");
+        settle(&mut visual, "the test", |cx| {
+            form.read_with(cx, |f, _| f.test().is_some_and(|t| *t != Test::Running))
+        });
+        assert_eq!(fake.calls(), [r"test nas \\nas\photos kept"]);
     }
 
     #[gpui_kit::test]
