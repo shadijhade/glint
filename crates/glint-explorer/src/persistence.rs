@@ -25,6 +25,7 @@ mod settings_file;
 
 use error::SettingsPartError;
 pub use error::{NotChanged, SaveError};
+use file::sweep_scratch;
 pub use file::{load_from, load_read_only, state_path, write_atomic};
 pub use saver::{Said, Saver};
 use settings_file::settings_json;
@@ -101,8 +102,12 @@ pub fn init_at(cx: &mut App, path: &Path) {
         apply_debug_overrides(cx);
         app.settings = crate::state::settings(cx).clone();
     }
-    let (saver, asks, asked) = match (!loaded.keep_file && !secondary).then(|| Saver::start_asking(path.to_path_buf()))
-    {
+    // Whether this run writes the file.
+    let writes = !loaded.keep_file && !secondary;
+    if writes {
+        sweep_scratch(path);
+    }
+    let (saver, asks, asked) = match writes.then(|| Saver::start_asking(path.to_path_buf())) {
         Some((saver, asks, asked)) => (Some(saver), Some(asks), Some(asked)),
         None => (None, None, None),
     };
@@ -110,7 +115,7 @@ pub fn init_at(cx: &mut App, path: &Path) {
     cx.set_global(Persistence {
         app,
         follows,
-        saver: saver.clone(),
+        saver,
         set_aside: loaded.set_aside,
         file_kept: loaded.keep_file && !secondary,
         on_failed: None,
@@ -141,18 +146,14 @@ pub fn init_at(cx: &mut App, path: &Path) {
         .detach();
     }
 
-    cx.on_app_quit(move |cx| {
-        sync_quietly(cx);
-        let snapshot = cx.try_global::<Persistence>().map(|p| p.app.clone());
-        let executor = cx.background_executor().clone();
-        let saver = saver.clone();
-        async move {
-            if let (Some(snapshot), Some(saver)) = (snapshot, saver) {
-                executor.spawn(async move { saver.flush(snapshot) }).await;
-            }
-        }
-    })
-    .detach();
+    cx.on_app_quit(save_on_quit).detach();
+}
+
+/// Quitting's save: written before this returns. GPUI waits at most 200 ms for the future quitting hands it, and the
+/// end of a Windows session exits the process right after, so a write left to that future could be cut short.
+fn save_on_quit(cx: &mut App) -> std::future::Ready<()> {
+    save_now(cx);
+    std::future::ready(())
 }
 
 /// Shows each save that fails from now on with `show`. Without a saved state (no app data folder) nothing is saved,
@@ -505,8 +506,8 @@ fn save_soon(cx: &App) {
     }
 }
 
-/// Writes the state now and waits, for places that exit without going through GPUI's quit. Blocks: call
-/// it from a background thread or just before the process ends.
+/// Writes the state now and waits for it, a few seconds at most: for quitting, and for places that exit without
+/// going through GPUI's quit. Blocks: call it from a background thread or just before the process ends.
 pub fn save_now(cx: &mut App) {
     sync_quietly(cx);
     if let Some(p) = cx.try_global::<Persistence>()

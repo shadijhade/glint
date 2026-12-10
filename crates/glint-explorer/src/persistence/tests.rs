@@ -346,6 +346,62 @@ fn a_failed_save_is_shown_once_there_is_a_way_to_show_it(cx: &mut gpui_kit::Test
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// GPUI waits at most 200 ms for what quitting hands it, and the end of a Windows session exits right after: the
+/// last state is on disk before quitting hands anything over.
+#[gpui_kit::test]
+fn quitting_has_written_the_state_before_it_returns(cx: &mut gpui_kit::TestAppContext) {
+    let _guard = crate::testing::lock();
+    let dir = temp_dir("quit");
+    let path = dir.join(STATE_FILE);
+    cx.update(|cx| {
+        crate::testing::init(cx);
+        init_at(cx, &path);
+        update_app(cx, |a| a.pinned.push(Location::from_path("C:\\Pinned")));
+        // What quitting hands over is never waited for, as when the session ends.
+        drop(save_on_quit(cx));
+    });
+    assert_eq!(load_from(&path).state.pinned, vec![Location::from_path("C:\\Pinned")]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A start removes the temp files that writes cut short left beside the state, and only those: a fresh one may be
+/// another copy's write in progress.
+#[gpui_kit::test]
+fn a_start_removes_the_temp_files_that_cut_writes_left(cx: &mut gpui_kit::TestAppContext) {
+    let _guard = crate::testing::lock();
+    let dir = temp_dir("stray");
+    let path = dir.join(STATE_FILE);
+    let an_hour_ago = std::time::SystemTime::now() - Duration::from_secs(3600);
+    let file = |name: &str, old: bool| {
+        let at = dir.join(name);
+        std::fs::write(&at, b"{").expect("writes");
+        if old {
+            let opened = std::fs::File::options().write(true).open(&at).expect("opens");
+            opened.set_modified(an_hour_ago).expect("dates");
+        }
+        at
+    };
+    let stray = file("state.json.4242.tmp", true);
+    let fresh = file("state.json.4343.tmp", false);
+    let others = [
+        file("state.json.tmp", true),
+        file("state.json.42x.tmp", true),
+        file("notes.json.4242.tmp", true),
+    ];
+    cx.update(|cx| {
+        crate::testing::init(cx);
+        init_at(cx, &path);
+    });
+    assert!(!stray.exists(), "an hour-old temp file is no one's");
+    assert!(fresh.exists(), "a fresh one may be a write in progress");
+    assert!(
+        others.iter().all(|other| other.exists()),
+        "not a temp file of the state's"
+    );
+    assert!(file::is_scratch_of(STATE_FILE.as_ref(), &scratch_name(&path)));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[gpui_kit::test]
 fn a_file_that_cannot_be_read_is_left_alone_and_the_run_saves_nothing(cx: &mut gpui_kit::TestAppContext) {
     let _guard = crate::testing::lock();

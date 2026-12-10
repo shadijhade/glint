@@ -3,9 +3,9 @@
 use super::error::{SaveError, WriteError};
 use glint_core::fsx::{Unreported, unreported};
 use glint_model::store::{AppState, parse_persisted, persisted_json};
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 /// The saved state's file name, in the app data folder.
 pub(super) const STATE_FILE: &str = "state.json";
@@ -33,7 +33,7 @@ pub struct Loaded {
 
 /// Seconds since 1970, for names.
 pub(super) fn unix_secs() -> u64 {
-    std::time::SystemTime::now()
+    SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs())
 }
@@ -121,6 +121,53 @@ pub(super) fn scratch_name(path: &Path) -> OsString {
     let mut name = path.file_name().unwrap_or_default().to_os_string();
     name.push(format!(".{}.tmp", std::process::id()));
     name
+}
+
+/// Whether `file` is a temp file [`write_atomic`] writes for the file `name`, by some process ([`scratch_name`]).
+pub(super) fn is_scratch_of(name: &OsStr, file: &OsStr) -> bool {
+    file.as_encoded_bytes()
+        .strip_prefix(name.as_encoded_bytes())
+        .and_then(|rest| rest.strip_prefix(b"."))
+        .and_then(|rest| rest.strip_suffix(b".tmp"))
+        .is_some_and(|pid| !pid.is_empty() && pid.iter().all(u8::is_ascii_digit))
+}
+
+/// A temp file beside the state that is older than this was left by a process that ended mid-write: a write's own
+/// lasts a few seconds at most.
+const STRAY_AFTER: Duration = Duration::from_secs(60);
+
+/// Removes the temp files that writes of `path` left beside it when their process ended mid-write. One less than a
+/// minute old may be another copy's write in progress, and stays.
+pub(super) fn sweep_scratch(path: &Path) {
+    if let (Some(dir), Some(name)) = (path.parent(), path.file_name()) {
+        // A folder that isn't there yet holds nothing to sweep.
+        unreported(sweep_in(dir, name), Unreported::Scratch);
+    }
+}
+
+/// [`sweep_scratch`] in `dir`, for the file `name`.
+///
+/// # Errors
+///
+/// When `dir` can't be listed. A file that can't be removed stays, for the next start.
+fn sweep_in(dir: &Path, name: &OsStr) -> std::io::Result<()> {
+    let now = SystemTime::now();
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        if !is_scratch_of(name, &entry.file_name()) {
+            continue;
+        }
+        // One whose date can't be read, or is ahead of the clock, is taken for a write in progress.
+        let age = entry
+            .metadata()
+            .and_then(|meta| meta.modified())
+            .ok()
+            .and_then(|at| now.duration_since(at).ok());
+        if age.is_some_and(|age| age > STRAY_AFTER) {
+            unreported(std::fs::remove_file(entry.path()), Unreported::Scratch);
+        }
+    }
+    Ok(())
 }
 
 /// Writes `bytes` to `path` so a reader sees the old file or the new one, never half of it: a temp file in
