@@ -1052,10 +1052,19 @@ fn what_became_of_each_item_is_said_in_the_interfaces_language() {
             at: A.to_string(),
             why: NotMarked::TooManyTags,
         },
+        // Marks to wait in a ledger that couldn't be saved: core said this one as English words of its own.
+        Became::NotMarked {
+            at: A.to_string(),
+            why: NotMarked::Ledger {
+                kind: std::io::ErrorKind::PermissionDenied,
+                message: "Access is denied.".to_string(),
+            },
+        },
     ];
     for became in &all {
         let said = speaking(Language::Pseudo, || became_words(became).to_string());
         assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
+        assert!(!said.contains("Couldn't keep the marks"), "{said}");
     }
     assert_eq!(
         became_words(&Became::MarkedWhereItIs { now: B.to_string() }),
