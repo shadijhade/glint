@@ -5,7 +5,8 @@
 //! "48 pages"). Nothing is said that isn't known: an unknown part is left out, never a placeholder.
 //! Nothing here touches GPUI's windows, so the words are tested on their own.
 
-use super::summary::{Summary, counts};
+use super::summary::{self, Summary, count_parts, counts};
+use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
 use crate::t;
 use glint_model::aware::{CopiedHash, Media, Probed, Verdict, verdict};
@@ -56,7 +57,7 @@ pub fn deep_with(
         _ => None,
     };
     let detail = match (detail, said) {
-        (Some(detail), Some(said)) => Some(format!("{detail} · {said}").into()),
+        (Some(detail), Some(said)) => Some(i18n::join(&[detail, said], Separator::Dot).into()),
         (detail, said) => detail.or(said),
     };
     Deep {
@@ -136,11 +137,11 @@ fn has_length(media: &Media) -> bool {
     media.seconds.is_finite() && media.seconds > 0.
 }
 
-/// "1920 × 1080", and " · 2 min 31 s" after it when it has a length.
+/// "1920 × 1080", and its length after it when it has one: "1920 × 1080 · 2 min 31 s".
 fn size_of_picture(media: &Media) -> SharedString {
     let across = format!("{} × {}", media.width, media.height);
     if has_length(media) {
-        format!("{across} · {}", length(media.seconds)).into()
+        i18n::join(&[across, length(media.seconds).to_string()], Separator::Dot).into()
     } else {
         across.into()
     }
@@ -207,17 +208,23 @@ pub enum Piece {
     Inside(u64),
 }
 
-/// The pieces of [`counts_deep`], in order; the bar puts " · " between them.
+/// The pieces of [`counts_deep`], in order; [`words`] sets them apart.
 #[must_use]
 pub fn pieces(s: &Summary, deep: &Deep) -> Vec<Piece> {
-    let full = counts(s);
-    let mut head: &str = &full;
-    if s.selected_files > 0 {
-        // The counts end with the files' size; the size is said here, with what is known of the folders.
-        let tail = format!(" · {}", format_size(s.selected_bytes));
-        head = head.strip_suffix(tail.as_str()).unwrap_or(head);
-    }
-    let mut out = vec![Piece::Text(head.to_string().into())];
+    pieces_in(s, deep, false)
+}
+
+/// [`pieces`], starting at the selection when `brief` and something is selected: where the dock's end is tight,
+/// what is selected is said, and how much the folder holds is not.
+#[must_use]
+pub fn pieces_in(s: &Summary, deep: &Deep, brief: bool) -> Vec<Piece> {
+    // The counts without the files' size: the size is a piece of its own, with what is known of the folders.
+    let head = if brief && s.selected > 0 {
+        summary::selected(s.selected)
+    } else {
+        i18n::join(&count_parts(s), Separator::Dot).into()
+    };
+    let mut out = vec![Piece::Text(head)];
     if let Some(bytes) = deep.bytes {
         out.push(Piece::Size(bytes));
     } else if s.selected_files > 0 {
@@ -232,36 +239,18 @@ pub fn pieces(s: &Summary, deep: &Deep) -> Vec<Piece> {
     out
 }
 
-/// [`pieces`], starting at the selection when `brief` and something is selected: where the dock's end is tight,
-/// what is selected is said, and how much the folder holds is not.
-#[must_use]
-pub fn pieces_in(s: &Summary, deep: &Deep, brief: bool) -> Vec<Piece> {
-    let mut out = pieces(s, deep);
-    if brief
-        && s.selected > 0
-        && let Some(Piece::Text(head)) = out.first_mut()
-    {
-        let selected = t!("{count} selected", count = format_count(s.selected));
-        if let Some(from) = head.find(selected.as_ref()).and_then(|at| head.get(at..)) {
-            *head = from.to_string().into();
-        }
-    }
-    out
-}
-
-/// The pieces as one line.
+/// The pieces as one line, set apart as the language sets apart facts on one line.
 #[must_use]
 pub fn words(pieces: &[Piece]) -> SharedString {
-    pieces
+    let said: Vec<String> = pieces
         .iter()
         .map(|piece| match piece {
             Piece::Text(text) => text.to_string(),
             Piece::Size(bytes) => format_size(*bytes),
             Piece::Inside(files) => inside_words(*files).to_string(),
         })
-        .collect::<Vec<_>>()
-        .join(" · ")
-        .into()
+        .collect();
+    i18n::join(&said, Separator::Dot).into()
 }
 
 /// The dock's start words: `counts`, with what `deep` knows.
@@ -270,14 +259,5 @@ pub fn counts_deep(s: &Summary, deep: &Deep) -> SharedString {
     if *deep == Deep::default() {
         return counts(s);
     }
-    pieces(s, deep)
-        .into_iter()
-        .map(|piece| match piece {
-            Piece::Text(text) => text.to_string(),
-            Piece::Size(bytes) => format_size(bytes),
-            Piece::Inside(files) => inside_words(files).to_string(),
-        })
-        .collect::<Vec<_>>()
-        .join(" · ")
-        .into()
+    words(&pieces(s, deep))
 }

@@ -6,6 +6,7 @@
 
 use crate::components::file_grid::thumbnail::ThumbRun;
 use crate::explorer::{Engine, FindEngine, Rows, Selection, SizeRun, Tab, TabId};
+use crate::i18n::{self, Separator};
 use crate::t;
 use glint_model::entries::FileEntry;
 use glint_model::file_types::{TYPE_GROUPS, TypeGroup, group_filter, type_group};
@@ -29,7 +30,6 @@ use glint_model::store::ViewMode;
 use gpui_kit::SharedString;
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::fmt::Write as _;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -393,23 +393,36 @@ pub(crate) fn drives(n: usize) -> SharedString {
     plural(n, "drive").into()
 }
 
-/// The counts on the left: items, hidden, selected, and the selection's size.
+/// "2 selected".
+pub(crate) fn selected(n: usize) -> SharedString {
+    t!("{count} selected", count = format_count(n))
+}
+
+/// The counts on the left: items, hidden, selected, and the selection's size, set apart as the language sets apart
+/// facts on one line.
 pub(crate) fn counts(s: &Summary) -> SharedString {
-    let mut text = if s.rights.no_access && !s.has_listing && s.find.is_none() {
+    let mut parts = count_parts(s);
+    if s.selected_files > 0 {
+        parts.push(format_size(s.selected_bytes));
+    }
+    i18n::join(&parts, Separator::Dot).into()
+}
+
+/// What [`counts`] says before the selection's size: the items (or "No access"), how many are hidden, and how many
+/// are selected.
+pub(crate) fn count_parts(s: &Summary) -> Vec<String> {
+    let mut parts = vec![if s.rights.no_access && !s.has_listing && s.find.is_none() {
         t!("No access").to_string()
     } else {
         items(s.shown).to_string()
-    };
+    }];
     if s.hidden > 0 {
-        let _ = write!(text, " · {}", t!("{count} hidden", count = format_count(s.hidden)));
+        parts.push(t!("{count} hidden", count = format_count(s.hidden)).to_string());
     }
     if s.selected > 0 {
-        let _ = write!(text, " · {}", t!("{count} selected", count = format_count(s.selected)));
+        parts.push(selected(s.selected).to_string());
     }
-    if s.selected_files > 0 {
-        let _ = write!(text, " · {}", format_size(s.selected_bytes));
-    }
-    text.into()
+    parts
 }
 
 /// What the bar says about a search that is running or finished.
@@ -577,7 +590,7 @@ pub(crate) fn thumbs_title(th: &Thumbs) -> SharedString {
         "Thumbnails of the items on screen, {time} from the first request to the last{rate}: {from}.",
         time = elapsed,
         rate = rate_text,
-        from = crate::i18n::list(&from)
+        from = i18n::list(&from)
     )
 }
 

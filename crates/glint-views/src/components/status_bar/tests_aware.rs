@@ -4,8 +4,8 @@
 
 use super::chips::{Insight, insight};
 use super::index::{Index, IndexError, IndexState, Source};
-use super::sentence::{Deep, MOST, counts_deep, deep, deep_with};
-use super::summary::{Summary, counts};
+use super::sentence::{Deep, MOST, counts_deep, deep, deep_with, length, pieces_in, words};
+use super::summary::{Summary, count_parts, counts};
 use super::{StatusBar, StatusBarEvent};
 use crate::aware::{self, Sources};
 use crate::core_bridge::{self, CoreEvent};
@@ -293,6 +293,91 @@ fn counts_deep_says_the_folders_weight_and_the_files_inside_or_the_files_detail(
         counts_deep(&selected_of(1, 5, 0, 0), &one_file),
         "5 items · 1 selected · 10 B · 1 file inside"
     );
+}
+
+/// The counts and what is known of the selection are set apart as the language sets apart facts on one line: the
+/// pseudo-language marks each joint, which a hard-coded " · " left out.
+#[test]
+fn the_counts_and_what_is_known_are_set_apart_as_the_language_sets_apart_facts() {
+    use glint_model::aware::{Sums, copied_hash};
+    use glint_model::i18n::{Language, speaking};
+    let brackets = |text: &str| text.matches('[').count();
+    let s = Summary {
+        hidden: 3,
+        ..selected_of(2, 25, 48 * 1024, 2)
+    };
+    let lines_known = Deep {
+        detail: Some("1,230 lines".into()),
+        ..Deep::default()
+    };
+    let (line, deep_line, parts) = speaking(Language::Pseudo, || {
+        let mut parts = count_parts(&s);
+        parts.push(format_size(48 * 1024));
+        (counts(&s), counts_deep(&s, &lines_known), parts)
+    });
+    let own: usize = parts.iter().map(|part| brackets(part)).sum();
+    // Items, hidden, selected and the size: a joint between each two.
+    assert_eq!(brackets(&line), own + 3, "{line}");
+    // The counts, the size and the lines: two joints in the counts and two after them.
+    assert_eq!(brackets(&deep_line), own + 4, "{deep_line}");
+
+    // A video's size and length.
+    let video = [a_file("a.mp4")];
+    let (detail, played) = speaking(Language::Pseudo, || {
+        let detail = deep_of(&video, &[Some(media(1920, 1080, 151.))]).detail;
+        (detail.unwrap_or_default(), length(151.))
+    });
+    assert_eq!(brackets(&detail), brackets(&played) + 1, "{detail}");
+
+    // A file's lines and the copied checksum it matches.
+    let sha = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+    let copied = copied_hash(sha).expect("a checksum");
+    let summed = |more: Probed| Probed {
+        sums: Some(Sums {
+            sha256: Some(sha.into()),
+            ..Sums::default()
+        }),
+        ..more
+    };
+    let one = [a_file("notes.txt")];
+    let said = |answer: Probed, copied: Option<&glint_model::aware::CopiedHash>| {
+        deep_with(&one, &|_| Some(answer.clone()), copied)
+            .detail
+            .unwrap_or_default()
+    };
+    let (both, lines_alone, matches) = speaking(Language::Pseudo, || {
+        (
+            said(summed(lines(1230, false)), Some(&copied)),
+            said(lines(1230, false), None),
+            said(summed(Probed::default()), Some(&copied)),
+        )
+    });
+    assert_eq!(
+        brackets(&both),
+        brackets(&lines_alone) + brackets(&matches) + 1,
+        "{both}"
+    );
+}
+
+/// The selection's size is said once, whatever the language. The dock found it at the end of the counts by its
+/// English joint, which an Arabic line doesn't end with (it holds the size in a left-to-right embedding), so the size
+/// stayed in the counts and was said again after them.
+#[test]
+fn the_selections_size_is_said_once_in_every_language() {
+    use glint_model::i18n::{Language, speaking};
+    let s = selected_of(2, 25, 48 * 1024, 2);
+    for language in [Language::En, Language::De, Language::Ar, Language::Pseudo] {
+        for brief in [false, true] {
+            let (line, size) = speaking(language, || {
+                (words(&pieces_in(&s, &Deep::default(), brief)), format_size(48 * 1024))
+            });
+            assert_eq!(
+                line.matches(size.as_str()).count(),
+                1,
+                "{language:?}, brief {brief}: {line}"
+            );
+        }
+    }
 }
 
 #[test]
