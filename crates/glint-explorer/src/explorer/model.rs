@@ -550,6 +550,9 @@ impl Explorer {
             );
             cx.emit(ExplorerEvent::MemoryChanged);
             self.refresh_views(cx);
+            // What draws from the explorer as a whole, such as a bar that says the order, draws it again, as
+            // `on_settings_changed` has it do for the shared sort.
+            cx.notify();
         } else {
             // `state::update` notifies `UiState` observers (`on_settings_changed` → `refresh_views`).
             crate::state::update(cx, |settings| settings.sort = sort);

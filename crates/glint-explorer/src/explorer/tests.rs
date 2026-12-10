@@ -1039,6 +1039,33 @@ fn a_folders_own_view_beats_its_kinds_which_beats_settings(cx: &mut TestAppConte
     });
 }
 
+/// A header click redraws what watches the explorer as a whole, such as a bar that says the order, when the folder
+/// keeps the order as when every folder shares it. Only the second did.
+#[gpui_kit::test]
+fn a_sort_the_folder_keeps_redraws_what_watches_the_explorer(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    assert!(h.go(cx, "C:\\a"));
+    let notified = Rc::new(std::cell::Cell::new(0));
+    let _watching = cx.update(|cx| {
+        let notified = notified.clone();
+        cx.observe(&h.explorer, move |_, _| notified.set(notified.get() + 1))
+    });
+    h.run(cx, |e, cx| e.set_sort(sort_by(SortKey::Size, false), cx));
+    h.read(cx, |e| {
+        assert!(
+            e.memory().folder_view(&Location::parse("C:\\a")).is_some(),
+            "the folder keeps it"
+        );
+    });
+    assert!(notified.get() > 0, "a sort the folder keeps");
+    cx.update(|cx| crate::state::update(cx, |s| s.folder.per_folder_views = false));
+    notified.set(0);
+    h.run(cx, |e, cx| e.set_sort(sort_by(SortKey::Name, false), cx));
+    assert!(notified.get() > 0, "a sort every folder shares");
+}
+
 #[gpui_kit::test]
 fn grouping_gives_the_list_headers_and_the_grid_none(cx: &mut TestAppContext) {
     let _guard = testing::lock();
