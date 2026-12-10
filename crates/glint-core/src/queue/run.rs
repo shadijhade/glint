@@ -7,6 +7,8 @@ use super::plan::{enough_room, item_root, move_within_drive, plan};
 use super::verify::same;
 use super::{Answer, Failure, FileError, Job, JobKind, JobState, Made, Step, finish, tell_left};
 use crate::marks::carry::Uncarried;
+use crate::said;
+use glint_model::english;
 use glint_model::format::now_ms;
 use glint_model::num::nearest_f64;
 use glint_model::paths::into_text;
@@ -239,9 +241,12 @@ impl Work<'_> {
                                 job.set(|v| {
                                     v.errors.push(Failure {
                                         path: into_text(to),
-                                        error:
-                                            "It differs from its original after copying: the copy is kept, to look at"
-                                                .into(),
+                                        error: said(
+                                            english!(
+                                                "It differs from its original after copying: the copy is kept, to look at"
+                                            ),
+                                            &[],
+                                        ),
                                     });
                                 });
                                 false
@@ -254,7 +259,10 @@ impl Work<'_> {
                                 job.set(|v| {
                                     v.errors.push(Failure {
                                         path: into_text(to),
-                                        error: format!("Couldn't check it: {e}"),
+                                        error: said(
+                                            english!("Couldn't check it: {error}"),
+                                            &[("error", &e.to_string())],
+                                        ),
                                     });
                                 });
                                 false
@@ -310,9 +318,12 @@ impl Work<'_> {
                                 job.set(|v| {
                                     v.errors.push(Failure {
                                         path: into_text(&to),
-                                        error:
-                                            "It differs from its original after copying: the copy is kept, to look at"
-                                                .into(),
+                                        error: said(
+                                            english!(
+                                                "It differs from its original after copying: the copy is kept, to look at"
+                                            ),
+                                            &[],
+                                        ),
                                     });
                                 });
                                 false
@@ -322,7 +333,10 @@ impl Work<'_> {
                                 job.set(|v| {
                                     v.errors.push(Failure {
                                         path: into_text(&to),
-                                        error: format!("Couldn't check it: {e}"),
+                                        error: said(
+                                            english!("Couldn't check it: {error}"),
+                                            &[("error", &e.to_string())],
+                                        ),
                                     });
                                 });
                                 false
@@ -406,7 +420,10 @@ impl Work<'_> {
                         Err(e) => job.set(|v| {
                             v.errors.push(Failure {
                                 path: into_text(from),
-                                error: format!("Copied, but the original couldn't go: {e}"),
+                                error: said(
+                                    english!("Copied, but the original couldn't go: {error}"),
+                                    &[("error", &e.to_string())],
+                                ),
                             });
                         }),
                     }

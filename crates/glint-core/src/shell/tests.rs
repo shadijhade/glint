@@ -165,3 +165,46 @@ fn a_clipboard_call_is_tried_again_while_busy_and_not_after_another_error() {
     assert!(tries > 5);
     assert_eq!(waited, CLIPBOARD_PATIENCE);
 }
+
+/// Glint's words for what Windows' shell couldn't do are in the interface's language. Windows' words and the paths go
+/// in as they were given.
+#[test]
+fn what_the_shell_couldnt_do_is_said_in_the_interfaces_language() {
+    use glint_model::i18n::{Language, speaking};
+    use std::io;
+    let denied = || io::Error::from(io::ErrorKind::PermissionDenied);
+    let said = speaking(Language::Pseudo, || {
+        [
+            Error::ReadOnlyShadowCopy,
+            Error::ClipboardBusy,
+            Error::OutOfMemory,
+            Error::NoProperties,
+            Error::AccessDenied,
+            Error::NotFound,
+            Error::ItemsNotFound,
+            Error::Terminal(denied()),
+            Error::NotADrive,
+            Error::NotEjected,
+            Error::CloudFileNotFound(r"C:\OneDrive\a.txt".into()),
+            Error::RotationPanicked,
+            Error::Panicked,
+            Error::NoName(r"\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy1".into()),
+            Error::CopyOut {
+                name: "a.txt".into(),
+                error: denied(),
+            },
+        ]
+        .map(|error| error.to_string())
+    });
+    for text in said {
+        assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+    }
+    let item = Error::Folder {
+        path: r"C:\a".into(),
+        error: io::Error::other("The disk is full."),
+    };
+    assert_eq!(
+        speaking(Language::Pseudo, || item.to_string()),
+        r"C:\a: The disk is full."
+    );
+}

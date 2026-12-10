@@ -2,7 +2,8 @@
 
 use crate::host::async_runtime::JoinError;
 use crate::remote::smb::Refusal;
-use crate::{fsx, host};
+use crate::{fsx, host, said};
+use glint_model::english;
 use glint_win::CallError;
 use glint_win::clipboard::PutError;
 use glint_win::shell::ItemsError;
@@ -36,11 +37,12 @@ impl From<CallError> for WindowsError {
     }
 }
 
-/// Why an operation in this module failed. The window shows the text.
+/// Why an operation in this module failed. The window shows the text, Glint's words in the interface's language and
+/// Windows' as it gives them.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// The operation would write into a Previous versions folder.
-    #[error("Previous versions are read-only: copy what you need out of them")]
+    #[error("{}", said(english!("Previous versions are read-only: copy what you need out of them"), &[]))]
     ReadOnlyShadowCopy,
     /// Windows couldn't find an item or the folder it goes to.
     #[error("{path}: {error}")]
@@ -59,34 +61,34 @@ pub enum Error {
         error: io::Error,
     },
     /// Another app has the clipboard open.
-    #[error("Another app is using the clipboard. Try again.")]
+    #[error("{}", said(english!("Another app is using the clipboard. Try again."), &[]))]
     ClipboardBusy,
     /// An image was too big to read into memory.
-    #[error("Out of memory")]
+    #[error("{}", said(english!("Out of memory"), &[]))]
     OutOfMemory,
     /// Windows couldn't open the Properties window for the item.
-    #[error("Windows couldn't show the properties")]
+    #[error("{}", said(english!("Windows couldn't show the properties"), &[]))]
     NoProperties,
     /// Windows refused to open the item because of its permissions.
-    #[error("Windows doesn't let your account open it.")]
+    #[error("{}", said(english!("Windows doesn't let your account open it."), &[]))]
     AccessDenied,
     /// The item to open is gone.
-    #[error("It isn't there anymore.")]
+    #[error("{}", said(english!("It isn't there anymore."), &[]))]
     NotFound,
     /// No item was given, or the shell couldn't find some of them.
-    #[error("Some of these items no longer exist")]
+    #[error("{}", said(english!("Some of these items no longer exist"), &[]))]
     ItemsNotFound,
     /// The terminal app couldn't be started.
-    #[error("Couldn't open a terminal: {0}")]
+    #[error("{}", said(english!("Couldn't open a terminal: {error}"), &[("error", &.0.to_string())]))]
     Terminal(io::Error),
     /// The path doesn't start with a drive letter.
-    #[error("Only a drive with a letter can be ejected")]
+    #[error("{}", said(english!("Only a drive with a letter can be ejected"), &[]))]
     NotADrive,
     /// The drive was still there after Windows ejected it.
-    #[error("Windows didn't eject it: something on it may still be open")]
+    #[error("{}", said(english!("Windows didn't eject it: something on it may still be open"), &[]))]
     NotEjected,
     /// The cloud file is gone. Holds its path.
-    #[error("Can't find “{0}”")]
+    #[error("{}", said(english!("Can't find “{path}”"), &[("path", .0.as_str())]))]
     CloudFileNotFound(String),
     /// Whether a cloud file stays on this PC couldn't be changed.
     #[error("“{path}”: {error}")]
@@ -97,10 +99,10 @@ pub enum Error {
         error: WindowsError,
     },
     /// The thread that rotates the image panicked.
-    #[error("Image rotation failed")]
+    #[error("{}", said(english!("Image rotation failed"), &[]))]
     RotationPanicked,
     /// What [`in_sta`](super::in_sta) ran panicked.
-    #[error("The operation failed unexpectedly")]
+    #[error("{}", said(english!("The operation failed unexpectedly"), &[]))]
     Panicked,
     /// A Windows call failed.
     #[error(transparent)]
@@ -124,10 +126,13 @@ pub enum Error {
     #[error(transparent)]
     Share(#[from] Refusal),
     /// An item in a shadow copy has no name to copy it under.
-    #[error("{0} has no name")]
+    #[error("{}", said(english!("{path} has no name"), &[("path", .0.as_str())]))]
     NoName(String),
     /// An item couldn't be copied out of a shadow copy.
-    #[error("Couldn't copy {name}: {error}")]
+    #[error(
+        "{}",
+        said(english!("Couldn't copy {name}: {error}"), &[("name", name.as_str()), ("error", &error.to_string())])
+    )]
     CopyOut {
         /// The item's name.
         name: String,

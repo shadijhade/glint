@@ -6,8 +6,9 @@ use super::paths::{normalize, normalize_path};
 use super::sort::sort_entries;
 use super::win::{read_dir, stat};
 use super::{Entry, describe, ms_since};
-use crate::archive;
 use crate::remote::smb::{Refusal, Trouble};
+use crate::{archive, said};
+use glint_model::english;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -179,7 +180,10 @@ pub(super) fn read_listing(path: &str) -> Result<Listing, ListError> {
             Some(refused) => refused,
             None => ListError {
                 kind: ListKind::Other,
-                message: format!("Glint couldn't list the shares on {server}: {e}"),
+                message: said(
+                    english!("Glint couldn't list the shares on {server}: {error}"),
+                    &[("server", server), ("error", &e.to_string())],
+                ),
                 path: path.clone(),
                 remote: true,
             },

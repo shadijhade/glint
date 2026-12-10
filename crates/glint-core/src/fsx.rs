@@ -14,13 +14,14 @@ mod unreported;
 mod win;
 mod write;
 
-use crate::archive;
 use crate::host::async_runtime::JoinError;
 use crate::remote::smb::Refusal;
+use crate::{archive, said};
 pub(crate) use create::{before_extension, create_numbered_in, numbered};
 pub use create::{create_entry, create_numbered};
 pub use drives::{Drive, DriveKind, list_drives};
 pub use folders::{DirCounts, Subfolder, count_dir, folder_modified, folder_stamp, list_subfolders};
+use glint_model::english;
 pub(crate) use glint_model::natural::natural_key;
 pub use listing::{InArchive, ListError, ListKind, Listing, list_folder};
 pub use lossy::real_paths;
@@ -55,20 +56,24 @@ pub struct Entry {
     pub attrs: u32,
 }
 
-/// Why an operation in this module failed. The window shows the text.
+/// Why an operation in this module failed. The window shows the text, Glint's words in the interface's language and
+/// Windows' as it gives them.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// No folder was given.
-    #[error("No folder given")]
+    #[error("{}", said(english!("No folder given"), &[]))]
     NoFolder,
     /// There is nothing at the path. Holds the path as resolved.
-    #[error("Can't find “{0}”. Check the spelling and try again.")]
+    #[error("{}", said(english!("Can't find “{path}”. Check the spelling and try again."), &[("path", .0.as_str())]))]
     NotFound(String),
     /// Someone stopped reading an archive, so there is nothing to show.
     #[error("cancelled")]
     Cancelled,
     /// An archive couldn't be opened.
-    #[error("Can't open “{path}”. {error}")]
+    #[error(
+        "{}",
+        said(english!("Can't open “{path}”. {error}"), &[("path", path.as_str()), ("error", &error.to_string())])
+    )]
     Archive {
         /// The archive's path.
         path: String,
@@ -79,13 +84,13 @@ pub enum Error {
     #[error(transparent)]
     InArchive(#[from] archive::Failure),
     /// The archive is opened read-only, so nothing can be written into it.
-    #[error("{}", READ_ONLY)]
+    #[error("{}", said(READ_ONLY, &[]))]
     ReadOnlyArchive,
     /// The name has a character Windows doesn't allow, or is empty.
-    #[error("That name isn't allowed")]
+    #[error("{}", said(english!("That name isn't allowed"), &[]))]
     BadName,
     /// Every name that was tried was taken.
-    #[error("Couldn't find a free name")]
+    #[error("{}", said(english!("Couldn't find a free name"), &[]))]
     NoFreeName,
     /// A folder couldn't be read.
     #[error("{}", describe(.0))]
@@ -135,25 +140,27 @@ impl Error {
 }
 
 /// What a change inside an archive is answered with.
-pub const READ_ONLY: &str = "Archives open read-only in Glint. Copy items out of the archive to change them.";
+pub const READ_ONLY: &str = english!("Archives open read-only in Glint. Copy items out of the archive to change them.");
 
-/// Why a file couldn't be read, in words (the preview pane shows it).
+/// Why a file couldn't be read, in words in the interface's language, or in Windows' own (the preview pane shows it).
 pub(crate) fn file_error(e: &io::Error) -> String {
     match e.kind() {
-        io::ErrorKind::NotFound => "This file doesn't exist (anymore).".into(),
-        io::ErrorKind::PermissionDenied => "You don't have permission to read this file.".into(),
+        io::ErrorKind::NotFound => said(english!("This file doesn't exist (anymore)."), &[]),
+        io::ErrorKind::PermissionDenied => said(english!("You don't have permission to read this file."), &[]),
         // ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION.
-        _ if matches!(e.raw_os_error(), Some(32 | 33)) => {
-            "Another app is using this file, so it can't be read right now.".into()
-        }
+        _ if matches!(e.raw_os_error(), Some(32 | 33)) => said(
+            english!("Another app is using this file, so it can't be read right now."),
+            &[],
+        ),
         _ => e.to_string(),
     }
 }
 
+/// Why a folder couldn't be read, in words in the interface's language, or in Windows' own.
 pub(crate) fn describe(e: &io::Error) -> String {
     match e.kind() {
-        io::ErrorKind::NotFound => "This folder doesn't exist (anymore).".into(),
-        io::ErrorKind::PermissionDenied => "You don't have permission to open this folder.".into(),
+        io::ErrorKind::NotFound => said(english!("This folder doesn't exist (anymore)."), &[]),
+        io::ErrorKind::PermissionDenied => said(english!("You don't have permission to open this folder."), &[]),
         _ => e.to_string(),
     }
 }

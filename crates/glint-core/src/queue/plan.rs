@@ -3,6 +3,8 @@
 
 use super::{Failure, Job, Made, Step};
 use crate::marks::carry::Uncarried;
+use crate::said;
+use glint_model::english;
 use glint_model::format::format_size;
 use glint_model::paths::into_text;
 use std::path::{Path, PathBuf};
@@ -63,7 +65,7 @@ pub(super) fn plan(
             }),
             None => failures.push(Failure {
                 path: source.clone(),
-                error: "It isn't there any more".into(),
+                error: said(english!("It isn't there any more"), &[]),
             }),
         }
     }
@@ -106,10 +108,9 @@ pub(super) fn enough_room(job: &Job, sources: &[String], dest: &Path, total: u64
             job.set(|v| {
                 v.errors.push(Failure {
                     path: into_text(dest),
-                    error: format!(
-                        "Not enough space there: it needs {}, and has {}",
-                        format_size(total),
-                        format_size(free)
+                    error: said(
+                        english!("Not enough space there: it needs {need}, and has {free}"),
+                        &[("need", &format_size(total)), ("free", &format_size(free))],
                     ),
                 });
             });

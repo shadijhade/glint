@@ -2,8 +2,9 @@
 
 use super::Error;
 use super::win::stat;
-use crate::archive;
 use crate::host::async_runtime::spawn_blocking;
+use crate::{archive, said};
+use glint_model::english;
 use glint_model::paths::into_text;
 use std::ffi::{OsStr, OsString};
 use std::io;
@@ -55,7 +56,12 @@ pub async fn resolve_path(path: String) -> Result<Resolved, Error> {
                 path,
             }),
             Err(_) if archive::sniff(&path) => archive::resolve(&path)
-                .unwrap_or_else(|| Err(archive::Failure::Io(format!("Can't find “{path}”."))))
+                .unwrap_or_else(|| {
+                    Err(archive::Failure::Io(said(
+                        english!("Can't find “{path}”."),
+                        &[("path", &path)],
+                    )))
+                })
                 .map_err(archive_error),
             Err(e) => match stat(Path::new(&path)) {
                 // Seen from its folder, but its own permissions keep this user out (C:\PerfLogs): it

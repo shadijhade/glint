@@ -34,16 +34,22 @@ use std::time::{Duration, Instant};
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// The path isn't a folder, so nothing can be put in it.
-    #[error("“{0}” isn't a folder")]
+    #[error("{}", crate::said(english!("“{path}” isn't a folder"), &[("path", .0.as_str())]))]
     NotAFolder(String),
     /// A source is a folder that the destination is in or is.
-    #[error("“{0}” can't go into itself")]
+    #[error("{}", crate::said(english!("“{path}” can't go into itself"), &[("path", .0.as_str())]))]
     IntoItself(String),
     /// Windows' own copy asks for an administrator's rights there; the queue has no way to.
-    #[error("This account may not change “{0}” (Windows' own copy asks for the rights it needs)")]
+    #[error(
+        "{}",
+        crate::said(
+            english!("This account may not change “{path}” (Windows' own copy asks for the rights it needs)"),
+            &[("path", .0.as_str())]
+        )
+    )]
     Protected(String),
     /// The id names no job, or the job was cleared from the list.
-    #[error("That job isn't in the queue any more")]
+    #[error("{}", crate::said(english!("That job isn't in the queue any more"), &[]))]
     NoJob,
     /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
@@ -65,7 +71,7 @@ enum FileError {
     /// The file or its copy couldn't be read for the check.
     #[error(transparent)]
     Check(#[from] io::Error),
-    #[error("Out of memory")]
+    #[error("{}", crate::said(english!("Out of memory"), &[]))]
     OutOfMemory,
 }
 

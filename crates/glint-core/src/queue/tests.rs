@@ -500,3 +500,37 @@ fn a_read_only_file_past_max_path_is_made_writable() {
     let _ = std::fs::remove_dir_all(&dir);
     assert!(writable);
 }
+
+/// The queue's words for what it couldn't do are in the interface's language, Windows' as it gives them.
+#[test]
+fn what_the_queue_couldnt_do_is_said_in_the_interfaces_language() {
+    use glint_model::i18n::{Language, speaking};
+    let gone = std::env::temp_dir().join(format!("glint-queue-said-{}", std::process::id()));
+    let mut failures = Vec::new();
+    let said = speaking(Language::Pseudo, || {
+        plan(
+            &[gone.join("a.txt").to_string_lossy().into_owned()],
+            &gone,
+            &mut failures,
+        );
+        let errors = [
+            Error::NotAFolder(r"C:\a.txt".into()),
+            Error::IntoItself(r"C:\a".into()),
+            Error::Protected(r"C:\Windows".into()),
+            Error::NoJob,
+        ]
+        .map(|error| error.to_string());
+        let files = [
+            FileError::OutOfMemory,
+            FileError::Copy(io::Error::from_raw_os_error(32)),
+        ]
+        .map(|error| error.to_string());
+        errors.into_iter().chain(files).collect::<Vec<_>>()
+    });
+    assert_eq!(failures.len(), 1, "{failures:?}");
+    for text in said.iter().chain([&failures[0].error]) {
+        assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+    }
+    let windows = FileError::Check(io::Error::other("The disk is full."));
+    assert_eq!(speaking(Language::Pseudo, || windows.to_string()), "The disk is full.");
+}

@@ -95,7 +95,8 @@ pub enum SecretError {
     /// Credential Manager couldn't give it, with Windows' reason.
     #[error(transparent)]
     Unreadable(WindowsError),
-    /// What Credential Manager keeps for it isn't text.
+    /// What Credential Manager keeps for it isn't text. A refusal says so in a sentence of its own, so this phrase
+    /// stays English.
     #[error("it isn't text")]
     NotText,
 }

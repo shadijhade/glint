@@ -654,3 +654,39 @@ fn a_drive_whose_lookup_is_still_out_is_not_asked_again() {
     ask_each(&['C', 'Z'], &ASKED, info);
     assert_eq!(asks.load(SeqCst), 2, "and again once it has answered");
 }
+
+/// Glint's words for a file or folder it couldn't find, read or name are in the interface's language. Windows' words
+/// go in as it gives them.
+#[test]
+fn what_went_wrong_with_a_file_or_folder_is_said_in_the_interfaces_language() {
+    use glint_model::i18n::{Language, speaking};
+    let kinds = [io::ErrorKind::NotFound, io::ErrorKind::PermissionDenied];
+    let said = speaking(Language::Pseudo, || {
+        let mut said = [
+            Error::NoFolder,
+            Error::NotFound(r"C:\nope".into()),
+            Error::Archive {
+                path: r"C:\a.zip".into(),
+                error: archive::Failure::NotFound,
+            },
+            Error::ReadOnlyArchive,
+            Error::BadName,
+            Error::NoFreeName,
+            Error::File(io::Error::from_raw_os_error(32)),
+        ]
+        .map(|error| error.to_string())
+        .to_vec();
+        said.extend(kinds.map(|kind| Error::Folder(io::Error::from(kind)).to_string()));
+        said.extend(kinds.map(|kind| Error::File(io::Error::from(kind)).to_string()));
+        said
+    });
+    for text in said {
+        assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+    }
+    let windows = io::Error::other("The disk is full.");
+    assert_eq!(
+        speaking(Language::Pseudo, || Error::File(windows).to_string()),
+        "The disk is full."
+    );
+    assert_eq!(speaking(Language::Pseudo, || Error::Cancelled.to_string()), "cancelled");
+}

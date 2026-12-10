@@ -11,7 +11,9 @@
 
 use super::{Connection, SecretError, connections, secrets};
 use crate::host::async_runtime::JoinError;
+use crate::said;
 use glint_model::cut::after_prefix;
+use glint_model::english;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
@@ -89,8 +91,8 @@ type Flight = Arc<OnceLock<Result<String, Refusal>>>;
 /// so a wrong password is tried once, not once a tab.
 static FLIGHTS: LazyLock<Mutex<HashMap<(String, u64), Flight>>> = LazyLock::new(Default::default);
 
-/// Why Glint couldn't sign in to a share or open it, said for people, and the kind of trouble it is when the folder
-/// view can do something about it.
+/// Why Glint couldn't sign in to a share or open it, said for people in the interface's language (Windows' words in
+/// it as Windows gives them), and the kind of trouble it is when the folder view can do something about it.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
 pub struct Refusal {
@@ -110,7 +112,7 @@ impl Refusal {
 #[derive(Debug, thiserror::Error)]
 pub enum TestError {
     /// The connection names no share.
-    #[error("Which share? Its address goes in the connection, as \\\\server\\share")]
+    #[error("{}", said(english!("Which share? Its address goes in the connection, as \\\\server\\share"), &[]))]
     NoShare,
     /// The share refused the sign-in, or the password kept for it couldn't be read.
     #[error(transparent)]
@@ -327,10 +329,17 @@ pub(crate) fn kept_password(connection: &Connection) -> Result<String, Refusal> 
 /// A `Refusal` ([`Trouble::PasswordUnreadable`]) when it couldn't be read.
 fn password_of(share: &str, kept: Result<Option<String>, SecretError>) -> Result<String, Refusal> {
     kept.map(Option::unwrap_or_default).map_err(|error| {
-        Refusal::of(
-            Some(Trouble::PasswordUnreadable),
-            format!("Glint couldn't read the password it keeps for {share} in Credential Manager: {error}"),
-        )
+        let message = match error {
+            SecretError::NotText => said(
+                english!("Glint couldn't read the password it keeps for {share} in Credential Manager: it isn't text"),
+                &[("share", share)],
+            ),
+            SecretError::Unreadable(error) => said(
+                english!("Glint couldn't read the password it keeps for {share} in Credential Manager: {error}"),
+                &[("share", share), ("error", &error.to_string())],
+            ),
+        };
+        Refusal::of(Some(Trouble::PasswordUnreadable), message)
     })
 }
 
@@ -529,34 +538,58 @@ pub fn test(connection: &Connection, password: &str) -> Result<Connected, TestEr
 pub fn refusal(share: &str, code: u32) -> Refusal {
     let (server, name) = (server_of(share), name_of(share));
     let trouble = trouble_of(code);
+    let on_server = |text| said(text, &[("server", server)]);
     let message = match trouble {
-        Some(Trouble::SignIn | Trouble::WrongPassword) => format!("{server} didn't take that user name and password"),
-        Some(Trouble::NotAllowed) => format!("{server} doesn't let that account into “{name}”"),
-        Some(Trouble::Locked) => format!("{server} locked that account after too many wrong passwords"),
-        Some(Trouble::Disabled) => format!("That account is turned off on {server}"),
-        Some(Trouble::Expired) => format!("That account's password has expired on {server}"),
-        Some(Trouble::OtherAccount) => format!(
-            "Windows is already signed in to {server} as someone else (in File Explorer, or a mapped drive), and lets this PC use one account per server"
-        ),
-        Some(Trouble::GuestOnly) => {
-            format!("{server} lets in guests only, and Windows here doesn't sign in as a guest")
+        Some(Trouble::SignIn | Trouble::WrongPassword) => {
+            on_server(english!("{server} didn't take that user name and password"))
         }
-        Some(Trouble::Unsigned) => format!("{server} doesn't sign what it sends, which Windows here requires"),
+        Some(Trouble::NotAllowed) => said(
+            english!("{server} doesn't let that account into “{name}”"),
+            &[("server", server), ("name", name)],
+        ),
+        Some(Trouble::Locked) => on_server(english!("{server} locked that account after too many wrong passwords")),
+        Some(Trouble::Disabled) => on_server(english!("That account is turned off on {server}")),
+        Some(Trouble::Expired) => on_server(english!("That account's password has expired on {server}")),
+        Some(Trouble::OtherAccount) => on_server(english!(
+            "Windows is already signed in to {server} as someone else (in File Explorer, or a mapped drive), and lets this PC use one account per server"
+        )),
+        Some(Trouble::GuestOnly) => on_server(english!(
+            "{server} lets in guests only, and Windows here doesn't sign in as a guest"
+        )),
+        Some(Trouble::Unsigned) => on_server(english!(
+            "{server} doesn't sign what it sends, which Windows here requires"
+        )),
         // `trouble_of` never gives these two.
         Some(Trouble::Asleep { .. } | Trouble::PasswordUnreadable) | None => match code {
-            win::ERROR_BAD_NET_NAME => format!("{server} has no share named “{name}”"),
-            win::ERROR_NO_NETWORK => "This PC isn't on a network".into(),
+            win::ERROR_BAD_NET_NAME => said(
+                english!("{server} has no share named “{name}”"),
+                &[("server", server), ("name", name)],
+            ),
+            win::ERROR_NO_NETWORK => said(english!("This PC isn't on a network"), &[]),
             code if unanswered(code) => {
                 return match knock(server) {
                     Knock::Silent { wakeable } => Refusal::of(
                         Some(Trouble::Asleep { wakeable }),
-                        format!("{server} isn't answering: it may be asleep, off, or on another network"),
+                        on_server(english!(
+                            "{server} isn't answering: it may be asleep, off, or on another network"
+                        )),
                     ),
-                    Knock::Unknown => Refusal::of(None, format!("Glint can't find {server} on this network")),
-                    Knock::Answered => Refusal::of(None, format!("Glint can't reach {server}: {}", message_of(code))),
+                    Knock::Unknown => {
+                        Refusal::of(None, on_server(english!("Glint can't find {server} on this network")))
+                    }
+                    Knock::Answered => Refusal::of(
+                        None,
+                        said(
+                            english!("Glint can't reach {server}: {error}"),
+                            &[("server", server), ("error", &message_of(code))],
+                        ),
+                    ),
                 };
             }
-            code => format!("Windows couldn't open {share}: {}", message_of(code)),
+            code => said(
+                english!("Windows couldn't open {share}: {error}"),
+                &[("share", share), ("error", &message_of(code))],
+            ),
         },
     };
     Refusal::of(trouble, message)
@@ -922,10 +955,13 @@ pub fn asleep(path: &str) -> Option<Refusal> {
         return None;
     }
     let seen = noted(server)?;
-    let said = |wakeable: bool| {
+    let asleep = |wakeable: bool| {
         Refusal::of(
             Some(Trouble::Asleep { wakeable }),
-            format!("{server} isn't answering: it may be asleep, off, or on another network"),
+            said(
+                english!("{server} isn't answering: it may be asleep, off, or on another network"),
+                &[("server", server)],
+            ),
         )
     };
     // Knocked on a moment ago without an answer (checking a typed path, then opening it): not knocked on again.
@@ -933,12 +969,12 @@ pub fn asleep(path: &str) -> Option<Refusal> {
         .get(&server.to_lowercase())
         .is_some_and(|at| at.elapsed() < SILENT_FOR)
     {
-        return Some(said(!seen.mac.is_empty()));
+        return Some(asleep(!seen.mac.is_empty()));
     }
     match knock(server) {
         Knock::Silent { wakeable } => {
             lock(&SILENT).insert(server.to_lowercase(), Instant::now());
-            Some(said(wakeable))
+            Some(asleep(wakeable))
         }
         Knock::Answered | Knock::Unknown => None,
     }
@@ -960,16 +996,16 @@ pub fn answers(server: &str) -> bool {
 #[derive(Debug, thiserror::Error)]
 pub enum WakeError {
     /// The server's network card hasn't been seen, so there is no address to wake. Holds the server.
-    #[error("Glint hasn't seen {0}'s network card yet")]
+    #[error("{}", said(english!("Glint hasn't seen {server}'s network card yet"), &[("server", .0.as_str())]))]
     NoCard(String),
     /// The server's IP address hasn't been seen. Holds the server.
-    #[error("Glint hasn't seen {0}'s address yet")]
+    #[error("{}", said(english!("Glint hasn't seen {server}'s address yet"), &[("server", .0.as_str())]))]
     NoAddress(String),
     /// A UDP socket couldn't be made or set up.
-    #[error("Glint couldn't send the wake-up: {0}")]
+    #[error("{}", said(english!("Glint couldn't send the wake-up: {error}"), &[("error", &.0.to_string())]))]
     Socket(io::Error),
     /// The packet left on no network.
-    #[error("Glint couldn't send the wake-up on this network")]
+    #[error("{}", said(english!("Glint couldn't send the wake-up on this network"), &[]))]
     NotSent,
 }
 
@@ -1286,6 +1322,41 @@ mod tests {
         );
         let said = wake("no-such-server-for-glint").unwrap_err().to_string();
         assert_eq!(said, "Glint hasn't seen no-such-server-for-glint's network card yet");
+    }
+
+    /// Glint's words for a share it couldn't sign in to, open or wake are in the interface's language. Windows' words
+    /// go in as it gives them.
+    #[test]
+    fn what_a_share_refused_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let share = r"\\nas\photos";
+        // Answers that don't knock on the server: each trouble, a missing share, no network, and any other.
+        let codes = [1326, 5, 1909, 1331, 1330, 1219, 1272, 0xC000_A000, 67, 1222, 2];
+        let denied = SecretError::Unreadable(crate::shell::WindowsError {
+            code: windows::Win32::Foundation::E_ACCESSDENIED,
+            message: "Access is denied.".into(),
+        });
+        let said = speaking(Language::Pseudo, || {
+            let mut said: Vec<String> = codes.iter().map(|&code| refusal(share, code).message).collect();
+            for kept in [Err(SecretError::NotText), Err(denied)] {
+                said.push(password_of(share, kept).expect_err("unreadable").message);
+            }
+            said.extend([
+                TestError::NoShare.to_string(),
+                WakeError::NoCard("nas".into()).to_string(),
+                WakeError::NoAddress("nas".into()).to_string(),
+                WakeError::Socket(io::Error::other("The network is unreachable.")).to_string(),
+                WakeError::NotSent.to_string(),
+            ]);
+            said
+        });
+        for text in &said {
+            assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+        }
+        assert!(
+            said.iter().any(|text| text.contains(": Access is denied. ")),
+            "{said:?}"
+        );
     }
 
     /// A server that isn't there is told apart from one that doesn't answer, quickly.
