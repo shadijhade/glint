@@ -721,7 +721,7 @@ fn found_from(event: glint_core::find::FindEvent) -> Found {
 
 /// A file operation as glint-core takes it.
 fn core_op(op: FileOp) -> glint_core::shell::FileOp {
-    use glint_core::shell::{Back, FileOp as Core};
+    use glint_core::shell::{Back, Deleting, FileOp as Core};
     let back = |items: Vec<MoveItem>| -> Vec<Back> {
         items
             .into_iter()
@@ -741,7 +741,11 @@ fn core_op(op: FileOp) -> glint_core::shell::FileOp {
             confirm,
         } => Core::Delete {
             paths,
-            permanent,
+            how: if permanent {
+                Deleting::ForGood
+            } else {
+                Deleting::ToRecycleBin
+            },
             confirm,
         },
         FileOp::Rename { path, name } => Core::Rename { path, name },

@@ -7,6 +7,25 @@ use glint_model::paths::into_text;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+/// Where Delete sends items.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Deleting {
+    /// To the Recycle Bin (Delete).
+    ToRecycleBin,
+    /// Gone for good (Shift+Delete).
+    ForGood,
+}
+
+/// Whether Windows asks before it moves items to the Recycle Bin. Deleting for good always asks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Confirmation {
+    /// Windows asks first.
+    Ask,
+    /// Windows doesn't ask, as in File Explorer, but still warns about an item it can't recycle, which would be
+    /// deleted for good.
+    Skip,
+}
+
 /// Paths and names as Windows has them: they may hold an unpaired surrogate, which a String can't.
 #[derive(Debug)]
 pub enum FileOp {
@@ -24,14 +43,14 @@ pub enum FileOp {
         /// The folder they go into.
         dest: PathBuf,
     },
-    /// Deletes `paths`, to the Recycle Bin unless `permanent` is set.
+    /// Deletes `paths`, to the Recycle Bin or for good as `how` says.
     Delete {
         /// The items to delete.
         paths: Vec<PathBuf>,
-        /// Delete for good, without the Recycle Bin.
-        permanent: bool,
-        /// Show Windows' confirmation. Without it, items are recycled silently, and Windows warns about any that can't be.
-        confirm: bool,
+        /// To the Recycle Bin or for good.
+        how: Deleting,
+        /// Whether Windows asks before it moves them to the Recycle Bin.
+        confirm: Confirmation,
     },
     /// The new name may come from the disk too: undoing a rename gives the old one back.
     Rename {
@@ -193,8 +212,8 @@ pub(crate) fn recycle(owner: isize, paths: Vec<PathBuf>) -> Result<Performed, Er
         owner,
         FileOp::Delete {
             paths,
-            permanent: false,
-            confirm: false,
+            how: Deleting::ToRecycleBin,
+            confirm: Confirmation::Skip,
         },
     )
 }

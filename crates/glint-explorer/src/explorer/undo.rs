@@ -197,7 +197,7 @@ pub fn put_labels_back(cx: &mut App, before: &[Label], made: &[Label]) -> bool {
 mod tests {
     use super::*;
     use crate::explorer::fake::*;
-    use crate::explorer::ops_types::{FileOp, MoveItem};
+    use crate::explorer::ops_types::{Confirmation, FileOp, MoveItem};
     use crate::explorer::types::NavOptions;
     use crate::explorer::undo_types::FakeUndoRunner;
     use crate::{state, testing};
@@ -230,7 +230,7 @@ mod tests {
                 FileOp::Delete {
                     paths: vec!["C:\\a\\new.txt".into()],
                     permanent: false,
-                    confirm: false
+                    confirm: Confirmation::Skip
                 },
                 FileOp::Restore {
                     items: vec![item("old.txt")]
@@ -245,7 +245,7 @@ mod tests {
             FileOp::Delete {
                 paths: vec!["x".into()],
                 permanent: false,
-                confirm: false
+                confirm: Confirmation::Skip
             }
         );
         assert_eq!(UndoAction::Recycle(vec![]).ops().len(), 1);

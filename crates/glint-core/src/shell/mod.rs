@@ -22,7 +22,7 @@ pub use clipboard::{
 };
 pub use error::{Error, WindowsError};
 pub(crate) use file_op::recycle;
-pub use file_op::{Back, Done, FileOp, Performed, file_op};
+pub use file_op::{Back, Confirmation, Deleting, Done, FileOp, Performed, file_op};
 pub use imp::in_sta;
 
 pub(crate) fn owner(window: &Window) -> isize {

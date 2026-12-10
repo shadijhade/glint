@@ -10,7 +10,7 @@
 use glint_core::fsx::{self, Listing};
 use glint_core::host::{AppHandle, Window, async_runtime};
 use glint_core::recycle;
-use glint_core::shell::{Back, Error, FileOp, Performed, file_op};
+use glint_core::shell::{Back, Confirmation, Deleting, Error, FileOp, Performed, file_op};
 use std::ffi::OsString;
 use std::fs;
 use std::io::Write;
@@ -88,8 +88,8 @@ fn rename(path: &str, name: &str) -> FileOp {
 fn delete(items: &[&str]) -> FileOp {
     FileOp::Delete {
         paths: paths(items),
-        permanent: false,
-        confirm: false,
+        how: Deleting::ToRecycleBin,
+        confirm: Confirmation::Skip,
     }
 }
 
@@ -454,8 +454,8 @@ fn recycles_restores_and_deletes_names_that_are_not_unicode() {
     let (file, dir) = folder.surrogates();
     let recycle = || FileOp::Delete {
         paths: vec![file.clone(), dir.clone()],
-        permanent: false,
-        confirm: false,
+        how: Deleting::ToRecycleBin,
+        confirm: Confirmation::Skip,
     };
     let items = kept(recycle());
     let [(from_file, Some(bin_file)), (from_dir, Some(bin_dir))] = &items[..] else {

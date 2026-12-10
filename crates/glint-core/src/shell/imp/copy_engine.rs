@@ -1,7 +1,7 @@
 //! File operations done by Windows' copy engine, with its own progress and questions, and the marks carried to where
 //! the items went.
 
-use super::super::{Done, Error, FileOp, Performed, inner};
+use super::super::{Confirmation, Deleting, Done, Error, FileOp, Performed, inner};
 use super::in_sta;
 use glint_model::paths::into_text;
 use glint_win::shell::ShellItem;
@@ -218,6 +218,18 @@ fn forget_recycled(recycled: &Path) {
     }
 }
 
+/// The engine's flags for a delete. Windows always asks before it deletes for good. A recycle that doesn't ask, as in
+/// Explorer, still warns about an item that can't be recycled.
+fn delete_flags(how: Deleting, confirm: Confirmation) -> Flags {
+    match (how, confirm) {
+        (Deleting::ForGood, _) => Flags::NONE,
+        (Deleting::ToRecycleBin, Confirmation::Ask) => Flags::ALLOW_UNDO | Flags::RECYCLE_ON_DELETE,
+        (Deleting::ToRecycleBin, Confirmation::Skip) => {
+            Flags::ALLOW_UNDO | Flags::RECYCLE_ON_DELETE | Flags::NO_CONFIRMATION | Flags::WANT_NUKE_WARNING
+        }
+    }
+}
+
 /// Queues what `op` does on `engine`, notes in `asked` the items it asks for, and says whether there is anything to do
 /// (moving files into the folder they're in is nothing).
 ///
@@ -277,20 +289,8 @@ fn queue(engine: &CopyEngine, op: FileOp, asked: &mut Asked) -> Result<bool, Err
                 engine.move_item(&asked.item(source)?, &folder, None)?;
             }
         }
-        FileOp::Delete {
-            paths,
-            permanent,
-            confirm,
-        } => {
-            // Like Explorer: recycle without asking, but warn if something can't be recycled.
-            let flags = match (permanent, confirm) {
-                (true, _) => Flags::NONE,
-                (false, true) => Flags::ALLOW_UNDO | Flags::RECYCLE_ON_DELETE,
-                (false, false) => {
-                    Flags::ALLOW_UNDO | Flags::RECYCLE_ON_DELETE | Flags::NO_CONFIRMATION | Flags::WANT_NUKE_WARNING
-                }
-            };
-            engine.set_flags(flags)?;
+        FileOp::Delete { paths, how, confirm } => {
+            engine.set_flags(delete_flags(how, confirm))?;
             for path in &paths {
                 engine.delete_item(&asked.item(path)?)?;
             }
@@ -378,6 +378,19 @@ mod tests {
             from,
             [Path::new(r"C:\PROGRA~1\Glint\"), Path::new(r"c:\temp\notes.txt")],
             "an item inside a folder asked for is left out"
+        );
+    }
+
+    #[test]
+    fn windows_asks_before_a_delete_for_good_and_before_a_recycle_only_when_told_to() {
+        for confirm in [Confirmation::Ask, Confirmation::Skip] {
+            assert_eq!(delete_flags(Deleting::ForGood, confirm), Flags::NONE);
+        }
+        let recycle = Flags::ALLOW_UNDO | Flags::RECYCLE_ON_DELETE;
+        assert_eq!(delete_flags(Deleting::ToRecycleBin, Confirmation::Ask), recycle);
+        assert_eq!(
+            delete_flags(Deleting::ToRecycleBin, Confirmation::Skip),
+            recycle | Flags::NO_CONFIRMATION | Flags::WANT_NUKE_WARNING
         );
     }
 

@@ -3,7 +3,7 @@
 use super::rules::{Helper, Kind, Line, Options, Ready, Scan, Source, request_for};
 use super::{Item, LANE};
 use crate::core_bridge::{self, CallError};
-use crate::explorer::{self, Explorer, FileOp};
+use crate::explorer::{self, Confirmation, Explorer, FileOp};
 use crate::kit::prelude::*;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -310,7 +310,7 @@ impl Cleanup {
         let op = FileOp::Delete {
             paths: going.iter().map(PathBuf::from).collect(),
             permanent: false,
-            confirm: true,
+            confirm: Confirmation::Ask,
         };
         let task = explorer.update(cx, |_, cx| Explorer::file_op(op, cx));
         let missing = self.source.missing.clone();

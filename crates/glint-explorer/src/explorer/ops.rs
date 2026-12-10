@@ -12,8 +12,8 @@ use super::errors::FileOpError;
 use super::model::{Explorer, Prefs};
 use super::nav::same_item;
 use super::ops_types::{
-    ArchiveJob, BusyEvent, Deleting, DropAction, Failing, FileOp, JobKind, MoveItem, OpNotice, OtherPane, Performed,
-    Working,
+    ArchiveJob, BusyEvent, Confirmation, Deleting, DropAction, Failing, FileOp, JobKind, MoveItem, OpNotice, OtherPane,
+    Performed, Working,
 };
 use super::types::{ExplorerEvent, NavOptions, Notice, TabId};
 use super::undo_types::{UndoAction, UndoWhat};
@@ -22,7 +22,7 @@ use glint_model::entries::child_path;
 use glint_model::format::plural;
 use glint_model::location::Location;
 use glint_model::paths::{base_name, into_text, is_recycle_bin};
-use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
+use gpui_kit::{App, AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fmt::Display;
@@ -420,7 +420,7 @@ impl Explorer {
         let dest = dest.to_path_buf();
         if is_bin(&dest) {
             let count = paths.len();
-            let confirm = Prefs::one(cx, |s| s.file_ops.confirm_delete);
+            let confirm = recycle_confirmation(cx);
             return cx.spawn(async move |this, cx| {
                 let op = FileOp::Delete {
                     paths,
@@ -527,7 +527,7 @@ impl Explorer {
             self.closed_notice(Some(tab), cx);
             return Task::ready(());
         }
-        let confirm = Prefs::one(cx, |s| s.file_ops.confirm_delete);
+        let confirm = recycle_confirmation(cx);
         let count = paths.len();
         cx.spawn(async move |this, cx| {
             let op = FileOp::Delete {
@@ -655,6 +655,15 @@ async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto
             }
         }
         Err(error) => notify_failed(this, cx, Failing::CopyOrMove { kind, count }, error),
+    }
+}
+
+/// Whether Windows asks before it moves items to the Recycle Bin, as Settings say.
+fn recycle_confirmation(cx: &App) -> Confirmation {
+    if Prefs::one(cx, |s| s.file_ops.confirm_delete) {
+        Confirmation::Ask
+    } else {
+        Confirmation::Skip
     }
 }
 

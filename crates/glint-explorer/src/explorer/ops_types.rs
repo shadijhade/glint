@@ -46,13 +46,10 @@ pub enum RenameStep {
 }
 
 /// Where Delete sends items ([`Explorer::delete_paths`](super::Explorer::delete_paths)).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Deleting {
-    /// To the Recycle Bin (Delete).
-    ToRecycleBin,
-    /// Gone for good (Shift+Delete).
-    ForGood,
-}
+pub use glint_core::shell::Deleting;
+
+/// Whether Windows asks before it moves items to the Recycle Bin ([`FileOp::Delete`]).
+pub use glint_core::shell::Confirmation;
 
 /// What a drop does with the items dropped on a folder ([`Explorer::drop_files`](super::Explorer::drop_files)), as
 /// the keys held at the drop decide.
@@ -90,14 +87,14 @@ pub enum FileOp {
         /// The folder the items go into.
         dest: PathBuf,
     },
-    /// To the Recycle Bin, or for good when `permanent`; `confirm` lets Windows ask first.
+    /// To the Recycle Bin, or for good when `permanent`.
     Delete {
         /// Paths of the items to delete.
         paths: Vec<PathBuf>,
         /// Delete for good instead of moving to the Recycle Bin.
         permanent: bool,
-        /// Let Windows show its confirmation prompt before it deletes.
-        confirm: bool,
+        /// Whether Windows asks before it moves them to the Recycle Bin.
+        confirm: Confirmation,
     },
     /// Gives one item a new name in its own folder.
     Rename {

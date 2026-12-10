@@ -506,7 +506,7 @@ fn recycling_goes_through_the_explorer_and_only_what_went_leaves_the_list(cx: &m
                 "C:\\Repos\\app2\\node_modules".into()
             ],
             permanent: false,
-            confirm: true,
+            confirm: explorer::Confirmation::Ask,
         }]
     );
     assert!(!has(&mut visual, "app\\node_modules"));
