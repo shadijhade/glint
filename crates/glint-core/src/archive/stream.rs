@@ -452,7 +452,16 @@ pub(super) fn serve_in_order(
             again.extend_from_slice(&wanted[k + 1..]);
             return (false, again);
         }
-        pos = offset + size;
+        // An entry reaching past what a `u64` counts leaves the ones after it nowhere to be read from.
+        let Some(end) = offset.checked_add(size) else {
+            failed.extend(
+                wanted[k + 1..]
+                    .iter()
+                    .map(|&(_, _, i)| (i, Failure::Damaged("it reaches past what any disk holds".into()))),
+            );
+            return (true, again);
+        };
+        pos = end;
     }
     (true, again)
 }

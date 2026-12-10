@@ -151,8 +151,35 @@ fn skip<R: Read>(reader: &mut R, n: u64, skip_by: Skip<'_, R>) -> Result<(), Fai
 }
 
 /// The bytes an entry of `size` takes: whole 512-byte blocks.
-fn padded(size: u64) -> u64 {
-    size.div_ceil(512) * 512
+///
+/// # Errors
+///
+/// When they are more than a `u64` counts.
+fn padded(size: u64) -> Result<u64, Failure> {
+    size.div_ceil(512).checked_mul(512).ok_or_else(past_any_disk)
+}
+
+/// `at` moved on by `by` bytes, the stream's position after them.
+///
+/// # Errors
+///
+/// When it is past what a `u64` counts.
+fn moved(at: u64, by: u64) -> Result<u64, Failure> {
+    at.checked_add(by).ok_or_else(past_any_disk)
+}
+
+/// A tar whose entries reach past what any disk holds.
+fn past_any_disk() -> Failure {
+    Failure::Damaged("a tar entry reaches past what any disk holds".into())
+}
+
+/// A PAX `size` record's value.
+#[derive(Clone, Copy)]
+enum PaxSize {
+    /// A size no greater than [`MAX_SIZE`].
+    Bytes(u64),
+    /// One that doesn't read as a number, or is past [`MAX_SIZE`], as a header's own size can't be.
+    Wrong,
 }
 
 /// PAX records ("length key=value\n"): path, linkpath, size and mtime are what Glint uses.
@@ -160,7 +187,7 @@ fn padded(size: u64) -> u64 {
 struct Pax {
     path: Option<String>,
     link: Option<String>,
-    size: Option<u64>,
+    size: Option<PaxSize>,
     mtime: Option<i64>,
 }
 
@@ -183,7 +210,10 @@ fn parse_pax(bytes: &[u8], into: &mut Pax) {
             match key {
                 b"path" => into.path = Some(name(value)),
                 b"linkpath" => into.link = Some(name(value)),
-                b"size" => into.size = std::str::from_utf8(value).ok().and_then(|v| v.parse().ok()),
+                b"size" => {
+                    let size = std::str::from_utf8(value).ok().and_then(|v| v.parse::<u64>().ok());
+                    into.size = Some(size.filter(|&s| s <= MAX_SIZE).map_or(PaxSize::Wrong, PaxSize::Bytes));
+                }
                 b"mtime" => {
                     into.mtime = std::str::from_utf8(value)
                         .ok()
@@ -226,7 +256,8 @@ fn read_extended<R: Read>(
         return Err(Failure::Bomb(format!("a tar entry's extended header is {size} bytes")));
     }
     let bytes = read_vec(reader, size)?;
-    skip(reader, padded(size) - size, skip_by)?;
+    let whole = padded(size)?;
+    skip(reader, whole - size, skip_by)?;
     match kind {
         // GNU long name and link name: the next header's, in this entry's data.
         b'L' => pending.long_name = Some(name(text(&bytes))),
@@ -239,12 +270,22 @@ fn read_extended<R: Read>(
             pending.global_mtime = global.mtime.or(pending.global_mtime);
         }
     }
-    Ok(padded(size))
+    Ok(whole)
 }
 
 /// The entry a header block of `kind` describes, whose data starts `data_at` bytes into the stream
 /// (none for devices, FIFOs and volume labels), and how many bytes of data it stores.
-fn entry_of(block: &[u8; 512], kind: u8, size: u64, data_at: u64, pending: &mut Pending) -> (u64, Option<Entry>) {
+///
+/// # Errors
+///
+/// When a PAX header gives the entry a size that doesn't read, or that no disk holds.
+fn entry_of(
+    block: &[u8; 512],
+    kind: u8,
+    size: u64,
+    data_at: u64,
+    pending: &mut Pending,
+) -> Result<(u64, Option<Entry>), Failure> {
     let ustar = block[257..263] == *b"ustar\0";
     // Each pending name is taken even when another wins, so none is left over for the next entry.
     let long_name = pending.long_name.take();
@@ -265,7 +306,11 @@ fn entry_of(block: &[u8; 512], kind: u8, size: u64, data_at: u64, pending: &mut 
         .take()
         .or(long_link)
         .unwrap_or_else(|| name(text(&block[157..257])));
-    let size = pending.pax.size.take().unwrap_or(size);
+    let size = match pending.pax.size.take() {
+        Some(PaxSize::Bytes(size)) => size,
+        Some(PaxSize::Wrong) => return Err(Failure::Damaged("a tar entry's PAX header has no size".into())),
+        None => size,
+    };
     let modified = pending
         .pax
         .mtime
@@ -305,7 +350,7 @@ fn entry_of(block: &[u8; 512], kind: u8, size: u64, data_at: u64, pending: &mut 
             problem: None,
         },
         // Devices and FIFOs have no data worth a file; a volume label isn't an entry.
-        b'3' | b'4' | b'6' | b'V' => return (stored, None),
+        b'3' | b'4' | b'6' | b'V' => return Ok((stored, None)),
         b'S' | b'M' => {
             let what = if kind == b'S' {
                 Unreadable::SparseTarFile
@@ -325,7 +370,7 @@ fn entry_of(block: &[u8; 512], kind: u8, size: u64, data_at: u64, pending: &mut 
             problem: None,
         },
     };
-    (stored, Some(entry))
+    Ok((stored, Some(entry)))
 }
 
 /// Walks a tar's headers from the start of `reader` (decompressed), passing over its data with
@@ -347,7 +392,7 @@ pub(super) fn walk<R: Read>(reader: &mut R, max_entries: usize, skip_by: Skip<'_
         if !got || block.iter().all(|&b| b == 0) {
             break;
         }
-        at += 512;
+        at = moved(at, 512)?;
         if !checksum_ok(&block) {
             return Err(Failure::Damaged("a tar header's checksum doesn't match".into()));
         }
@@ -356,12 +401,13 @@ pub(super) fn walk<R: Read>(reader: &mut R, max_entries: usize, skip_by: Skip<'_
             .filter(|&s| s <= MAX_SIZE)
             .ok_or_else(|| Failure::Damaged("a tar header has no size".into()))?;
         if matches!(kind, b'L' | b'K' | b'x' | b'g') {
-            at += read_extended(reader, kind, size, skip_by, &mut pending)?;
+            at = moved(at, read_extended(reader, kind, size, skip_by, &mut pending)?)?;
             continue;
         }
-        let (stored, entry) = entry_of(&block, kind, size, at, &mut pending);
-        skip(reader, padded(stored), skip_by)?;
-        at += padded(stored);
+        let (stored, entry) = entry_of(&block, kind, size, at, &mut pending)?;
+        let whole = padded(stored)?;
+        skip(reader, whole, skip_by)?;
+        at = moved(at, whole)?;
         let Some(entry) = entry else { continue };
         if entries.len() >= max_entries {
             return Err(Failure::TooManyEntries(entries.len() + 1));
@@ -589,5 +635,38 @@ mod tests {
                 .all(|e| e.problem.is_some() && e.item.attrs & UNREADABLE != 0)
         );
         assert!(is_header(&header("x", b'0', 0, "")) && !is_header(&[0u8; 512]) && !is_header(b"hello"));
+    }
+
+    /// A PAX record `key=value`, its length counting its own digits, the space and the line end.
+    fn pax_record(key: &str, value: &str) -> String {
+        let body = format!(" {key}={value}\n");
+        let mut len = body.len() + 1;
+        while len.to_string().len() + body.len() != len {
+            len = len.to_string().len() + body.len();
+        }
+        format!("{len}{body}")
+    }
+
+    /// A tar of one file whose PAX header gives its size as `size`, with `data` after it.
+    fn sized_by_pax(size: &str, data: &[u8]) -> Vec<u8> {
+        let pax = pax_record("size", size);
+        let pax_header = header("pax", b'x', pax.len() as u64, "");
+        tar_of(&[(&pax_header, pax.as_bytes()), (&header("big.bin", b'0', 0, ""), data)])
+    }
+
+    /// A PAX size is held to what a header's own size may be: one past it, or one that doesn't read, is damage.
+    /// The largest a `u64` holds overflowed the entry's blocks before.
+    #[test]
+    fn a_pax_size_is_held_to_what_a_header_may_give() {
+        let read = |tar: Vec<u8>| walk(&mut tar.as_slice(), 100, &mut read_through);
+        assert!(matches!(read(sized_by_pax("3", b"abc")), Ok(entries) if entries[0].item.size == 3));
+        for size in [u64::MAX.to_string(), (MAX_SIZE + 1).to_string(), "12x".into()] {
+            assert!(
+                matches!(read(sized_by_pax(&size, b"")), Err(Failure::Damaged(_))),
+                "size={size}"
+            );
+        }
+        assert_eq!(padded(MAX_SIZE).ok(), Some(MAX_SIZE));
+        assert!(padded(u64::MAX).is_err() && moved(u64::MAX, 1).is_err());
     }
 }
