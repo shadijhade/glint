@@ -529,6 +529,8 @@ fn wait_in_ledger(
     let mut ledger = w.ledger();
     // Each item the ledger is to change, with its marks there before.
     let mut changed: Vec<(usize, Marks)> = Vec::new();
+    // The items that keep a comment of their own, counted once the ledger holds what they get.
+    let mut kept = HashSet::new();
     for &i in &waits {
         let it = &items[i];
         let has = ledger.get(&it.path).map(|l| tidy(&l.marks)).unwrap_or_default();
@@ -543,7 +545,7 @@ fn wait_in_ledger(
         );
         let (after, was_kept) = meet(&has, &it.gets, plan.options.meet);
         if was_kept && !(same && has == tidy(&it.gets)) {
-            done.report.kept_comments += 1;
+            kept.insert(i);
         }
         became[i] = if matches!(it.at, At::Away) {
             Became::Waiting
@@ -585,7 +587,10 @@ fn wait_in_ledger(
         match became[i] {
             Became::Waiting => done.report.waiting += 1,
             Became::NotFound => done.report.missing += 1,
-            _ => {}
+            _ => continue,
+        }
+        if kept.contains(&i) {
+            done.report.kept_comments += 1;
         }
     }
 }
@@ -644,7 +649,6 @@ fn batch(
         }
         let (after, was_kept) = meet(&has, &it.gets, plan.options.meet);
         if was_kept {
-            done.report.kept_comments += 1;
             kept.insert(i);
         }
         if after == has {
@@ -675,6 +679,13 @@ fn batch(
         }
     }
     journal.unchanged(unchanged.iter().map(String::as_str));
+    // A comment counts as kept where the item has what it was to get: nothing to write, or written. A write that
+    // failed kept nothing.
+    for b in &became {
+        if *b == Became::KeptComment {
+            done.report.kept_comments += 1;
+        }
+    }
 
     wait_in_ledger(plan, items, known, w, journal, done, &mut became);
     done.report
@@ -1536,6 +1547,71 @@ mod tests {
         assert_eq!(befores, [a.as_str()]);
         assert_eq!(last_import_in(&r.data).map(|last| last.items), Some(1));
         assert!(r.ledger.lock().unwrap().get(&away).is_none());
+    }
+
+    /// A comment counts as kept only where the item got what it was to get: one whose write failed, or whose marks were
+    /// to wait in a ledger that couldn't be saved, kept nothing. Both were counted, before the write and the save.
+    #[test]
+    fn a_comment_counts_as_kept_only_where_the_item_got_its_marks() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let r = Rig::new("kept-unwritten");
+        let (a, b) = (r.file("a.txt"), r.file("b.txt"));
+        let away = "Z:\\Nowhere\\far.txt".to_string();
+        let mine = full("Old", "a", "mine");
+        work(
+            vec![
+                (a.clone(), Change::Put(mine.clone())),
+                (b.clone(), Change::Put(mine.clone())),
+            ],
+            &r.w(),
+        );
+        // The item that is away waits in the ledger with a comment of its own.
+        let first = r.import(&plan("C:\\xy\\first.dat", vec![at(&away, At::Away, mine)]));
+        assert_eq!(first.waiting, 1, "{:?}", first.items);
+        // Another program holds the ledger's file, so the next save can't replace it.
+        let held = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(r.root.join("ledger").join("marks.jsonl"))
+            .unwrap();
+        // Another comment for all three, and for b more tags than a file can hold (4 KB).
+        let theirs = full("New", "b", "theirs");
+        let mut too_many = theirs.clone();
+        too_many.tags.extend((0..600).map(|i| format!("tag-{i:04}")));
+        let mut p = plan(
+            "C:\\xy\\tag.dat",
+            vec![
+                here(&a, theirs.clone()),
+                here(&b, too_many),
+                at(&away, At::Away, theirs),
+            ],
+        );
+        p.options.meet = Meet::Fill;
+        let report = r.import(&p);
+        drop(held);
+        assert!(
+            matches!(
+                &report.items[1].1,
+                Became::NotMarked {
+                    why: NotMarked::TooManyTags,
+                    ..
+                }
+            ),
+            "{:?}",
+            report.items
+        );
+        assert!(
+            matches!(
+                &report.items[2].1,
+                Became::NotMarked {
+                    why: NotMarked::Ledger { .. },
+                    ..
+                }
+            ),
+            "{:?}",
+            report.items
+        );
+        assert_eq!((report.marked, report.kept_comments), (1, 1), "{:?}", report.items);
     }
 
     /// Makes the next write of `path`'s marks fail partway, where its drive keeps streams: another program wrote its

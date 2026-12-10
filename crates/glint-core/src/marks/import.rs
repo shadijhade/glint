@@ -156,7 +156,7 @@ pub struct ImportReport {
     pub waiting: u64,
     /// Items that weren't found, whose marks wait in the ledger.
     pub missing: u64,
-    /// Items whose own, different comment was kept (fill what is empty).
+    /// Items whose own, different comment was kept (fill what is empty), among those that got their marks.
     pub kept_comments: u64,
     /// Every item's marks before, for the one Undo step.
     pub befores: Vec<(String, Marks)>,
