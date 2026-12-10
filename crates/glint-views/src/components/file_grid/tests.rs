@@ -122,16 +122,12 @@ impl Env {
         })
     }
 
-    fn settle(&mut self, done: impl Fn(&mut Env) -> bool) {
-        for _ in 0..400 {
-            self.visual.run_until_parked();
-            self.frame();
-            if done(self) {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        panic!("it never settled");
+    fn settle(&mut self, done: impl FnMut(&mut Env) -> bool) {
+        let round = |env: &mut Env| {
+            env.visual.run_until_parked();
+            env.frame();
+        };
+        testing::until(self, "the grid's state", round, done);
     }
 
     fn wheel(&mut self, lines: f32, modifiers: Modifiers) {

@@ -510,14 +510,9 @@ fn chips_of(head: &Entity<PaneHead>, visual: &mut VisualTestContext) -> Vec<(Str
 /// Waits (the fakes answer on other threads) until the chips are `want`.
 fn wait_for_chips(head: &Entity<PaneHead>, visual: &mut VisualTestContext, want: &[(&str, usize)]) {
     let want: Vec<(String, usize)> = want.iter().map(|(n, c)| (n.to_string(), *c)).collect();
-    for _ in 0..400 {
-        visual.run_until_parked();
-        if chips_of(head, visual) == want {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
-    assert_eq!(chips_of(head, visual), want);
+    testing::settle(visual, &format!("the chips {want:?}"), |visual| {
+        chips_of(head, visual) == want
+    });
 }
 
 fn set_labels(visual: &mut VisualTestContext, labels: Vec<Label>) {
@@ -752,13 +747,9 @@ fn marks_beside_the_files_show_a_line_and_a_button_that_moves_them_once(cx: &mut
     // The drive has none beside once they are moved.
     world.beside.store(0, Ordering::SeqCst);
     visual.update(|window, cx| window.click(("pane-head-move-in", 0usize), cx));
-    for _ in 0..200 {
-        visual.run_until_parked();
-        if world.changed.load(Ordering::SeqCst) > 0 {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
+    testing::settle(&mut visual, "the tags' change", |_| {
+        world.changed.load(Ordering::SeqCst) > 0
+    });
     assert_eq!(world.moved.load(Ordering::SeqCst), 1);
     assert_eq!(
         world.changed.load(Ordering::SeqCst),

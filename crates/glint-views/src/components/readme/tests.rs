@@ -13,7 +13,6 @@ use glint_model::entries::{FileEntry, RawEntry, attr, with_details};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{ElementId, TestAppContext, VisualTestContext};
 use std::sync::Arc;
-use std::time::Duration;
 
 struct Env {
     visual: VisualTestContext,
@@ -21,16 +20,12 @@ struct Env {
 
 impl Env {
     /// Runs the executors and draws frames until `done` holds.
-    fn settle_until(&mut self, what: &str, mut done: impl FnMut(&mut Env) -> bool) {
-        for _ in 0..400 {
-            self.visual.run_until_parked();
-            self.visual.update(TestWindowExt::render_frame);
-            if done(self) {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(3));
-        }
-        panic!("never happened: {what}");
+    fn settle_until(&mut self, what: &str, done: impl FnMut(&mut Env) -> bool) {
+        let frame = |env: &mut Env| {
+            env.visual.run_until_parked();
+            env.visual.update(TestWindowExt::render_frame);
+        };
+        testing::until(self, what, frame, done);
     }
 
     fn click(&mut self, id: impl Into<ElementId>) {

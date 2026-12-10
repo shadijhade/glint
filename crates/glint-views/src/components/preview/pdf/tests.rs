@@ -125,17 +125,13 @@ fn open(cx: &mut TestAppContext, fake: Fake) -> (Entity<PdfView>, VisualTestCont
 }
 
 /// Frames and parked work until `done`.
-fn until(visual: &mut VisualTestContext, what: &str, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
-    for _ in 0..600 {
+fn until(visual: &mut VisualTestContext, what: &str, done: impl FnMut(&mut VisualTestContext) -> bool) {
+    let frame = |visual: &mut VisualTestContext| {
         visual.run_until_parked();
         visual.update(TestWindowExt::render_frame);
         visual.run_until_parked();
-        if done(visual) {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    panic!("never happened: {what}");
+    };
+    testing::until(visual, what, frame, done);
 }
 
 fn frames(visual: &mut VisualTestContext) {

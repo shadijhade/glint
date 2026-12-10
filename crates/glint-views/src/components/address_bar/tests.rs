@@ -1359,15 +1359,14 @@ fn the_pointer_resting_on_a_parent_crumb_shows_what_that_folder_holds_and_fills_
     assert_eq!(role, Some(Role::Tooltip));
     assert!(label.starts_with("Users, C:\\Users"), "{label}");
     // What it holds arrives after, without anyone waiting: 2 folders, 2 files.
-    for _ in 0..100 {
-        rig.visual.run_until_parked();
-        let (_, label) = rig.card().expect("still there");
-        if label.contains("folders") {
-            assert!(label.contains("2 files"), "{label}");
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    testing::until(
+        &mut rig,
+        "the folder's contents on the card",
+        |rig| rig.visual.run_until_parked(),
+        |rig| rig.card().expect("still there").1.contains("folders"),
+    );
+    let (_, label) = rig.card().expect("still there");
+    assert!(label.contains("2 files"), "{label}");
     assert!(
         rig.card().is_some_and(|(_, label)| label.contains("2 folders")),
         "{:?}",

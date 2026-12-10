@@ -82,15 +82,8 @@ fn answer(events: Vec<HistoryEvent>) -> HistoryAnswer {
 }
 
 /// Lets the model's work (on core's runtime, another thread) come back to the foreground until `done`.
-fn settle(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
-    for _ in 0..400 {
-        cx.run_until_parked();
-        if done(cx) {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    panic!("the history never arrived");
+fn settle(cx: &mut VisualTestContext, done: impl FnMut(&mut VisualTestContext) -> bool) {
+    testing::settle(cx, "the history", done);
 }
 
 #[test]

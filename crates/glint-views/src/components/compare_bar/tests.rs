@@ -635,13 +635,12 @@ fn the_bar_shows_a_spinner_while_the_deeper_comparison_runs_and_says_why_when_it
     rig.frame();
     assert!(rig.has(0, "Comparing deeper"), "{:?}", rig.labels(0));
     assert!(rig.has(1, "Comparing deeper"), "both bars show it");
-    for _ in 0..1000 {
-        rig.visual.run_until_parked();
-        if !rig.explorer.read_with(&rig.visual, |e, _| e.deep_running()) {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    testing::until(
+        &mut rig,
+        "the deeper comparison's end",
+        |rig| rig.visual.run_until_parked(),
+        |rig| !rig.explorer.read_with(&rig.visual, |e, _| e.deep_running()),
+    );
     assert!(!rig.has(0, "Comparing deeper"));
     let said = rig
         .labels(0)

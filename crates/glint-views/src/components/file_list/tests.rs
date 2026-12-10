@@ -93,15 +93,8 @@ fn open_setting(
     ui
 }
 
-fn until(ui: &mut Ui, what: &str, mut done: impl FnMut(&mut Ui) -> bool) {
-    for _ in 0..400 {
-        ui.frame();
-        if done(ui) {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    panic!("the list never reached: {what}");
+fn until(ui: &mut Ui, what: &str, done: impl FnMut(&mut Ui) -> bool) {
+    testing::until(ui, what, Ui::frame, done);
 }
 
 fn set_columns(ui: &mut Ui, columns: Vec<ColumnId>) {
@@ -1688,34 +1681,28 @@ fn pictures_and_videos_get_their_thumbnail_in_the_icon_cell_and_nothing_else_doe
     let pictures = Rc::new(Pictures::default());
     let mut ui = open_with(cx, &disk, "C:\\x", Some(Rc::new(pictures.clone())));
     // The service is asked for the picture and the video, in the list's one-rem square.
-    for _ in 0..200 {
-        ui.frame();
-        if pictures.asked.borrow().len() >= 2 {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    until(&mut ui, "the picture and the video asked for", |_| {
+        pictures.asked.borrow().len() >= 2
+    });
     let mut asked: Vec<String> = pictures.asked.borrow().iter().map(|a| a.path.clone()).collect();
     asked.sort();
     assert_eq!(asked, ["C:\\x\\berry.png", "C:\\x\\clip.mp4"]);
     let lane = ui.lane();
     assert!(pictures.asked.borrow().iter().all(|a| a.lane == lane && a.size >= 16));
     // Once decoded, the cell draws the picture in the icon's place.
-    let mut drawn = false;
-    for _ in 0..400 {
-        ui.visual.run_until_parked();
-        let frame = ui.frame_of();
-        let picture = ui.list.read_with(&ui.visual, |list, cx| {
-            let entry = frame.rows.get(2).cloned();
-            entry.and_then(|entry| list.look_of(&frame, &entry, cx))
-        });
-        if matches!(picture, Some(thumbnail::Look::Picture(_))) {
-            drawn = true;
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    assert!(drawn, "the picture arrived and the cell shows it");
+    testing::until(
+        &mut ui,
+        "the picture in the cell",
+        |ui| ui.visual.run_until_parked(),
+        |ui| {
+            let frame = ui.frame_of();
+            let picture = ui.list.read_with(&ui.visual, |list, cx| {
+                let entry = frame.rows.get(2).cloned();
+                entry.and_then(|entry| list.look_of(&frame, &entry, cx))
+            });
+            matches!(picture, Some(thumbnail::Look::Picture(_)))
+        },
+    );
     let text_has_none = ui.list.read_with(&ui.visual, |list, cx| {
         let frame = list.frame.clone();
         let text = frame.rows.get(1).cloned();
@@ -2185,8 +2172,9 @@ fn a_folder_row_shows_its_measured_size_and_an_ellipsis_while_it_is_measured(cx:
     // Files keep their sizes meanwhile.
     assert_eq!(ui.said(1).as_deref(), Some("TXT file, 100 B"));
     drop(gate);
-    ui.settle();
-    assert_eq!(ui.said(0).as_deref(), Some("File folder, 1 B"));
+    until(&mut ui, "the folder measured", |ui| {
+        ui.said(0).as_deref() == Some("File folder, 1 B")
+    });
 }
 
 mod facts;
@@ -2738,18 +2726,13 @@ impl Ui {
 
     /// Waits until the explorer says `path` is being renamed (or nothing when `None`).
     fn settle_rename(&mut self, path: Option<&str>) {
-        for _ in 0..400 {
-            self.frame();
-            let now = self
+        until(self, &format!("the rename at {path:?}"), |ui| {
+            let now = ui
                 .explorer
-                .read_with(&self.visual, |e, _| e.active_tab().and_then(|t| t.renaming.clone()));
-            if now.as_deref() == path.map(Path::new) {
-                self.frame();
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        panic!("the rename never reached {path:?}");
+                .read_with(&ui.visual, |e, _| e.active_tab().and_then(|t| t.renaming.clone()));
+            now.as_deref() == path.map(Path::new)
+        });
+        self.frame();
     }
 }
 

@@ -23,7 +23,6 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -166,15 +165,8 @@ fn confirm(cx: &mut VisualTestContext, state: &Entity<SelectState<Vec<SharedStri
 }
 
 /// Lets core's runtime answer to the foreground until `done`.
-fn settle(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
-    for _ in 0..400 {
-        cx.run_until_parked();
-        if done(cx) {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    panic!("what the dialog waited for never arrived");
+fn settle(cx: &mut VisualTestContext, done: impl FnMut(&mut VisualTestContext) -> bool) {
+    testing::settle(cx, "what the dialog waits for", done);
 }
 
 /// An app with the skeleton's globals and no pictures, and a window with the dialog layer.

@@ -752,13 +752,9 @@ mod tests {
 
         /// Waits for the backend to have been asked [n] changes, and for what follows (the read again).
         fn sets_reach(&mut self, n: usize) {
-            for _ in 0..400 {
-                self.visual.run_until_parked();
-                if self.rec.sets().len() >= n {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
+            testing::settle(&mut self.visual, "the changes asked for", |_| {
+                self.rec.sets().len() >= n
+            });
             self.visual.run_until_parked();
         }
     }
@@ -1060,13 +1056,12 @@ mod tests {
                 });
             });
         });
-        for _ in 0..200 {
-            env.visual.run_until_parked();
-            if env.facts().1.len() == 2 {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
+        testing::until(
+            &mut env,
+            "the tags read again",
+            |env| env.visual.run_until_parked(),
+            |env| env.facts().1.len() == 2,
+        );
         let (label, tags, _) = env.facts();
         assert_eq!(label.as_deref(), Some("Blue"));
         assert_eq!(tags, ["bond", "vlan"]);
@@ -1160,13 +1155,9 @@ mod tests {
         let block = view
             .read_with(&env.visual, |v, _| v.marks().cloned())
             .expect("the block is there");
-        for _ in 0..200 {
-            env.visual.run_until_parked();
-            if block.read_with(&env.visual, |b, cx| b.facts(cx).is_some()) {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
+        testing::settle(&mut env.visual, "the block's marks", |visual| {
+            block.read_with(visual, |b, cx| b.facts(cx).is_some())
+        });
         let comment = block.read_with(&env.visual, |b, _| b.comment.clone());
         env.visual.update(|window, cx| {
             comment.update(cx, |input, cx| input.focus(window, cx));

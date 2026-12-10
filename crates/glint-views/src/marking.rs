@@ -179,7 +179,6 @@ mod tests {
     use glint_model::marks::{Home, NotMarked, Outcome, default_labels};
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
-    use std::time::Duration;
 
     const DIR: &str = "C:\\a";
     const A: &str = "C:\\a\\a.txt";
@@ -317,21 +316,19 @@ mod tests {
         fn read_until(&mut self, paths: &[&str], done: impl Fn(&[Marks]) -> bool) {
             let paths = strings(paths);
             let facts = self.visual.update(|_, cx| row_facts::shared(cx));
-            for _ in 0..400 {
-                facts.update(&mut self.visual, |f, cx| {
+            // Each round asks again, for the paths a change has made the rows' facts forget.
+            let ask = |visual: &mut VisualTestContext| {
+                facts.update(visual, |f, cx| {
                     f.ask_tags_of(DIR, paths.iter().map(String::as_str), cx);
                 });
-                self.visual.run_until_parked();
-                let now = self.visual.update(|_, cx| marks_of(&paths, cx));
-                let known = facts.read_with(&self.visual, |f, _| {
-                    f.marks_among(paths.iter().map(String::as_str)).len()
-                });
-                if known == paths.len() && done(&now) {
-                    return;
-                }
-                std::thread::sleep(Duration::from_millis(5));
-            }
-            panic!("the marks never reached the state the test waits for");
+                visual.run_until_parked();
+            };
+            let read = |visual: &mut VisualTestContext| {
+                let now = visual.update(|_, cx| marks_of(&paths, cx));
+                let known = facts.read_with(visual, |f, _| f.marks_among(paths.iter().map(String::as_str)).len());
+                known == paths.len() && done(&now)
+            };
+            testing::until(&mut self.visual, "the marks the test waits for", ask, read);
         }
 
         fn read(&mut self, paths: &[&str]) {

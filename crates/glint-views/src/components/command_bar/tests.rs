@@ -951,7 +951,7 @@ fn opening_a_menu_and_choosing_a_row_runs_it_and_escape_closes_it(cx: &mut TestA
     assert!(!rig.bar.read_with(&rig.cx, |bar, _| bar.menu_open()));
     // Open again and take the first row, Folder: the New folder action.
     // The press that closed a menu belongs to the button that opened it, for a moment.
-    std::thread::sleep(SAME_PRESS + Duration::from_millis(50));
+    rig.cx.executor().advance_clock(SAME_PRESS + Duration::from_millis(50));
     rig.click("new-menu");
     assert!(rig.bar.read_with(&rig.cx, |bar, _| bar.menu_open()));
     rig.press("enter");

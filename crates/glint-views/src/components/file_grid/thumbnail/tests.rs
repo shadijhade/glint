@@ -90,15 +90,8 @@ fn want(path: &str) -> Want {
     }
 }
 
-fn settle(cx: &mut VisualTestContext, done: impl Fn(&mut VisualTestContext) -> bool) {
-    for _ in 0..400 {
-        cx.run_until_parked();
-        if done(cx) {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
-    panic!("the thumbnail never arrived");
+fn settle(cx: &mut VisualTestContext, done: impl FnMut(&mut VisualTestContext) -> bool) {
+    testing::settle(cx, "the thumbnail", done);
 }
 
 fn service(cx: &mut TestAppContext, fake: &Rc<Fake>) -> (VisualTestContext, Entity<Thumbnails>) {

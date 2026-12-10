@@ -556,12 +556,11 @@ pub fn open_with(window: &mut Window, cx: &mut App, backend: Arc<dyn Backend>, p
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{self, has, role_of, window};
+    use crate::testing::{self, has, role_of, settle, window};
     use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::time::Duration;
 
     fn report(path: &str) -> FileXRayReport {
         FileXRayReport {
@@ -608,17 +607,6 @@ mod tests {
         fn cancel(&self) {
             self.cancelled.fetch_add(1, Ordering::SeqCst);
         }
-    }
-
-    fn settle(cx: &mut VisualTestContext, what: &str, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
-        for _ in 0..400 {
-            cx.run_until_parked();
-            if done(cx) {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        panic!("never happened: {what}");
     }
 
     fn open_fake(cx: &mut VisualTestContext, fake: &Arc<Fake>, path: &str) -> Entity<XRayDialog> {

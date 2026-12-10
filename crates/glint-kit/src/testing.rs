@@ -16,7 +16,7 @@ use gpui_kit::{
     px, size,
 };
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Process-wide, as the language and the direction it guards are. The crates above take their tests' lock from
 /// here, so a test process has one.
@@ -169,20 +169,41 @@ pub fn bounds_of(cx: &mut VisualTestContext, id: &'static str) -> Bounds<Pixels>
     })
 }
 
-/// Lets the app settle (sleeping between rounds, for work on other threads) until `done`, or panics.
+/// How long [`until`] waits for a test's condition before it gives up. A test that passes stops waiting as soon as
+/// its condition holds, so this is only the time a failing one takes: long, because how soon a busy machine runs
+/// the threads the condition waits on is not known.
+const GIVE_UP_AFTER: Duration = Duration::from_secs(60);
+
+/// Runs `round` on `state` until `done` holds of it, sleeping a moment between rounds for work on other threads
+/// (core's, the disk's), which no executor runs to its end.
 ///
 /// # Panics
 ///
-/// When `done` is still false after 400 rounds of 5 ms, with `what` in the message.
-pub fn settle(cx: &mut VisualTestContext, what: &str, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
-    for _ in 0..400 {
-        cx.run_until_parked();
-        if done(cx) {
+/// When `done` still doesn't hold after a minute, with `what` in the message.
+pub fn until<T: ?Sized>(
+    state: &mut T,
+    what: &str,
+    mut round: impl FnMut(&mut T),
+    mut done: impl FnMut(&mut T) -> bool,
+) {
+    let started = Instant::now();
+    loop {
+        round(state);
+        if done(state) {
             return;
         }
+        assert!(started.elapsed() < GIVE_UP_AFTER, "never happened: {what}");
         std::thread::sleep(Duration::from_millis(5));
     }
-    panic!("{what} never happened");
+}
+
+/// Lets the app run what is ready until `done`, as [`until`] does.
+///
+/// # Panics
+///
+/// As [`until`].
+pub fn settle(cx: &mut VisualTestContext, what: &str, done: impl FnMut(&mut VisualTestContext) -> bool) {
+    until(cx, what, |cx| cx.run_until_parked(), done);
 }
 
 /// Lets what is under way finish, and the notifications that were taken down leave.

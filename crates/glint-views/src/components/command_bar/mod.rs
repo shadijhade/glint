@@ -435,11 +435,9 @@ impl CommandBar {
         cx: &mut Context<Self>,
     ) {
         // The press that closed this button's menu is this click's own: it closes the menu, not opens it again.
-        if self
-            .dismissed
-            .take()
-            .is_some_and(|(button, at)| button == by && at.elapsed() < SAME_PRESS)
-        {
+        if self.dismissed.take().is_some_and(|(button, at)| {
+            button == by && cx.background_executor().now().saturating_duration_since(at) < SAME_PRESS
+        }) {
             return;
         }
         let nodes = visible_items(nodes);
@@ -481,7 +479,7 @@ impl CommandBar {
                     .borrow()
                     .get(by)
                     .is_some_and(|bounds| bounds.contains(&window.mouse_position()));
-                self.dismissed = on_its_button.then(|| (by, Instant::now()));
+                self.dismissed = on_its_button.then(|| (by, cx.background_executor().now()));
             }
         }
     }

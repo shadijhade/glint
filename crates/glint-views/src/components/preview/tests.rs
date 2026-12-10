@@ -312,17 +312,14 @@ impl Env {
     }
 
     /// Runs `check` after letting things settle, again and again, until it holds.
-    pub(super) fn until(&mut self, what: &str, mut check: impl FnMut(&mut Env) -> bool) {
-        for _ in 0..200 {
-            self.executor.advance_clock(Duration::from_millis(100));
-            self.visual.run_until_parked();
-            self.visual.update(TestWindowExt::render_frame);
-            if check(self) {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        panic!("never happened: {what}");
+    pub(super) fn until(&mut self, what: &str, check: impl FnMut(&mut Env) -> bool) {
+        // Each round, the app's clock moves on too, for what waits on a timer.
+        let round = |env: &mut Env| {
+            env.executor.advance_clock(Duration::from_millis(100));
+            env.visual.run_until_parked();
+            env.visual.update(TestWindowExt::render_frame);
+        };
+        testing::until(self, what, round, check);
     }
 
     pub(super) fn has(&mut self, label: &str) -> bool {

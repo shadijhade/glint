@@ -477,15 +477,8 @@ fn world(cx: &mut TestAppContext, name: &str) -> World {
 
 impl World {
     /// Lets background work (the listing, the editors on core's runtime) come back until `done`.
-    fn settle(&mut self, mut done: impl FnMut(&mut World) -> bool) {
-        for _ in 0..400 {
-            self.cx.run_until_parked();
-            if done(self) {
-                return;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-        panic!("what the test waited for never happened");
+    fn settle(&mut self, done: impl FnMut(&mut World) -> bool) {
+        testing::until(self, "the palette's state", |world| world.cx.run_until_parked(), done);
     }
 
     fn path(&mut self) -> String {

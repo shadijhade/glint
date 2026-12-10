@@ -6,7 +6,7 @@
 pub use glint_explorer::testing::{marks, name_of, read_of, send_answer, share, under};
 pub use glint_kit::testing::{
     Host, bounds_of, click, click_label, element, frames, has, has_id, lock, open_window, press, role_of, set_rtl,
-    settle, settle_notifications, type_into,
+    settle, settle_notifications, type_into, until,
 };
 
 use crate::components::status_bar::index::{Index, IndexState, Volume};

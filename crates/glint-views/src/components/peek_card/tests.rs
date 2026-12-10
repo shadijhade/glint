@@ -255,18 +255,14 @@ fn a_folder_nobody_shows_is_read_ahead_and_the_card_fills_in_when_it_arrives(cx:
     rig.pass(u64::try_from(DWELL.as_millis()).unwrap() + 10);
     // The card is up at once with the name and path; what it holds comes after, without a wait for it.
     assert!(rig.open());
-    for _ in 0..200 {
-        rig.visual.run_until_parked();
-        let Some((_, label)) = rig.card() else {
-            panic!("the card closed");
-        };
-        if label.contains("1 folder") {
-            assert!(label.contains("2 files"), "{label}");
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    panic!("the folder's contents never arrived: {:?}", rig.card());
+    testing::until(
+        &mut rig,
+        "the folder's contents on the card",
+        |rig| rig.visual.run_until_parked(),
+        |rig| rig.card().expect("the card stays open").1.contains("1 folder"),
+    );
+    let (_, label) = rig.card().expect("the card stays open");
+    assert!(label.contains("2 files"), "{label}");
 }
 
 #[gpui_kit::test]

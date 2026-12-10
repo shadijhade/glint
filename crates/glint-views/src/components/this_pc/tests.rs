@@ -663,15 +663,9 @@ fn card_setup(
     (visual, shared, enables)
 }
 
-/// Lets core's threads answer: polls until `done` holds, for up to two seconds.
-fn wait_until(visual: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
-    for _ in 0..400 {
-        settle(visual);
-        if done(visual) {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
+/// Lets core's threads answer until `done` holds.
+fn wait_until(visual: &mut VisualTestContext, done: impl FnMut(&mut VisualTestContext) -> bool) {
+    testing::until(visual, "the view's state", settle, done);
 }
 
 const OFFER: &str =

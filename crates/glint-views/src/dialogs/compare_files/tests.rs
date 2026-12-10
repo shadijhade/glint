@@ -12,7 +12,7 @@ use super::dialog::{CompareDialog, View, open_with};
 use super::pictures::{PictureMode, bmp_of, decode, pixel_diff};
 use super::text::{TextModel, TextPane};
 use crate::kit::prelude::*;
-use crate::testing::{self, has, role_of, window};
+use crate::testing::{self, has, role_of, settle, window};
 use glint_core::filediff::{self, CompareOptions, IgnoreWhitespace, TextCompare, TextEngine};
 use glint_model::cut::Cut;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
@@ -21,7 +21,6 @@ use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::ops::Range;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
 
 fn lines(text: &str) -> Vec<String> {
     text.lines().map(str::to_string).collect()
@@ -434,18 +433,6 @@ fn rows_drawn(cx: &mut VisualTestContext) -> usize {
             .filter(|row| row.label().is_some_and(|l| l.contains('|')))
             .count()
     })
-}
-
-/// Lets the work on core's runtime and the background come back to the foreground until `done`.
-fn settle(cx: &mut VisualTestContext, what: &str, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
-    for _ in 0..1000 {
-        cx.run_until_parked();
-        if done(cx) {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    panic!("{what} never happened");
 }
 
 fn open_fake(cx: &mut VisualTestContext, fake: &Arc<Fake>, left: Side, right: Side) -> Entity<CompareDialog> {

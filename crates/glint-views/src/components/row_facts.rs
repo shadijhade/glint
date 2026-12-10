@@ -1244,15 +1244,8 @@ pub(crate) mod fake {
     }
 
     /// Runs the app until `done` is true, giving core's threads time (they wake the tasks that wait on them).
-    pub(crate) fn settle(cx: &mut TestAppContext, mut done: impl FnMut(&mut TestAppContext) -> bool) {
-        for _ in 0..400 {
-            cx.run_until_parked();
-            if done(cx) {
-                return;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-        panic!("the rows' facts never reached the state the test waits for");
+    pub(crate) fn settle(cx: &mut TestAppContext, done: impl FnMut(&mut TestAppContext) -> bool) {
+        crate::testing::until(cx, "the rows' facts", |cx| cx.run_until_parked(), done);
     }
 
     /// Runs the app until `done` is true, sleeping between checks until `facts` changes, so the wait ends with

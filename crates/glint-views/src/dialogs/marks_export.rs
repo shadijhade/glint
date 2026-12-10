@@ -418,7 +418,6 @@ mod tests {
     use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::Mutex;
-    use std::time::Duration;
 
     type Asked = (String, String, Format, Vec<Label>, Arc<AtomicBool>);
 
@@ -470,15 +469,8 @@ mod tests {
         }
     }
 
-    fn settle(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
-        for _ in 0..400 {
-            cx.run_until_parked();
-            if done(cx) {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        panic!("the export dialog never reached the state the test waits for");
+    fn settle(cx: &mut VisualTestContext, done: impl FnMut(&mut VisualTestContext) -> bool) {
+        testing::settle(cx, "the export dialog's state", done);
     }
 
     fn opened(cx: &mut TestAppContext, fake: &Arc<Fake>, folder: &str) -> (VisualTestContext, Entity<ExportDialog>) {

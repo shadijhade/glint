@@ -5,7 +5,7 @@ use super::model::{
 use super::{make, open_with, title_for};
 use crate::dialogs::action_run::CoreError;
 use crate::kit::prelude::*;
-use crate::testing::{self, has, role_of, window};
+use crate::testing::{self, has, role_of, settle, window};
 use glint_core::timeline::{Change, HotSubfolder, LiveFsEvent, TimelineEntry, TimelineReport};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -13,7 +13,6 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
-use std::time::Duration;
 
 fn entry(folder: &str, name: &str, size: u64, modified: i64) -> TimelineEntry {
     TimelineEntry {
@@ -133,21 +132,6 @@ fn effects(log: &Arc<Log>) -> Effects {
         navigate: Rc::new(move |path, _| b.opened.lock().unwrap().push(path.to_string())),
         show_in_file_explorer: Rc::new(move |path, _| c.shown.lock().unwrap().push(path.to_string())),
     }
-}
-
-/// Waits for `done`, which depends on work that runs on core's own threads (a scan answers from there), so it
-/// is the thing waited for and not a count of tries: how long a busy PC takes to get to those threads is not
-/// known. A condition that never comes still ends the test, after a minute.
-fn settle(cx: &mut VisualTestContext, what: &str, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
-    let giving_up = std::time::Instant::now() + Duration::from_secs(60);
-    while std::time::Instant::now() < giving_up {
-        cx.run_until_parked();
-        if done(cx) {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(2));
-    }
-    panic!("never happened: {what}");
 }
 
 fn open_dialog(visual: &mut VisualTestContext, root: &str, source: Source, effects: Effects) {

@@ -18,7 +18,6 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Mutex;
-use std::time::Duration;
 
 const HOME: &str = "C:\\Users\\me";
 const DOCS: &str = "C:\\Users\\me\\Documents";
@@ -269,15 +268,8 @@ fn world(cx: &mut TestAppContext, name: &str) -> World {
 
 impl World {
     /// Lets the background reads come back until `done`.
-    fn settle(&mut self, mut done: impl FnMut(&mut World) -> bool) {
-        for _ in 0..400 {
-            self.cx.run_until_parked();
-            if done(self) {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        panic!("what the sidebar waited for never came");
+    fn settle(&mut self, done: impl FnMut(&mut World) -> bool) {
+        testing::until(self, "the sidebar's state", |world| world.cx.run_until_parked(), done);
     }
 
     fn path(&mut self) -> String {

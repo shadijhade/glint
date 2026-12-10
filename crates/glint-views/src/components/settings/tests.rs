@@ -29,6 +29,7 @@ use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{AppContext as _, Entity, SharedString, TestAppContext, VisualTestContext, px};
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, PoisonError};
+#[cfg(test)]
 use std::time::Duration;
 
 pub(super) fn ready<T: Send + 'static, E: Send + 'static>(value: Result<T, E>) -> Fut<T, E> {
@@ -267,15 +268,8 @@ pub fn open_settings(
 ///
 /// When `done` is still false after 200 rounds of 5 ms.
 #[track_caller]
-pub fn settle(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
-    for _ in 0..200 {
-        cx.run_until_parked();
-        if done(cx) {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    panic!("Settings never reached the state the test waits for");
+pub fn settle(cx: &mut VisualTestContext, done: impl FnMut(&mut VisualTestContext) -> bool) {
+    testing::settle(cx, "Settings' state", done);
 }
 
 pub fn frame(cx: &mut VisualTestContext) {
