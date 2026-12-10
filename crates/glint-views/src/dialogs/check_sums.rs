@@ -8,7 +8,7 @@ use crate::core_bridge;
 use crate::kit::prelude::*;
 use crate::t;
 use glint_core::checksums::Report;
-use glint_model::format::format_count;
+use glint_model::format::plural;
 use glint_model::paths::base_name;
 
 /// How many names of a kind are listed before "and 3 more".
@@ -80,14 +80,14 @@ pub fn words(report: &Report, sums: &str) -> Words {
         // On its own the sentence ends without a period, as every one-line message does; followed by another, with.
         let matched = match (report.listed, report.skipped) {
             (1, 0) => t!("The file matches {name}", name = sums),
-            (n, 0) => t!("All {n} files match {name}", n = format_count(n), name = sums),
+            (n, 0) => t!("All {files} match {name}", files = plural(n, "file"), name = sums),
             (1, _) => t!("The file matches {name}.", name = sums),
-            (n, _) => t!("All {n} files match {name}.", n = format_count(n), name = sums),
+            (n, _) => t!("All {files} match {name}.", files = plural(n, "file"), name = sums),
         };
         let unchecked = match report.skipped {
             0 => SharedString::default(),
             1 => t!("1 line wasn't checked"),
-            n => t!("{n} lines weren't checked", n = format_count(n)),
+            n => t!("{lines} weren't checked", lines = plural(n, "line")),
         };
         return Words {
             good: true,
@@ -102,8 +102,8 @@ pub fn words(report: &Report, sums: &str) -> Words {
             match bad.len() {
                 1 => t!("1 file doesn't match: {names}", names = names(bad)),
                 n => t!(
-                    "{n} files don't match: {names}",
-                    n = format_count(n),
+                    "{files} don't match: {names}",
+                    files = plural(n, "file"),
                     names = names(bad)
                 ),
             }
@@ -116,8 +116,8 @@ pub fn words(report: &Report, sums: &str) -> Words {
             match gone.len() {
                 1 => t!("1 file is missing: {names}", names = names(gone)),
                 n => t!(
-                    "{n} files are missing: {names}",
-                    n = format_count(n),
+                    "{files} are missing: {names}",
+                    files = plural(n, "file"),
                     names = names(gone)
                 ),
             }
@@ -127,14 +127,11 @@ pub fn words(report: &Report, sums: &str) -> Words {
     let stuck = &report.unreadable;
     if !stuck.is_empty() {
         lines.push(
-            match stuck.len() {
-                1 => t!("1 file couldn't be read: {names}", names = names(stuck)),
-                n => t!(
-                    "{n} files couldn't be read: {names}",
-                    n = format_count(n),
-                    names = names(stuck)
-                ),
-            }
+            t!(
+                "{files} couldn't be read: {names}",
+                files = plural(stuck.len(), "file"),
+                names = names(stuck)
+            )
             .to_string(),
         );
     }
@@ -142,7 +139,7 @@ pub fn words(report: &Report, sums: &str) -> Words {
         match report.ok {
             0 => t!("No file matches"),
             1 => t!("1 file matches"),
-            n => t!("{n} files match", n = format_count(n)),
+            n => t!("{files} match", files = plural(n, "file")),
         }
         .to_string(),
     );
@@ -227,6 +224,38 @@ mod tests {
         assert_eq!(
             said.message.as_ref(),
             "2 files don't match: b.iso and c.zip\n1 file is missing: gone.txt\n1 file couldn't be read: locked.bin\n2 files match"
+        );
+    }
+
+    /// Every count is said in the forms the interface's language has for it, such as Arabic's for two.
+    #[test]
+    fn counts_take_the_forms_of_the_interfaces_language() {
+        use glint_model::format::plural;
+        use glint_model::i18n::{Language, speaking};
+        let _guard = english();
+        let two = some(&["a", "b"]);
+        let bad = Report {
+            mismatched: two.clone(),
+            missing: two.clone(),
+            unreadable: two,
+            ..report(8, 2)
+        };
+        let good = Report {
+            skipped: 2,
+            ..report(2, 2)
+        };
+        let (bad, good, files) = speaking(Language::Ar, || {
+            (
+                words(&bad, "x.sha256").message.to_string(),
+                words(&good, "x.sha256").message.to_string(),
+                plural(2, "file"),
+            )
+        });
+        assert_eq!(bad.lines().filter(|line| line.contains(&files)).count(), 4, "{bad}");
+        assert!(good.contains(&files), "{good}");
+        assert_eq!(
+            words(&report(1204, 1204), "x.sha256").message.as_ref(),
+            "All 1,204 files match x.sha256"
         );
     }
 
