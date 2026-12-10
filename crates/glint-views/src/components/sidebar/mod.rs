@@ -314,13 +314,13 @@ impl Sidebar {
     }
 
     /// What the folder shown holds keeps its place in the tree up to date.
-    fn tell_tree_the_listing(&mut self, folder_tree: bool, show_hidden: bool, listing: Option<&ShownListing>) {
-        if folder_tree {
+    fn tell_tree_the_listing(&mut self, switches: Switches, listing: Option<&ShownListing>) {
+        if switches.folder_tree {
             if let Some((listed, entries)) = listing
                 && self.last_listing.as_ref().is_none_or(|seen| !seen.is(entries))
             {
                 self.last_listing = Some(SeenListing::of(entries));
-                self.tree.saw(listed, entries, show_hidden);
+                self.tree.saw(listed, entries, switches.show_hidden);
             }
         } else {
             self.last_listing = None;
@@ -417,7 +417,7 @@ impl Sidebar {
             }
         }
 
-        self.tell_tree_the_listing(folder_tree, show_hidden, listing);
+        self.tell_tree_the_listing(now.switches, listing);
 
         // Saved searches' counts: when the searches or the drives change.
         let drives_changed = self.last_drives.as_ref().is_none_or(|d| !Arc::ptr_eq(d, &now.drives));

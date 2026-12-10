@@ -29,6 +29,7 @@ pub use rename::{
     BOX_CONTEXT as RENAME_CONTEXT, INVALID_NAME_CHARS, RenameNext, RenamePrevious,
     ensure_bound as ensure_rename_keys_bound, selection_end,
 };
+pub(crate) use rename::{Finish, Step};
 
 use crate::actions;
 use crate::components::autoscroll::{self, Autoscroll};

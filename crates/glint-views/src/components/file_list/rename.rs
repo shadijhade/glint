@@ -70,6 +70,24 @@ pub(super) struct RenameBox {
     _subscription: Subscription,
 }
 
+/// How a rename box ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Finish {
+    /// Enter, or leaving the box: the item takes the name typed.
+    Commit,
+    /// Escape: the name stays as it was.
+    Cancel,
+}
+
+/// Which item Tab or Shift+Tab goes on to rename, in the order shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Step {
+    /// Tab: the next item.
+    Next,
+    /// Shift+Tab: the item before.
+    Previous,
+}
+
 impl FileList {
     /// Opens the rename box on the row of `path`, with its name typed in and selected.
     pub(super) fn start_rename(
@@ -84,7 +102,7 @@ impl FileList {
         let text = name.to_string();
         let state = cx.new(|cx| InputState::new(window, cx).default_value(text));
         let subscription = cx.subscribe_in(&state, window, |this, _, event: &InputEvent, _, cx| match event {
-            InputEvent::PressEnter { .. } | InputEvent::Blur => this.finish_rename(true, cx),
+            InputEvent::PressEnter { .. } | InputEvent::Blur => this.finish_rename(Finish::Commit, cx),
             _ => {}
         });
         self.rename = Some(RenameBox {
@@ -112,8 +130,8 @@ impl FileList {
         take_focus_back(&self.focus, &rename.state, window, cx);
     }
 
-    /// Enter or leaving the box commits what is typed; Escape cancels (`finish`). Says it once.
-    pub(super) fn finish_rename(&mut self, commit: bool, cx: &mut Context<Self>) {
+    /// Enter or leaving the box commits what is typed; Escape cancels. Says it once.
+    pub(super) fn finish_rename(&mut self, finish: Finish, cx: &mut Context<Self>) {
         let Some(rename) = self.rename.as_mut() else { return };
         if rename.done
             || self
@@ -126,16 +144,15 @@ impl FileList {
         rename.done = true;
         let path = rename.path.clone();
         let name = rename.state.read(cx).value().to_string();
-        cx.emit(if commit {
-            FileListEvent::CommitRename { path, name }
-        } else {
-            FileListEvent::CancelRename
+        cx.emit(match finish {
+            Finish::Commit => FileListEvent::CommitRename { path, name },
+            Finish::Cancel => FileListEvent::CancelRename,
         });
     }
 
-    /// Tab (`forward`) or Shift+Tab: renames to what is typed and opens the box on the next or previous row, in the
-    /// order the list shows. When the rename fails the box stays, with its error (the explorer's rename part).
-    pub(super) fn step_rename(&mut self, forward: bool, cx: &mut Context<Self>) {
+    /// Tab or Shift+Tab: renames to what is typed and opens the box on the next or previous row, in the order the
+    /// list shows. When the rename fails the box stays, with its error (the explorer's rename part).
+    pub(super) fn step_rename(&mut self, step: Step, cx: &mut Context<Self>) {
         let (Some(rename), Some(tab)) = (self.rename.as_ref(), self.shown.tab) else {
             return;
         };
@@ -144,7 +161,7 @@ impl FileList {
         }
         let name = rename.state.read(cx).value().to_string();
         self.explorer.update(cx, |explorer, cx| {
-            explorer.step_rename_in(tab, &name, forward, cx).detach();
+            explorer.step_rename_in(tab, &name, step == Step::Next, cx).detach();
         });
     }
 
@@ -159,16 +176,16 @@ impl FileList {
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             // Enter in a single-line input is also passed on, and would run the list's own Enter (open the
             // item under the old name); the box takes these keys and nothing above it does.
-            .on_action(cx.listener(|this, _: &actions::OpenItem, _, cx| this.finish_rename(true, cx)))
+            .on_action(cx.listener(|this, _: &actions::OpenItem, _, cx| this.finish_rename(Finish::Commit, cx)))
             .on_action(cx.listener(|_, _: &actions::OpenInNewTab, _, _| {}))
             .on_action(cx.listener(|_, _: &actions::Rename, _, _| {}))
             .on_action(cx.listener(|_, _: &actions::Properties, _, _| {}))
-            .on_action(cx.listener(|this, _: &RenameNext, _, cx| this.step_rename(true, cx)))
-            .on_action(cx.listener(|this, _: &RenamePrevious, _, cx| this.step_rename(false, cx)))
+            .on_action(cx.listener(|this, _: &RenameNext, _, cx| this.step_rename(Step::Next, cx)))
+            .on_action(cx.listener(|this, _: &RenamePrevious, _, cx| this.step_rename(Step::Previous, cx)))
             .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 let key = event.keystroke.key.as_str();
                 if key == "escape" {
-                    this.finish_rename(false, cx);
+                    this.finish_rename(Finish::Cancel, cx);
                     cx.stop_propagation();
                     return;
                 }

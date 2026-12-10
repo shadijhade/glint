@@ -235,17 +235,8 @@ impl TimeMachineModel {
         self.shown.contains(&tab)
     }
 
-    /// Turns Time Machine on or off for `tab` in `folder`. Turning off drops cached moments and entries.
-    pub fn set(&mut self, tab: TabId, on: bool, folder: Option<String>, cx: &mut Context<Self>) {
-        if !on {
-            let removed = self.shown.remove(&tab);
-            let dropped = self.tabs.remove(&tab).is_some();
-            self.caches.remove(&tab);
-            if removed || dropped {
-                cx.notify();
-            }
-            return;
-        }
+    /// Turns Time Machine on for `tab` in `folder` (none when the tab is gone, and nothing is shown).
+    pub fn show(&mut self, tab: TabId, folder: Option<String>, cx: &mut Context<Self>) {
         let Some(folder) = folder.filter(|p| is_folder_path(p)) else {
             return;
         };
@@ -253,10 +244,23 @@ impl TimeMachineModel {
         self.load_folder(tab, folder, cx);
     }
 
-    /// Toggles Time Machine for `tab`.
+    /// Turns Time Machine off for `tab`, dropping its cached moments and entries.
+    pub fn hide(&mut self, tab: TabId, cx: &mut Context<Self>) {
+        let removed = self.shown.remove(&tab);
+        let dropped = self.tabs.remove(&tab).is_some();
+        self.caches.remove(&tab);
+        if removed || dropped {
+            cx.notify();
+        }
+    }
+
+    /// Toggles Time Machine for `tab`, in `folder` when it is turned on.
     pub fn toggle(&mut self, tab: TabId, folder: Option<String>, cx: &mut Context<Self>) {
-        let on = !self.shows(tab);
-        self.set(tab, on, folder, cx);
+        if self.shows(tab) {
+            self.hide(tab, cx);
+        } else {
+            self.show(tab, folder, cx);
+        }
     }
 
     fn load_folder(&mut self, tab: TabId, folder: String, cx: &mut Context<Self>) {
@@ -676,12 +680,16 @@ pub fn visible(cx: &App, tab: TabId) -> bool {
     shows(cx, tab) && explorer(cx).read(cx).tab(tab).is_some_and(Tab::shows_a_folder)
 }
 
-/// Shows or hides Time Machine for `tab`.
+/// Shows Time Machine for `tab` when `on`, else hides it.
 pub fn set(cx: &mut App, tab: TabId, on: bool) {
-    // Time Machine keeps the folder as text.
-    let folder = explorer(cx).read(cx).tab(tab).map(|t| t.location.text().into_owned());
     let model = shared(cx);
-    model.update(cx, |m, cx| m.set(tab, on, folder, cx));
+    if on {
+        // Time Machine keeps the folder as text.
+        let folder = explorer(cx).read(cx).tab(tab).map(|t| t.location.text().into_owned());
+        model.update(cx, |m, cx| m.show(tab, folder, cx));
+    } else {
+        model.update(cx, |m, cx| m.hide(tab, cx));
+    }
 }
 
 /// Toggles Time Machine for `tab`.

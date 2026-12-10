@@ -305,7 +305,7 @@ fn a_source_still_at_work_is_told_nobody_listens_once_time_machine_is_off_or_els
     assert_eq!(sink(late()), ControlFlow::Continue(()));
     visual.run_until_parked();
     model(&mut visual).update(&mut visual, |model, cx| {
-        model.set(tab, true, Some("C:\\Other".into()), cx);
+        model.show(tab, Some("C:\\Other".into()), cx);
     });
     visual.run_until_parked();
     assert_eq!(

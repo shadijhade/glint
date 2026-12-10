@@ -13,7 +13,7 @@ use super::tile::Handler;
 use super::{FileGrid, keys};
 use crate::actions::{OpenInNewTab, OpenItem, Properties, Rename};
 use crate::components::file_list::{
-    RENAME_CONTEXT, RenameNext, RenamePrevious, ensure_rename_keys_bound, selection_end,
+    Finish, RENAME_CONTEXT, RenameNext, RenamePrevious, Step, ensure_rename_keys_bound, selection_end,
 };
 use crate::kit::prelude::*;
 use crate::kit::take_focus_back;
@@ -37,10 +37,10 @@ pub(super) struct RenameBox {
 pub(super) struct RenameView {
     pub path: PathBuf,
     pub state: Entity<TextareaState>,
-    /// Enter (or a click elsewhere) says `true`, Escape `false`.
-    pub on_finish: Handler<bool>,
-    /// Tab says `true` (the next tile), Shift+Tab `false` (the previous).
-    pub on_step: Handler<bool>,
+    /// Enter (or a click elsewhere) commits, Escape cancels.
+    pub on_finish: Handler<Finish>,
+    /// Tab goes on to the next tile, Shift+Tab to the one before.
+    pub on_step: Handler<Step>,
 }
 
 impl FileGrid {
@@ -61,7 +61,7 @@ impl FileGrid {
             |this, input, event: &InputEvent, window, cx| match event {
                 // Shift+Enter has added a line break, which no name has: it comes out again, and the box stays.
                 InputEvent::PressEnter { shift: true, .. } => drop_line_breaks(input, window, cx),
-                InputEvent::PressEnter { .. } | InputEvent::Blur => this.finish_rename(true, cx),
+                InputEvent::PressEnter { .. } | InputEvent::Blur => this.finish_rename(Finish::Commit, cx),
                 _ => {}
             },
         );
@@ -92,7 +92,7 @@ impl FileGrid {
 
     /// Enter or leaving the box renames to what is typed; Escape cancels. Says it once, to the explorer's
     /// rename part, which closes the box (`Tab::renaming`) whatever comes of it.
-    pub(super) fn finish_rename(&mut self, commit: bool, cx: &mut Context<Self>) {
+    pub(super) fn finish_rename(&mut self, finish: Finish, cx: &mut Context<Self>) {
         let tab = self.explorer.read(cx).pane_tab_id(self.pane);
         let busy = self.explorer.read(cx).rename_busy(tab);
         let Some(rename) = self.rename.as_mut() else { return };
@@ -102,25 +102,22 @@ impl FileGrid {
         rename.done = true;
         // Pasted text can hold line breaks too.
         let name = without_line_breaks(&rename.state.read(cx).value());
-        self.explorer.update(cx, |explorer, cx| {
-            if commit {
-                explorer.commit_rename_in(tab, &name, cx).detach();
-            } else {
-                explorer.cancel_rename_in(tab, cx);
-            }
+        self.explorer.update(cx, |explorer, cx| match finish {
+            Finish::Commit => explorer.commit_rename_in(tab, &name, cx).detach(),
+            Finish::Cancel => explorer.cancel_rename_in(tab, cx),
         });
     }
 
-    /// Tab (`forward`) or Shift+Tab: renames to what is typed and opens the box on the next or previous tile, in
-    /// the order the grid shows. When the rename fails the box stays, with its error (the explorer's rename part).
-    pub(super) fn step_rename(&mut self, forward: bool, cx: &mut Context<Self>) {
+    /// Tab or Shift+Tab: renames to what is typed and opens the box on the next or previous tile, in the order the
+    /// grid shows. When the rename fails the box stays, with its error (the explorer's rename part).
+    pub(super) fn step_rename(&mut self, step: Step, cx: &mut Context<Self>) {
         let Some(rename) = self.rename.as_ref().filter(|rename| !rename.done) else {
             return;
         };
         let name = without_line_breaks(&rename.state.read(cx).value());
         let tab = self.explorer.read(cx).pane_tab_id(self.pane);
         self.explorer.update(cx, |explorer, cx| {
-            explorer.step_rename_in(tab, &name, forward, cx).detach();
+            explorer.step_rename_in(tab, &name, step == Step::Next, cx).detach();
         });
     }
 
@@ -152,8 +149,8 @@ impl FileGrid {
         Some(RenameView {
             path: rename.path.clone(),
             state: rename.state.clone(),
-            on_finish: super::handler(cx, |this, commit: &bool, _, cx| this.finish_rename(*commit, cx)),
-            on_step: super::handler(cx, |this, forward: &bool, _, cx| this.step_rename(*forward, cx)),
+            on_finish: super::handler(cx, |this, finish: &Finish, _, cx| this.finish_rename(*finish, cx)),
+            on_step: super::handler(cx, |this, step: &Step, _, cx| this.step_rename(*step, cx)),
         })
     }
 
@@ -213,16 +210,16 @@ pub(super) fn box_element(view: &RenameView, t: &theme::Tokens) -> AnyElement {
         .on_mouse_up(MouseButton::Right, |_, _, cx| cx.stop_propagation())
         // Enter is also passed on, and would run the grid's own Enter (open the item under the old name); the
         // box takes these keys and nothing above it does.
-        .on_action(move |_: &OpenItem, window, cx| commit(&true, window, cx))
+        .on_action(move |_: &OpenItem, window, cx| commit(&Finish::Commit, window, cx))
         .on_action(|_: &OpenInNewTab, _, _| {})
         .on_action(|_: &Rename, _, _| {})
         .on_action(|_: &Properties, _, _| {})
-        .on_action(move |_: &RenameNext, window, cx| next(&true, window, cx))
-        .on_action(move |_: &RenamePrevious, window, cx| previous(&false, window, cx))
+        .on_action(move |_: &RenameNext, window, cx| next(&Step::Next, window, cx))
+        .on_action(move |_: &RenamePrevious, window, cx| previous(&Step::Previous, window, cx))
         .capture_key_down(move |event: &KeyDownEvent, window, cx| {
             let keystroke = &event.keystroke;
             if keystroke.key == "escape" {
-                cancel(&false, window, cx);
+                cancel(&Finish::Cancel, window, cx);
                 cx.stop_propagation();
             } else if keys::refuses_in_name(keystroke) {
                 cx.stop_propagation();
