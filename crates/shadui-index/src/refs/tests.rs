@@ -117,6 +117,21 @@ fn a_record_is_named_by_its_file_id() {
     assert_eq!(ids.label(number + 1), format!("record {}", number + 1));
 }
 
+/// A number given back is the next one a new file takes, with a higher sequence number. One without its record
+/// can't be given out, and stops the run rather than be dropped without a trace.
+#[test]
+#[should_panic(expected = "each with its record")]
+fn a_number_given_back_is_taken_next_and_never_dropped_quietly() {
+    let mut ids = Ids::with_root(1);
+    let first = ids.number(7);
+    ids.give_back(first);
+    assert_eq!((ids.number(8), ids.seq(first)), (first, FIRST_SEQ + 1));
+    // `give_back` and `decode` never give back a number past the records made.
+    let past = first + 10;
+    ids.free.push(past);
+    ids.number(9);
+}
+
 /// A file whose folder can't be read fails, so the engine leaves its record as it is rather than take it out of
 /// its folder; one the journal named isn't asked about.
 #[test]

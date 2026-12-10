@@ -93,6 +93,12 @@ impl Ids {
     }
 
     /// The record number for `id`, assigned if it has none yet: one given back, or else a new one.
+    ///
+    /// # Panics
+    ///
+    /// If a number given back has no record. Only `give_back` and `decode` give numbers back, each one it holds, and
+    /// records are never taken away. Taking a new number instead would drop that one without a trace, and hide the
+    /// bug from the tests and the fuzzer.
     pub(crate) fn number(&mut self, id: u128) -> u32 {
         if id == self.root {
             return ROOT;
@@ -100,11 +106,10 @@ impl Ids {
         if let Some(&n) = self.numbers.get(&id) {
             return n;
         }
-        let given_back = self
-            .free
-            .pop()
-            .and_then(|n| Some((n, self.by_record.get_mut(slot(n)?)?)));
-        let n = if let Some((n, held)) = given_back {
+        let n = if let Some(n) = self.free.pop() {
+            let held = slot(n)
+                .and_then(|at| self.by_record.get_mut(at))
+                .expect("a number is given back only by `give_back` and `decode`, each with its record");
             *held = id;
             n
         } else {
