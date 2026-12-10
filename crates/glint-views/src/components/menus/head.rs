@@ -5,8 +5,9 @@
 
 use super::event::MenuEvent;
 use super::spec::{Badge, Head, HeadPicture, Run, Task, Tone};
+use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
-use crate::{i18n, t};
+use crate::t;
 use glint_model::aware::{Inside, Probed, Signer, Verdict};
 use glint_model::entries::{CloudState, FileEntry, attr, cloud_state, is_hidden};
 use glint_model::file_types::{kind_of, type_label};
@@ -53,25 +54,18 @@ pub fn folder_head(name: SharedString, items: Option<usize>) -> Head {
 /// items it shows, then how much of it is developer junk.
 #[must_use]
 pub fn folder_head_with(name: SharedString, items: Option<usize>, probed: Option<&Probed>) -> Head {
-    let mut line: SharedString = items.map(|n| plural(n, "item").into()).unwrap_or_default();
+    let mut parts: Vec<String> = items.map(|n| plural(n, "item")).into_iter().collect();
     if let Some(inside) = probed
         .and_then(|probed| probed.inside)
         .filter(|inside| inside.done && inside.bytes > 0)
     {
-        let size = format_size(inside.bytes);
-        line = if line.is_empty() {
-            size.into()
-        } else {
-            format!("{line} · {size}").into()
-        };
-        if let Some(junk) = junk_part(inside) {
-            line = format!("{line} · {junk}").into();
-        }
+        parts.push(format_size(inside.bytes));
+        parts.extend(junk_part(inside));
     }
     Head {
         title: name,
         picture: HeadPicture::Folder,
-        line,
+        line: i18n::join(&parts, Separator::Dot).into(),
         badges: Vec::new(),
         changed: None,
     }
@@ -124,7 +118,7 @@ fn folder_line(probed: Option<&Probed>) -> String {
         }
         parts.extend(junk_part(inside));
     }
-    parts.join(" · ")
+    i18n::join(&parts, Separator::Dot)
 }
 
 /// How much of a counted folder is developer junk, in the words of Clean up's header ("2.1 GB of developer
@@ -153,7 +147,7 @@ fn file_line(entry: &FileEntry, probed: Option<&Probed>) -> String {
             parts.push(plural(usize_from_u64(u64::from(pages)), "page"));
         }
     }
-    parts.join(" · ")
+    i18n::join(&parts, Separator::Dot)
 }
 
 fn many(targets: &[FileEntry]) -> Head {
@@ -167,14 +161,14 @@ fn many(targets: &[FileEntry]) -> Head {
     if folders > 0 {
         counts.push(plural(folders, "folder"));
     }
-    let mut line = i18n::list(&counts);
+    let mut parts = vec![i18n::list(&counts)];
     if files > 0 {
-        line = format!("{line} · {}", format_size(bytes));
+        parts.push(format_size(bytes));
     }
     Head {
         title: plural(targets.len(), "item").into(),
         picture: HeadPicture::Several,
-        line: line.into(),
+        line: i18n::join(&parts, Separator::Dot).into(),
         badges: Vec::new(),
         changed: None,
     }

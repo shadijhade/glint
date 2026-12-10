@@ -541,6 +541,38 @@ fn a_folders_head_shows_enough_developer_junk_after_its_size_in_clean_ups_words(
     );
 }
 
+/// A head sets its facts apart with the separator its language words, not with one written in the code.
+#[test]
+fn a_heads_facts_are_set_apart_by_the_languages_separator() {
+    use glint_model::file_types::type_label;
+    use glint_model::format::{format_size, plural};
+    use glint_model::i18n::{Language, speaking};
+    let _guard = english();
+    // The pseudo-language words the catalog's "{line} · {part}" as "[{line} · {part} ·]".
+    let dotted = |parts: Vec<String>| {
+        parts
+            .into_iter()
+            .reduce(|line, part| format!("[{line} · {part} ·]"))
+            .unwrap_or_default()
+    };
+    let one = text("a.txt");
+    speaking(Language::Pseudo, || {
+        let size = format_size(3_435_973_837);
+        let junk = crate::t!("{size} of developer junk", size = format_size(2 * GB)).to_string();
+        let folder = crate::t!("Folder").to_string();
+        let (item, own) = folder_lines(&counted(2 * GB, true));
+        assert_eq!(
+            item,
+            dotted(vec![folder, plural(1204, "file"), size.clone(), junk.clone()])
+        );
+        assert_eq!(own, dotted(vec![plural(25, "item"), size, junk]));
+        let alone = line(&head_of(std::slice::from_ref(&one), None, &Extras::default()));
+        assert_eq!(alone, dotted(vec![type_label(&one), format_size(one.size)]));
+        let both = line(&head_of(&[one.clone(), text("b.txt")], None, &Extras::default()));
+        assert_eq!(both, dotted(vec![plural(2, "file"), format_size(2 * one.size)]));
+    });
+}
+
 #[test]
 fn a_folders_head_shows_no_developer_junk_with_none_too_little_or_before_it_is_counted() {
     let _guard = english();
