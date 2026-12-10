@@ -32,8 +32,8 @@ pub(super) struct Scrolled<'a> {
     /// The scroll position.
     pub top: f32,
     pub body_height: f32,
-    /// The square a thumbnail fits in, and the window's device pixels per CSS pixel.
-    pub css_box: f32,
+    /// The square a thumbnail fits in, in logical pixels, and the window's device pixels per logical pixel.
+    pub square: f32,
     pub scale: f32,
 }
 
@@ -63,7 +63,7 @@ impl ScrollAhead {
             layout,
             top,
             body_height,
-            css_box,
+            square,
             scale,
         } = at;
         let moved = top - self.top;
@@ -121,7 +121,7 @@ impl ScrollAhead {
         };
         let wants: Vec<Want> = nearest_first
             .filter_map(|i| rows.get(i))
-            .filter_map(|entry| Want::for_entry(entry, css_box, scale))
+            .filter_map(|entry| Want::for_entry(entry, square, scale))
             .take(MAX_AHEAD)
             .collect();
         if !wants.is_empty() {
@@ -147,8 +147,8 @@ impl ScrollAhead {
 }
 
 /// What the grid shows, as a number: another one means the scroll position says nothing about direction.
-pub(super) fn context_of(lane: &str, view_key: &str, items: usize, cols: usize, css_box: f32, scale: f32) -> u64 {
+pub(super) fn context_of(lane: &str, view_key: &str, items: usize, cols: usize, square: f32, scale: f32) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    (lane, view_key, items, cols, css_box.to_bits(), scale.to_bits()).hash(&mut hasher);
+    (lane, view_key, items, cols, square.to_bits(), scale.to_bits()).hash(&mut hasher);
     hasher.finish()
 }

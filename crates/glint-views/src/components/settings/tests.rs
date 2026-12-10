@@ -268,7 +268,7 @@ pub fn open_settings(
 ///
 /// # Panics
 ///
-/// When `done` is still false after 200 rounds of 5 ms.
+/// As [`testing::settle`]: when `done` is still false after a minute.
 #[track_caller]
 pub fn settle(cx: &mut VisualTestContext, done: impl FnMut(&mut VisualTestContext) -> bool) {
     testing::settle(cx, "Settings' state", done);

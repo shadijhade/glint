@@ -50,7 +50,7 @@ const NEXT_WIDTH: f32 = 16.;
 /// away (the two at the sides kept their widths, and the tab's own column was left with nothing).
 const CENTER_WIDTH: f32 = 18.;
 
-/// The inspector's thumbnail square, in CSS pixels.
+/// The inspector's thumbnail square, in logical pixels.
 const THUMB: f32 = 96.;
 
 /// The row the pointer rests on: the wait before its item is looked at ahead (`aware::rest_on`).

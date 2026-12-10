@@ -320,7 +320,7 @@ pub(crate) struct Frame {
     pub tab: TabId,
     pub inside: InsideInfo,
     /// Small pictures in the icon cell (Settings' "list thumbnails"), the tab they are asked for, the square
-    /// they fit in (CSS pixels: one rem) and the window's device pixels per CSS pixel.
+    /// they fit in (logical pixels: one rem) and the window's device pixels per logical pixel.
     pub thumbnails: bool,
     pub lane: String,
     pub box_px: f32,

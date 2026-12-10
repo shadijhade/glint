@@ -20,7 +20,7 @@ use std::rc::Rc;
 /// A line of the results is this tall (a picture's thumbnail fits). Every line is, so the list is virtualized: it can
 /// hold 5,000.
 const ROW: Rems = rems(3.);
-/// A thumbnail's square, CSS pixels.
+/// A thumbnail's square, in logical pixels.
 const THUMB: f32 = 40.;
 /// Lines past the ones on screen whose thumbnails are asked for early.
 const OVERSCAN: usize = 8;

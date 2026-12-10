@@ -1,18 +1,13 @@
 //! Tags for files and folders: the dots a row shows, and the "Edit tags…" dialog.
 //!
 //! - [`COLOR_TAGS`], [`tag_color`]: the color tags, and a tag's color.
-//! - [`tag_dots`]: an element for the file list to put in a row.
+//! - [`tag_dots`]: a row's tags as dots, for the list and the grid.
 //! - [`Tags::recent`]: the tags used lately (see the note on [`Tags`]).
-//! - [`set_tags`]: tags the items, words a failure, tells [`TagsChanged`].
+//! - [`set_tags`], [`set_marks`]: change the tags or marks of items, word a failure, tell [`TagsChanged`].
 //! - [`open`] and `dialog::TagsDialog`: "Edit tags…".
 //!
-//! Where core is called: [`Backend`] has the calls (`tags_read`, `tags_set`, and for marks `marks_read`, `marks_set`)
-//! so tests inject a fake.
-//!
-//! The menus emit `MenuEvent::EditTags { paths }`: call
-//! `dialogs::tags::open(window, cx, paths)`. Whoever draws tag dots in the file list reads the tags itself
-//! (`glint_core::tags::tags_read`, a batch of the rows on screen) and subscribes to the [`TagsChanged`] event of
-//! [`hub`] to read the changed paths again.
+//! Core is called through [`Backend`] (`tags_read`, `tags_set`, and for marks `marks_read`, `marks_set`), so tests
+//! give a fake.
 
 use crate::explorer::tags::{Backend, Fut, Tags, TagsChanged, has_tag, hub};
 use crate::explorer::{self, UndoAction, UndoId};
@@ -59,8 +54,8 @@ pub fn tag_color(tag: &str) -> Hsla {
     if let Some((_, hex)) = COLOR_TAGS.iter().find(|(name, _)| name.to_lowercase() == lower) {
         return rgb(*hex).into();
     }
-    // JS: `hash = (hash * 31 + ch.charCodeAt(0)) | 0` over the code points. charCodeAt(0) is the first UTF-16
-    // unit (the high surrogate for a character outside the BMP), and `| 0` wraps at 32 bits.
+    // hash × 31 + each character's first UTF-16 unit (the high surrogate for one outside the Basic Multilingual
+    // Plane), wrapping at 32 bits: the hash earlier versions colored tags by, so a tag keeps its color.
     let mut hash: i32 = 0;
     for ch in lower.chars() {
         let mut units = [0u16; 2];
@@ -127,7 +122,8 @@ pub fn offered(recent: &[String], labels: &[glint_model::marks::Label]) -> Vec<S
 }
 
 /// A row's tags as small colored dots: up to five, named for a screen reader and in a tooltip. `None` for no tags. `id`
-/// must be unique among the elements of the window (a row's index, say).
+/// must be unique among the elements of the window (a row's index, say). The views read the tags they give it through
+/// `row_facts`, and again on [`TagsChanged`].
 pub fn tag_dots(id: impl Into<ElementId>, tags: &[String], cx: &App) -> Option<impl IntoElement> {
     if tags.is_empty() {
         return None;

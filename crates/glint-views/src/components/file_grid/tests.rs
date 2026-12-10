@@ -495,7 +495,7 @@ fn thumbnails_are_asked_for_files_only_at_the_tile_size_and_drawn_when_they_arri
     let mut env = env(cx, &disk(0), fake.clone());
     // The test window has its own scale (device pixels to one): sizes are asked for in device pixels.
     let scale = env.visual.update(|window, _| window.scale_factor());
-    let step = |css: f32| glint_model::grid::thumb_step(css, scale);
+    let step = |square: f32| glint_model::grid::thumb_step(square, scale);
     env.settle(|env| env.service.read_with(&env.visual, |t, _| t.held_count() >= 1));
     let asked: Vec<_> = fake
         .asked

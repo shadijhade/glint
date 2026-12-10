@@ -329,9 +329,9 @@ pub struct Inputs {
     pub now: i64,
     /// The selected items, in the order the rows show them.
     pub chosen_entries: Vec<FileEntry>,
-    /// The selected paths, in the order they were selected (`[...t.selection]`).
+    /// The selected paths, in the order they were selected.
     pub selected: Vec<PathBuf>,
-    /// The item the keyboard is on (`t.focus`), as text.
+    /// The item the keyboard is on, as text.
     pub focus_path: Option<String>,
     /// The folder open in the other pane, when things can be copied or moved into it.
     pub other_pane: Option<Location>,
@@ -341,16 +341,16 @@ pub struct Inputs {
     pub files_on_clipboard: bool,
     /// The two files Ctrl+M compares: path and name, left then right.
     pub pair: Option<((String, String), (String, String))>,
-    /// The file an archive in the tab is in, when the tab is inside one (`archive.outer`).
+    /// The archive file on disk the tab is in, when the tab is inside an archive (the outer one when archives nest).
     pub archive_outer: Option<PathBuf>,
-    /// Saved searches (`savedSearches`).
+    /// Saved searches.
     pub saved_searches: Vec<SavedSearch>,
     /// Named workspaces: id, name, and whether the window shows that layout now.
     pub workspaces: Vec<(String, String, bool)>,
     /// The editors and terminals found on this PC (read in the background).
     pub openers: Vec<Opener>,
-    /// The tab is at the top of an archive file on disk (the archive's path is the tab's and its own outer), and
-    /// whether that format holds one file only (`SINGLE_FILE`): what "Extract all" is offered for.
+    /// The archive file on disk the tab is at the top of (not an archive inside another), and whether its format
+    /// holds one file only: what "Extract all" is offered for.
     pub archive_top: Option<ArchiveTop>,
     /// File Explorer's New menu kinds on this PC: extension with its dot, and name.
     pub new_kinds: Vec<(String, String)>,
@@ -359,9 +359,9 @@ pub struct Inputs {
 /// The archive file a tab is at the top of.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ArchiveTop {
-    /// The archive file on disk (`archive.outer`).
+    /// The archive file on disk.
     pub outer: PathBuf,
-    /// Its format holds a single file (`SINGLE_FILE.includes(archive.format)`).
+    /// Its format holds a single file ([`SINGLE_FILE`](glint_model::archives::SINGLE_FILE): gz, xz and the like).
     pub single_file: bool,
 }
 

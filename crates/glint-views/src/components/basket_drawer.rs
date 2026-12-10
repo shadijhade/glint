@@ -46,7 +46,7 @@ const CONTEXT: &str = "BasketDrawer";
 const ROW: f32 = 11.;
 /// How many rows the drawer shows before it scrolls.
 const MOST_ROWS: usize = 6;
-/// The size of a row's picture, in CSS pixels. Small on purpose: thumbnails the service makes for it are tiny.
+/// The size of a row's picture, in logical pixels. Small on purpose: thumbnails the service makes for it are tiny.
 const PICTURE: f32 = 32.;
 /// The pointer moving this far (squared, in pixels) with the button down starts a drag out.
 const DRAG_SQUARED: f32 = 36.;

@@ -164,25 +164,25 @@ pub struct Want {
     pub cached_only: bool,
     /// The size to ask for, in device pixels (`glint_model::grid::thumb_step`).
     pub step: u32,
-    /// The square it fits in, CSS pixels: a stand-in from another size must not be far smaller.
-    pub css_box: f32,
+    /// The square it fits in, in logical pixels: a stand-in from another size must not be far smaller.
+    pub square: f32,
     /// An SVG file the service draws itself instead of asking Windows ([`is_vector`]).
     pub vector: bool,
 }
 
 impl Want {
-    /// What a tile of `css_box` pixels (at a window `scale` of device pixels to one) asks for `entry`; `None` for what
-    /// has no thumbnail to ask for: a folder, an item in an archive Glint can't read (locked) or one that only lists,
-    /// and an item whose path isn't Unicode.
+    /// What a tile of `square` logical pixels (at a window `scale` of device pixels to one) asks for `entry`;
+    /// `None` for what has no thumbnail to ask for: a folder, an item in an archive Glint can't read (locked) or one
+    /// that only lists, and an item whose path isn't Unicode.
     #[must_use]
-    pub fn for_entry(entry: &FileEntry, css_box: f32, scale: f32) -> Option<Want> {
+    pub fn for_entry(entry: &FileEntry, square: f32, scale: f32) -> Option<Want> {
         Some(Want {
             path: picture_path(entry)?.to_owned(),
             modified: entry.modified,
             bytes: entry.size,
             cached_only: is_online_only(entry),
-            step: thumb_step(css_box, scale),
-            css_box,
+            step: thumb_step(square, scale),
+            square,
             vector: is_vector(entry),
         })
     }
@@ -265,8 +265,8 @@ struct Held {
     image: Option<Arc<RenderImage>>,
     /// The picture's size in device pixels.
     px: (u32, u32),
-    /// The CSS square it was asked for.
-    css_box: f32,
+    /// The square it was asked for, in logical pixels.
+    square: f32,
     cost: usize,
 }
 
@@ -603,7 +603,7 @@ impl Thumbnails {
             seq,
             ahead,
         });
-        let css_box = want.css_box;
+        let square = want.square;
         cx.spawn(async move |this, cx| {
             let answer = running.await;
             // The pixels are copied into the picture off the UI thread.
@@ -614,7 +614,7 @@ impl Thumbnails {
                     Ok::<_, CallError>((Header::of(&thumb), thumb.pixels.as_deref().and_then(picture)))
                 })
                 .await;
-            this.update(cx, |this, cx| this.answered(key, seq, css_box, decoded, cx))
+            this.update(cx, |this, cx| this.answered(key, seq, square, decoded, cx))
                 .ok();
         })
         .detach();
@@ -624,7 +624,7 @@ impl Thumbnails {
     fn draw(&mut self, key: Key, want: &Want, cx: &mut Context<Self>) {
         self.drawing.insert(key.clone());
         let renderer = cx.svg_renderer();
-        let (path, step, css_box) = (want.path.clone(), want.step, want.css_box);
+        let (path, step, square) = (want.path.clone(), want.step, want.square);
         cx.spawn(async move |this, cx| {
             let drawn = cx
                 .background_executor()
@@ -634,7 +634,7 @@ impl Thumbnails {
                 this.drawing.remove(&key);
                 // A drawing that failed keeps the file's icon.
                 if !this.held.contains(&key) {
-                    this.hold(key, drawn, css_box);
+                    this.hold(key, drawn, square);
                 }
                 this.evict();
                 this.arrived(cx);
@@ -648,7 +648,7 @@ impl Thumbnails {
         &mut self,
         key: Key,
         seq: u32,
-        css_box: f32,
+        square: f32,
         answer: Result<(Header, Option<Arc<RenderImage>>), CallError>,
         cx: &mut Context<Self>,
     ) {
@@ -661,7 +661,7 @@ impl Thumbnails {
                 // A file with no thumbnail yet (online-only, or its handler timed out) is asked again next time
                 // it is shown.
                 if !self.held.contains(&key) && (image.is_some() || header.lasting) {
-                    self.hold(key, image, css_box);
+                    self.hold(key, image, square);
                 }
             }
             Err(error) => {
@@ -687,7 +687,7 @@ impl Thumbnails {
                     }
                 } else {
                     // A thumbnail that failed isn't asked for again.
-                    self.hold(key, None, css_box);
+                    self.hold(key, None, square);
                 }
             }
         }
@@ -714,7 +714,7 @@ impl Thumbnails {
     }
 
     /// Keeps a picture (`hold`), as the file's latest.
-    fn hold(&mut self, key: Key, image: Option<Arc<RenderImage>>, css_box: f32) {
+    fn hold(&mut self, key: Key, image: Option<Arc<RenderImage>>, square: f32) {
         let px = image.as_deref().map_or((0, 0), pixels_of);
         let bytes = (px.0 as usize).saturating_mul(px.1 as usize).saturating_mul(4);
         let cost = if bytes == 0 { NONE_COST } else { bytes };
@@ -730,7 +730,7 @@ impl Thumbnails {
                 since,
                 image,
                 px,
-                css_box,
+                square,
                 cost,
             },
         ) {
@@ -762,26 +762,26 @@ impl Thumbnails {
         std::mem::take(&mut self.evicted)
     }
 
-    /// What a tile of `css_box` pixels draws for `entry` at a window `scale` (device pixels to one): this
+    /// What a tile of `square` logical pixels draws for `entry` at a window `scale` (device pixels to one): this
     /// size's picture, else another size's as a stand-in while it comes (unless far smaller), else the icon.
     #[must_use]
-    pub fn look(&self, entry: &FileEntry, css_box: f32, scale: f32) -> Look {
-        self.look_at(entry, css_box, scale, false)
+    pub fn look(&self, entry: &FileEntry, square: f32, scale: f32) -> Look {
+        self.look_at(entry, square, scale, false)
     }
 
     /// [`Thumbnails::look`], with a file's first picture fading in for a moment after it comes ([`Drawn::shown`]
     /// under 1). The view that draws it must keep drawing while [`Look::arriving`] says so
     /// (`window.request_animation_frame()`), or the picture would stay half there.
     #[must_use]
-    pub fn look_arriving(&self, entry: &FileEntry, css_box: f32, scale: f32) -> Look {
-        self.look_at(entry, css_box, scale, true)
+    pub fn look_arriving(&self, entry: &FileEntry, square: f32, scale: f32) -> Look {
+        self.look_at(entry, square, scale, true)
     }
 
-    fn look_at(&self, entry: &FileEntry, css_box: f32, scale: f32, arriving: bool) -> Look {
+    fn look_at(&self, entry: &FileEntry, square: f32, scale: f32, arriving: bool) -> Look {
         let Some(text) = picture_path(entry) else {
             return Look::Icon;
         };
-        let step = thumb_step(css_box, scale);
+        let step = thumb_step(square, scale);
         let cloud = is_online_only(entry);
         LOWERED.with_borrow_mut(|path| {
             lower_into(text, path);
@@ -801,7 +801,7 @@ impl Thumbnails {
                     ..
                 }) => {
                     let (w, h) = (nearest_f32(px.0) / scale, nearest_f32(px.1) / scale);
-                    let (width, height) = fit(w, h, css_box, css_box, false);
+                    let (width, height) = fit(w, h, square, square, false);
                     let shown = match since.filter(|_| arriving) {
                         Some(since) => (since.elapsed().as_secs_f32() / ARRIVE.as_secs_f32()).min(1.),
                         None => 1.,
@@ -815,12 +815,12 @@ impl Thumbnails {
                 }
                 // It has none, for good: the icon.
                 Some(Held { image: None, .. }) => Look::Icon,
-                None => self.stand_in(key.path, css_box, scale),
+                None => self.stand_in(key.path, square, scale),
             }
         })
     }
 
-    fn stand_in(&self, path: &str, css_box: f32, scale: f32) -> Look {
+    fn stand_in(&self, path: &str, square: f32, scale: f32) -> Look {
         let Some(latest) = self.latest.get_by::<str>(path) else {
             return Look::Icon;
         };
@@ -829,11 +829,11 @@ impl Thumbnails {
             Some(Held {
                 image: Some(image),
                 px,
-                css_box: asked,
+                square: asked,
                 ..
-            }) if asked * 4.0 >= css_box => {
+            }) if asked * 4.0 >= square => {
                 let (w, h) = (nearest_f32(px.0) / scale, nearest_f32(px.1) / scale);
-                let (width, height) = fit(w, h, *asked, css_box, true);
+                let (width, height) = fit(w, h, *asked, square, true);
                 Look::StandIn(Drawn {
                     image: image.clone(),
                     width,

@@ -232,7 +232,7 @@ impl FileGrid {
                 layout: m.layout,
                 top: scroll_top,
                 body_height: m.body_height,
-                css_box: m.tile.thumb,
+                square: m.tile.thumb,
                 scale: m.scale,
             },
             cx,

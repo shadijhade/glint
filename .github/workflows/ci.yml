@@ -171,7 +171,7 @@ jobs:
         with:
           workspaces: ". -> target/ui"
 
-      # glint-ui is left out until its updater's doc warnings are fixed, and glint has only main.rs.
+      # Every crate, private items included, so a broken link in crate-private docs fails too.
       - name: Docs with warnings denied
         env:
           RUSTDOCFLAGS: -D warnings

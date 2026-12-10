@@ -85,7 +85,7 @@ fn want(path: &str) -> Want {
         bytes: 2,
         cached_only: false,
         step: 96,
-        css_box: 96.0,
+        square: 96.0,
         vector: false,
     }
 }

@@ -42,12 +42,12 @@ fn a_path_is_found_in_any_case_among_the_spellings_it_was_met_in() {
 }
 
 #[test]
-fn dimensions_and_durations_read_as_the_web_wrote_them() {
+fn dimensions_and_durations_read_as_people_write_them() {
     assert_eq!(dimensions_text(&facts(1920, 1080, 0.)), "1920 × 1080");
     assert_eq!(
         dimensions_text(&facts(0, 1080, 0.)),
         "",
-        "a zero is falsy in the web's test"
+        "a side that is zero is unknown, so nothing is said"
     );
     assert_eq!(dimensions_text(&MediaFacts::default()), "");
     assert_eq!(duration_text(&facts(1, 1, 185.)), "3:05");

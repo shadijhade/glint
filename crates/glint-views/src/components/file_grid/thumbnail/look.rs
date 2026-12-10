@@ -2,7 +2,7 @@
 
 use super::{App, Arc, Div, FluentBuilder, Kind, ParentElement, Pixels, RenderImage, Styled, div, img, px, theme};
 
-/// A picture, sized for the square it goes in, in CSS pixels.
+/// A picture, sized for the square it goes in, in logical pixels.
 #[derive(Clone)]
 pub struct Drawn {
     pub image: Arc<RenderImage>,
@@ -36,7 +36,7 @@ impl Look {
     }
 }
 
-/// How big to draw a picture of `w` x `h` CSS pixels, asked for a `picture_box` square, in a `box_` square: one
+/// How big to draw a picture of `w` x `h` logical pixels, asked for a `picture_box` square, in a `box_` square: one
 /// device pixel to one, so a small one isn't blown up, except a stand-in from another size that filled its
 /// square: it fills this one, as the new one will (`fit`). `w` and `h` are the picture's natural size.
 #[must_use]

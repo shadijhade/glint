@@ -45,7 +45,7 @@ fn from_rgb([r, g, b]: [u8; 3]) -> Hsla {
     .into()
 }
 
-/// Glint's colors, named as the CSS variables are (`--muted-foreground` is `muted_foreground`).
+/// Glint's colors, by role.
 #[derive(Clone, Debug)]
 pub struct Tokens {
     /// Whether these are the dark set.
@@ -742,7 +742,7 @@ pub fn apply(cx: &mut App) {
 }
 
 /// Glint's tokens onto the colors gpui-component's controls read. Hover and pressed states are the
-/// translucent `accent` fill laid over the surface, as the CSS did with `hover:bg-accent`.
+/// translucent `accent` fill laid over the surface.
 fn map_colors(theme: &mut Theme, t: &Tokens, chrome: Hsla) {
     let hover = t.accent;
     let pressed = t.pressed;
