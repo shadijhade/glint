@@ -460,9 +460,10 @@ fn damaged_labels_never_panic_and_what_is_kept_is_valid() {
     }
     let file = file_of(&texts_first(&long));
     let mut pc = AppState::default();
-    import_settings(&mut pc, &file, &[Part::Labels], true);
+    let did = import_settings(&mut pc, &file, &[Part::Labels], true);
     let kept: Vec<(&str, u32)> = pc.settings.labels.iter().map(|l| (l.name.as_str(), l.color)).collect();
     assert_eq!(kept, [("Max", 0xff_ffff), ("neg", 0), ("Ok", 0)]);
+    assert_eq!(did, ["3 labels, 2 left out"], "one has no name, one a name too long");
     assert_eq!(pc.settings.labels[2].was, ["old"]);
     let mut pc = AppState::default();
     import_settings(
@@ -617,7 +618,7 @@ fn import_merges_chosen_parts_and_keeps_what_is_here() {
     let mut state = sample();
     // Only the chosen parts change.
     let did = import_settings(&mut state, &file, &[Part::Pinned], false);
-    assert_eq!(did, vec!["2 pinned".to_string()]);
+    assert_eq!(did, vec!["2 pinned, 1 left out".to_string()], "a number is no place");
     assert_eq!(
         state.pinned,
         vec![Location::from_path("C:\\Work"), Location::from_path("D:\\new")]
@@ -642,7 +643,7 @@ fn import_merges_chosen_parts_and_keeps_what_is_here() {
         2,
         "the same search in other letters isn't added twice"
     );
-    assert_eq!(did[1], "2 saved searches");
+    assert_eq!(did[1], "2 saved searches, 1 left out", "a search needs its words");
     assert_eq!(state.remotes.len(), 2, "an S3 bucket's connection isn't taken");
     assert_eq!(state.remotes[0].name, "A", "what's here is kept where both have it");
     let times: Vec<i64> = state.history.iter().map(|h| h.timestamp).collect();
@@ -656,7 +657,17 @@ fn import_merges_chosen_parts_and_keeps_what_is_here() {
     assert_eq!(state.visits.len(), 2);
     assert!(state.folder_views.contains_key("c:\\pics"));
     assert!(!state.folder_views.contains_key("c:\\noat"));
-    assert_eq!(did.last().map(String::as_str), Some("2 folders' views"));
+    assert_eq!(
+        did[2], "2 connections, 1 left out",
+        "Glint no longer has S3 connections"
+    );
+    assert_eq!(did[3], "2 searches in the history");
+    assert_eq!(did[4], "2 ranked folders, 1 left out", "a count is a number");
+    assert_eq!(
+        did.last().map(String::as_str),
+        Some("1 folders' views, 1 left out"),
+        "a view says when it was set"
+    );
 
     // Replacing starts from nothing.
     let did = import_settings(&mut state, &file, &[Part::Pinned, Part::Settings], true);
@@ -664,7 +675,7 @@ fn import_merges_chosen_parts_and_keeps_what_is_here() {
         state.pinned,
         vec![Location::from_path("c:\\work"), Location::from_path("D:\\new")]
     );
-    assert_eq!(did, vec!["settings".to_string(), "2 pinned".to_string()]);
+    assert_eq!(did, vec!["settings".to_string(), "2 pinned, 1 left out".to_string()]);
 }
 
 #[test]

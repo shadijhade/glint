@@ -234,7 +234,10 @@ impl Explorer {
                     .background_spawn(async move { glint_core::remote::smb::answers(&knocking) })
                     .await;
                 if answered {
-                    let _ = this.update(cx, |e, cx| e.reload(Some(id), cx).detach());
+                    // An explorer gone with its window has no tab to read again.
+                    if let Ok(reading) = this.update(cx, |e, cx| e.reload(Some(id), cx)) {
+                        reading.detach();
+                    }
                     return;
                 }
             }

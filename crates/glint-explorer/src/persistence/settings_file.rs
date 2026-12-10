@@ -1,6 +1,6 @@
 //! The settings file of Settings → About: what Export writes and what Import takes.
 
-use super::error::{ExportError, ExportFileError, ReadSettingsError, SettingsFileError};
+use super::error::{ExportError, ExportFileError, ReadSettingsError, SettingsFileError, SettingsPartError};
 use super::file::write_atomic;
 use glint_model::location::Location;
 use glint_model::marks::{Label, MAX_LABELS, label_of};
@@ -225,8 +225,12 @@ impl SettingsFile {
 
     /// How many of a part the file holds (for Settings, how many of its options are Glint settings).
     pub fn count_of(&self, part: Part) -> usize {
-        if part == Part::Settings {
-            return known_settings(self.part_value(part)).len();
+        // Options that can't be checked, as Glint's own settings don't encode, are all counted: Import then says
+        // why it took none.
+        if part == Part::Settings
+            && let Ok(known) = known_settings(self.part_value(part))
+        {
+            return known.len();
         }
         if part == Part::Labels {
             return match self.part_value(part) {
@@ -287,15 +291,29 @@ impl ValueKind {
     }
 }
 
+/// `settings` as the JSON object a settings file holds them in.
+///
+/// # Errors
+///
+/// When they can't be turned into JSON, or turn into JSON that isn't an object.
+fn settings_json(settings: &Settings) -> Result<Map<String, Value>, SettingsPartError> {
+    match serde_json::to_value(settings).map_err(SettingsPartError::Encode)? {
+        Value::Object(map) => Ok(map),
+        _ => Err(SettingsPartError::NotObject),
+    }
+}
+
 /// The options in the file that are Glint settings, each of the type its default has.
-fn known_settings(given: Option<&Value>) -> Map<String, Value> {
+///
+/// # Errors
+///
+/// When the default settings can't be turned into JSON to check the options against.
+fn known_settings(given: Option<&Value>) -> Result<Map<String, Value>, SettingsPartError> {
     let mut known = Map::new();
     let Some(Value::Object(given)) = given else {
-        return known;
+        return Ok(known);
     };
-    let Ok(Value::Object(defaults)) = serde_json::to_value(Settings::default()) else {
-        return known;
-    };
+    let defaults = settings_json(&Settings::default())?;
     for (key, fallback) in &defaults {
         let Some(value) = given.get(key) else { continue };
         let fits = fallback.is_null()
@@ -311,21 +329,56 @@ fn known_settings(given: Option<&Value>) -> Map<String, Value> {
             known.insert(key.clone(), value.clone());
         }
     }
-    known
+    Ok(known)
 }
 
-/// The objects of `value` (an array) that `keep` accepts, read as `T`.
-fn list<T: serde::de::DeserializeOwned>(value: Option<&Value>, keep: impl Fn(&Map<String, Value>) -> bool) -> Vec<T> {
+/// A part's entries that read, and how many others the file holds, which are left out.
+struct Entries<T> {
+    read: Vec<T>,
+    left_out: usize,
+}
+
+impl<T> Default for Entries<T> {
+    fn default() -> Self {
+        Entries {
+            read: Vec::new(),
+            left_out: 0,
+        }
+    }
+}
+
+impl<T> Entries<T> {
+    /// What taking the part did, in a few words ([`said`]).
+    fn said(&self, what: &str) -> String {
+        said(self.read.len(), what, self.left_out)
+    }
+}
+
+/// `count` of `what` were in the file, and `left_out` entries that don't read were left out, in a few words.
+fn said(count: usize, what: &str, left_out: usize) -> String {
+    match left_out {
+        0 => format!("{count} {what}"),
+        left_out => format!("{count} {what}, {left_out} left out"),
+    }
+}
+
+/// The objects of `value` (an array) that `keep` accepts, read as `T`, and how many of its entries are left out.
+fn list<T: serde::de::DeserializeOwned>(
+    value: Option<&Value>,
+    keep: impl Fn(&Map<String, Value>) -> bool,
+) -> Entries<T> {
     let Some(Value::Array(items)) = value else {
-        return Vec::new();
+        return Entries::default();
     };
-    items
+    let read: Vec<T> = items
         .iter()
         .filter_map(|item| match item {
             Value::Object(map) if keep(map) => serde_json::from_value(item.clone()).ok(),
             _ => None,
         })
-        .collect()
+        .collect();
+    let left_out = items.len() - read.len();
+    Entries { read, left_out }
 }
 
 fn is_str(map: &Map<String, Value>, key: &str) -> bool {
@@ -349,10 +402,11 @@ fn clean_name(value: &Value) -> Option<String> {
     fine.then(|| name.to_string())
 }
 
-/// The labels a file holds, each one valid, no two alike in any case, at most `MAX_LABELS`: the file is data.
-fn read_labels(value: Option<&Value>) -> Vec<Label> {
+/// The labels a file holds, each one valid, no two alike in any case, at most `MAX_LABELS`: the file is data. The
+/// others are left out.
+fn read_labels(value: Option<&Value>) -> Entries<Label> {
     let Some(Value::Array(items)) = value else {
-        return Vec::new();
+        return Entries::default();
     };
     let mut out: Vec<Label> = Vec::new();
     for item in items {
@@ -374,7 +428,8 @@ fn read_labels(value: Option<&Value>) -> Vec<Label> {
         };
         out.push(Label { name, color, was });
     }
-    out
+    let left_out = items.len() - out.len();
+    Entries { read: out, left_out }
 }
 
 /// `existing` (or nothing when replacing) followed by the `incoming` items that `is_new` says aren't there.
@@ -387,7 +442,8 @@ fn merged<T: Clone>(existing: &[T], replace: bool, incoming: &[T], is_new: impl 
 }
 
 /// Takes `parts` of a settings file: each added to what's in `state` (what's there kept where both have it), or
-/// replacing it. Returns what it did, in a few words each.
+/// replacing it. Returns what it did, in a few words each: how many of a part's entries were taken and how many
+/// were left out because they don't read, or why the Settings part wasn't taken.
 pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part], replace: bool) -> Vec<String> {
     let has = |p: Part| parts.contains(&p);
     let mut did = Vec::new();
@@ -398,8 +454,13 @@ pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part]
     let mut old_labels = None;
 
     if has(Part::Settings) {
-        old_labels = import_settings_part(state, file, replace, &labels_here);
-        did.push("settings".to_string());
+        match import_settings_part(state, file, replace, &labels_here) {
+            Ok(labels) => {
+                old_labels = labels;
+                did.push("settings".to_string());
+            }
+            Err(e) => did.push(format!("settings not taken: {e}")),
+        }
     }
     if has(Part::Labels) || old_labels.is_some() {
         did.extend(import_labels(
@@ -434,13 +495,18 @@ pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part]
 
 /// The Settings part: the file's settings laid over the current ones (or the defaults when replacing). Returns the
 /// labels an old file carried inside it.
+///
+/// # Errors
+///
+/// When Glint's settings can't be turned into JSON, or read back with the file's laid over them. The settings are
+/// left as they were then.
 fn import_settings_part(
     state: &mut AppState,
     file: &SettingsFile,
     replace: bool,
     labels_here: &[Label],
-) -> Option<Value> {
-    let mut known = known_settings(file.part_value(Part::Settings));
+) -> Result<Option<Value>, SettingsPartError> {
+    let mut known = known_settings(file.part_value(Part::Settings))?;
     let old_labels = known
         .remove("labels")
         .filter(|_| file.part_value(Part::Labels).is_none());
@@ -449,15 +515,12 @@ fn import_settings_part(
     } else {
         state.settings.clone()
     };
-    if let Ok(Value::Object(mut all)) = serde_json::to_value(&base) {
-        all.extend(known);
-        if let Ok(settings) = serde_json::from_value::<Settings>(Value::Object(all)) {
-            state.settings = settings;
-        }
-    }
+    let mut all = settings_json(&base)?;
+    all.extend(known);
+    state.settings = serde_json::from_value(Value::Object(all)).map_err(SettingsPartError::Decode)?;
     // The Settings part leaves the labels to the Labels part (or to an old file's own).
     state.settings.labels = labels_here.to_vec();
-    old_labels
+    Ok(old_labels)
 }
 
 /// The Labels part (or an old file's labels from its Settings part), and with the part itself the recent tags.
@@ -476,9 +539,9 @@ fn import_labels(
         None => read_labels(given.and_then(|g| g.get("labels"))),
     };
     // A file whose labels are all damaged leaves the PC's as they are.
-    if !from_file.is_empty() {
+    if !from_file.read.is_empty() {
         let mut all = if replace { Vec::new() } else { labels_here };
-        for label in &from_file {
+        for label in &from_file.read {
             if all.len() < MAX_LABELS && (replace || label_of(&all, &label.name).is_none()) {
                 all.push(label.clone());
             }
@@ -497,14 +560,18 @@ fn import_labels(
     all.retain(|t| seen.insert(t.to_lowercase()));
     all.truncate(KEPT_RECENT_TAGS);
     state.recent_tags = all;
-    Some(format!("{} labels", from_file.len()))
+    Some(from_file.said("labels"))
 }
 
 /// The Pinned part, with the names the sidebar shows for the pins.
 fn import_pinned(state: &mut AppState, file: &SettingsFile, replace: bool) -> String {
-    let pins: Vec<Location> = match file.part_value(Part::Pinned) {
-        Some(Value::Array(items)) => items.iter().filter_map(|v| Location::deserialize(v).ok()).collect(),
-        _ => Vec::new(),
+    let (pins, left_out): (Vec<Location>, usize) = match file.part_value(Part::Pinned) {
+        Some(Value::Array(items)) => {
+            let pins: Vec<Location> = items.iter().filter_map(|v| Location::deserialize(v).ok()).collect();
+            let left_out = items.len() - pins.len();
+            (pins, left_out)
+        }
+        _ => (Vec::new(), 0),
     };
     let lower: std::collections::HashSet<String> = if replace {
         std::collections::HashSet::new()
@@ -536,51 +603,51 @@ fn import_pinned(state: &mut AppState, file: &SettingsFile, replace: bool) -> St
     state
         .pin_names
         .retain(|key, _| pinned.iter().any(|p| p.map_key() == key.as_str()));
-    format!("{} pinned", pins.len())
+    said(pins.len(), "pinned", left_out)
 }
 
 /// The saved searches part.
 fn import_saved_searches(state: &mut AppState, file: &SettingsFile, replace: bool) -> String {
-    let searches: Vec<SavedSearch> = list(file.part_value(Part::SavedSearches), |v| {
+    let searches: Entries<SavedSearch> = list(file.part_value(Part::SavedSearches), |v| {
         is_str(v, "query") && is_location(v, "folder")
     });
-    state.saved_searches = merged(&state.saved_searches, replace, &searches, |kept, n| {
+    state.saved_searches = merged(&state.saved_searches, replace, &searches.read, |kept, n| {
         !kept
             .iter()
             .any(|o| o.query == n.query && o.folder.lower_key() == n.folder.lower_key())
     });
-    format!("{} saved searches", searches.len())
+    searches.said("saved searches")
 }
 
 /// The Remotes part.
 fn import_remotes(state: &mut AppState, file: &SettingsFile, replace: bool) -> String {
-    // A connection of a kind Glint no longer has reads as one with no id: it's left out.
-    let remotes: Vec<RemoteConnection> = list(file.part_value(Part::Remotes), |v| {
+    let mut remotes: Entries<RemoteConnection> = list(file.part_value(Part::Remotes), |v| {
         is_str(v, "id") && is_str(v, "name") && is_str(v, "kind")
-    })
-    .into_iter()
-    .filter(|r: &RemoteConnection| !r.id.is_empty())
-    .collect();
-    state.remotes = merged(&state.remotes, replace, &remotes, |kept, n| {
+    });
+    // A connection of a kind Glint no longer has reads as one with no id: it's left out.
+    let read = remotes.read.len();
+    remotes.read.retain(|r| !r.id.is_empty());
+    remotes.left_out += read - remotes.read.len();
+    state.remotes = merged(&state.remotes, replace, &remotes.read, |kept, n| {
         !kept.iter().any(|k| k.id == n.id)
     });
-    format!("{} connections", remotes.len())
+    remotes.said("connections")
 }
 
 /// The History part: newest first, one entry per query and folder, at most `max_history`.
 fn import_history(state: &mut AppState, file: &SettingsFile, replace: bool, max_history: usize) -> String {
-    let history: Vec<HistoryItem> = list(file.part_value(Part::History), |v| {
+    let history: Entries<HistoryItem> = list(file.part_value(Part::History), |v| {
         is_str(v, "query") && is_location(v, "path") && v.get("timestamp").is_some_and(Value::is_number)
     });
     let mut all: Vec<HistoryItem> = if replace { Vec::new() } else { state.history.clone() };
-    all.extend(history.iter().cloned());
+    all.extend(history.read.iter().cloned());
     // A stable sort, newest first.
     all.sort_by_key(|h| std::cmp::Reverse(h.timestamp));
     let mut seen = std::collections::HashSet::new();
     all.retain(|h| seen.insert((h.query.clone(), h.path.clone())));
     all.truncate(max_history);
     state.history = all;
-    format!("{} searches in the history", history.len())
+    history.said("searches in the history")
 }
 
 /// The Visits part (the ranked folders), when the file has it as an object.
@@ -593,12 +660,13 @@ fn import_visits(state: &mut AppState, file: &SettingsFile, replace: bool) -> Op
     } else {
         state.visits.clone()
     };
+    let mut left_out = 0;
     for (path, v) in given {
-        let Value::Object(v) = v else { continue };
         let (Some(count), Some(last)) = (
             v.get("count").and_then(Value::as_f64),
             v.get("last").and_then(Value::as_f64),
         ) else {
+            left_out += 1;
             continue;
         };
         // Saturating conversions: no value in a file can panic here.
@@ -613,7 +681,7 @@ fn import_visits(state: &mut AppState, file: &SettingsFile, replace: bool) -> Op
         visits.insert(path.clone(), merged);
     }
     state.visits = visits;
-    Some(format!("{} ranked folders", given.len()))
+    Some(said(given.len() - left_out, "ranked folders", left_out))
 }
 
 /// The folder views part, when the file has it as an object: a folder this PC already has a view for keeps it.
@@ -627,19 +695,23 @@ fn import_folder_views(state: &mut AppState, file: &SettingsFile, replace: bool)
         state.folder_views.clone()
     };
     let before = views.clone();
+    let mut left_out = 0;
     for (key, v) in given {
-        let Value::Object(map) = v else { continue };
-        if !map.get("at").is_some_and(Value::is_number) {
+        if !v.get("at").is_some_and(Value::is_number) {
+            left_out += 1;
             continue;
         }
         let key = Location::from_map_key(key).lower_key();
         if before.contains_key(&key) {
             continue;
         }
-        if let Ok(view) = serde_json::from_value::<FolderView>(v.clone()) {
-            views.insert(key, view);
+        match serde_json::from_value::<FolderView>(v.clone()) {
+            Ok(view) => {
+                views.insert(key, view);
+            }
+            Err(_) => left_out += 1,
         }
     }
     state.folder_views = views;
-    Some(format!("{} folders' views", given.len()))
+    Some(said(given.len() - left_out, "folders' views", left_out))
 }
