@@ -130,18 +130,16 @@ pub fn status_line(job: &JobView) -> String {
 }
 
 /// What the list of a job's failures is called: how many items didn't go, how many went without their marks, or
-/// both ("2 didn't go, 1 went without its marks").
+/// both ("2 items didn't go, 1 item went without marks"), each counted in the language's own forms.
 #[must_use]
 pub(super) fn failures_label(job: &JobView) -> String {
     let not_done = match job.failures(FailureKind::NotDone) {
         0 => SharedString::default(),
-        1 => t!("1 didn't go"),
-        n => t!("{n} didn't go", n = format_count(n)),
+        n => t!("{what} didn't go", what = plural(n, "item")),
     };
     let marks_left = match job.failures(FailureKind::MarksLeft) {
         0 => SharedString::default(),
-        1 => t!("1 went without its marks"),
-        n => t!("{n} went without their marks", n = format_count(n)),
+        n => t!("{what} went without marks", what = plural(n, "item")),
     };
     i18n::join(&[not_done, marks_left], Separator::Comma)
 }

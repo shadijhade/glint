@@ -6,6 +6,7 @@ use super::*;
 use crate::platform::window_state::ProgressState;
 use crate::testing::{self, has, role_of};
 use glint_core::queue::{Failure, FailureKind};
+use glint_model::format::plural;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
@@ -178,17 +179,33 @@ fn the_list_of_failures_counts_what_didnt_go_apart_from_what_left_its_marks() {
         ..job(1, JobState::Done)
     };
     let (not_done, marks_left) = (FailureKind::NotDone, FailureKind::MarksLeft);
-    assert_eq!(failures_label(&with(&[not_done])), "1 didn't go");
-    assert_eq!(failures_label(&with(&[not_done, not_done])), "2 didn't go");
-    assert_eq!(failures_label(&with(&[marks_left])), "1 went without its marks");
+    assert_eq!(failures_label(&with(&[not_done])), "1 item didn't go");
+    assert_eq!(failures_label(&with(&[not_done, not_done])), "2 items didn't go");
+    assert_eq!(failures_label(&with(&[marks_left])), "1 item went without marks");
     assert_eq!(
         failures_label(&with(&[marks_left, marks_left, marks_left])),
-        "3 went without their marks"
+        "3 items went without marks"
     );
     assert_eq!(
         failures_label(&with(&[marks_left, not_done, marks_left])),
-        "1 didn't go, 2 went without their marks"
+        "1 item didn't go, 2 items went without marks"
     );
+}
+
+/// The failures are counted in the forms the interface's language has for a count: Arabic has its own for two. They
+/// were split by hand into one and the rest.
+#[test]
+fn the_list_of_failures_counts_in_the_languages_own_forms() {
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    let with = |kind: FailureKind| JobView {
+        errors: vec![failure("a", kind), failure("b", kind)],
+        ..job(1, JobState::Done)
+    };
+    for kind in [FailureKind::NotDone, FailureKind::MarksLeft] {
+        let (said, two) = speaking(Language::Ar, || (failures_label(&with(kind)), plural(2, "item")));
+        assert!(said.contains(&two), "{said}");
+    }
 }
 
 #[test]
@@ -482,7 +499,7 @@ fn a_finished_job_shows_how_it_went_and_clear_finished_asks_core(cx: &mut TestAp
     ));
     // No bar once it has ended; the errors are folded away until asked for.
     assert!(!has(&mut visual, "Copied 2 items to “Backup”: 100%"));
-    assert!(has(&mut visual, "2 didn't go"));
+    assert!(has(&mut visual, "2 items didn't go"));
     assert!(!has(&mut visual, "a.jpg: Access is denied"));
     click(&mut visual, ("copy-queue-errors", 2usize));
     visual.run_until_parked();
@@ -512,8 +529,8 @@ fn a_finished_job_that_left_marks_behind_says_so_and_not_that_they_didnt_go(cx: 
     }];
     tell(&mut visual, &[over]);
     settle(&mut visual, |cx| has(cx, "Clear finished"));
-    assert!(has(&mut visual, "1 went without its marks"));
-    assert!(!has(&mut visual, "1 didn't go"));
+    assert!(has(&mut visual, "1 item went without marks"));
+    assert!(!has(&mut visual, "1 item didn't go"));
     click(&mut visual, ("copy-queue-errors", 6usize));
     visual.run_until_parked();
     assert!(has(

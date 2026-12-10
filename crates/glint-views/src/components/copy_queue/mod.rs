@@ -665,7 +665,7 @@ impl CopyQueue {
             )
     }
 
-    /// "3 didn't go" (or "1 went without its marks") and, opened, what each one's trouble was.
+    /// "3 items didn't go" (or "1 item went without marks") and, opened, what each one's trouble was.
     fn errors(&self, job: &JobView, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let id = job.id;
         let key = job_key(id);
