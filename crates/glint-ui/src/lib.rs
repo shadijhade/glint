@@ -1,20 +1,13 @@
 //! Glint's interface on GPUI. How it is built, and the rules its views keep to: docs/architecture/ui.md.
+//! [`run`] brings up the shared services in order, then `startup::start` the rest, which is where they meet.
 //!
 //! Read in this order before writing a component:
-//!
 //! 1. `kit`: the controls and layout helpers every view uses (and the only place gpui-component is touched).
 //! 2. `theme` and `i18n`: colors/sizes as tokens, and `t!` for every string; right to left.
 //! 3. `core_bridge`: how a view calls glint-core without waiting, and hears its events.
 //! 4. `actions`: commands and their keys.
 //! 5. `dialogs::timeline`: the exemplar, a whole dialog with model, view, states, accessibility and test.
 //! 6. `workspace`: the main window the components plug into.
-//!
-//! Start-up order (in [`run`]): one copy per session (`platform::launch::begin`), the language
-//! (`i18n::init`), then `gpui_kit::init`, `state::init`, `persistence::init`, `theme::init`, `actions::init`,
-//! `core_bridge::init`, `about::init`;
-//! then `startup::start`: the preview host, the explorer and its saved share, the tray, the Jump List, the
-//! main window (hidden, placed, shown), the first folders and later launches. startup.rs is where the
-//! services meet.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(test, expect(clippy::missing_panics_doc, reason = "tests panic when they fail"))]

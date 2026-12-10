@@ -1,15 +1,13 @@
 //! Right-to-left paragraphs that wrap, through GPUI's text system with the real DirectWrite behind it.
 //!
-//! The headless test platform shapes with a stand-in that knows nothing of bidirectional text, so these
-//! tests start the real platform once (no window is opened: the text system is all they need), shape
-//! every paragraph inside that one run, and keep plain numbers to check. Every `#[test]` reads from
-//! the same run.
+//! The headless test platform shapes with a stand-in that knows nothing of bidirectional text, so these tests start
+//! the real platform once (no window is opened, as the text system is all they need), shape every paragraph inside
+//! that one run, and keep plain numbers to check. Every `#[test]` reads from the same run.
 //!
-//! What they pin down (vendor/gpui-pre-0.3.12, `text_system/line_layout.rs`, `layout_rtl_rows`): the
-//! break points of a right-to-left paragraph come in reading order, never inside a word; every row is
-//! laid out as a line of its own, so it is as wide as its words and no wider than the wrap width; the
-//! row's first word is on its right; and the hit testing (`index_for_position`,
-//! `closest_index_for_position`, `position_for_index`) agrees with what is drawn.
+//! What they pin down (vendor/gpui-pre-0.3.12, `text_system/line_layout.rs`, `layout_rtl_rows`): the break points of
+//! a right-to-left paragraph come in reading order, never inside a word; every row is laid out as a line of its own,
+//! so it is as wide as its words and no wider than the wrap width; the row's first word is on its right; and the hit
+//! testing (`index_for_position`, `closest_index_for_position`, `position_for_index`) agrees with what is drawn.
 
 use glint_model::cut::Cut as _;
 use glint_model::num::nearest_f32;

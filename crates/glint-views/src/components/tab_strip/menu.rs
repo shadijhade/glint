@@ -3,12 +3,11 @@
 //!
 //! These menus act on a tab, a pane, a tag or a workspace, while a `MenuView` hands back plain data (a
 //! [`Run`](crate::components::menus::Run)). So each row carries a value of the opener's own type
-//! ([`Entry::pick`](crate::components::menus::Entry::pick)), which [`Popup::show`] hands back to the opener to do
-//! the work. Nothing outside the chrome
-//! ever sees such a run, because the menu's events come to the chrome alone (never to the window's menu host).
+//! ([`Entry::pick`](crate::components::menus::Entry::pick)), which [`Popup::show`] hands back to the opener to do the
+//! work. The menu's events come to the chrome alone, never to the window's menu host, so no other code sees a run.
 //!
-//! The same module keeps count of the menus it has open, so that the rows the menus open over (a tab, a place, a
-//! breadcrumb) show no tooltip while one is up: `tip` is the tooltip builder those rows use.
+//! The module counts the menus it has open, so that the rows they open over (a tab, a place, a breadcrumb) show no
+//! tooltip while one is up. `tip` is the tooltip builder those rows use.
 
 use crate::components::menus::{Choice, MenuView, MenuViewEvent, Node, tooltip_under};
 use crate::kit::prelude::*;
