@@ -199,7 +199,7 @@ pub enum ArchiveNotice {
         /// What was compressed.
         what: Subject,
         /// Path of the archive that was made.
-        zip: String,
+        zip: PathBuf,
     },
     /// Success: `Added “{name}” to “{name of archive}”`, or `Added {what} to “{name of archive}”` for several (the
     /// archive isn't in the folder shown, so it can't be selected there).

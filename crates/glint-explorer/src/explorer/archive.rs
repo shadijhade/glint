@@ -339,15 +339,15 @@ impl Explorer {
                 move |source, lane, sink| source.compress(request, lane, sink),
             )
             .await;
-            let Some(zip) = staged.ok().and_then(|s| s.paths.first().cloned()) else {
+            // Core names the archive it made as text.
+            let Some(zip) = staged.ok().and_then(|s| s.paths.first().map(PathBuf::from)) else {
                 return;
             };
             let navigation = this
                 .update(cx, |this, cx| {
                     this.remember_undo(
-                        format!("compression into “{}”", base_name(&zip)),
-                        // The archive made is named as text.
-                        UndoAction::Recycle(vec![PathBuf::from(&zip)]),
+                        format!("compression into “{}”", into_text(zip.file_name().unwrap_or_default())),
+                        UndoAction::Recycle(vec![zip.clone()]),
                         cx,
                     );
                     // The folder is the first item's, named as text like the items.
@@ -357,7 +357,7 @@ impl Explorer {
                         .get(&tab)
                         .is_some_and(|t| t.find.is_none() && t.location.same(&made_in));
                     if shown {
-                        Some(this.show_in(tab, made_in, Some(vec![zip.clone().into()]), cx))
+                        Some(this.show_in(tab, made_in, Some(vec![zip.clone()]), cx))
                     } else {
                         cx.emit(ExplorerEvent::Archive(ArchiveNotice::Compressed {
                             what: subject,
@@ -372,8 +372,7 @@ impl Explorer {
             if let Some(navigation) = navigation
                 && navigation.await
             {
-                this.update(cx, |this, cx| this.rename_made(tab, Path::new(&zip), cx))
-                    .ok();
+                this.update(cx, |this, cx| this.rename_made(tab, &zip, cx)).ok();
             }
         })
     }

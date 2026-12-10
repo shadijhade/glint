@@ -580,7 +580,7 @@ fn failed_title(what: &ArchiveFailure) -> SharedString {
 }
 
 /// What a finished Compress to says.
-fn compressed(what: &Subject, zip: &str) -> SharedString {
+fn compressed(what: &Subject, zip: &Path) -> SharedString {
     match what {
         Subject::One(name) => t!("Compressed “{name}” into “{zip}”", name = name, zip = name_of(zip)),
         Subject::Many(count) => t!(
@@ -901,7 +901,10 @@ mod skipped_tests {
                 failed_title(&ArchiveFailure::Compress(Subject::Many(2))),
                 "Couldn't compress 2 items"
             );
-            assert_eq!(compressed(&one(), r"C:\x\a.zip"), "Compressed “a.txt” into “a.zip”");
+            assert_eq!(
+                compressed(&one(), Path::new(r"C:\x\a.zip")),
+                "Compressed “a.txt” into “a.zip”"
+            );
             assert_eq!(
                 doing(&Doing::AddingTo {
                     what: one(),
