@@ -3,8 +3,8 @@
 //! rather than with the tar crate, which reads a GNU long name or a PAX header into memory however
 //! big it says it is.
 
-use super::Failure;
 use super::tree::{Item, UNREADABLE};
+use super::{Failure, Unreadable};
 use glint_model::num::{saturating_i64, usize_from_u64};
 use std::io::{self, Read};
 
@@ -308,14 +308,14 @@ fn entry_of(block: &[u8; 512], kind: u8, size: u64, data_at: u64, pending: &mut 
         b'3' | b'4' | b'6' | b'V' => return (stored, None),
         b'S' | b'M' => {
             let what = if kind == b'S' {
-                "it's a sparse file (GNU tar's --sparse)"
+                Unreadable::SparseTarFile
             } else {
-                "it's split across several tar volumes"
+                Unreadable::SplitTar
             };
             Entry {
                 item: item(false, size, attrs | UNREADABLE),
                 data: Data::None,
-                problem: Some(Failure::Unreadable(what.into())),
+                problem: Some(Failure::Unreadable(what)),
             }
         }
         // Regular files, contiguous files, and (as POSIX says to) any type not known.

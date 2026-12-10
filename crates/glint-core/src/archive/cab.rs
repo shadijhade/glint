@@ -6,9 +6,9 @@
 //! file it reads: quadratic for the thousands of files in an MSI's cabinet. Here a folder is read
 //! once, front to back, for everything wanted from it, like a solid 7z block.
 
-use super::Failure;
 use super::read::{LocalTime, zip_name};
 use super::tree::{Item, UNREADABLE};
+use super::{Failure, Unreadable};
 use std::io::{self, Read, Seek, SeekFrom};
 
 /// What a data block holds at most, decompressed.
@@ -98,7 +98,7 @@ fn damaged(what: &str) -> Failure {
 }
 
 fn split() -> Failure {
-    Failure::Unreadable("it's split across several cabinet files, which Glint doesn't read yet".into())
+    Failure::Unreadable(Unreadable::SplitCabinet)
 }
 
 /// A NUL-ended name, read a byte at a time (the reader is buffered).
@@ -145,9 +145,7 @@ fn read_header(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Header,
     }
     let (minor, major) = (head[24], head[25]);
     if major != 1 {
-        return Err(Failure::Unreadable(format!(
-            "it's a cabinet in format version {major}.{minor}"
-        )));
+        return Err(Failure::Unreadable(Unreadable::CabinetVersion { major, minor }));
     }
     let files_at = u64::from(le32(&head, 16));
     let (folder_count, file_count, flags) = (le16(&head, 26) as usize, le16(&head, 28) as usize, le16(&head, 30));

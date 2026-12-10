@@ -1,10 +1,10 @@
 //! Reading 7z archives: the header check before the list of entries is unpacked, what each block holds and whether
 //! Glint can decode it, and the entries of a block read through in order.
 
-use super::super::Failure;
 use super::super::codec::{Crc32Checked, Fused, Zstd};
 use super::super::stream;
 use super::super::tree::{ENCRYPTED, Item, UNREADABLE};
+use super::super::{Failure, Unreadable};
 use super::{BlockInfo, ItemIndex, MAX_7Z_HEADER, MAX_ENTRIES, SevenZSource, Source};
 use glint_model::num::usize_from_u64;
 use lzma_rust2::filter::bcj::BcjReader;
@@ -203,9 +203,7 @@ fn sevenz_failure(e: sevenz_rust2::Error) -> Failure {
         Error::ChecksumVerificationFailed => Failure::Damaged("a checksum doesn't match".into()),
         Error::NextHeaderCrcMismatch => Failure::Damaged("the list of files doesn't match its checksum".into()),
         Error::BadSignature(_) => Failure::Damaged("it isn't a 7z archive".into()),
-        Error::UnsupportedVersion { major, minor } => {
-            Failure::Unreadable(format!("it's a 7z in format version {major}.{minor}"))
-        }
+        Error::UnsupportedVersion { major, minor } => Failure::Unreadable(Unreadable::SevenZipVersion { major, minor }),
         Error::MaxMemLimited { .. } => Failure::Bomb("it needs more memory to unpack than allowed".into()),
         other => Failure::Damaged(other.to_string()),
     }

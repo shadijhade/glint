@@ -5,9 +5,9 @@
 //! `7z e -so`, several are extracted together (`7z x` with a list) into a folder of the run's own and read
 //! from there. 7-Zip runs without a console window, ended with Glint.
 
-use super::Failure;
 use super::read::ItemIndex;
 use super::tree::{ENCRYPTED, Item};
+use super::{Failure, Unreadable};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -131,7 +131,7 @@ pub(super) fn open(path: &Path, max_entries: usize) -> Result<(ImageSource, Vec<
             .to_string();
         return Err(
             if why.contains("Can not open the file as archive") || why.contains("Cannot open the file as archive") {
-                Failure::Unreadable("7-Zip doesn't read what's in it".into())
+                Failure::Unreadable(Unreadable::SevenZipCantOpen)
             } else {
                 Failure::Damaged(why)
             },
@@ -206,7 +206,7 @@ impl ImageSource {
                 let file = out.join(&relative);
                 // Kept inside the folder it was extracted to, whatever the name says.
                 if relative.split('\\').any(|part| part == "..") || !file.starts_with(&out) {
-                    failed.push((item, Failure::Unreadable("its name leads outside the archive".into())));
+                    failed.push((item, Failure::Unreadable(Unreadable::LeadsOutside)));
                     continue;
                 }
                 match std::fs::File::open(&file) {
@@ -216,7 +216,7 @@ impl ImageSource {
                             break;
                         }
                     }
-                    Err(_) => failed.push((item, Failure::Unreadable("7-Zip couldn't extract it".into()))),
+                    Err(_) => failed.push((item, Failure::Unreadable(Unreadable::SevenZipCantExtract))),
                 }
             }
         }
@@ -253,7 +253,7 @@ impl ImageSource {
         }
         let status = child.wait().map_err(|e| Failure::Io(e.to_string()))?;
         if went_on && !status.success() {
-            return Err(Failure::Unreadable("7-Zip couldn't extract it".into()));
+            return Err(Failure::Unreadable(Unreadable::SevenZipCantExtract));
         }
         Ok(went_on)
     }

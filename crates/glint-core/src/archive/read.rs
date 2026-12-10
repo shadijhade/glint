@@ -3,13 +3,13 @@
 
 mod sevenz;
 
-use super::Failure;
 use super::cab::{self, Cabinet, FolderReader};
 use super::codec::{Codec, Crc32Checked, Fused, Zstd};
 use super::msi::{self, MsiSource};
 use super::rar::{self, RarSource};
 use super::stream::{self, Kind, Scan, StreamSource};
 use super::tree::{ENCRYPTED, Item, UNREADABLE};
+use super::{Failure, Unreadable};
 use glint_model::calendar::days_from_civil;
 use glint_model::num::usize_from_u64;
 use glint_model::paths::into_text;
@@ -644,11 +644,9 @@ pub(super) fn zip_failure(e: zip::result::ZipError) -> Failure {
     match e {
         ZipError::Io(e) => Failure::from(e),
         ZipError::CompressionMethodNotSupported(n) => Failure::Unsupported(zip_method_name(n)),
-        ZipError::UnsupportedArchive(what) if what.contains("multi-disk") => {
-            Failure::Unreadable("it's split into several files (a multi-volume zip)".into())
-        }
+        ZipError::UnsupportedArchive(what) if what.contains("multi-disk") => Failure::Unreadable(Unreadable::SplitZip),
         ZipError::UnsupportedArchive(what) if what == ZipError::PASSWORD_REQUIRED => Failure::Encrypted,
-        ZipError::UnsupportedArchive(what) => Failure::Unreadable(what.to_string()),
+        ZipError::UnsupportedArchive(what) => Failure::Unreadable(Unreadable::Zip(what)),
         ZipError::InvalidPassword => Failure::WrongPassword(String::new()),
         // No end-of-directory record: cut short, or not a zip at all.
         ZipError::InvalidArchive(what) if what.contains("EOCD") => Failure::Damaged(

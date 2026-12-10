@@ -6,8 +6,8 @@
 mod unrar;
 mod worker;
 
-use super::Failure;
 use super::tree::{ENCRYPTED, Item, UNREADABLE};
+use super::{Failure, Unreadable};
 use glint_model::paths::into_text;
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -67,9 +67,7 @@ fn not_opened(why: &Trouble, password: bool) -> Failure {
 fn failure(why: &Trouble) -> Failure {
     match (why.code, &why.missing) {
         (codes::ERAR_MISSING_PASSWORD | codes::ERAR_BAD_PASSWORD, _) => Failure::Encrypted,
-        (codes::ERAR_EOPEN, Some(volume)) => {
-            Failure::Unreadable(format!("it goes on in the next volume (“{volume}”), which isn't there"))
-        }
+        (codes::ERAR_EOPEN, Some(volume)) => Failure::Unreadable(Unreadable::NextVolumeMissing(volume.clone())),
         (codes::ERAR_BAD_DATA, _) => Failure::Damaged("its data doesn't match its checksum".into()),
         (codes::ERAR_BAD_ARCHIVE | codes::ERAR_UNKNOWN_FORMAT, _) => {
             Failure::Damaged("it isn't a RAR archive UnRAR can read".into())
@@ -171,19 +169,11 @@ impl Listing {
             }
             // An older RAR's Unix symlink keeps its target as its data, which UnRAR reads only to
             // make the link, never to hand it on.
-            1..=3 => (
-                Data::Unrar,
-                Some(Failure::Unreadable(
-                    "it's a symbolic link from an older RAR, whose target UnRAR doesn't pass on".into(),
-                )),
-            ),
+            1..=3 => (Data::Unrar, Some(Failure::Unreadable(Unreadable::OldRarLink))),
             _ if flags & codes::RHDF_ENCRYPTED != 0 => (Data::Unrar, (!has_password).then_some(Failure::Encrypted)),
-            _ if flags & codes::RHDF_SPLITBEFORE != 0 => (
-                Data::Unrar,
-                Some(Failure::Unreadable(
-                    "it begins in the volume before this one, which isn't there".into(),
-                )),
-            ),
+            _ if flags & codes::RHDF_SPLITBEFORE != 0 => {
+                (Data::Unrar, Some(Failure::Unreadable(Unreadable::VolumeBeforeMissing)))
+            }
             _ => (Data::Unrar, None),
         };
         if problem.is_some() {

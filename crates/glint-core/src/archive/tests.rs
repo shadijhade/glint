@@ -1132,10 +1132,11 @@ fn reads_what_makecab_made() {
             listed.items.iter().find(|i| i.0 == name).unwrap().3 & UNREADABLE != 0,
             "{cabinet} {name}"
         );
-        let error = copy(&format!("{cabinet}\\{name}"), Purpose::Preview)
-            .unwrap_err()
-            .to_string();
-        assert!(error.contains("split across several cabinet files"), "{error}");
+        let error = copy(&format!("{cabinet}\\{name}"), Purpose::Preview).unwrap_err();
+        assert!(
+            matches!(error, Failure::Unreadable(Unreadable::SplitCabinet)),
+            "{error}"
+        );
     }
 }
 
@@ -1374,11 +1375,9 @@ fn reads_a_packages_cabinet_from_next_to_it() {
             .iter()
             .all(|i| i.3 & UNREADABLE != 0)
     );
-    let error = copy(&format!("{x}\\Windows\\System32\\helper.dll"), Purpose::Preview)
-        .unwrap_err()
-        .to_string();
+    let error = copy(&format!("{x}\\Windows\\System32\\helper.dll"), Purpose::Preview).unwrap_err();
     assert!(
-        error.contains("missing.cab") && error.contains("isn't next to the package"),
+        matches!(&error, Failure::Unreadable(Unreadable::CabinetNotBeside(name)) if name == "missing.cab"),
         "{error}"
     );
 }
@@ -1411,18 +1410,37 @@ fn reads_a_packages_uncompressed_files_from_next_to_it() {
         &format!("{l}\\Program Files (x86)\\Contoso App\\bin\\app.exe"),
         Purpose::Preview,
     )
-    .unwrap_err()
-    .to_string();
-    assert!(error.contains("isn't the size"), "{error}");
+    .unwrap_err();
+    assert!(
+        matches!(&error, Failure::Unreadable(Unreadable::SourceWrongSize(shown)) if shown.ends_with("bin\\app.exe")),
+        "{error}"
+    );
     let error = copy(
         &format!("{l}\\Program Files (x86)\\Contoso App\\bin\\tool.dll"),
         Purpose::Preview,
     )
-    .unwrap_err()
-    .to_string();
+    .unwrap_err();
     assert!(
-        error.contains("PFiles\\Contoso App\\bin\\tool.dll") && error.contains("isn't there"),
+        matches!(&error, Failure::Unreadable(Unreadable::SourceMissing(shown)) if shown == "PFiles\\Contoso App\\bin\\tool.dll"),
         "{error}"
+    );
+}
+
+/// What Glint doesn't read is said as the sentences said it before their reasons were typed.
+#[test]
+fn what_glint_doesnt_read_is_said_in_a_sentence() {
+    let said = |why: Unreadable| Failure::Unreadable(why).to_string();
+    assert_eq!(
+        said(Unreadable::CabinetVersion { major: 2, minor: 1 }),
+        "Glint can't read it: it's a cabinet in format version 2.1."
+    );
+    assert_eq!(
+        said(Unreadable::NextVolumeMissing("set.part2.rar".into())),
+        "Glint can't read it: it goes on in the next volume (“set.part2.rar”), which isn't there."
+    );
+    assert_eq!(
+        said(Unreadable::Zip("unsupported compression")),
+        "Glint can't read it: unsupported compression."
     );
 }
 

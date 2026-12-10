@@ -89,9 +89,9 @@ pub enum Failure {
     /// Compressed with a method Glint doesn't have ("MP3", "Quantum").
     #[error("It's compressed with {0}, which Glint can't read.")]
     Unsupported(String),
-    /// Something else Glint doesn't read ("it's a sparse file…").
+    /// Something else Glint doesn't read, and what.
     #[error("Glint can't read it: {0}.")]
-    Unreadable(String),
+    Unreadable(Unreadable),
     /// A disk image or an installer, which 7-Zip reads, before 7-Zip is installed.
     #[error(
         "Glint can't read it: 7-Zip isn't installed: Settings → Tools installs it with one click, then this opens."
@@ -138,6 +138,80 @@ pub enum Failure {
     /// Any other read error, with its text.
     #[error("{0}")]
     Io(String),
+}
+
+/// What Glint doesn't read, of an archive or of one of its entries ([`Failure::Unreadable`]). Each says it as a
+/// phrase about the entry or the archive.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum Unreadable {
+    /// A cabinet split across several files.
+    #[error("it's split across several cabinet files, which Glint doesn't read yet")]
+    SplitCabinet,
+    /// A cabinet in a format version other than 1.
+    #[error("it's a cabinet in format version {major}.{minor}")]
+    CabinetVersion {
+        /// The format's major version.
+        major: u8,
+        /// The format's minor version.
+        minor: u8,
+    },
+    /// A 7z in a format version the reader doesn't know.
+    #[error("it's a 7z in format version {major}.{minor}")]
+    SevenZipVersion {
+        /// The format's major version.
+        major: u8,
+        /// The format's minor version.
+        minor: u8,
+    },
+    /// A zip split into several files.
+    #[error("it's split into several files (a multi-volume zip)")]
+    SplitZip,
+    /// Something else the zip reader doesn't read, as it says it.
+    #[error("{0}")]
+    Zip(&'static str),
+    /// A sparse file in a tar (GNU tar's `--sparse`).
+    #[error("it's a sparse file (GNU tar's --sparse)")]
+    SparseTarFile,
+    /// A tar entry split across several tar volumes.
+    #[error("it's split across several tar volumes")]
+    SplitTar,
+    /// A RAR entry that goes on in the next volume, which isn't there: the volume's name.
+    #[error("it goes on in the next volume (“{0}”), which isn't there")]
+    NextVolumeMissing(String),
+    /// A RAR entry that begins in the volume before, which isn't there.
+    #[error("it begins in the volume before this one, which isn't there")]
+    VolumeBeforeMissing,
+    /// A symbolic link from an older RAR, whose target UnRAR doesn't pass on.
+    #[error("it's a symbolic link from an older RAR, whose target UnRAR doesn't pass on")]
+    OldRarLink,
+    /// A Windows Installer patch.
+    #[error("it's a Windows Installer patch, which holds changes to a package rather than its files")]
+    InstallerPatch,
+    /// A Windows Installer transform.
+    #[error("it's a Windows Installer transform, which holds changes to a package rather than its files")]
+    InstallerTransform,
+    /// A file that isn't a Windows Installer package.
+    #[error("it isn't a Windows Installer package")]
+    NotAnInstaller,
+    /// An installer's entry in a cabinet that isn't next to the package: the cabinet's name.
+    #[error("it's in the cabinet “{0}”, which isn't next to the package")]
+    CabinetNotBeside(String),
+    /// An installer's entry installed from a file next to the package, which isn't there: the file's path there.
+    #[error("it's installed from a file next to the package (“{0}”), which isn't there")]
+    SourceMissing(String),
+    /// An installer's entry installed from a file next to the package that isn't the size the package says: the
+    /// file's path there.
+    #[error("the file it's installed from, next to the package (“{0}”), isn't the size the package says")]
+    SourceWrongSize(String),
+    /// What 7-Zip doesn't read.
+    #[error("7-Zip doesn't read what's in it")]
+    SevenZipCantOpen,
+    /// An entry 7-Zip couldn't extract.
+    #[error("7-Zip couldn't extract it")]
+    SevenZipCantExtract,
+    /// An entry whose name leads outside the archive.
+    #[error("its name leads outside the archive")]
+    LeadsOutside,
 }
 
 impl From<io::Error> for Failure {

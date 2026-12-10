@@ -4,12 +4,12 @@
 //! that it's a loose file next to the package. Bytes come out of those cabinets through Glint's own
 //! cabinet reader, a folder at a time.
 
-use super::Failure;
 use super::cab::{self, Cabinet, FolderReader};
 use super::codec::Fused;
 use super::read::ItemIndex;
 use super::stream;
 use super::tree::{Item, UNREADABLE};
+use super::{Failure, Unreadable};
 use msi::{Package, PackageType, Row, Select};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::File;
@@ -190,12 +190,8 @@ fn join(folder: &str, name: &str) -> String {
 fn check_installer(kind: PackageType) -> Result<(), Failure> {
     match kind {
         PackageType::Installer => Ok(()),
-        PackageType::Patch => Err(Failure::Unreadable(
-            "it's a Windows Installer patch, which holds changes to a package rather than its files".into(),
-        )),
-        PackageType::Transform => Err(Failure::Unreadable(
-            "it's a Windows Installer transform, which holds changes to a package rather than its files".into(),
-        )),
+        PackageType::Patch => Err(Failure::Unreadable(Unreadable::InstallerPatch)),
+        PackageType::Transform => Err(Failure::Unreadable(Unreadable::InstallerTransform)),
     }
 }
 
@@ -285,9 +281,7 @@ fn read_cabinets(
             let at = folder.join(&name);
             match File::open(&at) {
                 Ok(f) => cab::read(&mut BufReader::new(f), max_entries).map(|c| (Origin::File(at), c)),
-                Err(_) => Err(Failure::Unreadable(format!(
-                    "it's in the cabinet “{name}”, which isn't next to the package"
-                ))),
+                Err(_) => Err(Failure::Unreadable(Unreadable::CabinetNotBeside(name.clone()))),
             }
         };
         let entry = read.map(|(origin, cabinet)| {
@@ -356,12 +350,10 @@ impl Layout<'_> {
                 let at = self.folder.join(&shown);
                 match at.metadata() {
                     Ok(meta) if meta.is_file() && meta.len() == entry.size => Place::Loose(at),
-                    Ok(meta) if meta.is_file() => Place::Missing(Failure::Unreadable(format!(
-                        "the file it's installed from, next to the package (“{shown}”), isn't the size the package says"
-                    ))),
-                    _ => Place::Missing(Failure::Unreadable(format!(
-                        "it's installed from a file next to the package (“{shown}”), which isn't there"
-                    ))),
+                    Ok(meta) if meta.is_file() => {
+                        Place::Missing(Failure::Unreadable(Unreadable::SourceWrongSize(shown)))
+                    }
+                    _ => Place::Missing(Failure::Unreadable(Unreadable::SourceMissing(shown))),
                 }
             }
         }
@@ -376,7 +368,7 @@ impl Layout<'_> {
 /// a table or cabinet can't be read.
 pub(super) fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), Failure> {
     let mut package = msi::open(path).map_err(|e| match e.kind() {
-        io::ErrorKind::InvalidData => Failure::Unreadable("it isn't a Windows Installer package".into()),
+        io::ErrorKind::InvalidData => Failure::Unreadable(Unreadable::NotAnInstaller),
         _ => Failure::from(e),
     })?;
     check_installer(package.package_type())?;
