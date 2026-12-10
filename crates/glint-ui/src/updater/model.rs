@@ -826,8 +826,9 @@ impl Updater {
         cx.notify();
     }
 
-    /// Whether `found` takes the place of the version on offer: it is newer. A version that is being installed keeps
-    /// its place until Glint has quit or the install didn't start.
+    /// Whether `found` takes the place of the version on offer: it is newer, or it is the same version and names the
+    /// setup program the offer lacks (the feed answered, where GitHub's fallback answered before). A version that is
+    /// being installed keeps its place until Glint has quit or the install didn't start.
     fn takes_place(&self, found: &Available) -> bool {
         match &self.offer {
             None => true,
@@ -835,7 +836,12 @@ impl Updater {
                 stage: Stage::Launching,
                 ..
             }) => false,
-            Some(known) => is_newer(&found.version, &known.available.version),
+            Some(Offered { available: known, .. }) => {
+                is_newer(&found.version, &known.version)
+                    || (found.installer.is_some()
+                        && known.installer.is_none()
+                        && is_same(&found.version, &known.version))
+            }
         }
     }
 
@@ -1388,6 +1394,11 @@ impl Ending {
 /// Whether version `a` is newer than `b` (both readable).
 fn is_newer(a: &str, b: &str) -> bool {
     matches!((parse_version(a), parse_version(b)), (Some(a), Some(b)) if a > b)
+}
+
+/// Whether versions `a` and `b` are the same (both readable).
+fn is_same(a: &str, b: &str) -> bool {
+    matches!((parse_version(a), parse_version(b)), (Some(a), Some(b)) if a == b)
 }
 
 fn unix_seconds(time: SystemTime) -> u64 {

@@ -5,6 +5,40 @@ use crate::updater::tests::{
     Failure, Rig, SIG_GOOD, SIG_OLD_VERSION, Setup, check, idle, install, lock, offered, read, rig, rig_with, runs,
     settle, start, tick, turn_clock,
 };
+use reqwest::StatusCode;
+
+#[gpui_kit::test]
+fn the_feeds_setup_program_takes_the_place_of_githubs_offer_of_the_same_version(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto());
+    // The feed fails this once (a timeout on the asset host), and GitHub's API answers without a setup program.
+    *lock(&rig.fake.manifest) = Err(Failure::Status(StatusCode::GATEWAY_TIMEOUT));
+    *lock(&rig.fake.github) = Ok(format!(
+        r#"{{"tag_name":"v0.99.0","html_url":"{}"}}"#,
+        Available::release_page("0.99.0")
+    ));
+    check(cx, &rig, false);
+    let installer = |cx: &mut TestAppContext| read(cx, &rig, |u| u.available().map(|a| a.installer.is_some()));
+    assert_eq!(installer(cx), Some(false));
+    // The next look reads the feed, and the update comes in by itself.
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    check(cx, &rig, false);
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
+    assert_eq!(installer(cx), Some(true));
+    assert_eq!(rig.fake.downloads(), 1);
+    // Said once: the ready update isn't told again under the same version.
+    assert!(
+        matches!(
+            rig.events.borrow().as_slice(),
+            [UpdaterEvent::Found { version, offer: Offer::Download }] if version == "0.99.0"
+        ),
+        "{:?}",
+        rig.events.borrow()
+    );
+    assert!(cx.update(|cx| rig.updater.update(cx, |u, _| u.install_on_quit())));
+    assert_eq!(runs(&rig)[0].0, rig.dir.join("work").join("Glint_0.99.0_x64-setup.exe"));
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
 
 #[gpui_kit::test]
 fn a_newer_version_found_while_one_comes_in_by_itself_comes_in_instead(cx: &mut TestAppContext) {
