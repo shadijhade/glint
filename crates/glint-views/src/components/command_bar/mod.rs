@@ -488,8 +488,8 @@ impl CommandBar {
 
     /// Does what a chosen row says.
     fn run_chosen(&mut self, run: Run, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(pick) = Pick::of(&run) {
-            return self.pick(&pick, window, cx);
+        if let Some(pick) = run.picked::<Pick>() {
+            return self.pick(pick, window, cx);
         }
         match run {
             Run::Command(command) => self.dispatch(command.action(), window, cx),

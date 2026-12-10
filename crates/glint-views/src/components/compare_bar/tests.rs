@@ -4,6 +4,7 @@
 //! folders that don't exist (to see its error) and against real ones (see `explorer/compare_tests.rs`).
 
 use super::*;
+use crate::components::menus::Run;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{Explorer, NavOptions};
 use crate::testing;
@@ -541,7 +542,7 @@ fn the_menu_says_nothing_of_skipping_when_nothing_is_skipped_and_marks_what_is_o
     let picks: Vec<Option<Pick>> = nodes
         .iter()
         .filter_map(|node| match node {
-            Node::Item(entry) => Some(Pick::of(&entry.run)),
+            Node::Item(entry) => Some(entry.run.picked::<Pick>().copied()),
             _ => None,
         })
         .collect();
@@ -549,7 +550,6 @@ fn the_menu_says_nothing_of_skipping_when_nothing_is_skipped_and_marks_what_is_o
         picks,
         [Some(Pick::Subfolders), Some(Pick::Contents), Some(Pick::DiffOnly)]
     );
-    assert_eq!(Pick::of(&Run::Nothing), None);
     assert!(!Options::default().comparing_more());
     assert!(
         Options {
@@ -571,7 +571,7 @@ fn choosing_a_row_flips_the_setting_or_shows_only_the_differences(cx: &mut TestA
             .read_with(&rig.visual, |bar, _| bar.menu_view().cloned())
             .expect("the menu is open");
         rig.visual.update(|_, cx| {
-            menu.update(cx, |_, cx| cx.emit(MenuViewEvent::Chose(pick.run())));
+            menu.update(cx, |_, cx| cx.emit(MenuViewEvent::Chose(Run::pick(pick))));
         });
         settle(&mut rig.visual);
         assert!(

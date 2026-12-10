@@ -1,7 +1,7 @@
 //! The tools under a picture: the chips that fit in the row, and the rest in the "..." menu.
 
 use super::{Load, PictureView, Ready, more};
-use crate::components::menus::Node;
+use crate::components::menus::{Entry, Node};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::entries::is_archived;
@@ -258,13 +258,13 @@ impl PictureView {
         let order = self.tool_order(ready.alpha);
         let dims = format!("{} × {} px", ready.width, ready.height);
         let inline = self.inline_count(&order, dims.chars().count());
-        let spare = order.get(inline..).unwrap_or_default().to_vec();
+        let spare = order.get(inline..).unwrap_or_default();
         let nodes: Vec<Node> = spare
             .iter()
             .map(|tool| {
                 let busy = self.busy(*tool);
-                let (id, glyph, label, _) = tool.look(busy);
-                let mut row = more::row_of(id, label, glyph).disabled(busy);
+                let (_, glyph, label, _) = tool.look(busy);
+                let mut row = Entry::pick(label, glyph, *tool).disabled(busy);
                 if *tool == Tool::Backdrop {
                     row.label = t!("Backdrop: {name}", name = self.backdrop.label());
                 }
@@ -280,10 +280,10 @@ impl PictureView {
             at,
             window,
             cx,
-            move |this, id, window, cx| {
+            |this, tool, window, cx| {
                 this.menu = None;
                 cx.notify();
-                if let Some(tool) = id.and_then(|id| spare.iter().copied().find(|tool| tool.look(false).0 == id)) {
+                if let Some(tool) = tool {
                     this.run_tool(tool, window, cx);
                 }
             },

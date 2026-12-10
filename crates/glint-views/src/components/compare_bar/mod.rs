@@ -37,7 +37,7 @@ mod tests;
 
 use crate::actions;
 use crate::components::command_bar::keyed;
-use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, Run, on_disk};
+use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, on_disk};
 use crate::components::pane_bars::end_group;
 use crate::explorer::{Comparison, Explorer, explorer, same_item};
 use crate::kit::prelude::*;
@@ -265,34 +265,6 @@ pub enum Pick {
     DiffOnly,
 }
 
-/// The prefix that marks a `Task::Navigate` as one of the bar's picks (the menu hands back only a `Run`).
-const SCHEME: &str = "compare-bar:";
-
-impl Pick {
-    fn run(self) -> Run {
-        let id = match self {
-            Pick::Subfolders => "subfolders",
-            Pick::Contents => "contents",
-            Pick::DiffOnly => "diff-only",
-        };
-        Run::Pick(format!("{SCHEME}{id}"))
-    }
-
-    /// The pick a chosen row carries.
-    #[must_use]
-    pub fn of(run: &Run) -> Option<Pick> {
-        let Run::Pick(text) = run else {
-            return None;
-        };
-        match text.strip_prefix(SCHEME)? {
-            "subfolders" => Some(Pick::Subfolders),
-            "contents" => Some(Pick::Contents),
-            "diff-only" => Some(Pick::DiffOnly),
-            _ => None,
-        }
-    }
-}
-
 /// The menu under the sliders button: the rows are check marks, so they stay readable.
 #[must_use]
 pub fn options_menu(options: &Options) -> Vec<Node> {
@@ -304,9 +276,8 @@ pub fn options_menu(options: &Options) -> Vec<Node> {
             names = i18n::list(&options.exclusions)
         )
     };
-    let row = |label: SharedString, pick: Pick, on: bool| {
-        Node::Item(Entry::new(label, IconName::Check, pick.run()).checked(on))
-    };
+    let row =
+        |label: SharedString, pick: Pick, on: bool| Node::Item(Entry::pick(label, IconName::Check, pick).checked(on));
     vec![
         row(skipping, Pick::Subfolders, options.subfolders),
         row(
@@ -541,7 +512,7 @@ impl CompareBar {
         cx.notify();
         match event {
             MenuViewEvent::Chose(run) => {
-                if let Some(pick) = Pick::of(&run) {
+                if let Some(&pick) = run.picked::<Pick>() {
                     self.pick(pick, cx);
                 }
             }

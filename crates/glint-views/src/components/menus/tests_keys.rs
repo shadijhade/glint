@@ -11,7 +11,7 @@ impl Run {
     pub fn key(&self) -> Option<String> {
         match self {
             Run::Nothing => None,
-            Run::Pick(id) => Some(format!("pick:{id}")),
+            Run::Pick(picked) => Some(format!("pick:{picked:?}")),
             Run::Command(command) => Some(command_key(*command).to_string()),
             Run::Do(task) => Some(task_key(task)),
             Run::Ask(event) => event_key(event),

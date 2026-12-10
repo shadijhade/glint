@@ -1,37 +1,13 @@
 //! The "…" menus of the preview: the header's rare actions, the picture's spare chips, the text's encodings.
 //!
-//! Each is a [`MenuView`] drawn from [`Node`]s, as every other menu of commands is. The rows are told apart by
-//! the id they carry ([`pick`]): the owner that opened the menu is the one that hears the choice, so nothing
-//! here goes through the menus' host.
+//! Each is a [`MenuView`] drawn from [`Node`]s, as every other menu of commands is. Each row carries a value of
+//! its owner's own type ([`Entry::pick`](crate::components::menus::Entry::pick)): the owner that opened the menu is
+//! the one that hears the choice, so nothing here goes through the menus' host.
 
-use crate::components::menus::{Entry, MenuView, MenuViewEvent, Node, Run, visible_items};
+use crate::components::menus::{Choice, MenuView, MenuViewEvent, Node, visible_items};
 use crate::components::preview::cover;
 use crate::kit::prelude::*;
 use gpui_kit::{Anchor, Subscription, anchored, deferred};
-
-/// What the rows made here start with: the owner of the menu reads the id after it.
-const SCHEME: &str = "preview:";
-
-/// What a row of an owner's menu does: `id` says which.
-#[must_use]
-pub fn pick(id: &str) -> Run {
-    Run::Pick(format!("{SCHEME}{id}"))
-}
-
-/// The id a chosen row carries.
-#[must_use]
-pub fn id_of(run: &Run) -> Option<&str> {
-    let Run::Pick(text) = run else {
-        return None;
-    };
-    text.strip_prefix(SCHEME)
-}
-
-/// A row of such a menu.
-#[must_use]
-pub fn row_of(id: &str, label: SharedString, glyph: IconName) -> Entry {
-    Entry::new(label, glyph, pick(id))
-}
 
 /// A menu on screen: where it opens, and the listening for what is chosen.
 pub struct OpenMore {
@@ -49,16 +25,16 @@ impl OpenMore {
     }
 }
 
-/// Opens a menu of `nodes` at `at`, taking the keyboard. `heard` is told the id of the row chosen, or None when
-/// the menu was closed with nothing chosen; the owner drops its [`OpenMore`] then. None when nothing is left to
-/// show.
-pub fn open<T: 'static>(
+/// Opens a menu of `nodes` at `at`, taking the keyboard. `heard` is told the `P` the row chosen carries, or None
+/// when the menu was closed with nothing chosen; the owner drops its [`OpenMore`] then. None when nothing is left
+/// to show.
+pub fn open<T: 'static, P: Choice + Clone>(
     nodes: Vec<Node>,
     label: SharedString,
     at: Point<Pixels>,
     window: &mut Window,
     cx: &mut Context<T>,
-    heard: impl Fn(&mut T, Option<String>, &mut Window, &mut Context<T>) + 'static,
+    heard: impl Fn(&mut T, Option<P>, &mut Window, &mut Context<T>) + 'static,
 ) -> Option<OpenMore> {
     let nodes = visible_items(nodes);
     if nodes.is_empty() {
@@ -70,7 +46,7 @@ pub fn open<T: 'static>(
         // A native preview draws above GPUI: it comes back now that the menu is gone.
         crate::components::preview::uncover(cx);
         match event {
-            MenuViewEvent::Chose(run) => heard(this, id_of(run).map(str::to_string), window, cx),
+            MenuViewEvent::Chose(run) => heard(this, run.picked::<P>().cloned(), window, cx),
             MenuViewEvent::Dismissed => heard(this, None, window, cx),
         }
     });

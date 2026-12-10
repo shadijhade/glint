@@ -120,6 +120,31 @@ pub(super) fn an_archive() -> glint_model::entries::InArchive {
 }
 
 #[test]
+fn a_pick_is_read_back_as_the_value_it_was_made_of_and_by_no_other_type() {
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    enum Mine {
+        One,
+        Two(u32),
+    }
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    enum Theirs {
+        One,
+    }
+    let run = Run::pick(Mine::Two(7));
+    assert_eq!(run.picked::<Mine>(), Some(&Mine::Two(7)));
+    // Another part's type reads nothing, even one with the same names; nor does a run that is no pick.
+    assert_eq!(run.picked::<Theirs>(), None);
+    assert_eq!(Run::pick(Theirs::One).picked::<Mine>(), None);
+    assert_eq!(Run::Nothing.picked::<Mine>(), None);
+    assert_eq!(Run::Command(Command::Copy).picked::<Mine>(), None);
+    // Two picks are the same run when they hold equal values of one type.
+    assert_eq!(run, Run::pick(Mine::Two(7)));
+    assert_ne!(run, Run::pick(Mine::Two(8)));
+    assert_ne!(Run::pick(Mine::One), Run::pick(Theirs::One));
+    assert_eq!(run.key().as_deref(), Some("pick:Picked(Two(7))"));
+}
+
+#[test]
 fn a_file_gets_its_items_in_order() {
     let _guard = english();
     let menu = item_menu(&[text("alpha.txt")], &ctx());

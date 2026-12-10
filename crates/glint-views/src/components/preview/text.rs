@@ -115,9 +115,14 @@ pub fn editor_language(prism: &str) -> Option<&'static str> {
     })
 }
 
-/// The ids of the encoding menu's rows: Convert, and Read as + the encoding's name.
-const CONVERT_ROW: &str = "convert";
-const READ_AS: &str = "read-as:";
+/// A row of the encoding menu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum EncodingRow {
+    /// Converts the file to UTF-8.
+    Convert,
+    /// Reads the file as the encoding with this label (one of [`ENCODINGS`]).
+    ReadAs(&'static str),
+}
 
 /// Encodings to read a text file as (`encoding_rs`'s names), with what people call them (`ENCODINGS`).
 pub const ENCODINGS: [(&str, &str); 22] = [
@@ -707,20 +712,16 @@ impl TextPreview {
         let current = shown.encoding.clone().unwrap_or_default();
         let mut nodes = Vec::new();
         if can_convert_to_utf8(&self.path, shown.encoding.as_deref()) {
-            nodes.push(Node::Item(more::row_of(
-                CONVERT_ROW,
+            nodes.push(Node::Item(Entry::pick(
                 t!("Convert to UTF-8"),
                 IconName::FileCheck,
+                EncodingRow::Convert,
             )));
             nodes.push(Node::Separator);
         }
         nodes.push(Node::Heading(t!("Read as")));
         for (label, name) in ENCODINGS {
-            let mut row = Entry::new(
-                name.into(),
-                IconName::Languages,
-                more::pick(&format!("{READ_AS}{label}")),
-            );
+            let mut row = Entry::pick(name.into(), IconName::Languages, EncodingRow::ReadAs(label));
             row.icon = None;
             nodes.push(Node::Item(row.checked(label.eq_ignore_ascii_case(&current))));
         }
@@ -737,16 +738,12 @@ impl TextPreview {
             at,
             window,
             cx,
-            move |this, id, window, cx| {
+            move |this, row, window, cx| {
                 this.menu = None;
                 cx.notify();
-                match id.as_deref() {
-                    Some(CONVERT_ROW) => this.convert(read_as.clone(), window, cx),
-                    Some(id) => {
-                        if let Some(label) = id.strip_prefix(READ_AS) {
-                            this.set_encoding(Some(label.to_string()), window, cx);
-                        }
-                    }
+                match row {
+                    Some(EncodingRow::Convert) => this.convert(read_as.clone(), window, cx),
+                    Some(EncodingRow::ReadAs(label)) => this.set_encoding(Some(label.to_string()), window, cx),
                     None => {}
                 }
             },

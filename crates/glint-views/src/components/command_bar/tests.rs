@@ -4,7 +4,7 @@
 
 use super::facts::MOST;
 use super::*;
-use crate::components::menus::{Entry, Task};
+use crate::components::menus::Entry;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{NavOptions, TabId};
 use crate::testing;
@@ -938,38 +938,6 @@ fn the_edits_menu_has_what_the_folded_buttons_had_with_their_conditions() {
     assert!(entry(&nodes, "Cut").disabled && entry(&nodes, "Paste").disabled);
     assert!(entry(&nodes, "Delete").disabled && entry(&nodes, "Rename 3 items").disabled);
     assert!(!entry(&nodes, "Copy").disabled);
-}
-
-#[test]
-fn a_pick_survives_being_carried_in_a_run() {
-    let picks = [
-        Pick::Hidden,
-        Pick::Preview,
-        Pick::Dual,
-        Pick::ComparePanes,
-        Pick::View(ViewMode::List),
-        Pick::View(ViewMode::Grid),
-        Pick::View(ViewMode::Columns),
-        Pick::Tiles(TileSize::Small),
-        Pick::Tiles(TileSize::Huge),
-        Pick::Larger,
-        Pick::Smaller,
-        Pick::Palette,
-        Pick::DiskUsage,
-        Pick::FolderSizes,
-        Pick::CopyToOther,
-        Pick::MoveToOther,
-    ];
-    for pick in picks {
-        assert_eq!(Pick::of(&pick.run()), Some(pick.clone()), "{pick:?}");
-    }
-    // A folder a menu would open is not a pick.
-    assert_eq!(
-        Pick::of(&Run::Do(Task::Navigate(Location::from_path("C:\\Work")))),
-        None
-    );
-    assert_eq!(Pick::of(&Run::Pick("command-bar:nonsense".into())), None);
-    assert_eq!(Pick::of(&Run::Nothing), None);
 }
 
 #[gpui_kit::test]

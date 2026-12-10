@@ -2,10 +2,8 @@
 //!
 //! A menu is a list of [`Node`]s. What a row does is its [`Run`]: a workspace command is `Run::Command`; what a dialog or
 //! another part does is `Run::Ask(MenuEvent)`, passed on as a [`CommandBarEvent::Menu`](super::CommandBarEvent); what only
-//! the bar knows how to do is a [`Pick`], encoded as `Task::Navigate("command-bar:<id>")` and decoded when the row
-//! comes back. The bar draws these menus itself, not the shared `MenuHost`, which would try to open the folder.
-// (A `Run::Custom(u32)` in menus/spec.rs, a variant a caller can fill, would let a row carry its own meaning and
-// this encoding go.)
+//! the bar knows how to do is a [`Pick`], carried as it is ([`Run::pick`]) and read back when the row comes back. The
+//! bar draws these menus itself, not the shared `MenuHost`, which leaves a pick alone.
 
 use super::facts::{Facts, Pair};
 use crate::actions::BINDINGS;
@@ -45,14 +43,11 @@ pub fn keyed_with(template: &'static str, actions: &[&dyn Action], vars: &[(&str
 }
 
 /// A row that runs a workspace action by `Pick`, showing the key the action has.
-fn picked(label: SharedString, icon: IconName, pick: &Pick, keys: Option<&dyn Action>) -> Entry {
-    let mut entry = Entry::new(label, icon, pick.run());
+fn picked(label: SharedString, icon: IconName, pick: Pick, keys: Option<&dyn Action>) -> Entry {
+    let mut entry = Entry::pick(label, icon, pick);
     entry.hint = keys.and_then(keys_of).map(SharedString::from);
     entry
 }
-
-/// The prefix that marks a `Task::Navigate` as a [`Pick`].
-const SCHEME: &str = "command-bar:";
 
 /// What a row of the bar's own menus asks of the bar.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -85,65 +80,6 @@ pub enum Pick {
     CopyToOther,
     /// Move it there.
     MoveToOther,
-}
-
-impl Pick {
-    /// The row's `Run`.
-    #[must_use]
-    pub fn run(&self) -> Run {
-        Run::Pick(format!("{SCHEME}{}", self.id()))
-    }
-
-    fn id(&self) -> String {
-        match self {
-            Pick::Hidden => "hidden".into(),
-            Pick::Preview => "preview".into(),
-            Pick::Flat => "flat".into(),
-            Pick::Dual => "dual".into(),
-            Pick::ComparePanes => "compare-panes".into(),
-            Pick::View(ViewMode::List) => "view:list".into(),
-            Pick::View(ViewMode::Grid) => "view:grid".into(),
-            Pick::View(ViewMode::Columns) => "view:columns".into(),
-            Pick::Tiles(size) => format!("tiles:{}", size.as_str()),
-            Pick::Larger => "larger".into(),
-            Pick::Smaller => "smaller".into(),
-            Pick::Palette => "palette".into(),
-            Pick::DiskUsage => "disk-usage".into(),
-            Pick::FolderSizes => "folder-sizes".into(),
-            Pick::CopyToOther => "copy-other".into(),
-            Pick::MoveToOther => "move-other".into(),
-        }
-    }
-
-    /// The `Pick` a chosen `Run` carries, if it carries one.
-    #[must_use]
-    pub fn of(run: &Run) -> Option<Pick> {
-        let Run::Pick(text) = run else {
-            return None;
-        };
-        let id = text.strip_prefix(SCHEME)?;
-        Some(match id {
-            "hidden" => Pick::Hidden,
-            "preview" => Pick::Preview,
-            "flat" => Pick::Flat,
-            "dual" => Pick::Dual,
-            "compare-panes" => Pick::ComparePanes,
-            "view:list" => Pick::View(ViewMode::List),
-            "view:grid" => Pick::View(ViewMode::Grid),
-            "view:columns" => Pick::View(ViewMode::Columns),
-            "larger" => Pick::Larger,
-            "smaller" => Pick::Smaller,
-            "palette" => Pick::Palette,
-            "disk-usage" => Pick::DiskUsage,
-            "folder-sizes" => Pick::FolderSizes,
-            "copy-other" => Pick::CopyToOther,
-            "move-other" => Pick::MoveToOther,
-            other => {
-                let size = other.strip_prefix("tiles:")?;
-                Pick::Tiles(TILE_SIZES.iter().find(|spec| spec.size.as_str() == size)?.size)
-            }
-        })
-    }
 }
 
 /// What New makes in the open folder: a folder, the quick folders (`quick`, the rows of `menus::quick::folder_rows`), a
@@ -190,7 +126,7 @@ pub(super) fn sizes_menu(tile: TileSize) -> Vec<Node> {
         nodes.push(Node::Item(picked(
             t!("Larger tiles"),
             IconName::ZoomIn,
-            &Pick::Larger,
+            Pick::Larger,
             Some(&crate::actions::GridLarger),
         )));
     }
@@ -198,7 +134,7 @@ pub(super) fn sizes_menu(tile: TileSize) -> Vec<Node> {
         nodes.push(Node::Item(picked(
             t!("Smaller tiles"),
             IconName::ZoomOut,
-            &Pick::Smaller,
+            Pick::Smaller,
             Some(&crate::actions::GridSmaller),
         )));
     }
@@ -217,7 +153,7 @@ fn tile_rows(tile: TileSize) -> Vec<Node> {
             let mut entry = picked(
                 SharedString::from(glint_model::i18n::translate(i18n::language(), spec.label).to_string()),
                 IconName::Check,
-                &Pick::Tiles(spec.size),
+                Pick::Tiles(spec.size),
                 (spec.size == TileSize::Medium).then_some(&crate::actions::GridReset),
             )
             .checked(spec.size == tile);
@@ -251,7 +187,7 @@ pub(super) fn view_menu(f: &Facts, fold: usize) -> Vec<Node> {
             ),
         ] {
             let mut entry =
-                picked(label, IconName::Check, &Pick::View(view), maker).checked(!f.shows.mapped && f.view == view);
+                picked(label, IconName::Check, Pick::View(view), maker).checked(!f.shows.mapped && f.view == view);
             entry.icon = None;
             nodes.push(Node::Item(entry));
         }
@@ -299,7 +235,7 @@ fn toggle_rows(f: &Facts) -> Vec<Node> {
         // The flat view is for a folder (and the way back out of it).
         .filter(|(_, pick, _, _)| *pick != Pick::Flat || f.shows.flat || f.folder.can_flat)
         .map(|(label, pick, action, on)| {
-            let mut entry = picked(label, IconName::Check, &pick, Some(action)).checked(on);
+            let mut entry = picked(label, IconName::Check, pick, Some(action)).checked(on);
             entry.icon = None;
             Node::Item(entry)
         })
@@ -345,14 +281,14 @@ pub(super) fn edits_menu(f: &Facts) -> Vec<Node> {
         nodes.push(Node::Item(picked(
             t!("Copy to the other pane"),
             IconName::CopyPlus,
-            &Pick::CopyToOther,
+            Pick::CopyToOther,
             None,
         )));
         nodes.push(Node::Item(
             picked(
                 t!("Move to the other pane"),
                 IconName::FolderOutput,
-                &Pick::MoveToOther,
+                Pick::MoveToOther,
                 None,
             )
             .disabled(f.access.read_only),
@@ -389,7 +325,7 @@ fn folded_in(f: &Facts, fold: usize, sizing: bool) -> Vec<Node> {
         nodes.push(Node::Item(picked(
             t!("Command palette"),
             IconName::Command,
-            &Pick::Palette,
+            Pick::Palette,
             Some(&crate::actions::CommandPalette),
         )));
         nodes.push(Node::Separator);
@@ -405,7 +341,7 @@ fn folded_in(f: &Facts, fold: usize, sizing: bool) -> Vec<Node> {
                     t!("Disk usage")
                 },
                 IconName::LayoutDashboard,
-                &Pick::DiskUsage,
+                Pick::DiskUsage,
                 None,
             )));
         }
@@ -417,7 +353,7 @@ fn folded_in(f: &Facts, fold: usize, sizing: bool) -> Vec<Node> {
                     t!("Folder sizes")
                 },
                 IconName::HardDrive,
-                &Pick::FolderSizes,
+                Pick::FolderSizes,
                 None,
             )));
         }

@@ -23,6 +23,19 @@ pub struct Listed {
     pub current: bool,
 }
 
+/// A row of the Workspaces menu; the workspaces are named by their ids.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum WorkspaceAction {
+    /// Switches to the workspace.
+    Switch(String),
+    /// Saves what is on screen as a new workspace.
+    Save,
+    /// Asks for the workspace's new name.
+    Rename(String),
+    /// Asks before deleting the workspace.
+    Delete(String),
+}
+
 /// The saved workspaces, in the order they were made, and which one the window is showing now (if any).
 pub fn listed(cx: &App) -> Vec<Listed> {
     let Some(app) = persistence::app(cx) else {
@@ -450,11 +463,10 @@ impl Sidebar {
             nodes.push(Some(Entry::note(t!("No workspaces yet"), IconName::Layers).node()));
         }
         for w in &all {
-            let mut row = tab_menu::row(
+            let mut row = Entry::pick(
                 SharedString::from(w.name.clone()),
                 IconName::Layers,
-                "switch",
-                w.id.clone(),
+                WorkspaceAction::Switch(w.id.clone()),
             );
             row.icon = None;
             row.hint = persistence::app(cx).and_then(|app| app.workspace(&w.id)).map(|ws| {
@@ -474,14 +486,17 @@ impl Sidebar {
         }
         nodes.push(Some(Node::Separator));
         nodes.push(Some(
-            tab_menu::row(t!("Save current layout as…"), IconName::Plus, "save", "").node(),
+            Entry::pick(t!("Save current layout as…"), IconName::Plus, WorkspaceAction::Save).node(),
         ));
         if !all.is_empty() {
-            let each = |tag: &str| -> Vec<Option<Node>> {
+            let each = |action: fn(String) -> WorkspaceAction| -> Vec<Option<Node>> {
                 all.iter()
                     .map(|w| {
-                        let mut row =
-                            tab_menu::row(SharedString::from(w.name.clone()), IconName::Layers, tag, w.id.clone());
+                        let mut row = Entry::pick(
+                            SharedString::from(w.name.clone()),
+                            IconName::Layers,
+                            action(w.id.clone()),
+                        );
                         row.icon = None;
                         Some(row.node())
                     })
@@ -490,15 +505,15 @@ impl Sidebar {
             nodes.push(Some(Node::menu(
                 t!("Rename workspace"),
                 IconName::PenLine,
-                each("rename"),
+                each(WorkspaceAction::Rename),
             )));
             nodes.push(Some(Node::menu(
                 t!("Delete workspace"),
                 IconName::Trash,
-                each("delete"),
+                each(WorkspaceAction::Delete),
             )));
         }
-        self.workspace_menu = tab_menu::Popup::open(
+        self.workspace_menu = tab_menu::Popup::show(
             nodes.into_iter().flatten().collect(),
             t!("Workspaces"),
             at,
@@ -508,13 +523,12 @@ impl Sidebar {
                 this.workspace_menu = None;
                 window.focus(&this.focus, cx);
                 cx.notify();
-                let Some(chose) = chose else { return };
-                match chose.tag.as_str() {
-                    "switch" => switch_and_say(window, cx, &chose.arg),
-                    "save" => ask_save_as(window, cx),
-                    "rename" => ask_rename(window, cx, chose.arg),
-                    "delete" => ask_delete(window, cx, chose.arg),
-                    _ => {}
+                let Some(action) = chose else { return };
+                match action {
+                    WorkspaceAction::Switch(id) => switch_and_say(window, cx, &id),
+                    WorkspaceAction::Save => ask_save_as(window, cx),
+                    WorkspaceAction::Rename(id) => ask_rename(window, cx, id),
+                    WorkspaceAction::Delete(id) => ask_delete(window, cx, id),
                 }
             },
         );

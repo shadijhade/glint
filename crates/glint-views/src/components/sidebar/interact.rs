@@ -3,6 +3,7 @@
 use super::rows::{Line, Row, label_search, tag_search};
 use super::tag_dialogs::{open_rename_tag, open_take_off_tag};
 use super::{Sidebar, SidebarEvent, SidebarRequest, drop, row_name};
+use crate::components::menus::Entry;
 use crate::components::tab_strip::menu as tab_menu;
 use crate::explorer::{Explorer, NavOptions};
 use crate::kit::prelude::*;
@@ -14,6 +15,24 @@ use std::path::Path;
 
 /// Names the notice that says why finding what has a tag failed: one per tag, so a second failure replaces it.
 pub(super) struct TagSearchFailed;
+
+/// A row of a tag's menu, for the tag it names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum TagAction {
+    /// Renames the tag on every file that has it.
+    Rename(String),
+    /// Takes the tag off every file that has it.
+    TakeOff(String),
+}
+
+impl TagAction {
+    /// The tag the row is for.
+    fn tag(&self) -> &str {
+        match self {
+            TagAction::Rename(tag) | TagAction::TakeOff(tag) => tag,
+        }
+    }
+}
 
 impl Sidebar {
     /// What a click, Enter or Space on a row does.
@@ -134,45 +153,33 @@ impl Sidebar {
         };
         let name = tag.name.clone();
         let nodes = vec![
-            Some(tab_menu::row(t!("Rename everywhere…"), IconName::Tag, "rename", name.clone()).node()),
-            Some(tab_menu::row(t!("Take off every file…"), IconName::Eraser, "take-off", name).node()),
+            Entry::pick(t!("Rename everywhere…"), IconName::Tag, TagAction::Rename(name.clone())).node(),
+            Entry::pick(t!("Take off every file…"), IconName::Eraser, TagAction::TakeOff(name)).node(),
         ];
         self.workspace_menu = None;
-        self.tag_menu = tab_menu::Popup::open(
-            nodes.into_iter().flatten().collect(),
-            t!("Tag"),
-            at,
-            window,
-            cx,
-            |this, chose, window, cx| {
-                this.tag_menu = None;
-                // The keyboard comes back to the row it was on.
-                window.focus(&this.focus, cx);
-                if let Some(chose) = chose {
-                    this.tag_chose(&chose.tag, chose.arg, window, cx);
-                }
-                cx.notify();
-            },
-        );
+        self.tag_menu = tab_menu::Popup::show(nodes, t!("Tag"), at, window, cx, |this, chose, window, cx| {
+            this.tag_menu = None;
+            // The keyboard comes back to the row it was on.
+            window.focus(&this.focus, cx);
+            if let Some(action) = chose {
+                this.tag_chose(action, window, cx);
+            }
+            cx.notify();
+        });
         cx.notify();
         true
     }
 
     /// A row of a tag's menu was chosen: finds what has the tag (off the UI thread), and asks, or says that nothing
     /// is found or why the search failed.
-    fn tag_chose(&mut self, what: &str, tag: String, window: &mut Window, cx: &mut Context<Self>) {
-        let rename = match what {
-            "rename" => true,
-            "take-off" => false,
-            _ => return,
-        };
+    fn tag_chose(&mut self, action: TagAction, window: &mut Window, cx: &mut Context<Self>) {
+        let tag = action.tag().to_owned();
         let finding = (self.sources.tagged)(tag.clone());
         // The dialog opens at once and says it is finding what has the tag (long where the index doesn't cover a
         // drive); what is found fills it in, or closes it with a notice when nothing is or the search failed.
-        let (rename_view, take_off_view) = if rename {
-            (Some(open_rename_tag(tag.clone(), window, cx).downgrade()), None)
-        } else {
-            (None, Some(open_take_off_tag(tag.clone(), window, cx).downgrade()))
+        let (rename_view, take_off_view) = match action {
+            TagAction::Rename(tag) => (Some(open_rename_tag(tag, window, cx).downgrade()), None),
+            TagAction::TakeOff(tag) => (None, Some(open_take_off_tag(tag, window, cx).downgrade())),
         };
         cx.spawn_in(window, async move |this, cx| {
             let found = core_bridge::call(finding).await;

@@ -2,6 +2,7 @@
 
 use super::draw::drop_marker;
 use super::*;
+use crate::components::menus::MenuViewEvent;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::platform::dragdrop::Answer;
 use crate::testing::{self, bounds_of as bounds, card};
@@ -752,17 +753,29 @@ fn the_tab_menu_is_a_menu_view_that_keeps_tooltips_away_and_does_its_rows(cx: &m
     // While it is up, the tabs and places under it show no tooltip.
     assert!(cx.update(|_, cx| menu::is_open(cx)));
     // Choosing "Close other tabs" runs it on the tab the menu was opened for, and closes the menu.
-    strip.update_in(&mut cx, |s, _, cx| {
-        s.chose(
-            &menu::Chose {
-                tag: "others".into(),
-                arg: "2".into(),
-            },
-            cx,
-        );
+    let (view, run) = strip.read_with(&cx, |s, cx| {
+        let view = s.popup.as_ref().map(|p| p.view().clone()).expect("the menu is open");
+        let run = view
+            .read(cx)
+            .nodes()
+            .iter()
+            .find_map(|n| match n {
+                Node::Item(entry) if entry.label.as_ref() == "Close other tabs" => Some(entry.run.clone()),
+                _ => None,
+            })
+            .expect("a row that closes the other tabs");
+        (view, run)
     });
+    assert_eq!(run.picked::<TabAction>(), Some(&TabAction::CloseOthers(TabId(2))));
+    cx.update(|_, cx| view.update(cx, |_, cx| cx.emit(MenuViewEvent::Chose(run))));
+    // The test's hold on the menu would keep it counted as open.
+    drop(view);
     cx.run_until_parked();
     assert_eq!(names(&mut cx, 0), ["a"]);
+    assert!(
+        strip.read_with(&cx, |s, _| s.popup.is_none()),
+        "choosing closes the menu"
+    );
     // Escape closes a menu without choosing.
     right_click_tab(&mut cx, "tab-2");
     assert!(strip.read_with(&cx, |s, _| s.popup.is_some()));

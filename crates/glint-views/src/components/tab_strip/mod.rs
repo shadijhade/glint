@@ -56,6 +56,30 @@ enum TearOff {
     IfNotTaken,
 }
 
+/// What a row of a tab's or a pane's menu does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TabAction {
+    /// Opens a copy of the tab beside it.
+    Duplicate(TabId),
+    /// Shows the tab's folder in the other pane, opening it if there is one pane.
+    Side(TabId),
+    /// Moves the tab to the other pane.
+    Move(TabId),
+    Close(TabId),
+    /// Closes the other tabs of the tab's pane.
+    CloseOthers(TabId),
+    /// Opens the tab closed last again.
+    Reopen,
+    /// Swaps the two panes.
+    Swap,
+    /// Shows the folder of the pane with this index in the other pane.
+    ShowInOther(usize),
+    /// Gives the panes the same width again.
+    Even,
+    /// Closes the pane with this index.
+    ClosePane(usize),
+}
+
 /// Whether a tab released inside the window (or not) and `away` from where its drag began is torn off.
 fn tear_off_for(inside: bool, away: Pixels) -> TearOff {
     if !inside {
@@ -566,10 +590,10 @@ impl TabStrip {
         cx: &mut Context<Self>,
     ) {
         let focus = self.popup_focus.take().or_else(|| window.focused(cx));
-        let popup = menu::Popup::open(nodes, label, at, window, cx, |this, chose, window, cx| {
+        let popup = menu::Popup::show(nodes, label, at, window, cx, |this, chose, window, cx| {
             this.close_popup(window, cx);
-            if let Some(chose) = chose {
-                this.chose(&chose, cx);
+            if let Some(action) = chose {
+                this.chose(action, cx);
             }
         });
         if popup.is_some() {
@@ -606,62 +630,40 @@ impl TabStrip {
     }
 
     /// Does what a row of the tab's or the pane's menu says.
-    fn chose(&mut self, chose: &menu::Chose, cx: &mut Context<Self>) {
-        let tab = || chose.arg.parse::<u32>().ok().map(TabId);
-        let pane = || chose.arg.parse::<usize>().ok();
+    fn chose(&mut self, action: TabAction, cx: &mut Context<Self>) {
         let explorer = self.explorer.clone();
-        match chose.tag.as_str() {
-            "duplicate" => {
-                if let Some(id) = tab() {
-                    explorer.update(cx, |e, cx| e.duplicate_tab(id, cx));
-                }
+        match action {
+            TabAction::Duplicate(id) => {
+                explorer.update(cx, |e, cx| e.duplicate_tab(id, cx));
             }
-            "side" => {
-                if let Some(id) = tab() {
-                    explorer.update(cx, |e, cx| {
-                        let location = e.tab(id).map(|t| t.location.clone());
-                        let from = e.pane_of(id);
-                        if let Some(location) = location {
-                            e.open_in_other_pane(location, from, cx).detach();
-                        }
-                    });
+            TabAction::Side(id) => explorer.update(cx, |e, cx| {
+                let location = e.tab(id).map(|t| t.location.clone());
+                let from = e.pane_of(id);
+                if let Some(location) = location {
+                    e.open_in_other_pane(location, from, cx).detach();
                 }
+            }),
+            TabAction::Move(id) => {
+                explorer.update(cx, |e, cx| e.move_tab_to_other_pane(id, cx));
             }
-            "move" => {
-                if let Some(id) = tab() {
-                    explorer.update(cx, |e, cx| e.move_tab_to_other_pane(id, cx));
+            TabAction::Close(id) => {
+                explorer.update(cx, |e, cx| e.close_tab(Some(id), cx));
+            }
+            TabAction::CloseOthers(id) => {
+                explorer.update(cx, |e, cx| e.close_other_tabs(id, cx));
+            }
+            TabAction::Reopen => explorer.update(cx, Explorer::reopen_closed_tab),
+            TabAction::Swap => explorer.update(cx, Explorer::swap_panes),
+            TabAction::ShowInOther(of) => explorer.update(cx, |e, cx| {
+                let location = e.pane_tab(of).map(|t| t.location.clone()).filter(|l| !l.is_this_pc());
+                if let Some(location) = location {
+                    e.open_in_other_pane(location, Some(of), cx).detach();
                 }
+            }),
+            TabAction::Even => state::update(cx, |settings| settings.dual_split = None),
+            TabAction::ClosePane(pane) => {
+                explorer.update(cx, |e, cx| e.close_pane(pane, cx));
             }
-            "close" => {
-                if let Some(id) = tab() {
-                    explorer.update(cx, |e, cx| e.close_tab(Some(id), cx));
-                }
-            }
-            "others" => {
-                if let Some(id) = tab() {
-                    explorer.update(cx, |e, cx| e.close_other_tabs(id, cx));
-                }
-            }
-            "reopen" => explorer.update(cx, Explorer::reopen_closed_tab),
-            "swap" => explorer.update(cx, Explorer::swap_panes),
-            // The arg is the pane whose folder is shown in the other pane.
-            "show" => {
-                if let Some(of) = pane() {
-                    explorer.update(cx, |e, cx| {
-                        let location = e.pane_tab(of).map(|t| t.location.clone()).filter(|l| !l.is_this_pc());
-                        if let Some(location) = location {
-                            e.open_in_other_pane(location, Some(of), cx).detach();
-                        }
-                    });
-                }
-            }
-            "even" => state::update(cx, |settings| settings.dual_split = None),
-            "close-pane" => {
-                if let Some(pane) = pane() {
-                    explorer.update(cx, |e, cx| e.close_pane(pane, cx));
-                }
-            }
-            _ => {}
         }
     }
 
@@ -886,29 +888,27 @@ fn tab_menu(e: &Explorer, id: TabId) -> Vec<Node> {
     let pane = e.pane_of(id);
     let tabs = pane.and_then(|p| e.panes().get(p)).map_or(0, |p| p.tabs.len());
     let has_path = e.tab(id).is_some();
-    let arg = id.0.to_string();
     let side = if dual {
         t!("Open in the other pane")
     } else {
         t!("Open side by side")
     };
-    let mut close = menu::row(t!("Close tab"), IconName::X, "close", arg.clone()).disabled(tabs < 2 && !dual);
+    let mut close = Entry::pick(t!("Close tab"), IconName::X, TabAction::Close(id)).disabled(tabs < 2 && !dual);
     close.hint = key_of(&crate::actions::CloseTab);
     let mut reopen =
-        menu::row(t!("Reopen closed tab"), IconName::RotateCcw, "reopen", arg.clone()).disabled(!e.can_reopen_tab());
+        Entry::pick(t!("Reopen closed tab"), IconName::RotateCcw, TabAction::Reopen).disabled(!e.can_reopen_tab());
     reopen.hint = key_of(&crate::actions::ReopenClosedTab);
     vec![
-        Some(menu::row(t!("Duplicate tab"), IconName::Copy, "duplicate", arg.clone()).node()),
+        Some(Entry::pick(t!("Duplicate tab"), IconName::Copy, TabAction::Duplicate(id)).node()),
         has_path
-            .then(|| menu::row(side, IconName::Columns2, "side", arg.clone()))
+            .then(|| Entry::pick(side, IconName::Columns2, TabAction::Side(id)))
             .map(Entry::node),
         // Moving to the other pane is for two panes (and a pane with another tab to keep).
         dual.then(|| {
-            menu::row(
+            Entry::pick(
                 t!("Move to the other pane"),
                 IconName::ArrowRightLeft,
-                "move",
-                arg.clone(),
+                TabAction::Move(id),
             )
             .disabled(tabs < 2)
         })
@@ -917,7 +917,7 @@ fn tab_menu(e: &Explorer, id: TabId) -> Vec<Node> {
         Some(close.node()),
         // Closing the others needs others.
         (tabs > 1)
-            .then(|| menu::row(t!("Close other tabs"), IconName::X, "others", arg.clone()))
+            .then(|| Entry::pick(t!("Close other tabs"), IconName::X, TabAction::CloseOthers(id)))
             .map(Entry::node),
         Some(reopen.node()),
     ]
@@ -932,33 +932,31 @@ fn pane_menu(e: &Explorer, pane: usize, even: bool) -> Vec<Node> {
     let other = 1 - pane.min(1);
     let folder = |of: usize| e.pane_tab(of).is_some_and(|t| !t.is_this_pc());
     vec![
-        Some(menu::row(t!("Swap panes"), IconName::ArrowLeftRight, "swap", "").node()),
+        Some(Entry::pick(t!("Swap panes"), IconName::ArrowLeftRight, TabAction::Swap).node()),
         folder(pane)
             .then(|| {
-                menu::row(
+                Entry::pick(
                     t!("Show this folder in the other pane"),
                     IconName::Columns2,
-                    "show",
-                    pane.to_string(),
+                    TabAction::ShowInOther(pane),
                 )
             })
             .map(Entry::node),
         folder(other)
             .then(|| {
-                menu::row(
+                Entry::pick(
                     t!("Open the other pane's folder here"),
                     IconName::FolderInput,
-                    "show",
-                    other.to_string(),
+                    TabAction::ShowInOther(other),
                 )
             })
             .map(Entry::node),
         Some(Node::Separator),
         // Already even: nothing to do, so no row.
         (!even)
-            .then(|| menu::row(t!("Even out the panes"), IconName::Columns2, "even", ""))
+            .then(|| Entry::pick(t!("Even out the panes"), IconName::Columns2, TabAction::Even))
             .map(Entry::node),
-        Some(menu::row(t!("Close this pane"), IconName::X, "close-pane", pane.to_string()).node()),
+        Some(Entry::pick(t!("Close this pane"), IconName::X, TabAction::ClosePane(pane)).node()),
     ]
     .into_iter()
     .flatten()

@@ -2,7 +2,7 @@
 //! right-click.
 
 use super::{FileList, FileListEvent, Frame, Resize, Source, TabView, Track, layout};
-use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, Run, visible_items};
+use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, visible_items};
 use crate::explorer::Explorer;
 use crate::kit::prelude::*;
 use crate::theme::{self, Tokens};
@@ -292,10 +292,9 @@ impl FileList {
         let Some(view) = self.read_tab(cx) else { return };
         self.close_header_menu(cx);
         let data = Self::header_menu_data(&view);
-        let (nodes, picks) = data.nodes();
-        let nodes = visible_items(nodes);
+        let nodes = visible_items(data.nodes());
         let menu = OpenMenu::open(nodes, t!("Columns"), at, window, cx, Self::on_header_menu);
-        self.header_menu = Some(HeaderOpen { menu, data, picks });
+        self.header_menu = Some(HeaderOpen { menu, data });
         cx.notify();
     }
 
@@ -313,7 +312,7 @@ impl FileList {
         cx.notify();
         match event {
             MenuViewEvent::Chose(run) => {
-                if let Some(pick) = HeaderPick::of(&run).and_then(|n| open.picks.get(n).copied()) {
+                if let Some(&pick) = run.picked::<HeaderPick>() {
                     self.header_pick(pick, &open.data, cx);
                 }
             }
@@ -377,12 +376,10 @@ impl FileList {
 pub(super) struct HeaderOpen {
     menu: OpenMenu,
     data: HeaderMenu,
-    /// What each row chosen does, by the number its [`Run`] carries.
-    picks: Vec<HeaderPick>,
 }
 
 /// What a row of the header's menu does.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum HeaderPick {
     /// Shows or hides a column.
     Column(ColumnId),
@@ -394,24 +391,6 @@ enum HeaderPick {
         key: SortKey,
         column: Option<ColumnId>,
     },
-}
-
-/// The prefix that marks a `Task::Navigate` as one of the header's picks (the menu hands back only a `Run`).
-const SCHEME: &str = "file-list-header:";
-
-impl HeaderPick {
-    /// The row that carries pick number `n`.
-    fn run(n: usize) -> Run {
-        Run::Pick(format!("{SCHEME}{n}"))
-    }
-
-    /// The number of the pick a chosen row carries.
-    fn of(run: &Run) -> Option<usize> {
-        let Run::Pick(text) = run else {
-            return None;
-        };
-        text.strip_prefix(SCHEME)?.parse().ok()
-    }
 }
 
 /// The header's right-click menu: the columns to show, Group by, Sort by.
@@ -432,15 +411,13 @@ impl HeaderMenu {
         glint_model::columns::in_order(&all)
     }
 
-    /// The rows, and what choosing each does (a row's `Run` carries the number of its pick).
-    fn nodes(&self) -> (Vec<Node>, Vec<HeaderPick>) {
+    /// The rows, each carrying what choosing it does.
+    fn nodes(&self) -> Vec<Node> {
         let mut nodes = Vec::new();
-        let mut picks = Vec::new();
-        let mut row =
+        let row =
             |nodes: &mut Vec<Node>, label: SharedString, icon: IconName, check: Option<bool>, pick: HeaderPick| {
-                let mut entry = Entry::new(label, icon, HeaderPick::run(picks.len()));
+                let mut entry = Entry::pick(label, icon, pick);
                 entry.check = check;
-                picks.push(pick);
                 nodes.push(Node::Item(entry));
             };
         let shown = |id: ColumnId| self.columns.contains(&id);
@@ -501,7 +478,7 @@ impl HeaderMenu {
         };
         nodes.push(submenu(t!("Sort by"), IconName::ArrowUpDown, sorting));
         nodes.push(submenu(t!("Group by"), IconName::Layers, grouping));
-        (nodes, picks)
+        nodes
     }
 }
 
@@ -521,7 +498,7 @@ mod tests {
             fixed: false,
             like_others: None,
         };
-        let (nodes, _) = menu.nodes();
+        let nodes = menu.nodes();
         let top: Vec<String> = nodes
             .iter()
             .filter_map(|node| match node {

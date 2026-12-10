@@ -13,6 +13,8 @@ use crate::actions::{self, BINDINGS};
 use crate::kit::prelude::*;
 use glint_model::file_types::Kind;
 use glint_model::location::Location;
+use std::any::Any;
+use std::fmt::Debug;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -183,6 +185,12 @@ impl Entry {
         Entry::new(label, icon, Run::Ask(event))
     }
 
+    /// A row that hands `choice` back to the part that showed the menu ([`Run::pick`]).
+    #[must_use]
+    pub fn pick(label: SharedString, icon: IconName, choice: impl Choice) -> Entry {
+        Entry::new(label, icon, Run::pick(choice))
+    }
+
     /// A line of grey explanation that can't be chosen ("Read-only: inside an archive").
     #[must_use]
     pub fn note(label: SharedString, icon: IconName) -> Entry {
@@ -283,11 +291,54 @@ pub enum Run {
     Do(Task),
     /// Told to the window as a [`MenuEvent`], for the part that does it.
     Ask(MenuEvent),
-    /// A choice the part that showed the menu reads back itself, by its id. Nothing anywhere else.
-    Pick(String),
+    /// A choice the part that showed the menu reads back itself, as a value of its own type ([`Run::picked`]).
+    /// Nothing anywhere else acts on it.
+    Pick(Picked),
     /// Nothing: a note.
     Nothing,
 }
+
+impl Run {
+    /// The run of a row that hands `choice` back to the part that showed the menu.
+    #[must_use]
+    pub fn pick(choice: impl Choice) -> Run {
+        Run::Pick(Picked(Arc::new(choice)))
+    }
+
+    /// The choice this run hands back, when it is a `T`. Another part's choice, or any other run, is `None`.
+    #[must_use]
+    pub fn picked<T: Choice>(&self) -> Option<&T> {
+        let Run::Pick(Picked(choice)) = self else {
+            return None;
+        };
+        (&**choice as &dyn Any).downcast_ref()
+    }
+}
+
+/// What a row of a menu asks of the part that showed it, as that part's own type (the tab strip's `TabAction`, the
+/// command bar's `Pick`). Every `Debug + Eq + Send + Sync` type is one.
+pub trait Choice: Any + Debug + Send + Sync {
+    /// Whether `other` is the same choice: a value of the same type, equal to this one.
+    fn same(&self, other: &dyn Choice) -> bool;
+}
+
+impl<T: Any + Debug + Eq + Send + Sync> Choice for T {
+    fn same(&self, other: &dyn Choice) -> bool {
+        (other as &dyn Any).downcast_ref::<T>() == Some(self)
+    }
+}
+
+/// A [`Choice`] as a [`Run::Pick`] carries it: made by [`Run::pick`], read by [`Run::picked`].
+#[derive(Clone, Debug)]
+pub struct Picked(Arc<dyn Choice>);
+
+impl PartialEq for Picked {
+    fn eq(&self, other: &Picked) -> bool {
+        self.0.same(&*other.0)
+    }
+}
+
+impl Eq for Picked {}
 
 /// The workspace commands the menus dispatch: each is one of [`mod@crate::actions`]'s unit actions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

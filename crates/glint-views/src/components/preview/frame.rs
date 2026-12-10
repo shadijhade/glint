@@ -21,7 +21,7 @@ use super::sheet::SheetPreview;
 use super::shell::{PANE, QUICK_LOOK, ShellHost};
 use super::sources::{Media, Sources, sources};
 use crate::components::command_bar::{Facts, Pair};
-use crate::components::menus::{Node, on_disk};
+use crate::components::menus::{Entry, Node, on_disk};
 use crate::components::row_facts;
 use crate::dialogs::password::{Unlocks, unlocks};
 use crate::dialogs::{compare_files, xray};
@@ -77,6 +77,15 @@ pub enum EntryEvent {
 }
 
 impl EventEmitter<EntryEvent> for EntryView {}
+
+/// A row of the header's "…" menu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RareAction {
+    /// Shows the item (or the archive it is in) in File Explorer.
+    Reveal,
+    /// Opens File X-Ray on it.
+    XRay,
+}
 
 /// The view chosen for files that have it.
 pub struct Chosen {
@@ -406,13 +415,17 @@ impl EntryView {
             } else {
                 t!("Show in File Explorer")
             };
-            rows.push(Node::Item(more::row_of("reveal", label, IconName::FolderSearch)));
+            rows.push(Node::Item(Entry::pick(
+                label,
+                IconName::FolderSearch,
+                RareAction::Reveal,
+            )));
         }
         if self.reads() {
-            rows.push(Node::Item(more::row_of(
-                "xray",
+            rows.push(Node::Item(Entry::pick(
                 t!("File X-Ray"),
                 IconName::FingerprintPattern,
+                RareAction::XRay,
             )));
         }
         rows
@@ -426,17 +439,17 @@ impl EntryView {
             at,
             window,
             cx,
-            |this, id, window, cx| {
+            |this, chose, window, cx| {
                 this.more = None;
                 cx.notify();
-                match id.as_deref() {
-                    Some("reveal") => {
+                match chose {
+                    Some(RareAction::Reveal) => {
                         let target = this.reveal_target(cx);
                         (this.sources.reveal)(&target);
                     }
                     // The X-ray reads the file by its path as text.
-                    Some("xray") => xray::open(window, cx, into_text(this.entry.path.clone())),
-                    _ => {}
+                    Some(RareAction::XRay) => xray::open(window, cx, into_text(this.entry.path.clone())),
+                    None => {}
                 }
             },
         );
