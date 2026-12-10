@@ -204,6 +204,15 @@ impl ImportDialog {
                 None,
             ));
         }
+        if digest.unknown > 0 {
+            lines.push(Self::where_line(
+                t,
+                "marks-import-unknown",
+                digest.unknown,
+                t!("Their folder's marks file can't be read: they're left as they are"),
+                None,
+            ));
+        }
         let choices = (digest.marked > 0).then(|| self.meet_choices(cx));
         let needs_base = plan.needs_base.then(|| Self::needs_base_row(cx));
         col()

@@ -8,6 +8,7 @@ use super::errors::UndoError;
 use super::model::Explorer;
 use super::ops_state::{UNDO_MOST, UndoStep};
 use super::ops_types::{BatchPair, OpNotice, UndoAction, UndoFut, UndoId, UndoRun, UndoRunner, Working};
+use super::tags::{self, TagsChanged};
 use super::types::ExplorerEvent;
 use crate::state;
 use glint_core::batch_rename::RenamePair;
@@ -139,7 +140,18 @@ impl Explorer {
                     UndoRun::File(op) => source.file_op(op).await.map(|_| ()).map_err(UndoError::from),
                     UndoRun::RenameBatch(pairs) => runner.rename_batch(pairs).await,
                     UndoRun::RemoveLinks(paths) => runner.remove_links(paths).await,
-                    UndoRun::Marks(items) => runner.put_marks(items).await,
+                    UndoRun::Marks(items) => {
+                        let paths: Vec<String> = items.iter().map(|(path, _)| path.clone()).collect();
+                        let put = runner.put_marks(items).await;
+                        // What shows marks reads them again, whatever went back: a write that failed may have
+                        // changed some of an item's marks (`NotMarked::Partly`).
+                        cx.update(|cx| {
+                            if let Some(hub) = tags::try_hub(cx) {
+                                hub.update(cx, |_, cx| cx.emit(TagsChanged { paths }));
+                            }
+                        });
+                        put
+                    }
                     // Settings are the interface's: no file, no runner.
                     UndoRun::Labels { before, made } => this
                         .update(cx, |_, cx| {
@@ -538,6 +550,35 @@ mod tests {
             message: "“1.txt”: read-only".into()
         }));
         assert!(explorer.read_with(cx, |e, _| e.next_undo().is_none() && !e.has_undo(id)));
+    }
+
+    /// Taking back a marks step has what shows marks read them again, when every item went back and when one
+    /// couldn't, as a write that failed may have changed some of its marks. Nothing was told, so the marks shown stayed
+    /// those the step took back.
+    #[gpui_kit::test]
+    fn ctrl_z_on_a_marks_step_has_what_shows_marks_read_them_again(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (_disk, explorer, runner) = explorer_in_a(cx);
+        let heard = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let sink = heard.clone();
+        cx.update(|cx| {
+            let hub = tags::hub(cx);
+            cx.subscribe(&hub, move |_, event: &TagsChanged, _| {
+                sink.borrow_mut().push(event.paths.clone());
+            })
+            .detach();
+        });
+        let both = || vec!["C:\\a\\1.txt".to_string(), "C:\\a\\2.txt".to_string()];
+        let id = explorer.update(cx, |e, cx| e.remember_undo("label of 2 items", marks_step(), cx));
+        undo_now(cx, &explorer, Some(id));
+        assert_eq!(*heard.borrow(), [both()]);
+        *runner.fail.lock().unwrap() = Some(UndoError::Marks {
+            name: "1.txt".into(),
+            reason: "Some of the marks changed and some didn't: There is not enough space on the disk.".into(),
+        });
+        let id = explorer.update(cx, |e, cx| e.remember_undo("label of 2 items", marks_step(), cx));
+        undo_now(cx, &explorer, Some(id));
+        assert_eq!(*heard.borrow(), [both(), both()]);
     }
 
     #[test]

@@ -6,9 +6,11 @@
 use super::xy_find;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
+use crate::said;
+use glint_model::english;
 use glint_model::marks::lines::{NotAnExport, read_export};
 use glint_model::marks::xyplorer::{self, XY_MAX_BYTES, XyError};
-use glint_model::marks::{Label, MAX_LABELS, Marks, Meet, XyExtra, default_labels, label_of, tidy};
+use glint_model::marks::{Label, MAX_LABELS, Marks, Meet, NotMarked, XyExtra, default_labels, label_of, tidy};
 use glint_model::paths::into_text;
 use glint_win::volumes::{DriveLetters, DriveType, NoDiskDialogs, drive_type, volume_serial};
 use std::collections::{HashMap, HashSet};
@@ -21,10 +23,10 @@ use std::time::{Duration, Instant};
 #[derive(Debug, thiserror::Error)]
 pub enum PlanError {
     /// The file couldn't be read.
-    #[error("Couldn't read this file: {0}")]
+    #[error("{}", said(english!("Couldn't read this file: {error}"), &[("error", &.0.to_string())]))]
     Unreadable(std::io::Error),
     /// The file is over the size limit.
-    #[error("This file is too big to be a tag database (64 MB at most)")]
+    #[error("{}", said(english!("This file is too big to be a tag database (64 MB at most)"), &[]))]
     TooBig,
     /// The file isn't a Glint export.
     #[error(transparent)]
@@ -78,8 +80,21 @@ pub struct Planned {
     pub at: At,
     /// What it gets from the source.
     pub gets: Marks,
-    /// What it has in Glint already, when anything.
-    pub has: Option<Marks>,
+    /// What it has in Glint already.
+    pub has: Has,
+}
+
+/// What an item of the plan has in Glint already, where it is.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Has {
+    /// No marks, or it isn't where marks are read (`At::Away`, `At::Missing`).
+    #[default]
+    Nothing,
+    /// These marks.
+    Marks(Marks),
+    /// Not known: the `.glint-marks` that may hold its marks can't be read. An item whose marks aren't known isn't
+    /// marked, so applying the plan leaves it as it is unless that file can be read by then.
+    Unknown(NotMarked),
 }
 
 /// One of the source's labels and what it becomes.
@@ -145,10 +160,53 @@ pub struct ImportReport {
     pub kept_comments: u64,
     /// Every item's marks before, for the one Undo step.
     pub befores: Vec<(String, Marks)>,
-    /// Every item with what happened to it, worded, for "What happened".
-    pub items: Vec<(String, String)>,
+    /// Every item, as the source has it, with what became of it, for "What happened".
+    pub items: Vec<(String, Became)>,
     /// The journal of befores in Glint's data folder (`imports\<time>.jsonl`), when one was written.
     pub journal: Option<String>,
+}
+
+impl ImportReport {
+    /// The paths whose marks the import changed, or tried to change and may have changed in part
+    /// ([`NotMarked::Partly`]): what shows marks reads theirs again.
+    pub fn touched(&self) -> impl Iterator<Item = &str> {
+        let partly = self.items.iter().filter_map(|(_, became)| match became {
+            Became::NotMarked {
+                at,
+                why: NotMarked::Partly { .. },
+            } => Some(at.as_str()),
+            _ => None,
+        });
+        self.befores.iter().map(|(path, _)| path.as_str()).chain(partly)
+    }
+}
+
+/// What became of one item of an import.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Became {
+    /// Its marks came in.
+    Marked,
+    /// It moved since the source was written, and its marks came in where it is now.
+    MarkedWhereItIs {
+        /// The item's path now.
+        now: String,
+    },
+    /// It kept its own comment, which isn't the source's (fill what is empty); the rest of the source's marks that it
+    /// didn't have came in.
+    KeptComment,
+    /// It had these marks already.
+    Already,
+    /// It is on a drive or server that isn't connected: its marks wait on this PC.
+    Waiting,
+    /// It wasn't found: its marks wait on this PC.
+    NotFound,
+    /// Its marks couldn't be changed.
+    NotMarked {
+        /// Where they were to be changed: the item's path, or where it is now.
+        at: String,
+        /// Why not.
+        why: NotMarked,
+    },
 }
 
 /// Reads `source` and plans the import, finding each item (reading only: nothing is written, anywhere).
@@ -691,7 +749,8 @@ fn plan(source: &Path, options: ImportOptions, env: &Env) -> Result<ImportPlan, 
             _ => None,
         })
         .collect();
-    let mut has = super::real(|w| super::read_all(&here, w)).into_iter();
+    // Read as a change would start from them: marks that can't be known aren't taken for none.
+    let mut has = super::real(|w| super::read_known(&here, w)).into_iter();
     for (src, (path, at)) in items.into_iter().zip(found) {
         let mut marks = src.marks;
         marks.label = match src.label.and_then(|i| plan.labels.get(i)) {
@@ -707,10 +766,11 @@ fn plan(source: &Path, options: ImportOptions, env: &Env) -> Result<ImportPlan, 
                 .label
                 .map(|n| label_of(&options.have, &n).map_or(n, |(_, l)| l.name.clone())),
         };
-        let now_has = matches!(at, At::Here | At::Moved { .. })
-            .then(|| has.next())
-            .flatten()
-            .filter(|m| !m.is_empty());
+        let now_has = match matches!(at, At::Here | At::Moved { .. }).then(|| has.next()).flatten() {
+            Some(Ok(marks)) if !marks.is_empty() => Has::Marks(marks),
+            Some(Err(why)) => Has::Unknown(why),
+            Some(Ok(_)) | None => Has::Nothing,
+        };
         plan.items.push(Planned {
             path,
             at,
@@ -1087,13 +1147,41 @@ mod tests {
         };
         let p = plan_with(&file, defaults(), XY_MAX_BYTES, &history).unwrap();
         assert_eq!(p.items[0].at, At::Here);
-        assert_eq!(p.items[0].has.as_ref().and_then(|m| m.label.as_deref()), Some("Blue"));
+        assert!(
+            matches!(&p.items[0].has, Has::Marks(m) if m.label.as_deref() == Some("Blue")),
+            "{:?}",
+            p.items[0].has
+        );
         assert_eq!(p.items[1].at, At::Moved { now: new_b });
         assert_eq!(p.items[1].path, old_b);
-        assert_eq!(p.items[1].has, None);
+        assert_eq!(p.items[1].has, Has::Nothing);
         assert_eq!(p.items[2].at, At::Missing);
+        assert_eq!(p.items[2].has, Has::Nothing);
         let zed = text(&dir).starts_with(['Z', 'z']);
         assert_eq!(p.items[3].at, if zed { At::Missing } else { At::Away });
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// An item whose folder keeps a `.glint-marks` that can't be read has marks that aren't known, and the plan says so
+    /// apart from an item that has none. It was planned as having none, as if the import would fill it.
+    #[test]
+    fn an_item_behind_a_marks_file_that_cannot_be_read_has_marks_not_known() {
+        let dir = folder();
+        let (a, b) = (put(&dir, "a.txt", b"x"), put(&dir, "held/b.txt", b"y"));
+        let side = put(
+            &dir,
+            "held/.glint-marks",
+            b"{\"glint-marks\":1}\n{\"name\":\"b.txt\",\"label\":\"Red\"}\n",
+        );
+        let file = tag_file(&dir, &[("Red", 0x00FC_7268)], &[(&text(&a), 1, ""), (&text(&b), 1, "")]);
+        // Everyone (S-1-1-0) may delete it but not read it, as on a share where another account wrote it.
+        crate::testing::icacls(&side, &["/deny", "*S-1-1-0:(RD)"]);
+        let p = plan_of(&file, defaults());
+        crate::testing::icacls(&side, &["/remove:d", "*S-1-1-0"]);
+        let p = p.unwrap();
+        assert_eq!(by_path(&p, "a.txt").has, Has::Nothing);
+        let unknown = &by_path(&p, "b.txt").has;
+        assert!(matches!(unknown, Has::Unknown(NotMarked::Beside { .. })), "{unknown:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

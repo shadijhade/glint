@@ -635,7 +635,9 @@ impl MarksRows {
                     if let Some((before, made)) = &labels {
                         crate::explorer::put_labels_back(cx, before, made);
                     }
-                    let paths = put_back(outcomes).map(str::to_string).collect();
+                    // Every item it tried is read again: one it couldn't put back may hold some of what it had before
+                    // (`NotMarked::Partly`).
+                    let paths = outcomes.iter().map(|outcome| outcome.path.clone()).collect();
                     tags::hub(cx).update(cx, |_, cx| cx.emit(TagsChanged { paths }));
                 });
             }

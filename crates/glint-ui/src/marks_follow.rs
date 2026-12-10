@@ -190,11 +190,11 @@ fn answered(cx: &mut App, answer: Result<Option<Followed>, FollowError>) {
             return;
         }
     };
-    let Some(followed) = followed else { return };
-    let marks = followed.came.saturating_add(followed.gone);
-    if marks == 0 {
+    // Its paths are the items it changed, and any a failed write changed in part (`NotMarked::Partly`): those are read
+    // again too, though no mark came.
+    let Some(followed) = followed.filter(|followed| !followed.paths.is_empty()) else {
         return;
-    }
+    };
     // A label XYplorer gained since comes into Settings as an import brings it (the marks already carry its name).
     let mut labels = state::settings(cx).labels.clone();
     apply_labels(&mut labels, &followed.labels);
@@ -202,7 +202,10 @@ fn answered(cx: &mut App, answer: Result<Option<Followed>, FollowError>) {
         state::update(cx, |settings| settings.labels = labels);
     }
     tags::hub(cx).update(cx, |_, cx| cx.emit(TagsChanged { paths: followed.paths }));
-    if let Some(window) = window {
+    let marks = followed.came.saturating_add(followed.gone);
+    if marks > 0
+        && let Some(window) = window
+    {
         window
             .update(cx, |_, window, cx| {
                 window.push_notification(Notification::info(line(marks)), cx);
@@ -361,6 +364,36 @@ mod tests {
         assert_eq!(fake.asked.get(), 3);
         assert_eq!(heard.borrow().len(), 1, "no more events");
         visual.update(|window, cx| assert_eq!(window.notifications(cx).len(), 1, "still the one line"));
+    }
+
+    /// An item a failed write changed in part is told to what shows marks, though no mark came, and nothing is said.
+    /// Nothing was told, so it kept showing marks the item may no longer have.
+    #[gpui_kit::test]
+    fn an_item_a_failed_write_changed_in_part_is_read_again_and_nothing_is_said(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let followed = Followed {
+            paths: vec!["C:\\a.txt".into()],
+            ..Followed::default()
+        };
+        let (mut visual, fake) = start(cx, false, false, vec![Ok(Some(followed))]);
+        let heard: Rc<RefCell<Vec<TagsChanged>>> = Rc::default();
+        let sink = heard.clone();
+        visual.update(|_, cx| {
+            let hub = tags::hub(cx);
+            cx.subscribe(&hub, move |_, event: &TagsChanged, _| {
+                sink.borrow_mut().push(event.clone());
+            })
+            .detach();
+        });
+        visual.update(|_, cx| state::update(cx, |s| s.app.follow_xyplorer = true));
+        visual.run_until_parked();
+        assert_eq!(fake.asked.get(), 1);
+        assert_eq!(heard.borrow().len(), 1);
+        assert_eq!(heard.borrow()[0].paths, ["C:\\a.txt"]);
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            assert_eq!(window.notifications(cx).len(), 0, "nothing came, so nothing is said");
+        });
     }
 
     #[gpui_kit::test]

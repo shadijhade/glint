@@ -2,7 +2,7 @@ use super::backend::Backend;
 use super::happened::open_what_happened;
 use super::run::undo_step;
 use super::words::Digest;
-use super::words::notice_words;
+use super::words::{became_words, notice_words};
 use super::{ImportDialog, open_with, show_dialog};
 use crate::dialogs::action_run::{CoreError, Fut};
 use crate::explorer::UndoAction;
@@ -15,11 +15,12 @@ use crate::{explorer, i18n, state};
 use glint_core::host::ipc::Channel;
 use glint_core::marks::Planned;
 use glint_core::marks::apply::apply_labels;
+use glint_core::marks::import::{Became, Has};
 use glint_core::marks::{At, ImportOptions, ImportPlan, ImportReport, LabelPlan, Progress};
 use glint_model::format::format_date;
 use glint_model::location::Location;
 use glint_model::marks::Marks;
-use glint_model::marks::{Label, MAX_LABELS, Meet, XyExtra, XyKind};
+use glint_model::marks::{Label, MAX_LABELS, Meet, NotMarked, XyExtra, XyKind};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{AppContext as _, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
@@ -141,7 +142,7 @@ fn item(path: &str, at: At, gets: Marks, has: Option<Marks>) -> Planned {
         path: path.to_string(),
         at,
         gets,
-        has,
+        has: has.map_or(Has::Nothing, Has::Marks),
     }
 }
 
@@ -517,10 +518,7 @@ fn import_asks_apply_once_with_the_plan_shown_then_says_tags_changed_remembers_o
             (A.to_string(), Marks::default()),
             (B.to_string(), marked(Some("Red"), &[], None)),
         ],
-        items: vec![
-            (A.to_string(), "Marked".to_string()),
-            (B.to_string(), "Marked".to_string()),
-        ],
+        items: vec![(A.to_string(), Became::Marked), (B.to_string(), Became::Marked)],
         ..ImportReport::default()
     };
     if let Ok(mut r) = fake.report.lock() {
@@ -719,17 +717,17 @@ fn what_happened_lists_every_item_draws_only_what_is_on_screen_and_copy_puts_the
     let _guard = testing::lock();
     cx.update(testing::init);
     let mut visual = testing::open_window(cx, |_, cx| cx.new(|_| Host)).0;
-    let items: Vec<(String, String)> = (0..2000)
+    let items: Vec<(String, Became)> = (0..2000)
         .map(|i| {
             (
                 format!("C:\\a\\{i}.txt"),
-                if i % 2 == 0 { "Marked" } else { "Waiting" }.to_string(),
+                if i % 2 == 0 { Became::Marked } else { Became::Waiting },
             )
         })
         .collect();
     let shown = Arc::new(items.clone());
     visual.update(|window, cx| open_what_happened(window, cx, shown));
-    let (first, last) = ("C:\\a\\0.txt: Marked", "C:\\a\\1999.txt: Waiting");
+    let (first, last) = ("C:\\a\\0.txt: Marked", "C:\\a\\1999.txt: Waiting for its drive");
     visual.update(|window, cx| {
         window.render_frame(cx);
         assert!(window.try_find_by_label(first).is_some());
@@ -741,7 +739,10 @@ fn what_happened_lists_every_item_draws_only_what_is_on_screen_and_copy_puts_the
     });
     visual.run_until_parked();
     let copied = visual.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()));
-    let expected: Vec<String> = items.iter().map(|(p, o)| format!("{p}\t{o}")).collect();
+    let expected: Vec<String> = items
+        .iter()
+        .map(|(p, became)| format!("{p}\t{}", became_words(became)))
+        .collect();
     assert_eq!(copied, Some(expected.join("\n")));
     // With the clipboard held by another program, nothing is copied and a notice says so.
     {
@@ -965,4 +966,99 @@ fn an_import_that_changed_no_label_makes_a_marks_step_as_before_and_one_that_cha
         Some(("import of 1 item".to_string(), UndoAction::Marks(report.befores)))
     );
     assert_eq!(undo_step(&ImportReport::default(), labels.clone(), labels), None);
+}
+
+/// An item whose marks in Glint can't be read (the marks file of its folder can't be) is said apart from the items
+/// that have marks or none, and alone it gives Import nothing to do, as it isn't marked. It was counted as having none.
+#[gpui_kit::test]
+fn items_whose_marks_in_glint_cant_be_read_are_said_apart(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut behind = item(B, At::Here, marked(Some("Red"), &[], None), None);
+    behind.has = Has::Unknown(NotMarked::Beside {
+        kind: std::io::ErrorKind::PermissionDenied,
+        message: "Access is denied.".to_string(),
+    });
+    let has = item(
+        A,
+        At::Here,
+        marked(Some("Red"), &[], None),
+        Some(marked(Some("Green"), &[], None)),
+    );
+    let fake = Fake::of(plan("C:\\x\\tag.dat", 5, vec![has, behind.clone()]));
+    let mut rig = rig(cx, &fake, "C:\\x\\tag.dat", false);
+    assert!(rig.has("2 Here"));
+    assert!(rig.has("1 Already marked in Glint"));
+    assert!(rig.has("1 Their folder's marks file can't be read: they're left as they are"));
+    let only = plan("C:\\x\\tag.dat", 5, vec![behind]);
+    for how in [Meet::Fill, Meet::Replace] {
+        let digest = Digest::of(&only, how);
+        assert_eq!((digest.unknown, digest.marked, digest.changes), (1, 0, false));
+    }
+}
+
+/// An item a failed write changed in part is read again with the items the import changed, so what shows marks shows
+/// what it holds. Only the items it changed were.
+#[gpui_kit::test]
+fn an_item_a_failed_write_changed_in_part_is_read_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Fake::of(plan("C:\\x\\tag.dat", 5, two_items()));
+    let partly = NotMarked::Partly {
+        kind: std::io::ErrorKind::StorageFull,
+        message: "There is not enough space on the disk.".to_string(),
+    };
+    let report = ImportReport {
+        marked: 1,
+        befores: vec![(A.to_string(), Marks::default())],
+        items: vec![
+            (A.to_string(), Became::Marked),
+            (
+                B.to_string(),
+                Became::NotMarked {
+                    at: B.to_string(),
+                    why: partly,
+                },
+            ),
+        ],
+        ..ImportReport::default()
+    };
+    if let Ok(mut r) = fake.report.lock() {
+        *r = Ok(report);
+    }
+    let mut rig = rig(cx, &fake, "C:\\x\\tag.dat", true);
+    rig.click("marks-import-apply");
+    let heard = rig.changed.clone();
+    settle(&mut rig.visual, |_| !heard.borrow().is_empty());
+    assert_eq!(
+        rig.changed.borrow().as_slice(),
+        [tags::TagsChanged {
+            paths: vec![A.to_string(), B.to_string()]
+        }]
+    );
+}
+
+/// What became of each item is said in the interface's language, each a whole sentence of the catalog. They were
+/// core's English words whatever the language.
+#[test]
+fn what_became_of_each_item_is_said_in_the_interfaces_language() {
+    use glint_model::i18n::{Language, speaking};
+    let all = [
+        Became::Marked,
+        Became::MarkedWhereItIs { now: B.to_string() },
+        Became::KeptComment,
+        Became::Already,
+        Became::Waiting,
+        Became::NotFound,
+        Became::NotMarked {
+            at: A.to_string(),
+            why: NotMarked::TooManyTags,
+        },
+    ];
+    for became in &all {
+        let said = speaking(Language::Pseudo, || became_words(became).to_string());
+        assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
+    }
+    assert_eq!(
+        became_words(&Became::MarkedWhereItIs { now: B.to_string() }),
+        "Marked where it is now: C:\\a\\b.txt"
+    );
 }

@@ -6,12 +6,16 @@
 //! `xyplorer.json`: `{"sources":{"<source path, lower case>":{"path","modified"(ms),"size","at"(ms applied),"xy",
 //! "options":{meet,extras,labels,base,have},"items":{"<item path, lower case>":{"hash","at"}}}}}`.
 //! A journal: `{"glint-import":1,"source":…,"at":…}`, then one ledger-format line for each item it set out to change,
-//! written and synced before the change, holding its marks before (a line with `"none":true` where it had none).
+//! written and synced before the change, holding its marks before (a line with `"none":true` where it had none). An
+//! item whose change then failed and left it as it was gets a line with only its path after its batch's writes: a
+//! journal is read as the ledger is, where an item's later line stands, so taking back leaves that item alone.
 
-use super::import::{At, ImportOptions, ImportPlan, ImportReport, LabelPlan, PlanError, Planned, Progress};
+use super::import::{At, Became, ImportOptions, ImportPlan, ImportReport, LabelPlan, PlanError, Planned, Progress};
 use super::{World, read_known, real, work};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
+use crate::said;
+use glint_model::english;
 use glint_model::format::now_ms;
 use glint_model::marks::{
     Change, Label, Line, MAX_LABELS, Marks, Meet, NotMarked, Outcome, Why, label_of, meet, read_ledger, tidy,
@@ -35,13 +39,13 @@ const MAX_READ: u64 = 64 << 20;
 #[derive(Debug, thiserror::Error)]
 pub enum TakeBackError {
     /// Glint has no data folder to look for journals in.
-    #[error("Glint's data folder isn't available")]
+    #[error("{}", said(english!("Glint's data folder isn't available"), &[]))]
     NoDataFolder,
     /// The file isn't a journal Glint wrote.
-    #[error("That is not one of Glint's import journals")]
+    #[error("{}", said(english!("That is not one of Glint's import journals"), &[]))]
     NotAJournal,
     /// The journal couldn't be read.
-    #[error("The journal can't be read")]
+    #[error("{}", said(english!("The journal can't be read"), &[]))]
     Unreadable,
     /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
@@ -57,7 +61,8 @@ pub struct LastImport {
     pub source: String,
     /// When it ran, Unix ms.
     pub at: i64,
-    /// How many items it set out to change: its journal's lines, which include any whose change failed.
+    /// How many items it changed that taking it back would put back: its journal's items, which leave out any whose
+    /// change failed and left it as it was, and keep any a failed write changed in part.
     pub items: u64,
     /// Glint's labels as they were before it (None for a journal written before the labels were kept).
     pub labels: Option<Vec<Label>>,
@@ -74,7 +79,7 @@ pub struct Followed {
     pub came: u64,
     /// Items whose line is gone from XYplorer and whose marks were taken off.
     pub gone: u64,
-    /// Every item it changed, for the rows that show them.
+    /// Every item it changed, or may have changed in part ([`NotMarked::Partly`]), for what shows marks to read again.
     pub paths: Vec<String>,
     /// The plan's labels: the interface adds a new one to Settings (`apply_labels`).
     pub labels: Vec<LabelPlan>,
@@ -259,10 +264,28 @@ impl Journal {
             }
             self.file = Some((f, path));
         }
+        self.write(&journal_text(lines));
+    }
+
+    /// Takes the items at `paths` out of the journal: their changes failed and left them as they were, so there is
+    /// nothing of theirs to take back, and taking back mustn't put back what they had over what they get since. A line
+    /// with only an item's path holds nothing, and the later of two lines for an item stands.
+    fn unchanged<'a>(&mut self, paths: impl IntoIterator<Item = &'a str>) {
+        let mut body = String::new();
+        for path in paths {
+            body.push_str(&serde_json::json!({ "path": path }).to_string());
+            body.push('\n');
+        }
+        if !body.is_empty() {
+            self.write(&body);
+        }
+    }
+
+    /// Writes `body` at the end of the journal, once it is there, and syncs it. A write that fails stops journaling.
+    fn write(&mut self, body: &str) {
         if self.dir.is_none() {
             return;
         }
-        let body = journal_text(lines);
         if let Some((f, path)) = &mut self.file
             && let Err(error) = f.write_all(body.as_bytes()).and_then(|()| f.sync_data())
         {
@@ -397,8 +420,23 @@ struct Done {
     applied: BTreeMap<String, Item>,
     /// Items whose marks were taken off (following).
     gone: u64,
-    /// Whether a write that failed changed some of an item's marks ([`NotMarked::Partly`]).
-    partly: bool,
+    /// Where the items are whose failed write changed some of their marks ([`NotMarked::Partly`]): their journal lines
+    /// stay, to take back, and what shows marks reads them again.
+    partly: Vec<String>,
+}
+
+impl Done {
+    /// Sorts what `outcome`, the write of a journaled item, did not change: an item it left as it was goes into
+    /// `unchanged`, to take out of the journal, and one it changed in part into [`Done::partly`]. Whether it changed
+    /// the item's marks.
+    fn changed(&mut self, outcome: &Outcome, unchanged: &mut Vec<String>) -> bool {
+        match &outcome.after {
+            Ok((after, _)) if *after != outcome.before => return true,
+            Err(NotMarked::Partly { .. }) => self.partly.push(outcome.path.clone()),
+            Ok(_) | Err(_) => unchanged.push(outcome.path.clone()),
+        }
+        false
+    }
 }
 
 /// Applies the plan in batches of 200: the items, then `gone` (remembered items whose line is gone: their marks
@@ -421,7 +459,7 @@ fn apply_in(
         report: ImportReport::default(),
         applied: BTreeMap::new(),
         gone: 0,
-        partly: false,
+        partly: Vec::new(),
     };
     let total = (plan.items.len() + gone.len()) as u64;
     let mut count = 0u64;
@@ -451,18 +489,19 @@ fn apply_in(
             })
             .unzip();
         journal.append(&befores);
+        let mut unchanged = Vec::new();
         for o in put_all(puts, w) {
-            done.partly |= matches!(o.after, Err(NotMarked::Partly { .. }));
-            if o.after.as_ref().is_ok_and(|(after, _)| *after != o.before) {
+            if done.changed(&o, &mut unchanged) {
                 done.gone += 1;
                 done.report.befores.push((o.path, o.before));
             }
         }
+        journal.unchanged(unchanged.iter().map(String::as_str));
         count += chunk.len() as u64;
         say(count);
     }
     // The befores went in before their writes; when none of those changed anything, there is nothing to take back.
-    if done.report.befores.is_empty() && !done.partly {
+    if done.report.befores.is_empty() && done.partly.is_empty() {
         journal.discard();
     }
     done.report.journal = journal.path();
@@ -470,8 +509,8 @@ fn apply_in(
 }
 
 /// The items whose files can't be reached (away, or missing) get their marks kept in the ledger, to apply when they
-/// come back. The words for each go in `words`, and the befores of what changes are journaled before the ledger is
-/// saved.
+/// come back. What became of each goes in `became`, and the befores of what changes are journaled before the ledger is
+/// saved. A save that fails drops the ledger's changes, so those items are told so and have nothing to take back.
 fn wait_in_ledger(
     plan: &ImportPlan,
     items: &[Planned],
@@ -479,7 +518,7 @@ fn wait_in_ledger(
     w: &World<'_>,
     journal: &mut Journal,
     done: &mut Done,
-    words: &mut [String],
+    became: &mut [Became],
 ) {
     let waits: Vec<usize> = (0..items.len())
         .filter(|&i| matches!(items[i].at, At::Away | At::Missing))
@@ -488,8 +527,8 @@ fn wait_in_ledger(
         return;
     }
     let mut ledger = w.ledger();
-    let mut changed = Vec::new();
-    let mut befores = Vec::new();
+    // Each item the ledger is to change, with its marks there before.
+    let mut changed: Vec<(usize, Marks)> = Vec::new();
     for &i in &waits {
         let it = &items[i];
         let has = ledger.get(&it.path).map(|l| tidy(&l.marks)).unwrap_or_default();
@@ -506,24 +545,47 @@ fn wait_in_ledger(
         if was_kept && !(same && has == tidy(&it.gets)) {
             done.report.kept_comments += 1;
         }
-        if matches!(it.at, At::Away) {
-            done.report.waiting += 1;
-            words[i] = "Waiting for its drive".into();
+        became[i] = if matches!(it.at, At::Away) {
+            Became::Waiting
         } else {
-            done.report.missing += 1;
-            words[i] = "Not found: its marks wait".into();
-        }
+            Became::NotFound
+        };
         if after != has {
             ledger.put(&it.path, &after, Why::Away, w.now);
-            befores.push(journal_line(&it.path, &has, w.now));
-            done.report.befores.push((it.path.clone(), has));
-            changed.push(i);
+            changed.push((i, has));
         }
     }
+    let befores: Vec<Line> = changed
+        .iter()
+        .map(|(i, has)| journal_line(&items[*i].path, has, w.now))
+        .collect();
     journal.append(&befores);
-    if let Err(e) = ledger.save() {
-        for i in changed {
-            words[i] = format!("Couldn't mark: Couldn't keep the marks on this PC: {e}");
+    match ledger.save() {
+        Ok(()) => done
+            .report
+            .befores
+            .extend(changed.into_iter().map(|(i, has)| (items[i].path.clone(), has))),
+        Err(error) => {
+            let why = NotMarked::Ledger {
+                kind: error.kind(),
+                message: error.to_string(),
+            };
+            for (i, _) in &changed {
+                let path = &items[*i].path;
+                done.applied.remove(&path_key(path));
+                became[*i] = Became::NotMarked {
+                    at: path.clone(),
+                    why: why.clone(),
+                };
+            }
+            journal.unchanged(changed.iter().map(|(i, _)| items[*i].path.as_str()));
+        }
+    }
+    for &i in &waits {
+        match became[i] {
+            Became::Waiting => done.report.waiting += 1,
+            Became::NotFound => done.report.missing += 1,
+            _ => {}
         }
     }
 }
@@ -538,9 +600,8 @@ fn batch(
     journal: &mut Journal,
     done: &mut Done,
 ) {
-    const ALREADY: &str = "Already had these marks";
-    const KEPT: &str = "Kept its own comment";
-    let mut words: Vec<String> = vec![String::new(); items.len()];
+    // What became of each item: nothing changed, until the batch says otherwise.
+    let mut became: Vec<Became> = vec![Became::Already; items.len()];
     let mut kept = HashSet::new();
     let mut befores = Vec::new();
     let (mut puts, mut put_of) = (Vec::new(), Vec::new());
@@ -561,8 +622,11 @@ fn batch(
         // Marks that can't be read have no before to journal, so the item is neither journaled nor changed.
         let has = match has {
             Ok(has) => has,
-            Err(e) => {
-                words[i] = format!("Couldn't mark: {e}");
+            Err(why) => {
+                became[i] = Became::NotMarked {
+                    at: path.to_string(),
+                    why,
+                };
                 continue;
             }
         };
@@ -576,7 +640,6 @@ fn batch(
             },
         );
         if same && has == tidy(&it.gets) {
-            words[i] = ALREADY.into();
             continue;
         }
         let (after, was_kept) = meet(&has, &it.gets, plan.options.meet);
@@ -585,7 +648,9 @@ fn batch(
             kept.insert(i);
         }
         if after == has {
-            words[i] = if was_kept { KEPT } else { ALREADY }.into();
+            if was_kept {
+                became[i] = Became::KeptComment;
+            }
             continue;
         }
         befores.push(journal_line(path, &has, w.now));
@@ -593,31 +658,28 @@ fn batch(
         put_of.push(i);
     }
     journal.append(&befores);
+    let mut unchanged = Vec::new();
     for (o, i) in put_all(puts, w).into_iter().zip(put_of) {
         let it = &items[i];
-        words[i] = match o.after {
-            Ok((after, _)) if after != o.before => {
-                done.report.marked += 1;
-                done.report.befores.push((o.path.clone(), o.before));
-                match &it.at {
-                    _ if kept.contains(&i) => KEPT.to_string(),
-                    At::Moved { now } => format!("Marked where it is now: {now}"),
-                    _ => "Marked".to_string(),
-                }
-            }
-            Ok(_) => ALREADY.into(),
-            Err(e) => {
-                done.partly |= matches!(e, NotMarked::Partly { .. });
-                done.applied.remove(&path_key(&it.path));
-                format!("Couldn't mark: {e}")
-            }
-        };
+        if done.changed(&o, &mut unchanged) {
+            done.report.marked += 1;
+            became[i] = match &it.at {
+                _ if kept.contains(&i) => Became::KeptComment,
+                At::Moved { now } => Became::MarkedWhereItIs { now: now.clone() },
+                _ => Became::Marked,
+            };
+            done.report.befores.push((o.path, o.before));
+        } else if let Err(why) = o.after {
+            done.applied.remove(&path_key(&it.path));
+            became[i] = Became::NotMarked { at: o.path, why };
+        }
     }
+    journal.unchanged(unchanged.iter().map(String::as_str));
 
-    wait_in_ledger(plan, items, known, w, journal, done, &mut words);
+    wait_in_ledger(plan, items, known, w, journal, done, &mut became);
     done.report
         .items
-        .extend(items.iter().map(|it| it.path.clone()).zip(words));
+        .extend(items.iter().map(|it| it.path.clone()).zip(became));
 }
 
 /// Applies `plan`, saying how far it is (the blocking part of `import_apply`).
@@ -657,9 +719,9 @@ fn last_import_in(data: &Path) -> Option<LastImport> {
         .filter_map(|p| Some((p.file_stem()?.to_str()?.parse::<i64>().ok()?, p)))
         .max_by_key(|(ms, _)| *ms)?;
     let text = read_capped(&newest.1).unwrap_or_default();
-    let mut lines = text.lines().filter(|l| !l.trim().is_empty());
-    let head = lines
-        .next()
+    let head = text
+        .lines()
+        .find(|l| !l.trim().is_empty())
         .and_then(|l| serde_json::from_str::<serde_json::Value>(l).ok());
     let source = head
         .as_ref()
@@ -676,7 +738,8 @@ fn last_import_in(data: &Path) -> Option<LastImport> {
         journal: into_text(newest.1),
         source,
         at,
-        items: lines.count() as u64,
+        // What taking back reads: the first line is the journal's own, and an item's later line stands.
+        items: read_ledger(&text).len() as u64,
         labels,
         made,
     })
@@ -851,10 +914,16 @@ fn follow_plan(plan: &ImportPlan, data: &Path, w: &World<'_>) -> Option<Followed
     remember(&mut memory, plan, done.applied, &forget);
     save(data, &memory);
     let (came, gone) = (done.report.marked, done.gone);
-    if came + gone == 0 {
+    if came + gone == 0 && done.partly.is_empty() {
         return None;
     }
-    let paths = done.report.befores.into_iter().map(|(p, _)| p).collect();
+    let paths = done
+        .report
+        .befores
+        .into_iter()
+        .map(|(p, _)| p)
+        .chain(done.partly)
+        .collect();
     Some(Followed {
         source: plan.source.clone(),
         came,
@@ -867,6 +936,7 @@ fn follow_plan(plan: &ImportPlan, data: &Path, w: &World<'_>) -> Option<Followed
 #[cfg(test)]
 #[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
+    use super::super::import::Has;
     use super::super::ledger::Ledger;
     use super::super::{caps, read_all, streams};
     use super::*;
@@ -956,7 +1026,7 @@ mod tests {
             path: path.into(),
             at,
             gets,
-            has: None,
+            has: Has::Nothing,
         }
     }
 
@@ -1076,7 +1146,7 @@ mod tests {
         assert_eq!(report.befores.len(), 3);
         assert!(report.befores.iter().all(|(_, m)| m.is_empty()));
         assert_eq!(report.items.len(), 3);
-        assert!(report.items.iter().all(|(_, words)| words == "Marked"));
+        assert!(report.items.iter().all(|(_, became)| *became == Became::Marked));
         assert_eq!(r.read(&[&paths[0], &paths[1], &paths[2]]), vec![marked("Red"); 3]);
         let journal = report.journal.expect("a journal");
         assert!(journal.contains("imports"), "{journal}");
@@ -1119,7 +1189,7 @@ mod tests {
                 assert_eq!((report.marked, report.kept_comments), (3, 3));
                 assert_eq!(now, vec![full("Old", "a", "mine").tap_tags(&["a", "b"]); 3]);
                 assert!(
-                    report.items.iter().all(|(_, w)| w == "Kept its own comment"),
+                    report.items.iter().all(|(_, became)| *became == Became::KeptComment),
                     "{:?}",
                     report.items
                 );
@@ -1155,9 +1225,9 @@ mod tests {
         let report = r.import(&p);
         assert_eq!((report.marked, report.waiting, report.missing), (1, 1, 1));
         assert_eq!(r.read(&[&now]), vec![marked("Blue")]);
-        assert_eq!(report.items[0].1, format!("Marked where it is now: {now}"));
-        assert_eq!(report.items[1].1, "Waiting for its drive");
-        assert_eq!(report.items[2].1, "Not found: its marks wait");
+        assert_eq!(report.items[0].1, Became::MarkedWhereItIs { now: now.clone() });
+        assert_eq!(report.items[1].1, Became::Waiting);
+        assert_eq!(report.items[2].1, Became::NotFound);
         let ledger = std::fs::read_to_string(r.root.join("ledger").join("marks.jsonl")).unwrap();
         assert_eq!(ledger.matches("\"why\":\"away\"").count(), 2, "{ledger}");
         assert_eq!(r.ledger.lock().unwrap().away(), 2);
@@ -1189,7 +1259,7 @@ mod tests {
         assert_eq!(r.journals(), journals);
         assert_eq!(lines_of(&journals[0]), before);
         assert!(
-            again.items.iter().take(3).all(|(_, w)| w == "Already had these marks"),
+            again.items.iter().take(3).all(|(_, became)| *became == Became::Already),
             "{:?}",
             again.items
         );
@@ -1394,12 +1464,162 @@ mod tests {
         let report = r.import(&p);
         crate::testing::icacls(&side, &["/remove:d", "*S-1-1-0"]);
         assert_eq!(report.marked, 1, "{:?}", report.items);
-        assert!(report.items[1].1.starts_with("Couldn't mark: "), "{:?}", report.items);
+        assert!(
+            matches!(&report.items[1].1, Became::NotMarked { at, why: NotMarked::Beside { .. } } if *at == b),
+            "{:?}",
+            report.items
+        );
         let journal = report.journal.expect("a journal");
         let lines = read_ledger(&std::fs::read_to_string(&journal).unwrap());
         assert_eq!(lines.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), [a.as_str()]);
         take_back_in(&journal, Some(&r.data), &r.w()).unwrap();
         assert_eq!(r.read(&[&a, &b]), vec![Marks::default(), marked("Had")]);
+    }
+
+    /// An item whose change failed and left it as it was is taken out of the journal: the last import counts only what
+    /// it changed, and taking it back leaves what the item got since. Its line stayed, so the import counted it, and
+    /// taking back put its marks from before over the person's own.
+    #[test]
+    fn an_item_whose_change_failed_is_left_out_of_what_taking_back_puts_back() {
+        let r = Rig::new("failed-out");
+        let (a, b) = (r.file("a.txt"), r.file("b.txt"));
+        // More tags than a file can hold (4 KB).
+        let too_many = Marks {
+            tags: (0..600).map(|i| format!("tag-{i:04}")).collect(),
+            ..Marks::default()
+        };
+        let mut p = plan("C:\\xy\\tag.dat", vec![here(&a, marked("Imp")), here(&b, too_many)]);
+        p.options.meet = Meet::Replace;
+        let report = r.import(&p);
+        assert_eq!(report.marked, 1, "{:?}", report.items);
+        assert!(
+            matches!(&report.items[1].1, Became::NotMarked { at, why: NotMarked::TooManyTags } if *at == b),
+            "{:?}",
+            report.items
+        );
+        let last = last_import_in(&r.data).expect("a last import");
+        assert_eq!(last.items, 1);
+        // The person marks b.txt themselves since.
+        work(vec![(b.clone(), Change::Put(marked("Mine")))], &r.w());
+        let outcomes = take_back_in(&last.journal, Some(&r.data), &r.w()).unwrap();
+        assert_eq!(outcomes.len(), 1, "{outcomes:?}");
+        assert_eq!(r.read(&[&a, &b]), vec![Marks::default(), marked("Mine")]);
+    }
+
+    /// When the ledger can't be saved, the items whose marks were to wait in it are told so, and left out of the
+    /// counts, the befores and the journal, as the save dropped their changes. They were counted as waiting, offered to
+    /// Undo and kept in the journal.
+    #[test]
+    fn items_whose_marks_the_ledger_couldnt_keep_are_neither_counted_nor_kept_to_take_back() {
+        let r = Rig::new("ledger-unsaved");
+        let a = r.file("a.txt");
+        let away = "Z:\\Nowhere\\far.txt".to_string();
+        // A file where the ledger's folder goes.
+        std::fs::write(r.root.join("ledger"), b"in the way").unwrap();
+        let p = plan(
+            "C:\\xy\\tag.dat",
+            vec![here(&a, marked("Imp")), at(&away, At::Away, marked("Imp"))],
+        );
+        let report = r.import(&p);
+        assert_eq!(
+            (report.marked, report.waiting, report.missing),
+            (1, 0, 0),
+            "{:?}",
+            report.items
+        );
+        assert!(
+            matches!(&report.items[1].1, Became::NotMarked { at, why: NotMarked::Ledger { .. } } if *at == away),
+            "{:?}",
+            report.items
+        );
+        let befores: Vec<&str> = report.befores.iter().map(|(path, _)| path.as_str()).collect();
+        assert_eq!(befores, [a.as_str()]);
+        assert_eq!(last_import_in(&r.data).map(|last| last.items), Some(1));
+        assert!(r.ledger.lock().unwrap().get(&away).is_none());
+    }
+
+    /// Makes the next write of `path`'s marks fail partway, where its drive keeps streams: another program wrote its
+    /// tags, longer than a write holds to put back, and holds its label's stream open. None where there are no streams.
+    fn fails_partway(path: &str) -> Option<std::fs::File> {
+        use std::os::windows::fs::OpenOptionsExt;
+        if !caps::has_streams(Path::new(path)) {
+            return None;
+        }
+        std::fs::write(format!("{path}:glint.tags"), "Blue\n".repeat(220_000)).unwrap();
+        std::fs::write(format!("{path}:glint.label"), "Old\n").unwrap();
+        let held = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(format!("{path}:glint.label"))
+            .unwrap();
+        Some(held)
+    }
+
+    /// An item a failed write changed in part is among what an import touched and what following changed, so what
+    /// shows marks reads it again, and its journal line stays to take back. Following said nothing came then, and the
+    /// item wasn't read again.
+    #[test]
+    fn an_item_a_failed_write_changed_in_part_is_read_again_and_kept_to_take_back() {
+        let r = Rig::new("partly");
+        let (a, b) = (r.file("a.txt"), r.file("b.txt"));
+        let w = World {
+            streams: &caps::has_streams,
+            ledger: &r.ledger,
+            empty: None,
+            now: 1_000,
+        };
+        let source = r.root.join("tag.dat");
+        std::fs::write(&source, b"version one").unwrap();
+        let src = source.to_string_lossy().into_owned();
+        let mut first = read_now(plan(&src, vec![here(&b, marked("One"))]), &source);
+        first.options.meet = Meet::Replace;
+        assert_eq!(import_in(&first, None, Some(&r.data), &w).marked, 1);
+
+        let Some(held) = fails_partway(&a) else { return };
+        let report = import_in(
+            &plan("C:\\xy\\other.dat", vec![here(&a, full("Two", "t", "c"))]),
+            None,
+            Some(&r.data),
+            &w,
+        );
+        drop(held);
+        assert!(
+            matches!(&report.items[0].1, Became::NotMarked { at, why: NotMarked::Partly { .. } } if *at == a),
+            "{:?}",
+            report.items
+        );
+        assert_eq!(report.touched().collect::<Vec<_>>(), [a.as_str()]);
+        assert_eq!(last_import_in(&r.data).map(|last| last.items), Some(1));
+
+        // Following the first source, which changed b.txt's marks since, as b.txt's next write fails partway.
+        let Some(held) = fails_partway(&b) else { return };
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        std::fs::write(&source, b"version two, longer").unwrap();
+        let mut second = read_now(plan(&src, vec![here(&b, full("Two", "t", "c"))]), &source);
+        second.options.meet = Meet::Replace;
+        let followed = follow_plan(&second, &r.data, &w);
+        drop(held);
+        let followed = followed.expect("an item changed in part");
+        assert_eq!((followed.came, followed.gone), (0, 0));
+        assert_eq!(followed.paths, [b]);
+    }
+
+    /// Why an import can't be planned or taken back is said in the interface's language. Each was English whatever
+    /// the language.
+    #[test]
+    fn why_an_import_cant_be_planned_or_taken_back_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let errors: [&dyn std::fmt::Display; 5] = [
+            &TakeBackError::NoDataFolder,
+            &TakeBackError::NotAJournal,
+            &TakeBackError::Unreadable,
+            &PlanError::TooBig,
+            &PlanError::Unreadable(std::io::ErrorKind::NotFound.into()),
+        ];
+        for error in errors {
+            let said = speaking(Language::Pseudo, || error.to_string());
+            assert!(said.starts_with('['), "{said}");
+        }
     }
 
     #[test]

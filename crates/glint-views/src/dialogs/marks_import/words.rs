@@ -2,6 +2,7 @@
 
 use crate::kit::prelude::*;
 use crate::t;
+use glint_core::marks::import::{Became, Has};
 use glint_core::marks::{At, ImportPlan, ImportReport, LabelPlan};
 use glint_model::format::format_count;
 use glint_model::marks::{Meet, XyExtra, XyKind, meet, tidy};
@@ -22,6 +23,8 @@ pub(super) struct Digest {
     pub(super) missing: usize,
     /// Items Glint has marks on already.
     pub(super) marked: usize,
+    /// Items whose marks in Glint aren't known: the marks file of their folder can't be read.
+    pub(super) unknown: usize,
     /// The drives and servers the away items are on, sorted.
     pub(super) drives: Vec<String>,
     /// Whether applying the plan would change anything.
@@ -48,13 +51,16 @@ impl Digest {
                 }
                 At::Missing => digest.missing += 1,
             }
-            digest.marked += usize::from(item.has.is_some());
+            digest.marked += usize::from(matches!(item.has, Has::Marks(_)));
+            digest.unknown += usize::from(matches!(item.has, Has::Unknown(_)));
             let empty = item.gets == glint_model::marks::Marks::default();
             digest.changes |= !empty
                 && match (&item.at, &item.has) {
                     // Waiting items go into the ledger; items without marks of Glint's take what the source has.
-                    (At::Away | At::Missing, _) | (_, None) => true,
-                    (_, Some(has)) => meet(has, &item.gets, how).0 != tidy(has),
+                    (At::Away | At::Missing, _) | (_, Has::Nothing) => true,
+                    (_, Has::Marks(has)) => meet(has, &item.gets, how).0 != tidy(has),
+                    // An item whose marks aren't known isn't marked.
+                    (_, Has::Unknown(_)) => false,
                 };
         }
         digest.tags = tags.len();
@@ -113,6 +119,19 @@ pub(super) fn extra_words(extra: &XyExtra) -> SharedString {
         XyKind::Text | XyKind::Number | XyKind::Date | XyKind::Location | XyKind::Image | XyKind::Script => {
             t!("becomes a line of the comment")
         }
+    }
+}
+
+/// What became of an item, as What happened says it.
+pub(super) fn became_words(became: &Became) -> SharedString {
+    match became {
+        Became::Marked => t!("Marked"),
+        Became::MarkedWhereItIs { now } => t!("Marked where it is now: {now}", now = now.clone()),
+        Became::KeptComment => t!("Kept its own comment"),
+        Became::Already => t!("Already had these marks"),
+        Became::Waiting => t!("Waiting for its drive"),
+        Became::NotFound => t!("Not found: its marks wait"),
+        Became::NotMarked { why, .. } => t!("Couldn't mark: {why}", why = why.to_string()),
     }
 }
 

@@ -1,21 +1,23 @@
 //! What happened: every item of an import with what became of it, in a list that draws what is on screen.
 
+use super::words::became_words;
 use super::{ROW_HEIGHT, WIDTH};
 use crate::kit::prelude::*;
 use crate::{clipboard, t, theme};
+use glint_core::marks::import::Became;
 use gpui_kit::UniformListScrollHandle;
 use std::ops::Range;
 use std::sync::Arc;
 
 /// Every item of an import with what happened to it, in a list that draws only the rows on screen.
 pub(super) struct WhatHappened {
-    items: Arc<Vec<(String, String)>>,
+    items: Arc<Vec<(String, Became)>>,
     scroll: UniformListScrollHandle,
 }
 
 impl WhatHappened {
-    /// The list for `items` (path, outcome).
-    pub(super) fn new(items: Arc<Vec<(String, String)>>) -> Self {
+    /// The list for `items` (path, what became of it).
+    pub(super) fn new(items: Arc<Vec<(String, Became)>>) -> Self {
         Self {
             items,
             scroll: UniformListScrollHandle::new(),
@@ -26,7 +28,7 @@ impl WhatHappened {
     pub(super) fn lines(&self) -> String {
         self.items
             .iter()
-            .map(|(path, outcome)| format!("{path}\t{outcome}"))
+            .map(|(path, became)| format!("{path}\t{}", became_words(became)))
             .collect::<Vec<_>>()
             .join("\n")
     }
@@ -45,7 +47,8 @@ impl Render for WhatHappened {
             cx.processor(move |_, range: Range<usize>, _, _| {
                 range
                     .filter_map(|ix| {
-                        let (path, outcome) = items.get(ix)?;
+                        let (path, became) = items.get(ix)?;
+                        let outcome = became_words(became);
                         Some(
                             row_start()
                                 .id(("marks-happened-row", ix))
@@ -64,7 +67,7 @@ impl Render for WhatHappened {
                                         .max_w(rems(20.))
                                         .truncate()
                                         .text_color(colors.muted_foreground)
-                                        .child(isolate(outcome.clone())),
+                                        .child(isolate(outcome)),
                                 )
                                 .into_any_element(),
                         )
@@ -123,7 +126,7 @@ impl Render for WhatHappened {
 }
 
 /// Opens What happened for `items`.
-pub(super) fn open_what_happened(window: &mut Window, cx: &mut App, items: Arc<Vec<(String, String)>>) {
+pub(super) fn open_what_happened(window: &mut Window, cx: &mut App, items: Arc<Vec<(String, Became)>>) {
     let view = cx.new(|_| WhatHappened::new(items));
     super::show(window, cx, t!("What happened"), px(WIDTH), view);
 }

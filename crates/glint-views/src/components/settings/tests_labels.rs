@@ -369,11 +369,22 @@ fn what_a_take_back_could_not_put_back_is_named_or_counted_with_the_first_reason
     );
 }
 
+/// A take back that couldn't put every item's marks back says so beside what it put back, and every item it tried is
+/// read again, as a write that failed may have changed some of an item's marks. Only the items put back were.
 #[gpui_kit::test]
 fn a_take_back_that_could_not_put_every_mark_back_says_so_beside_what_it_put_back(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, _, source) = open_files(cx, Some(an_import()));
     lock(&source.refused).push("C:\\c.txt".into());
+    let told: Arc<Mutex<Vec<Vec<String>>>> = Arc::default();
+    let log = told.clone();
+    visual.update(|_, cx| {
+        let hub = tags::hub(cx);
+        cx.subscribe(&hub, move |_, event: &TagsChanged, _| {
+            lock(&log).push(event.paths.clone());
+        })
+        .detach();
+    });
     let notices = |cx: &mut VisualTestContext| cx.update(|window, cx| window.notifications(cx).len());
     assert_eq!(notices(&mut visual), 0);
     settle(&mut visual, |cx| {
@@ -382,6 +393,9 @@ fn a_take_back_that_could_not_put_every_mark_back_says_so_beside_what_it_put_bac
     click(&mut visual, "settings-button-take-back-import");
     // "Took back the import of 2", and the item whose marks are still the import's.
     settle(&mut visual, |cx| notices(cx) == 2);
+    let mut tried = source.paths.clone();
+    tried.push("C:\\c.txt".into());
+    assert_eq!(*lock(&told), [tried]);
 }
 
 #[gpui_kit::test]

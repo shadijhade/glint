@@ -125,8 +125,8 @@ pub(super) fn undo_step(report: &ImportReport, before: Vec<Label>, made: Vec<Lab
 }
 
 /// What an applied import gives the app, whatever became of the window it was started in: the plan's labels in the
-/// settings, following XYplorer when asked, the changed paths told to [`tags::TagsChanged`]'s listeners, and one
-/// Undo step (see the module's note).
+/// settings, following XYplorer when asked, the paths it changed, or may have changed in part, told to
+/// [`tags::TagsChanged`]'s listeners, and one Undo step (see the module's note).
 fn bring_in(cx: &mut App, plan: &ImportPlan, follow: bool, result: Result<ImportReport, CoreError>) -> Ended {
     let report = match result {
         Ok(report) => report,
@@ -144,7 +144,7 @@ fn bring_in(cx: &mut App, plan: &ImportPlan, follow: bool, result: Result<Import
             settings.app.follow_xyplorer = true;
         }
     });
-    let paths: Vec<String> = report.befores.iter().map(|(path, _)| path.clone()).collect();
+    let paths: Vec<String> = report.touched().map(str::to_string).collect();
     let hub = tags::hub(cx);
     hub.update(cx, |_, cx| cx.emit(tags::TagsChanged { paths }));
     let step = undo_step(&report, labels_before, state::settings(cx).labels.clone()).and_then(|(what, action)| {
