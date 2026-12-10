@@ -8,6 +8,7 @@ use crate::components::file_grid::thumbnail::ThumbRun;
 use crate::explorer::{Engine, FindEngine, Rows, Selection, SizeRun, Tab, TabId};
 use crate::i18n::{self, Separator};
 use crate::t;
+use glint_model::english;
 use glint_model::entries::FileEntry;
 use glint_model::file_types::{TYPE_GROUPS, TypeGroup, group_filter, type_group};
 use glint_model::format::{format_count, plural};
@@ -36,7 +37,7 @@ use std::time::Duration;
 /// The folders' color on the breakdown. Folders aren't a kind of file, so they get their own group, with a hue and
 /// saturation of their own.
 pub(crate) const FOLDERS: TypeGroup = TypeGroup {
-    name: glint_model::english!("Folders"),
+    name: english!("Folders"),
     hue: 38,
     sat: 82,
 };
@@ -735,12 +736,29 @@ pub(crate) fn segment_title(category: &Category) -> SharedString {
     }
 }
 
+/// What clicking each kind's chip does, as a whole sentence, since a translated name can't be lowercased to fit into
+/// another sentence.
+static FILTER_TITLES: [(&TypeGroup, &str); 12] = [
+    (&FOLDERS, english!("Click to filter to folders")),
+    (&TYPE_GROUPS.images, english!("Click to filter to images")),
+    (&TYPE_GROUPS.video, english!("Click to filter to videos")),
+    (&TYPE_GROUPS.audio, english!("Click to filter to audio")),
+    (&TYPE_GROUPS.archives, english!("Click to filter to archives")),
+    (&TYPE_GROUPS.documents, english!("Click to filter to documents")),
+    (&TYPE_GROUPS.code, english!("Click to filter to code and text")),
+    (&TYPE_GROUPS.programs, english!("Click to filter to programs")),
+    (&TYPE_GROUPS.system, english!("Click to filter to system files")),
+    (&TYPE_GROUPS.disks, english!("Click to filter to disk images")),
+    (&TYPE_GROUPS.data, english!("Click to filter to databases")),
+    (&TYPE_GROUPS.fonts, english!("Click to filter to fonts")),
+];
+
 /// A chip's hover text: what clicking it does, or just its name when it can't filter.
 pub(crate) fn chip_title(category: &Category) -> SharedString {
-    if category.query.is_empty() {
-        t!(category.group.name)
-    } else {
-        t!("Click to filter to {name}", name = category.group.name.to_lowercase())
+    let filter = FILTER_TITLES.iter().find(|(group, _)| **group == category.group);
+    match filter {
+        Some(&(_, sentence)) if !category.query.is_empty() => t!(sentence),
+        _ => t!(category.group.name),
     }
 }
 
@@ -1098,6 +1116,24 @@ mod tests {
         assert_eq!(chip_title(&other), "Other files");
         assert!(chip_active(&folders, " folder: "));
         assert!(!chip_active(&other, ""));
+    }
+
+    #[test]
+    fn a_chip_title_is_a_whole_sentence_of_the_catalogs() {
+        use glint_model::i18n::{Language, speaking};
+        let _guard = testing::lock();
+        let images = Category {
+            group: TYPE_GROUPS.images,
+            count: 2,
+            bytes: 10,
+            query: group_filter(&TYPE_GROUPS.images),
+        };
+        assert_eq!(chip_title(&images), "Click to filter to images");
+        // The pseudo-language brackets each catalog text, so a name put into a sentence shows as nested brackets, or in
+        // English.
+        let pseudo = speaking(Language::Pseudo, || chip_title(&images));
+        assert_eq!(pseudo.matches('[').count(), 1, "{pseudo}");
+        assert!(!pseudo.contains("images"), "{pseudo}");
     }
 
     fn burst(found: usize, pending: bool, elapsed_ms: f64) -> Thumbs {
