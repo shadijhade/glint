@@ -136,9 +136,10 @@ impl Workspace {
             MenuEvent::BasketEmpty => Self::explorer(cx, Explorer::empty_basket),
             MenuEvent::BasketRemove { path } => Self::explorer(cx, |e, cx| e.remove_from_basket(path, cx)),
             MenuEvent::BasketZip => Self::zip_basket(window, cx),
-            MenuEvent::CopyToOtherPane { paths, moving } => Self::explorer(cx, |e, cx| {
-                e.copy_to_other_pane(*moving, Some(paths.clone()), cx).detach();
-            }),
+            MenuEvent::CopyToOtherPane { paths, moving } => {
+                let kind = if *moving { JobKind::Move } else { JobKind::Copy };
+                Self::explorer(cx, |e, cx| e.copy_to_other_pane(kind, Some(paths.clone()), cx).detach());
+            }
             MenuEvent::ChooseSendTo { paths, moving } => {
                 let kind = if *moving { JobKind::Move } else { JobKind::Copy };
                 Self::choose_send_to(paths.clone(), kind, window, cx);

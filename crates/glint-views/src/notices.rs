@@ -213,8 +213,10 @@ fn offer_undo(note: Notification, undo: UndoId, window: &mut Window, cx: &mut Ap
 /// The error toasts' titles.
 fn failing(what: &Failing) -> SharedString {
     match what {
-        Failing::CopyOrMove { moving: true, count } => t!("Couldn't move {what}", what = items(*count)),
-        Failing::CopyOrMove { moving: false, count } => t!("Couldn't copy {what}", what = items(*count)),
+        Failing::CopyOrMove { kind, count } => match kind {
+            JobKind::Copy => t!("Couldn't copy {what}", what = items(*count)),
+            JobKind::Move => t!("Couldn't move {what}", what = items(*count)),
+        },
         Failing::Delete => t!("Couldn't delete"),
         Failing::DeleteItems { count } => t!("Couldn't delete {what}", what = items(*count)),
         Failing::Restore => t!("Couldn't restore"),

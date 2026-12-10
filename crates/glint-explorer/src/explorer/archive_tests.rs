@@ -629,7 +629,7 @@ fn copying_out_of_an_archive_to_the_other_pane_extracts_copies_shows_them_and_re
     assert!(h.go(cx, ARCHIVE_DIR));
     let paths = vec![format!("{ARCHIVE_DIR}\\inner.txt"), format!("{ARCHIVE_DIR}\\ملف.txt")];
     h.task(cx, |e, cx| {
-        e.copy_to_other_pane(false, Some(paths.iter().map(PathBuf::from).collect()), cx)
+        e.copy_to_other_pane(JobKind::Copy, Some(paths.iter().map(PathBuf::from).collect()), cx)
     });
     let job = h.archive_job().expect("the explorer hands the job over");
     let ArchiveJob::CopyTo { target, .. } = &job else {
@@ -675,7 +675,7 @@ fn a_folder_in_an_archive_is_copied_out_with_what_is_in_it(cx: &mut TestAppConte
     h.two_panes(cx);
     assert!(h.go(cx, ARCHIVE_DIR));
     h.task(cx, |e, cx| {
-        e.copy_to_other_pane(false, Some(vec![format!("{ARCHIVE_DIR}\\docs").into()]), cx)
+        e.copy_to_other_pane(JobKind::Copy, Some(vec![format!("{ARCHIVE_DIR}\\docs").into()]), cx)
     });
     let job = h.archive_job().expect("the job");
     h.task(cx, |_, cx| Explorer::run_archive_job(job, cx));
@@ -728,7 +728,7 @@ fn a_copy_that_fails_still_removes_the_staged_copies(cx: &mut TestAppContext) {
     });
     assert!(h.operations().iter().any(|n| matches!(
         n,
-        OpNotice::Failed { what: Failing::CopyOrMove { moving: false, count: 1 }, message }
+        OpNotice::Failed { what: Failing::CopyOrMove { kind: JobKind::Copy, count: 1 }, message }
             if message == "Access is denied"
     )));
     assert_eq!(h.disk.unstaged().len(), 1);

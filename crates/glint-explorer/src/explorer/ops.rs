@@ -315,7 +315,12 @@ impl Explorer {
     /// Dual-pane view: copies (or moves) items (the selection by default) to the folder open in the other pane, through
     /// Windows' file engine. Items in an archive are extracted first ([`ArchiveJob::CopyTo`]).
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn copy_to_other_pane(&mut self, move_: bool, paths: Option<Vec<PathBuf>>, cx: &mut Context<Self>) -> Task<()> {
+    pub fn copy_to_other_pane(
+        &mut self,
+        kind: JobKind,
+        paths: Option<Vec<PathBuf>>,
+        cx: &mut Context<Self>,
+    ) -> Task<()> {
         let tab_id = self.active_tab_id();
         let paths = paths.unwrap_or_else(|| {
             self.tabs
@@ -337,7 +342,7 @@ impl Explorer {
             cx.emit(ExplorerEvent::Operation(OpNotice::OtherPane(why)));
             return Task::ready(());
         };
-        if move_ && self.closed_of(Some(tab_id)) {
+        if kind == JobKind::Move && self.closed_of(Some(tab_id)) {
             self.closed_notice(Some(tab_id), cx);
             return Task::ready(());
         }
@@ -346,7 +351,7 @@ impl Explorer {
             return Task::ready(());
         }
         if self.archive_of(Some(tab_id)).is_some() {
-            if move_ {
+            if kind == JobKind::Move {
                 Self::read_only_notice(cx);
             } else if !paths.is_empty() {
                 cx.emit(ExplorerEvent::FromArchive(ArchiveJob::CopyTo {
@@ -368,7 +373,7 @@ impl Explorer {
         }
         cx.spawn(async move |this, cx| {
             let job = CopyInto {
-                moving: move_,
+                kind,
                 sources,
                 target_tab,
                 target,
@@ -395,7 +400,7 @@ impl Explorer {
         let from = self.active_tab_id();
         cx.spawn(async move |this, cx| {
             let job = CopyInto {
-                moving: false,
+                kind: JobKind::Copy,
                 sources: staged,
                 target_tab,
                 target,
@@ -431,9 +436,9 @@ impl Explorer {
         if sources.is_empty() {
             return Task::ready(());
         }
-        let move_ = match action {
-            DropAction::Copy => false,
-            DropAction::Move => true,
+        let kind = match action {
+            DropAction::Copy => JobKind::Copy,
+            DropAction::Move => JobKind::Move,
             DropAction::Link => return Self::link_dropped(sources, dest, cx),
         };
         let count = sources.len();
@@ -442,22 +447,7 @@ impl Explorer {
                 .iter()
                 .map(|path| child_path(&dest, path.file_name().unwrap_or_default()))
                 .collect();
-            let op = if move_ {
-                FileOp::Move {
-                    sources,
-                    dest: dest.clone(),
-                }
-            } else {
-                FileOp::Copy {
-                    sources,
-                    dest: dest.clone(),
-                }
-            };
-            let working = if move_ {
-                Working::Moving(count)
-            } else {
-                Working::Copying(count)
-            };
+            let (op, working) = copy_or_move(kind, sources, dest.clone());
             match run_op_busy(&this, cx, op, working).await {
                 Ok(false) => {}
                 Ok(true) => {
@@ -467,7 +457,7 @@ impl Explorer {
                                 .showing(&dest)
                                 .and_then(|tab| this.show_again(tab, &dest, select, cx));
                             // A move said so already, with Undo.
-                            if shown.is_none() && !move_ {
+                            if shown.is_none() && kind == JobKind::Copy {
                                 cx.emit(ExplorerEvent::Operation(OpNotice::Copied {
                                     count,
                                     dest: dest.clone(),
@@ -482,7 +472,7 @@ impl Explorer {
                         navigation.await;
                     }
                 }
-                Err(error) => notify_failed(&this, cx, Failing::CopyOrMove { moving: move_, count }, error),
+                Err(error) => notify_failed(&this, cx, Failing::CopyOrMove { kind, count }, error),
             }
         })
     }
@@ -615,8 +605,8 @@ impl Explorer {
 
 /// What [`copy_into`] does.
 struct CopyInto {
-    /// Move instead of copy.
-    moving: bool,
+    /// Copy or move.
+    kind: JobKind,
     sources: Vec<PathBuf>,
     /// The tab that shows `target`.
     target_tab: TabId,
@@ -630,7 +620,7 @@ struct CopyInto {
 /// again after a move. The common half of [`Explorer::copy_to_other_pane`] and [`Explorer::copy_staged`].
 async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto) {
     let CopyInto {
-        moving: move_,
+        kind,
         sources,
         target_tab,
         target,
@@ -643,17 +633,7 @@ async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto
         .filter_map(|p| p.file_name())
         .map(|name| child_path(&target, name))
         .collect();
-    let dest = target.clone();
-    let op = if move_ {
-        FileOp::Move { sources, dest }
-    } else {
-        FileOp::Copy { sources, dest }
-    };
-    let working = if move_ {
-        Working::Moving(count)
-    } else {
-        Working::Copying(count)
-    };
+    let (op, working) = copy_or_move(kind, sources, target.clone());
     match run_op_busy(this, cx, op, working).await {
         Ok(false) => {}
         Ok(true) => {
@@ -665,7 +645,7 @@ async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto
             if let Some(navigation) = navigation {
                 navigation.await;
             }
-            if move_ && reload_after_move {
+            if kind == JobKind::Move && reload_after_move {
                 this.update(cx, |this, cx| {
                     if this.tabs.get(&tab).is_some_and(|t| t.find.is_none()) {
                         this.reload(Some(tab), cx).detach();
@@ -674,7 +654,16 @@ async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto
                 .ok();
             }
         }
-        Err(error) => notify_failed(this, cx, Failing::CopyOrMove { moving: move_, count }, error),
+        Err(error) => notify_failed(this, cx, Failing::CopyOrMove { kind, count }, error),
+    }
+}
+
+/// The operation that copies or moves `sources` into `dest`, and the busy notice that says so.
+fn copy_or_move(kind: JobKind, sources: Vec<PathBuf>, dest: PathBuf) -> (FileOp, Working) {
+    let count = sources.len();
+    match kind {
+        JobKind::Copy => (FileOp::Copy { sources, dest }, Working::Copying(count)),
+        JobKind::Move => (FileOp::Move { sources, dest }, Working::Moving(count)),
     }
 }
 

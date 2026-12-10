@@ -1200,7 +1200,7 @@ fn copying_to_the_other_pane_copies_the_selection_and_shows_it_there(cx: &mut Te
     let h = harness(cx);
     two_panes(&h, cx);
     h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\one.txt")), cx));
-    h.task(cx, |e, cx| e.copy_to_other_pane(false, None, cx));
+    h.task(cx, |e, cx| e.copy_to_other_pane(JobKind::Copy, None, cx));
     assert!(h.disk.exists("C:\\b\\one.txt") && h.disk.exists("C:\\a\\one.txt"));
     h.read(cx, |e| {
         let other = e.pane_tab(1).expect("right pane");
@@ -1211,14 +1211,14 @@ fn copying_to_the_other_pane_copies_the_selection_and_shows_it_there(cx: &mut Te
 
     // Moving takes the item out of the folder on the left.
     h.task(cx, |e, cx| {
-        e.copy_to_other_pane(true, Some(vec!["C:\\a\\two.txt".into()]), cx)
+        e.copy_to_other_pane(JobKind::Move, Some(vec!["C:\\a\\two.txt".into()]), cx)
     });
     assert!(h.disk.exists("C:\\b\\two.txt") && !h.disk.exists("C:\\a\\two.txt"));
     assert_eq!(h.names(cx), ["sub", "one.txt", "تقرير.pdf"]);
     // An item already in that folder isn't copied onto itself.
     let before = h.disk.ops().len();
     h.task(cx, |e, cx| {
-        e.copy_to_other_pane(false, Some(vec!["C:\\b\\b1.txt".into()]), cx)
+        e.copy_to_other_pane(JobKind::Copy, Some(vec!["C:\\b\\b1.txt".into()]), cx)
     });
     assert_eq!(h.disk.ops().len(), before);
 }
@@ -1230,7 +1230,7 @@ fn copying_to_the_other_pane_says_why_when_there_is_no_folder_there(cx: &mut Tes
     // One pane.
     assert!(h.go(cx, "C:\\a"));
     h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\one.txt")), cx));
-    h.task(cx, |e, cx| e.copy_to_other_pane(false, None, cx));
+    h.task(cx, |e, cx| e.copy_to_other_pane(JobKind::Copy, None, cx));
     assert_eq!(h.said(), [OpNotice::OtherPane(OtherPane::NoFolder)]);
 
     // The other pane is on This PC, which has no folder to copy into either.
@@ -1238,7 +1238,7 @@ fn copying_to_the_other_pane_says_why_when_there_is_no_folder_there(cx: &mut Tes
     assert!(h.go(cx, ""));
     h.run(cx, |e, cx| e.focus_pane(0, cx));
     h.task(cx, |e, cx| {
-        e.copy_to_other_pane(false, Some(vec!["C:\\a\\one.txt".into()]), cx)
+        e.copy_to_other_pane(JobKind::Copy, Some(vec!["C:\\a\\one.txt".into()]), cx)
     });
     assert_eq!(h.said().len(), 2);
 
@@ -1249,7 +1249,7 @@ fn copying_to_the_other_pane_says_why_when_there_is_no_folder_there(cx: &mut Tes
     assert!(h.go(cx, "C:\\secret"));
     h.run(cx, |e, cx| e.focus_pane(0, cx));
     h.task(cx, |e, cx| {
-        e.copy_to_other_pane(false, Some(vec!["C:\\a\\one.txt".into()]), cx)
+        e.copy_to_other_pane(JobKind::Copy, Some(vec!["C:\\a\\one.txt".into()]), cx)
     });
     assert_eq!(h.said().last(), Some(&OpNotice::OtherPane(OtherPane::Closed)));
     assert_eq!(h.disk.ops(), []);
@@ -1262,7 +1262,7 @@ fn copying_from_the_recycle_bin_to_the_other_pane_says_to_restore_first(cx: &mut
     two_panes(&h, cx);
     assert!(h.go(cx, glint_model::paths::RECYCLE_BIN));
     h.task(cx, |e, cx| {
-        e.copy_to_other_pane(false, Some(vec!["C:\\$Recycle.Bin\\$R1x".into()]), cx)
+        e.copy_to_other_pane(JobKind::Copy, Some(vec!["C:\\$Recycle.Bin\\$R1x".into()]), cx)
     });
     assert_eq!(h.notices(), [Notice::InRecycleBin]);
     assert_eq!(h.disk.ops(), []);

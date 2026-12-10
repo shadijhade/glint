@@ -472,8 +472,8 @@ pub enum OtherPane {
 pub enum Failing {
     /// `Couldn't {move|copy} {what}`
     CopyOrMove {
-        /// True for a move, false for a copy.
-        moving: bool,
+        /// Whether it was a copy or a move.
+        kind: JobKind,
         /// How many items were asked for.
         count: usize,
     },

@@ -45,7 +45,7 @@
 use super::Tab;
 use super::model::{Explorer, Prefs};
 use super::ops::{notify_failed, run_op_busy};
-use super::ops_types::{Failing, FileOp, MoveItem, Working};
+use super::ops_types::{Failing, FileOp, JobKind, MoveItem, Working};
 use super::source::Fut;
 use super::tab::{PathSet, Selection};
 use super::types::TabId;
@@ -777,7 +777,7 @@ impl Explorer {
         if paths.is_empty() {
             return Task::ready(());
         }
-        self.copy_to_other_pane(false, Some(paths), cx)
+        self.copy_to_other_pane(JobKind::Copy, Some(paths), cx)
     }
 
     /// Sync, deeper: each item copied into the folder it goes in through Windows' file engine, then both panes read
@@ -791,7 +791,11 @@ impl Explorer {
         let count = items.len();
         cx.spawn(async move |this, cx| {
             if let Err(error) = run_op_busy(&this, cx, FileOp::CopyInto { items }, Working::Copying(count)).await {
-                notify_failed(&this, cx, Failing::CopyOrMove { moving: false, count }, error);
+                let what = Failing::CopyOrMove {
+                    kind: JobKind::Copy,
+                    count,
+                };
+                notify_failed(&this, cx, what, error);
             }
             this.update(cx, |this, cx| {
                 for id in this.visible_tabs() {

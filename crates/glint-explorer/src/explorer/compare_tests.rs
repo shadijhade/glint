@@ -834,7 +834,7 @@ fn a_sync_that_fails_says_so_and_still_reads_the_panes(cx: &mut TestAppContext) 
     });
     assert!(h.operations().contains(&OpNotice::Failed {
         what: Failing::CopyOrMove {
-            moving: false,
+            kind: JobKind::Copy,
             count: 1
         },
         message: "Access is denied".into()

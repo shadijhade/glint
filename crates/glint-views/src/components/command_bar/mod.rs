@@ -25,7 +25,7 @@ use crate::components::disk_usage;
 use crate::components::menus::{MenuEvent, MenuViewEvent, Node, OpenMenu, Run, Task as MenuTask, quick, visible_items};
 use crate::components::preview;
 use crate::dialogs::action_run::CoreError;
-use crate::explorer::{self, Explorer};
+use crate::explorer::{self, Explorer, JobKind};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, Under};
 use crate::theme::{self, Tokens};
@@ -412,10 +412,10 @@ impl CommandBar {
             }
             Pick::CopyToOther => self
                 .explorer
-                .update(cx, |e, cx| e.copy_to_other_pane(false, None, cx).detach()),
+                .update(cx, |e, cx| e.copy_to_other_pane(JobKind::Copy, None, cx).detach()),
             Pick::MoveToOther => self
                 .explorer
-                .update(cx, |e, cx| e.copy_to_other_pane(true, None, cx).detach()),
+                .update(cx, |e, cx| e.copy_to_other_pane(JobKind::Move, None, cx).detach()),
         }
     }
 
