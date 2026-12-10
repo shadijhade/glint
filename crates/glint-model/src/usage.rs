@@ -307,7 +307,7 @@ pub const BLOCK: u8 = 1;
 /// A folder drawn as a frame (with a header when there's room) around its items.
 pub const FRAME: u8 = 2;
 
-/// A frame's header height, in CSS pixels.
+/// A frame's header height, in logical pixels.
 pub const HEADER: f64 = 17.0;
 const PAD: f64 = 2.0;
 const MIN_FRAME: f64 = 22.0;
@@ -503,7 +503,7 @@ impl Placer<'_> {
     }
 }
 
-/// Lays the map out in a `width` × `height` box (CSS pixels).
+/// Lays the map out in a `width` × `height` box (logical pixels).
 #[must_use]
 pub fn layout_usage(map: &UsageMap, width: f64, height: f64) -> UsageLayout {
     let n = map.count;

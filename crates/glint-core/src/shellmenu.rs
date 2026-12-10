@@ -6,7 +6,7 @@ use crate::shell::{self, Error};
 use glint_model::num::saturating_i32;
 use std::path::PathBuf;
 
-/// Windows' context menu for `paths` (in one folder) at a point in the window, in CSS pixels. The shell runs
+/// Windows' context menu for `paths` (in one folder) at a point in the window, in logical pixels. The shell runs
 /// what's chosen, except Rename and Delete, which come back ("rename", "delete") for Glint's own, with
 /// Undo; "none" when nothing was chosen, otherwise the item's verb ("open", "7-zip.extract"…) or "other".
 ///

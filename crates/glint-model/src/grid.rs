@@ -250,12 +250,12 @@ pub fn keep_place(was: GridLayout, now: GridLayout, top: f32, height: f32, rows:
     next.min(nearest_f32(rows) * now.row_height - height).max(0.0)
 }
 
-/// The thumbnail size to ask for, in device pixels, for a square of `css` pixels at a device pixel ratio
-/// of `dpr`: what the screen shows one to one, so it's sharp (rounded up to a multiple of 4, so a few
-/// sizes cover every text size and scale).
+/// The thumbnail size to ask for, in device pixels, for a square of `logical` pixels at the window's scale factor
+/// `scale`: what the screen shows one to one, so it's sharp (rounded up to a multiple of 4, so a few sizes cover every
+/// text size and scale).
 #[must_use]
-pub fn thumb_step(css: f32, dpr: f32) -> u32 {
-    let px = (css * dpr - 0.01).ceil();
+pub fn thumb_step(logical: f32, scale: f32) -> u32 {
+    let px = (logical * scale - 0.01).ceil();
     let stepped = (px / 4.0).ceil() * 4.0;
     if stepped.is_nan() {
         return 16;
