@@ -9,8 +9,10 @@ use super::super::read::{Format, Source};
 use super::super::stream::Scan;
 use super::super::tree::{self, ENCRYPTED};
 use super::super::{Error as ArchiveError, Failure, Skipped, guarded};
-use super::{Error, Stamp, WriteError, is_top_marks, merged_marks, named, read_top_marks, rewrite, top_names};
-use glint_model::marks::lines::BESIDE_MAX_BYTES;
+use super::{
+    Error, MARKS_READ, MarksEntries, Stamp, WriteError, is_top_marks, merged_marks, named, read_top_marks, rewrite,
+    top_names,
+};
 use sevenz_rust2::{Archive as SevenZ, ArchiveEntry, ArchiveWriter, Password};
 use std::fs::File;
 use std::io::{self, BufReader, BufWriter, IntoInnerError, Read, Seek, SeekFrom, Write};
@@ -44,7 +46,7 @@ pub(super) fn add_to_7z(
         .map(|(i, _)| i)
         .collect();
     let texts = read_texts(&source, archive, &marks_at, cancel)?;
-    let (marks, replaced) = merged_marks(marks_lines(&items), read_top_marks(texts), &items);
+    let (marks, replaced) = merged_marks(marks_lines(&items), read_top_marks(texts), &items)?;
     let original = Original::new(archive, &source, seven_z, if replaced { marks_at } else { Vec::new() });
     let tally = Tally::new(original.bytes() + added, cancel, progress);
     rewrite(archive, stamp, |file| {
@@ -71,7 +73,7 @@ fn open(archive: &Path) -> Result<(Source, Vec<tree::Item>), ArchiveError> {
     Ok((source, entries))
 }
 
-/// Reads the entries `at` of the 7z, each up to the size limit of a `.glint-marks`.
+/// Reads the entries `at` of the 7z, each to one byte past the size limit of a `.glint-marks` ([`MARKS_READ`]).
 ///
 /// # Errors
 ///
@@ -89,7 +91,7 @@ fn read_texts(
         at,
         &mut |_, reader| {
             let mut text = Vec::new();
-            match reader.take(BESIDE_MAX_BYTES as u64).read_to_end(&mut text) {
+            match reader.take(MARKS_READ).read_to_end(&mut text) {
                 Ok(_) => texts.push(text),
                 // Read errors here come from unpacking, so they are judged as extraction judges them.
                 Err(e) => failed = Some(read_failure(&e)),
@@ -203,7 +205,7 @@ fn write_7z(
     file: &mut File,
     original: &Original,
     items: &[Item],
-    marks: Vec<(String, Vec<u8>)>,
+    marks: MarksEntries,
     tally: &Tally,
     skipped: &mut Vec<Skipped>,
 ) -> Result<(), WriteError> {
@@ -429,7 +431,7 @@ impl<R: Seek> Seek for Noted<R> {
 #[cfg(test)]
 mod tests {
     use super::super::add_to;
-    use super::super::testing::{add, fixture, marks, noise};
+    use super::super::testing::{add, fixture, marks, noise, past_the_caps};
     use super::*;
     use crate::archive::compress::testing::{lines_of, mark};
     use crate::archive::extract::testing::Scratch;
@@ -784,6 +786,28 @@ mod tests {
         );
         assert_eq!(fs::read(&seven).unwrap(), flipped);
         assert_eq!(fs::read_dir(&*dir).unwrap().count(), 2, "no temp file is left");
+    }
+
+    /// A merged top `.glint-marks` would lose the lines past the caps of what is read, so a 7z whose own goes past
+    /// them, by its bytes or its lines, is left as it was.
+    #[test]
+    fn a_7z_whose_top_marks_go_past_the_caps_is_refused_and_left_as_it_was() {
+        let dir = Scratch::new("add-7z-big-marks");
+        let new = dir.join("a.txt");
+        fs::write(&new, "new").unwrap();
+        mark(&new, Some("Red"), &[], None);
+        for (at, top) in past_the_caps().iter().enumerate() {
+            let seven = dir.join(format!("bundle-{at}.7z"));
+            write_7z(&seven, &[("b.txt", b"b"), (".glint-marks", top.as_bytes())], false);
+            let before = fs::read(&seven).unwrap();
+            let result = add(&[&new], &seven);
+            assert!(
+                matches!(result, Err(ArchiveError::Add(Error::MarksTooBig))),
+                "{at}: {result:?}"
+            );
+            assert_eq!(fs::read(&seven).unwrap(), before);
+        }
+        assert_eq!(fs::read_dir(&*dir).unwrap().count(), 3, "no temp file is left");
     }
 
     #[test]

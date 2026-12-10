@@ -46,6 +46,10 @@ pub enum Error {
     /// The zip lists two entries under one name, and a copy would keep only one of them.
     #[error("The archive lists two files under one name, so adding to it would lose one")]
     SameNames,
+    /// The archive's top `.glint-marks` goes past the caps of what is read. A merged one would lose the lines past
+    /// them, and a line there may mark a new item that takes its name.
+    #[error("The archive's marks file is too big to change, so nothing was added")]
+    MarksTooBig,
     /// The new archive didn't read back as it was written.
     #[error("The new archive didn't read back as it was written, so the archive was left as it was")]
     Mismatch,
@@ -236,7 +240,8 @@ fn is_top_marks(path: &str) -> bool {
     matches!(clean_path(path).as_slice(), [name] if name.eq_ignore_ascii_case(BESIDE_NAME))
 }
 
-/// The lines of the archive's top `.glint-marks` entries, from their `texts`. None when it has none.
+/// The lines of the archive's top `.glint-marks` entries, from their `texts`, each read to one byte past the cap
+/// ([`MARKS_READ`]). None when it has none.
 fn read_top_marks(texts: Vec<Vec<u8>>) -> Option<Beside> {
     let mut read = texts
         .into_iter()
@@ -244,18 +249,33 @@ fn read_top_marks(texts: Vec<Vec<u8>>) -> Option<Beside> {
     let mut beside = read.next()?;
     for more in read {
         beside.lines.extend(more.lines);
+        beside.past_caps |= more.past_caps;
     }
     Some(beside)
 }
 
+/// How much of a top `.glint-marks` entry is read: one byte past the cap, so one that goes past it is told
+/// ([`Beside::past_caps`]).
+const MARKS_READ: u64 = BESIDE_MAX_BYTES as u64 + 1;
+
+/// `.glint-marks` entries to write, each as its path in the archive and its text.
+type MarksEntries = Vec<(String, Vec<u8>)>;
+
 /// The `.glint-marks` entries the new `items` bring, from their `lines` ([`marks_lines`]), the top one merged with the
 /// original's `top`, and whether the original's top entries give way to it. A line of the original for a name a new
 /// item takes goes, as it would mark that item.
+///
+/// # Errors
+///
+/// [`Error::MarksTooBig`] when `top` goes past the caps of what is read.
 fn merged_marks(
     mut lines: BTreeMap<&str, Vec<Line>>,
     top: Option<Beside>,
     items: &[Item],
-) -> (Vec<(String, Vec<u8>)>, bool) {
+) -> Result<(MarksEntries, bool), Error> {
+    if top.as_ref().is_some_and(|top| top.past_caps) {
+        return Err(Error::MarksTooBig);
+    }
     let added = lines.remove("").unwrap_or_default();
     let taken = top_names(items.iter().map(|i| i.name.as_str()));
     let mut beside = top.unwrap_or_default();
@@ -267,7 +287,7 @@ fn merged_marks(
     if replaced && !beside.lines.is_empty() {
         entries.insert(0, marks_entry("", &beside));
     }
-    (entries, replaced)
+    Ok((entries, replaced))
 }
 
 /// The size and last-write time of a file, which a write to it changes.
@@ -374,7 +394,7 @@ fn add_to_zip(
         let read = original
             .by_index(i)
             .map_err(failed)?
-            .take(BESIDE_MAX_BYTES as u64)
+            .take(MARKS_READ)
             .read_to_end(&mut text);
         read.map_err(|e| -> super::Error {
             // Read errors here come from decompressing, so they are judged as extraction judges them.
@@ -386,7 +406,7 @@ fn add_to_zip(
         })?;
         texts.push(text);
     }
-    let (marks, replaced) = merged_marks(marks_lines(&items), read_top_marks(texts), &items);
+    let (marks, replaced) = merged_marks(marks_lines(&items), read_top_marks(texts), &items)?;
     let dropped = if replaced { marks_at } else { Vec::new() };
     rewrite(archive, stamp, |file| {
         write_zip(file, original, &dropped, &items, marks, &tally, &mut skipped)
@@ -427,7 +447,7 @@ fn write_zip<R: Read + Seek>(
     mut original: ZipArchive<R>,
     dropped: &[usize],
     items: &[Item],
-    marks: Vec<(String, Vec<u8>)>,
+    marks: MarksEntries,
     tally: &Tally,
     skipped: &mut Vec<Skipped>,
 ) -> Result<(), WriteError> {
@@ -478,6 +498,7 @@ mod testing {
     use super::add_to;
     use crate::archive::{Error as ArchiveError, Skipped};
     use glint_model::marks::Marks;
+    use glint_model::marks::lines::{BESIDE_MAX_BYTES, BESIDE_MAX_LINES};
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::sync::atomic::AtomicBool;
@@ -513,6 +534,23 @@ mod testing {
         }
     }
 
+    /// Texts of a top `.glint-marks` that go past the caps of what is read, one by its bytes and one by its lines. Each
+    /// marks `a.txt` and holds more lines past the cap.
+    pub(super) fn past_the_caps() -> [String; 2] {
+        let head = "{\"glint-marks\":1}\n{\"name\":\"a.txt\",\"label\":\"Blue\"}\n";
+        let long = format!(
+            "{head}{{\"name\":\"b.txt\",\"comment\":\"{}\"}}\n",
+            "x".repeat(BESIDE_MAX_BYTES)
+        );
+        let many = (0..BESIDE_MAX_LINES).fold(head.to_string(), |mut text, n| {
+            text.push_str("{\"name\":\"");
+            text.push_str(&n.to_string());
+            text.push_str(".txt\",\"label\":\"Red\"}\n");
+            text
+        });
+        [long, many]
+    }
+
     /// `len` bytes of noise, which doesn't compress, so packing it takes long enough for progress to be reported.
     pub(super) fn noise(len: usize) -> Vec<u8> {
         let mut seed = 0x9E37_79B9_u32;
@@ -529,7 +567,7 @@ mod testing {
 
 #[cfg(test)]
 mod tests {
-    use super::testing::{add, fixture, marks, noise};
+    use super::testing::{add, fixture, marks, noise, past_the_caps};
     use super::*;
     use crate::archive::compress::testing::{lines_of, mark, zip_text};
     use crate::archive::compress::{Format as CompressFormat, compress_as};
@@ -917,6 +955,28 @@ mod tests {
         );
         assert_eq!(fs::read(&zip).unwrap(), damaged);
         assert_eq!(fs::read_dir(&*dir).unwrap().count(), 2, "no temp file is left");
+    }
+
+    /// A merged top `.glint-marks` would lose the lines past the caps of what is read, so a zip whose own goes past
+    /// them, by its bytes or its lines, is left as it was.
+    #[test]
+    fn a_zip_whose_top_marks_go_past_the_caps_is_refused_and_left_as_it_was() {
+        let dir = Scratch::new("add-zip-big-marks");
+        let new = dir.join("a.txt");
+        fs::write(&new, "new").unwrap();
+        mark(&new, Some("Red"), &[], None);
+        for (at, top) in past_the_caps().iter().enumerate() {
+            let zip = dir.join(format!("bundle-{at}.zip"));
+            write_zip(&zip, &[("b.txt", b"b"), (".glint-marks", top.as_bytes())]);
+            let before = fs::read(&zip).unwrap();
+            let result = add(&[&new], &zip);
+            assert!(
+                matches!(result, Err(ArchiveError::Add(Error::MarksTooBig))),
+                "{at}: {result:?}"
+            );
+            assert_eq!(fs::read(&zip).unwrap(), before);
+        }
+        assert_eq!(fs::read_dir(&*dir).unwrap().count(), 3, "no temp file is left");
     }
 
     #[test]
