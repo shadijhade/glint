@@ -12,7 +12,8 @@ use std::time::Duration;
 /// Writes a temp file next to `path` and swaps it in (`ReplaceFileW` keeps the original's attributes,
 /// permissions and streams), so a write cut short by a full disk or a dropped share leaves the file
 /// as it was. A folder that doesn't allow a new file gets a plain write. The swap is tried five times.
-/// While it swaps, a reader can find no file for a moment: Glint's own files go through [`write_whole`].
+/// While it swaps, a reader can find no file, or be refused it, for a moment: Glint's own files go through
+/// [`write_whole`].
 ///
 /// # Errors
 ///
@@ -87,9 +88,18 @@ where
 
 /// Writes `content` into a temp file next to `path`, then makes five tries of `swap`, which is given that file.
 /// A temp file that isn't written in full or swapped in is removed, unless a failed swap took away the file at
-/// `path`, as `ReplaceFileW` can, and then the temp file takes its place. [`replace_contents`] and [`write_whole`]
-/// share it, as do a sidecar's write (`marks::beside`), which hides the temp file before it is renamed, and adding to
-/// an archive.
+/// `path`, as `ReplaceFileW` can, and then the temp file takes its place.
+///
+/// The swap is the caller's, because files differ in what they must keep:
+///
+/// - A file of the user's keeps what it had besides its bytes (attributes, permissions, creation date and streams,
+///   marks among them), so [`replace_contents`] and adding to an archive swap by [`glint_win::files::replace`]. While
+///   it swaps, a reader can find no file, or be refused it, for a moment.
+/// - One of Glint's own files has nothing to keep besides its bytes, so [`write_whole`] swaps by `std::fs::rename`: a
+///   reader finds the old file or the new one, never none, and a reader that has it open (sharing it for deletion, as
+///   `std` opens files) doesn't stop the swap.
+/// - A sidecar (`marks::beside`) is hidden first, then moved in by [`glint_win::files::move_replacing`], which waits
+///   while a reader has the old one open rather than take its name from under that reader.
 ///
 /// # Errors
 ///
