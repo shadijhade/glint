@@ -33,10 +33,10 @@ pub enum Error {
     /// No file could be read. This is the first item that was left out.
     #[error("{}", unreadable(&.0.path, &.0.reason))]
     NoneRead(Skipped),
-    /// A file went or was locked while it was being read.
+    /// A file went or was locked while it was being read, or a folder for a tar went.
     #[error("{}", unreadable(.path.display(), .error))]
     Read {
-        /// The file that was being read.
+        /// The file or folder that was being read.
         path: PathBuf,
         /// What the read failed with.
         error: std::io::Error,
@@ -50,7 +50,7 @@ pub enum Error {
     /// The 7z writer failed.
     #[error(transparent)]
     SevenZ(#[from] sevenz_rust2::Error),
-    /// The archive file couldn't be written.
+    /// The archive file couldn't be created or written.
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }
@@ -284,13 +284,62 @@ pub(super) fn seven_z_items<W: Write + Seek>(
                 continue;
             }
         };
-        let reader = Counted { inner: file, tally };
+        let mut source = Source::new(file, &item.path, tally);
         archive
-            .push_archive_entry(ArchiveEntry::from_path(&item.path, item.name.clone()), Some(reader))
-            .map_err(|e| tally.cancelled_or(e))?;
+            .push_archive_entry(
+                ArchiveEntry::from_path(&item.path, item.name.clone()),
+                Some(&mut source),
+            )
+            .map_err(|e| source.failure(e))?;
         written += 1;
     }
     Ok(written)
+}
+
+/// A file read into a tar or a 7z that keeps why a read of it failed, since the writers give back a failed read as
+/// they give a failed write.
+struct Source<'a> {
+    file: Counted<'a, File>,
+    path: &'a Path,
+    /// The read that failed, of which the writer gets a copy with the same kind and words.
+    failed: Option<std::io::Error>,
+}
+
+impl<'a> Source<'a> {
+    fn new(file: File, path: &'a Path, tally: &'a Tally<'a>) -> Self {
+        Source {
+            file: Counted { inner: file, tally },
+            path,
+            failed: None,
+        }
+    }
+
+    /// Why the file couldn't go into the archive once the writer failed with `written`. The tab's cancel comes first,
+    /// then the read that failed, which names the file, and the writer's own error only when neither applies.
+    fn failure(self, written: impl Into<Error>) -> Error {
+        let tally = self.file.tally;
+        tally.cancelled_or(match self.failed {
+            Some(error) => Error::Read {
+                path: self.path.to_path_buf(),
+                error,
+            },
+            None => written.into(),
+        })
+    }
+}
+
+impl Read for Source<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        match self.file.read(buf) {
+            // An interrupted read is one to ask again, not a failure.
+            Err(error) if error.kind() != std::io::ErrorKind::Interrupted => {
+                let copy = std::io::Error::new(error.kind(), error.to_string());
+                self.failed = Some(error);
+                Err(copy)
+            }
+            read => read,
+        }
+    }
 }
 
 /// Writes each `.glint-marks` entry, as (its name, its bytes), into `archive`, hidden.
@@ -463,15 +512,23 @@ fn zstd_into<W: Write>(rx: std::sync::mpsc::Receiver<Vec<u8>>, out: W) -> std::i
 ///
 /// # Errors
 ///
-/// When a file can't be read to its end, the pipe breaks, or the tab cancels.
+/// When a file can't be read to its end, a folder can't be read, the pipe breaks, or the tab cancels.
 fn tar_into(items: &[Item], skipped: &mut Vec<Skipped>, pipe: Pipe, tally: &Tally) -> Result<usize, Error> {
     let mut tar = tar::Builder::new(pipe);
     tar.mode(tar::HeaderMode::Deterministic);
     let mut written = 0usize;
     for item in items {
         let name = item.name.trim_end_matches('/');
+        let unread = |error| Error::Read {
+            path: item.path.clone(),
+            error,
+        };
         if item.dir {
-            tar.append_dir(name, &item.path)?;
+            // Read here rather than by `append_dir`, which fails alike for the folder and for the tar.
+            let meta = fs::metadata(&item.path).map_err(unread)?;
+            let mut header = tar::Header::new_gnu();
+            header.set_metadata_in_mode(&meta, tar::HeaderMode::Deterministic);
+            tar.append_data(&mut header, name, std::io::empty())?;
             continue;
         }
         let file = match File::open(&item.path) {
@@ -481,7 +538,7 @@ fn tar_into(items: &[Item], skipped: &mut Vec<Skipped>, pipe: Pipe, tally: &Tall
                 continue;
             }
         };
-        let meta = file.metadata()?;
+        let meta = file.metadata().map_err(unread)?;
         let mut header = tar::Header::new_gnu();
         header.set_metadata_in_mode(&meta, tar::HeaderMode::Deterministic);
         header.set_size(meta.len());
@@ -492,9 +549,9 @@ fn tar_into(items: &[Item], skipped: &mut Vec<Skipped>, pipe: Pipe, tally: &Tall
                     .map_or(0, |d| d.as_secs()),
             );
         }
-        let reader = Counted { inner: file, tally };
-        tar.append_data(&mut header, name, reader)
-            .map_err(|e| tally.cancelled_or(e))?;
+        let mut source = Source::new(file, &item.path, tally);
+        tar.append_data(&mut header, name, &mut source)
+            .map_err(|e| source.failure(e))?;
         written += 1;
     }
     for (name, bytes) in marks_entries(marks_lines(items)) {
@@ -962,6 +1019,50 @@ mod tests {
             speaking(Language::En, || errors().map(|error| error.to_string())),
             [r"Couldn't read “C:\a\locked.txt”: Access is denied."; 2]
         );
+    }
+
+    /// Windows' `ERROR_LOCK_VIOLATION`, which a read of a file another handle has locked fails with.
+    const LOCK_VIOLATION: i32 = 33;
+
+    /// Bug: a file that failed while it was read into a tar or a 7z was said as the writer's error, without its name.
+    #[test]
+    fn a_file_that_fails_while_it_is_read_is_named_in_each_format() {
+        let dir = scratch("unreadable");
+        let path = dir.join("locked.txt");
+        fs::write(&path, "text").unwrap();
+        // Opening the file still works, but each read of it fails.
+        let locked = File::open(&path).unwrap();
+        locked.lock().unwrap();
+        for format in [CompressFormat::Zip, CompressFormat::SevenZ, CompressFormat::TarZst] {
+            let dest = dir.join("out");
+            let cancel = AtomicBool::new(false);
+            match compress_as(std::slice::from_ref(&path), &dest, format, None, &cancel, &|_, _| {}) {
+                Err(Error::Read { path: named, error }) => {
+                    assert_eq!(named, path, "{format:?}");
+                    assert_eq!(error.raw_os_error(), Some(LOCK_VIOLATION), "{format:?}");
+                }
+                other => panic!("{format:?}: {other:?}"),
+            }
+        }
+        drop(locked);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Bug: a folder gone before a tar took it in was said as Windows' error alone, without its name.
+    #[test]
+    fn a_folder_gone_before_a_tar_takes_it_in_is_named() {
+        let dir = scratch("gone");
+        let folder = dir.join("folder");
+        fs::create_dir_all(&folder).unwrap();
+        let (items, mut skipped) = items_of(std::slice::from_ref(&folder));
+        fs::remove_dir_all(&folder).unwrap();
+        let cancel = AtomicBool::new(false);
+        let tally = Tally::new(0, &cancel, &|_, _| {});
+        match tar_zst_into(&items, &mut skipped, Vec::new(), &tally) {
+            Err(Error::Read { path, .. }) => assert_eq!(path, folder),
+            other => panic!("{other:?}"),
+        }
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     /// An archive file on a disk with no room left, which fails every write with Windows' `ERROR_DISK_FULL`.
