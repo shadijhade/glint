@@ -207,8 +207,11 @@ impl StatusBar {
                         .flatten(),
                 )
                 .children(find.running.then(|| spinner(t)))
-                .child(div().child(summary::search_text(find)))
-                .children(thumbs.and_then(|th| thumbs_piece(th, wide, t)))
+                .children(crate::kit::set_apart(
+                    std::iter::once(div().child(summary::search_text(find)).into_any_element())
+                        .chain(thumbs.and_then(|th| thumbs_piece(th, wide, t))),
+                    i18n::Separator::Dot,
+                ))
                 .children((fd_offer && wide.reaches(Room::Large)).then(|| self.turn_on_button(t, cx)))
                 .into_any_element()
         } else if let Some(line) = self.usage_line(cx) {
@@ -267,37 +270,36 @@ impl StatusBar {
 
     /// The selection's words as pieces, the size and the files inside rolling to their new numbers.
     fn rolling_words(s: &Summary, deep: &sentence::Deep, rolls: Rolls, brief: bool, cx: &App) -> AnyElement {
-        let mut row = row_start().items_center().gap(space(1.));
+        let mut pieces = sentence::pieces_in(s, deep, brief).into_iter().peekable();
         // Where the start is tight, what is selected is a line of its own and the numbers roll under it.
-        let mut head: Option<AnyElement> = None;
-        for (i, piece) in sentence::pieces_in(s, deep, brief).into_iter().enumerate() {
-            if brief
-                && i == 0
-                && let sentence::Piece::Text(text) = piece
-            {
-                head = Some(div().child(text).into_any_element());
-                continue;
-            }
-            if i > usize::from(head.is_some()) {
-                row = row.child(div().child("·"));
-            }
-            row = row.child(match piece {
-                sentence::Piece::Text(text) => div().child(text).into_any_element(),
-                sentence::Piece::Size(bytes) => {
-                    match rolls.0.filter(|(_, to)| *to == bytes && deep.bytes == Some(bytes)) {
-                        Some((from, to)) => viz::roll("status-size", from, to, |value| format_size(value).into(), cx),
-                        None => div().child(format_size(bytes)).into_any_element(),
-                    }
-                }
-                sentence::Piece::Inside(files) => match rolls.1.filter(|(_, to)| *to == files) {
-                    Some((from, to)) => viz::roll("status-inside", from, to, sentence::inside_words, cx),
-                    None => div().child(sentence::inside_words(files)).into_any_element(),
-                },
-            });
-        }
+        let head = pieces
+            .next_if(|piece| brief && matches!(piece, sentence::Piece::Text(_)))
+            .map(|piece| Self::rolling_piece(piece, deep, rolls, cx));
+        let row = row_start()
+            .items_center()
+            .gap(space(1.))
+            .children(crate::kit::set_apart(
+                pieces.map(|piece| Self::rolling_piece(piece, deep, rolls, cx)),
+                i18n::Separator::Dot,
+            ));
         match head {
             Some(head) => two_lines(head, Some(row.into_any_element())),
             None => row.into_any_element(),
+        }
+    }
+
+    /// One of the selection's pieces, the size and the files inside rolling to their new numbers.
+    fn rolling_piece(piece: sentence::Piece, deep: &sentence::Deep, rolls: Rolls, cx: &App) -> AnyElement {
+        match piece {
+            sentence::Piece::Text(text) => div().child(text).into_any_element(),
+            sentence::Piece::Size(bytes) => match rolls.0.filter(|(_, to)| *to == bytes && deep.bytes == Some(bytes)) {
+                Some((from, to)) => viz::roll("status-size", from, to, |value| format_size(value).into(), cx),
+                None => div().child(format_size(bytes)).into_any_element(),
+            },
+            sentence::Piece::Inside(files) => match rolls.1.filter(|(_, to)| *to == files) {
+                Some((from, to)) => viz::roll("status-inside", from, to, sentence::inside_words, cx),
+                None => div().child(sentence::inside_words(files)).into_any_element(),
+            },
         }
     }
 
@@ -506,8 +508,10 @@ impl StatusBar {
                             .then(|| scanning.map(|v| indexing_line(v, t)))
                             .flatten(),
                     )
-                    .child(pieces)
-                    .children(thumbs.and_then(|th| thumbs_piece(th, wide, t))),
+                    .children(crate::kit::set_apart(
+                        std::iter::once(pieces).chain(thumbs.and_then(|th| thumbs_piece(th, wide, t))),
+                        i18n::Separator::Dot,
+                    )),
             );
         let trigger = match title {
             Some(title) => trigger.tooltip(title),
@@ -523,14 +527,14 @@ impl StatusBar {
                 let glyph = icon(IconName::FileArchive).size_3().text_color(t.warning).flex_none();
                 (
                     Some(title.clone()),
-                    work_row(glyph, lead, shown, wide).into_any_element(),
+                    work_row(glyph, lead, shown, None, wide).into_any_element(),
                 )
             }
             Work::Index { lead, shown, title } => {
                 let glyph = icon(IconName::FolderLock).size_3().text_color(t.warning).flex_none();
                 (
                     Some(title.clone()),
-                    work_row(glyph, lead, shown, wide).into_any_element(),
+                    work_row(glyph, lead, shown, None, wide).into_any_element(),
                 )
             }
             Work::Disk {
@@ -547,7 +551,7 @@ impl StatusBar {
                 let glyph = icon(IconName::Zap).size_3().flex_none();
                 (
                     Some(title.clone()),
-                    work_row(glyph, lead, shown, wide).children(sized).into_any_element(),
+                    work_row(glyph, lead, shown, sized, wide).into_any_element(),
                 )
             }
             // Nothing to say about the folder yet: the button still opens the popover, with its breakdown.
@@ -570,14 +574,14 @@ impl StatusBar {
             .into_any_element()
     }
 
-    /// "· index sized 1.2 GB in 3 ms", after the time to screen, once "Folder sizes" has measured the folder.
+    /// "index sized 1.2 GB in 3 ms", after the time to screen, once "Folder sizes" has measured the folder.
     fn sized_piece(sized: &SharedString) -> AnyElement {
         div()
             .id("status-sized")
             .role(Role::Status)
             .aria_label(sized.clone())
             .test_support()
-            .child(format!("· {sized}"))
+            .child(sized.clone())
             .into_any_element()
     }
 
@@ -836,8 +840,8 @@ fn spinner(t: &theme::Tokens) -> AnyElement {
     Spinner::new().color(t.primary).into_any_element()
 }
 
-/// The thumbnails' line in the folder's work button: "· 12 thumbnails in 3.2 ms", with its title on hover, or
-/// "· 5 thumbnails…" with a spinner while more are on their way. Only in a wide bar (`hidden @lg:inline`).
+/// The thumbnails' line in the folder's work button: "12 thumbnails in 3.2 ms", with its title on hover, or
+/// "5 thumbnails…" with a spinner while more are on their way. Only in a wide bar (`hidden @lg:inline`).
 fn thumbs_piece(th: &Thumbs, wide: Wide, t: &theme::Tokens) -> Option<AnyElement> {
     if !wide.reaches(Room::Large) {
         return None;
@@ -850,8 +854,7 @@ fn thumbs_piece(th: &Thumbs, wide: Wide, t: &theme::Tokens) -> Option<AnyElement
         .test_support()
         .items_center()
         .gap(space(1.))
-        .flex_none()
-        .child(div().child("·"));
+        .flex_none();
     let row = if th.pending {
         row.child(spinner(t)).child(div().child(line))
     } else {
@@ -862,9 +865,18 @@ fn thumbs_piece(th: &Thumbs, wide: Wide, t: &theme::Tokens) -> Option<AnyElement
     Some(row.into_any_element())
 }
 
-/// The work line's row: a picture, how the folder was read (from the large width on) and what was shown. The
-/// time is its own right-to-left line in Arabic, or it would land first.
-fn work_row(glyph: impl IntoElement, lead: &SharedString, shown: &SharedString, wide: Wide) -> Div {
+/// The work line's row: a picture, how the folder was read (from the large width on), what was shown, and `then`
+/// set apart after it. The time is its own right-to-left line in Arabic, or it would land first.
+fn work_row(
+    glyph: impl IntoElement,
+    lead: &SharedString,
+    shown: &SharedString,
+    then: Option<AnyElement>,
+    wide: Wide,
+) -> Div {
+    let shown = wide
+        .work
+        .then(|| div().child(crate::kit::rtl_line(shown.clone())).into_any_element());
     row_start()
         .items_center()
         .gap(space(1.))
@@ -873,7 +885,10 @@ fn work_row(glyph: impl IntoElement, lead: &SharedString, shown: &SharedString, 
             wide.reaches(Room::Large)
                 .then(|| div().child(crate::kit::rtl_line(lead.clone()))),
         )
-        .children(wide.work.then(|| div().child(crate::kit::rtl_line(shown.clone()))))
+        .children(crate::kit::set_apart(
+            shown.into_iter().chain(then),
+            i18n::Separator::Dot,
+        ))
 }
 
 /// "Indexing C: 45%…" with a spinner, while the service reads a drive.
