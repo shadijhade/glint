@@ -246,8 +246,7 @@ impl Source for CoreSource {
         let Some(window) = self.window() else {
             return Box::pin(async { Err(ClipboardError::NoWindow) });
         };
-        let cut = mode == ClipboardMode::Cut;
-        let running = async_runtime::spawn(glint_core::shell::clipboard_set_files(window, paths, cut));
+        let running = async_runtime::spawn(glint_core::shell::clipboard_set_files(window, paths, mode));
         Box::pin(async move { Ok(running.await??) })
     }
 
@@ -260,11 +259,7 @@ impl Source for CoreSource {
             let files = running.await??;
             Ok(files.map(|files| ClipboardFiles {
                 paths: files.paths,
-                mode: if files.cut {
-                    ClipboardMode::Cut
-                } else {
-                    ClipboardMode::Copy
-                },
+                mode: files.mode,
             }))
         })
     }

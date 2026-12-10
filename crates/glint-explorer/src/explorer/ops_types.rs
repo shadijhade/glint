@@ -66,15 +66,8 @@ pub enum DropAction {
     Link,
 }
 
-/// How files are on the clipboard, which decides what a paste does with them
-/// ([`Explorer::copy_to_clipboard`](super::Explorer::copy_to_clipboard)).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ClipboardMode {
-    /// Copied with Ctrl+C, so a paste copies them.
-    Copy,
-    /// Cut with Ctrl+X, so a paste moves them.
-    Cut,
-}
+/// How files are on the clipboard ([`Explorer::copy_to_clipboard`](super::Explorer::copy_to_clipboard)).
+pub use glint_core::shell::ClipboardMode;
 
 /// What New makes ([`Explorer::new_item`](super::Explorer::new_item)).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

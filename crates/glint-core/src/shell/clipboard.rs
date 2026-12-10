@@ -5,13 +5,22 @@ use crate::fsx;
 use crate::host::async_runtime::spawn_blocking;
 use std::path::PathBuf;
 
+/// How files are on the clipboard, which decides what a paste does with them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClipboardMode {
+    /// Copied with Ctrl+C, so a paste copies them.
+    Copy,
+    /// Cut with Ctrl+X, so a paste moves them.
+    Cut,
+}
+
 /// The files on the clipboard.
 #[derive(Debug)]
 pub struct ClipboardFiles {
     /// The files, in the order the clipboard lists them.
     pub paths: Vec<PathBuf>,
-    /// Whether they were cut (to be moved on paste) and not copied.
-    pub cut: bool,
+    /// Whether they were copied or cut.
+    pub mode: ClipboardMode,
 }
 
 /// How long a clipboard call keeps trying while another app holds the clipboard. Clipboard managers, Windows' own
@@ -106,14 +115,14 @@ pub fn clipboard_paths() -> Vec<String> {
     }
 }
 
-/// Puts files on the clipboard the way Explorer does, so they can be pasted there too.
+/// Puts files on the clipboard, copied or cut as `mode` says, the way Explorer does, so they can be pasted there too.
 ///
 /// # Errors
 ///
 /// When the clipboard stays busy or can't be written.
-pub async fn clipboard_set_files(window: Window, paths: Vec<PathBuf>, cut: bool) -> Result<(), Error> {
+pub async fn clipboard_set_files(window: Window, paths: Vec<PathBuf>, mode: ClipboardMode) -> Result<(), Error> {
     let owner = owner(&window);
-    on_main_clipboard(&window, move || imp::set_clipboard_files(owner, &paths, cut)).await
+    on_main_clipboard(&window, move || imp::set_clipboard_files(owner, &paths, mode)).await
 }
 
 /// Files copied or cut here or in Explorer, if the clipboard holds any.

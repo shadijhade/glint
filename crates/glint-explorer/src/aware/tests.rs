@@ -5,7 +5,7 @@ use super::model::{Cache, INSIDE_FRESH, MOST_KEPT, OPENS_WITH_FRESH, Roots};
 use super::pulse::{Pulses, buckets};
 use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder};
-use crate::explorer::{Drive, Explorer, NavOptions};
+use crate::explorer::{ClipboardMode, Drive, Explorer, NavOptions};
 use crate::testing;
 use glint_model::aware::{Algo, Origin, Part, Sums, Verdict, verdict};
 use glint_model::entries::attr;
@@ -1161,7 +1161,7 @@ fn a_menu_does_not_wait_for_a_file_that_is_being_read_for_its_checksums(cx: &mut
 #[test]
 fn files_on_the_clipboard_say_how_many_the_first_names_and_the_folder_they_share() {
     let paths: Vec<String> = (0..7).map(|n| format!("C:\\docs\\f{n}.txt")).collect();
-    match clip::files_clip(&paths, false) {
+    match clip::files_clip(&paths, ClipboardMode::Copy) {
         Some(Clip::Files {
             count,
             cut,
@@ -1177,17 +1177,17 @@ fn files_on_the_clipboard_say_how_many_the_first_names_and_the_folder_they_share
     }
     let mixed = vec!["C:\\a\\x.txt".to_string(), "C:\\b\\y.txt".to_string()];
     assert!(matches!(
-        clip::files_clip(&mixed, true),
+        clip::files_clip(&mixed, ClipboardMode::Cut),
         Some(Clip::Files {
             from: None,
             cut: true,
             ..
         })
     ));
-    assert!(clip::files_clip(&[], false).is_none());
+    assert!(clip::files_clip(&[], ClipboardMode::Copy).is_none());
     let arabic = vec!["C:\\وثائق\\تقرير الربع 1.pdf".to_string()];
     assert!(matches!(
-        clip::files_clip(&arabic, false),
+        clip::files_clip(&arabic, ClipboardMode::Copy),
         Some(Clip::Files { names, .. }) if names == vec!["تقرير الربع 1.pdf".to_string()]
     ));
 }

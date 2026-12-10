@@ -1,6 +1,6 @@
 //! Files put on the clipboard and read from it as Explorer does, and a picture or text on it to paste as a file.
 
-use super::super::{Clip, ClipboardFiles, Error};
+use super::super::{Clip, ClipboardFiles, ClipboardMode, Error};
 use glint_win::clipboard::{Clipboard, Format, ReadError};
 use glint_win::window::Hwnd;
 use std::path::PathBuf;
@@ -19,16 +19,15 @@ fn open_clipboard(owner: isize) -> Result<Clipboard, Error> {
     Clipboard::open(Some(Hwnd::from_raw(owner))).map_err(|_| Error::ClipboardBusy)
 }
 
-/// Puts the files `paths` on the clipboard, as cut when `cut` is set, the way Explorer does.
+/// Puts the files `paths` on the clipboard, copied or cut as `mode` says, the way Explorer does.
 ///
 /// # Errors
 ///
 /// When the clipboard is busy or can't be written, or memory runs out.
-pub(crate) fn set_clipboard_files(owner: isize, paths: &[PathBuf], cut: bool) -> Result<(), Error> {
-    let effect = if cut {
-        DROPEFFECT_MOVE.0
-    } else {
-        DROPEFFECT_COPY.0 | DROPEFFECT_LINK.0
+pub(crate) fn set_clipboard_files(owner: isize, paths: &[PathBuf], mode: ClipboardMode) -> Result<(), Error> {
+    let effect = match mode {
+        ClipboardMode::Cut => DROPEFFECT_MOVE.0,
+        ClipboardMode::Copy => DROPEFFECT_COPY.0 | DROPEFFECT_LINK.0,
     };
     let drop_effect = Format::registered(PREFERRED_DROP_EFFECT);
     let mut clipboard = open_clipboard(owner)?;
@@ -96,7 +95,7 @@ fn read_clip(clipboard: &Clipboard, png: Option<Format>) -> Option<Clip> {
         .map(Clip::Bitmap)
 }
 
-/// The files on the clipboard, and whether they were cut.
+/// The files on the clipboard, and whether they were copied or cut.
 ///
 /// # Errors
 ///
@@ -110,9 +109,11 @@ fn read_clipboard_files(clipboard: &Clipboard) -> Result<ClipboardFiles, Error> 
         Some(Err(ReadError::Lock)) => 0,
         Some(Err(ReadError::Call(_))) | None => DROPEFFECT_COPY.0,
     };
+    // Explorer reads a move that isn't also a copy as cut.
+    let cut = effect & DROPEFFECT_MOVE.0 != 0 && effect & DROPEFFECT_COPY.0 == 0;
     Ok(ClipboardFiles {
         paths,
-        cut: effect & DROPEFFECT_MOVE.0 != 0 && effect & DROPEFFECT_COPY.0 == 0,
+        mode: if cut { ClipboardMode::Cut } else { ClipboardMode::Copy },
     })
 }
 

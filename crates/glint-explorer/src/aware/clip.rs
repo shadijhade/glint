@@ -6,6 +6,7 @@
 use super::Aware;
 use crate::core_bridge;
 use crate::kit::prelude::*;
+use glint_core::shell::ClipboardMode;
 use glint_model::aware::{Clip, CopiedHash, copied_hash};
 use glint_model::paths::{base_name, parent_path};
 use std::time::Duration;
@@ -78,7 +79,7 @@ pub(super) fn read(cx: &mut App) -> Task<Clip> {
                     .into_iter()
                     .map(glint_model::paths::into_text)
                     .collect::<Vec<_>>()
-                && let Some(clip) = files_clip(&paths, files.cut)
+                && let Some(clip) = files_clip(&paths, files.mode)
             {
                 return clip;
             }
@@ -113,13 +114,13 @@ fn from_system(cx: &App) -> Clip {
 }
 
 /// Files copied or cut: how many, the first names, and the folder they all share. None when there are none.
-pub(super) fn files_clip(paths: &[String], cut: bool) -> Option<Clip> {
+pub(super) fn files_clip(paths: &[String], mode: ClipboardMode) -> Option<Clip> {
     let first = paths.first()?;
     let parent = parent_path(first);
     let shared = paths.iter().all(|path| parent_path(path).eq_ignore_ascii_case(&parent));
     Some(Clip::Files {
         count: paths.len(),
-        cut,
+        cut: mode == ClipboardMode::Cut,
         from: shared.then_some(parent),
         names: paths
             .iter()
