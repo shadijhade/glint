@@ -17,7 +17,7 @@ use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream, ToSocketAddrs, UdpSocket};
-use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError, mpsc};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
 fn lock<T>(mutex: &'static Mutex<T>) -> MutexGuard<'static, T> {
@@ -43,6 +43,14 @@ type Tried = (String, u64, Refusal);
 /// What was refused, by the share asked for (lower case), kept because a NAS may lock an account after a few
 /// wrong passwords.
 static REFUSED: LazyLock<Mutex<HashMap<String, Tried>>> = LazyLock::new(Default::default);
+
+/// A sign-in under way, and its answer once there: the share as reached, or why not.
+type Flight = Arc<OnceLock<Result<String, Refusal>>>;
+
+/// The sign-ins under way, by the share asked for (lower case) and the user name and password tried (a
+/// fingerprint). Tabs opening one share together sign in once: those that come while it runs wait for its answer,
+/// so a wrong password is tried once, not once a tab.
+static FLIGHTS: LazyLock<Mutex<HashMap<(String, u64), Flight>>> = LazyLock::new(Default::default);
 
 /// Why Glint couldn't sign in to a share or open it, said for people, and the kind of trouble it is when the folder
 /// view can do something about it.
@@ -279,7 +287,8 @@ fn password_of(share: &str, kept: Result<Option<String>, SecretError>) -> Result
 }
 
 /// Signs in to `share` with `connection`'s user name and the password in `kept` (what Credential Manager gave) through
-/// `connect`, and returns the share as reached. A user name and password refused before aren't tried again.
+/// `connect`, and returns the share as reached. A user name and password refused before aren't tried again, and while
+/// a sign-in with them runs, the same sign-in asked for again waits for its answer.
 ///
 /// # Errors
 ///
@@ -293,13 +302,55 @@ fn sign_in(
     let password = password_of(share, kept)?;
     let key = share.to_lowercase();
     let tried = fingerprint(&connection.user, &password);
-    if let Some((_, was, refusal)) = lock(&REFUSED).get(&key)
-        && *was == tried
+    let flight = {
+        let mut flights = lock(&FLIGHTS);
+        if let Some(flight) = flights.get(&(key.clone(), tried)) {
+            flight.clone()
+        } else {
+            // A sign-in that ended before this one came left its answer here.
+            if let Some(signed) = lock(&SIGNED_IN).get(&key) {
+                return Ok(signed.reached.clone());
+            }
+            if let Some((_, was, refusal)) = lock(&REFUSED).get(&key)
+                && *was == tried
+            {
+                return Err(refusal.clone());
+            }
+            let flight = Flight::default();
+            flights.insert((key.clone(), tried), flight.clone());
+            flight
+        }
+    };
+    let answer = flight
+        .get_or_init(|| attempt(share, connection, &password, tried, connect))
+        .clone();
+    // Its answer is kept above: the next sign-in asked for is a new one.
+    let mut flights = lock(&FLIGHTS);
+    if flights
+        .get(&(key.clone(), tried))
+        .is_some_and(|f| Arc::ptr_eq(f, &flight))
     {
-        return Err(refusal.clone());
+        flights.remove(&(key, tried));
     }
+    answer
+}
+
+/// One sign-in to `share` through `connect`, with `connection`'s user name and `password` (`tried` is their
+/// fingerprint): what it reached is kept as signed in, and a refusal of the account as refused.
+///
+/// # Errors
+///
+/// A `Refusal` when the sign-in is refused.
+fn attempt(
+    share: &str,
+    connection: &Connection,
+    password: &str,
+    tried: u64,
+    connect: impl FnOnce(&str, &str, &str) -> Result<String, Refusal>,
+) -> Result<String, Refusal> {
+    let key = share.to_lowercase();
     let kept = !connection.user.trim().is_empty() || !password.is_empty();
-    match connect(share, &connection.user, &password) {
+    match connect(share, &connection.user, password) {
         Ok(reached) => {
             lock(&REFUSED).remove(&key);
             lock(&SIGNED_IN).insert(
@@ -1195,6 +1246,67 @@ mod tests {
         });
         assert_eq!(signed.as_deref(), Ok(share));
         lock(&SIGNED_IN).remove(&share.to_lowercase());
+    }
+
+    /// A tab opening `share` with the password "wrong": its own sign-in, on a thread of its own.
+    fn tab(
+        share: &'static str,
+        connection: Connection,
+        connect: impl FnOnce(&str, &str, &str) -> Result<String, Refusal> + Send + 'static,
+    ) -> std::thread::JoinHandle<Result<String, Refusal>> {
+        std::thread::spawn(move || sign_in(share, &connection, Ok(Some("wrong".into())), connect))
+    }
+
+    #[test]
+    fn tabs_opening_one_share_together_try_a_wrong_password_once() {
+        let share = r"\\nas-two-tabs-for-glint\photos";
+        let connection = Connection {
+            id: "two-tabs".into(),
+            endpoint: share.into(),
+            user: "me".into(),
+        };
+        let flight = (share.to_lowercase(), fingerprint("me", "wrong"));
+        let (release, gate) = mpsc::channel::<()>();
+        let tries = Arc::new(Mutex::new(0_u32));
+        // A connect that waits to be let go, then says the password is wrong, as the NAS does.
+        let refusing = |tries: Arc<Mutex<u32>>, gate: Option<mpsc::Receiver<()>>| {
+            move |_: &str, _: &str, _: &str| {
+                *tries.lock().unwrap_or_else(PoisonError::into_inner) += 1;
+                if let Some(gate) = gate {
+                    gate.recv().ok();
+                }
+                Err(Refusal::of(
+                    Some(Trouble::SignIn),
+                    "The user name or password is incorrect.".into(),
+                ))
+            }
+        };
+        let first = tab(share, connection.clone(), refusing(tries.clone(), Some(gate)));
+        // The first tab is trying the password when the second asks.
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while *tries.lock().unwrap_or_else(PoisonError::into_inner) == 0 {
+            assert!(Instant::now() < deadline, "the first tab never tried");
+            std::thread::yield_now();
+        }
+        let second = tab(share, connection.clone(), refusing(tries.clone(), None));
+        // The second waits on the first's sign-in (held by the list, the first tab and the second), or tries its own.
+        while lock(&FLIGHTS).get(&flight).map(Arc::strong_count) != Some(3) {
+            assert_eq!(
+                *tries.lock().unwrap_or_else(PoisonError::into_inner),
+                1,
+                "the second tab tried the password while the first was trying it"
+            );
+            assert!(Instant::now() < deadline, "the second tab never asked");
+            std::thread::yield_now();
+        }
+        release.send(()).ok();
+        let first = first.join().expect("the first tab's sign-in");
+        let second = second.join().expect("the second tab's sign-in");
+        assert_eq!(*tries.lock().unwrap_or_else(PoisonError::into_inner), 1, "tried once");
+        assert_eq!(first.as_ref().map_err(|r| r.trouble), Err(Some(Trouble::WrongPassword)));
+        assert_eq!(second, first, "the second has the first's answer");
+        assert!(lock(&FLIGHTS).get(&flight).is_none(), "nothing is left under way");
+        lock(&REFUSED).remove(&share.to_lowercase());
     }
 
     #[test]
