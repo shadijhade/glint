@@ -174,6 +174,22 @@ impl MarksBlock {
             _subscriptions: subscriptions,
         };
         block.refresh(false, window, cx);
+        // Let go before the focus left the comment (the selection changed, Back, the tab closed), the block is gone
+        // when the window says so at its next draw: what was typed is saved here instead.
+        let window_handle = window.window_handle();
+        cx.on_release(move |block, cx| {
+            let Some(change) = block.comment_to_save(cx) else {
+                return;
+            };
+            let paths = block.paths.clone();
+            if window_handle
+                .update(cx, |_, window, cx| set_marks(window, cx, paths, change))
+                .is_err()
+            {
+                glint_core::crash::note(format_args!("a comment typed wasn't saved: its window was gone"));
+            }
+        })
+        .detach();
         block
     }
 
@@ -349,22 +365,28 @@ impl MarksBlock {
     /// The focus left the comment, or Ctrl+Enter: saves it once when it changed; over 64 KB it says so and sends
     /// nothing.
     fn save_comment(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.facts(cx).is_none() {
-            return;
+        let too_big = self.too_big;
+        if let Some(change) = self.comment_to_save(cx) {
+            set_marks(window, cx, self.paths.clone(), change);
         }
+        if self.too_big != too_big {
+            cx.notify();
+        }
+    }
+
+    /// The comment typed, when it isn't what is saved and isn't over 64 KB: it counts as saved from here on.
+    fn comment_to_save(&mut self, cx: &App) -> Option<Change> {
+        self.facts(cx)?;
         let text = self.comment.read(cx).value().to_string();
         if text == self.baseline {
-            return;
+            return None;
         }
-        if text.len() > COMMENT_CAP {
-            self.too_big = true;
-            cx.notify();
-            return;
+        self.too_big = text.len() > COMMENT_CAP;
+        if self.too_big {
+            return None;
         }
-        self.too_big = false;
         self.baseline.clone_from(&text);
-        let change = Change::Comment((!text.trim().is_empty()).then_some(text));
-        set_marks(window, cx, self.paths.clone(), change);
+        Some(Change::Comment((!text.trim().is_empty()).then_some(text)))
     }
 
     fn comment_has_focus(&self, window: &Window, cx: &App) -> bool {
@@ -1134,6 +1156,74 @@ mod tests {
     /// Selects a file of the pane's folder and lets the pane settle on it.
     fn select(env: &mut PaneEnv, name: &str) {
         env.select(name);
+    }
+
+    /// Types "keep me" in the comment box of notes.txt's block in the pane, the keyboard left in the box (no
+    /// Ctrl+Enter, no click elsewhere), then lets `then` change the selection: what the marks were set to, once
+    /// anything was.
+    fn typed_then(cx: &mut TestAppContext, then: impl FnOnce(&mut PaneEnv)) -> (String, Vec<(Vec<String>, Change)>) {
+        let mut env = pane_setup(cx);
+        let rec = Recorder::with(&[], false);
+        let backend: Arc<dyn Backend> = rec.clone();
+        env.visual.update(|window, cx| {
+            window.activate_window();
+            tags::init_with(cx, backend);
+        });
+        select(&mut env, "notes.txt");
+        let notes = env.path("notes.txt");
+        {
+            let view = env.entry_view().expect("one file is shown");
+            let block = view
+                .read_with(&env.visual, |v, _| v.marks().cloned())
+                .expect("the block is there");
+            testing::settle(&mut env.visual, "the block's marks", |visual| {
+                block.read_with(visual, |b, cx| b.facts(cx).is_some())
+            });
+            let comment = block.read_with(&env.visual, |b, _| b.comment.clone());
+            env.visual.update(|window, cx| {
+                comment.update(cx, |input, cx| input.focus(window, cx));
+                window.render_frame(cx);
+                window.input("keep me", cx);
+            });
+            env.visual.run_until_parked();
+            assert!(rec.sets().is_empty(), "nothing is saved while the box has the keyboard");
+        }
+        // Only the pane holds the block now, as in the app.
+        then(&mut env);
+        env.until("the comment typed saved", |_| !rec.sets().is_empty());
+        (notes, rec.sets())
+    }
+
+    fn kept(notes: String) -> Vec<(Vec<String>, Change)> {
+        vec![(vec![notes], Change::Comment(Some("keep me".to_owned())))]
+    }
+
+    #[gpui_kit::test]
+    fn a_comment_typed_is_saved_when_the_selection_is_cleared_before_the_box_lets_go(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (notes, sets) = typed_then(cx, |env| {
+            env.explorer.update(&mut env.visual, |e, cx| e.select_only(None, cx));
+        });
+        assert_eq!(sets, kept(notes));
+    }
+
+    #[gpui_kit::test]
+    fn a_comment_typed_is_saved_when_another_file_is_selected_before_the_box_lets_go(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (notes, sets) = typed_then(cx, |env| select(env, "readme.md"));
+        assert_eq!(sets, kept(notes));
+    }
+
+    #[gpui_kit::test]
+    fn a_comment_typed_is_saved_when_two_files_are_selected_before_the_box_lets_go(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (notes, sets) = typed_then(cx, |env| {
+            let paths = [env.path("notes.txt"), env.path("readme.md")];
+            env.explorer.update(&mut env.visual, |e, cx| {
+                e.set_selection(paths.iter().map(String::as_str), None, None, cx);
+            });
+        });
+        assert_eq!(sets, kept(notes));
     }
 
     #[gpui_kit::test]
