@@ -370,8 +370,7 @@ fn stop((stopper, thread): Listener) {
 
 /// Turns the global shortcut on (`Some("Ctrl+Alt+Space")`) or off (`None` or blank), letting the old one go
 /// first. Errors say what to tell the person (an unknown shortcut, or one another app has). Blocks briefly
-/// while the listener thread starts or stops: call it off the UI thread if it matters (`core_bridge::run`), or
-/// accept a few milliseconds.
+/// while the listener thread starts or stops, so the window calls it off the UI thread.
 ///
 /// # Errors
 ///

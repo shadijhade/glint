@@ -178,7 +178,7 @@ pub enum ActionNotice {
         path: String,
     },
     /// Error, description `detail` (up to three `{name}: {error}` lines joined by a line break): `Couldn't
-    /// rotate {count} picture(s)` (`plural(count, "picture")`).
+    /// rotate {what}`, `{what}` being `plural(count, "picture")`.
     RotateFailed {
         /// How many pictures couldn't be rotated.
         count: usize,
@@ -191,9 +191,9 @@ pub enum ActionNotice {
         /// The paths taken out of Recent.
         paths: Vec<String>,
     },
-    /// Success: the first letter in capitals of `Keeping {items} on this device` (Keep), `Freeing up space
-    /// from {items}` (Free) or `{items} no longer always kept on this device` (Auto). `items` is `“{name}”`
-    /// for one path, else `plural(count, "item")`.
+    /// Success: `Keeping “{name}” on this device` (Keep), `Freeing up space from “{name}”` (Free) or `“{name}” no
+    /// longer always kept on this device` (Auto) for one path, and the same sentences with `{items}`,
+    /// `plural(count, "item")`, in place of `“{name}”` for several.
     CloudPinned {
         /// How the files are kept now.
         state: PinState,

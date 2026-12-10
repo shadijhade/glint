@@ -2,8 +2,9 @@
 //! and answer, and what they tell the person while they work.
 //!
 //! Nothing here touches GPUI or the disk. The wording each [`ArchiveNotice`] has is given in its doc (English, `{x}`
-//! marking what goes in): the workspace says it with `t!`. `{what}` is a [`Subject`]: `“{name}”` for one item, else
-//! `plural(count, "item")` ("3 items"). A name is the last part of a path.
+//! marking what goes in): the workspace says it with `t!`. A [`Subject`] picks one of two sentences, one with the
+//! item's `“{name}”` for one item and one with `{what}`, `plural(count, "item")` ("3 items"), for several. A name is
+//! the last part of a path.
 
 use std::path::PathBuf;
 
@@ -100,9 +101,9 @@ pub enum OpenHow {
 /// What archive work is about, for its words: one item by name, or several by count.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Subject {
-    /// `“{name}”`.
+    /// One item, by the name its sentence puts in quotes (`“{name}”`).
     One(String),
-    /// `plural(count, "item")`: "3 items".
+    /// Several, by how many, which their sentence says as `{what}`, `plural(count, "item")` ("3 items").
     Many(usize),
 }
 
@@ -121,11 +122,12 @@ impl Subject {
 /// known (and for staging work, a Stop button that calls [`Explorer::stop_archive_work`](super::Explorer)).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Doing {
-    /// `Compressing {what}` (Compress to).
+    /// `Compressing “{name}”`, or `Compressing {what}` for several (Compress to).
     Compressing(Subject),
-    /// `Extracting {what}` (Extract here).
+    /// `Extracting “{name}”`, or `Extracting {what}` for several (Extract here).
     Extracting(Subject),
-    /// `Extracting {what} from the archive` (copying out of an archive: the other pane, the clipboard, a drag).
+    /// `Extracting “{name}” from the archive`, or `Extracting {what} from the archive` for several (copying out of an
+    /// archive: the other pane, the clipboard, a drag).
     ExtractingFromArchive(Subject),
     /// `Extracting “{name}”` (a file in an archive, to open it). No Stop, no progress.
     ExtractingFile(String),
@@ -164,9 +166,9 @@ pub enum SkippedVerb {
 /// What failed, for the error notices' titles (`toast.error(title, { description: String(e) })`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ArchiveFailure {
-    /// `Couldn't compress {what}`
+    /// `Couldn't compress “{name}”`, or `Couldn't compress {what}` for several.
     Compress(Subject),
-    /// `Couldn't extract {what}`
+    /// `Couldn't extract “{name}”`, or `Couldn't extract {what}` for several.
     Extract(Subject),
     /// `Couldn't drag these items`
     Drag,
@@ -240,8 +242,8 @@ pub enum ArchiveNotice {
         /// Why it failed, as the description.
         message: String,
     },
-    /// Success: `Compressed {what} into “{name of zip}”` (the archive isn't in the folder shown, so it can't be
-    /// selected and renamed there).
+    /// Success: `Compressed “{name}” into “{name of zip}”`, or `Compressed {what} into “{name of zip}”` for several
+    /// (the archive isn't in the folder shown, so it can't be selected and renamed there).
     Compressed {
         /// What was compressed.
         what: Subject,

@@ -280,20 +280,6 @@ pub fn unregister_window(cx: &App, label: &str) {
     }
 }
 
-/// Runs a core future on core's runtime as `async_runtime::spawn` does, with the reason a task gave no answer as
-/// text, for the updater, whose errors are text. Other code uses [`call`] or `async_runtime::spawn`, which keep the
-/// [`JoinError`].
-///
-/// # Errors
-///
-/// When the core task panicked or was cancelled, with the reason.
-pub fn run<T: Send + 'static>(
-    future: impl Future<Output = T> + Send + 'static,
-) -> impl Future<Output = Result<T, String>> + 'static {
-    let handle = host::async_runtime::spawn(future);
-    async move { handle.await.map_err(|error| error.to_string()) }
-}
-
 /// A core call under way: its answer, or why it failed.
 pub type Call<T, E> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
 
@@ -487,13 +473,11 @@ mod tests {
     }
 
     #[test]
-    fn core_futures_run_off_the_calling_thread_and_answer() {
+    fn a_call_runs_off_the_calling_thread_and_answers() {
         let caller = std::thread::current().id();
-        let answer = host::async_runtime::block_on(run(async move { std::thread::current().id() != caller }));
-        assert_eq!(answer, Ok(true));
-        let failed = host::async_runtime::block_on(run(async { panic!("boom") }));
-        let failed: Result<(), String> = failed;
-        assert!(failed.is_err());
+        let answer: Result<bool, JoinError> =
+            host::async_runtime::block_on(call(async move { Ok(std::thread::current().id() != caller) }));
+        assert!(matches!(answer, Ok(true)), "{answer:?}");
     }
 
     #[test]
