@@ -4,8 +4,10 @@ use crate::testing;
 use crate::updater::feed::InstallerRef;
 use crate::updater::model::{InstallError, UpdaterEvent};
 use crate::updater::source::{DownloadError, FetchError, Fut, Piece, Sink};
+use glint_core::fsx::{Unreported, unreported};
 use reqwest::StatusCode;
 use semver::Version;
+use std::ops::Deref;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
@@ -281,16 +283,38 @@ pub(super) fn turn_clock(by: Duration) {
     CLOCK.fetch_add(by.as_secs(), AtomicOrdering::SeqCst);
 }
 
-pub(super) fn temp_dir(name: &str) -> PathBuf {
-    static COUNTER: AtomicUsize = AtomicUsize::new(0);
-    let dir = std::env::temp_dir().join(format!(
-        "glint-updater-test-{name}-{}-{}",
-        std::process::id(),
-        COUNTER.fetch_add(1, AtomicOrdering::SeqCst)
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("a temporary folder for the test");
-    dir
+/// A fresh folder for a test, removed with what's in it when it's dropped, so also when the test fails.
+pub(super) struct Scratch(PathBuf);
+
+impl Scratch {
+    pub(super) fn new(name: &str) -> Scratch {
+        static COUNTER: AtomicUsize = AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "glint-updater-test-{name}-{}-{}",
+            std::process::id(),
+            COUNTER.fetch_add(1, AtomicOrdering::SeqCst)
+        ));
+        // Left by an earlier test process that had the same id.
+        if dir.exists() {
+            std::fs::remove_dir_all(&dir).expect("an old folder of the same name to go");
+        }
+        std::fs::create_dir_all(&dir).expect("a temporary folder for the test");
+        Scratch(dir)
+    }
+}
+
+impl Deref for Scratch {
+    type Target = Path;
+
+    fn deref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        unreported(std::fs::remove_dir_all(&self.0), Unreported::Scratch);
+    }
 }
 
 pub(super) fn version(text: &str) -> Version {
@@ -313,7 +337,8 @@ pub(crate) struct Rig {
     pub(super) busy: Rc<std::cell::Cell<bool>>,
     pub(crate) updater: Entity<Updater>,
     pub(super) events: Rc<std::cell::RefCell<Vec<UpdaterEvent>>>,
-    pub(super) dir: PathBuf,
+    /// The rig's folder, which goes with the last rig that uses it.
+    pub(super) dir: Rc<Scratch>,
 }
 
 /// How a rig's copy is set up.
@@ -327,7 +352,7 @@ pub(super) struct Setup {
     pub(super) scoop: Option<scoop::Copy>,
     pub(super) sibling: Option<scoop::Copy>,
     /// The folder to use (another rig's, to start again over what it left); a fresh one when none.
-    pub(super) dir: Option<PathBuf>,
+    pub(super) dir: Option<Rc<Scratch>>,
 }
 
 impl Setup {
@@ -379,7 +404,7 @@ pub(crate) fn build_rig(cx: &mut App, policy: Policy, current: &str, returning: 
 
 /// A rig whose updates install by themselves; a Scoop copy for [`Policy::Scoop`] (for Settings' tests).
 pub(crate) fn build_auto_rig(cx: &mut App, policy: Policy, current: &str) -> Rig {
-    let dir = temp_dir("auto");
+    let dir = Rc::new(Scratch::new("auto"));
     let scoop = (policy == Policy::Scoop).then(|| scoop_copy(&dir, current));
     build_rig_with(
         cx,
@@ -400,7 +425,7 @@ pub(super) fn build_rig_with(cx: &mut App, setup: Setup) -> Rig {
     let answer_later = Rc::new(std::cell::Cell::new(false));
     let questions = Rc::new(std::cell::RefCell::new(Vec::new()));
     let busy = Rc::new(std::cell::Cell::new(false));
-    let dir = setup.dir.clone().unwrap_or_else(|| temp_dir("model"));
+    let dir = setup.dir.clone().unwrap_or_else(|| Rc::new(Scratch::new("model")));
     let hooks = Hooks {
         confirm_quit: {
             let (asked, say_yes) = (asked.clone(), say_yes.clone());

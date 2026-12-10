@@ -5,7 +5,7 @@ use crate::updater::installer::Launcher;
 use crate::updater::installer::Windows;
 use crate::updater::model::locked;
 use crate::updater::signature::verify_file;
-use crate::updater::tests::{Failure, Fake, block_on, lock, offline_error, temp_dir, version};
+use crate::updater::tests::{Failure, Fake, Scratch, block_on, lock, offline_error, version};
 use std::sync::Mutex;
 
 #[test]
@@ -214,7 +214,7 @@ fn the_real_release_reads_resumes_and_passes_its_signature() {
     );
 
     // The whole file, checked as an install would check it.
-    let dir = temp_dir("real");
+    let dir = Scratch::new("real");
     let target = Arc::new(Mutex::new(Target::new(&dir, &file_name(&installer.url))));
     let (progress, _heard) = async_channel::unbounded();
     let sink: Sink = {
@@ -229,5 +229,4 @@ fn the_real_release_reads_resumes_and_passes_its_signature() {
     assert_eq!(received, Some(size));
     assert_eq!(std::fs::metadata(&part).map(|m| m.len()).ok(), Some(size));
     verify_file(&part, &installer.signature, PUBLIC_KEY, &found.version).expect("signed with Glint's key");
-    let _ = std::fs::remove_dir_all(dir);
 }

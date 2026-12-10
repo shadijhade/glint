@@ -1,7 +1,7 @@
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::*;
 use crate::updater::scoop;
-use crate::updater::tests::temp_dir;
+use crate::updater::tests::Scratch;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -75,12 +75,11 @@ fn program_names_that_differ_in_an_unpaired_surrogate_are_two() {
 
 #[test]
 fn a_program_is_the_same_file_whatever_the_case_of_its_path() {
-    let dir = temp_dir("same-program");
+    let dir = Scratch::new("same-program");
     let file = dir.join("Glint.exe");
     std::fs::write(&file, b"MZ").expect("write");
     let same = same_program(&file, &dir.join("GLINT.EXE"));
     let other = same_program(&file, &dir.join("Other.exe"));
-    let _ = std::fs::remove_dir_all(dir);
     assert!(same);
     assert!(!other);
 }
@@ -98,7 +97,7 @@ fn paths_that_cant_be_resolved_differ_in_every_unit_but_the_case_of_ascii_letter
 
 #[test]
 fn the_helper_starts_with_no_window_in_the_folder_given() {
-    let dir = temp_dir("spawn");
+    let dir = Scratch::new("spawn");
     let marker = dir.join("ran.txt");
     let script = format!(
         "Set-Content -LiteralPath '{}' -Value (Get-Location).Path",
@@ -125,5 +124,4 @@ fn the_helper_starts_with_no_window_in_the_folder_given() {
         dir.canonicalize().ok(),
         "in the updates folder, never in Scoop's"
     );
-    let _ = std::fs::remove_dir_all(dir);
 }

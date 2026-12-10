@@ -1,7 +1,7 @@
 use super::*;
 use crate::updater::PUBLIC_KEY;
 use crate::updater::tests::{
-    INSTALLER, OTHER_PUBKEY, PUBKEY, SIG_GOOD, SIG_LEGACY, SIG_NO_VERSION, SIG_OLD_VERSION, SIG_OTHER_KEY, temp_dir,
+    INSTALLER, OTHER_PUBKEY, PUBKEY, SIG_GOOD, SIG_LEGACY, SIG_NO_VERSION, SIG_OLD_VERSION, SIG_OTHER_KEY, Scratch,
 };
 
 #[test]
@@ -97,7 +97,7 @@ fn garbage_keys_and_signatures_are_refused_without_a_panic() {
 
 #[test]
 fn a_file_is_verified_in_pieces_and_the_old_unhashed_signatures_too() {
-    let dir = temp_dir("verify-file");
+    let dir = Scratch::new("verify-file");
     let file = dir.join("setup.exe");
     std::fs::write(&file, INSTALLER).expect("write");
     assert_eq!(verify_file(&file, SIG_GOOD, PUBKEY, "0.99.0"), Ok(()));
@@ -119,7 +119,6 @@ fn a_file_is_verified_in_pieces_and_the_old_unhashed_signatures_too() {
         verify_file(&dir.join("missing.exe"), SIG_GOOD, PUBKEY, "0.99.0"),
         Err(Refusal::Unreadable(_))
     ));
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]

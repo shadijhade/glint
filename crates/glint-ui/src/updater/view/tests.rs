@@ -132,7 +132,6 @@ fn an_update_that_did_not_install_last_time_is_not_said_to_install_on_quitting(c
         .map(|n| n.body.to_string())
         .collect();
     assert_eq!(told, ["It didn't install last time. Open Glint to try again."]);
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -166,7 +165,6 @@ fn an_update_that_came_in_after_automatic_updates_went_off_waits_for_a_restart(c
         .map(|n| n.body.to_string())
         .collect();
     assert_eq!(told, ["Open Glint to install it."]);
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]

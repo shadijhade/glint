@@ -2,8 +2,8 @@
 use super::*;
 use crate::testing;
 use crate::updater::tests::{
-    Rig, SIG_GOOD, Setup, check, idle, install, lock, quitting, read, rig, rig_with, runs, scoop_copy, settle, start,
-    temp_dir, turn_clock,
+    Rig, SIG_GOOD, Scratch, Setup, check, idle, install, lock, quitting, read, rig, rig_with, runs, scoop_copy, settle,
+    start, turn_clock,
 };
 
 fn job_of(rig: &Rig, name: &str) -> serde_json::Value {
@@ -14,7 +14,7 @@ fn job_of(rig: &Rig, name: &str) -> serde_json::Value {
 #[gpui_kit::test]
 fn a_scoop_copy_hands_its_update_to_scoop_and_starts_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let dir = temp_dir("scoop-copy");
+    let dir = Rc::new(Scratch::new("scoop-copy"));
     let rig = rig_with(
         cx,
         Setup {
@@ -65,13 +65,12 @@ fn a_scoop_copy_hands_its_update_to_scoop_and_starts_again(cx: &mut TestAppConte
     );
     assert_eq!(job["relaunchArgs"], serde_json::json!([]));
     assert!(rig.dir.join("work").join(scoop::SCRIPT_NAME).exists());
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
 fn a_scoop_copy_updates_through_scoop_on_the_way_out_and_says_when_it_did_not(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let dir = temp_dir("scoop-quit");
+    let dir = Rc::new(Scratch::new("scoop-quit"));
     let setup = Setup {
         scoop: Some(scoop_copy(&dir, "0.9.5")),
         dir: Some(dir.clone()),
@@ -105,13 +104,12 @@ fn a_scoop_copy_updates_through_scoop_on_the_way_out_and_says_when_it_did_not(cx
         again.events.borrow()
     );
     assert!(!dir.join("work").join(scoop::RESULT).exists());
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[gpui_kit::test]
 fn a_scoop_copy_beside_the_setups_copy_is_brought_along(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let dir = temp_dir("sibling");
+    let dir = Rc::new(Scratch::new("sibling"));
     let setup = Setup {
         sibling: Some(scoop_copy(&dir, "0.12.0")),
         dir: Some(dir.clone()),
@@ -157,7 +155,6 @@ fn a_scoop_copy_beside_the_setups_copy_is_brought_along(cx: &mut TestAppContext)
         idle(cx);
         assert_eq!(spawns(&rig), 0);
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[gpui_kit::test]
@@ -199,13 +196,12 @@ fn an_install_that_did_not_take_waits_for_restart_now(cx: &mut TestAppContext) {
     assert_eq!(runs(&rig)[0].1, "/P /UPDATE /R /ARGS");
     let marks = std::fs::read_to_string(rig.dir.join("updater.json")).unwrap_or_default();
     assert!(marks.contains("\"installing\": \"0.99.0\""), "{marks}");
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
 fn an_update_through_scoop_held_back_after_a_start_in_the_tray_is_told_when_the_window_opens(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let dir = temp_dir("scoop-tray");
+    let dir = Rc::new(Scratch::new("scoop-tray"));
     let rig = rig_with(
         cx,
         Setup {
@@ -234,7 +230,6 @@ fn an_update_through_scoop_held_back_after_a_start_in_the_tray_is_told_when_the_
     idle(cx);
     assert!(lock(&rig.recorded.spawned).is_empty(), "someone is looking");
     assert_eq!(rig.events.borrow().len(), 1, "said once");
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -256,13 +251,12 @@ fn an_install_that_took_is_forgotten(cx: &mut TestAppContext) {
             .iter()
             .any(|e| matches!(e, UpdaterEvent::Updated { version } if version == "0.99.0"))
     );
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
 fn a_failed_update_through_scoop_is_told_once(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let dir = temp_dir("scoop-told");
+    let dir = Rc::new(Scratch::new("scoop-told"));
     let setup = Setup {
         scoop: Some(scoop_copy(&dir, "0.9.5")),
         dir: Some(dir.clone()),
@@ -296,5 +290,4 @@ fn a_failed_update_through_scoop_is_told_once(cx: &mut TestAppContext) {
     });
     idle(cx);
     assert_eq!(failures(&again), 0);
-    let _ = std::fs::remove_dir_all(&dir);
 }

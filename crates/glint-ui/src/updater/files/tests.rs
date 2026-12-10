@@ -1,5 +1,5 @@
 use super::*;
-use crate::updater::tests::{INSTALLER, PUBKEY, SIG_GOOD, temp_dir, version};
+use crate::updater::tests::{INSTALLER, PUBKEY, SIG_GOOD, Scratch, version};
 use crate::updater::{RELEASES, scoop};
 
 #[test]
@@ -17,7 +17,7 @@ fn download_names_are_safe_exe_names() {
 
 #[test]
 fn a_piece_that_cannot_go_into_the_part_says_why() {
-    let dir = temp_dir("part");
+    let dir = Scratch::new("part");
     let (progress, _heard) = async_channel::unbounded();
     let mut target = Target::new(&dir, "Glint-setup.exe");
     assert!(matches!(
@@ -36,12 +36,11 @@ fn a_piece_that_cannot_go_into_the_part_says_why() {
         total: Some(20),
     };
     assert!(matches!(target.take(resume, &progress), Err(PartError::Resume)));
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
 fn a_part_that_cannot_be_flushed_to_disk_says_so() {
-    let dir = temp_dir("flush");
+    let dir = Scratch::new("flush");
     let part = dir.join("Glint-setup.exe.part");
     std::fs::write(&part, b"MZ").expect("a part");
     // A handle that may only read can't be flushed.
@@ -49,23 +48,21 @@ fn a_part_that_cannot_be_flushed_to_disk_says_so() {
     let mut target = Target::written(&dir, "Glint-setup.exe", file, 2);
     assert!(matches!(target.close(), Err(PartError::Flush(_))));
     assert!(matches!(target.close(), Ok(None)), "closed once");
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
 fn a_file_already_gone_counts_as_removed_and_one_that_stays_is_named() {
-    let dir = temp_dir("remove");
+    let dir = Scratch::new("remove");
     assert!(remove(&dir.join("gone.exe")).is_ok());
     let stuck = dir.join("Glint-setup.exe.part");
     std::fs::create_dir(&stuck).expect("a folder in the part's place");
     let error = remove(&stuck).expect_err("a folder isn't removed as a file");
     assert_eq!(error.path, stuck);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
 fn what_a_download_taken_back_left_is_removed_once_each_past_a_file_that_stays() {
-    let dir = temp_dir("clear");
+    let dir = Scratch::new("clear");
     let name = "Glint-setup.exe";
     let [part, file, record] = download_files(&dir, name);
     std::fs::create_dir(&part).expect("a folder in the part's place");
@@ -78,13 +75,12 @@ fn what_a_download_taken_back_left_is_removed_once_each_past_a_file_that_stays()
     assert_eq!(stay.iter().map(|error| &error.path).collect::<Vec<_>>(), [&part]);
     assert!(!file.exists() && !record.exists());
     assert!(tickets.clear().is_empty(), "each is tried once");
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
 fn a_download_begins_once_what_was_taken_back_is_gone_and_never_from_a_part_that_stayed() {
     use std::os::windows::fs::OpenOptionsExt;
-    let dir = temp_dir("begin");
+    let dir = Scratch::new("begin");
     let name = "Glint_0.99.0_x64-setup.exe";
     let [part, _, record] = download_files(&dir, name);
     let tickets = Tickets::default();
@@ -127,12 +123,11 @@ fn a_download_begins_once_what_was_taken_back_is_gone_and_never_from_a_part_that
         Some(10),
         "the next try picks up its own"
     );
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
 fn sweep_removes_only_old_glint_update_folders() {
-    let dir = temp_dir("sweep");
+    let dir = Scratch::new("sweep");
     let ours = dir.join(format!("{WORK_PREFIX}1-2"));
     let theirs = dir.join("something-else");
     std::fs::create_dir_all(&ours).expect("dir");
@@ -143,12 +138,11 @@ fn sweep_removes_only_old_glint_update_folders() {
     sweep(&dir, Duration::ZERO);
     assert!(!ours.exists());
     assert!(theirs.exists(), "folders that are not ours stay");
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
 fn the_updates_folder_keeps_a_newer_checked_update_a_fresh_part_and_scoops_files() {
-    let dir = temp_dir("keep");
+    let dir = Scratch::new("keep");
     let name = "Glint_0.99.0_x64-setup.exe";
     let url = format!("{RELEASES}/download/v0.99.0/{name}");
     std::fs::write(dir.join(name), INSTALLER).expect("write");
@@ -179,5 +173,4 @@ fn the_updates_folder_keeps_a_newer_checked_update_a_fresh_part_and_scoops_files
     std::fs::write(dir.join(READY_FILE), serde_json::to_string(&record).unwrap()).unwrap();
     assert_eq!(keep_or_clear(&dir, &version("0.9.5"), PUBKEY), None);
     assert!(!dir.join(name).exists());
-    let _ = std::fs::remove_dir_all(dir);
 }

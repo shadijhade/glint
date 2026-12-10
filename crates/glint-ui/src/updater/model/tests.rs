@@ -4,8 +4,8 @@ use crate::updater::files::READY_FILE;
 use crate::updater::source::FetchError;
 use crate::updater::tests::{
     CLOCK, Failure, INSTALLER, PUBKEY, Rig, SIG_GOOD, SIG_LEGACY, SIG_NO_VERSION, SIG_OLD_VERSION, SIG_OTHER_KEY,
-    Setup, answer, check, first_bytes, idle, install, lock, manifests, offered, quitting, read, rig, rig_with, runs,
-    settle, start, temp_dir, tick, turn_clock,
+    Scratch, Setup, answer, check, first_bytes, idle, install, lock, manifests, offered, quitting, read, rig, rig_with,
+    runs, settle, start, tick, turn_clock,
 };
 use reqwest::StatusCode;
 use std::sync::atomic::Ordering as AtomicOrdering;
@@ -32,7 +32,6 @@ fn a_newer_version_is_found_once_and_told_once(cx: &mut TestAppContext) {
     check(cx, &rig, false);
     assert_eq!(rig.fake.asked(), vec!["manifest", "manifest"]);
     assert_eq!(rig.events.borrow().len(), 1);
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -64,7 +63,6 @@ fn a_newer_release_takes_the_place_of_the_one_offered(cx: &mut TestAppContext) {
         read(cx, &rig, |u| u.available().map(|a| a.version.clone())).as_deref(),
         Some("0.99.0")
     );
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -121,7 +119,6 @@ fn a_download_overtaken_by_a_newer_version_is_dropped_with_its_files(cx: &mut Te
     install(cx, &rig);
     settle(cx, |_| *rig.quit.borrow() == 1);
     assert_eq!(runs(&rig)[0].0, work.join("Glint_0.99.0_x64-setup.exe"));
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -142,7 +139,6 @@ fn what_an_offer_left_is_removed_off_the_windows_thread(cx: &mut TestAppContext)
     });
     assert!(left.iter().all(|file| file.exists()), "removed on the window's thread");
     settle(cx, |_| left.iter().all(|file| !file.exists()));
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -158,7 +154,6 @@ fn a_download_looks_at_what_an_earlier_try_kept_off_the_windows_thread(cx: &mut 
     assert_eq!(rig.fake.downloads(), 0, "started from the window's thread");
     settle(cx, |_| *rig.quit.borrow() == 1);
     assert_eq!(*lock(&rig.fake.froms), [10], "picked up where the earlier try stopped");
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -193,7 +188,6 @@ fn a_download_the_person_asked_for_goes_on_with_the_setup_program_signed_again(c
         "the progress shown goes on: {:?}",
         rig.events.borrow()
     );
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -211,7 +205,6 @@ fn a_secondary_window_never_looks_for_updates_greets_or_writes_the_marks(cx: &mu
     assert!(rig.events.borrow().is_empty());
     assert!(!rig.dir.join("updater.json").exists(), "no marks written");
     assert!(matches!(quitting(cx, &rig), Ok(false)));
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -228,7 +221,6 @@ fn a_version_already_told_about_is_not_told_again_after_a_restart(cx: &mut TestA
     start(cx, &rig);
     settle(cx, |cx| read(cx, &rig, |u| u.available().is_some()));
     assert!(rig.events.borrow().is_empty(), "{:?}", rig.events.borrow());
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -263,7 +255,6 @@ fn a_look_that_answers_while_start_up_reads_the_marks_waits_for_them(cx: &mut Te
         rig.events.borrow()
     );
     assert_eq!(manifests(&rig), 0, "the answer counts as start-up's look");
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -279,7 +270,6 @@ fn a_manual_check_says_nothing_but_shows_the_outcome(cx: &mut TestAppContext) {
         rig.events.borrow().is_empty(),
         "a check the person asked for needs no notice"
     );
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -291,7 +281,6 @@ fn an_older_or_equal_version_leaves_the_status_latest(cx: &mut TestAppContext) {
     assert!(read(cx, &rig, |u| matches!(u.status(), Status::Latest)));
     assert!(read(cx, &rig, |u| u.available().is_none()));
     assert!(rig.events.borrow().is_empty());
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -315,7 +304,6 @@ fn a_failed_check_is_quiet_and_can_be_tried_again(cx: &mut TestAppContext) {
     *lock(&rig.fake.manifest) = Ok(None);
     check(cx, &rig, true);
     assert!(read(cx, &rig, |u| matches!(u.status(), Status::Latest)));
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -344,7 +332,6 @@ fn glint_looks_again_by_the_wall_clock_and_sooner_after_a_failure(cx: &mut TestA
     CLOCK.fetch_sub(3 * 24 * 3600, AtomicOrdering::SeqCst);
     tick(cx, &rig);
     assert_eq!(manifests(&rig), 5);
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -364,7 +351,6 @@ fn coming_back_to_the_window_after_a_while_looks_again(cx: &mut TestAppContext) 
     turn_clock(LOOK_AGAIN_AFTER_AWAY);
     shown(cx);
     assert_eq!(manifests(&rig), 2);
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -385,7 +371,6 @@ fn the_store_copy_never_looks_and_never_installs(cx: &mut TestAppContext) {
         rig.fake.asked()
     );
     assert_eq!(runs(&rig), Vec::<(PathBuf, String)>::new());
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -396,7 +381,6 @@ fn a_debug_build_never_updates(cx: &mut TestAppContext) {
     check(cx, &rig, true);
     assert!(read(cx, &rig, |u| matches!(u.status(), Status::Off)));
     assert_eq!(rig.fake.asked(), Vec::<String>::new());
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -441,7 +425,6 @@ fn installing_downloads_with_progress_checks_the_signature_asks_and_runs_it(cx: 
         matches!(events.last(), Some(UpdaterEvent::Installing { version }) if version == "0.99.0"),
         "{events:?}"
     );
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -478,13 +461,12 @@ fn a_bad_signature_is_refused_and_nothing_runs(cx: &mut TestAppContext) {
         let left = std::fs::read_dir(&work).map_or(0, |d| d.flatten().count());
         assert_eq!(left, 0, "the refused download was left in {}", work.display());
         assert!(matches!(rig.events.borrow().last(), Some(UpdaterEvent::Failed { .. })));
-        let _ = std::fs::remove_dir_all(&rig.dir);
     }
 }
 
 #[test]
 fn a_download_that_cannot_be_flushed_to_disk_is_neither_checked_nor_picked_up_again() {
-    let dir = temp_dir("flush");
+    let dir = Scratch::new("flush");
     let name = "Glint_0.99.0_x64-setup.exe";
     let part = dir.join(format!("{name}.part"));
     std::fs::write(&part, INSTALLER).expect("the whole download");
@@ -503,7 +485,7 @@ fn a_download_that_cannot_be_flushed_to_disk_is_neither_checked_nor_picked_up_ag
             signature: SIG_GOOD.into(),
         },
         key: PUBKEY.into(),
-        dir: dir.clone(),
+        dir: dir.to_path_buf(),
     };
     let ended = ending.end(Ok(()));
     assert!(
@@ -516,7 +498,6 @@ fn a_download_that_cannot_be_flushed_to_disk_is_neither_checked_nor_picked_up_ag
     for left in [format!("{name}.part"), name.to_string(), READY_FILE.to_string()] {
         assert!(!dir.join(&left).exists(), "{left} was left");
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[gpui_kit::test]
@@ -533,7 +514,6 @@ fn a_tampered_download_is_refused(cx: &mut TestAppContext) {
         Some(InstallError::Refused(Refusal::Mismatch))
     )));
     assert_eq!(runs(&rig), Vec::<(PathBuf, String)>::new());
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -563,7 +543,6 @@ fn a_download_that_breaks_off_is_picked_up_where_it_stopped(cx: &mut TestAppCont
     let (path, _) = runs(&rig).remove(0);
     assert_eq!(std::fs::read(path).expect("the file"), INSTALLER);
     assert!(!part.exists());
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -596,7 +575,6 @@ fn a_server_that_answers_with_another_part_is_asked_for_the_whole_file_next(cx: 
     assert_eq!(lock(&rig.fake.froms).clone(), [0, kept, 0]);
     let (path, _) = runs(&rig).remove(0);
     assert_eq!(std::fs::read(path).expect("the file"), INSTALLER);
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -618,7 +596,6 @@ fn a_server_that_sends_it_whole_again_is_taken_from_the_start(cx: &mut TestAppCo
         INSTALLER,
         "not the kept part twice"
     );
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -640,7 +617,6 @@ fn saying_no_to_the_questions_keeps_the_download_and_install_asks_again(cx: &mut
     assert_eq!(*rig.asked.borrow(), 2);
     assert_eq!(rig.fake.downloads(), 1);
     assert_eq!(runs(&rig).len(), 1);
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 /// A rig whose updates install by themselves, with 0.98.0 in and checked, and Restart now pressed: the questions
@@ -674,7 +650,6 @@ fn a_yes_installs_the_version_asked_about_though_a_newer_one_came_out_meanwhile(
     let agreed = rig.dir.join("work").join("Glint_0.98.0_x64-setup.exe");
     assert_eq!(runs(&rig), [(agreed, "/P /UPDATE /R /ARGS".to_string())]);
     assert_eq!(rig.fake.downloads(), 1, "0.99.0 waits for a look after the answer");
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -697,7 +672,6 @@ fn after_a_no_a_newer_version_takes_the_place_of_the_one_asked_about(cx: &mut Te
     });
     assert_eq!(runs(&rig), Vec::<(PathBuf, String)>::new());
     assert_eq!(*rig.quit.borrow(), 0);
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -719,7 +693,6 @@ fn a_setup_program_that_will_not_start_leaves_glint_running(cx: &mut TestAppCont
         Some(UpdaterEvent::Failed { error, url })
             if matches!(**error, InstallError::Launch(LaunchError::Denied)) && url.ends_with("/tag/v0.99.0")
     ));
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -739,7 +712,6 @@ fn a_setup_program_that_did_not_start_waits_to_be_run_again(cx: &mut TestAppCont
     settle(cx, |_| *rig.quit.borrow() == 1);
     assert_eq!(rig.fake.downloads(), 1, "not downloaded again");
     assert_eq!(runs(&rig)[0].0, rig.dir.join("work").join("Glint_0.99.0_x64-setup.exe"));
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -756,7 +728,6 @@ fn a_setup_program_that_is_gone_is_downloaded_again(cx: &mut TestAppContext) {
     install(cx, &rig);
     settle(cx, |_| *rig.quit.borrow() == 1);
     assert_eq!(rig.fake.downloads(), 2);
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -778,7 +749,6 @@ fn a_file_swapped_after_it_was_checked_is_not_run(cx: &mut TestAppContext) {
     assert_eq!(*rig.quit.borrow(), 0);
     assert!(!path.exists(), "the swapped file is removed");
     assert!(!rig.dir.join("work").join(READY_FILE).exists(), "and its record");
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -795,7 +765,6 @@ fn copies_that_cannot_install_themselves_open_the_release_page(cx: &mut TestAppC
         Some("https://github.com/shadijhade/glint/releases/tag/v0.99.0")
     );
     assert_eq!(rig.fake.downloads(), 0);
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -815,7 +784,6 @@ fn the_first_start_after_an_update_greets_once(cx: &mut TestAppContext) {
     settle(cx, |_| {
         std::fs::read_to_string(rig.dir.join("updater.json")).is_ok_and(|text| text.contains("0.10.0"))
     });
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
 #[gpui_kit::test]
@@ -827,7 +795,6 @@ fn a_fresh_install_says_nothing_but_a_returning_person_is_greeted(cx: &mut TestA
     assert!(fresh.events.borrow().is_empty());
     // It wrote the version down, so a later start knows this one ran.
     settle(cx, |_| fresh.dir.join("updater.json").exists());
-    let _ = std::fs::remove_dir_all(&fresh.dir);
 
     // Settings from a version that kept no version of its own: an update, by its settings.
     let returning = rig(cx, Policy::SelfUpdating, "0.10.0", true);
@@ -838,7 +805,6 @@ fn a_fresh_install_says_nothing_but_a_returning_person_is_greeted(cx: &mut TestA
         "{:?}",
         returning.events.borrow()
     );
-    let _ = std::fs::remove_dir_all(&returning.dir);
 }
 
 #[gpui_kit::test]
@@ -850,5 +816,4 @@ fn going_back_to_an_older_copy_is_not_greeted(cx: &mut TestAppContext) {
     start(cx, &rig);
     settle(cx, |cx| read(cx, &rig, |u| matches!(u.status(), Status::Latest)));
     assert!(rig.events.borrow().is_empty(), "{:?}", rig.events.borrow());
-    let _ = std::fs::remove_dir_all(&rig.dir);
 }

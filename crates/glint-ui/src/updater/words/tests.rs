@@ -4,7 +4,7 @@ use crate::updater::feed::from_github;
 use crate::updater::files::KeepError;
 use crate::updater::model::MarkError;
 use crate::updater::scoop::StartError;
-use crate::updater::tests::{offline_error, temp_dir, version};
+use crate::updater::tests::{Scratch, offline_error, version};
 use glint_model::i18n::{Language, speaking};
 use reqwest::StatusCode;
 
@@ -119,8 +119,7 @@ fn a_failure_in_windows_is_said_with_windows_words_for_it() {
         format!("Couldn't hand the update to Scoop: {reason}")
     );
     // Windows' words sit under the saved state's own error when ready.json can't be written.
-    let dir = temp_dir("words");
-    std::fs::create_dir_all(&dir).expect("a folder");
+    let dir = Scratch::new("words");
     let file = dir.join("in the way");
     std::fs::write(&file, b"a file").expect("a file");
     let unwritable = persistence::write_atomic(&file.join("ready.json"), b"{}").expect_err("a file is no folder");
@@ -145,7 +144,6 @@ fn a_failure_in_windows_is_said_with_windows_words_for_it() {
         )))),
         "Couldn't save the update."
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
