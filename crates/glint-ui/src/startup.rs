@@ -180,13 +180,37 @@ fn open_window(cx: &mut App, secondary_window: Option<&secondary::SecondaryWindo
     true
 }
 
-/// Tells the person that the settings couldn't be saved, with why. [`start`] hands it to `persistence`, which calls it
-/// when a write fails.
+/// Tells the person that the settings couldn't be saved, with why; the crash log keeps the cause in English. [`start`]
+/// hands it to `persistence`, which calls it when a write fails.
 fn notify_save_failed(cx: &mut App, why: &persistence::SaveError) {
+    glint_core::crash::note(format_args!("couldn't save the settings: {why}"));
     notify(
         cx,
-        Notification::error(why.to_string()).title(t!("Couldn't save your settings")),
+        Notification::error(save_failed_words(why)).title(t!("Couldn't save your settings")),
     );
+}
+
+/// Why the settings couldn't be saved, as the notice says it.
+fn save_failed_words(why: &persistence::SaveError) -> SharedString {
+    match why {
+        persistence::SaveError::Encode(_) => t!("Glint couldn't write them out as text."),
+        persistence::SaveError::Write(_) => match windows_words(why) {
+            Some(reason) => t!("Couldn't write the settings file: {reason}", reason = reason),
+            None => t!("Couldn't write the settings file."),
+        },
+        persistence::SaveError::NoWorker(_) => {
+            t!("Glint couldn't start saving them as they change. They will be saved when Glint quits.")
+        }
+    }
+}
+
+/// Windows' words for the call that failed under `error`, which come in Windows' display language; none when no
+/// Windows call failed.
+fn windows_words(error: &(dyn std::error::Error + 'static)) -> Option<String> {
+    std::iter::successors(Some(error), |&error| error.source())
+        .filter_map(|error| error.downcast_ref::<std::io::Error>())
+        .find(|error| error.raw_os_error().is_some())
+        .map(ToString::to_string)
 }
 
 /// Tells the person when the saved settings couldn't be read: they were set aside, or left where they are, and then

@@ -271,6 +271,42 @@ fn the_other_notices_are_plain_notifications(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_failed_save_says_why_in_a_whole_sentence_for_each_kind(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    // A folder Windows can't make, as no name can hold `<`, and a file with no folder to go in. Nothing is written.
+    let refused = persistence::write_atomic(&std::env::temp_dir().join("glint<save>").join("state.json"), b"{}")
+        .expect_err("no folder can be named so");
+    let unplaced = persistence::write_atomic(std::path::Path::new(""), b"{}").expect_err("\"\" has no folder");
+    let windows = std::io::Error::from_raw_os_error(123).to_string();
+    let unencodable = serde_json::from_str::<u8>("x").expect_err("x isn't a number");
+    let cases = [
+        (
+            persistence::SaveError::Write(refused),
+            format!("Couldn't write the settings file: {windows}"),
+        ),
+        (
+            persistence::SaveError::Write(unplaced),
+            "Couldn't write the settings file.".to_string(),
+        ),
+        (
+            persistence::SaveError::Encode(unencodable),
+            "Glint couldn't write them out as text.".to_string(),
+        ),
+        (
+            persistence::SaveError::NoWorker(std::io::Error::from_raw_os_error(8)),
+            "Glint couldn't start saving them as they change. They will be saved when Glint quits.".to_string(),
+        ),
+    ];
+    for (shown, (why, said)) in (1..).zip(cases) {
+        assert_eq!(save_failed_words(&why).to_string(), said, "for {why:?}");
+        w.cx.update(|cx| notify_save_failed(cx, &why));
+        w.settle();
+        assert_eq!(w.notifications(), shown, "each failure is said");
+    }
+}
+
+#[gpui_kit::test]
 fn the_archive_reading_notice_comes_with_stop_follows_the_read_and_goes_when_it_ends(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx);
