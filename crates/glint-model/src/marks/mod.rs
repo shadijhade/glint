@@ -191,23 +191,19 @@ pub struct Outcome {
     pub after: Result<(Marks, Home), NotMarked>,
 }
 
-/// Why an item's marks weren't changed.
+/// Why an item's marks weren't changed, said in the interface's language. The error's text from Windows that some
+/// carry is in Windows' language.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum NotMarked {
     /// A drive's root has no marks.
-    #[error("A drive itself can't be marked")]
     Drive,
     /// The label's name is longer than [`LABEL_CAP`] bytes.
-    #[error("A label's name can be {} bytes at most", LABEL_CAP)]
     LongLabel,
     /// The tags don't fit in a file's 4 KB.
-    #[error("These are more tags than a file can hold (4 KB)")]
     TooManyTags,
     /// The comment is longer than 64 KB.
-    #[error("A comment can be 64 KB at most")]
     LongComment,
     /// Windows refused the write to the item's own streams.
-    #[error("{message}")]
     Streams {
         /// The kind of the error Windows returned.
         kind: std::io::ErrorKind,
@@ -216,7 +212,6 @@ pub enum NotMarked {
     },
     /// A stream of the item couldn't be written, and the streams the change wrote couldn't all be put back, so the item
     /// holds some of the new marks and some of the old. Its marks are to be read again to show what it holds.
-    #[error("Some of the marks changed and some didn't: {message}")]
     Partly {
         /// The kind of the error the stream's write failed with.
         kind: std::io::ErrorKind,
@@ -224,7 +219,6 @@ pub enum NotMarked {
         message: String,
     },
     /// The ledger on this PC couldn't be saved.
-    #[error("Couldn't keep the marks on this PC: {message}")]
     Ledger {
         /// The kind of the error the save failed with.
         kind: std::io::ErrorKind,
@@ -233,17 +227,48 @@ pub enum NotMarked {
     },
     /// The item's folder keeps its marks in a `.glint-marks` that goes past the caps of what is read, so it can't be
     /// changed, and marks kept on this PC instead would be hidden behind the line it holds for the item.
-    #[error("This folder's marks file is too big to change")]
     BesideTooBig,
     /// The item's folder keeps its marks in a `.glint-marks` that couldn't be changed, and marks kept on this PC
     /// instead would be hidden behind the line it holds for the item, or may hold when it can't be read.
-    #[error("Couldn't change this folder's marks file: {message}")]
     Beside {
         /// The kind of the error reading or writing the file gave.
         kind: std::io::ErrorKind,
         /// The error's text.
         message: String,
     },
+}
+
+impl std::fmt::Display for NotMarked {
+    /// Why, in the interface's language; Windows' own text as Windows gives it.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        use crate::english;
+        let language = crate::i18n::current();
+        let said = |text, vars: &[(&str, &str)]| crate::i18n::t(language, text, vars);
+        let why = match self {
+            NotMarked::Drive => said(english!("A drive itself can't be marked"), &[]),
+            NotMarked::LongLabel => said(
+                english!("A label's name can be {max} bytes at most"),
+                &[("max", &crate::format::format_count(LABEL_CAP))],
+            ),
+            NotMarked::TooManyTags => said(english!("These are more tags than a file can hold (4 KB)"), &[]),
+            NotMarked::LongComment => said(english!("A comment can be 64 KB at most"), &[]),
+            NotMarked::Streams { message, .. } => return f.write_str(message),
+            NotMarked::Partly { message, .. } => said(
+                english!("Some of the marks changed and some didn't: {message}"),
+                &[("message", message)],
+            ),
+            NotMarked::Ledger { message, .. } => said(
+                english!("Couldn't keep the marks on this PC: {message}"),
+                &[("message", message)],
+            ),
+            NotMarked::BesideTooBig => said(english!("This folder's marks file is too big to change"), &[]),
+            NotMarked::Beside { message, .. } => said(
+                english!("Couldn't change this folder's marks file: {message}"),
+                &[("message", message)],
+            ),
+        };
+        f.write_str(&why)
+    }
 }
 
 /// How an import meets the marks an item already has in Glint.
@@ -321,6 +346,41 @@ mod tests {
             NotMarked::LongLabel.to_string(),
             "A label's name can be 256 bytes at most"
         );
+    }
+
+    /// Why an item wasn't marked is said in the interface's language: each of Glint's texts comes from the catalog,
+    /// which the pseudo-language marks with brackets. They were English whatever the language.
+    #[test]
+    fn a_refusal_says_why_in_the_language_shown() {
+        use crate::i18n::{Language, speaking};
+        let windows = |kind| (kind, "Access is denied.".to_string());
+        let (kind, message) = windows(std::io::ErrorKind::PermissionDenied);
+        let all = [
+            NotMarked::Drive,
+            NotMarked::LongLabel,
+            NotMarked::TooManyTags,
+            NotMarked::LongComment,
+            NotMarked::Partly {
+                kind,
+                message: message.clone(),
+            },
+            NotMarked::Ledger {
+                kind,
+                message: message.clone(),
+            },
+            NotMarked::BesideTooBig,
+            NotMarked::Beside {
+                kind,
+                message: message.clone(),
+            },
+        ];
+        for why in all {
+            let said = speaking(Language::Pseudo, || why.to_string());
+            assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
+        }
+        // Windows' own words are as Windows gives them, in its language.
+        let streams = NotMarked::Streams { kind, message };
+        assert_eq!(speaking(Language::Pseudo, || streams.to_string()), "Access is denied.");
     }
 
     fn m(label: Option<&str>, tags: &[&str], comment: Option<&str>) -> Marks {

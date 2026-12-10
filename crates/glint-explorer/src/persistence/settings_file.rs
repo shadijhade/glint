@@ -2,6 +2,8 @@
 
 use super::error::{ExportError, ExportFileError, ReadSettingsError, SettingsFileError, SettingsPartError};
 use super::file::write_atomic;
+use crate::t;
+use glint_model::format::{format_count, plural};
 use glint_model::location::Location;
 use glint_model::marks::{Label, MAX_LABELS, label_of};
 use glint_model::num::{saturating_i64, saturating_u64};
@@ -302,18 +304,59 @@ impl<T> Default for Entries<T> {
 }
 
 impl<T> Entries<T> {
-    /// What taking the part did, in a few words ([`said`]).
-    fn said(&self, what: &str) -> String {
-        said(self.read.len(), what, self.left_out)
+    /// What taking the part did, in a few words ([`said`]): `entries` words how many were read.
+    fn said(&self, entries: impl FnOnce(usize) -> String) -> String {
+        said(entries(self.read.len()), self.left_out)
     }
 }
 
-/// `count` of `what` were in the file, and `left_out` entries that don't read were left out, in a few words.
-fn said(count: usize, what: &str, left_out: usize) -> String {
+/// What taking a part did, in a few words in the interface's language: `entries`, how many of its entries were taken
+/// as the part words it ("3 pinned folders"), and how many others were left out as they don't read.
+fn said(entries: String, left_out: usize) -> String {
     match left_out {
-        0 => format!("{count} {what}"),
-        left_out => format!("{count} {what}, {left_out} left out"),
+        0 => entries,
+        // For translators: what an import took of a part, and how many more it left out: "3 pinned folders, 1 left
+        // out".
+        left_out => t!(
+            "{entries}, {left_out} left out",
+            entries = entries,
+            left_out = format_count(left_out)
+        )
+        .to_string(),
     }
+}
+
+/// How many saved searches an import took.
+fn saved_searches(n: usize) -> String {
+    let count = format_count(n);
+    if n == 1 {
+        t!("{n} saved search", n = count)
+    } else {
+        t!("{n} saved searches", n = count)
+    }
+    .to_string()
+}
+
+/// How many searches of the history an import took.
+fn searches_in_the_history(n: usize) -> String {
+    let count = format_count(n);
+    if n == 1 {
+        t!("{n} search in the history", n = count)
+    } else {
+        t!("{n} searches in the history", n = count)
+    }
+    .to_string()
+}
+
+/// How many of the folders the command palette ranks an import took.
+fn folders_remembered(n: usize) -> String {
+    let count = format_count(n);
+    if n == 1 {
+        t!("{n} folder remembered", n = count)
+    } else {
+        t!("{n} folders remembered", n = count)
+    }
+    .to_string()
 }
 
 /// The objects of `value` (an array) that `keep` accepts, read as `T`, and how many of its entries are left out.
@@ -391,8 +434,8 @@ fn merged<T: Clone>(existing: &[T], replace: bool, incoming: &[T], is_new: impl 
 }
 
 /// Takes `parts` of a settings file: each added to what's in `state` (what's there kept where both have it), or
-/// replacing it. Returns what it did, in a few words each: how many of a part's entries were taken and how many
-/// were left out because they don't read.
+/// replacing it. Returns what it did, a few words for each part in the interface's language, to be listed: how many
+/// of a part's entries were taken and how many were left out because they don't read.
 pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part], replace: bool) -> Vec<String> {
     let has = |p: Part| parts.contains(&p);
     let mut did = Vec::new();
@@ -406,8 +449,10 @@ pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part]
         let taken = import_settings_part(state, file, replace, &labels_here);
         old_labels = taken.old_labels;
         did.push(match taken.left_out {
-            0 => "settings".to_string(),
-            left_out => format!("settings, {left_out} left out"),
+            // For translators: what an import took, first in a list such as "the settings, 3 pinned folders and 1
+            // connection".
+            0 => t!("the settings").to_string(),
+            left_out => t!("the settings, {options} left out", options = plural(left_out, "option")).to_string(),
         });
     }
     if has(Part::Labels) || old_labels.is_some() {
@@ -511,7 +556,7 @@ fn import_labels(
     all.retain(|t| seen.insert(t.to_lowercase()));
     all.truncate(KEPT_RECENT_TAGS);
     state.recent_tags = all;
-    Some(from_file.said("labels"))
+    Some(from_file.said(|n| plural(n, "label")))
 }
 
 /// The Pinned part, with the names the sidebar shows for the pins.
@@ -554,7 +599,7 @@ fn import_pinned(state: &mut AppState, file: &SettingsFile, replace: bool) -> St
     state
         .pin_names
         .retain(|key, _| pinned.iter().any(|p| p.map_key() == key.as_str()));
-    said(pins.len(), "pinned", left_out)
+    said(plural(pins.len(), "pinned folder"), left_out)
 }
 
 /// The saved searches part.
@@ -567,7 +612,7 @@ fn import_saved_searches(state: &mut AppState, file: &SettingsFile, replace: boo
             .iter()
             .any(|o| o.query == n.query && o.folder.lower_key() == n.folder.lower_key())
     });
-    searches.said("saved searches")
+    searches.said(saved_searches)
 }
 
 /// The Remotes part.
@@ -582,7 +627,7 @@ fn import_remotes(state: &mut AppState, file: &SettingsFile, replace: bool) -> S
     state.remotes = merged(&state.remotes, replace, &remotes.read, |kept, n| {
         !kept.iter().any(|k| k.id == n.id)
     });
-    remotes.said("connections")
+    remotes.said(|n| plural(n, "connection"))
 }
 
 /// The History part: newest first, one entry per query and folder, at most `max_history`.
@@ -598,7 +643,7 @@ fn import_history(state: &mut AppState, file: &SettingsFile, replace: bool, max_
     all.retain(|h| seen.insert((h.query.clone(), h.path.clone())));
     all.truncate(max_history);
     state.history = all;
-    history.said("searches in the history")
+    history.said(searches_in_the_history)
 }
 
 /// The Visits part (the ranked folders), when the file has it as an object.
@@ -632,7 +677,7 @@ fn import_visits(state: &mut AppState, file: &SettingsFile, replace: bool) -> Op
         visits.insert(path.clone(), merged);
     }
     state.visits = visits;
-    Some(said(given.len() - left_out, "ranked folders", left_out))
+    Some(said(folders_remembered(given.len() - left_out), left_out))
 }
 
 /// The folder views part, when the file has it as an object: a folder this PC already has a view for keeps it.
@@ -664,5 +709,5 @@ fn import_folder_views(state: &mut AppState, file: &SettingsFile, replace: bool)
         }
     }
     state.folder_views = views;
-    Some(said(given.len() - left_out, "folders' views", left_out))
+    Some(said(plural(given.len() - left_out, "folder view"), left_out))
 }

@@ -478,7 +478,7 @@ fn an_option_whose_value_doesnt_read_keeps_the_pcs_and_is_left_out() {
     assert_eq!(pc.settings.theme, Theme::Dark, "the PC's theme stays");
     assert_eq!(pc.settings.tile_size, TileSize::Large);
     assert!(pc.settings.show_hidden, "what reads is taken");
-    assert_eq!(did, ["settings, 2 left out"]);
+    assert_eq!(did, ["the settings, 2 options left out"]);
     assert_eq!(
         file.count_of(Part::Settings),
         3,
@@ -677,7 +677,11 @@ fn import_merges_chosen_parts_and_keeps_what_is_here() {
     let mut state = sample();
     // Only the chosen parts change.
     let did = import_settings(&mut state, &file, &[Part::Pinned], false);
-    assert_eq!(did, vec!["2 pinned, 1 left out".to_string()], "a number is no place");
+    assert_eq!(
+        did,
+        vec!["2 pinned folders, 1 left out".to_string()],
+        "a number is no place"
+    );
     assert_eq!(
         state.pinned,
         vec![Location::from_path("C:\\Work"), Location::from_path("D:\\new")]
@@ -696,7 +700,7 @@ fn import_merges_chosen_parts_and_keeps_what_is_here() {
     // Settings: known and fitting options are taken; a wrong type and unknown ones are not.
     assert_eq!(state.settings.theme, Theme::Light);
     assert!(state.settings.show_hidden);
-    assert_eq!(did[0], "settings");
+    assert_eq!(did[0], "the settings");
     assert_eq!(
         state.saved_searches.len(),
         2,
@@ -721,10 +725,10 @@ fn import_merges_chosen_parts_and_keeps_what_is_here() {
         "Glint no longer has S3 connections"
     );
     assert_eq!(did[3], "2 searches in the history");
-    assert_eq!(did[4], "2 ranked folders, 1 left out", "a count is a number");
+    assert_eq!(did[4], "2 folders remembered, 1 left out", "a count is a number");
     assert_eq!(
         did.last().map(String::as_str),
-        Some("1 folders' views, 1 left out"),
+        Some("1 folder view, 1 left out"),
         "a view says when it was set"
     );
 
@@ -734,7 +738,31 @@ fn import_merges_chosen_parts_and_keeps_what_is_here() {
         state.pinned,
         vec![Location::from_path("c:\\work"), Location::from_path("D:\\new")]
     );
-    assert_eq!(did, vec!["settings".to_string(), "2 pinned, 1 left out".to_string()]);
+    assert_eq!(
+        did,
+        vec!["the settings".to_string(), "2 pinned folders, 1 left out".to_string()]
+    );
+}
+
+/// What an import says it took is in the interface's language: every phrase comes from the catalog, which the
+/// pseudo-language marks with brackets. It was English whatever the language.
+#[test]
+fn what_an_import_took_is_said_in_the_language_shown() {
+    use glint_model::i18n::{Language, speaking};
+    let file = file_of(
+        r#"{"glint":"settings","version":1,"settings":{"theme":"purple","showHidden":true},"pinned":["D:\\a",7],
+            "savedSearches":[{"query":"x","folder":"E:\\"}],
+            "remotes":[{"id":"w","name":"W","kind":"smb","endpoint":"\\\\pc\\w"}],
+            "history":[{"query":"a","path":"C:\\","timestamp":900}],"visits":{"C:\\Work":{"count":9,"last":10}},
+            "folderViews":{"C:\\Pics":{"at":5,"view":"grid"}},"labels":{"labels":[{"name":"Red","color":1}]}}"#,
+    );
+    let did = speaking(Language::Pseudo, || {
+        import_settings(&mut AppState::default(), &file, &ALL_PARTS, true)
+    });
+    assert_eq!(did.len(), 8);
+    for said in &did {
+        assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
+    }
 }
 
 #[test]
