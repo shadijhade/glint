@@ -11,6 +11,7 @@ use crate::said;
 use glint_model::archives::CompressFormat;
 use glint_model::english;
 use sevenz_rust2::{ArchiveEntry, ArchiveWriter};
+use std::cell::Cell;
 use std::fs::{self, File};
 use std::io::{BufWriter, IntoInnerError, Read, Seek, Write};
 use std::path::{Path, PathBuf};
@@ -328,14 +329,20 @@ impl Write for Pipe {
     }
 }
 
-struct Drain {
+/// The tar's bytes as the compressor reads them, which end with the tar or once the archive file can't be written.
+struct Drain<'a> {
     rx: std::sync::mpsc::Receiver<Vec<u8>>,
     chunk: Vec<u8>,
     at: usize,
+    /// Set by [`Sink`] when a write fails.
+    stop: &'a Cell<bool>,
 }
 
-impl Read for Drain {
+impl Read for Drain<'_> {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if self.stop.get() {
+            return Ok(0);
+        }
         while self.at == self.chunk.len() {
             match self.rx.recv() {
                 Ok(chunk) => (self.chunk, self.at) = (chunk, 0),
@@ -346,6 +353,38 @@ impl Read for Drain {
         buf[..n].copy_from_slice(&self.chunk[self.at..self.at + n]);
         self.at += n;
         Ok(n)
+    }
+}
+
+/// The archive file under the compressor. ruzstd panics when a write fails, so the first failure is kept here and
+/// every write reports success.
+struct Sink<'a, W> {
+    out: W,
+    failed: Option<std::io::Error>,
+    /// Tells [`Drain`] to end the tar once a write has failed.
+    stop: &'a Cell<bool>,
+}
+
+impl<W: Write> Sink<'_, W> {
+    /// Runs `write` on the file unless a write has failed, and keeps its failure.
+    fn keep(&mut self, write: impl FnOnce(&mut W) -> std::io::Result<()>) {
+        if self.failed.is_none()
+            && let Err(error) = write(&mut self.out)
+        {
+            self.failed = Some(error);
+            self.stop.set(true);
+        }
+    }
+}
+
+impl<W: Write> Write for Sink<'_, W> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.keep(|out| out.write_all(buf));
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.keep(Write::flush);
+        Ok(())
     }
 }
 
@@ -369,7 +408,7 @@ fn tar_zst(items: &[Item], mut skipped: Vec<Skipped>, dest: &Path, tally: &Tally
 ///
 /// # Errors
 ///
-/// When a file can't be read to its end, the compressor fails, or the tab cancels.
+/// When a file can't be read to its end, `out` can't be written, the compressor panics, or the tab cancels.
 fn tar_zst_into<W: Write + Send>(
     items: &[Item],
     skipped: &mut Vec<Skipped>,
@@ -381,21 +420,42 @@ fn tar_zst_into<W: Write + Send>(
         let compressor = scope.spawn(move || zstd_into(rx, out));
         // The pipe closes as the tar ends, so the compressor finishes.
         let tarred = tar_into(items, skipped, Pipe(tx), tally);
-        let out = compressor.join().map_err(|_| Error::CompressorPanicked)?;
-        Ok((tarred?, out))
+        let compressed = compressor.join().map_err(|_| Error::CompressorPanicked)?;
+        match (tarred, compressed) {
+            (Ok(written), Ok(out)) => Ok((written, out)),
+            // Cancel is never shown, so it wins over a write that failed at the same time.
+            (Err(Error::Cancelled), _) => Err(Error::Cancelled),
+            // A compressor that can't write stops taking the tar, so the tar's own error is only a broken pipe.
+            (_, Err(error)) => Err(error.into()),
+            (Err(error), Ok(_)) => Err(error),
+        }
     })
 }
 
 /// Compresses what comes through `rx` into `out` with Zstandard until the tar's end closes the channel, and gives
 /// `out` back.
-fn zstd_into<W: Write>(rx: std::sync::mpsc::Receiver<Vec<u8>>, mut out: W) -> W {
+///
+/// # Errors
+///
+/// When `out` can't be written. The compressor then stops taking the tar, so the channel closes early.
+fn zstd_into<W: Write>(rx: std::sync::mpsc::Receiver<Vec<u8>>, out: W) -> std::io::Result<W> {
+    let stop = Cell::new(false);
     let drain = Drain {
         rx,
         chunk: Vec::new(),
         at: 0,
+        stop: &stop,
     };
-    ruzstd::encoding::compress(drain, &mut out, ruzstd::encoding::CompressionLevel::Fastest);
-    out
+    let mut sink = Sink {
+        out,
+        failed: None,
+        stop: &stop,
+    };
+    ruzstd::encoding::compress(drain, &mut sink, ruzstd::encoding::CompressionLevel::Fastest);
+    match sink.failed {
+        Some(error) => Err(error),
+        None => Ok(sink.out),
+    }
 }
 
 /// Writes `items` and the `.glint-marks` entries of their marks into `pipe` as a tar, adding the files that can't be
@@ -902,5 +962,69 @@ mod tests {
             speaking(Language::En, || errors().map(|error| error.to_string())),
             [r"Couldn't read “C:\a\locked.txt”: Access is denied."; 2]
         );
+    }
+
+    /// An archive file on a disk with no room left, which fails every write with Windows' `ERROR_DISK_FULL`.
+    #[derive(Debug)]
+    struct FullDisk;
+
+    /// Windows' `ERROR_DISK_FULL`.
+    const DISK_FULL: i32 = 112;
+
+    impl Write for FullDisk {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::from_raw_os_error(DISK_FULL))
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// A tar.zst that a full disk stops says the disk is full, in Windows' words. ruzstd panics when a write fails, so
+    /// it said "the compressor failed".
+    #[test]
+    fn a_full_disk_under_a_tar_zst_says_the_disk_is_full() {
+        let dir = scratch("full");
+        let cancel = AtomicBool::new(false);
+        // The small file's tar ends before the compressor's first write, and the large one's is still being sent when
+        // that write fails.
+        for (name, len) in [("small.txt", 1), ("large.bin", 1 << 20)] {
+            let path = dir.join(name);
+            fs::write(&path, vec![b'g'; len]).unwrap();
+            let (items, mut skipped) = items_of(&[path]);
+            let tally = Tally::new(len as u64, &cancel, &|_, _| {});
+            match tar_zst_into(&items, &mut skipped, FullDisk, &tally) {
+                Err(Error::Io(error)) => {
+                    assert_eq!(error.raw_os_error(), Some(DISK_FULL), "{name}");
+                    let windows = std::io::Error::from_raw_os_error(DISK_FULL).to_string();
+                    assert_eq!(Error::Io(error).to_string(), windows, "{name}");
+                }
+                other => panic!("{name}: {other:?}"),
+            }
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A compressor whose archive file can't be written stops taking the tar, so the tar stops at once rather than
+    /// after every file has been read.
+    #[test]
+    fn a_compressor_that_cant_write_stops_taking_the_tar() {
+        const CHUNKS: usize = 10_000;
+        let (tx, rx) = std::sync::mpsc::sync_channel(16);
+        let tar = std::thread::spawn(move || {
+            let mut sent = 0;
+            while sent < CHUNKS && tx.send(vec![b'g'; 1024]).is_ok() {
+                sent += 1;
+            }
+            sent
+        });
+        let written = zstd_into(rx, FullDisk);
+        assert!(
+            matches!(&written, Err(e) if e.raw_os_error() == Some(DISK_FULL)),
+            "{written:?}"
+        );
+        let sent = tar.join().unwrap();
+        // ruzstd first writes after a 128 KiB block, which is 128 of these chunks, and the channel holds 16 more.
+        assert!(sent < CHUNKS / 10, "the compressor took {sent} of {CHUNKS} chunks");
     }
 }
