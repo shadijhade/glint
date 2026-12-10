@@ -514,6 +514,28 @@ fn a_finished_job_shows_how_it_went_and_clear_finished_asks_core(cx: &mut TestAp
     assert_eq!(sent(&log), vec![Command::Clear]);
 }
 
+/// Each item that didn't go is said as one sentence of the interface's language, so the language puts its own
+/// punctuation between the name and why. The two were joined with an English ": ".
+#[gpui_kit::test]
+fn what_an_item_failed_with_is_one_sentence_of_the_language(cx: &mut TestAppContext) {
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    let (mut visual, queue, _) = open(cx, Fake::default());
+    visual.update(|_, cx| queue.update(cx, CopyQueue::show));
+    let mut over = job(3, JobState::Done);
+    over.errors = vec![Failure {
+        path: "C:\\Photos\\a.jpg".into(),
+        kind: FailureKind::NotDone,
+        error: "Access is denied".into(),
+    }];
+    tell(&mut visual, &[over]);
+    settle(&mut visual, |cx| has(cx, "Clear finished"));
+    click(&mut visual, ("copy-queue-errors", 3usize));
+    visual.run_until_parked();
+    let said = speaking(Language::Pseudo, || role_of(&mut visual, "[a.jpg: Access is denied ·]"));
+    assert_eq!(said, Some(Role::ListItem));
+}
+
 /// A move that took every item but left one item's marks behind doesn't say that item didn't go.
 #[gpui_kit::test]
 fn a_finished_job_that_left_marks_behind_says_so_and_not_that_they_didnt_go(cx: &mut TestAppContext) {

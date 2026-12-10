@@ -94,7 +94,9 @@ impl Explorer {
             let detail = failures
                 .iter()
                 .take(3)
-                .map(|e| format!("{}: {}", base_name(&e.path), e.error))
+                // For translators: an item a copy or move left out, then why, in Windows' words or Glint's: "a.jpg:
+                // Access is denied".
+                .map(|e| crate::t!("{name}: {reason}", name = base_name(&e.path), reason = &e.error))
                 .collect::<Vec<_>>()
                 .join("\n");
             cx.emit(ExplorerEvent::Operation(OpNotice::QueueErrors {
@@ -119,5 +121,42 @@ impl Explorer {
         for id in touched {
             self.reload(Some(id), cx).detach();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::fake::explorer_on_disk;
+    use super::*;
+    use crate::testing;
+    use glint_core::queue::JobState;
+    use glint_model::i18n::{Language, speaking};
+    use gpui_kit::TestAppContext;
+
+    /// What each item failed with is one sentence of the interface's language, so the language puts its own
+    /// punctuation between the name and why. The two were joined with an English ": ".
+    #[gpui_kit::test]
+    fn what_an_item_failed_with_is_one_sentence_of_the_language(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (explorer, _disk, events) = explorer_on_disk(cx);
+        let job = JobView {
+            id: 1,
+            kind: JobKind::Copy,
+            sources: vec!["C:\\a\\one.txt".into()],
+            dest: "C:\\b".into(),
+            state: JobState::Done,
+            errors: vec![Failure {
+                path: "C:\\a\\one.txt".into(),
+                kind: FailureKind::NotDone,
+                error: "Access is denied".into(),
+            }],
+            ..JobView::default()
+        };
+        explorer.update(cx, |e, cx| speaking(Language::Pseudo, || e.job_finished(&job, cx)));
+        let detail = events.borrow().iter().find_map(|event| match event {
+            ExplorerEvent::Operation(OpNotice::QueueErrors { detail, .. }) => Some(detail.clone()),
+            _ => None,
+        });
+        assert_eq!(detail.as_deref(), Some("[one.txt: Access is denied ·]"));
     }
 }

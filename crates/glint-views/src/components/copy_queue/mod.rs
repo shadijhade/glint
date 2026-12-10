@@ -296,6 +296,14 @@ fn question_words(name: &str) -> (String, Range<usize>) {
     put_part(&t!("“{name}” is there already.", name = PART), name)
 }
 
+/// What an item that didn't go failed with, as one sentence with the item's name where the language puts it, and
+/// the name's range (drawn brighter than the reason).
+fn failure_words(name: &str, reason: &str) -> (String, Range<usize>) {
+    // For translators: an item a copy or move left out, then why, in Windows' words or Glint's: "a.jpg: Access is
+    // denied".
+    put_part(&t!("{name}: {reason}", name = PART, reason = reason), name)
+}
+
 impl CopyQueue {
     /// The job's title and its status line, with the whole route in a tooltip.
     fn job_words(
@@ -712,23 +720,28 @@ impl CopyQueue {
                 .gap(space(0.5))
                 .text_size(theme::size::XS)
                 .children(job.errors.iter().enumerate().map(|(i, e)| {
-                    let name = last_name(&e.path).to_string();
+                    let name = last_name(&e.path);
+                    let (said, name_at) = failure_words(&isolate(name.to_string()), &e.error);
                     let detail = SharedString::from(format!("{}\n{}", e.path, e.error));
                     row_start()
                         .id(("copy-queue-error", key * 4096 + i))
                         .role(Role::ListItem)
-                        .aria_label(format!("{name}: {}", e.error))
+                        .aria_label(failure_words(name, &e.error).0)
                         .test_support()
-                        .gap(space(1.))
                         .tooltip(move |window, cx| tooltip(detail.clone(), window, cx))
-                        .child(div().flex_none().text_color(t.foreground).child(isolate(name)))
                         .child(
                             div()
                                 .flex_1()
                                 .min_w_0()
                                 .truncate()
                                 .text_color(t.muted_foreground)
-                                .child(SharedString::from(format!(": {}", e.error))),
+                                .child(StyledText::new(said).with_highlights(vec![(
+                                    name_at,
+                                    HighlightStyle {
+                                        color: Some(t.foreground),
+                                        ..Default::default()
+                                    },
+                                )])),
                         )
                 }))
         });
