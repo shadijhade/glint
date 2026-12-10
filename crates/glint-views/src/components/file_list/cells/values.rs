@@ -4,8 +4,10 @@ use super::{
     AnyElement, FluentBuilder as _, FontWeight, GroupHeader, HighlightStyle, InteractiveElement as _, IntoElement as _,
     Logical as _, MediaCells, ParentElement as _, Pixels, ROW_HEIGHT, Role, SharedString,
     StatefulInteractiveElement as _, Styled as _, StyledText, TestSupportExt as _, Tokens, div, format_full_date,
-    format_size, i18n, isolate, nearest_f32, relative, rems, row_start, space, t, theme, tooltip_under,
+    format_size, i18n, isolate, nearest_f32, plural, relative, rems, row_start, space, t, theme, tooltip_under,
 };
+use crate::i18n::Separator;
+use glint_model::num::usize_from_u64;
 
 /// The date's title: the full date and time ("Deleted …" in the Recycle Bin).
 pub(super) fn full_date_title(modified: i64, recycled: bool) -> SharedString {
@@ -25,11 +27,7 @@ pub(super) fn hit_parts(
     t: &Tokens,
 ) -> (SharedString, AnyElement, SharedString) {
     if more > 0 {
-        let words = if more == 1 {
-            t!("1 more matching line")
-        } else {
-            t!("{n} more matching lines", n = more)
-        };
+        let words = more_lines(more);
         return (
             SharedString::default(),
             div()
@@ -99,18 +97,21 @@ pub(super) fn hit_text(hit: &crate::explorer::Hit, t: &Tokens) -> StyledText {
     StyledText::new(shown).with_highlights(ranges)
 }
 
+/// "1 more matching line", "3 more matching lines": what a file's last line says of the lines not listed.
+pub(super) fn more_lines(more: u32) -> SharedString {
+    plural(usize_from_u64(u64::from(more)), "more matching line").into()
+}
+
+/// How many items a header counts, and their size when it has one: "3 items · 2.0 KB", "1 item".
+pub(super) fn header_count(count: usize, size: Option<u64>) -> String {
+    let mut parts = vec![plural(count, "item")];
+    parts.extend(size.map(format_size));
+    i18n::join(&parts, Separator::Dot)
+}
+
 /// A group's header line: its name, how many items it has and their size.
 pub(super) fn group_header(header: &GroupHeader, index: usize, t: &Tokens) -> AnyElement {
-    let count = if header.count == 1 {
-        t!("{n} item", n = header.count)
-    } else {
-        t!("{n} items", n = header.count)
-    };
-    let counted = if header.size > 0 {
-        format!("{count} · {}", format_size(header.size))
-    } else {
-        count.to_string()
-    };
+    let counted = header_count(header.count, (header.size > 0).then_some(header.size));
     // Named groups, so a screen reader hears which kind the rows after one belong to.
     row_start()
         .id(("file-group", index))

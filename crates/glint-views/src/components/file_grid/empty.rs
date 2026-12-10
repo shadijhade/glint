@@ -5,7 +5,7 @@
 //! copies, worded and ordered the same.
 
 use crate::components::file_list::asks::add_gallery_folder;
-use crate::components::file_list::{calm, nothing_found_hint};
+use crate::components::file_list::{calm, no_differences_note, nothing_found_hint};
 use crate::explorer::{Explorer, FindError, NotSearched, TabId, Wider};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
@@ -410,10 +410,7 @@ fn no_match(centered: Centered, t: &theme::Tokens, tab: TabId, filter: &str, bin
 /// Compare panes shows only the differences, and there are none.
 fn no_differences(centered: Centered, t: &theme::Tokens, same: usize) -> AnyElement {
     let heading = t!("No differences in this pane");
-    let line = t!(
-        "All {n} items match the other pane.",
-        n = glint_model::format::format_count(same)
-    );
+    let line = no_differences_note(same);
     centered
         .aria_label(heading.clone())
         .aria_description(line.clone())

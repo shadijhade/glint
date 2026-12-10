@@ -13,7 +13,7 @@ use crate::{i18n, t};
 use glint_model::columns::ColumnId;
 use glint_model::entries::{CloudState, FileEntry, attr, cloud_state, is_hidden, is_locked};
 use glint_model::file_types::{kind_of, push_type_label, type_label};
-use glint_model::format::{format_count, format_date_shared, format_full_date, format_size, plural};
+use glint_model::format::{format_date_shared, format_full_date, format_size, plural};
 use glint_model::groups::GroupHeader;
 use glint_model::marks::{Label, Marks, comment_brief, shown};
 use glint_model::num::{nearest_f32, nearest_f64, saturating_u32};
@@ -31,7 +31,7 @@ use marks::{RowMarks, comment_cell, label_cell, note_mark, tags_cell};
 #[cfg(test)]
 pub(super) use marks::{chips_fit, first_line};
 pub(super) use marks::{describe_marked, row_marks};
-use values::{date_cell, group_header, hit_parts, said_cell, size_cell, taken_cell, text_cell};
+use values::{date_cell, group_header, header_count, hit_parts, said_cell, size_cell, taken_cell, text_cell};
 
 /// The height of a line, 1.875 rem (30 px at the usual size): a 28 px highlight with a pixel of air above and
 /// below, so rows selected together read as rows, not as one slab.
@@ -258,11 +258,7 @@ impl FileList {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let info: &InsideInfo = &frame.inside;
-        let items = if header.count == 1 {
-            t!("1 item")
-        } else {
-            t!("{n} items", n = format_count(header.count))
-        };
+        let items: SharedString = header_count(header.count, None).into();
         let in_comments = frame
             .rows
             .sections()

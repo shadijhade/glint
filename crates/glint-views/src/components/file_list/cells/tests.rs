@@ -147,6 +147,37 @@ fn the_inside_files_counts_take_their_languages_forms() {
     assert_eq!(english(12, 2), "12 lines in 2 files");
 }
 
+/// A header's count and a file's more line take the forms the interface's language has for a count, such as
+/// Arabic's for two, and a header sets its count and size apart with the language's separator.
+#[test]
+fn a_headers_count_and_the_more_line_take_their_languages_forms() {
+    use super::values::{header_count, more_lines};
+    use glint_model::i18n::{Language, speaking};
+    let _guard = crate::testing::lock();
+    let english = |count, size| speaking(Language::En, || header_count(count, size));
+    assert_eq!(english(1, None), "1 item");
+    assert_eq!(
+        english(1204, Some(2048)),
+        format!("1,204 items · {}", format_size(2048))
+    );
+    assert_eq!(speaking(Language::En, || more_lines(1)), "1 more matching line");
+    let (header, more, items, lines) = speaking(Language::Ar, || {
+        (
+            header_count(2, None),
+            more_lines(2),
+            plural(2, "item"),
+            plural(2, "more matching line"),
+        )
+    });
+    assert_eq!(header, items);
+    assert_eq!(more, lines.as_str());
+    // The pseudo-language words the catalog's "{line} · {part}" as "[{line} · {part} ·]".
+    let pseudo = speaking(Language::Pseudo, || {
+        (header_count(3, Some(2048)), plural(3, "item"), format_size(2048))
+    });
+    assert_eq!(pseudo.0, format!("[{} · {} ·]", pseudo.1, pseudo.2));
+}
+
 #[test]
 fn the_date_titles_are_made_for_the_tooltip_only() {
     assert_eq!(full_date_title(0, false), "");

@@ -6,6 +6,7 @@ use crate::kit::prelude::*;
 use crate::theme::Tokens;
 use crate::{i18n, state, t, theme};
 use glint_core::remote::smb::Trouble;
+use glint_model::format::plural;
 use glint_model::location::{Location, Place};
 use glint_model::paths::base_name;
 use std::time::{Duration, Instant};
@@ -369,10 +370,7 @@ impl FileList {
     fn no_differences_view(same: usize, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         // Compare panes with only the differences shown, and there are none.
         let heading = t!("No differences in this pane");
-        let note = t!(
-            "All {n} items match the other pane.",
-            n = glint_model::format::format_count(same)
-        );
+        let note = no_differences_note(same);
         centered(t, "file-list-no-differences")
             .role(Role::Status)
             .aria_label(heading.clone())
@@ -762,6 +760,16 @@ fn share_names(path: &str) -> (String, String) {
     (server, share)
 }
 
+/// What a pane that shows only the differences says when there are none: that its `same` items match the other pane.
+/// The grid says the same.
+pub(crate) fn no_differences_note(same: usize) -> SharedString {
+    if same == 1 {
+        t!("The item matches the other pane.")
+    } else {
+        t!("All {items} match the other pane.", items = plural(same, "item"))
+    }
+}
+
 /// What a search that found nothing says under its title, in whole sentences: what it left out, that hidden files
 /// weren't searched (unless they were) and, for a search by name, that filters work too. The grid says the same.
 pub(crate) fn nothing_found_hint(skipped: &[NotSearched], show_hidden: bool, flat: bool) -> String {
@@ -817,10 +825,24 @@ impl Waking {
 
 #[cfg(test)]
 mod tests {
-    use super::nothing_found_hint;
+    use super::{no_differences_note, nothing_found_hint};
     use crate::explorer::NotSearched;
     use crate::testing;
+    use glint_model::format::plural;
     use glint_model::i18n::{Language, speaking};
+
+    /// The note counts the matching items in the forms the interface's language has for a count, such as Arabic's
+    /// for two, and in the user's digit grouping.
+    #[test]
+    fn no_differences_counts_the_matching_items_in_the_languages_own_forms() {
+        let _guard = testing::lock();
+        let english = |same| speaking(Language::En, || no_differences_note(same));
+        assert_eq!(english(1), "The item matches the other pane.");
+        assert_eq!(english(4), "All 4 items match the other pane.");
+        assert_eq!(english(1204), "All 1,204 items match the other pane.");
+        let (said, two) = speaking(Language::Ar, || (no_differences_note(2), plural(2, "item")));
+        assert!(said.contains(&two), "{said}");
+    }
 
     #[test]
     fn a_fruitless_search_lists_what_it_skipped_as_one_list_in_the_interfaces_language() {
