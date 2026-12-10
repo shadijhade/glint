@@ -512,12 +512,14 @@ impl Read for ZipTail {
 
 impl Seek for ZipTail {
     fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
-        let pos = match to {
-            SeekFrom::Start(p) => Some(p),
-            SeekFrom::End(d) => self.len.checked_add_signed(d),
-            SeekFrom::Current(d) => self.pos.checked_add_signed(d),
+        let (pos, back) = match to {
+            SeekFrom::Start(p) => (Some(p), false),
+            SeekFrom::End(d) => (self.len.checked_add_signed(d), d < 0),
+            SeekFrom::Current(d) => (self.pos.checked_add_signed(d), d < 0),
         };
-        self.pos = pos.ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "seek out of range"))?;
+        // Only a damaged zip's records point before the start of the file or past what a file can hold.
+        let damage = if back { Damage::EndsEarly } else { Damage::PastAnyDisk };
+        self.pos = pos.ok_or_else(|| Failure::Damaged(damage).into_io())?;
         Ok(self.pos)
     }
 }
@@ -911,6 +913,29 @@ mod tests {
             tail.seek(to).unwrap();
             assert_eq!(tail.read(&mut buf).unwrap(), 0, "{to:?}");
         }
+        let _ = std::fs::remove_file(&path);
+    }
+
+    /// A seek that a damaged zip asks for before the start of the file, or past what a file can hold, fails as damage,
+    /// which is said in the interface's language. It failed with Glint's own English, shown as if Windows had said it.
+    #[test]
+    fn a_seek_out_of_the_file_is_damage() {
+        let path = std::env::temp_dir().join(format!("glint-zip-seek-{}.bin", std::process::id()));
+        std::fs::write(&path, b"0123456789").unwrap();
+        let mut tail = ZipTail::open(&path).unwrap();
+        let before = tail.seek(SeekFrom::End(-11)).unwrap_err();
+        assert!(
+            matches!(Failure::from_io(&before), Failure::Damaged(Damage::EndsEarly)),
+            "{before}"
+        );
+        tail.seek(SeekFrom::Start(u64::MAX)).unwrap();
+        let past = tail.seek(SeekFrom::Current(1)).unwrap_err();
+        assert!(
+            matches!(Failure::from_io(&past), Failure::Damaged(Damage::PastAnyDisk)),
+            "{past}"
+        );
+        // A seek that fails leaves the reader where it was.
+        assert_eq!(tail.stream_position().unwrap(), u64::MAX);
         let _ = std::fs::remove_file(&path);
     }
 

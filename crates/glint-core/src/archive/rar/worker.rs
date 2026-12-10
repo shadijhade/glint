@@ -10,6 +10,8 @@
 
 use super::super::{Damage, Failure};
 use super::unrar;
+use crate::said;
+use glint_model::english;
 use glint_win::job_objects::Job;
 use glint_win::security::lower_integrity;
 use serde::{Deserialize, Serialize};
@@ -157,6 +159,15 @@ pub(super) fn stopped() -> Failure {
     Failure::Damaged(Damage::UnrarStopped)
 }
 
+/// Why no worker could be started, in the interface's language around `error`'s words.
+fn not_started(error: &io::Error) -> Failure {
+    // For translators: {error} is why, in Windows' words.
+    Failure::Io(said(
+        english!("Glint couldn't start the process that reads RAR archives: {error}"),
+        &[("error", &error.to_string())],
+    ))
+}
+
 /// A worker, answering. Dropping it ends it and waits until it's gone, so the archive can then be moved or deleted.
 pub(super) struct Worker {
     /// What it says; closed before it's waited for.
@@ -190,7 +201,7 @@ impl Worker {
         let started = command().and_then(|command| Worker::process(command, ask));
         #[cfg(test)]
         let started = started.map(Worker::past_the_runner);
-        started.map_err(|e| Failure::Io(format!("Glint couldn't start the process that reads RAR archives: {e}")))
+        started.map_err(|e| not_started(&e))
     }
 
     /// Starts `command` as a worker in a job of its own, and asks it `ask`.
@@ -216,7 +227,12 @@ impl Worker {
         };
         let (Some(mut stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
             let _ = child.kill();
-            return Err(io::Error::other("the worker's pipes are missing"));
+            // For translators: why the process that reads RAR archives couldn't start, after "Glint couldn't start the
+            // process that reads RAR archives:".
+            return Err(io::Error::other(said(
+                english!("it has no pipes to answer through"),
+                &[],
+            )));
         };
         let worker = Worker::reading(stdout, Run::Process { child, _job: job });
         // Closing the pipe, as `stdin` drops, ends the ask.
@@ -395,6 +411,17 @@ pub(super) mod tests {
         let dir = std::env::temp_dir().join(format!("glint-rar-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    /// Why the process that reads RAR archives couldn't start is said in the interface's language, with Windows' words
+    /// in it as Windows gave them. The sentence was Glint's own English, shown as if Windows had said it.
+    #[test]
+    fn why_the_worker_couldnt_start_is_said_in_the_language() {
+        use glint_model::i18n::{Language, speaking};
+        let denied = io::Error::from_raw_os_error(5);
+        let said = speaking(Language::Pseudo, || not_started(&denied).to_string());
+        assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
+        assert!(said.contains(&denied.to_string()), "{said}");
     }
 
     #[test]
