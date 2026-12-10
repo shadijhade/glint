@@ -741,47 +741,26 @@ impl Updater {
     }
 
     /// At start: the setup program a run before downloaded and checked (checked again just now) is ready at once,
-    /// without the network. It was told about then; the header's button and Settings say it waits. A check that
-    /// answered first keeps its offer, which takes the file in place of downloading it again when it names the same
-    /// setup program. A file of another version or setup program is left for the next start to take back or clear away.
+    /// without the network. It was told about then; the header's button and Settings say it waits. A check's answer is
+    /// weighed against it afterwards, as start-up holds answers until then ([`Answers::Hold`]).
     fn restore(&mut self, record: ReadyRecord, path: PathBuf, cx: &mut Context<Self>) {
-        let installer = InstallerRef {
-            url: record.url,
-            signature: record.signature,
-        };
-        let Some(offer) = &mut self.offer else {
-            self.offer = Some(Offered {
-                available: Available {
-                    url: Available::release_page(&record.version),
-                    version: record.version,
-                    notes: None,
-                    installer: Some(installer),
-                },
-                stage: Stage::Ready(path),
-            });
-            self.install_if_untouched(cx);
-            return cx.notify();
-        };
-        let same = is_same(&offer.available.version, &record.version)
-            && offer.available.installer.as_ref() == Some(&installer);
-        if !same {
+        // Nothing is offered before this. An offer that came first some other way would keep its place, and the file
+        // would wait for the next start to take it back or clear it away.
+        if self.offer.is_some() {
             return;
         }
-        let by = match offer.stage {
-            Stage::Idle => By::Glint,
-            Stage::Downloading { job, .. } | Stage::Checking { job } => job.by,
-            Stage::Ready(_) | Stage::Launching { .. } => return,
-        };
-        offer.stage = Stage::Ready(path);
-        let version = offer.available.version.clone();
-        self.install_error = None;
-        // Its download stops, and the part it began goes. The file and `ready.json` are the ones kept.
-        let [part, ..] = download_files(&self.config.work_dir, &file_name(&installer.url));
-        self.take_back([part], cx);
-        if by == By::Person {
-            // What the person waits for is in.
-            return self.now_ready(version, by, cx);
-        }
+        self.offer = Some(Offered {
+            available: Available {
+                url: Available::release_page(&record.version),
+                version: record.version,
+                notes: None,
+                installer: Some(InstallerRef {
+                    url: record.url,
+                    signature: record.signature,
+                }),
+            },
+            stage: Stage::Ready(path),
+        });
         self.install_if_untouched(cx);
         cx.notify();
     }
@@ -1019,21 +998,15 @@ impl Updater {
     }
 
     /// Clears away what the offer `old` left: its download may no longer write, and its part, its checked file and
-    /// `ready.json` go.
+    /// `ready.json` are removed on a background thread, before any later download starts ([`Tickets`]).
     fn withdraw(&self, old: &Offered, cx: &mut Context<Self>) {
         if let Some(installer) = &old.available.installer {
             let name = file_name(&installer.url);
-            self.take_back(download_files(&self.config.work_dir, &name), cx);
+            self.tickets.void(download_files(&self.config.work_dir, &name));
+            let tickets = self.tickets.clone();
+            cx.background_spawn(async move { tickets.clear().iter().for_each(note_left) })
+                .detach();
         }
-    }
-
-    /// Takes back the download under way, which may no longer write, and removes `files` on a background thread,
-    /// before any later download starts ([`Tickets`]).
-    fn take_back(&self, files: impl IntoIterator<Item = PathBuf>, cx: &mut Context<Self>) {
-        self.tickets.void(files);
-        let tickets = self.tickets.clone();
-        cx.background_spawn(async move { tickets.clear().iter().for_each(note_left) })
-            .detach();
     }
 
     /// Whether the offered update can come in without asking: updates install by themselves, this is the setup
@@ -1166,7 +1139,7 @@ impl Updater {
                 stay.iter().for_each(note_left);
                 from
             });
-            // Taken back meanwhile (by a newer offer, or by the kept file of this release), so nothing is asked for.
+            // A newer offer took this one's place meanwhile, so nothing is asked for.
             let Some(from) = begun.await else {
                 return;
             };
