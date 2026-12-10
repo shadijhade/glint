@@ -3,6 +3,8 @@
 //! PATH; and opening a folder or a file in one, the way it takes one.
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::said;
+use glint_model::english;
 use glint_model::paths::into_text;
 use std::ffi::OsString;
 use std::io;
@@ -177,13 +179,13 @@ fn command_for(id: &str, exe: &Path, path: &Path, dir: bool, terminal_at: Option
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// The id names none of the programs Glint looks for.
-    #[error("No such program")]
+    #[error("{}", said(english!("Glint doesn't know that program."), &[]))]
     Unknown,
     /// The program is no longer where it was found. Holds its name.
-    #[error("{0} isn't installed anymore")]
+    #[error("{}", said(english!("{name} isn't installed anymore."), &[("name", *.0)]))]
     NotInstalled(&'static str),
     /// The program couldn't be started.
-    #[error("Couldn't start {name}: {error}")]
+    #[error("{}", said(english!("Couldn't start {name}: {error}"), &[("name", *.name), ("error", &.error.to_string())]))]
     Start {
         /// The program's name.
         name: &'static str,
@@ -306,5 +308,28 @@ mod tests {
         assert!(find(&[r"%SystemRoot%\no-such-program-here.exe"], "").is_none());
         // On the PATH, by its file name.
         assert!(find(&[], "cmd.exe").is_some() && find(&[], "").is_none());
+    }
+
+    /// Why an editor or a terminal didn't open something is said in the interface's language; the program's name
+    /// and Windows' words go in as they are.
+    #[test]
+    fn why_a_program_did_not_open_it_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let said = speaking(Language::Pseudo, || {
+            [
+                Error::Unknown,
+                Error::NotInstalled("Visual Studio Code"),
+                Error::Start {
+                    name: "Visual Studio Code",
+                    error: io::Error::other("Access is denied."),
+                },
+            ]
+            .map(|error| error.to_string())
+        });
+        for text in &said {
+            assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+        }
+        assert!(said[1].contains("Visual Studio Code"), "{}", said[1]);
+        assert!(said[2].contains("Access is denied."), "{}", said[2]);
     }
 }

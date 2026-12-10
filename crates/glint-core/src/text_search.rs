@@ -4,8 +4,9 @@
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::{self, State, Window};
 use crate::proc::Slot;
-use crate::{AppState, doctext, fsx, proc, spawn_named};
+use crate::{AppState, doctext, fsx, proc, said, spawn_named};
 use glint_model::cut::Cut;
+use glint_model::english;
 use glint_model::num::nearest_f64;
 use glint_model::store::MatchOptions;
 use std::io::{self, BufRead, BufReader, Read};
@@ -77,19 +78,23 @@ pub enum SearchError {
     #[error("cancelled")]
     Cancelled,
     /// The folder to search isn't there. Holds its path as resolved.
-    #[error("Can't find “{0}”. Check the folder path and try again.")]
+    #[error(
+        "{}",
+        said(english!("Can't find “{path}”. Check the folder path and try again."), &[("path", .0.as_str())])
+    )]
     NotFound(String),
     /// `rg.exe` was found but Windows couldn't start it.
-    #[error("Failed to start ripgrep: {0}")]
+    #[error("{}", said(english!("Couldn't start {name}: {error}"), &[("name", "ripgrep"), ("error", &.0.to_string())]))]
     StartRipgrep(io::Error),
     /// ripgrep started without a stdout pipe to read.
-    #[error("Failed to open stdout")]
+    #[error("{}", said(english!("Couldn't read what {name} printed."), &[("name", "ripgrep")]))]
     NoStdout,
-    /// ripgrep started without a stderr pipe to read.
-    #[error("Failed to open stderr")]
+    /// ripgrep started without a stderr pipe to read. Said as [`SearchError::NoStdout`] is: either way, ripgrep's
+    /// output can't be read.
+    #[error("{}", said(english!("Couldn't read what {name} printed."), &[("name", "ripgrep")]))]
     NoStderr,
     /// The thread that reads ripgrep's output couldn't be started.
-    #[error("Windows couldn't start the search's thread: {0}")]
+    #[error("{}", said(english!("Windows couldn't start the search's thread: {error}"), &[("error", &.0.to_string())]))]
     Thread(io::Error),
     /// The folder path couldn't be resolved.
     #[error(transparent)]
@@ -567,5 +572,30 @@ mod tests {
         let (start, end) = found.hits[0];
         assert_eq!(shown.cut(start..end), "needle");
         assert_eq!(found.line_number, Some(1));
+    }
+
+    /// Why a search inside files failed is said in the interface's language; the path and Windows' words go in as
+    /// they are, and a stop keeps its plain word, which the window says in its own.
+    #[test]
+    fn why_a_search_in_files_failed_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let said = speaking(Language::Pseudo, || {
+            [
+                SearchError::NotFound(r"C:\Gone".into()),
+                SearchError::StartRipgrep(io::Error::other("Access is denied.")),
+                SearchError::NoStdout,
+                SearchError::NoStderr,
+                SearchError::Thread(io::Error::other("Not enough memory resources are available.")),
+            ]
+            .map(|error| error.to_string())
+        });
+        for text in &said {
+            assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+        }
+        assert!(said[0].contains(r"“C:\Gone”"), "{}", said[0]);
+        assert_eq!(
+            speaking(Language::Pseudo, || SearchError::Cancelled.to_string()),
+            "cancelled"
+        );
     }
 }

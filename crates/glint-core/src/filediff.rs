@@ -4,7 +4,9 @@
 
 use crate::fsx::ms_since;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::said;
 use glint_model::cut::Cut;
+use glint_model::english;
 use glint_model::num::usize_from_u64;
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -25,7 +27,7 @@ const DIFFTASTIC_OUTPUT: usize = 8 << 20;
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// A file couldn't be opened.
-    #[error("Couldn't open {path}: {error}")]
+    #[error("{}", said(english!("Couldn't open {path}: {error}"), &[("path", .path.as_str()), ("error", &.error.to_string())]))]
     Open {
         /// The file's path.
         path: String,
@@ -897,5 +899,22 @@ mod tests {
             "the loop's body, on a line of its own on the left, is the same code"
         );
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Why a file couldn't be compared is said in the interface's language; its path and Windows' words go in as
+    /// they are.
+    #[test]
+    fn why_a_file_was_not_compared_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let open = Error::Open {
+            path: r"C:\a.txt".into(),
+            error: io::Error::other("Access is denied."),
+        };
+        let said = speaking(Language::Pseudo, || open.to_string());
+        assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
+        assert!(
+            said.contains(r"C:\a.txt") && said.contains("Access is denied."),
+            "{said}"
+        );
     }
 }

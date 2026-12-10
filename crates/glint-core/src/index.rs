@@ -234,7 +234,7 @@ pub enum BundledError {
     #[error(transparent)]
     OwnPath(io::Error),
     /// The service's executable isn't next to the app.
-    #[error("{exe} is missing next to the app; reinstall the app", exe = shadui_index::SERVICE_EXE)]
+    #[error("{}", crate::proc::missing(shadui_index::SERVICE_EXE))]
     Missing,
 }
 
@@ -511,5 +511,14 @@ mod tests {
         // Each comes without a path and closed, and a folder without its size.
         let rest: Vec<_> = listed.iter().map(|e| (e.path.is_none(), e.attrs, e.size)).collect();
         assert_eq!(rest, [(true, 0x20 | CLOSED, 0), (true, 0x20 | CLOSED, 1)]);
+    }
+
+    /// That the service's program is missing is said in the interface's language, by its name.
+    #[test]
+    fn a_missing_service_program_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let said = speaking(Language::Pseudo, || BundledError::Missing.to_string());
+        assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
+        assert!(said.contains(shadui_index::SERVICE_EXE), "{said}");
     }
 }

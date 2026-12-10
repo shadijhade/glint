@@ -6,17 +6,19 @@
 
 use crate::fsx::{self, expand_vars};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::said;
 use crate::shell::{self, WindowsError};
+use glint_model::english;
 use std::io;
 
 /// Why the kinds couldn't be listed, or a new file couldn't be made.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// The kind's entry has gone from the registry since the menu listed it.
-    #[error("Windows doesn't make this kind of file any more")]
+    #[error("{}", said(english!("Windows doesn't make this kind of file any more."), &[]))]
     NoSuchKind,
     /// The app that makes this kind couldn't be started.
-    #[error("Its app didn't start: {0}")]
+    #[error("{}", said(english!("Its app didn't start: {error}"), &[("error", &.0.to_string())]))]
     StartApp(WindowsError),
     /// The folder couldn't be used, or the file couldn't be made in it.
     #[error(transparent)]
@@ -435,5 +437,26 @@ mod tests {
             );
         }
         assert!(kinds.iter().all(|k| k.ext.starts_with('.') && !k.name.is_empty()));
+    }
+
+    /// Why a new file of a kind couldn't be made is said in the interface's language; Windows' words go in as Windows
+    /// gives them.
+    #[test]
+    fn why_a_new_file_was_not_made_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let said = speaking(Language::Pseudo, || {
+            [
+                Error::NoSuchKind,
+                Error::StartApp(WindowsError {
+                    code: windows::Win32::Foundation::E_FAIL,
+                    message: "Unspecified error".into(),
+                }),
+            ]
+            .map(|error| error.to_string())
+        });
+        for text in &said {
+            assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+        }
+        assert!(said[1].contains("Unspecified error"), "{}", said[1]);
     }
 }

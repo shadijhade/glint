@@ -9,9 +9,10 @@
 //! which on a junction removes the link only and on a real folder with anything in it fails; a folder that is not a
 //! reparse point is refused outright. A clone may have changed since it was made, so the app recycles it instead.
 
-use crate::fsx;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::shell::{self, WindowsError};
+use crate::{fsx, said};
+use glint_model::english;
 use glint_model::paths::into_text;
 use glint_win::shell::Shortcut;
 use std::ffi::OsStr;
@@ -26,7 +27,7 @@ const REPARSE_POINT: u32 = 0x400;
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// The item is a drive's root, which has no name to link by.
-    #[error("A drive can't be linked to")]
+    #[error("{}", said(english!("A drive can't be linked to."), &[]))]
     Drive,
     /// The item couldn't be read.
     #[error("{path}: {}", fsx::file_error(error))]
@@ -40,13 +41,16 @@ pub enum Error {
     #[error(transparent)]
     Name(#[from] fsx::Error),
     /// `mklink` couldn't be started.
-    #[error("Couldn't start mklink: {0}")]
+    #[error("{}", said(english!("Couldn't start {name}: {error}"), &[("name", "mklink"), ("error", &.0.to_string())]))]
     StartMklink(io::Error),
     /// Has what mklink printed.
-    #[error("This drive can't hold a junction (only NTFS and ReFS can), or Windows refused it: {0}")]
+    #[error(
+        "{}",
+        said(english!("This drive can't hold a junction (only NTFS and ReFS can), or Windows refused it: {said}"), &[("said", .0.as_str())])
+    )]
     Junction(String),
     /// The shell's shortcut object couldn't be made.
-    #[error("Windows can't make a shortcut: {0}")]
+    #[error("{}", said(english!("Windows can't make a shortcut: {error}"), &[("error", &.0.to_string())]))]
     NoShortcut(WindowsError),
     /// The shortcut couldn't be filled in or saved.
     #[error("{path}: {error}")]
@@ -501,5 +505,28 @@ mod tests {
         let report = make_links(&[dir.join("one.txt")], &dest);
         assert_eq!(report.made[0].kind, Kind::Hardlink);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Why a link couldn't be made is said in the interface's language; what mklink and Windows say goes in as they
+    /// say it.
+    #[test]
+    fn why_a_link_was_not_made_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let said = speaking(Language::Pseudo, || {
+            [
+                Error::Drive,
+                Error::StartMklink(io::Error::other("Access is denied.")),
+                Error::Junction("Local NTFS volumes are required to complete the operation.".into()),
+                Error::NoShortcut(WindowsError {
+                    code: windows::Win32::Foundation::E_FAIL,
+                    message: "Unspecified error".into(),
+                }),
+            ]
+            .map(|error| error.to_string())
+        });
+        for text in &said {
+            assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+        }
+        assert!(said[2].contains("Local NTFS volumes are required"), "{}", said[2]);
     }
 }

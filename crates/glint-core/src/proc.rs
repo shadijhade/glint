@@ -1,6 +1,8 @@
 //! The bundled command-line tools (`rg`, `fd`) and the processes they run as. It finds them, starts them in a job that
 //! ends them with Glint, and stops them.
 
+use crate::said;
+use glint_model::english;
 use glint_model::paths::into_text;
 use glint_win::job_objects::Job;
 use std::collections::HashMap;
@@ -156,8 +158,16 @@ fn helpers() -> Option<&'static Job> {
 
 /// A bundled tool that isn't anywhere [`locate`] looks.
 #[derive(Debug, thiserror::Error)]
-#[error("{0}.exe is missing next to the app; reinstall the app")]
+#[error("{}", missing(&[*.0, ".exe"].concat()))]
 pub struct Missing(&'static str);
+
+/// That `exe`, a program Glint brings, isn't next to the app.
+pub(crate) fn missing(exe: &str) -> String {
+    said(
+        english!("{exe} is missing next to the app; reinstall the app"),
+        &[("exe", exe)],
+    )
+}
 
 /// A bundled CLI tool (`rg`, `fd`), run without a console window. Start it with [`spawn_tool`].
 ///
@@ -396,5 +406,14 @@ mod tests {
             Some(bin.join("ffmpeg.exe"))
         );
         std::fs::remove_dir_all(&packages).unwrap();
+    }
+
+    /// A missing tool is said in the interface's language, by its program's name.
+    #[test]
+    fn a_missing_tool_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let said = speaking(Language::Pseudo, || Missing("rg").to_string());
+        assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
+        assert!(said.contains("rg.exe"), "{said}");
     }
 }

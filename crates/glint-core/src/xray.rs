@@ -3,6 +3,8 @@
 
 use crate::checksums::hex;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::said;
+use glint_model::english;
 use glint_model::paths::into_text;
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
@@ -65,13 +67,16 @@ pub enum Error {
     #[error("cancelled")]
     Cancelled,
     /// The stream name has a character that can't be part of one.
-    #[error("Invalid NTFS stream name.")]
+    #[error("{}", said(english!("That isn't a name an NTFS stream can have."), &[]))]
     BadName,
     /// The file has no stream of this name.
-    #[error("This file has no “:{0}” stream.")]
+    #[error("{}", said(english!("This file has no “:{name}” stream."), &[("name", .0.as_str())]))]
     NoStream(String),
     /// Windows refused to remove the stream.
-    #[error("Couldn't remove stream “:{name}”: {error}")]
+    #[error(
+        "{}",
+        said(english!("Couldn't remove the stream “:{name}”: {error}"), &[("name", .name.as_str()), ("error", &.error.to_string())])
+    )]
     Remove {
         /// The stream's name.
         name: String,
@@ -348,5 +353,29 @@ mod tests {
             assert!(zone_info(&path).is_none());
         }
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Why a file's stream couldn't be found or removed is said in the interface's language; the stream's name and
+    /// Windows' words go in as they are, and a stop keeps its plain word, which the window says in its own.
+    #[test]
+    fn why_a_stream_was_not_removed_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let said = speaking(Language::Pseudo, || {
+            [
+                Error::BadName,
+                Error::NoStream("Zone.Identifier".into()),
+                Error::Remove {
+                    name: "Zone.Identifier".into(),
+                    error: io::Error::other("Access is denied."),
+                },
+            ]
+            .map(|error| error.to_string())
+        });
+        for text in &said {
+            assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+        }
+        assert!(said[1].contains("“:Zone.Identifier”"), "{}", said[1]);
+        assert!(said[2].contains("Access is denied."), "{}", said[2]);
+        assert_eq!(speaking(Language::Pseudo, || Error::Cancelled.to_string()), "cancelled");
     }
 }

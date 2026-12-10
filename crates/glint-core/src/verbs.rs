@@ -10,6 +10,8 @@
 
 use crate::host::AppHandle;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::said;
+use glint_model::english;
 use std::io;
 
 /// How File Explorer's entries stand, as whether this copy may change them and which are on.
@@ -38,10 +40,10 @@ pub struct Entries {
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// This copy wasn't installed by the setup program or Scoop.
-    #[error("Only a copy installed with the setup program or Scoop can do this.")]
+    #[error("{}", said(english!("Only a copy installed with the setup program or Scoop can do this."), &[]))]
     NotInstalled,
     /// The path of the running exe couldn't be read.
-    #[error("Can't tell where the app is")]
+    #[error("{}", said(english!("Glint can't tell where its program is."), &[]))]
     NoExe,
     /// An entry couldn't be read or changed in the registry.
     #[error(transparent)]
@@ -1041,6 +1043,18 @@ mod imp {
             assert_eq!(registry::get_string(&folders, "").as_deref(), Some("ThirdApp"));
             assert!(!registry::exists(&verbs.key(FOLDERS)));
             assert!(!registry::exists(&verbs.explore_key()));
+        }
+
+        /// Why the folder and Explore verbs couldn't be set is said in the interface's language.
+        #[test]
+        fn why_the_verbs_were_not_set_is_said_in_the_interfaces_language() {
+            use glint_model::i18n::{Language, speaking};
+            let said = speaking(Language::Pseudo, || {
+                [Error::NotInstalled, Error::NoExe].map(|error| error.to_string())
+            });
+            for text in &said {
+                assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+            }
         }
     }
 }

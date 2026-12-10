@@ -7,6 +7,8 @@ use crate::archive::Failure;
 use crate::fsx::ms_since;
 use crate::host::State;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::said;
+use glint_model::english;
 use glint_model::num::nearest_f32;
 use serde::{Deserialize, Serialize};
 use std::ffi::OsStr;
@@ -25,16 +27,19 @@ pub enum Error {
     #[error("not indexed")]
     NotIndexed,
     /// Glint's own exe, which runs the measuring worker, couldn't be found.
-    #[error("Glint can't find its own program to measure with: {0}")]
+    #[error(
+        "{}",
+        said(english!("Glint can't find its own program to measure with: {error}"), &[("error", &.0.to_string())])
+    )]
     NoProgram(io::Error),
     /// The measuring worker couldn't be started.
-    #[error("Couldn't start measuring: {0}")]
+    #[error("{}", said(english!("Couldn't start measuring: {error}"), &[("error", &.0.to_string())]))]
     Start(io::Error),
     /// The worker started without a stdout pipe to read.
-    #[error("Couldn't read the sizes")]
+    #[error("{}", said(english!("Couldn't read the sizes."), &[]))]
     NoOutput,
     /// The worker's output isn't the tree it should write.
-    #[error("Unexpected sizes from the worker: {0}")]
+    #[error("{}", said(english!("The sizes measured couldn't be read: {error}"), &[("error", &.0.to_string())]))]
     Unexpected(serde_json::Error),
     /// A folder in an archive.
     #[error(transparent)]
@@ -452,5 +457,27 @@ mod tests {
         let command = worker_command(2, 0.0, &[r"C:\a b"]).unwrap();
         let given: Vec<String> = command.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
         assert_eq!(given, [WORKER_ARG, "2", "0", "--", r"C:\a b"]);
+    }
+
+    /// Why folder sizes couldn't be measured is said in the interface's language; Windows' words go in as Windows
+    /// gives them, and a stop keeps its plain word, which the window says in its own.
+    #[test]
+    fn why_sizes_were_not_measured_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let bad = || serde_json::from_str::<u8>("x").unwrap_err();
+        let said = speaking(Language::Pseudo, || {
+            [
+                Error::NoProgram(io::Error::other("Access is denied.")),
+                Error::Start(io::Error::other("Access is denied.")),
+                Error::NoOutput,
+                Error::Unexpected(bad()),
+            ]
+            .map(|error| error.to_string())
+        });
+        for text in &said {
+            assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+        }
+        assert!(said[0].contains("Access is denied."), "{}", said[0]);
+        assert_eq!(speaking(Language::Pseudo, || Error::Cancelled.to_string()), "cancelled");
     }
 }
