@@ -411,6 +411,10 @@ fn marks_files() -> Vec<Vec<u8>> {
     };
     let marks = HashMap::from([(40, marked("Red", "work\nhome", "")), (41, marked("", "", "né"))]);
     let far = HashSet::from([41, 99]);
+    let with = snapshot::Pair {
+        next_usn: 4096,
+        saved_at: 1_700_000_000_000,
+    };
     let mut tags = b"GLINTTAG".to_vec();
     tags.extend(2u64.to_le_bytes());
     for (n, text) in [(40u32, "work\nhome"), (41, "é")] {
@@ -418,10 +422,14 @@ fn marks_files() -> Vec<Vec<u8>> {
         tags.extend(u32::try_from(text.len()).unwrap().to_le_bytes());
         tags.extend(text.as_bytes());
     }
+    let paired = crate::engine::encode_marks(&marks, &far, with);
+    // The form 0.17 to 0.21 wrote has form 1 and no snapshot before the count.
+    let unpaired = [b"GLINTMRK".as_slice(), &1u32.to_le_bytes(), &paired[28..]].concat();
     vec![
-        crate::engine::encode_marks(&marks, &far),
-        crate::engine::encode_marks(&HashMap::new(), &HashSet::default()),
+        paired,
+        crate::engine::encode_marks(&HashMap::new(), &HashSet::default(), with),
         tags,
+        unpaired,
     ]
 }
 
@@ -536,9 +544,12 @@ fn the_seeds_say_what_they_are_meant_to() {
         for bytes in ids_files() {
             assert!(crate::refs::Ids::decode(&bytes).is_some());
         }
-        assert!(
-            crate::engine::read_marks(&marks_files()[0]).is_some_and(|(marks, far)| marks.len() == 2 && far.len() == 2)
-        );
+        for (at, paired) in [(0, true), (3, false)] {
+            assert!(
+                crate::engine::read_marks(&marks_files()[at])
+                    .is_ok_and(|read| read.marks.len() == 2 && read.far.len() == 2 && read.with.is_some() == paired)
+            );
+        }
         assert_eq!(crate::engine::read_tags(&marks_files()[2]).len(), 2);
         assert_eq!(crate::far::walk_listing(&streams()[1]), [true, false, true]);
         assert_eq!(&*crate::far::collect(&mut Streams(&streams()[0])).label, "Red");

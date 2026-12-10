@@ -60,10 +60,10 @@ pub struct Meta {
     pub lossy_names: bool,
 }
 
-/// Which snapshot a file of ids goes with: the journal position the snapshot is current to, and when it was saved.
-/// The two files are written one after the other, and a crash between them, or a save of one that fails, leaves a
-/// pair that doesn't go together, whose numbers may have gone to other files since: such ids are refused, and the
-/// drive is read again.
+/// Which snapshot a file saved beside it (ReFS's record ids, the marks) goes with: the journal position the snapshot is
+/// current to, and when it was saved. The files are written one after the other, and a crash between them, or a save
+/// of one that fails, leaves files that don't go together, whose record numbers may have gone to other files since.
+/// Such a file is refused, and the drive is read again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Pair {
     pub(crate) next_usn: i64,
@@ -241,7 +241,7 @@ pub fn write(path: &Path, tree: &Tree, meta: &Meta) -> io::Result<Written> {
     })
 }
 
-/// Why a file saved by the service, such as a snapshot or a drive's history, can't be used.
+/// Why a file saved by the service, such as a snapshot, the marks beside it or a drive's history, can't be used.
 #[derive(Debug, thiserror::Error)]
 pub enum LoadError {
     /// The file can't be read.
@@ -259,6 +259,9 @@ pub enum LoadError {
     /// The checksum is valid, but the contents can't be followed safely.
     #[error("{0}")]
     Damaged(&'static str),
+    /// The file was saved beside another snapshot than the one it is read with.
+    #[error("it was saved with another snapshot")]
+    OtherSnapshot,
 }
 
 /// Reads the snapshot saved at `path`.

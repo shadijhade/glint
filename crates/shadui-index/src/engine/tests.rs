@@ -1,7 +1,7 @@
 //! Tests of the engine module.
 
 use super::follow::set_aside;
-use super::marks::{load_marks, load_tags, remove_stale_tags, save_marks, write_marks};
+use super::marks::{put_marks, remove_stale_tags, save_marks, write_marks};
 use super::queries::split_drive;
 use super::stop::{Woken, poke_bit};
 use super::watch::{Idle, JournalWait, Watch};
@@ -9,12 +9,13 @@ use super::*;
 use crate::proto::{
     self, FRAME_HITS, GrowthSummary, Message, NEW, SearchAnswer, SearchMatching, SearchRequest, UsageRequest, WRITTEN,
 };
-use crate::snapshot::Meta;
+use crate::snapshot::{self, LoadError, Meta};
 use crate::tree::{Marked, ROOT};
 use crate::volume::Journal;
 use crate::wtf8::{self, Wtf8Buf};
 use std::collections::{HashMap, HashSet};
 use std::io;
+use std::path::Path;
 use std::sync::{Condvar, PoisonError};
 
 mod watch;
@@ -170,14 +171,87 @@ fn sample_marks() -> (HashMap<u32, Marked>, HashSet<u32>) {
     (marks, HashSet::from([41, 77]))
 }
 
+/// The snapshot the marks files of these tests go with.
+const SAVED_WITH: Meta = Meta {
+    volume_serial: 7,
+    journal_id: 9,
+    next_usn: 4096,
+    saved_at: 1_700_000_000_000,
+    lossy_names: false,
+};
+
+/// Puts the marks saved beside the snapshot at `snapshot`, which `meta` describes, into an empty index.
+///
+/// # Errors
+///
+/// As [`put_marks`].
+fn marks_beside(snapshot: &Path, meta: &Meta) -> Result<(HashMap<u32, Marked>, HashSet<u32>), LoadError> {
+    let mut tree = Tree::default();
+    put_marks(&mut tree, snapshot, meta)?;
+    Ok((tree.marks, tree.far))
+}
+
 #[test]
 fn marks_saved_beside_a_snapshot_come_back_the_same_the_far_ones_too() {
     let dir = marks_dir("roundtrip");
     let (marks, far) = sample_marks();
-    let file = dir.join("C.marks");
-    save_marks(&file, &marks, &far).unwrap();
-    assert_eq!(load_marks(&file), (marks, far));
+    let snapshot = dir.join("C.idx");
+    save_marks(&dir.join("C.marks"), &marks, &far, (&SAVED_WITH).into()).unwrap();
+    assert_eq!(marks_beside(&snapshot, &SAVED_WITH).unwrap(), (marks, far));
     assert!(!dir.join("C.marks.tmp").exists());
+    crate::remove_test_files(&dir);
+}
+
+/// Marks saved with another snapshot are those of the files that had the record numbers then, which may be other
+/// files' now. They are never put on the snapshot's records, and the drive is read again instead.
+#[test]
+fn marks_saved_with_another_snapshot_are_not_put_on_its_records() {
+    let dir = marks_dir("other-snapshot");
+    let (marks, far) = sample_marks();
+    let snapshot = dir.join("C.idx");
+    save_marks(&dir.join("C.marks"), &marks, &far, (&SAVED_WITH).into()).unwrap();
+    // Saved before the snapshot was, or after it, with a crash or a failed save between the two.
+    for other in [
+        Meta {
+            saved_at: SAVED_WITH.saved_at + 1,
+            ..SAVED_WITH
+        },
+        Meta {
+            next_usn: SAVED_WITH.next_usn - 8,
+            ..SAVED_WITH
+        },
+    ] {
+        assert!(matches!(marks_beside(&snapshot, &other), Err(LoadError::OtherSnapshot)));
+    }
+    assert_eq!(marks_beside(&snapshot, &SAVED_WITH).unwrap(), (marks, far));
+    crate::remove_test_files(&dir);
+}
+
+/// The form 0.17 to 0.21 wrote names no snapshot. It is read as it always was, whatever snapshot is beside it, and
+/// the next save writes the form that names one.
+#[test]
+fn a_marks_file_in_the_form_before_still_loads() {
+    let dir = marks_dir("form-1");
+    let mut old = b"GLINTMRK".to_vec();
+    old.extend(1u32.to_le_bytes());
+    old.extend(1u64.to_le_bytes());
+    old.extend(40u32.to_le_bytes());
+    for text in ["Red", "work\nhome", ""] {
+        old.extend(u32::try_from(text.len()).unwrap().to_le_bytes());
+        old.extend(text.as_bytes());
+    }
+    old.extend(1u64.to_le_bytes());
+    old.extend(41u32.to_le_bytes());
+    fs::write(dir.join("C.marks"), old).unwrap();
+    let marked = Marked {
+        label: "Red".into(),
+        tags: "work\nhome".into(),
+        comment: "".into(),
+    };
+    let expected = (HashMap::from([(40, marked)]), HashSet::from([41]));
+    assert_eq!(marks_beside(&dir.join("C.idx"), &SAVED_WITH).unwrap(), expected);
+    let written = encode_marks(&expected.0, &expected.1, (&SAVED_WITH).into());
+    assert_eq!(written[8..12], 2u32.to_le_bytes());
     crate::remove_test_files(&dir);
 }
 
@@ -191,61 +265,83 @@ fn a_tags_file_as_0_16_wrote_it_is_read_when_there_is_no_marks_file_and_goes_onc
     old.extend_from_slice(&3u32.to_le_bytes());
     old.extend_from_slice(b"a\nb");
     fs::write(dir.join("C.tags"), old).unwrap();
-    // What a snapshot's load does: the marks if there are any, else the old tags.
-    let old = load_tags(&dir.join("C.tags"));
-    assert_eq!(old.get(&7).map(|t| &**t), Some("a\nb"));
-    assert!(!dir.join("C.marks").exists());
-    let marks: HashMap<u32, Marked> = old
-        .into_iter()
-        .map(|(n, tags)| {
-            (
-                n,
-                Marked {
-                    tags,
-                    ..Default::default()
-                },
-            )
-        })
-        .collect();
-    assert_eq!(
-        marks[&7],
-        Marked {
-            tags: "a\nb".into(),
-            ..Default::default()
-        }
-    );
-    save_marks(&dir.join("C.marks"), &marks, &HashSet::new()).unwrap();
+    let snapshot = dir.join("C.idx");
+    let (marks, far) = marks_beside(&snapshot, &SAVED_WITH).unwrap();
+    let tagged = Marked {
+        tags: "a\nb".into(),
+        ..Default::default()
+    };
+    assert_eq!((&marks, &far), (&HashMap::from([(7, tagged)]), &HashSet::new()));
+    save_marks(&dir.join("C.marks"), &marks, &far, (&SAVED_WITH).into()).unwrap();
     assert!(!dir.join("C.tags").exists());
-    assert_eq!(load_marks(&dir.join("C.marks")).0, marks);
+    assert_eq!(marks_beside(&snapshot, &SAVED_WITH).unwrap(), (marks, far));
     crate::remove_test_files(&dir);
 }
 
+/// A marks file that doesn't read would lose marks. It is refused, so the snapshot beside it isn't used either.
 #[test]
-fn a_damaged_marks_file_is_no_marks_and_no_panic() {
+fn a_damaged_marks_file_is_refused_and_no_panic() {
     let dir = marks_dir("damaged");
     let (marks, far) = sample_marks();
     let file = dir.join("C.marks");
-    save_marks(&file, &marks, &far).unwrap();
+    save_marks(&file, &marks, &far, (&SAVED_WITH).into()).unwrap();
     let good = fs::read(&file).unwrap();
     for cut in 0..good.len() {
-        assert!(read_marks(&good[..cut]).is_none(), "cut at {cut}");
+        assert!(read_marks(&good[..cut]).is_err(), "cut at {cut}");
     }
-    assert!(read_marks(&good).is_some());
+    assert!(read_marks(&good).is_ok());
     let mut bad = good.clone();
     bad[..8].copy_from_slice(b"GLINTXXX");
-    assert!(read_marks(&bad).is_none());
+    assert!(matches!(read_marks(&bad), Err(LoadError::Format)));
     let mut bad = good.clone();
-    bad[8..12].copy_from_slice(&2u32.to_le_bytes());
-    assert!(read_marks(&bad).is_none());
+    bad[8..12].copy_from_slice(&3u32.to_le_bytes());
+    assert!(matches!(read_marks(&bad), Err(LoadError::Format)));
+    // The count of records, after the snapshot the file goes with.
     let mut bad = good.clone();
-    bad[12..20].copy_from_slice(&u64::MAX.to_le_bytes());
-    assert!(read_marks(&bad).is_none());
+    bad[28..36].copy_from_slice(&u64::MAX.to_le_bytes());
+    assert!(matches!(read_marks(&bad), Err(LoadError::Damaged(_))));
+    let mut longer = good.clone();
+    longer.push(0);
+    assert!(matches!(read_marks(&longer), Err(LoadError::Damaged(_))));
     // The first record's label length (after its number).
     let mut bad = good.clone();
-    bad[24..28].copy_from_slice(&u32::MAX.to_le_bytes());
-    assert!(read_marks(&bad).is_none());
+    bad[40..44].copy_from_slice(&u32::MAX.to_le_bytes());
+    assert!(matches!(read_marks(&bad), Err(LoadError::Damaged(_))));
     fs::write(&file, &bad).unwrap();
-    assert_eq!(load_marks(&file), Default::default());
+    assert!(matches!(
+        marks_beside(&dir.join("C.idx"), &SAVED_WITH),
+        Err(LoadError::Damaged(_))
+    ));
+    crate::remove_test_files(&dir);
+}
+
+/// A snapshot goes in place only once its marks have. Beside the marks of an older snapshot, or none, it would lose
+/// marks or put them on the files that took their record numbers; so when the marks can't be saved, the snapshot and
+/// the marks from before stay, and go together.
+#[test]
+fn a_snapshot_is_saved_only_once_its_marks_are() {
+    let dir = marks_dir("put-in-place");
+    let engine = marked_engine();
+    let slot = engine.slots.read().unwrap()[0].clone();
+    let tree = slot.tree.read().unwrap();
+    let path = dir.join("T.idx");
+    let save = |meta: &Meta| {
+        let marks = encode_marks(&tree.marks, &tree.far, meta.into());
+        engine.put_in_place('T', &path, snapshot::write(&path, &tree, meta), &marks, Instant::now());
+    };
+    save(&SAVED_WITH);
+    // A folder holds the marks file's temporary name, so it can't be written now.
+    fs::create_dir(dir.join("T.marks.tmp")).unwrap();
+    save(&Meta {
+        next_usn: SAVED_WITH.next_usn + 100,
+        saved_at: SAVED_WITH.saved_at + 1,
+        ..SAVED_WITH
+    });
+    let (mut loaded, meta) = snapshot::load(&path).unwrap();
+    assert_eq!(meta, SAVED_WITH);
+    put_marks(&mut loaded, &path, &meta).unwrap();
+    assert_eq!(loaded.marks, tree.marks);
+    assert!(!loaded.marks.is_empty());
     crate::remove_test_files(&dir);
 }
 

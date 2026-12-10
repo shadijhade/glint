@@ -1,7 +1,7 @@
 //! Builds a drive's index from its snapshot or by reading the disk, and keeps it current from the change
 //! journal. Covers the replay, periodic snapshots, and restarts after a failure.
 
-use super::marks::{encode_marks, load_marks, load_tags, remove_stale_tags, write_marks};
+use super::marks::{encode_marks, put_marks, remove_stale_tags, write_marks};
 use super::watch::{Idle, Watch};
 use super::{Engine, RETRY_AFTER_PANIC, Slot, UNREADABLE_EVERY, local_day, ms, now_ms};
 use crate::filetime;
@@ -9,10 +9,9 @@ use crate::growth::Growth;
 use crate::history::{self, Paths};
 use crate::proto::{VolumeSource, VolumeState, VolumeStatus};
 use crate::snapshot::{self, Meta};
-use crate::tree::{self, Marked, ROOT, Rec, Tree};
+use crate::tree::{self, ROOT, Rec, Tree};
 use crate::usn;
 use crate::volume::{Journal, JournalError, Volume};
-use std::collections::HashSet;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -528,27 +527,13 @@ impl Engine {
             return (None, tree.growth);
         }
         let mut tree = tree;
-        // Marks are kept beside the snapshot. An older snapshot has none, so they return as their files
-        // change or at the next disk read. Version 0.16 kept only tags, in `.tags`.
-        let marks = path.with_extension("marks");
-        (tree.marks, tree.far) = if marks.exists() {
-            load_marks(&marks)
-        } else {
-            let old = load_tags(&path.with_extension("tags"));
-            let marks = old
-                .into_iter()
-                .map(|(n, tags)| {
-                    (
-                        n,
-                        Marked {
-                            tags,
-                            ..Default::default()
-                        },
-                    )
-                })
-                .collect();
-            (marks, HashSet::new())
-        };
+        // Marks saved with another snapshot are those of the files that had the record numbers then, and a marks
+        // file that can't be read would lose marks. The drive is read again instead, with every mark on it.
+        if let Err(e) = put_marks(&mut tree, path, &meta) {
+            self.log
+                .line(&format!("{letter}: the marks beside the snapshot can't be used ({e})"));
+            return (None, tree.growth);
+        }
         self.log
             .line(&format!("{letter}: loaded the snapshot in {:.0} ms", ms(started)));
         (Some((tree, meta)), Growth::default())
@@ -587,30 +572,12 @@ impl Engine {
         // so journal writes and searches queued behind don't wait on disk I/O.
         let (marks_bytes, written) = {
             let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
-            let marks = encode_marks(&tree.marks, &tree.far);
+            let marks = encode_marks(&tree.marks, &tree.far, (&meta).into());
             let written = snapshot::write(path, &tree, &meta);
             (marks, written)
         };
         drop(saving);
-        let marks_path = path.with_extension("marks");
-        match write_marks(&marks_path, &marks_bytes) {
-            Ok(()) => {
-                if let Err(e) = remove_stale_tags(&marks_path) {
-                    self.log
-                        .line(&format!("{}: couldn't remove the old tags file: {e}", slot.letter));
-                }
-            }
-            Err(e) => self.log.line(&format!("{}: couldn't save the marks: {e}", slot.letter)),
-        }
-        let saved = written.and_then(snapshot::Written::finish);
-        match saved {
-            Ok(()) => self
-                .log
-                .line(&format!("{}: saved the snapshot in {:.0} ms", slot.letter, ms(started))),
-            Err(e) => self
-                .log
-                .line(&format!("{}: couldn't save the snapshot: {e}", slot.letter)),
-        }
+        self.put_in_place(slot.letter, path, written, &marks_bytes, started);
         let hist_bytes = {
             let history = slot.history.lock().unwrap_or_else(PoisonError::into_inner);
             history::encode(&history)
@@ -618,6 +585,44 @@ impl Engine {
         if let Err(e) = history::write_encoded(&path.with_extension("hist"), &hist_bytes) {
             self.log
                 .line(&format!("{}: couldn't save the history: {e}", slot.letter));
+        }
+    }
+
+    /// Puts the snapshot `written` at `path` only once the marks that go with it, `marks`, are saved beside it. A
+    /// snapshot beside older marks, or none, would lose marks or put them on the files that took their record numbers
+    /// since. When either can't be saved, the snapshot and the marks from before stay. `started` is when the save
+    /// began, for the log.
+    pub(super) fn put_in_place(
+        &self,
+        letter: char,
+        path: &Path,
+        written: io::Result<snapshot::Written>,
+        marks: &[u8],
+        started: Instant,
+    ) {
+        let written = match written {
+            Ok(written) => written,
+            Err(e) => {
+                self.log.line(&format!("{letter}: couldn't save the snapshot: {e}"));
+                return;
+            }
+        };
+        let marks_path = path.with_extension("marks");
+        if let Err(e) = write_marks(&marks_path, marks) {
+            self.log.line(&format!(
+                "{letter}: couldn't save the marks, so the snapshot wasn't saved either: {e}"
+            ));
+            return;
+        }
+        if let Err(e) = remove_stale_tags(&marks_path) {
+            self.log
+                .line(&format!("{letter}: couldn't remove the old tags file: {e}"));
+        }
+        match written.finish() {
+            Ok(()) => self
+                .log
+                .line(&format!("{letter}: saved the snapshot in {:.0} ms", ms(started))),
+            Err(e) => self.log.line(&format!("{letter}: couldn't save the snapshot: {e}")),
         }
     }
 

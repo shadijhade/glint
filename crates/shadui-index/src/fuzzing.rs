@@ -324,9 +324,9 @@ pub fn history_file(data: &[u8]) {
 /// If more marks or far numbers come out of the file than its length can hold.
 #[cfg(windows)]
 pub fn marks_file(data: &[u8]) {
-    if let Some((marks, far)) = crate::engine::read_marks(data) {
+    if let Ok(read) = crate::engine::read_marks(data) {
         // A record takes at least 16 bytes of the file and a far number 4.
-        assert!(marks.len() <= data.len() / 16 && far.len() <= data.len() / 4);
+        assert!(read.marks.len() <= data.len() / 16 && read.far.len() <= data.len() / 4);
     }
     let _ = crate::engine::read_tags(data);
 }
