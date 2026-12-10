@@ -43,8 +43,8 @@ enum JobError<E> {
     /// The work folder couldn't be made.
     #[error(transparent)]
     Folder(io::Error),
-    /// The action's own code failed, and says why.
-    #[error("{0}")]
+    /// The action's own code failed: its error, which says why in the interface's language ([`run`]).
+    #[error(transparent)]
     Make(E),
     /// The action's code ended without making anything.
     #[error("{}", said(english!("Nothing was made"), &[]))]
@@ -85,9 +85,14 @@ pub enum ToolError {
     /// The tool's output pipe wasn't there. Holds the tool's name.
     #[error("{}", said(english!("{name} has no output"), &[("name", .0.as_str())]))]
     NoOutput(String),
-    /// The last lines it printed.
-    #[error("{0}")]
-    Said(String),
+    /// The tool ended with a failure, and the last lines it printed say why.
+    #[error("{}", said(english!("{name} stopped: {words}"), &[("name", .name.as_str()), ("words", .words.as_str())]))]
+    Said {
+        /// The tool's name.
+        name: String,
+        /// The last lines it printed, as it printed them.
+        words: String,
+    },
     /// The tool ended with a failure code and printed nothing more to say why.
     #[error("{}", said(english!("{name} stopped with exit code {code}"), &[("name", .name.as_str()), ("code", &.code.to_string())]))]
     Exit {
@@ -264,7 +269,8 @@ pub struct Batch<'a> {
 }
 
 /// Runs `jobs` as `batch` says, each made by `make(job, part, work)` into `work` (a folder of its own; `part`
-/// reports how far the job is), then placed as `output` says.
+/// reports how far the job is), then placed as `output` says. Why a job failed goes in the report as `make`'s error
+/// says it, so `E` says it in the interface's language.
 ///
 /// # Errors
 ///
@@ -571,7 +577,10 @@ pub fn run_tool(
                 code: status.code().unwrap_or(-1),
             }
         } else {
-            ToolError::Said(tail)
+            ToolError::Said {
+                name: name.to_string(),
+                words: tail,
+            }
         });
     }
     Ok(())
@@ -717,7 +726,10 @@ mod tests {
         let err = run_tool(command, "cmd", &stop, |l| lines.push(l.to_string()))
             .err()
             .unwrap();
-        assert!(matches!(&err, ToolError::Said(said) if said.contains("oops")), "{err}");
+        assert!(
+            matches!(&err, ToolError::Said { name, words } if name == "cmd" && words.contains("oops")),
+            "{err}"
+        );
         assert_eq!(lines, ["first "]);
 
         let run = |program: &str, args: &[&str], stop| {
@@ -733,7 +745,8 @@ mod tests {
     }
 
     /// Why an action couldn't start, why a job made nothing and why its tool failed are said in the interface's
-    /// language. What the tool printed and Windows' words go in as they were given.
+    /// language. What the tool printed and Windows' words go in as they were given, inside a sentence of the
+    /// catalog's that names the tool.
     #[test]
     fn why_an_action_failed_is_said_in_the_interfaces_language() {
         use glint_model::i18n::{Language, speaking};
@@ -767,10 +780,19 @@ mod tests {
         for text in said {
             assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
         }
-        let printed = ToolError::Said("Invalid data found when processing input".into());
+        let printed = ToolError::Said {
+            name: "FFmpeg".into(),
+            words: "Invalid data found when processing input".into(),
+        };
+        let said = speaking(Language::Pseudo, || printed.to_string());
+        assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
+        assert!(
+            said.contains("FFmpeg") && said.contains("Invalid data found when processing input"),
+            "{said}"
+        );
         assert_eq!(
-            speaking(Language::Pseudo, || printed.to_string()),
-            "Invalid data found when processing input"
+            speaking(Language::En, || printed.to_string()),
+            "FFmpeg stopped: Invalid data found when processing input"
         );
         assert_eq!(
             speaking(Language::Pseudo, || ToolError::Cancelled.to_string()),

@@ -36,13 +36,10 @@ pub enum Error {
     /// `ffmpeg.exe` was found but Windows couldn't start it.
     #[error("{}", said(english!("Couldn't start {name}: {error}"), &[("name", "FFmpeg"), ("error", &.0.to_string())]))]
     StartFfmpeg(io::Error),
-    /// The last line ffprobe printed.
-    #[error("{0}")]
-    Ffprobe(String),
     /// FFmpeg isn't installed or can't be found.
     #[error(transparent)]
     Tool(#[from] tools::Error),
-    /// ffmpeg ran and failed, or was stopped.
+    /// FFmpeg or ffprobe ran and failed, or FFmpeg was stopped.
     #[error(transparent)]
     Run(#[from] ToolError),
     /// A file couldn't be read or written.
@@ -130,9 +127,20 @@ pub fn probe(path: &Path) -> Result<Probe, Error> {
         .arg(path);
     let done = command.output().map_err(Error::StartFfprobe)?;
     if !done.status.success() {
-        let said = String::from_utf8_lossy(&done.stderr);
-        let last = said.lines().last().unwrap_or("ffprobe couldn't read it");
-        return Err(Error::Ffprobe(last.trim().to_string()));
+        let printed = String::from_utf8_lossy(&done.stderr);
+        let name = "ffprobe".to_string();
+        return Err(Error::Run(
+            match printed.lines().map(str::trim).rfind(|line| !line.is_empty()) {
+                Some(last) => ToolError::Said {
+                    name,
+                    words: last.to_string(),
+                },
+                None => ToolError::Exit {
+                    name,
+                    code: done.status.code().unwrap_or(-1),
+                },
+            },
+        ));
     }
     let ext = path
         .extension()
@@ -451,26 +459,27 @@ mod tests {
     }
 
     /// Why a video couldn't be read or made playable is said in the interface's language; what ffprobe printed goes
-    /// in as it printed it.
+    /// in as it printed it, inside a sentence of the catalog's that names ffprobe.
     #[test]
     fn why_a_video_was_not_made_playable_is_said_in_the_interfaces_language() {
         use glint_model::i18n::{Language, speaking};
+        let printed = "Invalid data found when processing input";
         let said = speaking(Language::Pseudo, || {
             [
                 Error::NothingToPlay,
                 Error::StartFfprobe(io::Error::from_raw_os_error(2)),
                 Error::StartFfmpeg(io::Error::from_raw_os_error(2)),
                 Error::Tool(tools::Error::NotInstalled("FFmpeg")),
+                Error::Run(ToolError::Said {
+                    name: "ffprobe".into(),
+                    words: printed.into(),
+                }),
             ]
             .map(|error| error.to_string())
         });
-        for text in said {
+        for text in &said {
             assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
         }
-        let printed = Error::Ffprobe("Invalid data found when processing input".into());
-        assert_eq!(
-            speaking(Language::Pseudo, || printed.to_string()),
-            "Invalid data found when processing input"
-        );
+        assert!(said[4].contains(printed), "{}", said[4]);
     }
 }
