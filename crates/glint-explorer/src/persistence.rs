@@ -224,7 +224,7 @@ fn follow_main(cx: &mut App, path: &Path) -> Option<Follow> {
 /// A secondary window takes the main window's new saved state `theirs`: the settings (redrawn, with the theme and the
 /// language following), and the pinned folders, saved searches and the rest, which observers of [`Persistence`]
 /// hear. What the window changed for itself since it last took the main window's state stays, unless the main window
-/// changed the same part ([`followed`]), and its tabs and last folder are its own. The main window takes nothing.
+/// changed the same part, and its tabs and last folder are its own. The main window takes nothing.
 pub fn apply_reloaded(cx: &mut App, theirs: AppState) {
     if cx.try_global::<Persistence>().is_none_or(|p| p.follows.is_none()) {
         return;
@@ -362,7 +362,7 @@ pub fn app(cx: &App) -> Option<&AppState> {
 /// # Errors
 ///
 /// [`NotChanged::NoSavedState`] without a saved state, and [`NotChanged::SecondaryWindow`] in a secondary window for a
-/// change to what the main window keeps ([`changes_what_main_keeps`]). Then nothing is changed.
+/// change to what the main window keeps. Then nothing is changed.
 pub fn try_update_app(cx: &mut App, change: impl FnOnce(&mut AppState)) -> Result<(), NotChanged> {
     try_update_app_if(cx, |app| {
         change(app);
