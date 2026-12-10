@@ -31,6 +31,15 @@ pub struct Source {
     pub open_item: Arc<dyn Fn(PathBuf) -> Fut<(), CoreError> + Send + Sync>,
 }
 
+/// Why a version wasn't restored, under the notice's title "Couldn't restore it": for an old file that couldn't be
+/// put back, only why, in Windows' words, as the title says the rest.
+fn why_not_restored(error: glint_core::versions::Error) -> CoreError {
+    match error {
+        glint_core::versions::Error::Restore(why) => CoreError::failed(why),
+        error => CoreError::failed(error),
+    }
+}
+
 /// glint-core's functions, as a [`Source`]. The ones that need a window for shell dialogs use the main one;
 /// without it (it never happens in the running app) they fail with [`CoreError::NoWindow`].
 pub fn core_source(cx: &App) -> Source {
@@ -50,7 +59,7 @@ pub fn core_source(cx: &App) -> Source {
             Box::pin(async move {
                 glint_core::versions::restore_version(window?, from, to, replace)
                     .await
-                    .map_err(CoreError::failed)
+                    .map_err(why_not_restored)
             })
         }),
         version_copy: Arc::new(|path| {
@@ -778,6 +787,22 @@ pub fn open_with(
     let on_request: OnRequest = Rc::new(on_request);
     let view = cx.new(|cx| VersionsDialog::new(model, on_request, window, cx));
     super::show(window, cx, title, px(768.), view);
+}
+
+#[cfg(test)]
+mod restore_words {
+    use super::*;
+
+    /// The notice's title already says the version wasn't restored: its body says only why.
+    #[test]
+    fn a_failed_restore_says_why_without_saying_again_what_failed() {
+        let denied = std::io::Error::from_raw_os_error(5);
+        let windows = denied.to_string();
+        let said = why_not_restored(glint_core::versions::Error::Restore(denied));
+        assert_eq!(said, CoreError::Failed(windows));
+        let other = why_not_restored(glint_core::versions::Error::NoName);
+        assert_eq!(other, CoreError::failed(glint_core::versions::Error::NoName));
+    }
 }
 
 #[cfg(test)]
