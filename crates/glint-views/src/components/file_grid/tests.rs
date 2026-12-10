@@ -15,7 +15,7 @@ use glint_model::location::Location;
 use glint_model::paths::into_text;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{InputEvent as _, TestAppContext, VisualTestContext};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 /// A folder `C:\x` with a folder, pictures, an Arabic name and `more` plain files.
 fn disk(more: usize) -> FakeDisk {
@@ -222,6 +222,38 @@ fn the_header_names_the_sorts_and_a_click_sorts_by_it(cx: &mut TestAppContext) {
     env.visual
         .update(|window, cx| window.click(("file-grid-sort", 7usize), cx));
     assert_eq!(sort(&env).map(|s| s.desc), Some(false));
+}
+
+/// A folder's own sort (each folder keeps its view, as Settings has it by default) puts the tiles in its order as it
+/// changes. A window draws a frame only when a view it shows asks for one, so a grid that didn't ask would keep the
+/// old order on screen; `tile_names` draws one anyway, so the ask is checked by itself.
+#[gpui_kit::test]
+fn the_tiles_follow_a_folders_own_sort_as_it_changes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(0), plain());
+    assert_eq!(env.tile_names(), ["docs", "a.jpg", "b.txt", "تقرير الربع.pdf"]);
+    let asked = Rc::new(Cell::new(false));
+    let seen = asked.clone();
+    let grid = env.grid.clone();
+    let _watch = env.visual.update(|_, cx| cx.observe(&grid, move |_, _| seen.set(true)));
+    let by_size = Sort {
+        key: SortKey::Size,
+        desc: true,
+    };
+    env.explorer.update(&mut env.visual, |e, cx| e.set_sort(by_size, cx));
+    env.visual.run_until_parked();
+    assert!(asked.get(), "the grid asks for a frame");
+    assert_eq!(
+        env.explorer
+            .read_with(&env.visual, |e, _| e.pane_tab(0).map(|t| t.sort)),
+        Some(by_size)
+    );
+    assert_ne!(
+        env.visual.read(|cx| state::settings(cx).sort),
+        by_size,
+        "the sort is the folder's own, not the one every folder shares"
+    );
+    assert_eq!(env.tile_names(), ["docs", "تقرير الربع.pdf", "a.jpg", "b.txt"]);
 }
 
 #[gpui_kit::test]
