@@ -2,7 +2,7 @@
 //! archives they wrap), Zstandard frames for zip's method 93 too, and a CRC32 check on what comes
 //! out. All pure Rust, like the archive readers.
 
-use super::Failure;
+use super::{Bomb, Damage, Failure};
 use glint_model::num::usize_from_u64;
 use ruzstd::decoding::errors::{FrameDecoderError, ReadFrameHeaderError};
 use ruzstd::decoding::{BlockDecodingStrategy, FrameDecoder};
@@ -314,7 +314,7 @@ impl<R: BufRead> Zstd<R> {
 }
 
 fn damaged(what: impl std::fmt::Display) -> io::Error {
-    Failure::Damaged(format!("its Zstandard data can't be decompressed ({what})")).into_io()
+    Failure::Damaged(Damage::Zstandard(what.to_string())).into_io()
 }
 
 impl<R: BufRead> Read for Zstd<R> {
@@ -339,7 +339,7 @@ impl<R: BufRead> Read for Zstd<R> {
                     self.decoder.get_calculated_checksum(),
                 ) && stored != computed
                 {
-                    return Err(Failure::Damaged("its Zstandard checksum doesn't match".into()).into_io());
+                    return Err(Failure::Damaged(Damage::ZstandardChecksum).into_io());
                 }
                 self.in_frame = false;
             }
@@ -352,16 +352,15 @@ impl<R: BufRead> Read for Zstd<R> {
                 Err(FrameDecoderError::ReadFrameHeaderError(ReadFrameHeaderError::SkipFrame { length, .. })) => {
                     let skipped = io::copy(&mut (&mut self.source).take(u64::from(length)), &mut io::sink())?;
                     if skipped < u64::from(length) {
-                        return Err(damaged("a skippable frame ends early"));
+                        return Err(Failure::Damaged(Damage::SkippableFrame).into_io());
                     }
                 }
                 Err(FrameDecoderError::WindowSizeTooBig { requested, .. }) => {
                     // Not damage: a window this big is how a few bytes could ask for gigabytes of memory.
-                    return Err(Failure::Bomb(format!(
-                        "it was compressed with a {} MB window, more than Glint allows ({} MB)",
-                        requested >> 20,
-                        MAX_ZSTD_WINDOW >> 20
-                    ))
+                    return Err(Failure::Bomb(Bomb::ZstandardWindow {
+                        mb: requested >> 20,
+                        most: MAX_ZSTD_WINDOW >> 20,
+                    })
                     .into_io());
                 }
                 Err(e) => return Err(damaged(e)),
@@ -441,7 +440,7 @@ impl<R: Read> Read for Crc32Checked<R> {
         if n > 0 {
             self.hasher.update(&buf[..n]);
         } else if !buf.is_empty() && self.hasher.clone().finalize() != self.expected {
-            return Err(Failure::Damaged("its CRC32 checksum doesn't match".into()).into_io());
+            return Err(Failure::Damaged(Damage::Crc32).into_io());
         }
         Ok(n)
     }

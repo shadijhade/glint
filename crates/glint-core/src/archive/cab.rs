@@ -8,7 +8,7 @@
 
 use super::read::{LocalTime, zip_name};
 use super::tree::{Item, UNREADABLE};
-use super::{Failure, Unreadable};
+use super::{Damage, Failure, Unreadable};
 use std::io::{self, Read, Seek, SeekFrom};
 
 /// What a data block holds at most, decompressed.
@@ -102,8 +102,8 @@ fn le32(b: &[u8], at: usize) -> u32 {
     u32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]])
 }
 
-fn damaged(what: impl Into<String>) -> Failure {
-    Failure::Damaged(what.into())
+fn damaged(what: Damage) -> Failure {
+    Failure::Damaged(what)
 }
 
 fn split() -> Failure {
@@ -119,12 +119,11 @@ fn read_name(r: &mut impl Read) -> Result<Vec<u8>, Failure> {
     let mut name = Vec::new();
     let mut byte = [0u8; 1];
     loop {
-        r.read_exact(&mut byte)
-            .map_err(|_| damaged("it ends in the middle of its list of files (is it complete?)"))?;
+        r.read_exact(&mut byte).map_err(|_| damaged(Damage::EndsInName))?;
         match byte[0] {
             0 => return Ok(name),
             b if name.len() < MAX_NAME => name.push(b),
-            _ => return Err(damaged("a name in its list of files is far too long")),
+            _ => return Err(damaged(Damage::NameTooLong)),
         }
     }
 }
@@ -147,10 +146,9 @@ struct Header {
 /// be read.
 fn read_header(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Header, Failure> {
     let mut head = [0u8; 36];
-    r.read_exact(&mut head)
-        .map_err(|_| damaged("it ends before its header"))?;
+    r.read_exact(&mut head).map_err(|_| damaged(Damage::EndsBeforeHeader))?;
     if !is_cabinet(&head) {
-        return Err(damaged("it isn't a cabinet file"));
+        return Err(damaged(Damage::NotCabinet));
     }
     let (minor, major) = (head[24], head[25]);
     if major != 1 {
@@ -164,7 +162,7 @@ fn read_header(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Header,
     let (mut folder_reserve, mut block_reserve) = (0u8, 0u8);
     if flags & RESERVE_PRESENT != 0 {
         let mut sizes = [0u8; 4];
-        r.read_exact(&mut sizes).map_err(|_| damaged("it ends in its header"))?;
+        r.read_exact(&mut sizes).map_err(|_| damaged(Damage::EndsInHeader))?;
         folder_reserve = sizes[2];
         block_reserve = sizes[3];
         r.seek(SeekFrom::Current(i64::from(le16(&sizes, 0))))?;
@@ -193,8 +191,7 @@ fn read_spans(r: &mut (impl Read + Seek), header: &Header) -> Result<Vec<(u64, u
     let mut spans = Vec::with_capacity(header.folder_count);
     for _ in 0..header.folder_count {
         let mut f = [0u8; 8];
-        r.read_exact(&mut f)
-            .map_err(|_| damaged("it ends in its list of folders"))?;
+        r.read_exact(&mut f).map_err(|_| damaged(Damage::EndsInFolders))?;
         r.seek(SeekFrom::Current(i64::from(header.folder_reserve)))?;
         spans.push((u64::from(le32(&f, 0)), le16(&f, 4), Method::of(le16(&f, 6))));
     }
@@ -208,15 +205,14 @@ fn read_spans(r: &mut (impl Read + Seek), header: &Header) -> Result<Vec<(u64, u
 /// When the list of files is past the end of the cabinet or is cut short, or the data can't be read.
 fn read_files(r: &mut (impl Read + Seek), header: &Header, len: u64) -> Result<Vec<CabFile>, Failure> {
     if header.files_at >= len {
-        return Err(damaged("its list of files is past its end"));
+        return Err(damaged(Damage::ListPastEnd));
     }
     r.seek(SeekFrom::Start(header.files_at))?;
     let mut local = LocalTime::default();
     let mut files = Vec::with_capacity(header.file_count);
     for _ in 0..header.file_count {
         let mut f = [0u8; 16];
-        r.read_exact(&mut f)
-            .map_err(|_| damaged("it ends in its list of files (is it complete?)"))?;
+        r.read_exact(&mut f).map_err(|_| damaged(Damage::EndsInFiles))?;
         let (size, offset, folder, date, time, attribs) = (
             u64::from(le32(&f, 0)),
             u64::from(le32(&f, 4)),
@@ -233,7 +229,7 @@ fn read_files(r: &mut (impl Read + Seek), header: &Header, len: u64) -> Result<V
         let (folder, problem) = match folder {
             0xFFFD | 0xFFFF => (0, Some(split())),
             0xFFFE => (header.folder_count.saturating_sub(1), Some(split())),
-            n if n as usize >= header.folder_count => (0, Some(damaged("a file's folder isn't in the cabinet"))),
+            n if n as usize >= header.folder_count => (0, Some(damaged(Damage::FolderMissing))),
             n => (n as usize, None),
         };
         files.push(CabFile {
@@ -301,7 +297,7 @@ pub(super) fn read(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Cab
         let continued = header.flags & PREV_CABINET != 0 && file.folder == 0;
         if file.problem.is_none() {
             file.problem = match folders.get(file.folder) {
-                None => Some(damaged("it has files but no folders")),
+                None => Some(damaged(Damage::NoFolders)),
                 Some(_) if continued => Some(split()),
                 Some(folder) => folder.method.problem(),
             };
@@ -367,20 +363,20 @@ impl MsZip {
     fn decode(&mut self, data: &[u8], size: usize, out: &mut Vec<u8>) -> io::Result<()> {
         let deflated = data
             .strip_prefix(b"CK")
-            .ok_or_else(|| damaged("an MSZIP block doesn't start with its signature").into_io())?;
+            .ok_or_else(|| damaged(Damage::MsZipSignature).into_io())?;
         self.inflate.reset(false);
         if !self.history.is_empty() {
             self.inflate
                 .set_dictionary(&self.history)
-                .map_err(|e| damaged(format!("an MSZIP block can't be decompressed ({e})")).into_io())?;
+                .map_err(|e| damaged(Damage::MsZip(e.to_string())).into_io())?;
         }
         out.clear();
         out.reserve(size + 1);
         self.inflate
             .decompress_vec(deflated, out, flate2::FlushDecompress::Finish)
-            .map_err(|e| damaged(format!("an MSZIP block can't be decompressed ({e})")).into_io())?;
+            .map_err(|e| damaged(Damage::MsZip(e.to_string())).into_io())?;
         if out.len() != size {
-            return Err(damaged("an MSZIP block holds more or less than it says").into_io());
+            return Err(damaged(Damage::MsZipSize).into_io());
         }
         let keep = (self.history.len() + out.len())
             .saturating_sub(MSZIP_HISTORY)
@@ -437,10 +433,10 @@ impl<R: Read> FolderReader<R> {
         let (sum, packed16, unpacked16) = (le32(&head, 0), le16(&head, 4), le16(&head, 6));
         let (packed, unpacked) = (usize::from(packed16), usize::from(unpacked16));
         if unpacked == 0 {
-            return Err(damaged("its data goes on in the next cabinet file").into_io());
+            return Err(damaged(Damage::NextCabinet).into_io());
         }
         if unpacked > MAX_BLOCK {
-            return Err(damaged("a data block is bigger than cabinets allow").into_io());
+            return Err(damaged(Damage::BlockTooBig).into_io());
         }
         self.source.read_exact(&mut self.reserve)?;
         self.data.resize(packed, 0);
@@ -448,7 +444,7 @@ impl<R: Read> FolderReader<R> {
         if sum != 0
             && checksum(&[&self.reserve, &self.data]) ^ (u32::from(packed16) | (u32::from(unpacked16) << 16)) != sum
         {
-            return Err(damaged("a data block's checksum doesn't match").into_io());
+            return Err(damaged(Damage::BlockChecksum).into_io());
         }
         self.at = 0;
         match self.method {
@@ -456,7 +452,7 @@ impl<R: Read> FolderReader<R> {
                 self.block.clear();
                 self.block.extend_from_slice(&self.data);
             }
-            Method::Stored => return Err(damaged("a stored data block holds more or less than it says").into_io()),
+            Method::Stored => return Err(damaged(Damage::StoredBlockSize).into_io()),
             Method::MsZip => self
                 .mszip
                 .get_or_insert_with(MsZip::new)
@@ -475,9 +471,9 @@ impl<R: Read> FolderReader<R> {
                 let lzx = self.lzx.get_or_insert_with(|| Box::new(lzxd::Lzxd::new(window)));
                 let out = lzx
                     .decompress_next(&self.data, unpacked)
-                    .map_err(|e| damaged(format!("an LZX block can't be decompressed ({e})")).into_io())?;
+                    .map_err(|e| damaged(Damage::Lzx(e.to_string())).into_io())?;
                 if out.len() != unpacked {
-                    return Err(damaged("an LZX block holds more or less than it says").into_io());
+                    return Err(damaged(Damage::LzxSize).into_io());
                 }
                 self.block.clear();
                 self.block.extend_from_slice(out);

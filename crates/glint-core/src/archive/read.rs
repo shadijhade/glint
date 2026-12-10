@@ -9,7 +9,7 @@ use super::msi::{self, MsiSource};
 use super::rar::{self, RarSource};
 use super::stream::{self, Kind, Scan, StreamSource};
 use super::tree::{ENCRYPTED, Item, UNREADABLE};
-use super::{Failure, Unreadable};
+use super::{Bomb, Damage, Failure, Unreadable};
 use glint_model::calendar::days_from_civil;
 use glint_model::num::usize_from_u64;
 use glint_model::paths::into_text;
@@ -290,9 +290,7 @@ impl Source {
                 super::image::open(path, MAX_ENTRIES).map(|(s, items)| (Source::Image(Box::new(s)), items, format))
             }
             Format::Tar(_) | Format::Single(_) => {
-                let kind = stream::kind_of(path).ok_or_else(|| {
-                    Failure::Damaged("it isn't a tar archive or a compressed file Glint reads".into())
-                })?;
+                let kind = stream::kind_of(path).ok_or(Failure::Damaged(Damage::NotTarOrCompressed))?;
                 let (source, items) = StreamSource::open(path, kind, scan, MAX_ENTRIES)?;
                 let format = match kind {
                     Kind::Tar(codec) => Format::Tar(codec),
@@ -649,10 +647,8 @@ pub(super) fn zip_failure(e: zip::result::ZipError) -> Failure {
         ZipError::UnsupportedArchive(what) => Failure::Unreadable(Unreadable::Zip(what)),
         ZipError::InvalidPassword => Failure::WrongPassword(String::new()),
         // No end-of-directory record: cut short, or not a zip at all.
-        ZipError::InvalidArchive(what) if what.contains("EOCD") => Failure::Damaged(
-            "its list of files, at the end of the file, is missing (is it complete, and is it a zip file?)".into(),
-        ),
-        other => Failure::Damaged(other.to_string()),
+        ZipError::InvalidArchive(what) if what.contains("EOCD") => Failure::Damaged(Damage::ZipListMissing),
+        other => Failure::Damaged(Damage::Zip(other.to_string())),
     }
 }
 
@@ -749,7 +745,7 @@ fn local_offset_ms(t: zip::DateTime) -> i64 {
 impl ZipSource {
     fn problem(&self, item: ItemIndex) -> Option<Failure> {
         if self.overlapping {
-            return Some(Failure::Bomb("its entries overlap each other, as in zip bombs".into()));
+            return Some(Failure::Bomb(Bomb::Overlapping));
         }
         let entry = self.meta.entry(item).ok()?;
         // Glint decodes Zstandard itself, from the stored bytes, which a password would leave encrypted.

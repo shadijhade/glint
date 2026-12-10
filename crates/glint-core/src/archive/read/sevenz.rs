@@ -4,7 +4,7 @@
 use super::super::codec::{Crc32Checked, Fused, Zstd};
 use super::super::stream;
 use super::super::tree::{ENCRYPTED, Item, UNREADABLE};
-use super::super::{Failure, Unreadable};
+use super::super::{Bomb, Damage, Failure, Unreadable};
 use super::{BlockInfo, ItemIndex, MAX_7Z_HEADER, MAX_ENTRIES, SevenZSource, Source};
 use glint_model::num::usize_from_u64;
 use lzma_rust2::filter::bcj::BcjReader;
@@ -200,12 +200,12 @@ fn sevenz_failure(e: sevenz_rust2::Error) -> Failure {
         Error::UnsupportedCompressionMethod(m) if m.contains("AES") => Failure::Encrypted,
         Error::UnsupportedCompressionMethod(m) => Failure::Unsupported(m),
         Error::Io(e, _) | Error::FileOpen(e, _) => Failure::from(e),
-        Error::ChecksumVerificationFailed => Failure::Damaged("a checksum doesn't match".into()),
-        Error::NextHeaderCrcMismatch => Failure::Damaged("the list of files doesn't match its checksum".into()),
-        Error::BadSignature(_) => Failure::Damaged("it isn't a 7z archive".into()),
+        Error::ChecksumVerificationFailed => Failure::Damaged(Damage::SomeChecksum),
+        Error::NextHeaderCrcMismatch => Failure::Damaged(Damage::ListChecksum),
+        Error::BadSignature(_) => Failure::Damaged(Damage::NotSevenZip),
         Error::UnsupportedVersion { major, minor } => Failure::Unreadable(Unreadable::SevenZipVersion { major, minor }),
-        Error::MaxMemLimited { .. } => Failure::Bomb("it needs more memory to unpack than allowed".into()),
-        other => Failure::Damaged(other.to_string()),
+        Error::MaxMemLimited { .. } => Failure::Bomb(Bomb::TooMuchMemory),
+        other => Failure::Damaged(Damage::SevenZip(other.to_string())),
     }
 }
 
@@ -224,13 +224,13 @@ fn check_7z_header(reader: &mut (impl Read + Seek), password: bool) -> Result<bo
     let mut start = [0u8; 32];
     reader
         .read_exact(&mut start)
-        .map_err(|_| Failure::Damaged("it ends before its header".into()))?;
+        .map_err(|_| Failure::Damaged(Damage::EndsBeforeHeader))?;
     if &start[..6] != b"7z\xBC\xAF\x27\x1C" {
-        return Err(Failure::Damaged("it isn't a 7z archive".into()));
+        return Err(Failure::Damaged(Damage::NotSevenZip));
     }
     let u64_at = |at: usize| start[at..].first_chunk().map(|bytes| u64::from_le_bytes(*bytes));
     let (Some(offset), Some(size)) = (u64_at(12), u64_at(20)) else {
-        return Err(Failure::Damaged("it ends before its header".into()));
+        return Err(Failure::Damaged(Damage::EndsBeforeHeader));
     };
     if size == 0 {
         // An empty archive, or one still being written: sevenz-rust2 looks for the header itself.
@@ -240,12 +240,10 @@ fn check_7z_header(reader: &mut (impl Read + Seek), password: bool) -> Result<bo
         .checked_add(32)
         .filter(|&at| at.checked_add(size).is_some_and(|end| end <= len));
     let Some(at) = at else {
-        return Err(Failure::Damaged(
-            "it ends before its list of files (is it complete?)".into(),
-        ));
+        return Err(Failure::Damaged(Damage::EndsBeforeList));
     };
     if size > MAX_7Z_HEADER {
-        return Err(Failure::Bomb(format!("its list of files is {size} bytes")));
+        return Err(Failure::Bomb(Bomb::ListSize(size)));
     }
     reader.seek(SeekFrom::Start(at))?;
     // An encoded header's description is short; its first kilobytes are enough.
@@ -254,16 +252,12 @@ fn check_7z_header(reader: &mut (impl Read + Seek), password: bool) -> Result<bo
     if header.first() != Some(&0x17) {
         return Ok(false);
     }
-    let info =
-        encoded_header_info(&header[1..]).ok_or_else(|| Failure::Damaged("its list of files can't be read".into()))?;
+    let info = encoded_header_info(&header[1..]).ok_or(Failure::Damaged(Damage::ListUnreadable))?;
     if info.encrypted && !password {
         return Err(Failure::EncryptedList(String::new()));
     }
     if info.largest > MAX_7Z_HEADER {
-        return Err(Failure::Bomb(format!(
-            "its list of files unpacks to {} bytes",
-            info.largest
-        )));
+        return Err(Failure::Bomb(Bomb::ListUnpacks(info.largest)));
     }
     Ok(info.encrypted)
 }

@@ -492,9 +492,18 @@ fn refuses_zip_bombs() {
         "{}",
         staged.skipped[0].reason
     );
+    // Its figures are grouped the person's own way, as every count Glint shows ("17,543,859" in en-US).
     assert_eq!(
-        (count_text(17_543_859), count_text(999), count_text(1000)),
-        ("17,543,859".into(), "999".into(), "1,000".into())
+        Bomb::Expands {
+            ratio: 17_543_859,
+            size: 1000
+        }
+        .to_string(),
+        format!(
+            "it would expand {} times over, to {}",
+            format_count(17_543_859),
+            format_size(1000)
+        )
     );
     assert_eq!(staged.paths.len(), 1);
     // Many entries sharing one compressed stream: the overlapping kind of bomb.
@@ -1455,8 +1464,9 @@ fn archive_failures_are_said_in_the_interfaces_language() {
         Failure::WrongPassword("a.7z".into()),
         Failure::Unsupported("Quantum".into()),
         Failure::NoSevenZip,
-        Failure::Damaged("its checksum doesn't match".into()),
-        Failure::Bomb("it expands a lot".into()),
+        Failure::Damaged(Damage::Checksum),
+        Failure::Damaged(Damage::Zip("invalid Zip archive".into())),
+        Failure::Bomb(Bomb::ThousandTimes),
         Failure::TooBig {
             size: 2 << 30,
             what: "preview",
@@ -1529,9 +1539,19 @@ fn archive_failures_are_said_in_the_interfaces_language() {
         assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
     }
     let said = |error: &dyn std::error::Error| speaking(Language::Pseudo, || error.to_string());
-    // The phrase, the zip reader's words and the name go in as they were given.
-    let damaged = said(&Failure::Damaged("its checksum doesn't match".into()));
-    assert!(damaged.contains(": its checksum doesn't match. "), "{damaged}");
+    // What is wrong with a damaged archive, or why it looks like a bomb, is said in the interface's language too; the
+    // zip reader's words and the name go in as they were given. Both phrases were English inside a translated sentence.
+    let damaged = said(&Failure::Damaged(Damage::Checksum));
+    assert!(
+        damaged.contains(": [") && !damaged.contains("its checksum"),
+        "{damaged}"
+    );
+    let bomb = said(&Failure::Bomb(Bomb::TarName(4_000_000)));
+    assert!(bomb.contains(": [") && !bomb.contains("a tar entry"), "{bomb}");
+    let figures = said(&Failure::TooManyEntries(17_543_859));
+    assert!(figures.contains(&format_count(17_543_859)), "{figures}");
+    let zip_damage = said(&Failure::Damaged(Damage::Zip("invalid Zip archive".into())));
+    assert!(zip_damage.contains(": invalid Zip archive. "), "{zip_damage}");
     let zip = said(&Failure::Unreadable(Unreadable::Zip("unsupported compression")));
     assert!(zip.contains(": unsupported compression. "), "{zip}");
     assert!(said(&MemberError::CutShort("rg.exe".into())).starts_with("[rg.exe "));

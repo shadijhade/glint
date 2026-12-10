@@ -8,7 +8,7 @@ use super::super::pack::{Counted, Item, Tally, check_read, marks_lines};
 use super::super::read::{Format, Source};
 use super::super::stream::Scan;
 use super::super::tree::{self, ENCRYPTED};
-use super::super::{Error as ArchiveError, Failure, Skipped, guarded};
+use super::super::{Damage, Error as ArchiveError, Failure, Skipped, guarded};
 use super::{
     Error, MARKS_READ, MarksEntries, Stamp, WriteError, is_top_marks, merged_marks, named, read_top_marks, rewrite,
     top_names,
@@ -35,7 +35,7 @@ pub(super) fn add_to_7z(
 ) -> Result<Vec<Skipped>, ArchiveError> {
     let (source, entries) = open(archive)?;
     let Some(seven_z) = source.seven_z() else {
-        return Err(Failure::Damaged("it isn't a 7z archive".into()).into());
+        return Err(Failure::Damaged(Damage::NotSevenZip).into());
     };
     let added: u64 = tops.iter().flatten().map(|i| i.size).sum();
     let items = named(tops, top_names(entries.iter().map(|entry| entry.path.as_str())))?;
@@ -253,7 +253,7 @@ fn copy_original<W: Write + Seek>(
         };
         // A block's entries are all copied with its first one, so an empty entry listed between them comes after them.
         let Some(done) = copied.get_mut(block) else {
-            return Err(damaged("its list of files names a block it doesn't have"));
+            return Err(damaged(Damage::MissingBlock));
         };
         if !std::mem::replace(done, true) {
             kept.extend(copy_block(writer, original, block, &mut packed, tally)?);
@@ -281,9 +281,7 @@ fn copy_block<'a, W: Write + Seek, R: Read + Seek>(
                 .push_raw_block(original.archive, block, packed, |entry| entry.name.clone())
                 .map_err(|e| match e {
                     // Refused for a block that the list of files maps wrongly or that the file cuts short.
-                    sevenz_rust2::Error::Other(_) if !tally.stopped() => {
-                        damaged("one of its blocks is cut short or doesn't match its list of files")
-                    }
+                    sevenz_rust2::Error::Other(_) if !tally.stopped() => damaged(Damage::BlockCutShort),
                     e => write_failure(e, packed.inner.failure.take(), tally),
                 })?;
             Ok(&original.in_block[block])
@@ -372,9 +370,9 @@ fn is_copy_of(copy: &ArchiveEntry, was: &ArchiveEntry) -> bool {
             == (was.has_windows_attributes, was.windows_attributes)
 }
 
-/// The error for damage in the original 7z, which `what` describes.
-fn damaged(what: &str) -> WriteError {
-    WriteError::Source(Failure::Damaged(what.into()))
+/// The error for damage in the original 7z, which `what` is.
+fn damaged(what: Damage) -> WriteError {
+    WriteError::Source(Failure::Damaged(what))
 }
 
 /// Why copying from the original 7z failed. Cancel comes first, then the `failure` that reading the original hit, and

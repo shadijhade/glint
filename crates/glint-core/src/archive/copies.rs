@@ -6,11 +6,10 @@ use super::open::spot;
 use super::read::{ItemIndex, Source};
 use super::tree::number;
 use super::{
-    COPIES_KEPT, Error, Failure, MAX_RATIO, NESTED_MAX, Opened, PREVIEW_BUDGET, RATIO_FLOOR, THUMB_BUDGET, count_text,
+    Bomb, COPIES_KEPT, Error, Failure, MAX_RATIO, NESTED_MAX, Opened, PREVIEW_BUDGET, RATIO_FLOOR, THUMB_BUDGET,
     extract, guarded, state,
 };
 use crate::host::async_runtime::spawn_blocking;
-use glint_model::format::format_size;
 use glint_model::paths::into_text;
 use std::collections::HashMap;
 use std::io::Read;
@@ -46,11 +45,7 @@ impl Purpose {
 pub(super) fn check_ratio(source: &Source, item: ItemIndex, size: u64) -> Result<(), Failure> {
     let ratio = source.ratio(item, size);
     if size > RATIO_FLOOR && ratio > MAX_RATIO {
-        return Err(Failure::Bomb(format!(
-            "it would expand {} times over, to {}",
-            count_text(ratio),
-            format_size(size)
-        )));
+        return Err(Failure::Bomb(Bomb::Expands { ratio, size }));
     }
     Ok(())
 }

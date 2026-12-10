@@ -17,6 +17,8 @@ mod compress;
 pub use compress::{Error as CompressError, Format as CompressFormat};
 mod copies;
 pub use copies::{archive_extract, read_prefix, thumbnail_source};
+mod damage;
+pub use damage::{Bomb, Damage};
 pub(crate) mod extract;
 mod image;
 mod listing;
@@ -47,7 +49,7 @@ pub use unlock::archive_unlock;
 use crate::host::async_runtime::JoinError;
 use crate::{fsx, said};
 use glint_model::english;
-use glint_model::format::format_size;
+use glint_model::format::{format_count, format_size};
 use glint_model::num::usize_from_u64;
 pub use read::Format;
 use read::Source;
@@ -92,10 +94,10 @@ pub enum Failure {
     Unreadable(Unreadable),
     /// A disk image or an installer, which 7-Zip reads, before 7-Zip is installed.
     NoSevenZip,
-    /// The archive is cut short or a check on it failed. Holds what is wrong, as a phrase in English.
-    Damaged(String),
-    /// The entry expands far beyond what is stored of it. Holds the figures, as a phrase in English.
-    Bomb(String),
+    /// The archive is cut short or a check on it failed: what is wrong.
+    Damaged(Damage),
+    /// The entry expands far beyond what is stored of it: how.
+    Bomb(Bomb),
     /// Bigger (or deeper in a solid block) than `what` may extract.
     TooBig {
         /// The entry's size in bytes.
@@ -123,8 +125,8 @@ pub enum Failure {
 }
 
 impl fmt::Display for Failure {
-    /// The sentence in the interface's language. The phrase of a damaged archive or a bomb goes in as English, and the
-    /// text of another reader or of Windows as it was given.
+    /// The sentence in the interface's language, the phrase of a damaged archive or a bomb in it too. The text of
+    /// another reader or of Windows goes in as it was given.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let sentence = match self {
             Failure::Encrypted => said(
@@ -147,10 +149,13 @@ impl fmt::Display for Failure {
                 ),
                 &[],
             ),
-            Failure::Damaged(what) => said(english!("The archive is damaged: {what}."), &[("what", what)]),
+            Failure::Damaged(what) => said(
+                english!("The archive is damaged: {what}."),
+                &[("what", &what.to_string())],
+            ),
             Failure::Bomb(what) => said(
                 english!("Glint won't extract it, because it looks like a zip bomb: {what}."),
-                &[("what", what)],
+                &[("what", &what.to_string())],
             ),
             Failure::TooBig { size, what } => {
                 let size = format_size(*size);
@@ -173,8 +178,8 @@ impl fmt::Display for Failure {
             Failure::TooManyEntries(count) => said(
                 english!("This archive has {count} entries, more than Glint opens ({most})."),
                 &[
-                    ("count", &count_text(*count as u64)),
-                    ("most", &count_text(read::MAX_ENTRIES as u64)),
+                    ("count", &format_count(*count)),
+                    ("most", &format_count(read::MAX_ENTRIES)),
                 ],
             ),
             Failure::NotFound => said(english!("It isn't there (anymore)."), &[]),
@@ -357,7 +362,7 @@ impl Failure {
         }
         match e.kind() {
             io::ErrorKind::NotFound => Failure::NotFound,
-            io::ErrorKind::UnexpectedEof => Failure::Damaged("it ends too early (is it complete?)".into()),
+            io::ErrorKind::UnexpectedEof => Failure::Damaged(Damage::EndsEarly),
             _ => Failure::Io(e.to_string()),
         }
     }
@@ -441,19 +446,6 @@ pub enum MemberError {
     Io(#[from] io::Error),
 }
 
-/// "17,543,859".
-fn count_text(n: u64) -> String {
-    let digits = n.to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
-}
-
 /// Runs `f`, turning a panic in an archive reader into an error: a damaged archive mustn't take the app down.
 ///
 /// # Errors
@@ -461,7 +453,7 @@ fn count_text(n: u64) -> String {
 /// Whatever `f` returns, or `Failure::Damaged` when `f` panics.
 fn guarded<T>(f: impl FnOnce() -> Result<T, Failure>) -> Result<T, Failure> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(f))
-        .unwrap_or_else(|_| Err(Failure::Damaged("Glint couldn't make sense of it".into())))
+        .unwrap_or_else(|_| Err(Failure::Damaged(Damage::Senseless)))
 }
 
 /// One file out of a gzip-compressed tar (a tool's release, checked already): its bytes. `member` is

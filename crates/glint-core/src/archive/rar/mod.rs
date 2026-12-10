@@ -7,7 +7,7 @@ mod unrar;
 mod worker;
 
 use super::tree::{ENCRYPTED, Item, UNREADABLE};
-use super::{Failure, Unreadable};
+use super::{Bomb, Damage, Failure, Unreadable};
 use glint_model::paths::into_text;
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -68,13 +68,11 @@ fn failure(why: &Trouble) -> Failure {
     match (why.code, &why.missing) {
         (codes::ERAR_MISSING_PASSWORD | codes::ERAR_BAD_PASSWORD, _) => Failure::Encrypted,
         (codes::ERAR_EOPEN, Some(volume)) => Failure::Unreadable(Unreadable::NextVolumeMissing(volume.clone())),
-        (codes::ERAR_BAD_DATA, _) => Failure::Damaged("its data doesn't match its checksum".into()),
-        (codes::ERAR_BAD_ARCHIVE | codes::ERAR_UNKNOWN_FORMAT, _) => {
-            Failure::Damaged("it isn't a RAR archive UnRAR can read".into())
-        }
-        (codes::ERAR_NO_MEMORY, _) => Failure::Bomb("it needs more memory to unpack than there is".into()),
+        (codes::ERAR_BAD_DATA, _) => Failure::Damaged(Damage::RarChecksum),
+        (codes::ERAR_BAD_ARCHIVE | codes::ERAR_UNKNOWN_FORMAT, _) => Failure::Damaged(Damage::NotRar),
+        (codes::ERAR_NO_MEMORY, _) => Failure::Bomb(Bomb::NoMemory),
         (codes::ERAR_EOPEN | codes::ERAR_EREAD, _) => Failure::Io("the archive can't be read".into()),
-        (other, _) => Failure::Damaged(format!("UnRAR error {other}")),
+        (other, _) => Failure::Damaged(Damage::Unrar(other)),
     }
 }
 
@@ -206,9 +204,7 @@ impl Listing {
                 self.data[link] = Data::LinkTo(t);
                 self.items[link].size = self.items[t].size;
             } else {
-                self.problems[link] = Some(Failure::Damaged(format!(
-                    "it's a link to “{target}”, which isn't in the archive"
-                )));
+                self.problems[link] = Some(Failure::Damaged(Damage::LinkToNothing(target.clone())));
                 self.items[link].attrs |= UNREADABLE;
             }
         }
@@ -404,7 +400,7 @@ impl RarSource {
                     }
                     Ok(Frame::Say(Say::NotOpened(why))) => break not_opened(&why, self.password.is_some()),
                     Ok(Frame::Say(Say::Done(Some(why)))) => break failure(&why),
-                    Ok(Frame::Say(Say::Done(None))) => break Failure::Damaged("it ends before this file".into()),
+                    Ok(Frame::Say(Say::Done(None))) => break Failure::Damaged(Damage::EndsBeforeEntry),
                     Ok(_) => break stopped(),
                     Err(why) => break why,
                 }

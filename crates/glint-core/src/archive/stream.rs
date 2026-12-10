@@ -10,7 +10,7 @@
 use super::codec::Codec;
 use super::tar::{self, Data};
 use super::tree::Item;
-use super::{Failure, MAX_RATIO, RATIO_FLOOR};
+use super::{Bomb, Damage, Failure, MAX_RATIO, RATIO_FLOOR};
 use glint_model::paths::into_text;
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
@@ -82,7 +82,7 @@ impl<R: Read> Read for Guarded<'_, R> {
         self.decoded += n as u64;
         let packed = self.scan.done.load(Ordering::Relaxed).max(1);
         if self.decoded > RATIO_FLOOR && self.decoded / packed > MAX_RATIO {
-            return Err(Failure::Bomb("it expands more than a thousand times over".into()).into_io());
+            return Err(Failure::Bomb(Bomb::ThousandTimes).into_io());
         }
         Ok(n)
     }
@@ -94,7 +94,7 @@ pub(super) fn scan_failure(e: Failure, scan: &Scan) -> Failure {
     match e {
         _ if scan.stop.load(Ordering::Relaxed) => Failure::Cancelled,
         Failure::Io(text) if !scan.unreadable.load(Ordering::Relaxed) => {
-            Failure::Damaged(format!("it can't be decompressed ({text})"))
+            Failure::Damaged(Damage::Undecompressable(text))
         }
         other => other,
     }
@@ -108,7 +108,7 @@ fn io_failure(e: io::Error) -> Failure {
         e.kind(),
         io::ErrorKind::UnexpectedEof | io::ErrorKind::InvalidData | io::ErrorKind::InvalidInput | io::ErrorKind::Other
     ) {
-        Failure::Damaged(format!("it can't be decompressed ({e})"))
+        Failure::Damaged(Damage::Undecompressable(e.to_string()))
     } else {
         Failure::from(e)
     }
@@ -184,9 +184,7 @@ impl StreamSource {
                 // A seek goes past the end without failing: data that would be there is missing.
                 for entry in &mut entries {
                     if matches!(entry.data, Data::At { offset, size } if offset.saturating_add(size) > packed) {
-                        entry.problem = Some(Failure::Damaged(
-                            "it ends before this file's data (is it complete?)".into(),
-                        ));
+                        entry.problem = Some(Failure::Damaged(Damage::EndsBeforeData));
                     }
                 }
                 Ok(Self::from_tar(Codec::Plain, entries, packed, packed))
@@ -419,7 +417,7 @@ pub(super) fn serve_in_order(
                 failed.extend(
                     wanted[k..]
                         .iter()
-                        .map(|&(_, _, i)| (i, Failure::Damaged("it ends too early (is it complete?)".into()))),
+                        .map(|&(_, _, i)| (i, Failure::Damaged(Damage::EndsEarly))),
                 );
                 return (true, again);
             }
@@ -452,7 +450,7 @@ pub(super) fn serve_in_order(
             failed.extend(
                 wanted[k + 1..]
                     .iter()
-                    .map(|&(_, _, i)| (i, Failure::Damaged("it reaches past what any disk holds".into()))),
+                    .map(|&(_, _, i)| (i, Failure::Damaged(Damage::PastAnyDisk))),
             );
             return (true, again);
         };

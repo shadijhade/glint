@@ -11,7 +11,7 @@ use super::extract::read_failure;
 use super::pack::{Counted, Item, Tally, check_read, items_of, marks_entries, marks_entry, marks_lines};
 use super::read::{Format, MAX_ENTRIES, zip_failure, zip_name};
 use super::tree::clean_path;
-use super::{Failure, Skipped, is_inside, locate};
+use super::{Damage, Failure, Skipped, is_inside, locate};
 use crate::fsx::{self, Transient};
 use crate::said;
 use glint_model::english;
@@ -431,7 +431,7 @@ fn add_to_zip(
     }
     if original.has_overlapping_files().map_err(failed)? {
         // A copy of each would store the bytes they share twice, and one that runs into the list of files is cut short.
-        return Err(Failure::Damaged("its entries overlap each other or its list of files".into()).into());
+        return Err(Failure::Damaged(Damage::Overlapping).into());
     }
     let items = named(tops, top_names(names.iter().map(String::as_str)))?;
     let marks_at: Vec<usize> = (0..names.len())

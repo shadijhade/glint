@@ -9,7 +9,7 @@
 //!   over. They go once they're no longer on the clipboard: the next time Glint starts, or an hour after they were
 //!   made, when the next one is.
 
-use super::Failure;
+use super::{Bomb, Damage, Failure};
 use glint_model::format::now_ms;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
@@ -236,7 +236,7 @@ pub(crate) fn write_entry(
             };
             written += n as u64;
             if written > declared {
-                return Err(Failure::Bomb("it holds more data than the archive says".into()));
+                return Err(Failure::Bomb(Bomb::MoreThanSaid));
             }
             file.write_all(&buf[..n])?;
             if !progress(n as u64) {
@@ -244,9 +244,7 @@ pub(crate) fn write_entry(
             }
         }
         if written != declared {
-            return Err(Failure::Damaged(format!(
-                "it ends after {written} of its {declared} bytes"
-            )));
+            return Err(Failure::Damaged(Damage::EndsAfter { written, declared }));
         }
         if modified > 0
             && let Err(error) =
@@ -279,14 +277,14 @@ pub(super) fn read_failure(e: &io::Error) -> Failure {
         .get_ref()
         .and_then(|inner| inner.downcast_ref::<sevenz_rust2::Error>());
     if matches!(sevenz, Some(sevenz_rust2::Error::ChecksumVerificationFailed)) {
-        return Failure::Damaged("its checksum doesn't match".into());
+        return Failure::Damaged(Damage::Checksum);
     }
     if matches!(
         e.kind(),
         io::ErrorKind::InvalidData | io::ErrorKind::InvalidInput | io::ErrorKind::UnexpectedEof | io::ErrorKind::Other
     ) {
         // A decompressor's complaint ("corrupt deflate stream"), kept in brackets for whoever needs it.
-        Failure::Damaged(format!("this file's data can't be decompressed ({e})"))
+        Failure::Damaged(Damage::EntryUndecompressable(e.to_string()))
     } else {
         Failure::Io(e.to_string())
     }
@@ -304,7 +302,7 @@ pub(crate) fn inside(root: &Path, names: &[&str]) -> Result<PathBuf, Failure> {
         let part = Path::new(name);
         let mut parts = part.components();
         if !matches!((parts.next(), parts.next()), (Some(Component::Normal(_)), None)) {
-            return Err(Failure::Damaged(format!("an entry has the unsafe name “{name}”")));
+            return Err(Failure::Damaged(Damage::UnsafeName(name.to_string())));
         }
         path.push(part);
     }
@@ -378,19 +376,19 @@ mod tests {
         // What Glint's own readers fail with comes back as it is, whatever its words.
         let wrong = Failure::WrongPassword(String::new()).into_io();
         assert!(matches!(read_failure(&wrong), Failure::WrongPassword(at) if at.is_empty()));
-        let bomb = Failure::Bomb("it expands a lot".into()).into_io();
-        assert!(matches!(read_failure(&bomb), Failure::Bomb(why) if why == "it expands a lot"));
+        let bomb = Failure::Bomb(Bomb::ThousandTimes).into_io();
+        assert!(matches!(read_failure(&bomb), Failure::Bomb(Bomb::ThousandTimes)));
         assert!(
             matches!(Failure::from_io(&bomb), Failure::Bomb(_)),
             "and so for any I/O error"
         );
         // A 7z entry's CRC, which sevenz-rust2 gives as its own error.
         let crc = io::Error::other(sevenz_rust2::Error::ChecksumVerificationFailed);
-        assert!(matches!(read_failure(&crc), Failure::Damaged(why) if why == "its checksum doesn't match"));
+        assert!(matches!(read_failure(&crc), Failure::Damaged(Damage::Checksum)));
         // Data a decompressor refuses is damage, with its complaint kept.
         let corrupt = io::Error::new(io::ErrorKind::InvalidData, "corrupt deflate stream");
         assert!(
-            matches!(read_failure(&corrupt), Failure::Damaged(why) if why.contains("corrupt deflate stream")),
+            matches!(read_failure(&corrupt), Failure::Damaged(Damage::EntryUndecompressable(why)) if why.contains("corrupt deflate stream")),
             "{:?}",
             read_failure(&corrupt)
         );

@@ -7,7 +7,7 @@
 
 use super::read::ItemIndex;
 use super::tree::{ENCRYPTED, Item};
-use super::{Failure, Unreadable};
+use super::{Damage, Failure, Unreadable};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -126,16 +126,17 @@ pub(super) fn open(path: &Path, max_entries: usize) -> Result<(ImageSource, Vec<
         let why = said
             .lines()
             .map(str::trim)
-            .rfind(|l| !l.is_empty() && !l.starts_with("7-Zip"))
-            .unwrap_or("7-Zip can't open it")
-            .to_string();
-        return Err(
-            if why.contains("Can not open the file as archive") || why.contains("Cannot open the file as archive") {
+            .rfind(|l| !l.is_empty() && !l.starts_with("7-Zip"));
+        return Err(match why {
+            Some(why)
+                if why.contains("Can not open the file as archive")
+                    || why.contains("Cannot open the file as archive") =>
+            {
                 Failure::Unreadable(Unreadable::SevenZipCantOpen)
-            } else {
-                Failure::Damaged(why)
-            },
-        );
+            }
+            Some(why) => Failure::Damaged(Damage::SevenZipSays(why.to_string())),
+            None => Failure::Damaged(Damage::SevenZipCantOpen),
+        });
     }
     let (items, names) = parse_listing(&text, max_entries)?;
     Ok((

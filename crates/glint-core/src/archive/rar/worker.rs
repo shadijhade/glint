@@ -8,7 +8,7 @@
 //! Glint doesn't trust what the worker says either. Each frame has a size limit, and anything unexpected ends the read
 //! as if the worker had stopped.
 
-use super::super::Failure;
+use super::super::{Damage, Failure};
 use super::unrar;
 use glint_win::job_objects::Job;
 use glint_win::security::lower_integrity;
@@ -154,7 +154,7 @@ fn read_frame(from: &mut impl Read) -> io::Result<Frame> {
 
 /// What a worker that stopped, or said something it shouldn't have, means for what was being read.
 pub(super) fn stopped() -> Failure {
-    Failure::Damaged("UnRAR stopped while reading it".into())
+    Failure::Damaged(Damage::UnrarStopped)
 }
 
 /// A worker, answering. Dropping it ends it and waits until it's gone, so the archive can then be moved or deleted.

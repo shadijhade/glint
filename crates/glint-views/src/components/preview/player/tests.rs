@@ -425,7 +425,9 @@ fn a_file_that_cannot_be_copied_out_says_why(cx: &mut TestAppContext) {
     let mut archived = entry("inside.mp4", 1000);
     archived.attrs |= attr::IN_ARCHIVE;
     let mut env = open_entry(cx, archived, Kind::Video, |answers| {
-        *answers.extracted.borrow_mut() = Some(Err(glint_core::archive::Failure::Damaged("bad header".to_string())));
+        *answers.extracted.borrow_mut() = Some(Err(glint_core::archive::Failure::Damaged(
+            glint_core::archive::Damage::Zip("bad header".to_string()),
+        )));
     });
     assert!(env.opening.opened.borrow().is_empty());
     assert_eq!(

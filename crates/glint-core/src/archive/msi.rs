@@ -9,7 +9,7 @@ use super::codec::Fused;
 use super::read::ItemIndex;
 use super::stream;
 use super::tree::{Item, UNREADABLE};
-use super::{Failure, Unreadable};
+use super::{Damage, Failure, Unreadable};
 use msi::{Package, PackageType, Row, Select};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::File;
@@ -118,7 +118,7 @@ fn rows(package: &mut Package<File>, table: &str) -> Result<Vec<Row>, Failure> {
 fn failure(e: io::Error) -> Failure {
     match e.kind() {
         io::ErrorKind::InvalidData | io::ErrorKind::UnexpectedEof => {
-            Failure::Damaged(format!("its tables can't be read ({e})"))
+            Failure::Damaged(Damage::InstallerTables(e.to_string()))
         }
         _ => Failure::from(e),
     }
@@ -275,7 +275,12 @@ fn read_cabinets(
         let read = if let Some(stream) = name.strip_prefix('#') {
             package
                 .read_stream(stream)
-                .map_err(|e| Failure::Damaged(format!("its cabinet “{stream}” can't be read ({e})")))
+                .map_err(|e| {
+                    Failure::Damaged(Damage::InstallerCabinet {
+                        cabinet: stream.to_string(),
+                        why: e.to_string(),
+                    })
+                })
                 .and_then(|mut s| Ok((Origin::Stream(stream.to_string()), cab::read(&mut s, max_entries)?)))
         } else {
             let at = folder.join(&name);
@@ -337,9 +342,7 @@ impl Layout<'_> {
                     cabinet: *cabinet,
                     file,
                 },
-                None => Place::Missing(Failure::Damaged(
-                    "it isn't in the cabinet the package says holds it".into(),
-                )),
+                None => Place::Missing(Failure::Damaged(Damage::NotInItsCabinet)),
             },
             Some((_, Err(why))) if entry.compressed => Place::Missing(why.clone()),
             _ => {

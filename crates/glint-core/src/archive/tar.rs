@@ -4,7 +4,7 @@
 //! big it says it is.
 
 use super::tree::{Item, UNREADABLE};
-use super::{Failure, Unreadable};
+use super::{Bomb, Damage, Failure, Unreadable};
 use glint_model::num::{saturating_i64, usize_from_u64};
 use std::io::{self, Read};
 
@@ -120,7 +120,7 @@ fn read_vec(reader: &mut impl Read, n: u64) -> Result<Vec<u8>, Failure> {
     let mut buf = Vec::with_capacity(usize_from_u64(n));
     reader.take(n).read_to_end(&mut buf)?;
     if buf.len() as u64 != n {
-        return Err(Failure::Damaged("it ends too early (is it complete?)".into()));
+        return Err(Failure::Damaged(Damage::EndsEarly));
     }
     Ok(buf)
 }
@@ -145,7 +145,7 @@ pub(super) fn read_through<R: Read>(reader: &mut R, n: u64) -> io::Result<u64> {
 /// When the tar ends first, or `skip_by` fails.
 fn skip<R: Read>(reader: &mut R, n: u64, skip_by: Skip<'_, R>) -> Result<(), Failure> {
     if n > 0 && skip_by(reader, n)? != n {
-        return Err(Failure::Damaged("it ends too early (is it complete?)".into()));
+        return Err(Failure::Damaged(Damage::EndsEarly));
     }
     Ok(())
 }
@@ -170,7 +170,7 @@ fn moved(at: u64, by: u64) -> Result<u64, Failure> {
 
 /// A tar whose entries reach past what any disk holds.
 fn past_any_disk() -> Failure {
-    Failure::Damaged("a tar entry reaches past what any disk holds".into())
+    Failure::Damaged(Damage::TarPastAnyDisk)
 }
 
 /// A PAX `size` record's value.
@@ -250,10 +250,10 @@ fn read_extended<R: Read>(
     pending: &mut Pending,
 ) -> Result<u64, Failure> {
     if matches!(kind, b'L' | b'K') && size > MAX_LONG_NAME {
-        return Err(Failure::Bomb(format!("a tar entry says its name is {size} bytes long")));
+        return Err(Failure::Bomb(Bomb::TarName(size)));
     }
     if matches!(kind, b'x' | b'g') && size > MAX_PAX {
-        return Err(Failure::Bomb(format!("a tar entry's extended header is {size} bytes")));
+        return Err(Failure::Bomb(Bomb::TarHeader(size)));
     }
     let bytes = read_vec(reader, size)?;
     let whole = padded(size)?;
@@ -308,7 +308,7 @@ fn entry_of(
         .unwrap_or_else(|| name(text(&block[157..257])));
     let size = match pending.pax.size.take() {
         Some(PaxSize::Bytes(size)) => size,
-        Some(PaxSize::Wrong) => return Err(Failure::Damaged("a tar entry's PAX header has no size".into())),
+        Some(PaxSize::Wrong) => return Err(Failure::Damaged(Damage::PaxNoSize)),
         None => size,
     };
     let modified = pending
@@ -394,12 +394,12 @@ pub(super) fn walk<R: Read>(reader: &mut R, max_entries: usize, skip_by: Skip<'_
         }
         at = moved(at, 512)?;
         if !checksum_ok(&block) {
-            return Err(Failure::Damaged("a tar header's checksum doesn't match".into()));
+            return Err(Failure::Damaged(Damage::TarChecksum));
         }
         let kind = block[156];
         let size = number(&block[124..136])
             .filter(|&s| s <= MAX_SIZE)
-            .ok_or_else(|| Failure::Damaged("a tar header has no size".into()))?;
+            .ok_or(Failure::Damaged(Damage::TarNoSize))?;
         if matches!(kind, b'L' | b'K' | b'x' | b'g') {
             at = moved(at, read_extended(reader, kind, size, skip_by, &mut pending)?)?;
             continue;
@@ -436,9 +436,7 @@ fn read_block(reader: &mut impl Read, block: &mut [u8; 512]) -> Result<bool, Fai
     match got {
         0 => Ok(false),
         512 => Ok(true),
-        _ => Err(Failure::Damaged(
-            "it ends in the middle of a tar header (is it complete?)".into(),
-        )),
+        _ => Err(Failure::Damaged(Damage::EndsInTarHeader)),
     }
 }
 
@@ -464,9 +462,7 @@ fn resolve_links(entries: &mut [Entry]) {
                 _ => {
                     entries[i].data = Data::None;
                     entries[i].item.attrs |= UNREADABLE;
-                    entries[i].problem = Some(Failure::Damaged(format!(
-                        "it's a link to “{target}”, which isn't in the archive"
-                    )));
+                    entries[i].problem = Some(Failure::Damaged(Damage::LinkToNothing(target.clone())));
                 }
             }
         }
