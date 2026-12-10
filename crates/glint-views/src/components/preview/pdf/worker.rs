@@ -4,6 +4,7 @@
 //! The renderer is a trait ([`PdfEngine`], [`Document`]) so tests use a fake. [`WindowsPdf`] is Windows' own.
 
 use super::{LETTER, SIZE_BATCH};
+use crate::unheard::{Unheard, unheard};
 use gpui_kit::RenderImage;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -284,7 +285,9 @@ impl Session {
     }
 
     pub(super) fn want(&self, list: Vec<Want>) {
-        self.requests.try_send(Request::Want(list)).ok();
+        // The worker has ended only when it couldn't start or couldn't open the PDF, which the view hears from its
+        // replies.
+        unheard(self.requests.try_send(Request::Want(list)), Unheard::Left);
     }
 }
 
@@ -300,7 +303,8 @@ fn work(
     let mut document = match engine.open(path, password) {
         Ok(document) => document,
         Err(e) => {
-            replies.send_blocking(Reply::Failed(e)).ok();
+            // A view that let go of the session meanwhile has no one to tell.
+            unheard(replies.send_blocking(Reply::Failed(e)), Unheard::Left);
             return;
         }
     };

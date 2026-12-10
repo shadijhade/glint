@@ -4,6 +4,7 @@ use super::{
     App, AppContext as _, Arc, Global, Notification, SharedString, notify, quick_search, quit, reveal_main, state, t,
     tray,
 };
+use crate::unheard::{Unheard, unheard};
 use async_channel::Sender;
 
 /// What the tray's menu and the shortcut ask of GPUI (opening the window happens in the callback itself).
@@ -41,12 +42,8 @@ pub(super) fn start_tray(cx: &mut App, in_tray: bool) {
         // click still allows this process to (a posted job could lose that).
         open_main: Arc::new(reveal_main),
         // The channel is unbounded, so a send fails only once the loop below has ended, as Glint quits.
-        quick_search: Arc::new(move || {
-            quick.try_send(TrayAsk::QuickSearch).ok();
-        }),
-        quit: Arc::new(move || {
-            asks.try_send(TrayAsk::Quit).ok();
-        }),
+        quick_search: Arc::new(move || unheard(quick.try_send(TrayAsk::QuickSearch), Unheard::Left)),
+        quit: Arc::new(move || unheard(asks.try_send(TrayAsk::Quit), Unheard::Left)),
     });
     if !ready {
         glint_core::crash::note(format_args!(

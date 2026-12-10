@@ -9,6 +9,7 @@
 //! [`apply`] recomputes everything. It runs at start, when the settings change, when Windows switches between light
 //! and dark ([`on_appearance_changed`]), and when its accent color changes ([`read_windows_accent`]).
 
+use crate::unheard::{Unheard, unheard};
 use glint_model::store::{Accent, Backdrop, FontSize, Settings, Theme as ThemeSetting};
 use gpui_kit::component::{Theme, ThemeMode};
 use gpui_kit::{App, Global, Hsla, Pixels, SharedString, WindowAppearance, WindowBackgroundAppearance, hsla, px, rgb};
@@ -334,25 +335,26 @@ fn watch_windows_accent(changed: async_channel::Sender<WindowsAccent>, watching:
                 return;
             }
         };
-        if let Ok(accent) = read_accent_from(&settings) {
-            changed.try_send(accent).ok();
+        // The channels are the app's until it quits: a send fails only once no one is left to follow the color.
+        match read_accent_from(&settings) {
+            Ok(accent) => unheard(changed.try_send(accent), Unheard::Left),
+            Err(e) => glint_core::crash::note(format_args!("can't read Windows' accent color: {e}")),
         }
         let registered = settings.ColorValuesChanged(
             &TypedEventHandler::<UISettings, windows::core::IInspectable>::new(move |sender, _| {
                 let accent = sender.as_ref().map_or_else(read_windows_accent, |s| {
                     read_accent_from(s).or_else(|_| read_windows_accent())
                 });
-                if let Ok(accent) = accent {
-                    changed.try_send(accent).ok();
+                match accent {
+                    Ok(accent) => unheard(changed.try_send(accent), Unheard::Left),
+                    Err(e) => glint_core::crash::note(format_args!("can't read Windows' new accent color: {e}")),
                 }
                 Ok(())
             }),
         );
         match registered {
             // An app already gone drops the watch with the message, which ends the registration.
-            Ok(token) => {
-                watching.try_send(AccentWatch { settings, token }).ok();
-            }
+            Ok(token) => unheard(watching.try_send(AccentWatch { settings, token }), Unheard::Left),
             Err(e) => glint_core::crash::note(format_args!("won't follow changes of Windows' accent color: {e}")),
         }
     });

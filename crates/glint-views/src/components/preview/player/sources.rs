@@ -10,6 +10,7 @@ use super::scrub::{Frames, frames_of};
 use crate::components::preview::on_core::{self, TaskError};
 use crate::components::preview::picture::sniff;
 use crate::components::preview::sources::{ArchiveError, Ask, Fut, sources};
+use crate::unheard::{Unheard, unheard};
 use gpui_kit::{App, Global, Image, RenderImage};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -43,7 +44,8 @@ fn off_thread<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> F
     let started = std::thread::Builder::new()
         .name("glint-player-work".into())
         .spawn(move || {
-            answer.send_blocking(work()).ok();
+            // A view that stopped waiting meanwhile wants none of it.
+            unheard(answer.send_blocking(work()), Unheard::Left);
         });
     if let Err(error) = started {
         return Box::pin(std::future::ready(noted("start a thread for the player", &error)));

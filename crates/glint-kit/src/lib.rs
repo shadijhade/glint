@@ -2,9 +2,9 @@
 //!
 //! `kit` has the controls and layout helpers, `theme` the colors and sizes as tokens, `art` Glint's own pictures,
 //! `i18n` the translated text (`t!`) and the reading direction, `stage` the transitions between a pane's views,
-//! `perf` the timings for measuring, `keep` the holder that keeps a task alive, and `actions` the commands and their
-//! keys. glint-ui re-exports each module at its root under the same name. docs/architecture/ui.md says how views
-//! use them.
+//! `perf` the timings for measuring, `keep` the holder that keeps a task alive, `actions` the commands and their
+//! keys, and `unheard` the one way to let go of a message its channel won't take. glint-ui re-exports each module at
+//! its root under the same name. docs/architecture/ui.md says how views use them.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -20,6 +20,7 @@ pub mod kit;
 pub mod perf;
 pub mod stage;
 pub mod theme;
+pub mod unheard;
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod testing;

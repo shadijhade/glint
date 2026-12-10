@@ -8,7 +8,7 @@ use std::fmt::Display;
 
 /// Why a message that its channel wouldn't take is let go.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Unheard {
+pub enum Unheard {
     /// No one waits for it any more: what it was for (a search, a job, a dialog, the window) was left or closed. A
     /// channel that was full instead isn't expected, and is noted.
     Left,
@@ -22,7 +22,7 @@ pub(crate) enum Unheard {
 }
 
 /// A failed send, on any of the channels the window uses.
-pub(crate) trait SendFailure: Display {
+pub trait SendFailure: Display {
     /// Whether the receiver had gone, rather than the channel being full.
     fn closed(&self) -> bool;
 }
@@ -52,7 +52,7 @@ impl<T> SendFailure for std::sync::mpsc::SendError<T> {
 }
 
 /// Lets the failed send in `sent` go for the reason `why` names, and notes one that the reason doesn't cover.
-pub(crate) fn unheard<E: SendFailure>(sent: Result<(), E>, why: Unheard) {
+pub fn unheard<E: SendFailure>(sent: Result<(), E>, why: Unheard) {
     if let Err(failure) = sent
         && lost(&failure, why)
     {

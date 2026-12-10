@@ -9,6 +9,7 @@
 
 use super::engine::{Command, Engine, Event, Facts, Frame, Kind, Opened, PlayError};
 use super::sources::WithSources;
+use crate::unheard::{Unheard, unheard};
 use glint_win::media::engine::{self as media_engine, Listener, Remote};
 use gpui_kit::RenderImage;
 use std::path::Path;
@@ -53,7 +54,8 @@ pub fn open(path: &Path, kind: Kind) -> Opened {
         .name("glint-player".into())
         .spawn(move || inbox.play(&path, kind, &link));
     if let Err(error) = started {
-        events.try_send(Event::Failed(PlayError::Thread(error))).ok();
+        // `heard` is still here, and the channel unbounded: the view hears it once it reads the events.
+        unheard(events.try_send(Event::Failed(PlayError::Thread(error))), Unheard::Left);
     }
     Opened {
         engine: Box::new(MfEngine { remote, slot }),
@@ -69,7 +71,8 @@ struct Link {
 
 impl Link {
     fn emit(&self, event: Event) {
-        self.events.try_send(event).ok();
+        // The channel is unbounded: a send fails only once the view has let go of the player.
+        unheard(self.events.try_send(event), Unheard::Left);
     }
 
     /// Leaves a picture for the view, and says so unless it hasn't taken the last one yet.
