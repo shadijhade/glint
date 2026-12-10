@@ -214,6 +214,15 @@ pub enum NotMarked {
         /// The error's text.
         message: String,
     },
+    /// A stream of the item couldn't be written, and the streams the change wrote couldn't all be put back, so the item
+    /// holds some of the new marks and some of the old. Its marks are to be read again to show what it holds.
+    #[error("Some of the marks changed and some didn't: {message}")]
+    Partly {
+        /// The kind of the error the stream's write failed with.
+        kind: std::io::ErrorKind,
+        /// The error's text.
+        message: String,
+    },
     /// The ledger on this PC couldn't be saved.
     #[error("Couldn't keep the marks on this PC: {message}")]
     Ledger {
@@ -299,6 +308,14 @@ mod tests {
         assert_eq!(
             NotMarked::BesideTooBig.to_string(),
             "This folder's marks file is too big to change"
+        );
+        let partly = NotMarked::Partly {
+            kind: std::io::ErrorKind::StorageFull,
+            message: "There is not enough space on the disk.".into(),
+        };
+        assert_eq!(
+            partly.to_string(),
+            "Some of the marks changed and some didn't: There is not enough space on the disk."
         );
         assert_eq!(
             NotMarked::LongLabel.to_string(),

@@ -42,9 +42,9 @@ impl From<Error> for glint_model::marks::NotMarked {
                 kind: e.kind(),
                 message: e.to_string(),
             },
-            Error::Partly(ref e) => Self::Streams {
+            Error::Partly(e) => Self::Partly {
                 kind: e.kind(),
-                message: error.to_string(),
+                message: e.to_string(),
             },
         }
     }
@@ -519,10 +519,8 @@ mod tests {
         };
         let refused = glint_model::marks::NotMarked::from(error);
         assert!(
-            refused
-                .to_string()
-                .starts_with("Some of the marks changed and some didn't: "),
-            "{refused}"
+            matches!(refused, glint_model::marks::NotMarked::Partly { .. }),
+            "{refused:?}"
         );
         assert_eq!(stream(&path, "glint.tags").unwrap(), "Work\nRed\n");
         assert_eq!(stream(&path, "glint.label").unwrap(), "Old\n");
