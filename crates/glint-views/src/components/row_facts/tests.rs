@@ -1,5 +1,6 @@
 use super::*;
 use crate::explorer::fake::{file, folder};
+use glint_core::media::MediaDetails;
 use glint_model::entries::attr;
 
 fn facts(width: u32, height: u32, duration: f64) -> MediaFacts {
@@ -63,12 +64,12 @@ fn details_become_facts_and_a_date_that_is_not_a_number_is_dropped() {
     details.width = Some(4000);
     details.height = Some(3000);
     details.artist = Some("Nour".into());
-    let got = facts_of(&details);
+    let got = MediaFacts::from(&details);
     assert_eq!(got.taken, Some(1_700_000_000_000));
     assert_eq!((got.width, got.height), (Some(4000), Some(3000)));
     assert_eq!(got.artist.as_deref(), Some("Nour"));
     details.taken = Some(f64::NAN);
-    assert_eq!(facts_of(&details).taken, None);
+    assert_eq!(MediaFacts::from(&details).taken, None);
 }
 
 #[test]

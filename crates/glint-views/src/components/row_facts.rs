@@ -15,7 +15,6 @@ use crate::i18n;
 use crate::kit::prelude::*;
 use crate::t;
 use glint_core::host::async_runtime::{self, JoinError};
-use glint_core::media::MediaDetails;
 use glint_model::columns::clock_time;
 use glint_model::entries::{FileEntry, MediaFacts, is_archived, is_recycled};
 use glint_model::format::{format_date, format_full_date};
@@ -135,25 +134,11 @@ impl MediaSource for CoreMedia {
     fn read(&self, paths: Vec<String>) -> Fut<Vec<Option<MediaFacts>>> {
         Box::pin(async move {
             let found = glint_core::media::media_details_many(paths.into_iter().map(PathBuf::from).collect()).await?;
-            Ok(found.iter().map(|details| details.as_ref().map(facts_of)).collect())
+            Ok(found
+                .iter()
+                .map(|details| details.as_ref().map(MediaFacts::from))
+                .collect())
         })
-    }
-}
-
-/// What the rows need of a file's details.
-pub fn facts_of(details: &MediaDetails) -> MediaFacts {
-    MediaFacts {
-        // Milliseconds; a date that is not a number says nothing.
-        taken: details
-            .taken
-            .filter(|ms| ms.is_finite())
-            .map(glint_model::num::saturating_i64),
-        width: details.width,
-        height: details.height,
-        duration: details.duration,
-        camera: details.camera.clone(),
-        artist: details.artist.clone(),
-        album: details.album.clone(),
     }
 }
 
