@@ -93,7 +93,7 @@ pub enum UndoAction {
     /// removed as links, see `glint_core::links`). Not Windows' file engine: it would recycle, and a junction in
     /// the Recycle Bin is not a promise Glint can keep.
     RemoveLinks(Vec<PathBuf>),
-    /// Several actions taken back as one step, one Ctrl+Z and one label: undone last-recorded first (a run that
+    /// Several actions taken back as one step with one Ctrl+Z: undone last-recorded first (a run that
     /// replaced files records `[Restore(replaced), Recycle(made)]`: what was made is recycled, then the
     /// originals come back).
     Sequence(Vec<UndoAction>),
