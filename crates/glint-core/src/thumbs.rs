@@ -44,7 +44,7 @@ pub struct Thumbnail {
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// The request was dropped.
-    #[error("cancelled")]
+    #[error("{}", crate::cancel::CANCELLED)]
     Cancelled,
     /// The blocking task panicked or ended without an answer.
     #[error(transparent)]

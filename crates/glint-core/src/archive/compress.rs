@@ -34,7 +34,7 @@ pub enum Format {
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// The tab stopped the compression, which the window doesn't show.
-    #[error("cancelled")]
+    #[error("{}", crate::cancel::CANCELLED)]
     Cancelled,
     /// No file could be read and none was reported as left out.
     #[error("{}", said(english!("Nothing could be read"), &[]))]

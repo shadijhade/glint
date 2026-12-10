@@ -50,7 +50,7 @@ pub struct FolderDiff {
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// A newer comparison, or closing compare panes, stopped it.
-    #[error("cancelled")]
+    #[error("{}", crate::cancel::CANCELLED)]
     Cancelled,
     /// The folders hold more files than the comparison reads.
     #[error("stopped after {} files", MAX_FILES)]

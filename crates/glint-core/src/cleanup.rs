@@ -36,7 +36,7 @@ use std::time::{Instant, UNIX_EPOCH};
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// Stop, or a newer scan in the same tab.
-    #[error("cancelled")]
+    #[error("{}", crate::cancel::CANCELLED)]
     Cancelled,
     /// `fd.exe` isn't next to the app.
     #[error(transparent)]

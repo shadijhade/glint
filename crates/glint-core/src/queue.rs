@@ -63,7 +63,7 @@ pub enum Error {
 #[derive(Debug, thiserror::Error)]
 enum FileError {
     /// The job was cancelled.
-    #[error("cancelled")]
+    #[error("{}", crate::cancel::CANCELLED)]
     Cancelled,
     /// Windows couldn't copy the file.
     #[error("{}", crate::fsx::file_error(.0))]
