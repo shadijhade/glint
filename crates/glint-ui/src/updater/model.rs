@@ -351,8 +351,9 @@ pub(crate) struct Updater {
     pub(super) auto: bool,
     /// Which download may write in the updates folder.
     tickets: Tickets,
-    /// A version whose download was refused (its signature): it isn't fetched again by itself.
-    refused: Option<String>,
+    /// The setup program whose download was refused (its signature): it isn't fetched again by itself, though the
+    /// same version signed again is.
+    refused: Option<InstallerRef>,
     /// A version whose install was started before and didn't take: it installs again only when asked.
     failed_before: Option<String>,
     /// A version whose installing mark couldn't be saved: it installs only when asked for the rest of this run, since
@@ -898,9 +899,10 @@ impl Updater {
         cx.notify();
     }
 
-    /// Whether `found` takes the place of the version on offer: it is newer, or it is the same version and names the
-    /// setup program the offer lacks (the feed answered, where GitHub's fallback answered before). A version that is
-    /// being installed keeps its place until Glint has quit or the install didn't start.
+    /// Whether `found` takes the place of the version on offer: it is newer, or it is the same version with a setup
+    /// program other than the offer's (the feed answered where GitHub's fallback answered before, or the release's
+    /// setup program was signed or uploaded again). A version that is being installed keeps its place until Glint has
+    /// quit or the install didn't start.
     fn takes_place(&self, found: &Available) -> bool {
         match &self.offer {
             None => true,
@@ -910,19 +912,28 @@ impl Updater {
             }) => false,
             Some(Offered { available: known, .. }) => {
                 is_newer(&found.version, &known.version)
-                    || (found.installer.is_some()
-                        && known.installer.is_none()
-                        && is_same(&found.version, &known.version))
+                    || (is_same(&found.version, &known.version)
+                        && found.installer.is_some()
+                        && found.installer != known.installer)
             }
         }
     }
 
     /// Offers `found` in place of the version offered so far, whose download stops and whose files go. It then comes
     /// in by itself when it can (and says so once it's in), installs at once after a start in the tray (Scoop), or is
-    /// told about once.
+    /// told about once. A download the person asked for of the same version goes on with `found`'s setup program.
     fn offer(&mut self, found: Available, manual: bool, cx: &mut Context<Self>) {
+        let mut asked = false;
         if let Some(old) = self.offer.take() {
-            self.withdraw(&old, cx);
+            self.withdraw(&old);
+            if let Stage::Downloading { job, .. } | Stage::Checking { job } = old.stage
+                && job.by == By::Person
+            {
+                asked = is_same(&old.available.version, &found.version);
+                if !asked {
+                    cx.emit(UpdaterEvent::Replaced);
+                }
+            }
         }
         self.install_error = None;
         let version = found.version.clone();
@@ -930,7 +941,9 @@ impl Updater {
             available: found,
             stage: Stage::Idle,
         });
-        if self.can_fetch_quietly() {
+        if asked {
+            self.download(By::Person, cx);
+        } else if self.can_fetch_quietly() {
             self.download(By::Glint, cx);
         } else if self.config.policy == Policy::Scoop && self.install_if_untouched(cx) {
             // Handed to Scoop before anyone looks.
@@ -943,16 +956,11 @@ impl Updater {
     }
 
     /// Clears away what the offer `old` left: its download may no longer write, and its part, its checked file and
-    /// `ready.json` go. A download the person was watching says it stopped.
-    fn withdraw(&self, old: &Offered, cx: &mut Context<Self>) {
+    /// `ready.json` go.
+    fn withdraw(&self, old: &Offered) {
         if let Some(installer) = &old.available.installer {
             let (dir, name) = (&self.config.work_dir, file_name(&installer.url));
             self.tickets.void(|| clear_download(dir, &name));
-        }
-        if let Stage::Downloading { job, .. } | Stage::Checking { job } = old.stage
-            && job.by == By::Person
-        {
-            cx.emit(UpdaterEvent::Replaced);
         }
     }
 
@@ -962,7 +970,10 @@ impl Updater {
         self.auto
             && self.config.policy == Policy::SelfUpdating
             && self.available().is_some_and(|available| {
-                available.installer.is_some() && self.refused.as_deref() != Some(available.version.as_str())
+                available
+                    .installer
+                    .as_ref()
+                    .is_some_and(|installer| self.refused.as_ref() != Some(installer))
             })
             && !self.source.metered()
     }
@@ -1147,7 +1158,7 @@ impl Updater {
             Err(error) => {
                 offer.stage = Stage::Idle;
                 if matches!(error, InstallError::Refused(_)) {
-                    self.refused = Some(version);
+                    self.refused.clone_from(&offer.available.installer);
                 }
                 self.failed(error, job.by == By::Glint, cx);
             }

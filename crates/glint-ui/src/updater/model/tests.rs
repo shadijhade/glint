@@ -3,8 +3,8 @@ use crate::testing;
 use crate::updater::files::READY_FILE;
 use crate::updater::source::FetchError;
 use crate::updater::tests::{
-    CLOCK, Failure, INSTALLER, SIG_GOOD, SIG_NO_VERSION, SIG_OLD_VERSION, SIG_OTHER_KEY, Setup, check, idle, install,
-    lock, manifests, offered, quitting, read, rig, rig_with, runs, settle, start, tick, turn_clock,
+    CLOCK, Failure, INSTALLER, SIG_GOOD, SIG_LEGACY, SIG_NO_VERSION, SIG_OLD_VERSION, SIG_OTHER_KEY, Setup, check,
+    idle, install, lock, manifests, offered, quitting, read, rig, rig_with, runs, settle, start, tick, turn_clock,
 };
 use reqwest::StatusCode;
 use std::sync::atomic::Ordering as AtomicOrdering;
@@ -116,6 +116,38 @@ fn a_download_overtaken_by_a_newer_version_is_dropped_with_its_files(cx: &mut Te
     install(cx, &rig);
     settle(cx, |_| *rig.quit.borrow() == 1);
     assert_eq!(runs(&rig)[0].0, work.join("Glint_0.99.0_x64-setup.exe"));
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
+fn a_download_the_person_asked_for_goes_on_with_the_setup_program_signed_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig(cx, Policy::SelfUpdating, "0.9.5", false);
+    rig.fake.serve("0.99.0", SIG_LEGACY);
+    check(cx, &rig, false);
+    // Install starts the download, and a check finds the release signed again before it is in.
+    cx.update(|cx| {
+        rig.updater.update(cx, |u, cx| {
+            u.install(cx);
+            u.found(Ok(Some(offered("0.99.0", SIG_GOOD))), false, cx);
+        });
+    });
+    settle(cx, |_| *rig.quit.borrow() == 1);
+    assert_eq!(rig.fake.downloads(), 2);
+    assert_eq!(
+        read(cx, &rig, |u| u
+            .available()
+            .and_then(|a| a.installer.as_ref())
+            .map(|i| i.signature.clone()))
+        .as_deref(),
+        Some(SIG_GOOD)
+    );
+    assert_eq!(runs(&rig)[0].1, "/P /UPDATE /R /ARGS");
+    assert!(
+        !rig.events.borrow().iter().any(|e| matches!(e, UpdaterEvent::Replaced)),
+        "the progress shown goes on: {:?}",
+        rig.events.borrow()
+    );
     let _ = std::fs::remove_dir_all(&rig.dir);
 }
 

@@ -2,8 +2,8 @@ use super::*;
 use crate::testing;
 use crate::updater::files::READY_FILE;
 use crate::updater::tests::{
-    Failure, Rig, SIG_GOOD, SIG_OLD_VERSION, Setup, check, idle, install, lock, offered, quitting, read, rig, rig_with,
-    runs, settle, start, tick, turn_clock,
+    Failure, Rig, SIG_GOOD, SIG_LEGACY, SIG_NO_VERSION, SIG_OLD_VERSION, Setup, check, idle, install, lock, offered,
+    quitting, read, rig, rig_with, runs, settle, start, tick, turn_clock,
 };
 use reqwest::StatusCode;
 
@@ -37,6 +37,85 @@ fn the_feeds_setup_program_takes_the_place_of_githubs_offer_of_the_same_version(
     );
     assert!(matches!(quitting(cx, &rig), Ok(true)));
     assert_eq!(runs(&rig)[0].0, rig.dir.join("work").join("Glint_0.99.0_x64-setup.exe"));
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+/// The signature the offer names for its setup program.
+fn offered_signature(cx: &mut TestAppContext, rig: &Rig) -> Option<String> {
+    read(cx, rig, |u| {
+        u.available()
+            .and_then(|available| available.installer.as_ref())
+            .map(|installer| installer.signature.clone())
+    })
+}
+
+#[gpui_kit::test]
+fn a_setup_program_signed_again_takes_the_place_of_the_one_in(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto());
+    rig.fake.serve("0.99.0", SIG_LEGACY);
+    check(cx, &rig, false);
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
+    // The release's setup program is signed again under the same version.
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    check(cx, &rig, false);
+    assert_eq!(rig.fake.downloads(), 2, "the setup program signed again comes in");
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
+    assert_eq!(offered_signature(cx, &rig).as_deref(), Some(SIG_GOOD));
+    let record = std::fs::read_to_string(rig.dir.join("work").join(READY_FILE)).unwrap_or_default();
+    assert!(record.contains(SIG_GOOD), "{record}");
+    assert!(
+        matches!(
+            rig.events.borrow().as_slice(),
+            [UpdaterEvent::Ready { version, waits: Some(Waits::Quit) }] if version == "0.99.0"
+        ),
+        "told once: {:?}",
+        rig.events.borrow()
+    );
+    assert!(matches!(quitting(cx, &rig), Ok(true)));
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
+fn a_setup_program_refused_for_its_signature_comes_in_once_it_is_signed_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto());
+    rig.fake.serve("0.99.0", SIG_NO_VERSION);
+    check(cx, &rig, false);
+    settle(cx, |cx| read(cx, &rig, |u| u.install_error().is_some()));
+    // The refused one isn't fetched again by itself.
+    turn_clock(CHECK_EVERY);
+    tick(cx, &rig);
+    assert_eq!(rig.fake.downloads(), 1);
+    // The release is signed again under the same version.
+    rig.fake.serve("0.99.0", SIG_GOOD);
+    check(cx, &rig, false);
+    assert_eq!(rig.fake.downloads(), 2, "the setup program signed again comes in");
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
+    assert_eq!(offered_signature(cx, &rig).as_deref(), Some(SIG_GOOD));
+    assert!(matches!(quitting(cx, &rig), Ok(true)));
+    let _ = std::fs::remove_dir_all(&rig.dir);
+}
+
+#[gpui_kit::test]
+fn a_setup_program_signed_again_waits_while_the_one_in_installs(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig_with(cx, Setup::new(Policy::SelfUpdating, "0.9.5").auto());
+    rig.fake.serve("0.99.0", SIG_LEGACY);
+    check(cx, &rig, false);
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
+    install(cx, &rig);
+    settle(cx, |_| *rig.quit.borrow() == 1);
+    // Glint is on its way out when a look started earlier answers.
+    cx.update(|cx| {
+        rig.updater
+            .update(cx, |u, cx| u.found(Ok(Some(offered("0.99.0", SIG_GOOD))), false, cx));
+    });
+    idle(cx);
+    assert_eq!(rig.fake.downloads(), 1, "nothing comes in while it installs");
+    assert_eq!(offered_signature(cx, &rig).as_deref(), Some(SIG_LEGACY));
+    let file = rig.dir.join("work").join("Glint_0.99.0_x64-setup.exe");
+    assert!(file.exists(), "the file it runs stays");
     let _ = std::fs::remove_dir_all(&rig.dir);
 }
 
