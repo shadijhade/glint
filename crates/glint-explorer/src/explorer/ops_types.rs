@@ -70,13 +70,7 @@ pub enum DropAction {
 pub use glint_core::shell::ClipboardMode;
 
 /// What New makes ([`Explorer::new_item`](super::Explorer::new_item)).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NewItem {
-    /// A folder.
-    Folder,
-    /// An empty file.
-    File,
-}
+pub use glint_core::fsx::NewItem;
 
 /// A copy, move, rename, delete or restore through Windows' own file engine (progress, conflicts, Recycle Bin,
 /// permission prompts).

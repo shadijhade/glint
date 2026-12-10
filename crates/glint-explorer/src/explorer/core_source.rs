@@ -295,9 +295,8 @@ impl Source for CoreSource {
     }
 
     fn create_entry(&self, parent: &Path, name: &str, item: NewItem) -> Fut<Result<PathBuf, CreateError>> {
-        let dir = item == NewItem::Folder;
         // glint-core makes the item in a folder given as text.
-        let running = async_runtime::spawn(glint_core::fsx::create_entry(into_text(parent), name.to_string(), dir));
+        let running = async_runtime::spawn(glint_core::fsx::create_entry(into_text(parent), name.to_string(), item));
         Box::pin(async move { Ok(PathBuf::from(running.await??)) })
     }
 

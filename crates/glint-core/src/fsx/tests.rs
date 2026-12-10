@@ -536,6 +536,27 @@ fn lists_and_stats_a_folder() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+#[test]
+fn a_new_entry_is_the_folder_or_empty_file_asked_for_numbered_when_taken() {
+    let dir = std::env::temp_dir().join(format!("glint-new-entry-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let parent = dir.to_string_lossy().into_owned();
+    let create = |name: &str, item| {
+        crate::host::async_runtime::block_on(create_entry(parent.clone(), name.to_string(), item)).unwrap()
+    };
+    let folder = create("New folder", NewItem::Folder);
+    let again = create("New folder", NewItem::Folder);
+    let file = create("New text.txt", NewItem::File);
+    assert!(Path::new(&folder).is_dir() && Path::new(&again).is_dir());
+    assert_eq!(Path::new(&again), dir.join("New folder (2)"));
+    assert_eq!(
+        std::fs::metadata(&file).map(|m| (m.is_file(), m.len())).unwrap(),
+        (true, 0)
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// `describe` and `file_error` read the kind and code of a failed call, so an error from Windows keeps its code, even
 /// one that isn't a Win32 error.
 #[test]

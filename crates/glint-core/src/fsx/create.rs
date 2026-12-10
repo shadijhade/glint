@@ -8,13 +8,23 @@ use std::io;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 
-/// Creates a folder or an empty file in `parent`, numbering the name like Explorer ("New folder (2)") if it's taken.
+/// What [`create_entry`] makes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NewItem {
+    /// A folder.
+    Folder,
+    /// An empty file.
+    File,
+}
+
+/// Creates a folder or an empty file in `parent`, as `item` says, numbering the name like Explorer ("New folder (2)")
+/// if it's taken.
 ///
 /// # Errors
 ///
 /// Any error from [`create_numbered`], or from the task that runs it.
-pub async fn create_entry(parent: String, name: String, dir: bool) -> Result<String, Error> {
-    spawn_blocking(move || create_numbered(&parent, &name, dir)).await?
+pub async fn create_entry(parent: String, name: String, item: NewItem) -> Result<String, Error> {
+    spawn_blocking(move || create_numbered(&parent, &name, item == NewItem::Folder)).await?
 }
 
 /// What [`create_entry`] does, for Compress (a zip) and Extract here (a folder) too.
