@@ -1842,3 +1842,37 @@ fn several_items_join_their_count_and_size_as_the_language_does() {
     let (pseudo, _) = speaking(Language::Pseudo, || many_totals(&many));
     assert!(pseudo.ends_with(']'), "{pseudo}");
 }
+
+/// The span of several items' dates is worded by the language: the pseudo-language marks it, which a hard-coded
+/// "{oldest} – {newest}" left out.
+#[test]
+fn several_items_span_their_dates_as_the_language_words_it() {
+    use glint_model::format::format_date;
+    use glint_model::i18n::{Language, speaking};
+    let many = Many {
+        count: 2,
+        folders: 0,
+        files: 2,
+        bytes: 2048,
+        // September 2020 and November 2023: far enough back to be dates, not "Today".
+        oldest: 1_600_000_000_000,
+        newest: 1_700_000_000_000,
+        deck: Vec::new(),
+        paths: Vec::new(),
+        writable: true,
+    };
+    let dates = |language| {
+        let (_, span) = speaking(language, || many_totals(&many));
+        let ends = [many.oldest, many.newest].map(|ms| format_date(ms, None, language));
+        (span.expect("two dates"), ends)
+    };
+    let (english, [oldest, newest]) = dates(Language::En);
+    assert_eq!(english, format!("{oldest} – {newest}"));
+    let (pseudo, ends) = dates(Language::Pseudo);
+    let brackets = |text: &str| text.matches('[').count();
+    assert_eq!(
+        brackets(&pseudo),
+        ends.iter().map(|end| brackets(end)).sum::<usize>() + 1,
+        "{pseudo}"
+    );
+}

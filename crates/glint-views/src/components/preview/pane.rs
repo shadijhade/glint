@@ -840,7 +840,7 @@ pub(super) fn many_totals(many: &Many) -> (String, Option<String>) {
         if oldest == newest {
             newest
         } else {
-            format!("{oldest} – {newest}")
+            t!("{oldest} – {newest}", oldest = oldest, newest = newest).to_string()
         }
     });
     (sub, span)
