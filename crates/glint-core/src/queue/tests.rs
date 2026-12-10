@@ -544,3 +544,40 @@ fn what_the_queue_couldnt_do_is_said_in_the_interfaces_language() {
     let windows = FileError::Check(io::Error::other("The disk is full."));
     assert_eq!(speaking(Language::Pseudo, || windows.to_string()), "The disk is full.");
 }
+
+/// A link to another folder inside an item is left out, and the words that say so are in the interface's language.
+/// They were English whatever the language.
+#[test]
+fn a_link_to_another_folder_is_left_out_in_the_interfaces_language() {
+    use glint_model::i18n::{Language, speaking};
+    let dir = std::env::temp_dir().join(format!("glint-queue-link-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (item, real) = (dir.join("item"), dir.join("real"));
+    std::fs::create_dir_all(&item).unwrap();
+    std::fs::create_dir_all(&real).unwrap();
+    let link = item.join("link");
+    // A junction needs no rights of its own, where a symbolic link does.
+    let made = std::process::Command::new("cmd")
+        .args(["/c", "mklink", "/J"])
+        .arg(&link)
+        .arg(&real)
+        .output()
+        .is_ok_and(|out| out.status.success());
+    let text = |path: &Path| path.to_string_lossy().into_owned();
+    let mut failures = Vec::new();
+    if made {
+        speaking(Language::Pseudo, || {
+            plan(&[text(&item)], &dir.join("to"), &mut failures)
+        });
+        let _ = std::fs::remove_dir(&link);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(made, "the junction couldn't be made");
+    assert!(
+        matches!(&failures[..], [failure] if failure.path == text(&link)
+            && failure.kind == FailureKind::NotDone
+            && failure.error.starts_with('[')
+            && failure.error.ends_with(']')),
+        "{failures:?}"
+    );
+}

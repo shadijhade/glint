@@ -35,7 +35,7 @@ pub(super) fn plan(
                                     // A link to another folder: what it points to isn't copied here.
                                     failures.push(Failure::not_done(
                                         into_text(&a),
-                                        "A link to another folder: left out".into(),
+                                        said(english!("A link to another folder: left out"), &[]),
                                     ));
                                 } else if e.dir {
                                     folders.push((a.clone(), b.clone()));
