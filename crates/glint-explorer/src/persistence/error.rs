@@ -41,6 +41,9 @@ pub enum SaveError {
     /// The file couldn't be written.
     #[error(transparent)]
     Write(#[from] WriteError),
+    /// The thread that writes the state as it changes couldn't start: it is written only when Glint quits.
+    #[error("couldn't start saving them as they change ({0}), so they will be saved when Glint quits")]
+    NoWorker(std::io::Error),
 }
 
 /// Why a settings file couldn't be turned into JSON ([`export_settings`](super::export_settings)).

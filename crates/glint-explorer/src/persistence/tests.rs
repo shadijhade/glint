@@ -309,6 +309,32 @@ fn a_write_that_fails_is_said_once_and_again_after_one_that_worked() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A saver whose thread can't start says so once, and what the app hands it is still written by the flush on quitting,
+/// on the flushing thread.
+#[test]
+fn a_saver_whose_thread_cant_start_says_so_and_still_writes_on_quitting() {
+    let dir = temp_dir("no-worker");
+    let path = dir.join(STATE_FILE);
+    let (asks, asked) = async_channel::bounded(1);
+    let saver = Saver::start_on(path.clone(), asks.downgrade(), |_| {
+        Err(std::io::Error::other("no threads left"))
+    });
+    assert!(
+        matches!(asked.try_recv(), Ok(Said::Failed(SaveError::NoWorker(_)))),
+        "said"
+    );
+    saver.changed();
+    saver.write(sample());
+    assert!(asked.try_recv().is_err(), "once");
+    assert!(!path.exists(), "nothing is written as things change");
+    let mut state = sample();
+    state.pinned.push(Location::from_path("G:\\"));
+    saver.flush(state.clone());
+    assert_eq!(load_from(&path).state, state, "the flush writes it");
+    drop(asks);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The failures handed to [`show`], each as whether it says the state's folder couldn't be made.
 #[derive(Default)]
 struct Shown(Vec<bool>);

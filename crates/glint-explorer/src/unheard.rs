@@ -15,6 +15,10 @@ pub(crate) enum Unheard {
     /// It only matters if it is taken now: one like it is already waiting (a change to look at), or it is a cue that
     /// is worse late than missed. A full channel and a closed one are both expected.
     Skippable,
+    /// What it asks for is done another way once its receiver has gone: the state that the saver's missing worker
+    /// would have written is written by its flush, when Glint quits. A channel that was full instead isn't expected,
+    /// and is noted.
+    Covered,
 }
 
 /// A failed send, on any of the channels the window uses.
@@ -59,7 +63,7 @@ pub(crate) fn unheard<E: SendFailure>(sent: Result<(), E>, why: Unheard) {
 /// Whether `failure` lost a message in a way that `why` doesn't account for.
 fn lost(failure: &impl SendFailure, why: Unheard) -> bool {
     match why {
-        Unheard::Left => !failure.closed(),
+        Unheard::Left | Unheard::Covered => !failure.closed(),
         Unheard::Skippable => false,
     }
 }
@@ -78,10 +82,12 @@ mod tests {
             "a full channel where only a left listener was expected"
         );
         assert!(!lost(&full, Unheard::Skippable));
+        assert!(lost(&full, Unheard::Covered), "only a gone receiver is covered");
         drop(receiver);
         let closed = sender.try_send(3).expect_err("closed");
         assert!(!lost(&closed, Unheard::Left));
         assert!(!lost(&closed, Unheard::Skippable));
+        assert!(!lost(&closed, Unheard::Covered));
         let sent = sender.send_blocking(4).expect_err("closed");
         assert!(!lost(&sent, Unheard::Left));
     }
