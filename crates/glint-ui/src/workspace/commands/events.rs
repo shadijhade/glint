@@ -288,14 +288,9 @@ impl Workspace {
                 dialogs::compare_files::open(window, cx, left, right);
             }
             LegoAction::PackArchive { files, target_archive } => {
-                let fmt = if target_archive.to_ascii_lowercase().ends_with(".7z") {
-                    explorer::CompressFormat::SevenZ
-                } else {
-                    explorer::CompressFormat::Zip
-                };
-                let mut all = vec![target_archive];
-                all.extend(files);
-                Self::compress(all, fmt, cx);
+                let files = files.into_iter().map(PathBuf::from).collect();
+                let archive = PathBuf::from(target_archive);
+                Self::explorer(cx, |e, cx| e.add_to_archive(files, archive, cx).detach());
             }
             LegoAction::VerifyChecksum { file, sums_file } => {
                 let name = base_name(&file).to_string();

@@ -2,8 +2,8 @@
 
 use super::STAGE_ROOT;
 use super::actions::{sizes_failure, tree_size};
-use super::archives::{archive_failure, archive_refusal, send_progress, wait_stage};
-use super::operations::{apply, copy_tree, entry_of, make_numbered, own_name, remove_tree, taken};
+use super::archives::{archive_failure, archive_refusal, contents_of, send_progress, wait_stage};
+use super::operations::{apply, copy_tree, entry_of, make_numbered, numbered, own_name, remove_tree, taken};
 use super::search::walk;
 use super::{
     BIN_STORE, FakeDisk, FindCall, Folder, OPEN_ROOT, SizeCall, StageCall, VERSION_ROOT, core_error, empty_folder,
@@ -406,6 +406,55 @@ impl Source for FakeDisk {
         })
     }
 
+    fn add_to_archive(
+        &self,
+        paths: Vec<PathBuf>,
+        archive: &Path,
+        lane: &str,
+        progress: ProgressSink,
+    ) -> Fut<Result<Staged, ArchiveError>> {
+        let state = self.state.clone();
+        let (archive, lane) = (archive.to_path_buf(), lane.to_string());
+        Box::pin(async move {
+            send_progress(&state, &progress);
+            wait_stage(&state, &lane).await?;
+            let mut state = state.borrow_mut();
+            state.arch.additions.push((paths.clone(), archive.clone(), lane));
+            // Core names the archive, its folder and what it skips by text, and so does the fake.
+            let archive_text = into_text(&archive);
+            if entry_of(&state, &archive).is_none() {
+                return Err(archive_failure(format!("Can't find “{archive_text}”")));
+            }
+            let mut held = contents_of(&state.arch, &archive);
+            let mut skipped = Vec::new();
+            for path in &paths {
+                if let Some(reason) = state.arch.skip.get(&key(path)) {
+                    skipped.push(Skipped {
+                        path: into_text(path),
+                        reason: reason.clone(),
+                    });
+                    continue;
+                }
+                let Some(entry) = entry_of(&state, path) else {
+                    return Err(archive_failure(format!("Can't find “{}”", into_text(path))));
+                };
+                // A name already at the top is numbered, as core numbers it.
+                let free = (1..10_000)
+                    .map(|n| numbered(&entry.name, entry.dir, n))
+                    .find(|candidate| !held.iter().any(|(taken, _)| taken.eq_ignore_ascii_case(candidate)))
+                    .ok_or_else(|| archive_failure(format!("No free name for “{}”", entry.name)))?;
+                held.push((free, entry.size));
+            }
+            state.arch.contents.insert(key(&archive), held);
+            Ok(Staged {
+                folder: parent_path(&archive_text),
+                paths: vec![archive_text],
+                skipped,
+                bytes: 1,
+            })
+        })
+    }
+
     fn extract_here(&self, path: &Path, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, ArchiveError>> {
         let state = self.state.clone();
         let (archive, lane) = (path.to_path_buf(), lane.to_string());
@@ -432,12 +481,7 @@ impl Source for FakeDisk {
             let name = path.rsplit('\\').next().unwrap_or(&path);
             let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem).to_string();
             let folder = into_text(make_numbered(&mut state, &parent, &stem, true).map_err(archive_failure)?);
-            let files = state
-                .arch
-                .contents
-                .get(&key(&path))
-                .cloned()
-                .unwrap_or_else(|| vec![("readme.txt".to_string(), 10)]);
+            let files = contents_of(&state.arch, &path);
             let mut made = Vec::new();
             for (name, size) in files {
                 let made_path = make_numbered(&mut state, &folder, &name, false).map_err(archive_failure)?;

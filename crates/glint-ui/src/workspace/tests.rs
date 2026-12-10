@@ -640,6 +640,43 @@ fn grid_of(visual: &mut VisualTestContext, workspace: &Entity<Workspace>) -> Ent
 }
 
 #[gpui_kit::test]
+fn a_file_dropped_on_an_archive_goes_into_that_archive_and_no_new_one_is_made(cx: &mut TestAppContext) {
+    use glint_model::file_lego::classify_drop;
+    let _guard = testing::lock();
+    let mut kept = None;
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| {
+        disk.folder(
+            "C:\\Mail",
+            vec![
+                file("C:\\Mail", "photos.zip", 300, 0),
+                file("C:\\Mail", "report.pdf", 50, 0),
+            ],
+        );
+        kept = Some(disk.clone());
+    });
+    let disk = kept.expect("the disk is prepared");
+    visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| {
+            e.navigate(Location::from_path("C:\\Mail"), explorer::NavOptions::default(), cx);
+        });
+    });
+    visual.run_until_parked();
+    let grid = grid_of(&mut visual, &workspace);
+    let recipe = classify_drop(&["C:\\Mail\\report.pdf".to_string()], "C:\\Mail\\photos.zip", false)
+        .expect("a file dropped on a zip packs it");
+    visual.update(|_, cx| grid.update(cx, |_, cx| cx.emit(FileGridEvent::FileLego(recipe))));
+    visual.run_until_parked();
+
+    assert_eq!(disk.archive_names("C:\\Mail\\photos.zip"), ["readme.txt", "report.pdf"]);
+    assert_eq!(
+        disk.names("C:\\Mail"),
+        ["photos.zip", "report.pdf"],
+        "no new archive beside it"
+    );
+    assert_eq!(disk.compressions(), []);
+}
+
+#[gpui_kit::test]
 fn a_drag_out_of_the_grid_that_fails_says_so(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, workspace) = open_workspace(cx, false);

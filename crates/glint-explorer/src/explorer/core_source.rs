@@ -363,6 +363,22 @@ impl Source for CoreSource {
         Box::pin(async move { Ok(running.await??) })
     }
 
+    fn add_to_archive(
+        &self,
+        paths: Vec<PathBuf>,
+        archive: &Path,
+        lane: &str,
+        progress: ProgressSink,
+    ) -> Fut<Result<Staged, ArchiveError>> {
+        let running = async_runtime::spawn(glint_core::archive::archive_add(
+            paths,
+            archive.to_path_buf(),
+            lane.to_string(),
+            progress_channel(progress),
+        ));
+        Box::pin(async move { Ok(running.await??) })
+    }
+
     fn extract_here(&self, path: &Path, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, ArchiveError>> {
         // Core's archive calls take paths as text.
         let path = into_text(path);

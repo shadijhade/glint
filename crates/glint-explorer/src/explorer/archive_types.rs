@@ -82,6 +82,13 @@ impl Subject {
 pub enum Doing {
     /// `Compressing “{name}”`, or `Compressing {what}` for several (Compress to).
     Compressing(Subject),
+    /// `Adding “{name}” to “{archive}”`, or `Adding {what} to “{archive}”` for several (Pack archive).
+    AddingTo {
+        /// What is added.
+        what: Subject,
+        /// The name of the archive it is added to.
+        archive: String,
+    },
     /// `Extracting “{name}”`, or `Extracting {what}` for several (Extract here).
     Extracting(Subject),
     /// `Extracting “{name}” from the archive`, or `Extracting {what} from the archive` for several (copying out of an
@@ -101,7 +108,7 @@ impl Doing {
     pub fn stoppable(&self) -> bool {
         matches!(
             self,
-            Doing::Compressing(_) | Doing::Extracting(_) | Doing::ExtractingFromArchive(_)
+            Doing::Compressing(_) | Doing::AddingTo { .. } | Doing::Extracting(_) | Doing::ExtractingFromArchive(_)
         )
     }
 
@@ -126,6 +133,13 @@ pub enum SkippedVerb {
 pub enum ArchiveFailure {
     /// `Couldn't compress “{name}”`, or `Couldn't compress {what}` for several.
     Compress(Subject),
+    /// `Couldn't add “{name}” to “{archive}”`, or `Couldn't add {what} to “{archive}”` for several.
+    AddTo {
+        /// What wasn't added.
+        what: Subject,
+        /// The name of the archive.
+        archive: String,
+    },
     /// `Couldn't extract “{name}”`, or `Couldn't extract {what}` for several.
     Extract(Subject),
     /// `Couldn't drag these items`
@@ -208,6 +222,14 @@ pub enum ArchiveNotice {
         /// Path of the archive that was made.
         zip: String,
     },
+    /// Success: `Added “{name}” to “{name of archive}”`, or `Added {what} to “{name of archive}”` for several (the
+    /// archive isn't in the folder shown, so it can't be selected there).
+    Added {
+        /// What was added.
+        what: Subject,
+        /// Path of the archive it was added to.
+        archive: PathBuf,
+    },
     /// Success: `Extracted “{name of archive}” {as|into} “{name of folder}”` (`as` when `file`, a single
     /// compressed file written as the file itself) with a button `Show` (when `file`) or `Open`, which calls
     /// [`Explorer::show_extracted`](super::Explorer::show_extracted) with `folder` and `file`.
@@ -263,7 +285,14 @@ mod tests {
     #[test]
     fn only_staging_work_can_be_stopped_and_it_shows_sooner() {
         let subject = Subject::Many(2);
-        assert!(Doing::Compressing(subject).stoppable());
+        assert!(Doing::Compressing(subject.clone()).stoppable());
+        assert!(
+            Doing::AddingTo {
+                what: subject,
+                archive: "a.zip".into()
+            }
+            .stoppable()
+        );
         assert!(!Doing::Mounting("a.iso".into()).stoppable());
         assert!(
             Doing::Extracting(Subject::One("a.zip".into())).shows_after() < Doing::CopyingOut("a".into()).shows_after()

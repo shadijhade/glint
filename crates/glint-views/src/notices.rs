@@ -531,6 +531,14 @@ fn doing(what: &Doing) -> SharedString {
     match what {
         Doing::Compressing(Subject::One(name)) => t!("Compressing “{name}”", name = name),
         Doing::Compressing(Subject::Many(count)) => t!("Compressing {what}", what = items(*count)),
+        Doing::AddingTo {
+            what: Subject::One(name),
+            archive,
+        } => t!("Adding “{name}” to “{archive}”", name = name, archive = archive),
+        Doing::AddingTo {
+            what: Subject::Many(count),
+            archive,
+        } => t!("Adding {what} to “{archive}”", what = items(*count), archive = archive),
         Doing::Extracting(Subject::One(name)) | Doing::ExtractingFile(name) => t!("Extracting “{name}”", name = name),
         Doing::Extracting(Subject::Many(count)) => t!("Extracting {what}", what = items(*count)),
         Doing::ExtractingFromArchive(Subject::One(name)) => {
@@ -549,6 +557,18 @@ fn failed_title(what: &ArchiveFailure) -> SharedString {
     match what {
         ArchiveFailure::Compress(Subject::One(name)) => t!("Couldn't compress “{name}”", name = name),
         ArchiveFailure::Compress(Subject::Many(count)) => t!("Couldn't compress {what}", what = items(*count)),
+        ArchiveFailure::AddTo {
+            what: Subject::One(name),
+            archive,
+        } => t!("Couldn't add “{name}” to “{archive}”", name = name, archive = archive),
+        ArchiveFailure::AddTo {
+            what: Subject::Many(count),
+            archive,
+        } => t!(
+            "Couldn't add {what} to “{archive}”",
+            what = items(*count),
+            archive = archive
+        ),
         ArchiveFailure::Extract(Subject::One(name)) => t!("Couldn't extract “{name}”", name = name),
         ArchiveFailure::Extract(Subject::Many(count)) => t!("Couldn't extract {what}", what = items(*count)),
         ArchiveFailure::Drag => t!("Couldn't drag these items"),
@@ -565,6 +585,16 @@ fn compressed(what: &Subject, zip: &str) -> SharedString {
             what = items(*count),
             zip = name_of(zip)
         ),
+    }
+}
+
+/// What a finished Pack archive says where the archive isn't shown.
+fn added(what: &Subject, archive: &Path) -> SharedString {
+    // The archive's name is only shown.
+    let archive = into_text(archive.file_name().unwrap_or_default());
+    match what {
+        Subject::One(name) => t!("Added “{name}” to “{archive}”", name = name, archive = archive),
+        Subject::Many(count) => t!("Added {what} to “{archive}”", what = items(*count), archive = archive),
     }
 }
 
@@ -633,6 +663,9 @@ pub fn archive(notice: &ArchiveNotice, window: &mut Window, cx: &mut App) {
         }
         ArchiveNotice::Compressed { what, zip } => {
             window.push_notification(Notification::success(compressed(what, zip)), cx);
+        }
+        ArchiveNotice::Added { what, archive } => {
+            window.push_notification(Notification::success(added(what, archive)), cx);
         }
         ArchiveNotice::Extracted { archive, folder, file } => extracted(archive, folder, *file, window, cx),
         ArchiveNotice::ReadyToDrag => window.push_notification(
@@ -815,11 +848,12 @@ pub fn report<E: ToString + Send + 'static>(
 #[cfg(test)]
 mod skipped_tests {
     use super::{
-        ArchiveFailure, Doing, JobKind, PinState, Subject, compressed, doing, failed_title, kept_words, queue_failures,
-        skipped_words,
+        ArchiveFailure, Doing, JobKind, PinState, Subject, added, compressed, doing, failed_title, kept_words,
+        queue_failures, skipped_words,
     };
     use crate::testing;
     use glint_model::i18n::{Language, speaking};
+    use std::path::Path;
 
     /// An item that went but left its marks behind isn't counted among those that didn't go.
     #[test]
@@ -865,6 +899,24 @@ mod skipped_tests {
                 "Couldn't compress 2 items"
             );
             assert_eq!(compressed(&one(), r"C:\x\a.zip"), "Compressed “a.txt” into “a.zip”");
+            assert_eq!(
+                doing(&Doing::AddingTo {
+                    what: one(),
+                    archive: "b.zip".into()
+                }),
+                "Adding “a.txt” to “b.zip”"
+            );
+            assert_eq!(
+                failed_title(&ArchiveFailure::AddTo {
+                    what: Subject::Many(2),
+                    archive: "b.zip".into()
+                }),
+                "Couldn't add 2 items to “b.zip”"
+            );
+            assert_eq!(
+                added(&Subject::Many(3), Path::new(r"C:\x\b.7z")),
+                "Added 3 items to “b.7z”"
+            );
             assert_eq!(kept_words(PinState::Keep, &paths(1)), "Keeping “a.txt” on this device");
             assert_eq!(kept_words(PinState::Free, &paths(2)), "Freeing up space from 2 items");
             assert_eq!(

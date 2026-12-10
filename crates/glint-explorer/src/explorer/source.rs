@@ -124,6 +124,15 @@ pub trait Source {
         lane: &str,
         progress: ProgressSink,
     ) -> Fut<Result<Staged, ArchiveError>>;
+    /// Pack archive: files and folders on disk added at the top of the zip or 7z `archive`, a name already there
+    /// numbered. The archive is `paths[0]` of the answer, and an add that fails or is stopped leaves it as it was.
+    fn add_to_archive(
+        &self,
+        paths: Vec<PathBuf>,
+        archive: &Path,
+        lane: &str,
+        progress: ProgressSink,
+    ) -> Fut<Result<Staged, ArchiveError>>;
     /// Extract here: the archive on disk into a new folder next to it, named after it; a single compressed file
     /// (.gz...) comes out as the file itself. The folder (or file) is [`Staged::folder`].
     fn extract_here(&self, path: &Path, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, ArchiveError>>;

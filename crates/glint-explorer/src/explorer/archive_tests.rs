@@ -383,6 +383,103 @@ fn a_failed_compression_is_told_with_its_reason_and_a_stopped_one_is_silent(cx: 
 }
 
 #[gpui_kit::test]
+fn pack_archive_adds_to_the_archive_in_the_tabs_lane_and_selects_it_with_no_undo(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\a"));
+    let before = h.names(cx);
+    let paths = vec![PathBuf::from("C:\\a\\one.txt"), PathBuf::from("C:\\a\\sub")];
+    h.task(cx, |e, cx| e.add_to_archive(paths.clone(), ARCHIVE.into(), cx));
+
+    assert_eq!(
+        h.disk.additions(),
+        [(paths, PathBuf::from(ARCHIVE), "tab1".to_string())]
+    );
+    assert_eq!(h.disk.archive_names(ARCHIVE), ["readme.txt", "one.txt", "sub"]);
+    assert_eq!(h.disk.compressions(), []);
+    assert_eq!(h.names(cx), before, "no archive is made beside it");
+    assert_eq!(h.selected(cx), [ARCHIVE]);
+    assert_eq!(h.read(cx, |e| e.active_tab().and_then(|t| t.renaming.clone())), None);
+    assert!(matches!(
+        &h.said()[..],
+        [ArchiveNotice::Ended {
+            was_shown: false,
+            idle: true,
+            ..
+        }]
+    ));
+    assert!(h.next_undo(cx).is_none(), "the archive was rewritten in place");
+}
+
+#[gpui_kit::test]
+fn pack_archive_numbers_a_taken_name_reports_what_it_skipped_and_says_where_it_is_not_shown(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    h.disk.archive_contents(ARCHIVE, &[("one.txt", 5)]);
+    h.disk.skip_in_archive("C:\\a\\two.txt", "Access is denied");
+    assert!(h.go(cx, "C:\\b"));
+    h.task(cx, |e, cx| {
+        e.add_to_archive(
+            vec!["C:\\a\\one.txt".into(), "C:\\a\\two.txt".into()],
+            ARCHIVE.into(),
+            cx,
+        )
+    });
+
+    assert_eq!(h.disk.archive_names(ARCHIVE), ["one.txt", "one (2).txt"]);
+    assert!(h.said().contains(&ArchiveNotice::Skipped {
+        count: 1,
+        names: vec!["two.txt".into()],
+        more: 0,
+        reason: "Access is denied".into(),
+        verb: SkippedVerb::Added,
+    }));
+    assert!(h.said().contains(&ArchiveNotice::Added {
+        what: Subject::Many(2),
+        archive: ARCHIVE.into(),
+    }));
+    assert_eq!(h.names(cx), ["b1.txt"], "the folder on screen is left alone");
+}
+
+#[gpui_kit::test]
+fn a_failed_pack_archive_names_the_archive_and_a_stopped_one_is_silent(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\a"));
+    h.disk
+        .fail_archive_next("Files can't be added to a password-protected archive");
+    h.task(cx, |e, cx| {
+        e.add_to_archive(vec!["C:\\a\\one.txt".into()], ARCHIVE.into(), cx)
+    });
+    assert!(h.said().contains(&ArchiveNotice::Failed {
+        what: ArchiveFailure::AddTo {
+            what: Subject::One("one.txt".into()),
+            archive: "أرشيف.zip".into(),
+        },
+        message: "Files can't be added to a password-protected archive".into(),
+    }));
+    assert_eq!(
+        h.disk.archive_names(ARCHIVE),
+        ["readme.txt"],
+        "the archive is left as it was"
+    );
+
+    let before = h.said().len();
+    h.disk.stop_archive_next();
+    h.task(cx, |e, cx| {
+        e.add_to_archive(vec!["C:\\a\\one.txt".into()], ARCHIVE.into(), cx)
+    });
+    let said = h.said();
+    assert_eq!(said.len(), before + 1, "only its end");
+    assert!(matches!(said.last(), Some(ArchiveNotice::Ended { .. })));
+
+    // Nothing to add does nothing.
+    h.task(cx, |e, cx| e.add_to_archive(Vec::new(), ARCHIVE.into(), cx));
+    assert_eq!(h.said().len(), before + 1);
+    assert_eq!(h.disk.additions(), []);
+}
+
+#[gpui_kit::test]
 fn slow_archive_work_shows_a_notice_with_its_progress_and_stop_ends_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);

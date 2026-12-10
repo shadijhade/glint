@@ -381,6 +381,63 @@ impl Explorer {
         })
     }
 
+    /// Pack archive (items dropped on a zip or a 7z): `paths` on disk added at the top of `archive`, a name already
+    /// there numbered, then the archive selected where its folder is shown. Where it isn't shown,
+    /// [`ArchiveNotice::Added`] says what was added. An add that fails or is stopped leaves the archive as it was.
+    /// There is no undo step, since the archive is rewritten in place.
+    #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
+    pub fn add_to_archive(&mut self, paths: Vec<PathBuf>, archive: PathBuf, cx: &mut Context<Self>) -> Task<()> {
+        if paths.is_empty() {
+            return Task::ready(());
+        }
+        let tab = self.active_tab_id();
+        // Names are only shown.
+        let name_of = |path: &Path| into_text(path.file_name().unwrap_or_default());
+        let what = match paths.as_slice() {
+            [one] => Subject::One(name_of(one)),
+            _ => Subject::Many(paths.len()),
+        };
+        let archive_name = name_of(&archive);
+        cx.spawn(async move |this, cx| {
+            let target = archive.clone();
+            let added = staging(
+                &this,
+                cx,
+                Doing::AddingTo {
+                    what: what.clone(),
+                    archive: archive_name.clone(),
+                },
+                SkippedVerb::Added,
+                ArchiveFailure::AddTo {
+                    what: what.clone(),
+                    archive: archive_name,
+                },
+                move |source, lane, sink| source.add_to_archive(paths, &target, lane, sink),
+            )
+            .await;
+            if added.is_err() {
+                return;
+            }
+            let reading = this
+                .update(cx, |this, cx| {
+                    let folder = archive.parent().unwrap_or(&archive);
+                    let reading = this.show_again(tab, folder, vec![archive.clone()], cx);
+                    if reading.is_none() {
+                        cx.emit(ExplorerEvent::Archive(ArchiveNotice::Added {
+                            what,
+                            archive: archive.clone(),
+                        }));
+                    }
+                    reading
+                })
+                .ok()
+                .flatten();
+            if let Some(reading) = reading {
+                reading.await;
+            }
+        })
+    }
+
     /// Extract here: the archive file at `path` (on disk, not in another archive) into a new folder next to it, named
     /// after it (Explorer's Extract All); a single compressed file (.gz…) comes out as the file itself. Ctrl+Z takes
     /// it back. Shown selected where the archive is; elsewhere [`ArchiveNotice::Extracted`] offers to open it.

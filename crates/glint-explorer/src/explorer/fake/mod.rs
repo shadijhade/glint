@@ -222,6 +222,8 @@ struct ArchiveFake {
     progress: Vec<(u64, u64)>,
     stages: Vec<StageCall>,
     compressions: Vec<(CompressRequest, String)>,
+    /// Each Pack archive asked for: the paths, the archive and the lane.
+    additions: Vec<(Vec<PathBuf>, PathBuf, String)>,
     extractions: Vec<(PathBuf, String)>,
     /// The lanes asked to stop.
     stopped: Vec<String>,

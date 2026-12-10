@@ -7,7 +7,7 @@ use crate::explorer::source::CompressRequest;
 use glint_model::entries::{FileEntry, InArchive, attr};
 use glint_model::location::Location;
 use std::cell::RefCell;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 impl FakeDisk {
@@ -105,6 +105,21 @@ impl FakeDisk {
         self.state.borrow().arch.compressions.clone()
     }
 
+    /// Every Pack archive asked for: the paths added, the archive and the lane.
+    #[must_use]
+    pub fn additions(&self) -> Vec<(Vec<PathBuf>, PathBuf, String)> {
+        self.state.borrow().arch.additions.clone()
+    }
+
+    /// The names at the top of the archive file at `path`, which extracting it gives.
+    #[must_use]
+    pub fn archive_names(&self, path: &str) -> Vec<String> {
+        contents_of(&self.state.borrow().arch, path)
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect()
+    }
+
     /// Every extract here asked for: the archive and the lane.
     #[must_use]
     pub fn extractions(&self) -> Vec<(PathBuf, String)> {
@@ -173,6 +188,14 @@ pub(super) async fn wait_stage(state: &Rc<RefCell<State>>, lane: &str) -> Result
         return Err(error);
     }
     Ok(())
+}
+
+/// The names and sizes at the top of the archive file at `path`, as a test gave them, else one readme.
+pub(super) fn contents_of(arch: &ArchiveFake, path: impl AsRef<Path>) -> Vec<(String, u64)> {
+    arch.contents
+        .get(&key(path))
+        .cloned()
+        .unwrap_or_else(|| vec![("readme.txt".to_string(), 10)])
 }
 
 /// What a staging sends to its progress sink when it starts.
