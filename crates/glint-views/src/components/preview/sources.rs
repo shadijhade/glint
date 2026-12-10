@@ -10,6 +10,7 @@ use super::on_core::{self, TaskError};
 use crate::components::menus::{self, MenuEvent};
 use crate::core_bridge;
 use crate::platform::preview_host::{self, Event, PreviewError};
+use glint_core::archive::ExtractPurpose;
 use glint_model::paths::into_text;
 use gpui_kit::{App, Bounds, Global, Pixels, Window};
 use std::future::Future;
@@ -210,7 +211,7 @@ impl Sources {
             extract: Rc::new(|path| {
                 let running = on_core::try_run::<_, _, ArchiveError>(glint_core::archive::archive_extract(
                     into_text(path),
-                    "preview".to_string(),
+                    ExtractPurpose::Preview,
                 ));
                 Box::pin(async move { running.await.map(PathBuf::from) })
             }),

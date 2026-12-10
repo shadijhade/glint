@@ -12,6 +12,7 @@ use super::on_core::{self, TaskError};
 use super::text::{big_icon, is_archived_path, note_centered, redraw_after_delay, waiting};
 use crate::kit::prelude::*;
 use crate::{actions, t, theme};
+use glint_core::archive::ExtractPurpose;
 use glint_model::format::{format_count, format_size};
 use glint_model::hex::{ByteClass, byte_char, byte_class, hex, parse_offset};
 use gpui_kit::{HighlightStyle, ScrollStrategy, StyledText, TextLayout, UniformListScrollHandle};
@@ -68,7 +69,7 @@ pub enum BytesError {
 pub struct HexSource {
     /// `file_bytes`.
     pub bytes: BytesSource,
-    /// `archive_extract(path, "preview")`.
+    /// `archive_extract` for a preview.
     pub copy: CopySource,
 }
 
@@ -77,7 +78,7 @@ pub struct HexSource {
 pub fn core_hex_source() -> HexSource {
     HexSource {
         bytes: Arc::new(|path, offset, len| Box::pin(glint_core::filediff::file_bytes(path.into(), offset, len))),
-        copy: Arc::new(|path| Box::pin(glint_core::archive::archive_extract(path, "preview".to_string()))),
+        copy: Arc::new(|path| Box::pin(glint_core::archive::archive_extract(path, ExtractPurpose::Preview))),
     }
 }
 

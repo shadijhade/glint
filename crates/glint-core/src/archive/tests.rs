@@ -152,7 +152,7 @@ fn copy(path: &str, purpose: Purpose) -> Result<PathBuf, Failure> {
 /// Any failure of extracting them.
 fn stage_all(paths: &[String]) -> Result<Staged, Failure> {
     let channel = Channel::new(|_| Ok(()));
-    stage(paths, "copy", &AtomicBool::new(false), &channel)
+    stage(paths, StagePurpose::Copy, &AtomicBool::new(false), &channel)
 }
 
 fn fixture(name: &str, dir: &Path) -> String {
@@ -530,6 +530,35 @@ fn refuses_zip_bombs() {
     patch_zip(&lying, "more.txt", None, Some(100));
     let l = text(&lying);
     assert!(copy(&format!("{l}\\more.txt"), Purpose::Preview).is_err());
+}
+
+/// A copy for a preview stops at the preview's budget, while a copy to open has none and goes on to the bomb check.
+#[test]
+fn a_preview_keeps_to_its_budget_and_opening_the_file_has_none() {
+    let dir = scratch("purpose");
+    let archive = dir.join("big.zip");
+    write_zip(
+        &archive,
+        &[("big.bin", &vec![0; 100_000])],
+        zip::CompressionMethod::Deflated,
+    );
+    // It says it unpacks to 2 GB, more than a preview may extract.
+    patch_zip(&archive, "big.bin", None, Some(2 << 30));
+    let entry = format!("{}\\big.bin", text(&archive));
+    let extract = |purpose| crate::host::async_runtime::block_on(archive_extract(entry.clone(), purpose));
+    let preview = extract(ExtractPurpose::Preview);
+    assert!(
+        matches!(
+            preview,
+            Err(Error::Failure(Failure::TooBig {
+                refused: Refused::Preview,
+                ..
+            }))
+        ),
+        "{preview:?}"
+    );
+    let open = extract(ExtractPurpose::Open);
+    assert!(matches!(open, Err(Error::Failure(Failure::Bomb(_)))), "{open:?}");
 }
 
 #[test]

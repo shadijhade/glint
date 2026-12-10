@@ -28,6 +28,15 @@ pub struct Skipped {
     pub reason: String,
 }
 
+/// What files are staged out of archives for, which decides how long their folder stays.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StagePurpose {
+    /// A copy made in Glint, whose folder is deleted once the copy is done.
+    Copy,
+    /// Files for the clipboard or a drag, whose folder Glint deletes once they are off the clipboard.
+    Out,
+}
+
 /// What a staging, a compression, an addition to an archive or an extraction made.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Staged {
@@ -52,22 +61,21 @@ struct Job {
     path: String,
 }
 
-/// Extracts files and folders from archives into a new staging folder, keeping their folders, for
-/// Windows' file engine to copy from: for the other pane (`purpose` "copy": a folder of this run,
-/// deleted after the copy) or for other apps ("out": the clipboard, a drag). Reports progress, and
-/// stops when the tab `lane` cancels. Files that can't be extracted (encrypted, damaged…) are left out
-/// and reported; fails when nothing could be.
+/// Extracts files and folders from archives into a new staging folder, keeping their folders, for Windows' file engine
+/// to copy from, for the other pane or for other apps as `purpose` says. Reports progress, and stops when the tab
+/// `lane` cancels. Files that can't be extracted (encrypted, damaged…) are left out and reported, and it fails when
+/// nothing could be.
 ///
 /// # Errors
 ///
 /// When a path isn't in an archive, the files don't fit on the drive, nothing could be extracted, or the tab cancels.
 pub async fn archive_stage(
     paths: Vec<String>,
-    purpose: String,
+    purpose: StagePurpose,
     lane: String,
     on_progress: Channel<StageProgress>,
 ) -> Result<Staged, Error> {
-    in_lane(lane, move |cancel| Ok(stage(&paths, &purpose, cancel, &on_progress)?)).await
+    in_lane(lane, move |cancel| Ok(stage(&paths, purpose, cancel, &on_progress)?)).await
 }
 
 /// Runs `work` with a Cancel of its own for the tab `lane` (`cancel_archive_stage`); a newer run in
@@ -288,25 +296,27 @@ fn without_tar(stem: &str) -> &str {
     }
 }
 
-/// Extracts `paths` into a new folder for the copy engine to take from: one of this run's (`purpose` "copy") or one
-/// that outlasts it (any other, for other apps). The folder is removed again unless something was extracted.
+/// Extracts `paths` into a new folder for the copy engine to take from, one of this run's for a copy made in Glint or
+/// one that outlasts the run for other apps. The folder is removed again unless something was extracted.
 ///
 /// # Errors
 ///
 /// When a path isn't in an archive, the files don't fit on the drive, nothing could be extracted, or `cancel` is set.
 pub(super) fn stage(
     paths: &[String],
-    purpose: &str,
+    purpose: StagePurpose,
     cancel: &AtomicBool,
     progress: &Channel<StageProgress>,
 ) -> Result<Staged, Failure> {
-    let out = purpose != "copy";
-    if out {
-        // Older copies handed over (an hour or more ago) that aren't on the clipboard go now.
-        let on_clipboard = crate::shell::clipboard_paths();
-        extract::sweep_out(&on_clipboard, Duration::from_secs(3600));
-    }
-    let folder = extract::new_folder(if out { "out" } else { "copy" })?;
+    let folder = match purpose {
+        StagePurpose::Copy => extract::new_folder("copy")?,
+        StagePurpose::Out => {
+            // Older copies handed over (an hour or more ago) that aren't on the clipboard go now.
+            let on_clipboard = crate::shell::clipboard_paths();
+            extract::sweep_out(&on_clipboard, Duration::from_secs(3600));
+            extract::new_out_folder()?
+        }
+    };
     let result = guarded(|| stage_into(&folder, paths, None, cancel, progress));
     if !matches!(&result, Ok(staged) if !staged.paths.is_empty()) {
         extract::remove_tree(&folder);

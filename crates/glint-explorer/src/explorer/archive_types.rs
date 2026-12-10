@@ -9,30 +9,9 @@
 pub use glint_model::archives::CompressFormat;
 use std::path::PathBuf;
 
-/// Why files are extracted (`purpose` of `archive_stage`): `Copy` for a copy made here (deleted after, with
-/// [`Source::unstage`](super::Source::unstage)), `Out` for the clipboard or a drag (Glint deletes those once
-/// they are off the clipboard, itself).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum StagePurpose {
-    /// A copy made here, which is deleted after use.
-    Copy,
-    /// Files for the clipboard or a drag, which Glint deletes once they are off the clipboard.
-    Out,
-}
-
-impl StagePurpose {
-    /// Core's word for it.
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        match self {
-            StagePurpose::Copy => "copy",
-            StagePurpose::Out => "out",
-        }
-    }
-}
-
-/// What a staging, a compression or an extraction made, what it skipped, and how far it has come: core's own.
-pub use glint_core::archive::{Skipped, StageProgress, Staged};
+/// Core's own types for what a staging, a compression or an extraction made, what it skipped, how far it has come,
+/// and what files are staged for.
+pub use glint_core::archive::{Skipped, StageProgress, StagePurpose, Staged};
 
 /// Where a source reports progress to. Cheap to clone and safe to send from any thread: core's workers send.
 pub type ProgressSink = async_channel::Sender<StageProgress>;

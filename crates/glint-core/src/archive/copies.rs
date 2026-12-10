@@ -286,17 +286,25 @@ pub fn thumbnail_source(path: &str) -> Option<Result<String, Failure>> {
     )
 }
 
-/// A file in an archive extracted to a temp copy: to preview it (`purpose` "preview", within a
-/// budget) or open it ("open"). The copy is read-only: changes to it can't go back into the archive.
+/// What a file in an archive is copied out for, which sets how big it may be.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExtractPurpose {
+    /// To preview it, within the preview's budget.
+    Preview,
+    /// To open it with its app, at any size.
+    Open,
+}
+
+/// A file in an archive extracted to a temp copy, to preview it (within a budget) or to open it as `purpose` says.
+/// The copy is read-only, since changes to it can't go back into the archive.
 ///
 /// # Errors
 ///
 /// When `path` isn't in an archive, or the entry can't be extracted (too big, encrypted, damaged).
-pub async fn archive_extract(path: String, purpose: String) -> Result<String, Error> {
-    let purpose = if purpose == "open" {
-        Purpose::Open
-    } else {
-        Purpose::Preview
+pub async fn archive_extract(path: String, purpose: ExtractPurpose) -> Result<String, Error> {
+    let purpose = match purpose {
+        ExtractPurpose::Preview => Purpose::Preview,
+        ExtractPurpose::Open => Purpose::Open,
     };
     spawn_blocking(move || {
         let spot = spot(&path).ok_or(Error::NotInArchive)??;

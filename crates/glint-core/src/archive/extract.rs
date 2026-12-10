@@ -41,7 +41,7 @@ struct Session {
 
 /// This run's folder, made once so that its lock file stays held until the process ends.
 static SESSION: OnceLock<io::Result<Session>> = OnceLock::new();
-/// Numbers the folders that [`new_folder`] makes, so that no two in this run get the same name.
+/// Numbers the folders that [`new_folder`] and [`new_out_folder`] make, so that no two in this run get the same name.
 static SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// This run's folder for extractions, made on first use.
@@ -89,19 +89,26 @@ fn lock_file(path: &Path) -> io::Result<File> {
     File::create(path)
 }
 
-/// A new empty folder for one extraction: in this run's folder under `kind` (see the module's
-/// comment), or under `out` for copies handed to other apps.
+/// A new empty folder for one extraction, in this run's folder under `kind` (see the module's comment).
 ///
 /// # Errors
 ///
 /// When this run's folder or the new folder can't be made.
 pub(crate) fn new_folder(kind: &str) -> Result<PathBuf, Failure> {
     let n = SEQ.fetch_add(1, Ordering::Relaxed);
-    let path = if kind == "out" {
-        root().join("out").join(format!("{}-{n}", now_ms()))
-    } else {
-        session()?.join(kind).join(n.to_string())
-    };
+    let path = session()?.join(kind).join(n.to_string());
+    fs::create_dir_all(&path)?;
+    Ok(path)
+}
+
+/// A new empty folder under `out` for copies handed to other apps, which outlasts the run.
+///
+/// # Errors
+///
+/// When the folder can't be made.
+pub(crate) fn new_out_folder() -> Result<PathBuf, Failure> {
+    let n = SEQ.fetch_add(1, Ordering::Relaxed);
+    let path = root().join("out").join(format!("{}-{n}", now_ms()));
     fs::create_dir_all(&path)?;
     Ok(path)
 }

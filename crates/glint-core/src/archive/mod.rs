@@ -16,7 +16,7 @@ mod codec;
 mod compress;
 pub use compress::{Error as CompressError, Format as CompressFormat};
 mod copies;
-pub use copies::{archive_extract, read_prefix, thumbnail_source};
+pub use copies::{ExtractPurpose, archive_extract, read_prefix, thumbnail_source};
 mod damage;
 pub use damage::{Bomb, Damage};
 pub(crate) mod extract;
@@ -37,7 +37,7 @@ mod sizes;
 pub use sizes::{Sizes, Usage, folder_sizes, usage};
 mod staging;
 pub use staging::{
-    Skipped, Staged, archive_add, archive_compress, archive_extract_here, archive_stage, archive_unstage,
+    Skipped, StagePurpose, Staged, archive_add, archive_compress, archive_extract_here, archive_stage, archive_unstage,
     cancel_archive_stage,
 };
 mod stream;

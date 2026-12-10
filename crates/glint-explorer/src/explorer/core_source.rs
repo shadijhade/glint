@@ -17,6 +17,7 @@ use super::types::{Drive, KnownFolder, KnownId, ListError, Listed};
 use crate::core_bridge;
 use crate::unheard::{Unheard, unheard};
 use glint_core::access::Access;
+use glint_core::archive::ExtractPurpose;
 use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::host::ipc::Channel;
 use glint_core::host::{AppHandle, Manager as _, Window};
@@ -333,7 +334,7 @@ impl Source for CoreSource {
     ) -> Fut<Result<Staged, ArchiveError>> {
         let running = async_runtime::spawn(glint_core::archive::archive_stage(
             paths,
-            purpose.as_str().to_string(),
+            purpose,
             lane.to_string(),
             progress_channel(progress),
         ));
@@ -402,7 +403,7 @@ impl Source for CoreSource {
     fn extract_file(&self, path: &str) -> Fut<Result<PathBuf, ArchiveError>> {
         let running = async_runtime::spawn(glint_core::archive::archive_extract(
             path.to_string(),
-            "open".to_string(),
+            ExtractPurpose::Open,
         ));
         Box::pin(async move { Ok(PathBuf::from(running.await??)) })
     }
