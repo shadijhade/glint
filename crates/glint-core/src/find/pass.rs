@@ -119,12 +119,12 @@ pub(super) struct Pass<'a> {
 impl Pass<'_> {
     /// Searches the archive's list, or the index then fd, with four threads reading what is found when `checkers`
     /// is given: the count, whether the limit was hit, and whether the index looked again with typos allowed. The
-    /// threads are done when it returns.
+    /// threads are done when it returns, so what they found is sent by then.
     ///
     /// # Errors
     ///
-    /// [`Error::IndexStopped`] when the index fails once it has taken on some of the roots. What was found is sent;
-    /// fd isn't asked for the rest.
+    /// [`Error::IndexStopped`] when the index fails once it has taken on some of the roots, and fd isn't asked for the
+    /// rest. fd's failure, or the archive's, or [`Error::PropsInArchive`].
     pub(super) fn find(
         &self,
         options: FindOptions,
@@ -144,9 +144,9 @@ impl Pass<'_> {
             let mut out = Out::new(self.on_event, to_check);
             // A folder in an archive: searched in the archive's own list of entries.
             if let [root] = self.roots
-                && let Some(limited) = self.archive(root, &options, checking, &mut out)
+                && let Some(searched) = self.archive(root, &options, checking, &mut out)
             {
-                return Ok((out.count, limited, false));
+                return searched.map(|limited| (out.count, limited, false));
             }
             let searched = self.index_then_fd(options, index_reads, marks, &mut out);
             out.flush();
@@ -156,8 +156,18 @@ impl Pass<'_> {
     }
 
     /// Searches a folder in an archive. Whether it hit the limit; None when `root` isn't in an archive.
-    fn archive(&self, root: &str, options: &FindOptions, checking: bool, out: &mut Out<'_>) -> Option<bool> {
-        let on_event = self.on_event;
+    ///
+    /// # Errors
+    ///
+    /// When the archive can't be searched, or [`Error::PropsInArchive`] for property filters, which read files on
+    /// disk.
+    fn archive(
+        &self,
+        root: &str,
+        options: &FindOptions,
+        checking: bool,
+        out: &mut Out<'_>,
+    ) -> Option<Result<bool, Error>> {
         let searched = crate::archive::search(
             root,
             self.query,
@@ -171,24 +181,14 @@ impl Pass<'_> {
                 }
             },
         )?;
-        let mut limited = false;
-        match searched {
-            Ok(_) if checking => tell(
-                on_event,
-                FindEvent::Error {
-                    message: "Photo, video and music filters don't look inside archives: they read files on disk."
-                        .into(),
-                },
-            ),
+        let limited = match searched {
+            Ok(_) if checking => Err(Error::PropsInArchive),
             Ok((engine, hit_limit)) => {
                 out.started(Engine::Archive(engine));
-                limited = hit_limit;
+                Ok(hit_limit)
             }
-            Err(e) => {
-                out.flush();
-                tell(on_event, FindEvent::Error { message: e.to_string() });
-            }
-        }
+            Err(e) => Err(Error::Archive(e)),
+        };
         out.flush();
         Some(limited)
     }
@@ -198,7 +198,8 @@ impl Pass<'_> {
     ///
     /// # Errors
     ///
-    /// [`Error::IndexStopped`] when the index fails once it has taken on some of the roots; fd isn't asked then.
+    /// [`Error::IndexStopped`] when the index fails once it has taken on some of the roots; fd isn't asked then. fd's
+    /// failure ([`search_fd`]).
     fn index_then_fd(
         &self,
         options: FindOptions,
@@ -230,13 +231,7 @@ impl Pass<'_> {
                 max_results: left,
                 ..options
             };
-            match search_fd(slot, &fd_roots, &fd_query, &options, out) {
-                Ok(hit_limit) => limited |= hit_limit,
-                Err(e) => {
-                    out.flush();
-                    tell(self.on_event, FindEvent::Error { message: e.to_string() });
-                }
-            }
+            limited |= search_fd(slot, &fd_roots, &fd_query, &options, out)?;
         } else if !fd_roots.is_empty() {
             limited = true;
         }

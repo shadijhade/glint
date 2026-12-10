@@ -328,6 +328,19 @@ fn a_search_in_an_archive_sends_what_matches_and_how_it_ended() {
     );
     // A query with nothing to look for is refused before a search starts.
     assert!(matches!(search("  ", Some(100)), Err(Error::NoQuery)));
+    // Photo filters read files on disk, so the search fails, and nothing follows.
+    let (channel, events) = listener();
+    let mut photos = Search::new(vec![root.clone()], "report width:>100".into(), options()).unwrap();
+    photos.reads = |_, _| true;
+    photos.run(&Run::default(), &channel);
+    let events = events();
+    assert!(
+        matches!(
+            events.as_slice(),
+            [FindEvent::Error { message }] if *message == Error::PropsInArchive.to_string()
+        ),
+        "{events:?}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -502,6 +515,58 @@ fn a_search_whose_index_breaks_after_its_plan_says_so_after_what_came_and_nothin
     assert_eq!(found[0].path.as_deref(), Some(Path::new(r"C:\indexed\report.txt")));
     assert!(message.starts_with("The search stopped partway"), "{message}");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Stands in for a service that takes on the first root, finds a file there, and leaves the rest to fd.
+///
+/// # Errors
+///
+/// Never.
+#[expect(clippy::unnecessary_wraps, reason = "it answers as the service does, through `Ask`")]
+fn leaves_the_rest(
+    request: &SearchRequest,
+    _: &IndexCancel,
+    on: &mut dyn FnMut(PathEvent) -> bool,
+) -> Result<(), client::Error> {
+    let (indexed, skipped) = request.roots.split_at(1);
+    on(PathEvent::Plan {
+        indexed: indexed.to_vec(),
+        skipped: skipped.to_vec(),
+    });
+    on(PathEvent::Hits(vec![hit(&format!(r"{}\report.txt", indexed[0]), 0)]));
+    on(PathEvent::Done {
+        count: 1,
+        limited: false,
+        elapsed: 1.0,
+        fuzzy: false,
+    });
+    Ok(())
+}
+
+/// The threads that check what the index found hold it until they are done. fd's failure comes after it, and nothing
+/// follows.
+#[test]
+fn a_search_whose_fd_fails_says_so_after_every_batch_and_nothing_follows() {
+    let missing = std::env::temp_dir().join(format!("glint-find-no-such-folder-{}", std::process::id()));
+    let roots = vec![r"C:\indexed".to_string(), missing.to_string_lossy().into_owned()];
+    let (channel, events) = listener();
+    // A marks term has what is found checked by the threads.
+    let mut search = Search::new(roots, "report tag:work".into(), options()).unwrap();
+    search.ask = leaves_the_rest;
+    search.reads = |_, _| true;
+    search.run(&Run::default(), &channel);
+    let events = events();
+    let [
+        FindEvent::Started {
+            engine: Engine::IndexAndFd,
+        },
+        FindEvent::Found(found),
+        FindEvent::Error { .. },
+    ] = events.as_slice()
+    else {
+        panic!("{events:?}")
+    };
+    assert_eq!(found[0].path.as_deref(), Some(Path::new(r"C:\indexed\report.txt")));
 }
 
 #[test]

@@ -56,6 +56,12 @@ pub enum Error {
     /// What fd printed.
     #[error("{0}")]
     Fd(String),
+    /// A folder in an archive was searched with photo, video or music filters, which read files on disk.
+    #[error("Photo, video and music filters don't look inside archives: they read files on disk.")]
+    PropsInArchive,
+    /// The archive a folder is in couldn't be searched.
+    #[error(transparent)]
+    Archive(crate::archive::Failure),
     /// The index service failed once it had taken on some of the folders: its pipe broke, it stopped answering, or it
     /// answered with an error. What the search found is not all there is.
     #[error("The search stopped partway because instant search failed: {0}")]
@@ -119,7 +125,8 @@ impl std::fmt::Display for Engine {
     }
 }
 
-/// What a search sends as it goes: who answers, what it found (in batches, each with its own path), how it ended.
+/// What a search sends as it goes: who answers, what it found (in batches, each with its own path), how it ended. It
+/// ends with one `Finished` or one `Error`, sent after every batch, and nothing follows either.
 #[derive(Clone, Debug)]
 pub enum FindEvent {
     /// The search began.
@@ -136,8 +143,7 @@ pub enum FindEvent {
     /// [`HIT_BY_COMMENT`]: shadui_index::proto::HIT_BY_COMMENT
     /// [`HIT_BY_TAG`]: shadui_index::proto::HIT_BY_TAG
     Marked(Vec<(String, u8)>),
-    /// The search failed. Nothing follows it when the search can't go on: the index failed partway, or the search
-    /// panicked.
+    /// The search failed, so what it found is not all there is.
     Error {
         /// What went wrong, as a sentence.
         message: String,
@@ -357,6 +363,8 @@ struct Search {
     options: FindOptions,
     /// How the index service is asked.
     ask: Ask,
+    /// Whether the running index service reads all of the query ([`service_reads`]); a test answers in its place.
+    reads: fn(&[String], &Filters) -> bool,
 }
 
 impl Search {
@@ -389,6 +397,7 @@ impl Search {
             marks_only,
             options,
             ask: index::ask_service,
+            reads: service_reads,
         })
     }
 
@@ -405,10 +414,11 @@ impl Search {
             marks_only,
             options,
             ask,
+            reads,
         } = self;
         // Until an older service is updated, fd answers queries with filters or paths. Asking it can wait
         // on its pipe, so it's asked here.
-        let index_reads = service_reads(&terms, &filters);
+        let index_reads = reads(&terms, &filters);
         let started = Instant::now();
         // With properties to check, the index and fd find every candidate, which four threads read
         // (each file once a session): the limit is on what holds them.
@@ -456,7 +466,7 @@ impl Search {
             Ok(found) => found,
             Err(e) => {
                 // The threads that check what was found are done, so this comes after all of it, and nothing follows:
-                // the window then drops what came, and Finished would say it was all there is.
+                // Finished would say what came was all there is.
                 tell(on_event, FindEvent::Error { message: e.to_string() });
                 return;
             }
