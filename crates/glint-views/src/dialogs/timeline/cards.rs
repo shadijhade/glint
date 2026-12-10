@@ -7,6 +7,23 @@ use crate::{i18n, t, theme};
 use glint_core::timeline::{HotSubfolder, TimelineReport};
 use glint_model::format::{format_count, format_size, plural};
 
+/// What the banner says was looked at and how long it took, and whether the index answered or the folder had more,
+/// joined as the language joins facts on one line.
+pub(super) fn looked(report: &TimelineReport) -> String {
+    let mut parts = vec![t!(
+        "Looked at {files} in {ms} ms",
+        files = plural(report.files_scanned, "file"),
+        ms = format!("{:.1}", report.elapsed_ms)
+    )];
+    if report.from_index {
+        parts.push(t!("from the index"));
+    }
+    if report.stopped_early {
+        parts.push(t!("stopped there: the folder has more"));
+    }
+    i18n::join(&parts, i18n::Separator::Dot)
+}
+
 impl TimelineDialog {
     /// The summary banner and the busiest folders.
     pub(super) fn summary(
@@ -20,18 +37,7 @@ impl TimelineDialog {
             files = plural(report.total_files_changed, "file"),
             size = format_size(report.total_bytes_changed)
         );
-        let mut parts = vec![t!(
-            "Looked at {files} in {ms} ms",
-            files = plural(report.files_scanned, "file"),
-            ms = format!("{:.1}", report.elapsed_ms)
-        )];
-        if report.from_index {
-            parts.push(t!("from the index"));
-        }
-        if report.stopped_early {
-            parts.push(t!("stopped there: the folder has more"));
-        }
-        let looked = i18n::join(&parts, i18n::Separator::Dot);
+        let looked = looked(report);
         let banner = row_start()
             .id("timeline-summary")
             .role(Role::Group)

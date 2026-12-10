@@ -819,7 +819,7 @@ fn folder_hint(t: &theme::Tokens, text: SharedString) -> Div {
 }
 
 /// What several items add up to: how many folders and files, their size, and the span of their dates.
-fn many_totals(many: &Many) -> (String, Option<String>) {
+pub(super) fn many_totals(many: &Many) -> (String, Option<String>) {
     let mut kinds = Vec::new();
     if many.folders > 0 {
         kinds.push(plural(many.folders, "folder"));

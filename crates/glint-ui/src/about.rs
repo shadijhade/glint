@@ -240,10 +240,9 @@ impl About {
         if let Some(available) = available {
             let (title, base, label) = install_words(&available, policy, &install, quiet, waits);
             // A failed install is said plainly; otherwise the notes, when the release has words for them.
-            let hint: SharedString = match (&error, available.notes.as_deref().and_then(updater::notes_text)) {
-                (Some(reason), _) => t!("Couldn't install: {reason}", reason = reason.clone()),
-                (None, Some(notes)) => i18n::join(&[base.as_ref(), notes], Separator::Dot).into(),
-                (None, None) => base,
+            let hint: SharedString = match &error {
+                Some(reason) => t!("Couldn't install: {reason}", reason = reason.clone()),
+                None => with_notes(base, available.notes.as_deref().and_then(updater::notes_text)),
             };
             let working = install.working();
             let url = available.url.clone();
@@ -477,6 +476,15 @@ mod logo_tests {
             // The same picture every time: made once.
             assert!(Arc::ptr_eq(&logo(), &logo()));
         });
+    }
+}
+
+/// What installing a version does, then the release's notes when it has words for them, joined as the language
+/// joins facts on one line.
+fn with_notes(base: SharedString, notes: Option<&str>) -> SharedString {
+    match notes {
+        Some(notes) => i18n::join(&[base.as_ref(), notes], Separator::Dot).into(),
+        None => base,
     }
 }
 

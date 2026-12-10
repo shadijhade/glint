@@ -6,7 +6,7 @@
 
 use super::choose::{Body, View};
 use super::frame::{EntryView, chosen};
-use super::pane::{PreviewPane, Shown, resolve};
+use super::pane::{Many, PreviewPane, Shown, many_totals, resolve};
 use super::picture::{Backdrop, PictureView};
 use super::probe::{Probed, TextProbe};
 use super::quick_look;
@@ -1817,4 +1817,28 @@ fn the_chips_that_fit_the_pane_stay_in_the_row_and_the_rest_go_under_the_dots(cx
     // Wider: three of the four; very narrow: none, everything under the dots.
     assert_eq!(fits(&mut env, 400.), 3);
     assert_eq!(fits(&mut env, 120.), 0);
+}
+
+/// The line under several items joins how many there are and their size as the language joins facts on one line:
+/// the pseudo-language marks the joint, which a hard-coded " · " left out. A size isn't translated, so the line
+/// ends with it unless the joint is the language's.
+#[test]
+fn several_items_join_their_count_and_size_as_the_language_does() {
+    use glint_model::i18n::{Language, speaking};
+    let many = Many {
+        count: 3,
+        folders: 1,
+        files: 2,
+        bytes: 2048,
+        oldest: 0,
+        newest: 0,
+        deck: Vec::new(),
+        paths: Vec::new(),
+        writable: true,
+    };
+    let (english, span) = speaking(Language::En, || many_totals(&many));
+    assert!(english.starts_with("1 folder and 2 files · "), "{english}");
+    assert_eq!(span, None);
+    let (pseudo, _) = speaking(Language::Pseudo, || many_totals(&many));
+    assert!(pseudo.ends_with(']'), "{pseudo}");
 }

@@ -146,6 +146,25 @@ fn about_copies_diagnostics_and_closes_itself_for_the_shortcuts_sheet(cx: &mut T
     visual.update(|window, cx| assert!(!window.has_active_dialog(cx), "Settings goes first"));
 }
 
+/// A version's hint and its release notes are joined as the language joins facts on one line: the pseudo-language
+/// marks the joint, which a hard-coded ". " left out.
+#[test]
+fn a_versions_hint_and_its_notes_are_joined_as_the_language_does() {
+    use glint_model::i18n::{Language, speaking};
+    let english = speaking(Language::En, || {
+        super::with_notes("Installing it restarts the app".into(), Some("Faster search")).to_string()
+    });
+    assert_eq!(english, "Installing it restarts the app · Faster search");
+    let pseudo = speaking(Language::Pseudo, || {
+        super::with_notes("hint".into(), Some("notes")).to_string()
+    });
+    assert!(
+        pseudo.starts_with('[') && pseudo.contains("hint") && pseudo.contains("notes"),
+        "{pseudo}"
+    );
+    assert_eq!(super::with_notes("hint".into(), None).as_ref(), "hint");
+}
+
 /// The update model of `updater`'s tests, shared with the Settings that was already open.
 fn with_updates(
     cx: &mut VisualTestContext,

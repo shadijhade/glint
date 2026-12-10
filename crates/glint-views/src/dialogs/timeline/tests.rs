@@ -358,6 +358,18 @@ fn the_summary_shows_an_answer_from_the_index(cx: &mut TestAppContext) {
     );
 }
 
+/// What the banner says was looked at joins its parts as the language joins facts on one line: the pseudo-language
+/// marks each joint, which a hard-coded " · " left out.
+#[test]
+fn what_was_looked_at_joins_its_parts_as_the_language_does() {
+    use glint_model::i18n::{Language, speaking};
+    let mut cut = report();
+    (cut.from_index, cut.stopped_early) = (true, true);
+    let pseudo = speaking(Language::Pseudo, || super::cards::looked(&cut));
+    // Two joints open before the first part, whose own text is bracketed too.
+    assert!(pseudo.starts_with("[[["), "{pseudo}");
+}
+
 #[gpui_kit::test]
 fn the_summary_shows_an_answer_cut_short(cx: &mut TestAppContext) {
     let _guard = testing::lock();
