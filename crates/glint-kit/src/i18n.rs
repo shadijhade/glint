@@ -156,6 +156,15 @@ impl Separator {
             Separator::Sentence => glint_model::english!("{line} {part}"),
         }
     }
+
+    /// Its words in the interface's language as [`line_first`] cuts them, or the English ones when the language's put
+    /// the part before the line.
+    fn words(self) -> (&'static str, &'static str, &'static str) {
+        let english = self.english();
+        line_first(model::translate(language(), english))
+            .or_else(|| line_first(english))
+            .unwrap_or_default()
+    }
 }
 
 /// The parts of one line, the empty ones left out, each set apart from the line before it by `separator`'s catalog
@@ -171,9 +180,7 @@ pub fn join<S: AsRef<str>>(parts: &[S], separator: Separator) -> String {
     let Some(first) = parts.next() else {
         return String::new();
     };
-    let english = separator.english();
-    let worded = translate(english);
-    let (before, between, after) = line_first(&worded).or_else(|| line_first(english)).unwrap_or_default();
+    let (before, between, after) = separator.words();
     let more: usize = parts
         .clone()
         .map(|part| before.len() + between.len() + part.len() + after.len())
@@ -185,6 +192,36 @@ pub fn join<S: AsRef<str>>(parts: &[S], separator: Separator) -> String {
         line.extend([between, part, after]);
     }
     line
+}
+
+/// `parts` with `separator`'s words around them as [`join`] puts them, each word made into a `T` by `words` or left
+/// out, so that parts drawn apart read as their joined line.
+pub(crate) fn set_apart<T>(
+    parts: Vec<T>,
+    separator: Separator,
+    mut words: impl FnMut(&'static str) -> Option<T>,
+) -> Vec<T> {
+    let (before, between, after) = separator.words();
+    let later = parts.len().saturating_sub(1);
+    let mut set = Vec::with_capacity(parts.len() + 3 * later);
+    let mut put = |set: &mut Vec<T>, text: &'static str| {
+        if !text.is_empty() {
+            set.extend(words(text));
+        }
+    };
+    for _ in 0..later {
+        put(&mut set, before);
+    }
+    for (at, part) in parts.into_iter().enumerate() {
+        if at > 0 {
+            put(&mut set, between);
+        }
+        set.push(part);
+        if at > 0 {
+            put(&mut set, after);
+        }
+    }
+    set
 }
 
 /// What a separator's words put before the line so far, between it and the next part, and after the part, when they
@@ -257,6 +294,43 @@ mod tests {
         assert_eq!(pseudo(Separator::Sentence), "[[a b ·] c ·]");
         // A part is copied in as it is, whatever it holds.
         assert_eq!(join(&["{part}.txt", "{line}"], Separator::Comma), "{part}.txt, {line}");
+    }
+
+    #[test]
+    fn parts_drawn_apart_read_as_their_joined_line() {
+        let _guard = crate::testing::lock();
+        let apart = |separator| {
+            set_apart(["a", "b", "c"].map(String::from).to_vec(), separator, |words| {
+                Some(words.to_owned())
+            })
+        };
+        assert_eq!(apart(Separator::Dot), ["a", " · ", "b", " · ", "c"]);
+        // The pseudo-language's brackets open before the first part, once for each later part, and close after each.
+        assert_eq!(
+            model::speaking(Language::Pseudo, || apart(Separator::Dot)),
+            ["[", "[", "a", " · ", "b", " ·]", " · ", "c", " ·]"]
+        );
+        for language in [
+            Language::En,
+            Language::De,
+            Language::Ar,
+            Language::ZhHans,
+            Language::Pseudo,
+        ] {
+            for separator in [Separator::Comma, Separator::Dot, Separator::Sentence] {
+                let (drawn, joined) = model::speaking(language, || {
+                    (apart(separator).concat(), join(&["a", "b", "c"], separator))
+                });
+                assert_eq!(drawn, joined, "{language:?}, {separator:?}");
+            }
+        }
+        // Words the caller leaves out are left out, and a part alone has none.
+        let two = vec![String::from("a"), String::from("b")];
+        assert_eq!(set_apart(two, Separator::Dot, |_| None), ["a", "b"]);
+        assert_eq!(
+            set_apart(vec![String::from("a")], Separator::Dot, |words| Some(words.to_owned())),
+            ["a"]
+        );
     }
 
     #[test]

@@ -330,6 +330,19 @@ pub fn align_row(gap: f32) -> Div {
     row_start().gap(space(gap))
 }
 
+/// `parts` drawn one after another with the separator's words around them as [`i18n::join`] puts them, each word an
+/// element of its own without the spaces at its ends, which the row's gap stands for.
+#[must_use]
+pub fn set_apart(
+    parts: impl IntoIterator<Item = gpui_kit::AnyElement>,
+    separator: i18n::Separator,
+) -> Vec<gpui_kit::AnyElement> {
+    i18n::set_apart(parts.into_iter().collect(), separator, |words| {
+        let words = words.trim();
+        (!words.is_empty()).then(|| div().child(words).into_any_element())
+    })
+}
+
 /// `n` × 0.25 rem: Tailwind's spacing unit, so `space(3.)` is `gap-3`: 12 px at the usual 16 px rem, and it scales with
 /// the text-size setting.
 #[must_use]
