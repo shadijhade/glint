@@ -214,9 +214,7 @@ pub(crate) fn fetch_channel(progress: async_channel::Sender<Fetch>) -> host::ipc
             done: p.done,
             total: p.total,
         };
-        progress
-            .try_send(fetch)
-            .map_err(|_| host::Error::from("the window that asked for this has gone"))
+        progress.try_send(fetch).map_err(|_| host::Error::Gone)
     })
 }
 

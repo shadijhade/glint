@@ -26,7 +26,7 @@ pub type Fut<T, E> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum CoreError {
     /// Core isn't started (never in the app).
-    #[error("Glint's core isn't running")]
+    #[error("{}", t!("Glint's engine isn't running"))]
     NotRunning,
     /// The window core takes as the owner of its dialogs isn't open.
     #[error("{}", t!("Glint's window isn't open"))]
@@ -458,7 +458,7 @@ mod error_tests {
     fn a_failure_reads_as_the_reason_it_was_given() {
         let _guard = crate::testing::lock();
         assert_eq!(CoreError::failed("access denied").to_string(), "access denied");
-        assert_eq!(CoreError::NotRunning.to_string(), "Glint's core isn't running");
+        assert_eq!(CoreError::NotRunning.to_string(), "Glint's engine isn't running");
         assert_eq!(CoreError::NoWindow.to_string(), "Glint's window isn't open");
         assert_eq!(CoreError::SearchNotReady.to_string(), "Glint's search isn't ready yet");
     }
@@ -471,5 +471,27 @@ mod error_tests {
         let reason = error.to_string();
         assert_eq!(CoreError::from(error), CoreError::Lost(reason));
         assert_ne!(CoreError::failed("gone"), CoreError::Lost("gone".to_string()));
+    }
+
+    /// The window's own words for a call that got no answer are in the interface's language, a task that panicked
+    /// included.
+    #[test]
+    fn why_a_call_got_no_answer_is_said_in_the_interfaces_language() {
+        use glint_core::host::async_runtime::{block_on, spawn};
+        use glint_model::i18n::{Language, speaking};
+        let joined: Result<u8, JoinError> = block_on(spawn(async { panic!("gone") }));
+        let panicked = joined.expect_err("the task panicked");
+        let said = speaking(Language::Pseudo, || {
+            [
+                CoreError::NotRunning,
+                CoreError::NoWindow,
+                CoreError::SearchNotReady,
+                CoreError::from(panicked),
+            ]
+            .map(|error| error.to_string())
+        });
+        for text in said {
+            assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
+        }
     }
 }

@@ -177,7 +177,7 @@ impl ColumnsView {
             }
             None => Rc::new(|folder: &Location| {
                 // Core's failure names the folder as text.
-                let failure = ListError::other(&folder.text(), "Glint's engine isn't running");
+                let failure = ListError::other(&folder.text(), t!("Glint's engine isn't running"));
                 Box::pin(async move { Err(failure) })
             }),
         };

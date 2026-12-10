@@ -38,20 +38,21 @@ pub fn identifier() -> &'static str {
     }
 }
 
-/// Why the app handle couldn't do what was asked.
-#[derive(Debug, Clone, thiserror::Error)]
+/// Why the app handle couldn't do what was asked, in words in the interface's language.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum Error {
-    /// The environment variable a folder of the app's comes from isn't set.
-    #[error("{0} isn't set")]
+    /// The environment variable a folder of the app's comes from isn't set. Holds the variable's name.
+    #[error("{}", crate::said(glint_model::english!("Windows didn't set the {name} environment variable"), &[("name", .0)]))]
     Unset(&'static str),
-    /// Whoever listened on a channel has gone, for the reason given.
-    #[error("{0}")]
-    Gone(&'static str),
+    /// Whoever listened on a channel has gone: the window that asked closed, or its search was left.
+    #[error("{}", crate::said(glint_model::english!("The window that asked for this has closed"), &[]))]
+    Gone,
 }
 
+/// [`Error::Gone`], for callers that still say in English who left. The words are not kept: the variant says it.
 impl From<&'static str> for Error {
-    fn from(why: &'static str) -> Self {
-        Self::Gone(why)
+    fn from(_: &'static str) -> Self {
+        Self::Gone
     }
 }
 
@@ -432,6 +433,7 @@ pub mod ipc {
 
 /// The async runtime: one tokio runtime for the core's async work, made on first use.
 pub mod async_runtime {
+    use glint_model::english;
     use std::fmt;
     use std::future::Future;
     use std::pin::Pin;
@@ -470,10 +472,35 @@ pub mod async_runtime {
         }
     }
 
-    /// Why a task gave no answer: it panicked (tokio's words, with what the panic said) or was stopped.
+    /// Why a task gave no answer, in words in the interface's language. What a panic said is in the crash log,
+    /// where the panic hook wrote it.
     #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-    #[error("{0}")]
-    pub struct JoinError(String);
+    pub enum JoinError {
+        /// The task panicked. Holds what the panic said, empty when it said nothing that is text.
+        #[error("{}", crate::said(english!("The operation failed unexpectedly"), &[]))]
+        Panicked(String),
+        /// The runtime stopped the task before it answered, as it does when Glint quits.
+        #[error("{}", crate::said(english!("Stopped before it finished"), &[]))]
+        Stopped,
+    }
+
+    impl From<tokio::task::JoinError> for JoinError {
+        fn from(error: tokio::task::JoinError) -> Self {
+            match error.try_into_panic() {
+                Ok(panic) => Self::Panicked(said_in_panic(&*panic)),
+                Err(_) => Self::Stopped,
+            }
+        }
+    }
+
+    /// The text a panic was given, as `panic!` passes it: a `&str` for a literal, a `String` for a formatted one.
+    fn said_in_panic(panic: &(dyn std::any::Any + Send)) -> String {
+        panic
+            .downcast_ref::<&str>()
+            .map(|said| (*said).to_owned())
+            .or_else(|| panic.downcast_ref::<String>().cloned())
+            .unwrap_or_default()
+    }
 
     impl<T> Future for JoinHandle<T> {
         type Output = Result<T, JoinError>;
@@ -489,8 +516,8 @@ pub mod async_runtime {
             }
             // The answer's sender went unused: the task panicked or was stopped, and its own handle says which.
             match Pin::new(&mut this.task).poll(cx) {
-                Poll::Ready(Err(error)) => Poll::Ready(Err(JoinError(error.to_string()))),
-                Poll::Ready(Ok(())) => Poll::Ready(Err(JoinError("the task ended without an answer".into()))),
+                Poll::Ready(Err(error)) => Poll::Ready(Err(error.into())),
+                Poll::Ready(Ok(())) => Poll::Ready(Err(JoinError::Stopped)),
                 Poll::Pending => Poll::Pending,
             }
         }
@@ -542,12 +569,50 @@ pub mod async_runtime {
         fn tasks_answer_and_a_panic_comes_back_as_an_error() {
             assert_eq!(block_on(spawn(async { 6 * 7 })).ok(), Some(42));
             assert_eq!(block_on(spawn_blocking(|| "done")).ok(), Some("done"));
-            let failed = block_on(spawn(async { panic!("boom") })).unwrap_err().to_string();
-            assert!(failed.contains("panicked"), "{failed}");
-            let failed = block_on(spawn_blocking(|| -> u8 { panic!("boom") }))
-                .unwrap_err()
-                .to_string();
-            assert!(failed.contains("panicked"), "{failed}");
+            let failed = block_on(spawn(async { panic!("boom") })).unwrap_err();
+            assert_eq!(failed, JoinError::Panicked("boom".into()));
+            let reason = 7;
+            let failed = block_on(spawn_blocking(move || -> u8 { panic!("boom {reason}") })).unwrap_err();
+            assert_eq!(failed, JoinError::Panicked("boom 7".into()));
         }
+
+        /// tokio's words for a panic ("task 12 panicked with message …") are not shown: the interface's are.
+        #[test]
+        fn a_task_that_gave_no_answer_says_so_in_the_interfaces_language() {
+            use glint_model::i18n::{Language, speaking};
+            let panicked = block_on(spawn(async { panic!("boom") })).unwrap_err();
+            for error in [panicked, JoinError::Stopped] {
+                let said = speaking(Language::Pseudo, || error.to_string());
+                assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
+                assert!(!said.contains("boom"), "{said}");
+            }
+            assert_eq!(
+                speaking(Language::En, || JoinError::Panicked("boom".into()).to_string()),
+                "The operation failed unexpectedly"
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A listener that left and a folder Windows didn't give are said in the interface's language, whatever words the
+    /// caller had for who left.
+    #[test]
+    fn why_the_app_handle_refused_is_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        assert_eq!(Error::from("the search was left"), Error::Gone);
+        for error in [Error::Gone, Error::Unset("APPDATA")] {
+            let said = speaking(Language::Pseudo, || error.to_string());
+            assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
+        }
+        assert_eq!(
+            speaking(Language::En, || Error::Unset("APPDATA").to_string()),
+            "Windows didn't set the APPDATA environment variable"
+        );
+        let sent = ipc::Channel::new(|_: u8| Err(Error::Gone)).send(1);
+        assert_eq!(sent, Err(Error::Gone));
     }
 }

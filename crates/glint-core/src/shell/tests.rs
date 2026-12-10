@@ -170,11 +170,18 @@ fn a_clipboard_call_is_tried_again_while_busy_and_not_after_another_error() {
 /// in as they were given.
 #[test]
 fn what_the_shell_couldnt_do_is_said_in_the_interfaces_language() {
+    use crate::host::async_runtime::{JoinError, block_on};
     use glint_model::i18n::{Language, speaking};
     use std::io;
     let denied = || io::Error::from(io::ErrorKind::PermissionDenied);
+    let (unsent, unrun) = tokio::sync::oneshot::channel::<()>();
+    drop(unsent);
+    let unrun = block_on(unrun).expect_err("nothing was sent");
     let said = speaking(Language::Pseudo, || {
         [
+            Error::NoAnswer(unrun),
+            Error::Host(crate::host::Error::Gone),
+            Error::Task(JoinError::Stopped),
             Error::ReadOnlyShadowCopy,
             Error::ClipboardBusy,
             Error::OutOfMemory,

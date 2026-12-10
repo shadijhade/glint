@@ -10,7 +10,7 @@
 
 use crate::core_bridge::{self, CallError};
 use crate::explorer::{ExplorerEvent, NavOptions, TabId, explorer};
-use crate::state;
+use crate::{state, t};
 use glint_model::entries::FileEntry;
 use glint_model::format::now_ms;
 use glint_model::location::Location;
@@ -133,7 +133,7 @@ impl Source for CoreUsage {
         core_bridge::call(async move {
             let state = app
                 .try_state::<glint_core::AppState>()
-                .ok_or_else(|| CallError::Failed("Glint's measuring isn't ready yet".to_string()))?;
+                .ok_or_else(|| CallError::Failed(t!("Glint's engine isn't ready yet").to_string()))?;
             let measured = glint_core::usage::disk_usage(state, path, ask.depth, ask.items, ask.lane, ask.since)
                 .await
                 .map_err(CallError::new)?;
@@ -169,7 +169,7 @@ pub struct NoCore;
 
 impl Source for NoCore {
     fn measure(&self, _: Ask) -> Fut<Result<UsageMap, CallError>> {
-        Box::pin(async { Err(CallError::Failed("Glint's measuring isn't available here".to_string())) })
+        Box::pin(async { Err(CallError::Failed(t!("Glint's engine isn't running").to_string())) })
     }
 
     fn cancel(&self, _: &str) {}
@@ -785,4 +785,29 @@ pub fn shared(cx: &mut App) -> Entity<Usage> {
 /// The shared model, if it exists.
 pub fn try_shared(cx: &App) -> Option<Entity<Usage>> {
     cx.try_global::<SharedUsage>().map(|shared| shared.0.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glint_model::i18n::{Language, speaking};
+
+    /// Without Glint's engine, a map fails with the interface's words.
+    #[test]
+    fn a_map_without_the_engine_says_why_in_the_interfaces_language() {
+        let ask = Ask {
+            folder: Location::parse("C:\\data"),
+            depth: 1,
+            items: 10,
+            lane: "0".into(),
+            since: None,
+        };
+        let failed = speaking(Language::Pseudo, || {
+            glint_core::host::async_runtime::block_on(NoCore.measure(ask))
+        });
+        let Err(CallError::Failed(reason)) = failed else {
+            panic!("a map without the engine fails, not {failed:?}");
+        };
+        assert!(reason.starts_with('[') && reason.ends_with(']'), "{reason}");
+    }
 }

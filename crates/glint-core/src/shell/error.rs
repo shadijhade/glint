@@ -119,8 +119,8 @@ pub enum Error {
     /// The UI thread can't be reached.
     #[error(transparent)]
     Host(#[from] host::Error),
-    /// The UI thread didn't run what it was given.
-    #[error(transparent)]
+    /// The UI thread didn't run what it was given: the window closed first.
+    #[error("{}", said(english!("The window closed before it could do this"), &[]))]
     NoAnswer(#[from] tokio::sync::oneshot::error::RecvError),
     /// Windows couldn't sign in to a share.
     #[error(transparent)]

@@ -362,7 +362,6 @@ fn a_read_that_fails_is_shown_and_saving_still_adds(cx: &mut TestAppContext) {
         .ok()
         .and_then(|said| said.clone())
         .expect("the read failed");
-    assert!(reason.contains("access denied"), "{reason}");
     let shown = format!("Couldn't read the tags: {reason}");
     settle(&mut visual, |cx| has(cx, &shown));
     assert_eq!(role_of(&mut visual, &shown), Some(Role::Alert));
@@ -915,7 +914,7 @@ fn a_failure_has_a_title_for_one_item_for_several_and_for_the_call_and_the_first
     assert_eq!(said(false, vec![outcome(A, Ok(()))]), None);
     let gone = Err(core_bridge::panicked("The service is gone"));
     let reason = gone.as_ref().err().map(ToString::to_string).unwrap_or_default();
-    assert!(reason.contains("The service is gone"), "{reason}");
+    assert_eq!(reason, "The operation failed unexpectedly");
     let words = |tags| failure_words(tags, &gone).map(|(t, why)| (t.to_string(), why));
     assert_eq!(words(false), pair("Couldn't change the marks", &reason));
     assert_eq!(words(true), pair("Couldn't change the tags", &reason));

@@ -6,7 +6,7 @@
 //! When a local video fails to play, call `media_tools::cant_play(cx, path, size)`, subscribe to
 //! [`CantPlayEvent::Ready`] and play the copy at that path.
 
-use super::action_run::{Fut, Tooling};
+use super::action_run::{CoreError, Fut, Tooling};
 use crate::core_bridge::CallError;
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
@@ -60,7 +60,7 @@ struct Unavailable;
 
 impl Backend for Unavailable {
     fn playable(&self, _: String, _: glint_core::host::ipc::Channel<f32>) -> Fut<String, CallError> {
-        Box::pin(async { Err(CallError::Failed("Glint's core isn't running".to_string())) })
+        Box::pin(async { Err(CallError::Failed(CoreError::NotRunning.to_string())) })
     }
     fn cancel(&self) {}
     fn tools(&self) -> Option<Arc<dyn crate::components::settings::Backend>> {

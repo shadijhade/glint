@@ -563,7 +563,6 @@ mod tests {
             .ok()
             .and_then(|said| said.clone())
             .expect("the read failed");
-        assert!(reason.contains("access denied"), "{reason}");
         assert!(has(&mut visual, &format!("Couldn't read the comment: {reason}")));
         type_text(&mut visual, "still");
         press(&mut visual, "ctrl-enter");

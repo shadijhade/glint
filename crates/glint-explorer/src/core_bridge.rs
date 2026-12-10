@@ -353,11 +353,7 @@ pub fn pixels_of(image: &gpui_kit::RenderImage) -> (u32, u32) {
 #[must_use]
 pub fn stream<T: Send + 'static>() -> (host::ipc::Channel<T>, async_channel::Receiver<T>) {
     let (sender, receiver) = async_channel::unbounded();
-    let channel = host::ipc::Channel::new(move |message| {
-        sender
-            .try_send(message)
-            .map_err(|_| host::Error::from("the window that asked for this has gone"))
-    });
+    let channel = host::ipc::Channel::new(move |message| sender.try_send(message).map_err(|_| host::Error::Gone));
     (channel, receiver)
 }
 
@@ -561,14 +557,20 @@ mod tests {
         );
     }
 
+    /// What the panic said goes to the crash log; the failure says it in the interface's language.
     #[test]
-    fn a_task_that_panicked_is_a_failure_with_its_reason() {
+    fn a_task_that_panicked_is_a_failure_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
         let joined: Result<u8, JoinError> =
             host::async_runtime::block_on(host::async_runtime::spawn(async { panic!("it broke") }));
         let error = joined.expect_err("the task panicked");
-        let reason = error.to_string();
-        assert!(reason.contains("it broke"), "{reason}");
-        assert_eq!(CallError::from(error), CallError::Failed(reason));
+        assert_eq!(error, JoinError::Panicked("it broke".into()));
+        let failed = speaking(Language::Pseudo, || CallError::from(error));
+        let CallError::Failed(reason) = failed else {
+            panic!("a panic is a failure, not {failed:?}");
+        };
+        assert!(reason.starts_with('[') && reason.ends_with(']'), "{reason}");
+        assert!(!reason.contains("it broke"), "{reason}");
     }
 
     #[test]
@@ -589,7 +591,7 @@ mod tests {
         let Err(Failure::Task(error)) = panicked else {
             panic!("a call that panicked fails with its join error, not {panicked:?}");
         };
-        assert!(error.to_string().contains("boom"), "{error}");
+        assert_eq!(error, JoinError::Panicked("boom".into()));
         let answered: Result<u8, Failure> = host::async_runtime::block_on(call(async { Ok(7) }));
         assert!(matches!(answered, Ok(7)));
     }
