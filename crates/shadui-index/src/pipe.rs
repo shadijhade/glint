@@ -1587,6 +1587,11 @@ mod tests {
         assert_eq!(said.unwrap(), Some("999.0.0".to_string()));
         assert_eq!(std::fs::read(&installed).unwrap(), EXE);
         assert_eq!(*STARTED.lock().unwrap(), std::slice::from_ref(&installed));
+        // The service stops only once its answer is out, so the answer can arrive first.
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !updater.stop.is_set() && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(5));
+        }
         assert!(updater.stop.is_set());
         // One at a time.
         let said = client::update_on(client::connect_to(&name, &trust).unwrap(), EXE, SIGNED);
