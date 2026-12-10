@@ -106,8 +106,10 @@ pub struct ImportPlan {
     pub source: String,
     /// The source's format version (0 for a Glint export).
     pub version: u32,
-    /// When the source last changed, Unix ms.
+    /// When the source last changed before it was read, Unix ms.
     pub changed: i64,
+    /// How many bytes of the source were read.
+    pub size: u64,
     /// What the person chose.
     pub options: ImportOptions,
     /// The source's labels and what each becomes.
@@ -625,6 +627,8 @@ fn locate(made: Vec<Made>, up: &HashSet<String>, env: &Env) -> Vec<(String, At)>
 ///
 /// When `source` can't be read or is too big, or isn't an export or an XYplorer file Glint reads.
 fn plan(source: &Path, options: ImportOptions, env: &Env) -> Result<ImportPlan, PlanError> {
+    // Taken before the read, so a change made after it is newer than what following remembers of this plan.
+    let changed = xy_find::modified_ms(source);
     let bytes = xy_find::read_shared(source, env.cap).map_err(PlanError::Unreadable)?;
     if bytes.len() > env.cap {
         return Err(PlanError::TooBig);
@@ -632,7 +636,8 @@ fn plan(source: &Path, options: ImportOptions, env: &Env) -> Result<ImportPlan, 
     let mut plan = ImportPlan {
         // The window holds the plan, and its fields are text.
         source: into_text(source),
-        changed: xy_find::modified_ms(source),
+        changed,
+        size: bytes.len() as u64,
         ..ImportPlan::default()
     };
 
@@ -863,6 +868,7 @@ mod tests {
         assert_eq!(Path::new(&p.items[0].path), dir.join("bond0.conf"));
         assert_eq!(Path::new(&p.items[1].path), dir.join("sub").join("notes.md"));
         assert_eq!(p.changed, xy_find::modified_ms(&file));
+        assert_eq!(p.size, std::fs::metadata(&file).unwrap().len());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -173,13 +173,13 @@ fn save(data: &Path, memory: &Memory) {
     }
 }
 
-/// What the plan ran as, written into the memory: the source's state now, its options, and the items applied.
+/// What the plan ran as, written into the memory: the source as the plan read it, its options, and the items applied.
+/// What changed in the source since, while the dialog was open, is then what following brings in.
 fn remember(memory: &mut Memory, plan: &ImportPlan, applied: BTreeMap<String, Item>, forget: &[String]) {
-    let meta = std::fs::metadata(&plan.source).ok();
     let s = memory.sources.entry(path_key(&plan.source)).or_default();
     s.path.clone_from(&plan.source);
-    s.modified = meta.as_ref().map_or(plan.changed, stamp);
-    s.size = meta.as_ref().map_or(0, Metadata::len);
+    s.modified = plan.changed;
+    s.size = plan.size;
     s.at = now_ms();
     s.xy = plan.version > 0;
     let o = &plan.options;
@@ -963,6 +963,13 @@ mod tests {
         }
     }
 
+    /// `p` with the stamp `import_plan` gives a plan of `source` as the file is now.
+    fn read_now(mut p: ImportPlan, source: &Path) -> ImportPlan {
+        p.changed = super::super::xy_find::modified_ms(source);
+        p.size = std::fs::metadata(source).unwrap().len();
+        p
+    }
+
     fn lines_of(path: &Path) -> Vec<String> {
         std::fs::read_to_string(path)
             .unwrap()
@@ -1395,12 +1402,15 @@ mod tests {
         std::fs::write(&source, b"version one").unwrap();
         let src = source.to_string_lossy().into_owned();
         let [a_txt, b_txt, c_txt, d_txt, e_txt] = ["a.txt", "b.txt", "c.txt", "d.txt", "e.txt"].map(|n| r.file(n));
-        let mut first = plan(
-            &src,
-            [&a_txt, &b_txt, &c_txt, &d_txt]
-                .iter()
-                .map(|p| here(p, marked("One")))
-                .collect(),
+        let mut first = read_now(
+            plan(
+                &src,
+                [&a_txt, &b_txt, &c_txt, &d_txt]
+                    .iter()
+                    .map(|p| here(p, marked("One")))
+                    .collect(),
+            ),
+            &source,
         );
         first.options.meet = Meet::Replace;
         r.import(&first);
@@ -1427,13 +1437,16 @@ mod tests {
         assert_eq!(found, src);
         assert_eq!(options.meet, Meet::Replace);
 
-        let mut second = plan(
-            &src,
-            vec![
-                here(&a_txt, marked("One")),
-                here(&b_txt, marked("Two")),
-                here(&e_txt, marked("New")),
-            ],
+        let mut second = read_now(
+            plan(
+                &src,
+                vec![
+                    here(&a_txt, marked("One")),
+                    here(&b_txt, marked("Two")),
+                    here(&e_txt, marked("New")),
+                ],
+            ),
+            &source,
         );
         second.options.meet = Meet::Replace;
         let followed = follow_plan(&second, &r.data, &r.w()).expect("something came");
@@ -1535,6 +1548,24 @@ mod tests {
         std::fs::write(&last.journal, old).unwrap();
         let again = last_import_in(&r.data).expect("still a last import");
         assert_eq!((again.labels, again.made, again.items), (None, None, 1));
+    }
+
+    /// What XYplorer writes while the import dialog is open, after the plan read the file, is a change following
+    /// finds. The source was remembered as it was after applying, which hid that change until the next one.
+    #[test]
+    fn following_finds_what_changed_in_the_source_after_the_plan_read_it() {
+        let r = Rig::new("follow-late");
+        let source = xyplorer_file(&r);
+        let options = with_have(glint_model::marks::default_labels());
+        let plan = super::super::import::plan_here(&source, options).unwrap();
+        assert_eq!(plan.size, std::fs::metadata(&source).unwrap().len());
+        // XYplorer writes the file again: a line end more, in UTF-16.
+        let mut bytes = std::fs::read(&source).unwrap();
+        bytes.extend([0x0D, 0x00, 0x0A, 0x00]);
+        std::fs::write(&source, bytes).unwrap();
+        assert_eq!(r.import(&plan).marked, 2);
+        let (found, _) = changed_source(&r.data).expect("the source changed after the plan read it");
+        assert_eq!(found, plan.source);
     }
 
     #[test]
