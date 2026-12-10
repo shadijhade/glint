@@ -1,10 +1,11 @@
-//! The box a row shows while it is being renamed.
+//! The box a row shows while it is being renamed, and how a rename box (the list's or the grid's) ends.
 //!
 //! It holds the name with everything but the extension selected, as File Explorer does. Enter (or leaving
 //! the box) asks to rename, Escape cancels, and a character no Windows name can hold is refused with the
-//! hint. Committing is the explorer's rename part: this only says what was typed.
+//! hint. Committing is the explorer's rename part: the box only says what was typed ([`finish_in`], [`step_in`]).
 
-use super::{FileList, FileListEvent};
+use super::FileList;
+use crate::explorer::{Explorer, TabId};
 use crate::kit::prelude::*;
 use crate::kit::take_focus_back;
 use crate::{actions, t};
@@ -88,6 +89,32 @@ pub(crate) enum Step {
     Previous,
 }
 
+/// Ends `tab`'s rename box as `finish` says, with `typed` as the new name: the explorer's rename part renames (or
+/// tells why it can't) and closes the box (`Tab::renaming`) whatever comes of it. The list's and the grid's boxes
+/// both end here.
+pub(crate) fn finish_in(explorer: &Entity<Explorer>, tab: TabId, finish: Finish, typed: &str, cx: &mut App) {
+    let name = without_line_breaks(typed);
+    explorer.update(cx, |explorer, cx| match finish {
+        Finish::Commit => explorer.commit_rename_in(tab, &name, cx).detach(),
+        Finish::Cancel => explorer.cancel_rename_in(tab, cx),
+    });
+}
+
+/// Tab or Shift+Tab in `tab`'s rename box: renames to `typed` and opens the box on the next or previous item, as
+/// `step` says. When the rename fails the box stays, with its error (the explorer's rename part). The list's and the
+/// grid's boxes both step here.
+pub(crate) fn step_in(explorer: &Entity<Explorer>, tab: TabId, step: Step, typed: &str, cx: &mut App) {
+    let name = without_line_breaks(typed);
+    explorer.update(cx, |explorer, cx| {
+        explorer.step_rename_in(tab, &name, step == Step::Next, cx).detach();
+    });
+}
+
+/// `text` less its line breaks: pasted text can hold them, and no name does.
+pub(crate) fn without_line_breaks(text: &str) -> String {
+    text.chars().filter(|c| !matches!(c, '\n' | '\r')).collect()
+}
+
 impl FileList {
     /// Opens the rename box on the row of `path`, with its name typed in and selected.
     pub(super) fn start_rename(
@@ -130,39 +157,29 @@ impl FileList {
         take_focus_back(&self.focus, &rename.state, window, cx);
     }
 
-    /// Enter or leaving the box commits what is typed; Escape cancels. Says it once.
+    /// Enter or leaving the box renames to what is typed; Escape cancels. Says it once, to the explorer's rename
+    /// part ([`finish_in`]).
     pub(super) fn finish_rename(&mut self, finish: Finish, cx: &mut Context<Self>) {
+        let tab = self.explorer.read(cx).pane_tab_id(self.pane);
+        let busy = self.explorer.read(cx).rename_busy(tab);
         let Some(rename) = self.rename.as_mut() else { return };
-        if rename.done
-            || self
-                .shown
-                .tab
-                .is_some_and(|tab| self.explorer.read(cx).rename_busy(tab))
-        {
+        if rename.done || busy {
             return;
         }
         rename.done = true;
-        let path = rename.path.clone();
-        let name = rename.state.read(cx).value().to_string();
-        cx.emit(match finish {
-            Finish::Commit => FileListEvent::CommitRename { path, name },
-            Finish::Cancel => FileListEvent::CancelRename,
-        });
+        let typed = rename.state.read(cx).value().to_string();
+        finish_in(&self.explorer, tab, finish, &typed, cx);
     }
 
     /// Tab or Shift+Tab: renames to what is typed and opens the box on the next or previous row, in the order the
     /// list shows. When the rename fails the box stays, with its error (the explorer's rename part).
     pub(super) fn step_rename(&mut self, step: Step, cx: &mut Context<Self>) {
-        let (Some(rename), Some(tab)) = (self.rename.as_ref(), self.shown.tab) else {
+        let Some(rename) = self.rename.as_ref().filter(|rename| !rename.done) else {
             return;
         };
-        if rename.done {
-            return;
-        }
-        let name = rename.state.read(cx).value().to_string();
-        self.explorer.update(cx, |explorer, cx| {
-            explorer.step_rename_in(tab, &name, step == Step::Next, cx).detach();
-        });
+        let typed = rename.state.read(cx).value().to_string();
+        let tab = self.explorer.read(cx).pane_tab_id(self.pane);
+        step_in(&self.explorer, tab, step, &typed, cx);
     }
 
     /// The rename box as it sits in the row: the input, named, with Escape and the invalid characters handled.

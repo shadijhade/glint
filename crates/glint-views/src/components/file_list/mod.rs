@@ -29,7 +29,7 @@ pub use rename::{
     BOX_CONTEXT as RENAME_CONTEXT, INVALID_NAME_CHARS, RenameNext, RenamePrevious,
     ensure_bound as ensure_rename_keys_bound, selection_end,
 };
-pub(crate) use rename::{Finish, Step};
+pub(crate) use rename::{Finish, Step, finish_in as finish_rename_in, step_in as step_rename_in, without_line_breaks};
 
 use crate::actions;
 use crate::components::autoscroll::{self, Autoscroll};
@@ -76,12 +76,6 @@ const SPOT_ROWS_WIDE: f32 = 9.;
 /// What the list tells the workspace. Each is something another part of the app does.
 #[derive(Clone, Debug, PartialEq)]
 pub enum FileListEvent {
-    /// Enter (or leaving the box) on the rename box: rename `path` to `name`. The explorer's rename part validates it,
-    /// renames, clears `Tab::renaming` and selects the result. The list keeps showing the box until `Tab::renaming` is
-    /// cleared.
-    CommitRename { path: PathBuf, name: String },
-    /// Escape in the rename box: clear `Tab::renaming`.
-    CancelRename,
     /// A right-click, or the menu key (Shift+F10). `target` is the item pressed (already selected), or None on the
     /// empty part of the list (selection already cleared) and for the keyboard on a folder with nothing focused. `at`
     /// is where the menu goes, in window coordinates: the pointer's position, or for the keyboard the focused row's
@@ -526,9 +520,6 @@ pub struct FileList {
     drop_at: Option<DropAt>,
     /// File-on-file dwell state while dragging over a non-folder row.
     lego_hover: Option<lego::Hover>,
-    /// Tests only: an item shown as being renamed, as the explorer's rename part will make `Tab::renaming` say.
-    #[cfg(test)]
-    pretend_renaming: Option<PathBuf>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -582,8 +573,6 @@ impl FileList {
             peeks: Peeks::default(),
             drop_at: None,
             lego_hover: None,
-            #[cfg(test)]
-            pretend_renaming: None,
             _subscriptions: subscriptions,
         };
         list.follow(window, cx);
@@ -784,8 +773,6 @@ impl FileList {
             .map_or_else(|| tab.location.text(), |run| run.scope.text())
             .into_owned();
         let renaming = tab.renaming.clone();
-        #[cfg(test)]
-        let renaming = renaming.or_else(|| self.pretend_renaming.clone());
         let settings = state::settings(cx);
         // The sizes "Folder sizes" measured for this folder; a search's results come from many.
         let sizes = explorer.size_run(&tab.location).filter(|_| plain);
@@ -922,8 +909,6 @@ impl FileList {
             return;
         };
         let renaming = tab.renaming.as_deref();
-        #[cfg(test)]
-        let renaming = renaming.or(self.pretend_renaming.as_deref());
         let current = self.rename.as_ref().map(|rename| rename.path.as_path());
         match renaming {
             Some(path) if current != Some(path) => {

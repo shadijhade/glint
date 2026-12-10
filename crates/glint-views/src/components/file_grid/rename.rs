@@ -13,7 +13,8 @@ use super::tile::Handler;
 use super::{FileGrid, keys};
 use crate::actions::{OpenInNewTab, OpenItem, Properties, Rename};
 use crate::components::file_list::{
-    Finish, RENAME_CONTEXT, RenameNext, RenamePrevious, Step, ensure_rename_keys_bound, selection_end,
+    Finish, RENAME_CONTEXT, RenameNext, RenamePrevious, Step, ensure_rename_keys_bound, finish_rename_in,
+    selection_end, step_rename_in, without_line_breaks,
 };
 use crate::kit::prelude::*;
 use crate::kit::take_focus_back;
@@ -91,7 +92,7 @@ impl FileGrid {
     }
 
     /// Enter or leaving the box renames to what is typed; Escape cancels. Says it once, to the explorer's
-    /// rename part, which closes the box (`Tab::renaming`) whatever comes of it.
+    /// rename part ([`finish_rename_in`]), as the list's box does.
     pub(super) fn finish_rename(&mut self, finish: Finish, cx: &mut Context<Self>) {
         let tab = self.explorer.read(cx).pane_tab_id(self.pane);
         let busy = self.explorer.read(cx).rename_busy(tab);
@@ -100,12 +101,8 @@ impl FileGrid {
             return;
         }
         rename.done = true;
-        // Pasted text can hold line breaks too.
-        let name = without_line_breaks(&rename.state.read(cx).value());
-        self.explorer.update(cx, |explorer, cx| match finish {
-            Finish::Commit => explorer.commit_rename_in(tab, &name, cx).detach(),
-            Finish::Cancel => explorer.cancel_rename_in(tab, cx),
-        });
+        let typed = rename.state.read(cx).value().to_string();
+        finish_rename_in(&self.explorer, tab, finish, &typed, cx);
     }
 
     /// Tab or Shift+Tab: renames to what is typed and opens the box on the next or previous tile, in the order the
@@ -114,11 +111,9 @@ impl FileGrid {
         let Some(rename) = self.rename.as_ref().filter(|rename| !rename.done) else {
             return;
         };
-        let name = without_line_breaks(&rename.state.read(cx).value());
+        let typed = rename.state.read(cx).value().to_string();
         let tab = self.explorer.read(cx).pane_tab_id(self.pane);
-        self.explorer.update(cx, |explorer, cx| {
-            explorer.step_rename_in(tab, &name, step == Step::Next, cx).detach();
-        });
+        step_rename_in(&self.explorer, tab, step, &typed, cx);
     }
 
     /// The box follows `Tab::renaming`: opened on the item it names (once the grid has its tile), closed when the
@@ -158,11 +153,6 @@ impl FileGrid {
     pub(super) fn is_renaming(&self) -> bool {
         self.rename.is_some()
     }
-}
-
-/// `text` less its line breaks.
-fn without_line_breaks(text: &str) -> String {
-    text.chars().filter(|c| !matches!(c, '\n' | '\r')).collect()
 }
 
 /// Takes the line breaks out of the box, keeping the caret where it was in the text.

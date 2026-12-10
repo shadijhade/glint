@@ -12,6 +12,7 @@ use glint_model::num::nearest_f64;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{InputEvent as _, Modifiers, TestAppContext, VisualTestContext};
 use std::cell::{Cell, RefCell};
+use std::ffi::OsString;
 use std::time::Duration;
 
 mod diff_marks;
@@ -392,82 +393,120 @@ fn the_context_menu_is_asked_for_with_the_item_selected(cx: &mut TestAppContext)
 }
 
 impl Ui {
-    /// Makes the explorer say `path` is being renamed, as its rename part will.
-    fn rename(&mut self, path: Option<&str>) {
-        let (path, list) = (path.map(PathBuf::from), self.list.clone());
-        self.visual.update(|window, cx| {
-            list.update(cx, |list, cx| {
-                list.pretend_renaming = path;
-                list.follow(window, cx);
-                cx.notify();
-            });
+    /// What the rename box holds, while one is open.
+    fn box_text(&mut self) -> Option<String> {
+        let list = self.list.clone();
+        self.visual.update(|_, cx| {
+            list.read(cx)
+                .rename
+                .as_ref()
+                .map(|rename| rename.state.read(cx).value().to_string())
+        })
+    }
+
+    /// Waits until the list shows a row named `name`.
+    fn wait_for_row(&mut self, name: &str) {
+        until(self, &format!("a row named {name}"), |ui| {
+            ui.labels().iter().any(|label| label.contains(name))
         });
-        // The box is made at once; it takes the keyboard once the window has settled, and a frame draws it.
-        self.frame();
+    }
+
+    /// The explorer's rename part closes the box it shows (the person pressed elsewhere, or a dialog took the
+    /// keyboard).
+    fn close_rename(&mut self) {
+        self.explorer.update(&mut self.visual, |e, cx| {
+            let tab = e.active_tab_id();
+            e.cancel_rename_in(tab, cx);
+        });
+        self.settle_rename(None);
     }
 }
 
+/// The renames asked of the disk, in order: the item, and the name it was to take.
+fn renames(disk: &FakeDisk) -> Vec<(PathBuf, OsString)> {
+    disk.ops()
+        .into_iter()
+        .filter_map(|op| match op {
+            explorer::FileOp::Rename { path, name } => Some((path, name)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn renamed(path: &str, name: &str) -> (PathBuf, OsString) {
+    (PathBuf::from(path), OsString::from(name))
+}
+
 #[gpui_kit::test]
-fn the_row_being_renamed_shows_a_box_with_the_name_selected_and_enter_commits(cx: &mut TestAppContext) {
+fn the_row_being_renamed_shows_a_box_with_the_name_selected_and_enter_renames(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut ui = open(cx, &small_disk(), "C:\\x");
-    ui.rename(Some("C:\\x\\alpha.txt"));
+    let disk = small_disk();
+    let mut ui = open(cx, &disk, "C:\\x");
+    ui.begin_rename("C:\\x\\alpha.txt");
     assert_eq!(ui.role_of("New name"), Some(Role::TextInput));
     // "alpha" is selected, ".txt" is not: typing replaces the first.
     ui.visual.update(|window, cx| window.input("gamma", cx));
     ui.press("enter");
+    ui.wait_for_row("gamma.txt");
+    assert_eq!(renames(&disk), [renamed("C:\\x\\alpha.txt", "gamma.txt")]);
     assert_eq!(
         ui.events(),
-        [FileListEvent::CommitRename {
-            path: "C:\\x\\alpha.txt".into(),
-            name: "gamma.txt".into()
-        }]
+        [],
+        "the explorer was asked directly, not through the list's events"
     );
-    // The box says it once: leaving it after Enter doesn't commit again.
+    // The box says it once: leaving it after Enter renames nothing more.
     ui.click(0);
-    assert_eq!(ui.events().len(), 1);
+    ui.frame();
+    assert_eq!(renames(&disk).len(), 1);
 }
 
 #[gpui_kit::test]
-fn escape_cancels_the_rename_and_leaving_the_box_commits(cx: &mut TestAppContext) {
+fn escape_cancels_the_rename_and_leaving_the_box_renames(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut ui = open(cx, &small_disk(), "C:\\x");
-    ui.rename(Some("C:\\x\\beta.md"));
+    let disk = small_disk();
+    let mut ui = open(cx, &disk, "C:\\x");
+    ui.begin_rename("C:\\x\\beta.md");
+    ui.visual.update(|window, cx| window.input("delta", cx));
     ui.press("escape");
-    assert_eq!(ui.events(), [FileListEvent::CancelRename]);
+    ui.settle_rename(None);
+    assert_eq!(ui.role_of("New name"), None, "the box is gone");
 
-    // Another box: pressing on another row blurs it, which commits what is there.
-    ui.rename(None);
-    ui.rename(Some("C:\\x\\berry.png"));
+    // Another box: pressing on another row blurs it, which renames to what is there.
+    ui.begin_rename("C:\\x\\berry.png");
+    ui.visual.update(|window, cx| window.input("cherry", cx));
     ui.click(0);
+    ui.wait_for_row("cherry.png");
     assert_eq!(
-        ui.events().last(),
-        Some(&FileListEvent::CommitRename {
-            path: "C:\\x\\berry.png".into(),
-            name: "berry.png".into()
-        })
+        renames(&disk),
+        [renamed("C:\\x\\berry.png", "cherry.png")],
+        "and Escape renamed nothing"
     );
 }
 
 #[gpui_kit::test]
-fn enter_in_the_rename_box_commits_and_does_not_open_the_item(cx: &mut TestAppContext) {
+fn enter_in_the_rename_box_renames_and_does_not_open_the_item(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut ui = open(cx, &small_disk(), "C:\\x");
+    let disk = small_disk();
+    let mut ui = open(cx, &disk, "C:\\x");
     ui.click(0);
     // Quick Look is what the list's own Enter closes (`open_selected`): it shows whether that Enter ran.
     ui.explorer.update(&mut ui.visual, |e, _| e.quick_look = true);
-    ui.rename(Some("C:\\x\\alpha.txt"));
+    ui.begin_rename("C:\\x\\alpha.txt");
+    ui.visual.update(|window, cx| window.input("gamma", cx));
     ui.press("enter");
-    assert_eq!(ui.events().len(), 1, "{:?}", ui.events());
-    assert!(matches!(ui.events()[0], FileListEvent::CommitRename { .. }));
+    ui.wait_for_row("gamma.txt");
     assert!(
         ui.explorer.read_with(&ui.visual, |e, _| e.quick_look),
         "the list's Open ran on the old name"
     );
-    // The same for Ctrl+Enter and F2, which the list binds too.
-    ui.press("ctrl-enter");
-    ui.press("f2");
-    assert!(ui.explorer.read_with(&ui.visual, |e, _| e.quick_look));
+    // The same for Ctrl+Enter and F2, which the list binds too, each in a box of its own.
+    for key in ["ctrl-enter", "f2"] {
+        ui.begin_rename("C:\\x\\beta.md");
+        ui.press(key);
+        assert!(ui.explorer.read_with(&ui.visual, |e, _| e.quick_look), "{key}");
+        ui.close_rename();
+    }
+    assert_eq!(renames(&disk), [renamed("C:\\x\\alpha.txt", "gamma.txt")]);
 }
 
 /// Space in the rename box types a space. The list binds Space to Quick Look and the box is inside the list, so
@@ -476,7 +515,8 @@ fn enter_in_the_rename_box_commits_and_does_not_open_the_item(cx: &mut TestAppCo
 #[gpui_kit::test]
 fn space_in_the_rename_box_types_a_space_not_quick_look(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut ui = open(cx, &small_disk(), "C:\\x");
+    let disk = small_disk();
+    let mut ui = open(cx, &disk, "C:\\x");
     // What the keymap runs for `key` where the keyboard is now.
     let bound = |ui: &mut Ui, key: &'static str| -> Vec<KeyBinding> {
         ui.visual.update(|window, cx| {
@@ -492,7 +532,7 @@ fn space_in_the_rename_box_types_a_space_not_quick_look(cx: &mut TestAppContext)
     let quick_look = |bindings: &[KeyBinding]| bindings.iter().any(|b| b.action().as_any().is::<actions::QuickLook>());
     ui.click(0);
     assert!(quick_look(&bound(&mut ui, "space")), "in the list, Space is Quick Look");
-    ui.rename(Some("C:\\x\\alpha.txt"));
+    ui.begin_rename("C:\\x\\alpha.txt");
     assert!(
         !quick_look(&bound(&mut ui, "space")),
         "in the rename box, Space is typing"
@@ -506,13 +546,8 @@ fn space_in_the_rename_box_types_a_space_not_quick_look(cx: &mut TestAppContext)
     ui.press("space");
     ui.visual.update(|window, cx| window.input("file", cx));
     ui.press("enter");
-    assert_eq!(
-        ui.events(),
-        [FileListEvent::CommitRename {
-            path: "C:\\x\\alpha.txt".into(),
-            name: "my file.txt".into()
-        }]
-    );
+    ui.wait_for_row("my file.txt");
+    assert_eq!(renames(&disk), [renamed("C:\\x\\alpha.txt", "my file.txt")]);
 }
 
 #[gpui_kit::test]
@@ -520,14 +555,13 @@ fn the_list_takes_the_keyboard_back_when_the_rename_box_closes(cx: &mut TestAppC
     let _guard = testing::lock();
     for key in ["escape", "enter"] {
         let mut ui = open(cx, &small_disk(), "C:\\x");
-        ui.rename(Some("C:\\x\\alpha.txt"));
+        ui.begin_rename("C:\\x\\alpha.txt");
         let list = ui.list.clone();
         let list_has_it = |ui: &mut Ui| ui.visual.update(|window, cx| list.read(cx).focus.is_focused(window));
         assert!(!list_has_it(&mut ui), "the box holds the keyboard while it is open");
         ui.press(key);
         // The explorer's rename part clears `Tab::renaming` once it has heard.
-        ui.rename(None);
-        ui.frame();
+        ui.settle_rename(None);
         assert!(list_has_it(&mut ui), "after {key} nothing holds the keyboard");
         // A key that is an action of the list reaches it again.
         ui.press("ctrl-a");
@@ -540,29 +574,25 @@ fn a_rename_box_closed_by_going_elsewhere_leaves_the_focus_there(cx: &mut TestAp
     let _guard = testing::lock();
     let mut ui = open(cx, &small_disk(), "C:\\x");
     let other = ui.visual.update(|_, cx| cx.focus_handle());
-    ui.rename(Some("C:\\x\\alpha.txt"));
+    ui.begin_rename("C:\\x\\alpha.txt");
     ui.visual.update(|window, cx| other.focus(window, cx));
     ui.frame();
-    ui.rename(None);
-    ui.frame();
+    ui.close_rename();
     assert!(ui.visual.update(|window, _| other.is_focused(window)));
 }
 
 #[gpui_kit::test]
 fn a_character_no_name_can_hold_is_refused(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut ui = open(cx, &small_disk(), "C:\\x");
-    ui.rename(Some("C:\\x\\alpha.txt"));
+    let disk = small_disk();
+    let mut ui = open(cx, &disk, "C:\\x");
+    ui.begin_rename("C:\\x\\alpha.txt");
     ui.press("?");
-    ui.press("enter");
     // Nothing replaced the selected "alpha".
-    assert_eq!(
-        ui.events(),
-        [FileListEvent::CommitRename {
-            path: "C:\\x\\alpha.txt".into(),
-            name: "alpha.txt".into()
-        }]
-    );
+    assert_eq!(ui.box_text().as_deref(), Some("alpha.txt"));
+    ui.press("enter");
+    ui.settle_rename(None);
+    assert_eq!(renames(&disk), [], "the name is the one it had");
 }
 
 #[gpui_kit::test]
@@ -2698,7 +2728,8 @@ fn tab_in_the_rename_box_renames_and_opens_the_box_on_the_next_row(cx: &mut Test
 #[gpui_kit::test]
 fn a_tab_rename_that_fails_leaves_the_box_where_it_is(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut ui = open(cx, &small_disk(), "C:\\x");
+    let disk = small_disk();
+    let mut ui = open(cx, &disk, "C:\\x");
     let said = Rc::new(RefCell::new(Vec::new()));
     let sink = said.clone();
     ui.visual.update(|_, cx| {
@@ -2728,14 +2759,16 @@ fn a_tab_rename_that_fails_leaves_the_box_where_it_is(cx: &mut TestAppContext) {
             .read_with(&ui.visual, |e, _| e.rename_busy(e.active_tab_id()))
     );
     assert_eq!(ui.role_of("New name"), Some(Role::TextInput));
-    // The box is not stuck: Enter says what is typed.
+    // The box is not stuck: Enter renames to what is typed (taken still, so it is told again), and closes it.
     ui.press("enter");
+    ui.settle_rename(None);
     assert_eq!(
-        ui.events().last(),
-        Some(&FileListEvent::CommitRename {
-            path: "C:\\x\\alpha.txt".into(),
-            name: "beta.md".into()
-        })
+        renames(&disk),
+        [
+            renamed("C:\\x\\alpha.txt", "beta.md"),
+            renamed("C:\\x\\alpha.txt", "beta.md")
+        ],
+        "Tab's try, then Enter's"
     );
 }
 

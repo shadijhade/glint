@@ -185,10 +185,6 @@ impl Workspace {
             FileListEvent::ShowProperties { path } => menus::show_properties(path, window, cx),
             FileListEvent::SignInToShare { path } => dialogs::remote::sign_in_to_share(window, cx, path),
             FileListEvent::WakeServer { path } => Self::wake_server(path, window, cx),
-            FileListEvent::CommitRename { name, .. } => {
-                Self::explorer(cx, |e, cx| e.commit_rename_in(tab, name, cx).detach());
-            }
-            FileListEvent::CancelRename => Self::explorer(cx, |e, cx| e.cancel_rename_in(tab, cx)),
             FileListEvent::ContextMenu { target, at, shift } => self.menus.update(cx, |menus, cx| {
                 menus.open_list_menu(pane, target.as_deref(), *at, *shift, window, cx);
             }),
