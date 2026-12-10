@@ -18,7 +18,8 @@ use unrar_sys as codes;
 mod ffi {
     use std::ffi::c_void;
 
-    pub(super) type Callback = extern "system" fn(msg: u32, user: isize, p1: isize, p2: isize) -> i32;
+    /// UnRAR's `UNRARCALLBACK`: its integers are pointers for some messages.
+    pub(super) type Callback = unsafe extern "system" fn(msg: u32, user: isize, p1: isize, p2: isize) -> i32;
 
     #[repr(C, packed)]
     pub(super) struct OpenData {
@@ -195,16 +196,25 @@ struct Feed<'a> {
     password: Option<Vec<u16>>,
 }
 
-extern "system" fn callback(msg: u32, user: isize, p1: isize, p2: isize) -> i32 {
-    // SAFETY: `user` is the `Feed` the archive was opened with, alive until it's closed; UnRAR calls this only from
-    // within its own functions, during which nothing else uses the feed.
+/// What UnRAR calls as it reads an archive: with the data it unpacked, a volume it needs, or for the password.
+///
+/// # Safety
+///
+/// `user` is the address of a live `Feed` that nothing else uses during the call. UnRAR passes the one the archive was
+/// opened with, and calls this only from within its own functions. `p1` is null or, as UnRAR passes it for `msg`:
+/// - `UCM_PROCESSDATA`: the address of the `p2` bytes it unpacked, when `p2` is positive;
+/// - `UCM_CHANGEVOLUMEW`: the address of the NUL-ended name of the volume it looked for;
+/// - `UCM_NEEDPASSWORDW`: the address of a buffer of at least `p2` UTF-16 units for the password.
+unsafe extern "system" fn callback(msg: u32, user: isize, p1: isize, p2: isize) -> i32 {
+    // SAFETY: as this function's contract says, `user` is a live `Feed` that nothing else uses during the call.
     let feed = unsafe { &mut *(user as *mut Feed<'_>) };
     match msg {
         codes::UCM_PROCESSDATA => {
             let unpacked: &[u8] = match usize::try_from(p2) {
                 Ok(len) if len > 0 && p1 != 0 => {
-                    // SAFETY: UnRAR passes the address and size of the data it just unpacked, which stays where it is
-                    // until this returns. A null address or a size that isn't positive is no data, checked above.
+                    // SAFETY: as this function's contract says, `p1` is the address of the `len` bytes UnRAR just
+                    // unpacked, which stay where they are until this returns. A null address or a size that isn't
+                    // positive is no data, checked above.
                     unsafe { std::slice::from_raw_parts(p1 as *const u8, len) }
                 }
                 _ => &[],
@@ -223,8 +233,9 @@ extern "system" fn callback(msg: u32, user: isize, p1: isize, p2: isize) -> i32 
         codes::UCM_CHANGEVOLUMEW => {
             let start = p1 as *const u16;
             let mut len = 0;
-            // SAFETY: for this message UnRAR passes the name of the volume it looked for, NUL-ended, and not null
-            // (checked above): it is read up to the NUL, and no further than a path can be.
+            // SAFETY: as this function's contract says, for this message `p1` is the NUL-ended name of the volume
+            // UnRAR looked for, and it isn't null (checked above): it is read up to the NUL, and no further than a path
+            // can be.
             while len < 2048 && unsafe { *start.add(len) } != 0 {
                 len += 1;
             }
@@ -240,8 +251,8 @@ extern "system" fn callback(msg: u32, user: isize, p1: isize, p2: isize) -> i32 
         }
         codes::UCM_NEEDPASSWORDW => match &feed.password {
             Some(password) if p1 != 0 && password.len().cast_signed() < p2 => {
-                // SAFETY: UnRAR passes a buffer of `p2` UTF-16 units for the password, not null (checked above), which
-                // fits it and its NUL.
+                // SAFETY: as this function's contract says, `p1` is a buffer of at least `p2` UTF-16 units, and it
+                // isn't null (checked above); the password and its NUL fit in it.
                 unsafe {
                     let dest = p1 as *mut u16;
                     std::ptr::copy_nonoverlapping(password.as_ptr(), dest, password.len());
@@ -406,19 +417,28 @@ mod tests {
     use super::*;
 
     /// What the callback answers for `len` bytes UnRAR unpacked at `at`, with a feed that writes to `out`.
-    fn unpacked(out: &mut Vec<u8>, serving: bool, at: isize, len: isize) -> i32 {
+    ///
+    /// # Safety
+    ///
+    /// As the callback's for `UCM_PROCESSDATA`: `at` is null, or the address of `len` bytes when `len` is positive.
+    unsafe fn unpacked(out: &mut Vec<u8>, serving: bool, at: isize, len: isize) -> i32 {
         let mut feed = Feed {
             out,
             serving,
             missing: None,
             password: None,
         };
-        callback(codes::UCM_PROCESSDATA, (&raw mut feed) as isize, at, len)
+        // SAFETY: `feed` lives through the call, and the caller vouches for `at` and `len`.
+        unsafe { callback(codes::UCM_PROCESSDATA, (&raw mut feed) as isize, at, len) }
     }
 
     /// What the callback answers for `msg` with `p1` and `p2`, and the volume it then says is missing, with a feed
     /// that has `password`.
-    fn answer(msg: u32, p1: isize, p2: isize, password: Option<&str>) -> (i32, Option<String>) {
+    ///
+    /// # Safety
+    ///
+    /// `p1` and `p2` are as the callback's contract says for `msg`.
+    unsafe fn answer(msg: u32, p1: isize, p2: isize, password: Option<&str>) -> (i32, Option<String>) {
         let mut out = Vec::new();
         let mut feed = Feed {
             out: &mut out,
@@ -426,58 +446,58 @@ mod tests {
             missing: None,
             password: password.map(|p| p.encode_utf16().collect()),
         };
-        let answered = callback(msg, (&raw mut feed) as isize, p1, p2);
+        // SAFETY: `feed` lives through the call, and the caller vouches for `p1` and `p2`.
+        let answered = unsafe { callback(msg, (&raw mut feed) as isize, p1, p2) };
         (answered, feed.missing)
     }
 
     #[test]
     fn a_volume_asked_for_is_named_and_one_without_a_name_stops_the_read() {
         let name: Vec<u16> = r"D:\sets\photos.part2.rar".encode_utf16().chain([0]).collect();
-        assert_eq!(
+        // SAFETY: `name` is NUL-ended and lives through the call.
+        let named = unsafe {
             answer(
                 codes::UCM_CHANGEVOLUMEW,
                 name.as_ptr() as isize,
                 codes::RAR_VOL_ASK,
-                None
-            ),
-            (-1, Some("photos.part2.rar".to_string()))
-        );
-        assert_eq!(
-            answer(codes::UCM_CHANGEVOLUMEW, 0, codes::RAR_VOL_ASK, None),
-            (-1, None)
-        );
-        assert_eq!(
-            answer(codes::UCM_CHANGEVOLUMEW, 0, codes::RAR_VOL_NOTIFY, None),
-            (1, None),
-            "a volume found"
-        );
+                None,
+            )
+        };
+        assert_eq!(named, (-1, Some("photos.part2.rar".to_string())));
+        // SAFETY: a null name, which the callback checks for.
+        let nameless = unsafe { answer(codes::UCM_CHANGEVOLUMEW, 0, codes::RAR_VOL_ASK, None) };
+        assert_eq!(nameless, (-1, None));
+        // SAFETY: a null name, which a volume found doesn't read.
+        let found = unsafe { answer(codes::UCM_CHANGEVOLUMEW, 0, codes::RAR_VOL_NOTIFY, None) };
+        assert_eq!(found, (1, None), "a volume found");
     }
 
     #[test]
     fn a_password_goes_only_into_a_buffer_that_is_there_and_fits_it() {
         let mut buffer = [0xFFFF_u16; 8];
         let at = buffer.as_mut_ptr() as isize;
-        assert_eq!(answer(codes::UCM_NEEDPASSWORDW, at, 8, Some("secret")).0, 1);
+        // SAFETY: `at` is a buffer of 8 units, which lives through the call.
+        let fits = unsafe { answer(codes::UCM_NEEDPASSWORDW, at, 8, Some("secret")) };
+        assert_eq!(fits.0, 1);
         let written: Vec<u16> = "secret".encode_utf16().chain([0]).collect();
         assert_eq!(buffer[..7], written[..]);
-        assert_eq!(
-            answer(codes::UCM_NEEDPASSWORDW, at, 6, Some("secret")).0,
-            -1,
-            "no room for its NUL"
-        );
-        assert_eq!(
-            answer(codes::UCM_NEEDPASSWORDW, 0, 8, Some("secret")).0,
-            -1,
-            "no buffer"
-        );
-        assert_eq!(answer(codes::UCM_NEEDPASSWORDW, at, 8, None).0, -1, "no password");
+        // SAFETY: `at` is a buffer of 8 units, more than the 6 said, and lives through the call.
+        let short = unsafe { answer(codes::UCM_NEEDPASSWORDW, at, 6, Some("secret")) };
+        assert_eq!(short.0, -1, "no room for its NUL");
+        // SAFETY: a null buffer, which the callback checks for.
+        let missing = unsafe { answer(codes::UCM_NEEDPASSWORDW, 0, 8, Some("secret")) };
+        assert_eq!(missing.0, -1, "no buffer");
+        // SAFETY: `at` is a buffer of 8 units, which lives through the call.
+        let without = unsafe { answer(codes::UCM_NEEDPASSWORDW, at, 8, None) };
+        assert_eq!(without.0, -1, "no password");
     }
 
     #[test]
     fn data_unpacked_is_sent_whole() {
         let bytes = [1_u8, 2, 3];
         let mut sent = Vec::new();
-        assert_eq!(unpacked(&mut sent, true, bytes.as_ptr() as isize, 3), 1);
+        // SAFETY: `bytes` holds the 3 bytes said, and lives through the call.
+        assert_eq!(unsafe { unpacked(&mut sent, true, bytes.as_ptr() as isize, 3) }, 1);
         let mut whole = Vec::new();
         data(&mut whole, &bytes).unwrap();
         assert_eq!(sent, whole);
@@ -487,14 +507,21 @@ mod tests {
     fn data_without_an_address_or_a_size_is_none() {
         let bytes = [1_u8, 2, 3];
         let mut sent = Vec::new();
-        assert_eq!(unpacked(&mut sent, true, 0, 0), 1);
-        assert_eq!(unpacked(&mut sent, true, 0, 16), 1);
-        assert_eq!(unpacked(&mut sent, true, bytes.as_ptr() as isize, -1), 1);
+        // SAFETY: each call gives a null address or a size that isn't positive, which the callback doesn't read.
+        let answers = unsafe {
+            [
+                unpacked(&mut sent, true, 0, 0),
+                unpacked(&mut sent, true, 0, 16),
+                unpacked(&mut sent, true, bytes.as_ptr() as isize, -1),
+            ]
+        };
+        assert_eq!(answers, [1; 3]);
         let mut none = Vec::new();
         data(&mut none, &[]).unwrap();
         assert_eq!(sent, none);
         let mut said = Vec::new();
-        assert_eq!(unpacked(&mut said, false, 0, 16), 1);
+        // SAFETY: a null address, which the callback doesn't read.
+        assert_eq!(unsafe { unpacked(&mut said, false, 0, 16) }, 1);
         let mut through = Vec::new();
         say(&mut through, &Say::Through(0)).unwrap();
         assert_eq!(said, through, "read through nothing");
