@@ -693,3 +693,122 @@ fn an_update_waits_once_the_window_was_opened_or_while_something_goes_on(cx: &mu
     assert_eq!(runs(&busy)[0].1, "/S /UPDATE /R /ARGS --tray");
     let _ = std::fs::remove_dir_all(&busy.dir);
 }
+
+/// A run before downloaded and checked 0.99.0 and left it waiting in the rig's folder, which the next rig shares.
+fn kept_by_a_run_before(cx: &mut TestAppContext) -> Rig {
+    let before = rig(cx, Policy::SelfUpdating, "0.9.5", false);
+    before.fake.serve("0.99.0", SIG_GOOD);
+    before.say_yes.set(false);
+    check(cx, &before, false);
+    install(cx, &before);
+    settle(cx, |cx| read(cx, &before, |u| u.install_state() == Install::Ready));
+    before
+}
+
+/// The next start of `before`'s copy, which finds 0.99.0 signed `signature` before start-up takes back the file
+/// `before` kept.
+fn next_start(cx: &mut TestAppContext, before: &Rig, auto: bool, signature: &str) -> Rig {
+    let setup = Setup::new(Policy::SelfUpdating, "0.9.5");
+    let rig = rig_with(
+        cx,
+        Setup {
+            dir: Some(before.dir.clone()),
+            auto,
+            ..setup
+        },
+    );
+    rig.fake.serve("0.99.0", signature);
+    rig
+}
+
+#[gpui_kit::test]
+fn a_check_that_answers_before_start_up_takes_the_kept_setup_program_of_its_release(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let before = kept_by_a_run_before(cx);
+    let work = before.dir.join("work");
+    let kept = work.join("Glint_0.99.0_x64-setup.exe");
+    let rig = next_start(cx, &before, true, SIG_GOOD);
+    // The check answers first, and 0.99.0 starts coming in again by itself.
+    let release = rig.fake.hold();
+    check(cx, &rig, false);
+    first_bytes(cx, &rig);
+    // Start-up takes back the file the run before kept, which the download would only have come to again.
+    start(cx, &rig);
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
+    drop(release);
+    settle(cx, |_| rig.fake.finished() == 1);
+    idle(cx);
+    assert_eq!(rig.fake.downloads(), 1);
+    assert_eq!(
+        read(cx, &rig, |u| u.downloaded().map(Path::to_path_buf)),
+        Some(kept.clone())
+    );
+    assert!(
+        !work.join("Glint_0.99.0_x64-setup.exe.part").exists(),
+        "the part it began goes"
+    );
+    let record = std::fs::read_to_string(work.join(READY_FILE)).unwrap_or_default();
+    assert!(record.contains("\"version\": \"0.99.0\""), "{record}");
+    assert!(matches!(quitting(cx, &rig), Ok(true)));
+    assert_eq!(runs(&rig)[0].0, kept);
+    let _ = std::fs::remove_dir_all(&before.dir);
+}
+
+#[gpui_kit::test]
+fn an_offer_found_before_start_up_waits_with_the_kept_setup_program_of_its_release(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let before = kept_by_a_run_before(cx);
+    let rig = next_start(cx, &before, false, SIG_GOOD);
+    // The check answers first, and nothing comes in without a click.
+    check(cx, &rig, false);
+    assert_eq!(read(cx, &rig, Updater::install_state), Install::None);
+    start(cx, &rig);
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
+    // Install restarts into it, with nothing downloaded again.
+    install(cx, &rig);
+    settle(cx, |_| *rig.quit.borrow() == 1);
+    assert_eq!(rig.fake.downloads(), 0);
+    let _ = std::fs::remove_dir_all(&before.dir);
+}
+
+#[gpui_kit::test]
+fn a_download_the_person_waits_for_is_done_by_the_kept_setup_program_of_its_release(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let before = kept_by_a_run_before(cx);
+    let kept = before.dir.join("work").join("Glint_0.99.0_x64-setup.exe");
+    let rig = next_start(cx, &before, false, SIG_GOOD);
+    // The check answers first, and the person clicks Install.
+    let release = rig.fake.hold();
+    check(cx, &rig, true);
+    install(cx, &rig);
+    first_bytes(cx, &rig);
+    // Start-up takes back the kept file, and Glint restarts into it as asked.
+    start(cx, &rig);
+    settle(cx, |_| *rig.quit.borrow() == 1);
+    drop(release);
+    settle(cx, |_| rig.fake.finished() == 1);
+    assert_eq!(rig.fake.downloads(), 1);
+    assert_eq!(runs(&rig), [(kept, "/P /UPDATE /R /ARGS".to_string())]);
+    let _ = std::fs::remove_dir_all(&before.dir);
+}
+
+#[gpui_kit::test]
+fn a_kept_setup_program_signed_otherwise_leaves_the_checks_offer_alone(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let before = kept_by_a_run_before(cx);
+    // The release was signed again since, and the check answers with its new signature.
+    let rig = next_start(cx, &before, true, SIG_LEGACY);
+    let release = rig.fake.hold();
+    check(cx, &rig, false);
+    first_bytes(cx, &rig);
+    start(cx, &rig);
+    idle(cx);
+    assert!(
+        matches!(read(cx, &rig, Updater::install_state), Install::Downloading { .. }),
+        "the download goes on"
+    );
+    drop(release);
+    settle(cx, |cx| read(cx, &rig, |u| u.install_state() == Install::Ready));
+    assert_eq!(offered_signature(cx, &rig).as_deref(), Some(SIG_LEGACY));
+    let _ = std::fs::remove_dir_all(&before.dir);
+}
