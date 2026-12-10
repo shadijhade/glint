@@ -1387,6 +1387,41 @@ fn a_new_folder_is_made_selected_and_named_in_place(cx: &mut TestAppContext) {
     assert_eq!(h.disk.bin_names(), ["New Text Document.txt"]);
 }
 
+/// Something that makes an item in the open folder and names it in place.
+type Make = fn(&mut Explorer, &mut gpui_kit::Context<Explorer>) -> gpui_kit::Task<()>;
+
+/// The folder is read again before a new item is named in place. A person who moved on meanwhile gets no rename box on
+/// what they turned to: not for a new folder, a file pasted from the clipboard, or an archive made.
+#[gpui_kit::test]
+fn a_person_who_moved_on_while_the_folder_was_read_gets_no_rename_box(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    h.disk.set_paste_file(Some("Pasted text 2026-11-10.txt"));
+    let makes: [Make; 3] = [
+        |e, cx| e.new_item(true, cx),
+        |e, cx| e.paste(None, cx),
+        |e, cx| e.compress(vec!["C:\\c\\New folder".into()], CompressFormat::Zip, None, cx),
+    ];
+    for make in makes {
+        assert!(h.go(cx, "C:\\c"));
+        let gate = h.disk.hold("C:\\c");
+        let making = h.explorer.update(cx, make);
+        cx.run_until_parked();
+        // While C:\c is read again, the person opens C:\b and picks its file.
+        assert!(h.go(cx, "C:\\b"));
+        h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\b\\b1.txt")), cx));
+        drop(gate);
+        cx.foreground_executor().block_test(making);
+        cx.run_until_parked();
+        assert_eq!(h.renaming(cx), None, "not b1.txt");
+        assert_eq!(h.selected(cx), ["b1.txt"]);
+    }
+    assert_eq!(
+        h.disk.names("C:\\c"),
+        ["New folder", "New folder.zip", "Pasted text 2026-11-10.txt"]
+    );
+}
+
 /// New folder and New file are named in the language shown, as Windows names them there, and a new text file stays
 /// a `.txt`. They were named in English in every language.
 #[gpui_kit::test]

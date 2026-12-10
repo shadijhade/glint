@@ -355,8 +355,10 @@ async fn paste_as_file(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, dest: Pat
         })
         .ok()
         .flatten();
-    if let Some(navigation) = navigation {
-        navigation.await;
-        this.update(cx, |this, cx| this.rename_focused(tab, cx)).ok();
+    // Named in place once it is shown: not if the person has moved on meanwhile.
+    if let Some(navigation) = navigation
+        && navigation.await
+    {
+        this.update(cx, |this, cx| this.rename_made(tab, &made, cx)).ok();
     }
 }

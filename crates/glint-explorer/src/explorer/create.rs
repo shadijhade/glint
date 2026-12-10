@@ -145,13 +145,14 @@ impl Explorer {
                         cx,
                     );
                     this.end_search(tab, cx);
-                    this.show_in(tab, folder, Some(vec![created]), cx)
+                    this.show_in(tab, folder, Some(vec![created.clone()]), cx)
                 })
                 .ok();
             if let Some(navigation) = navigation {
-                navigation.await;
-                if rename {
-                    this.update(cx, |this, cx| this.rename_focused(tab, cx)).ok();
+                // Not shown when the person has moved on meanwhile: then nothing is renamed.
+                let shown = navigation.await;
+                if shown && rename {
+                    this.update(cx, |this, cx| this.rename_made(tab, &created, cx)).ok();
                 }
             }
         })
@@ -198,9 +199,10 @@ impl Explorer {
                 })
                 .ok();
             if let Some(navigation) = navigation {
-                navigation.await;
-                if created.is_some() && !kind.by_app {
-                    this.update(cx, |this, cx| this.rename_focused(tab, cx)).ok();
+                // Not shown when the person has moved on meanwhile: then nothing is renamed.
+                let shown = navigation.await;
+                if let Some(created) = created.filter(|_| shown && !kind.by_app) {
+                    this.update(cx, |this, cx| this.rename_made(tab, &created, cx)).ok();
                 }
             }
         })

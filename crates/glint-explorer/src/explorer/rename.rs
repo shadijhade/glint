@@ -5,6 +5,7 @@
 //! cancel (`Explorer::cancel_rename`), and both clear it. New items start renaming the same way.
 
 use super::model::Explorer;
+use super::nav::same_item;
 use super::ops::{notify_failed, run_op};
 use super::ops_types::{Failing, FileOp, OpNotice};
 use super::tab::Selection;
@@ -53,11 +54,14 @@ impl Explorer {
         self.tab_changed(tab, cx);
     }
 
-    /// Starts renaming whatever the tab's focus is on (a new item has just been selected and focused).
-    pub(super) fn rename_focused(&mut self, tab: TabId, cx: &mut Context<Self>) {
+    /// Starts renaming `made`, an item just made and shown in `tab` selected and focused: only while it is still the
+    /// tab's focus, so a person who has moved on since gets no rename box on what they turned to.
+    pub(super) fn rename_made(&mut self, tab: TabId, made: &Path, cx: &mut Context<Self>) {
         let focus = self.tabs.get(&tab).and_then(|t| t.selection.focus.clone());
-        self.update_tab(tab, |t| t.renaming = focus);
-        self.tab_changed(tab, cx);
+        if focus.as_deref().is_some_and(|focus| same_item(focus, made)) {
+            self.update_tab(tab, |t| t.renaming = focus);
+            self.tab_changed(tab, cx);
+        }
     }
 
     /// F2 (or Rename in a menu): puts `path` (by default the focused item, else the first selected) in the rename box
