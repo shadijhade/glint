@@ -79,6 +79,25 @@ fn fake(
     (source, asked, stopped)
 }
 
+/// `source` with every query held until the returned sender is closed: a query under way is then a state the test
+/// looks at for as long as it likes, however soon core's threads would answer.
+fn held(source: DataSource) -> (DataSource, async_channel::Sender<()>) {
+    let (release, released) = async_channel::bounded::<()>(1);
+    let query = source.query.clone();
+    let held = DataSource {
+        query: Arc::new(move |path, format, filter| {
+            let (asked, released) = (query(path, format, filter), released.clone());
+            Box::pin(async move {
+                // Nothing is ever sent: the wait ends when the channel closes.
+                released.recv().await.unwrap_or(());
+                asked.await
+            })
+        }),
+        ..source
+    };
+    (held, release)
+}
+
 /// A table read that failed.
 ///
 /// # Errors
@@ -324,9 +343,11 @@ fn the_tree_shows_the_values_and_opens_and_closes_by_click_and_key(cx: &mut Test
     let _guard = testing::lock();
     testing::set_rtl(false);
     let (source, asked, _) = fake(Ok(sample()), no_table());
+    let (source, release) = held(source);
     let (view, mut visual) = open_tree(cx, "C:\\data\\project.json", DataFormat::Json, source);
     // Under way: nothing to show yet.
     assert!(view.read_with(&visual, |v, _| matches!(v.answer, Answer::Waiting)));
+    release.close();
     ready_tree(&view, &mut visual);
     assert_eq!(
         asked.lock().map(|a| a.clone()).unwrap_or_default(),

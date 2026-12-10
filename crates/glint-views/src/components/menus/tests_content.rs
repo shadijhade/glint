@@ -566,7 +566,6 @@ fn read_tags_fills_tags_marks_and_labels_from_what_the_rows_hold_and_reads_nothi
         comment: Some("note".into()),
     };
     let backend = fake::MarksBackend::with(&[("C:\\x\\f0000.jpg", red.clone())]);
-    cx.executor().allow_parking();
     cx.update(crate::testing::init);
     let dynamic: Arc<dyn Backend> = backend.clone();
     let facts = cx.update(|cx| {

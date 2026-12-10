@@ -37,6 +37,21 @@ fn fake(answer: Result<TextRead, fn() -> glint_core::fsx::Error>) -> (TextSource
     (source, asked)
 }
 
+/// `source` with every read held until the returned sender is closed: a read under way is then a state the test
+/// looks at for as long as it likes, however soon core's threads would answer.
+fn held(source: TextSource<glint_core::fsx::Error>) -> (TextSource<glint_core::fsx::Error>, async_channel::Sender<()>) {
+    let (release, released) = async_channel::bounded::<()>(1);
+    let held: TextSource<glint_core::fsx::Error> = Arc::new(move |path, encoding| {
+        let (read, released) = (source(path, encoding), released.clone());
+        Box::pin(async move {
+            // Nothing is ever sent: the wait ends when the channel closes.
+            released.recv().await.unwrap_or(());
+            read.await
+        })
+    });
+    (held, release)
+}
+
 /// Opens a previewer for `path` reading through `source`, in a window of its own.
 fn preview(
     cx: &mut TestAppContext,
@@ -118,10 +133,12 @@ fn the_text_shows_in_a_read_only_editor_named_for_the_file(cx: &mut TestAppConte
     let _guard = testing::lock();
     testing::set_rtl(false);
     let (source, asked) = fake(Ok(read_of("fn main() {\n    println!(\"hi\");\n}\n")));
+    let (source, release) = held(source);
     let (view, mut visual) = preview(cx, "C:\\src\\main.rs", source);
     // The read is under way: the UI thread didn't wait for it.
     assert!(view.read_with(&visual, |v, _| matches!(v.state, Load::Waiting)));
     assert!(has(&mut visual, "Loading…"));
+    release.close();
     settle(&mut visual, |cx| {
         view.read_with(cx, |v, _| matches!(v.state, Load::Shown(_)))
     });

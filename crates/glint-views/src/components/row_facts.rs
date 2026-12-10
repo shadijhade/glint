@@ -6,9 +6,8 @@
 //! a sort, group or filter by what rows hold needs every row's, which [`super::marked`] reads whole.
 //! A few folders are kept, each up to [`MOST_PER_FOLDER`] reads. A listing or a tag change reads the rows on screen
 //! again while the old dots keep showing, and a failed read says nothing until the folder is listed again.
-//! Core is called through `core_bridge::call`, never on the UI thread. Tests give `init_with` fakes.
+//! Reads run on core's runtime, never on the UI thread. Tests give `init_with` fakes, whose reads run in place.
 
-use crate::core_bridge;
 use crate::explorer::tags::{self, Backend, Fut, TagsChanged};
 use crate::explorer::{self, ExplorerEvent, Tab};
 use crate::i18n;
@@ -263,16 +262,33 @@ enum ReadError {
     Backend(JoinError),
 }
 
-/// Runs a backend's read on core's runtime.
-///
-/// # Errors
-///
-/// When the task didn't finish, or the backend failed.
-async fn on_core<T: Send + 'static>(read: Fut<T>) -> Result<T, ReadError> {
-    async_runtime::spawn(read)
-        .await
-        .map_err(ReadError::Task)?
-        .map_err(ReadError::Backend)
+/// Where a backend's reads run.
+#[derive(Clone, Copy, Debug)]
+enum Runner {
+    /// On core's runtime, never on the UI thread.
+    Core,
+    /// In the task that waits for them, so that a test's `run_until_parked` sees a read through and no test waits
+    /// for another thread. Only for [`init_with`]'s fakes, which need no runtime.
+    #[cfg(test)]
+    InPlace,
+}
+
+impl Runner {
+    /// Runs a backend's read.
+    ///
+    /// # Errors
+    ///
+    /// When the task didn't finish, or the backend failed.
+    async fn run<T: Send + 'static>(self, read: Fut<T>) -> Result<T, ReadError> {
+        match self {
+            Runner::Core => async_runtime::spawn(read)
+                .await
+                .map_err(ReadError::Task)?
+                .map_err(ReadError::Backend),
+            #[cfg(test)]
+            Runner::InPlace => read.await.map_err(ReadError::Backend),
+        }
+    }
 }
 
 /// A read to make, for the folder `folder`.
@@ -306,11 +322,13 @@ struct Batch {
     media: Vec<MediaAsk>,
     backend: Arc<dyn Backend>,
     source: Arc<dyn MediaSource>,
+    runner: Runner,
 }
 
 /// The tags and media facts of the rows views show. One per app ([`shared`]); see the module notes.
 pub struct RowFacts {
     source: Arc<dyn MediaSource>,
+    runner: Runner,
     stores: HashMap<String, Store>,
     /// The folders asked about, the most recent last.
     order: Vec<String>,
@@ -344,6 +362,7 @@ impl RowFacts {
         }));
         RowFacts {
             source,
+            runner: Runner::Core,
             stores: HashMap::new(),
             order: Vec::new(),
             pending_tags: Vec::new(),
@@ -432,14 +451,14 @@ impl RowFacts {
                 let Some(batch) = batch else { return };
                 for part in batch.tags.chunks(TAGS_BATCH) {
                     let paths = part.iter().map(|ask| ask.path.clone()).collect();
-                    let read = on_core(batch.backend.read_marks(paths)).await;
+                    let read = batch.runner.run(batch.backend.read_marks(paths)).await;
                     if this.update(cx, |this, cx| this.tags_arrived(part, read, cx)).is_err() {
                         return;
                     }
                 }
                 // A folder read whole is one call, however long (core reads a long list on every core).
                 for whole in &batch.whole {
-                    let read: Result<_, ReadError> = Ok(read_whole(&batch.backend, whole).await);
+                    let read: Result<_, ReadError> = Ok(read_whole(&batch.backend, batch.runner, whole).await);
                     let landed = this.update(cx, |this, cx| this.whole_arrived(whole.ticket, &whole.asks, read, cx));
                     if landed.is_err() {
                         return;
@@ -447,7 +466,7 @@ impl RowFacts {
                 }
                 for part in batch.media.chunks(MEDIA_BATCH) {
                     let paths = part.iter().map(|ask| ask.path.clone()).collect();
-                    let read = on_core(batch.source.read(paths)).await;
+                    let read = batch.runner.run(batch.source.read(paths)).await;
                     if this.update(cx, |this, cx| this.media_arrived(part, read, cx)).is_err() {
                         return;
                     }
@@ -476,6 +495,7 @@ impl RowFacts {
             media: std::mem::take(&mut self.pending_media),
             backend: tags::hub(cx).read(cx).backend(),
             source: self.source.clone(),
+            runner: self.runner,
         })
     }
 
@@ -821,7 +841,7 @@ fn common_parent<'a>(paths: impl Iterator<Item = &'a str>) -> Option<String> {
 
 /// What a whole read of a folder's marks says, in the order of its asks: the index's answer where it can give one,
 /// the files' for the rest and for every item with a comment (the index never sends a comment's text).
-async fn read_whole(backend: &Arc<dyn Backend>, whole: &WholeAsk) -> Vec<Marks> {
+async fn read_whole(backend: &Arc<dyn Backend>, runner: Runner, whole: &WholeAsk) -> Vec<Marks> {
     let mut marks = vec![Marks::default(); whole.asks.len()];
     let mut files: Vec<usize> = Vec::new();
     let mut indexed: Vec<usize> = Vec::new();
@@ -829,7 +849,7 @@ async fn read_whole(backend: &Arc<dyn Backend>, whole: &WholeAsk) -> Vec<Marks> 
         if ask.file { files.push(i) } else { indexed.push(i) }
     }
     let answer = match &whole.folder {
-        Some(folder) if !indexed.is_empty() => core_bridge::call(backend.marks_in(folder.clone())).await.ok().flatten(),
+        Some(folder) if !indexed.is_empty() => runner.run(backend.marks_in(folder.clone())).await.ok().flatten(),
         _ => None,
     };
     match answer {
@@ -855,7 +875,7 @@ async fn read_whole(backend: &Arc<dyn Backend>, whole: &WholeAsk) -> Vec<Marks> 
     if !files.is_empty() {
         let paths = files.iter().map(|&i| whole.asks[i].path.clone()).collect();
         // A failed read says nothing for these items, as it always has.
-        if let Ok(read) = core_bridge::call(backend.read_marks(paths)).await {
+        if let Ok(read) = runner.run(backend.read_marks(paths)).await {
             for (&i, read) in files.iter().zip(read) {
                 marks[i] = read;
             }
@@ -904,18 +924,27 @@ struct SharedFacts(Entity<RowFacts>);
 
 impl Global for SharedFacts {}
 
-/// The media source chosen before the model was made (tests).
-struct ChosenSource(Arc<dyn MediaSource>);
+/// The media source, and where the reads run, chosen before the model was made (tests).
+struct Chosen {
+    source: Arc<dyn MediaSource>,
+    runner: Runner,
+}
 
-impl Global for ChosenSource {}
+impl Global for Chosen {}
 
 /// Makes the media reads go through `source` (the app uses core's; tests a fake), for the model made later and
-/// the one made already.
+/// the one made already. Every read then runs in place, as fakes need no runtime.
 #[cfg(test)]
 pub fn init_with(cx: &mut App, source: Arc<dyn MediaSource>) {
-    cx.set_global(ChosenSource(source.clone()));
+    cx.set_global(Chosen {
+        source: source.clone(),
+        runner: Runner::InPlace,
+    });
     if let Some(shared) = cx.try_global::<SharedFacts>().map(|shared| shared.0.clone()) {
-        shared.update(cx, |facts, _| facts.source = source);
+        shared.update(cx, |facts, _| {
+            facts.source = source;
+            facts.runner = Runner::InPlace;
+        });
     }
 }
 
@@ -924,11 +953,14 @@ pub fn shared(cx: &mut App) -> Entity<RowFacts> {
     if let Some(shared) = cx.try_global::<SharedFacts>() {
         return shared.0.clone();
     }
-    let source: Arc<dyn MediaSource> = match cx.try_global::<ChosenSource>() {
-        Some(chosen) => chosen.0.clone(),
-        None => Arc::new(CoreMedia),
+    let (source, runner): (Arc<dyn MediaSource>, Runner) = match cx.try_global::<Chosen>() {
+        Some(chosen) => (chosen.source.clone(), chosen.runner),
+        None => (Arc::new(CoreMedia), Runner::Core),
     };
-    let facts = cx.new(|cx| RowFacts::new(source, cx));
+    let facts = cx.new(|cx| RowFacts {
+        runner,
+        ..RowFacts::new(source, cx)
+    });
     cx.set_global(SharedFacts(facts.clone()));
     facts
 }
@@ -1036,6 +1068,7 @@ pub fn media_cells(entry: &FileEntry, read: MediaState<'_>) -> MediaCells {
 #[cfg(test)]
 pub(crate) mod fake {
     use super::*;
+    use crate::core_bridge;
     use glint_model::marks::NotMarked;
     use std::sync::Mutex;
 
@@ -1234,62 +1267,22 @@ pub(crate) mod fake {
         }
     }
 
-    /// Runs the app until `done` is true, giving core's threads time (they wake the tasks that wait on them).
-    pub(crate) fn settle(cx: &mut TestAppContext, done: impl FnMut(&mut TestAppContext) -> bool) {
-        crate::testing::until(cx, "the rows' facts", |cx| cx.run_until_parked(), done);
-    }
-
-    /// Runs the app until `done` is true, sleeping between checks until `facts` changes, so the wait ends with
-    /// the read and not with a clock.
-    pub(crate) fn settle_on(
-        cx: &mut TestAppContext,
-        facts: &Entity<RowFacts>,
-        mut done: impl FnMut(&mut TestAppContext) -> bool,
-    ) {
-        use std::cell::{Cell, RefCell};
-        use std::rc::Rc;
-        use std::task::{Poll, Waker};
-        use std::time::Duration;
-
-        /// A change of `facts` not yet waited for, and the task that waits.
-        #[derive(Default)]
-        struct Change {
-            happened: Cell<bool>,
-            waiting: RefCell<Option<Waker>>,
-        }
-
-        // A read that never lands is a hang, so a wait with no change in this long fails instead.
-        const PATIENCE: Duration = Duration::from_secs(60);
-
-        cx.executor().allow_parking();
-        let change = Rc::new(Change::default());
-        let _watch = cx.update(|cx| {
-            let change = change.clone();
-            cx.observe(facts, move |_, _| {
-                change.happened.set(true);
-                if let Some(task) = change.waiting.borrow_mut().take() {
-                    task.wake();
-                }
-            })
-        });
-        loop {
+    /// Runs the app until `done` holds. The fakes' reads run in place, so a round runs every read asked so far and
+    /// waits for no other thread and no clock. A few rounds are allowed, as `done` may draw a frame that asks for
+    /// more.
+    ///
+    /// # Panics
+    ///
+    /// When `done` still doesn't hold after those rounds.
+    pub(crate) fn settle(cx: &mut TestAppContext, mut done: impl FnMut(&mut TestAppContext) -> bool) {
+        const ROUNDS: usize = 8;
+        for _ in 0..ROUNDS {
             cx.run_until_parked();
             if done(cx) {
                 return;
             }
-            let next = std::future::poll_fn(|task| {
-                if change.happened.replace(false) {
-                    Poll::Ready(())
-                } else {
-                    *change.waiting.borrow_mut() = Some(task.waker().clone());
-                    Poll::Pending
-                }
-            });
-            assert!(
-                cx.foreground_executor().block_with_timeout(PATIENCE, next).is_ok(),
-                "the rows' facts did not change for {PATIENCE:?} and never reached the state the test waits for"
-            );
         }
+        panic!("the rows' facts didn't reach the state the test waits for in {ROUNDS} rounds");
     }
 }
 

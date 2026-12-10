@@ -75,8 +75,7 @@ fn tiles_show_their_tags_as_dots_and_ask_for_each_tile_once(cx: &mut TestAppCont
         row_facts::init_with(cx, source);
     });
     let mut env = env(cx, &disk(0), plain());
-    let facts = cx.update(row_facts::shared);
-    fake::settle_on(cx, &facts, |_| dots(&mut env).len() == 1);
+    fake::settle(cx, |_| dots(&mut env).len() == 1);
     // Unread tiles show nothing; the tagged one has its dots, named for a screen reader. Red and Blue are labels
     // since the marks: a tile shows them as its name's pill, not as dots.
     assert_eq!(dots(&mut env), ["Tags: Work"]);

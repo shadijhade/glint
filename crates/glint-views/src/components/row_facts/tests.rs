@@ -145,7 +145,6 @@ const DIR: &str = "dir:C:\\x";
 
 /// The shared model on fakes, in an app with no window.
 fn app(cx: &mut TestAppContext, tags: &Arc<fake::Tags>, media: &Arc<fake::Media>) -> Entity<RowFacts> {
-    cx.executor().allow_parking();
     cx.update(testing::init);
     let backend: Arc<dyn Backend> = tags.clone();
     let source: Arc<dyn MediaSource> = media.clone();
@@ -375,7 +374,6 @@ fn marked(label: Option<&str>, tags: &[&str], comment: Option<&str>) -> Marks {
 
 /// The shared model on a backend that knows marks.
 fn marks_app(cx: &mut TestAppContext, backend: &Arc<fake::MarksBackend>) -> Entity<RowFacts> {
-    cx.executor().allow_parking();
     cx.update(testing::init);
     let backend: Arc<dyn Backend> = backend.clone();
     let media: Arc<dyn MediaSource> = fake::Media::with(vec![]);

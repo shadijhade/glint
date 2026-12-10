@@ -7,13 +7,33 @@ use crate::explorer::tags;
 use crate::testing::marks;
 use crate::{state, theme};
 use glint_model::marks::{Marks, NotMarked};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::task::{Poll, Waker};
 
 /// A marks backend that answers once it is let: until then every row's marks are unread.
 struct Gate {
     inner: Arc<fake::MarksBackend>,
-    open: Arc<AtomicBool>,
+    open: Arc<Opening>,
+}
+
+/// Whether [`Gate`]'s reads may answer, and the reads waiting until they may.
+#[derive(Default)]
+struct Opening(Mutex<(bool, Vec<Waker>)>);
+
+impl Opening {
+    /// Lets every read answer, those waiting and those to come.
+    fn open(&self) {
+        let waiting = match self.0.lock() {
+            Ok(mut state) => {
+                state.0 = true;
+                std::mem::take(&mut state.1)
+            }
+            Err(_) => Vec::new(),
+        };
+        for read in waiting {
+            read.wake();
+        }
+    }
 }
 
 impl tags::Backend for Gate {
@@ -28,13 +48,14 @@ impl tags::Backend for Gate {
     fn read_marks(&self, paths: Vec<String>) -> tags::Fut<Vec<Marks>> {
         let (inner, open) = (self.inner.clone(), self.open.clone());
         Box::pin(async move {
-            std::future::poll_fn(|task| {
-                if open.load(Ordering::SeqCst) {
-                    std::task::Poll::Ready(())
-                } else {
-                    task.waker().wake_by_ref();
-                    std::task::Poll::Pending
+            // The read waits to be woken, not by polling again: the reads of `row_facts::init_with`'s tests run on
+            // the test's executor, which a read that wakes itself would keep busy for good.
+            std::future::poll_fn(|task| match open.0.lock() {
+                Ok(mut state) if !state.0 => {
+                    state.1.push(task.waker().clone());
+                    Poll::Pending
                 }
+                _ => Poll::Ready(()),
             })
             .await;
             inner.read_marks(paths).await
@@ -42,9 +63,9 @@ impl tags::Backend for Gate {
     }
 }
 
-/// [`open`] with the marks read from a map; the reads wait until the returned flag is set.
-fn open_marked(cx: &mut TestAppContext, disk: &FakeDisk, path: &str, items: &[(&str, Marks)]) -> (Ui, Arc<AtomicBool>) {
-    let open_gate = Arc::new(AtomicBool::new(false));
+/// [`open`] with the marks read from a map; the reads wait until the returned gate is opened.
+fn open_marked(cx: &mut TestAppContext, disk: &FakeDisk, path: &str, items: &[(&str, Marks)]) -> (Ui, Arc<Opening>) {
+    let open_gate = Arc::new(Opening::default());
     let backend: Arc<dyn tags::Backend> = Arc::new(Gate {
         inner: fake::MarksBackend::with(items),
         open: open_gate.clone(),
@@ -84,7 +105,7 @@ fn a_labeled_row_has_a_wash_and_an_unlabeled_or_unread_one_has_none(cx: &mut Tes
     // Nothing is read yet: no row has a wash, not even a faint one.
     ui.frame();
     assert!((0..4).all(|i| !has(&mut ui, ("file-row-wash", i))));
-    gate.store(true, Ordering::SeqCst);
+    gate.open();
     until(&mut ui, "the wash", |ui| has(ui, ("file-row-wash", 1usize)));
     assert!(!has(&mut ui, ("file-row-wash", 2usize)), "tags alone wash nothing");
     assert!(!has(&mut ui, ("file-row-wash", 0usize)) && !has(&mut ui, ("file-row-wash", 3usize)));
@@ -94,7 +115,7 @@ fn a_labeled_row_has_a_wash_and_an_unlabeled_or_unread_one_has_none(cx: &mut Tes
 fn a_labeled_row_is_washed_inside_its_line_and_once_selected_shows_the_selection_alone(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut ui, gate) = open_marked(cx, &small_disk(), "C:\\x", &[(ALPHA, marks(Some("Red"), &[], None))]);
-    gate.store(true, Ordering::SeqCst);
+    gate.open();
     until(&mut ui, "the wash", |ui| has(ui, ("file-row-wash", 1usize)));
     ui.visual.update(|window, cx| {
         window.render_frame(cx);
@@ -136,7 +157,7 @@ fn a_row_with_a_comment_has_the_note_mark_named_comment_and_the_comment_is_what_
         "C:\\x",
         &[(ALPHA, marks(None, &[], Some("first\nsecond")))],
     );
-    gate.store(true, Ordering::SeqCst);
+    gate.open();
     until(&mut ui, "the note", |ui| has(ui, ("file-list-note", 1usize)));
     ui.visual.update(|window, _| {
         let note = window.find(("file-list-note", 1usize));
@@ -163,7 +184,7 @@ fn a_016_file_with_the_tags_work_and_red_is_washed_as_red_and_draws_one_dot(cx: 
         "C:\\x",
         &[(ALPHA, marks(None, &["Work", "Red"], None))],
     );
-    gate.store(true, Ordering::SeqCst);
+    gate.open();
     until(&mut ui, "the wash", |ui| has(ui, ("file-row-wash", 1usize)));
     ui.visual.update(|window, _| {
         assert_eq!(window.find(("file-list-tags", 1usize)).label(), Some("Tags: Work"));
@@ -186,7 +207,7 @@ fn the_label_tags_and_comment_columns_say_the_label_the_chips_that_fit_and_the_f
         ],
     );
     set_columns(&mut ui, vec![ColumnId::Label, ColumnId::Tags, ColumnId::Comment]);
-    gate.store(true, Ordering::SeqCst);
+    gate.open();
     until(&mut ui, "the cells", |ui| has(ui, ("file-list-label", 1usize)));
     let rem = ui.frame_of().box_px / 1.25;
     until(&mut ui, "the chips", |ui| has(ui, ("file-list-tags-cell", 2usize)));
@@ -241,7 +262,7 @@ fn chips_fit_counts_what_fits_and_leaves_room_for_the_rest() {
 fn the_dots_leave_the_names_cell_while_the_tags_column_shows_and_come_back(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut ui, gate) = open_marked(cx, &small_disk(), "C:\\x", &[(ALPHA, marks(None, &["Work"], None))]);
-    gate.store(true, Ordering::SeqCst);
+    gate.open();
     until(&mut ui, "the dots", |ui| has(ui, ("file-list-tags", 1usize)));
     set_columns(&mut ui, vec![ColumnId::Modified, ColumnId::Tags]);
     assert!(!has(&mut ui, ("file-list-tags", 1usize)), "the Tags column says them");
@@ -260,7 +281,7 @@ fn a_row_is_described_with_its_label_tags_and_comment_and_nothing_more_without_t
         "C:\\x",
         &[(ALPHA, marks(Some("Red"), &["Work", "Home"], Some("first\nsecond")))],
     );
-    gate.store(true, Ordering::SeqCst);
+    gate.open();
     until(&mut ui, "the wash", |ui| has(ui, ("file-row-wash", 1usize)));
     ui.visual.update(|window, _| {
         let said = window
@@ -305,7 +326,7 @@ fn in_a_mirrored_layout_the_note_is_at_the_names_end_the_pill_dot_at_its_start_a
         )],
     );
     set_columns(&mut ui, vec![ColumnId::Label, ColumnId::Tags, ColumnId::Comment]);
-    gate.store(true, Ordering::SeqCst);
+    gate.open();
     until(&mut ui, "the cells", |ui| {
         has(ui, ("file-list-note", 0usize)) && has(ui, ("file-list-comment", 0usize))
     });

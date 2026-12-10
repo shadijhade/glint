@@ -289,7 +289,6 @@ mod tests {
 
     /// [`world`], with [`photos`] in `C:\p` too, and a media source that knows what `said` files say.
     fn world_saying(cx: &mut TestAppContext, items: &[(&str, Marks)], said: Vec<(&str, MediaFacts)>) -> World {
-        cx.executor().allow_parking();
         cx.update(testing::init);
         let backend = fake::MarksBackend::with(items);
         let media = fake::Media::with(said);
