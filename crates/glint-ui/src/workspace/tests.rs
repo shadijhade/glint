@@ -820,7 +820,10 @@ fn deleting_a_row_named_with_an_unpaired_surrogate_reaches_the_disk_by_its_exact
     settle(&mut visual);
     let ops = disk.ops();
     assert!(
-        matches!(&ops[..], [explorer::FileOp::Delete { paths, permanent: false, .. }] if *paths == [odd.clone()]),
+        matches!(
+            &ops[..],
+            [explorer::FileOp::Delete { paths, how: explorer::Deleting::ToRecycleBin, .. }] if *paths == [odd.clone()]
+        ),
         "the row's own path went to the Recycle Bin: {ops:?}"
     );
 }
@@ -841,17 +844,17 @@ fn delete_sends_the_selection_to_the_recycle_bin_and_shift_delete_deletes_it_for
         });
         settle(&mut visual);
     }
-    let permanent: Vec<bool> = disk
+    let how: Vec<explorer::Deleting> = disk
         .ops()
         .iter()
         .filter_map(|op| match op {
-            explorer::FileOp::Delete { permanent, .. } => Some(*permanent),
+            explorer::FileOp::Delete { how, .. } => Some(*how),
             _ => None,
         })
         .collect();
     assert_eq!(
-        permanent,
-        [false, true],
+        how,
+        [explorer::Deleting::ToRecycleBin, explorer::Deleting::ForGood],
         "Delete went to the Recycle Bin and Shift+Delete for good"
     );
 }

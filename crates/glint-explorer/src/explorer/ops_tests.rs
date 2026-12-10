@@ -904,7 +904,7 @@ fn deleting_recycles_selects_the_next_item_and_undo_restores(cx: &mut TestAppCon
     assert!(matches!(
         &h.disk.ops()[..],
         [FileOp::Delete {
-            permanent: false,
+            how: Deleting::ToRecycleBin,
             confirm: Confirmation::Skip,
             ..
         }]
@@ -937,7 +937,7 @@ fn deleting_for_good_asks_windows_when_settings_say_and_offers_no_undo(cx: &mut 
     assert!(matches!(
         &h.disk.ops()[..],
         [FileOp::Delete {
-            permanent: true,
+            how: Deleting::ForGood,
             confirm: Confirmation::Ask,
             ..
         }]

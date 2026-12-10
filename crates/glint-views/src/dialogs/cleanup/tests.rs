@@ -505,7 +505,7 @@ fn recycling_goes_through_the_explorer_and_only_what_went_leaves_the_list(cx: &m
                 "C:\\Repos\\app\\node_modules".into(),
                 "C:\\Repos\\app2\\node_modules".into()
             ],
-            permanent: false,
+            how: explorer::Deleting::ToRecycleBin,
             confirm: explorer::Confirmation::Ask,
         }]
     );

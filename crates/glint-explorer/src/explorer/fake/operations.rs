@@ -3,7 +3,7 @@
 use super::{BIN_STORE, FakeDisk, State, empty_folder, key, sorted};
 use crate::explorer::nav::same_item;
 use crate::explorer::ops_types::{
-    ClipboardFiles, ClipboardMode, FileOp, ItemResult, JobKind, MoveItem, NewKind, Performed,
+    ClipboardFiles, ClipboardMode, Deleting, FileOp, ItemResult, JobKind, MoveItem, NewKind, Performed,
 };
 use glint_model::cut::Cut;
 use glint_model::entries::{FileEntry, RawEntry, attr, with_details};
@@ -258,7 +258,7 @@ pub(super) fn apply(state: &mut State, op: &FileOp) -> Result<Performed, DiskErr
     let items = match op {
         FileOp::Copy { sources, dest } => transfer(state, sources, dest, false)?,
         FileOp::Move { sources, dest } => transfer(state, sources, dest, true)?,
-        FileOp::Delete { paths, permanent, .. } => delete(state, paths, *permanent)?,
+        FileOp::Delete { paths, how, .. } => delete(state, paths, *how)?,
         FileOp::Rename { path, name } => rename(state, path, name)?,
         FileOp::MoveBack { items } => place_back(state, items, Placing::Move)?,
         FileOp::Restore { items } => place_back(state, items, Placing::Restore)?,
@@ -321,16 +321,16 @@ pub(super) fn transfer(
     Ok(items)
 }
 
-/// Deletes `paths` for good, or moves them to the fake Recycle Bin.
+/// Moves `paths` to the fake Recycle Bin, or deletes them for good, as `how` says.
 ///
 /// # Errors
 ///
 /// When a path isn't on the fake disk.
-pub(super) fn delete(state: &mut State, paths: &[PathBuf], permanent: bool) -> Result<Vec<ItemResult>, DiskError> {
+pub(super) fn delete(state: &mut State, paths: &[PathBuf], how: Deleting) -> Result<Vec<ItemResult>, DiskError> {
     let mut items = Vec::new();
     for from in paths {
         let entry = entry_of(state, from).ok_or_else(|| DiskError::Missing(from.clone()))?;
-        if permanent {
+        if how == Deleting::ForGood {
             remove_tree(state, from);
             items.push(ItemResult {
                 from: from.clone(),

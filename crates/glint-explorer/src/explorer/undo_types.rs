@@ -2,7 +2,7 @@
 //! file engine.
 
 use super::errors::UndoError;
-use super::ops_types::{Confirmation, FileOp, MoveItem};
+use super::ops_types::{Confirmation, Deleting, FileOp, MoveItem};
 use glint_model::marks::{Label, Marks};
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -173,7 +173,7 @@ impl UndoAction {
             | UndoAction::Labels { .. } => None,
             UndoAction::Recycle(paths) => Some(FileOp::Delete {
                 paths: paths.clone(),
-                permanent: false,
+                how: Deleting::ToRecycleBin,
                 confirm: Confirmation::Skip,
             }),
             UndoAction::MoveBack(items) => Some(FileOp::MoveBack { items: items.clone() }),

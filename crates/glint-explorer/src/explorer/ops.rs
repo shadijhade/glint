@@ -424,7 +424,7 @@ impl Explorer {
             return cx.spawn(async move |this, cx| {
                 let op = FileOp::Delete {
                     paths,
-                    permanent: false,
+                    how: Deleting::ToRecycleBin,
                     confirm,
                 };
                 if let Err(error) = run_op_busy(&this, cx, op, Working::Deleting(count)).await {
@@ -532,7 +532,7 @@ impl Explorer {
         cx.spawn(async move |this, cx| {
             let op = FileOp::Delete {
                 paths: paths.clone(),
-                permanent: how == Deleting::ForGood,
+                how,
                 confirm,
             };
             match run_op_busy(&this, cx, op, Working::Deleting(count)).await {

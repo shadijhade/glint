@@ -87,12 +87,12 @@ pub enum FileOp {
         /// The folder the items go into.
         dest: PathBuf,
     },
-    /// To the Recycle Bin, or for good when `permanent`.
+    /// To the Recycle Bin or for good, as `how` says.
     Delete {
         /// Paths of the items to delete.
         paths: Vec<PathBuf>,
-        /// Delete for good instead of moving to the Recycle Bin.
-        permanent: bool,
+        /// To the Recycle Bin or for good.
+        how: Deleting,
         /// Whether Windows asks before it moves them to the Recycle Bin.
         confirm: Confirmation,
     },

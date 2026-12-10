@@ -721,7 +721,7 @@ fn found_from(event: glint_core::find::FindEvent) -> Found {
 
 /// A file operation as glint-core takes it.
 fn core_op(op: FileOp) -> glint_core::shell::FileOp {
-    use glint_core::shell::{Back, Deleting, FileOp as Core};
+    use glint_core::shell::{Back, FileOp as Core};
     let back = |items: Vec<MoveItem>| -> Vec<Back> {
         items
             .into_iter()
@@ -735,19 +735,7 @@ fn core_op(op: FileOp) -> glint_core::shell::FileOp {
     match op {
         FileOp::Copy { sources, dest } => Core::Copy { sources, dest },
         FileOp::Move { sources, dest } => Core::Move { sources, dest },
-        FileOp::Delete {
-            paths,
-            permanent,
-            confirm,
-        } => Core::Delete {
-            paths,
-            how: if permanent {
-                Deleting::ForGood
-            } else {
-                Deleting::ToRecycleBin
-            },
-            confirm,
-        },
+        FileOp::Delete { paths, how, confirm } => Core::Delete { paths, how, confirm },
         FileOp::Rename { path, name } => Core::Rename { path, name },
         FileOp::MoveBack { items } => Core::MoveBack { items: back(items) },
         FileOp::Restore { items } => Core::Restore { items: back(items) },
