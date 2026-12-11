@@ -164,6 +164,24 @@ fn how_each_change_is_described() {
     assert_eq!(old_folder(&event(Kind::Emptied, "C:\\x")), None);
 }
 
+/// The arrow between what a renamed or moved item was and what it is now is the catalog's, so a language that reads
+/// right to left can point it the other way.
+#[test]
+fn the_arrow_of_a_rename_or_a_move_is_the_languages() {
+    use glint_model::i18n::{Language, speaking};
+    let renamed = HistoryEvent {
+        to: Some("C:\\docs\\final.docx".into()),
+        ..event(Kind::Renamed, "C:\\docs\\report.docx")
+    };
+    let moved = HistoryEvent {
+        to: Some("D:\\backup\\a.txt".into()),
+        ..event(Kind::Moved, "C:\\docs\\a.txt")
+    };
+    let (renamed, moved) = speaking(Language::Pseudo, || (describe(&renamed).0, describe(&moved).1));
+    assert_eq!(renamed, "[report.docx → final.docx ·]");
+    assert_eq!(moved, "[C:\\docs → D:\\backup ·]");
+}
+
 /// What went with a deleted folder is counted in the forms the interface's language has for a count, such as Arabic's
 /// for two, and so is what else went in a burst.
 #[test]

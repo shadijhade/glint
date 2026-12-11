@@ -802,6 +802,15 @@ fn conflicts_are_flagged_on_their_rows_and_stop_the_rename(cx: &mut TestAppConte
         role_of(&mut visual, "a.txt → taken.txt: Duplicate target name in batch"),
         Some(Role::ListItem)
     );
+    // The arrow and the words before the conflict are the catalog's, which the pseudo-language brackets.
+    glint_model::i18n::speaking(glint_model::i18n::Language::Pseudo, || {
+        visual.update(|window, _| window.refresh());
+        let conflict = crate::t!("Duplicate target name in batch");
+        assert_eq!(
+            role_of(&mut visual, &format!("[[a.txt → taken.txt ·]: {conflict} ·]")),
+            Some(Role::ListItem)
+        );
+    });
     assert_eq!(
         role_of(&mut visual, "2 conflicts detected — resolve before renaming"),
         Some(Role::Status)

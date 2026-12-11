@@ -72,10 +72,11 @@ impl BatchRenameDialog {
         } else {
             t.muted_foreground
         };
-        let renamed = format!("{} → {}", row.name, row.new_name);
+        // For translators: a name or a folder before a change and after it, as "a.txt → b.txt".
+        let renamed = t!("{old} → {new}", old = row.name, new = row.new_name);
         let label = match row.conflict {
             Some(conflict) => label_and_value(&renamed, &conflict.message()),
-            None => renamed.into(),
+            None => renamed,
         };
         let old_text = Self::old_name_text(row, diff, t);
         let new_text = Self::new_name_text(row, diff, t);

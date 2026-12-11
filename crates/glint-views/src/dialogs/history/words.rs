@@ -40,16 +40,24 @@ fn more_text(items: u32) -> String {
 pub(super) fn describe(e: &HistoryEvent) -> (String, String) {
     match e.kind {
         Kind::Renamed => (
-            format!("{} → {}", base_name(&e.path), base_name(e.to.as_deref().unwrap_or(""))),
+            // For translators: a name or a folder before a change and after it, as "a.txt → b.txt".
+            t!(
+                "{old} → {new}",
+                old = base_name(&e.path),
+                new = base_name(e.to.as_deref().unwrap_or(""))
+            )
+            .to_string(),
             parent_path(&e.path),
         ),
         Kind::Moved => (
             base_name(&e.path).to_string(),
-            format!(
-                "{} → {}",
-                parent_path(&e.path),
-                parent_path(e.to.as_deref().unwrap_or(""))
-            ),
+            // For translators: a name or a folder before a change and after it, as "a.txt → b.txt".
+            t!(
+                "{old} → {new}",
+                old = parent_path(&e.path),
+                new = parent_path(e.to.as_deref().unwrap_or(""))
+            )
+            .to_string(),
         ),
         Kind::Recycled => (
             with_items(base_name(&e.path), e),
