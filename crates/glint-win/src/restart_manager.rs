@@ -114,33 +114,19 @@ impl Session {
         Ok(())
     }
 
-    /// The processes that have the registered files open. While Windows says there are more than there is room for, it
-    /// is asked again with room for them, up to four times in all.
+    /// The processes that have the registered files open.
     ///
     /// # Errors
     ///
-    /// When Windows can't list them.
+    /// When Windows can't list them, or keeps saying it has more than it gave room for after four asks.
     pub fn processes(&self) -> Result<Vec<Process>, CallError> {
-        let (mut needed, mut count, mut reasons) = (0u32, 0u32, 0u32);
-        let mut infos: Vec<RmProcessInfo> = Vec::new();
-        for _ in 0..4 {
-            let room = if infos.is_empty() {
-                ptr::null_mut()
-            } else {
-                infos.as_mut_ptr()
-            };
-            // SAFETY: `count` is how many entries `infos` has room for whenever `room` isn't null (the two are set
-            // together, below); the other pointers are to locals.
-            let status = unsafe { RmGetList(self.0, &raw mut needed, &raw mut count, room, &raw mut reasons) };
-            if status == ERROR_MORE_DATA.0 {
-                count = needed.max(1);
-                infos.resize(count as usize, RmProcessInfo::default());
-            } else {
-                WIN32_ERROR(status).ok().named("RmGetList")?;
-                infos.truncate(count as usize);
-                break;
-            }
-        }
+        let mut reasons = 0u32;
+        let infos = gather(|needed, count, room| {
+            let room = room.map_or(ptr::null_mut(), <[RmProcessInfo]>::as_mut_ptr);
+            // SAFETY: `count` is how many entries `room` has room for when it isn't null, which `gather` sets
+            // together with the room; the other pointers are to locals.
+            unsafe { RmGetList(self.0, needed, count, room, &raw mut reasons) }
+        })?;
         Ok(infos
             .iter()
             .map(|info| Process {
@@ -150,6 +136,38 @@ impl Session {
             })
             .collect())
     }
+}
+
+/// The entries `ask` lists, asking again with room for more while Windows says there are more, up to four asks in
+/// all. `ask` gets the number of entries it has room for in `count`, fills the room it is given, and returns
+/// Windows' status, as `RmGetList` does.
+///
+/// # Errors
+///
+/// When Windows can't list them, or still has more after the fourth ask.
+fn gather(
+    mut ask: impl FnMut(&mut u32, &mut u32, Option<&mut [RmProcessInfo]>) -> u32,
+) -> Result<Vec<RmProcessInfo>, CallError> {
+    let (mut needed, mut count) = (0u32, 0u32);
+    let mut infos: Vec<RmProcessInfo> = Vec::new();
+    for _ in 0..4 {
+        let room = if infos.is_empty() {
+            None
+        } else {
+            count = u32::try_from(infos.len()).unwrap_or(u32::MAX);
+            Some(infos.as_mut_slice())
+        };
+        let status = ask(&mut needed, &mut count, room);
+        if status != ERROR_MORE_DATA.0 {
+            WIN32_ERROR(status).ok().named("RmGetList")?;
+            infos.truncate(count as usize);
+            return Ok(infos);
+        }
+        count = needed.max(1);
+        infos.resize(count as usize, RmProcessInfo::default());
+    }
+    // Four answers of "more" in a row: Windows never gave the whole list, so what it gave is not trusted.
+    Err(windows::core::Error::from(WIN32_ERROR(ERROR_MORE_DATA.0))).named("RmGetList")
 }
 
 impl Drop for Session {
@@ -232,6 +250,39 @@ mod tests {
                 AppKind::Critical,
             ]
         );
+    }
+
+    /// After four answers of "more", the entries are not a finished list, so they must not come back as processes.
+    #[test]
+    fn a_list_that_keeps_growing_is_an_error_not_made_up_entries() {
+        let asks = std::cell::Cell::new(0);
+        let result = gather(|needed, _, _| {
+            asks.set(asks.get() + 1);
+            *needed = u32::try_from(asks.get()).expect("a small count") + 1;
+            ERROR_MORE_DATA.0
+        });
+        assert_eq!(asks.get(), 4, "it gives up after four asks");
+        assert!(result.is_err(), "the entries are not a finished list");
+    }
+
+    /// A list Windows finished is returned as it wrote it.
+    #[test]
+    fn a_finished_answer_is_the_list() {
+        let asks = std::cell::Cell::new(0);
+        let entries = gather(|needed, count, room| {
+            asks.set(asks.get() + 1);
+            *needed = 1;
+            if asks.get() == 1 {
+                return ERROR_MORE_DATA.0;
+            }
+            if let Some(room) = room {
+                room[0] = RmProcessInfo::default();
+            }
+            *count = 1;
+            0
+        })
+        .expect("a list");
+        assert_eq!(entries.len(), 1);
     }
 
     #[test]
