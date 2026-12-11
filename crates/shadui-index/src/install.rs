@@ -138,14 +138,28 @@ fn state(service: &Sc) -> io::Result<SERVICE_STATUS_CURRENT_STATE> {
     Ok(status.dwCurrentState)
 }
 
-/// Waits for the service to reach `wanted`.
+/// Waits for the service to reach `wanted`, or gives up as soon as it reaches `failed` instead (a start
+/// that didn't take), or when `timeout` passes.
 ///
 /// # Errors
 ///
-/// `TimedOut` when the service isn't in the `wanted` state after `timeout`, and any error from reading its state.
-fn wait_for(service: &Sc, wanted: SERVICE_STATUS_CURRENT_STATE, timeout: Duration) -> io::Result<()> {
+/// `TimedOut` when the service reaches neither state within `timeout`, an error saying the service stopped
+/// when it reaches `failed`, and any error from reading its state.
+fn wait_until(
+    mut state: impl FnMut() -> io::Result<SERVICE_STATUS_CURRENT_STATE>,
+    wanted: SERVICE_STATUS_CURRENT_STATE,
+    failed: Option<SERVICE_STATUS_CURRENT_STATE>,
+    timeout: Duration,
+) -> io::Result<()> {
     let started = Instant::now();
-    while state(service)? != wanted {
+    loop {
+        let now = state()?;
+        if now == wanted {
+            return Ok(());
+        }
+        if Some(now) == failed {
+            return Err(io::Error::other("the service stopped before it started"));
+        }
         if started.elapsed() > timeout {
             return Err(io::Error::new(
                 io::ErrorKind::TimedOut,
@@ -154,7 +168,15 @@ fn wait_for(service: &Sc, wanted: SERVICE_STATUS_CURRENT_STATE, timeout: Duratio
         }
         thread::sleep(Duration::from_millis(100));
     }
-    Ok(())
+}
+
+/// Waits for the service to reach `wanted`.
+///
+/// # Errors
+///
+/// `TimedOut` when the service isn't in the `wanted` state after `timeout`, and any error from reading its state.
+fn wait_for(service: &Sc, wanted: SERVICE_STATUS_CURRENT_STATE, timeout: Duration) -> io::Result<()> {
+    wait_until(|| state(service), wanted, None, timeout)
 }
 
 /// Stops the service and waits for it to stop; one that isn't running is left as it is.
@@ -331,7 +353,12 @@ fn start(service: &Sc) -> io::Result<()> {
         Err(e) if e.code() == ERROR_SERVICE_ALREADY_RUNNING.to_hresult() => {}
         Err(e) => return Err(os_error(e)),
     }
-    wait_for(service, SERVICE_RUNNING, Duration::from_secs(60))
+    wait_until(
+        || state(service),
+        SERVICE_RUNNING,
+        Some(SERVICE_STOPPED),
+        Duration::from_secs(60),
+    )
 }
 
 /// Opens the installed service.
@@ -578,6 +605,26 @@ pub(crate) fn remove_self() -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_service_that_stopped_is_not_waited_for() {
+        use std::cell::Cell;
+        use windows::Win32::System::Services::SERVICE_START_PENDING;
+        let states = [SERVICE_START_PENDING, SERVICE_STOPPED];
+        let asked = Cell::new(0);
+        let result = wait_until(
+            || {
+                let at = asked.get();
+                asked.set(at + 1);
+                Ok(states[at.min(states.len() - 1)])
+            },
+            SERVICE_RUNNING,
+            Some(SERVICE_STOPPED),
+            Duration::from_millis(250),
+        );
+        let error = result.unwrap_err();
+        assert!(error.to_string().contains("stopped"), "{error}");
+    }
 
     #[test]
     fn the_service_command_line_keeps_a_path_that_isnt_valid_unicode() {
