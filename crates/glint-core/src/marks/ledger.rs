@@ -233,9 +233,21 @@ impl Ledger {
                 }
             }
         }
-        // The file holds the lines set aside, as each save writes them; they stay out of sight.
-        for k in self.aside.keys() {
-            self.lines.remove(k);
+        // The file holds the lines set aside, as each save writes them; they stay out of sight. Where another write
+        // gave the item a line meanwhile, that line is the file's now: the aside one is let go, so that dropping or
+        // restoring it can't put the old one over the newer.
+        let mut stale = Vec::new();
+        for (k, line) in &self.aside {
+            match self.lines.get(k) {
+                Some(now) if now == line => {
+                    self.lines.remove(k);
+                }
+                Some(_) => stale.push(k.clone()),
+                None => {}
+            }
+        }
+        for k in stale {
+            self.aside.remove(&k);
         }
         self.recount();
     }
@@ -931,6 +943,75 @@ mod tests {
         assert_eq!(count.load(Ordering::Relaxed), 1);
         shared.take("C:\\a");
         assert_eq!(count.load(Ordering::Relaxed), 0);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A line set aside by a wake stays in the file while it is out of sight, but another process may give the item
+    /// a newer line meanwhile: a reload must keep that one, or dropping the aside line deletes it at the next save.
+    #[test]
+    fn a_line_written_while_another_is_set_aside_is_kept_when_it_is_dropped() {
+        let d = dir("aside-drop");
+        let file = d.join("marks.jsonl");
+        let mut seed = Ledger::open(Some(file.clone()));
+        put_and_save(&file, &mut seed, "C:\\x");
+        let mut l = Ledger::open(Some(file.clone()));
+        assert_eq!(l.set_aside("C:\\x").map(|x| x.name), Some("C:\\x".to_string()));
+        // Another process gives the item new marks and saves.
+        let mut other = Ledger::open(Some(file.clone()));
+        other.put(
+            "C:\\x",
+            &Marks {
+                label: Some("Blue".into()),
+                ..Marks::default()
+            },
+            Why::Shut,
+            2,
+        );
+        other.save().unwrap();
+        // A refresh sees the change, and the aside line must not hide the newer one.
+        assert!(l.refresh());
+        l.drop_aside("C:\\x");
+        l.save().unwrap();
+        let end = Ledger::open(Some(file));
+        assert_eq!(
+            end.get("C:\\x").and_then(|x| x.marks.label.clone()),
+            Some("Blue".to_string()),
+            "the newer line was dropped"
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The same, but the wake puts the aside line back: it must not go over the newer one at the next save.
+    #[test]
+    fn a_line_written_while_another_is_set_aside_is_kept_when_the_old_one_is_restored() {
+        let d = dir("aside-restore");
+        let file = d.join("marks.jsonl");
+        let mut seed = Ledger::open(Some(file.clone()));
+        put_and_save(&file, &mut seed, "C:\\x");
+        let mut l = Ledger::open(Some(file.clone()));
+        l.set_aside("C:\\x").unwrap();
+        let mut other = Ledger::open(Some(file.clone()));
+        other.put(
+            "C:\\x",
+            &Marks {
+                label: Some("Blue".into()),
+                ..Marks::default()
+            },
+            Why::Shut,
+            2,
+        );
+        other.save().unwrap();
+        assert!(l.refresh());
+        l.restore_aside("C:\\x");
+        // Another item's change saves the ledger, and the restored line must not go over the newer one.
+        l.put("C:\\other", &red(), Why::Shut, 3);
+        l.save().unwrap();
+        let end = Ledger::open(Some(file));
+        assert_eq!(
+            end.get("C:\\x").and_then(|x| x.marks.label.clone()),
+            Some("Blue".to_string()),
+            "the old line came back over the newer one"
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 
