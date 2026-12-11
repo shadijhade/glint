@@ -5,7 +5,7 @@ use super::{Sidecars, World, find, real};
 use crate::fsx::{lowercase, trim_end_separators};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::english;
-use glint_model::format::plural;
+use glint_model::format::{plural, plural_sentence};
 use glint_model::marks::lines::{Export, Line, write_export};
 use glint_model::marks::xyplorer::{self, XyItem};
 use glint_model::marks::{BESIDE_NAME, Label, MAX_LABELS, Marks, label_of};
@@ -75,13 +75,11 @@ pub enum Error {
 fn unread_words(items: &[String], error: &std::io::Error) -> String {
     let (first, message) = (items.first().map_or("", String::as_str), error.to_string());
     if items.len() > 1 {
-        crate::said(
-            english!("Couldn't read the marks of {what}, among them “{path}”, so nothing was exported: {message}"),
-            &[
-                ("what", &plural(items.len(), "item")),
-                ("path", first),
-                ("message", &message),
-            ],
+        plural_sentence(
+            items.len(),
+            "Couldn't read the marks of {n} item, among them “{path}”, so nothing was exported: {message}",
+            "Couldn't read the marks of {n} items, among them “{path}”, so nothing was exported: {message}",
+            &[("path", first), ("message", &message)],
         )
     } else {
         crate::said(
@@ -745,6 +743,11 @@ mod tests {
             unread(&["C:\\d\\b.txt", "C:\\d\\c.txt"]).to_string(),
             "Couldn't read the marks of 2 items, among them “C:\\d\\b.txt”, so nothing was exported: Access is denied."
         );
+        // The count is part of the sentence, so a language words it with the rest.
+        let (said, item) = glint_model::i18n::speaking(glint_model::i18n::Language::Pseudo, || {
+            (unread(&["C:\\d\\b.txt", "C:\\d\\c.txt"]).to_string(), plural(2, "item"))
+        });
+        assert!(!said.contains(&item), "{said}");
     }
 
     #[test]
