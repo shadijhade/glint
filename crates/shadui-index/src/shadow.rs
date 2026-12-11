@@ -79,27 +79,65 @@ mod imp {
     /// `NotAdministrator` when the caller isn't one, and `Vss` when VSS fails to list the copies.
     pub fn list() -> Result<Vec<Snapshot>, ListError> {
         let vss = win::Vss::open()?;
+        collect(win::volume_names(), |volume| {
+            vss.copies_of(volume)
+                .map(|copies| copies.into_iter().map(|copy| (copy.device, copy.created)).collect())
+        })
+    }
+
+    /// Every copy of each volume, asking `copies_of` for one volume's (its device and when it was taken).
+    /// A volume with no copies, or one Windows doesn't copy, adds none; any other failure is kept and
+    /// returned after every volume was asked, so a broken VSS isn't read as no copies.
+    ///
+    /// # Errors
+    ///
+    /// `NotAdministrator` as soon as a volume's copies can't be listed for that, and `Vss` with the
+    /// first failure of any other kind.
+    pub(super) fn collect(
+        volumes: Vec<String>,
+        mut copies_of: impl FnMut(&str) -> windows::core::Result<Vec<(String, i64)>>,
+    ) -> Result<Vec<Snapshot>, ListError> {
+        use windows::Win32::Storage::Vss::{
+            VSS_E_OBJECT_NOT_FOUND, VSS_E_VOLUME_NOT_SUPPORTED, VSS_E_VOLUME_NOT_SUPPORTED_BY_PROVIDER,
+        };
         let mut out = Vec::new();
-        for volume in win::volume_names() {
-            let copies = match vss.copies_of(&volume) {
+        let mut failure = None;
+        for volume in volumes {
+            let copies = match copies_of(&volume) {
                 Ok(copies) => copies,
                 Err(e) if e.code() == E_ACCESSDENIED => {
                     return Err(ListError::NotAdministrator);
                 }
-                // None, or a volume Windows doesn't copy.
-                Err(_) => continue,
+                // No copies for this volume, or a volume Windows doesn't copy.
+                Err(e)
+                    if [
+                        VSS_E_OBJECT_NOT_FOUND,
+                        VSS_E_VOLUME_NOT_SUPPORTED,
+                        VSS_E_VOLUME_NOT_SUPPORTED_BY_PROVIDER,
+                    ]
+                    .contains(&e.code()) =>
+                {
+                    continue;
+                }
+                Err(e) => {
+                    failure.get_or_insert(e);
+                    continue;
+                }
             };
             let drive = drive_of(&volume);
-            for copy in copies.into_iter().filter(|copy| !copy.device.is_empty()) {
+            for (device, created) in copies.into_iter().filter(|(device, _)| !device.is_empty()) {
                 out.push(Snapshot {
-                    root: format!("{}\\", copy.device.trim_end_matches('\\')),
+                    root: format!("{}\\", device.trim_end_matches('\\')),
                     drive: drive.clone(),
-                    created: unix_ms(copy.created),
+                    created: unix_ms(created),
                     exact: true,
                 });
             }
         }
-        Ok(sorted(out))
+        match failure {
+            Some(e) => Err(ListError::Vss(e)),
+            None => Ok(sorted(out)),
+        }
     }
 
     /// The drive letter a volume has ("C:"), or "".
@@ -205,5 +243,22 @@ mod tests {
             b.sort();
             assert_eq!(a, b);
         }
+    }
+
+    /// A volume's failure other than access denied is a failure of the list, not an empty one.
+    #[cfg(windows)]
+    #[test]
+    fn a_broken_vss_is_an_error_not_no_copies() {
+        use windows::Win32::Foundation::{E_ACCESSDENIED, E_FAIL};
+        use windows::Win32::Storage::Vss::VSS_E_OBJECT_NOT_FOUND;
+        let volumes = || vec![r"\\?\Volume{1}\".to_string(), r"\\?\Volume{2}\".to_string()];
+        let broken = imp::collect(volumes(), |_| Err(windows::core::Error::from(E_FAIL)));
+        assert!(matches!(broken, Err(ListError::Vss(_))), "{broken:?}");
+        // No copies for a volume, or a volume Windows doesn't copy, is not a failure.
+        let none = imp::collect(volumes(), |_| Err(windows::core::Error::from(VSS_E_OBJECT_NOT_FOUND)));
+        assert!(matches!(none, Ok(ref all) if all.is_empty()), "{none:?}");
+        // Access denied still says an administrator is needed.
+        let denied = imp::collect(volumes(), |_| Err(windows::core::Error::from(E_ACCESSDENIED)));
+        assert!(matches!(denied, Err(ListError::NotAdministrator)), "{denied:?}");
     }
 }
