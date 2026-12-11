@@ -286,16 +286,31 @@ pub(super) fn seven_z_items<W: Write + Seek>(
                 continue;
             }
         };
-        let mut source = Source::new(file, &item.path, tally);
-        archive
-            .push_archive_entry(
-                ArchiveEntry::from_path(&item.path, item.name.clone()),
-                Some(&mut source),
-            )
-            .map_err(|e| source.failure(e))?;
+        seven_z_file(archive, item, file, tally)?;
         written += 1;
     }
     Ok(written)
+}
+
+/// Writes `file`, opened from `item`'s path, into `archive` as `item`.
+///
+/// # Errors
+///
+/// When the 7z can't be written, the file can't be read to its end, or the tab cancels.
+fn seven_z_file<W: Write + Seek>(
+    archive: &mut ArchiveWriter<W>,
+    item: &Item,
+    file: File,
+    tally: &Tally,
+) -> Result<(), Error> {
+    let mut source = Source::new(file, &item.path, tally);
+    archive
+        .push_archive_entry(
+            ArchiveEntry::from_path(&item.path, item.name.clone()),
+            Some(&mut source),
+        )
+        .map_err(|e| source.failure(e))?;
+    Ok(())
 }
 
 /// The 7z entry of the folder `name`, with the dates of `meta`.
