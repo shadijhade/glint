@@ -5,7 +5,7 @@ use crate::error::{CallError, Named};
 use glint_num::size_u32;
 use std::cell::OnceCell;
 use std::ffi::c_void;
-use windows::Win32::Foundation::{COLORREF, RECT};
+use windows::Win32::Foundation::{COLORREF, E_INVALIDARG, RECT};
 use windows::Win32::Graphics::Gdi::{
     ANTIALIASED_QUALITY, BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CLIP_DEFAULT_PRECIS, CreateCompatibleDC,
     CreateDIBSection, CreateFontW, DEFAULT_CHARSET, DEFAULT_PITCH, DIB_RGB_COLORS, DT_CENTER, DT_NOPREFIX,
@@ -191,6 +191,12 @@ impl Surface {
     ///
     /// When GDI is out of resources, or `size` is zero.
     pub(crate) fn new(size: u16) -> Result<Self, CallError> {
+        // A surface of no pixels has no pixel memory: GDI could answer with a null bits pointer, which `pixels`
+        // would make a slice from.
+        let size = std::num::NonZeroU16::new(size)
+            .ok_or_else(|| windows::core::Error::from(E_INVALIDARG))
+            .named("CreateDIBSection")?
+            .get();
         let header = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {
                 biSize: size_u32::<BITMAPINFOHEADER>(),
@@ -379,6 +385,13 @@ pub(crate) mod tests {
         surface.pixels_mut().fill(7);
         assert_eq!(surface.pixels().len(), 64);
         assert!(surface.pixels().iter().all(|&byte| byte == 7));
+    }
+
+    /// A surface of no pixels has no pixel memory: if GDI answered with a null bits pointer, `pixels` would make a
+    /// slice from null.
+    #[test]
+    fn a_surface_of_no_pixels_is_refused() {
+        assert!(Surface::new(0).is_err());
     }
 
     #[test]
