@@ -164,10 +164,13 @@ impl Timeline {
     }
 
     /// Scans over `window_ms` (`None`: the horizon already chosen), in the background. A scan still running is
-    /// left to finish and ignored.
+    /// stopped first: its answer would be ignored, and it would compete with this one for the engine's threads.
     pub fn scan(&mut self, window_ms: Option<i64>, cx: &mut Context<Self>) {
         if let Some(window_ms) = window_ms {
             self.window_ms = window_ms;
+        }
+        if self.run > 0 && self.state == State::Loading {
+            (self.source.stop)();
         }
         self.run += 1;
         let run = self.run;

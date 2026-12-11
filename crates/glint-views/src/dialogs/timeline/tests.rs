@@ -280,6 +280,26 @@ fn another_time_window_scans_again_and_forgets_the_subfolder(cx: &mut TestAppCon
     assert!(has(&mut visual, "3 files"));
 }
 
+/// Bug: a new scan left the one under way running, so clicking through horizons piled up full walks whose
+/// answers were then ignored.
+#[gpui_kit::test]
+fn a_new_scan_stops_the_one_under_way(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let (source, log, _release) = gated(Ok(report()));
+    open_dialog(&mut visual, r"C:\Work", source, effects(&log));
+    assert_eq!(role_of(&mut visual, SCANNING), Some(Role::Status));
+    assert_eq!(log.stops.load(Ordering::SeqCst), 0);
+    click(&mut visual, ("timeline-window", 4usize));
+    assert_eq!(
+        log.stops.load(Ordering::SeqCst),
+        1,
+        "the first scan is stopped for the second"
+    );
+    click(&mut visual, ("timeline-window", 5usize));
+    assert_eq!(log.stops.load(Ordering::SeqCst), 2, "and the second for the third");
+}
+
 #[gpui_kit::test]
 fn typing_filters_the_files_and_the_footer_counts_them(cx: &mut TestAppContext) {
     let _guard = testing::lock();
