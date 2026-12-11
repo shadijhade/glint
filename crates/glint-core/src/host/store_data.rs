@@ -116,15 +116,35 @@ pub(super) fn copy_shared_into(shared: &Path, own: &Path, skip: &[&str]) -> io::
 ///
 /// When the file can't be copied (it's counted in `copied.left`).
 fn copy_file(from: &Path, target: &Path, copied: &mut Copied) -> io::Result<()> {
+    copy_file_with(from, target, copied, &mut |from, to| fs::copy(from, to))
+}
+
+/// One file, unless `target` is there already, copied by `copy`.
+///
+/// # Errors
+///
+/// When the file can't be copied (it's counted in `copied.left`).
+fn copy_file_with(
+    from: &Path,
+    target: &Path,
+    copied: &mut Copied,
+    copy: &mut dyn FnMut(&Path, &Path) -> io::Result<u64>,
+) -> io::Result<()> {
     if target.exists() {
         return Ok(());
     }
-    match fs::copy(from, target) {
+    // A copy cut short (a full disk, a scanner) leaves a part of a file: written under a name of its own and
+    // renamed once whole, it never stands in for the file.
+    let mut part = target.as_os_str().to_os_string();
+    part.push(".part");
+    let part = Path::new(&part);
+    match copy(from, part).and_then(|written| fs::rename(part, target).map(|()| written)) {
         Ok(_) => {
             copied.files += 1;
             Ok(())
         }
         Err(error) => {
+            let _ = fs::remove_file(part);
             copied.left += 1;
             Err(error)
         }
@@ -258,6 +278,31 @@ mod tests {
         scratch.put("shared/later.json", "later");
         assert_eq!(copy_shared_into(&shared, &own, &[]).unwrap(), Copied::default());
         assert!(scratch.read("own/later.json").is_none());
+    }
+
+    #[test]
+    fn a_copy_cut_short_leaves_no_file_a_later_run_would_keep() {
+        let scratch = Scratch::new("partial");
+        scratch.put("shared/state.json", "the whole thing");
+        let target = scratch.0.join("own/state.json");
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        let mut copied = Copied::default();
+        // A copy that writes half the file and then fails, as a full disk does.
+        let failed = copy_file_with(
+            &scratch.0.join("shared/state.json"),
+            &target,
+            &mut copied,
+            &mut |_, to| {
+                fs::write(to, "half")?;
+                Err(io::Error::other("no room"))
+            },
+        );
+        assert!(failed.is_err());
+        assert!(
+            !target.exists(),
+            "a half copy is not kept for the next run to take as whole"
+        );
+        assert_eq!(copied.left, 1);
     }
 
     #[test]
