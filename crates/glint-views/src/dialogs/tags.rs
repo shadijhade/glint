@@ -14,7 +14,7 @@ use crate::explorer::{self, UndoAction, UndoId, UndoWhat};
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
 use glint_core::host::async_runtime::JoinError;
-use glint_model::format::plural;
+use glint_model::format::{plural, plural_sentence};
 use glint_model::marks::{Change, Marks, NotMarked, Outcome};
 use glint_model::paths::base_name;
 
@@ -165,14 +165,41 @@ const UNDO_FOR: std::time::Duration = std::time::Duration::from_secs(8);
 
 /// A change of marks to `n` items as an Undo step, and the notice that offers to undo it.
 fn change_words(change: &Change, n: usize) -> (UndoWhat, SharedString) {
-    let what = plural(n, "item");
     match change {
-        Change::Label(_) => (UndoWhat::Label(n), t!("Changed the label of {what}", what = what)),
-        Change::Tags { .. } => (UndoWhat::Tags(n), t!("Changed the tags of {what}", what = what)),
-        Change::Comment(_) => (UndoWhat::Comment(n), t!("Changed the comment of {what}", what = what)),
-        Change::Put(_) | Change::Paste(_) | Change::Clear => {
-            (UndoWhat::Marks(n), t!("Changed the marks of {what}", what = what))
-        }
+        Change::Label(_) => (
+            UndoWhat::Label(n),
+            plural_sentence(
+                n,
+                "Changed the label of {n} item",
+                "Changed the label of {n} items",
+                &[],
+            )
+            .into(),
+        ),
+        Change::Tags { .. } => (
+            UndoWhat::Tags(n),
+            plural_sentence(n, "Changed the tags of {n} item", "Changed the tags of {n} items", &[]).into(),
+        ),
+        Change::Comment(_) => (
+            UndoWhat::Comment(n),
+            plural_sentence(
+                n,
+                "Changed the comment of {n} item",
+                "Changed the comment of {n} items",
+                &[],
+            )
+            .into(),
+        ),
+        Change::Put(_) | Change::Paste(_) | Change::Clear => (
+            UndoWhat::Marks(n),
+            plural_sentence(
+                n,
+                "Changed the marks of {n} item",
+                "Changed the marks of {n} items",
+                &[],
+            )
+            .into(),
+        ),
     }
 }
 

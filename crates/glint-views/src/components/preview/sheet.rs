@@ -15,7 +15,7 @@ use crate::kit::prelude::*;
 use crate::theme::Tailwind;
 use crate::{actions, t, theme};
 use glint_core::sheet::SheetPreview as Sheet;
-use glint_model::format::{format_count, plural};
+use glint_model::format::{format_count, plural, plural_sentence};
 use gpui_kit::Task;
 use std::future::Future;
 use std::pin::Pin;
@@ -52,8 +52,18 @@ pub fn counts_text(columns: usize, shown: Option<usize>, total: usize, at_least:
     let rows = match (shown, at_least) {
         (None, false) => rows,
         (None, true) => t!("at least {rows}", rows = rows).to_string(),
-        (Some(shown), false) => t!("{shown} of {rows}", shown = format_count(shown), rows = rows).to_string(),
-        (Some(shown), true) => t!("{shown} of at least {rows}", shown = format_count(shown), rows = rows).to_string(),
+        (Some(shown), false) => plural_sentence(
+            total,
+            "{shown} of {n} row",
+            "{shown} of {n} rows",
+            &[("shown", &format_count(shown))],
+        ),
+        (Some(shown), true) => plural_sentence(
+            total,
+            "{shown} of at least {n} row",
+            "{shown} of at least {n} rows",
+            &[("shown", &format_count(shown))],
+        ),
     };
     i18n::join(&[plural(columns, "column"), rows], Separator::Dot).into()
 }

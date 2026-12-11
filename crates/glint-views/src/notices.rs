@@ -20,7 +20,7 @@ use crate::explorer::{
 use crate::kit::prelude::*;
 use crate::platform::window_state::{self, ProgressState};
 use crate::{dialogs, i18n, t};
-use glint_model::format::{format_count, plural};
+use glint_model::format::{format_count, plural, plural_sentence};
 use glint_model::num::usize_from_u64;
 use glint_model::paths::{base_name, into_text};
 use std::ffi::OsStr;
@@ -189,9 +189,15 @@ fn queue_errors(kind: JobKind, not_done: usize, marks_left: usize, detail: &str)
 /// stayed behind.
 fn queue_failures(kind: JobKind, not_done: usize, marks_left: usize) -> SharedString {
     match (kind, not_done) {
-        (_, 0) => t!("The marks of {what} didn't come along", what = items(marks_left)),
-        (JobKind::Move, _) => t!("{what} didn't move", what = items(not_done)),
-        (JobKind::Copy, _) => t!("{what} didn't copy", what = items(not_done)),
+        (_, 0) => plural_sentence(
+            marks_left,
+            "The marks of {n} item didn't come along",
+            "The marks of {n} items didn't come along",
+            &[],
+        )
+        .into(),
+        (JobKind::Move, _) => plural_sentence(not_done, "{n} item didn't move", "{n} items didn't move", &[]).into(),
+        (JobKind::Copy, _) => plural_sentence(not_done, "{n} item didn't copy", "{n} items didn't copy", &[]).into(),
     }
 }
 
