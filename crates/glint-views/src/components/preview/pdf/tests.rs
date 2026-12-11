@@ -465,6 +465,14 @@ fn zoom_buttons_and_keys_redraw_the_pages_at_the_new_size_and_keep_the_place(cx:
     assert_eq!(view.read_with(&visual, |v, _| v.zoom()), 1.25);
     assert!(!view.read_with(&visual, |v, _| v.is_fit()));
     assert!(has(&mut visual, "Zoom: 125%"));
+    // The percent goes through the catalog too, so a language writes it its own way.
+    {
+        use glint_model::i18n::{Language, speaking};
+        speaking(Language::Pseudo, || {
+            let expected = t!("Zoom: {percent}", percent = t!("{n}%", n = 125));
+            assert!(has(&mut visual, &expected), "{expected}");
+        });
+    }
     assert_eq!(
         view.read_with(&visual, |v, _| v.current_page()),
         page_before,
@@ -1106,8 +1114,8 @@ fn windows_tells_a_locked_pdf_a_wrong_password_a_damaged_file_and_a_file_that_is
     assert!(matches!(missing, Some(OpenError::Unreadable(_))), "{missing:?}");
 }
 
-/// Where the text looked for is counts the pages in the forms the interface's language has for a count, such as
-/// Arabic's for two, and in the user's digit grouping.
+/// Where the text looked for is counts the pages in the user's digit grouping, as one sentence the language words
+/// whole.
 #[test]
 fn where_the_text_is_counts_the_pages_in_the_languages_own_forms() {
     use glint_model::format::plural;
@@ -1115,6 +1123,7 @@ fn where_the_text_is_counts_the_pages_in_the_languages_own_forms() {
     let _guard = testing::lock();
     assert_eq!(draw::on_pages(1), "On 1 page");
     assert_eq!(draw::on_pages(1204), "On 1,204 pages");
-    let (said, two) = speaking(Language::Ar, || (draw::on_pages(2), plural(2, "page")));
-    assert!(said.contains(&two), "{said}");
+    // The count is part of the sentence: a language words it with the rest, not on its own.
+    let (said, page) = speaking(Language::Pseudo, || (draw::on_pages(2), plural(2, "page")));
+    assert!(!said.contains(&page), "{said}");
 }

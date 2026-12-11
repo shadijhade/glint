@@ -5,7 +5,7 @@ use super::{PAGE_INK, PAGE_WHITE, PdfView, State, Texts};
 use crate::components::preview::states::{big_icon, centered, sentence};
 use crate::kit::prelude::*;
 use crate::{actions, t, theme};
-use glint_model::format::plural;
+use glint_model::format::plural_sentence;
 use gpui_kit::{MouseButton, ObjectFit, ScrollEvent, canvas, img};
 
 impl Render for PdfView {
@@ -77,7 +77,7 @@ impl Render for PdfView {
 
 /// Where the text looked for is: "On 1 page", "On 3 pages".
 pub(super) fn on_pages(pages: usize) -> SharedString {
-    t!("On {pages}", pages = plural(pages, "page"))
+    plural_sentence(pages, "On {n} page", "On {n} pages", &[]).into()
 }
 
 impl PdfView {
@@ -264,7 +264,7 @@ impl PdfView {
         let count = self.page_count().unwrap_or(0);
         let current = self.current_page().unwrap_or(1);
         let zoom = self.zoom();
-        let percent = format!("{}%", (zoom * 100.).round());
+        let percent = t!("{n}%", n = (zoom * 100.).round());
         let previous = tool_button(
             "pdf-previous",
             IconName::ChevronUp,
@@ -387,7 +387,7 @@ fn page_status(status: SharedString) -> impl IntoElement {
 }
 
 /// The zoom, as the toolbar says it.
-fn zoom_level(percent: String) -> impl IntoElement {
+fn zoom_level(percent: SharedString) -> impl IntoElement {
     div()
         .id("pdf-zoom-level")
         .role(Role::Status)
