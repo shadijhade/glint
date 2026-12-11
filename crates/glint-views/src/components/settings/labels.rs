@@ -640,15 +640,8 @@ impl MarksRows {
             return;
         };
         self.busy = true;
-        // Ctrl+Z would take back what this takes back, the labels too: the step goes.
-        if let Some(explorer) = crate::explorer::try_explorer(cx) {
-            explorer.update(cx, |explorer, cx| {
-                if let Some(step) = explorer.import_undo(&last.journal) {
-                    explorer.forget_undo(step, cx);
-                }
-            });
-        }
         let labels = last.labels.zip(last.made);
+        let journal = last.journal.clone();
         let done = source(cx).take_back(last.journal);
         cx.notify();
         cx.spawn_in(window, async move |this, cx| {
@@ -657,6 +650,15 @@ impl MarksRows {
             // app: only the words need Settings.
             if let Ok(taken) = &result {
                 AsyncApp::update(cx, |cx| {
+                    // Taken back: Ctrl+Z would take back the same import, the labels too, so its step goes.
+                    // Kept until now, so a failed take back leaves the undo of the import.
+                    if let Some(explorer) = crate::explorer::try_explorer(cx) {
+                        explorer.update(cx, |explorer, cx| {
+                            if let Some(step) = explorer.import_undo(&journal) {
+                                explorer.forget_undo(step, cx);
+                            }
+                        });
+                    }
                     // After the marks: the labels the import made go back too, while they are still as it left
                     // them (the same rule as Undo's); said nothing more of either way.
                     if let Some((before, made)) = &labels {

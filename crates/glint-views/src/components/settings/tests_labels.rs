@@ -31,6 +31,8 @@ struct FakeSource {
     left: Mutex<Vec<String>>,
     /// When set, a take back answers only once this lets it.
     gate: Mutex<Option<async_channel::Receiver<()>>>,
+    /// When set, a take back fails instead of putting the marks back.
+    fails: Mutex<bool>,
 }
 
 impl FakeSource {
@@ -43,6 +45,7 @@ impl FakeSource {
             refused: Mutex::new(Vec::new()),
             left: Mutex::new(Vec::new()),
             gate: Mutex::new(None),
+            fails: Mutex::new(false),
         })
     }
 }
@@ -71,6 +74,12 @@ impl Source for FakeSource {
 
     fn take_back(&self, journal: PathBuf) -> Fut<TakenBack, TakeBackFailed> {
         lock(&self.taken).push(journal);
+        if std::mem::take(&mut *lock(&self.fails)) {
+            // The journal is still there: the import stays the last one to take back.
+            return ready(Err(TakeBackFailed::Core(
+                glint_core::marks::apply::TakeBackError::NotAJournal,
+            )));
+        }
         *lock(&self.last) = None;
         let back = self.paths.iter().map(|path| outcome(path, Ok(())));
         let refused = lock(&self.refused)
@@ -706,6 +715,25 @@ fn take_back_drops_the_ctrl_z_step_of_the_same_import(cx: &mut TestAppContext) {
     assert!(gone, "the import's step is gone");
     assert!(kept, "the other step stays");
     assert!(runner.imports_taken_back().is_empty(), "Ctrl+Z took nothing back");
+}
+
+/// A take back that fails puts nothing back, so the Ctrl+Z step that would take the import back stays.
+#[gpui_kit::test]
+fn a_take_back_that_fails_keeps_the_ctrl_z_step_of_the_import(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, source, explorer, _runner) = open_files_beside_an_explorer(cx, Some(an_import()));
+    let import =
+        visual.update(|_, cx| explorer.update(cx, |e, cx| e.remember_undo(UndoWhat::Import(3), its_step(), cx)));
+    *lock(&source.fails) = true;
+    settle(&mut visual, |cx| {
+        disabled(cx, "settings-button-take-back-import") == Some(false)
+    });
+    click(&mut visual, "settings-button-take-back-import");
+    assert_eq!(*lock(&source.taken), [PathBuf::from("j1")], "it was tried");
+    assert!(
+        visual.update(|_, cx| explorer.read(cx).has_undo(import)),
+        "the import's Ctrl+Z step stays"
+    );
 }
 
 /// Once Ctrl+Z took the import back, the row asks again and has nothing left to offer. It went on offering the import
