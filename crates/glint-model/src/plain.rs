@@ -491,11 +491,13 @@ impl<'a> State<'a> {
             && let (Some((num, "")), Some((unit, times, span))) = (count, after.and_then(age_unit))
         {
             let n = (num.parse::<f64>().unwrap_or(0.0) * times).round();
-            self.found.add(
-                &format!("dm:{}{unit}", number_text(n)),
-                &format!("changed in the last {num} {span}"),
-            );
-            return Some(2);
+            if n.is_finite() {
+                self.found.add(
+                    &format!("dm:{}{unit}", number_text(n)),
+                    &format!("changed in the last {num} {span}"),
+                );
+                return Some(2);
+            }
         }
         if w == "older" && next == Some("than") {
             let n = number_at(after);
@@ -506,11 +508,13 @@ impl<'a> State<'a> {
             };
             if let (Some((num, stuck)), Some((unit, times, span))) = (n, unit_word.and_then(age_unit)) {
                 let v = (num.parse::<f64>().unwrap_or(0.0) * times).round();
-                self.found.add(
-                    &format!("dm:>{}{unit}", number_text(v)),
-                    &format!("older than {num} {span}"),
-                );
-                return Some(if stuck.is_empty() { 3 } else { 2 });
+                if v.is_finite() {
+                    self.found.add(
+                        &format!("dm:>{}{unit}", number_text(v)),
+                        &format!("older than {num} {span}"),
+                    );
+                    return Some(if stuck.is_empty() { 3 } else { 2 });
+                }
             }
         }
         if w == "old" {
@@ -576,6 +580,10 @@ impl<'a> State<'a> {
                                 }
                                 None => break,
                             }
+                        }
+                        // Past f64's range the number reads as Infinity, which the filter grammar refuses.
+                        if !value.is_finite() {
+                            return None;
                         }
                         self.found.add(
                             &format!("size:{op}{}{unit}", number_text(value.round())),
@@ -804,6 +812,15 @@ mod tests {
             Some("size:>1e+23b")
         );
         assert_eq!(plain("over 5 bytes").as_deref(), Some("size:>5b"));
+    }
+
+    #[test]
+    fn a_number_too_big_for_f64_makes_no_filter() {
+        // Past f64's range the number reads as Infinity, which the filter grammar refuses.
+        let nines = "9".repeat(400);
+        assert_eq!(plain(&format!("over {nines} b")), None);
+        assert_eq!(plain(&format!("last {nines} days")), None);
+        assert_eq!(plain(&format!("older than {nines} days")), None);
     }
 
     #[test]
