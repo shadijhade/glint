@@ -52,6 +52,16 @@ impl Explorer {
         }
     }
 
+    /// Takes out of the basket the items a queued move took where it went: `moved` are where they were.
+    pub(super) fn basket_moved<'a>(&mut self, moved: impl IntoIterator<Item = &'a str>, cx: &mut Context<Self>) {
+        let moved: Vec<&str> = moved.into_iter().collect();
+        let before = self.ops.basket.len();
+        self.ops.basket.retain(|held| !moved.iter().any(|m| same_path(m, held)));
+        if self.ops.basket.len() != before {
+            cx.notify();
+        }
+    }
+
     /// Takes one item out of the basket.
     pub fn remove_from_basket(&mut self, path: &str, cx: &mut Context<Self>) {
         let before = self.ops.basket.len();
@@ -93,9 +103,10 @@ impl Explorer {
         })
     }
 
-    /// "Move here" and "Copy here": what the basket holds goes into the folder shown, through the copy queue. A
-    /// move the queue takes empties the basket (its items are not where they were); a copy keeps it for the next
-    /// folder, and so does a move the queue won't take, which is said.
+    /// "Move here" and "Copy here": what the basket holds goes into the folder shown, through the copy queue. A move
+    /// takes each item out of the basket once the queue says it arrived ([`Explorer::basket_moved`]), so what fails or
+    /// is cancelled stays. A copy keeps them for the next folder, and so does a move the queue won't take, which is
+    /// said.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn basket_to_here(&mut self, kind: JobKind, cx: &mut Context<Self>) -> Task<()> {
         let dest = self.current_dest();
@@ -117,19 +128,9 @@ impl Explorer {
                 return;
             }
             // The basket holds its items as text.
-            let sources = items.iter().map(PathBuf::from).collect();
-            match queue_take(&this, cx, kind, sources, dest).await {
-                // A move the queue won't take moves nothing: the basket keeps what it holds.
-                Err(error) => notify_failed(&this, cx, Failing::Queue(kind), error),
-                Ok(()) if kind == JobKind::Move => {
-                    let moved = items;
-                    this.update(cx, |this, cx| {
-                        this.ops.basket.retain(|held| !moved.iter().any(|m| same_path(m, held)));
-                        cx.notify();
-                    })
-                    .ok();
-                }
-                Ok(()) => {}
+            let sources = items.into_iter().map(PathBuf::from).collect();
+            if let Err(error) = queue_take(&this, cx, kind, sources, dest).await {
+                notify_failed(&this, cx, Failing::Queue(kind), error);
             }
         })
     }

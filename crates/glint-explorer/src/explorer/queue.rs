@@ -60,10 +60,13 @@ impl Explorer {
         }
     }
 
-    /// A queued copy or move finished: Undo offered as for Windows' own, what didn't go said, and the folders it
-    /// touched read again.
+    /// A queued copy or move finished: Undo offered as for Windows' own, what didn't go said, what a move took out of
+    /// the basket, and the folders it touched read again.
     fn job_finished(&mut self, job: &JobView, cx: &mut Context<Self>) {
         let moving = job.kind == JobKind::Move;
+        if moving {
+            self.basket_moved(job.made.iter().map(|m| m.from.as_str()), cx);
+        }
         let count = job.made.len();
         if count > 0 {
             // The queue reports its jobs' paths as text.

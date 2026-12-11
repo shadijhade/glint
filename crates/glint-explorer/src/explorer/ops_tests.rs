@@ -399,7 +399,7 @@ fn the_basket_drops_what_was_moved_or_deleted_meanwhile(cx: &mut TestAppContext)
 }
 
 #[gpui_kit::test]
-fn move_here_queues_the_basket_into_the_folder_shown_and_empties_it_and_copy_here_keeps_it(cx: &mut TestAppContext) {
+fn move_here_and_copy_here_queue_the_basket_into_the_folder_shown(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
     h.run(cx, |e, cx| {
@@ -439,9 +439,44 @@ fn move_here_queues_the_basket_into_the_folder_shown_and_empties_it_and_copy_her
     assert_eq!(queued[1].2, Path::new("C:\\b"));
     assert_eq!(
         h.read(cx, |e| e.basket().len()),
-        1,
-        "only what was moved leaves the basket"
+        3,
+        "nothing leaves the basket before the queue says it arrived"
     );
+}
+
+/// A queued move takes each item out of the basket once the queue says it arrived, so one that failed, or that a
+/// cancel left where it was, stays. Every item left as soon as the queue took the move.
+#[gpui_kit::test]
+fn a_moved_item_leaves_the_basket_once_the_queue_says_it_arrived(cx: &mut TestAppContext) {
+    use glint_core::queue::{JobState, JobView, Made};
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let (one, two) = ("C:\\a\\one.txt", "C:\\a\\two.txt");
+    h.run(cx, |e, cx| e.add_to_basket(vec![one.into(), two.into()], cx));
+    assert!(h.go(cx, "C:\\c"));
+    h.task(cx, |e, cx| e.basket_to_here(JobKind::Move, cx));
+    assert_eq!(h.disk.queued().len(), 1);
+    let job = |state: JobState, made: Vec<Made>| {
+        vec![JobView {
+            id: 1,
+            kind: JobKind::Move,
+            sources: vec![one.into(), two.into()],
+            dest: "C:\\c".into(),
+            state,
+            made,
+            ..JobView::default()
+        }]
+    };
+
+    Harness::queue_says(cx, job(JobState::Copying, Vec::new()));
+    assert_eq!(h.read(cx, |e| e.basket().to_vec()), [one, two], "nothing arrived yet");
+    // Cancelled once one.txt had arrived.
+    let arrived = Made {
+        from: one.into(),
+        to: "C:\\c\\one.txt".into(),
+    };
+    Harness::queue_says(cx, job(JobState::Cancelled, vec![arrived]));
+    assert_eq!(h.read(cx, |e| e.basket().to_vec()), [two]);
 }
 
 /// A move the queue won't take moves nothing: the basket keeps what it holds. It was emptied all the same.
