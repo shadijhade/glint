@@ -6,10 +6,9 @@ use super::installer::LaunchError;
 use super::model::InstallError;
 use super::signature::Refusal;
 use super::source::{CheckError, DownloadError, FetchError};
+use crate::i18n::os_reason;
 use crate::t;
 use gpui_kit::SharedString;
-use std::error::Error;
-use std::io;
 
 impl InstallError {
     /// Why the update didn't install, as the failure notice says it.
@@ -105,15 +104,6 @@ fn not_saved(reason: Option<String>) -> SharedString {
         Some(reason) => t!("Couldn't save the update: {reason}", reason = reason),
         None => t!("Couldn't save the update."),
     }
-}
-
-/// Windows' words for the call that failed under `error`, which come in Windows' display language; none when no
-/// Windows call failed.
-pub(crate) fn os_reason(error: &(dyn Error + 'static)) -> Option<String> {
-    std::iter::successors(Some(error), |&error| error.source())
-        .filter_map(|error| error.downcast_ref::<io::Error>())
-        .find(|error| error.raw_os_error().is_some())
-        .map(ToString::to_string)
 }
 
 #[cfg(test)]

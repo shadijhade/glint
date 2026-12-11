@@ -192,7 +192,7 @@ fn notify_save_failed(cx: &mut App, why: &persistence::SaveError) {
 fn save_failed_words(why: &persistence::SaveError) -> SharedString {
     match why {
         persistence::SaveError::Encode(_) => t!("Glint couldn't write them out as text."),
-        persistence::SaveError::Write(_) => match crate::updater::os_reason(why) {
+        persistence::SaveError::Write(_) => match crate::i18n::os_reason(why) {
             Some(reason) => t!("Couldn't write the settings file: {reason}", reason = reason),
             None => t!("Couldn't write the settings file."),
         },

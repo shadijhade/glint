@@ -91,6 +91,16 @@ pub fn translate_with(text: &'static str, vars: &[(&str, String)]) -> SharedStri
     model::t(language(), text, &vars).into_owned().into()
 }
 
+/// Windows' words for the call that failed under `error`, which come in Windows' display language; none when no
+/// Windows call failed.
+#[must_use]
+pub fn os_reason(error: &(dyn std::error::Error + 'static)) -> Option<String> {
+    std::iter::successors(Some(error), |&error| error.source())
+        .filter_map(|error| error.downcast_ref::<std::io::Error>())
+        .find(|error| error.raw_os_error().is_some())
+        .map(ToString::to_string)
+}
+
 /// Translated text: `t!("Text")`, or `t!("Delete {name}?", name = value)`. The values need only `ToString`.
 /// English is the key; see the module notes.
 #[macro_export]

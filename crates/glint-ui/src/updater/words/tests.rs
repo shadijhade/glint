@@ -7,6 +7,7 @@ use crate::updater::scoop::StartError;
 use crate::updater::tests::{Scratch, offline_error, version};
 use glint_model::i18n::{Language, speaking};
 use reqwest::StatusCode;
+use std::io;
 
 /// A failure of the kind Windows reports, with Windows' own words for it.
 fn denied() -> io::Error {
