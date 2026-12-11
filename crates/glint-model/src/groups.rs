@@ -462,7 +462,9 @@ fn date_group(entry: &FileEntry, bounds: Option<&DateBounds>, labels: &mut Group
     let Some(b) = bounds else {
         return unknown();
     };
-    if entry.modified >= b.year_start {
+    // Before the oldest special window (in January it reaches back into December) a row is only a year,
+    // and the cached year label stands in for what `DateBounds` would say.
+    if entry.modified >= b.last_month.min(b.year_start) {
         return b.group(entry.modified);
     }
     let Some(year) = Local.timestamp_millis_opt(entry.modified).earliest().map(|d| d.year()) else {
@@ -776,8 +778,14 @@ mod tests {
     #[test]
     fn date_groups_in_january_look_back_to_december_as_last_month() {
         let now = local_ms(2026, 1, 14, 12, 0); // a Wednesday
-        let g = group_of(&entry("f", local_ms(2025, 12, 20, 9, 0)), GroupBy::Date, now, None);
-        assert_eq!((g.rank, g.label.as_ref()), (6, "Last month"));
+        // Through the list's own path, not only the test-only group_of.
+        let rows = vec![
+            entry("jan.txt", local_ms(2026, 1, 5, 9, 0)),
+            entry("dec.txt", local_ms(2025, 12, 20, 9, 0)),
+        ];
+        let g = group_order_marked(&rows, GroupBy::Date, now, None, None);
+        let headers: Vec<&str> = g.headers.iter().map(|h| h.label.as_str()).collect();
+        assert_eq!(headers, ["Last week", "Last month"]);
         let g = group_of(&entry("f", local_ms(2025, 11, 20, 9, 0)), GroupBy::Date, now, None);
         assert_eq!((g.rank, g.label.as_ref()), (9, "2025"));
     }
