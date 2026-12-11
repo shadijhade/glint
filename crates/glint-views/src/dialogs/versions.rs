@@ -25,8 +25,8 @@ pub struct Source {
     pub previous: Arc<dyn Fn(String) -> Fut<Vec<Version>, CoreError> + Send + Sync>,
     /// `restore(from, to, how)`: copies a version out; where it went.
     pub restore: Arc<dyn Fn(PathBuf, PathBuf, Restore) -> Fut<Restored, CoreError> + Send + Sync>,
-    /// A version file copied to a temp folder, for its app to open.
-    pub version_copy: Arc<dyn Fn(String) -> Fut<String, CoreError> + Send + Sync>,
+    /// A version file copied to a temp folder, for its app to open: where the copy is.
+    pub version_copy: Arc<dyn Fn(PathBuf) -> Fut<PathBuf, CoreError> + Send + Sync>,
     /// Opens a file as a double-click does.
     pub open_item: Arc<dyn Fn(PathBuf) -> Fut<(), CoreError> + Send + Sync>,
 }
@@ -64,8 +64,9 @@ pub fn core_source(cx: &App) -> Source {
         }),
         version_copy: Arc::new(|path| {
             Box::pin(async {
-                glint_core::versions::version_copy(path.into())
+                glint_core::versions::version_copy(path)
                     .await
+                    .map(PathBuf::from)
                     .map_err(CoreError::failed)
             })
         }),
@@ -208,8 +209,9 @@ impl Versions {
     }
 
     /// Opens a file version: a read-only copy in a temp folder, opened by its app.
-    pub fn open_file(&mut self, version_path: String, cx: &mut Context<Self>) {
-        let name = base_name(&version_path).to_string();
+    pub fn open_file(&mut self, version_path: &str, cx: &mut Context<Self>) {
+        let name = base_name(version_path).to_string();
+        let version_path = PathBuf::from(version_path);
         cx.emit(VersionsEvent::Working(
             t!("Copying out “{name}”…", name = name).to_string(),
         ));
@@ -217,7 +219,7 @@ impl Versions {
         cx.spawn(async move |this, cx| {
             let result = core_bridge::call(async move {
                 let copy = (source.version_copy)(version_path).await?;
-                (source.open_item)(PathBuf::from(copy)).await
+                (source.open_item)(copy).await
             })
             .await;
             if let Err(reason) = result {
@@ -323,7 +325,7 @@ pub enum Request {
     /// A folder as it was (in a shadow copy, or made from a backup), in a new tab.
     OpenFolderInNewTab(Location),
     /// The folder now beside how it was.
-    CompareFolders { now: String, then: String },
+    CompareFolders { now: Location, then: Location },
     /// What changed in a file since.
     CompareFiles { then: String, now: String },
     /// Show: go to the restored item and select it.
@@ -481,7 +483,7 @@ impl VersionsDialog {
                 // glint-core names a version as text.
                 request(Request::OpenFolderInNewTab(Location::parse(&path)), window, cx);
             } else {
-                this.versions.update(cx, |m, cx| m.open_file(path.clone(), cx));
+                this.versions.update(cx, |m, cx| m.open_file(&path, cx));
             }
         }))
     }
@@ -503,9 +505,10 @@ impl VersionsDialog {
             window.close_dialog(cx);
             request(
                 if dir {
+                    // glint-core names a version as text.
                     Request::CompareFolders {
-                        now: now.clone(),
-                        then: path.clone(),
+                        now: Location::parse(&now),
+                        then: Location::parse(&path),
                     }
                 } else {
                     Request::CompareFiles {
@@ -844,7 +847,7 @@ mod tests {
     struct Calls {
         restores: Vec<(PathBuf, PathBuf, Restore)>,
         opened: Vec<PathBuf>,
-        copies: Vec<String>,
+        copies: Vec<PathBuf>,
         /// How many times the list was read.
         lists: usize,
     }
@@ -892,7 +895,7 @@ mod tests {
             }),
             version_copy: Arc::new(move |path| {
                 c2.lock().unwrap().copies.push(path);
-                Box::pin(async { Ok("C:\\Temp\\report.docx".to_string()) })
+                Box::pin(async { Ok(PathBuf::from("C:\\Temp\\report.docx")) })
             }),
             open_item: Arc::new(move |path| {
                 c3.lock().unwrap().opened.push(path);
@@ -1034,7 +1037,7 @@ mod tests {
         settle(&mut visual, "the copy being opened", |_| {
             calls.lock().unwrap().opened == [PathBuf::from("C:\\Temp\\report.docx")]
         });
-        assert_eq!(calls.lock().unwrap().copies, vec![file.path.clone()]);
+        assert_eq!(calls.lock().unwrap().copies, vec![PathBuf::from(&file.path)]);
         click(&mut visual, ("versions-open", 1));
         assert_eq!(
             *requests.borrow(),
@@ -1046,8 +1049,8 @@ mod tests {
         assert_eq!(
             requests.borrow().last(),
             Some(&Request::CompareFolders {
-                now: FILE.to_string(),
-                then: folder.path.clone()
+                now: Location::parse(FILE),
+                then: Location::parse(&folder.path)
             })
         );
         visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));

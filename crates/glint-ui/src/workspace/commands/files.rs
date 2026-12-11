@@ -7,7 +7,6 @@ use crate::kit::prelude::*;
 use crate::workspace::Workspace;
 use crate::{clipboard, dialogs, explorer, t};
 use glint_model::format::plural;
-use glint_model::location::Location;
 use glint_model::paths::into_text;
 use std::collections::HashSet;
 use std::ffi::OsStr;
@@ -68,7 +67,6 @@ impl Workspace {
             }
             // This folder now beside how it was, compared in the two panes.
             dialogs::versions::Request::CompareFolders { now, then } => {
-                let (now, then) = (Location::parse(&now), Location::parse(&then));
                 Self::explorer(cx, |e, cx| e.compare_with_version(now, then, cx).detach());
             }
         });
