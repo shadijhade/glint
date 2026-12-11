@@ -10,6 +10,8 @@ fn no_menu_is_as_tall_as_the_window() {
     assert_eq!(menu_height_cap(px(1400.)), px(600.));
     // A small one: 80 %.
     assert_eq!(menu_height_cap(px(300.)), px(240.));
+    // A window shorter than the 160 px floor: never taller than the window itself.
+    assert_eq!(menu_height_cap(px(100.)), px(100.));
     for height in [300., 500., 630., 800., 1000., 1400.] {
         assert!(menu_height_cap(px(height)) <= px(height * 0.8), "{height}");
     }

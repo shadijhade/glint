@@ -61,8 +61,9 @@ pub const Z_HOP: usize = Z_POPUP + 20;
 /// The tallest a menu, dropdown or popover may be, so no menu takes the whole window (what doesn't fit scrolls
 /// inside it): three quarters of the window's height, never more than 600 px; in a small window up to 80 % of it,
 /// at most 480 px. A file's menu (head, strip, twelve rows) is about 550 px, so it shows whole in a window 740 px
-/// tall or more. A very short window still gets 160 px. Every menu uses this one rule: the right-click menus, the
-/// dock's menus, the kit's popup menus (`vendor/gpui-component-0.9.1/src/menu/popup_menu.rs` has a copy), flyouts.
+/// tall or more. A very short window gets at most its own height. Every menu uses this one rule: the right-click
+/// menus, the dock's menus, the kit's popup menus (`vendor/gpui-component-0.9.1/src/menu/popup_menu.rs` has a copy),
+/// flyouts.
 #[must_use]
 pub fn menu_max_height(window: &Window) -> Pixels {
     menu_height_cap(window.viewport_size().height)
