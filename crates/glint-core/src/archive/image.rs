@@ -8,9 +8,10 @@
 use super::read::ItemIndex;
 use super::tree::{ENCRYPTED, Item};
 use super::{Damage, Failure, Unreadable};
-use std::io::Read;
+use glint_win::job_objects::Job;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 
 /// Extensions 7-Zip opens that Enter browses (Windows can't mount these).
 pub(super) const BROWSED: &[&str] = &[
@@ -148,6 +149,49 @@ pub(super) fn open(path: &Path, max_entries: usize) -> Result<(ImageSource, Vec<
     ))
 }
 
+/// Holds `child` in a job that Windows ends when Glint does, so that it can't outlive Glint. A
+/// child Windows won't move (one already gone) just stays out; one still running that can't be
+/// held is ended here and that is the error.
+///
+/// # Errors
+///
+/// When Windows can't make the job, or can't hold a child that is still running.
+fn hold(child: &mut Child) -> Result<Option<Job>, Failure> {
+    let job = match Job::ending() {
+        Ok(job) => job,
+        Err(e) => {
+            return ended(
+                child,
+                Failure::Io(io::Error::other(windows::core::Error::from(e)).into()),
+            );
+        }
+    };
+    match job.assign(&*child) {
+        Ok(()) => Ok(Some(job)),
+        // A process Windows won't move (one already gone) just stays out.
+        Err(_) if matches!(child.try_wait(), Ok(Some(_))) => Ok(None),
+        Err(e) => ended(
+            child,
+            Failure::Io(io::Error::other(windows::core::Error::from(e)).into()),
+        ),
+    }
+}
+
+/// `child` ended, or `error` if it is still running.
+///
+/// # Errors
+///
+/// `error`, when the child is still running; it is ended first.
+fn ended(child: &mut Child, error: Failure) -> Result<Option<Job>, Failure> {
+    if matches!(child.try_wait(), Ok(Some(_))) {
+        return Ok(None);
+    }
+    // Either way, the error says the child couldn't be held.
+    let _ = child.kill();
+    let _ = child.wait();
+    Err(error)
+}
+
 impl ImageSource {
     pub(super) fn problem(&self, item: ItemIndex) -> Option<Failure> {
         (item >= self.names.len()).then_some(Failure::NotFound)
@@ -246,10 +290,8 @@ impl ImageSource {
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
         let mut child = command.spawn().map_err(|e| Failure::Io(e.into()))?;
-        let job = glint_win::job_objects::Job::ending().ok();
-        if let Some(job) = &job {
-            let _ = job.assign(&child);
-        }
+        // Held until the child is waited for, so the job ends it if Glint ends first.
+        let _job = hold(&mut child)?;
         let mut stdout = child
             .stdout
             .take()
@@ -292,5 +334,20 @@ mod tests {
         // 2024-06-01 12:30:15 UTC.
         assert_eq!(items[1].modified, 1_717_245_015_000);
         assert!(matches!(parse_listing(text, 1), Err(Failure::TooManyEntries(1))));
+    }
+
+    #[test]
+    fn a_child_that_already_exited_is_not_a_failure() {
+        let mut child = Command::new("cmd.exe")
+            .args(["/d", "/c", "exit 0"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        assert!(child.wait().unwrap().success());
+        // Windows refuses to put an exited process in a job, which is what hold must not fail on.
+        let job = Job::ending().unwrap();
+        assert!(job.assign(&child).is_err());
+        assert!(hold(&mut child).is_ok());
     }
 }
