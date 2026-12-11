@@ -728,3 +728,14 @@ fn zip_compresses_the_selection(cx: &mut TestAppContext) {
     assert_eq!(paths, ["C:\\a\\file2.txt", "C:\\a\\notes.md"]);
     assert_eq!(compressions[0].0.format, explorer::CompressFormat::Zip);
 }
+
+/// What a screen reader hears of a file being written sets its facts apart with the separator the language words, not
+/// with a ": " and ", " written in the code.
+#[test]
+fn a_file_being_written_is_heard_as_the_facts_of_one_thing() {
+    use super::activity::written_label;
+    use glint_model::i18n::{Language, speaking};
+    let said = |language| speaking(language, || written_label("a.txt", "12 KB", "just now"));
+    assert_eq!(said(Language::En), "a.txt, 12 KB, just now");
+    assert_eq!(said(Language::Pseudo), "[[a.txt, 12 KB ·], just now ·]");
+}

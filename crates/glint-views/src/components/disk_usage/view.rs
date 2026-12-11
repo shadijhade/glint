@@ -11,8 +11,8 @@ use crate::components::file_list::calm::centered;
 use crate::explorer::TabId;
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
-use glint_model::format::format_size;
-use glint_model::num::saturating_u64;
+use glint_model::format::{format_size, plural};
+use glint_model::num::{saturating_u64, usize_from_u64};
 use glint_model::usage::{UsageEngine, UsageMap, growth_leaders};
 use gpui_kit::{Anchor, Hsla, anchored, canvas, deferred, rems};
 use std::time::Duration;
@@ -280,15 +280,14 @@ impl DiskUsage {
         let drive: String = map.path.chars().take(2).collect();
         let pieces = growth_leaders(map, 3).into_iter().map(|i| {
             let change = words::signed(glint_model::usage::grew_by(map, i));
-            let tip = format!("{}: {change}", map.paths.get(i).cloned().unwrap_or_default());
+            let path = map.paths.get(i).map_or("", String::as_str);
+            let tip = words::sized(path, &change);
             div()
                 .id(("disk-usage-leader", i))
                 .flex_none()
                 .tooltip(move |window, cx| tooltip(tip.clone().into(), window, cx))
-                .child(format!(
-                    "· {} {change}",
-                    words::relative_to(&map.path, map.paths.get(i).map_or("", String::as_str))
-                ))
+                .child(words::sized(&words::relative_to(&map.path, path), &change))
+                .into_any_element()
         });
         let drive_piece = (!at_root).then(|| {
             let tip = t!(
@@ -300,11 +299,23 @@ impl DiskUsage {
                 .id("disk-usage-drive")
                 .flex_none()
                 .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
-                .child(format!(
-                    "· {drive} {}",
-                    words::signed(growth.drive_now - growth.drive_then)
+                .child(words::sized(
+                    &drive,
+                    &words::signed(growth.drive_now - growth.drive_then),
                 ))
+                .into_any_element()
         });
+        let headline = div()
+            .flex_none()
+            .text_color(t.foreground)
+            .child(headline)
+            .children(shorter.then(|| {
+                div()
+                    .ms(1.)
+                    .text_color(t.muted_foreground)
+                    .child(t!("(as far back as the marks go)"))
+            }))
+            .into_any_element();
         Some(
             growth_row(t)
                 .child(day_buttons)
@@ -316,20 +327,10 @@ impl DiskUsage {
                         .items_center()
                         .gap_x(space(2.))
                         .overflow_hidden()
-                        .child(
-                            div()
-                                .flex_none()
-                                .text_color(t.foreground)
-                                .child(headline)
-                                .children(shorter.then(|| {
-                                    div()
-                                        .ms(1.)
-                                        .text_color(t.muted_foreground)
-                                        .child(t!("(as far back as the marks go)"))
-                                })),
-                        )
-                        .children(pieces)
-                        .children(drive_piece),
+                        .children(crate::kit::set_apart(
+                            std::iter::once(headline).chain(pieces).chain(drive_piece),
+                            i18n::Separator::Dot,
+                        )),
                 )
                 .into_any_element(),
         )
@@ -429,7 +430,7 @@ impl DiskUsage {
             .bg(t.foreground.opacity(0.05))
             .children([1u32, 7, 30].into_iter().map(|d| {
                 let chosen = days == d;
-                let label = if d == 1 { t!("1 day") } else { t!("{n} days", n = d) };
+                let label = plural(usize_from_u64(u64::from(d)), "day");
                 let (usage, folder) = (usage.clone(), folder.clone());
                 Button::new(("disk-usage-days", d as usize))
                     .custom(

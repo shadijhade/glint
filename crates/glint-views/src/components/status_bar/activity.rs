@@ -119,6 +119,11 @@ pub(super) fn being_written(files: usize) -> SharedString {
     t!("{files} being written", files = plural(files, "file"))
 }
 
+/// What a screen reader hears of a file being written: its name, size and how long ago, as the facts of one thing.
+pub(super) fn written_label(name: &str, size: &str, when: &str) -> String {
+    i18n::join(&[name, size, when], i18n::Separator::Comma)
+}
+
 /// How long ago `modified` was, in a few words.
 pub(super) fn ago(now: i64, modified: i64) -> SharedString {
     let seconds = now.saturating_sub(modified).max(0) / 1000;
@@ -474,7 +479,7 @@ impl StatusBar {
     fn written_row(i: usize, item: &Written, now: i64, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let size = format_size(item.size);
         let when = ago(now, item.modified);
-        let label = format!("{}: {size}, {when}", item.name);
+        let label = written_label(&item.name, &size, &when);
         let path = item.path.clone();
         Button::new(("activity-file", i))
             .custom(

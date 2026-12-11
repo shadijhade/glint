@@ -551,7 +551,7 @@ fn several_items_show_a_deck_and_their_totals(cx: &mut TestAppContext) {
     assert_eq!(many.deck.len(), 3);
     assert!(env.has("3 selected items"));
     assert!(env.has("1 folder and 2 files · 500 B"));
-    // The count takes the language's forms: the pseudo-language words the whole of it.
+    // The count takes the language's forms, so the pseudo-language words the whole of it.
     pseudo_has(&mut env, || glint_model::format::plural(3, "selected item"));
     // Rename is offered for items on disk.
     assert!(env.has_id("preview-rename"));
@@ -583,6 +583,22 @@ fn pseudo_has(env: &mut Env, label: impl FnOnce() -> String) {
         let label = label();
         assert!(env.has(&label), "{label}");
     });
+}
+
+/// The no-access card's line sets its count apart from "No access" by the separator the language words, and says only
+/// "No access" when nothing is listed.
+#[test]
+fn the_no_access_line_is_set_apart_by_the_languages_separator() {
+    use glint_model::i18n::{Language, speaking};
+    assert_eq!(speaking(Language::En, || super::pane::no_access_line(0)), "No access");
+    let (said, items, no_access) = speaking(Language::Pseudo, || {
+        (
+            super::pane::no_access_line(3),
+            super::cards::items(3),
+            crate::t!("No access"),
+        )
+    });
+    assert_eq!(said, format!("[{items} · {no_access} ·]"));
 }
 
 /// The Gallery's and Recent's cards count their items in the interface's language, with nothing in English glued to
@@ -847,6 +863,16 @@ fn a_folder_offers_to_calculate_folder_sizes_and_shows_its_size_once_measured(cx
     // Nothing selected: the folder's card says what the whole folder came to.
     env.explorer.update(&mut env.visual, |e, cx| e.select_only(None, cx));
     env.until("the folder's total", |env| env.has("25 items · 8.0 KB in total"));
+    // Set apart by the separator the language words, which the pseudo-language marks.
+    pseudo_has(&mut env, || {
+        crate::i18n::join(
+            &[
+                super::cards::items(25),
+                crate::t!("{size} in total", size = glint_model::format::format_size(8192)).to_string(),
+            ],
+            crate::i18n::Separator::Dot,
+        )
+    });
 }
 
 #[gpui_kit::test]

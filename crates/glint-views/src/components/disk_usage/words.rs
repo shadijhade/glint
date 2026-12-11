@@ -211,6 +211,12 @@ pub(super) fn tooltip_label(lines: &[Line]) -> String {
     i18n::join(&texts, i18n::Separator::Comma)
 }
 
+/// A place and a size beside it: "photos 600 B" in the map's name, "Downloads +1.2 GB" on the growth strip.
+pub(super) fn sized(name: &str, size: &str) -> String {
+    // For translators: a folder or file and its size, as the disk map lists them ("photos 600 B").
+    t!("{name} {size}", name = name, size = size).to_string()
+}
+
 /// The map's accessible name: where it is and its first five items (`aria-label`).
 pub(super) fn map_label(title: &str, map: Option<&UsageMap>) -> SharedString {
     let Some(map) = map else {
@@ -222,7 +228,7 @@ pub(super) fn map_label(title: &str, map: Option<&UsageMap>) -> SharedString {
         .zip(&map.size)
         .skip(1)
         .take(5)
-        .map(|(name, size)| format!("{name} {}", format_size(saturating_u64(*size))))
+        .map(|(name, size)| sized(name, &format_size(saturating_u64(*size))))
         .collect();
     t!(
         "Disk usage of {title}: {items}",
@@ -234,6 +240,16 @@ pub(super) fn map_label(title: &str, map: Option<&UsageMap>) -> SharedString {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A place and its size are put together by the language's words, not by a "{name} {size}" written in the code,
+    /// which the pseudo-language marks.
+    #[test]
+    fn a_place_and_its_size_are_put_together_by_the_languages_words() {
+        use glint_model::i18n::{Language, speaking};
+        assert_eq!(speaking(Language::En, || sized("photos", "600 B")), "photos 600 B");
+        let said = speaking(Language::Pseudo, || sized("photos", "+1.2 GB"));
+        assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
+    }
 
     #[test]
     fn how_shares_read() {

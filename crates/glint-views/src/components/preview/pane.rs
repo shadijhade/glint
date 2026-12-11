@@ -20,6 +20,7 @@ use crate::components::menus::on_disk;
 use crate::components::seen_listing::SeenListing;
 use crate::dialogs::{batch_rename, compare_files};
 use crate::explorer::{self, CompressFormat, Explorer, ExplorerEvent, Rows, Selection, Tab};
+use crate::i18n::{self, Separator};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
@@ -685,14 +686,7 @@ impl PreviewPane {
                     .child(crate::art::folder(px(56.), theme::folder_tone(cx), None, cx)),
             )
             .child(folder_name(t, name.into()))
-            .child(folder_line(match summary.total {
-                Some(total) => format!(
-                    "{} · {}",
-                    items(summary.items),
-                    t!("{size} in total", size = format_size(total))
-                ),
-                None => items(summary.items),
-            }))
+            .child(folder_line(items_and_total(summary.items, summary.total)))
             .child(folder_hint(t, t!("Select a file to preview it")))
             .into_any_element()
     }
@@ -712,11 +706,6 @@ fn special_folder(summary: &Summary, t: &theme::Tokens, cx: &App) -> Option<AnyE
     if summary.no_access {
         let name = base_name(&summary.path);
         let name = if name.is_empty() { summary.path.as_str() } else { name };
-        let items = if summary.items > 0 {
-            format!("{} · ", items(summary.items))
-        } else {
-            String::new()
-        };
         return Some(
             folder_card("preview-no-access", t!("No access"), cx)
                 .child(
@@ -727,7 +716,7 @@ fn special_folder(summary: &Summary, t: &theme::Tokens, cx: &App) -> Option<AnyE
                         .text_color(t.muted_foreground.opacity(0.6)),
                 )
                 .child(folder_name(t, name.to_string().into()))
-                .child(folder_line(format!("{items}{}", t!("No access"))))
+                .child(folder_line(no_access_line(summary.items)))
                 .into_any_element(),
         );
     }
@@ -736,14 +725,7 @@ fn special_folder(summary: &Summary, t: &theme::Tokens, cx: &App) -> Option<AnyE
             folder_card("preview-bin", t!("Recycle Bin"), cx)
                 .child(muted_icon(IconName::Trash))
                 .child(folder_name(t, t!("Recycle Bin")))
-                .child(folder_line(match total {
-                    Some(total) => format!(
-                        "{} · {}",
-                        items(summary.items),
-                        t!("{size} in total", size = format_size(total))
-                    ),
-                    None => items(summary.items),
-                }))
+                .child(folder_line(items_and_total(summary.items, total)))
                 .child(folder_hint(t, t!("Select an item to look at it before you restore it")))
                 .into_any_element(),
         );
@@ -795,6 +777,18 @@ fn folder_name(t: &theme::Tokens, name: SharedString) -> impl IntoElement + use<
         .child(isolate(name))
 }
 
+/// How many items a folder holds and, once known, their size: "25 items · 8.0 KB in total".
+fn items_and_total(count: usize, total: Option<u64>) -> String {
+    let total = total.map(|total| t!("{size} in total", size = format_size(total)).to_string());
+    i18n::join(&[items(count), total.unwrap_or_default()], Separator::Dot)
+}
+
+/// The line of a folder this account can't open: the items its listing shows, when it shows any, and "No access".
+pub(super) fn no_access_line(count: usize) -> String {
+    let counted = if count > 0 { items(count) } else { String::new() };
+    i18n::join(&[counted, t!("No access").to_string()], Separator::Dot)
+}
+
 /// A line of facts on the folder's card.
 fn folder_line(text: String) -> impl IntoElement {
     div()
@@ -822,13 +816,13 @@ pub(super) fn many_totals(many: &Many) -> (String, Option<String>) {
     if many.files > 0 {
         kinds.push(plural(many.files, "file"));
     }
-    let listed = crate::i18n::list(&kinds);
+    let listed = i18n::list(&kinds);
     let sub = if many.files > 0 {
-        crate::i18n::join(&[listed, format_size(many.bytes)], crate::i18n::Separator::Dot)
+        i18n::join(&[listed, format_size(many.bytes)], Separator::Dot)
     } else {
         listed
     };
-    let language = crate::i18n::language();
+    let language = i18n::language();
     let span = (many.oldest > 0 && many.newest > 0).then(|| {
         let (oldest, newest) = (
             format_date(many.oldest, None, language),

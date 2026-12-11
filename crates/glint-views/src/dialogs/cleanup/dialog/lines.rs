@@ -81,17 +81,25 @@ impl CleanupDialog {
                 this.model.update(cx, |model, cx| model.toggle_line(ix, cx));
             }))
             .child(box_mark(mark, t))
-            .child(
-                div()
-                    .min_w_0()
-                    .truncate()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(isolate(title)),
-            )
-            .child(div().flex_none().text_color(t.muted_foreground).child(format!(
-                "· {}",
-                plural(group.items.len(), if frame.kind.folders() { "folder" } else { "file" })
-            )))
+            .children(crate::kit::set_apart(
+                [
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(isolate(title))
+                        .into_any_element(),
+                    div()
+                        .flex_none()
+                        .text_color(t.muted_foreground)
+                        .child(plural(
+                            group.items.len(),
+                            if frame.kind.folders() { "folder" } else { "file" },
+                        ))
+                        .into_any_element(),
+                ],
+                i18n::Separator::Dot,
+            ))
             .when(group.size > 0, |line| {
                 line.child(
                     div()

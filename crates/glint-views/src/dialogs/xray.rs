@@ -388,7 +388,7 @@ impl XRayDialog {
         col()
             .id("xray-error")
             .role(Role::Alert)
-            .aria_label(format!("{}. {}", t!("Couldn't X-Ray this item"), reason))
+            .aria_label(t!("Couldn't X-Ray this item. {reason}", reason = &reason))
             .test_support()
             .items_center()
             .gap(space(2.))
@@ -719,6 +719,13 @@ mod tests {
             role_of(&mut visual, "Couldn't X-Ray this item. Access is denied."),
             Some(Role::Alert)
         );
+        // One sentence for the translators, with Windows' words in it, so the pseudo-language marks all of it.
+        glint_model::i18n::speaking(glint_model::i18n::Language::Pseudo, || {
+            visual.update(|window, _| window.refresh());
+            let said = crate::t!("Couldn't X-Ray this item. {reason}", reason = "Access is denied.");
+            assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
+            assert_eq!(role_of(&mut visual, &said), Some(Role::Alert));
+        });
         *fake.report.lock().unwrap() = Ok(report("C:\\x"));
         visual.update(|window, cx| {
             window.render_frame(cx);

@@ -4,6 +4,7 @@ use crate::components::status_bar::summary::{Category, FOLDERS, SAMPLE, items, s
 use crate::components::tab_strip::{Glyph, glyph_of, name_of};
 use crate::dialogs::tags;
 use crate::explorer::{Explorer, Tab, TabId};
+use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::format::{format_count, format_size, plural};
@@ -133,7 +134,7 @@ pub fn holds(entries: usize, kinds: &[Category]) -> SharedString {
     if bytes > 0 {
         parts.push(crate::kit::ltr_unit(format_size(bytes)).to_string());
     }
-    parts.join(" · ").into()
+    i18n::join(&parts, Separator::Dot).into()
 }
 
 impl Head {

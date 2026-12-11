@@ -171,7 +171,7 @@ fn folders_and_drives_are_named_buttons_and_the_totals_add_up(cx: &mut TestAppCo
     assert_eq!(role_of(&mut visual, "USB Drive (E:)"), Some(Role::Button));
     // The totals count only drives with a size: 500 + 32 of capacity, 200 + 8 free, 324 used (61%).
     let line = format!(
-        "Total: {} used of {} · {} free · 61%",
+        "Total: {} used of {}, {} free, 61%",
         format_size(324),
         format_size(532),
         format_size(208)
@@ -720,6 +720,18 @@ fn the_card_says_starting_then_reading_with_progress(cx: &mut TestAppContext) {
     wait_until(&mut visual, |cx| has(cx, "Indexing C: 25%… · Indexing D:…"));
     assert!(has(&mut visual, "Indexing C: 25%… · Indexing D:…"));
     assert!(!has(&mut visual, "Retry"));
+    // Set apart by the separator the language words, which the pseudo-language marks.
+    glint_model::i18n::speaking(glint_model::i18n::Language::Pseudo, || {
+        visual.update(|window, _| window.refresh());
+        let line = i18n::join(
+            &[
+                crate::t!("Indexing {volume} {percent}%…", volume = "C:", percent = 25),
+                crate::t!("Indexing {volume}…", volume = "D:"),
+            ],
+            i18n::Separator::Dot,
+        );
+        assert!(has(&mut visual, &line), "{line}");
+    });
 }
 
 #[gpui_kit::test]

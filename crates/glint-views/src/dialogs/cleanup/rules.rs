@@ -366,8 +366,7 @@ pub(super) fn summary(kind: Kind, scan: &Scan) -> String {
     if scan.held > 0 {
         parts.push(t!("{files} in use left out", files = plural(scan.held, "file")).to_string());
     }
-    parts.retain(|part| !part.is_empty());
-    parts.join(" · ")
+    i18n::join(&parts, i18n::Separator::Dot)
 }
 
 /// A file entry for an item, to ask what kind of file it is.
@@ -469,5 +468,24 @@ impl Ready {
             lines.extend(group.items.iter().map(|&item| Line::Row { group: g, item }));
         }
         Ready { scan, groups, lines }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Kind, Scan, summary};
+    use glint_model::i18n::{Language, speaking};
+
+    /// The summary's parts are set apart by the separator the language words, not by one written in the code, so the
+    /// pseudo-language marks each joint.
+    #[test]
+    fn the_summarys_parts_are_set_apart_by_the_languages_separator() {
+        let scan = Scan {
+            engine: "fd".into(),
+            elapsed: 12.0,
+            ..Scan::default()
+        };
+        let said = speaking(Language::Pseudo, || summary(Kind::Empty, &scan));
+        assert!(said.starts_with("[[") && said.ends_with(" ·]"), "{said}");
     }
 }

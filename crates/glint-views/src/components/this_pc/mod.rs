@@ -370,12 +370,7 @@ impl ThisPc {
                 let failed = failed
                     .iter()
                     .map(|volume| t!("{volume} couldn't be indexed", volume = volume.clone()));
-                reading
-                    .chain(failed)
-                    .map(|s| s.to_string())
-                    .collect::<Vec<_>>()
-                    .join(" · ")
-                    .into()
+                i18n::join(&reading.chain(failed).collect::<Vec<_>>(), i18n::Separator::Dot).into()
             }
         };
         let lead = if card.busy {
@@ -640,7 +635,11 @@ fn devices_header(totals: Option<model::Totals>, t: &theme::Tokens) -> Div {
         );
         let free = t!("{free} free", free = format_size(totals.free));
         let percent = format!("{}%", totals.percent);
-        let line = format!("{sentence} · {free} · {percent}");
+        // A screen reader hears the facts of one thing, set apart by the language's comma.
+        let line = i18n::join(
+            &[sentence.as_ref(), free.as_ref(), percent.as_str()],
+            i18n::Separator::Comma,
+        );
         row_start()
             .id("this-pc-totals")
             .items_center()
@@ -657,9 +656,13 @@ fn devices_header(totals: Option<model::Totals>, t: &theme::Tokens) -> Div {
             .py(space(1.))
             .text_size(theme::size::XS)
             .text_color(t.muted_foreground)
-            .child(sentence)
-            .child(div().text_color(t.border).child("·"))
-            .child(div().text_color(t.success).child(free))
+            .children(crate::kit::set_apart(
+                [
+                    div().child(sentence).into_any_element(),
+                    div().text_color(t.success).child(free).into_any_element(),
+                ],
+                i18n::Separator::Dot,
+            ))
             .child(
                 div()
                     .rounded(theme::size::RADIUS_SM)

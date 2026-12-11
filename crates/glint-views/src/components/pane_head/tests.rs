@@ -44,6 +44,26 @@ fn go(visual: &mut VisualTestContext, path: &str) {
     visual.run_until_parked();
 }
 
+/// A folder's facts are set apart by the separator the language words, not by one written in the code, so the
+/// pseudo-language marks each joint.
+#[test]
+fn the_facts_are_set_apart_by_the_languages_separator() {
+    use glint_model::file_types::TYPE_GROUPS;
+    use glint_model::format::plural;
+    use glint_model::i18n::{Language, speaking};
+    let kind = |group, count, bytes| Category {
+        group,
+        count,
+        bytes,
+        query: String::new(),
+    };
+    let kinds = [kind(FOLDERS, 2, 0), kind(TYPE_GROUPS.documents, 3, 0)];
+    let (said, folders, files) = speaking(Language::Pseudo, || {
+        (holds(5, &kinds), plural(2, "folder"), plural(3, "file"))
+    });
+    assert_eq!(said.as_ref(), format!("[{folders} · {files} ·]"));
+}
+
 #[gpui_kit::test]
 fn it_names_the_folder_and_counts_what_is_in_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();

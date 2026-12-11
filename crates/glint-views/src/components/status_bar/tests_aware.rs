@@ -902,8 +902,8 @@ fn the_popover_lists_the_files_written_now_newest_first_with_their_size_and_how_
     );
     assert!(has(&mut win, "3 files being written"));
     assert!(
-        has(&mut win, &format!("build.bin: {}, 5 s ago", format_size(2_000)))
-            || has(&mut win, &format!("build.bin: {}, 6 s ago", format_size(2_000)))
+        has(&mut win, &format!("build.bin, {}, 5 s ago", format_size(2_000)))
+            || has(&mut win, &format!("build.bin, {}, 6 s ago", format_size(2_000)))
     );
     // Pressing the chip again, or Escape, closes it.
     press(&mut win, "escape");
@@ -938,7 +938,7 @@ fn the_popover_looks_again_while_it_is_open_and_shows_what_windows_says_of_a_gro
         "the size as it grows"
     );
     assert!(win.bar.read_with(&win.visual, |bar, _| bar.feed.items[0].growing));
-    assert!(has(&mut win, &format!("log.txt: {}, just now", format_size(8_000))));
+    assert!(has(&mut win, &format!("log.txt, {}, just now", format_size(8_000))));
     // Closed, nothing looks any more.
     press(&mut win, "escape");
     assert!(win.bar.read_with(&win.visual, |bar, _| bar.feed.poll.is_none()));
