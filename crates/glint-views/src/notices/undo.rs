@@ -2,23 +2,40 @@
 //! the slow-work notice while it runs, and the Undo command of the menus, the palette and the batch rename dialog.
 //! Each kind of step has a whole sentence of its own in each, so a language words it as its grammar needs.
 
-use super::items;
 use crate::explorer::UndoWhat;
 use crate::t;
-use glint_model::format::plural;
+use glint_model::format::plural_sentence;
 use gpui_kit::SharedString;
 
 /// The notice once Ctrl+Z has taken the step back: "Undid the move of 3 items".
 #[must_use]
-// For translators: said once Undo (Ctrl+Z) has taken back what was done. {what} is a count such as "3 items", {name}
-// a file's or folder's name.
+// For translators: said once Undo (Ctrl+Z) has taken back what was done. {n} is a count of items or files, {name} a
+// file's or folder's name.
 pub fn undid(what: &UndoWhat) -> SharedString {
     match what {
-        UndoWhat::Copy(n) => t!("Undid the copy of {what}", what = items(*n)),
-        UndoWhat::Move(n) => t!("Undid the move of {what}", what = items(*n)),
-        UndoWhat::Sync(n) => t!("Undid the sync of {what}", what = items(*n)),
-        UndoWhat::Restore(n) => t!("Undid the restore of {what}", what = items(*n)),
-        UndoWhat::Delete(n) => t!("Undid the deletion of {what}", what = items(*n)),
+        UndoWhat::Copy(n) => {
+            plural_sentence(*n, "Undid the copy of {n} item", "Undid the copy of {n} items", &[]).into()
+        }
+        UndoWhat::Move(n) => {
+            plural_sentence(*n, "Undid the move of {n} item", "Undid the move of {n} items", &[]).into()
+        }
+        UndoWhat::Sync(n) => {
+            plural_sentence(*n, "Undid the sync of {n} item", "Undid the sync of {n} items", &[]).into()
+        }
+        UndoWhat::Restore(n) => plural_sentence(
+            *n,
+            "Undid the restore of {n} item",
+            "Undid the restore of {n} items",
+            &[],
+        )
+        .into(),
+        UndoWhat::Delete(n) => plural_sentence(
+            *n,
+            "Undid the deletion of {n} item",
+            "Undid the deletion of {n} items",
+            &[],
+        )
+        .into(),
         UndoWhat::Rename(name) => t!("Undid the rename to “{name}”", name = name),
         UndoWhat::Paste(name) => t!("Undid the paste of “{name}”", name = name),
         UndoWhat::NewFolder(name) => t!("Undid the new folder “{name}”", name = name),
@@ -26,28 +43,80 @@ pub fn undid(what: &UndoWhat) -> SharedString {
         UndoWhat::Link(name) => t!("Undid the link “{name}”", name = name),
         UndoWhat::Extract(name) => t!("Undid the extraction of “{name}”", name = name),
         UndoWhat::Compress(name) => t!("Undid the compression into “{name}”", name = name),
-        UndoWhat::ConvertToUtf8(n) => t!("Undid the conversion of {files} to UTF-8", files = plural(*n, "file")),
-        UndoWhat::BatchRename(n) => t!("Undid the rename of {what}", what = items(*n)),
-        UndoWhat::Label(n) => t!("Undid the label of {what}", what = items(*n)),
-        UndoWhat::Tags(n) => t!("Undid the tags of {what}", what = items(*n)),
-        UndoWhat::Comment(n) => t!("Undid the comment of {what}", what = items(*n)),
-        UndoWhat::Marks(n) => t!("Undid the marks of {what}", what = items(*n)),
-        UndoWhat::Import(n) => t!("Undid the import of {what}", what = items(*n)),
+        UndoWhat::ConvertToUtf8(n) => plural_sentence(
+            *n,
+            "Undid the conversion of {n} file to UTF-8",
+            "Undid the conversion of {n} files to UTF-8",
+            &[],
+        )
+        .into(),
+        UndoWhat::BatchRename(n) => {
+            plural_sentence(*n, "Undid the rename of {n} item", "Undid the rename of {n} items", &[]).into()
+        }
+        UndoWhat::Label(n) => {
+            plural_sentence(*n, "Undid the label of {n} item", "Undid the label of {n} items", &[]).into()
+        }
+        UndoWhat::Tags(n) => {
+            plural_sentence(*n, "Undid the tags of {n} item", "Undid the tags of {n} items", &[]).into()
+        }
+        UndoWhat::Comment(n) => plural_sentence(
+            *n,
+            "Undid the comment of {n} item",
+            "Undid the comment of {n} items",
+            &[],
+        )
+        .into(),
+        UndoWhat::Marks(n) => {
+            plural_sentence(*n, "Undid the marks of {n} item", "Undid the marks of {n} items", &[]).into()
+        }
+        UndoWhat::Import(n) => {
+            plural_sentence(*n, "Undid the import of {n} item", "Undid the import of {n} items", &[]).into()
+        }
         UndoWhat::ImportLabels => t!("Undid the import of labels"),
     }
 }
 
 /// The title of the notice that says why Ctrl+Z couldn't take the step back: "Couldn't undo the move of 3 items".
 #[must_use]
-// For translators: the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {what} is a count such
-// as "3 items", {name} a file's or folder's name.
+// For translators: the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {n} is a count of
+// items or files, {name} a file's or folder's name.
 pub fn failed(what: &UndoWhat) -> SharedString {
     match what {
-        UndoWhat::Copy(n) => t!("Couldn't undo the copy of {what}", what = items(*n)),
-        UndoWhat::Move(n) => t!("Couldn't undo the move of {what}", what = items(*n)),
-        UndoWhat::Sync(n) => t!("Couldn't undo the sync of {what}", what = items(*n)),
-        UndoWhat::Restore(n) => t!("Couldn't undo the restore of {what}", what = items(*n)),
-        UndoWhat::Delete(n) => t!("Couldn't undo the deletion of {what}", what = items(*n)),
+        UndoWhat::Copy(n) => plural_sentence(
+            *n,
+            "Couldn't undo the copy of {n} item",
+            "Couldn't undo the copy of {n} items",
+            &[],
+        )
+        .into(),
+        UndoWhat::Move(n) => plural_sentence(
+            *n,
+            "Couldn't undo the move of {n} item",
+            "Couldn't undo the move of {n} items",
+            &[],
+        )
+        .into(),
+        UndoWhat::Sync(n) => plural_sentence(
+            *n,
+            "Couldn't undo the sync of {n} item",
+            "Couldn't undo the sync of {n} items",
+            &[],
+        )
+        .into(),
+        UndoWhat::Restore(n) => plural_sentence(
+            *n,
+            "Couldn't undo the restore of {n} item",
+            "Couldn't undo the restore of {n} items",
+            &[],
+        )
+        .into(),
+        UndoWhat::Delete(n) => plural_sentence(
+            *n,
+            "Couldn't undo the deletion of {n} item",
+            "Couldn't undo the deletion of {n} items",
+            &[],
+        )
+        .into(),
         UndoWhat::Rename(name) => t!("Couldn't undo the rename to “{name}”", name = name),
         UndoWhat::Paste(name) => t!("Couldn't undo the paste of “{name}”", name = name),
         UndoWhat::NewFolder(name) => t!("Couldn't undo the new folder “{name}”", name = name),
@@ -55,31 +124,100 @@ pub fn failed(what: &UndoWhat) -> SharedString {
         UndoWhat::Link(name) => t!("Couldn't undo the link “{name}”", name = name),
         UndoWhat::Extract(name) => t!("Couldn't undo the extraction of “{name}”", name = name),
         UndoWhat::Compress(name) => t!("Couldn't undo the compression into “{name}”", name = name),
-        UndoWhat::ConvertToUtf8(n) => t!(
-            "Couldn't undo the conversion of {files} to UTF-8",
-            files = plural(*n, "file")
-        ),
-        UndoWhat::BatchRename(n) => t!("Couldn't undo the rename of {what}", what = items(*n)),
-        UndoWhat::Label(n) => t!("Couldn't undo the label of {what}", what = items(*n)),
-        UndoWhat::Tags(n) => t!("Couldn't undo the tags of {what}", what = items(*n)),
-        UndoWhat::Comment(n) => t!("Couldn't undo the comment of {what}", what = items(*n)),
-        UndoWhat::Marks(n) => t!("Couldn't undo the marks of {what}", what = items(*n)),
-        UndoWhat::Import(n) => t!("Couldn't undo the import of {what}", what = items(*n)),
+        UndoWhat::ConvertToUtf8(n) => plural_sentence(
+            *n,
+            "Couldn't undo the conversion of {n} file to UTF-8",
+            "Couldn't undo the conversion of {n} files to UTF-8",
+            &[],
+        )
+        .into(),
+        UndoWhat::BatchRename(n) => plural_sentence(
+            *n,
+            "Couldn't undo the rename of {n} item",
+            "Couldn't undo the rename of {n} items",
+            &[],
+        )
+        .into(),
+        UndoWhat::Label(n) => plural_sentence(
+            *n,
+            "Couldn't undo the label of {n} item",
+            "Couldn't undo the label of {n} items",
+            &[],
+        )
+        .into(),
+        UndoWhat::Tags(n) => plural_sentence(
+            *n,
+            "Couldn't undo the tags of {n} item",
+            "Couldn't undo the tags of {n} items",
+            &[],
+        )
+        .into(),
+        UndoWhat::Comment(n) => plural_sentence(
+            *n,
+            "Couldn't undo the comment of {n} item",
+            "Couldn't undo the comment of {n} items",
+            &[],
+        )
+        .into(),
+        UndoWhat::Marks(n) => plural_sentence(
+            *n,
+            "Couldn't undo the marks of {n} item",
+            "Couldn't undo the marks of {n} items",
+            &[],
+        )
+        .into(),
+        UndoWhat::Import(n) => plural_sentence(
+            *n,
+            "Couldn't undo the import of {n} item",
+            "Couldn't undo the import of {n} items",
+            &[],
+        )
+        .into(),
         UndoWhat::ImportLabels => t!("Couldn't undo the import of labels"),
     }
 }
 
 /// The slow-work notice while Ctrl+Z takes the step back: "Undoing the move of 3 items…".
 #[must_use]
-// For translators: shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {what} is a count
-// such as "3 items", {name} a file's or folder's name.
+// For translators: shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {n} is a count of
+// items or files, {name} a file's or folder's name.
 pub fn undoing(what: &UndoWhat) -> SharedString {
     match what {
-        UndoWhat::Copy(n) => t!("Undoing the copy of {what}…", what = items(*n)),
-        UndoWhat::Move(n) => t!("Undoing the move of {what}…", what = items(*n)),
-        UndoWhat::Sync(n) => t!("Undoing the sync of {what}…", what = items(*n)),
-        UndoWhat::Restore(n) => t!("Undoing the restore of {what}…", what = items(*n)),
-        UndoWhat::Delete(n) => t!("Undoing the deletion of {what}…", what = items(*n)),
+        UndoWhat::Copy(n) => plural_sentence(
+            *n,
+            "Undoing the copy of {n} item…",
+            "Undoing the copy of {n} items…",
+            &[],
+        )
+        .into(),
+        UndoWhat::Move(n) => plural_sentence(
+            *n,
+            "Undoing the move of {n} item…",
+            "Undoing the move of {n} items…",
+            &[],
+        )
+        .into(),
+        UndoWhat::Sync(n) => plural_sentence(
+            *n,
+            "Undoing the sync of {n} item…",
+            "Undoing the sync of {n} items…",
+            &[],
+        )
+        .into(),
+        UndoWhat::Restore(n) => plural_sentence(
+            *n,
+            "Undoing the restore of {n} item…",
+            "Undoing the restore of {n} items…",
+            &[],
+        )
+        .into(),
+        UndoWhat::Delete(n) => plural_sentence(
+            *n,
+            "Undoing the deletion of {n} item…",
+            "Undoing the deletion of {n} items…",
+            &[],
+        )
+        .into(),
         UndoWhat::Rename(name) => t!("Undoing the rename to “{name}”…", name = name),
         UndoWhat::Paste(name) => t!("Undoing the paste of “{name}”…", name = name),
         UndoWhat::NewFolder(name) => t!("Undoing the new folder “{name}”…", name = name),
@@ -87,16 +225,55 @@ pub fn undoing(what: &UndoWhat) -> SharedString {
         UndoWhat::Link(name) => t!("Undoing the link “{name}”…", name = name),
         UndoWhat::Extract(name) => t!("Undoing the extraction of “{name}”…", name = name),
         UndoWhat::Compress(name) => t!("Undoing the compression into “{name}”…", name = name),
-        UndoWhat::ConvertToUtf8(n) => t!(
-            "Undoing the conversion of {files} to UTF-8…",
-            files = plural(*n, "file")
-        ),
-        UndoWhat::BatchRename(n) => t!("Undoing the rename of {what}…", what = items(*n)),
-        UndoWhat::Label(n) => t!("Undoing the label of {what}…", what = items(*n)),
-        UndoWhat::Tags(n) => t!("Undoing the tags of {what}…", what = items(*n)),
-        UndoWhat::Comment(n) => t!("Undoing the comment of {what}…", what = items(*n)),
-        UndoWhat::Marks(n) => t!("Undoing the marks of {what}…", what = items(*n)),
-        UndoWhat::Import(n) => t!("Undoing the import of {what}…", what = items(*n)),
+        UndoWhat::ConvertToUtf8(n) => plural_sentence(
+            *n,
+            "Undoing the conversion of {n} file to UTF-8…",
+            "Undoing the conversion of {n} files to UTF-8…",
+            &[],
+        )
+        .into(),
+        UndoWhat::BatchRename(n) => plural_sentence(
+            *n,
+            "Undoing the rename of {n} item…",
+            "Undoing the rename of {n} items…",
+            &[],
+        )
+        .into(),
+        UndoWhat::Label(n) => plural_sentence(
+            *n,
+            "Undoing the label of {n} item…",
+            "Undoing the label of {n} items…",
+            &[],
+        )
+        .into(),
+        UndoWhat::Tags(n) => plural_sentence(
+            *n,
+            "Undoing the tags of {n} item…",
+            "Undoing the tags of {n} items…",
+            &[],
+        )
+        .into(),
+        UndoWhat::Comment(n) => plural_sentence(
+            *n,
+            "Undoing the comment of {n} item…",
+            "Undoing the comment of {n} items…",
+            &[],
+        )
+        .into(),
+        UndoWhat::Marks(n) => plural_sentence(
+            *n,
+            "Undoing the marks of {n} item…",
+            "Undoing the marks of {n} items…",
+            &[],
+        )
+        .into(),
+        UndoWhat::Import(n) => plural_sentence(
+            *n,
+            "Undoing the import of {n} item…",
+            "Undoing the import of {n} items…",
+            &[],
+        )
+        .into(),
         UndoWhat::ImportLabels => t!("Undoing the import of labels…"),
     }
 }
@@ -104,15 +281,23 @@ pub fn undoing(what: &UndoWhat) -> SharedString {
 /// The Undo command that takes the step back, as the menus, the palette and the batch rename dialog name it: "Undo
 /// the move of 3 items".
 #[must_use]
-// For translators: a command that takes back what was done (Ctrl+Z). {what} is a count such as "3 items", {name} a
+// For translators: a command that takes back what was done (Ctrl+Z). {n} is a count of items or files, {name} a
 // file's or folder's name.
 pub fn command(what: &UndoWhat) -> SharedString {
     match what {
-        UndoWhat::Copy(n) => t!("Undo the copy of {what}", what = items(*n)),
-        UndoWhat::Move(n) => t!("Undo the move of {what}", what = items(*n)),
-        UndoWhat::Sync(n) => t!("Undo the sync of {what}", what = items(*n)),
-        UndoWhat::Restore(n) => t!("Undo the restore of {what}", what = items(*n)),
-        UndoWhat::Delete(n) => t!("Undo the deletion of {what}", what = items(*n)),
+        UndoWhat::Copy(n) => plural_sentence(*n, "Undo the copy of {n} item", "Undo the copy of {n} items", &[]).into(),
+        UndoWhat::Move(n) => plural_sentence(*n, "Undo the move of {n} item", "Undo the move of {n} items", &[]).into(),
+        UndoWhat::Sync(n) => plural_sentence(*n, "Undo the sync of {n} item", "Undo the sync of {n} items", &[]).into(),
+        UndoWhat::Restore(n) => {
+            plural_sentence(*n, "Undo the restore of {n} item", "Undo the restore of {n} items", &[]).into()
+        }
+        UndoWhat::Delete(n) => plural_sentence(
+            *n,
+            "Undo the deletion of {n} item",
+            "Undo the deletion of {n} items",
+            &[],
+        )
+        .into(),
         UndoWhat::Rename(name) => t!("Undo the rename to “{name}”", name = name),
         UndoWhat::Paste(name) => t!("Undo the paste of “{name}”", name = name),
         UndoWhat::NewFolder(name) => t!("Undo the new folder “{name}”", name = name),
@@ -120,13 +305,29 @@ pub fn command(what: &UndoWhat) -> SharedString {
         UndoWhat::Link(name) => t!("Undo the link “{name}”", name = name),
         UndoWhat::Extract(name) => t!("Undo the extraction of “{name}”", name = name),
         UndoWhat::Compress(name) => t!("Undo the compression into “{name}”", name = name),
-        UndoWhat::ConvertToUtf8(n) => t!("Undo the conversion of {files} to UTF-8", files = plural(*n, "file")),
-        UndoWhat::BatchRename(n) => t!("Undo the rename of {what}", what = items(*n)),
-        UndoWhat::Label(n) => t!("Undo the label of {what}", what = items(*n)),
-        UndoWhat::Tags(n) => t!("Undo the tags of {what}", what = items(*n)),
-        UndoWhat::Comment(n) => t!("Undo the comment of {what}", what = items(*n)),
-        UndoWhat::Marks(n) => t!("Undo the marks of {what}", what = items(*n)),
-        UndoWhat::Import(n) => t!("Undo the import of {what}", what = items(*n)),
+        UndoWhat::ConvertToUtf8(n) => plural_sentence(
+            *n,
+            "Undo the conversion of {n} file to UTF-8",
+            "Undo the conversion of {n} files to UTF-8",
+            &[],
+        )
+        .into(),
+        UndoWhat::BatchRename(n) => {
+            plural_sentence(*n, "Undo the rename of {n} item", "Undo the rename of {n} items", &[]).into()
+        }
+        UndoWhat::Label(n) => {
+            plural_sentence(*n, "Undo the label of {n} item", "Undo the label of {n} items", &[]).into()
+        }
+        UndoWhat::Tags(n) => plural_sentence(*n, "Undo the tags of {n} item", "Undo the tags of {n} items", &[]).into(),
+        UndoWhat::Comment(n) => {
+            plural_sentence(*n, "Undo the comment of {n} item", "Undo the comment of {n} items", &[]).into()
+        }
+        UndoWhat::Marks(n) => {
+            plural_sentence(*n, "Undo the marks of {n} item", "Undo the marks of {n} items", &[]).into()
+        }
+        UndoWhat::Import(n) => {
+            plural_sentence(*n, "Undo the import of {n} item", "Undo the import of {n} items", &[]).into()
+        }
         UndoWhat::ImportLabels => t!("Undo the import of labels"),
     }
 }
