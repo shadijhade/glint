@@ -22,7 +22,9 @@ use crate::fsx::{Unreported, unreported};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::said;
 use glint_model::english;
+use glint_model::format::plural;
 use glint_model::i18n;
+use glint_model::num::usize_from_u64;
 use glint_win::job_objects::Job;
 
 const WORKER_ARG: &str = "--data-worker";
@@ -33,6 +35,11 @@ const MAX_VALUES: usize = 100_000;
 const MAX_OUTPUT: usize = 64 << 20;
 const DEADLINE: Duration = Duration::from_secs(10);
 const MEMORY: usize = 1 << 30;
+
+/// `time` as a count of whole seconds in the interface's language, in the form the language has for that count.
+fn seconds(time: Duration) -> String {
+    plural(usize_from_u64(time.as_secs()), "second")
+}
 
 /// Why a file or a filter over it gave no values, said in the interface's language with jaq's words in it as jaq
 /// gives them. The worker writes its error's text to its standard error, in the language it was asked in.
@@ -82,7 +89,7 @@ pub enum Error {
     /// The filter ran out of time.
     #[error(
         "{}",
-        said(english!("The filter was stopped after {seconds} seconds."), &[("seconds", &DEADLINE.as_secs().to_string())])
+        said(english!("The filter was stopped after {time}."), &[("time", &seconds(DEADLINE))])
     )]
     TooSlow,
     /// The `jaq` tool can't be run.
@@ -571,6 +578,19 @@ mod tests {
         }
         assert!(said[4].contains("expected value at line 1 column 2"), "{}", said[4]);
         assert_eq!(speaking(Language::Pseudo, || Error::Stopped.to_string()), "cancelled");
+    }
+
+    /// A filter stopped for taking too long counts the seconds it had through the language's forms for a count, not
+    /// with an English plural written in the sentence, so the pseudo-language words the count apart from it.
+    #[test]
+    fn a_slow_filter_counts_its_seconds_in_the_languages_forms() {
+        use glint_model::i18n::{Language, speaking};
+        let (said, ten) = speaking(Language::Pseudo, || (Error::TooSlow.to_string(), plural(10, "second")));
+        assert!(said.contains(&ten), "{said}");
+        assert_eq!(
+            speaking(Language::En, || Error::TooSlow.to_string()),
+            "The filter was stopped after 10 seconds."
+        );
     }
 
     /// The worker is a process of its own: it says why a file can't be read in the language it is asked in, which
