@@ -1,5 +1,5 @@
 //! Applying an import's plan: in batches through the homes, the befores in a journal (`imports\<time>.jsonl` in
-//! Glint's data folder, see [`Journal`]) and in the report; what was applied remembered item by item
+//! Glint's data folder, see `Journal`) and in the report; what was applied remembered item by item
 //! (`xyplorer.json`), which is what running an import twice and following XYplorer compare with.
 //!
 //! `xyplorer.json`: `{"version":1,"sources":{"<source path, lower case>":{"path","modified"(ms),"size",

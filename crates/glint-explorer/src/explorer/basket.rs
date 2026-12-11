@@ -104,8 +104,8 @@ impl Explorer {
     }
 
     /// "Move here" and "Copy here": what the basket holds goes into the folder shown, through the copy queue. A move
-    /// takes each item out of the basket once the queue says it arrived ([`Explorer::basket_moved`]), so what fails or
-    /// is cancelled stays. A copy keeps them for the next folder, and so does a move the queue won't take, which is
+    /// takes each item out of the basket once the queue says it arrived (`basket_moved`), so what fails or is
+    /// cancelled stays. A copy keeps them for the next folder, and so does a move the queue won't take, which is
     /// said.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn basket_to_here(&mut self, kind: JobKind, cx: &mut Context<Self>) -> Task<()> {

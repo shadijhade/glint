@@ -44,7 +44,7 @@ impl Updater {
         }
     }
 
-    /// Asks what quitting asks, and on yes starts the setup program (or Scoop). On no it stays [`Install::Ready`]:
+    /// Asks what quitting asks, and on yes starts the setup program (or Scoop). On no it stays [`Install::Ready`](super::Install::Ready):
     /// Install asks again without downloading again. A newer version found before the answer waits for the next
     /// look ([`Updater::takes_place`]).
     pub(super) fn go_ahead(&mut self, relaunch: Relaunch, cx: &mut Context<Self>) {

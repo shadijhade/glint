@@ -124,7 +124,7 @@ impl Updater {
     }
 
     /// Clears away what the offer `old` left: its download may no longer write, and its part, its checked file and
-    /// `ready.json` are removed on a background thread, before any later download starts ([`Tickets`]).
+    /// `ready.json` are removed on a background thread, before any later download starts ([`Tickets`](crate::updater::files::Tickets)).
     fn withdraw(&self, old: &Offered, cx: &mut Context<Self>) {
         if let Some(installer) = &old.available.installer {
             let name = file_name(&installer.url);
