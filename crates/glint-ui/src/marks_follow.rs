@@ -26,7 +26,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 /// Not asked again within this long of the last answer (coming to the front twice is not two questions).
-pub(crate) const QUIET: Duration = Duration::from_secs(5);
+const QUIET: Duration = Duration::from_secs(5);
 
 /// Why "did the followed `tag.dat` change?" got no answer.
 #[derive(Debug, thiserror::Error)]
