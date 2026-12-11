@@ -71,7 +71,13 @@ first drafts: corrections from people who speak them are welcome.
 - **Counted words come in whole.** `{what}`, `{items}`, `{files}` and the like arrive already worded for their
   number ("3 Elemente", "عنصران", "3 个项目"), so build the sentence around them as they are. German can't put them
   where the noun would change its case, as after "von" ("von 3 Elementen"): put them after a colon ("Kopieren
-  rückgängig gemacht: {what}"), or use "für".
+  rückgängig gemacht: {what}"), or use "für". Arabic can't put them right after a noun or a preposition, where two
+  would need the genitive ("عنصرين"): name what's counted and give the count in brackets ("علامات العناصر
+  ({what})"), or make the count the subject of a passive verb ("نُقل {what} إلى «{dest}»").
+- **Arabic menu paths step with "←"** ("الإعدادات ← الأدوات"): between Arabic words, "→" points back to where the
+  path starts.
+- **The joins are punctuation.** "{line}, {part}", "{line} · {part}", "{line} {part}" and "{line} / {part}" set
+  the parts of one line side by side. Give them your language's marks, as Arabic's "{line}، {part}".
 
 ## In the code
 
