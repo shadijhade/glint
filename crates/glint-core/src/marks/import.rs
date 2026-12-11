@@ -373,6 +373,8 @@ fn join_up(base: &Path, rel: &str) -> String {
             ".." => {
                 out.pop();
             }
+            // A drive or a server would replace the base, and a folder can't be named like one.
+            p if matches!(Path::new(p).components().next(), Some(std::path::Component::Prefix(_))) => {}
             p => out.push(p),
         }
     }
@@ -821,6 +823,7 @@ mod tests {
     use crate::marks::testing::{fixture, put};
     use glint_model::marks::Export;
     use glint_model::marks::lines::{Line, write_export};
+    use proptest::prelude::*;
     use std::fmt::Write as _;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -1404,5 +1407,115 @@ mod tests {
         );
         assert_eq!(p.items.iter().filter(|i| i.at == At::Here).count(), 10_000);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Text as a `tag.dat` may give a path: separators, drives, servers, ways up, `?:`, a volume serial and its colon,
+    /// a NUL, and letters of one to four bytes.
+    fn any_raw_path() -> impl Strategy<Value = String> {
+        const PIECES: &[&str] = &[
+            r"\",
+            "/",
+            ":",
+            "?:",
+            "..",
+            ".",
+            r"C:\",
+            "d:",
+            r"\\",
+            r"\\?\",
+            r"\\server\share\",
+            "1A2B3C4D:",
+            "公司",
+            "😀",
+            "é",
+            " ",
+            "\0",
+        ];
+        let piece = prop_oneof![
+            3 => "[a-zA-Z0-9]{1,3}",
+            4 => prop::sample::select(PIECES).prop_map(str::to_string),
+        ];
+        prop::collection::vec(piece, 0..10).prop_map(|pieces| pieces.concat())
+    }
+
+    /// A folder on a drive, as XYplorer's own folder or a source's folder is.
+    fn any_folder() -> impl Strategy<Value = PathBuf> {
+        ("[A-Z]", prop::collection::vec("[a-z公😀]{1,6}", 0..4)).prop_map(|(letter, names)| {
+            let mut folder = PathBuf::from(format!(r"{letter}:\"));
+            folder.extend(names);
+            folder
+        })
+    }
+
+    proptest! {
+        #[test]
+        fn any_text_is_made_a_whole_path_or_kept_as_written(
+            raw in any_raw_path(),
+            storage in 0u32..6,
+            folder in prop::option::of(any_folder()),
+            base in prop::option::of(any_folder()),
+        ) {
+            // No drives to look on, and a drive for every other serial: nothing is read.
+            let env = Env {
+                cap: XY_MAX_BYTES,
+                base_of: &|_| None,
+                serial_root: &|serial| (serial % 2 == 0).then(|| r"E:\".to_string()),
+                history: &no_history,
+            };
+            let c = Ctx { storage, folder: folder.clone(), base, drives: Vec::new(), env: &env };
+            match whole(&raw, &c) {
+                Made::Path(path) => {
+                    prop_assert!(!path.is_empty());
+                    // A path in the source's folder stays in it.
+                    if storage == 3 {
+                        prop_assert!(folder.is_some_and(|f| Path::new(&path).starts_with(f)), "{}", path);
+                    }
+                }
+                Made::Away(text) | Made::Missing(text) | Made::Unresolved(text) => prop_assert_eq!(text, raw),
+            }
+        }
+
+        #[test]
+        fn a_path_joined_up_from_a_folder_stays_on_its_drive(base in any_folder(), rel in any_raw_path()) {
+            let root: PathBuf = base.components().take(2).collect();
+            let joined = join_up(&base, &rel);
+            prop_assert!(Path::new(&joined).starts_with(&root), "{} from {:?}", joined, rel);
+        }
+
+        #[test]
+        fn a_root_is_a_drive_or_a_share(path in any_raw_path()) {
+            if let Some(root) = root_of(&path) {
+                let drive = matches!(root.as_bytes(), [letter, b':', b'\\'] if letter.is_ascii_uppercase());
+                let share = root
+                    .strip_prefix(r"\\")
+                    .and_then(|rest| rest.strip_suffix('\\'))
+                    .and_then(|rest| rest.split_once('\\'))
+                    .is_some_and(|(server, share)| {
+                        let good = |part: &str| !part.is_empty() && !part.contains(['\\', '/']);
+                        good(server) && good(share)
+                    });
+                prop_assert!(drive || share, "{}", root);
+            }
+        }
+
+        #[test]
+        fn a_path_on_a_drive_or_a_share_has_its_root(
+            letter in "[a-zA-Z]",
+            server in "[a-z0-9]{1,8}",
+            share in r"[a-z0-9]{1,8}\$?",
+            rest in any_raw_path(),
+        ) {
+            let drive = Some(format!(r"{}:\", letter.to_ascii_uppercase()));
+            prop_assert_eq!(&root_of(&format!("{letter}:{rest}")), &drive);
+            prop_assert_eq!(&root_of(&format!(r"\\?\{letter}:{rest}")), &drive);
+            prop_assert_eq!(root_of(&format!(r"\\{server}\{share}\{rest}")), Some(format!(r"\\{server}\{share}\")));
+        }
+    }
+
+    #[test]
+    fn joining_up_past_the_root_never_leaves_the_drive() {
+        // A part that names a drive would replace the base, as `PathBuf::push` does.
+        assert_eq!(join_up(Path::new(r"A:\folder"), r"..\..\..\C:\x"), r"A:\x");
+        assert_eq!(join_up(Path::new(r"A:\"), r"C:\"), r"A:\");
     }
 }
