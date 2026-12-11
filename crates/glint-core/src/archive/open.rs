@@ -170,6 +170,12 @@ pub(super) fn enter(parent: &Arc<Opened>, node: u32) -> Result<(Arc<Opened>, boo
     })
 }
 
+/// Whether `path` is `key` or inside it. A prefix only counts at a folder boundary, so
+/// `c:\a.zip` doesn't match `c:\a.zip2\x`; both are lowercase, and `/` separates too.
+fn under(path: &str, key: &str) -> bool {
+    path == key || path.strip_prefix(key).is_some_and(|rest| rest.starts_with(['\\', '/']))
+}
+
 /// How far the first read of an archive has come.
 #[derive(Clone, Debug)]
 pub struct ReadProgress {
@@ -190,7 +196,7 @@ pub fn archive_progress(path: &str) -> Option<ReadProgress> {
     state
         .scans
         .iter()
-        .find(|(key, _)| path.starts_with(key.as_str()))
+        .find(|(key, _)| under(&path, key))
         .map(|(_, (archive, scan))| ReadProgress {
             path: archive.clone(),
             done: scan.done.load(Ordering::Relaxed),
@@ -202,8 +208,33 @@ pub fn archive_progress(path: &str) -> Option<ReadProgress> {
 pub fn cancel_archive_read(path: &str) {
     let path = path.to_lowercase();
     for (key, (_, scan)) in &state().scans {
-        if path.starts_with(key.as_str()) {
+        if under(&path, key) {
             scan.stop.store(true, Ordering::SeqCst);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_path_matches_an_archive_only_at_a_folder_boundary() {
+        let key = "c:\\x\\big.tar.gz";
+        let scan = Arc::new(stream::Scan::new(10));
+        state()
+            .scans
+            .insert(key.to_string(), ("C:\\x\\big.tar.gz".to_string(), scan.clone()));
+        // Inside the archive, in any case, and with either separator.
+        assert!(archive_progress("C:\\x\\big.tar.gz\\inner\\x.txt").is_some());
+        assert!(archive_progress("c:\\X\\BIG.TAR.GZ/sub").is_some());
+        assert!(archive_progress("c:\\X\\BIG.TAR.GZ").is_some());
+        // A different archive whose name begins with the same text.
+        assert!(archive_progress("C:\\x\\big.tar.gz2\\x.txt").is_none());
+        cancel_archive_read("C:\\x\\big.tar.gz2\\x.txt");
+        assert!(!scan.stop.load(Ordering::SeqCst));
+        cancel_archive_read("C:\\x\\big.tar.gz/sub");
+        assert!(scan.stop.load(Ordering::SeqCst));
+        state().scans.remove(key);
     }
 }
