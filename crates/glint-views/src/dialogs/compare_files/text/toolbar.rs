@@ -112,7 +112,7 @@ impl TextPane {
             .child(Self::engine_info(analysis))
             .children(install)
             .child(self.filters(t, cx))
-            .child(self.option_buttons(options, with_difftastic))
+            .child(self.option_buttons(options, analysis.compare.engine, with_difftastic))
             .child(div().flex_1())
             .child(self.change_nav(blocks, cx))
     }
@@ -233,8 +233,14 @@ impl TextPane {
             )
     }
 
-    /// The whitespace, case and AST switches.
-    pub(super) fn option_buttons(&self, options: CompareOptions, with_difftastic: bool) -> impl IntoElement + use<> {
+    /// The whitespace, case and AST switches. `engine` is the comparison the files got, which says whether
+    /// Difftastic ran (the whitespace and case options run the line engine instead).
+    pub(super) fn option_buttons(
+        &self,
+        options: CompareOptions,
+        engine: Option<TextEngine>,
+        with_difftastic: bool,
+    ) -> impl IntoElement + use<> {
         let (ws_label, ws_tip, ws_next) = match options.ignore_whitespace {
             IgnoreWhitespace::None => (
                 t!("WS: Exact"),
@@ -290,15 +296,12 @@ impl TextPane {
                     );
                 });
             });
-        let structural =
-            !options.line_mode && options.ignore_whitespace == IgnoreWhitespace::None && !options.ignore_case;
+        // The switch is on only when Difftastic compared the files: the whitespace and case options run the
+        // line engine, whatever the switch says.
+        let structural = engine == Some(TextEngine::Difftastic);
         let model_entity = self.model.clone();
         let ast = with_difftastic.then(|| {
-            let tip = if options.line_mode {
-                t!("Using line-by-line diff (click for Difftastic structural diff)")
-            } else {
-                t!("Using Difftastic structural diff (click for line-by-line diff)")
-            };
+            let tip = super::ast_tip(engine);
             Button::new("compare-ast")
                 .ghost()
                 .xsmall()

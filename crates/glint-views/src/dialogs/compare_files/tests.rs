@@ -771,6 +771,23 @@ fn going_to_a_match_shows_it_through_a_fold_or_a_filter(cx: &mut TestAppContext)
     drop(pane);
 }
 
+#[test]
+fn the_ast_switch_names_the_engine_that_compared_the_files() {
+    use super::text::ast_tip;
+    assert_eq!(
+        ast_tip(Some(TextEngine::Difftastic)).as_str(),
+        "Using Difftastic structural diff (click for line-by-line diff)"
+    );
+    assert_eq!(
+        ast_tip(Some(TextEngine::Lines)).as_str(),
+        "Using line-by-line diff (click for Difftastic structural diff)"
+    );
+    assert_eq!(
+        ast_tip(None).as_str(),
+        "Using line-by-line diff (click for Difftastic structural diff)"
+    );
+}
+
 #[gpui_kit::test]
 fn whitespace_and_case_options_compare_again(cx: &mut TestAppContext) {
     // WS: Exact -> Trim -> Ignore -> Exact (the button is named by what a click does).

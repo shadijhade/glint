@@ -4,6 +4,7 @@ use super::analysis::{Analysis, ChangeBlock, Item, RowFilter, matching_rows, vis
 use crate::components::settings::tools::Tools;
 use crate::kit::prelude::*;
 use crate::{t, theme};
+use glint_core::filediff::TextEngine;
 use gpui_kit::base::actions::Cancel;
 use gpui_kit::{Bounds, ScrollStrategy, UniformListScrollHandle};
 use std::cell::Cell;
@@ -20,6 +21,15 @@ mod toolbar;
 
 pub(super) use helpers::{pill, side_tone};
 pub(super) use model::{State, TextEvent, TextModel};
+
+/// What the AST switch says it is doing, from the engine that compared the files.
+pub(super) fn ast_tip(engine: Option<TextEngine>) -> SharedString {
+    if engine == Some(TextEngine::Difftastic) {
+        t!("Using Difftastic structural diff (click for line-by-line diff)")
+    } else {
+        t!("Using line-by-line diff (click for Difftastic structural diff)")
+    }
+}
 
 /// What the text pane asks of the dialog around it.
 #[derive(Clone, Debug, PartialEq, Eq)]
