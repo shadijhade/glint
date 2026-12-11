@@ -5,8 +5,7 @@ use super::{Frame, TextPane};
 use crate::dialogs::compare_files::LINE;
 use crate::dialogs::compare_files::analysis::{Item, Mark, Shaped, find_spans_in_line, marks};
 use crate::kit::prelude::*;
-use crate::{t, theme};
-use glint_model::format::format_count;
+use crate::theme;
 use gpui_kit::{HighlightStyle, StyledText};
 use std::ops::Range;
 
@@ -17,7 +16,7 @@ impl TextPane {
         match frame.items.get(vix).copied() {
             None => div().into_any_element(),
             Some(Item::Fold { start, count, .. }) => {
-                let label = t!("{n} unchanged lines — click to expand", n = format_count(count));
+                let label = super::fold_label(count);
                 row()
                     .id(("compare-fold", vix))
                     .role(Role::Button)

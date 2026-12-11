@@ -14,7 +14,7 @@ use crate::notices::kept::{self, Change};
 use crate::persistence::NotChanged;
 use crate::{core_bridge, explorer, persistence, t, theme};
 use glint_core::remote::smb::Connected;
-use glint_model::format::format_count;
+use glint_model::format::plural;
 use glint_model::location::Location;
 use glint_model::paths::base_name;
 use glint_model::store::RemoteConnection;
@@ -100,8 +100,7 @@ pub fn push_to_core(cx: &App) {
 fn connected_text(connected: Connected) -> SharedString {
     match connected.items {
         0 => t!("Connected: there's nothing there yet"),
-        1 => t!("Connected: 1 item at its top"),
-        n => t!("Connected: {n} items at its top", n = format_count(n)),
+        n => t!("Connected: {items} at its top", items = plural(n, "item")),
     }
 }
 
@@ -1439,8 +1438,10 @@ mod tests {
         assert_eq!(said(0), "Connected: there's nothing there yet");
         assert_eq!(said(1), "Connected: 1 item at its top");
         assert_eq!(said(1200), "Connected: 1,200 items at its top");
-        let german = glint_model::i18n::speaking(glint_model::i18n::Language::De, || said(12));
-        assert_eq!(german, "Verbunden: 12 Elemente oben");
+        // The count takes the language's forms, such as Arabic's for two.
+        let (arabic, two) =
+            glint_model::i18n::speaking(glint_model::i18n::Language::Ar, || (said(2), plural(2, "item")));
+        assert!(arabic.contains(&two), "{arabic}");
     }
 
     #[test]

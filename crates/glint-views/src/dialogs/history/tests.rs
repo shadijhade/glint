@@ -164,6 +164,35 @@ fn how_each_change_is_described() {
     assert_eq!(old_folder(&event(Kind::Emptied, "C:\\x")), None);
 }
 
+/// What went with a deleted folder is counted in the forms the interface's language has for a count, such as Arabic's
+/// for two, and so is what else went in a burst.
+#[test]
+fn what_went_with_a_folder_is_counted_in_the_languages_forms() {
+    use glint_model::format::plural;
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    let folder = HistoryEvent {
+        dir: true,
+        items: 2,
+        ..event(Kind::Recycled, "C:\\old")
+    };
+    let burst = HistoryEvent {
+        burst: true,
+        items: 2,
+        ..event(Kind::Deleted, "C:\\cache")
+    };
+    let (named, more, two, more_two) = speaking(Language::Ar, || {
+        (
+            describe(&folder).0,
+            describe(&burst).0,
+            plural(2, "item"),
+            plural(2, "more item"),
+        )
+    });
+    assert!(named.contains("old") && named.contains(&two), "{named}");
+    assert_eq!(more, more_two);
+}
+
 /// A day list's shape: "D" for a heading, "C" for a change.
 fn shape(items: &[Item]) -> String {
     items

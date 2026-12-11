@@ -27,7 +27,10 @@ pub(super) fn recycled_menu(targets: &[FileEntry]) -> Vec<Option<Node>> {
                 if one.is_some() {
                     t!("Restore")
                 } else {
-                    t!("Restore {n} items", n = targets.len())
+                    t!(
+                        "Restore {items}",
+                        items = glint_model::format::plural(targets.len(), "item")
+                    )
                 },
                 IconName::RotateCcw,
                 MenuEvent::Restore {

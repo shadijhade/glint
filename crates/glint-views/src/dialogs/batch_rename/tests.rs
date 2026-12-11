@@ -1,6 +1,6 @@
 //! Tests of Batch rename.
 
-use super::dialog::{BatchRenameDialog, edit_runs, open, open_with, whole_number};
+use super::dialog::{BatchRenameDialog, edit_runs, open, open_with, ready_line, whole_number};
 use super::engine::{
     CaseMode, Conflict, Item, MarkText, Media, Rules, Simulation, TOKENS, iso_date, mark_text, pad_start, simulate,
     split_stem_ext, transform_case, validate_target_name, wants_details, wants_marks,
@@ -652,6 +652,16 @@ fn opens_with_every_current_name_and_the_cards_named(cx: &mut TestAppContext) {
     assert_eq!(role_of(&mut visual, "Rename 0 items"), Some(Role::Button));
     assert!(disabled(&mut visual, "batch-rename-apply"));
     assert_eq!(role_of(&mut visual, "Reset"), Some(Role::Button));
+}
+
+/// The ready line counts the items in the forms the interface's language has for a count, such as Arabic's for two.
+#[test]
+fn the_ready_line_counts_the_items_in_the_languages_forms() {
+    use glint_model::format::plural;
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    let (said, two) = speaking(Language::Ar, || (ready_line(1, 2), plural(2, "item")));
+    assert!(said.contains(&two), "{said}");
 }
 
 #[gpui_kit::test]

@@ -46,6 +46,28 @@ fn paired(n: u32) -> Vec<[Option<u32>; 2]> {
     (0..n).map(|i| [Some(i), Some(i)]).collect()
 }
 
+/// A fold's label and how far apart the sizes are count in the forms the interface's language has for a count. The
+/// sizes carry no separator of their own: the toolbar sets them apart from the verdict with the language's.
+#[test]
+fn the_fold_and_the_sizes_count_in_the_languages_forms() {
+    use glint_model::format::plural;
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    assert_eq!(super::text::fold_label(18), "18 unchanged lines — click to expand");
+    let same = super::bytes::sizes_text(2048, 2048);
+    assert!(!same.contains('·') && !same.contains("apart"), "{same}");
+    let (fold, lines, sizes, bytes) = speaking(Language::Ar, || {
+        (
+            super::text::fold_label(2),
+            plural(2, "unchanged line"),
+            super::bytes::sizes_text(2048, 2050),
+            plural(2, "byte"),
+        )
+    });
+    assert!(fold.contains(&lines), "{fold}");
+    assert!(sizes.contains(&bytes), "{sizes}");
+}
+
 #[test]
 fn blocks_group_changed_rows_and_keep_each_sides_lines() {
     // Rows 1-2 changed on both sides; row 5 only on the right, which has a line the left doesn't.

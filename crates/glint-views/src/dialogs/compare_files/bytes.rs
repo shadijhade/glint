@@ -4,11 +4,13 @@ use super::analysis::{ByteRow, byte_row, differing};
 use super::backend::{Backend, BytesWindow, Side, run};
 use super::text::{TextPane, side_tone};
 use super::{BYTES_ROW, KEPT_WINDOWS, LINE, PAGE_ROWS, WINDOW};
+use crate::i18n::Separator;
 use crate::kit::page_list;
 use crate::kit::prelude::*;
 use crate::{t, theme};
-use glint_model::format::{format_count, format_size};
+use glint_model::format::{format_size, plural};
 use glint_model::hex::{hex, parse_offset};
+use glint_model::num::usize_from_u64;
 use gpui_kit::{HighlightStyle, ScrollStrategy, StyledText, UniformListScrollHandle};
 use std::collections::HashMap;
 use std::ops::Range;
@@ -352,7 +354,7 @@ impl BytesPane {
         let slice = |bytes: &[u8]| -> Vec<u8> {
             bytes
                 .get(local..)
-                .map(|rest| rest[..rest.len().min(glint_model::num::usize_from_u64(BYTES_ROW))].to_vec())
+                .map(|rest| rest[..rest.len().min(usize_from_u64(BYTES_ROW))].to_vec())
                 .unwrap_or_default()
         };
         let (l, r) = (slice(&window.left), slice(&window.right));
@@ -458,19 +460,6 @@ impl BytesPane {
         t: &theme::Tokens,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let apart = if left_size == right_size {
-            SharedString::default()
-        } else {
-            t!(
-                " ({n} bytes apart)",
-                n = format_count(usize::try_from(left_size.abs_diff(right_size)).unwrap_or(usize::MAX))
-            )
-        };
-        let sizes = t!(
-            "· {left} and {right}",
-            left = format_size(left_size),
-            right = format_size(right_size)
-        );
         let can_move = matches!(self.first, First::At(_)) && !self.busy;
         let at_first = self
             .shown
@@ -490,8 +479,17 @@ impl BytesPane {
             .border_color(t.border)
             .text_size(theme::size::XS)
             .text_color(t.muted_foreground)
-            .child(self.verdict(t))
-            .child(div().truncate().min_w_0().child(format!("{sizes}{apart}")))
+            .children(crate::kit::set_apart(
+                [
+                    self.verdict(t),
+                    div()
+                        .truncate()
+                        .min_w_0()
+                        .child(sizes_text(left_size, right_size))
+                        .into_any_element(),
+                ],
+                Separator::Dot,
+            ))
             .child(div().flex_1())
             .children(self.page_buttons(cx))
             .child(
@@ -590,5 +588,23 @@ impl Render for BytesPane {
                     .vertical_scrollbar(&self.scroll),
             )
             .into_any_element()
+    }
+}
+
+/// The two files' sizes, and how far apart they are when they differ: "1.2 KB and 1.3 KB (3 bytes apart)".
+pub(super) fn sizes_text(left: u64, right: u64) -> SharedString {
+    let sizes = t!(
+        "{left} and {right}",
+        left = format_size(left),
+        right = format_size(right)
+    );
+    if left == right {
+        sizes
+    } else {
+        t!(
+            "{sizes} ({bytes} apart)",
+            sizes = sizes,
+            bytes = plural(usize_from_u64(left.abs_diff(right)), "byte")
+        )
     }
 }

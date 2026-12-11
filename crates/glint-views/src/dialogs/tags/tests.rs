@@ -376,6 +376,19 @@ fn a_read_that_fails_is_shown_and_saving_still_adds(cx: &mut TestAppContext) {
     assert!(calls[0].2.is_empty(), "nothing is known to take off");
 }
 
+/// The title over several items counts them in the forms the interface's language has for a count, such as Arabic's
+/// for two.
+#[test]
+fn the_title_counts_several_items_in_the_languages_forms() {
+    use glint_model::format::plural;
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    let paths = strings(&["C:\\a.txt", "C:\\b.txt"]);
+    assert_eq!(title(&paths), "Tags of 2 items");
+    let (said, two) = speaking(Language::Ar, || (title(&paths), plural(2, "item")));
+    assert!(said.contains(&two), "{said}");
+}
+
 #[gpui_kit::test]
 fn arabic_names_and_the_mirrored_layout_render_and_title_the_dialog(cx: &mut TestAppContext) {
     let _guard = testing::lock();

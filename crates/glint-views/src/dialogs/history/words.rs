@@ -6,7 +6,8 @@ use crate::platform::local_time::local_system_time;
 use crate::t;
 use glint_core::index::{HistoryEvent, HistoryKind as Kind};
 use glint_model::calendar::days_from_civil;
-use glint_model::format::format_count;
+use glint_model::format::{format_count, plural};
+use glint_model::num::usize_from_u64;
 use glint_model::paths::{base_name, parent_path};
 use glint_win::locale::{Locale, Moment, Seconds};
 
@@ -15,32 +16,28 @@ pub(super) fn count_text(n: u32) -> String {
     format_count(usize::try_from(n).unwrap_or(usize::MAX))
 }
 
-/// " and 3 items in it", for a folder deleted with things in it.
-pub(super) fn items_in_text(items: u32) -> String {
-    if items == 1 {
-        t!("and {n} item in it", n = count_text(items)).to_string()
+/// `name`, and for a folder deleted with things in it how many: "old and 3 items in it".
+fn with_items(name: &str, e: &HistoryEvent) -> String {
+    if e.dir && e.items > 0 {
+        t!(
+            "{name} and {items} in it",
+            name = name,
+            items = plural(usize_from_u64(u64::from(e.items)), "item")
+        )
+        .to_string()
     } else {
-        t!("and {n} items in it", n = count_text(items)).to_string()
+        name.to_string()
     }
 }
 
 /// "3 more items", for a burst: what else went from one folder.
-pub(super) fn more_text(items: u32) -> String {
-    if items == 1 {
-        t!("{n} more item", n = count_text(items)).to_string()
-    } else {
-        t!("{n} more items", n = count_text(items)).to_string()
-    }
+fn more_text(items: u32) -> String {
+    plural(usize_from_u64(u64::from(items)), "more item")
 }
 
 /// The name and the place a change is shown with: "report.docx → final.docx" and the folder, or the file and "from →
 /// to". Text is translated; the paths are as Windows gives them.
 pub(super) fn describe(e: &HistoryEvent) -> (String, String) {
-    let in_it = if e.dir && e.items > 0 {
-        format!(" {}", items_in_text(e.items))
-    } else {
-        String::new()
-    };
     match e.kind {
         Kind::Renamed => (
             format!("{} → {}", base_name(&e.path), base_name(e.to.as_deref().unwrap_or(""))),
@@ -55,7 +52,7 @@ pub(super) fn describe(e: &HistoryEvent) -> (String, String) {
             ),
         ),
         Kind::Recycled => (
-            format!("{}{in_it}", base_name(&e.path)),
+            with_items(base_name(&e.path), e),
             t!("To the Recycle Bin from {folder}", folder = parent_path(&e.path)).to_string(),
         ),
         Kind::Restored => {
@@ -68,7 +65,7 @@ pub(super) fn describe(e: &HistoryEvent) -> (String, String) {
         Kind::Emptied if e.burst => (more_text(e.items), t!("Deleted from the Recycle Bin").to_string()),
         Kind::Emptied => match e.was.as_deref() {
             Some(was) => (
-                format!("{}{in_it}", base_name(was)),
+                with_items(base_name(was), e),
                 t!(
                     "Deleted from the Recycle Bin; it was in {folder}",
                     folder = parent_path(was)
@@ -76,7 +73,7 @@ pub(super) fn describe(e: &HistoryEvent) -> (String, String) {
                 .to_string(),
             ),
             None => (
-                format!("{}{in_it}", base_name(&e.path)),
+                with_items(base_name(&e.path), e),
                 t!("Deleted from the Recycle Bin").to_string(),
             ),
         },
@@ -84,7 +81,7 @@ pub(super) fn describe(e: &HistoryEvent) -> (String, String) {
             more_text(e.items),
             t!("Deleted in {folder}", folder = e.path.clone()).to_string(),
         ),
-        Kind::Deleted => (format!("{}{in_it}", base_name(&e.path)), parent_path(&e.path)),
+        Kind::Deleted => (with_items(base_name(&e.path), e), parent_path(&e.path)),
     }
 }
 

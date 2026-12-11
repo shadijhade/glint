@@ -302,14 +302,7 @@ impl MenuHost {
             let settings = state::settings(cx);
             let Some(tab) = ex.pane_tab(pane) else { return };
             let restore_shown = (tab.is_recycle_bin() && !tab.rows.is_empty()).then(|| {
-                let label = if tab.rows.len() == tab.entries().len() {
-                    t!("Restore all items")
-                } else {
-                    t!(
-                        "Restore the {n} items shown",
-                        n = glint_model::format::format_count(tab.rows.len())
-                    )
-                };
+                let label = restore_label(tab.rows.len(), tab.entries().len());
                 (label, tab.rows.iter().map(|e| e.path.clone()).collect())
             });
             let look = folder::Look {
@@ -562,5 +555,18 @@ impl MenuHost {
                 });
         }
         ctx
+    }
+}
+
+/// The folder menu's row that restores the Recycle Bin's items: all of them, or the `shown` ones a search or filter
+/// leaves of `all`.
+pub(super) fn restore_label(shown: usize, all: usize) -> SharedString {
+    if shown == all {
+        t!("Restore all items")
+    } else {
+        t!(
+            "Restore the {items} shown",
+            items = glint_model::format::plural(shown, "item")
+        )
     }
 }

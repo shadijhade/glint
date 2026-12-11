@@ -395,3 +395,11 @@ impl Render for TextPane {
             .child(body)
     }
 }
+
+/// The label of a fold of unchanged lines: "18 unchanged lines — click to expand".
+pub(super) fn fold_label(lines: usize) -> SharedString {
+    t!(
+        "{lines} — click to expand",
+        lines = glint_model::format::plural(lines, "unchanged line")
+    )
+}

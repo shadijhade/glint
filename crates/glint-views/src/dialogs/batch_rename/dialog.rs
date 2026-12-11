@@ -28,6 +28,8 @@ mod rows;
 mod shared;
 
 #[cfg(test)]
+pub(super) use chrome::ready_line;
+#[cfg(test)]
 pub(super) use shared::edit_runs;
 pub(super) use shared::whole_number;
 use shared::{find_placeholder, replace_placeholder};

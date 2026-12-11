@@ -5,6 +5,16 @@ use super::{
     Role, ScrollableElement, SharedString, StatefulInteractiveElement, Styled, TestSupportExt, TimelineDialog,
     TimelineReport, col, div, format_count, icon, keeps_wheel, space, t, theme, uniform_list,
 };
+use glint_model::format::plural;
+
+/// The note over a list cut short: "The newest 400 of 1,200 files touched".
+pub(super) fn newest_note(shown: usize, total: usize) -> SharedString {
+    t!(
+        "The newest {n} of {files} touched",
+        n = format_count(shown),
+        files = plural(total, "file")
+    )
+}
 
 impl TimelineDialog {
     /// A centred message in a list's place.
@@ -60,21 +70,13 @@ impl TimelineDialog {
                 div()
                     .id("timeline-newest")
                     .role(Role::Status)
-                    .aria_label(t!(
-                        "The newest {n} of {total} files touched",
-                        n = format_count(report.entries.len()),
-                        total = format_count(report.total_files_changed)
-                    ))
+                    .aria_label(newest_note(report.entries.len(), report.total_files_changed))
                     .test_support()
                     .px(space(3.))
                     .py(space(1.5))
                     .text_size(theme::size::XS)
                     .text_color(t.muted_foreground)
-                    .child(t!(
-                        "The newest {n} of {total} files touched",
-                        n = format_count(report.entries.len()),
-                        total = format_count(report.total_files_changed)
-                    ))
+                    .child(newest_note(report.entries.len(), report.total_files_changed))
             });
             let entries = report.entries.clone();
             let shown = self.entries.clone();

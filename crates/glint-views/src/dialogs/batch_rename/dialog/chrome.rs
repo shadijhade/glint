@@ -163,11 +163,7 @@ impl BatchRenameDialog {
                 .child(icon(IconName::TriangleAlert).size_3p5().flex_none())
                 .child(div().min_w_0().child(text))
         } else if sim.changed_count > 0 {
-            let text = t!(
-                "Ready to rename {changed} of {total} items: all of them, or none if one can't be",
-                changed = format_count(sim.changed_count),
-                total = format_count(total)
-            );
+            let text = ready_line(sim.changed_count, total);
             line.aria_label(text.clone())
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(t.success)
@@ -183,4 +179,13 @@ impl BatchRenameDialog {
                 .child(div().min_w_0().child(text))
         }
     }
+}
+
+/// The status line once every change can be made: how many of the items will be renamed.
+pub(in super::super) fn ready_line(changed: usize, total: usize) -> SharedString {
+    t!(
+        "Ready to rename {changed} of {items}: all of them, or none if one can't be",
+        changed = format_count(changed),
+        items = plural(total, "item")
+    )
 }

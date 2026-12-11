@@ -556,7 +556,10 @@ impl Render for TagsDialog {
 pub(super) fn title(paths: &[String]) -> SharedString {
     match paths {
         [one] => t!("Tags of “{name}”", name = isolate(base_name(one).to_string())),
-        _ => t!("Tags of {n} items", n = glint_model::format::format_count(paths.len())),
+        _ => t!(
+            "Tags of {items}",
+            items = glint_model::format::plural(paths.len(), "item")
+        ),
     }
 }
 

@@ -653,6 +653,36 @@ fn in_the_recycle_bin_items_go_back_or_for_good() {
     );
 }
 
+/// Restoring several items from the Recycle Bin counts them in the forms the interface's language has for a count,
+/// such as Arabic's for two: in the items' menu, and in the folder's when a search leaves some of them shown.
+#[test]
+fn restoring_several_items_counts_them_in_the_languages_forms() {
+    use glint_model::format::plural;
+    use glint_model::i18n::{Language, speaking};
+    let _guard = english();
+    let gone = |name: &str| {
+        let mut entry = with_details(
+            RawEntry {
+                name: name.into(),
+                attrs: attr::RECYCLED,
+                origin: Some("C:\\Users\\me".into()),
+                ..Default::default()
+            },
+            "$Recycle.Bin",
+        );
+        entry.path = format!("$Recycle.Bin\\{name}").into();
+        entry
+    };
+    let (items_menu, folder_menu, two) = speaking(Language::Ar, || {
+        let menu = item_menu(&[gone("a.txt"), gone("b.txt")], &ctx());
+        let first = labels(&menu).into_iter().next().unwrap_or_default();
+        (first, opening::restore_label(2, 5).to_string(), plural(2, "item"))
+    });
+    assert!(items_menu.contains(&two), "{items_menu}");
+    assert!(folder_menu.contains(&two), "{folder_menu}");
+    assert_eq!(opening::restore_label(5, 5), "Restore all items");
+}
+
 #[test]
 fn a_menu_has_no_stray_lines_whatever_the_items() {
     let _guard = english();

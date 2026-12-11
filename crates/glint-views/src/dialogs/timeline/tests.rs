@@ -154,6 +154,21 @@ fn the_six_time_windows() {
     assert_eq!(all[2].1, "Last 6 hours");
 }
 
+/// The note over a list cut short counts the files in the forms the interface's language has for a count, such as
+/// Arabic's for two.
+#[test]
+fn the_newest_note_counts_the_files_in_the_languages_forms() {
+    use glint_model::format::plural;
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    assert_eq!(
+        super::bodies::newest_note(400, 1200),
+        "The newest 400 of 1,200 files touched"
+    );
+    let (said, two) = speaking(Language::Ar, || (super::bodies::newest_note(1, 2), plural(2, "file")));
+    assert!(said.contains(&two), "{said}");
+}
+
 #[test]
 fn filters_match_names_and_paths_and_the_chosen_subfolder() {
     let r = report();
