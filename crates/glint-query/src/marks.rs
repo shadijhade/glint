@@ -69,13 +69,13 @@ impl MarkTerms {
 /// let mut filter = glint_query::MarksFilter::default();
 /// filter.add_term("label:Red")?;
 /// assert_eq!(filter.yes().labels(), [["red"]]);
-/// assert!(filter.accepts("RED", "", ""));
+/// assert!(filter.accepts_tags("RED", "".lines(), ""));
 /// # Ok::<(), glint_query::QueryError>(())
 /// ```
 ///
 /// A name put in another way, which might not be folded, is refused:
 ///
-/// ```compile_fail
+/// ```compile_fail,E0616
 /// let mut filter = glint_query::MarksFilter::default();
 /// filter.yes.labels.push(vec!["Red".to_string()]);
 /// ```
@@ -107,13 +107,7 @@ impl MarksFilter {
     }
 
     /// Whether an item with these marks passes. `label` and `comment` are "" when absent, and `tags` has one tag
-    /// per line.
-    #[must_use]
-    pub fn accepts(&self, label: &str, tags: &str, comment: &str) -> bool {
-        self.accepts_tags(label, tags.lines(), comment)
-    }
-
-    /// `accepts` with the tags as a list, one item per tag.
+    /// per item.
     #[must_use]
     pub fn accepts_tags<'a>(&self, label: &str, tags: impl Iterator<Item = &'a str> + Clone, comment: &str) -> bool {
         if self.is_empty() {

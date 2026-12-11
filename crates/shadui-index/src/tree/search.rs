@@ -183,7 +183,7 @@ impl Tree {
         const CHUNK: usize = 1 << 14;
         // Fast path. When a marks filter rejects unmarked records, only records in `self.marks` can match.
         let marks = search.filters.marks();
-        if !marks.is_empty() && !marks.accepts("", "", "") {
+        if !marks.is_empty() && !marks.accepts_tags("", "".lines(), "") {
             return self.search_marked_edits(search, gone);
         }
 
@@ -211,7 +211,9 @@ impl Tree {
             if seen.trailing_zeros() >= 10 && gone() {
                 return Vec::new();
             }
-            if n < FIRST_USER_RECORD || !self.in_use(n) || !marks.accepts(&marked.label, &marked.tags, &marked.comment)
+            if n < FIRST_USER_RECORD
+                || !self.in_use(n)
+                || !marks.accepts_tags(&marked.label, marked.tags.lines(), &marked.comment)
             {
                 continue;
             }
@@ -268,7 +270,7 @@ impl Tree {
         // verdict for those is the same for all of them, so it is computed once.
         let marks = search.filters.marks();
         let has_marks = !marks.is_empty();
-        let unmarked = marks.accepts("", "", "");
+        let unmarked = marks.accepts_tags("", "".lines(), "");
         let mut scan = FolderScan::new(search.matcher.has_paths());
         for (i, link) in links.iter().enumerate() {
             if link.flags & LINK_USED == 0 || link.rec < FIRST_USER_RECORD {
@@ -288,7 +290,7 @@ impl Tree {
                     && !self
                         .marks
                         .get(&link.rec)
-                        .map_or(unmarked, |m| marks.accepts(&m.label, &m.tags, &m.comment))
+                        .map_or(unmarked, |m| marks.accepts_tags(&m.label, m.tags.lines(), &m.comment))
                 {
                     continue;
                 }
@@ -355,7 +357,7 @@ impl Tree {
                 if has_filters {
                     let rec = &self.recs[link.rec as usize];
                     if !search.filters.accepts(item(rec, name, folded, search.now))
-                        || !marks.accepts(&marked.label, &marked.tags, &marked.comment)
+                        || !marks.accepts_tags(&marked.label, marked.tags.lines(), &marked.comment)
                     {
                         continue;
                     }

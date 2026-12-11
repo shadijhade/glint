@@ -404,7 +404,7 @@ fn the_marks_fixture_cases_all_hold() {
         assert!(names.is_empty(), "line {}", n + 1);
         let (tags, comment) = (f[2].replace(',', "\n"), f[3].replace("\\n", "\n"));
         assert_eq!(
-            filters.marks().accepts(f[1], &tags, &comment),
+            filters.marks().accepts_tags(f[1], tags.lines(), &comment),
             f[4] == "yes",
             "line {}: {line}",
             n + 1
@@ -474,16 +474,16 @@ fn nearest_swaps_typos_for_the_names_that_exist() {
 #[test]
 fn an_empty_marks_filter_accepts_anything_and_odd_text_does_not_panic() {
     let none = MarksFilter::default();
-    assert!(none.accepts("", "", ""));
-    assert!(none.accepts("Red", "a\nb", "x"));
+    assert!(none.accepts_tags("", "".lines(), ""));
+    assert!(none.accepts_tags("Red", "a\nb".lines(), "x"));
     let f = marks("label:red tag:work comment:x has:mark !tag:\u{0645}\u{0647}\u{0645}");
-    assert!(!f.accepts("", "", ""));
-    assert!(!f.accepts(
+    assert!(!f.accepts_tags("", "".lines(), ""));
+    assert!(!f.accepts_tags(
         "\u{0645}\u{0647}\u{0645}",
-        "\u{0645}\u{0647}\u{0645}",
+        "\u{0645}\u{0647}\u{0645}".lines(),
         &"x".repeat(4096)
     ));
-    assert!(marks("comment:x").accepts("", "", &"x".repeat(4096)));
+    assert!(marks("comment:x").accepts_tags("", "".lines(), &"x".repeat(4096)));
 }
 
 /// `5`, or `-` for none.
@@ -646,18 +646,18 @@ fn a_term_is_added_to_the_filter_only_when_it_is_about_marks() {
 }
 
 #[test]
-fn tags_given_one_by_one_are_asked_as_the_lines_of_a_text_are() {
+fn tags_are_taken_one_by_one_and_all_of_a_group_must_match() {
     let filter = marks("tag:work !tag:old label:red");
-    for (label, tags) in [
-        ("Red", "work"),
-        ("red", "a\nwork"),
-        ("Red", "old\nwork"),
-        ("", "work"),
-        ("Red", ""),
+    for (label, tags, passes) in [
+        ("Red", "work", true),
+        ("red", "a\nwork", true),
+        ("Red", "old\nwork", false),
+        ("", "work", false),
+        ("Red", "", false),
     ] {
         assert_eq!(
             filter.accepts_tags(label, tags.lines(), ""),
-            filter.accepts(label, tags, ""),
+            passes,
             "{label:?} {tags:?}"
         );
     }
