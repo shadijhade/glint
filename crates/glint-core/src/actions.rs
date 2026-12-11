@@ -10,6 +10,7 @@
 
 use crate::{fsx, said};
 use glint_model::english;
+use glint_model::i18n::{Separator, join};
 use glint_model::paths::into_text;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -570,7 +571,8 @@ pub fn run_tool(
             .map(str::trim)
             .filter(|l| !l.is_empty())
             .collect();
-        let tail = last.iter().rev().take(2).rev().copied().collect::<Vec<_>>().join(" · ");
+        let (_, tail) = last.split_at(last.len().saturating_sub(2));
+        let tail = join(tail, Separator::Dot);
         return Err(if tail.is_empty() {
             ToolError::Exit {
                 name: name.to_string(),
@@ -727,10 +729,20 @@ mod tests {
             .err()
             .unwrap();
         assert!(
-            matches!(&err, ToolError::Said { name, words } if name == "cmd" && words.contains("oops")),
+            matches!(&err, ToolError::Said { name, words } if name == "cmd" && words == "oops · first"),
             "{err}"
         );
         assert_eq!(lines, ["first "]);
+        // The tool's last two lines are set apart by the catalog's separator, which the pseudo-language brackets.
+        let said = glint_model::i18n::speaking(glint_model::i18n::Language::Pseudo, || {
+            let mut command = Command::new("cmd");
+            command.args(["/c", "echo first & echo oops 1>&2 & exit 3"]);
+            run_tool(command, "cmd", &stop, |_| {}).err().unwrap()
+        });
+        assert!(
+            matches!(&said, ToolError::Said { words, .. } if words == "[oops · first ·]"),
+            "{said:?}"
+        );
 
         let run = |program: &str, args: &[&str], stop| {
             let mut command = Command::new(program);

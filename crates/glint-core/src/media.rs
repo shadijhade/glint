@@ -9,6 +9,7 @@ use chrono::{Local, NaiveDateTime, TimeZone};
 use glint_model::english;
 use glint_model::entries::MediaFacts;
 use glint_model::format::plural;
+use glint_model::i18n::{Separator, join};
 use glint_model::num::{nearest_f64, saturating_i64, saturating_u64};
 use glint_query::Prop;
 use lofty::prelude::*;
@@ -381,14 +382,11 @@ fn picture_details<R: std::io::Read + std::io::Seek>(
         let full = get(ExifTag::FocalLengthIn35mmFilm)
             .and_then(EntryValue::try_as_integer)
             .filter(|i| *i > 0 && (nearest_f64(*i) - mm).abs() > 1.0);
-        settings.push(match full {
-            Some(full) => format!("{} mm ({full} mm full-frame)", mm.round()),
-            None => format!("{} mm", mm.round()),
-        });
+        settings.push(focal_length(mm, full));
     }
     if !settings.is_empty() {
         // For translators: a photo's camera settings, under its preview: "1/250 s · f/2.8 · ISO 100".
-        out.rows.push((english!("Exposure"), settings.join(" · ")));
+        out.rows.push((english!("Exposure"), join(&settings, Separator::Dot)));
     }
     if let Some(g) = exif.gps_info()
         && let (Some(lat), Some(lon)) = (g.latitude_decimal(), g.longitude_decimal())
@@ -473,6 +471,60 @@ fn video_details<R: std::io::Read + std::io::Seek>(
     Some(())
 }
 
+/// A lens's focal length, "50 mm", with what it is on a full-frame camera when the photo gives that and it differs:
+/// "4 mm (26 mm full-frame)".
+fn focal_length(mm: f64, full: Option<i64>) -> String {
+    let mm = mm.round().to_string();
+    match full {
+        // For translators: a lens's focal length and the one a full-frame camera needs for the same view, in a photo's
+        // Exposure row: "4 mm (26 mm full-frame)".
+        Some(full) => crate::said(
+            english!("{mm} mm ({full} mm full-frame)"),
+            &[("mm", &mm), ("full", &full.to_string())],
+        ),
+        None => format!("{mm} mm"),
+    }
+}
+
+/// A song's place on its album, "3", or "3 of 12" when the album says how many it has.
+fn track(n: u32, total: Option<u32>) -> String {
+    match total {
+        // For translators: a song's place on its album, in the Track row of its preview: "3 of 12".
+        Some(total) => crate::said(
+            english!("{n} of {total}"),
+            &[("n", &n.to_string()), ("total", &total.to_string())],
+        ),
+        None => n.to_string(),
+    }
+}
+
+/// How a song is recorded, its facts set apart by the catalog's dot: "320 kbps · 44.1 kHz · 16-bit · stereo".
+/// `None` when it says none of them.
+fn quality(bitrate: Option<u32>, rate: Option<u32>, depth: Option<u8>, channel_count: Option<u8>) -> Option<String> {
+    let facts: Vec<String> = [
+        bitrate.filter(|b| *b > 0).map(|b| {
+            // For translators: a song's bit rate, in the Quality row of its preview.
+            crate::said(english!("{bitrate} kbps"), &[("bitrate", &b.to_string())])
+        }),
+        rate.filter(|r| *r > 0).map(|r| {
+            // For translators: a song's sample rate, in the Quality row of its preview: "44.1 kHz".
+            crate::said(
+                english!("{rate} kHz"),
+                &[("rate", &(f64::from(r) / 1000.0).to_string())],
+            )
+        }),
+        depth.filter(|b| *b > 0).map(|b| {
+            // For translators: a song's bit depth, in the Quality row of its preview: "16-bit".
+            crate::said(english!("{depth}-bit"), &[("depth", &b.to_string())])
+        }),
+        channel_count.map(channels),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    (!facts.is_empty()).then(|| join(&facts, Separator::Dot))
+}
+
 /// How many channels a recording has, as a listener says it: "mono", "stereo", "6 channels".
 fn channels(count: u8) -> String {
     match count {
@@ -514,13 +566,7 @@ fn song(path: &Path, cover: bool) -> Option<MediaDetails> {
             out.rows.push((english!("Album"), format!("{album}{year}")));
         }
         if let Some(n) = out.track {
-            out.rows.push((
-                english!("Track"),
-                match tag.track_total() {
-                    Some(total) => format!("{n} of {total}"),
-                    None => n.to_string(),
-                },
-            ));
+            out.rows.push((english!("Track"), track(n, tag.track_total())));
         }
         if let Some(genre) = clean(tag.genre()) {
             out.rows.push((english!("Genre"), genre));
@@ -540,20 +586,13 @@ fn song(path: &Path, cover: bool) -> Option<MediaDetails> {
         out.rows
             .push((english!("Length"), duration(props.duration().as_secs_f64())));
     }
-    let quality: Vec<String> = [
-        props.audio_bitrate().filter(|b| *b > 0).map(|b| format!("{b} kbps")),
-        props
-            .sample_rate()
-            .filter(|r| *r > 0)
-            .map(|r| format!("{} kHz", f64::from(r) / 1000.0)),
-        props.bit_depth().filter(|b| *b > 0).map(|b| format!("{b}-bit")),
-        props.channels().map(channels),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
-    if !quality.is_empty() {
-        out.rows.push((english!("Quality"), quality.join(" · ")));
+    if let Some(recorded) = quality(
+        props.audio_bitrate(),
+        props.sample_rate(),
+        props.bit_depth(),
+        props.channels(),
+    ) {
+        out.rows.push((english!("Quality"), recorded));
     }
     Some(out)
 }
@@ -665,6 +704,33 @@ mod tests {
         assert!(matches(&picture, 14, 0, &[width(16)]));
         assert!(!matches(&picture, 14, 0, &[width(32)]));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A song's quality, its place on its album and a lens's focal length are worded by the catalog, and the facts of
+    /// a quality are set apart by its dot, so the pseudo-language marks each of them.
+    #[test]
+    fn recording_and_lens_facts_are_worded_by_the_catalog() {
+        use glint_model::i18n::{Language, speaking};
+        let worded = || {
+            (
+                quality(Some(320), Some(44_100), Some(16), Some(2)),
+                track(3, Some(12)),
+                focal_length(4.2, Some(26)),
+            )
+        };
+        let (said, of, lens) = speaking(Language::En, worded);
+        assert_eq!(said.as_deref(), Some("320 kbps · 44.1 kHz · 16-bit · stereo"));
+        assert_eq!((of.as_str(), lens.as_str()), ("3 of 12", "4 mm (26 mm full-frame)"));
+        assert_eq!((track(3, None), focal_length(50.0, None)), ("3".into(), "50 mm".into()));
+        assert_eq!(quality(Some(0), None, Some(0), None), None);
+        let (said, of, lens) = speaking(Language::Pseudo, worded);
+        // Three separators, three units and "stereo", each in brackets of its own.
+        assert_eq!(
+            said.as_deref().map(|said| said.matches('[').count()),
+            Some(7),
+            "{said:?}"
+        );
+        assert!(of.starts_with('[') && lens.starts_with('['), "{of} {lens}");
     }
 
     /// A recording's channels are said in the interface's language, and a count of them takes its forms.
