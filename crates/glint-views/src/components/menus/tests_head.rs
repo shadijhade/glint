@@ -75,6 +75,26 @@ fn a_file_with_no_answers_says_its_type_and_size_and_when_it_changed() {
     assert_eq!(undated.changed, None);
 }
 
+/// The day a file changed is a word of one sentence of the language ("Geändert heute 9:52"), not a list's day put
+/// into "Changed {when}" ("Geändert Heute 9:52").
+#[test]
+fn the_day_a_file_changed_is_a_word_of_one_sentence() {
+    let _guard = english();
+    let entry = file("C:\\x", "notes.txt", 2048, 1_700_000_000_000);
+    let changed = |now| {
+        let extras = Extras { now, checksum: None };
+        head_of(std::slice::from_ref(&entry), None, &extras)
+            .changed
+            .expect("a date")
+    };
+    let today = changed(entry.modified);
+    assert!(today.starts_with("Changed today "), "{today}");
+    let yesterday = changed(entry.modified + 86_400_000);
+    assert!(yesterday.starts_with("Changed yesterday "), "{yesterday}");
+    let pseudo = glint_model::i18n::speaking(glint_model::i18n::Language::Pseudo, || changed(entry.modified));
+    assert_eq!(pseudo.matches('[').count(), 1, "{pseudo}");
+}
+
 #[test]
 fn answers_add_dimensions_length_lines_and_pages_in_that_order_and_a_binary_file_has_no_lines() {
     let _guard = english();

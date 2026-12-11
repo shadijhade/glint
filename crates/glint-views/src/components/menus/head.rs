@@ -11,7 +11,7 @@ use crate::t;
 use glint_model::aware::{Inside, Probed, Signer, Verdict};
 use glint_model::entries::{CloudState, FileEntry, attr, cloud_state, is_hidden};
 use glint_model::file_types::{kind_of, type_label};
-use glint_model::format::{format_date, format_size, plural};
+use glint_model::format::{Dated, dated, format_size, plural};
 use glint_model::location::Location;
 use glint_model::num::usize_from_u64;
 use glint_model::paths::{base_name, into_text};
@@ -71,21 +71,17 @@ pub fn folder_head_with(name: SharedString, items: Option<usize>, probed: Option
     }
 }
 
-/// "Changed yesterday": none when the date isn't known.
+/// "Changed yesterday 9:52 PM": none when the date isn't known.
 fn changed(entry: &FileEntry, extras: &Extras) -> Option<SharedString> {
-    if entry.modified == 0 {
-        return None;
-    }
-    let when = format_date(entry.modified, Some(extras.now), i18n::language());
-    // "Changed today 9:52 PM": the day's word starts a line of its own in a list, and not here.
-    let when = match when.chars().next() {
-        Some(first) if when.starts_with("Today") || when.starts_with("Yesterday") => {
-            let rest = when.get(first.len_utf8()..).unwrap_or("");
-            format!("{}{rest}", first.to_lowercase())
-        }
-        _ => when,
-    };
-    (!when.is_empty()).then(|| t!("Changed {when}", when = when))
+    // The day is a word of the sentence, which each language says its own way ("Geändert heute").
+    Some(match dated(entry.modified, extras.now)? {
+        // For translators: when a file last changed, in the head of its menu, as "Changed today 9:52 PM".
+        Dated::Today(time) => t!("Changed today {time}", time = time),
+        // For translators: when a file last changed, in the head of its menu, as "Changed yesterday 9:52 PM".
+        Dated::Yesterday(time) => t!("Changed yesterday {time}", time = time),
+        // For translators: when a file last changed, in the head of its menu, as "Changed Oct 3, 2026 4:15 PM".
+        Dated::Other(when) => t!("Changed {when}", when = when),
+    })
 }
 
 fn one(entry: &FileEntry, probed: Option<&Probed>, extras: &Extras) -> Head {
