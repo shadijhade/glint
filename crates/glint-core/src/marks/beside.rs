@@ -1,6 +1,8 @@
 //! The second home: `.glint-marks`, a hidden JSON Lines file in the item's folder, for drives without streams.
 //! Written whole through a temp file that takes its name; read on any drive, capped.
 
+#![deny(clippy::indexing_slicing)]
+
 use crate::host::async_runtime::JoinError;
 use crate::said;
 use glint_model::english;
@@ -167,21 +169,23 @@ pub fn change(folder: &Path, changes: &[(String, Marks)], at: i64) -> Result<(),
         for (i, line) in now.lines.iter().enumerate() {
             by_name.entry(line.name.to_lowercase()).or_insert(i);
         }
+        // Whether each line goes, one flag per line.
         let mut removed = vec![false; now.lines.len()];
         for (name, marks) in changes {
             let key = name.to_lowercase();
-            match (by_name.get(&key).copied(), marks.is_empty()) {
-                (Some(i), true) => {
-                    removed[i] = true;
-                }
-                (Some(i), false) => {
-                    removed[i] = false;
-                    now.lines[i].marks = marks.clone();
-                    now.lines[i].at = at;
+            let found = by_name
+                .get(&key)
+                .and_then(|&i| Some((removed.get_mut(i)?, now.lines.get_mut(i)?)));
+            match (found, marks.is_empty()) {
+                (Some((gone, _)), true) => *gone = true,
+                (Some((gone, line)), false) => {
+                    *gone = false;
+                    line.marks = marks.clone();
+                    line.at = at;
                 }
                 (None, true) => {}
                 (None, false) => {
-                    let i = now.lines.len();
+                    by_name.insert(key, now.lines.len());
                     now.lines.push(Line {
                         name: name.clone(),
                         marks: marks.clone(),
@@ -189,26 +193,21 @@ pub fn change(folder: &Path, changes: &[(String, Marks)], at: i64) -> Result<(),
                         ..Line::default()
                     });
                     removed.push(false);
-                    by_name.insert(key, i);
                 }
             }
         }
-        let mut idx = 0usize;
-        now.lines.retain(|_| {
-            let keep = !removed[idx];
-            idx += 1;
-            keep
-        });
+        let mut removed = removed.into_iter();
+        now.lines.retain(|_| !removed.next().unwrap_or(false));
     } else {
         for (name, marks) in changes {
-            let at_line = now.lines.iter().position(|l| same_name(&l.name, name));
-            match (at_line, marks.is_empty()) {
-                (Some(i), true) => {
+            let found = now.lines.iter_mut().enumerate().find(|(_, l)| same_name(&l.name, name));
+            match (found, marks.is_empty()) {
+                (Some((i, _)), true) => {
                     now.lines.remove(i);
                 }
-                (Some(i), false) => {
-                    now.lines[i].marks = marks.clone();
-                    now.lines[i].at = at;
+                (Some((_, line)), false) => {
+                    line.marks = marks.clone();
+                    line.at = at;
                 }
                 (None, true) => {}
                 (None, false) => now.lines.push(Line {

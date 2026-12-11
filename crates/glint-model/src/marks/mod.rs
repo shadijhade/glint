@@ -6,6 +6,10 @@
 //! - [`lines`]: the text of `.glint-marks`, the ledger and an export ([`read_beside`], [`write_beside`]…).
 //! - [`wanted`]: the filter of `label:`, `tag:`, `comment:` and `has:` ([`Wanted`], [`KEYS`]).
 //! - [`xyplorer`]: XYplorer's `tag.dat`, read and written ([`XyFile`]).
+//!
+//! What these read comes from files anyone can write, so nothing here indexes: `clippy::indexing_slicing` is denied.
+
+#![deny(clippy::indexing_slicing)]
 
 pub mod labels;
 pub mod lines;

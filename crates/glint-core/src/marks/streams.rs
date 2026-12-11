@@ -3,6 +3,8 @@
 //! then one open for each `glint.*` it has, so a file with none costs one open and one query; written with the
 //! file's dates kept. `glint.tags` keeps 0.16's name and format.
 
+#![deny(clippy::indexing_slicing)]
+
 use glint_model::marks::{Marks, NotMarked};
 use glint_model::paths::into_text;
 use std::path::{Path, PathBuf};
@@ -244,8 +246,7 @@ fn is_root(path: &Path) -> bool {
     if let Some(unc) = p.strip_prefix(r"\\") {
         return !unc.starts_with(['?', '.']) && unc.split(['\\', '/']).filter(|s| !s.is_empty()).count() <= 2;
     }
-    let b = p.as_bytes();
-    b.len() == 2 && b[1] == b':'
+    matches!(p.as_bytes(), [_, b':'])
 }
 
 /// The label from a stream's bytes: its first line with anything in it.
@@ -292,9 +293,9 @@ fn listing(path: &Path) -> Option<[bool; 3]> {
     // Compared as the UTF-16 it is: every file has its unnamed `::$DATA`, and rows are read by the screenful. An item
     // with no streams at all fails with ERROR_HANDLE_EOF, which reads as None.
     glint_win::files::each_stream_name(&file, |raw| {
-        for (i, stream) in [STREAM_TAGS, STREAM_LABEL, STREAM_COMMENT].into_iter().enumerate() {
+        for (has, stream) in found.iter_mut().zip([STREAM_TAGS, STREAM_LABEL, STREAM_COMMENT]) {
             if names_stream(raw, stream) {
-                found[i] = true;
+                *has = true;
             }
         }
     })

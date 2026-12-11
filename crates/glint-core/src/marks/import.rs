@@ -3,6 +3,8 @@
 //! it went), plan what each gets, then apply in batches with the befores in a journal and one Undo step.
 //! XYplorer's files are only read.
 
+#![deny(clippy::indexing_slicing)]
+
 use super::apply::Forgot;
 use super::xy_find;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
@@ -358,8 +360,7 @@ fn stays_inside(raw: &str) -> bool {
 
 /// A path that names its own drive or server.
 fn is_absolute(raw: &str) -> bool {
-    let b = raw.as_bytes();
-    (b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':') || raw.starts_with("\\\\")
+    matches!(raw.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic()) || raw.starts_with("\\\\")
 }
 
 /// `rel` below `base`, with each `..` going up one folder (and stopping at the root). Nothing is read. The answer is
@@ -487,9 +488,10 @@ fn serial_root(serial: u32) -> Option<String> {
 /// neither.
 fn root_of(path: &str) -> Option<String> {
     let p = path.strip_prefix("\\\\?\\").unwrap_or(path);
-    let b = p.as_bytes();
-    if b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':' {
-        return Some(format!("{}:\\", (b[0] as char).to_ascii_uppercase()));
+    if let [letter, b':', ..] = p.as_bytes()
+        && letter.is_ascii_alphabetic()
+    {
+        return Some(format!("{}:\\", char::from(letter.to_ascii_uppercase())));
     }
     let mut parts = p.strip_prefix("\\\\")?.split(['\\', '/']).filter(|s| !s.is_empty());
     let (server, share) = (parts.next()?, parts.next()?);

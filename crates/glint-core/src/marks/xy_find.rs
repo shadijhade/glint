@@ -1,6 +1,8 @@
 //! XYplorer's program folder, and reading its `tag.dat`. XYplorer's files are never written, moved or locked: they are
 //! opened with sharing that lets XYplorer write, read whole and closed.
 
+#![deny(clippy::indexing_slicing)]
+
 use glint_model::paths::into_text;
 use std::ffi::{OsStr, OsString};
 use std::io::Read;

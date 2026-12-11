@@ -198,8 +198,8 @@ fn read_items<'a>(lines: impl Iterator<Item = &'a str>, kind: Kind, refused: &mu
         match parse_line(l, kind) {
             Err(()) => refused.push(l),
             Ok((k, line)) => {
-                if let Some(&i) = at.get(&k) {
-                    slots[i] = line;
+                if let Some(slot) = at.get(&k).and_then(|&i| slots.get_mut(i)) {
+                    *slot = line;
                 } else {
                     at.insert(k, slots.len());
                     slots.push(line);
@@ -257,10 +257,10 @@ fn line_text(l: &Line, key: &str) -> String {
         Some(Why::Shut) => put("why", Value::from("shut")),
         None => {}
     }
-    let mut keys: Vec<&String> = l.rest.keys().filter(|k| k.as_str() != key).collect();
-    keys.sort();
-    for k in keys {
-        put(k, l.rest[k].clone());
+    let mut rest: Vec<(&String, &Value)> = l.rest.iter().filter(|(k, _)| k.as_str() != key).collect();
+    rest.sort_unstable_by_key(|&(k, _)| k);
+    for (k, v) in rest {
+        put(k, v.clone());
     }
     s.push('}');
     s

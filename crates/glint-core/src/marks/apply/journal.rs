@@ -1,6 +1,8 @@
 //! An import's journal read back for taking it back, a part at a time: one take back reads at most [`MAX`] bytes of
 //! it, and the lines past that stay in the journal for the next.
 
+#![deny(clippy::indexing_slicing)]
+
 use glint_model::marks::lines::LEDGER_MAX_BYTES;
 use glint_model::marks::{LedgerRead, Line, ledger_key, read_ledger};
 use std::collections::HashSet;

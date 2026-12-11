@@ -2,6 +2,8 @@
 //! streams and folder can't be written, and an import's items that weren't there. Held in memory by path in
 //! lower case, written at the end of the call that changed it (a call is a moment).
 
+#![deny(clippy::indexing_slicing)]
+
 use super::Transfer;
 use crate::said;
 use glint_model::cut::Cut;
