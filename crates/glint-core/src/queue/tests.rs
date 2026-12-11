@@ -600,3 +600,34 @@ fn a_cancelled_move_leaves_the_rest() {
     assert_eq!(left.len(), 1, "the item is left to copy");
     assert!(!renamed, "a cancelled move renamed the item anyway");
 }
+
+/// A source that is a drive root has no name to go under, so the plan reports it instead of skipping it.
+#[test]
+fn a_drive_root_source_is_reported() {
+    let mut failures = Vec::new();
+    let (steps, folders) = plan(&[r"C:\".to_string()], Path::new(r"D:\not-there"), &mut failures);
+    assert!(steps.is_empty() && folders.is_empty());
+    assert!(
+        matches!(&failures[..], [failure] if failure.path == r"C:\" && failure.kind == FailureKind::NotDone),
+        "{failures:?}"
+    );
+}
+
+/// A job whose only source is a drive root says it failed, not Done having copied nothing.
+#[test]
+fn a_job_of_a_drive_root_fails_instead_of_saying_done() {
+    let dir = std::env::temp_dir().join(format!("glint-queue-drive-root-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let job = quiet();
+    job.set(|v| {
+        v.kind = JobKind::Copy;
+        v.sources = vec![r"C:\".into()];
+        v.dest = dir.to_string_lossy().into_owned();
+    });
+    run(&job);
+    let view = job.view().clone();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(view.state, JobState::Failed);
+    assert_eq!(view.failures(FailureKind::NotDone), 1, "{:?}", view.errors);
+}

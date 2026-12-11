@@ -21,7 +21,16 @@ pub(super) fn plan(
     let mut folders = Vec::new();
     for (item, source) in sources.iter().enumerate() {
         let from = PathBuf::from(source);
-        let Some(name) = from.file_name() else { continue };
+        let Some(name) = from.file_name() else {
+            failures.push(Failure::not_done(
+                source.clone(),
+                said(
+                    english!("A drive itself can't be copied or moved: choose a folder in it"),
+                    &[],
+                ),
+            ));
+            continue;
+        };
         let to = dest.join(name);
         match crate::fsx::stat(&from) {
             Some(e) if e.dir => {
@@ -80,6 +89,8 @@ pub(super) fn move_within_drive(job: &Job, sources: Vec<String>, dest: &Path) ->
             continue;
         }
         let Some(name) = Path::new(&source).file_name() else {
+            // A drive root: the plan reports it as the item it can't copy.
+            left.push(source);
             continue;
         };
         let to = dest.join(name);
