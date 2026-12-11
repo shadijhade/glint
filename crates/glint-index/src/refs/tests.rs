@@ -373,6 +373,28 @@ fn walks_a_folder_and_indexes_each_item_once() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
+/// A folder that can't be listed is left out of the index, and counted so the drive isn't reported whole.
+#[test]
+fn a_folder_that_cant_be_listed_is_counted() {
+    let dir = std::env::temp_dir().join(format!("glint-index-refs-left-out-{}", std::process::id()));
+    fs::create_dir_all(dir.join("a")).unwrap();
+    fs::write(dir.join("a").join("x.txt"), b"12").unwrap();
+    fs::write(dir.join("y.txt"), b"1").unwrap();
+    let path = fs::canonicalize(&dir).unwrap().to_string_lossy().into_owned();
+
+    let (tree, _) = walk_listing(&path, &|_, _| true, |_, _, _, _| Err(io::Error::other("held"))).unwrap();
+    assert_eq!(tree.left_out, 1, "the one folder below the root couldn't be listed");
+    // What the root held is still indexed.
+    let mut cache = HashMap::new();
+    let paths: Vec<String> = (0..u32::try_from(tree.recs.len()).unwrap())
+        .flat_map(|n| tree.links_of(n))
+        .filter_map(|link| tree.path(link, &mut cache))
+        .map(|path| String::from_utf8(path).unwrap())
+        .collect();
+    assert!(paths.contains(&"y.txt".to_string()), "{paths:?}");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
 /// A root that opens but can't be listed (here a file) fails the walk, rather than giving an index with nothing
 /// in it.
 #[test]

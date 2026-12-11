@@ -321,6 +321,12 @@ impl Engine {
             Err(_) if self.stop.is_set() => return Ok(None),
             Err(e) => return Err(retry(&format!("can't read {what}"), &e)),
         };
+        if tree.left_out > 0 {
+            self.log.line(&format!(
+                "{}: {} items couldn't be read, so the index doesn't hold them",
+                slot.letter, tree.left_out
+            ));
+        }
         if rescan {
             // Only now that the disk was read does the old index give up its growth record, so a failed
             // read keeps it for the retry.

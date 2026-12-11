@@ -416,17 +416,15 @@ impl Volume {
         })?;
         // Known limit. A damaged $MFT can have many such records, and past 10,000 the rest are left out because
         // each costs a read.
-        for number in torn.into_iter().take(10_000) {
-            if let Some(parsed) = self
-                .file_record(number)
-                .ok()
-                .flatten()
-                .and_then(|mut clean| record::parse(&mut clean, false))
-            {
-                merge(&mut builder, number, parsed);
-            }
-        }
-        Ok(builder.finish())
+        let left_out = self.reread_torn(torn, &mut builder);
+        let mut tree = builder.finish();
+        tree.left_out = left_out;
+        Ok(tree)
+    }
+
+    /// Merges the torn records it can read again, and returns how many were left out.
+    fn reread_torn(&self, torn: Vec<u64>, builder: &mut Builder) -> u64 {
+        reread_torn_with(torn, builder, |number| self.file_record(number))
     }
 
     /// A record as the file system has it now, not the possibly older copy on disk. `None` when it isn't in
@@ -764,6 +762,32 @@ fn record_in(out: &[u8], len: usize, number: u64) -> Option<Vec<u8>> {
     out.get(12..(12 + size).min(len)).map(<[u8]>::to_vec)
 }
 
+/// Merges the torn records `read` can give again, and returns how many were left out: those past the 10,000
+/// limit, those the disk couldn't give, and those that still don't parse.
+fn reread_torn_with(
+    torn: Vec<u64>,
+    builder: &mut Builder,
+    mut read: impl FnMut(u64) -> io::Result<Option<Vec<u8>>>,
+) -> u64 {
+    let mut left_out = 0u64;
+    for (i, number) in torn.into_iter().enumerate() {
+        if i >= 10_000 {
+            left_out += 1;
+            continue;
+        }
+        match read(number) {
+            Ok(Some(mut clean)) => match record::parse(&mut clean, false) {
+                Some(parsed) => merge(builder, number, parsed),
+                None => left_out += 1,
+            },
+            // Not in use any more: there is nothing to index.
+            Ok(None) => {}
+            Err(_) => left_out += 1,
+        }
+    }
+    left_out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -979,5 +1003,24 @@ mod tests {
         );
         assert_eq!(record_in(&long, long.len() + 1, 42), None);
         assert_eq!(record_in(&out[..10], 10, 42), None);
+    }
+
+    /// What the torn-record reread leaves out is counted: a read that fails, a record that still doesn't parse,
+    /// and everything past the 10,000 limit. A record that is gone, or reads cleanly, is not.
+    #[test]
+    fn a_torn_record_is_counted_when_it_cant_be_read_again() {
+        let good = RecordBuilder::new(1024, 1, 1, 0)
+            .file_name(5 | (5 << 48), 1, "good.txt")
+            .build();
+        let mut builder = Builder::new(20);
+        let left_out = reread_torn_with(vec![16, 17, 18, 19], &mut builder, |number| match number {
+            16 => Ok(Some(good.clone())),
+            17 => Ok(None),
+            18 => Err(io::Error::other("held")),
+            _ => Ok(Some(vec![0u8; 1024])),
+        });
+        assert_eq!(left_out, 2, "the failed reread and the one that still doesn't parse");
+        let tree = builder.finish();
+        assert_eq!(tree.links_of(16).count(), 1, "the good record is indexed");
     }
 }

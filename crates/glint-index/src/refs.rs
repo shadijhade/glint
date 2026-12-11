@@ -478,6 +478,19 @@ impl Queue {
 ///
 /// Any error from opening `root_path`, reading its id or listing it, and `Interrupted` when `progress` says to stop.
 fn walk(root_path: &str, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Result<(Tree, Ids)> {
+    walk_listing(root_path, progress, list)
+}
+
+/// [`walk`] with the listing of a folder given, so a test can fail one.
+///
+/// # Errors
+///
+/// As [`walk`].
+fn walk_listing(
+    root_path: &str,
+    progress: &(dyn Fn(u64, u64) -> bool + Sync),
+    list: impl Fn(&Handle, u128, &mut Vec<Found>, &mut Vec<u128>) -> io::Result<()> + Sync,
+) -> io::Result<(Tree, Ids)> {
     // The service holds this privilege, which lets the walk open folders that belong to other users. Without it, as
     // in a test, such folders are left out like any other folder that can't be listed.
     let _ = win::enable_privilege("SeBackupPrivilege");
@@ -499,12 +512,14 @@ fn walk(root_path: &str, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Re
     let queue = Mutex::new(queue);
     let wake = Condvar::new();
     let found = AtomicU64::new(all.len() as u64);
+    let unlisted = AtomicU64::new(0);
     let interrupted = std::sync::atomic::AtomicBool::new(false);
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get().clamp(2, 8));
     std::thread::scope(|scope| {
         let (tx, rx) = mpsc::channel::<Vec<Found>>();
         for _ in 0..threads {
-            let (tx, queue, wake, found, volume) = (tx.clone(), &queue, &wake, &found, &volume);
+            let (tx, queue, wake, found, unlisted, volume, list) =
+                (tx.clone(), &queue, &wake, &found, &unlisted, &volume, &list);
             scope.spawn(move || {
                 loop {
                     let id = {
@@ -526,8 +541,11 @@ fn walk(root_path: &str, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Re
                         }
                     };
                     let (mut out, mut subfolders) = (Vec::new(), Vec::new());
-                    // A folder that can't be listed, because it is in use or gone, is left out as fd leaves it out.
-                    let _ = list(volume, id, &mut out, &mut subfolders);
+                    // A folder that can't be listed, because it is in use or gone, is left out as fd leaves it out,
+                    // and counted, so a search over the drive isn't said to be whole.
+                    if list(volume, id, &mut out, &mut subfolders).is_err() {
+                        unlisted.fetch_add(1, Ordering::Relaxed);
+                    }
                     found.fetch_add(out.len() as u64, Ordering::Relaxed);
                     let _ = tx.send(out);
                     let mut q = queue.lock().unwrap_or_else(PoisonError::into_inner);
@@ -568,7 +586,9 @@ fn walk(root_path: &str, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Re
     }
     // The index holds every number made here.
     ids.made.clear();
-    Ok((builder.finish(), ids))
+    let mut tree = builder.finish();
+    tree.left_out = unlisted.into_inner();
+    Ok((tree, ids))
 }
 
 /// Rewrites a page of ReFS journal records (`USN_RECORD_V3`) in place into the NTFS form the index reads

@@ -237,6 +237,9 @@ pub struct Tree {
     /// Records whose marks aren't in the record itself, because a stream or an attribute list is stored
     /// elsewhere. They are read through the file system (far.rs).
     pub far: HashSet<u32>,
+    /// Items a drive read couldn't put in the index, such as a folder that couldn't be listed or a
+    /// record that couldn't be read. Not saved with the snapshot.
+    pub left_out: u64,
 }
 
 // The counts, not the records: a volume's tree holds millions.
