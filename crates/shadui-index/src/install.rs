@@ -7,6 +7,7 @@ use crate::store;
 use crate::win::{self, Key, known_folder, os_error, wide};
 use std::fs;
 use std::io;
+use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -186,6 +187,18 @@ fn same_file(a: &Path, b: &Path) -> bool {
     matches!((fs::canonicalize(a), fs::canonicalize(b)), (Ok(a), Ok(b)) if a == b)
 }
 
+/// The command line the service manager runs: `target` quoted, then `service`. Built from the path's own
+/// UTF-16 units, so a path that isn't valid Unicode names the same file.
+fn service_command(target: &Path) -> Vec<u16> {
+    let mut command: Vec<u16> = Vec::new();
+    command.push(u16::from(b'"'));
+    command.extend(target.as_os_str().encode_wide());
+    command.push(u16::from(b'"'));
+    command.extend(" service".encode_utf16());
+    command.push(0);
+    command
+}
+
 /// Copies, retrying while a just-stopped service's executable is still being released.
 ///
 /// # Errors
@@ -236,7 +249,7 @@ pub(crate) fn install(allow: &[String], package: Option<&str>) -> Result<(), Ste
     }
 
     // Quoted, so a path with spaces can't be read as another program.
-    let command = wide(format!("\"{}\" service", target.display()));
+    let command = service_command(&target);
     let name = wide(crate::SERVICE_NAME);
     let display = wide(crate::SERVICE_DISPLAY_NAME);
     let service = match existing {
@@ -565,6 +578,24 @@ pub(crate) fn remove_self() -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_service_command_line_keeps_a_path_that_isnt_valid_unicode() {
+        use std::os::windows::ffi::OsStringExt;
+        // "C:\\Program Files\\x\u{D800}\\shadui-index.exe", with an unpaired surrogate.
+        let mut units: Vec<u16> = r"C:\Program Files\x".encode_utf16().collect();
+        units.push(0xD800);
+        units.extend(r"\shadui-index.exe".encode_utf16());
+        let path = PathBuf::from(std::ffi::OsString::from_wide(&units));
+        let command = service_command(&path);
+        assert_eq!(command.first(), Some(&u16::from(b'"')));
+        assert_eq!(command.last(), Some(&0));
+        assert!(!command.contains(&0xFFFD), "no unit is replaced");
+        assert!(
+            command.windows(units.len()).any(|window| window == units),
+            "the path stays whole"
+        );
+    }
 
     #[test]
     fn exit_codes_carry_the_step_and_the_error() {
