@@ -11,12 +11,13 @@ use crate::{said, tools};
 use glint_model::english;
 use glint_model::num::nearest_f32;
 use glint_model::paths::into_text;
+use glint_win::files::move_no_replace;
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 /// The video codecs taken to play as they are (HEVC plays only with Windows' extension, so it's left out), and the
@@ -331,7 +332,7 @@ fn playable(path: &Path, stop: &AtomicBool, part: &(dyn Fn(f32) + Sync)) -> Resu
     if out.is_file() {
         return Ok(into_text(out));
     }
-    let partial = dir.join(format!("{key}.part.{}", if audio_only { "m4a" } else { "mp4" }));
+    let partial = partial_path(&dir, &key, if audio_only { "m4a" } else { "mp4" });
     let video_copies = info.video.is_empty() || PLAYS_VIDEO.contains(&info.video.as_str());
     let audio_copies = info.audio.is_empty() || ["aac", "mp3", "opus", "flac"].contains(&info.audio.as_str());
     let mut command = base()?;
@@ -358,8 +359,35 @@ fn playable(path: &Path, stop: &AtomicBool, part: &(dyn Fn(f32) + Sync)) -> Resu
         crate::fsx::tidy(fs::remove_file(&partial));
         return Err(e.into());
     }
-    fs::rename(&partial, &out)?;
+    finish(&partial, &out)?;
     Ok(into_text(out))
+}
+
+/// Counts the copies this process has started, so that each writes a partial of its own. Process-wide, because every
+/// window's previews make their copies in one folder.
+static COPIES: AtomicU64 = AtomicU64::new(0);
+
+/// Where a copy is written until it's whole, under a name no other copy has, as two previews of one file (or one
+/// stopped and started again) may make theirs at the same time.
+fn partial_path(dir: &Path, key: &str, extension: &str) -> PathBuf {
+    let copy = COPIES.fetch_add(1, Ordering::Relaxed);
+    dir.join(format!("{key}.{}-{copy}.part.{extension}", std::process::id()))
+}
+
+/// Puts the whole copy `partial` at `out`. When another copy got there first, that one stays and `partial` goes.
+///
+/// # Errors
+///
+/// When Windows can't move `partial` to `out` for another reason. `partial` is deleted then too.
+fn finish(partial: &Path, out: &Path) -> io::Result<()> {
+    let moved = move_no_replace(partial, out);
+    if moved.is_err() {
+        crate::fsx::tidy(fs::remove_file(partial));
+    }
+    match moved {
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(()),
+        moved => moved,
+    }
 }
 
 /// The name of `path`'s playable copy, from its path, size and date.
@@ -410,6 +438,76 @@ mod tests {
         let text = format!("{}|4|{secs}", plain.to_str().unwrap().to_lowercase());
         assert_eq!(name(&plain), format!("{:x}", seahash(text.as_bytes())));
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn each_copy_writes_a_partial_of_its_own_and_the_first_whole_one_stays() {
+        let dir = std::env::temp_dir().join(format!("glint-media-tools-partials-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let (first, second) = (partial_path(&dir, "abc", "mp4"), partial_path(&dir, "abc", "mp4"));
+        assert_ne!(first, second, "two copies of one file at once");
+        fs::write(&first, "first").unwrap();
+        fs::write(&second, "second").unwrap();
+        let out = dir.join("abc.mp4");
+        finish(&first, &out).unwrap();
+        // The second finds the first's copy there, keeps it and deletes its own.
+        finish(&second, &out).unwrap();
+        assert_eq!(fs::read_to_string(&out).unwrap(), "first");
+        let left: Vec<_> = fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(left, [OsString::from("abc.mp4")]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    #[ignore = "needs FFmpeg on the PATH to make a test video"]
+    fn two_copies_of_one_video_at_once_both_end_with_the_copy() {
+        let dir = std::env::temp_dir().join(format!("glint-media-tools-twice-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        // MPEG-4 Part 2 isn't taken to play, so the copy is a conversion, which runs long enough for both to overlap.
+        let video = dir.join(format!("twice {}.mkv", std::process::id()));
+        let made = Command::new("ffmpeg")
+            .args([
+                "-y",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc=duration=8:size=1280x720:rate=30",
+            ])
+            .args(["-c:v", "mpeg4", "-q:v", "5"])
+            .arg(&video)
+            .status();
+        assert!(made.is_ok_and(|status| status.success()), "FFmpeg made the test video");
+        let stop = AtomicBool::new(false);
+        let both = std::thread::scope(|scope| {
+            let runs = [0; 2].map(|_| scope.spawn(|| playable(&video, &stop, &|_| {})));
+            runs.map(|run| run.join().expect("the copy's thread"))
+        });
+        let _ = fs::remove_dir_all(&dir);
+        // The copy lives in the folder every Glint shares, so it goes before anything is asserted.
+        let copy = both.iter().flatten().next().map(PathBuf::from);
+        let whole = copy
+            .as_ref()
+            .is_some_and(|copy| fs::metadata(copy).is_ok_and(|meta| meta.len() > 0));
+        let partials = copy.as_ref().map_or(0, |copy| {
+            let key = copy.file_stem().unwrap().to_string_lossy().into_owned();
+            fs::read_dir(copy.parent().unwrap())
+                .unwrap()
+                .filter_map(Result::ok)
+                .map(|entry| entry.file_name().to_string_lossy().into_owned())
+                .filter(|name| name.starts_with(&key) && name.contains(".part."))
+                .count()
+        });
+        if let Some(copy) = &copy {
+            let _ = fs::remove_file(copy);
+        }
+        let [first, second] = both.map(|copy| copy.expect("a copy that plays"));
+        assert_eq!(first, second);
+        assert!(whole, "the copy is there");
+        assert_eq!(partials, 0, "no partial is left behind");
     }
 
     #[test]
