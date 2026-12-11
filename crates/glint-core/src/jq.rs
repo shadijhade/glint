@@ -12,8 +12,7 @@ use std::ffi::OsStr;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, PoisonError, mpsc};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -289,14 +288,49 @@ fn json_safe(line: &str) -> std::borrow::Cow<'_, str> {
     out.into()
 }
 
-/// The query running, which a newer one (or Stop) ends by dropping its job. One serves the process because a
-/// window runs one query at a time.
-static RUNNING: Mutex<Option<(u64, Job)>> = Mutex::new(None);
-/// Numbers the queries, so that a query can tell whether `RUNNING` still holds its job.
-static QUERIES: AtomicU64 = AtomicU64::new(0);
+/// Where a view runs its queries, one at a time: a newer query ends the one before it, and [`Slot::stop`] ends the
+/// one running. The preview pane and Quick Look each have their own, so a query in one never ends the other's.
+#[derive(Clone, Default)]
+pub struct Slot(Arc<Mutex<Running>>);
 
-fn running() -> std::sync::MutexGuard<'static, Option<(u64, Job)>> {
-    RUNNING.lock().unwrap_or_else(PoisonError::into_inner)
+/// A slot's query under way, if any.
+#[derive(Default)]
+struct Running {
+    /// Numbers the slot's queries, so that a query can tell whether the job held is still its own.
+    queries: u64,
+    /// The query under way, by its number, and the job whose closing ends its run.
+    job: Option<(u64, Job)>,
+}
+
+impl Slot {
+    /// Ends the query under way in this slot, if any: its answer is [`Error::Stopped`].
+    pub fn stop(&self) {
+        self.lock().job.take();
+    }
+
+    /// Holds `job` as the slot's query, which ends the one before it: the query's number.
+    fn hold(&self, job: Job) -> u64 {
+        let mut running = self.lock();
+        running.queries += 1;
+        let me = running.queries;
+        running.job = Some((me, job));
+        me
+    }
+
+    /// Closes query `me`'s job, which ends its run if it is still going. Whether `me` was still the slot's query,
+    /// not ended by a newer one or a stop.
+    fn release(&self, me: u64) -> bool {
+        let mut running = self.lock();
+        let still = running.job.as_ref().is_some_and(|(id, _)| *id == me);
+        if still {
+            running.job = None;
+        }
+        still
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Running> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
 }
 
 /// What a run printed: its values, one per line (made JSON), up to the caps.
@@ -353,7 +387,8 @@ fn text_of(mut pipe: impl Read + Send + 'static, cap: usize) -> mpsc::Receiver<S
     rx
 }
 
-/// Runs `filter` over the documents of the file in a worker process, until it ends, is stopped or runs too long.
+/// Runs `filter` over the documents of the file in a worker process held in `slot`, until it ends, is stopped or runs
+/// too long.
 ///
 /// # Errors
 ///
@@ -363,7 +398,7 @@ fn text_of(mut pipe: impl Read + Send + 'static, cap: usize) -> mpsc::Receiver<S
 /// # Panics
 ///
 /// If the spawned worker has no stdout, stderr or stdin pipe, which its command asks for.
-fn query(path: PathBuf, format: String, filter: &str) -> Result<Queried, Error> {
+fn query(path: PathBuf, format: String, filter: &str, slot: &Slot) -> Result<Queried, Error> {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
@@ -395,9 +430,8 @@ fn query(path: PathBuf, format: String, filter: &str) -> Result<Queried, Error> 
             return Err(windows::core::Error::from(e).into());
         }
     };
-    let me = QUERIES.fetch_add(1, Ordering::Relaxed) + 1;
-    // The query before this one, if any, ends here.
-    *running() = Some((me, job));
+    // The slot's query before this one, if any, ends here.
+    let me = slot.hold(job);
     // The three were asked for as pipes just above, so each is there to take.
     let values = values_of(child.stdout.take().expect("stdout is a pipe"));
     let message = text_of(child.stderr.take().expect("stderr is a pipe"), 16 << 10);
@@ -415,15 +449,8 @@ fn query(path: PathBuf, format: String, filter: &str) -> Result<Queried, Error> 
         unreported(written, Unreported::NextStepReports);
     });
     let printed = values.recv_timeout(DEADLINE.saturating_sub(started.elapsed()));
-    let stopped = {
-        let mut r = running();
-        let still = r.as_ref().is_some_and(|(id, _)| *id == me);
-        if still {
-            // Done, cut or out of time: either way its job closes now, ending the run if it's still going.
-            *r = None;
-        }
-        !still
-    };
+    // Done, cut or out of time: either way its job closes now, ending the run if it's still going.
+    let stopped = !slot.release(me);
     let status = child.wait()?;
     let message = message.recv().unwrap_or_default();
     if stopped {
@@ -472,23 +499,20 @@ fn answerer(as_is: bool, format: &str, filter: &str) -> Result<Command, Error> {
     Ok(jaq)
 }
 
-/// A JSON, YAML or TOML file's documents through a jq filter ("." for the file as it is).
+/// A JSON, YAML or TOML file's documents through a jq filter ("." for the file as it is), run in `slot`: it ends the
+/// slot's query before it, and [`Slot::stop`] ends it.
 ///
 /// # Errors
 ///
 /// Any error from `query`, or from the task that runs it.
-pub async fn jq_query(path: PathBuf, format: String, filter: String) -> Result<Queried, Error> {
-    spawn_blocking(move || query(path, format, &filter)).await?
-}
-
-/// Stops the query running, if any (its answer is [`Error::Stopped`]).
-pub fn jq_stop() {
-    running().take();
+pub async fn jq_query(path: PathBuf, format: String, filter: String, slot: Slot) -> Result<Queried, Error> {
+    spawn_blocking(move || query(path, format, &filter, &slot)).await?
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
 
     /// Reads `text` as `format` in a worker: what it wrote.
     ///
@@ -496,10 +520,12 @@ mod tests {
     ///
     /// When the worker ends with an error; what it wrote before comes with the message.
     fn read(text: &[u8], format: &str) -> Result<String, (String, String)> {
+        /// Numbers the documents, so that tests running at once write their own.
+        static DOCS: AtomicU64 = AtomicU64::new(0);
         let dir = std::env::temp_dir().join(format!(
             "glint-jq-{}-{}",
             std::process::id(),
-            QUERIES.fetch_add(1, Ordering::Relaxed)
+            DOCS.fetch_add(1, Ordering::Relaxed)
         ));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("doc");
@@ -621,5 +647,75 @@ mod tests {
         );
         assert_eq!(json_safe(r#""a\\""#), r#""a\\""#);
         assert_eq!(json_safe("123"), "123");
+    }
+
+    /// A process that waits for a line on its standard input, in a job with a query's limits, as a query's worker
+    /// would be. The input is kept open so that only its job ends it.
+    fn waiting_worker() -> (std::process::Child, std::process::ChildStdin, Job) {
+        let mut child = Command::new("cmd")
+            .args(["/c", "set /p line="])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let input = child.stdin.take().unwrap();
+        let job = Job::limited(MEMORY).unwrap();
+        job.assign(&child).unwrap();
+        (child, input, job)
+    }
+
+    /// Whether `child` ends within 10 seconds.
+    fn ends(child: &mut std::process::Child) -> bool {
+        let until = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < until {
+            if child.try_wait().unwrap().is_some() {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        false
+    }
+
+    /// Whether `child` is still running after a while, long enough for its job's closing to have ended it.
+    fn still_runs(child: &mut std::process::Child) -> bool {
+        std::thread::sleep(Duration::from_millis(300));
+        child.try_wait().unwrap().is_none()
+    }
+
+    /// The preview pane and Quick Look each have a slot: a query or a stop in one never ends the other's.
+    #[test]
+    fn a_query_or_a_stop_in_one_slot_never_ends_another_slots() {
+        let (pane, quick_look) = (Slot::default(), Slot::default());
+        let (mut child, _input, job) = waiting_worker();
+        let first = pane.hold(job);
+        let (mut other, _other_input, other_job) = waiting_worker();
+        let second = quick_look.hold(other_job);
+        quick_look.stop();
+        assert!(ends(&mut other), "a stop ends its own slot's query");
+        assert!(!quick_look.release(second));
+        quick_look.hold(Job::limited(MEMORY).unwrap());
+        assert!(
+            still_runs(&mut child),
+            "a query or a stop in another slot ended this one"
+        );
+        assert!(pane.release(first), "the query is still its slot's");
+        assert!(ends(&mut child), "done, its job closes");
+    }
+
+    /// In its own slot, a newer query ends the one under way, and a stop ends the newer one: each then knows.
+    #[test]
+    fn a_newer_query_or_a_stop_ends_the_one_in_its_slot() {
+        let slot = Slot::default();
+        let (mut child, _input, job) = waiting_worker();
+        let first = slot.hold(job);
+        let (mut newer, _newer_input, newer_job) = waiting_worker();
+        let second = slot.hold(newer_job);
+        assert!(ends(&mut child), "the newer query ended it");
+        assert!(!slot.release(first));
+        assert!(still_runs(&mut newer));
+        slot.stop();
+        assert!(ends(&mut newer));
+        assert!(!slot.release(second));
+        slot.stop();
     }
 }

@@ -413,6 +413,14 @@ impl DataTree {
     }
 }
 
+impl Drop for DataTree {
+    // Nothing is left to show the answer of the query under way, and each preview's queries run in a slot of their
+    // own, which no newer query from another preview ends.
+    fn drop(&mut self) {
+        (self.source.stop)();
+    }
+}
+
 impl Focusable for DataTree {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus.clone()

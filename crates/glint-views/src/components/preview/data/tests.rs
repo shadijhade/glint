@@ -516,6 +516,22 @@ fn arabic_keys_and_strings_show_and_a_bad_file_says_why(cx: &mut TestAppContext)
     assert!(has(&mut visual, "This file is over 64 MB, too big for the tree."));
 }
 
+/// A tree that goes, as the pane moves to another file or Quick Look closes, stops its query under way.
+#[gpui_kit::test]
+fn a_tree_that_goes_stops_its_query(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let (source, _, stopped) = fake(Ok(sample()), no_table());
+    let (source, _release) = held(source);
+    let (view, mut visual) = open_tree(cx, "C:\\data\\project.json", DataFormat::Json, source);
+    assert!(view.read_with(&visual, |v, _| v.running));
+    assert_eq!(stopped.load(Ordering::SeqCst), 0);
+    drop(view);
+    visual.update(|window, _| window.remove_window());
+    visual.run_until_parked();
+    assert_eq!(stopped.load(Ordering::SeqCst), 1);
+}
+
 #[gpui_kit::test]
 fn a_filter_runs_again_and_stop_and_stopped_are_handled(cx: &mut TestAppContext) {
     let _guard = testing::lock();

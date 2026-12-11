@@ -92,7 +92,7 @@ pub(super) type ToolsSource = Arc<dyn Fn(&mut App) -> Option<Entity<Tools>> + Se
 pub struct DataSource {
     /// `jq_query`.
     pub query: QuerySource,
-    /// Stops the query running (`jq_stop`).
+    /// Stops the query running from this source, and no other.
     pub stop: Arc<dyn Fn() + Send + Sync>,
     /// `inspect_tabular`.
     pub table: TableSource,
@@ -131,12 +131,17 @@ pub(super) fn parse_answer(queried: glint_core::jq::Queried) -> Result<JqAnswer,
     })
 }
 
-/// glint-core's jq worker, `inspect_tabular`, the archive copy and the tools.
+/// glint-core's jq worker, `inspect_tabular`, the archive copy and the tools. Its queries run in a slot of their own,
+/// so a query or a stop from another source (Quick Look beside the pane) never ends them.
 pub fn core_data_source() -> DataSource {
+    let slot = glint_core::jq::Slot::default();
+    let stops = slot.clone();
     DataSource {
-        query: Arc::new(|path, format, filter| {
+        query: Arc::new(move |path, format, filter| {
+            let slot = slot.clone();
             Box::pin(async move {
-                let answer = glint_core::jq::jq_query(path.into(), format_word(format).to_string(), filter).await?;
+                let answer =
+                    glint_core::jq::jq_query(path.into(), format_word(format).to_string(), filter, slot).await?;
                 // The values can be many megabytes of JSON: read off the thread that runs core's tasks.
                 let parsed = glint_core::host::async_runtime::spawn_blocking(move || parse_answer(answer))
                     .await
@@ -144,7 +149,7 @@ pub fn core_data_source() -> DataSource {
                 Ok(parsed?)
             })
         }),
-        stop: Arc::new(glint_core::jq::jq_stop),
+        stop: Arc::new(move || stops.stop()),
         table: Arc::new(|path| Box::pin(glint_core::data_lens::inspect_tabular(path.into(), TABLE_BYTES))),
         copy: core_hex_source().copy,
         tools: Arc::new(tools_model),
