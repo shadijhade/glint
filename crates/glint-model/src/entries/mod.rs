@@ -1,5 +1,4 @@
-//! File entries: their attributes, sort orders (natural order), matching and filters, and the decoder for
-//! the binary listing format the core writes (`encode_listing` and `encode_items` in fsx.rs).
+//! File entries: their attributes, sort orders (natural order), matching and filters.
 
 use crate::archives::{is_browsed_ext, is_on_request_ext};
 use crate::location::Location;
