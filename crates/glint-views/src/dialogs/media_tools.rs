@@ -527,7 +527,7 @@ mod tests {
         testing::set_rtl(false);
     }
 
-    /// The same video in the preview pane and in Quick Look: Stop in one leaves the other's copy going.
+    /// With the same video in the preview pane and in Quick Look, Stop in one leaves the other's copy going.
     #[gpui_kit::test]
     fn stop_stops_its_own_copy_and_no_other(cx: &mut TestAppContext) {
         let _guard = testing::lock();

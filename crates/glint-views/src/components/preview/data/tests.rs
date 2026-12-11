@@ -448,7 +448,7 @@ fn the_tree_shows_the_values_and_opens_and_closes_by_click_and_key(cx: &mut Test
     assert!(testing::take_down_not_copied(&mut visual));
 }
 
-/// The selected value is made JSON when it is copied, not each time the footer is drawn: a document's root can be
+/// The selected value is made JSON when it is copied, not each time the footer is drawn, as a document's root can be
 /// many megabytes of it.
 #[gpui_kit::test]
 fn the_selected_value_is_made_json_only_when_it_is_copied(cx: &mut TestAppContext) {

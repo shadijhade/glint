@@ -288,7 +288,7 @@ fn json_safe(line: &str) -> std::borrow::Cow<'_, str> {
     out.into()
 }
 
-/// Where a view runs its queries, one at a time: a newer query ends the one before it, and [`Slot::stop`] ends the
+/// Where a view runs its queries, one at a time. A newer query ends the one before it, and [`Slot::stop`] ends the
 /// one running. The preview pane and Quick Look each have their own, so a query in one never ends the other's.
 #[derive(Clone, Default)]
 pub struct Slot(Arc<Mutex<Running>>);
@@ -303,7 +303,7 @@ struct Running {
 }
 
 impl Slot {
-    /// Ends the query under way in this slot, if any: its answer is [`Error::Stopped`].
+    /// Ends the query under way in this slot, if any, which then answers [`Error::Stopped`].
     pub fn stop(&self) {
         self.lock().job.take();
     }
@@ -449,7 +449,7 @@ fn query(path: PathBuf, format: String, filter: &str, slot: &Slot) -> Result<Que
         unreported(written, Unreported::NextStepReports);
     });
     let printed = values.recv_timeout(DEADLINE.saturating_sub(started.elapsed()));
-    // Done, cut or out of time: either way its job closes now, ending the run if it's still going.
+    // Done, cut or out of time, the query's job closes now, which ends the run if it's still going.
     let stopped = !slot.release(me);
     let status = child.wait()?;
     let message = message.recv().unwrap_or_default();
@@ -499,8 +499,8 @@ fn answerer(as_is: bool, format: &str, filter: &str) -> Result<Command, Error> {
     Ok(jaq)
 }
 
-/// A JSON, YAML or TOML file's documents through a jq filter ("." for the file as it is), run in `slot`: it ends the
-/// slot's query before it, and [`Slot::stop`] ends it.
+/// A JSON, YAML or TOML file's documents through a jq filter ("." for the file as it is), run in `slot`, where it ends
+/// the query before it and [`Slot::stop`] ends it.
 ///
 /// # Errors
 ///
@@ -682,7 +682,7 @@ mod tests {
         child.try_wait().unwrap().is_none()
     }
 
-    /// The preview pane and Quick Look each have a slot: a query or a stop in one never ends the other's.
+    /// The preview pane and Quick Look each have a slot, and a query or a stop in one never ends the other's.
     #[test]
     fn a_query_or_a_stop_in_one_slot_never_ends_another_slots() {
         let (pane, quick_look) = (Slot::default(), Slot::default());
@@ -702,7 +702,7 @@ mod tests {
         assert!(ends(&mut child), "done, its job closes");
     }
 
-    /// In its own slot, a newer query ends the one under way, and a stop ends the newer one: each then knows.
+    /// In its own slot, a newer query ends the one under way, and a stop ends the newer one.
     #[test]
     fn a_newer_query_or_a_stop_ends_the_one_in_its_slot() {
         let slot = Slot::default();

@@ -207,7 +207,7 @@ pub enum Restore {
 pub struct Restored {
     /// The version's path.
     pub at: PathBuf,
-    /// It has the name it was asked for: nothing was there, or what was there is gone.
+    /// It has the name it was asked for, as nothing was there or what was there is gone.
     pub own_name: bool,
     /// What was in its place went to the Recycle Bin. False when nothing was there, or when Windows deleted it for
     /// good, as on a drive with no Recycle Bin.
@@ -282,9 +282,9 @@ enum Swap {
     Kept,
 }
 
-/// Copies `from` into the place of the item at `target`: beside it under the next free name first, then the item goes
-/// to the Recycle Bin by `recycle`, and the copy takes its name. The copy stays beside it when another item took the
-/// name meanwhile.
+/// Copies `from` into the place of the item at `target`. It is copied beside the item under the next free name first,
+/// then the item goes to the Recycle Bin by `recycle`, and the copy takes its name. The copy stays beside it when
+/// another item took the name meanwhile.
 ///
 /// # Errors
 ///
@@ -338,7 +338,7 @@ fn swap_in(
 ///
 /// # Errors
 ///
-/// `AlreadyExists`, when every numbered name is taken: a copy there would go over the item itself.
+/// `AlreadyExists`, when every numbered name is taken, since a copy there would go over the item itself.
 fn free_beside(target: &Path) -> io::Result<PathBuf> {
     let free = crate::queue::free_name(target);
     if free == target {
@@ -480,7 +480,7 @@ fn copy_into_with(
                 Ok(restored) => restored.at,
                 Err(Swap::Copy(error)) => return Err(copy_out(error)),
                 Err(Swap::Recycle(error)) => return Err(error),
-                // As when Windows' own copy is cancelled: what was done before stays done.
+                // What was done before stays done, as when Windows' own copy is cancelled.
                 Err(Swap::Kept) => {
                     return Ok(shell::Performed {
                         completed: false,
@@ -742,7 +742,7 @@ mod tests {
         std::fs::create_dir_all(&then).unwrap();
         std::fs::write(then.join("a.txt"), "a").unwrap();
         std::fs::write(then.join("b.txt"), "b").unwrap();
-        // Held with no sharing, so b.txt can't be read: a.txt is copied first, as a folder lists its names in order.
+        // Held with no sharing, so b.txt can't be read. a.txt is copied first, as a folder lists its names in order.
         let held = std::fs::OpenOptions::new()
             .read(true)
             .share_mode(0)
@@ -826,7 +826,7 @@ mod tests {
         assert_eq!(std::fs::read_to_string(bin.join("report.txt")).unwrap(), "now");
         assert_eq!(names(&now), ["report.txt"]);
 
-        // Deleted for good: Windows reports the item with nowhere it went.
+        // Windows reports an item deleted for good with nowhere it went.
         std::fs::write(&target, "now").unwrap();
         let deleted = restore(&from, &target, Restore::Replace, |target| {
             std::fs::remove_file(&target).unwrap();

@@ -340,7 +340,7 @@ impl HexPreview {
                 match result {
                     Ok((size, bytes)) => {
                         this.size = Some(size);
-                        // The file may have shrunk since the byte was selected: the selection stays inside it.
+                        // The selection stays inside the file, which may have shrunk since the byte was selected.
                         if this.at.is_some_and(|at| at >= size) {
                             this.at = size.checked_sub(1);
                         }
@@ -1197,8 +1197,8 @@ mod tests {
         assert!(view.read_with(&visual, |v, _| v.chunks.len()) <= KEPT_WINDOWS);
     }
 
-    /// A file cut short while a later page is shown: the next window read says so, and the selection and the rows
-    /// stay inside what is left.
+    /// When a file is cut short while a later page is shown, the next window read finds it shorter, and the selection
+    /// and the rows stay inside what is left.
     #[gpui_kit::test]
     fn a_file_cut_short_keeps_the_selection_inside_it(cx: &mut TestAppContext) {
         let _guard = testing::lock();
@@ -1220,7 +1220,7 @@ mod tests {
         view.update_in(&mut visual, |v, _, cx| v.select_at(i128::from(2 * page + 5), cx));
         frames(&mut visual, &view);
         size.store(100, Ordering::SeqCst);
-        // A window not read yet: reading it finds the file shorter.
+        // Reading a window not read yet finds the file shorter.
         view.update_in(&mut visual, |v, _, cx| v.select_at(i128::from(page + 5), cx));
         frames(&mut visual, &view);
         assert_eq!(view.read_with(&visual, |v, _| v.size()), Some(100));

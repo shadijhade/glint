@@ -182,7 +182,7 @@ fn not_marked(report: &ImportReport) -> usize {
 }
 
 /// What the notice says when an import ends: the counts that are not 0, or that nothing was left to bring in.
-/// `following`: it was started to follow a `tag.dat` that marks nothing yet, which is what there is to say when
+/// `following` says it was started to follow a `tag.dat` that marks nothing yet, which is what there is to say when
 /// nothing failed either.
 pub(super) fn notice_words_for(report: &ImportReport, following: bool) -> SharedString {
     if following && brought(report) == 0 && not_marked(report) == 0 {

@@ -75,7 +75,8 @@ fn preview_of(
     (view, visual)
 }
 
-/// The listing's entry for the file at `path` with `attrs` set: in an archive, the Recycle Bin or a closed folder.
+/// The listing's entry for the file at `path` with `attrs` set, which put it in an archive, the Recycle Bin or a closed
+/// folder.
 fn marked(path: &str, attrs: u32) -> FileEntry {
     let mut entry = entry_of(path);
     entry.attrs |= attrs;
@@ -404,7 +405,7 @@ fn convert_to_utf8_is_for_files_on_disk_that_are_not_utf8() {
     assert!(!can_convert_to_utf8(&on_disk, None));
     assert!(!can_convert_to_utf8(&on_disk, Some("UTF-8")));
     assert!(!can_convert_to_utf8(&on_disk, Some("utf-8")));
-    // In an archive, the Recycle Bin or a closed folder: read, never rewritten where it is.
+    // A file in an archive, the Recycle Bin or a closed folder is read, never rewritten where it is.
     let inside = marked("C:\\old\\bundle.zip\\a.txt", attr::IN_ARCHIVE);
     assert!(!can_convert_to_utf8(&inside, Some("windows-1256")));
     assert!(!can_convert_to_utf8(

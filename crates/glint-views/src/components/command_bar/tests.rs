@@ -1181,7 +1181,7 @@ fn every_control_has_a_name_and_no_two_share_one(cx: &mut TestAppContext) {
     testing::set_rtl(false);
 }
 
-/// A name with braces in it (Windows allows them) is filled in as it is: never filled in again by the next name.
+/// A name with braces in it (Windows allows them) is filled in as it is, and never filled in again by the next name.
 #[test]
 fn a_name_with_braces_is_filled_in_as_it_is() {
     let _guard = testing::lock();
