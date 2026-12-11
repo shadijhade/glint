@@ -10,7 +10,7 @@
 //! original goes, written to what takes its place). The first three name each item whose marks didn't come along.
 
 use super::{
-    Change, Marks, Sidecars, World, beside, caps, find, find_apart, ledger, line_in, sidecar, split, streams, work,
+    Change, Marks, Sidecars, World, beside, caps, find, find_apart, line_in, real_with, sidecar, split, streams, work,
 };
 use glint_model::english;
 use glint_model::marks::NotMarked;
@@ -89,17 +89,7 @@ fn streams_here(path: &Path) -> bool {
 
 /// The world as it is, with the volumes' answers remembered by folder.
 fn real<R>(f: impl FnOnce(&World<'_>) -> R) -> R {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .ok()
-        .and_then(|d| i64::try_from(d.as_secs()).ok())
-        .unwrap_or(0);
-    f(&World {
-        streams: &streams_here,
-        ledger: ledger::shared(),
-        empty: Some(ledger::shared_empty()),
-        now,
-    })
+    real_with(&streams_here, f)
 }
 
 /// After Glint copied (`moved` false) or moved or renamed (`moved` true) each `(source, destination)` pair: a

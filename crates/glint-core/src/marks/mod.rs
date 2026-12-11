@@ -91,13 +91,18 @@ impl World<'_> {
 
 /// The world as it is: this PC's volumes, ledger and clock.
 fn real<R>(f: impl FnOnce(&World<'_>) -> R) -> R {
+    real_with(&caps::has_streams, f)
+}
+
+/// [`real`], with `streams` telling whether the volume of a path keeps named streams.
+fn real_with<R>(streams: &(dyn Fn(&Path) -> bool + Sync), f: impl FnOnce(&World<'_>) -> R) -> R {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .ok()
         .and_then(|d| i64::try_from(d.as_secs()).ok())
         .unwrap_or(0);
     f(&World {
-        streams: &caps::has_streams,
+        streams,
         ledger: ledger::shared(),
         empty: Some(ledger::shared_empty()),
         now,
