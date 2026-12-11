@@ -183,7 +183,7 @@ impl Explorer {
                 if let Err(error) = source.rotate_image(path, turn).await {
                     // The name is only shown.
                     let name = into_text(path.file_name().unwrap_or_default());
-                    failed.push(format!("{name}: {error}"));
+                    failed.push(crate::t!("{name}: {error}", name = name, error = error).to_string());
                 }
             }
             let notice = (!failed.is_empty()).then(|| ActionNotice::RotateFailed {
