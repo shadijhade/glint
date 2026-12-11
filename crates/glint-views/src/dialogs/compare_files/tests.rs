@@ -726,6 +726,52 @@ fn ctrl_f_finds_in_both_files_and_enter_steps_through_the_matches(cx: &mut TestA
 }
 
 #[gpui_kit::test]
+fn going_to_a_match_shows_it_through_a_fold_or_a_filter(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let a = (0..60).fold(String::new(), |mut a, i| {
+        let _ = writeln!(a, "line {i}");
+        a
+    });
+    let b = a.replace("line 5\n", "LINE 5\n").replace("line 50\n", "LINE 50\n");
+    let fake = Fake::with(&[("C:\\w\\a.txt", &a), ("C:\\w\\b.txt", &b)]);
+    let dialog = open_texts(&mut visual, &fake);
+    let pane = text_pane(&visual, &dialog);
+    let shown_row = |visual: &VisualTestContext, row: usize| {
+        pane.read_with(visual, |p, _| {
+            p.shown()
+                .iter()
+                .any(|i| matches!(i, Item::Row { row: at, .. } if *at == row))
+        })
+    };
+    // Context folds the rows far from a change, row 30 among them.
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.click(("compare-filter", 1usize), cx);
+    });
+    visual.update(TestWindowExt::render_frame);
+    assert!(!shown_row(&visual, 30), "row 30 is folded");
+    // Find it and go to it: the fold opens.
+    visual.update(|window, cx| window.press("ctrl-f", cx));
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.input("line 30", cx);
+    });
+    settle(&mut visual, "the match", |cx| has(cx, "1 of 1 matching row"));
+    visual.update(|window, cx| window.press("enter", cx));
+    visual.run_until_parked();
+    assert!(shown_row(&visual, 30), "the fold did not open");
+    // Diffs keeps only the changed rows; going to the match switches back to All.
+    visual.update(|window, cx| window.click(("compare-filter", 2usize), cx));
+    visual.update(TestWindowExt::render_frame);
+    assert!(!shown_row(&visual, 30), "row 30 isn't a change");
+    visual.update(|window, cx| window.press("enter", cx));
+    visual.run_until_parked();
+    assert!(shown_row(&visual, 30), "the filter did not open");
+    drop(pane);
+}
+
+#[gpui_kit::test]
 fn whitespace_and_case_options_compare_again(cx: &mut TestAppContext) {
     // WS: Exact -> Trim -> Ignore -> Exact (the button is named by what a click does).
     const EXACT: &str = "Whitespace: comparing all whitespace (click to ignore trailing)";

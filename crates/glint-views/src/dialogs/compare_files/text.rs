@@ -319,9 +319,31 @@ impl TextPane {
         };
         self.find.current = Some(next);
         if let Some(&row) = self.find.matches.get(next) {
-            self.reveal_row(row, true);
+            self.reveal_match(row, cx);
         }
         cx.notify();
+    }
+
+    /// Scrolls to `row`, opening the fold or the filter that hides it first, so a match is always shown.
+    fn reveal_match(&mut self, row: usize, cx: &mut Context<Self>) {
+        if visible_index_of(&self.items, row).is_none() {
+            if let Some(start) = self.fold_start_of(row) {
+                self.expanded.insert(start);
+                self.rebuild_items();
+            }
+            if visible_index_of(&self.items, row).is_none() && self.filter != RowFilter::All {
+                self.set_filter(RowFilter::All, cx);
+            }
+        }
+        self.reveal_row(row, true);
+    }
+
+    /// The first row of the fold that holds `row`, if one does.
+    fn fold_start_of(&self, row: usize) -> Option<usize> {
+        self.items.iter().find_map(|item| match *item {
+            Item::Fold { start, end, .. } if start <= row && row < end => Some(start),
+            _ => None,
+        })
     }
 
     /// A click on a half: its change becomes the current one.
