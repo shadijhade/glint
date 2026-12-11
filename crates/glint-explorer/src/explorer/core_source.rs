@@ -440,14 +440,10 @@ impl Source for CoreSource {
             // The program starts on a blocking thread; it isn't waited for.
             OpenHow::Editor(editor) | OpenHow::EditorAt { editor, .. } => {
                 let editor = editor.clone();
-                let args: Vec<OsString> = match (how, path.to_str()) {
-                    // The arguments for a line are made as text, so a name that text can't hold opens at its top.
-                    (OpenHow::EditorAt { line, .. }, Some(text)) => {
-                        // The program is known by its name, read as text.
-                        glint_model::editor::editor_args(&into_text(&editor), text, *line)
-                            .into_iter()
-                            .map(OsString::from)
-                            .collect()
+                let args: Vec<OsString> = match how {
+                    // The program is known by its name, read as text; the file keeps its own units.
+                    OpenHow::EditorAt { line, .. } => {
+                        glint_model::editor::editor_args(&into_text(&editor), path, *line)
                     }
                     _ => vec![path.as_os_str().to_owned()],
                 };

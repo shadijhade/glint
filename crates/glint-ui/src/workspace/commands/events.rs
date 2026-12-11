@@ -285,22 +285,18 @@ impl Workspace {
         );
         match recipe.action {
             LegoAction::CompareFiles { left, right } => {
-                dialogs::compare_files::open(window, cx, left, right);
+                // The compare dialog holds its two sides as text.
+                dialogs::compare_files::open(window, cx, into_text(left), into_text(right));
             }
             LegoAction::PackArchive { files, target_archive } => {
-                let files = files.into_iter().map(PathBuf::from).collect();
-                let archive = PathBuf::from(target_archive);
-                Self::explorer(cx, |e, cx| e.add_to_archive(files, archive, cx).detach());
+                Self::explorer(cx, |e, cx| e.add_to_archive(files, target_archive, cx).detach());
             }
             LegoAction::VerifyChecksum { file, sums_file } => {
-                let name = base_name(&file).to_string();
+                let name = base_name(&into_text(&file)).to_string();
                 window
                     .spawn(cx, async move |cx| {
-                        let res = core_bridge::call(glint_core::file_lego::verify_single_against_sums(
-                            file.into(),
-                            sums_file.into(),
-                        ))
-                        .await;
+                        let res =
+                            core_bridge::call(glint_core::file_lego::verify_single_against_sums(file, sums_file)).await;
                         cx.update(|window, cx| match res {
                             Ok(check) => {
                                 if check.matched {

@@ -664,8 +664,12 @@ fn a_file_dropped_on_an_archive_goes_into_that_archive_and_no_new_one_is_made(cx
     });
     visual.run_until_parked();
     let grid = grid_of(&mut visual, &workspace);
-    let recipe = classify_drop(&["C:\\Mail\\report.pdf".to_string()], "C:\\Mail\\photos.zip", false)
-        .expect("a file dropped on a zip packs it");
+    let recipe = classify_drop(
+        &[PathBuf::from("C:\\Mail\\report.pdf")],
+        Path::new("C:\\Mail\\photos.zip"),
+        false,
+    )
+    .expect("a file dropped on a zip packs it");
     visual.update(|_, cx| grid.update(cx, |_, cx| cx.emit(FileGridEvent::FileLego(recipe))));
     visual.run_until_parked();
 

@@ -18,7 +18,6 @@ use crate::{state, t, theme};
 use glint_model::entries::FileEntry;
 use glint_model::file_lego::{LegoRecipe, classify_drop};
 use glint_model::num::{nearest_f32, saturating_usize, usize_from_u64};
-use glint_model::paths::into_text;
 use gpui_kit::AnimationExt as _;
 use std::f32::consts::{FRAC_PI_2, TAU};
 use std::path::PathBuf;
@@ -104,9 +103,7 @@ pub(crate) fn accept(name: String, recipe: &LegoRecipe, cx: &App) {
 
 /// The File Lego recipe for dropping `dragged` on `entry`, if there is one.
 pub(crate) fn recipe(dragged: &[PathBuf], entry: &FileEntry) -> Option<LegoRecipe> {
-    // File Lego names files by text.
-    let sources: Vec<String> = dragged.iter().map(into_text).collect();
-    classify_drop(&sources, &into_text(&entry.path), entry.dir)
+    classify_drop(dragged, &entry.path, entry.dir)
 }
 
 /// The file under the pointer (`hovered_file`) that a File Lego recipe for `dragged` may be armed on: once the
@@ -316,9 +313,19 @@ mod tests {
 
     #[test]
     fn the_pill_names_what_a_pack_fills_and_says_the_summary_otherwise() {
-        let pack = classify_drop(&[r"C:\a\notes.txt".into()], r"C:\a\bundle.zip", false).unwrap();
+        let pack = classify_drop(
+            &[PathBuf::from(r"C:\a\notes.txt")],
+            std::path::Path::new(r"C:\a\bundle.zip"),
+            false,
+        )
+        .unwrap();
         assert_eq!(pill_text(&pack), "Pack archive → bundle.zip");
-        let compare = classify_drop(&[r"C:\a\v2.rs".into()], r"C:\a\v1.rs", false).unwrap();
+        let compare = classify_drop(
+            &[PathBuf::from(r"C:\a\v2.rs")],
+            std::path::Path::new(r"C:\a\v1.rs"),
+            false,
+        )
+        .unwrap();
         assert_eq!(pill_text(&compare), "Compare with v1.rs");
     }
 

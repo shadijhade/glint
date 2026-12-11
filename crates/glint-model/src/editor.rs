@@ -5,15 +5,19 @@
 //! it at its top: a made-up "<file:12>" would be a file that isn't there.
 
 use crate::paths::base_name;
+use std::ffi::OsString;
+use std::path::Path;
 
 /// The arguments that open `path` in the editor at `editor` (its program, as Settings has it), at `line`
 /// (from 1). The file alone for a program whose way of taking a line isn't known, or when `line` is 0.
 #[must_use]
-pub fn editor_args(editor: &str, path: &str, line: u64) -> Vec<String> {
+pub fn editor_args(editor: &str, path: &Path, line: u64) -> Vec<OsString> {
+    let file = path.as_os_str().to_owned();
     if line == 0 {
-        return vec![path.to_string()];
+        return vec![file];
     }
-    let at = format!("{path}:{line}");
+    let mut at = file.clone();
+    at.push(format!(":{line}"));
     let name = program_name(editor);
     let name = name.as_str();
     let is = |names: &[&str]| names.contains(&name);
@@ -29,20 +33,20 @@ pub fn editor_args(editor: &str, path: &str, line: u64) -> Vec<String> {
         "trae",
         "kiro",
     ]) {
-        vec!["--goto".to_string(), at]
+        vec![OsString::from("--goto"), at]
     } else if name == "notepad++" {
-        vec![format!("-n{line}"), path.to_string()]
+        vec![OsString::from(format!("-n{line}")), file]
     } else if is(&["sublime_text", "subl", "zed", "hx", "helix"]) {
         vec![at]
     } else if is(&["vim", "gvim", "nvim", "nvim-qt", "vi"]) {
-        vec![format!("+{line}"), path.to_string()]
+        vec![OsString::from(format!("+{line}")), file]
     } else if JETBRAINS
         .iter()
         .any(|ide| name.strip_suffix("64").unwrap_or(name) == *ide)
     {
-        vec!["--line".to_string(), line.to_string(), path.to_string()]
+        vec![OsString::from("--line"), line.to_string().into(), file]
     } else {
-        vec![path.to_string()]
+        vec![file]
     }
 }
 
@@ -75,9 +79,13 @@ fn program_name(editor: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     fn args(editor: &str, line: u64) -> Vec<String> {
-        editor_args(editor, "C:\\src\\main.rs", line)
+        editor_args(editor, Path::new("C:\\src\\main.rs"), line)
+            .into_iter()
+            .map(crate::paths::into_text)
+            .collect()
     }
 
     #[test]
@@ -118,5 +126,20 @@ mod tests {
         assert_eq!(args("", 7), ["C:\\src\\main.rs"]);
         // No line (a document's passage has none): the file alone, whoever the editor is.
         assert_eq!(args("code", 0), ["C:\\src\\main.rs"]);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_path_that_is_not_unicode_is_kept_whole() {
+        use std::os::windows::ffi::OsStringExt;
+        // A name Windows allows and text cannot hold: an unpaired surrogate.
+        let name = OsString::from_wide(&[0xD800]);
+        let path = PathBuf::from(&name);
+        assert_eq!(editor_args("notepad", &path, 0).first(), Some(&name));
+        // The line goes after the path's own units.
+        let at = editor_args("code", &path, 7);
+        let mut expected = name;
+        expected.push(":7");
+        assert_eq!(at, [OsString::from("--goto"), expected]);
     }
 }
