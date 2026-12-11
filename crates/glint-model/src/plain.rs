@@ -146,15 +146,15 @@ fn smaller_unit(unit: &str) -> Option<&'static str> {
 fn age_unit(word: &str) -> Option<(&'static str, f64, &'static str)> {
     Some(match word {
         "hour" => ("h", 1.0, "hour"),
-        "hours" => ("h", 1.0, "hours"),
+        "hours" | "h" => ("h", 1.0, "hours"),
         "day" => ("d", 1.0, "day"),
-        "days" => ("d", 1.0, "days"),
+        "days" | "d" => ("d", 1.0, "days"),
         "week" => ("w", 1.0, "week"),
-        "weeks" => ("w", 1.0, "weeks"),
+        "weeks" | "w" => ("w", 1.0, "weeks"),
         "month" => ("d", 30.0, "month"),
         "months" => ("d", 30.0, "months"),
         "year" => ("y", 1.0, "year"),
-        "years" => ("y", 1.0, "years"),
+        "years" | "y" => ("y", 1.0, "years"),
         _ => return None,
     })
 }
@@ -488,7 +488,12 @@ impl<'a> State<'a> {
         }
         let count = number_at(next);
         if matches!(w, "last" | "past")
-            && let (Some((num, "")), Some((unit, times, span))) = (count, after.and_then(age_unit))
+            && let Some((num, stuck)) = count
+            && let Some((unit, times, span)) = (if stuck.is_empty() {
+                after.and_then(age_unit)
+            } else {
+                age_unit(stuck)
+            })
         {
             let n = (num.parse::<f64>().unwrap_or(0.0) * times).round();
             if n.is_finite() {
@@ -496,7 +501,7 @@ impl<'a> State<'a> {
                     &format!("dm:{}{unit}", number_text(n)),
                     &format!("changed in the last {num} {span}"),
                 );
-                return Some(2);
+                return Some(if stuck.is_empty() { 2 } else { 1 });
             }
         }
         if w == "older" && next == Some("than") {
@@ -789,6 +794,14 @@ mod tests {
         assert_eq!(plain_query("ext:pdf report"), None);
         assert_eq!(plain_query("\"big brother\""), None);
         assert_eq!(plain_query("*.log"), None);
+    }
+
+    #[test]
+    fn a_unit_stuck_to_its_number_reads() {
+        assert_eq!(plain("logs older than 2y").as_deref(), Some("ext:log dm:>2y"));
+        assert_eq!(plain("older than 3w").as_deref(), Some("dm:>3w"));
+        assert_eq!(plain("last 2d").as_deref(), Some("dm:2d"));
+        assert_eq!(plain("last 5h").as_deref(), Some("dm:5h"));
     }
 
     #[test]
