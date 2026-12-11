@@ -251,6 +251,13 @@ fn what_the_shell_couldnt_do_is_said_in_the_interfaces_language() {
                 name: "a.txt".into(),
                 error: denied(),
             },
+            Error::Incomplete {
+                done: vec![Done {
+                    from: r"C:\a.txt".into(),
+                    to: Some(r"C:\b\a.txt".into()),
+                }],
+                error: Box::new(Error::AccessDenied),
+            },
         ]
         .map(|error| error.to_string())
     });

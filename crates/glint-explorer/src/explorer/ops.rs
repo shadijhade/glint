@@ -12,8 +12,8 @@ use super::errors::FileOpError;
 use super::model::{Explorer, Prefs};
 use super::nav::same_item;
 use super::ops_types::{
-    ArchiveJob, BusyEvent, Confirmation, Deleting, DropAction, Failing, FileOp, JobKind, MoveItem, OpNotice, OtherPane,
-    Performed, Working,
+    ArchiveJob, BusyEvent, Confirmation, Deleting, DropAction, Failing, FileOp, ItemResult, JobKind, MoveItem,
+    OpNotice, OtherPane, Performed, Working,
 };
 use super::types::{ExplorerEvent, NavOptions, Notice, TabId};
 use super::undo_types::{UndoAction, UndoWhat};
@@ -152,6 +152,8 @@ fn marks_left(uncarried: &[Uncarried]) -> Option<String> {
 /// dialogs: a folder that needs an administrator's rights gets Windows' prompt for them. Resolves `false` when the
 /// person cancelled in one of Windows' dialogs (what was done by then can still be undone).
 ///
+/// A copy that fails partway still offers Undo for what it copied, then gives its error.
+///
 /// # Errors
 ///
 /// Why Windows' file engine failed.
@@ -165,10 +167,38 @@ pub(super) async fn run_op(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, op: F
     {
         return Ok(true);
     }
-    let performed = source.file_op(op.clone()).await?;
+    let performed = match source.file_op(op.clone()).await {
+        Ok(performed) => performed,
+        Err(error) => {
+            // What was copied before the failure is still said, and can be undone.
+            if let Some(performed) = done_before(&error) {
+                this.update(cx, |this, cx| this.after_file_op(&op, &performed, cx)).ok();
+            }
+            return Err(error);
+        }
+    };
     let completed = performed.completed;
     this.update(cx, |this, cx| this.after_file_op(&op, &performed, cx)).ok();
     Ok(completed)
+}
+
+/// What a file operation did before it stopped partway, as its error carries it: shown and undone as what a
+/// cancelled one did.
+fn done_before(error: &FileOpError) -> Option<Performed> {
+    let FileOpError::Shell(glint_core::shell::Error::Incomplete { done, .. }) = error else {
+        return None;
+    };
+    Some(Performed {
+        completed: false,
+        items: done
+            .iter()
+            .map(|item| ItemResult {
+                from: item.from.clone(),
+                to: item.to.clone(),
+            })
+            .collect(),
+        uncarried: Vec::new(),
+    })
 }
 
 impl Explorer {

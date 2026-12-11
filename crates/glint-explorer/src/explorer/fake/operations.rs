@@ -289,6 +289,26 @@ pub(super) enum DiskError {
     NoFreeName,
     #[error("A file with that name already exists")]
     NameTaken,
+    /// A copy or move stopped after some items were done: those, and why it stopped.
+    #[error("{why}")]
+    Stopped {
+        /// The items done before it stopped.
+        done: Vec<ItemResult>,
+        /// Why it stopped.
+        why: Box<DiskError>,
+    },
+}
+
+/// `why` after `done`, keeping what was done when there is any.
+fn stopped(done: Vec<ItemResult>, why: DiskError) -> DiskError {
+    if done.is_empty() {
+        why
+    } else {
+        DiskError::Stopped {
+            done,
+            why: Box::new(why),
+        }
+    }
 }
 
 /// Copies or moves `sources` into `dest`, as `kind` says; one whose name is taken there is skipped.
@@ -304,7 +324,9 @@ pub(super) fn transfer(
 ) -> Result<Vec<ItemResult>, DiskError> {
     let mut items = Vec::new();
     for from in sources {
-        let entry = entry_of(state, from).ok_or_else(|| DiskError::Missing(from.clone()))?;
+        let Some(entry) = entry_of(state, from) else {
+            return Err(stopped(items, DiskError::Missing(from.clone())));
+        };
         if taken(state, dest, own_name(&entry)) {
             items.push(ItemResult {
                 from: from.clone(),
@@ -409,7 +431,9 @@ pub(super) enum Placing {
 pub(super) fn place_back(state: &mut State, back: &[MoveItem], placing: Placing) -> Result<Vec<ItemResult>, DiskError> {
     let mut items = Vec::new();
     for item in back {
-        let entry = entry_of(state, &item.path).ok_or_else(|| DiskError::Missing(item.path.clone()))?;
+        let Some(entry) = entry_of(state, &item.path) else {
+            return Err(stopped(items, DiskError::Missing(item.path.clone())));
+        };
         if taken(state, &item.folder, &item.name) {
             items.push(ItemResult {
                 from: item.path.clone(),

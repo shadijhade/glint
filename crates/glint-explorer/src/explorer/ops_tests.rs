@@ -2228,6 +2228,34 @@ fn a_file_operation_called_directly_does_what_the_operations_above_do(cx: &mut T
     assert_eq!(error.to_string(), "Nope");
 }
 
+/// A copy that fails partway still says what it copied, with Undo for it, and then gives the error.
+#[gpui_kit::test]
+fn a_copy_that_fails_partway_says_what_it_copied_and_offers_undo(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\b"));
+    let failed = h.task(cx, |_, cx| {
+        Explorer::file_op(
+            FileOp::Copy {
+                sources: vec![path_of("C:\\a", "one.txt").into(), "C:\\a\\missing.txt".into()],
+                dest: "C:\\b".into(),
+            },
+            cx,
+        )
+    });
+    let error = failed.expect_err("the failure comes back");
+    assert!(error.to_string().contains("missing.txt"), "{error}");
+    assert!(h.disk.exists("C:\\b\\one.txt"), "the first item was copied");
+    assert!(
+        h.said()
+            .iter()
+            .any(|n| matches!(n, OpNotice::Copied { count: 1, dest, undo: Some(_) } if dest == "C:\\b")),
+        "{:?}",
+        h.said()
+    );
+    assert_eq!(h.next_undo(cx).map(|(_, what)| what), Some(UndoWhat::Copy(1)));
+}
+
 /// Marks that didn't come along with what Windows' engine moved are told with why, naming the one item, counting
 /// several that share why, and naming the first when they don't. They stayed behind without a word.
 #[gpui_kit::test]

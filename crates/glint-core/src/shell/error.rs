@@ -141,6 +141,28 @@ pub enum Error {
         /// Why it couldn't be copied.
         error: io::Error,
     },
+    /// A copy of several items stopped after some were copied. What was copied is kept.
+    #[error("{error}")]
+    Incomplete {
+        /// The items copied before it stopped.
+        done: Vec<super::Done>,
+        /// Why it stopped.
+        error: Box<Error>,
+    },
+}
+
+impl Error {
+    /// `error`, keeping the items a copy did before it failed: as it is when none were done.
+    pub(crate) fn incomplete(done: Vec<super::Done>, error: Error) -> Self {
+        if done.is_empty() {
+            error
+        } else {
+            Self::Incomplete {
+                done,
+                error: Box::new(error),
+            }
+        }
+    }
 }
 
 impl From<windows::core::Error> for Error {

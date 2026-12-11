@@ -3,7 +3,7 @@
 use super::STAGE_ROOT;
 use super::actions::{sizes_failure, tree_size};
 use super::archives::{archive_failure, archive_refusal, contents_of, send_progress, wait_stage};
-use super::operations::{apply, copy_tree, entry_of, make_numbered, numbered, own_name, remove_tree, taken};
+use super::operations::{DiskError, apply, copy_tree, entry_of, make_numbered, numbered, own_name, remove_tree, taken};
 use super::search::walk;
 use super::{
     BIN_STORE, FakeDisk, FindCall, Folder, OPEN_ROOT, SizeCall, StageCall, VERSION_ROOT, core_error, empty_folder,
@@ -144,7 +144,7 @@ impl Source for FakeDisk {
             }
             let mut state = state.borrow_mut();
             state.ops.push(op.clone());
-            apply(&mut state, &op).map_err(|why| FileOpError::Shell(core_error(why)))
+            apply(&mut state, &op).map_err(shell_failure)
         })
     }
 
@@ -819,4 +819,24 @@ impl Source for FakeDisk {
         let index = state.index.clone();
         Box::pin(async move { index })
     }
+}
+
+/// A fake operation's failure as core gives it: a copy that stopped partway keeps what it did.
+fn shell_failure(why: DiskError) -> FileOpError {
+    fn kept(why: DiskError) -> glint_core::shell::Error {
+        match why {
+            DiskError::Stopped { done, why } => glint_core::shell::Error::Incomplete {
+                done: done
+                    .into_iter()
+                    .map(|item| glint_core::shell::Done {
+                        from: item.from,
+                        to: item.to,
+                    })
+                    .collect(),
+                error: Box::new(kept(*why)),
+            },
+            why => core_error(why.to_string()),
+        }
+    }
+    FileOpError::Shell(kept(why))
 }
