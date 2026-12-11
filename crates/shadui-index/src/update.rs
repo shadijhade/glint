@@ -268,14 +268,94 @@ mod installing {
         .map_err(os_error)
     }
 
+    /// Asks Windows to rename `from` to `to` at the next restart, for a move it refuses now (a file an antivirus
+    /// or a process still holds).
+    ///
+    /// # Errors
+    ///
+    /// When Windows refuses to record the move, as when the caller isn't an administrator.
+    fn rename_at_reboot(from: &Path, to: &Path) -> io::Result<()> {
+        // SAFETY: both paths end in a NUL, and the temporaries that hold them live until the call has returned.
+        unsafe {
+            MoveFileExW(
+                PCWSTR(wide(from).as_ptr()),
+                PCWSTR(wide(to).as_ptr()),
+                MOVEFILE_REPLACE_EXISTING | MOVEFILE_DELAY_UNTIL_REBOOT,
+            )
+        }
+        .map_err(os_error)
+    }
+
+    /// What failed while putting the executable from before back, each as it happened.
+    #[derive(Default)]
+    struct Restore {
+        failures: Vec<String>,
+    }
+
+    impl Restore {
+        /// Renames `from` back to `to`. When Windows refuses, has it done at the next restart and keeps that error
+        /// too. True when the executable is back now.
+        fn put_back(&mut self, from: &Path, to: &Path, later: &dyn Fn(&Path, &Path) -> io::Result<()>) -> bool {
+            match rename(from, to) {
+                Ok(()) => true,
+                Err(e) => {
+                    self.failures.push(format!("couldn't put the one before back: {e}"));
+                    if let Err(e) = later(from, to) {
+                        self.failures
+                            .push(format!("couldn't put it back at the next restart either: {e}"));
+                    }
+                    false
+                }
+            }
+        }
+
+        /// `error`, the one that started this, with what couldn't be put back in its message.
+        fn keep(self, error: io::Error) -> io::Error {
+            if self.failures.is_empty() {
+                error
+            } else {
+                io::Error::new(error.kind(), format!("{error}; {}", self.failures.join("; ")))
+            }
+        }
+    }
+
+    /// Puts the executable from before back after a power loss between the two renames left only .old and .new:
+    /// `installed` missing and .old there. A failure is returned, after asking for the move at the next restart.
+    fn recover(dir: &Path, later: &dyn Fn(&Path, &Path) -> io::Result<()>) -> Option<String> {
+        let (installed, old) = (dir.join(crate::SERVICE_EXE), sibling(dir, ".old"));
+        if installed.exists() || !old.exists() {
+            return None;
+        }
+        let mut restore = Restore::default();
+        restore.put_back(&old, &installed, later);
+        restore.failures.into_iter().next()
+    }
+
     /// Writes `exe` next to the installed executable in `dir` and swaps the two, keeping the running
     /// one aside as .old; then `finisher` starts the new one. Whatever fails, what was there is put back.
     ///
     /// # Errors
     ///
     /// When writing the new executable, moving either one aside or `finisher` fails; whatever was moved is put back
-    /// first.
+    /// first, and what couldn't be goes back at the next restart.
     pub(crate) fn install(exe: &[u8], dir: &Path, finisher: impl FnOnce(&Path) -> io::Result<()>) -> io::Result<()> {
+        install_with(exe, dir, finisher, &rename_at_reboot)
+    }
+
+    /// `install`, asking `later` to do the moves Windows refuses now.
+    ///
+    /// # Errors
+    ///
+    /// As `install`, and when a move left from an earlier attempt can't be put back.
+    fn install_with(
+        exe: &[u8],
+        dir: &Path,
+        finisher: impl FnOnce(&Path) -> io::Result<()>,
+        later: &dyn Fn(&Path, &Path) -> io::Result<()>,
+    ) -> io::Result<()> {
+        if let Some(failure) = recover(dir, later) {
+            return Err(io::Error::other(failure));
+        }
         let (installed, new, old) = (dir.join(crate::SERVICE_EXE), sibling(dir, ".new"), sibling(dir, ".old"));
         let written = fs::File::create(&new).and_then(|mut file| {
             file.write_all(exe)?;
@@ -290,15 +370,21 @@ mod installing {
             return Err(e);
         }
         if let Err(e) = rename(&new, &installed) {
-            let _ = rename(&old, &installed);
-            let _ = fs::remove_file(&new);
-            return Err(e);
+            let mut restore = Restore::default();
+            if restore.put_back(&old, &installed, later) {
+                let _ = fs::remove_file(&new);
+            }
+            return Err(restore.keep(e));
         }
         if let Err(e) = finisher(&installed) {
-            let _ = rename(&installed, &new);
-            let _ = rename(&old, &installed);
-            let _ = fs::remove_file(&new);
-            return Err(e);
+            let mut restore = Restore::default();
+            if let Err(e) = rename(&installed, &new) {
+                restore.failures.push(format!("couldn't move the new one aside: {e}"));
+            }
+            if restore.put_back(&old, &installed, later) {
+                let _ = fs::remove_file(&new);
+            }
+            return Err(restore.keep(e));
         }
         Ok(())
     }
@@ -344,15 +430,33 @@ mod installing {
     ///
     /// # Errors
     ///
-    /// The error of `first` once the old executable is back and `again` has started it; sooner, when moving the
-    /// executables back or `again` fails.
+    /// The error of `first`, with what couldn't be put back or started in its message; and when there was
+    /// nothing to put back and `again` fails, that error.
     pub(crate) fn finish_in(
         dir: &Path,
         first: impl FnOnce() -> io::Result<()>,
         again: impl FnOnce() -> io::Result<()>,
         note: &dyn Fn(&str),
     ) -> io::Result<()> {
+        finish_with(dir, first, again, note, &rename_at_reboot)
+    }
+
+    /// `finish_in`, asking `later` to do the moves Windows refuses now.
+    ///
+    /// # Errors
+    ///
+    /// As `finish_in`.
+    fn finish_with(
+        dir: &Path,
+        first: impl FnOnce() -> io::Result<()>,
+        again: impl FnOnce() -> io::Result<()>,
+        note: &dyn Fn(&str),
+        later: &dyn Fn(&Path, &Path) -> io::Result<()>,
+    ) -> io::Result<()> {
         let (installed, old) = (dir.join(crate::SERVICE_EXE), sibling(dir, ".old"));
+        if let Some(failure) = recover(dir, later) {
+            note(&failure);
+        }
         let Err(e) = first() else {
             remove_soon(&old);
             return Ok(());
@@ -360,12 +464,17 @@ mod installing {
         note(&format!(
             "the updated service didn't start ({e}): going back to the one before"
         ));
+        let mut restore = Restore::default();
         if old.exists() {
-            rename(&installed, &sibling(dir, ".failed"))?;
-            rename(&old, &installed)?;
+            if let Err(e) = rename(&installed, &sibling(dir, ".failed")) {
+                restore.failures.push(format!("couldn't move the new one aside: {e}"));
+            }
+            restore.put_back(&old, &installed, later);
         }
-        again()?;
-        Err(e)
+        if let Err(e) = again() {
+            restore.failures.push(format!("couldn't start the service again: {e}"));
+        }
+        Err(restore.keep(e))
     }
 
     /// `finish-update PID`, run from the new executable by the service it replaces (process `pid`):
@@ -490,6 +599,97 @@ mod installing {
             result.unwrap();
             assert_eq!(fs::read(&installed).unwrap(), b"new");
             assert!(sibling(&dir, ".old").exists());
+            let _ = fs::remove_dir_all(&dir);
+        }
+
+        /// Opens `path` so that Windows refuses to rename it: shared for reading only, never for deleting.
+        fn hold(path: &Path) -> fs::File {
+            use std::os::windows::fs::OpenOptionsExt;
+            const FILE_SHARE_READ: u32 = 1;
+            fs::OpenOptions::new()
+                .read(true)
+                .share_mode(FILE_SHARE_READ)
+                .open(path)
+                .unwrap()
+        }
+
+        #[test]
+        fn a_failed_restore_still_starts_the_service_again() {
+            let dir = scratch("restore-fails");
+            let (installed, old) = (dir.join(crate::SERVICE_EXE), sibling(&dir, ".old"));
+            fs::write(&installed, b"1.0").unwrap();
+            fs::write(&old, b"0.9").unwrap();
+            // Both renames are refused while this is held.
+            let held = hold(&installed);
+            let (again, scheduled) = (Cell::new(0), Cell::new(0));
+            let result = finish_with(
+                &dir,
+                || Err(io::Error::other("didn't start")),
+                || {
+                    again.set(again.get() + 1);
+                    Ok(())
+                },
+                &|_| {},
+                &|from, to| {
+                    assert_eq!((from, to), (old.as_path(), installed.as_path()));
+                    scheduled.set(scheduled.get() + 1);
+                    Ok(())
+                },
+            );
+            drop(held);
+            let error = result.unwrap_err();
+            assert_eq!(
+                (again.get(), scheduled.get()),
+                (1, 1),
+                "the service is started again and the move kept for the next restart"
+            );
+            assert!(error.to_string().contains("didn't start"), "{error}");
+            assert!(error.to_string().contains("put the one before back"), "{error}");
+            let _ = fs::remove_dir_all(&dir);
+        }
+
+        #[test]
+        fn a_failed_restore_keeps_the_new_executable() {
+            let dir = scratch("install-restore");
+            let (installed, old, new) = (
+                dir.join(crate::SERVICE_EXE),
+                sibling(&dir, ".old"),
+                sibling(&dir, ".new"),
+            );
+            fs::write(&installed, b"0.9").unwrap();
+            let held = std::cell::RefCell::new(None);
+            let scheduled = Cell::new(0);
+            let result = install_with(
+                b"1.0",
+                &dir,
+                |_| {
+                    // The one before can't be renamed back while this is held, but the new one can be moved aside.
+                    *held.borrow_mut() = Some(hold(&old));
+                    Err(io::Error::other("didn't start"))
+                },
+                &|_, _| {
+                    scheduled.set(scheduled.get() + 1);
+                    Ok(())
+                },
+            );
+            drop(held.into_inner());
+            let error = result.unwrap_err();
+            assert!(error.to_string().contains("didn't start"), "{error}");
+            assert!(error.to_string().contains("put the one before back"), "{error}");
+            assert_eq!(scheduled.get(), 1);
+            assert!(new.exists(), "the new executable is kept for the next restart");
+            assert!(old.exists());
+            let _ = fs::remove_dir_all(&dir);
+        }
+
+        #[test]
+        fn puts_the_one_before_back_after_a_power_loss_between_the_renames() {
+            let dir = scratch("recover");
+            let (installed, old) = (dir.join(crate::SERVICE_EXE), sibling(&dir, ".old"));
+            fs::write(&old, b"0.9").unwrap();
+            finish_with(&dir, || Ok(()), || unreachable!(), &|_| {}, &|_, _| Ok(())).unwrap();
+            assert_eq!(fs::read(&installed).unwrap(), b"0.9");
+            assert!(!old.exists());
             let _ = fs::remove_dir_all(&dir);
         }
     }
