@@ -29,7 +29,7 @@ pub(super) struct ParsedDate {
 pub(super) struct ParsedName<'a> {
     /// The name without its extension.
     pub(super) stem: &'a str,
-    /// The extension with its dot, or empty.
+    /// The extension without its dot, or empty.
     pub(super) ext: &'a str,
     /// The stem's runs of letters and of digits.
     pub(super) tokens: Vec<TokenSpan>,
