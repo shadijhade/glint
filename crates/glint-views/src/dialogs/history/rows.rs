@@ -5,6 +5,7 @@ use super::model::Filter;
 use super::words::{describe, in_recycle_bin, old_folder, time_of_day};
 use super::{HistoryDialog, list};
 use crate::explorer::NavOptions;
+use crate::kit::label_and_value;
 use crate::kit::prelude::*;
 use crate::{explorer, i18n, t, theme};
 use glint_core::index::HistoryKind as Kind;
@@ -110,7 +111,10 @@ impl HistoryDialog {
         row_start()
             .id(("history-row", index))
             .role(Role::Group)
-            .aria_label(format!("{}: {name}, {place}", kind_label(kind)))
+            .aria_label(label_and_value(
+                &kind_label(kind),
+                &i18n::join(&[name.as_str(), &place], i18n::Separator::Comma),
+            ))
             .test_support()
             .items_center()
             .gap(space(3.))

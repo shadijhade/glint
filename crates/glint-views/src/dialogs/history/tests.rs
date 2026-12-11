@@ -528,6 +528,24 @@ fn where_an_item_is_now_is_set_apart_by_the_languages_separator() {
     assert_eq!(said(Language::Pseudo), apart);
 }
 
+/// A row's name, its kind and then its facts, is worded by the catalog, which the pseudo-language brackets.
+#[gpui_kit::test]
+fn a_rows_name_is_worded_by_the_catalog(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut visual = window(cx);
+    let fake = Fake::new(Ok(answer(vec![event(Kind::Deleted, "C:\\a.txt")])));
+    visual.update(|window, cx| open_with(window, cx, fake.source(), ""));
+    settle(&mut visual, |cx| has(cx, "Deleted: a.txt, C:\\"));
+    glint_model::i18n::speaking(glint_model::i18n::Language::Pseudo, || {
+        visual.update(|window, _| window.refresh());
+        let facts = crate::i18n::join(&["a.txt", "C:\\"], crate::i18n::Separator::Comma);
+        let said = crate::kit::label_and_value(&kind_label(Kind::Deleted), &facts);
+        assert!(said.starts_with("[[") && said.ends_with(" ·]"), "{said}");
+        assert_eq!(role_of(&mut visual, &said), Some(Role::Group));
+    });
+}
+
 #[gpui_kit::test]
 fn arabic_names_and_the_mirrored_dialog_render_without_trouble(cx: &mut TestAppContext) {
     let _guard = testing::lock();
