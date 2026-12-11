@@ -813,7 +813,7 @@ fn growth_colors_show_what_grew_and_the_days_picker_maps_again(cx: &mut TestAppC
     assert!(plan.growing);
     let names: Vec<_> = plan.legend.iter().map(|(g, _)| g.name).collect();
     // new.log is new; cache tripled (+4 MB); old.bin is the same.
-    assert_eq!(names, ["New", "Doubled or more", "Same"]);
+    assert_eq!(names, ["New since the mark", "Doubled or more", "Same"]);
     assert_eq!(env.role_of("Doubled or more"), Some(Role::Button));
     // The strip: the day choices (7 chosen) and the headline.
     assert_eq!(env.role_of("What grew in the last"), Some(Role::RadioGroup));

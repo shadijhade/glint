@@ -39,7 +39,7 @@ impl ColorMode {
 
 /// New since the mark.
 pub const GROWTH_NEW: TypeGroup = TypeGroup {
-    name: glint_model::english!("New"),
+    name: glint_model::english!("New since the mark"),
     hue: 286,
     sat: 58,
 };
@@ -386,7 +386,7 @@ mod tests {
             ],
             vec![0.0, 5.0, 5.0, 3.0 * mb, 100.0, 4.0 * mb, 5.0 * mb, 2.0 * mb],
         );
-        assert_eq!(growth_band(&map, 1).name, "New");
+        assert_eq!(growth_band(&map, 1).name, "New since the mark");
         assert_eq!(growth_band(&map, 2).name, "Written to");
         // Tripled, and by more than a megabyte.
         assert_eq!(growth_band(&map, 3).name, "Doubled or more");
