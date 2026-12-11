@@ -276,6 +276,19 @@ fn isolate_wraps_only_text_that_starts_right_to_left() {
 }
 
 #[test]
+fn isolate_name_wraps_a_name_with_right_to_left_letters_anywhere_in_it() {
+    // FSI … PDI, whichever letter the name starts with.
+    assert_eq!(isolate_name("تقرير.pdf"), "\u{2068}تقرير.pdf\u{2069}");
+    assert_eq!(isolate_name("Report تقرير"), "\u{2068}Report تقرير\u{2069}");
+    // Left-to-right, empty and letterless names are left alone.
+    assert_eq!(isolate_name("report.docx"), "report.docx");
+    assert_eq!(isolate_name("12345"), "12345");
+    assert_eq!(isolate_name(""), "");
+    // A screen reader hears the name without the controls.
+    assert_eq!(spoken(isolate_name("تقرير.pdf")), "تقرير.pdf");
+}
+
+#[test]
 fn rtl_line_sets_a_line_of_counts_from_the_right_when_its_words_are_arabic() {
     // RLE … PDF: the number the line begins with goes to the right with the rest of it.
     assert_eq!(rtl_line("10 ملفات · 8.7 MB"), "\u{202B}10 ملفات · 8.7 MB\u{202C}");

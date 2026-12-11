@@ -481,6 +481,18 @@ fn enclose_if_rtl(text: SharedString, open: char, close: char) -> SharedString {
     }
 }
 
+/// A name or a folder inside a line, "{old} → {new}", as an isolate of its own: FSI … PDI around `text` when any
+/// letter of it reads right to left, so an Arabic name keeps its order beside the arrow and the name next to it,
+/// whatever direction either has. Other text comes back unchanged. Visual text only, as with [`isolate`].
+pub fn isolate_name(text: impl Into<SharedString>) -> SharedString {
+    let text = text.into();
+    if text.chars().any(is_rtl_letter) {
+        format!("\u{2068}{text}\u{2069}").into()
+    } else {
+        text
+    }
+}
+
 /// A line of words, numbers and units ("6 folders · 15 files · 13 MB") as its own right-to-left paragraph when its
 /// first letter is right to left: RLE … PDF around it. [`isolate`] is not enough for these: a line that begins with
 /// a number keeps the number at the left of an isolate, as the left-to-right paragraph it sits in puts it, while an
