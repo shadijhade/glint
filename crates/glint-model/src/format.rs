@@ -198,6 +198,40 @@ fn format_date_in(ms: i64, now: Option<i64>, locale: Option<&str>, language: Lan
     }
 }
 
+/// When a time was, in the words [`format_date`] has for it: today or yesterday at a time of day, or a date and a
+/// time. A sentence that names the day in its own words ("Changed today 9:31 PM") starts from this.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Dated {
+    /// Today, at this time of day: "9:31 PM".
+    Today(String),
+    /// Yesterday, at this time of day.
+    Yesterday(String),
+    /// Another day, with its date and the time: "Oct 3, 2026 4:15 PM".
+    Other(String),
+}
+
+/// When `ms` (Unix milliseconds) was, with "today" judged against `now`. `None` when `ms` is 0, which means no date,
+/// or out of range.
+#[must_use]
+pub fn dated(ms: i64, now: i64) -> Option<Dated> {
+    if ms == 0 {
+        return None;
+    }
+    dated_in(ms, local_midnight(now), None)
+}
+
+fn dated_in(ms: i64, today: i64, locale: Option<&str>) -> Option<Dated> {
+    let date = local_datetime(ms)?;
+    let time = format_time(&date, locale, Seconds::Hidden);
+    Some(if ms >= today && ms < today + DAY {
+        Dated::Today(time)
+    } else if ms >= today - DAY && ms < today {
+        Dated::Yesterday(time)
+    } else {
+        Dated::Other(format!("{} {time}", format_short_date(&date, locale)))
+    })
+}
+
 /// The same label as `format_date(ms, None, language)`, for a caller that already has the time (`now`, Unix
 /// milliseconds). A list reads the clock once a frame instead of once a row. The text is shared with the cache,
 /// so a repeated date costs a hash lookup and a reference count, with no allocation.
@@ -353,16 +387,11 @@ fn format_date_with_today_cached(
 }
 
 fn format_date_with_today(ms: i64, today: i64, locale: Option<&str>, language: Language) -> String {
-    let Some(date) = local_datetime(ms) else {
-        return String::new();
-    };
-    let time = format_time(&date, locale, Seconds::Hidden);
-    if ms >= today && ms < today + DAY {
-        format!("{} {time}", translate(language, crate::english!("Today")))
-    } else if ms >= today - DAY && ms < today {
-        format!("{} {time}", translate(language, crate::english!("Yesterday")))
-    } else {
-        format!("{} {time}", format_short_date(&date, locale))
+    match dated_in(ms, today, locale) {
+        Some(Dated::Today(time)) => format!("{} {time}", translate(language, crate::english!("Today"))),
+        Some(Dated::Yesterday(time)) => format!("{} {time}", translate(language, crate::english!("Yesterday"))),
+        Some(Dated::Other(when)) => when,
+        None => String::new(),
     }
 }
 

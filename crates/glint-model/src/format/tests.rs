@@ -146,6 +146,24 @@ fn today_and_yesterday_go_through_the_catalog() {
 }
 
 #[test]
+fn a_time_is_dated_as_format_date_says_it() {
+    let noon = noon_oct_14_2026();
+    let (hour_ago, day_ago) = (noon - 3_600_000, noon - 86_400_000);
+    let said = |ms| format_date(ms, Some(noon), Language::En);
+    match dated(hour_ago, noon) {
+        Some(Dated::Today(time)) => assert_eq!(said(hour_ago), format!("Today {time}")),
+        other => panic!("an hour before noon is today, not {other:?}"),
+    }
+    match dated(day_ago, noon) {
+        Some(Dated::Yesterday(time)) => assert_eq!(said(day_ago), format!("Yesterday {time}")),
+        other => panic!("a day before noon is yesterday, not {other:?}"),
+    }
+    let january = local_ms(2026, 1, 2, 9, 5);
+    assert_eq!(dated(january, noon), Some(Dated::Other(said(january))));
+    assert_eq!(dated(0, noon), None);
+}
+
+#[test]
 fn a_zero_date_is_empty() {
     assert_eq!(format_date(0, None, Language::En), "");
     assert_eq!(format_full_date(0), "");
