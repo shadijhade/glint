@@ -5,7 +5,7 @@ use super::text::{TextPane, pill};
 use crate::components::preview::picture;
 use crate::core_bridge::pixels_of;
 use crate::kit::prelude::*;
-use crate::{t, theme};
+use crate::{i18n, t, theme};
 use glint_model::format::format_count;
 use glint_model::paths::base_name;
 use gpui_kit::{Image, ImageFormat, MouseButton, MouseDownEvent, ObjectFit, RenderImage, img, point};
@@ -486,7 +486,7 @@ impl PicturesPane {
         let dims = {
             let [a, b] = self.dimensions();
             let show = |d: Option<(u32, u32)>| d.map_or_else(|| "…".to_string(), |(w, h)| format!("{w} × {h}"));
-            format!("{} · {}", show(a), show(b))
+            i18n::join(&[show(a), show(b)], i18n::Separator::Dot)
         };
         row_start()
             .id("compare-pictures-toolbar")

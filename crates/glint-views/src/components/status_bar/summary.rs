@@ -548,17 +548,6 @@ pub(crate) fn thumbs_title(th: &Thumbs) -> SharedString {
     } else {
         0.0
     };
-    let rate_text = if rate >= 1.0 {
-        format!(
-            " {}",
-            t!(
-                "({rate} a second)",
-                rate = format_count(glint_model::num::saturating_usize(rate))
-            )
-        )
-    } else {
-        String::new()
-    };
     let mut from: Vec<String> = Vec::new();
     if th.cache > 0 {
         from.push(t!("{count} from Windows' thumbnail cache", count = format_count(th.cache)).to_string());
@@ -577,12 +566,22 @@ pub(crate) fn thumbs_title(th: &Thumbs) -> SharedString {
     if th.memory > 0 {
         from.push(t!("{count} from memory", count = format_count(th.memory)).to_string());
     }
-    t!(
-        "Thumbnails of the items on screen, {time} from the first request to the last{rate}: {from}.",
-        time = elapsed,
-        rate = rate_text,
-        from = i18n::list(&from)
-    )
+    let from = i18n::list(&from);
+    // The rate is part of the sentence, so each language words and places it with the rest.
+    if rate >= 1.0 {
+        t!(
+            "Thumbnails of the items on screen, {time} from the first request to the last ({rate} a second): {from}.",
+            time = elapsed,
+            rate = format_count(glint_model::num::saturating_usize(rate)),
+            from = from
+        )
+    } else {
+        t!(
+            "Thumbnails of the items on screen, {time} from the first request to the last: {from}.",
+            time = elapsed,
+            from = from
+        )
+    }
 }
 
 /// The thumbnails' stage in "How long it took": its time, and how many came from the cache. None while some are still
@@ -1154,6 +1153,7 @@ mod tests {
 
     #[test]
     fn the_thumbnails_title_gives_the_rate_and_where_they_came_from() {
+        use glint_model::i18n::{Language, speaking};
         let _guard = testing::lock();
         // 12 in 3 s is four a second; two made from their files took 40 ms, so 20 ms each.
         let done = Thumbs {
@@ -1183,6 +1183,33 @@ mod tests {
             ..done
         };
         assert!(!thumbs_title(&instant).contains("a second"));
+        // Each is one sentence for the translators, with no space or part glued on in the code.
+        let (with_rate, without) = speaking(Language::Pseudo, || {
+            let from = i18n::list(&[
+                t!("{count} from Windows' thumbnail cache", count = 10).to_string(),
+                t!(
+                    "{count} made from their files ({each} each)",
+                    count = 2,
+                    each = format_duration(20.0)
+                )
+                .to_string(),
+            ]);
+            (
+                t!(
+                    "Thumbnails of the items on screen, {time} from the first request to the last ({rate} a second): {from}.",
+                    time = format_duration(3000.0),
+                    rate = 4,
+                    from = &from
+                ),
+                t!(
+                    "Thumbnails of the items on screen, {time} from the first request to the last: {from}.",
+                    time = format_duration(0.0),
+                    from = &from
+                ),
+            )
+        });
+        assert_eq!(speaking(Language::Pseudo, || thumbs_title(&done)), with_rate);
+        assert_eq!(speaking(Language::Pseudo, || thumbs_title(&instant)), without);
     }
 
     #[test]

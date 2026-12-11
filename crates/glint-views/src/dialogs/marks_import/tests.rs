@@ -327,6 +327,35 @@ fn the_sources_line_has_the_numbers_of_the_plan_and_a_glint_export_has_no_versio
         when()
     );
     assert_eq!(rig2.line().as_deref(), Some(expected.as_str()));
+    // The facts are set apart by the separators the language words, not by a ", " and " · " written in the code.
+    {
+        use crate::i18n::{Separator, join};
+        use glint_model::format::plural;
+        use glint_model::i18n::{Language, speaking};
+        let apart = speaking(Language::Pseudo, || {
+            let head = join(
+                &[
+                    "e.jsonl".to_string(),
+                    crate::t!("changed {when}", when = when()).to_string(),
+                ],
+                Separator::Comma,
+            );
+            join(
+                &[
+                    head,
+                    plural(1284, "item"),
+                    plural(1, "label"),
+                    plural(93, "tag"),
+                    plural(412, "comment"),
+                ],
+                Separator::Dot,
+            )
+        });
+        assert_eq!(
+            speaking(Language::Pseudo, || rig2.line()).as_deref(),
+            Some(apart.as_str())
+        );
+    }
     drop(rig2);
 
     let newer = plan("C:\\x\\tag.dat", 6, items);

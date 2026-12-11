@@ -10,7 +10,7 @@ use super::backend::{Backend, Fetch, Origin, ToolInfo};
 use super::widgets::{self, bad, good};
 use crate::core_bridge::CallError;
 use crate::kit::prelude::*;
-use crate::{t, theme};
+use crate::{i18n, t, theme};
 use glint_model::format::format_size;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -301,17 +301,11 @@ impl Tools {
     /// install's progress as a bar under it.
     fn tool_row(&self, tool: &ToolInfo, cx: &mut Context<Self>, t: &theme::Tokens) -> AnyElement {
         let slot = format!("tool-{}", tool.id);
-        let where_from = match tool.origin {
-            Some(Origin::Downloaded) => t!("Downloaded by Glint"),
-            Some(Origin::Installed) => t!("Installed on this PC"),
-            Some(Origin::Bundled) => t!("Comes with Glint"),
-            None => t!("Not installed"),
-        };
         let label: SharedString = match &tool.version {
             Some(version) => format!("{} {}", tool.name, version).into(),
             None => tool.name.clone().into(),
         };
-        let hint: SharedString = format!("{} · {}", tool.used_for, where_from).into();
+        let hint = row_hint(tool);
         let busy = self.busy.get(&tool.id);
         let controls: Vec<AnyElement> = if let Some(fetch) = busy {
             let id = tool.id.clone();
@@ -644,6 +638,18 @@ pub fn needed(tools: &Entity<Tools>, id: &str, why: SharedString, icon_name: Ico
     )
 }
 
+/// The line under a program's name: what Glint uses it for and where it came from, set apart by the language's
+/// separator.
+fn row_hint(tool: &ToolInfo) -> SharedString {
+    let where_from = match tool.origin {
+        Some(Origin::Downloaded) => t!("Downloaded by Glint"),
+        Some(Origin::Installed) => t!("Installed on this PC"),
+        Some(Origin::Bundled) => t!("Comes with Glint"),
+        None => t!("Not installed"),
+    };
+    i18n::join(&[tool.used_for.as_str(), &where_from], i18n::Separator::Dot).into()
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::tests::Fake;
@@ -652,6 +658,22 @@ mod tests {
     use crate::testing;
     use gpui_kit::TestAppContext;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+
+    /// A program's line is set apart by the separator the language words, not by a " · " written in the code.
+    #[test]
+    fn a_programs_line_is_set_apart_by_the_languages_separator() {
+        use glint_model::i18n::{Language, speaking};
+        let rg = super::super::tests::tool("rg", "ripgrep", Some(Origin::Bundled));
+        let said = |language| speaking(language, || row_hint(&rg).to_string());
+        assert_eq!(said(Language::En), "ripgrep is used for things · Comes with Glint");
+        let apart = speaking(Language::Pseudo, || {
+            i18n::join(
+                &["ripgrep is used for things", &t!("Comes with Glint")],
+                i18n::Separator::Dot,
+            )
+        });
+        assert_eq!(said(Language::Pseudo), apart);
+    }
 
     const WHY: &str =
         "Filters run in jaq, jq rewritten in Rust: a 5 MB program from its GitHub release, checked before it's used.";

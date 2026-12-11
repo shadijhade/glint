@@ -13,7 +13,7 @@ use crate::components::panel_header::tool_button;
 use crate::explorer::{self, Explorer};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{self, Offer};
-use crate::{t, theme};
+use crate::{i18n, t, theme};
 use glint_model::entries::FileEntry;
 use glint_model::file_types::{is_picture_or_video, kind_of};
 use glint_model::format::{format_count, format_size, plural};
@@ -455,11 +455,8 @@ impl BasketDrawer {
                     .entries
                     .get(&path)
                     .map_or_else(|| base_name(&path).to_string(), |e| e.name.clone());
-                let place = parent_path(&path);
-                let facts = match self.entries.get(&path) {
-                    Some(e) if !e.dir => format!("{} · {}", format_size(e.size), place),
-                    _ => place,
-                };
+                let size = self.entries.get(&path).filter(|e| !e.dir).map(|e| e.size);
+                let facts = row_facts(size, parent_path(&path));
                 let taken = path.clone();
                 let remove_name = t!("Take out “{name}”", name = base_name(&path));
                 row_start()
@@ -550,16 +547,8 @@ impl BasketDrawer {
 
     /// The summary of what the basket holds, the clear button and the close button.
     fn header(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let count = self.paths.len();
-        let folders = self.folders();
-        let mut summary = plural(count, "item");
-        if let Some(size) = self.size_words() {
-            summary = format!("{summary} · {size}");
-        }
-        if folders > 0 {
-            summary = format!("{summary} · {}", t!("folders not measured"));
-        }
-        let heading = t!("Basket: {summary}", summary = summary);
+        let summary = summary_line(self.paths.len(), self.size_words(), self.folders());
+        let heading = t!("Basket: {summary}", summary = &summary);
         row_start()
             .items_center()
             .gap(space(2.))
@@ -743,5 +732,69 @@ impl Render for BasketDrawer {
             )
             .child(hint)
             .into_any_element()
+    }
+}
+
+/// The line under a row's name: a file's size and the folder it is in, or a folder's place only.
+fn row_facts(size: Option<u64>, place: String) -> String {
+    i18n::join(
+        &[size.map(format_size).unwrap_or_default(), place],
+        i18n::Separator::Dot,
+    )
+}
+
+/// What the heading says the basket holds: its items, their size once every item has been looked at, and that
+/// folders weren't measured when it holds any.
+fn summary_line(count: usize, size: Option<String>, folders: usize) -> String {
+    let not_measured = if folders > 0 {
+        t!("folders not measured").to_string()
+    } else {
+        String::new()
+    };
+    i18n::join(
+        &[plural(count, "item"), size.unwrap_or_default(), not_measured],
+        i18n::Separator::Dot,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{row_facts, summary_line};
+    use crate::i18n::{Separator, join};
+    use glint_model::format::plural;
+    use glint_model::i18n::{Language, speaking};
+
+    /// A row's facts and the heading's are set apart by the separator the language words, not by a " · " written
+    /// in the code.
+    #[test]
+    fn the_facts_are_set_apart_by_the_languages_separator() {
+        let said = |language| {
+            speaking(language, || {
+                (
+                    row_facts(Some(2048), "C:\\Work".into()),
+                    row_facts(None, "C:\\Work".into()),
+                    summary_line(3, Some("12 KB".into()), 1),
+                )
+            })
+        };
+        let english = said(Language::En);
+        assert_eq!(english.0, "2.0 KB · C:\\Work");
+        assert_eq!(english.1, "C:\\Work");
+        assert_eq!(english.2, "3 items · 12 KB · folders not measured");
+        let apart = speaking(Language::Pseudo, || {
+            (
+                join(&["2.0 KB", "C:\\Work"], Separator::Dot),
+                join(
+                    &[
+                        plural(3, "item"),
+                        "12 KB".into(),
+                        crate::t!("folders not measured").to_string(),
+                    ],
+                    Separator::Dot,
+                ),
+            )
+        });
+        let pseudo = said(Language::Pseudo);
+        assert_eq!((pseudo.0, pseudo.2), apart);
     }
 }

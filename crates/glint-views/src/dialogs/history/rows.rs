@@ -6,7 +6,7 @@ use super::words::{describe, in_recycle_bin, old_folder, time_of_day};
 use super::{HistoryDialog, list};
 use crate::explorer::NavOptions;
 use crate::kit::prelude::*;
-use crate::{explorer, t, theme};
+use crate::{explorer, i18n, t, theme};
 use glint_core::index::HistoryKind as Kind;
 use glint_core::index::{HistoryAnswer, HistoryEvent};
 use glint_model::format::format_full_date;
@@ -14,6 +14,18 @@ use glint_model::location::Location;
 use glint_model::paths::parent_path;
 use std::path::PathBuf;
 use std::rc::Rc;
+
+/// Where a row says an item was and, when it has moved on since, the folder it is in now, set apart by the
+/// language's separator.
+pub(super) fn place_line(place: &str, moved_on_to: Option<&str>) -> String {
+    match moved_on_to {
+        Some(path) => {
+            let now_in = t!("now in {folder}", folder = parent_path(path));
+            i18n::join(&[place, &now_in], i18n::Separator::Dot)
+        }
+        None => place.to_owned(),
+    }
+}
 
 impl HistoryDialog {
     /// The kind of change, as a badge in its color.
@@ -78,12 +90,7 @@ impl HistoryDialog {
         let (name, place) = describe(e);
         // Still in the Recycle Bin is no place to show: it's restored from there.
         let still_there = e.now.as_deref().filter(|path| !in_recycle_bin(path));
-        let place_text = match still_there {
-            Some(path) if e.to.as_deref() != Some(path) => {
-                format!("{place} · {}", t!("now in {folder}", folder = parent_path(path)))
-            }
-            _ => place.clone(),
-        };
+        let place_text = place_line(&place, still_there.filter(|path| e.to.as_deref() != Some(*path)));
         // What the button does: show it where it is now, or open the folder it was in.
         // The index names paths as text.
         let jump: Option<(Location, Option<PathBuf>, SharedString)> = match (still_there, old_folder(e)) {

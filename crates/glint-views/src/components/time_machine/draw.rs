@@ -220,7 +220,7 @@ impl TimeMachineView {
                 } else {
                     m.detail.clone().into()
                 };
-                let tip = SharedString::from(format!("{} · {}", m.label, when));
+                let tip = SharedString::from(i18n::join(&[m.label.as_str(), &when], i18n::Separator::Dot));
                 div()
                     .id(("tm-moment", mi))
                     .role(Role::Button)
@@ -530,7 +530,9 @@ impl TimeMachineView {
             .id(("tm-row", ix))
             .role(Role::ListItem)
             .aria_label(match &badge {
-                Some((label, _)) => SharedString::from(format!("{}, {label}", entry.name)),
+                Some((label, _)) => {
+                    SharedString::from(i18n::join(&[entry.name.as_str(), label], i18n::Separator::Comma))
+                }
                 None => SharedString::from(entry.name.clone()),
             })
             .test_support()

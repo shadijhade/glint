@@ -633,6 +633,7 @@ fn a_file_the_journal_only_remembers_cannot_be_looked_at() {
 
 #[gpui_kit::test]
 fn an_entry_row_says_its_name_and_what_changed(cx: &mut TestAppContext) {
+    use glint_model::i18n::{Language, speaking};
     let _guard = testing::lock();
     let fake = Fake::new(vec![moment("m-new", 2_000_000_000_000, MomentSource::VssShadow)]);
     let (_view, mut visual, _tab, _events) = open(cx, fake.source());
@@ -642,4 +643,14 @@ fn an_entry_row_says_its_name_and_what_changed(cx: &mut TestAppContext) {
         assert!(window.try_find_by_label("lost.txt, Deleted since").is_some());
         assert!(window.try_find_by_label("notes.txt").is_some());
     });
+    // The name and the badge are set apart by the comma the language words, not by a ", " written in the code.
+    let named = speaking(Language::Pseudo, || {
+        let label = i18n::join(&["lost.txt", &t!("Deleted since")], i18n::Separator::Comma);
+        visual.update(|window, cx| {
+            window.refresh();
+            window.render_frame(cx);
+            window.try_find_by_label(&label).is_some()
+        })
+    });
+    assert!(named);
 }

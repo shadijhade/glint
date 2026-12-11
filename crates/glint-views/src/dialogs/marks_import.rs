@@ -218,7 +218,7 @@ impl ImportDialog {
             head.push(t!("changed {when}", when = when).to_string());
         }
         let mut parts = vec![
-            head.join(", "),
+            i18n::join(&head, i18n::Separator::Comma),
             plural(self.digest.items, "item"),
             plural(plan.labels.len(), "label"),
             plural(self.digest.tags, "tag"),
@@ -227,7 +227,7 @@ impl ImportDialog {
         if !self.extras.is_empty() {
             parts.push(plural(self.extras.len(), "extra column"));
         }
-        Some(parts.join(" · ").into())
+        Some(i18n::join(&parts, i18n::Separator::Dot).into())
     }
 
     /// Imports: closes the dialog and applies the plan shown, in the window.

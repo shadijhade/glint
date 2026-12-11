@@ -486,6 +486,30 @@ fn reveal_is_offered_for_what_is_still_there_and_never_for_the_bin(cx: &mut Test
     assert!(!has(&mut visual, "now in C:\\$Recycle.Bin\\S-1"));
 }
 
+/// A row that has moved on since sets where it was apart from where it is now by the separator the language words,
+/// not by a " · " written in the code.
+#[test]
+fn where_an_item_is_now_is_set_apart_by_the_languages_separator() {
+    use glint_model::i18n::{Language, speaking};
+    let said = |language| {
+        speaking(language, || {
+            super::rows::place_line("C:\\old", Some("D:\\later\\a.txt"))
+        })
+    };
+    assert_eq!(said(Language::En), "C:\\old · now in D:\\later");
+    assert_eq!(
+        speaking(Language::En, || super::rows::place_line("C:\\old", None)),
+        "C:\\old"
+    );
+    let apart = speaking(Language::Pseudo, || {
+        crate::i18n::join(
+            &["C:\\old", &crate::t!("now in {folder}", folder = "D:\\later")],
+            crate::i18n::Separator::Dot,
+        )
+    });
+    assert_eq!(said(Language::Pseudo), apart);
+}
+
 #[gpui_kit::test]
 fn arabic_names_and_the_mirrored_dialog_render_without_trouble(cx: &mut TestAppContext) {
     let _guard = testing::lock();

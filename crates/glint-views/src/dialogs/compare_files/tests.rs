@@ -1084,6 +1084,14 @@ fn two_pictures_open_in_the_pictures_view_and_the_pixel_diff_counts_what_differs
         pane.read_with(cx, |p, _| p.dimensions() == [Some((8, 4)); 2])
     });
     assert!(has(&mut visual, "8 × 4 · 8 × 4"));
+    // The two sizes are set apart by the separator the language words, not by a " · " written in the code.
+    {
+        use glint_model::i18n::{Language, speaking};
+        let apart = speaking(Language::Pseudo, || {
+            crate::i18n::join(&["8 × 4", "8 × 4"], crate::i18n::Separator::Dot)
+        });
+        assert!(speaking(Language::Pseudo, || has(&mut visual, &apart)), "{apart}");
+    }
     assert_eq!(role_of(&mut visual, "Show them"), Some(Role::Group));
     visual.update(|window, cx| {
         window.render_frame(cx);

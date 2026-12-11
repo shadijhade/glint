@@ -159,6 +159,11 @@ fn size_text(entry: &FileEntry, located: bool, sizes: Option<&HashMap<String, u6
     format_size(entry.size)
 }
 
+/// A file's kind and size on one line of its tooltip, set apart by the language's separator: "Text document · 2.0 KB".
+fn kind_and_size(entry: &FileEntry) -> String {
+    i18n::join(&[type_label(entry), format_size(entry.size)], i18n::Separator::Dot)
+}
+
 /// The text of a tile's tooltip, built when it is asked for.
 fn tooltip_text(frame: &Frame, entry: &FileEntry) -> SharedString {
     let mut lines = vec![entry.name.clone()];
@@ -173,7 +178,7 @@ fn tooltip_text(frame: &Frame, entry: &FileEntry) -> SharedString {
         }
     }
     if !entry.dir {
-        lines.push(format!("{} · {}", type_label(entry), format_size(entry.size)));
+        lines.push(kind_and_size(entry));
     }
     let date = format_full_date(entry.modified);
     lines.push(if frame.place.recycled() {
@@ -918,6 +923,19 @@ fn corner_mark(i: usize, what: &'static str, mark: Mark, _cx: &App) -> impl Into
 mod tests {
     use super::*;
     use crate::explorer::fake::{file, folder};
+
+    /// A file's kind and size are set apart by the separator the language words, not by a " · " written in the code.
+    #[test]
+    fn a_files_kind_and_size_are_set_apart_by_the_languages_separator() {
+        use glint_model::i18n::{Language, speaking};
+        let entry = file("C:\\x", "a.txt", 2048, 1);
+        let said = |language| speaking(language, || kind_and_size(&entry));
+        assert_eq!(said(Language::En), format!("{} · 2.0 KB", type_label(&entry)));
+        let apart = speaking(Language::Pseudo, || {
+            i18n::join(&[type_label(&entry), "2.0 KB".to_string()], i18n::Separator::Dot)
+        });
+        assert_eq!(said(Language::Pseudo), apart);
+    }
 
     #[test]
     fn results_say_where_they_are_below_the_folder_searched() {
