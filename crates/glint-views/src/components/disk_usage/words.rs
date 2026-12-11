@@ -14,16 +14,16 @@ use gpui_kit::SharedString;
 /// An item's share of the whole, as people read it: "42%", "3.1%", "<0.1%" (`share`).
 pub(super) fn share(bytes: f64, total: f64) -> String {
     if total <= 0. || total.is_nan() {
-        return "0%".to_string();
+        return t!("0%").to_string();
     }
     let pct = bytes / total * 100.;
     if pct >= 10. {
         // Math.round: halves go up.
-        format!("{}%", (pct + 0.5).floor())
+        t!("{n}%", n = (pct + 0.5).floor()).to_string()
     } else if pct >= 0.1 {
-        format!("{pct:.1}%")
+        t!("{n}%", n = format!("{pct:.1}")).to_string()
     } else {
-        "<0.1%".to_string()
+        t!("<0.1%").to_string()
     }
 }
 

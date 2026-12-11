@@ -618,9 +618,16 @@ fn a_tooltips_facts_are_set_apart_by_the_languages_separator() {
         let rest = words::tooltip_lines(&map, None, 0, true, false);
         assert_eq!(
             folder[2].text,
-            dotted(vec![format_size(400), "40%".into(), t!("Folder").into()])
+            dotted(vec![
+                format_size(400),
+                t!("{n}%", n = 40).to_string(),
+                t!("Folder").into()
+            ])
         );
-        assert_eq!(rest[2].text, dotted(vec![format_size(600), "60%".into()]));
+        assert_eq!(
+            rest[2].text,
+            dotted(vec![format_size(600), t!("{n}%", n = 60).to_string()])
+        );
     });
 }
 

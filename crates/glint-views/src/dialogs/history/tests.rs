@@ -626,7 +626,8 @@ fn arabic_names_and_the_mirrored_dialog_render_without_trouble(cx: &mut TestAppC
     let fake = Fake::new(Ok(answer(vec![arabic.clone()])));
     visual.update(|window, cx| open_with(window, cx, fake.source(), "تقرير"));
     let (name, place) = describe(&arabic);
-    let label = format!("{}: {name}, {place}", kind_label(Kind::Renamed));
+    let facts = crate::i18n::join(&[name.as_str(), place.as_str()], crate::i18n::Separator::Comma);
+    let label = crate::kit::label_and_value(&kind_label(Kind::Renamed), &facts);
     settle(&mut visual, |cx| has(cx, &label));
     assert_eq!(role_of(&mut visual, &label), Some(Role::Group));
     // The dialog's own name is the catalog's Arabic.

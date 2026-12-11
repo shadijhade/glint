@@ -233,7 +233,7 @@ impl MenuView {
             let mut shown: Vec<Badge> = head.badges[..MOST_BADGES - 1].to_vec();
             let names = hidden.iter().map(|b| b.label.to_string()).collect::<Vec<_>>();
             shown.push(Badge {
-                label: format!("+{}", hidden.len()).into(),
+                label: t!("+{n}", n = hidden.len()),
                 icon: IconName::Ellipsis,
                 tone: Tone::Plain,
                 tip: Some(i18n::list(&names).into()),

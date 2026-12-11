@@ -183,7 +183,7 @@ impl HistoryDialog {
         } else {
             t!("Nothing with “{query}” in it", query = query)
         };
-        let line: SharedString = format!("{head} {}", t!("in this time")).into();
+        let line: SharedString = i18n::join(&[head.as_ref(), t!("in this time").as_ref()], Separator::Sentence).into();
         col()
             .id("history-empty")
             .role(Role::Status)

@@ -602,10 +602,10 @@ fn devices_header(totals: Option<model::Totals>, t: &theme::Tokens) -> Div {
             capacity = format_size(totals.capacity)
         );
         let free = t!("{free} free", free = format_size(totals.free));
-        let percent = format!("{}%", totals.percent);
+        let percent = t!("{n}%", n = totals.percent);
         // A screen reader hears the facts of one thing, set apart by the language's comma.
         let line = i18n::join(
-            &[sentence.as_ref(), free.as_ref(), percent.as_str()],
+            &[sentence.as_ref(), free.as_ref(), percent.as_ref()],
             i18n::Separator::Comma,
         );
         row_start()

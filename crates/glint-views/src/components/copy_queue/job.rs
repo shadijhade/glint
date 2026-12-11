@@ -81,7 +81,10 @@ pub fn status_line(job: &JobView) -> String {
         .to_string();
         let took = took(job);
         if !took.is_empty() {
-            line = format!("{line} {}", t!("in {took}", took = took));
+            line = i18n::join(
+                &[line.as_str(), t!("in {took}", took = took).as_ref()],
+                Separator::Sentence,
+            );
         }
         if job.verify {
             // Compared in signed numbers: more errors than files isn't "all checked". A file that went without its

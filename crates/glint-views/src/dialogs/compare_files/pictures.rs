@@ -534,7 +534,7 @@ impl PicturesPane {
                 Button::new("compare-zoom-reset")
                     .ghost()
                     .xsmall()
-                    .label(format!("{}%", (self.zoom * 100.).round()))
+                    .label(t!("{n}%", n = (self.zoom * 100.).round()))
                     .tooltip(t!("Reset zoom and pan"))
                     .accessibility_label(t!("Reset zoom and pan"))
                     .on_click(cx.listener(|this, _, _, cx| this.reset_view(cx))),

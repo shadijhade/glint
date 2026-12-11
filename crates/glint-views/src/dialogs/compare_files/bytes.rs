@@ -359,7 +359,8 @@ impl BytesPane {
         };
         let (l, r) = (slice(&window.left), slice(&window.right));
         let (left, right) = (byte_row(&l), byte_row(&r));
-        let aria = label_and_value(&label, &format!("{} | {}", left.cells.trim(), right.cells.trim()));
+        let sides = t!("{left} | {right}", left = left.cells.trim(), right = right.cells.trim());
+        let aria = label_and_value(&label, &sides);
         row()
             .id(("compare-bytes-row", ix))
             .role(Role::Row)

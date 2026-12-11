@@ -127,7 +127,7 @@ impl ThisPc {
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_size(theme::size::XXS)
                 .text_color(tone)
-                .child(SharedString::from(format!("{}%", tile.percent)))
+                .child(t!("{n}%", n = tile.percent))
         });
         row_start()
             .w_full()

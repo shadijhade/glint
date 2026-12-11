@@ -6,7 +6,7 @@ use crate::dialogs::compare_files::LINE;
 use crate::dialogs::compare_files::analysis::{Item, Mark, Shaped, find_spans_in_line, marks};
 use crate::kit::label_and_value;
 use crate::kit::prelude::*;
-use crate::theme;
+use crate::{t, theme};
 use gpui_kit::{HighlightStyle, StyledText};
 use std::ops::Range;
 
@@ -51,7 +51,7 @@ impl TextPane {
                         None => SharedString::default(),
                     }
                 };
-                let label = format!("{} | {}", describe(0, l), describe(1, r));
+                let label = t!("{left} | {right}", left = describe(0, l), right = describe(1, r));
                 let gutter = Self::gutter(t);
                 row()
                     .id(("compare-row", vix))

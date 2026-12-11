@@ -213,7 +213,7 @@ impl BatchRenameDialog {
                     .font_family(mono.clone())
                     .text_size(theme::size::XS)
                     .text_color(t.muted_foreground)
-                    .child(format!("{label}: "))
+                    .child(label_and_value(label, ""))
                     .child(isolate(from.to_string())),
             )
             .child(icon(forward_icon()).size_3p5().flex_none().text_color(t.primary))
