@@ -333,14 +333,9 @@ fn js_slice_back(text: &str, units: usize) -> String {
     rev.chars().rev().collect()
 }
 
-/// Decodes a piece of the line: invalid bytes become U+FFFD, and a byte order mark at the start of the piece is
-/// dropped.
+/// Decodes a piece of the line: invalid bytes become U+FFFD.
 fn decode_piece(bytes: &[u8]) -> String {
-    let text = String::from_utf8_lossy(bytes).into_owned();
-    match text.strip_prefix('\u{feff}') {
-        Some(rest) => rest.to_string(),
-        None => text,
-    }
+    String::from_utf8_lossy(bytes).into_owned()
 }
 
 /// `bytes.subarray(from, to)`: clamped to the array, and empty when `to` is not after `from`.
@@ -557,6 +552,13 @@ mod tests {
             parts(&match_line(&long, &[(100, 103)])),
             format!("…{}[foo]", "x".repeat(30))
         );
+    }
+
+    #[test]
+    fn only_the_lines_own_byte_order_mark_goes() {
+        // The BOM before the line's text is white space and is trimmed; one inside the line stays.
+        assert_eq!(parts(&match_line("\u{feff}a\u{feff}b", &[(4, 7)])), "a[\u{feff}]b");
+        assert_eq!(parts(&match_line("a\u{feff}b", &[(0, 1)])), "[a]\u{feff}b");
     }
 
     #[test]
