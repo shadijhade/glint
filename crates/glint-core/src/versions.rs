@@ -256,20 +256,36 @@ fn restore(
             Err(Swap::Kept) => Err(Error::Kept),
         };
     }
-    let at = if taken {
-        free_beside(&target).map_err(Error::Restore)?
-    } else {
-        target
-    };
-    if let Err(error) = copy_tree(from, &at) {
-        discard(&at);
-        return Err(Error::Restore(error));
+    if taken {
+        let at = copy_own(from, &target, 1).map_err(Error::Restore)?;
+        return Ok(Restored {
+            own_name: false,
+            at,
+            recycled: false,
+        });
     }
-    Ok(Restored {
-        own_name: !taken,
-        at,
-        recycled: false,
-    })
+    // Nothing is there now, but something may be made there while the copy runs: the version is copied
+    // under a name of its own first, and takes the name only once it is whole.
+    let beside = copy_own(from, &target, 2).map_err(Error::Restore)?;
+    match glint_win::files::move_no_replace(&beside, &target) {
+        Ok(()) => Ok(Restored {
+            own_name: true,
+            at: target,
+            recycled: false,
+        }),
+        Err(error) => {
+            crate::crash::note(format_args!(
+                "a restored version stays at {}, as {} couldn't take it: {error}",
+                beside.display(),
+                target.display()
+            ));
+            Ok(Restored {
+                own_name: false,
+                at: beside,
+                recycled: false,
+            })
+        }
+    }
 }
 
 /// Why [`swap_in`] left the item it was to replace as it was.
@@ -295,11 +311,7 @@ fn swap_in(
     target: &Path,
     recycle: impl FnOnce(PathBuf) -> Result<shell::Performed, shell::Error>,
 ) -> Result<Restored, Swap> {
-    let beside = free_beside(target).map_err(Swap::Copy)?;
-    if let Err(error) = copy_tree(from, &beside) {
-        discard(&beside);
-        return Err(Swap::Copy(error));
-    }
+    let beside = copy_own(from, target, 1).map_err(Swap::Copy)?;
     let performed = match recycle(target.to_path_buf()) {
         Ok(performed) => performed,
         Err(error) => {
@@ -335,17 +347,57 @@ fn swap_in(
     }
 }
 
-/// The next free name beside the item at `target`.
+/// Makes a name of its own for a copy of a folder (`dir`) or a file beside `target` - `target` itself from
+/// `first` on - and returns it. The name is made, not just found free, so nothing else can take it before
+/// the copy starts.
 ///
 /// # Errors
 ///
-/// `AlreadyExists`, when every numbered name is taken, since a copy there would go over the item itself.
-fn free_beside(target: &Path) -> io::Result<PathBuf> {
-    let free = crate::queue::free_name(target);
-    if free == target {
-        return Err(io::ErrorKind::AlreadyExists.into());
+/// When the name can't be made, or every numbered name is taken.
+fn make_name(target: &Path, dir: bool, first: u32) -> io::Result<PathBuf> {
+    let (Some(parent), Some(name)) = (target.parent(), target.file_name()) else {
+        return Err(io::ErrorKind::InvalidInput.into());
+    };
+    std::fs::create_dir_all(parent)?;
+    let item = if dir {
+        crate::fsx::NewItem::Folder
+    } else {
+        crate::fsx::NewItem::File
+    };
+    for n in first..10_000 {
+        let candidate = parent.join(crate::fsx::numbered(name, item, n));
+        let made = if dir {
+            std::fs::create_dir(&candidate)
+        } else {
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&candidate)
+                .map(drop)
+        };
+        match made {
+            Ok(()) => return Ok(candidate),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e),
+        }
     }
-    Ok(free)
+    Err(io::ErrorKind::AlreadyExists.into())
+}
+
+/// Copies `from` to a name of its own made beside `target` (see [`make_name`]), and returns where it went. A
+/// copy that fails is removed, so no part of it is left looking whole.
+///
+/// # Errors
+///
+/// When the source can't be read or the copy can't be made.
+fn copy_own(from: &Path, target: &Path, first: u32) -> io::Result<PathBuf> {
+    let dir = std::fs::metadata(from)?.is_dir();
+    let at = make_name(target, dir, first)?;
+    if let Err(error) = copy_tree(from, &at) {
+        discard(&at);
+        return Err(error);
+    }
+    Ok(at)
 }
 
 /// Removes what a failed restore copied, so that no part of a version is left looking whole. What can't be removed
@@ -430,11 +482,9 @@ pub fn copy_out(sources: &[PathBuf], dest: &Path) -> Result<shell::Performed, sh
         let name = source
             .file_name()
             .ok_or_else(|| shell::Error::NoName(source.display().to_string()))?;
-        let mut target = dest.join(name);
-        if std::fs::symlink_metadata(&target).is_ok() {
-            target = crate::queue::free_name(&target);
-        }
-        copy_tree(source, &target).map_err(|error| shell::Error::CopyOut {
+        // Under the next free name, made before the copy so nothing else can take it; a copy that fails
+        // is removed rather than left part done.
+        let target = copy_own(source, &dest.join(name), 1).map_err(|error| shell::Error::CopyOut {
             name: name.display().to_string(),
             error,
         })?;
@@ -718,6 +768,45 @@ mod tests {
         copy_tree(&from, &to).unwrap();
         assert_eq!(names(&to), ["a.txt"]);
         let _ = std::fs::remove_dir(from.join("link"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A copy made under a name of its own never merges into or replaces what is at the name it was beside.
+    #[test]
+    fn a_copy_under_a_name_of_its_own_never_touches_what_is_there() {
+        let dir = scratch("own-name");
+        let from = dir.join("then.txt");
+        std::fs::write(&from, "then").unwrap();
+        let target = dir.join("report.txt");
+        std::fs::write(&target, "another").unwrap();
+        // As when the name was free at the check but another program took it before the copy.
+        let at = copy_own(&from, &target, 2).unwrap();
+        assert_eq!(at, dir.join("report (2).txt"));
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "another");
+        assert_eq!(std::fs::read_to_string(&at).unwrap(), "then");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A copy out that fails partway removes what it copied: nothing half done is left at the destination.
+    #[test]
+    fn a_failed_copy_out_leaves_no_part_of_the_item() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = scratch("copy-out-fails");
+        let from = dir.join("then");
+        std::fs::create_dir_all(&from).unwrap();
+        std::fs::write(from.join("a.txt"), "a").unwrap();
+        std::fs::write(from.join("b.txt"), "b").unwrap();
+        // Held with no sharing, so b.txt can't be read.
+        let held = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(from.join("b.txt"))
+            .unwrap();
+        let dest = dir.join("dest");
+        let error = copy_out(&[from], &dest).unwrap_err();
+        drop(held);
+        assert!(matches!(error, shell::Error::CopyOut { .. }), "{error}");
+        assert!(!dest.join("then").exists(), "{:?}", names(&dest));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
