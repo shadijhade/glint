@@ -8,7 +8,7 @@
 //! window, the terminal, a tool install). Every method returns a `Task` that resolves when it is all done; detach it to
 //! let it run. (The menu event each answers is named in the method's doc; the folder sizes are in `sizes.rs`.)
 
-use super::actions_types::{ActionFailure, ActionNotice, PinState, Request, SizeRun};
+use super::actions_types::{ActionFailure, ActionNotice, PinState, QuarterTurn, Request, SizeRun};
 use super::archive_types::OpenHow;
 use super::model::Explorer;
 use super::types::{ExplorerEvent, NavOptions, TabId};
@@ -174,13 +174,13 @@ impl Explorer {
     /// that couldn't be turned are told together ([`ActionNotice::RotateFailed`], the first three with their reasons),
     /// and the active tab is read again.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn rotate_pictures(&mut self, paths: Vec<PathBuf>, clockwise: bool, cx: &mut Context<Self>) -> Task<()> {
+    pub fn rotate_pictures(&mut self, paths: Vec<PathBuf>, turn: QuarterTurn, cx: &mut Context<Self>) -> Task<()> {
         let tab = self.active_tab_id();
         let source = self.source.clone();
         cx.spawn(async move |this, cx| {
             let mut failed: Vec<String> = Vec::new();
             for path in &paths {
-                if let Err(error) = source.rotate_image(path, clockwise).await {
+                if let Err(error) = source.rotate_image(path, turn).await {
                     // The name is only shown.
                     let name = into_text(path.file_name().unwrap_or_default());
                     failed.push(format!("{name}: {error}"));

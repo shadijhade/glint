@@ -312,15 +312,18 @@ fn rotating_turns_each_picture_says_nothing_when_all_turned_and_reads_the_folder
     assert!(h.go(cx, "C:\\a"));
     let before = h.listed("C:\\a");
     h.task(cx, |e, cx| {
-        e.rotate_pictures(vec!["C:\\a\\pic.jpg".into(), "C:\\a\\two.png".into()], true, cx)
+        let paths = vec!["C:\\a\\pic.jpg".into(), "C:\\a\\two.png".into()];
+        e.rotate_pictures(paths, QuarterTurn::Clockwise, cx)
     });
-    h.task(cx, |e, cx| e.rotate_pictures(vec!["C:\\a\\pic.jpg".into()], false, cx));
+    h.task(cx, |e, cx| {
+        e.rotate_pictures(vec!["C:\\a\\pic.jpg".into()], QuarterTurn::Counterclockwise, cx)
+    });
     assert_eq!(
         h.disk.rotated(),
         [
-            (PathBuf::from("C:\\a\\pic.jpg"), true),
-            (PathBuf::from("C:\\a\\two.png"), true),
-            (PathBuf::from("C:\\a\\pic.jpg"), false),
+            (PathBuf::from("C:\\a\\pic.jpg"), QuarterTurn::Clockwise),
+            (PathBuf::from("C:\\a\\two.png"), QuarterTurn::Clockwise),
+            (PathBuf::from("C:\\a\\pic.jpg"), QuarterTurn::Counterclockwise),
         ]
     );
     assert_eq!(h.said(), []);
@@ -339,10 +342,10 @@ fn pictures_that_would_not_turn_are_told_together_with_the_first_three_reasons(c
     }
     let mut paths: Vec<PathBuf> = bad.iter().map(PathBuf::from).collect();
     paths.push("C:\\a\\pic.jpg".into());
-    h.task(cx, |e, cx| e.rotate_pictures(paths, true, cx));
+    h.task(cx, |e, cx| e.rotate_pictures(paths, QuarterTurn::Clockwise, cx));
     assert_eq!(
         h.disk.rotated(),
-        [(PathBuf::from("C:\\a\\pic.jpg"), true)],
+        [(PathBuf::from("C:\\a\\pic.jpg"), QuarterTurn::Clockwise)],
         "the others went on"
     );
     assert_eq!(
@@ -362,8 +365,10 @@ fn a_picture_named_with_an_unpaired_surrogate_is_set_turned_and_pinned_by_its_ex
     let odd = path_with_unit("C:\\a\\pic", 0xDC00, ".jpg");
     h.task(cx, |e, cx| e.set_wallpaper(&odd, cx));
     assert_eq!(h.disk.wallpapers(), std::slice::from_ref(&odd));
-    h.task(cx, |e, cx| e.rotate_pictures(vec![odd.clone()], true, cx));
-    assert_eq!(h.disk.rotated(), [(odd.clone(), true)]);
+    h.task(cx, |e, cx| {
+        e.rotate_pictures(vec![odd.clone()], QuarterTurn::Clockwise, cx)
+    });
+    assert_eq!(h.disk.rotated(), [(odd.clone(), QuarterTurn::Clockwise)]);
     h.task(cx, |e, cx| e.cloud_pin(vec![odd.clone()], PinState::Keep, cx));
     assert_eq!(h.disk.pins(), [(vec![odd.clone()], PinState::Keep)]);
     let shown = glint_model::paths::into_text(&odd);

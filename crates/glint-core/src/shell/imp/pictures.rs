@@ -1,6 +1,6 @@
 //! Pictures set as the desktop wallpaper or turned a quarter in place.
 
-use super::super::Error;
+use super::super::{Error, QuarterTurn};
 use glint_win::shell::{Properties, PropertyKey};
 use std::path::Path;
 use windows::core::HSTRING;
@@ -21,7 +21,7 @@ pub(crate) fn set_desktop_wallpaper(path: &Path) -> Result<(), Error> {
 /// # Errors
 ///
 /// When the picture can't be opened, decoded, turned or written back.
-pub(crate) fn rotate_image(path: &Path, clockwise: bool) -> Result<(), Error> {
+pub(crate) fn rotate_image(path: &Path, turn: QuarterTurn) -> Result<(), Error> {
     use windows::Foundation::{PropertyType, PropertyValue};
     use windows::Graphics::Imaging::{
         BitmapDecoder, BitmapEncoder, BitmapPropertySet, BitmapRotation, BitmapTypedValue,
@@ -39,7 +39,7 @@ pub(crate) fn rotate_image(path: &Path, clockwise: bool) -> Result<(), Error> {
                 let out_stream = InMemoryRandomAccessStream::new()?;
                 let encoder = BitmapEncoder::CreateForTranscodingAsync(&out_stream, &decoder)?.join()?;
                 if decoder.DecoderInformation()?.CodecId()? == BitmapDecoder::JpegDecoderId()? {
-                    let next = turn(orientation(path), clockwise);
+                    let next = orientation_after(orientation(path), turn);
                     let turned = BitmapPropertySet::new()?;
                     turned.Insert(
                         &HSTRING::from("System.Photo.Orientation"),
@@ -47,10 +47,9 @@ pub(crate) fn rotate_image(path: &Path, clockwise: bool) -> Result<(), Error> {
                     )?;
                     encoder.BitmapProperties()?.SetPropertiesAsync(&turned)?.join()?;
                 } else {
-                    encoder.BitmapTransform()?.SetRotation(if clockwise {
-                        BitmapRotation::Clockwise90Degrees
-                    } else {
-                        BitmapRotation::Clockwise270Degrees
+                    encoder.BitmapTransform()?.SetRotation(match turn {
+                        QuarterTurn::Clockwise => BitmapRotation::Clockwise90Degrees,
+                        QuarterTurn::Counterclockwise => BitmapRotation::Clockwise270Degrees,
                     })?;
                 }
                 encoder.FlushAsync()?.join()?;
@@ -79,9 +78,13 @@ fn orientation(path: &Path) -> u16 {
 }
 
 /// An EXIF orientation (1–4 turned, 5–8 mirrored and turned) after another quarter turn.
-pub(in crate::shell) fn turn(orientation: u16, clockwise: bool) -> u16 {
+pub(in crate::shell) fn orientation_after(orientation: u16, turn: QuarterTurn) -> u16 {
     const CLOCKWISE: [u16; 8] = [6, 7, 8, 5, 2, 3, 4, 1];
-    const BACK: [u16; 8] = [8, 5, 6, 7, 4, 1, 2, 3];
+    const COUNTERCLOCKWISE: [u16; 8] = [8, 5, 6, 7, 4, 1, 2, 3];
     let from = if (1..=8).contains(&orientation) { orientation } else { 1 };
-    (if clockwise { CLOCKWISE } else { BACK })[from as usize - 1]
+    let next = match turn {
+        QuarterTurn::Clockwise => CLOCKWISE,
+        QuarterTurn::Counterclockwise => COUNTERCLOCKWISE,
+    };
+    next[from as usize - 1]
 }

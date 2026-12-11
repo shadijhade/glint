@@ -5,7 +5,7 @@
 //! [`CoreSource`](super::CoreSource) runs them on core's runtime, so the UI thread never waits, and decodes big
 //! listings off the UI thread too.
 
-use super::actions_types::{Measured, PinState};
+use super::actions_types::{Measured, PinState, QuarterTurn};
 use super::archive_types::{CompressFormat, OpenHow, ProgressSink, StagePurpose, Staged};
 use super::errors::{
     AccessError, ArchiveError, ClipboardError, CreateError, EjectError, FileOpError, FindError, InsideError,
@@ -188,8 +188,8 @@ pub trait Source {
     fn forget_recent(&self, paths: Vec<String>) -> Fut<Result<(), ShellError>>;
     /// Sets the desktop background.
     fn set_wallpaper(&self, path: &Path) -> Fut<Result<(), ShellError>>;
-    /// Turns a picture a quarter clockwise or back, in place.
-    fn rotate_image(&self, path: &Path, clockwise: bool) -> Fut<Result<(), ShellError>>;
+    /// Turns a picture a quarter, as `turn` says, in place.
+    fn rotate_image(&self, path: &Path, turn: QuarterTurn) -> Fut<Result<(), ShellError>>;
     /// Keeps cloud files on this device, frees up their space or leaves them to Windows.
     fn set_cloud_pin(&self, paths: Vec<PathBuf>, state: PinState) -> Fut<Result<(), ShellError>>;
     /// The sizes of a folder's subfolders: from the index when it has the folder, else with pdu (an archive's folders

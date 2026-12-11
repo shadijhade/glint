@@ -9,7 +9,7 @@ use super::{
     BIN_STORE, FakeDisk, FindCall, Folder, OPEN_ROOT, SizeCall, StageCall, VERSION_ROOT, core_error, empty_folder,
     failure, held_and_stopped, key,
 };
-use crate::explorer::actions_types::{Measured, PinState};
+use crate::explorer::actions_types::{Measured, PinState, QuarterTurn};
 use crate::explorer::archive_types::{OpenHow, ProgressSink, Skipped, StagePurpose, Staged};
 use crate::explorer::errors::{
     AccessError, ArchiveError, ClipboardError, CreateError, EjectError, FileOpError, FindError, InsideError,
@@ -737,7 +737,7 @@ impl Source for FakeDisk {
         })
     }
 
-    fn rotate_image(&self, path: &Path, clockwise: bool) -> Fut<Result<(), ShellError>> {
+    fn rotate_image(&self, path: &Path, turn: QuarterTurn) -> Fut<Result<(), ShellError>> {
         let state = self.state.clone();
         let path = path.to_path_buf();
         Box::pin(async move {
@@ -745,7 +745,7 @@ impl Source for FakeDisk {
             if let Some(message) = state.act.fail_rotate.get(&key(&path)) {
                 return Err(ShellError::Shell(core_error(message.clone())));
             }
-            state.act.rotated.push((path, clockwise));
+            state.act.rotated.push((path, turn));
             Ok(())
         })
     }

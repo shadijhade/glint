@@ -1,7 +1,7 @@
 //! What the fake keeps for the menu actions: what it was asked, and what it answers.
 
 use super::{FakeDisk, SizeCall, State, key};
-use crate::explorer::actions_types::{Measured, PinState};
+use crate::explorer::actions_types::{Measured, PinState, QuarterTurn};
 use crate::explorer::errors::SizesError;
 use std::path::PathBuf;
 
@@ -57,9 +57,9 @@ impl FakeDisk {
         self.state.borrow().act.wallpapers.clone()
     }
 
-    /// The pictures turned: (path, clockwise).
+    /// The pictures turned, each with the way it turned.
     #[must_use]
-    pub fn rotated(&self) -> Vec<(PathBuf, bool)> {
+    pub fn rotated(&self) -> Vec<(PathBuf, QuarterTurn)> {
         self.state.borrow().act.rotated.clone()
     }
 

@@ -1,6 +1,6 @@
 //! [`CoreSource`] is the [`Source`] the app uses, which runs each call through glint-core on core's runtime.
 
-use super::actions_types::{Measured, PinState};
+use super::actions_types::{Measured, PinState, QuarterTurn};
 use super::archive_types::{OpenHow, ProgressSink, StageProgress, StagePurpose, Staged};
 use super::errors::{
     AccessError, ArchiveError, ClipboardError, CreateError, EjectError, FileOpError, FindError, InsideError,
@@ -622,8 +622,8 @@ impl Source for CoreSource {
         Box::pin(async move { Ok(running.await??) })
     }
 
-    fn rotate_image(&self, path: &Path, clockwise: bool) -> Fut<Result<(), ShellError>> {
-        let running = async_runtime::spawn(glint_core::shell::rotate_image(path.to_path_buf(), clockwise));
+    fn rotate_image(&self, path: &Path, turn: QuarterTurn) -> Fut<Result<(), ShellError>> {
+        let running = async_runtime::spawn(glint_core::shell::rotate_image(path.to_path_buf(), turn));
         Box::pin(async move { Ok(running.await??) })
     }
 

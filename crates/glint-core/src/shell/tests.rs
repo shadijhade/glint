@@ -82,21 +82,25 @@ fn makes_pngs_of_bitmaps() {
 
 #[test]
 fn quarter_turns_go_round() {
+    use imp::pictures::orientation_after;
     for start in 1..=8 {
         let mut at = start;
         for _ in 0..4 {
-            at = imp::pictures::turn(at, true);
+            at = orientation_after(at, QuarterTurn::Clockwise);
         }
         assert_eq!(at, start, "four turns of {start}");
         assert_eq!(
-            imp::pictures::turn(imp::pictures::turn(start, true), false),
+            orientation_after(
+                orientation_after(start, QuarterTurn::Clockwise),
+                QuarterTurn::Counterclockwise
+            ),
             start,
             "a turn and back from {start}"
         );
     }
     // As taken, then turned right: the viewer turns it a quarter clockwise (EXIF 6).
-    assert_eq!(imp::pictures::turn(1, true), 6);
-    assert_eq!(imp::pictures::turn(0, false), 8);
+    assert_eq!(orientation_after(1, QuarterTurn::Clockwise), 6);
+    assert_eq!(orientation_after(0, QuarterTurn::Counterclockwise), 8);
 }
 
 #[test]

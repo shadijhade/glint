@@ -2,7 +2,7 @@
 //! [`Source`](super::Source) the app uses for glint-core. Listings can be held back and released, to test results that
 //! arrive out of order.
 
-use super::actions_types::{Measured, PinState};
+use super::actions_types::{Measured, PinState, QuarterTurn};
 use super::archive_types::{OpenHow, StagePurpose};
 use super::find_types::{FindOptions, Found, SearchIndex};
 use super::ops_types::{ClipboardFiles, FileOp, JobKind, NewKind};
@@ -196,7 +196,7 @@ struct ActionFake {
     revealed: Vec<Vec<PathBuf>>,
     forgotten: Vec<Vec<String>>,
     wallpapers: Vec<PathBuf>,
-    rotated: Vec<(PathBuf, bool)>,
+    rotated: Vec<(PathBuf, QuarterTurn)>,
     pins: Vec<(Vec<PathBuf>, PinState)>,
     sizing: Vec<SizeCall>,
     sizes_stopped: Vec<String>,

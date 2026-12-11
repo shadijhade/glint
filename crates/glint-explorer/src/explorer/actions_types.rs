@@ -39,6 +39,10 @@ impl PinState {
     }
 }
 
+/// Which way "Rotate right" and "Rotate left" turn a picture
+/// ([`Explorer::rotate_pictures`](super::Explorer::rotate_pictures)).
+pub use glint_core::shell::QuarterTurn;
+
 /// What measuring a folder came to.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Measured {

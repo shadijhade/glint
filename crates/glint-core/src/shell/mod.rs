@@ -188,11 +188,20 @@ pub async fn set_desktop_wallpaper(path: PathBuf) -> Result<(), Error> {
     spawn_blocking(move || imp::set_desktop_wallpaper(&path)).await?
 }
 
-/// Turns a picture a quarter clockwise, or back, in place (a JPEG by its EXIF orientation, losslessly).
+/// Which way [`rotate_image`] turns a picture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum QuarterTurn {
+    /// A quarter clockwise ("Rotate right").
+    Clockwise,
+    /// A quarter counterclockwise ("Rotate left").
+    Counterclockwise,
+}
+
+/// Turns a picture a quarter, as `turn` says, in place (a JPEG by its EXIF orientation, losslessly).
 ///
 /// # Errors
 ///
 /// When the picture can't be opened, turned or written back, or the task fails.
-pub async fn rotate_image(path: PathBuf, clockwise: bool) -> Result<(), Error> {
-    spawn_blocking(move || imp::rotate_image(&path, clockwise)).await?
+pub async fn rotate_image(path: PathBuf, turn: QuarterTurn) -> Result<(), Error> {
+    spawn_blocking(move || imp::rotate_image(&path, turn)).await?
 }

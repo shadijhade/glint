@@ -11,6 +11,7 @@ use crate::components::menus::{self, MenuEvent};
 use crate::core_bridge;
 use crate::platform::preview_host::{self, Event, PreviewError};
 use glint_core::archive::ExtractPurpose;
+use glint_core::shell::QuarterTurn;
 use glint_model::paths::into_text;
 use gpui_kit::{App, Bounds, Global, Pixels, Window};
 use std::future::Future;
@@ -254,7 +255,7 @@ impl Sources {
             rotate: Rc::new(|path| {
                 Box::pin(on_core::try_run(glint_core::shell::rotate_image(
                     path.to_path_buf(),
-                    true,
+                    QuarterTurn::Clockwise,
                 )))
             }),
             wallpaper: Rc::new(|path| {

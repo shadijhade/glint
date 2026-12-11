@@ -4,7 +4,7 @@ use super::{pin_state, toggle_sizes, unblock_failure};
 use crate::components::menus::MenuEvent;
 use crate::components::{disk_usage, preview, time_machine};
 use crate::dialogs::batch_rename::quick;
-use crate::explorer::{DropAction, Explorer, JobKind};
+use crate::explorer::{DropAction, Explorer, JobKind, QuarterTurn};
 use crate::kit::prelude::*;
 use crate::platform::haptics::HapticCue;
 use crate::platform::{haptics, pickers};
@@ -202,7 +202,12 @@ impl Workspace {
             MenuEvent::CopyTextIn { path } => Self::copy_text_in(path, window, cx),
             MenuEvent::SetWallpaper { path } => Self::explorer(cx, |e, cx| e.set_wallpaper(path, cx).detach()),
             MenuEvent::Rotate { paths, clockwise } => {
-                Self::explorer(cx, |e, cx| e.rotate_pictures(paths.clone(), *clockwise, cx).detach());
+                let turn = if *clockwise {
+                    QuarterTurn::Clockwise
+                } else {
+                    QuarterTurn::Counterclockwise
+                };
+                Self::explorer(cx, |e, cx| e.rotate_pictures(paths.clone(), turn, cx).detach());
             }
             MenuEvent::CloudPin { paths, state } => {
                 let state = pin_state(*state);
