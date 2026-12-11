@@ -68,6 +68,10 @@ first drafts: corrections from people who speak them are welcome.
 - **Fuzzy entries aren't used.** When you've checked one, remove its `fuzzy` mark (Poedit: "Needs work" off).
 - **A few texts are fragments** ("on", "to", "By") that sit between other words. Translate them for their place,
   shown in the source file named in `#:`.
+- **Counted words come in whole.** `{what}`, `{items}`, `{files}` and the like arrive already worded for their
+  number ("3 Elemente", "عنصران", "3 个项目"), so build the sentence around them as they are. German can't put them
+  where the noun would change its case, as after "von" ("von 3 Elementen"): put them after a colon ("Kopieren
+  rückgängig gemacht: {what}"), or use "für".
 
 ## In the code
 
