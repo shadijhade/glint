@@ -8,6 +8,7 @@
 //! rows on screen are kept. A page of rows is [`PAGE_ROWS`] long, because GPUI places rows with 32-bit pixels, which
 //! are exact only up to 16 million of them, so a page can't be a million rows.
 
+use super::details::size_and_bytes;
 use super::on_core::{self, TaskError};
 use super::text::{big_icon, is_archived_path, note_centered, redraw_after_delay, waiting};
 use crate::kit::prelude::*;
@@ -532,11 +533,7 @@ impl HexPreview {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let size_text = if size >= 1024 {
-            t!(
-                "{size} ({count} bytes)",
-                size = format_size(size),
-                count = format_count(usize::try_from(size).unwrap_or(usize::MAX))
-            )
+            size_and_bytes(size)
         } else {
             format_size(size).into()
         };

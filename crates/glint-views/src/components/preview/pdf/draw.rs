@@ -5,6 +5,7 @@ use super::{PAGE_INK, PAGE_WHITE, PdfView, State, Texts, Then};
 use crate::components::preview::states::{big_icon, centered, sentence};
 use crate::kit::prelude::*;
 use crate::{actions, t, theme};
+use glint_model::format::plural;
 use gpui_kit::{MouseButton, ObjectFit, ScrollEvent, canvas, img};
 
 impl Render for PdfView {
@@ -72,6 +73,11 @@ impl Render for PdfView {
         let find = self.finding.then(|| self.find_row(&t, cx));
         root.children(find).child(area).child(self.toolbar(&t, cx))
     }
+}
+
+/// Where the text looked for is: "On 1 page", "On 3 pages".
+pub(super) fn on_pages(pages: usize) -> SharedString {
+    t!("On {pages}", pages = plural(pages, "page"))
 }
 
 impl PdfView {
@@ -199,8 +205,7 @@ impl PdfView {
             Texts::Failed(error) => error.to_string().into(),
             Texts::Ready(_) if query.is_empty() => t!("Type the words to look for"),
             Texts::Ready(_) if self.matches.is_empty() => t!("Not found"),
-            Texts::Ready(_) if self.matches.len() == 1 => t!("On 1 page"),
-            Texts::Ready(_) => t!("On {n} pages", n = self.matches.len()),
+            Texts::Ready(_) => on_pages(self.matches.len()),
         };
         let step = |id: &'static str, glyph: IconName, label: SharedString, forward: bool, cx: &mut Context<Self>| {
             Button::new(id)

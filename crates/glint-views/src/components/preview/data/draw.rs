@@ -4,9 +4,10 @@ use super::rows::{Body, KeyText, LeafKind, Row, row_label};
 use super::{Answer, Copied, DataTree, ROW};
 use crate::components::preview::text::waiting;
 use crate::components::settings::tools::needed;
+use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
 use crate::{actions, t, theme};
-use glint_model::format::format_count;
+use glint_model::format::{format_count, plural};
 use glint_model::json_tree::PAGE;
 use std::ops::Range;
 
@@ -278,22 +279,8 @@ impl DataTree {
                 elapsed,
                 ..
             } => {
-                let count = values.len();
-                let what = if count == 1 { t!("value") } else { t!("values") };
-                let more = if *truncated {
-                    t!(" (stopped there: there were more)")
-                } else {
-                    SharedString::default()
-                };
                 let how = if self.filter == "." { t!("read") } else { t!("jaq") };
-                t!(
-                    "{count} {what}{more} · {how} in {ms} ms",
-                    count = format_count(count),
-                    what = what,
-                    more = more,
-                    how = how,
-                    ms = elapsed_text(*elapsed)
-                )
+                values_said(values.len(), *truncated, &how, &elapsed_text(*elapsed)).into()
             }
             _ if self.running => t!("Running…"),
             _ => SharedString::default(),
@@ -441,6 +428,19 @@ fn row_value(row: &Row, t: &theme::Tokens) -> AnyElement {
         },
         Body::More { .. } => div().into_any_element(),
     }
+}
+
+/// What the footer says of an answer: how many values, whether there were more than it shows, and how it was made
+/// and how fast ("12 values · jaq in 3.4 ms"), set apart as the language sets apart facts on one line.
+pub(super) fn values_said(values: usize, truncated: bool, how: &str, ms: &str) -> String {
+    let values = plural(values, "value");
+    let counted = if truncated {
+        t!("{values} (stopped there: there were more)", values = values).to_string()
+    } else {
+        values
+    };
+    let took = t!("{how} in {ms} ms", how = how, ms = ms).to_string();
+    i18n::join(&[counted, took], Separator::Dot)
 }
 
 /// "1.2" or "34": a duration in ms as the status line says it.

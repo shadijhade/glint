@@ -2,6 +2,7 @@
 
 use super::on_core;
 use super::source::{DataSource, TableError};
+use crate::components::preview::sheet::counts_text;
 use crate::components::preview::table::{Grid, filter_rows, page_rows};
 use crate::components::preview::text::{TextPreview, big_icon, name_of, note_centered, redraw_after_delay, waiting};
 use crate::keep::Keep;
@@ -9,7 +10,7 @@ use crate::kit::prelude::*;
 use crate::theme::Tailwind;
 use crate::{actions, t, theme};
 use glint_core::data_lens::TablePreview;
-use glint_model::format::format_count;
+use glint_model::format::plural;
 use gpui_kit::Task;
 use std::sync::Arc;
 use std::time::Instant;
@@ -164,7 +165,7 @@ impl TableViewer {
             .bg(t.muted.opacity(0.2))
             .text_size(theme::size::XS)
             .child(format_badge(&table.format, t))
-            .child(counts_status(counts_text(table, query.then_some(shown)), t))
+            .child(counts_status(table_counts(table, query.then_some(shown)), t))
             .child(read_time(table.elapsed_ms, t, cx))
             .child(self.filter_and_raw(t, cx))
     }
@@ -209,25 +210,8 @@ impl TableViewer {
 }
 
 /// How many columns and rows the table has, and how many rows the filter left (`shown`) while one is typed.
-fn counts_text(table: &TablePreview, shown: Option<usize>) -> SharedString {
-    let total = format_count(table.total_rows_sampled);
-    let plus = if table.truncated { "+" } else { "" };
-    let cols = format_count(table.columns.len());
-    match shown {
-        Some(shown) => t!(
-            "{cols} cols · {shown} of {total}{plus} rows",
-            cols = cols,
-            shown = format_count(shown),
-            total = total,
-            plus = plus
-        ),
-        None => t!(
-            "{cols} cols · {total}{plus} rows",
-            cols = cols,
-            total = total,
-            plus = plus
-        ),
-    }
+fn table_counts(table: &TablePreview, shown: Option<usize>) -> SharedString {
+    counts_text(table.columns.len(), shown, table.total_rows_sampled, table.truncated)
 }
 
 /// The file's format on a green badge.
@@ -311,8 +295,8 @@ impl Render for TableViewer {
         };
         let note = (table.truncated && !self.showing_raw).then(|| {
             let text = t!(
-                "Showing the first {count} rows sampled from the file header.",
-                count = format_count(table.rows.len())
+                "Showing the first {rows} sampled from the file header.",
+                rows = plural(table.rows.len(), "row")
             );
             div()
                 .id("table-truncated")

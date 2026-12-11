@@ -8,7 +8,7 @@ use crate::explorer::{self, Explorer, ExplorerEvent, NavOptions};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::entries::{FileEntry, attr};
-use glint_model::format::{format_count, format_size};
+use glint_model::format::format_size;
 use glint_model::location::Location;
 use gpui_kit::{Subscription, Task};
 
@@ -265,7 +265,7 @@ impl Render for ArchiveCard {
                     )))
                     .into_any_element(),
                 (Some(entries), Some(unpacked)) => col()
-                    .child(line("preview-archive-entries", entries_text(entries)))
+                    .child(line("preview-archive-entries", items(entries)))
                     .child(
                         col()
                             .text_color(t.foreground)
@@ -327,14 +327,6 @@ fn line(id: &'static str, text: impl Into<SharedString>) -> impl IntoElement {
         .aria_label(text.clone())
         .test_support()
         .child(text)
-}
-
-fn entries_text(entries: usize) -> String {
-    if entries == 1 {
-        t!("{n} file or folder", n = format_count(entries)).to_string()
-    } else {
-        t!("{n} files and folders", n = format_count(entries)).to_string()
-    }
 }
 
 /// A file in an archive that can't be read: password-protected, or why not as the archive says (a method, a volume or

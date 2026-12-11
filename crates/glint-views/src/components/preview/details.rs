@@ -5,7 +5,8 @@ use crate::{i18n, t};
 use glint_model::english;
 use glint_model::entries::{FileEntry, is_recycled};
 use glint_model::file_types::type_label;
-use glint_model::format::{format_count, format_full_date, format_size};
+use glint_model::format::{format_full_date, format_size, plural};
+use glint_model::num::usize_from_u64;
 use glint_model::paths::{into_text, parent_path};
 use gpui_kit::SharedString;
 
@@ -49,6 +50,15 @@ impl Row {
     }
 }
 
+/// A size and its exact count of bytes: "1.5 KB (1,536 bytes)".
+pub(super) fn size_and_bytes(size: u64) -> SharedString {
+    t!(
+        "{size} ({bytes})",
+        size = format_size(size),
+        bytes = plural(usize_from_u64(size), "byte")
+    )
+}
+
 /// The rows under the preview: what the file says of itself, then Type, Size (not for a folder, except in the
 /// Recycle Bin), Modified (Deleted there) and Location (Deleted from there).
 pub fn rows(entry: &FileEntry, media: Option<&Media>) -> Vec<Row> {
@@ -64,12 +74,7 @@ pub fn rows(entry: &FileEntry, media: Option<&Media>) -> Vec<Row> {
         .unwrap_or_default();
     rows.push(Row::new(english!("Type"), type_label(entry)));
     if !entry.dir || recycled {
-        let size = t!(
-            "{size} ({count} bytes)",
-            size = format_size(entry.size),
-            count = format_count(usize::try_from(entry.size).unwrap_or(usize::MAX))
-        );
-        rows.push(Row::new(english!("Size"), size.to_string()));
+        rows.push(Row::new(english!("Size"), size_and_bytes(entry.size).to_string()));
     }
     let (when, from) = if recycled {
         (english!("Deleted"), english!("Deleted from"))
@@ -98,6 +103,16 @@ mod tests {
     use super::*;
     use crate::explorer::fake::{file, folder};
     use glint_model::entries::attr;
+
+    /// The exact count of bytes is said in the forms the interface's language has for a count, such as Arabic's for
+    /// two.
+    #[test]
+    fn the_exact_bytes_take_the_forms_of_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let _guard = crate::testing::lock();
+        let (said, two) = speaking(Language::Ar, || (size_and_bytes(2), plural(2, "byte")));
+        assert!(said.contains(&two), "{said}");
+    }
 
     #[test]
     fn a_file_has_type_size_date_and_location() {

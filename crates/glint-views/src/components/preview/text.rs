@@ -396,14 +396,20 @@ fn converted(outcome: Result<Report, ConvertError>, window: &mut Window, cx: &mu
         action_run::offer_undo(&report, UndoWhat::ConvertToUtf8(made), done, window, cx);
     }
     if let Some((_, reason)) = report.failed.first() {
-        let title = if made > 0 {
-            t!("{count} not converted", count = report.failed.len())
-        } else {
-            t!("Couldn't convert it to UTF-8")
-        };
+        let title = failure_title(made, report.failed.len());
         window.push_notification(Notification::error(reason.clone()).title(title), cx);
     }
     made > 0
+}
+
+/// The title over why a conversion failed: how many files weren't converted when others were, or that it couldn't
+/// be done at all.
+fn failure_title(made: usize, failed: usize) -> SharedString {
+    if made > 0 {
+        t!("{files} not converted", files = plural(failed, "file"))
+    } else {
+        t!("Couldn't convert it to UTF-8")
+    }
 }
 
 /// `px` from the reading direction's end edge, for something placed over a corner of its parent.

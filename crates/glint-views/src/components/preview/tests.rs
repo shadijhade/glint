@@ -549,8 +549,10 @@ fn several_items_show_a_deck_and_their_totals(cx: &mut TestAppContext) {
     assert_eq!((many.count, many.folders, many.files, many.bytes), (3, 1, 2, 500));
     assert!(many.writable);
     assert_eq!(many.deck.len(), 3);
-    assert!(env.has("3 items selected"));
+    assert!(env.has("3 selected items"));
     assert!(env.has("1 folder and 2 files · 500 B"));
+    // The count takes the language's forms: the pseudo-language words the whole of it.
+    pseudo_has(&mut env, || glint_model::format::plural(3, "selected item"));
     // Rename is offered for items on disk.
     assert!(env.has_id("preview-rename"));
 }
@@ -573,13 +575,50 @@ fn a_folder_shows_what_is_directly_inside_it(cx: &mut TestAppContext) {
     assert_eq!(env.body(), Some(Body::Folder));
 }
 
+/// Draws the window in the pseudo-language and says whether it has `label`, made in that language too.
+fn pseudo_has(env: &mut Env, label: impl FnOnce() -> String) {
+    use glint_model::i18n::{Language, speaking};
+    speaking(Language::Pseudo, || {
+        env.visual.update(|window, _| window.refresh());
+        let label = label();
+        assert!(env.has(&label), "{label}");
+    });
+}
+
+/// The Gallery's and Recent's cards count their items in the interface's language, with nothing in English glued to
+/// the count.
+#[gpui_kit::test]
+fn the_gallery_and_recent_cards_count_their_items_in_the_interfaces_language(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    for (place, folder) in [
+        (Place::Gallery, glint_model::paths::GALLERY),
+        (Place::Recent, glint_model::paths::RECENT),
+    ] {
+        env.disk
+            .folder(folder, vec![file(folder, "a.jpg", 10, 0), file(folder, "b.jpg", 10, 0)]);
+        env.explorer.update(&mut env.visual, |e, cx| {
+            e.navigate(Location::Place(place), NavOptions::default(), cx);
+        });
+        env.settle();
+        if place == Place::Gallery {
+            pseudo_has(&mut env, || super::cards::items(2));
+        } else {
+            pseudo_has(&mut env, || {
+                crate::t!("{items} opened lately", items = super::cards::items(2)).to_string()
+            });
+        }
+    }
+}
+
 #[gpui_kit::test]
 fn an_archive_says_what_it_holds_and_opens_like_a_folder(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = setup(cx);
     env.select("pack.zip");
     assert_eq!(env.body(), Some(Body::Archive));
-    assert!(env.has("3 files and folders"));
+    assert!(env.has("3 items"));
+    pseudo_has(&mut env, || super::cards::items(3));
     assert!(env.has("4.9 KB when extracted"));
     assert!(env.has("2.0 KB as a ZIP file"));
     assert!(env.has("Open like a folder"));

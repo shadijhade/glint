@@ -610,7 +610,7 @@ fn the_table_shows_its_rows_and_filters_them(cx: &mut TestAppContext) {
     });
     frames(&mut visual);
     assert!(has(&mut visual, "CSV"));
-    assert!(has(&mut visual, "3 cols · 3 rows"));
+    assert!(has(&mut visual, "3 columns · 3 rows"));
     assert_eq!(view.read_with(&visual, |v, cx| v.shown_cells(cx).len()), 3);
     assert!(has(&mut visual, "غاما"), "Arabic cells show");
     // Filtering by any cell narrows the rows and the counts.
@@ -624,7 +624,7 @@ fn the_table_shows_its_rows_and_filters_them(cx: &mut TestAppContext) {
         view.read_with(&visual, TableViewer::shown_cells),
         vec![vec!["beta".to_string(), "2".to_string(), "false".to_string()]]
     );
-    assert!(has(&mut visual, "3 cols · 1 of 3 rows"));
+    assert!(has(&mut visual, "3 columns · 1 of 3 rows"));
     // Raw text on offer: the button flips and the file's text takes the grid's place.
     assert!(has(&mut visual, "Raw") || has(&mut visual, "table-raw"));
     visual.update(|window, cx| window.click("table-raw", cx));
@@ -678,7 +678,10 @@ fn a_long_table_only_draws_its_visible_rows_and_says_it_is_a_sample(cx: &mut Tes
         view.read_with(cx, |v, _| matches!(v.load, TableLoad::Ready { .. }))
     });
     frames(&mut visual);
-    assert!(has(&mut visual, &format!("2 cols · {}+ rows", format_count(20_000))));
+    assert!(has(
+        &mut visual,
+        &format!("2 columns · at least {} rows", format_count(20_000))
+    ));
     assert!(has(
         &mut visual,
         &format!(
@@ -739,4 +742,26 @@ fn every_icon_the_data_views_draw_is_embedded() {
         let path = name.path();
         assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
     }
+}
+
+/// The footer counts the values in the forms the interface's language has for a count, such as Arabic's for two, and
+/// sets its facts apart with the language's separator.
+#[test]
+fn the_footer_counts_the_values_in_the_languages_own_forms() {
+    use glint_model::format::plural;
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    assert_eq!(draw::values_said(1, false, "read", "3"), "1 value · read in 3 ms");
+    assert_eq!(
+        draw::values_said(1204, true, "jaq", "12"),
+        "1,204 values (stopped there: there were more) · jaq in 12 ms"
+    );
+    let (said, two) = speaking(Language::Ar, || {
+        (draw::values_said(2, false, "jaq", "3"), plural(2, "value"))
+    });
+    assert!(said.contains(&two), "{said}");
+    let (pseudo, values) = speaking(Language::Pseudo, || {
+        (draw::values_said(3, false, "jaq", "3"), plural(3, "value"))
+    });
+    assert!(pseudo.starts_with(&format!("[{values} · ")), "{pseudo}");
 }

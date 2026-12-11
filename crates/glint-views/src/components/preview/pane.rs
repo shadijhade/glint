@@ -25,7 +25,7 @@ use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::entries::FileEntry;
 use glint_model::file_types::kind_of;
-use glint_model::format::{format_count, format_date, format_size, plural};
+use glint_model::format::{format_date, format_size, plural};
 use glint_model::paths::{THIS_PC, base_name, into_text, is_gallery, is_recent, is_recycle_bin};
 use gpui_kit::{Subscription, Task};
 use std::path::{Path, PathBuf};
@@ -519,7 +519,7 @@ impl PreviewPane {
     fn many(&self, many: &Many, t: &theme::Tokens, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let deck = self.deck(many, t, window.scale_factor(), cx);
         let (sub, span) = many_totals(many);
-        let title = t!("{n} items selected", n = format_count(many.count));
+        let title: SharedString = plural(many.count, "selected item").into();
         let buttons = self.many_buttons(many);
         centered(cx)
             .id("preview-many")
@@ -749,16 +749,11 @@ fn special_folder(summary: &Summary, t: &theme::Tokens, cx: &App) -> Option<AnyE
         );
     }
     if is_gallery(&summary.path) {
-        let what = if summary.items == 1 {
-            "photo or video"
-        } else {
-            "photos and videos"
-        };
         return Some(
             folder_card("preview-gallery", t!("Gallery"), cx)
                 .child(muted_icon(IconName::Images))
                 .child(folder_name(t, t!("Gallery")))
-                .child(folder_line(format!("{} {what}", format_count(summary.items))))
+                .child(folder_line(items(summary.items)))
                 .child(folder_hint(t, t!("Select one to look at it")))
                 .into_any_element(),
         );
@@ -768,7 +763,9 @@ fn special_folder(summary: &Summary, t: &theme::Tokens, cx: &App) -> Option<AnyE
             folder_card("preview-recent", t!("Recent"), cx)
                 .child(muted_icon(IconName::Clock))
                 .child(folder_name(t, t!("Recent")))
-                .child(folder_line(format!("{} opened lately", items(summary.items))))
+                .child(folder_line(
+                    t!("{items} opened lately", items = items(summary.items)).to_string(),
+                ))
                 .child(folder_hint(t, t!("Select a file to preview it")))
                 .into_any_element(),
         );

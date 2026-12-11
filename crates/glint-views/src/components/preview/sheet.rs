@@ -9,12 +9,13 @@
 use super::on_core::{self, TaskError};
 use super::table::{Grid, filter_rows, page_rows};
 use super::text::{big_icon, name_of, note_centered, redraw_after_delay, waiting};
+use crate::i18n::{self, Separator};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::theme::Tailwind;
 use crate::{actions, t, theme};
 use glint_core::sheet::SheetPreview as Sheet;
-use glint_model::format::format_count;
+use glint_model::format::{format_count, plural};
 use gpui_kit::Task;
 use std::future::Future;
 use std::pin::Pin;
@@ -43,26 +44,18 @@ pub fn core_sheet_source() -> SheetSource {
     Arc::new(|path, sheet| Box::pin(glint_core::sheet::inspect_sheet(path.into(), sheet)))
 }
 
-/// The rows line of the header: `{cols} cols · {shown} of {total} rows` while a filter is on, else without
-/// `shown of`. `total` is the rows the sheet has.
+/// The counts in a table's header: its columns and rows ("3 columns · 1,200 rows"), and while a filter is on the rows
+/// it leaves, `shown` ("3 columns · 40 of 1,200 rows"). `at_least` says the table was cut short at `total` rows.
 #[must_use]
-pub fn counts_text(columns: usize, shown: usize, total: usize, filtered: bool) -> SharedString {
-    if filtered {
-        t!(
-            "{cols} cols · {shown} of {total}{plus} rows",
-            cols = format_count(columns),
-            shown = format_count(shown),
-            total = format_count(total),
-            plus = ""
-        )
-    } else {
-        t!(
-            "{cols} cols · {total}{plus} rows",
-            cols = format_count(columns),
-            total = format_count(total),
-            plus = ""
-        )
-    }
+pub fn counts_text(columns: usize, shown: Option<usize>, total: usize, at_least: bool) -> SharedString {
+    let rows = plural(total, "row");
+    let rows = match (shown, at_least) {
+        (None, false) => rows,
+        (None, true) => t!("at least {rows}", rows = rows).to_string(),
+        (Some(shown), false) => t!("{shown} of {rows}", shown = format_count(shown), rows = rows).to_string(),
+        (Some(shown), true) => t!("{shown} of at least {rows}", shown = format_count(shown), rows = rows).to_string(),
+    };
+    i18n::join(&[plural(columns, "column"), rows], Separator::Dot).into()
 }
 
 /// What the previewer shows.
@@ -263,9 +256,9 @@ impl SheetPreview {
         let filtered = !self.filter.read(cx).value().trim().is_empty();
         let counts = counts_text(
             sheet.table.columns.len(),
-            shown,
+            filtered.then_some(shown),
             glint_model::num::usize_from_u64(sheet.total_rows),
-            filtered,
+            false,
         );
         let green = if t.dark {
             Tailwind::Emerald400
@@ -502,8 +495,14 @@ mod tests {
 
     #[test]
     fn the_counts_say_how_many_rows_the_sheet_has_and_how_many_the_filter_leaves() {
-        assert_eq!(counts_text(3, 3, 1200, false), "3 cols · 1,200 rows");
-        assert_eq!(counts_text(3, 40, 1200, true), "3 cols · 40 of 1,200 rows");
+        assert_eq!(counts_text(3, None, 1200, false), "3 columns · 1,200 rows");
+        assert_eq!(counts_text(3, Some(40), 1200, false), "3 columns · 40 of 1,200 rows");
+        assert_eq!(counts_text(1, None, 1, false), "1 column · 1 row");
+        assert_eq!(counts_text(2, None, 20_000, true), "2 columns · at least 20,000 rows");
+        assert_eq!(
+            counts_text(2, Some(7), 20_000, true),
+            "2 columns · 7 of at least 20,000 rows"
+        );
     }
 
     #[gpui_kit::test]
@@ -534,7 +533,7 @@ mod tests {
         ready(&view, &mut visual, 0);
         assert_eq!(asked.lock().map(|a| a.clone()).unwrap_or_default(), vec![None]);
         assert!(has(&mut visual, "XLSX"));
-        assert!(has(&mut visual, "3 cols · 3 rows"));
+        assert!(has(&mut visual, "3 columns · 3 rows"));
         assert!(has(&mut visual, "Sales"), "the sheets are tabs");
         assert!(has(&mut visual, "المبيعات"));
         let tabs = visual.update(|window, _| window.find_all_by_role(Role::TabList).len());
@@ -562,7 +561,7 @@ mod tests {
             view.read_with(&visual, SheetPreview::shown_cells),
             cells(&[&["book", "2", "false"]])
         );
-        assert!(has(&mut visual, "3 cols · 1 of 3 rows"));
+        assert!(has(&mut visual, "3 columns · 1 of 3 rows"));
         // ...doesn't follow to the second.
         visual.update(|window, cx| window.click(("sheet-tab", 1_usize), cx));
         ready(&view, &mut visual, 1);
@@ -575,7 +574,7 @@ mod tests {
             view.read_with(&visual, |v, cx| v.filter.read(cx).value().to_string()),
             ""
         );
-        assert!(has(&mut visual, "2 cols · 2 rows"));
+        assert!(has(&mut visual, "2 columns · 2 rows"));
         // Asking for the sheet that is showing reads nothing.
         visual.update(|window, cx| view.update(cx, |v, cx| v.select_sheet(1, window, cx)));
         assert_eq!(asked.lock().map_or(0, |a| a.len()), 2);

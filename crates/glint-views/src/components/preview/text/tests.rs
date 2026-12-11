@@ -620,6 +620,18 @@ fn several_files_are_one_undo_step_and_a_failure_is_not_one(cx: &mut TestAppCont
     );
 }
 
+/// When some files were converted and others weren't, the title counts the others in the forms the interface's
+/// language has for a count, such as Arabic's for two.
+#[test]
+fn what_wasnt_converted_is_counted_in_the_languages_own_forms() {
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    assert_eq!(failure_title(1, 1), "1 file not converted");
+    assert_eq!(failure_title(0, 3), "Couldn't convert it to UTF-8");
+    let (said, two) = speaking(Language::Ar, || (failure_title(1, 2), plural(2, "file")));
+    assert!(said.contains(&two), "{said}");
+}
+
 #[gpui_kit::test]
 fn a_conversion_with_no_window_to_own_it_says_why_and_makes_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();

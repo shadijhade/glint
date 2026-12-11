@@ -11,7 +11,7 @@ use crate::explorer::{ExplorerEvent, Rows, explorer};
 use crate::kit::prelude::*;
 use crate::platform::local_time::local_system_time;
 use crate::{t, theme};
-use glint_model::format::format_count;
+use glint_model::format::{format_count, plural};
 use gpui_kit::{ScrollStrategy, UniformListScrollHandle};
 use std::ops::Range;
 use std::path::PathBuf;
@@ -317,7 +317,7 @@ impl GalleryMonths {
                             .id(("gallery-month", at))
                             .role(Role::Button)
                             .aria_label(label)
-                            .aria_description(t!("{count} photos and videos", count = count.clone()))
+                            .aria_description(plural(month.count, "item"))
                             .test_support()
                             .track_focus(&handle)
                             .focus(move |style| style.border_1().border_color(ring))

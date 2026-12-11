@@ -193,6 +193,27 @@ fn the_months_are_listed_newest_first_with_their_counts(cx: &mut TestAppContext)
     assert_eq!(role_of(&mut visual, "December 2025"), Some(Role::Button));
 }
 
+/// A month tells a screen reader how many photos and videos it holds, counted in the forms the interface's language has
+/// for a count, such as Arabic's for two.
+#[gpui_kit::test]
+fn a_month_counts_its_items_in_the_languages_own_forms(cx: &mut TestAppContext) {
+    use glint_model::format::plural;
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    let (mut visual, _view, _explorer) = setup(cx, arabic_gallery(), false);
+    let described = |visual: &mut VisualTestContext| {
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            window
+                .try_find(("gallery-month", 0usize))
+                .and_then(|month| month.description().map(str::to_string))
+        })
+    };
+    assert_eq!(described(&mut visual).as_deref(), Some("2 items"));
+    let (arabic, two) = speaking(Language::Ar, || (described(&mut visual), plural(2, "item")));
+    assert_eq!(arabic, Some(two));
+}
+
 #[gpui_kit::test]
 fn a_click_selects_the_months_first_item_and_focuses_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();

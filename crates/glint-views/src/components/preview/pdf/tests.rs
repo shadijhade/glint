@@ -1039,3 +1039,16 @@ fn windows_tells_a_locked_pdf_a_wrong_password_a_damaged_file_and_a_file_that_is
     assert!(matches!(not_pdf, Some(OpenError::NotPdf)), "{not_pdf:?}");
     assert!(matches!(missing, Some(OpenError::Unreadable(_))), "{missing:?}");
 }
+
+/// Where the text looked for is counts the pages in the forms the interface's language has for a count, such as
+/// Arabic's for two, and in the user's digit grouping.
+#[test]
+fn where_the_text_is_counts_the_pages_in_the_languages_own_forms() {
+    use glint_model::format::plural;
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    assert_eq!(draw::on_pages(1), "On 1 page");
+    assert_eq!(draw::on_pages(1204), "On 1,204 pages");
+    let (said, two) = speaking(Language::Ar, || (draw::on_pages(2), plural(2, "page")));
+    assert!(said.contains(&two), "{said}");
+}
