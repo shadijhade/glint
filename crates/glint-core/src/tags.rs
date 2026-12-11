@@ -34,11 +34,16 @@ pub fn read(path: &Path) -> Vec<String> {
     let Ok(file) = fs::File::open(stream_of(path, STREAM)) else {
         return Vec::new();
     };
-    let mut text = String::new();
-    if file.take(MAX_BYTES).read_to_string(&mut text).is_err() {
+    let mut bytes = Vec::new();
+    if file.take(MAX_BYTES).read_to_end(&mut bytes).is_err() {
         return Vec::new();
     }
-    parse(&text)
+    // The cap may cut the last character: what is left of it is dropped and the tags before it kept.
+    let text = match std::str::from_utf8(&bytes) {
+        Ok(text) => text,
+        Err(error) => std::str::from_utf8(&bytes[..error.valid_up_to()]).unwrap_or_default(),
+    };
+    parse(text)
 }
 
 fn parse(text: &str) -> Vec<String> {
@@ -161,6 +166,30 @@ mod tests {
         write(&file, &[]).unwrap();
         assert_eq!(read(&file), Vec::<String>::new());
         assert_eq!(parse("a\n\nA\n b \n"), ["a", "b"]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A stream longer than the cap keeps the tags before it, even when the cap cuts a character in two.
+    #[test]
+    fn a_stream_past_the_cap_keeps_the_tags_before_it() {
+        use std::io::Write;
+        let dir = std::env::temp_dir().join(format!("glint-tags-cap-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("long.txt");
+        fs::write(&file, "x").unwrap();
+        let cap = usize::try_from(MAX_BYTES).unwrap_or(usize::MAX);
+        let mut text = String::new();
+        while text.len() < cap - 2 {
+            text.push_str("work\n");
+        }
+        // A three-byte character that starts before the cap and ends past it.
+        text.push('€');
+        text.push_str("later\n");
+        let mut stream = fs::File::create(stream_of(&file, STREAM)).unwrap();
+        stream.write_all(text.as_bytes()).unwrap();
+        drop(stream);
+        assert_eq!(read(&file), ["work"]);
         let _ = fs::remove_dir_all(&dir);
     }
 }
