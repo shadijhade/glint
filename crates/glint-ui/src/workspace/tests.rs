@@ -979,6 +979,30 @@ fn choosing_where_items_go_says_why_the_picker_failed(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn rotate_right_and_left_reach_the_disk_as_the_turns_they_name(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut kept = None;
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| kept = Some(disk.clone()));
+    let disk = kept.expect("the window's disk");
+    let picture = PathBuf::from("C:\\Work\\scan.png");
+    for clockwise in [true, false] {
+        let event = MenuEvent::Rotate {
+            paths: vec![picture.clone()],
+            clockwise,
+        };
+        visual.update(|window, cx| workspace.update(cx, |_, cx| Workspace::menu_command(&event, window, cx)));
+        visual.run_until_parked();
+    }
+    assert_eq!(
+        disk.rotated(),
+        [
+            (picture.clone(), explorer::QuarterTurn::Clockwise),
+            (picture, explorer::QuarterTurn::Counterclockwise),
+        ]
+    );
+}
+
+#[gpui_kit::test]
 fn the_text_in_a_picture_reaches_the_clipboard_after_its_window_closes(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, workspace) = open_workspace(cx, false);
