@@ -92,6 +92,13 @@ fn a_header_with_huge_dimensions_is_refused_not_overflowed() {
 }
 
 #[test]
+fn a_photo_whose_orientation_cannot_be_read_is_not_turned() {
+    use imp::pictures::turned_orientation;
+    assert_eq!(turned_orientation(None, QuarterTurn::Clockwise), None);
+    assert_eq!(turned_orientation(Some(3), QuarterTurn::Clockwise), Some(8));
+}
+
+#[test]
 fn quarter_turns_go_round() {
     use imp::pictures::orientation_after;
     for start in 1..=8 {

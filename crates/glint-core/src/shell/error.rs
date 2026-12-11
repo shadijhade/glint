@@ -101,6 +101,9 @@ pub enum Error {
     /// The thread that rotates the image panicked.
     #[error("{}", said(english!("Image rotation failed"), &[]))]
     RotationPanicked,
+    /// The photo's orientation couldn't be read, so turning it would lose the one it has.
+    #[error("{}", said(english!("The photo's orientation couldn't be read"), &[]))]
+    NoOrientation,
     /// What [`in_sta`](super::in_sta) ran panicked.
     #[error("{}", said(english!("The operation failed unexpectedly"), &[]))]
     Panicked,

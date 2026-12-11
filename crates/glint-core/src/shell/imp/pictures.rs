@@ -39,7 +39,7 @@ pub(crate) fn rotate_image(path: &Path, turn: QuarterTurn) -> Result<(), Error> 
                 let out_stream = InMemoryRandomAccessStream::new()?;
                 let encoder = BitmapEncoder::CreateForTranscodingAsync(&out_stream, &decoder)?.join()?;
                 if decoder.DecoderInformation()?.CodecId()? == BitmapDecoder::JpegDecoderId()? {
-                    let next = orientation_after(orientation(path), turn);
+                    let next = turned_orientation(orientation(path), turn).ok_or(Error::NoOrientation)?;
                     let turned = BitmapPropertySet::new()?;
                     turned.Insert(
                         &HSTRING::from("System.Photo.Orientation"),
@@ -68,13 +68,18 @@ pub(crate) fn rotate_image(path: &Path, turn: QuarterTurn) -> Result<(), Error> 
     Ok(crate::replace_contents(path, &bytes)?)
 }
 
-/// A photo's EXIF orientation, as Windows' property system reads it: 0 when the photo has none, 1 (as taken) when it
-/// can't be read.
-fn orientation(path: &Path) -> u16 {
+/// A photo's EXIF orientation, as Windows' property system reads it: 0 when the photo has none; None when it can't be
+/// read.
+fn orientation(path: &Path) -> Option<u16> {
     Properties::of(path)
         .ok()
         .and_then(|properties| properties.u16(PropertyKey::PHOTO_ORIENTATION))
-        .unwrap_or(1)
+}
+
+/// The orientation a quarter turn leaves, when the photo's is known: None asks to refuse the turn rather than
+/// replace an orientation with a guess.
+pub(in crate::shell) fn turned_orientation(orientation: Option<u16>, turn: QuarterTurn) -> Option<u16> {
+    orientation.map(|orientation| orientation_after(orientation, turn))
 }
 
 /// An EXIF orientation (1–4 turned, 5–8 mirrored and turned) after another quarter turn.
