@@ -1,14 +1,17 @@
-//! Marks follow what Glint copies and moves. Between drives that keep streams Windows'
-//! engine and `CopyFileExW` take a file's along; where the homes differ (NTFS to exFAT and back) they are
-//! read at the source and written at the destination, and a move takes them out of the source's sidecar or the
-//! ledger. A folder's own marks are always read and written: no copy takes a folder's streams (Windows'
-//! engine makes the folder anew, without them, and so does the queue).
+//! Marks follow what Glint copies and moves. Between drives that keep streams Windows' engine and `CopyFileExW`
+//! take a file's along, and only the marks kept apart from the file, beside it or on this PC, are carried. Those are
+//! a read-only file's, whose streams can't be written. Where the homes differ (NTFS to exFAT and back) the marks are
+//! read at the source and written at the destination. A move takes them out of the source's sidecar or the ledger.
+//! A folder's own marks are always read and written, as no copy takes a folder's streams (Windows' engine makes the
+//! folder anew, without them, and so does the queue).
 //!
 //! The faces: [`carry`] for a batch of files and folders, [`carry_files`] for the queue's files, [`carry_one`]
 //! for one item, and [`taken`] and [`given`] for what is made in the place of another (read before the
 //! original goes, written to what takes its place). The first three name each item whose marks didn't come along.
 
-use super::{Change, Marks, Sidecars, World, beside, caps, find, ledger, line_in, sidecar, split, streams, work};
+use super::{
+    Change, Marks, Sidecars, World, beside, caps, find, find_apart, ledger, line_in, sidecar, split, streams, work,
+};
 use glint_model::english;
 use glint_model::marks::NotMarked;
 use std::collections::{HashMap, HashSet};
@@ -100,8 +103,8 @@ fn real<R>(f: impl FnOnce(&World<'_>) -> R) -> R {
 }
 
 /// After Glint copied (`moved` false) or moved or renamed (`moved` true) each `(source, destination)` pair: a
-/// file's marks where the homes differ, a folder's own always. Gives the pairs whose marks didn't come along and stay
-/// where they were, for the caller to tell.
+/// file's marks that its streams didn't take along, a folder's own always. Gives the pairs whose marks didn't come
+/// along and stay where they were, for the caller to tell.
 #[must_use = "the person is to be told of marks that didn't come along"]
 pub fn carry(pairs: &[(String, String)], moved: bool) -> Vec<Uncarried> {
     real(|w| carry_in(pairs, moved, true, w))
@@ -162,30 +165,36 @@ fn carry_in(pairs: &[(String, String)], moved: bool, folders: bool, w: &World<'_
         if dest_dir && source.to_lowercase() != dest.to_lowercase() {
             dirs.push((source, dest));
         }
-        // Both ends keep streams: Windows took a file's along, and nothing is read. Never a folder's own.
-        let came_along = (w.streams)(Path::new(source)) && (w.streams)(Path::new(dest)) && !dest_dir;
-        if came_along || !seen.insert(dest.as_str()) || source.to_lowercase() == dest.to_lowercase() {
+        if !seen.insert(dest.as_str()) || source.to_lowercase() == dest.to_lowercase() {
+            continue;
+        }
+        // Between two drives that keep streams Windows took the file's own along, so only the homes apart from it
+        // are read. They hold the marks of a file whose streams couldn't be written, such as a read-only file.
+        let found = if !dest_dir && (w.streams)(Path::new(source)) && (w.streams)(Path::new(dest)) {
+            find_apart(source, w, &sidecars)
+        } else {
+            find(source, w, &sidecars)
+        };
+        if found.marks.is_empty() && found.unread.is_none() {
             continue;
         }
         if std::fs::symlink_metadata(dest).is_err() {
             continue;
         }
-        let found = find(source, w, &sidecars);
+        // Marks the destination's streams hold came with the file, and they are read before any home apart from it.
+        let written = streams::read(Path::new(dest)).is_some();
         // The source's marks may be on a line of a `.glint-marks` that can't be read, so none are carried and its lines
         // stay where they are.
         if let Some(error) = found.unread {
-            let why = NotCarried::Unread {
-                kind: error.kind(),
-                message: error.to_string(),
-            };
-            uncarried.push(left(source, dest, why));
+            if !written {
+                let why = NotCarried::Unread {
+                    kind: error.kind(),
+                    message: error.to_string(),
+                };
+                uncarried.push(left(source, dest, why));
+            }
             continue;
         }
-        if found.marks.is_empty() {
-            continue;
-        }
-        // Marks the destination's streams already hold came with the file: they stay.
-        let written = streams::read(Path::new(dest)).is_some();
         if !written {
             puts.push((dest.clone(), Change::Put(found.marks)));
             put_from.push(source);
@@ -325,18 +334,141 @@ mod tests {
         false
     }
 
+    /// Makes `path` read-only, and gives back the permissions that make it writable again.
+    fn read_only(path: &str) -> std::fs::Permissions {
+        let writable = std::fs::metadata(path).unwrap().permissions();
+        let mut read_only = writable.clone();
+        read_only.set_readonly(true);
+        std::fs::set_permissions(path, read_only).unwrap();
+        writable
+    }
+
+    /// A read-only file's streams can't be written, so on a drive with streams its marks are kept beside it. A
+    /// move or a copy between two folders with streams lost them without a word: no stream took them along, and
+    /// nothing kept apart from the file was looked for.
     #[test]
-    fn between_two_folders_that_both_keep_streams_nothing_is_read_or_written() {
+    fn a_read_only_files_marks_kept_beside_it_follow_a_move_and_a_copy_between_folders_with_streams() {
+        let dir = folder();
+        if !caps::has_streams(&dir) {
+            return;
+        }
+        let l = ledger_in(&dir);
+        let w = world(&l, &caps::has_streams);
+        let (a, c) = (file(&dir, "a.txt"), file(&dir, "c.txt"));
+        let writable = read_only(&a);
+        read_only(&c);
+        let put = work(
+            vec![
+                (a.clone(), Change::Put(marked("Red"))),
+                (c.clone(), Change::Put(marked("Blue"))),
+            ],
+            &w,
+        );
+        assert!(put.iter().all(|o| matches!(o.after, Ok((_, Home::Beside)))), "{put:?}");
+        let sub = dir.join("sub");
+        std::fs::create_dir(&sub).unwrap();
+        let (a_to, c_to) = (
+            sub.join("a.txt").to_string_lossy().into_owned(),
+            sub.join("c.txt").to_string_lossy().into_owned(),
+        );
+        // A rename as Windows' engine makes it, then a copy as the queue makes it (`CopyFileExW` keeps read-only).
+        std::fs::rename(&a, &a_to).unwrap();
+        let moved = carry_in(&[pair(&a, &a_to)], true, true, &w);
+        std::fs::copy(&c, &c_to).unwrap();
+        let copied = carry_in(&[pair(&c, &c_to)], false, false, &w);
+        let read = |path: &str| {
+            let found = find(path, &w, &Sidecars::default());
+            (found.marks, found.home)
+        };
+        let (a_now, c_now) = (read(&a_to), read(&c_to));
+        for path in [&a_to, &c, &c_to] {
+            std::fs::set_permissions(path, writable.clone()).unwrap();
+        }
+        assert_eq!((moved, copied), (vec![], vec![]));
+        assert_eq!(a_now, (marked("Red"), Some(Home::Beside)));
+        assert_eq!(c_now, (marked("Blue"), Some(Home::Beside)));
+        assert_eq!(beside_label(&dir, "a.txt"), None, "the moved file's line went with it");
+        assert_eq!(
+            beside_label(&dir, "c.txt").as_deref(),
+            Some("Blue"),
+            "the original of a copy keeps its line"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A read-only file in a folder that can't keep a sidecar has its marks in the ledger: they follow it too.
+    #[test]
+    fn a_read_only_files_marks_in_the_ledger_follow_a_move_between_folders_with_streams() {
+        let dir = folder();
+        if !caps::has_streams(&dir) {
+            return;
+        }
+        let l = ledger_in(&dir);
+        let w = world(&l, &caps::has_streams);
+        let a = file(&dir, "a.txt");
+        l.lock()
+            .unwrap()
+            .put(&a, &marked("Red"), glint_model::marks::Why::Shut, 1);
+        let writable = read_only(&a);
+        let sub = dir.join("sub");
+        std::fs::create_dir(&sub).unwrap();
+        let a_to = sub.join("a.txt").to_string_lossy().into_owned();
+        std::fs::rename(&a, &a_to).unwrap();
+        let moved = carry_in(&[pair(&a, &a_to)], true, false, &w);
+        let found = find(&a_to, &w, &Sidecars::default());
+        std::fs::set_permissions(&a_to, writable).unwrap();
+        assert_eq!(moved, []);
+        assert_eq!((found.marks, found.home), (marked("Red"), Some(Home::Beside)));
+        assert!(l.lock().unwrap().get(&a).is_none(), "the old path's line went");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn between_two_folders_that_keep_streams_a_file_with_no_marks_kept_apart_writes_nothing() {
         let (src, dst) = (folder(), folder());
         let l = ledger_in(&src);
         let a = file(&src, "a.txt");
-        beside::change(&src, &[("a.txt".into(), marked("Red"))], 5).unwrap();
+        file(&src, "b.txt");
+        beside::change(&src, &[("b.txt".into(), marked("Red"))], 5).unwrap();
         let planted = std::fs::read(src.join(".glint-marks")).unwrap();
         let copy = file(&dst, "a.txt");
-        carry_in(&[pair(&a, &copy)], false, true, &world(&l, &|_| true));
-        carry_in(&[pair(&a, &copy)], true, true, &world(&l, &|_| true));
+        assert_eq!(carry_in(&[pair(&a, &copy)], false, true, &world(&l, &|_| true)), []);
+        assert_eq!(carry_in(&[pair(&a, &copy)], true, true, &world(&l, &|_| true)), []);
         assert_eq!(std::fs::read(src.join(".glint-marks")).unwrap(), planted);
         assert!(!dst.join(".glint-marks").exists());
+        assert!(l.lock().unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(&src);
+        let _ = std::fs::remove_dir_all(&dst);
+    }
+
+    /// The marks a file's streams took along are read before any home apart from it, so a stale line kept beside the
+    /// original is not put over them, and a move takes that line out.
+    #[test]
+    fn marks_that_came_in_a_files_streams_stand_over_a_stale_line_kept_beside_it() {
+        let (src, dst) = (folder(), folder());
+        if !caps::has_streams(&src) || !caps::has_streams(&dst) {
+            return;
+        }
+        let l = ledger_in(&src);
+        let w = world(&l, &caps::has_streams);
+        let a = file(&src, "a.txt");
+        streams::write(Path::new(&a), &marked("Red")).unwrap();
+        beside::change(&src, &[("a.txt".into(), marked("Blue"))], 5).unwrap();
+        let to = dst.join("a.txt").to_string_lossy().into_owned();
+        std::fs::copy(&a, &to).unwrap();
+        assert_eq!(carry_in(&[pair(&a, &to)], false, true, &w), []);
+        assert_eq!(streams::read(Path::new(&to)), Some(marked("Red")));
+        assert!(!dst.join(".glint-marks").exists());
+        assert_eq!(
+            beside_label(&src, "a.txt").as_deref(),
+            Some("Blue"),
+            "a copy leaves the original's folder as it was"
+        );
+        std::fs::remove_file(&to).unwrap();
+        std::fs::rename(&a, &to).unwrap();
+        assert_eq!(carry_in(&[pair(&a, &to)], true, true, &w), []);
+        assert_eq!(streams::read(Path::new(&to)), Some(marked("Red")));
+        assert_eq!(beside_label(&src, "a.txt"), None);
         let _ = std::fs::remove_dir_all(&src);
         let _ = std::fs::remove_dir_all(&dst);
     }

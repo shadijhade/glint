@@ -169,6 +169,11 @@ fn find(path: &str, w: &World<'_>, sidecars: &Sidecars) -> Found {
             unread: None,
         };
     }
+    find_apart(path, w, sidecars)
+}
+
+/// [`find`] in the homes after the item's own streams: its folder's `.glint-marks`, then the ledger.
+fn find_apart(path: &str, w: &World<'_>, sidecars: &Sidecars) -> Found {
     let unread = if let Some((folder, name)) = split(path) {
         let side = sidecar(sidecars, &folder);
         if let Some(line) = line_in(&side, &name).filter(|l| !l.marks.is_empty()) {
