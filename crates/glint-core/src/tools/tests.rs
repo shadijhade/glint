@@ -237,6 +237,16 @@ fn every_tool_has_its_own_name_and_program() {
     }
 }
 
+/// A tool's use names the command as the menus do, so a reader can find it.
+#[test]
+fn a_tools_use_names_its_command_as_the_menus_do() {
+    let difft = TOOLS
+        .iter()
+        .find(|tool| tool.id == "difftastic")
+        .expect("difftastic is offered");
+    assert!(difft.used_for.contains("Compare files"), "{}", difft.used_for);
+}
+
 #[test]
 fn says_why_an_install_failed() {
     use std::os::windows::process::ExitStatusExt;

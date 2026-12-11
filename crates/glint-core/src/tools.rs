@@ -261,7 +261,7 @@ pub static TOOLS: &[Tool] = &[
             "difft.exe",
         ),
         // For translators: what Glint uses a program for, under its name in Settings → Tools.
-        used_for: english!("Comparing code by its structure (Compare two files): what changed in it, not its layout"),
+        used_for: english!("Comparing code by its structure (Compare files): what changed in it, not its layout"),
     },
     // Any FFmpeg found is used; a new install is the smaller build, which reads every common video. The ffprobe
     // beside it says what a video holds.
