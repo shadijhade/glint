@@ -119,15 +119,21 @@ fn usn_moments(folder: &str) -> Vec<Moment> {
     }
     by_day
         .into_iter()
-        .map(|(day, (latest, count))| Moment {
-            id: format!("usn-{day}"),
-            timestamp_ms: latest,
-            label: "Journal activity".to_string(),
-            detail: format!("{count} change(s)"),
-            source: MomentSource::UsnActivity,
-            shadow_path: None,
-        })
+        .map(|(day, (latest, count))| journal_day(day, latest, count))
         .collect()
+}
+
+/// The moment for one day of the journal: `count` changes, the last at `latest`. The count is said in the interface's
+/// language, in its forms for a count.
+fn journal_day(day: i64, latest: i64, count: usize) -> Moment {
+    Moment {
+        id: format!("usn-{day}"),
+        timestamp_ms: latest,
+        label: "Journal activity".to_string(),
+        detail: glint_model::format::plural(count, "change"),
+        source: MomentSource::UsnActivity,
+        shadow_path: None,
+    }
 }
 
 /// Receives a batch of moments as soon as one source has them, and answers whether anyone still wants them:
@@ -453,6 +459,21 @@ mod tests {
         let lost = inspect_moment_sync(&now, &lost);
         assert!(matches!(lost, Err(Error::NoShadowPath)), "{lost:?}");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A day of the journal counts its changes in the forms the interface's language has for a count, such as
+    /// Arabic's for two. It said "2 change(s)" in every language.
+    #[test]
+    fn a_journal_days_changes_are_counted_in_the_languages_forms() {
+        use glint_model::format::plural;
+        use glint_model::i18n::{Language, speaking};
+        let one = speaking(Language::En, || journal_day(20_000, 5, 1));
+        assert_eq!(
+            (one.id.as_str(), one.timestamp_ms, one.detail.as_str()),
+            ("usn-20000", 5, "1 change")
+        );
+        let (said, two) = speaking(Language::Ar, || (journal_day(20_000, 5, 2).detail, plural(2, "change")));
+        assert_eq!(said, two);
     }
 
     /// Why an item couldn't be restored or staged from a moment is said in the interface's language; Windows' words
