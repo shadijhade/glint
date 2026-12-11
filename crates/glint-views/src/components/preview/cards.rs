@@ -145,7 +145,7 @@ impl Render for FolderCard {
         let mut card = centered(cx)
             .id("preview-folder")
             .role(Role::Group)
-            .aria_label(isolate(self.entry.name.clone()))
+            .aria_label(self.entry.name.clone())
             .test_support()
             .child(
                 icon(IconName::FolderOpen)
@@ -293,7 +293,7 @@ impl Render for ArchiveCard {
         centered(cx)
             .id("preview-archive")
             .role(Role::Group)
-            .aria_label(isolate(self.entry.name.clone()))
+            .aria_label(self.entry.name.clone())
             .test_support()
             .child(
                 icon(IconName::FileArchive)

@@ -525,7 +525,7 @@ fn timing_block(s: &Summary, thumbs: Option<&Thumbs>, t: &theme::Tokens) -> Opti
                 col()
                     .id(("status-stage", i))
                     .role(Role::Group)
-                    .aria_label(i18n::join(&[&line, &time], i18n::Separator::Comma))
+                    .aria_label(crate::kit::spoken(i18n::join(&[&line, &time], i18n::Separator::Comma)))
                     .test_support()
                     .gap(space(0.5))
                     .child(

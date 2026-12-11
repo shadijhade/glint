@@ -653,7 +653,7 @@ impl StatusBar {
                         .cursor_pointer()
                         .hover(|style| style.opacity(0.8))
                         .role(Role::Button)
-                        .aria_label(segment_title(category))
+                        .aria_label(crate::kit::spoken(segment_title(category)))
                         .test_support()
                         .on_click(cx.listener(move |this, _, _, cx| this.toggle_category(&query, cx)))
                         .on_key_down(cx.listener(move |this, event: &KeyDownEvent, _, cx| {

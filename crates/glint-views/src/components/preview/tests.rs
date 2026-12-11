@@ -627,6 +627,32 @@ fn the_gallery_and_recent_cards_count_their_items_in_the_interfaces_language(cx:
     }
 }
 
+/// A folder's and an archive's cards are named by the item's name as it is. The isolate that keeps an Arabic name in
+/// its order on screen belongs to drawn text, and what a screen reader hears needs none.
+#[gpui_kit::test]
+fn the_folder_and_archive_cards_are_named_without_direction_controls(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let place = format!("{}\\عربي", env.folder);
+    env.disk
+        .folder(&place, vec![folder(&place, "تقارير"), file(&place, "صور.zip", 700, 8)]);
+    env.explorer.update(&mut env.visual, |e, cx| {
+        e.navigate(Location::parse(&place), NavOptions::default(), cx);
+    });
+    env.settle();
+    for (name, id) in [("تقارير", "preview-folder"), ("صور.zip", "preview-archive")] {
+        let path = format!("{place}\\{name}");
+        env.explorer
+            .update(&mut env.visual, |e, cx| e.select_only(Some(Path::new(&path)), cx));
+        env.settle();
+        let label = env.visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.try_find(id).and_then(|card| card.label().map(str::to_string))
+        });
+        assert_eq!(label.as_deref(), Some(name), "{id}");
+    }
+}
+
 #[gpui_kit::test]
 fn an_archive_says_what_it_holds_and_opens_like_a_folder(cx: &mut TestAppContext) {
     let _guard = testing::lock();

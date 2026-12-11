@@ -289,6 +289,42 @@ fn the_details_name_how_the_folder_was_read_and_its_kinds(cx: &mut TestAppContex
     assert!(has(&mut setup.visual, "Folders: 1 (click to filter)"));
 }
 
+/// Nothing a screen reader hears as a name in the bar and its details holds a direction control, though the sizes and
+/// times drawn in an Arabic line keep their reading order with them. Descriptions are left out, since the kit's
+/// button describes itself with its tooltip, which is drawn text and keeps its controls.
+#[gpui_kit::test]
+fn the_bar_and_its_details_name_things_without_direction_controls(cx: &mut TestAppContext) {
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
+    go(&mut setup, "C:\\a");
+    with_explorer(&mut setup, Explorer::calc_sizes);
+    click(&mut setup, "status-bar-details");
+    let (named, size) = speaking(Language::Ar, || {
+        let named: Vec<String> = setup.visual.update(|window, cx| {
+            window.refresh();
+            window.render_frame(cx);
+            window
+                .elements()
+                .iter()
+                .flat_map(|e| [e.label(), e.value()])
+                .flatten()
+                .map(str::to_string)
+                .collect()
+        });
+        (named, glint_model::format::format_size(601))
+    });
+    assert!(
+        named.iter().any(|name| name.contains(&size)),
+        "the measured size is said: {named:?}"
+    );
+    let controlled: Vec<&String> = named
+        .iter()
+        .filter(|name| name.contains(['\u{202A}', '\u{202C}']))
+        .collect();
+    assert!(controlled.is_empty(), "{controlled:?}");
+}
+
 #[gpui_kit::test]
 fn a_stage_of_the_details_is_said_with_the_languages_separators(cx: &mut TestAppContext) {
     use glint_model::i18n::{Language, speaking};
