@@ -10,6 +10,7 @@ use crate::components::hop;
 use crate::components::menus::{MenuEvent, Node};
 use crate::components::palette;
 use crate::components::preview;
+use crate::components::settings::tests::{click, go_to};
 use crate::components::shown::{Shown, shown_in};
 use crate::components::sidebar::SidebarEvent;
 use crate::components::time_machine;
@@ -150,6 +151,35 @@ fn the_window_holds_the_views_and_the_marks_menu_opens_the_shortcuts(cx: &mut Te
     visual.simulate_click(item, Modifiers::default());
     visual.run_until_parked();
     visual.update(|window, cx| assert!(window.has_active_dialog(cx)));
+}
+
+#[gpui_kit::test]
+fn the_about_cards_shortcuts_row_opens_the_sheet(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    // Settings reads and writes the saved state: give it one of this test's own.
+    let dir = std::env::temp_dir().join(format!("glint-about-sheet-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&dir);
+    visual.update(|_, cx| crate::persistence::init_at(cx, &dir.join("state.json")));
+    visual.update(|window, cx| {
+        workspace.update(cx, |_, cx| Workspace::open_settings_at(Some("about"), window, cx));
+    });
+    settle(&mut visual);
+    visual.update(|window, cx| assert!(window.has_active_dialog(cx), "Settings is up"));
+    go_to(&mut visual, "about");
+    click(&mut visual, "settings-button-about-shortcuts");
+    settle(&mut visual);
+    // Settings went first, and what is up now is the shortcuts sheet itself.
+    assert_eq!(role_of(&mut visual, "Keyboard shortcuts"), Some(Role::Group));
+    assert_eq!(
+        role_of(&mut visual, "Ctrl+Shift+R: Rename several, with find and replace"),
+        Some(Role::Group)
+    );
+    assert_eq!(
+        role_of(&mut visual, "F2: Rename (several selected: all at once)"),
+        Some(Role::Group)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
