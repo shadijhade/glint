@@ -144,9 +144,7 @@ impl fmt::Display for Failure {
             ),
             Failure::Unreadable(why) => return fmt::Display::fmt(why, f),
             Failure::NoSevenZip => said(
-                english!(
-                    "Glint can't read it: 7-Zip isn't installed: Settings → Tools installs it with one click, then this opens."
-                ),
+                english!("Glint needs 7-Zip to open it, and Settings → Tools installs 7-Zip in one click."),
                 &[],
             ),
             Failure::Damaged(what) => said(

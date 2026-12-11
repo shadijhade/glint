@@ -1483,6 +1483,15 @@ fn what_glint_doesnt_read_is_said_in_a_sentence() {
     );
 }
 
+/// A disk image read before 7-Zip is installed says, in one sentence, what reads it and where to install it.
+#[test]
+fn an_image_without_7_zip_says_where_to_install_it_in_one_sentence() {
+    assert_eq!(
+        Failure::NoSevenZip.to_string(),
+        "Glint needs 7-Zip to open it, and Settings → Tools installs 7-Zip in one click."
+    );
+}
+
 /// Glint's words for what went wrong in an archive are in the interface's language, a sentence at a time. Another
 /// reader's or Windows' words go in as they were given.
 #[test]
