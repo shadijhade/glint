@@ -258,8 +258,8 @@ pub(super) fn apply(state: &mut State, op: &FileOp) -> Result<Performed, DiskErr
         });
     }
     let items = match op {
-        FileOp::Copy { sources, dest } => transfer(state, sources, dest, false)?,
-        FileOp::Move { sources, dest } => transfer(state, sources, dest, true)?,
+        FileOp::Copy { sources, dest } => transfer(state, sources, dest, JobKind::Copy)?,
+        FileOp::Move { sources, dest } => transfer(state, sources, dest, JobKind::Move)?,
         FileOp::Delete { paths, how, .. } => delete(state, paths, *how)?,
         FileOp::Rename { path, name } => rename(state, path, name)?,
         FileOp::MoveBack { items } => place_back(state, items, Placing::Move)?,
@@ -290,7 +290,7 @@ pub(super) enum DiskError {
     NameTaken,
 }
 
-/// Copies or moves `sources` into `dest`; one whose name is taken there is skipped.
+/// Copies or moves `sources` into `dest`, as `kind` says; one whose name is taken there is skipped.
 ///
 /// # Errors
 ///
@@ -299,7 +299,7 @@ pub(super) fn transfer(
     state: &mut State,
     sources: &[PathBuf],
     dest: &Path,
-    moving: bool,
+    kind: JobKind,
 ) -> Result<Vec<ItemResult>, DiskError> {
     let mut items = Vec::new();
     for from in sources {
@@ -312,7 +312,7 @@ pub(super) fn transfer(
             continue;
         }
         let to = copy_tree(state, &entry, dest, own_name(&entry));
-        if moving {
+        if kind == JobKind::Move {
             remove_tree(state, from);
         }
         items.push(ItemResult {
