@@ -213,13 +213,10 @@ impl Render for CommentDialog {
             // The dialog layer is outside the workspace's tree, so the start-aligned text is set here too.
             .text_start()
             .pt(space(1.))
-            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+            .capture_key_down(cx.listener(|_, event: &KeyDownEvent, window, cx| {
                 let key = event.keystroke.key.as_str();
                 if key == "escape" {
                     window.close_dialog(cx);
-                    cx.stop_propagation();
-                } else if key == "enter" && event.keystroke.modifiers.control {
-                    this.save(window, cx);
                     cx.stop_propagation();
                 }
             }))
