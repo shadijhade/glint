@@ -13,7 +13,7 @@ use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 /// The most a tool's download may be: anything bigger isn't what was pinned.
@@ -68,6 +68,15 @@ pub(super) async fn download(
     Ok(())
 }
 
+/// A file of its own for a tool's download in `dir`. Two installs of one tool in this process (Settings and
+/// a preview's install card) must not write one file between them: the first to finish would remove it
+/// while the other still reads it.
+pub(super) fn download_file(dir: &Path, id: &str) -> PathBuf {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let number = NEXT.fetch_add(1, Ordering::Relaxed);
+    dir.join(format!(".{id}-{}-{number}.download", std::process::id()))
+}
+
 /// Downloads `url` (what `name` is) into a file of its own in Glint's data folder, with progress, and
 /// checks it against its pinned `sha256`: the file, or why not (one that doesn't match is thrown away).
 /// A download that can't connect, or breaks off, is tried again over IPv4 alone.
@@ -85,7 +94,7 @@ pub(crate) async fn fetch(
 ) -> Result<PathBuf, Error> {
     let dir = DIR.get().ok_or(Error::NoDataFolder)?.clone();
     fs::create_dir_all(&dir)?;
-    let temp = dir.join(format!(".{id}-{}.download", std::process::id()));
+    let temp = download_file(&dir, id);
     // As the PC finds the address first, then over IPv4 alone when that couldn't connect or broke off.
     let mut fetched = fetch_into(&temp, url, name, false, stop, progress).await;
     if matches!(fetched, Err(Error::Unreachable { .. } | Error::BrokeOff { .. })) {

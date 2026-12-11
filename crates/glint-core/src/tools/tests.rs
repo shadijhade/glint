@@ -1,5 +1,5 @@
 use super::command_line::reason;
-use super::download::download;
+use super::download::{download, download_file};
 use super::replace::{aside_of, replace, sweep_in};
 use super::status::{VERSION_FILE, older, recorded_version, version_args, version_in};
 use super::unpack::{place, unpack, unpack_tarball};
@@ -11,6 +11,16 @@ use std::io::Write;
 use std::process::{ExitStatus, Stdio};
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
+
+/// Two installs of one tool in one process download to different files: one removing its file must not
+/// pull it from under the other.
+#[test]
+fn two_downloads_of_one_tool_do_not_share_a_file() {
+    let dir = std::env::temp_dir();
+    let (one, two) = (download_file(&dir, "jaq"), download_file(&dir, "jaq"));
+    assert_ne!(one, two);
+    assert_eq!(one.parent(), Some(dir.as_path()));
+}
 
 #[test]
 fn an_update_is_offered_only_for_a_known_older_version() {
