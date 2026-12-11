@@ -6,6 +6,7 @@ use super::{
     TimelineReport, col, div, format_count, icon, keeps_wheel, space, t, theme, uniform_list,
 };
 use glint_model::format::plural;
+use std::rc::Rc;
 
 /// The note over a list cut short: "The newest 400 of 1,200 files touched".
 pub(super) fn newest_note(shown: usize, total: usize) -> SharedString {
@@ -39,7 +40,7 @@ impl TimelineDialog {
     /// The changed files tab: summary, busiest folders, the list.
     pub(super) fn history_body(
         &self,
-        report: &TimelineReport,
+        report: &Rc<TimelineReport>,
         t: &theme::Tokens,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -78,7 +79,7 @@ impl TimelineDialog {
                     .text_color(t.muted_foreground)
                     .child(newest_note(report.entries.len(), report.total_files_changed))
             });
-            let entries = report.entries.clone();
+            let entries = report.clone();
             let shown = self.entries.clone();
             let colors = t.clone();
             let count = shown.len();
@@ -88,7 +89,7 @@ impl TimelineDialog {
                 cx.processor(move |_, range: Range<usize>, _, cx| {
                     range
                         .filter_map(|slot| {
-                            let item = entries.get(*shown.get(slot)?)?;
+                            let item = entries.entries.get(*shown.get(slot)?)?;
                             Some(Self::entry_row(slot, item, &root, &colors, cx))
                         })
                         .collect::<Vec<_>>()
@@ -129,7 +130,12 @@ impl TimelineDialog {
     }
 
     /// The live tab: the explanation, then the list.
-    pub(super) fn live_body(&self, report: &TimelineReport, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn live_body(
+        &self,
+        report: &Rc<TimelineReport>,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let intro = div()
             .text_size(theme::size::XS)
             .text_color(t.muted_foreground)
@@ -158,7 +164,7 @@ impl TimelineDialog {
             )
             .into_any_element()
         } else {
-            let events = report.live_events.clone();
+            let events = report.clone();
             let shown = self.live.clone();
             let colors = t.clone();
             let count = shown.len();
@@ -168,7 +174,7 @@ impl TimelineDialog {
                 cx.processor(move |_, range: Range<usize>, _, cx| {
                     range
                         .filter_map(|slot| {
-                            let event = events.get(*shown.get(slot)?)?;
+                            let event = events.live_events.get(*shown.get(slot)?)?;
                             Some(Self::live_row(slot, event, &colors, cx))
                         })
                         .collect::<Vec<_>>()

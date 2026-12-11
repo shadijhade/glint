@@ -180,7 +180,7 @@ impl Render for TimelineDialog {
             .text_start()
             .pt(space(1.))
             .child(header)
-            .child(self.toolbar(report.as_ref(), &t, cx))
+            .child(self.toolbar(report.as_deref(), &t, cx))
             .child(div().min_h(space(LIST_HEIGHT)).child(body))
             .child(footer)
     }

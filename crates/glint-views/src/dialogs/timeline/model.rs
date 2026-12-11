@@ -124,7 +124,8 @@ pub struct Timeline {
     window_ms: i64,
     source: Source,
     state: State,
-    report: Option<TimelineReport>,
+    /// The last answer, shared with the view's rows: a render clones the handle, never the report.
+    report: Option<Rc<TimelineReport>>,
     /// The scan asked for last: an older one that answers late is ignored.
     run: u64,
 }
@@ -159,7 +160,7 @@ impl Timeline {
     }
 
     #[must_use]
-    pub fn report(&self) -> Option<&TimelineReport> {
+    pub fn report(&self) -> Option<&Rc<TimelineReport>> {
         self.report.as_ref()
     }
 
@@ -185,7 +186,7 @@ impl Timeline {
                 }
                 match result {
                     Ok(report) => {
-                        this.report = Some(report);
+                        this.report = Some(Rc::new(report));
                         this.state = State::Ready;
                     }
                     Err(error) => this.state = State::Failed(error),
