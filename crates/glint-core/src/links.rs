@@ -1,9 +1,9 @@
 //! Paste as link: what is on the clipboard made into links in a folder instead of copies.
 //!
-//! A folder becomes a directory junction (`mklink /J`, which needs no administrator rights), a file on the same drive a
-//! hardlink, and a file from another drive or a network share a `.lnk` shortcut, which is the only link that crosses
-//! drives. A drive that keeps no hardlinks but clones blocks (ReFS, a Dev Drive) gets a block clone instead of a
-//! shortcut: a copy that shares the original's space until either changes.
+//! A folder becomes a directory junction (a reparse point, which needs no administrator rights), a file on the same
+//! drive a hardlink, and a file from another drive or a network share a `.lnk` shortcut, which is the only link that
+//! crosses drives. A drive that keeps no hardlinks but clones blocks (ReFS, a Dev Drive) gets a block clone instead of
+//! a shortcut: a copy that shares the original's space until either changes.
 //!
 //! Taking a link back ([`remove_links`]) must never touch what it points to. A junction is removed with `remove_dir`,
 //! which on a junction removes the link only and on a real folder with anything in it fails; a folder that is not a
@@ -42,15 +42,12 @@ pub enum Error {
     /// There's no free name for the link.
     #[error(transparent)]
     Name(#[from] fsx::Error),
-    /// `mklink` couldn't be started.
-    #[error("{}", said(english!("Couldn't start {name}: {error}"), &[("name", "mklink"), ("error", &.0.to_string())]))]
-    StartMklink(io::Error),
-    /// Has what mklink printed.
+    /// The drive can't hold a junction (only NTFS and ReFS can), or Windows refused to make it.
     #[error(
         "{}",
-        said(english!("This drive can't hold a junction (only NTFS and ReFS can), or Windows refused it: {said}"), &[("said", .0.as_str())])
+        said(english!("This drive can't hold a junction (only NTFS and ReFS can), or Windows refused it: {said}"), &[("said", &.0.to_string())])
     )]
-    Junction(String),
+    Junction(#[source] io::Error),
     /// The shell's shortcut object couldn't be made.
     #[error("{}", said(english!("Windows can't make a shortcut: {error}"), &[("error", &.0.to_string())]))]
     NoShortcut(WindowsError),
@@ -232,33 +229,14 @@ fn unsupported(e: &io::Error) -> bool {
     matches!(e.raw_os_error(), Some(1 | 50)) || e.kind() == io::ErrorKind::Unsupported
 }
 
-/// `mklink /J link target`. A drive that can't hold a junction (FAT, exFAT, a share) is told in plain words.
+/// Makes `link` a junction pointing at `target`, by Windows' own reparse point call. A drive that can't hold a
+/// junction (FAT, exFAT, a share) is told in plain words.
 ///
 /// # Errors
 ///
-/// When `mklink` can't be started, or it fails (a drive that can't hold a junction is told in plain words).
+/// When Windows can't make the junction (a drive that can't hold one is told in plain words).
 fn junction(target: &Path, link: &Path) -> Result<(), Error> {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let output = std::process::Command::new("cmd")
-        .arg("/C")
-        .arg("mklink")
-        .arg("/J")
-        .arg(link)
-        .arg(target)
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        .map_err(Error::StartMklink)?;
-    if output.status.success() {
-        return Ok(());
-    }
-    let said = String::from_utf8_lossy(&output.stderr).trim().to_string();
-    let said = if said.is_empty() {
-        String::from_utf8_lossy(&output.stdout).trim().to_string()
-    } else {
-        said
-    };
-    Err(Error::Junction(said))
+    glint_win::files::make_junction(link, target).map_err(Error::Junction)
 }
 
 /// Writes a `.lnk` at `link` that points at `target`.
@@ -370,6 +348,24 @@ mod tests {
             std::fs::read_to_string(target.join("sub").join("two.txt")).unwrap(),
             "2"
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A folder whose name looks like a variable is linked to itself, not to what `cmd` would expand it to.
+    #[test]
+    fn a_folder_named_like_a_variable_is_linked_to_itself() {
+        let dir = scratch("variable");
+        let target = dir.join("%TEMP%");
+        std::fs::create_dir_all(&target).unwrap();
+        std::fs::write(target.join("inside.txt"), "in").unwrap();
+        let dest = dir.join("dest");
+        std::fs::create_dir(&dest).unwrap();
+        let report = make_links(std::slice::from_ref(&target), &dest);
+        assert!(report.failed.is_empty(), "{:?}", report.failed);
+        assert_eq!(report.made[0].kind, Kind::Junction);
+        let link = PathBuf::from(&report.made[0].path);
+        assert_eq!(std::fs::read_to_string(link.join("inside.txt")).unwrap(), "in");
+        remove_links(std::slice::from_ref(&link)).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -521,8 +517,9 @@ mod tests {
         let said = speaking(Language::Pseudo, || {
             [
                 Error::Drive,
-                Error::StartMklink(io::Error::other("Access is denied.")),
-                Error::Junction("Local NTFS volumes are required to complete the operation.".into()),
+                Error::Junction(io::Error::other(
+                    "Local NTFS volumes are required to complete the operation.",
+                )),
                 Error::NoShortcut(WindowsError {
                     code: windows::Win32::Foundation::E_FAIL,
                     message: "Unspecified error".into(),
@@ -533,6 +530,6 @@ mod tests {
         for text in &said {
             assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
         }
-        assert!(said[2].contains("Local NTFS volumes are required"), "{}", said[2]);
+        assert!(said[1].contains("Local NTFS volumes are required"), "{}", said[1]);
     }
 }

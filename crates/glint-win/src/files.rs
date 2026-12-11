@@ -6,6 +6,7 @@
 
 mod attributes;
 mod copy;
+mod junction;
 mod placeholders;
 pub mod ring;
 mod scan;
@@ -13,6 +14,7 @@ mod streams;
 
 pub use attributes::{Dates, Identity, Metadata, attributes, dates, identity, metadata, set_attributes, set_dates};
 pub use copy::{copy, copy_reporting, move_no_replace, move_replacing, replace};
+pub use junction::make_junction;
 pub use placeholders::{ExposedPlaceholders, PlaceholderState, placeholder_state, unregister_sync_root};
 pub use scan::{Found, Scan, Wanted};
 pub use streams::{Stream, each_stream_name, streams};
