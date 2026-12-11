@@ -83,6 +83,8 @@ struct Fake {
     held: Mutex<Option<async_channel::Sender<Result<Scan, CallError>>>>,
     cancels: AtomicUsize,
     gone: Mutex<Vec<String>>,
+    /// When set, checking what is gone fails with this.
+    missing_fails: Mutex<Option<String>>,
 }
 
 impl Fake {
@@ -130,7 +132,13 @@ fn source(fake: &Arc<Fake>) -> Source {
         }),
         missing: Arc::new(move |paths| {
             let gone = lock(&missing.gone).clone();
-            Box::pin(async move { Ok(paths.into_iter().filter(|p| gone.contains(p)).collect()) })
+            let failure = lock(&missing.missing_fails).clone();
+            Box::pin(async move {
+                if let Some(reason) = failure {
+                    return Err(glint_core::host::async_runtime::JoinError::Panicked(reason));
+                }
+                Ok(paths.into_iter().filter(|p| gone.contains(p)).collect())
+            })
         }),
     }
 }
@@ -538,6 +546,39 @@ fn a_failed_recycle_says_so_and_keeps_the_list(cx: &mut TestAppContext) {
     });
     assert!(has(&mut visual, "app\\target"));
     // The button is usable again.
+    let again = format!("Recycle 1 · {}", format_size(2 * GB));
+    settle(&mut visual, |cx| enabled(cx, &again));
+}
+
+/// Bug: a failed check of what is gone was dropped, so the list kept showing recycled items in silence.
+#[gpui_kit::test]
+fn a_failed_missing_check_says_so_and_frees_the_button(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let disk = FakeDisk::new();
+    disk.folder("C:\\Repos\\app", vec![folder("C:\\Repos\\app", "target")]);
+    with_explorer(&mut visual, &disk);
+    let fake = Fake::new();
+    fake.answer(
+        Kind::Junk,
+        Answer::Found(scan_of(vec![item(
+            "C:\\Repos\\app\\target",
+            2 * GB,
+            1_000,
+            "Rust builds",
+        )])),
+    );
+    *lock(&fake.missing_fails) = Some("the task stopped".into());
+    let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has(cx, "app\\target"));
+    click(&mut visual, ("cleanup-helper", 0usize));
+    click(&mut visual, "cleanup-recycle");
+    // The person is told (a notification is an alert).
+    settle(&mut visual, |cx| {
+        cx.update(|window, _| !window.find_all_by_role(Role::Alert).is_empty())
+    });
+    // Nothing was checked, so nothing leaves the list, and the button is usable again.
+    assert!(has(&mut visual, "app\\target"));
     let again = format!("Recycle 1 · {}", format_size(2 * GB));
     settle(&mut visual, |cx| enabled(cx, &again));
 }

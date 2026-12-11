@@ -133,6 +133,10 @@ impl CleanupDialog {
                 }),
                 cx,
             ),
+            CleanupEvent::MissingFailed { reason } => window.push_notification(
+                Notification::error(reason.clone()).title(t!("Couldn't check what was recycled")),
+                cx,
+            ),
         }
     }
 

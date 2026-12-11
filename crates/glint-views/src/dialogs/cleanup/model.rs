@@ -27,6 +27,8 @@ pub enum Outcome {
 pub enum CleanupEvent {
     /// `Couldn't recycle the files` (or folders), with the reason.
     RecycleFailed { folders: bool, reason: SharedString },
+    /// Couldn't check which recycled items are gone, with the reason: the list may still show them.
+    MissingFailed { reason: SharedString },
 }
 
 /// The kind last picked, while the app runs.
@@ -326,9 +328,23 @@ impl Cleanup {
                 .ok();
             }
             // Cancelled in Windows' dialog partway, some went and some didn't.
-            let gone = core_bridge::call(missing(going)).await.unwrap_or_default();
+            let gone = match core_bridge::call(missing(going)).await {
+                Ok(gone) => gone.into_iter().collect(),
+                Err(error) => {
+                    // The list may still show what is gone: say why it wasn't checked, and free the button.
+                    this.update(cx, |this, cx| {
+                        cx.emit(CleanupEvent::MissingFailed {
+                            reason: error.to_string().into(),
+                        });
+                        this.busy = false;
+                        cx.notify();
+                    })
+                    .ok();
+                    return;
+                }
+            };
             this.update(cx, |this, cx| {
-                this.drop_items(at, &gone.into_iter().collect(), cx);
+                this.drop_items(at, &gone, cx);
                 this.busy = false;
                 cx.notify();
             })
