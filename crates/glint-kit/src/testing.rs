@@ -169,12 +169,13 @@ pub fn bounds_of(cx: &mut VisualTestContext, id: &'static str) -> Bounds<Pixels>
     })
 }
 
-/// How long [`until`] waits for a test's condition before it gives up. A test that passes stops waiting as soon as
-/// its condition holds, so this is only the time a failing one takes: long, because how soon a busy machine runs
-/// the threads the condition waits on is not known.
+/// How long [`until`] and [`settle`] wait for a test's condition before they give up. A test that passes stops
+/// waiting as soon as its condition holds, so this is only the time a failing one takes: long, because how soon a
+/// busy machine runs the threads the condition waits on is not known.
 const GIVE_UP_AFTER: Duration = Duration::from_secs(60);
 
-/// How much of a wait each round of [`settle`] is on the executor's clock.
+/// How long each round of [`until`] sleeps, and how far each round of [`settle`] moves the executor's clock (and,
+/// once that clock has had its minute, sleeps too).
 const A_MOMENT: Duration = Duration::from_millis(5);
 
 /// Runs `round` on `state` until `done` holds of it, sleeping a moment between rounds for work on other threads
@@ -196,24 +197,46 @@ pub fn until<T: ?Sized>(
             return;
         }
         assert!(started.elapsed() < GIVE_UP_AFTER, "never happened: {what}");
-        std::thread::sleep(Duration::from_millis(5));
+        std::thread::sleep(A_MOMENT);
     }
 }
 
-/// Lets the app run what is ready until `done`, as [`until`] does, waiting on the executor's clock rather than the
-/// wall clock: the app's timers run when they are due, and the budget is the clock's too.
+/// Lets the app run what is ready until `done`, as [`until`] does, on the executor's clock: the app's timers run when
+/// they are due, with no real waiting. After a minute on that clock, what is still missing comes from another thread
+/// (core's, the disk's, a fake server's), which only real time moves on, so the rounds then sleep as well, until a
+/// minute has passed on the wall clock too.
 ///
 /// # Panics
 ///
-/// As [`until`].
-pub fn settle(cx: &mut VisualTestContext, what: &str, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
+/// When `done` still doesn't hold after a minute on both clocks, with `what` in the message.
+pub fn settle(cx: &mut VisualTestContext, what: &str, done: impl FnMut(&mut VisualTestContext) -> bool) {
+    settle_within(cx, what, GIVE_UP_AFTER, done);
+}
+
+/// [`settle`], with `clock` in place of the minute it gives the executor's clock.
+///
+/// # Panics
+///
+/// As [`settle`].
+fn settle_within(
+    cx: &mut VisualTestContext,
+    what: &str,
+    clock: Duration,
+    mut done: impl FnMut(&mut VisualTestContext) -> bool,
+) {
+    let started = Instant::now();
     let mut waited = Duration::ZERO;
     loop {
         cx.run_until_parked();
         if done(cx) {
             return;
         }
-        assert!(waited < GIVE_UP_AFTER, "never happened: {what}");
+        if waited >= clock {
+            // The app's timers have had their time. What is still missing comes from another thread, which only
+            // real time moves on.
+            assert!(started.elapsed() < GIVE_UP_AFTER, "never happened: {what}");
+            std::thread::sleep(A_MOMENT);
+        }
         cx.executor().advance_clock(A_MOMENT);
         waited += A_MOMENT;
     }
@@ -244,4 +267,33 @@ pub fn click_label(cx: &mut VisualTestContext, label: &str) {
             .expect("a button with an id");
         window.click(id, cx);
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Host, init, lock, open_window, settle_within};
+    use gpui_kit::{AppContext as _, TestAppContext};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::Duration;
+
+    #[gpui_kit::test]
+    fn settle_waits_in_real_time_for_another_thread_once_the_clock_has_had_its_turn(cx: &mut TestAppContext) {
+        let _guard = lock();
+        cx.update(init);
+        let (mut visual, _) = open_window(cx, |_, cx| cx.new(|_| Host));
+        let done = Arc::new(AtomicBool::new(false));
+        let worker = std::thread::spawn({
+            let done = Arc::clone(&done);
+            move || {
+                std::thread::sleep(Duration::from_millis(200));
+                done.store(true, Ordering::Release);
+            }
+        });
+        // Ten rounds on the test clock take far less real time than the thread does.
+        settle_within(&mut visual, "the other thread", Duration::from_millis(50), |_| {
+            done.load(Ordering::Acquire)
+        });
+        worker.join().unwrap();
+    }
 }
