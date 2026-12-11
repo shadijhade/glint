@@ -239,18 +239,18 @@ pub fn analyze_file(path: &Path, full: bool, cancel: &AtomicBool) -> Result<File
     let mut blake3 = blake3::Hasher::new();
     let mut crc32 = crc32fast::Hasher::new();
     let mut bytes_hashed = 0u64;
-    if !meta.is_dir()
-        && logical_size > 0
-        && let Ok(mut file) = File::open(path)
-    {
+    if !meta.is_dir() && logical_size > 0 {
+        let mut file = File::open(path)?;
         let mut buf = vec![0u8; 64 * 1024];
         while bytes_hashed < limit {
             if cancel.load(Ordering::Relaxed) {
                 return Err(Error::Cancelled);
             }
             let n = match file.read(&mut buf) {
-                Ok(0) | Err(_) => break,
+                Ok(0) => break,
                 Ok(n) => n,
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+                Err(error) => return Err(error.into()),
             };
             let slice = &buf[..n];
             sha256.update(slice);
@@ -320,6 +320,22 @@ mod tests {
         assert!(inspect(&other).is_ok_and(|report| report.hashes_complete));
         assert!(stopped.load(Ordering::Relaxed));
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_file_that_cant_be_read_says_why_instead_of_hashing_part_of_it() {
+        use std::os::windows::fs::OpenOptionsExt as _;
+        let dir = std::env::temp_dir().join(format!("glint_xray_held_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("held.bin");
+        fs::write(&file, b"data").unwrap();
+        // Held open with no sharing, as a program that locks its file does.
+        let held = fs::OpenOptions::new().read(true).share_mode(0).open(&file).unwrap();
+        let report = analyze_file(&file, false, &AtomicBool::new(false));
+        drop(held);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(matches!(report, Err(Error::Io(_))), "{report:?}");
     }
 
     #[test]
