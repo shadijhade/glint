@@ -2,7 +2,7 @@ use super::backend::Backend;
 use super::happened::open_what_happened;
 use super::run::undo_step;
 use super::words::Digest;
-use super::words::{Outcome, became_words, notice_words, notice_words_for, outcome};
+use super::words::{Outcome, became_words, ended_words, notice_words, notice_words_for, outcome};
 use super::{ImportDialog, open_with, show_dialog};
 use crate::dialogs::action_run::{CoreError, Fut};
 use crate::explorer::fake::{FakeDisk, folder};
@@ -1171,4 +1171,145 @@ fn what_became_of_each_item_is_said_in_the_interfaces_language() {
         became_words(&Became::MarkedWhereItIs { now: B.to_string() }),
         "Marked where it is now: C:\\a\\b.txt"
     );
+}
+
+/// What became of an item the import left when it stopped, as its journal couldn't be written.
+fn stopped(at: &str) -> (String, Became) {
+    let why = NotMarked::Journal {
+        kind: std::io::ErrorKind::StorageFull,
+        message: "There is not enough space on the disk.".to_string(),
+    };
+    let at = at.to_string();
+    (at.clone(), Became::NotMarked { at, why })
+}
+
+/// A run that stopped as its journal couldn't be written says why below its counts, or below "Couldn't import the
+/// marks" when nothing came in. It said only that items couldn't be marked.
+#[test]
+fn a_run_that_stopped_says_why() {
+    let why = "The import stopped, as it couldn't keep the marks before to take back: There is not enough space on the \
+               disk.";
+    let partly = ImportReport {
+        marked: 1,
+        items: vec![(A.to_string(), Became::Marked), stopped(B)],
+        ..ImportReport::default()
+    };
+    assert_eq!(
+        ended_words(&partly, false),
+        (Some("Marked 1 · 1 couldn't be marked".into()), why.into())
+    );
+    let nothing = ImportReport {
+        items: vec![stopped(A), stopped(B)],
+        ..ImportReport::default()
+    };
+    assert_eq!(
+        ended_words(&nothing, true),
+        (Some("Couldn't import the marks".into()), why.into())
+    );
+    // A run that didn't stop says what it did as before.
+    let refused_one = ImportReport {
+        marked: 1,
+        items: vec![refused(B)],
+        ..ImportReport::default()
+    };
+    assert_eq!(
+        ended_words(&refused_one, false),
+        (None, "Marked 1 · 1 couldn't be marked".into())
+    );
+    let failed = ImportReport {
+        items: vec![refused(A)],
+        ..ImportReport::default()
+    };
+    assert_eq!(
+        ended_words(&failed, false),
+        (Some("Couldn't import the marks".into()), "1 couldn't be marked".into())
+    );
+}
+
+/// A backend whose first apply waits for the test, with a plan of two items.
+fn held() -> (Arc<Fake>, async_channel::Sender<()>) {
+    let (open, gate) = async_channel::bounded(1);
+    let mut fake = Fake::new(|_| Ok(plan("C:\\XY\\tag.dat", 5, two_items())));
+    fake.gate = Mutex::new(Some(gate));
+    (Arc::new(fake), open)
+}
+
+/// One import runs at a time: while one runs, Import marks… opens nothing and says why, and once it ended the next
+/// one opens. A second one ran beside it, sharing its progress notice and the taskbar, and the first to end took both
+/// down.
+#[gpui_kit::test]
+fn while_an_import_runs_no_other_opens(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (fake, open) = held();
+    let mut rig = rig(cx, &fake, "C:\\XY\\tag.dat", false);
+    rig.click("marks-import-apply");
+    assert_eq!(fake.applied().len(), 1, "the first import is under way");
+    let notices = |rig: &mut Rig| rig.visual.update(|window, cx| window.notifications(cx).len());
+    let (asked, shown) = (fake.asked().len(), notices(&mut rig));
+    let backend: Arc<dyn Backend> = fake.clone();
+    let open_again = |rig: &mut Rig| {
+        let backend = backend.clone();
+        rig.visual
+            .update(|window, cx| open_with(window, cx, Some("C:\\x\\export.jsonl".into()), backend));
+        rig.visual.run_until_parked();
+    };
+
+    open_again(&mut rig);
+    assert!(!rig.is_open(), "no second dialog opens");
+    assert_eq!(fake.asked().len(), asked, "nothing more is planned");
+    assert_eq!(notices(&mut rig), shown + 1, "the window says why");
+    open.try_send(()).expect("the first import waits on the gate");
+    rig.visual.run_until_parked();
+    open_again(&mut rig);
+    assert!(rig.is_open(), "once it ended, the next one opens");
+}
+
+/// A dialog that was open when another import started stays open on Import while that one runs, and imports once it
+/// ended.
+#[gpui_kit::test]
+fn import_waits_while_another_import_runs(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (fake, open) = held();
+    let mut rig = rig(cx, &fake, "C:\\XY\\tag.dat", false);
+    // Another window's import starts while this dialog is open.
+    let backend: Arc<dyn Backend> = fake.clone();
+    let other = plan("C:\\x\\export.jsonl", 0, two_items());
+    rig.visual
+        .update(|window, cx| super::run::run(window, cx, &backend, other, false));
+
+    rig.click("marks-import-apply");
+    assert!(rig.is_open(), "the dialog stays");
+    assert_eq!(fake.applied().len(), 1, "only the other import runs");
+    open.try_send(()).expect("the other import waits on the gate");
+    rig.visual.run_until_parked();
+    rig.click("marks-import-apply");
+    assert!(!rig.is_open());
+    assert_eq!(fake.applied().len(), 2, "once it ended, this one runs");
+}
+
+/// A tag.dat that brings nothing new can still be followed: Import, off while nothing would change, comes on with the
+/// follow switch, and a file that marks nothing yet leaves Glint's labels as they are. Import stayed off, so such a
+/// file could never be followed.
+#[gpui_kit::test]
+fn a_tag_dat_that_brings_nothing_new_can_still_be_followed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut empty = plan("C:\\XY\\tag.dat", 5, Vec::new());
+    let mut teal = label("天蓝色", "天蓝色");
+    teal.new = true;
+    empty.labels = vec![teal];
+    let fake = Fake::of(empty);
+    let mut rig = rig(cx, &fake, "C:\\XY\\tag.dat", false);
+    let can = |rig: &mut Rig| rig.view.read_with(&rig.visual, |view, _| view.can_import());
+    assert!(!can(&mut rig), "nothing would change");
+    rig.click("marks-import-follow");
+    assert!(can(&mut rig), "the file is to be followed");
+
+    let before = rig.visual.update(|_, cx| state::settings(cx).labels.clone());
+    rig.click("marks-import-apply");
+    let done = fake.clone();
+    settle(&mut rig.visual, |cx| {
+        !done.applied().is_empty() && cx.update(|_, cx| state::settings(cx).app.follow_xyplorer)
+    });
+    let after = rig.visual.update(|_, cx| state::settings(cx).labels.clone());
+    assert_eq!(after, before, "its labels come with the first marks that use them");
 }

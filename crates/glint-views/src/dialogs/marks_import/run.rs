@@ -3,7 +3,7 @@
 use super::NOTICE_FOR;
 use super::backend::Backend;
 use super::happened::open_what_happened;
-use super::words::{Outcome, notice_words_for, outcome};
+use super::words::{Outcome, ended_words, outcome};
 use crate::dialogs::action_run::CoreError;
 use crate::explorer::tags;
 use crate::explorer::{UndoAction, UndoId, UndoWhat};
@@ -24,6 +24,23 @@ pub(super) struct ImportToast;
 
 /// The notice that says what the import did.
 pub(super) struct DoneToast;
+
+/// Whether an import is running in this Glint. Imports run one at a time: two at once would share the progress notice
+/// and the taskbar, and the first to end would take both down.
+struct Running(bool);
+
+impl Global for Running {}
+
+/// Whether an import is running in this Glint.
+pub(super) fn is_running(cx: &App) -> bool {
+    cx.try_global::<Running>().is_some_and(|running| running.0)
+}
+
+/// What a second import says while one runs.
+pub(super) fn one_at_a_time() -> Notification {
+    Notification::warning(t!("Another import is running. Import these marks once it ends."))
+        .title(t!("Couldn't import the marks"))
+}
 
 /// The progress notice, with its percent when there is one.
 pub(super) fn working(percent: Option<u8>) -> Notification {
@@ -47,6 +64,7 @@ pub(super) fn percent_of(progress: Progress) -> Option<u8> {
 /// notice is pushed again only when the percent changes); [`bring_in`] gives the app what it brought, and
 /// [`say_ended`] says what happened.
 pub(super) fn run(window: &mut Window, cx: &mut App, backend: &Arc<dyn Backend>, plan: ImportPlan, follow: bool) {
+    cx.set_global(Running(true));
     let (channel, receiver) = core_bridge::stream::<Progress>();
     let call = backend.apply(plan.clone(), channel);
     window.push_notification(working(None), cx);
@@ -92,7 +110,10 @@ pub(super) fn run(window: &mut Window, cx: &mut App, backend: &Arc<dyn Backend>,
             finished.set(true);
             // The marks are written whatever became of this window, so what they bring comes with them: only the
             // words need the window.
-            let ended = AsyncApp::update(cx, |cx| bring_in(cx, &plan, follow, result));
+            let ended = AsyncApp::update(cx, |cx| {
+                cx.set_global(Running(false));
+                bring_in(cx, &plan, follow, result)
+            });
             cx.update(|window, cx| say_ended(window, cx, ended, follow)).ok();
         })
         .detach();
@@ -157,14 +178,18 @@ fn bring_in(cx: &mut App, plan: &ImportPlan, follow: bool, result: Result<Import
     Ended::Done(report, step)
 }
 
-/// The notice that says what an import did: a warning when some items couldn't be marked, and an error, said as
-/// core's own failure is, when none came in.
+/// The notice that says what an import did ([`ended_words`]): a warning when some items couldn't be marked, and an
+/// error when none came in.
 fn done_notice(report: &ImportReport, follow: bool) -> Notification {
-    let words = notice_words_for(report, follow);
-    match outcome(report) {
+    let (title, words) = ended_words(report, follow);
+    let notice = match outcome(report) {
         Outcome::Done => Notification::success(words),
         Outcome::Partly => Notification::warning(words),
-        Outcome::Failed => Notification::error(words).title(t!("Couldn't import the marks")),
+        Outcome::Failed => Notification::error(words),
+    };
+    match title {
+        Some(title) => notice.title(title),
+        None => notice,
     }
 }
 

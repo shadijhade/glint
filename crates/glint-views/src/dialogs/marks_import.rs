@@ -4,10 +4,10 @@
 //! [`ImportDialog`] asks the [`Backend`] for a plan and draws what the plan says. A choice that changes the plan
 //! asks again, and the newest answer wins.
 //!
-//! Import closes the dialog and runs in a task of the window. When it ends, the labels, the follow switch and
-//! [`crate::explorer::tags::TagsChanged`] are updated, and one Undo step is made, even when the window has closed
-//! meanwhile; the window, while it is there, says what happened. Undo takes the labels back too, but only while
-//! Settings' labels are still what the import made them.
+//! Import closes the dialog and runs in a task of the window, one import at a time. When it ends, the labels, the
+//! follow switch and [`crate::explorer::tags::TagsChanged`] are updated, and one Undo step is made, even when the
+//! window has closed meanwhile; the window, while it is there, says what happened. Undo takes the labels back too,
+//! but only while Settings' labels are still what the import made them.
 
 use super::action_run::CoreError;
 use super::{main_action, show};
@@ -187,16 +187,22 @@ impl ImportDialog {
         .detach();
     }
 
-    /// Whether Import can be pressed: a plan is shown, no newer one is on its way, and something would change.
+    /// Whether Import can be pressed: a plan is shown, no newer one is on its way, and something would change or the
+    /// file is to be followed.
     #[must_use]
     pub fn can_import(&self) -> bool {
-        matches!(self.phase, Phase::Ready(_)) && !self.pending && self.digest.changes
+        matches!(self.phase, Phase::Ready(_)) && !self.pending && (self.digest.changes || self.follows())
     }
 
     /// Whether the follow switch is offered (an XYplorer file named tag.dat).
     #[must_use]
     pub fn offers_follow(&self) -> bool {
         is_tag_dat(&self.source)
+    }
+
+    /// Whether the import is to keep following its file: the switch is offered and on.
+    fn follows(&self) -> bool {
+        self.follow && self.offers_follow()
     }
 
     /// Sets the follow switch (applied to the settings when the import is).
@@ -230,7 +236,8 @@ impl ImportDialog {
         Some(i18n::join(&parts, i18n::Separator::Dot).into())
     }
 
-    /// Imports: closes the dialog and applies the plan shown, in the window.
+    /// Imports: closes the dialog and applies the plan shown, in the window. While another import runs, it says so
+    /// and the dialog stays.
     pub fn apply(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Phase::Ready(plan) = &self.phase else {
             return;
@@ -238,8 +245,12 @@ impl ImportDialog {
         if !self.can_import() {
             return;
         }
+        if run::is_running(cx) {
+            window.push_notification(run::one_at_a_time(), cx);
+            return;
+        }
         let plan = (**plan).clone();
-        let follow = self.follow && self.offers_follow();
+        let follow = self.follows();
         let backend = self.backend.clone();
         window.close_dialog(cx);
         run(window, cx, &backend, plan, follow);
@@ -331,7 +342,8 @@ fn show_dialog(window: &mut Window, cx: &mut App, source: String, backend: Arc<d
 }
 
 /// Opens the import for `source`, or asks for a file first when there is none (nothing opens when none is chosen).
-/// A secondary window says the import is the main window's, which keeps the labels it brings.
+/// A secondary window says the import is the main window's, which keeps the labels it brings, and while an import
+/// runs, nothing opens and the window says so.
 pub fn open(window: &mut Window, cx: &mut App, source: Option<String>) {
     open_with(window, cx, source, Arc::new(CoreBackend));
 }
@@ -344,6 +356,10 @@ pub fn open_with(window: &mut Window, cx: &mut App, source: Option<String>, back
                 .title(t!("Couldn't import the marks")),
             cx,
         );
+        return;
+    }
+    if run::is_running(cx) {
+        window.push_notification(run::one_at_a_time(), cx);
         return;
     }
     if let Some(source) = source.filter(|source| !source.trim().is_empty()) {

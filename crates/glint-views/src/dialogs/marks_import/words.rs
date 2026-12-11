@@ -5,7 +5,7 @@ use crate::t;
 use glint_core::marks::import::{Became, Has};
 use glint_core::marks::{At, ImportPlan, ImportReport, LabelPlan};
 use glint_model::format::format_count;
-use glint_model::marks::{Meet, XyExtra, XyKind, meet, tidy};
+use glint_model::marks::{Meet, NotMarked, XyExtra, XyKind, meet, tidy};
 use glint_model::paths::base_name;
 use std::collections::HashSet;
 
@@ -181,9 +181,34 @@ fn not_marked(report: &ImportReport) -> usize {
         .count()
 }
 
+/// Why the import stopped before its last item, when it did: its journal couldn't be written, so it changed nothing
+/// more, and each item it left says so in What happened.
+pub(super) fn stopped_by(report: &ImportReport) -> Option<&NotMarked> {
+    report.items.iter().find_map(|(_, became)| match became {
+        Became::NotMarked {
+            why: why @ NotMarked::Journal { .. },
+            ..
+        } => Some(why),
+        _ => None,
+    })
+}
+
+/// The title of the notice that says what an import did, if it has one, and its words. An import that stopped says
+/// why below the counts, or below "Couldn't import the marks" when nothing came in.
+pub(super) fn ended_words(report: &ImportReport, following: bool) -> (Option<SharedString>, SharedString) {
+    let words = notice_words_for(report, following);
+    let failed = || t!("Couldn't import the marks");
+    match (stopped_by(report), outcome(report)) {
+        (Some(why), Outcome::Failed) => (Some(failed()), why.to_string().into()),
+        (Some(why), _) => (Some(words), why.to_string().into()),
+        (None, Outcome::Failed) => (Some(failed()), words),
+        (None, _) => (None, words),
+    }
+}
+
 /// What the notice says when an import ends: the counts that are not 0, or that nothing was left to bring in.
-/// `following` says it was started to follow a `tag.dat` that marks nothing yet, which is what there is to say when
-/// nothing failed either.
+/// `following` says it was started to follow its `tag.dat`, which is what there is to say when it brought nothing in
+/// and nothing failed.
 pub(super) fn notice_words_for(report: &ImportReport, following: bool) -> SharedString {
     if following && brought(report) == 0 && not_marked(report) == 0 {
         return t!("Glint follows XYplorer: what you mark there shows here when Glint comes to the front");
