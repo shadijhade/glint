@@ -24,6 +24,10 @@ const MAX_COLS: usize = 200;
 const MAX_CELL: usize = 2000;
 /// .xls and .ods sheets are read whole, so not past this size.
 const MAX_WHOLE: u64 = 64 << 20;
+/// The most a zip-based workbook may expand to: the memory a document gets in its worker process
+/// (`doctext::worker`). A few MB of zip can hold gigabytes, so the declared sizes are checked before
+/// the reader loads any of it.
+const MAX_UNPACKED: u64 = 1 << 30;
 
 /// Why a spreadsheet couldn't be read, said in the interface's language with the reader's words in it as it gives
 /// them.
@@ -38,6 +42,12 @@ pub enum Error {
         said(english!("This workbook is over {size} MB, too big to preview: open it to read it."), &[("size", &(MAX_WHOLE >> 20).to_string())])
     )]
     TooBig,
+    /// The workbook expands to more than [`MAX_UNPACKED`].
+    #[error(
+        "{}",
+        said(english!("This workbook expands to more than {size} MB, too big to preview: open it to read it."), &[("size", &(MAX_UNPACKED >> 20).to_string())])
+    )]
+    TooLarge,
     /// Every sheet is hidden or there are none.
     #[error("{}", said(english!("This workbook has no sheet to show."), &[]))]
     NoSheet,
@@ -408,20 +418,29 @@ impl Book {
     /// When the file is too big for its format, can't be opened, or isn't the format its extension says.
     fn open(path: &Path, ext: &str) -> Result<Book, Error> {
         let file = || File::open(path).map(BufReader::new);
-        // .xls and .ods are read whole.
+        // Every workbook is capped by its size on disk, and the zip-based ones by what they declare inside.
         let small = || match std::fs::metadata(path) {
             Ok(m) if m.len() > MAX_WHOLE => Err(Error::TooBig),
             _ => Ok(()),
         };
         Ok(match ext {
-            "xlsx" | "xlsm" | "xltx" | "xltm" | "xlam" => Book::Xlsx(Xlsx::new(file()?).map_err(Error::Xlsx)?),
-            "xlsb" => Book::Xlsb(Xlsb::new(file()?).map_err(Error::Xlsb)?),
+            "xlsx" | "xlsm" | "xltx" | "xltm" | "xlam" => {
+                small()?;
+                within_unpacked(path)?;
+                Book::Xlsx(Xlsx::new(file()?).map_err(Error::Xlsx)?)
+            }
+            "xlsb" => {
+                small()?;
+                within_unpacked(path)?;
+                Book::Xlsb(Xlsb::new(file()?).map_err(Error::Xlsb)?)
+            }
             "xls" | "xla" | "xlt" => {
                 small()?;
                 Book::Xls(Xls::new(file()?).map_err(Error::Xls)?)
             }
             "ods" => {
                 small()?;
+                within_unpacked(path)?;
                 Book::Ods(Ods::new(file()?).map_err(Error::Ods)?)
             }
             other => return Err(Error::NotASpreadsheet(other.to_string())),
@@ -495,6 +514,32 @@ impl Book {
             Book::Ods(b) => whole!(b, Error::Ods),
         })
     }
+}
+
+/// Refuses a zip-based workbook whose entries declare more than [`MAX_UNPACKED`] bytes between them, before
+/// any of it is read. A file that isn't a zip is left for the reader to refuse in its own words.
+///
+/// # Errors
+///
+/// [`Error::TooLarge`] when the declared sizes add up past the cap.
+fn within_unpacked(path: &Path) -> Result<(), Error> {
+    let Ok(file) = File::open(path) else {
+        return Ok(());
+    };
+    let Ok(mut archive) = zip::ZipArchive::new(file) else {
+        return Ok(());
+    };
+    let mut total = 0u64;
+    for index in 0..archive.len() {
+        let Ok(entry) = archive.by_index_raw(index) else {
+            continue;
+        };
+        total = total.saturating_add(entry.size());
+        if total > MAX_UNPACKED {
+            return Err(Error::TooLarge);
+        }
+    }
+    Ok(())
 }
 
 /// A sheet's table (the first one not hidden, unless `sheet` says which) and the workbook's sheet names.
@@ -594,6 +639,32 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A workbook whose entries say they expand past the cap is refused before the reader loads any of it:
+    /// a few MB of zip can hold gigabytes.
+    #[test]
+    fn a_workbook_that_expands_too_far_is_refused_before_it_is_read() {
+        use std::io::Write;
+        let dir = std::env::temp_dir().join(format!("glint-sheet-bomb-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("bomb.xlsx");
+        let mut zip = zip::ZipWriter::new(File::create(&path).unwrap());
+        zip.start_file("xl/sharedStrings.xml", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        zip.write_all(b"<sst/>").unwrap();
+        zip.finish().unwrap();
+        // Both size fields say the entry expands to 2 GB, as a bomb's do.
+        let mut bytes = std::fs::read(&path).unwrap();
+        let declared = 2u32 << 30;
+        let local = bytes.windows(4).position(|w| w == b"PK\x03\x04").unwrap();
+        let central = bytes.windows(4).position(|w| w == b"PK\x01\x02").unwrap();
+        bytes[local + 22..local + 26].copy_from_slice(&declared.to_le_bytes());
+        bytes[central + 24..central + 28].copy_from_slice(&declared.to_le_bytes());
+        std::fs::write(&path, &bytes).unwrap();
+        assert!(matches!(Book::open(&path, "xlsx"), Err(Error::TooLarge)));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn makes_a_header_of_a_first_row_of_text() {
         let mut grid = Grid::new((0, 0), MAX_ROWS);
@@ -655,6 +726,7 @@ mod tests {
             [
                 Error::NotASpreadsheet("txt".into()),
                 Error::TooBig,
+                Error::TooLarge,
                 Error::NoSheet,
                 Error::Xlsx(XlsxError::FileNotFound("xl/workbook.xml".into())),
             ]
