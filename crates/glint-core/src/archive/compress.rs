@@ -553,6 +553,11 @@ fn tar_into(items: &[Item], skipped: &mut Vec<Skipped>, pipe: Pipe, tally: &Tall
             let meta = fs::metadata(&item.path).map_err(unread)?;
             let mut header = tar::Header::new_gnu();
             header.set_metadata_in_mode(&meta, tar::HeaderMode::Deterministic);
+            // Gathered as a folder, so it goes in as one, as in a zip and a 7z. A file that has taken its name since
+            // would put its length in the header with no bytes after it, which leaves every entry after it unreadable.
+            header.set_entry_type(tar::EntryType::Directory);
+            header.set_mode(0o755);
+            header.set_size(0);
             tar.append_data(&mut header, name, std::io::empty())?;
             continue;
         }
@@ -1102,6 +1107,35 @@ mod tests {
             Err(Error::Read { path, .. }) => assert_eq!(path, folder),
             other => panic!("{other:?}"),
         }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Bug: a folder gathered for a tar that a file replaced before the tar took it in went in with that file's
+    /// length in its header and no bytes after it, which left the entries after it unreadable.
+    #[test]
+    fn a_folder_a_file_replaced_before_a_tar_takes_it_in_goes_in_as_a_folder() {
+        let dir = scratch("replaced");
+        let (folder, after) = (dir.join("folder"), dir.join("after.txt"));
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(&after, b"after").unwrap();
+        let (items, mut skipped) = items_of(&[folder.clone(), after]);
+        fs::remove_dir_all(&folder).unwrap();
+        fs::write(&folder, [b'f'; 600]).unwrap();
+        let cancel = AtomicBool::new(false);
+        let tally = Tally::new(0, &cancel, &|_, _| {});
+        let (tx, rx) = std::sync::mpsc::sync_channel(256);
+        tar_into(&items, &mut skipped, Pipe(tx), &tally).unwrap();
+        let tarred: Vec<u8> = rx.try_iter().flatten().collect();
+        assert_eq!(
+            tar_entries(&tarred),
+            [
+                ("folder".to_string(), Vec::new()),
+                ("after.txt".to_string(), b"after".to_vec())
+            ]
+        );
+        let mut archive = tar::Archive::new(tarred.as_slice());
+        let first = archive.entries().unwrap().next().unwrap().unwrap();
+        assert_eq!(first.header().entry_type(), tar::EntryType::Directory);
         fs::remove_dir_all(&dir).unwrap();
     }
 
