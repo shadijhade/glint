@@ -338,6 +338,37 @@ fn rows_are_filtered_by_any_cell_and_sorted_by_value_or_by_language() {
     );
 }
 
+/// In a column of numbers, every number comes before any text. Text that starts with a digit ("5x") can be there past
+/// the first hundred rows, which are all core reads to call a column one of numbers, and the order stays total.
+#[test]
+fn a_column_of_numbers_with_text_in_it_sorts_its_numbers_first() {
+    let table = table_of(&[("size", ColumnKind::Number)], &[&["5x"], &["999"], &["1e3"]]);
+    assert_eq!(shown_rows(&table, "", Some((0, false))), [1, 2, 0]);
+    assert_eq!(shown_rows(&table, "", Some((0, true))), [0, 2, 1]);
+    let cells: Vec<String> = (0..400)
+        .map(|i| match i % 3 {
+            0 => format!("{}x", i % 10),
+            1 => format!("{}", 900 + i),
+            _ => format!("{}e3", i % 7),
+        })
+        .collect();
+    let rows: Vec<Vec<&str>> = cells.iter().map(|cell| vec![cell.as_str()]).collect();
+    let rows: Vec<&[&str]> = rows.iter().map(Vec::as_slice).collect();
+    let big = table_of(&[("size", ColumnKind::Number)], &rows);
+    let sorted: Vec<&str> = shown_rows(&big, "", Some((0, false)))
+        .into_iter()
+        .map(|i| cells[i].as_str())
+        .collect();
+    let numbers = sorted.iter().take_while(|cell| cell.parse::<f64>().is_ok()).count();
+    assert_eq!(numbers, 400 - 134, "every number before any text");
+    let values: Vec<f64> = sorted[..numbers].iter().filter_map(|cell| cell.parse().ok()).collect();
+    assert!(values.is_sorted(), "the numbers by value");
+    assert!(
+        sorted[numbers..].is_sorted_by(|a, b| glint_model::collate::compare_base_numeric(a, b).is_le()),
+        "then the text in the language's order"
+    );
+}
+
 #[gpui_kit::test]
 fn the_tree_shows_the_values_and_opens_and_closes_by_click_and_key(cx: &mut TestAppContext) {
     let _guard = testing::lock();

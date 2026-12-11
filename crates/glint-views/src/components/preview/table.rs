@@ -5,6 +5,7 @@ use crate::kit::prelude::*;
 use crate::theme::Tailwind;
 use crate::{t, theme};
 use glint_core::data_lens::{ColumnKind, TablePreview};
+use std::cmp::Ordering;
 use std::sync::Arc;
 
 /// The number a cell reads as: zero for an empty or blank one, none for text that isn't a number.
@@ -17,7 +18,9 @@ fn cell_number(text: &str) -> Option<f64> {
 }
 
 /// The rows of a table to show, as indices: the ones with `query` in a cell (any case), sorted by a column when one is
-/// chosen: numbers by value in a column of numbers, anything else in the user's language with digits read as numbers.
+/// chosen. In a column of numbers, the numbers come first by value and any text after them. Core calls a column one of
+/// numbers from its first hundred rows, so text can follow. Anything else is sorted in the user's language with digits
+/// read as numbers.
 pub(super) fn shown_rows(table: &TablePreview, query: &str, sort: Option<(usize, bool)>) -> Vec<usize> {
     let q = query.trim().to_lowercase();
     let mut rows: Vec<usize> = (0..table.rows.len())
@@ -26,10 +29,19 @@ pub(super) fn shown_rows(table: &TablePreview, query: &str, sort: Option<(usize,
     if let Some((column, descending)) = sort {
         let numeric = table.columns.get(column).is_some_and(|c| c.kind == ColumnKind::Number);
         let cell = |row: usize| table.rows[row].get(column).map_or("", String::as_str);
+        let text = |a: usize, b: usize| glint_model::collate::compare_base_numeric(cell(a), cell(b));
         rows.sort_by(|&a, &b| {
-            let ordering = match (numeric, cell_number(cell(a)), cell_number(cell(b))) {
-                (true, Some(x), Some(y)) => x.partial_cmp(&y).unwrap_or(std::cmp::Ordering::Equal),
-                _ => glint_model::collate::compare_base_numeric(cell(a), cell(b)),
+            // Numbers apart from text, as comparing a number with text by the language ("1e3" before "5x" before
+            // "999") would make a cycle with the numbers' own order.
+            let ordering = if numeric {
+                match (cell_number(cell(a)), cell_number(cell(b))) {
+                    (Some(x), Some(y)) => x.total_cmp(&y),
+                    (Some(_), None) => Ordering::Less,
+                    (None, Some(_)) => Ordering::Greater,
+                    (None, None) => text(a, b),
+                }
+            } else {
+                text(a, b)
             };
             if descending { ordering.reverse() } else { ordering }
         });
