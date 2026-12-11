@@ -211,31 +211,58 @@ fn stamp(meta: &Metadata) -> i64 {
         .unwrap_or(0)
 }
 
-/// `xyplorer.json`, read whole as it is Glint's own. None when the file isn't this Glint's to write: a later Glint's,
-/// or one that couldn't be read. A file that is read but doesn't parse is moved aside to `xyplorer.json.bad`, which
-/// keeps what it held, and the memory starts empty.
-fn load(data: &Path) -> Option<Memory> {
+/// Why Glint couldn't use what `xyplorer.json` remembered of earlier imports.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Forgot {
+    /// It couldn't be read.
+    Unreadable,
+    /// It didn't parse, and was moved to `xyplorer.json.bad`.
+    MovedAside,
+    /// It didn't parse, and couldn't be moved aside.
+    Kept,
+}
+
+/// What reading `xyplorer.json` gave.
+struct Loaded {
+    /// The memory, when this Glint may use it: None for a later Glint's, or one that couldn't be read.
+    memory: Option<Memory>,
+    /// Why there is no memory to use, when it is the person's to know.
+    forgot: Option<Forgot>,
+}
+
+/// `xyplorer.json`, read whole as it is Glint's own. A file that is read but doesn't parse is moved aside to
+/// `xyplorer.json.bad`, which keeps what it held, and the memory starts empty.
+fn load(data: &Path) -> Loaded {
+    let no_memory = |forgot| Loaded { memory: None, forgot };
     let path = data.join("xyplorer.json");
     let bytes = match std::fs::read(&path) {
         Ok(bytes) => bytes,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Some(Memory::default()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Loaded {
+                memory: Some(Memory::default()),
+                forgot: None,
+            };
+        }
         Err(error) => {
             crate::crash::note(format_args!("couldn't read {}: {error}", path.display()));
-            return None;
+            return no_memory(Some(Forgot::Unreadable));
         }
     };
     let error = match serde_json::from_slice::<Memory>(&bytes) {
         Ok(memory) => {
-            return (memory.version <= MEMORY_VERSION).then_some(Memory {
-                version: MEMORY_VERSION,
-                ..memory
-            });
+            return Loaded {
+                memory: (memory.version <= MEMORY_VERSION).then_some(Memory {
+                    version: MEMORY_VERSION,
+                    ..memory
+                }),
+                forgot: None,
+            };
         }
         Err(error) => error,
     };
     // A later version may have changed what a field holds, so a file that doesn't parse may still be a later Glint's.
     if serde_json::from_slice::<Version>(&bytes).is_ok_and(|v| v.version > MEMORY_VERSION) {
-        return None;
+        return no_memory(None);
     }
     let aside = data.join("xyplorer.json.bad");
     match std::fs::rename(&path, &aside) {
@@ -245,14 +272,17 @@ fn load(data: &Path) -> Option<Memory> {
                 path.display(),
                 aside.display()
             ));
-            Some(Memory::default())
+            Loaded {
+                memory: Some(Memory::default()),
+                forgot: Some(Forgot::MovedAside),
+            }
         }
         Err(moved) => {
             crate::crash::note(format_args!(
                 "{} doesn't parse ({error}) and couldn't be moved aside: {moved}",
                 path.display()
             ));
-            None
+            no_memory(Some(Forgot::Kept))
         }
     }
 }
@@ -960,7 +990,12 @@ fn import_in(
     w: &World<'_>,
 ) -> ImportReport {
     // Without a memory this Glint may write, the import runs as one that has never run, and nothing is remembered.
-    let mut memory = data.and_then(|d| Some((d, load(d)?)));
+    let mut forgot = None;
+    let mut memory = data.and_then(|d| {
+        let loaded = load(d);
+        forgot = loaded.forgot;
+        Some((d, loaded.memory?))
+    });
     let known = memory
         .as_ref()
         .and_then(|(_, memory)| memory.sources.get(&path_key(&plan.source)))
@@ -971,6 +1006,7 @@ fn import_in(
         remember(memory, plan, &mut done);
         save(d, memory);
     }
+    done.report.forgot = forgot;
     done.report
 }
 
@@ -1071,7 +1107,7 @@ fn take_back_capped(
         return Err(TakeBackError::NotAJournal);
     }
     let part = journal::read(journal, max).map_err(TakeBackError::Unreadable)?;
-    let mut memory = load(data);
+    let mut memory = load(data).memory;
     let source = part
         .head
         .as_deref()
@@ -1184,7 +1220,7 @@ fn holds_what_it_got(line: &Line, now: &Marks, labels: &[Label], remembered: Opt
 /// The XYplorer file to follow if it changed since it was read (one `stat`), and the options to plan it again
 /// with: the newest source that was brought in, when its date or size isn't what is remembered.
 fn changed_source(data: &Path) -> Option<(String, ImportOptions)> {
-    let memory = load(data)?;
+    let memory = load(data).memory?;
     let s = memory.sources.values().filter(|s| s.xy).max_by_key(|s| s.at)?;
     let meta = std::fs::metadata(&s.path).ok()?;
     if stamp(&meta) == s.modified && meta.len() == s.size {
@@ -1227,7 +1263,7 @@ pub async fn follow_with(have: Vec<Label>) -> Result<Option<Followed>, PlanError
 /// What following does with a plan that was just made of the source: the items new or changed since are applied,
 /// and what is remembered whose line is gone loses its marks where they are still what the source gave.
 fn follow_plan(plan: &ImportPlan, data: &Path, w: &World<'_>) -> Option<Followed> {
-    let mut memory = load(data)?;
+    let mut memory = load(data).memory?;
     let known = memory
         .sources
         .get(&path_key(&plan.source))
@@ -1304,7 +1340,7 @@ mod tests {
 
     /// The `xyplorer.json` in `data`, which this Glint may write.
     fn memory(data: &Path) -> Memory {
-        load(data).expect("a memory this Glint may write")
+        load(data).memory.expect("a memory this Glint may write")
     }
 
     /// A folder of the test's own: files, Glint's data folder, and a ledger of its own.
@@ -2577,12 +2613,13 @@ mod tests {
     }
 
     /// A memory that doesn't parse is moved aside, and the memory starts empty. It read as empty and the next save
-    /// wrote over it, so what it held was lost without a word.
+    /// wrote over it, so what it held was lost without a word. The report says it too, so the notice can.
     #[test]
     fn a_damaged_memory_is_moved_aside_and_the_memory_starts_empty() {
         let r = Rig::new("damaged");
         std::fs::write(r.data.join("xyplorer.json"), b"{{ not json").unwrap();
-        r.import(&plan("C:\\xy\\tag.dat", vec![]));
+        let report = r.import(&plan("C:\\xy\\tag.dat", vec![]));
+        assert_eq!(report.forgot, Some(Forgot::MovedAside));
         assert_eq!(std::fs::read(r.data.join("xyplorer.json.bad")).unwrap(), b"{{ not json");
         let sources = memory(&r.data).sources;
         assert!(sources.contains_key(&path_key("c:\\XY\\tag.dat")));
@@ -2604,14 +2641,15 @@ mod tests {
             let report = r.import(&plan("C:\\xy\\tag.dat", vec![here(&a, marked("Red"))]));
             assert_eq!(report.items, [(a.clone(), Became::Marked)], "the import still runs");
             assert_eq!(std::fs::read_to_string(r.data.join("xyplorer.json")).unwrap(), text);
-            assert!(load(&r.data).is_none());
+            assert!(load(&r.data).memory.is_none());
             assert!(changed_source(&r.data).is_none());
             work(vec![(a.clone(), Change::Put(Marks::default()))], &r.w());
         }
         assert!(!r.data.join("xyplorer.json.bad").exists());
     }
 
-    /// A memory that can't be read is never written over. It read as empty, and the next save wrote over it.
+    /// A memory that can't be read is never written over. It read as empty, and the next save wrote over it. The
+    /// report says why it wasn't used.
     #[test]
     fn a_memory_that_cannot_be_read_is_never_written_over() {
         let r = Rig::new("unread-memory");
@@ -2619,8 +2657,9 @@ mod tests {
         let text = "{\"sources\":{\"c:\\\\xy\\\\tag.dat\":{\"path\":\"C:\\\\xy\\\\tag.dat\"}}}";
         std::fs::write(&file, text).unwrap();
         crate::testing::icacls(&file, &["/deny", "*S-1-1-0:(RD)"]);
-        r.import(&plan("C:\\xy\\other.dat", vec![]));
+        let report = r.import(&plan("C:\\xy\\other.dat", vec![]));
         crate::testing::icacls(&file, &["/remove:d", "*S-1-1-0"]);
+        assert_eq!(report.forgot, Some(Forgot::Unreadable));
         assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
     }
 

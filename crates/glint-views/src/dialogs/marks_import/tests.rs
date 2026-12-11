@@ -14,6 +14,7 @@ use crate::testing::{self, Host};
 use crate::{explorer, i18n, state};
 use glint_core::host::ipc::Channel;
 use glint_core::marks::Planned;
+use glint_core::marks::apply::Forgot;
 use glint_core::marks::apply::apply_labels;
 use glint_core::marks::import::{Became, Has};
 use glint_core::marks::{At, ImportOptions, ImportPlan, ImportReport, LabelPlan, Progress};
@@ -626,6 +627,36 @@ fn the_notice_counts_the_items_that_couldnt_be_marked() {
     };
     assert_eq!(notice_words(&failed), "2 couldn't be marked");
     assert_eq!(notice_words_for(&failed, true), "2 couldn't be marked");
+}
+
+/// What Glint couldn't use of what it remembered of earlier imports is said with the notice, so the person knows
+/// this import brought in everything the source has. It was only noted in the crash log.
+#[test]
+fn the_notice_says_when_what_glint_remembered_couldnt_be_used() {
+    let damaged = ImportReport {
+        marked: 2,
+        forgot: Some(Forgot::MovedAside),
+        ..ImportReport::default()
+    };
+    assert_eq!(
+        notice_words_for(&damaged, false),
+        "Marked 2 \u{b7} What Glint remembered of earlier imports was damaged, so this one brings in everything the \
+         source has"
+    );
+    let unreadable = ImportReport {
+        forgot: Some(Forgot::Unreadable),
+        ..ImportReport::default()
+    };
+    assert_eq!(
+        notice_words_for(&unreadable, false),
+        "Glint couldn't read what it remembered of earlier imports, so this one brings in everything the source has"
+    );
+    // Following says what it is and what it couldn't remember.
+    assert_eq!(
+        notice_words_for(&unreadable, true),
+        "Glint follows XYplorer: what you mark there shows here when Glint comes to the front \u{b7} Glint couldn't \
+         read what it remembered of earlier imports, so this one brings in everything the source has"
+    );
 }
 
 /// The notice is a warning when some items couldn't be marked and an error when nothing else came in.

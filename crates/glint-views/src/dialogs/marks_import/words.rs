@@ -2,6 +2,7 @@
 
 use crate::kit::prelude::*;
 use crate::t;
+use glint_core::marks::apply::Forgot;
 use glint_core::marks::import::{Became, Has};
 use glint_core::marks::{At, ImportPlan, ImportReport, LabelPlan};
 use glint_model::format::format_count;
@@ -208,12 +209,35 @@ pub(super) fn ended_words(report: &ImportReport, following: bool) -> (Option<Sha
 
 /// What the notice says when an import ends: the counts that are not 0, or that nothing was left to bring in.
 /// `following` says it was started to follow its `tag.dat`, which is what there is to say when it brought nothing in
-/// and nothing failed.
+/// and nothing failed. What Glint couldn't remember of earlier imports is said after it, or alone when there is
+/// nothing else to say.
 pub(super) fn notice_words_for(report: &ImportReport, following: bool) -> SharedString {
-    if following && brought(report) == 0 && not_marked(report) == 0 {
-        return t!("Glint follows XYplorer: what you mark there shows here when Glint comes to the front");
+    let nothing = brought(report) == 0 && not_marked(report) == 0;
+    let words: SharedString = if following && nothing {
+        t!("Glint follows XYplorer: what you mark there shows here when Glint comes to the front")
+    } else {
+        notice_words(report)
+    };
+    match report.forgot {
+        Some(forgot) if nothing && !following => forgot_words(forgot),
+        Some(forgot) => crate::i18n::join(&[words, forgot_words(forgot)], crate::i18n::Separator::Dot).into(),
+        None => words,
     }
-    notice_words(report)
+}
+
+/// What to say when Glint couldn't use what it remembered of earlier imports: this one brings in everything the
+/// source has, as if it had never run.
+fn forgot_words(forgot: Forgot) -> SharedString {
+    match forgot {
+        Forgot::Unreadable => {
+            t!(
+                "Glint couldn't read what it remembered of earlier imports, so this one brings in everything the source has"
+            )
+        }
+        Forgot::MovedAside | Forgot::Kept => {
+            t!("What Glint remembered of earlier imports was damaged, so this one brings in everything the source has")
+        }
+    }
 }
 
 /// [`notice_words_for`] an import that follows nothing new.

@@ -3,6 +3,7 @@
 //! it went), plan what each gets, then apply in batches with the befores in a journal and one Undo step.
 //! XYplorer's files are only read.
 
+use super::apply::Forgot;
 use super::xy_find;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
@@ -164,6 +165,9 @@ pub struct ImportReport {
     pub items: Vec<(String, Became)>,
     /// The journal of befores in Glint's data folder (`imports\<time>.jsonl`), when one was written.
     pub journal: Option<String>,
+    /// Why what Glint remembered of earlier imports couldn't be used, when it couldn't: the import then runs as
+    /// one that has never run.
+    pub forgot: Option<Forgot>,
 }
 
 impl ImportReport {
