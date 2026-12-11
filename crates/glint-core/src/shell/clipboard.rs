@@ -204,8 +204,14 @@ pub(super) fn dib_pixels_at(dib: &[u8]) -> Option<usize> {
     let header = u32_at(0)? as usize;
     let (width, height) = (u32_at(4)?.cast_signed(), u32_at(8)?.cast_signed());
     let (bits, compression, used) = (u16_at(14)?, u32_at(16)?, u32_at(32)? as usize);
-    let image = (width.unsigned_abs() as usize * bits as usize).div_ceil(32) * 4 * height.unsigned_abs() as usize;
-    let repeated = header >= 108 && dib.get(header..header + 12) == dib.get(40..52) && dib.len() >= header + 12 + image;
+    let image = (width.unsigned_abs() as usize)
+        .checked_mul(bits as usize)?
+        .div_ceil(32)
+        .checked_mul(4)?
+        .checked_mul(height.unsigned_abs() as usize)?;
+    let repeated = header >= 108
+        && dib.get(header..header + 12) == dib.get(40..52)
+        && dib.len() >= header.saturating_add(12).saturating_add(image);
     let masks = if compression == 3 && (header == 40 || repeated) {
         12
     } else {

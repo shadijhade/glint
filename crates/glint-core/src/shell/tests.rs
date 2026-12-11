@@ -81,6 +81,17 @@ fn makes_pngs_of_bitmaps() {
 }
 
 #[test]
+fn a_header_with_huge_dimensions_is_refused_not_overflowed() {
+    // A header another process wrote: any width, height and bit count, which multiply past usize.
+    let mut huge = vec![0u8; 40];
+    huge[0..4].copy_from_slice(&40u32.to_le_bytes());
+    huge[4..8].copy_from_slice(&i32::MAX.to_le_bytes());
+    huge[8..12].copy_from_slice(&i32::MAX.to_le_bytes());
+    huge[14..16].copy_from_slice(&64u16.to_le_bytes());
+    assert_eq!(dib_pixels_at(&huge), None);
+}
+
+#[test]
 fn quarter_turns_go_round() {
     use imp::pictures::orientation_after;
     for start in 1..=8 {
