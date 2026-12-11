@@ -4,13 +4,20 @@
 use crate::window::Hwnd;
 use std::marker::PhantomData;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::System::Memory::{
+    MEM_COMMIT, MEMORY_BASIC_INFORMATION, PAGE_EXECUTE_READ, PAGE_EXECUTE_READWRITE, PAGE_EXECUTE_WRITECOPY,
+    PAGE_GUARD, PAGE_NOACCESS, PAGE_READONLY, PAGE_READWRITE, PAGE_WRITECOPY, VirtualQuery,
+};
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{WM_NCDESTROY, WM_SETTINGCHANGE};
-use windows::core::PCWSTR;
 
 /// The subclass's id among a window's subclasses. Each [`Subclass`] type has a procedure of its own, which already
 /// tells them apart.
 const ID: usize = 0;
+
+/// The most UTF-16 units read from the name of a setting area. Windows' own names, such as `ImmersiveColorSet`,
+/// are far shorter.
+const LONGEST_AREA: usize = 64;
 
 /// What a subclass does with the messages of the windows it is on. A subclass is a type, not a value, and keeps any
 /// state it needs in a static or a thread local. A panic in either method ends the process, as it can't unwind through
@@ -58,16 +65,62 @@ impl Message {
 
     /// For `WM_SETTINGCHANGE`, the name of the area whose settings changed, such as `ImmersiveColorSet`, when the
     /// sender gave one.
+    ///
+    /// The name is only read from a message whose WPARAM is zero, which is how Windows sends an area's name, and at
+    /// most [`LONGEST_AREA`] units from memory that is readable in this process. Any process can send the message
+    /// with any LPARAM, and for `SPI_SETWORKAREA` it points to a `RECT`, not text.
     #[must_use]
     pub fn setting_area(&self) -> Option<String> {
-        if self.id != WM_SETTINGCHANGE || self.lparam == 0 {
+        if self.id != WM_SETTINGCHANGE || self.wparam != 0 || self.lparam == 0 {
             return None;
         }
-        let text = PCWSTR(std::ptr::with_exposed_provenance(self.lparam.cast_unsigned()));
-        // SAFETY: the message came to the subclass procedure, which is still running, and a non-zero LPARAM of
-        // WM_SETTINGCHANGE is a NUL-terminated string that stays valid for the call.
-        unsafe { text.to_string() }.ok()
+        let mut text = Vec::new();
+        let mut at = std::ptr::with_exposed_provenance::<u16>(self.lparam.cast_unsigned());
+        while text.len() < LONGEST_AREA {
+            let take = readable_units(at)?.min(LONGEST_AREA - text.len());
+            for index in 0..take {
+                // SAFETY: `readable_units` found the `take` units from `at` in this process's committed, readable,
+                // non-guard memory. Another thread of this process could free them in between, which no check can
+                // rule out, but the read stays inside the range that was found.
+                let unit = unsafe { std::ptr::read_volatile(at.add(index)) };
+                if unit == 0 {
+                    return String::from_utf16(&text).ok();
+                }
+                text.push(unit);
+            }
+            at = at.wrapping_add(take);
+        }
+        None
     }
+}
+
+/// How many UTF-16 units from `at` can be read before the end of their memory region, or `None` when `at` is not in
+/// memory this process can read.
+fn readable_units(at: *const u16) -> Option<usize> {
+    let mut info = MEMORY_BASIC_INFORMATION::default();
+    // SAFETY: `info` is a local of the size passed, which the call fills.
+    let written = unsafe { VirtualQuery(Some(at.cast()), &raw mut info, size_of::<MEMORY_BASIC_INFORMATION>()) };
+    if written == 0 || info.State != MEM_COMMIT {
+        return None;
+    }
+    let protection = info.Protect.0;
+    let readable = protection
+        & (PAGE_READONLY.0
+            | PAGE_READWRITE.0
+            | PAGE_WRITECOPY.0
+            | PAGE_EXECUTE_READ.0
+            | PAGE_EXECUTE_READWRITE.0
+            | PAGE_EXECUTE_WRITECOPY.0);
+    if readable == 0 || protection & (PAGE_GUARD.0 | PAGE_NOACCESS.0) != 0 {
+        return None;
+    }
+    let start = at as usize;
+    let base = info.BaseAddress as usize;
+    let end = base.checked_add(info.RegionSize)?;
+    if start < base || start >= end {
+        return None;
+    }
+    Some((end - start) / size_of::<u16>())
 }
 
 /// The window's own handling of a message, for the subclass to hand the message on to, at most once.
@@ -162,6 +215,7 @@ mod tests {
     use super::*;
     use crate::message::{AppMessage, Procedure, Window};
     use std::cell::{Cell, RefCell};
+    use windows::Win32::UI::WindowsAndMessaging::SPI_SETWORKAREA;
 
     const ADD: AppMessage = AppMessage::app(1);
     const ANSWERED: AppMessage = AppMessage::app(2);
@@ -239,6 +293,47 @@ mod tests {
             .expect("the other thread");
         assert!(!added);
         assert_eq!(window.send(ADD, 20, 1), 21, "the window is as it was");
+    }
+
+    /// A work area change carries a `RECT` in LPARAM, whose eight units can hold no zero, so it must not be read as
+    /// text.
+    #[test]
+    fn a_work_area_change_is_not_read_as_text() {
+        // Four edges of 0x00010001: eight units, none of them a zero, then a zero within the buffer.
+        let mut rect = [0x0001u16; 16];
+        rect[8] = 0;
+        let change = Message {
+            id: WM_SETTINGCHANGE,
+            wparam: usize::try_from(SPI_SETWORKAREA.0).expect("a small number"),
+            lparam: rect.as_ptr().expose_provenance().cast_signed(),
+        };
+        assert_eq!(change.setting_area(), None);
+    }
+
+    /// A name can't run on past the longest real one: the read stops at the bound and gives nothing when there is no
+    /// zero within it.
+    #[test]
+    fn a_setting_area_without_an_end_is_not_read_past_the_bound() {
+        let mut area = [u16::from(b'x'); 164];
+        area[100] = 0;
+        let change = Message {
+            id: WM_SETTINGCHANGE,
+            wparam: 0,
+            lparam: area.as_ptr().expose_provenance().cast_signed(),
+        };
+        assert_eq!(change.setting_area(), None);
+    }
+
+    /// Any process can send `WM_SETTINGCHANGE` with any LPARAM, so an address that isn't readable must give nothing
+    /// rather than be read.
+    #[test]
+    fn a_setting_area_at_an_unreadable_address_is_none() {
+        let change = Message {
+            id: WM_SETTINGCHANGE,
+            wparam: 0,
+            lparam: 1,
+        };
+        assert_eq!(change.setting_area(), None);
     }
 
     #[test]
