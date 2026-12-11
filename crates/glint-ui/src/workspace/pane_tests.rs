@@ -32,33 +32,43 @@ fn open_workspace(cx: &mut TestAppContext) -> (VisualTestContext, Entity<Workspa
     (visual, workspace)
 }
 
+/// How many subscriptions the window holds itself.
+#[expect(
+    clippy::used_underscore_binding,
+    reason = "the field is held for its subscriptions' Drop, and the test counts them"
+)]
+fn held(visual: &VisualTestContext, workspace: &Entity<Workspace>) -> usize {
+    workspace.read_with(visual, |workspace, _| workspace._subscriptions.len())
+}
+
 /// Each time dual view opens it makes the second pane's views and their subscriptions: closing it must let both go,
 /// or every toggle would keep another set of dead subscriptions for the window's life.
 #[gpui_kit::test]
 fn the_second_panes_subscriptions_go_with_its_views(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, workspace) = open_workspace(cx);
-    let held = |visual: &VisualTestContext| {
-        workspace.read_with(visual, |workspace, _| {
-            workspace.panes[1].as_ref().map_or(0, |pane| pane.subscriptions.len())
-        })
-    };
-    let mut first = None;
+    let before = held(&visual, &workspace);
     for round in 0..2 {
         visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
         visual.run_until_parked();
-        let count = held(&visual);
-        assert!(count > 0, "round {round}: the second pane holds its subscriptions");
-        let expected = *first.get_or_insert(count);
-        assert_eq!(
-            count, expected,
-            "round {round}: a reopened pane holds the same set, not more"
+        assert!(
+            workspace.read_with(&visual, |workspace, _| {
+                workspace.panes[1]
+                    .as_ref()
+                    .is_some_and(|pane| !pane.subscriptions.is_empty())
+            }),
+            "round {round}: dual view made the second pane, which holds its subscriptions"
         );
         visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
         visual.run_until_parked();
         assert!(
             workspace.read_with(&visual, |workspace, _| workspace.panes[1].is_none()),
             "round {round}: closing dual view let the second pane go"
+        );
+        assert_eq!(
+            held(&visual, &workspace),
+            before,
+            "round {round}: the window kept nothing of the dropped pane"
         );
     }
 }
