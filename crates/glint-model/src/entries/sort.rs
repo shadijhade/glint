@@ -3,6 +3,7 @@
 use super::{FileEntry, MediaFacts};
 use crate::collate::sort_key;
 use crate::marks::{Label, Marks, shown};
+use crate::natural::trim_zeros;
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::cmp::Ordering;
@@ -82,11 +83,6 @@ pub fn natural_compare(a: &str, b: &str) -> Ordering {
         }
     }
     (a.len() - i).cmp(&(b.len() - j))
-}
-
-pub(super) fn trim_zeros(digits: &[u8]) -> &[u8] {
-    let start = digits.iter().position(|&d| d != b'0').unwrap_or(digits.len());
-    digits.get(start..).unwrap_or(&[])
 }
 
 /// Names in natural order, ties by the name as written (code point order, as the core's sort does).

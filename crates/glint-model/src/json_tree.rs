@@ -10,6 +10,7 @@ use std::fmt::Write as _;
 use std::hash::BuildHasher;
 
 use crate::format::number_text;
+use crate::text::utf16_len;
 
 /// How deep the parser follows arrays and objects before it fails with an error instead of crashing.
 pub const MAX_DEPTH: usize = 512;
@@ -611,11 +612,6 @@ pub fn initially_open(values: &[JsonValue]) -> Vec<(String, usize)> {
         }
     }
     open
-}
-
-/// Length in UTF-16 code units, which is what JavaScript's `.length` counted.
-fn utf16_len(text: &str) -> usize {
-    text.chars().map(char::len_utf16).sum()
 }
 
 /// A value in one line, for a row: strings quoted, objects and arrays as their first few items.

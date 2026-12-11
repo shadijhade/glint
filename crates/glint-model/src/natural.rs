@@ -61,7 +61,8 @@ pub fn head(key: &[u8]) -> [u64; 4] {
     [word(0), word(1), word(2), word(3)]
 }
 
-fn trim_zeros(digits: &[u8]) -> &[u8] {
+/// `digits` without its leading zeros (empty when it is all zeros).
+pub(crate) fn trim_zeros(digits: &[u8]) -> &[u8] {
     let start = digits.iter().position(|&d| d != b'0').unwrap_or(digits.len());
     &digits[start..]
 }

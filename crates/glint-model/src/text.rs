@@ -291,7 +291,7 @@ fn expand_js_template(template: &str, input: &str, caps: &regex::Captures<'_>, p
 }
 
 /// Length of a string in UTF-16 code units, as JavaScript's `.length` counts it.
-fn js_len(text: &str) -> usize {
+pub(crate) fn utf16_len(text: &str) -> usize {
     text.chars().map(char::len_utf16).sum()
 }
 
@@ -379,7 +379,7 @@ pub fn segments(m: &RgMatch) -> Vec<Segment> {
 
     // Drop the indentation, and keep the first hit visible on a long line.
     let lead = parts[0].text.trim_start_matches(is_space).to_string();
-    parts[0].text = if parts.len() > 1 && js_len(&lead) > LONG_LEAD {
+    parts[0].text = if parts.len() > 1 && utf16_len(&lead) > LONG_LEAD {
         format!("…{}", js_slice_back(&lead, TAIL_KEEP))
     } else {
         lead

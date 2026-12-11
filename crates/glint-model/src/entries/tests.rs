@@ -1,7 +1,8 @@
 //! Tests of the entries module.
 
-use super::sort::{entry_itself, trim_zeros};
+use super::sort::entry_itself;
 use crate::marks::{Label, Marks};
+use crate::natural::trim_zeros;
 use chrono::{Local, TimeZone};
 use std::cmp::Ordering;
 use std::collections::HashMap;
