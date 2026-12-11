@@ -12,6 +12,8 @@
 mod chrome;
 mod commands;
 #[cfg(test)]
+mod pane_tests;
+#[cfg(test)]
 mod tests;
 
 use crate::components::address_bar::AddressBar;
@@ -135,6 +137,8 @@ struct PaneViews {
     bars: Entity<PaneBars>,
     /// The folder's name, large, with what is in it and a chip for each kind, at the top of the pane.
     head: Entity<PaneHead>,
+    /// What the pane's views tell the window, dropped with them: closing dual view lets them all go.
+    subscriptions: Vec<Subscription>,
 }
 
 /// A pane's README as last looked for, with the listing it was looked for in (Weak so `let_go` frees it off-thread).
@@ -195,7 +199,8 @@ pub(crate) struct Workspace {
     /// Files dragged over the window from File Explorer and other apps arrive here, as long as it lives
     /// (dropping it takes the window's drop target away). None in tests, which have no Windows window.
     _drop_target: Option<dragdrop::DropTarget>,
-    subscriptions: Vec<Subscription>,
+    /// What the window's own views tell it, held for as long as it lives: dropping a subscription ends it.
+    _subscriptions: Vec<Subscription>,
 }
 
 impl Workspace {
@@ -227,8 +232,7 @@ impl Workspace {
         let queue = cx.new(|cx| CopyQueue::new(window, cx));
         let menus = cx.new(MenuHost::new);
         let hop = cx.new(|cx| HopOverlay::new(window, cx));
-        let (first, first_subscriptions) = Self::build_pane(0, window, cx);
-        subscriptions.extend(first_subscriptions);
+        let first = Self::build_pane(0, window, cx);
         let command_bar = cx.new(|cx| CommandBar::new(window, cx));
         // In the dock the status bar's words are at the island's two sides: it leaves them room.
         command_bar.update(cx, |bar, cx| bar.set_side_room(DOCK_SIDE_ROOM, cx));
@@ -278,7 +282,7 @@ impl Workspace {
             dual_split_seen: Rc::new(Cell::new(state::settings(cx).dual_split)),
             dual_split_gen: 0,
             _drop_target: Self::take_drops(window, cx),
-            subscriptions,
+            _subscriptions: subscriptions,
         };
         // A session restored in dual-pane view shows the second pane from the first frame.
         if explorer::explorer(cx).read(cx).shown_panes().len() > 1 {
@@ -361,13 +365,13 @@ impl Workspace {
         }
     }
 
-    /// Pane `pane`'s views, and what the window hears from them.
-    fn build_pane(pane: usize, window: &mut Window, cx: &mut Context<Self>) -> (PaneViews, Vec<Subscription>) {
+    /// Pane `pane`'s views, with what the window hears from them.
+    fn build_pane(pane: usize, window: &mut Window, cx: &mut Context<Self>) -> PaneViews {
         let list = cx.new(|cx| FileList::new(pane, window, cx));
         let columns = cx.new(|cx| ColumnsView::new(pane, window, cx));
         // The Columns view draws the pane's own list between its two side columns.
         columns.update(cx, |columns, cx| columns.set_center(list.clone().into(), cx));
-        let views = PaneViews {
+        let mut views = PaneViews {
             list,
             grid: cx.new(|cx| FileGrid::new(pane, window, cx)),
             this_pc: cx.new(|cx| ThisPc::new(pane, window, cx)),
@@ -379,6 +383,7 @@ impl Workspace {
             compare: cx.new(|cx| CompareBar::new(pane, window, cx)),
             bars: cx.new(|cx| PaneBars::new(pane, window, cx)),
             head: cx.new(|cx| PaneHead::new(pane, window, cx)),
+            subscriptions: Vec::new(),
         };
         // Where the pane draws an item, for what opens out of one (Quick Look).
         let (list, grid, this_pc) = (views.list.clone(), views.grid.clone(), views.this_pc.clone());
@@ -392,36 +397,39 @@ impl Workspace {
                 _ => None,
             }),
         );
-        let mut subscriptions = Vec::new();
-        subscriptions.push(cx.subscribe_in(&views.list, window, move |this, _, event, window, cx| {
-            this.on_list_event(pane, event, window, cx);
-        }));
+        views
+            .subscriptions
+            .push(cx.subscribe_in(&views.list, window, move |this, _, event, window, cx| {
+                this.on_list_event(pane, event, window, cx);
+            }));
         // Items inside an archive are extracted first, then dragged as copies.
-        subscriptions.push(
+        views.subscriptions.push(
             cx.subscribe_in(&views.list, window, |_, _, event: &DragFromArchive, _, cx| {
                 Self::drag_from_archive(event.paths.clone(), None, cx);
             }),
         );
-        subscriptions.push(cx.subscribe_in(&views.grid, window, move |this, _, event, window, cx| {
-            this.on_grid_event(pane, event, window, cx);
-        }));
-        subscriptions.push(
+        views
+            .subscriptions
+            .push(cx.subscribe_in(&views.grid, window, move |this, _, event, window, cx| {
+                this.on_grid_event(pane, event, window, cx);
+            }));
+        views.subscriptions.push(
             cx.subscribe_in(&views.this_pc, window, move |this, _, event, window, cx| {
                 this.on_this_pc_event(event, window, cx);
             }),
         );
-        subscriptions.push(
+        views.subscriptions.push(
             cx.subscribe_in(&views.usage, window, move |this, _, event, window, cx| {
                 this.on_usage_event(pane, event, window, cx);
             }),
         );
-        subscriptions.push(
+        views.subscriptions.push(
             cx.subscribe_in(&views.time_machine, window, move |_, _, event, window, cx| {
                 Self::on_time_machine_event(event, window, cx);
             }),
         );
         // A right-click on a frequent folder: the shared folder menu, as on This PC's tiles.
-        subscriptions.push(cx.subscribe_in(
+        views.subscriptions.push(cx.subscribe_in(
             &views.frequent,
             window,
             |this, _, event: &FrequentFoldersEvent, window, cx| {
@@ -432,15 +440,13 @@ impl Workspace {
                 }
             },
         ));
-        (views, subscriptions)
+        views
     }
 
     /// Makes pane `pane`'s views if they aren't made yet (the second pane's, the first time it is shown).
     fn ensure_pane(&mut self, pane: usize, window: &mut Window, cx: &mut Context<Self>) {
         if self.panes[pane].is_none() {
-            let (views, subscriptions) = Self::build_pane(pane, window, cx);
-            self.panes[pane] = Some(views);
-            self.subscriptions.extend(subscriptions);
+            self.panes[pane] = Some(Self::build_pane(pane, window, cx));
         }
     }
 
