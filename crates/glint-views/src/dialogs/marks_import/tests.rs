@@ -2,7 +2,7 @@ use super::backend::Backend;
 use super::happened::open_what_happened;
 use super::run::undo_step;
 use super::words::Digest;
-use super::words::{became_words, notice_words};
+use super::words::{Outcome, became_words, notice_words, notice_words_for, outcome};
 use super::{ImportDialog, open_with, show_dialog};
 use crate::dialogs::action_run::{CoreError, Fut};
 use crate::explorer::fake::{FakeDisk, folder};
@@ -594,6 +594,50 @@ fn the_notice_leaves_out_what_is_nothing_and_says_when_all_of_it_is() {
         notice_words(&only(0, 0, 0)),
         "Nothing to bring in: everything is marked already"
     );
+}
+
+/// What became of an item whose write Windows refused.
+fn refused(at: &str) -> (String, Became) {
+    let why = NotMarked::Streams {
+        kind: std::io::ErrorKind::PermissionDenied,
+        message: "Access is denied.".to_string(),
+    };
+    let at = at.to_string();
+    (at.clone(), Became::NotMarked { at, why })
+}
+
+/// Items whose marks couldn't be changed are counted beside what came in. An import that follows XYplorer and
+/// marked nothing says its failures, not that Glint follows.
+#[test]
+fn the_notice_counts_the_items_that_couldnt_be_marked() {
+    let partly = ImportReport {
+        marked: 5,
+        items: vec![refused(A), refused(B), refused("C:\\a\\c.txt")],
+        ..ImportReport::default()
+    };
+    assert_eq!(notice_words(&partly), "Marked 5 · 3 couldn't be marked");
+    let failed = ImportReport {
+        items: vec![refused(A), refused(B)],
+        ..ImportReport::default()
+    };
+    assert_eq!(notice_words(&failed), "2 couldn't be marked");
+    assert_eq!(notice_words_for(&failed, true), "2 couldn't be marked");
+}
+
+/// The notice is a warning when some items couldn't be marked and an error when nothing else came in.
+#[test]
+fn the_notice_warns_when_some_items_failed_and_is_an_error_when_all_did() {
+    let report = |marked, waiting, failed: &[&str]| ImportReport {
+        marked,
+        waiting,
+        items: failed.iter().map(|at| refused(at)).collect(),
+        ..ImportReport::default()
+    };
+    assert_eq!(outcome(&report(5, 0, &[])), Outcome::Done);
+    assert_eq!(outcome(&report(0, 0, &[])), Outcome::Done);
+    assert_eq!(outcome(&report(5, 0, &[A])), Outcome::Partly);
+    assert_eq!(outcome(&report(0, 2, &[A])), Outcome::Partly);
+    assert_eq!(outcome(&report(0, 0, &[A, B])), Outcome::Failed);
 }
 
 #[test]

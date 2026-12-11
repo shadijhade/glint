@@ -145,10 +145,47 @@ pub(super) fn count_of(n: u64) -> String {
     format_count(usize::try_from(n).unwrap_or(usize::MAX))
 }
 
-/// What the notice says when an import ends: the parts that are not 0, or that nothing was left to bring in.
-/// `following`: it was started to follow a `tag.dat` that marks nothing yet, and that is what there is to say.
+/// How an import went, which sets the look of its notice.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Outcome {
+    /// No item failed.
+    Done,
+    /// Some items couldn't be marked, and others came in or wait.
+    Partly,
+    /// Items couldn't be marked, and none came in or waits.
+    Failed,
+}
+
+/// How the import that `report` tells of went.
+pub(super) fn outcome(report: &ImportReport) -> Outcome {
+    if not_marked(report) == 0 {
+        Outcome::Done
+    } else if brought(report) == 0 {
+        Outcome::Failed
+    } else {
+        Outcome::Partly
+    }
+}
+
+/// Items that came in, or wait for their drive or their file.
+fn brought(report: &ImportReport) -> u64 {
+    report.marked + report.waiting + report.missing
+}
+
+/// Items whose marks couldn't be changed (the report counts only the others).
+fn not_marked(report: &ImportReport) -> usize {
+    report
+        .items
+        .iter()
+        .filter(|(_, became)| matches!(became, Became::NotMarked { .. }))
+        .count()
+}
+
+/// What the notice says when an import ends: the counts that are not 0, or that nothing was left to bring in.
+/// `following`: it was started to follow a `tag.dat` that marks nothing yet, which is what there is to say when
+/// nothing failed either.
 pub(super) fn notice_words_for(report: &ImportReport, following: bool) -> SharedString {
-    if following && report.marked + report.waiting + report.missing == 0 {
+    if following && brought(report) == 0 && not_marked(report) == 0 {
         return t!("Glint follows XYplorer: what you mark there shows here when Glint comes to the front");
     }
     notice_words(report)
@@ -165,6 +202,10 @@ pub(super) fn notice_words(report: &ImportReport) -> SharedString {
     }
     if report.missing > 0 {
         parts.push(t!("{missing} not found", missing = count_of(report.missing)));
+    }
+    let failed = not_marked(report);
+    if failed > 0 {
+        parts.push(t!("{failed} couldn't be marked", failed = count(failed)));
     }
     if parts.is_empty() {
         return t!("Nothing to bring in: everything is marked already");

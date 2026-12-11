@@ -3,7 +3,7 @@
 use super::NOTICE_FOR;
 use super::backend::Backend;
 use super::happened::open_what_happened;
-use super::words::notice_words_for;
+use super::words::{Outcome, notice_words_for, outcome};
 use crate::dialogs::action_run::CoreError;
 use crate::explorer::tags;
 use crate::explorer::{UndoAction, UndoId, UndoWhat};
@@ -152,6 +152,17 @@ fn bring_in(cx: &mut App, plan: &ImportPlan, follow: bool, result: Result<Import
     Ended::Done(report, step)
 }
 
+/// The notice that says what an import did: a warning when some items couldn't be marked, and an error, said as
+/// core's own failure is, when none came in.
+fn done_notice(report: &ImportReport, follow: bool) -> Notification {
+    let words = notice_words_for(report, follow);
+    match outcome(report) {
+        Outcome::Done => Notification::success(words),
+        Outcome::Partly => Notification::warning(words),
+        Outcome::Failed => Notification::error(words).title(t!("Couldn't import the marks")),
+    }
+}
+
 /// What the window says when the import ends: the progress taken down, then why it failed, or what it did with
 /// What happened and Undo.
 fn say_ended(window: &mut Window, cx: &mut App, ended: Ended, follow: bool) {
@@ -170,7 +181,7 @@ fn say_ended(window: &mut Window, cx: &mut App, ended: Ended, follow: bool) {
     let key = step.map_or(0, |step| glint_model::num::usize_from_u64(step.0));
     let items = Arc::new(report.items.clone());
     let nothing_listed = items.is_empty();
-    let mut note = Notification::success(notice_words_for(&report, follow))
+    let mut note = done_notice(&report, follow)
         .id1::<DoneToast>(key)
         .autohide(false)
         .content(move |_, _, _| {
