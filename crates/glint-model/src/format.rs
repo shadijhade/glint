@@ -286,6 +286,11 @@ fn format_full_date_in(ms: i64, locale: Option<&str>) -> String {
     if ms == 0 {
         return String::new();
     }
+    // The cache is the user's locale's, keyed by the moment alone: a named locale is written each time, or it
+    // would be served the text of the first locale asked for that moment.
+    if locale.is_some() {
+        return format_full(ms, locale);
+    }
     with_cache(|cache| {
         if let Some(hit) = cache.full_cur.get(&ms) {
             return hit.to_string();

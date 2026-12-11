@@ -227,6 +227,14 @@ fn a_time_is_dated_as_format_date_says_it() {
 }
 
 #[test]
+fn the_full_date_of_a_named_locale_is_not_taken_from_the_cache() {
+    let ms = local_ms(2026, 10, 14, 12, 0);
+    let us = format_full_date_in(ms, Some("en-US"));
+    let de = format_full_date_in(ms, Some("de-DE"));
+    assert_ne!(us, de, "a named locale is not served another locale's text");
+}
+
+#[test]
 fn a_zero_date_is_empty() {
     assert_eq!(format_date(0, None, Language::En), "");
     assert_eq!(format_full_date(0), "");
