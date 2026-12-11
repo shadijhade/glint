@@ -318,24 +318,26 @@ fn seven_z_file<W: Write + Seek>(
     Ok(())
 }
 
-/// `entry` with the three dates of `meta`. A date of zero, which Windows gives for one the file system doesn't keep,
-/// stays out.
+/// `entry` with the dates of `meta` that [`nt_date`] keeps.
 fn with_dates(mut entry: ArchiveEntry, meta: &fs::Metadata) -> ArchiveEntry {
-    let date = |time: std::io::Result<SystemTime>| {
-        time.ok()
-            .and_then(|time| NtTime::try_from(time).ok())
-            .filter(|date| u64::from(*date) != 0)
-    };
-    if let Some(date) = date(meta.modified()) {
+    if let Some(date) = nt_date(meta.modified()) {
         (entry.last_modified_date, entry.has_last_modified_date) = (date, true);
     }
-    if let Some(date) = date(meta.created()) {
+    if let Some(date) = nt_date(meta.created()) {
         (entry.creation_date, entry.has_creation_date) = (date, true);
     }
-    if let Some(date) = date(meta.accessed()) {
+    if let Some(date) = nt_date(meta.accessed()) {
         (entry.access_date, entry.has_access_date) = (date, true);
     }
     entry
+}
+
+/// `time` as a 7z date. None when it can't be read, or when it is zero, which Windows gives for a date the file
+/// system doesn't keep.
+fn nt_date(time: std::io::Result<SystemTime>) -> Option<NtTime> {
+    time.ok()
+        .and_then(|time| NtTime::try_from(time).ok())
+        .filter(|date| u64::from(*date) != 0)
 }
 
 /// A file read into a tar or a 7z that keeps why a read of it failed, since the writers give back a failed read as
@@ -1261,6 +1263,20 @@ mod tests {
         );
         drop(reader);
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Bug: a folder's date that the file system doesn't keep, which Windows gives as zero, went into a 7z as a date
+    /// of zero (1 January 1601).
+    #[test]
+    fn a_date_the_file_system_does_not_keep_stays_out_of_a_7z() {
+        // Windows' zero, 1 January 1601, is 134,774 days before the Unix epoch.
+        let zero = SystemTime::UNIX_EPOCH - std::time::Duration::from_hours(134_774 * 24);
+        assert_eq!(nt_date(Ok(zero)), None);
+        assert_eq!(nt_date(Err(std::io::Error::other("no date"))), None);
+        assert_eq!(
+            nt_date(Ok(SystemTime::UNIX_EPOCH)),
+            NtTime::try_from(SystemTime::UNIX_EPOCH).ok()
+        );
     }
 
     /// The entries of the tar `bytes`, as (name, bytes), in order.
