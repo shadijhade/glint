@@ -340,6 +340,10 @@ impl HexPreview {
                 match result {
                     Ok((size, bytes)) => {
                         this.size = Some(size);
+                        // The file may have shrunk since the byte was selected: the selection stays inside it.
+                        if this.at.is_some_and(|at| at >= size) {
+                            this.at = size.checked_sub(1);
+                        }
                         this.chunks.insert(n, Chunk::Loaded(Arc::new(bytes)));
                         this.forget_far(n);
                     }
@@ -788,7 +792,7 @@ impl Render for HexPreview {
         let cols = self.cols();
         let page_bytes = PAGE_ROWS * cols;
         let base = self.base();
-        let rows = glint_model::num::usize_from_u64((size - base).min(page_bytes).div_ceil(cols)); // at most PAGE_ROWS
+        let rows = glint_model::num::usize_from_u64(size.saturating_sub(base).min(page_bytes).div_ceil(cols)); // at most PAGE_ROWS
 
         let measure = self.measure(cx);
 
@@ -846,6 +850,7 @@ mod tests {
     use gpui_kit::test::TestWindowExt;
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::Mutex;
+    use std::sync::atomic::{AtomicU64, Ordering};
 
     /// The paths a fake source was asked for, in order.
     type PathLog = Arc<Mutex<Vec<String>>>;
@@ -1190,6 +1195,41 @@ mod tests {
         assert_eq!(selected(&visual, &view), Some(page));
         // Only the windows near the rows on screen are kept.
         assert!(view.read_with(&visual, |v, _| v.chunks.len()) <= KEPT_WINDOWS);
+    }
+
+    /// A file cut short while a later page is shown: the next window read says so, and the selection and the rows
+    /// stay inside what is left.
+    #[gpui_kit::test]
+    fn a_file_cut_short_keeps_the_selection_inside_it(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        testing::set_rtl(false);
+        let page = PAGE_ROWS * 16;
+        let size = Arc::new(AtomicU64::new(3 * page));
+        let now = size.clone();
+        let source = HexSource {
+            bytes: Arc::new(move |_, offset, len| {
+                let size = now.load(Ordering::SeqCst);
+                let end = size.min(offset + u64::from(len));
+                let bytes: Vec<u8> = (offset.min(size)..end).map(counting).collect();
+                Box::pin(async move { Ok((size, bytes)) })
+            }),
+            copy: Arc::new(|path| Box::pin(async move { Ok(path) })),
+        };
+        let (view, mut visual) = open(cx, "D:\\logs\\service.log", source);
+        ready(&view, &mut visual);
+        view.update_in(&mut visual, |v, _, cx| v.select_at(i128::from(2 * page + 5), cx));
+        frames(&mut visual, &view);
+        size.store(100, Ordering::SeqCst);
+        // A window not read yet: reading it finds the file shorter.
+        view.update_in(&mut visual, |v, _, cx| v.select_at(i128::from(page + 5), cx));
+        frames(&mut visual, &view);
+        assert_eq!(view.read_with(&visual, |v, _| v.size()), Some(100));
+        assert_eq!(selected(&visual, &view), Some(99));
+        let first: Vec<String> = (0..16u64).map(|k| hex(k, 2)).collect();
+        assert!(
+            has(&mut visual, &format!("{}: {}", hex(0, 8), first.join(" "))),
+            "the first page's rows"
+        );
     }
 
     #[gpui_kit::test]
