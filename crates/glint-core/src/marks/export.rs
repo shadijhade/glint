@@ -337,15 +337,22 @@ fn export_in(
         return Err(Error::Unread { items, error });
     }
 
-    // What waits in the ledger for an item that isn't there.
+    // What waits in the ledger for an item that isn't there. The lines below the folder are copied out before each
+    // item is looked for, so a slow drive doesn't hold up everything else that reads the ledger meanwhile.
     if !w.ledger_empty() {
-        for line in w.ledger().lines() {
-            let path = line.name.replace('/', "\\");
-            let Some(rest) = rest_below(&root, Path::new(&path)).filter(|rest| !rest.is_empty()) else {
-                continue;
-            };
-            if !line.marks.is_empty() && std::fs::symlink_metadata(&path).is_err() {
-                found.push((with_lead(&lead, &rest), glint_model::marks::tidy(&line.marks)));
+        let below: Vec<(String, String, Marks)> = w
+            .ledger()
+            .lines()
+            .filter(|line| !line.marks.is_empty())
+            .filter_map(|line| {
+                let path = line.name.replace('/', "\\");
+                let rest = rest_below(&root, Path::new(&path)).filter(|rest| !rest.is_empty())?;
+                Some((path, rest, line.marks.clone()))
+            })
+            .collect();
+        for (path, rest, marks) in below {
+            if std::fs::symlink_metadata(&path).is_err() {
+                found.push((with_lead(&lead, &rest), glint_model::marks::tidy(&marks)));
             }
         }
     }
