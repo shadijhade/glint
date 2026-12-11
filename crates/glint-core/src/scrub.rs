@@ -121,7 +121,8 @@ fn read_video(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error>
     for i in 0..count {
         // The middle of each stretch, so the first frame isn't a black lead-in.
         let at = saturating_i64(nearest_f64(duration) * (f64::from(i) + 0.5) / f64::from(count));
-        let _ = reader.set_position(at);
+        // A frame that can't be read at its point would be shown as if it were from it.
+        reader.set_position(at).map_err(failed("Media Foundation"))?;
         let pixels = match next_sample(&reader) {
             Some(sample) => sample_pixels(&sample, geometry)?,
             // Past what can be read: the last frame again.
