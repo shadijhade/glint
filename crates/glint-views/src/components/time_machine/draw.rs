@@ -695,7 +695,6 @@ pub(super) fn delta_badge(delta: &EntryDelta, t: &theme::Tokens) -> Option<(Shar
     match delta {
         EntryDelta::Deleted => Some((t!("Deleted since"), t.destructive)),
         EntryDelta::Modified { .. } => Some((t!("Modified"), t.warning)),
-        EntryDelta::AddedSince => Some((t!("Newer"), t.tk_function)),
         EntryDelta::Unchanged => None,
     }
 }

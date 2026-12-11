@@ -67,8 +67,6 @@ pub enum EntryDelta {
         /// The live entry's last write time, in milliseconds since the Unix epoch.
         now_modified: i64,
     },
-    /// In the live folder but not at that moment.
-    AddedSince,
 }
 
 /// Where to recover or stage an item from when restoring or comparing against today.
@@ -157,8 +155,7 @@ fn delta_rank(delta: &EntryDelta) -> u8 {
     match delta {
         EntryDelta::Deleted => 0,
         EntryDelta::Modified { .. } => 1,
-        EntryDelta::AddedSince => 2,
-        EntryDelta::Unchanged => 3,
+        EntryDelta::Unchanged => 2,
     }
 }
 
@@ -171,7 +168,6 @@ pub fn summarize_entries(entries: &[TimeEntry]) -> (usize, usize, usize) {
             EntryDelta::Deleted => deleted += 1,
             EntryDelta::Modified { .. } => modified += 1,
             EntryDelta::Unchanged => unchanged += 1,
-            EntryDelta::AddedSince => {}
         }
     }
     (deleted, modified, unchanged)
