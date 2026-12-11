@@ -628,7 +628,7 @@ impl Source for CoreSource {
     }
 
     fn set_cloud_pin(&self, paths: Vec<PathBuf>, state: PinState) -> Fut<Result<(), ShellError>> {
-        let running = async_runtime::spawn(glint_core::shell::set_cloud_pin(paths, state.as_str().to_string()));
+        let running = async_runtime::spawn(glint_core::shell::set_cloud_pin(paths, state));
         Box::pin(async move { Ok(running.await??) })
     }
 

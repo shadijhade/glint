@@ -8,6 +8,7 @@ use glint_win::CallError;
 use glint_win::clipboard::PutError;
 use glint_win::shell::ItemsError;
 use std::io;
+use std::path::PathBuf;
 use windows::core::HRESULT;
 
 /// The code and the message of an error from Windows. A `windows::core::Error` can also hold a COM object, which must
@@ -87,15 +88,13 @@ pub enum Error {
     /// The drive was still there after Windows ejected it.
     #[error("{}", said(english!("Windows didn't eject it: something on it may still be open"), &[]))]
     NotEjected,
-    /// The cloud file is gone. Holds its path.
-    #[error("{}", said(english!("Can't find “{path}”"), &[("path", .0.as_str())]))]
-    CloudFileNotFound(String),
-    /// Whether a cloud file stays on this PC couldn't be changed.
-    #[error("“{path}”: {error}")]
+    /// Whether a cloud file stays on this PC couldn't be read or changed.
+    #[error("“{}”: {error}", .path.display())]
     CloudPin {
         /// The file's path.
-        path: String,
-        /// What Windows answered.
+        path: PathBuf,
+        /// What Windows answered, a file that isn't there included.
+        #[source]
         error: WindowsError,
     },
     /// The thread that rotates the image panicked.

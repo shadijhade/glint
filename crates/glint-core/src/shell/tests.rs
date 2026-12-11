@@ -188,6 +188,36 @@ fn a_clipboard_call_is_tried_again_while_busy_and_not_after_another_error() {
     assert_eq!(waited, CLIPBOARD_PATIENCE);
 }
 
+/// A cloud file whose attributes can't be read fails with Windows' error as the cause, under its exact path, a name
+/// with an unpaired surrogate included. Any such failure was "Can't find" with the path as lossy text, whatever Windows
+/// had said.
+#[test]
+fn a_cloud_pin_that_fails_keeps_windows_error_and_the_exact_path() {
+    use std::error::Error as _;
+    use windows::Win32::Foundation::{ERROR_INVALID_NAME, ERROR_PATH_NOT_FOUND};
+    let missing = std::env::temp_dir().join(format!("glint-cloud-pin-{}", std::process::id()));
+    let cases = [
+        (
+            missing.join(crate::testing::name_with("a", 0xD800, ".txt")),
+            ERROR_PATH_NOT_FOUND,
+        ),
+        (std::env::temp_dir().join("a<b.txt"), ERROR_INVALID_NAME),
+    ];
+    for (path, code) in cases {
+        let error = imp::set_cloud_pin(std::slice::from_ref(&path), PinState::Keep).unwrap_err();
+        let Error::CloudPin {
+            path: at,
+            error: windows,
+        } = &error
+        else {
+            panic!("{error:?}");
+        };
+        assert_eq!((at, windows.code), (&path, code.to_hresult()));
+        let cause = error.source().and_then(|cause| cause.downcast_ref::<WindowsError>());
+        assert_eq!(cause.map(|w| w.code), Some(windows.code), "{error:?}");
+    }
+}
+
 /// Glint's words for what Windows' shell couldn't do are in the interface's language. Windows' words and the paths go
 /// in as they were given.
 #[test]
@@ -214,7 +244,6 @@ fn what_the_shell_couldnt_do_is_said_in_the_interfaces_language() {
             Error::Terminal(denied()),
             Error::NotADrive,
             Error::NotEjected,
-            Error::CloudFileNotFound(r"C:\OneDrive\a.txt".into()),
             Error::RotationPanicked,
             Error::Panicked,
             Error::NoName(r"\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy1".into()),

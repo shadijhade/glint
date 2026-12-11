@@ -16,28 +16,8 @@ use glint_model::location::Location;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-/// Which way cloud files are kept.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PinState {
-    /// Always keep on this device.
-    Keep,
-    /// Free up space (online only).
-    Free,
-    /// Back to automatic: kept until Windows frees up space.
-    Auto,
-}
-
-impl PinState {
-    /// Core's word for it ("keep", "free", "auto").
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        match self {
-            PinState::Keep => "keep",
-            PinState::Free => "free",
-            PinState::Auto => "auto",
-        }
-    }
-}
+/// Which way cloud files are kept ([`Explorer::cloud_pin`](super::Explorer::cloud_pin)).
+pub use glint_core::shell::PinState;
 
 /// Which way "Rotate right" and "Rotate left" turn a picture
 /// ([`Explorer::rotate_pictures`](super::Explorer::rotate_pictures)).

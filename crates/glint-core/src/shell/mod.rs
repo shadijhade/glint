@@ -168,15 +168,24 @@ pub async fn mounts_by_default(path: PathBuf) -> Result<bool, JoinError> {
     spawn_blocking(move || imp::mounts_by_default(&path)).await
 }
 
-/// Cloud files (OneDrive's, iCloud's, Dropbox's): `state` "keep" keeps them on this device (Always keep
-/// on this device), "free" frees up their space (online only), and "auto" leaves them on this device
-/// until Windows frees up space. Their app does it, told by their attributes.
+/// Which way [`set_cloud_pin`] keeps cloud files.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PinState {
+    /// Always keep on this device.
+    Keep,
+    /// Free up space (online only).
+    Free,
+    /// Back to automatic: kept until Windows frees up space.
+    Auto,
+}
+
+/// Cloud files (OneDrive's, iCloud's, Dropbox's) kept as `state` says. Their app does it, told by their attributes.
 ///
 /// # Errors
 ///
-/// When a path's cloud attributes can't be set, or the task fails.
-pub async fn set_cloud_pin(paths: Vec<PathBuf>, state: String) -> Result<(), Error> {
-    spawn_blocking(move || imp::set_cloud_pin(&paths, &state)).await?
+/// [`Error::CloudPin`] when a path's attributes can't be read or set, or when the task fails.
+pub async fn set_cloud_pin(paths: Vec<PathBuf>, state: PinState) -> Result<(), Error> {
+    spawn_blocking(move || imp::set_cloud_pin(&paths, state)).await?
 }
 
 /// Sets `path` as the Windows desktop wallpaper (`SPI_SETDESKWALLPAPER`).
