@@ -55,7 +55,7 @@ pub enum Error {
     NoFd(#[from] proc::Missing),
     /// `fd.exe` was found but Windows couldn't start it.
     #[error("{}", said(english!("Failed to start fd: {error}"), &[("error", &.0.to_string())]))]
-    StartFd(io::Error),
+    StartFd(#[source] io::Error),
     /// fd started without a stdout pipe to read.
     #[error("{}", said(english!("Failed to open fd's output"), &[]))]
     NoOutput,
@@ -83,7 +83,7 @@ pub enum Error {
             &[("error", &.0.to_string())]
         )
     )]
-    IndexStopped(shadui_index::client::Error),
+    IndexStopped(#[source] shadui_index::client::Error),
     /// The search's thread panicked; `panics.log` has what it said.
     #[error("{}", said(english!("Glint's search stopped on an error of its own (see panics.log)"), &[]))]
     Panicked,

@@ -673,6 +673,19 @@ fn the_ledgers_lines_under_a_searched_folder_that_pass_are_added_once_and_one_ou
     assert!(marked.ledger_adds(&[r"Z:\nowhere".to_string()], &[], &seen).is_empty());
 }
 
+/// Why fd didn't start, or why the index stopped, is the failed search's source, so the error chain goes on past
+/// Glint's sentence to Windows' error. The chain stopped at the sentence.
+#[test]
+fn a_failed_search_keeps_what_it_failed_on() {
+    use std::error::Error as _;
+    let start = Error::StartFd(io::Error::from_raw_os_error(2));
+    let cause = start.source().and_then(|e| e.downcast_ref::<io::Error>());
+    assert_eq!(cause.and_then(io::Error::raw_os_error), Some(2), "{start:?}");
+    let stopped = Error::IndexStopped(client::Error::Service("the volume went away".into()));
+    let cause = stopped.source().and_then(|e| e.downcast_ref::<client::Error>());
+    assert!(matches!(cause, Some(client::Error::Service(_))), "{stopped:?}");
+}
+
 /// Glint's words for a search that failed are in the interface's language when they are shown, a malformed filter's
 /// with its term. What fd and Windows said goes in as they said it.
 #[test]
