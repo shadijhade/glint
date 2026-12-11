@@ -76,6 +76,11 @@ first drafts: corrections from people who speak them are welcome.
   `english!("…")` where it's written. The view shows it with `i18n::translate(text)`.
 - Counts go through `glint_model::format::plural(n, "file")`, with the noun written as text right there. The
   extractor turns it into "{n} file" and "{n} files".
+- The parts of one line are joined with `i18n::join(&parts, Separator::Dot)`, or drawn with `kit::set_apart` when
+  they look different, so each language puts its own separator between them. A " · " or ", " written in the code
+  stays English. A sentence with a value in it is one `t!` with a placeholder, not two texts put side by side.
+- `kit::isolate`, `kit::rtl_line` and `kit::ltr_unit` put direction controls around drawn text, so an Arabic line
+  shows in its order. An accessible name made of that text goes through `kit::spoken`, which takes them out again.
 - A comment that starts `// For translators:` just above a text goes to the translators with it. Just above a
   table, it goes with every text in the table.
 - `node scripts/i18n.mjs extract --verbose` writes [`locales/glint.pot`](../locales/glint.pot), every text in the
