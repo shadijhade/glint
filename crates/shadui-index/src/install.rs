@@ -209,6 +209,21 @@ fn same_file(a: &Path, b: &Path) -> bool {
     matches!((fs::canonicalize(a), fs::canonicalize(b)), (Ok(a), Ok(b)) if a == b)
 }
 
+/// Refuses an explicitly allowed SID that isn't the user signed in to this PC.
+///
+/// # Errors
+///
+/// `PermissionDenied` naming the first SID that isn't `signed_in`.
+fn only_signed_in(allowed: &[String], signed_in: &str) -> io::Result<()> {
+    match allowed.iter().find(|sid| !sid.eq_ignore_ascii_case(signed_in)) {
+        Some(other) => Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            format!("{other} isn't the user signed in to this PC"),
+        )),
+        None => Ok(()),
+    }
+}
+
 /// The command line the service manager runs: `target` quoted, then `service`. Built from the path's own
 /// UTF-16 units, so a path that isn't valid Unicode names the same file.
 fn service_command(target: &Path) -> Vec<u16> {
@@ -320,6 +335,11 @@ pub(crate) fn install(allow: &[String], package: Option<&str>) -> Result<(), Ste
 
     // Without --allow-sid (the NSIS installer's /INSTANTSEARCH), whoever approved the prompt may use it.
     let me = win::current_user_sid().ok();
+    if !allow.is_empty() {
+        // The elevated helper takes arguments anyone can write: only the user who is signed in may be allowed.
+        let signed_in = win::interactive_user_sid().map_err(fail(Step::Register))?;
+        only_signed_in(allow, &signed_in).map_err(fail(Step::Register))?;
+    }
     let allow = if allow.is_empty() { me.as_slice() } else { allow };
     let mut users = allowed_users();
     for sid in allow {
@@ -605,6 +625,15 @@ pub(crate) fn remove_self() -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_explicit_sid_is_the_user_who_is_signed_in() {
+        let signed_in = "S-1-5-21-1-2-3-1001".to_string();
+        assert!(only_signed_in(&[], &signed_in).is_ok());
+        assert!(only_signed_in(std::slice::from_ref(&signed_in), &signed_in).is_ok());
+        let other = vec!["S-1-5-21-1-2-3-1002".to_string()];
+        assert!(only_signed_in(&other, &signed_in).is_err());
+    }
 
     #[test]
     fn a_service_that_stopped_is_not_waited_for() {

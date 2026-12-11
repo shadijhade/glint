@@ -104,10 +104,17 @@ fn drive_root(path: &Path) -> Option<String> {
 /// # Errors
 ///
 /// `NotAFolder` when `path` isn't a local folder; `Refused` when Windows won't let its permissions change; `Other`
-/// when `sid` isn't a SID or Windows fails any other way.
+/// when `sid` isn't a SID, isn't the user signed in to this PC, or Windows fails any other way.
 pub fn grant(path: &Path, sid: &str) -> Result<(), Failure> {
     let user = Sid::parse(sid)?;
     local_folder(path)?;
+    // The helper runs elevated with arguments anyone can write: only the user who is signed in here may be
+    // granted, so approving the prompt can't give another account access the administrator wasn't asked about.
+    if !win::interactive_user_sid()?.eq_ignore_ascii_case(sid) {
+        return Err(Failure::Other(io::Error::from_raw_os_error(
+            ERROR_ACCESS_DENIED.0.cast_signed(),
+        )));
+    }
     win::grant_inherited_access(path, &user, READ_AND_EXECUTE).map_err(failure)
 }
 
@@ -274,6 +281,23 @@ mod tests {
             "it still doesn't inherit its parent's permissions: {acl}"
         );
         assert_eq!(inside.unwrap(), "hi", "what's inside opens too");
+    }
+
+    #[test]
+    fn grants_only_to_the_user_who_is_signed_in() {
+        let dir = std::env::temp_dir().join(format!("glint-access-only-{}", std::process::id()));
+        crate::remove_test_files(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let me = win::current_user_sid().unwrap();
+        let other = if me == "S-1-5-18" { "S-1-5-19" } else { "S-1-5-18" };
+        let refused = grant(&dir, other);
+        let mine = grant(&dir, &me);
+        crate::remove_test_files(&dir);
+        assert!(
+            matches!(&refused, Err(Failure::Other(e)) if e.raw_os_error() == Some(5)),
+            "{refused:?}"
+        );
+        mine.unwrap();
     }
 
     #[test]

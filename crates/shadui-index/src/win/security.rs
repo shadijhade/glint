@@ -18,7 +18,10 @@ use windows::Win32::Security::{
     SUB_CONTAINERS_AND_OBJECTS_INHERIT, TOKEN_ACCESS_MASK, TOKEN_ADJUST_PRIVILEGES, TOKEN_ELEVATION, TOKEN_PRIVILEGES,
     TOKEN_QUERY, TOKEN_USER, TokenElevation, TokenUser, UNPROTECTED_DACL_SECURITY_INFORMATION,
 };
-use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+use windows::Win32::System::Threading::{
+    GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
+};
+use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, GetWindowThreadProcessId};
 use windows::core::{PCWSTR, PWSTR};
 
 /// Opens this process's token.
@@ -116,7 +119,41 @@ struct TokenUserAndSid {
 ///
 /// When the process's token can't be opened or read.
 pub(crate) fn current_user_sid() -> io::Result<String> {
-    let token = process_token(TOKEN_QUERY)?;
+    user_sid(&process_token(TOKEN_QUERY)?)
+}
+
+/// The SID of the user signed in to this PC's interactive session, read from the token of the shell
+/// (the taskbar) that session runs. The helper that asks for administrator approval grants only to
+/// that user, whatever account approves the prompt.
+///
+/// # Errors
+///
+/// When the shell's window or process can't be found, or its token can't be opened or read.
+pub(crate) fn interactive_user_sid() -> io::Result<String> {
+    let class = wide("Shell_TrayWnd");
+    // SAFETY: the class name ends in a NUL and outlives the call, and no parent or child window is given.
+    let window = unsafe { FindWindowExW(None, None, PCWSTR(class.as_ptr()), PCWSTR::null()) }.map_err(os_error)?;
+    let mut pid = 0u32;
+    // SAFETY: `window` is a window handle Windows just returned, and `pid` is a local the call writes.
+    unsafe { GetWindowThreadProcessId(window, Some(&raw mut pid)) };
+    // SAFETY: the call takes no pointers; a process that is gone makes it fail.
+    let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.map_err(os_error)?;
+    // SAFETY: `OpenProcess` just returned this handle, which nothing else owns or closes.
+    let process = unsafe { Handle::from_raw(process) };
+    let mut token = HANDLE::default();
+    // SAFETY: `process` is open, and `token` is a local the call writes.
+    unsafe { OpenProcessToken(process.raw(), TOKEN_QUERY, &raw mut token) }.map_err(os_error)?;
+    // SAFETY: `OpenProcessToken` just returned this handle, which nothing else owns or closes.
+    let token = unsafe { Handle::from_raw(token) };
+    user_sid(&token)
+}
+
+/// The user of the open `token`, e.g. "S-1-5-21-…-1001".
+///
+/// # Errors
+///
+/// When the token's user can't be read or written out as text.
+fn user_sid(token: &Handle) -> io::Result<String> {
     let mut info = TokenUserAndSid {
         user: TOKEN_USER::default(),
         sid: [0; SECURITY_MAX_SID_SIZE as usize],
