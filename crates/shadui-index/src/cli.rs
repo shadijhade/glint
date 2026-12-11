@@ -60,6 +60,11 @@ fn ms(since: Instant) -> f64 {
     since.elapsed().as_secs_f64() * 1000.0
 }
 
+/// The time `days` before `now` (Unix ms), or None when the arithmetic goes out of range.
+fn days_before(now: i64, days: i64) -> Option<i64> {
+    days.checked_mul(86_400_000).and_then(|ms| now.checked_sub(ms))
+}
+
 /// Runs the command line; returns the process exit code.
 pub fn main() -> i32 {
     let raw: Vec<OsString> = std::env::args_os().skip(1).collect();
@@ -418,10 +423,15 @@ fn usage(args: &[String]) -> i32 {
             .and_then(|v| v.parse().ok())
             .unwrap_or(default)
     };
-    let since = values(args, "--grew")
-        .first()
-        .and_then(|d| d.parse::<i64>().ok())
-        .map(|days| engine::now_ms() - days * 86_400_000);
+    let since = if let Some(days) = values(args, "--grew").first().and_then(|d| d.parse::<i64>().ok()) {
+        let Some(since) = days_before(engine::now_ms(), days) else {
+            eprintln!("--grew {days} is out of range");
+            return 1;
+        };
+        Some(since)
+    } else {
+        None
+    };
     let request = UsageRequest {
         path: args[0].clone(),
         depth: number("--depth", 4),
@@ -492,15 +502,15 @@ fn history(args: &[String]) -> i32 {
         .first()
         .and_then(|d| d.parse().ok())
         .unwrap_or(30);
+    let Some(since) = days_before(engine::now_ms(), days) else {
+        eprintln!("--days {days} is out of range");
+        return 1;
+    };
     let max = values(args, "--max")
         .first()
         .and_then(|m| m.parse().ok())
         .unwrap_or(100);
-    let request = proto::HistoryRequest {
-        query,
-        since: engine::now_ms() - days * 86_400_000,
-        max,
-    };
+    let request = proto::HistoryRequest { query, since, max };
     let answer = match client::history(&request) {
         Ok(answer) => answer,
         Err(e) => {
@@ -705,6 +715,15 @@ fn bench_queries(letter: char, tree: &Tree, excludes: &Excludes) {
 mod tests {
     use super::*;
     use std::os::windows::ffi::OsStringExt;
+
+    #[test]
+    fn days_before_now_does_not_overflow() {
+        let now = 1_700_000_000_000;
+        assert_eq!(days_before(now, 30), Some(now - 30 * 86_400_000));
+        assert_eq!(days_before(now, 0), Some(now));
+        assert_eq!(days_before(now, i64::MAX), None);
+        assert_eq!(days_before(now, i64::MIN), None);
+    }
 
     #[test]
     fn only_grant_and_the_update_commands_take_arguments_that_arent_valid_unicode() {
