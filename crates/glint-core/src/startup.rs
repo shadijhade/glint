@@ -93,10 +93,10 @@ pub fn take(path: &str) -> Option<crate::fsx::Listing> {
 pub fn startup_hint(paths: Vec<String>) {
     let Some(file) = hint_file() else { return };
     let paths: Vec<String> = paths.into_iter().filter(|p| !p.is_empty()).take(MOST).collect();
-    let saved = file
-        .parent()
-        .map_or(Ok(()), std::fs::create_dir_all)
-        .and_then(|()| std::fs::write(&file, serde_json::to_vec(&paths).unwrap_or_default()));
+    let saved = file.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| {
+        // It is a cache: a write cut short would only cost the next start's warm-up, but it is cheap to avoid.
+        crate::fsx::write_whole(&file, &serde_json::to_vec(&paths).unwrap_or_default())
+    });
     if let Err(error) = saved {
         crate::crash::note(format_args!(
             "couldn't save the start-up hint {}: {error}",
