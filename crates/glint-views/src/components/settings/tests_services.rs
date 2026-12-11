@@ -1,12 +1,14 @@
 //! Tests of the sections that talk to the PC through the backend: instant search, tools and File Explorer's
 //! switches.
 
-use super::backend::IndexState;
+use super::backend::{IndexState, Volume};
+use super::instant::{describe_volume, state_hint};
 use super::tests::*;
 use super::*;
 use crate::components::status_bar::index::IndexError;
 use crate::core_bridge::CallError;
 use crate::testing;
+use glint_core::index::VolumeState;
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt as _;
 use std::sync::Arc;
@@ -162,4 +164,26 @@ fn the_icons_settings_draws_are_in_the_embedded_assets(_cx: &mut TestAppContext)
         let path = name.path();
         assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
     }
+}
+
+/// A drive's line counts its items in the forms the interface's language has for a count, such as Arabic's for two,
+/// and the drives' lines are set apart by the separator the language words, not by one written in the code.
+#[test]
+fn the_drives_lines_count_in_the_languages_forms_and_are_set_apart_by_its_separator() {
+    use glint_model::format::plural;
+    use glint_model::i18n::{Language, speaking};
+    let ready = |drive: &str, files| Volume {
+        drive: drive.into(),
+        state: VolumeState::Ready,
+        files,
+        ..Volume::default()
+    };
+    let (said, two) = speaking(Language::Ar, || (describe_volume(&ready("C:", 2)), plural(2, "item")));
+    assert!(said.contains(&two), "{said}");
+    let (hint, lines) = speaking(Language::Pseudo, || {
+        let volumes = [ready("C:", 1), ready("D:", 3)];
+        let lines: Vec<String> = volumes.iter().map(|v| describe_volume(v).to_string()).collect();
+        (state_hint(IndexState::On, &volumes, None), lines)
+    });
+    assert_eq!(hint.as_ref(), format!("[{} · {} ·]", lines[0], lines[1]));
 }

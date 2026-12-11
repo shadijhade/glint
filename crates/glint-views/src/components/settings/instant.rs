@@ -8,10 +8,12 @@ use super::backend::{Backend, IndexInfo, IndexState, Volume};
 use super::widgets::{self, bad, good};
 use crate::components::status_bar::index::IndexError;
 use crate::core_bridge::CallError;
+use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_core::index::{VolumeSource, VolumeState};
-use glint_model::format::{format_count, format_duration, format_size};
+use glint_model::format::{format_duration, format_size, plural};
+use glint_model::num::usize_from_u64;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -199,9 +201,9 @@ pub fn describe_volume(v: &Volume) -> SharedString {
             None => t!("{volume} unavailable", volume = v.drive),
         },
         VolumeState::Ready | VolumeState::Unknown => t!(
-            "{volume} {count} items",
+            "{volume} {items}",
             volume = v.drive,
-            count = format_count(usize::try_from(v.files.saturating_add(v.folders)).unwrap_or(usize::MAX))
+            items = plural(usize_from_u64(v.files.saturating_add(v.folders)), "item")
         ),
     }
 }
@@ -234,15 +236,10 @@ fn details(volumes: &[Volume]) -> String {
 }
 
 /// What the row says under its title, by the state of the index.
-fn state_hint(state: IndexState, volumes: &[Volume], info: Option<&IndexInfo>) -> SharedString {
+pub(super) fn state_hint(state: IndexState, volumes: &[Volume], info: Option<&IndexInfo>) -> SharedString {
     match state {
         IndexState::On if volumes.is_empty() => t!("Starting…"),
-        IndexState::On => volumes
-            .iter()
-            .map(describe_volume)
-            .collect::<Vec<_>>()
-            .join(" · ")
-            .into(),
+        IndexState::On => i18n::join(&volumes.iter().map(describe_volume).collect::<Vec<_>>(), Separator::Dot).into(),
         IndexState::Stopped => t!("Installed, but the service isn't running. Turning it on starts it again."),
         IndexState::NoAccess => t!("Another account on this PC turned it on. Allow yours too to use it."),
         IndexState::Untrusted => match info.and_then(|i| i.error.clone()) {

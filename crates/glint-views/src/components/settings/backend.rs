@@ -334,7 +334,7 @@ impl Backend for CoreBackend {
     fn pick_settings_file(&self, owner: Option<Hwnd>) -> Fut<Option<String>, PickerError> {
         let options = Options::new()
             .title(crate::t!("Import settings"))
-            .filter(Filter::new("Glint settings", &["json"]))
+            .filter(settings_files())
             .owner(owner);
         pickers::open_file(options)
     }
@@ -342,10 +342,16 @@ impl Backend for CoreBackend {
     fn save_settings_file(&self, file_name: String, owner: Option<Hwnd>) -> Fut<Option<String>, PickerError> {
         let options = Options::new()
             .title(crate::t!("Export settings"))
-            .filter(Filter::new("Glint settings", &["json"]))
+            .filter(settings_files())
             .owner(owner);
         pickers::save_file(options, &file_name)
     }
+}
+
+/// The settings files' kind in the Import and Export pickers' list of file types.
+fn settings_files() -> Filter {
+    // For translators: the kind of file Import settings and Export settings list, files of Glint's settings.
+    Filter::new(crate::t!("Glint settings").to_string(), &["json"])
 }
 
 impl IndexInfo {
@@ -361,6 +367,19 @@ impl IndexInfo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The pickers name the settings files' kind in the interface's language, which the pseudo-language marks.
+    #[test]
+    fn the_pickers_name_the_settings_files_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let english = speaking(Language::En, settings_files);
+        assert_eq!(
+            (english.name.as_str(), english.extensions),
+            ("Glint settings", vec!["json".to_string()])
+        );
+        let said = speaking(Language::Pseudo, settings_files).name;
+        assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
+    }
 
     #[test]
     fn a_service_is_outdated_only_when_it_runs_and_is_older() {

@@ -117,15 +117,16 @@ fn searches_in_the_history(n: usize) -> String {
     .to_string()
 }
 
-/// How many of the folders the command palette ranks an import took.
-fn folders_remembered(n: usize) -> String {
-    let count = format_count(n);
-    if n == 1 {
-        t!("{n} folder remembered", n = count)
-    } else {
-        t!("{n} folders remembered", n = count)
-    }
-    .to_string()
+/// The name Export settings offers for the file, in the interface's language: "Glint settings 2026-12-11.json".
+fn export_name(day: &str) -> String {
+    // For translators: the name Export settings offers for the file, before its ".json", as Windows names a new file
+    // in its own language. {day} is the date, as 2026-12-11.
+    format!("{}.json", t!("Glint settings {day}", day = day))
+}
+
+/// How many folders the command palette ranks: the ones an import took, or the ones Settings can clear.
+pub(super) fn folders_remembered(n: usize) -> String {
+    plural(n, "remembered folder")
 }
 
 /// Why the settings couldn't be exported, as the notice says it. Windows' words stay as Windows gave them.
@@ -234,9 +235,7 @@ impl Transfer {
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0));
         let day = persistence::iso_date(now).chars().take(10).collect::<String>();
-        let picked = self
-            .backend
-            .save_settings_file(format!("Glint settings {day}.json"), owner);
+        let picked = self.backend.save_settings_file(export_name(&day), owner);
         cx.spawn_in(window, async move |this, cx| {
             let Some(path) = pickers::chosen(picked, cx).await else {
                 return;
@@ -531,6 +530,21 @@ mod tests {
         .expect("parses")
     }
 
+    /// The file Export settings offers is named in the interface's language, as Windows names a new file in its own.
+    #[test]
+    fn the_export_offers_a_name_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        assert_eq!(
+            speaking(Language::En, || export_name("2026-12-11")),
+            "Glint settings 2026-12-11.json"
+        );
+        let said = speaking(Language::Pseudo, || export_name("2026-12-11"));
+        assert!(
+            said.starts_with('[') && said.ends_with("].json") && said.contains("2026-12-11"),
+            "{said}"
+        );
+    }
+
     #[test]
     fn what_an_import_took_is_said_part_by_part() {
         let _guard = testing::lock();
@@ -545,7 +559,7 @@ mod tests {
                 "1 saved search, 1 left out",
                 "1 connection",
                 "1 search in the history",
-                "1 folder remembered",
+                "1 remembered folder",
                 "1 folder view"
             ]
         );

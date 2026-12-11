@@ -966,11 +966,7 @@ impl SettingsView {
             )
             .into_any_element(),
             setting_row(
-                if visited == 1 {
-                    t!("{n} folder remembered", n = glint_model::format::format_count(visited))
-                } else {
-                    t!("{n} folders remembered", n = glint_model::format::format_count(visited))
-                },
+                super::transfer::folders_remembered(visited).into(),
                 Some(t!("The command palette (Ctrl+K) offers the folders you use most first")),
                 vec![
                     widgets::button("visits-clear", t!("Clear folders"), None)
