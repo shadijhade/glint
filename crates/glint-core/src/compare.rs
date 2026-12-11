@@ -40,7 +40,7 @@ pub struct FolderDiff {
     pub to_right: Vec<Copy>,
     /// What Sync copies to the left, each into the folder it goes in.
     pub to_left: Vec<Copy>,
-    /// The number of entries met, files and folders, paired or not: what [`MAX_FILES`] bounds.
+    /// The number of entries met, files and folders, paired or not: what `MAX_FILES` bounds.
     pub files: usize,
     /// How long the comparison took, in milliseconds.
     pub elapsed_ms: f64,

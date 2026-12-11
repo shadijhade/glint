@@ -42,7 +42,7 @@ pub enum Error {
         said(english!("This workbook is over {size} MB, too big to preview: open it to read it."), &[("size", &(MAX_WHOLE >> 20).to_string())])
     )]
     TooBig,
-    /// The workbook expands to more than [`MAX_UNPACKED`].
+    /// The workbook expands to more than `MAX_UNPACKED`.
     #[error(
         "{}",
         said(english!("This workbook expands to more than {size} MB, too big to preview: open it to read it."), &[("size", &(MAX_UNPACKED >> 20).to_string())])
