@@ -6,7 +6,7 @@ use super::{BAND_STRENGTH, CHIPS, PaneHead};
 use crate::components::status_bar::summary::{Category, chip_active, chip_title};
 use crate::kit::prelude::*;
 use crate::{t, theme};
-use glint_model::format::{format_count, plural};
+use glint_model::format::{format_count, plural_sentence};
 
 impl PaneHead {
     /// A label's chip: its color is its dot's alone; lit (the box holds its filter) is the kit's own state.
@@ -334,14 +334,12 @@ impl PaneHead {
                 .text_size(theme::size::XS)
                 .text_color(t.muted_foreground)
                 // One mark is, two marks are: the verb and the button follow the count.
-                .child(if n == 1 {
-                    t!("1 mark here is beside its file")
-                } else {
-                    t!(
-                        "{n} here are beside the files",
-                        n = plural(usize::try_from(n).unwrap_or(usize::MAX), "mark")
-                    )
-                })
+                .child(plural_sentence(
+                    usize::try_from(n).unwrap_or(usize::MAX),
+                    "{n} mark here is beside its file",
+                    "{n} marks here are beside the files",
+                    &[],
+                ))
                 .child(
                     Button::new(("pane-head-move-in", self.pane))
                         .ghost()

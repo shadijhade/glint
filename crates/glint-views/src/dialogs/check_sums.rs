@@ -8,7 +8,7 @@ use crate::core_bridge;
 use crate::kit::prelude::*;
 use crate::t;
 use glint_core::checksums::Report;
-use glint_model::format::plural;
+use glint_model::format::{plural, plural_sentence};
 use glint_model::paths::base_name;
 
 /// How many names of a kind are listed before "and 3 more".
@@ -86,8 +86,7 @@ pub fn words(report: &Report, sums: &str) -> Words {
         };
         let unchecked = match report.skipped {
             0 => SharedString::default(),
-            1 => t!("1 line wasn't checked"),
-            n => t!("{lines} weren't checked", lines = plural(n, "line")),
+            n => plural_sentence(n, "{n} line wasn't checked", "{n} lines weren't checked", &[]).into(),
         };
         return Words {
             good: true,
@@ -98,31 +97,21 @@ pub fn words(report: &Report, sums: &str) -> Words {
     let mut lines: Vec<String> = Vec::new();
     let bad = &report.mismatched;
     if !bad.is_empty() {
-        lines.push(
-            match bad.len() {
-                1 => t!("1 file doesn't match: {names}", names = names(bad)),
-                n => t!(
-                    "{files} don't match: {names}",
-                    files = plural(n, "file"),
-                    names = names(bad)
-                ),
-            }
-            .to_string(),
-        );
+        lines.push(plural_sentence(
+            bad.len(),
+            "{n} file doesn't match: {names}",
+            "{n} files don't match: {names}",
+            &[("names", &names(bad))],
+        ));
     }
     let gone = &report.missing;
     if !gone.is_empty() {
-        lines.push(
-            match gone.len() {
-                1 => t!("1 file is missing: {names}", names = names(gone)),
-                n => t!(
-                    "{files} are missing: {names}",
-                    files = plural(n, "file"),
-                    names = names(gone)
-                ),
-            }
-            .to_string(),
-        );
+        lines.push(plural_sentence(
+            gone.len(),
+            "{n} file is missing: {names}",
+            "{n} files are missing: {names}",
+            &[("names", &names(gone))],
+        ));
     }
     let stuck = &report.unreadable;
     if !stuck.is_empty() {
@@ -135,14 +124,10 @@ pub fn words(report: &Report, sums: &str) -> Words {
             .to_string(),
         );
     }
-    lines.push(
-        match report.ok {
-            0 => t!("No file matches"),
-            1 => t!("1 file matches"),
-            n => t!("{files} match", files = plural(n, "file")),
-        }
-        .to_string(),
-    );
+    lines.push(match report.ok {
+        0 => t!("No file matches").to_string(),
+        n => plural_sentence(n, "{n} file matches", "{n} files match", &[]),
+    });
     Words {
         good: false,
         title: t!("Checksums don't all match"),
@@ -227,11 +212,10 @@ mod tests {
         );
     }
 
-    /// Every count is said in the forms the interface's language has for it, such as Arabic's for two.
+    /// Each count other than one is a whole sentence, its own text: the other languages' forms for them come with
+    /// the catalog pass.
     #[test]
-    fn counts_take_the_forms_of_the_interfaces_language() {
-        use glint_model::format::plural;
-        use glint_model::i18n::{Language, speaking};
+    fn counts_are_whole_sentences() {
         let _guard = english();
         let two = some(&["a", "b"]);
         let bad = Report {
@@ -240,19 +224,11 @@ mod tests {
             unreadable: two,
             ..report(8, 2)
         };
-        let good = Report {
-            skipped: 2,
-            ..report(2, 2)
-        };
-        let (bad, good, files) = speaking(Language::Ar, || {
-            (
-                words(&bad, "x.sha256").message.to_string(),
-                words(&good, "x.sha256").message.to_string(),
-                plural(2, "file"),
-            )
-        });
-        assert_eq!(bad.lines().filter(|line| line.contains(&files)).count(), 4, "{bad}");
-        assert!(good.contains(&files), "{good}");
+        let said = words(&bad, "x.sha256").message;
+        assert!(said.contains("2 files don't match: "), "{said}");
+        assert!(said.contains("2 files are missing: "), "{said}");
+        assert!(said.contains("2 files couldn't be read: "), "{said}");
+        assert!(said.ends_with("2 files match"), "{said}");
         assert_eq!(
             words(&report(1204, 1204), "x.sha256").message.as_ref(),
             "All 1,204 files match x.sha256"
