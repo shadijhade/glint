@@ -198,20 +198,13 @@ impl DataTree {
             .text_size(theme::size::XS)
             .text_color(t.muted_foreground);
         match selected {
-            Some(row) => self.selection_footer(bar, &row, many, t, cx),
+            Some(row) => Self::selection_footer(bar, &row, many, t, cx),
             None => self.status_footer(bar),
         }
     }
 
     /// The footer of a selected value: its path and the buttons that copy it or filter to it.
-    fn selection_footer(
-        &self,
-        bar: Div,
-        row: &Row,
-        many: bool,
-        t: &theme::Tokens,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn selection_footer(bar: Div, row: &Row, many: bool, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let path_text = format!(
             "{}{}",
             if many {
@@ -222,7 +215,6 @@ impl DataTree {
             row.path
         );
         let path = row.path.clone();
-        let json = self.selected_json().unwrap_or_default();
         let filterable = !many && row.path != ".";
         bar.child(
             div()
@@ -254,7 +246,7 @@ impl DataTree {
                 .icon(IconName::ClipboardCopy)
                 .label(t!("Value"))
                 .tooltip(t!("Copy it as JSON (Ctrl+C)"))
-                .on_click(move |_, window, cx| Self::copy(json.clone(), Copied::Value, window, cx)),
+                .on_click(cx.listener(|this, _, window, cx| this.copy_selected(window, cx))),
         )
         .when(filterable, |this| {
             this.child(

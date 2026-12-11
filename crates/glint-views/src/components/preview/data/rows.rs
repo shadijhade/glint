@@ -137,6 +137,12 @@ pub(super) fn value_at<'a>(values: &'a [JsonValue], root: usize, steps: &[usize]
     Some(value)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Tests only: how many values were made JSON.
+    pub(super) static PRETTY_PRINTED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// A value as indented JSON, two spaces a level (numbers as they were written).
 pub(super) fn pretty_json(value: &JsonValue) -> String {
     fn write(value: &JsonValue, indent: usize, out: &mut String) {
@@ -169,6 +175,8 @@ pub(super) fn pretty_json(value: &JsonValue) -> String {
             other => out.push_str(&preview(other, usize::MAX)),
         }
     }
+    #[cfg(test)]
+    PRETTY_PRINTED.with(|made| made.set(made.get() + 1));
     let mut out = String::new();
     write(value, 0, &mut out);
     out

@@ -417,6 +417,30 @@ fn the_tree_shows_the_values_and_opens_and_closes_by_click_and_key(cx: &mut Test
     assert!(testing::take_down_not_copied(&mut visual));
 }
 
+/// The selected value is made JSON when it is copied, not each time the footer is drawn: a document's root can be
+/// many megabytes of it.
+#[gpui_kit::test]
+fn the_selected_value_is_made_json_only_when_it_is_copied(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let (source, _, _) = fake(Ok(sample()), no_table());
+    let (view, mut visual) = open_tree(cx, "C:\\data\\project.json", DataFormat::Json, source);
+    ready_tree(&view, &mut visual);
+    let made = || rows::PRETTY_PRINTED.with(std::cell::Cell::get);
+    let before = made();
+    visual.update(|window, cx| window.click(("json-row", 1usize), cx));
+    visual.run_until_parked();
+    for _ in 0..3 {
+        visual.update(TestWindowExt::render_frame);
+    }
+    assert!(has(&mut visual, ".name"), "the footer is drawn for the selected value");
+    assert_eq!(made(), before, "drawing the footer made the value JSON");
+    visual.update(|window, cx| window.click("json-copy-value", cx));
+    visual.run_until_parked();
+    assert_eq!(made(), before + 1);
+    assert_eq!(testing::clipboard_text(&mut visual).as_deref(), Some("\"glint\""));
+}
+
 #[gpui_kit::test]
 fn several_values_are_numbered_and_big_ones_page(cx: &mut TestAppContext) {
     let _guard = testing::lock();

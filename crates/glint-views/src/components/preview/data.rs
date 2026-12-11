@@ -347,13 +347,18 @@ impl DataTree {
         window.push_notification(notice, cx);
     }
 
-    /// The selected row's value as JSON, for Copy.
-    fn selected_json(&self) -> Option<String> {
-        let row = self.rows.iter().find(|row| Some(&row.id) == self.selected.as_ref())?;
+    /// Copies the selected row's value as JSON (Value and Ctrl+C). It is made JSON only here, as a document's root
+    /// can be many megabytes of it.
+    fn copy_selected(&self, window: &mut Window, cx: &mut App) {
+        let Some(row) = self.rows.iter().find(|row| Some(&row.id) == self.selected.as_ref()) else {
+            return;
+        };
         if matches!(row.body, Body::More { .. }) {
-            return None;
+            return;
         }
-        value_at(self.values(), row.root, &row.steps).map(pretty_json)
+        if let Some(value) = value_at(self.values(), row.root, &row.steps) {
+            Self::copy(pretty_json(value), Copied::Value, window, cx);
+        }
     }
 
     /// The arrows, Home, End, Page, Enter and Ctrl+C.
@@ -401,11 +406,7 @@ impl DataTree {
                     Body::Leaf { .. } => return,
                 }
             }
-            "c" if ctrl => {
-                if let Some(json) = self.selected_json() {
-                    Self::copy(json, Copied::Value, window, cx);
-                }
-            }
+            "c" if ctrl => self.copy_selected(window, cx),
             _ => return,
         }
         cx.stop_propagation();
