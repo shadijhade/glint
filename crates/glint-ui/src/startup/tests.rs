@@ -1,5 +1,5 @@
 use super::toasts::{ToolInstall, ToolInstaller, notice_for, reading_key, reading_percent};
-use super::tray_settings::{follow_start_with_windows, one_at_a_time, refused_words};
+use super::tray_settings::{configure_tray, follow_start_with_windows, one_at_a_time, refused_words};
 use super::*;
 use crate::components::settings::Backend;
 use crate::components::settings::tests::{Fake, click, go_to, open_settings};
@@ -678,4 +678,17 @@ fn changes_sent_while_one_is_made_wait_for_it_and_only_the_last_is_made(cx: &mut
     w.settle();
     assert_eq!(made_now(), [1, 3, 4]);
     assert_eq!(*heard.borrow(), [(3, Err("refused")), (4, Ok(()))]);
+}
+
+#[gpui_kit::test]
+fn a_tray_icon_that_cant_be_made_keeps_the_window_closing_to_a_quit_and_says_so(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    // No tray window is made in a test, so the icon can't be shown.
+    w.cx.update(|cx| {
+        state::update(cx, |settings| settings.startup.keep_in_tray = true);
+        configure_tray(cx, false);
+    });
+    assert!(!tray::keep_running(), "with no tray icon, closing the window quits");
+    assert_eq!(w.notifications(), 1, "and the person is told why");
 }

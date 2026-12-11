@@ -74,7 +74,7 @@ pub(super) fn start_tray(cx: &mut App, in_tray: bool) {
 }
 
 /// Applies the tray settings when they differ from what was applied last (every settings change lands here).
-fn configure_tray(cx: &mut App, in_tray: bool) {
+pub(super) fn configure_tray(cx: &mut App, in_tray: bool) {
     let settings = state::settings(cx);
     let shortcut = settings.quick_shortcut.clone();
     let keep = settings.startup.keep_in_tray || in_tray;
@@ -91,7 +91,14 @@ fn configure_tray(cx: &mut App, in_tray: bool) {
 
     tray::set_keep_running(keep);
     if let Err(error) = tray::set_tray(keep) {
-        glint_core::crash::note(format_args!("{error}"));
+        glint_core::crash::note(format_args!("the tray icon wasn't made: {error}"));
+        // Without the icon, a hidden window has no way back: closing it quits, as it would with
+        // Keep running off, and the person is told instead of finding the window gone.
+        tray::set_keep_running(false);
+        notify(
+            cx,
+            Notification::error(error.to_string()).title(t!("Couldn't show Glint in the tray")),
+        );
     }
     if shortcut_changed
         && let Some(asks) = cx.try_global::<ShortcutAsks>()
