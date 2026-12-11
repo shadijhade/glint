@@ -108,7 +108,7 @@ impl FileGrid {
         if scrub::scrubbable(entry) {
             if hovered {
                 let thumb = self.thumb;
-                self.scrub.enter(&path, thumb, window.scale_factor(), cx);
+                self.scrub.enter(entry, thumb, window.scale_factor(), cx);
                 cx.notify();
             } else if self.scrub.leave(&path) {
                 cx.notify();

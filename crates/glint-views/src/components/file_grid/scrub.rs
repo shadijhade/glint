@@ -25,16 +25,16 @@ pub(super) struct ScrubSlot {
 }
 
 impl ScrubSlot {
-    /// The pointer came onto the tile of the video at `path`, whose thumbnail is `thumb` logical pixels across on
-    /// a screen of `scale`: an overlay is made for it (the one for another tile is dropped). Whether the grid needs
+    /// The pointer came onto the tile of the video `entry`, whose thumbnail is `thumb` logical pixels across on a
+    /// screen of `scale`: an overlay is made for it (the one for another tile is dropped). Whether the grid needs
     /// drawing again is for the caller to say.
-    pub(super) fn enter(&mut self, path: &Path, thumb: f32, scale: f32, cx: &mut Context<super::FileGrid>) {
-        if self.current.as_ref().is_some_and(|(p, _)| p == path) {
+    pub(super) fn enter(&mut self, entry: &FileEntry, thumb: f32, scale: f32, cx: &mut Context<super::FileGrid>) {
+        if self.current.as_ref().is_some_and(|(p, _)| *p == entry.path) {
             return;
         }
         let width = Scrub::width_for(thumb, scale);
-        let entity = cx.new(|cx| Scrub::new(path.to_path_buf(), width, cx));
-        self.current = Some((path.to_path_buf(), entity));
+        let entity = cx.new(|cx| Scrub::new(entry, width, cx));
+        self.current = Some((entry.path.clone(), entity));
     }
 
     /// The pointer left the tile of `path`: its overlay is dropped (not another tile's, which may have been entered

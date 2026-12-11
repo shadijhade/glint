@@ -14,9 +14,10 @@ use super::{PlayerSources, retire};
 use crate::explorer::same_item;
 use crate::kit::prelude::*;
 use crate::{t, theme};
+use glint_model::entries::FileEntry;
 use gpui_kit::{Bounds, MouseMoveEvent, ObjectFit, Pixels, RenderImage, StyledImage as _, Task, canvas, img};
 use std::cell::{Cell, RefCell};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -85,43 +86,68 @@ pub fn frames_of(video: glint_core::scrub::VideoFrames) -> Option<Frames> {
     })
 }
 
+/// A video, by its path, size and date, and the width its frames are read at. Another size or date under the same
+/// name is another video, written over the first.
+#[derive(Clone, Debug)]
+struct Key {
+    path: PathBuf,
+    size: u64,
+    modified: i64,
+    width: u32,
+}
+
+impl Key {
+    fn of(entry: &FileEntry, width: u32) -> Self {
+        Key {
+            path: entry.path.clone(),
+            size: entry.size,
+            modified: entry.modified,
+            width,
+        }
+    }
+
+    fn same_video(&self, other: &Key) -> bool {
+        self.size == other.size && self.modified == other.modified && same_item(&self.path, &other.path)
+    }
+}
+
 thread_local! {
-    /// Frames read before, newest last: (path, width, frames).
-    static CACHE: RefCell<Vec<(PathBuf, u32, Arc<Frames>)>> = const { RefCell::new(Vec::new()) };
+    /// Frames read before, newest last. Kept apart from the overlays, which live only while the pointer is on their
+    /// tile.
+    static CACHE: RefCell<Vec<(Key, Arc<Frames>)>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Whether frames kept for `kept` at `kept_width` are those of `path` at `width`.
-fn is_key(kept: &Path, kept_width: u32, path: &Path, width: u32) -> bool {
-    kept_width == width && same_item(kept, path)
-}
-
-fn cached(path: &Path, width: u32) -> Option<Arc<Frames>> {
+fn cached(key: &Key) -> Option<Arc<Frames>> {
     CACHE.with(|cache| {
         let mut cache = cache.borrow_mut();
-        let at = cache.iter().position(|(kept, w, _)| is_key(kept, *w, path, width))?;
+        let at = cache
+            .iter()
+            .position(|(kept, _)| kept.width == key.width && kept.same_video(key))?;
         let found = cache.remove(at);
-        let frames = found.2.clone();
+        let frames = found.1.clone();
         cache.push(found);
         Some(frames)
     })
 }
 
-fn remember(path: &Path, width: u32, frames: Arc<Frames>) {
+/// Keeps `frames` for `key`, in place of those read for the file before it was written over, and within `BUDGET`.
+fn remember(key: Key, frames: Arc<Frames>) {
     CACHE.with(|cache| {
         let mut cache = cache.borrow_mut();
-        cache.retain(|(kept, w, _)| !is_key(kept, *w, path, width));
-        cache.push((path.to_path_buf(), width, frames));
-        let mut total: usize = cache.iter().map(|(_, _, f)| f.cost()).sum();
+        cache.retain(|(kept, _)| {
+            !same_item(&kept.path, &key.path) || (kept.same_video(&key) && kept.width != key.width)
+        });
+        cache.push((key, frames));
+        let mut total: usize = cache.iter().map(|(_, f)| f.cost()).sum();
         while total > BUDGET && cache.len() > 1 {
-            total -= cache.remove(0).2.cost();
+            total -= cache.remove(0).1.cost();
         }
     });
 }
 
 /// The tile's overlay.
 pub struct Scrub {
-    path: PathBuf,
-    width: u32,
+    key: Key,
     sources: PlayerSources,
     frames: Option<Arc<Frames>>,
     /// The pointer across the tile, 0 to 0.999; none while it is off the tile.
@@ -141,11 +167,10 @@ impl Scrub {
         glint_model::num::saturating_u32((box_px * scale.min(2.)).round().max(1.))
     }
 
-    /// An overlay for the video at `path`, to be read at `width` pixels across.
-    pub fn new(path: PathBuf, width: u32, cx: &mut Context<Self>) -> Self {
+    /// An overlay for the video `entry`, to be read at `width` pixels across.
+    pub fn new(entry: &FileEntry, width: u32, cx: &mut Context<Self>) -> Self {
         Scrub {
-            path,
-            width,
+            key: Key::of(entry, width),
             sources: player_sources(cx),
             frames: None,
             at: None,
@@ -187,18 +212,18 @@ impl Scrub {
         if self.frames.is_some() || self.loading.is_some() {
             return;
         }
-        if let Some(frames) = cached(&self.path, self.width) {
+        if let Some(frames) = cached(&self.key) {
             self.frames = Some(frames);
             return;
         }
-        let running = (self.sources.frames)(&self.path, self.width);
-        let (path, width) = (self.path.clone(), self.width);
+        let running = (self.sources.frames)(&self.key.path, self.key.width);
+        let key = self.key.clone();
         self.loading = Some(cx.spawn(async move |this, cx| {
             let frames = running.await;
             this.update(cx, |this, cx| {
                 this.loading = None;
                 if let Some(frames) = frames {
-                    remember(&path, width, frames.clone());
+                    remember(key, frames.clone());
                     this.frames = Some(frames);
                 }
                 cx.notify();
@@ -383,17 +408,44 @@ mod tests {
         assert_eq!(index(5.), Some(9));
     }
 
+    fn small(seconds: u32) -> Arc<Frames> {
+        Arc::new(frames_of(video(2, 2, 2, f64::from(seconds))).expect("frames"))
+    }
+
+    fn key(path: &str, size: u64, modified: i64, width: u32) -> Key {
+        Key {
+            path: path.into(),
+            size,
+            modified,
+            width,
+        }
+    }
+
     #[test]
     fn the_cache_keeps_the_newest_within_its_budget() {
-        let small = |n: u32| Arc::new(frames_of(video(2, 2, 2, f64::from(n))).expect("frames"));
-        remember(Path::new("C:\\a.mp4"), 64, small(1));
-        remember(Path::new("C:\\B.mp4"), 64, small(2));
-        assert_eq!(cached(Path::new("c:\\b.MP4"), 64).map(|f| f.seconds), Some(2.));
+        remember(key("C:\\a.mp4", 10, 1, 64), small(1));
+        remember(key("C:\\B.mp4", 10, 1, 64), small(2));
+        assert_eq!(cached(&key("c:\\b.MP4", 10, 1, 64)).map(|f| f.seconds), Some(2.));
         assert!(
-            cached(Path::new("C:\\a.mp4"), 128).is_none(),
+            cached(&key("C:\\a.mp4", 10, 1, 128)).is_none(),
             "another width is another read"
         );
-        assert_eq!(cached(Path::new("C:\\a.mp4"), 64).map(|f| f.seconds), Some(1.));
+        assert_eq!(cached(&key("C:\\a.mp4", 10, 1, 64)).map(|f| f.seconds), Some(1.));
+    }
+
+    #[test]
+    fn a_video_written_over_under_its_name_is_read_again() {
+        remember(key("C:\\clip.mp4", 1000, 5, 64), small(1));
+        remember(key("C:\\clip.mp4", 1000, 5, 128), small(2));
+        assert_eq!(cached(&key("C:\\clip.mp4", 1000, 5, 64)).map(|f| f.seconds), Some(1.));
+        // Written again (another date), or another size: not the video those frames are of.
+        assert!(cached(&key("C:\\clip.mp4", 1000, 6, 64)).is_none());
+        assert!(cached(&key("C:\\clip.mp4", 2000, 5, 64)).is_none());
+        // The new video's frames take the place of the old one's, at every width.
+        remember(key("C:\\clip.mp4", 2000, 6, 64), small(3));
+        assert_eq!(cached(&key("C:\\clip.mp4", 2000, 6, 64)).map(|f| f.seconds), Some(3.));
+        assert!(cached(&key("C:\\clip.mp4", 1000, 5, 64)).is_none());
+        assert!(cached(&key("C:\\clip.mp4", 1000, 5, 128)).is_none());
     }
 
     #[test]
